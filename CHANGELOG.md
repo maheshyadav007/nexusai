@@ -15,6 +15,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Right-click and dropdown menus all look the same, and a menu shows icons on every line or on none.
 - Dark mode follows the same look.
 
+**Keep typing while Posty works**
+- While Posty or another agent is working, you can keep sending messages. They wait above the box, in order, and go together as soon as it's free. You can change or remove any of them while they wait, or press Send now to stop the agent and send them at once. They're still there after a reload.
+
 **The same look everywhere**
 - Boxes across the app (matters, agents, routines, connectors, skills, settings) are soft shaded areas, like the rest of the page, instead of outlined boxes.
 - Hovering a row shows the same soft tone everywhere, including on shaded lists, where it used to be invisible.

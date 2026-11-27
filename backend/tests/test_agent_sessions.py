@@ -813,3 +813,75 @@ def test_other_tools_are_grouped_by_what_they_act_on() -> None:
         "- task: remove_tasks, update_tasks",
     ]
     assert tools.other_tools(["create_tasks"], None) == ""
+
+
+def queue(client: TestClient, session: str, text: str) -> list[dict[str, Any]]:
+    response = client.post(
+        "/api/commands/session.queue.add", json={"session": session, "text": text}
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["items"]
+
+
+def queued(client: TestClient, session: str) -> list[str]:
+    items = client.post("/api/queries/session.queue", json={"session": session}).json()["items"]
+    return [item["text"] for item in items]
+
+
+def test_messages_typed_while_the_agent_works_wait_then_go_together_in_order(
+    client: TestClient, script: Script
+) -> None:
+    session = new_session(client)
+    script.gate = threading.Event()
+    start_turn(client, session, "First")
+    wait(lambda: view(client, session)["active"], "turn")
+    for text in ("one", "two", "three"):
+        queue(client, session, text)
+    # They're kept by the chat, so a reload (a fresh query) still shows them, in order.
+    assert queued(client, session) == ["one", "two", "three"]
+    assert script.gate
+    script.gate.set()
+    wait(lambda: queued(client, session) == [], "the queue to go")
+    wait(lambda: len(script.requests) == 2 and not view(client, session)["active"], "second run")
+    # One message, in the order they were typed (the request's text form escapes newlines).
+    assert "one\\n\\ntwo\\n\\nthree" in str(script.requests[-1])
+
+
+def test_a_waiting_message_can_be_edited_or_removed(client: TestClient, script: Script) -> None:
+    session = new_session(client)
+    script.gate = threading.Event()
+    start_turn(client, session, "First")
+    wait(lambda: view(client, session)["active"], "turn")
+    first, second = queue(client, session, "draft"), queue(client, session, "drop me")
+    client.post("/api/commands/session.queue.edit", json={"id": first[0]["id"], "text": "final"})
+    client.post("/api/commands/session.queue.remove", json={"id": second[-1]["id"]})
+    assert queued(client, session) == ["final"]
+    assert script.gate
+    script.gate.set()
+    wait(lambda: queued(client, session) == [], "the queue to go")
+    wait(lambda: len(script.requests) == 2, "second run")
+    assert "final" in str(script.requests[-1]) and "drop me" not in str(script.requests[-1])
+
+
+def test_stop_keeps_waiting_messages_and_send_now_stops_then_sends_them(
+    client: TestClient, script: Script
+) -> None:
+    session = new_session(client)
+    script.gate = threading.Event()
+    start_turn(client, session, "First")
+    wait(lambda: view(client, session)["active"], "turn")
+    queue(client, session, "later")
+    client.post("/api/commands/session.stop", json={"id": session})
+    wait(lambda: not view(client, session)["active"], "stopped")
+    assert queued(client, session) == ["later"]
+    # Idle now, so Send now sends at once.
+    script.gate = None
+    client.post("/api/commands/session.queue.sendNow", json={"id": session})
+    wait(lambda: queued(client, session) == [], "sent")
+    wait(lambda: "later" in str(script.requests[-1]), "the waiting message to run")
+
+
+def test_a_message_queued_while_idle_goes_at_once(client: TestClient, script: Script) -> None:
+    session = new_session(client)
+    assert queue(client, session, "now please") == []
+    wait(lambda: any("now please" in str(request) for request in script.requests), "it to run")

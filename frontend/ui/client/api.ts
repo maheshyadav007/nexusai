@@ -1,4 +1,5 @@
 import type { AgentMap, CheckId, CheckList, GetAgentMap, GetRunTree, ListChecks, ListRoutineRuns, ListRuns, RoutineRuns, RunAgain, RunList, RunSpan, SaveCheck, SeeAlerts, SetBuiltInRoutine } from "./contracts.generated";
+import type { EditQueued, GetSessionQueue, QueueMessage, RemoveQueued, SessionQueue } from "./contracts.generated";
 import type { HiddenFromAi, HideFromAi, HideFromAiPreview, HidePreview, UndoHide } from "./contracts.generated";
 import type { AddSkill, DecideSkill, ListSkills, SkillList, SkillName } from "./contracts.generated";
 import type { ExportedPlugin, InstallResult, InstallSomething, ListPlugins, PluginList, PluginName } from "./contracts.generated";
@@ -333,6 +334,10 @@ interface Commands {
   "panels.reset": [ResetPanelBoard, PanelBoard];
   "session.create": [CreateSession, SessionRow];
   "session.stop": [SessionAction, AgentDone];
+  "session.queue.add": [QueueMessage, SessionQueue];
+  "session.queue.edit": [EditQueued, SessionQueue];
+  "session.queue.remove": [RemoveQueued, SessionQueue];
+  "session.queue.sendNow": [SessionAction, AgentDone];
   "session.rename": [RenameSession, AgentDone];
   "session.archive": [SessionAction, AgentDone];
   "approvals.decide": [DecideApproval, AgentDone];
@@ -498,6 +503,7 @@ interface Queries {
   "suggestions.list": [ListMailSuggestions, MailSuggestionList];
   "context.get": [GetContextSettings, ContextSettings];
   "session.get": [SessionAction, SessionView];
+  "session.queue": [GetSessionQueue, SessionQueue];
   "approvals.list": [ListApprovals, ApprovalList];
   "modelCall.get": [GetModelCall, ModelCallView];
   "permissions.get": [GetPermissions, Permissions];

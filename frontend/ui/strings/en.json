@@ -2717,5 +2717,11 @@
   "settings.textSize.sample": "Aa",
   "settings.appearance.look": "Look",
   "search.box": "Search",
-  "today.brief.stamp": "{agent} · brief"
+  "today.brief.stamp": "{agent} · brief",
+  "chat.queue.label": "Waiting to send",
+  "chat.queue.hint": "Sends when {agent} is free, together, in this order.",
+  "chat.queue.edit": "Edit",
+  "chat.queue.remove": "Remove",
+  "chat.queue.sendNow": "Send now",
+  "chat.queue.add": "Add to the queue"
 }

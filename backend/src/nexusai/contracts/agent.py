@@ -2182,3 +2182,45 @@ class UnlinkThread(BaseModel):
 
 class MatterDone(BaseModel):
     closed: int = 0
+
+
+class QueueMessage(BaseModel):
+    """A message typed while the chat's agent is working. It waits, then goes with the others."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session: str = Field(max_length=64)
+    text: str = Field(min_length=1, max_length=20000)
+
+
+class EditQueued(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    text: str = Field(min_length=1, max_length=20000)
+
+
+class RemoveQueued(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+
+
+class GetSessionQueue(BaseModel):
+    session: str = Field(max_length=64)
+
+
+class QueuedMessage(BaseModel):
+    id: int
+    text: str
+    created: str
+
+
+class SessionQueue(BaseModel):
+    """Oldest first. They go together as one message when the agent is free."""
+
+    items: list[QueuedMessage]
+
+
+class QueueChanged(BaseModel):
+    session: str
