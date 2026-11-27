@@ -103,8 +103,6 @@ no_key = "none"
 daily_token_cap = 0
 max_running_sessions = 3
 triage_batch = 10
-# A larger arrival uses grouped learning, rather than one model call per message.
-bulk_mail_threshold = 50
 triage_retry_seconds = 60
 # Model calls allowed in a minute, across every agent. 0 means no limit of our own.
 model_calls_per_minute = 0

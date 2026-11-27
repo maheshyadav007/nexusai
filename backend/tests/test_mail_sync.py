@@ -1398,21 +1398,54 @@ def test_immediate_undo_supersedes_pending_move(client: TestClient, fake: FakeMa
     assert fake.state.boxes["INBOX"].mails
 
 
-def test_historical_chunks_do_not_emit_live_bulk_arrival(
+def test_mail_that_came_while_the_app_was_off_is_each_judged_after_the_rules(
     client: TestClient, fake: FakeMail
 ) -> None:
+    # Over 50 at once used to skip judging altogether and go to grouped learning. Decided
+    # 2026-11-27: the rules run first, then every email they don't keep from the AI is judged.
+    connect(client, fake)
+    with fake.state.lock:
+        for index in range(55):
+            fake.state.deliver(make_mail(subject=f"Weekend {index}", message_id=f"<w{index}@x>"))
+        for index in range(5):
+            fake.state.deliver(
+                make_mail(
+                    subject=f"Newsletter {index}",
+                    message_id=f"<n{index}@x>",
+                    headers={"Precedence": "bulk"},
+                )
+            )
+
+    def every_event(kind: str) -> list[dict[str, Any]]:
+        # More than one page of the log: 60 arrivals and their judgements.
+        found: list[dict[str, Any]] = []
+        since = 0
+        while page := client.post("/api/events/log", json={"since": since}).json()["events"]:
+            found += [e for e in page if e["type"] == kind]
+            since = page[-1]["seq"]
+        return found
+
+    wait(lambda: status(client)["messages"] == 60, "the catch-up to come down")
+    wait(lambda: len(every_event("mail.needsTriage")) == 55, "each email sent to be judged")
+    judged = {event["payload"]["thread_id"] for event in every_event("mail.needsTriage")}
+    listed = threads(client, folder="all", limit=100)
+    kept = {t["id"] for t in listed if t["subject"].startswith("Newsletter")}
+    assert len(kept) == 5 and not judged & kept
+
+
+def test_historical_chunks_are_never_sent_to_be_judged(client: TestClient, fake: FakeMail) -> None:
     fill(fake, 160)
     save(client, fake, pull_limit=60)
     wait(lambda: status(client)["history_finished"], "first download completion")
     assert status(client)["pulled"] == 60
-    assert not events(client, "mail.bulkArrived")
+    assert not events(client, "mail.needsTriage")
     response = client.post("/api/commands/mail.history.more", json={"count": 100})
     assert response.is_success
     wait(
         lambda: status(client)["pulled"] == 160 and status(client)["history_finished"],
         "history completion",
     )
-    assert not events(client, "mail.bulkArrived")
+    assert not events(client, "mail.needsTriage")
     assert events(client, "mail.historyFinished")
 
 

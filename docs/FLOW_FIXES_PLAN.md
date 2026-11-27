@@ -109,7 +109,7 @@ Each task: what, why, where, done when.
 
 ### Phase 0: Done
 
-- **0.1 Mail comes down 50 at a time.** `initial_batch`, `backfill_batch`, `fetch_batch` = 50 in `kernel/defaults.toml`. Mail-sync tests pass (126). *Still to check:* with batches of 50 and `bulk_mail_threshold` = 50 (agent section of `defaults.toml`), a big download is still recognised as bulk. `_fetch_new` decides bulk from the total, so it should be; confirm on Gmail with a laptop-closed catch-up.
+- **0.1 Mail comes down 50 at a time.** `initial_batch`, `backfill_batch`, `fetch_batch` = 50 in `kernel/defaults.toml`. Mail-sync tests pass (126). *Superseded 2026-11-27:* there's no bulk threshold; a laptop-closed catch-up has each email judged after the rules (TODO item 26).
 
 ### Phase 1: The folder is the AI's gate (backend; needs D2, D3, D6)
 
