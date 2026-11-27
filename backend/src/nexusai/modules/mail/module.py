@@ -166,6 +166,7 @@ mail_module = Module(
         sorting.MIGRATION,
         folders.MIGRATION,
         hiding.MIGRATION,
+        pst.STAGE_MIGRATION,
     ],
 )
 
@@ -3081,6 +3082,15 @@ def pst_pause(command: PstImportAction, ctx: Context) -> PstImports:
                 source="mail",
                 trace_id=ctx.trace_id,
             )
+    return _pst_rows(ctx)
+
+
+@mail_module.command("pst.restart")
+def pst_restart(command: PstImportAction, ctx: Context) -> PstImports:
+    """Starts a running import's reader again, as when it isn't moving. It reads on from where it
+    got to, so nothing is read twice."""
+    if not pst.runner.restart(command.id):
+        raise CommandError("pst.not_running", "That import isn't running now.", 409)
     return _pst_rows(ctx)
 
 

@@ -106,6 +106,7 @@ function usePstSearchCommand<T>(run: (input: T) => Promise<PstSearchStatus>) {
 export const useAddPst = () => usePstCommand((path: string) => command("pst.add", { path }));
 export const usePausePst = () => usePstCommand((id: number) => command("pst.pause", { id }));
 export const useResumePst = () => usePstCommand((id: number) => command("pst.resume", { id }));
+export const useRestartPst = () => usePstCommand((id: number) => command("pst.restart", { id }));
 
 export function usePanelBoard() {
   const ready = useHomeReady();

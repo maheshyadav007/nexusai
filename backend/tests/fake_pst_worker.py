@@ -13,6 +13,17 @@ start = int(sys.argv[2])
 if os.environ.get("FAKE_PST_FAIL"):
     print("not a pst", file=sys.stderr)
     sys.exit(3)
+print(json.dumps({"stage": "opening"}), flush=True)
+# Opening a file that's still downloading, or a reader that goes quiet.
+time.sleep(float(os.environ.get("FAKE_PST_OPEN_DELAY", "0")))
+# A reader that writes a lot of warnings: far more than a pipe holds.
+sys.stderr.write("warning: odd item\n" * int(os.environ.get("FAKE_PST_WARNINGS", "0")))
+sys.stderr.flush()
+print(json.dumps({"stage": "counting"}), flush=True)
+# A large archive: counting takes a while and says how far it's got.
+if counting := float(os.environ.get("FAKE_PST_COUNT_DELAY", "0")):
+    print(json.dumps({"counted": total // 2}), flush=True)
+    time.sleep(counting)
 print(json.dumps({"total": total}), flush=True)
 for seq in range(start, total):
     raw = make_mail(

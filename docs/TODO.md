@@ -560,7 +560,7 @@ Added 2026-11-26. A fourth mail condition for routines, "mentions me", using the
 
 ## 22. Long work never freezes the app (bug)
 
-Added 2026-11-27. **First in the order of work.**
+Added 2026-11-27. **Built 2026-11-27** on `fix-stuck-long-work`: the reader's error output goes to a file, so it can't stop the reader (a test floods it; it hung on the old code); the import reports opening, counting (with a running count) and reading, and the first batch is 20; a silence timeout (`pst_stall_seconds`, 120) marks it not moving, with Try again (`pst.restart`); quitting asks once and can stop the work (`prepare-exit?stop_work=1`), and Windows ending the session stops it without asking, also no longer hiding to the tray. **Still open:** try it on the company machine with the real archive that stuck; the new end-to-end test (`e2e/mail.spec.ts`) needs a run where ports 4000 and 4100 are free; the upload's per-piece timeout.
 
 **What:** No job that gets stuck (a PST import, an upload, an agent run, a sync) can freeze the app or stop it from quitting, restarting, updating or letting Windows restart.
 

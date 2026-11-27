@@ -424,6 +424,87 @@ def test_pst_resumes_by_itself_after_a_restart(
         assert imports(second)[0]["imported"] == 20
 
 
+def test_pst_import_finishes_when_the_reader_writes_lots_of_warnings(
+    client: TestClient, tmp_path: Path, fake_worker: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Its warnings once went to a pipe nobody read until the end. Past what the pipe holds, the
+    # reader stopped, and the import sat at zero for ever (seen 2026-11-27).
+    monkeypatch.setenv("FAKE_PST_WARNINGS", "100000")
+    add_pst(client, tmp_path)
+    wait(lambda: status_is(client, "done"), "import despite the warnings")
+    assert imports(client)[0]["imported"] == 5
+
+
+def test_pst_import_says_which_step_its_on(
+    client: TestClient, tmp_path: Path, fake_worker: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_PST_OPEN_DELAY", "1")
+    add_pst(client, tmp_path)
+    wait(lambda: imports(client)[0]["stage"] == "opening", "opening shown")
+    wait(lambda: status_is(client, "done"), "import")
+    assert imports(client)[0]["stage"] is None
+
+
+def test_pst_bar_moves_before_the_first_full_batch(
+    client: TestClient, tmp_path: Path, fake_worker: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_PST_TOTAL", "60")
+    monkeypatch.setenv("FAKE_PST_DELAY", "0.05")
+    add_pst(client, tmp_path)
+    # Batches are 200, but the first is small, so mail shows long before 200 have been read.
+    wait(
+        lambda: status_is(client, "running") and imports(client)[0]["position"] >= pst.FIRST_BATCH,
+        "early progress",
+    )
+    assert imports(client)[0]["stage"] == "reading"
+    wait(lambda: status_is(client, "done"), "import")
+
+
+def test_a_quiet_pst_import_shows_as_not_moving_until_it_speaks_again(
+    app_config: Config, tmp_path: Path, fake_worker: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    quick = replace(app_config, mail=replace(app_config.mail, pst_stall_seconds=0.3))
+    monkeypatch.setenv("FAKE_PST_OPEN_DELAY", "1.5")
+    monkeypatch.setenv("FAKE_PST_TOTAL", "20")
+    monkeypatch.setenv("FAKE_PST_DELAY", "0.1")
+    with TestClient(create_app(quick), base_url="http://127.0.0.1:4100") as client:
+        add_pst(client, tmp_path)
+        wait(lambda: imports(client)[0]["stalled_since"] is not None, "not moving")
+        assert imports(client)[0]["stage"] == "opening"
+        wait(
+            lambda: status_is(client, "running") and imports(client)[0]["stalled_since"] is None,
+            "moving again while it runs",
+        )
+        wait(lambda: status_is(client, "done"), "import")
+
+
+def test_restarting_a_running_import_reads_on_without_reading_twice(
+    client: TestClient, tmp_path: Path, fake_worker: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(pst, "BATCH", 2)
+    monkeypatch.setattr(pst, "FIRST_BATCH", 2)
+    monkeypatch.setenv("FAKE_PST_TOTAL", "20")
+    monkeypatch.setenv("FAKE_PST_DELAY", "0.05")
+    job = add_pst(client, tmp_path)
+    wait(lambda: imports(client)[0]["position"] >= 4, "some progress")
+    assert client.post("/api/commands/pst.restart", json={"id": job["id"]}).status_code == 200
+    wait(lambda: status_is(client, "done"), "finish after the restart")
+    done = imports(client)[0]
+    assert (done["imported"], done["duplicates"]) == (20, 0)
+    assert client.post("/api/commands/pst.restart", json={"id": job["id"]}).status_code == 409
+
+
+def test_pst_counting_says_how_many_so_far(
+    client: TestClient, tmp_path: Path, fake_worker: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_PST_COUNT_DELAY", "1.5")
+    add_pst(client, tmp_path)
+    wait(lambda: imports(client)[0]["counted"] > 0, "a count so far")
+    assert imports(client)[0]["stage"] == "counting"
+    wait(lambda: status_is(client, "done"), "import")
+    assert imports(client)[0]["counted"] == 0
+
+
 def test_pst_skips_mail_already_here_and_joins_threads(
     client: TestClient, tmp_path: Path, fake_worker: None, fake: FakeMail
 ) -> None:

@@ -5,7 +5,8 @@ Run as a command: writes one JSON line per message to stdout, starting after the
 
 import json
 import sys
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from email.message import EmailMessage
 from email.parser import HeaderParser
@@ -17,6 +18,8 @@ KEPT_HEADERS = (
     "List-Id", "List-Unsubscribe", "Precedence", "Auto-Submitted", "X-Auto-Response-Suppress",
 )  # fmt: skip
 ROOT_NAMES = {"top of personal folders", "root", ""}
+# How often counting says it's still going.
+ALIVE_SECONDS = 1.0
 
 
 def _text(value: Any) -> str:
@@ -93,20 +96,46 @@ def walk(folder: Any, path: str) -> Iterator[tuple[str, int, Any]]:
         yield from walk(sub, child)
 
 
-def count_messages(folder: Any) -> int:
-    total = int(folder.get_number_of_sub_messages())
-    for index in range(folder.get_number_of_sub_folders()):
-        total += count_messages(folder.get_sub_folder(index))
+def count_messages(folder: Any, counted: Callable[[int], None] | None = None) -> int:
+    """Every message in the tree. `counted` hears the running total after each folder."""
+    total = 0
+
+    def visit(node: Any) -> None:
+        nonlocal total
+        total += int(node.get_number_of_sub_messages())
+        if counted:
+            counted(total)
+        for index in range(node.get_number_of_sub_folders()):
+            visit(node.get_sub_folder(index))
+
+    visit(folder)
     return total
+
+
+def _say(line: dict[str, Any]) -> None:
+    print(json.dumps(line), flush=True)
 
 
 def run(path: str, start: int) -> None:
     import pypff
 
+    # Each step says it's started, so a slow one (a file still downloading, a huge archive) shows
+    # as that step rather than as nothing at all.
+    _say({"stage": "opening"})
     archive = pypff.file()
     archive.open(path)
     root = archive.get_root_folder()
-    print(json.dumps({"total": count_messages(root)}), flush=True)
+    _say({"stage": "counting"})
+    last = 0.0
+
+    def counted(so_far: int) -> None:
+        # Often enough to show it's alive, without a line for each of thousands of folders.
+        nonlocal last
+        if time.monotonic() - last >= ALIVE_SECONDS:
+            last = time.monotonic()
+            _say({"counted": so_far})
+
+    _say({"total": count_messages(root, counted)})
     for seq, (folder_path, index, folder) in enumerate(walk(root, "")):
         # Positions are stable, so resuming only needs to count, not read.
         if seq < start:

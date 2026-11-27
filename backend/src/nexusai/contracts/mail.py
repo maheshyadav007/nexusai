@@ -920,6 +920,8 @@ class ThreadUpdated(BaseModel):
 
 
 PstStatus = Literal["queued", "running", "paused", "done", "failed"]
+# Where a running import is: opening the file, counting its mail, or reading it in.
+PstStage = Literal["opening", "counting", "reading"]
 
 
 class GetPstImports(BaseModel):
@@ -937,6 +939,11 @@ class PstImport(BaseModel):
     duplicates: int
     failed: int
     error: str | None
+    stage: PstStage | None = None
+    # While counting, how many it has found so far.
+    counted: int = 0
+    # Set while a running import has said nothing for a while, so it shows as not moving.
+    stalled_since: str | None = None
 
 
 class PstImports(BaseModel):

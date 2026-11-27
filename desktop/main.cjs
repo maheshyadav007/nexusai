@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, dialog, shell, ipcMain, Notification, Tray, nativeImage, globalShortcut, screen, clipboard, systemPreferences } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, ipcMain, Notification, Tray, nativeImage, globalShortcut, screen, clipboard, systemPreferences, powerMonitor } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const { spawn } = require('node:child_process');
 const { randomBytes } = require('node:crypto');
@@ -34,7 +34,7 @@ const logPath = path.join(dataDir, 'desktop.log');
 const log = (message) => fs.appendFileSync(logPath, `${new Date().toISOString()} ${message}\n`);
 let window, backend, frontend, backendUrl, origin, shuttingDown = false, canQuit = false;
 let updateReady = false, installing = false, menu, restartRequested = false;
-let exitPrepared = false, lifecycleMode = false, shutdownRequest = false, downloadedUpdate = null, tray = null;
+let exitPrepared = false, lifecycleMode = false, shutdownRequest = false, downloadedUpdate = null, tray = null, sessionEnding = false;
 const shutdownPage = path.join(__dirname, 'shutdown.html');
 let updateState = { state: 'idle', version: app.getVersion(), availableVersion: null, percent: 0, error: null, configured: Boolean(config.updateBaseUrl) };
 const startedAt = Date.now();
@@ -162,25 +162,57 @@ async function lifecycleScreen(detail, retry = false) {
   await window.webContents.executeJavaScript(`document.getElementById('detail').textContent=${JSON.stringify(detail)};document.getElementById('retry').disabled=${!retry};document.getElementById('restart').disabled=${!retry || isAlive(backend) || isAlive(frontend)};`).catch(() => {});
 }
 
-async function shutdown(update = false, failedStartup = false) {
+// What's still running, in the person's words, for the question before it's stopped.
+function workText(work) {
+  const parts = (work.imports || []).map((name) => `Importing ${name}`);
+  if (work.chats) parts.push(work.chats === 1 ? '1 chat running' : `${work.chats} chats running`);
+  if (!parts.length) parts.push('Finishing something you just did');
+  return parts.join(' · ');
+}
+
+// Running work can always be stopped: it carries on where it left off on the next start.
+async function askToStopWork(work, update) {
+  if (window && !window.isDestroyed() && !window.isVisible()) window.show();
+  const { response } = await dialog.showMessageBox(window, {
+    type: 'question', message: 'NexusAI is still working', noLink: true, defaultId: 0, cancelId: 0,
+    detail: `${workText(work)}\n\nIf you quit now, they stop and carry on where they left off when you next open NexusAI.`,
+    buttons: ['Keep working', update ? 'Stop and update' : 'Quit anyway'],
+  });
+  return response === 1;
+}
+
+// Windows signing out, restarting or shutting down: never hold it up. Work stops without asking
+// and carries on next time.
+function endSession() {
+  sessionEnding = true;
+  void shutdown(false, false, true);
+}
+
+async function shutdown(update = false, failedStartup = false, stopWork = false) {
   if (shuttingDown) return;
   shuttingDown = true;
   shutdownRequest = update;
   try {
     if (!exitPrepared && isAlive(backend) && backendUrl && startupComplete && !failedStartup) {
-      const response = await fetch(`${backendUrl}/__desktop__/prepare-exit`, {
+      const prepare = (stop) => fetch(`${backendUrl}/__desktop__/prepare-exit${stop ? '?stop_work=1' : ''}`, {
         method: 'POST', headers: { 'x-nexusai-desktop': controlToken }, signal: AbortSignal.timeout(10000),
       });
+      let response = await prepare(stopWork);
       if (response.status === 409) {
-        shuttingDown = false;
-        restartRequested = false;
         if (probeDir) {
+          shuttingDown = false;
+          restartRequested = false;
           if (++probeExitAttempts > 60) throw new Error('CI app did not become idle for its update.');
           setTimeout(() => void shutdown(update), 1000);
           return;
         }
-        await showMessage('NexusAI is still working. Finish or pause the active chat/import and try again. The update will wait.');
-        return;
+        const work = await response.json().catch(() => ({}));
+        if (!await askToStopWork(work, update)) {
+          shuttingDown = false;
+          restartRequested = false;
+          return;
+        }
+        response = await prepare(true);
       }
       if (!response.ok) throw new Error(`Could not prepare a safe exit (${response.status}).`);
       exitPrepared = true;
@@ -424,11 +456,14 @@ async function start() {
     ...(process.platform === 'win32' ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#f4efe6', symbolColor: '#211e1a', height: 44 } } : {}),
     icon: path.join(__dirname, 'build-resources', 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.cjs'), autoplayPolicy: 'no-user-gesture-required' } });
+  window.on('query-session-end', endSession);
+  window.on('session-end', endSession);
+  powerMonitor.on('shutdown', endSession);
   window.on('close', (event) => {
     if (!canQuit) {
       event.preventDefault();
       if (shuttingDown) return;
-      if (tray && startupComplete && !lifecycleMode) {
+      if (tray && startupComplete && !lifecycleMode && !sessionEnding) {
         window.hide();
         quickAsk.noticeHidden((shortcut) => {
           if (!Notification.isSupported()) return;
