@@ -228,9 +228,53 @@ def available(ctx: Context, agent: str) -> list[Skill]:
     return [skill for skill in all_skills(ctx).values() if can_load(ctx.bus.db, skill, agent)]
 
 
-def index(ctx: Context, agent: str) -> list[str]:
-    """What sits in the prompt: one line per skill, so it's cheap and changes only with skills."""
-    return [f"{skill.name}: {skill.description}" for skill in available(ctx, agent)]
+# Skills listed in the prompt for each message, at most, besides those always listed. With many
+# installed, every one of them in every prompt would crowd out the work (docs/TOOLS_PLAN.md §3).
+SHOWN_AT_MOST = 3
+# Built-in skills an agent needs whatever the message says, such as handing work over.
+ALWAYS_LISTED = frozenset({"working-with-the-team"})
+
+
+def _words(text: str) -> set[str]:
+    return {word.rstrip("s") for word in re.findall(r"[a-z]{3,}", text.lower())}
+
+
+def matching(found: list[Skill], text: str) -> list[Skill]:
+    """The skills whose name and description share most words with the text, best first."""
+    asked = _words(text)
+    scored = [
+        (
+            3 * len(asked & _words(skill.name.replace("-", " ")))
+            + len(asked & _words(skill.description)),
+            skill,
+        )
+        for skill in found
+    ]
+    return [skill for score, skill in sorted(scored, key=lambda item: -item[0]) if score]
+
+
+def index(ctx: Context, agent: str, text: str = "") -> list[str]:
+    """What sits in the prompt: one line per skill that fits this message, and how to find the
+    rest. With only a few skills, all of them, since there's nothing to save."""
+    found = available(ctx, agent)
+
+    def line(skill: Skill) -> str:
+        return f"{skill.name}: {skill.description}"
+
+    always = [skill for skill in found if skill.name in ALWAYS_LISTED]
+    rest = [skill for skill in found if skill.name not in ALWAYS_LISTED]
+    # The few that ship with the app are all listed, as before; only many installed are trimmed.
+    if len(rest) <= SHOWN_AT_MOST:
+        return [line(skill) for skill in found]
+    shown = always + matching(rest, text)[:SHOWN_AT_MOST]
+    lines = [line(skill) for skill in shown]
+    hidden = len(found) - len(shown)
+    if hidden:
+        lines.append(
+            f"({hidden} more skills aren't listed here. find_tools finds them by a few words"
+            " for the job.)"
+        )
+    return lines
 
 
 def load(ctx: Context, session: str, agent: str, name: str) -> str:

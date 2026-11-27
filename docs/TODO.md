@@ -46,7 +46,7 @@ Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are
 | 19, step 1: every read in parts | **Built 2026-11-27.** Paging for every reading tool (takes in 2) |
 | 19, §6: every result and failure in one shape | **Shared part built 2026-11-27**; tool by tool next. The cause and a next move, so the agent finds another way |
 | **27. Web search and news search**, **28. Files**: `search_files`, and `run_app_command` | New tools that rename nothing. The folder picker in 28 waits for phase 3's mockups |
-| 19, skills found when needed | No skill list up front |
+| 19, skills found when needed | **Built 2026-11-27.** Only the skills that fit a message are listed once many are installed |
 | **29. A model for each agent, and Gemini through Gemini CLI** | Needs the CLI's headless options first (`gemini --help` from the work machine) |
 | 19, renames and merges | One family at a time, with aliases for one release |
 

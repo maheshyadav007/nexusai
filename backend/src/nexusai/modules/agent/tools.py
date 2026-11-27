@@ -2815,6 +2815,12 @@ def build_tools(
 
     def find_tools(query: str, tool_call_id: str) -> str:
         found = find(catalog, query)
+        # Skills too, since only the few that fit a message are listed in the prompt.
+        fits = skills.matching(skills.available(ctx, _speaker()), query)[: skills.SHOWN_AT_MOST]
+        if fits:
+            found += "\nSkills that fit, loaded with load_skill:\n" + "\n".join(
+                f"- Skill {skill.name}: {skill.description}" for skill in fits
+            )
         # A tool another agent owns isn't findable here, so say who to hand the job to.
         owned = owners_of_withheld(ctx.bus.db, cards.engine(ctx.bus.db, _speaker()) or "")
         words = {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", query.lower())}
