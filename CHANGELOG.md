@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-27
 
+**Archive**
+- Archiving takes mail out of its folder, and the folder's count drops with it. Archive and search still find it, and moving it back to the inbox puts it back in its folder.
+
 **Long work never holds up the app**
 - A PST import no longer gets stuck at zero when the archive reader writes a lot of warnings.
 - While an import opens the archive or counts its mail, it says so ("Counting mail… 12,400 so far") instead of showing "0 of 0", and the bar moves sooner.

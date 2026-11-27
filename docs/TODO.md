@@ -617,7 +617,7 @@ Added 2026-11-27.
 
 ## 25. Archived mail leaves its folder
 
-Added 2026-11-27.
+Added 2026-11-27. **Built 2026-11-27** on `fix-archived-leaves-folder`: a folder lists inbox mail only (`app/(app)/mail/category/[name]/layout.tsx` uses `inbox`, not `all`), and folder counts count the same (`category_rows`). Test: `test_archived_mail_leaves_its_folder_and_archive_and_search_still_find_it`. Follows from it: mail that only exists as archived, such as PST imports and Gmail mail already archived when it came down, is in Archive and search but no longer in folders. **Still open:** a "Show archived" in a folder, if it's missed; check on the real Gmail account.
 
 **What:** Archiving takes a conversation out of its folder. Archive and search still find it.
 

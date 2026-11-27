@@ -1234,6 +1234,8 @@ def sender_sides(ctx: Context) -> dict[str, dict[str, bool]]:
 
 
 def category_rows(ctx: Context) -> list[MailCategory]:
+    # Counted as the folder shows it: archived mail has left the folder (Archive and search
+    # still find it), so it isn't counted here either.
     db = ctx.bus.db
     account = accounts.current_account(ctx.config)
     counts = {
@@ -1241,9 +1243,9 @@ def category_rows(ctx: Context) -> list[MailCategory]:
         for row in db.fetch_all(
             "SELECT name, COUNT(*) AS n, SUM(unread_count > 0) AS unread FROM ("
             " SELECT category AS name, id AS thread, unread_count FROM threads WHERE account = ?"
-            " AND category IS NOT NULL AND (in_inbox = 1 OR in_archive = 1)"
+            " AND category IS NOT NULL AND in_inbox = 1"
             " UNION SELECT e.value, t.id, t.unread_count FROM threads t, json_each(t.extra_categories) e"
-            " WHERE t.account = ? AND t.extra_categories != '[]' AND (t.in_inbox = 1 OR t.in_archive = 1)"
+            " WHERE t.account = ? AND t.extra_categories != '[]' AND t.in_inbox = 1"
             ") GROUP BY name",
             (account, account),
         )
@@ -1260,7 +1262,7 @@ def category_rows(ctx: Context) -> list[MailCategory]:
         row["name"]: row["n"]
         for row in db.fetch_all(
             f"SELECT category AS name, COUNT(*) AS n FROM threads WHERE account = ?"  # noqa: S608
-            f" AND category IS NOT NULL AND (in_inbox = 1 OR in_archive = 1) AND latest_rule IN ({marks})"
+            f" AND category IS NOT NULL AND in_inbox = 1 AND latest_rule IN ({marks})"
             " GROUP BY category",
             (account, *skipping),
         )
