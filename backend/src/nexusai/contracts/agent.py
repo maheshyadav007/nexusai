@@ -2224,3 +2224,23 @@ class SessionQueue(BaseModel):
 
 class QueueChanged(BaseModel):
     session: str
+
+
+class ListUnreadAnswers(BaseModel):
+    pass
+
+
+class UnreadAnswer(BaseModel):
+    session: str
+    title: str
+    agent: str
+    # The first line of the newest answer, so the list says what arrived.
+    preview: str
+    at: str
+
+
+class UnreadAnswers(BaseModel):
+    """Chats with an answer the person hasn't seen, newest first. Separate from what's waiting on
+    them: an answer is news, not a question."""
+
+    items: list[UnreadAnswer]

@@ -47,6 +47,9 @@ export const useSessionQueue = (session: string) => useQuery({ queryKey: ["sessi
 export const useQueueMessage = () => useSessionCommand((input: { session: string; text: string }) => command("session.queue.add", input));
 export const useEditQueued = () => useSessionCommand((input: { id: number; text: string }) => command("session.queue.edit", input));
 export const useRemoveQueued = () => useSessionCommand((id: number) => command("session.queue.remove", { id }));
+// Chats with an answer the person hasn't seen; the backend decides, so every screen agrees.
+export const useUnreadAnswers = () => useQuery({ queryKey: ["unread-answers"], queryFn: () => query("sessions.unread", {}) });
+export const useMarkSeen = () => useSessionCommand((id: string) => command("session.seen", { id }));
 export const useSendQueueNow = () => useSessionCommand((id: string) => command("session.queue.sendNow", { id }));
 export const useRenameSession = () => useSessionCommand((input: { id: string; title: string }) => command("session.rename", input));
 export const useArchiveSession = () => useSessionCommand((id: string) => command("session.archive", { id }));

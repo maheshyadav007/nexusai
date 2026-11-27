@@ -35,7 +35,7 @@ const INVALIDATES: Record<string, readonly string[]> = {
   "pst.progress": ["pst", "mail-status", "jobs"],
   "panels.changed": ["panels"],
   "session.queueChanged": ["session-queue"],
-  "session.changed": ["sessions", "session", "session-context", "jobs", "usage", "cockpit", "agent-queue", "agent-cards", "agent-map", "runs", "run-tree", "routine-runs"],
+  "session.changed": ["unread-answers", "sessions", "session", "session-context", "jobs", "usage", "cockpit", "agent-queue", "agent-cards", "agent-map", "runs", "run-tree", "routine-runs"],
   "agent.triggered": ["sessions", "jobs", "cockpit"],
   "agent.held": ["jobs"],
   "mailAgent.changed": ["mail-agent", "schedules"],
