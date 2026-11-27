@@ -46,6 +46,7 @@ DATA_TOOLS = {
     "suggest", "tell", "notify_person", "use", "update_category", "save_rule", "move_sender",
     "update_documents", "save_panel", "create_schedule", "update_schedule", "apply_mail_learning_answers",
     "propose_skill", "update_brief", "propose_plugin", "add_plugin_servers", "remove_plugin", "add_mcp_server", "create_plugin", "export_plugin",
+    "import_pst",
 }  # fmt: skip
 # Tools that only read never reach a person, unless their permission was set to ask.
 READ_TOOLS = {
@@ -53,6 +54,7 @@ READ_TOOLS = {
     "list_documents", "list_tasks", "list_reminders", "list_categories", "list_rules",
     "list_drafts", "list_memory", "list_panels", "list_schedules", "read_database", "semantic_search",
     "list_mail", "read_plate", "open_item", "find_matters", "list_plugins",
+    "search_pst_files", "list_pst_imports",
 }  # fmt: skip
 
 
