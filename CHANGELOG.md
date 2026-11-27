@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-27
 
+**When a tool fails, agents try another way**
+- When something an agent uses fails (a server that doesn't answer, a file that isn't there, a setting that doesn't allow it), it's told why and what to try instead, and after the same failure twice it changes approach rather than repeating itself. Internal error details stay in the log.
+
 **Agents read long things to the end**
 - Posty and the other agents can now read a long document, file or memory in parts, and go through long lists of mail, documents, tasks and reminders page by page, instead of seeing only the first part and asking for it again.
 

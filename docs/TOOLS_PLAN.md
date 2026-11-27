@@ -323,6 +323,8 @@ Plugin tools (`mcp_…`) aren't counted; they come with what the person installs
 
 ## 6. Every result says what happened, and every failure says why
 
+**Built 2026-11-27, the shared part** (`tool-results`): `modules/agent/results.py` names the twelve causes and the next move for each. A tool that raises, in `ToolFeedback` or in `_guarded`, tells the agent its cause and next move, never the exception's text (the log keeps it). The same cause twice from one tool, with different arguments, points to another way (`SAME_CAUSE`). `tool_calls.cause` records every call's cause (declined, not allowed, nothing found, partly done, and the crash causes). Tests: `tests/test_tool_results.py`. **Still to do, tool by tool:** each tool's own "Not done" replies name a cause and a next move (the rows of the table above), starting with the most used; the MCP connector's "That didn't work" passes the server's error and should name a cause too.
+
 Added 2026-11-27, at the person's request: success and especially failure handled well, so that with the right cause the agent can find another way to do the job instead of stopping or repeating itself. Both guides say the same: errors should "clearly communicate specific and actionable improvements, rather than opaque error codes or tracebacks" (Anthropic), and a function with no return value should "return a string that indicates success or failure" (OpenAI).
 
 ### Today
