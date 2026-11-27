@@ -4,6 +4,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-27
 
+**Long work never holds up the app**
+- A PST import no longer gets stuck at zero when the archive reader writes a lot of warnings.
+- While an import opens the archive or counts its mail, it says so ("Counting mail… 12,400 so far") instead of showing "0 of 0", and the bar moves sooner.
+- An import that has gone quiet for two minutes shows as "Not moving", says what it was doing and what may be wrong (a file still downloading from OneDrive, or open in Outlook), and offers Try again, which carries on from where it stopped.
+- Quitting or updating while something runs asks once, naming what's running, and "Quit anyway" always quits. The work carries on where it left off the next time NexusAI opens.
+- Windows can restart, shut down or sign out with NexusAI open: it stops its work without asking and never holds Windows up.
+
 - Plugins whose server key is optional, such as Context7, install without asking for it. A key asked for inside a header ("Bearer ${KEY}") is filled in.
 
 ## 2026-11-26

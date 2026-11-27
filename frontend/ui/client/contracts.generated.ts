@@ -1346,6 +1346,9 @@ export type Imported = number;
 export type Duplicates = number;
 export type Failed = number;
 export type Error = string | null;
+export type Stage = ("opening" | "counting" | "reading") | null;
+export type Counted = number;
+export type StalledSince = string | null;
 export type Imports = PstImport[];
 export type Path1 = string;
 export type Everywhere = boolean;
@@ -4776,6 +4779,9 @@ export interface PstImport {
   duplicates: Duplicates;
   failed: Failed;
   error: Error;
+  stage?: Stage;
+  counted?: Counted;
+  stalled_since?: StalledSince;
   [k: string]: unknown;
 }
 /**

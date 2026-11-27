@@ -39,6 +39,8 @@ class MailConfig:
     signature_max_bytes: int
     signature_repeat_count: int
     most_attached_bytes: int
+    # A running PST import that says nothing for this long shows as not moving.
+    pst_stall_seconds: float
     presets: list[dict[str, Any]] = field(default_factory=list)
 
 

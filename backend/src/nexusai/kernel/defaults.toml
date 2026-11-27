@@ -58,6 +58,10 @@ suggested_pull = 5000
 check_every_seconds = 60
 reconnect_min_seconds = 2
 reconnect_max_seconds = 300
+# A PST import that says nothing for this long shows as not moving, with what to try. Opening a
+# large archive or counting its mail sends a line every second, so silence means it's stuck, or
+# the file is still downloading (OneDrive).
+pst_stall_seconds = 120
 signature_max_bytes = 30000
 signature_repeat_count = 3
 # Files on one outgoing email, before encoding. Encoding adds about a third, and Gmail's limit

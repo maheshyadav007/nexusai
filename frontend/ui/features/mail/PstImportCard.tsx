@@ -2,8 +2,8 @@
 
 import { useRef, useState, type DragEvent } from "react";
 import { ApiRequestError } from "@/ui/client/api";
-import { uploadPst, useAddPst, useFindPst, usePausePst, usePstImports, usePstSearch, useResumePst, useStopFindPst } from "@/ui/client/documents";
-import { useDateOnly } from "@/ui/client/format";
+import { uploadPst, useAddPst, useFindPst, usePausePst, usePstImports, usePstSearch, useRestartPst, useResumePst, useStopFindPst } from "@/ui/client/documents";
+import { useDateOnly, useTimeOnly } from "@/ui/client/format";
 import { useHomeStatus } from "@/ui/client/home";
 import { FolderPicker } from "@/ui/features/home/FolderPicker";
 import { Button } from "@/ui/primitives/Button";
@@ -15,6 +15,9 @@ import { BareInput } from "@/ui/primitives/Pressable";
 import { Progress } from "@/ui/primitives/Progress";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { t, type StringKey } from "@/ui/strings";
+import type { PstImport } from "@/ui/client/contracts.generated";
+
+const STALLED: Readonly<Record<PstStage, StringKey>> = { opening: "pst.stalled.opening", counting: "pst.stalled.counting", reading: "pst.stalled.reading" };
 
 const STATES: Readonly<Record<string, { label: StringKey; tone: "running" | "waiting" | "done" | "failed" }>> = {
   queued: { label: "pst.status.queued", tone: "waiting" },
@@ -127,8 +130,6 @@ function SendFile() {
 export function PstImportCard() {
   const imports = usePstImports();
   const add = useAddPst();
-  const pause = usePausePst();
-  const resume = useResumePst();
   const home = useHomeStatus();
   const [path, setPath] = useState("");
   const items = imports.data?.imports ?? [];
@@ -160,29 +161,52 @@ export function PstImportCard() {
         <SendFile />
         {imports.isError ? <ErrorState title={t("pst.error")} onRetry={() => void imports.refetch()} /> : null}
         <ul className="flex flex-col gap-3">
-          {items.map((item) => {
-            const state = STATES[item.status] ?? { label: "pst.status.queued", tone: "waiting" as const };
-            return (
-              <li key={item.id} data-testid="pst-import" className="flex flex-col gap-2 rounded-md border border-line-subtle p-3">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="min-w-0 truncate text-md text-ink-primary">{item.name}</span>
-                  <span className="flex shrink-0 items-center gap-2 text-sm text-ink-secondary">
-                    <StatusDot tone={state.tone} />
-                    {t(state.label)}
-                  </span>
-                </div>
-                <Progress label={t("pst.progress", { name: item.name })} value={item.position} max={Math.max(item.total, 1)} />
-                <p className="text-sm tabular-nums text-ink-muted">{t("pst.counts", { position: item.position, total: item.total, imported: item.imported, duplicates: item.duplicates })}</p>
-                {item.error ? <p className="text-sm text-status-danger">{item.error}</p> : null}
-                <div className="flex gap-2">
-                  {item.status === "running" || item.status === "queued" ? <Button onClick={() => pause.mutate(item.id)}>{t("pst.pause")}</Button> : null}
-                  {item.status === "paused" || item.status === "failed" ? <Button onClick={() => resume.mutate(item.id)}>{t(item.status === "failed" ? "pst.retry" : "pst.resume")}</Button> : null}
-                </div>
-              </li>
-            );
-          })}
+          {items.map((item) => <ImportRow key={item.id} item={item} />)}
         </ul>
       </div>
     </Card>
+  );
+}
+
+type PstStage = NonNullable<PstImport["stage"]>;
+
+/** One import: what it's doing now, how far it's got, and what can be done with it. */
+function ImportRow({ item }: { item: PstImport }) {
+  const pause = usePausePst();
+  const resume = useResumePst();
+  const restart = useRestartPst();
+  const time = useTimeOnly();
+  const stalled = item.status === "running" && item.stalled_since ? item.stalled_since : null;
+  const state = stalled ? { label: "pst.status.stalled" as const, tone: "waiting" as const } : (STATES[item.status] ?? { label: "pst.status.queued", tone: "waiting" as const });
+  // Opening and counting have no measure yet, so the bar shows it's working without a length.
+  const measuring = item.status === "running" && (item.stage === "opening" || item.stage === "counting");
+  const counted = item.counted ?? 0;
+  return (
+    <li data-testid="pst-import" className="flex flex-col gap-2 rounded-md border border-line-subtle p-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="min-w-0 truncate text-md text-ink-primary">{item.name}</span>
+        <span className="flex shrink-0 items-center gap-2 text-sm text-ink-secondary">
+          <StatusDot tone={state.tone} />
+          {t(state.label)}
+        </span>
+      </div>
+      {measuring && !stalled ? <Progress label={t("pst.progress", { name: item.name })} /> : <Progress label={t("pst.progress", { name: item.name })} value={item.position} max={Math.max(item.total, 1)} />}
+      {stalled ? (
+        <div className="flex flex-col gap-1">
+          <p className="text-sm text-ink-secondary">{t(STALLED[item.stage ?? "opening"], { time: time(stalled) })}</p>
+          <p className="text-sm text-ink-muted">{t("pst.stalled.hint")}</p>
+        </div>
+      ) : measuring ? (
+        <p data-testid="pst-stage" className="text-sm tabular-nums text-ink-muted">{item.stage === "opening" ? t("pst.stage.opening") : counted ? t("pst.stage.counted", { count: counted.toLocaleString() }) : t("pst.stage.counting")}</p>
+      ) : (
+        <p className="text-sm tabular-nums text-ink-muted">{t("pst.counts", { position: item.position, total: item.total, imported: item.imported, duplicates: item.duplicates })}</p>
+      )}
+      {item.error ? <p className="text-sm text-status-danger">{item.error}</p> : null}
+      <div className="flex gap-2">
+        {stalled ? <Button loading={restart.isPending} onClick={() => restart.mutate(item.id)}>{t("pst.restart")}</Button> : null}
+        {item.status === "running" || item.status === "queued" ? <Button onClick={() => pause.mutate(item.id)}>{t("pst.pause")}</Button> : null}
+        {item.status === "paused" || item.status === "failed" ? <Button onClick={() => resume.mutate(item.id)}>{t(item.status === "failed" ? "pst.retry" : "pst.resume")}</Button> : null}
+      </div>
+    </li>
   );
 }

@@ -582,6 +582,34 @@ test("PST imports show progress and can be paused and resumed", async ({ page })
   await expect(card).toContainText("Importing");
 });
 
+test("a PST import says which step it's on, and one that isn't moving can be tried again", async ({ page }) => {
+  const job = { id: 1, name: "old.pst", path: "/x/old.pst", total: 0, position: 0, imported: 0, duplicates: 0, failed: 0, error: null, status: "running", counted: 0, stalled_since: null };
+  let current: Record<string, unknown> = { ...job, stage: "opening" };
+  await page.route("**/api/queries/pst.imports", (route) => route.fulfill({ json: { imports: [current] } }));
+  await page.route("**/api/commands/pst.restart", (route) => {
+    current = { ...job, stage: "counting", counted: 12400 };
+    return route.fulfill({ json: { imports: [current] } });
+  });
+  await page.goto("/connectors?connector=email");
+  await page.getByRole("button", { name: "Mail archives" }).click();
+  const card = page.getByTestId("pst-import");
+  // Before any mail is read, it says what it's doing rather than "0 of 0".
+  await expect(card).toContainText("Opening the archive…");
+  await expect(card).not.toContainText("0 of 0");
+  await expect(card.getByRole("progressbar")).toHaveAttribute("aria-busy", "true");
+
+  current = { ...job, stage: "opening", stalled_since: new Date().toISOString() };
+  await page.reload();
+  await page.getByRole("button", { name: "Mail archives" }).click();
+  await expect(card).toContainText("Not moving");
+  await expect(card).toContainText("while opening the archive");
+  await expect(card).toContainText("OneDrive");
+  await noViolations(page);
+  await card.getByRole("button", { name: "Try again" }).click();
+  await expect(card).toContainText("Counting mail… 12,400 so far");
+  await expect(card).toContainText("Importing");
+});
+
 test("a PST file can be sent up, and picks up again after a dropped connection", async ({ page }) => {
   await page.goto("/connectors?connector=email");
   // Archives sit under the email connection, folded away until opened.

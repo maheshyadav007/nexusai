@@ -2,8 +2,11 @@
 
 import json
 import subprocess
+import tempfile
 import threading
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import IO
 
 import structlog
 
@@ -25,8 +28,17 @@ CREATE TABLE pst_imports (
 CREATE TABLE pst_messages (message INTEGER PRIMARY KEY, import_id INTEGER NOT NULL, folder TEXT NOT NULL, item INTEGER NOT NULL);
 """,
 )
+# Which step a running import is on, and since when it has said nothing.
+STAGE_MIGRATION = Migration(
+    "mail_pst_stage_001",
+    "ALTER TABLE pst_imports ADD COLUMN stage TEXT;"
+    " ALTER TABLE pst_imports ADD COLUMN stalled_since TEXT;"
+    " ALTER TABLE pst_imports ADD COLUMN counted INTEGER NOT NULL DEFAULT 0;",
+)
 UID_SPACE = 10_000_000
 BATCH = 200
+# The first batch of a run is small, so the bar moves soon after the mail starts coming.
+FIRST_BATCH = 20
 # PST attachments aren't copied: this marks the part numbers that read from the PST on demand.
 PST_PART_OFFSET = 100_000
 _stderr_limit = 500
@@ -56,6 +68,8 @@ class _Running:
     import_id: int
     process: subprocess.Popen[str]
     pausing: bool = False
+    # Stopped to start again from its saved position, as when it wasn't moving.
+    restarting: bool = False
 
 
 class PstRunner:
@@ -81,6 +95,15 @@ class PstRunner:
         with self._lock:
             if self._current and self._current.import_id == import_id:
                 self._current.pausing = True
+                self._current.process.terminate()
+                return True
+        return False
+
+    def restart(self, import_id: int) -> bool:
+        """Starts a running import's reader again from where it got to."""
+        with self._lock:
+            if self._current and self._current.import_id == import_id:
+                self._current.restarting = True
                 self._current.process.terminate()
                 return True
         return False
@@ -132,63 +155,142 @@ class PstRunner:
                 )
 
     def _run_one(self, ctx: Context, job: dict[str, object]) -> None:
+        # Its error output goes to a file, not a pipe nobody reads until the end: a full pipe
+        # (a few KB on Windows) would stop the worker mid-way, and the import with it.
+        with tempfile.TemporaryFile() as errors:
+            self._run_with(ctx, job, errors)
+
+    def _run_with(self, ctx: Context, job: dict[str, object], errors: IO[bytes]) -> None:
         import_id = int(str(job["id"]))
         _set_status(ctx, import_id, "running", None)
         process = subprocess.Popen(
             worker_command(str(job["path"]), int(str(job["position"]))),
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=errors,
             encoding="utf-8",
             errors="replace",
             bufsize=1,
         )
         with self._lock:
             self._current = _Running(import_id, process)
+        heard = threading.Event()
+        over = threading.Event()
+        watch = threading.Thread(
+            target=self._watch,
+            args=(ctx, import_id, heard, over),
+            daemon=True,
+            name="pst-watch",
+        )
+        watch.start()
         finished = False
         batch: list[dict[str, object]] = []
+        size = FIRST_BATCH
         assert process.stdout is not None
-        for line in process.stdout:
-            record = json.loads(line)
-            if "total" in record:
-                with ctx.bus.db.transaction() as tx:
-                    tx.execute(
-                        "UPDATE pst_imports SET total = ? WHERE id = ?",
-                        (record["total"], import_id),
-                    )
-                continue
-            if "finished" in record:
-                finished = True
-                break
-            batch.append(record)
-            if len(batch) >= BATCH:
+        try:
+            for line in process.stdout:
+                heard.set()
+                record = json.loads(line)
+                if "stage" in record:
+                    _set_stage(ctx, import_id, str(record["stage"]))
+                    continue
+                if "counted" in record:
+                    _set_running_field(ctx, import_id, "counted", int(record["counted"]))
+                    continue
+                if "total" in record:
+                    with ctx.bus.db.transaction() as tx:
+                        tx.execute(
+                            "UPDATE pst_imports SET total = ? WHERE id = ?",
+                            (record["total"], import_id),
+                        )
+                    _set_stage(ctx, import_id, "reading")
+                    continue
+                if "finished" in record:
+                    finished = True
+                    break
+                batch.append(record)
+                if len(batch) >= size:
+                    _store_batch(ctx, import_id, batch)
+                    batch = []
+                    size = BATCH
+            if batch:
                 _store_batch(ctx, import_id, batch)
-                batch = []
-        if batch:
-            _store_batch(ctx, import_id, batch)
-        process.wait()
+            process.wait()
+        finally:
+            over.set()
+            heard.set()
         with self._lock:
             pausing = self._current.pausing if self._current else False
+            restarting = self._current.restarting if self._current else False
             self._current = None
+        # Only its end says why it stopped, and the file can be large.
+        errors.seek(max(errors.seek(0, 2) - _stderr_limit * 4, 0))
+        detail = errors.read().decode("utf-8", "replace")[-_stderr_limit:]
         if self._stopping:
             return
-        if pausing:
+        if restarting:
+            # Queued again, so the runner picks it up next and reads on from its position.
+            _set_status(ctx, import_id, "queued", None)
+        elif pausing:
             _set_status(ctx, import_id, "paused", None)
         elif finished and process.returncode == 0:
             _set_status(ctx, import_id, "done", None)
         else:
-            detail = process.stderr.read()[-_stderr_limit:] if process.stderr else ""
             log.warning("pst_worker_stopped", code=process.returncode, detail=detail)
             _set_status(ctx, import_id, "failed", failure_message(detail))
 
+    def _watch(
+        self, ctx: Context, import_id: int, heard: threading.Event, over: threading.Event
+    ) -> None:
+        """Marks the import as not moving once the worker has been quiet too long, and clears it
+        when the worker speaks again. It waits on the worker's lines, never checking in a loop."""
+        quiet = ctx.config.mail.pst_stall_seconds
+        stalled = False
+        while not over.is_set():
+            if heard.wait(quiet):
+                heard.clear()
+                if stalled and not over.is_set():
+                    stalled = False
+                    _set_stalled(ctx, import_id, None)
+            elif not stalled:
+                stalled = True
+                log.warning("pst_import_not_moving", import_id=import_id, seconds=quiet)
+                _set_stalled(ctx, import_id, datetime.now(UTC).isoformat())
+
 
 def _set_status(ctx: Context, import_id: int, status: str, error: str | None) -> None:
+    # Stage and not moving only mean something while it runs, so a new state clears them.
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
-            "UPDATE pst_imports SET status = ?, error = ? WHERE id = ?", (status, error, import_id)
+            "UPDATE pst_imports SET status = ?, error = ?, stage = NULL, stalled_since = NULL,"
+            " counted = 0"
+            " WHERE id = ?",
+            (status, error, import_id),
         )
         work.emit(
             "pst.progress",
             {"id": import_id, "status": status},
+            source="mail",
+            trace_id=ctx.trace_id,
+        )
+
+
+def _set_stage(ctx: Context, import_id: int, stage: str) -> None:
+    _set_running_field(ctx, import_id, "stage", stage)
+
+
+def _set_stalled(ctx: Context, import_id: int, since: str | None) -> None:
+    _set_running_field(ctx, import_id, "stalled_since", since)
+
+
+def _set_running_field(ctx: Context, import_id: int, column: str, value: str | int | None) -> None:
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            f"UPDATE pst_imports SET {column} = ? WHERE id = ? AND status = 'running'",  # noqa: S608
+            (value, import_id),
+        )
+        work.emit(
+            "pst.progress",
+            {"id": import_id, "status": "running"},
             source="mail",
             trace_id=ctx.trace_id,
         )

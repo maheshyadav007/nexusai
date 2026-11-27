@@ -74,10 +74,21 @@ def test_deployment_defaults_then_local_credentials_then_process_environment(
     assert overridden.system_model.api_key == "process-key"
 
 
-def controller(rows: list[dict[str, Any]] | None = None) -> DesktopControl:
+def working(imports: list[str], chats: int = 0) -> Any:
+    """A database that answers the exit check: these imports and this many chats running."""
+
+    def fetch_all(sql: str, *_: Any) -> list[dict[str, Any]]:
+        if "agent_sessions" in sql:
+            return [{"n": chats}]
+        return [{"name": name} for name in imports]
+
+    return SimpleNamespace(db=SimpleNamespace(fetch_all=fetch_all))
+
+
+def controller(imports: list[str] | None = None, chats: int = 0) -> DesktopControl:
     app = FastAPI()
-    if rows is not None:
-        app.state.bus = SimpleNamespace(db=SimpleNamespace(fetch_all=lambda _: rows))
+    if imports is not None:
+        app.state.bus = working(imports, chats)
     controlled = DesktopControl(app, "test-desktop-token")
     controlled.server = SimpleNamespace(should_exit=False)  # type: ignore[assignment]
     return controlled
@@ -102,7 +113,7 @@ async def test_control_endpoint_requires_its_own_token_and_post() -> None:
 
 @pytest.mark.asyncio
 async def test_active_background_work_refuses_exit_and_reopens_admission() -> None:
-    controlled = controller([{"id": 1}])
+    controlled = controller(["old.pst"], chats=2)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=controlled), base_url="http://test"
     ) as client:
@@ -110,8 +121,26 @@ async def test_active_background_work_refuses_exit_and_reopens_admission() -> No
             "/__desktop__/prepare-exit", headers={"x-nexusai-desktop": "test-desktop-token"}
         )
     assert response.status_code == 409
+    # The desktop names what's running when it asks the person whether to stop it.
+    assert response.json() == {"busy": True, "requests": 0, "imports": ["old.pst"], "chats": 2}
     assert not controlled.draining
     assert controlled.server is not None and not controlled.server.should_exit
+
+
+@pytest.mark.asyncio
+async def test_stopping_the_work_exits_even_with_an_import_stuck_running() -> None:
+    # A stuck import stays "running" for ever; the person choosing to stop it must still quit.
+    controlled = controller(["stuck.pst"], chats=1)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=controlled), base_url="http://test"
+    ) as client:
+        response = await client.post(
+            "/__desktop__/prepare-exit?stop_work=1",
+            headers={"x-nexusai-desktop": "test-desktop-token"},
+        )
+        assert response.status_code == 200
+        assert (await client.post("/api/mail/send")).status_code == 503
+    assert controlled.server is not None and controlled.server.should_exit
 
 
 @pytest.mark.asyncio
@@ -146,7 +175,7 @@ async def test_failed_exit_check_reopens_requests_and_can_be_retried() -> None:
         assert failed.status_code == 500
         assert not controlled.draining
         assert (await client.post("/ordinary-request")).status_code == 404
-        controlled.app.state.bus.db.fetch_all = lambda _: []
+        controlled.app.state.bus = working([])
         assert (
             await client.post(
                 "/__desktop__/prepare-exit", headers={"x-nexusai-desktop": "test-desktop-token"}
@@ -212,6 +241,7 @@ async def test_a_send_in_flight_blocks_exit_until_it_finishes() -> None:
             "/__desktop__/prepare-exit", headers={"x-nexusai-desktop": "test-desktop-token"}
         )
         assert refused.status_code == 409
+        assert refused.json()["requests"] == 1
         finish.set()
         assert (await task).status_code == 200
         assert controlled.active == 0

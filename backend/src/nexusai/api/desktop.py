@@ -16,9 +16,12 @@ from nexusai.kernel.config import load_config
 
 
 class DesktopControl:
-    """Refuse a restart while work is active, then stop accepting new UI requests.
+    """Refuse a restart while work is active, unless the person chose to stop it, then stop
+    accepting new UI requests.
 
-    Uvicorn drains HTTP work and the existing app lifespan closes workers and databases.
+    Uvicorn drains HTTP work and the existing app lifespan closes workers and databases. Work that
+    was stopped this way resumes on the next start: imports stay marked running and carry on from
+    their saved position, and chats that were running are picked up again.
     The supervisor waits for a clean process exit; it never force-kills an update into place.
     """
 
@@ -30,18 +33,21 @@ class DesktopControl:
         self.server: uvicorn.Server | None = None
         self._prepare_lock = asyncio.Lock()
 
-    def busy(self) -> bool:
-        if self.active:
-            return True
+    def busy(self) -> dict[str, Any] | None:
+        """What's still working, so the desktop can name it when it asks to stop it."""
+        work: dict[str, Any] = {"requests": self.active, "imports": [], "chats": 0}
         bus = getattr(self.app.state, "bus", None)
-        if bus is None:
-            return False
-        for table in ("agent_sessions", "pst_imports"):
-            if bus.db.fetch_all(
-                f"SELECT 1 FROM {table} WHERE status IN ('running', 'queued') LIMIT 1"
-            ):
-                return True
-        return False
+        if bus is not None:
+            work["imports"] = [
+                row["name"]
+                for row in bus.db.fetch_all(
+                    "SELECT name FROM pst_imports WHERE status IN ('running', 'queued') ORDER BY id"
+                )
+            ]
+            work["chats"] = bus.db.fetch_all(
+                "SELECT COUNT(*) AS n FROM agent_sessions WHERE status IN ('running', 'queued')"
+            )[0]["n"]
+        return work if work["requests"] or work["imports"] or work["chats"] else None
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         if scope["type"] != "http":
@@ -62,8 +68,13 @@ class DesktopControl:
                             scope, receive, send
                         )
                         return
-                    if not self.server.should_exit and await asyncio.to_thread(self.busy):
-                        await JSONResponse({"busy": True}, status_code=409)(scope, receive, send)
+                    # The person said to stop what's running (or the computer is shutting down).
+                    stop_work = b"stop_work=1" in scope.get("query_string", b"").split(b"&")
+                    working = None if stop_work else await asyncio.to_thread(self.busy)
+                    if not self.server.should_exit and working:
+                        await JSONResponse({"busy": True, **working}, status_code=409)(
+                            scope, receive, send
+                        )
                         return
                     await JSONResponse({"stopping": True})(scope, receive, send)
                     self.server.should_exit = True

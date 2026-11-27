@@ -11,14 +11,14 @@ const runtime = require('../runtime.cjs');
 const layout = require('../layout.cjs');
 const source = fs.readFileSync(path.join(__dirname, '../main.cjs'), 'utf8');
 function fixture(options = {}) {
-  const seen = { installs: 0, exits: [], errors: [], notices: [], toasts: [], fetches: 0, relaunches: 0, screen: '', spawns: [], silentInstalls: 0 };
+  const seen = { installs: 0, exits: [], errors: [], notices: [], toasts: [], fetches: 0, urls: [], relaunches: 0, screen: '', spawns: [], silentInstalls: 0 };
   const callbacks = new Map(), handlers = new Map(), updater = new EventEmitter();
   const app = { isPackaged: true, getPath: () => '/isolated', setPath() {}, setAppUserModelId() {},
     on: (event, fn) => callbacks.set(event, fn), requestSingleInstanceLock: () => true,
     whenReady: () => ({ then: () => ({ catch() {} }) }), getVersion: () => '0.1.0',
     exit: code => seen.exits.push(code), relaunch: () => seen.relaunches++, };
   const electron = { app, BrowserWindow: function () {}, Menu: { buildFromTemplate: () => ({ getMenuItemById: () => ({}) }), setApplicationMenu() {} },
-    dialog: { showErrorBox: (...args) => seen.errors.push(args), showMessageBox: async (...args) => { seen.notices.push(args); return { response: 0 }; } },
+    dialog: { showErrorBox: (...args) => seen.errors.push(args), showMessageBox: async (...args) => { seen.notices.push(args); return { response: options.answer ?? 0 }; } },
     shell: { openPath: async () => '' }, ipcMain: { handle: (name, fn) => handlers.set(name, fn) },
     Notification: class { static isSupported() { return true; } constructor(options) { this.options = options; } on() {} show() { seen.toasts.push(this.options.title); } } };
   const fakeFs = { mkdirSync() {}, existsSync: () => false, appendFileSync() {}, writeFileSync() {}, readFileSync() { throw new Error('absent'); } };
@@ -40,9 +40,13 @@ function fixture(options = {}) {
       : id === './runtime.cjs' ? { ...runtime, waitExit: (child, _, name) => runtime.waitExit(child, 20, name), waitInstalledServices: async () => { if (options.orphan) throw new Error('Owned Python is still running'); }, launchInstaller: async () => { seen.installs++; if (options.installError) throw new Error('Installer launch denied'); },
         runInstaller: async () => { seen.silentInstalls++; if (options.installCode === 0 || options.installCode === undefined) seen.pending = options.activates === false ? null : '0.2.0'; return options.installCode ?? 0; } } : require(id),
     __dirname: path.resolve(__dirname, '..'), process: { ...process, platform: 'win32', resourcesPath: '/resources', execPath: '/install/app-0.1.0/NexusAI Beta.exe', pid: 4242, argv: [] },
-    fetch: async () => { seen.fetches++; return { status: options.status || 200, ok: !options.status || options.status === 200 }; },
+    fetch: async (url) => {
+      seen.fetches++; seen.urls.push(url);
+      const status = String(url).includes('stop_work=1') ? 200 : options.status || 200;
+      return { status, ok: status === 200, json: async () => options.busy || {} };
+    },
     setTimeout, clearTimeout, setInterval, console, AbortSignal });
-  vm.runInContext(source + '\n globalThis.audit = { shutdown, setupUpdates, noticeLocalUpdate, updater: autoUpdater, status: () => updateState, attach: (b,f,w) => { backend=b;frontend=f;window=w;backendUrl="http://backend";origin="http://front";startupComplete=true; }, state: () => ({ shuttingDown, canQuit, installing, lifecycleMode }) };', context);
+  vm.runInContext(source + '\n globalThis.audit = { shutdown, endSession, setupUpdates, noticeLocalUpdate, updater: autoUpdater, status: () => updateState, attach: (b,f,w) => { backend=b;frontend=f;window=w;backendUrl="http://backend";origin="http://front";startupComplete=true; }, state: () => ({ shuttingDown, canQuit, installing, lifecycleMode, sessionEnding }) };', context);
   function service(mode) {
     const child = new EventEmitter(); child.exitCode = null; child.signalCode = null;
     child.finish = () => { child.exitCode = 0; child.emit('exit', 0, null); };
@@ -61,6 +65,33 @@ function fixture(options = {}) {
 test('busy work keeps UI/services available and postpones installation', async () => {
   const f = fixture({ status: 409 }); await f.shutdown(true);
   assert.equal(f.seen.installs, 0); assert.equal(f.backend.stdin.writableEnded, false); assert.equal(f.state().lifecycleMode, false); assert.equal(f.seen.notices.length, 1);
+});
+test('busy work is named in the question, and keeping it running quits nothing', async () => {
+  const f = fixture({ status: 409, busy: { requests: 0, imports: ['old.pst'], chats: 2 } }); await f.shutdown();
+  const [, box] = f.seen.notices[0];
+  assert.equal(box.message, 'NexusAI is still working');
+  assert.match(box.detail, /Importing old\.pst · 2 chats running/);
+  assert.match(box.detail, /carry on where they left off/);
+  assert.deepEqual([...box.buttons], ['Keep working', 'Quit anyway']);
+  assert.equal(f.seen.fetches, 1); assert.equal(f.backend.stdin.writableEnded, false); assert.equal(f.state().shuttingDown, false);
+});
+test('quitting anyway stops the stuck work and quits', async () => {
+  // A stuck import never stops "running", so without this the app could never quit (2026-11-27).
+  const f = fixture({ status: 409, answer: 1, busy: { imports: ['stuck.pst'] } }); await f.shutdown();
+  assert.equal(f.seen.urls.length, 2); assert.match(f.seen.urls[1], /prepare-exit\?stop_work=1$/);
+  assert.equal(f.backend.stdin.writableEnded, true); assert.deepEqual(f.seen.exits, [0]);
+});
+test('updating with work running asks to stop it, then installs', async () => {
+  const f = fixture({ status: 409, answer: 1, busy: { chats: 1 } }); await f.shutdown(true);
+  assert.deepEqual([...f.seen.notices[0][1].buttons], ['Keep working', 'Stop and update']);
+  assert.equal(f.seen.installs, 1); assert.deepEqual(f.seen.exits, [0]);
+});
+test('windows ending the session never waits and never asks', async () => {
+  const f = fixture({ status: 409, busy: { imports: ['old.pst'] } }); f.endSession(); await f.settle(); await f.settle();
+  assert.equal(f.state().sessionEnding, true);
+  assert.equal(f.seen.notices.length, 0); assert.equal(f.seen.urls.length, 1); assert.match(f.seen.urls[0], /stop_work=1$/);
+  for (let i = 0; i < 20 && !f.seen.exits.length; i++) await f.settle();
+  assert.deepEqual(f.seen.exits, [0]);
 });
 test('clean shutdown starts installer before quitting Electron', async () => {
   const f = fixture(); await f.shutdown(true); assert.equal(f.seen.installs, 1); assert.deepEqual(f.seen.exits, [0]);
