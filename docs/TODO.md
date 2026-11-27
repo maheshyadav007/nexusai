@@ -43,7 +43,7 @@ Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are
 | Item | What it is |
 |---|---|
 | **39. PST tools for the agents** | `search_pst_files`, `import_pst`, `list_pst_imports` on the existing Find PST and import, found with `find_tools`. Small, so first |
-| 19, step 1: every read in parts | Paging for every reading tool (takes in 2) |
+| 19, step 1: every read in parts | **Built 2026-11-27.** Paging for every reading tool (takes in 2) |
 | 19, §6: every result and failure in one shape | The cause and a next move, so the agent finds another way |
 | **27. Web search and news search**, **28. Files**: `search_files`, and `run_app_command` | New tools that rename nothing. The folder picker in 28 waits for phase 3's mockups |
 | 19, skills found when needed | No skill list up front |

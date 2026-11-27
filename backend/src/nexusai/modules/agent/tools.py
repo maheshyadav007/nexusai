@@ -49,6 +49,7 @@ from nexusai.modules.agent import (
     mail_agent,
     matters,
     memory,
+    paging,
     policy,
     prompts_builder,
     signals,
@@ -68,7 +69,6 @@ from nexusai.modules.planner import module as planner
 from nexusai.modules.semantic import module as semantic
 
 log = structlog.get_logger()
-MAX_LISTED = 500
 MIGRATION = Migration(
     "agent_tools_001",
     """
@@ -355,7 +355,8 @@ def _guarded(
     clipped = (
         result
         if len(result) <= limit
-        else f"{result[:limit]}\n[Cut off: {len(result)} characters in all.]"
+        else f"{result[:limit]}\n[Cut off at {limit:,} of {len(result):,} characters. Use the tool's"
+        " page or offset if it has one, or ask for less.]"
     )
     _log_call(
         ctx,
@@ -549,11 +550,18 @@ def run_shell(command: str, cwd: Path, timeout: float, control: RunControl) -> s
 
 class _Read(BaseModel):
     path: str = Field(description="File to read. Relative paths start in your scratch folder.")
+    offset: int = paging.offset_field()
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+class _Path(BaseModel):
+    path: str = Field(description="The file. Relative paths start in your scratch folder.")
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
 class _Folder(BaseModel):
     path: str = Field(description="The folder. Relative paths start in your scratch folder.")
+    page: int = paging.page_field()
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -591,6 +599,7 @@ class _Search(BaseModel):
     after: str | None = Field(default=None, description="On or after this date, as YYYY-MM-DD.")
     before: str | None = Field(default=None, description="Before this date, as YYYY-MM-DD.")
     has_attachment: bool | None = Field(default=None, description="Only mail with attachments.")
+    page: int = paging.page_field()
     folder: Literal["inbox", "sent", "archive"] | None = Field(
         default=None, description="Only this folder. sent is what the person wrote."
     )
@@ -940,11 +949,13 @@ def removed_lines(existing: str, replacement: str) -> list[str]:
 
 class _SearchDocuments(BaseModel):
     query: str = Field(description="Words to find in documents.")
+    page: int = paging.page_field()
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
 class _ReadDocument(BaseModel):
     key: str = Field(description="The document's marker, as shown, such as [doc:m:123:2].")
+    offset: int = paging.offset_field()
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -1088,7 +1099,8 @@ TRIAGE_TOOLS = frozenset(
     }
 )
 # As many as the agent can use at once. It narrows the search for more.
-SEARCH_SHOWN = 20
+# Search ranks at most this many, so pages go up to 25.
+SEARCH_MOST = 500
 # It ends a run, so judging simple mail takes one model call.
 ENDS_THE_RUN = frozenset({"record_triage"})
 LEARNING_ORIGIN = "mail-learn"
@@ -1437,11 +1449,12 @@ def build_tools(
         )
         return "Saved. The person can read and correct it on the Memory page."
 
-    def read_file(path: str, tool_call_id: str) -> str:
+    def read_file(path: str, tool_call_id: str, offset: int = 0) -> str:
         target = _resolve(ctx, session, path)
 
         def work() -> str:
-            return target.read_text("utf-8", errors="replace")
+            text = target.read_text("utf-8", errors="replace")
+            return paging.part(text, offset, "read_file", f'path="{path}"')
 
         return _guarded(
             ctx,
@@ -1480,16 +1493,18 @@ def build_tools(
             work,
         )
 
-    def list_folder(path: str, tool_call_id: str) -> str:
+    def list_folder(path: str, tool_call_id: str, page: int = 1) -> str:
         target = _resolve(ctx, session, path)
 
         def work() -> str:
             if not target.is_dir():
                 return f"{target} isn't a folder."
             entries = sorted(target.iterdir(), key=lambda item: item.name.lower())
+            shown, more = paging.window(entries, page)
+            note = paging.page_note("list_folder", page, len(shown), more, len(entries))
             return (
-                "\n".join(
-                    f"{entry.name}{'/' if entry.is_dir() else ''}" for entry in entries[:MAX_LISTED]
+                paging.joined(
+                    [f"{entry.name}{'/' if entry.is_dir() else ''}" for entry in shown], note
                 )
                 or "Empty."
             )
@@ -1606,11 +1621,12 @@ def build_tools(
         before: str | None = None,
         has_attachment: bool | None = None,
         folder: FolderRole | None = None,
+        page: int = 1,
     ) -> str:
         def work() -> str:
             wanted = SearchMail(
                 query=query,
-                limit=SEARCH_SHOWN,
+                limit=min(paging.wanted(page), SEARCH_MOST),
                 sender=sender,
                 date_from=after,
                 date_to=before,
@@ -1622,7 +1638,9 @@ def build_tools(
             # when the person asks, it is, and says so.
             hidden = signals.hidden_threads(ctx, [hit.thread.id for hit in found.hits])
             asked = signals.asked_by_person(ctx, session)
-            hits = [hit for hit in found.hits if asked or hit.thread.id not in hidden]
+            hits, more = paging.window(
+                [hit for hit in found.hits if asked or hit.thread.id not in hidden], page
+            )
             for hit in hits:
                 citations.note(ctx.bus.db, session, citations.MAIL, str(hit.thread.id))
             lines = [
@@ -1639,8 +1657,8 @@ def build_tools(
                 lines.insert(
                     0, f"Nothing matched as typed, so this searched for: {found.corrected}"
                 )
-            if len(hits) == SEARCH_SHOWN:
-                lines.append("There may be more. Narrow it with sender, after or before.")
+            if note := paging.page_note("search_mail", page, len(hits), more):
+                lines.append(note)
             return _untrusted(
                 "\n".join(lines)
                 or "Nothing has these words. Try fewer words, or semantic_search for the topic."
@@ -2506,17 +2524,23 @@ def build_tools(
             save,
         )
 
-    def search_documents(query: str, tool_call_id: str) -> str:
+    def search_documents(query: str, tool_call_id: str, page: int = 1) -> str:
         def work() -> str:
-            found = list_documents(ListDocuments(query=query, limit=20), ctx).documents
-            for document in found:
+            found = list_documents(
+                ListDocuments(query=query, limit=min(paging.wanted(page), 500)), ctx
+            ).documents
+            shown, more = paging.window(found, page)
+            for document in shown:
                 citations.note(ctx.bus.db, session, citations.DOCUMENT, document.key)
             return _untrusted(
-                "\n".join(
-                    f"{citations.mark(citations.DOCUMENT, d.key)} {d.name} | {d.date[:10]}"
-                    f"{' | from ' + d.sender if d.sender else ''}"
-                    f"{' | ' + d.place if d.place else ''}"
-                    for d in found
+                paging.joined(
+                    [
+                        f"{citations.mark(citations.DOCUMENT, d.key)} {d.name} | {d.date[:10]}"
+                        f"{' | from ' + d.sender if d.sender else ''}"
+                        f"{' | ' + d.place if d.place else ''}"
+                        for d in shown
+                    ],
+                    paging.page_note("search_documents", page, len(shown), more),
                 )
                 or "Nothing found."
             )
@@ -2535,7 +2559,7 @@ def build_tools(
             marks_untrusted=True,
         )
 
-    def read_document(key: str, tool_call_id: str) -> str:
+    def read_document(key: str, tool_call_id: str, offset: int = 0) -> str:
         key = kinds.key_of(key)
 
         def work() -> str:
@@ -2549,7 +2573,7 @@ def build_tools(
             except CommandError as error:
                 return error.message
             citations.note(ctx.bus.db, session, citations.DOCUMENT, key, opened=True)
-            return _untrusted(text)
+            return _untrusted(paging.part(text, offset, "read_document", f'key="{key}"'))
 
         return _guarded(
             ctx,
@@ -2803,7 +2827,7 @@ def build_tools(
             "files, and artifacts for what the person should keep.",
         ),
         (move_file, _Move, "Move or rename a file."),
-        (delete_file, _Read, "Delete a file. This can't be undone, so it asks first."),
+        (delete_file, _Path, "Delete a file. This can't be undone, so it asks first."),
         (
             edit_file,
             _Edit,

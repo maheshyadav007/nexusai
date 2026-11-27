@@ -159,6 +159,13 @@ REFUSED_START = (
     "Not run", "Not allowed", "Not assigned", "Not proposed", "Not saved", "Not sent", "Not done",
     "Error",
 )  # fmt: skip
+# The same call with the same answer again: worth saying so rather than sending it all again.
+SAME_ANSWER_CHARS = 400
+SAME_ANSWER = (
+    "Same answer as the last time you made this exact call: nothing has changed. To read further,"
+    " call it with the next page or offset its answer gave; to find something else, change the"
+    " arguments."
+)
 REPEATED = (
     "\nThis same call has now failed {count} times. Don't make it again. Try another way: "
     "different arguments, another tool, or find_tools. If nothing works, tell the person what "
@@ -185,15 +192,24 @@ class ToolFeedback(AgentMiddleware):
         self.owners = owners or {}
         # Failures this run, by tool and arguments.
         self.failures: dict[str, int] = {}
+        # The last answer to each call this run, by tool and arguments.
+        self.answers: dict[str, str] = {}
 
     def wrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
         result = self._checked(request, handler)
-        if not _failed(result):
-            return result
         call = request.tool_call
         key = (
             f"{call.get('name')}:{json.dumps(call.get('args') or {}, sort_keys=True, default=str)}"
         )
+        if not _failed(result):
+            content = getattr(result, "content", None)
+            if not isinstance(content, str) or len(content) < SAME_ANSWER_CHARS:
+                return result
+            # A small model given the first part of something calls again for the same part.
+            if self.answers.get(key) == content:
+                return result.model_copy(update={"content": SAME_ANSWER})
+            self.answers[key] = content
+            return result
         self.failures[key] = self.failures.get(key, 0) + 1
         if self.failures[key] < 2 or not isinstance(result.content, str):
             return result
