@@ -39,13 +39,13 @@ OWNED = (
     Job(
         "brief",
         "daily-prep",
-        frozenset({"read_plate", "update_brief"}),
+        frozenset({"list_open_work", "update_brief"}),
         "the brief on Today",
     ),
     Job(
         "routines",
         "routines",
-        frozenset({"create_schedule", "update_schedule", "remove_schedules", "run_schedule"}),
+        frozenset({"create_routine", "update_routine", "remove_routines", "run_routine"}),
         "setting up work that runs by itself",
     ),
 )

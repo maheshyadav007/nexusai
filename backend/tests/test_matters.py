@@ -415,7 +415,7 @@ def test_the_brief_follows_its_matters_through_the_day_without_a_model(
     matter = wait(lambda: matters(client), "matter")[0]["id"]
     session = str(current().create("Your brief", [], "daily-prep").id)
     script.replies = [
-        [ToolCall("p", "read_plate", {})],
+        [ToolCall("p", "list_open_work", {})],
         [
             ToolCall(
                 "b",

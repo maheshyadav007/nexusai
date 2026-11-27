@@ -140,6 +140,8 @@ Rows are what the agents work on; columns are what they can do with it. Each squ
 
 ## 5. The full list, before and after
 
+**Renames built 2026-11-27** (`tool-renames`): the 22 plain renames in the tables below (every row marked "renamed" except `propose_preference`, which waits for item 7). For one release an old name is answered with its new one (`RENAMED` in `tool_errors.py`), saved per-tool settings carry over (`load_permissions`), and the trace shows both. Prompts were updated except the Mail agent's, which names none of them and is hashed into its judgements. Merges and splits (`create_draft`, `update_mail_folders`, `suggest`, `tell`, `install`, `add_servers`, `search_*` with `by`) are still to do. Checked with `evals/tool_eval.py` before and after (`docs/EVALS.md`).
+
 Added 2026-11-27. Every tool today (88) and what it becomes, by area. Proposal, as §4.
 
 - **Change:** kept, renamed, merged (several into one), split (one into two), or new.

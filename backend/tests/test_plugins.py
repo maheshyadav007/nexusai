@@ -21,6 +21,25 @@ def client(config: Config) -> Iterator[TestClient]:
 
 
 GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "plugins_golden.json").read_text("utf-8"))
+
+
+def renamed(text: str) -> str:
+    """The golden record under today's tool names (renamed 2026-11-27, TOOLS_PLAN §5)."""
+    import re
+
+    from nexusai.modules.agent.tool_errors import RENAMED
+
+    for old, new in RENAMED.items():
+        text = re.sub(rf"\b{old}\b", new, text)
+    return text
+
+
+def renamed_all(names: list[str] | None) -> list[str] | None:
+    from nexusai.modules.agent.tool_errors import RENAMED
+
+    return None if names is None else sorted(RENAMED.get(name, name) for name in names)
+
+
 SOURCE = Path(plugins.__file__).parent / "builtin_plugins"
 
 
@@ -124,6 +143,9 @@ def test_every_agent_prompt_is_byte_for_byte_the_same() -> None:
             for old, new in LEAD_PROMPT_EDITS:
                 assert text.count(old) == 1, old
                 text = text.replace(old, new)
+        # The Mail agent's prompt is hashed into its judgements, so its words never change.
+        if agent != "mail":
+            text = renamed(text)
         assert prompts_builder.agent_base(agent) == text, agent
 
 
@@ -190,10 +212,10 @@ def test_an_unknown_run_prompt_is_a_clear_error() -> None:
 TOOLS_GOLDEN = json.loads(
     (Path(__file__).parent / "fixtures" / "tools_golden.json").read_text("utf-8")
 )
-ROUTINE_TOOLS = {"create_schedule", "update_schedule", "remove_schedules", "run_schedule"}
+ROUTINE_TOOLS = {"create_routine", "update_routine", "remove_routines", "run_routine"}
 TASK_TOOLS = {
-    "create_tasks", "update_tasks", "delete_tasks",
-    "create_reminders", "update_reminders", "delete_reminders",
+    "create_tasks", "update_tasks", "remove_tasks",
+    "create_reminders", "update_reminders", "remove_reminders",
 }  # fmt: skip
 
 
@@ -209,12 +231,12 @@ def test_every_agents_tools_are_as_they_were_but_for_the_organizer_fold() -> Non
             continue
         allowed = tools.allowed_for(agent, origin, has_email == "True")
         new_allowed = sorted(allowed) if allowed is not None else None
-        assert new_allowed == old["allowed"], key
+        assert new_allowed == renamed_all(old["allowed"]), key
         if allowed is None:
             kept_out = set(
                 tools.MAIL_AGENT_ONLY | tools.BRIEF_AGENT_ONLY | tools.withheld_for(agent)
             )
-            expected = set(old["kept_out"])
+            expected = set(renamed_all(old["kept_out"]) or [])
             if agent == "session":
                 expected -= TASK_TOOLS
             if agent == "scheduled":
@@ -223,7 +245,7 @@ def test_every_agents_tools_are_as_they_were_but_for_the_organizer_fold() -> Non
             expected |= ROUTINE_TOOLS
             assert kept_out == expected, key
         shown = tools.shown_for(agent, has_email == "True")
-        expected_shown = old["shown"]
+        expected_shown = renamed_all(old["shown"])
         if agent in {"session", "scheduled"} and expected_shown is not None:
             expected_shown = sorted({*expected_shown, "create_tasks", "create_reminders"})
         assert (sorted(shown) if shown is not None else None) == expected_shown, key
@@ -236,7 +258,7 @@ def test_every_owned_job_has_one_owner_that_exists() -> None:
     owned = jobs.owned_tools()
     assert set(owned) == {
         "record_triage", "save_what_i_learned", "propose_task", "propose_reminder",
-        "read_plate", "update_brief", *ROUTINE_TOOLS,
+        "list_open_work", "update_brief", *ROUTINE_TOOLS,
     }  # fmt: skip
     for job in jobs.OWNED:
         assert job.owner in cards._files(), job.name
@@ -248,14 +270,14 @@ def test_a_tool_of_another_agents_job_names_who_to_hand_it_to() -> None:
 
     assert jobs.handed_over_tools("session") == {
         "record_triage": "mail", "save_what_i_learned": "mail",
-        "read_plate": "daily-prep", "update_brief": "daily-prep",
+        "list_open_work": "daily-prep", "update_brief": "daily-prep",
         **{tool: "routines" for tool in ROUTINE_TOOLS},
     }  # fmt: skip
     # Suggestions aren't handed over: the lead makes the task itself.
     assert not TASK_TOOLS & set(jobs.handed_over_tools("session"))
     assert "propose_task" in jobs.withheld_for("session")
     assert jobs.handed_over_tools("mail") == {
-        "read_plate": "daily-prep",
+        "list_open_work": "daily-prep",
         "update_brief": "daily-prep",
         **{tool: "routines" for tool in ROUTINE_TOOLS},
     }

@@ -1387,7 +1387,7 @@ def context_for(ctx: Context, thread: int) -> str:
 # What the brief is given -------------------------------------------------------------------------
 
 PLATE_MATTERS = 15
-# As many matters as find_matters lists before asking for more words.
+# As many matters as search_matters lists before asking for more words.
 FOUND_MATTERS = 30
 PLATE_LOOSE = 10
 

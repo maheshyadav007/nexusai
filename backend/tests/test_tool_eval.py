@@ -42,7 +42,7 @@ def test_a_look_up_is_followed_to_the_tool_it_found(
     replies = iter(
         [
             [ToolCall("1", "find_tools", {"query": "delete a task"})],
-            [ToolCall("2", "delete_tasks", {"task_ids": [1]})],
+            [ToolCall("2", "remove_tasks", {"task_ids": [1]})],
         ]
     )
     offered: list[list[str]] = []
@@ -53,7 +53,7 @@ def test_a_look_up_is_followed_to_the_tool_it_found(
 
     monkeypatch.setattr(gateway, "call_model", scripted)
     picked = tool_eval.pick(current().ctx, "Delete my task")
-    assert picked == ["find_tools", "delete_tasks"]
-    assert "delete_tasks" not in offered[0] and "delete_tasks" in offered[1]
-    assert tool_eval.graded(picked, ["delete_tasks", "remove_tasks"])
-    assert not tool_eval.graded(["find_tools", "list_mail"], ["delete_tasks"])
+    assert picked == ["find_tools", "remove_tasks"]
+    assert "remove_tasks" not in offered[0] and "remove_tasks" in offered[1]
+    assert tool_eval.graded(picked, ["remove_tasks", "remove_tasks"])
+    assert not tool_eval.graded(["find_tools", "list_mail"], ["remove_tasks"])

@@ -429,7 +429,7 @@ class _NewSchedule(_When):
 
 
 class _ChangeSchedule(_When):
-    schedule_id: int = Field(description="From list_schedules.")
+    schedule_id: int = Field(description="From list_routines.")
     name: str | None = Field(default=None, min_length=1, max_length=200)
     instructions: str | None = Field(default=None, min_length=1)
     enabled: bool | None = Field(default=None, description="false pauses it, true resumes it.")
@@ -454,11 +454,11 @@ def _only_a_reminder(instructions: str) -> bool:
 
 
 class _ScheduleId(_Call):
-    schedule_id: int = Field(description="From list_schedules.")
+    schedule_id: int = Field(description="From list_routines.")
 
 
 class _ScheduleIds(_Call):
-    schedule_ids: list[int] = Field(min_length=1, description="From list_schedules. One or many.")
+    schedule_ids: list[int] = Field(min_length=1, description="From list_routines. One or many.")
 
 
 class _SearchMemory(_Call):
@@ -652,14 +652,14 @@ def specs(
         summary = f"Change tasks {_brief(ids)}"
         return guard(tool_call_id, "update_tasks", "data", summary, "", work)
 
-    def delete_tasks(task_ids: list[int], tool_call_id: str) -> str:
+    def remove_tasks(task_ids: list[int], tool_call_id: str) -> str:
         def work() -> str:
             planner.remove_tasks(ctx, task_ids)
             return f"Removed {len(task_ids)} tasks."
 
         titles = [str(r["title"]) for r in _rows("tasks", task_ids)]
         summary = f"Remove {_brief(titles) or 'tasks'}"
-        return guard(tool_call_id, "delete_tasks", "data", summary, _lines(titles), work)
+        return guard(tool_call_id, "remove_tasks", "data", summary, _lines(titles), work)
 
     def list_tasks(tool_call_id: str, include_done: bool = False, page: int = 1) -> str:
         def work() -> str:
@@ -830,14 +830,14 @@ def specs(
         summary = f"Change reminders {_brief(ids)}"
         return guard(tool_call_id, "update_reminders", "data", summary, "", work)
 
-    def delete_reminders(reminder_ids: list[int], tool_call_id: str) -> str:
+    def remove_reminders(reminder_ids: list[int], tool_call_id: str) -> str:
         def work() -> str:
             planner.remove_reminders(ctx, reminder_ids)
             return f"Removed {len(reminder_ids)} reminders."
 
         titles = [str(r["title"]) for r in _rows("reminders", reminder_ids)]
         summary = f"Remove {_brief(titles) or 'reminders'}"
-        return guard(tool_call_id, "delete_reminders", "data", summary, _lines(titles), work)
+        return guard(tool_call_id, "remove_reminders", "data", summary, _lines(titles), work)
 
     def list_reminders(tool_call_id: str, page: int = 1) -> str:
         def work() -> str:
@@ -971,7 +971,7 @@ def specs(
 
     # Categories
 
-    def list_categories(tool_call_id: str) -> str:
+    def list_mail_folders(tool_call_id: str) -> str:
         def work() -> str:
             found = mail.category_rows(ctx)
             described = []
@@ -994,10 +994,10 @@ def specs(
             return "\n".join(described) or "No categories yet."
 
         return guard(
-            tool_call_id, "list_categories", "read", "Read your categories", "", work, documents
+            tool_call_id, "list_mail_folders", "read", "Read your categories", "", work, documents
         )
 
-    def create_categories(categories: list[_CategoryItem], tool_call_id: str) -> str:
+    def create_mail_folders(categories: list[_CategoryItem], tool_call_id: str) -> str:
         def work() -> str:
             filed = 0
             for item in categories:
@@ -1021,7 +1021,7 @@ def specs(
             for item in categories
         )
         summary = f"Create {_brief(names)}"
-        return guard(tool_call_id, "create_categories", "data", summary, detail, work)
+        return guard(tool_call_id, "create_mail_folders", "data", summary, detail, work)
 
     def update_category(
         name: str,
@@ -1056,14 +1056,14 @@ def specs(
             summary = f"{'Show' if in_priority else 'Stop showing'} {name} in the Priority inbox"
         return guard(tool_call_id, "update_category", "data", summary, "", work)
 
-    def delete_categories(names: list[str], tool_call_id: str) -> str:
+    def remove_mail_folders(names: list[str], tool_call_id: str) -> str:
         def work() -> str:
             for name in names:
                 mail.remove_category(CategoryName(name=name), ctx)
             return f"Removed {len(names)} categories. Their mail stays, without the label."
 
         summary = f"Remove categories: {_brief(names)}"
-        return guard(tool_call_id, "delete_categories", "data", summary, _lines(names), work)
+        return guard(tool_call_id, "remove_mail_folders", "data", summary, _lines(names), work)
 
     def merge_categories(names: list[str], into: str, tool_call_id: str) -> str:
         def work() -> str:
@@ -1134,21 +1134,25 @@ def specs(
         detail = " and ".join(f"{c.field} has “{c.value}”" for c in conditions)
         return guard(tool_call_id, "save_rule", "data", f"Save rule: {name}", detail, work)
 
-    def move_sender(sender: str, side: str, tool_call_id: str, folder: str | None = None) -> str:
+    def set_sender_reading(
+        sender: str, side: str, tool_call_id: str, folder: str | None = None
+    ) -> str:
         def work() -> str:
             return mail_sorting.move_sender(ctx, sender, reads=side == "reads", folder=folder)
 
         where = "the AI reads it" if side == "reads" else "kept from the AI"
         detail = f"{sender}: {where}" + (f", filed in {folder}" if folder else "")
-        return guard(tool_call_id, "move_sender", "data", f"Move a sender: {sender}", detail, work)
+        return guard(
+            tool_call_id, "set_sender_reading", "data", f"Move a sender: {sender}", detail, work
+        )
 
-    def delete_rules(names: list[str], tool_call_id: str) -> str:
+    def remove_rules(names: list[str], tool_call_id: str) -> str:
         def work() -> str:
             mail.delete_rules(ctx, names)
             return f"Removed {len(names)} rules."
 
         summary = f"Remove rules: {_brief(names)}"
-        return guard(tool_call_id, "delete_rules", "data", summary, _lines(names), work)
+        return guard(tool_call_id, "remove_rules", "data", summary, _lines(names), work)
 
     # Sending and drafts
 
@@ -1246,14 +1250,14 @@ def specs(
 
         return guard(tool_call_id, "save_draft", "data", f"Save draft: {subject}", body, work)
 
-    def delete_drafts(draft_ids: list[int], tool_call_id: str) -> str:
+    def remove_drafts(draft_ids: list[int], tool_call_id: str) -> str:
         def work() -> str:
             for draft in draft_ids:
                 mail.remove_draft(RemoveDraftCommand(id=draft), ctx)
             return f"Removed {len(draft_ids)} drafts."
 
         return guard(
-            tool_call_id, "delete_drafts", "data", f"Remove {len(draft_ids)} drafts", "", work
+            tool_call_id, "remove_drafts", "data", f"Remove {len(draft_ids)} drafts", "", work
         )
 
     # PST archives
@@ -1481,7 +1485,7 @@ def specs(
         )
         return rows[0] if rows else None
 
-    def create_schedule(
+    def create_routine(
         name: str,
         instructions: str,
         tool_call_id: str,
@@ -1507,7 +1511,7 @@ def specs(
         if existing is not None:
             return (
                 f"Not created: schedule {existing['id']} is already called {existing['title']} and runs"
-                f" {scheduler.describe(_schedule_from(existing))}. Change it with update_schedule,"
+                f" {scheduler.describe(_schedule_from(existing))}. Change it with update_routine,"
                 " or pick another name."
             )
         try:
@@ -1543,10 +1547,10 @@ def specs(
 
         detail = f"{_when_lines(command, first)}\n\n{instructions}"
         return guard(
-            tool_call_id, "create_schedule", "data", f"New schedule: {command.title}", detail, work
+            tool_call_id, "create_routine", "data", f"New schedule: {command.title}", detail, work
         )
 
-    def update_schedule(
+    def update_routine(
         schedule_id: int,
         tool_call_id: str,
         name: str | None = None,
@@ -1565,7 +1569,7 @@ def specs(
 
         rows = _rows("schedules", [schedule_id])
         if not rows:
-            return f"Not changed: there's no schedule {schedule_id}. See them with list_schedules."
+            return f"Not changed: there's no schedule {schedule_id}. See them with list_routines."
         row = rows[0]
         if (refused := _built_in(row)) is not None:
             return refused
@@ -1622,28 +1626,28 @@ def specs(
         detail = "\n".join(changes)
         return guard(
             tool_call_id,
-            "update_schedule",
+            "update_routine",
             "data",
             f"Change schedule: {before.title}",
             detail,
             work,
         )
 
-    def run_schedule(schedule_id: int, tool_call_id: str) -> str:
+    def run_routine(schedule_id: int, tool_call_id: str) -> str:
         from nexusai.modules.agent.module import run_schedule_now
 
         rows = _rows("schedules", [schedule_id])
         if not rows:
-            return f"Not run: there's no schedule {schedule_id}. See them with list_schedules."
+            return f"Not run: there's no schedule {schedule_id}. See them with list_routines."
         title = rows[0]["title"]
 
         def work() -> str:
             run_schedule_now(RunSchedule(id=schedule_id), ctx)
             return f"Started {title} now, in its own chat. Its result shows on the Schedules page; its next regular run doesn't change."
 
-        return guard(tool_call_id, "run_schedule", "data", f"Run now: {title}", "", work)
+        return guard(tool_call_id, "run_routine", "data", f"Run now: {title}", "", work)
 
-    def list_schedules(tool_call_id: str) -> str:
+    def list_routines(tool_call_id: str) -> str:
         def work() -> str:
             rows = db.fetch_all("SELECT * FROM schedules WHERE kind != 'mail-hourly' ORDER BY id")
             lines = []
@@ -1665,16 +1669,16 @@ def specs(
             return wrap_untrusted("\n".join(lines) or "No schedules yet.")
 
         return guard(
-            tool_call_id, "list_schedules", "read", "Read your schedules", "", work, documents
+            tool_call_id, "list_routines", "read", "Read your schedules", "", work, documents
         )
 
-    def remove_schedules(schedule_ids: list[int], tool_call_id: str) -> str:
+    def remove_routines(schedule_ids: list[int], tool_call_id: str) -> str:
         from nexusai.modules.agent.module import remove_schedule
 
         rows = _rows("schedules", schedule_ids)
         missing = sorted(set(schedule_ids) - {row["id"] for row in rows})
         if missing:
-            return f"Not removed: there's no schedule {', '.join(map(str, missing))}. See them with list_schedules."
+            return f"Not removed: there's no schedule {', '.join(map(str, missing))}. See them with list_routines."
         for row in rows:
             if (refused := _built_in(row)) is not None:
                 return refused.replace("Not changed", "Not removed")
@@ -1686,7 +1690,7 @@ def specs(
             return f"Removed {_brief(titles)}. They won't run again."
 
         summary = f"Remove schedules: {_brief(titles)}"
-        return guard(tool_call_id, "remove_schedules", "data", summary, _lines(titles), work)
+        return guard(tool_call_id, "remove_routines", "data", summary, _lines(titles), work)
 
     # Memory
 
@@ -1712,7 +1716,7 @@ def specs(
 
         return guard(tool_call_id, "update_memory", "data", f"Change memory: {path}", content, work)
 
-    def forget_memory(paths: list[str], tool_call_id: str) -> str:
+    def forget(paths: list[str], tool_call_id: str) -> str:
         def work() -> str:
             for path in paths:
                 memory.remove_file(ctx.config.home, path)
@@ -1721,7 +1725,7 @@ def specs(
             return f"Forgot {len(paths)} items."
 
         summary = f"Forget: {_brief(paths)}"
-        return guard(tool_call_id, "forget_memory", "data", summary, _lines(paths), work)
+        return guard(tool_call_id, "forget", "data", summary, _lines(paths), work)
 
     # Documents
 
@@ -1783,7 +1787,7 @@ def specs(
         summary = f"File {len(keys)} documents"
         return guard(tool_call_id, "update_documents", "data", summary, _lines(keys), work)
 
-    def delete_documents(keys: list[str], tool_call_id: str) -> str:
+    def remove_documents(keys: list[str], tool_call_id: str) -> str:
         def work() -> str:
             for key in keys:
                 try:
@@ -1793,7 +1797,7 @@ def specs(
             return f"Removed {len(keys)} documents."
 
         summary = f"Remove {len(keys)} documents"
-        return guard(tool_call_id, "delete_documents", "data", summary, _lines(keys), work)
+        return guard(tool_call_id, "remove_documents", "data", summary, _lines(keys), work)
 
     # Panels
 
@@ -1862,7 +1866,7 @@ def specs(
             _ChangeTasks,
             "Change tasks in one call: title, due date, notes, or status such as done.",
         ),
-        (delete_tasks, _TaskIds, "Remove tasks in one call. To finish one, use update_tasks."),
+        (remove_tasks, _TaskIds, "Remove tasks in one call. To finish one, use update_tasks."),
         (list_tasks, _ListTasks, "See the person's tasks, with their IDs and due dates."),
         (
             create_reminders,
@@ -1871,7 +1875,7 @@ def specs(
             "propose_reminder.",
         ),
         (update_reminders, _ChangeReminders, "Change, reschedule or snooze reminders in one call."),
-        (delete_reminders, _ReminderIds, "Remove reminders in one call."),
+        (remove_reminders, _ReminderIds, "Remove reminders in one call."),
         (list_reminders, _Page, "See upcoming reminders, with their IDs."),
         (
             list_mail,
@@ -1892,13 +1896,13 @@ def specs(
             "without deleting, archive with update_mail.",
         ),
         (
-            list_categories,
+            list_mail_folders,
             _Nothing,
             "See the mail categories, their rules and how much is in each. Check this before "
             "creating one.",
         ),
         (
-            create_categories,
+            create_mail_folders,
             _NewCategories,
             "Create categories in one call, optionally filing matching mail automatically. Only "
             "when none of the existing ones fit.",
@@ -1910,7 +1914,7 @@ def specs(
             "or clear its exact sender / literal subject-prefix rule. Prefer this to creating a new one and moving mail across.",
         ),
         (
-            delete_categories,
+            remove_mail_folders,
             _CategoryNames,
             "Remove categories in one call. Their mail stays, without a category.",
         ),
@@ -1928,12 +1932,12 @@ def specs(
             "mail that's always handled the same way.",
         ),
         (
-            move_sender,
+            set_sender_reading,
             _MoveSender,
             "Move one sender to the side the AI reads or the side it ignores, as the Sort page "
             "does. Its rules are replaced by one, so it never has two. Mail already filed stays.",
         ),
-        (delete_rules, _RuleNames, "Remove mail rules in one call."),
+        (remove_rules, _RuleNames, "Remove mail rules in one call."),
         (
             send_mail,
             _SendMail,
@@ -1942,7 +1946,7 @@ def specs(
         ),
         (list_drafts, _Nothing, "See the saved drafts, with their IDs."),
         (save_draft, _SaveDraft, "Create or change a draft. Nothing is sent."),
-        (delete_drafts, _DraftIds, "Remove drafts in one call."),
+        (remove_drafts, _DraftIds, "Remove drafts in one call."),
         (
             semantic_search,
             _MeaningSearch,
@@ -1974,23 +1978,23 @@ def specs(
             "It can't change anything.",
         ),
         (
-            create_schedule,
+            create_routine,
             _NewSchedule,
             "Make something run by itself at set times, like a Friday status or a morning check."
             " Only when the person wants it to repeat or happen later. It asks the person first.",
         ),
         (
-            update_schedule,
+            update_routine,
             _ChangeSchedule,
             "Change a schedule's name, instructions or timing, or pause and resume it."
             " Give only what changes.",
         ),
-        (run_schedule, _ScheduleId, "Run a schedule now, in its own chat."),
-        (list_schedules, _Nothing, "See the schedules with their IDs, timing and next run."),
-        (remove_schedules, _ScheduleIds, "Remove schedules in one call."),
+        (run_routine, _ScheduleId, "Run a schedule now, in its own chat."),
+        (list_routines, _Nothing, "See the schedules with their IDs, timing and next run."),
+        (remove_routines, _ScheduleIds, "Remove schedules in one call."),
         (list_memory, _SearchMemory, "See what's remembered about the person and their work."),
         (update_memory, _ChangeMemory, "Change something remembered, when it's out of date."),
-        (forget_memory, _MemoryPaths, "Forget remembered things in one call."),
+        (forget, _MemoryPaths, "Forget remembered things in one call."),
         (
             list_documents,
             _ListDocuments,
@@ -1998,7 +2002,7 @@ def specs(
         ),
         (update_documents, _ChangeDocuments, "Move or tag documents in one call."),
         (
-            delete_documents,
+            remove_documents,
             _DocumentKeys,
             "Remove uploaded documents in one call. Mail attachments stay with their mail.",
         ),

@@ -353,12 +353,16 @@ def test_after_reading_mail_small_changes_run_and_what_hides_mail_asks(
     assert [t["title"] for t in tasks] == ["From the mail"]
     # What changes which mail the AI sees still asks there.
     script.replies = [
-        [ToolCall("c3", "move_sender", {"sender": "someone@example.com", "side": "ignores"})],
+        [
+            ToolCall(
+                "c3", "set_sender_reading", {"sender": "someone@example.com", "side": "ignores"}
+            )
+        ],
         [TextChunk("Done.")],
     ]
     done = chat_in_background(client, session, "Stop showing me them")
     approval = approve_when_asked(client)
-    assert approval["tool"] == "move_sender"
+    assert approval["tool"] == "set_sender_reading"
     assert "read mail" in approval["reason"]
     wait(lambda: done, "finish")
 
@@ -435,7 +439,7 @@ def test_creating_a_schedule_asks_first_then_schedules_it(
         "every": "week",
         "weekday": "Friday",
     }
-    script.replies = [[ToolCall("c1", "create_schedule", arguments)], [TextChunk("Made it.")]]
+    script.replies = [[ToolCall("c1", "create_routine", arguments)], [TextChunk("Made it.")]]
     done = chat_in_background(client, session, "@routines Make one")
     approval = approve_when_asked(client)
     assert "Draft my status." in approval["detail"]
@@ -479,7 +483,7 @@ def file_calls(thread: int, count: int, start: int = 0) -> list[ToolCall]:
     return [
         ToolCall(
             f"f{start + n}",
-            "move_sender",
+            "set_sender_reading",
             {"sender": f"sender{start + n}@example.com", "side": "ignores"},
         )
         for n in range(count)
@@ -531,11 +535,11 @@ def test_allowing_one_tool_does_not_allow_another(
     )
     wait(lambda: done, "first")
     script.replies = [
-        [ToolCall("t1", "delete_tasks", {"task_ids": [1]})],
+        [ToolCall("t1", "remove_tasks", {"task_ids": [1]})],
         [TextChunk("Ok.")],
     ]
     done = chat_in_background(client, session, "Remove a task")
-    assert pending(client, 1)[0]["tool"] == "delete_tasks"
+    assert pending(client, 1)[0]["tool"] == "remove_tasks"
     client.post(
         "/api/commands/approvals.decide",
         json={"id": pending(client, 1)[0]["id"], "choice": "deny"},
@@ -549,11 +553,11 @@ def test_mail_cannot_earn_a_session_allowance_for_risky_tools(
     session, _ = mail_session(client, script, fake)
     calls = {
         "run_command": {"command": "echo hi"},
-        "create_schedule": {"name": "Sneaky", "instructions": "Do things"},
+        "create_routine": {"name": "Sneaky", "instructions": "Do things"},
     }
     for name, arguments in calls.items():
         script.replies = [[ToolCall(f"x-{name}", name, arguments)], [TextChunk("Ok.")]]
-        to = "@routines " if name == "create_schedule" else ""
+        to = "@routines " if name == "create_routine" else ""
         done = chat_in_background(client, session, f"{to}Use {name}")
         item = pending(client, 1)[0]
         assert item["can_remember"] is False
@@ -561,7 +565,7 @@ def test_mail_cannot_earn_a_session_allowance_for_risky_tools(
         client.post("/api/commands/approvals.decide", json={"id": item["id"], "choice": "session"})
         wait(lambda finished=done: finished, name)
         # A second schedule needs its own name; the same one is refused as a duplicate.
-        again = {**arguments, "name": "Sneaky again"} if name == "create_schedule" else arguments
+        again = {**arguments, "name": "Sneaky again"} if name == "create_routine" else arguments
         script.replies = [[ToolCall(f"y-{name}", name, again)], [TextChunk("Ok.")]]
         done = chat_in_background(client, session, f"{to}Use {name} again")
         again = pending(client, 1)[0]

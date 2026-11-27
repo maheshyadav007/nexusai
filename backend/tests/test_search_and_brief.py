@@ -258,7 +258,7 @@ def test_the_brief_changes_only_through_update_brief_from_any_run(
     assert "The brief on Today now" in told.instructions
     assert "Priya still waits on the budget." in told.instructions
     names = {tool.name for tool in told.tools}
-    assert {"update_brief", "read_plate", "read_thread"} <= names
+    assert {"update_brief", "list_open_work", "read_thread"} <= names
     assert "team_assign" not in names and "create_tasks" not in names
 
 
@@ -267,7 +267,7 @@ def test_only_the_brief_agent_can_update_the_brief(client: TestClient) -> None: 
 
     ctx = current().ctx
     lead = {tool.name for tool in tools.build_tools(ctx, "s", tools.RunControl())}
-    assert not {"update_brief", "read_plate"} & lead
+    assert not {"update_brief", "list_open_work"} & lead
     allowed = tools.allowed_for("daily-prep", "task", False)
     assert allowed is not None and "team_close" in allowed and "ask_user" not in allowed
 
@@ -289,7 +289,7 @@ def test_a_brief_without_markers_is_saved_with_a_note_naming_them(
     lead = "One reply is owed."
     bare = "Reply to the quarterly budget numbers from Priya."
     script.replies = [
-        [ToolCall("p", "read_plate", {})],
+        [ToolCall("p", "list_open_work", {})],
         [ToolCall("b1", "update_brief", {"lead": lead, "new": [bare]})],
         [
             ToolCall(

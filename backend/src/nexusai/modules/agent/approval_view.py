@@ -28,32 +28,32 @@ LANGUAGES = {
     ".tsx": "tsx", ".json": "json", ".css": "css", ".md": "markdown", ".sh": "bash", ".sql": "sql",
     ".yaml": "yaml", ".yml": "yaml", ".xml": "xml", ".csv": "text", ".txt": "text",
 }  # fmt: skip
-FILE_TOOLS = {"write_file", "edit_file", "move_file", "delete_file"}
+FILE_TOOLS = {"write_file", "edit_file", "move_file", "remove_file"}
 MAIL_TOOLS = {
     "send_mail",
     "draft_reply",
     "draft_forward",
     "trash_mail",
-    "delete_drafts",
+    "remove_drafts",
     "update_mail",
     "save_draft",
 }
 DATA_TOOLS = {
-    "create_tasks", "update_tasks", "delete_tasks", "create_reminders", "update_reminders",
-    "delete_reminders", "create_categories", "delete_categories", "merge_categories",
-    "reorder_categories", "delete_rules", "update_memory", "forget_memory", "remember",
-    "save_personal_prompt", "delete_documents", "remove_panels", "remove_schedules", "run_schedule",
-    "suggest", "tell", "notify_person", "use", "update_category", "save_rule", "move_sender",
-    "update_documents", "save_panel", "create_schedule", "update_schedule", "apply_mail_learning_answers",
-    "propose_skill", "update_brief", "propose_plugin", "add_plugin_servers", "remove_plugin", "add_mcp_server", "create_plugin", "export_plugin",
+    "create_tasks", "update_tasks", "remove_tasks", "create_reminders", "update_reminders",
+    "remove_reminders", "create_mail_folders", "remove_mail_folders", "merge_categories",
+    "reorder_categories", "remove_rules", "update_memory", "forget", "remember",
+    "save_personal_prompt", "remove_documents", "remove_panels", "remove_routines", "run_routine",
+    "suggest", "tell", "notify_person", "use", "update_category", "save_rule", "set_sender_reading",
+    "update_documents", "save_panel", "create_routine", "update_routine", "apply_mail_learning_answers",
+    "propose_skill", "update_brief", "propose_plugin", "add_plugin_servers", "uninstall", "add_mcp_server", "create_plugin", "export_plugin",
     "import_pst", "run_app_command",
 }  # fmt: skip
 # Tools that only read never reach a person, unless their permission was set to ask.
 READ_TOOLS = {
-    "read_file", "list_folder", "search_files", "search_mail", "read_thread", "read_recipients", "search_documents", "read_document",
-    "list_documents", "list_tasks", "list_reminders", "list_categories", "list_rules",
-    "list_drafts", "list_memory", "list_panels", "list_schedules", "read_database", "semantic_search",
-    "list_mail", "read_plate", "open_item", "find_matters", "list_plugins",
+    "read_file", "list_files", "search_files", "search_mail", "read_thread", "read_recipients", "search_documents", "read_document",
+    "list_documents", "list_tasks", "list_reminders", "list_mail_folders", "list_rules",
+    "list_drafts", "list_memory", "list_panels", "list_routines", "read_database", "semantic_search",
+    "list_mail", "list_open_work", "read_item", "search_matters", "list_installed",
     "search_pst_files", "list_pst_imports", "web_search", "news_search", "web_fetch",
 }  # fmt: skip
 

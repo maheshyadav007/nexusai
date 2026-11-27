@@ -28,7 +28,15 @@ class Decision:
 
 def load_permissions(db: Database) -> Permissions:
     rows = db.fetch_all("SELECT value FROM tool_permissions")
-    return Permissions.model_validate(json.loads(rows[0]["value"])) if rows else Permissions()
+    if not rows:
+        return Permissions()
+    saved = json.loads(rows[0]["value"])
+    # A setting saved for a tool before it was renamed holds for its new name.
+    from nexusai.modules.agent.tool_errors import RENAMED
+
+    tools = saved.get("tools") or {}
+    saved["tools"] = {RENAMED.get(name, name): level for name, level in tools.items()}
+    return Permissions.model_validate(saved)
 
 
 def save_permissions(db: Database, permissions: Permissions) -> None:
@@ -100,26 +108,26 @@ FILES, COMMANDS, MAIL, CATEGORIES, PLANNER, DATA, AGENTS = (
 ASK: Literal["ask"] = "ask"
 CONNECTOR_PREFIX = "mcp_"
 TOOL_ENTRIES = (
-    ToolEntry("list_folder", FILES, "See folders", "List what's in a folder.", "read"),
+    ToolEntry("list_files", FILES, "See folders", "List what's in a folder.", "read"),
     ToolEntry("search_files", FILES, "Find files", "Find files by name or text.", "read"),
     ToolEntry("read_file", FILES, "Read files", "Open a file on this computer.", "read"),
     ToolEntry("write_file", FILES, "Write files", "Create or replace a file.", "write"),
     ToolEntry("edit_file", FILES, "Edit files", "Change part of a file.", "write"),
     ToolEntry("move_file", FILES, "Move files", "Move or rename a file.", "write"),
-    ToolEntry("delete_file", FILES, "Delete files", "Remove a file.", "write", ASK),
+    ToolEntry("remove_file", FILES, "Delete files", "Remove a file.", "write", ASK),
     ToolEntry(
         "run_command", COMMANDS, "Run commands", "Run a command with your rights.", "command"
     ),
     ToolEntry("search_mail", MAIL, "Search mail", "Find mail and attachments.", "read"),
     ToolEntry("read_thread", MAIL, "Read mail", "Open a conversation.", "read"),
     ToolEntry(
-        "open_item",
+        "read_item",
         MAIL,
         "Open matters and work",
         "See a matter, task or reminder and what it links to.",
         "read",
     ),
-    ToolEntry("find_matters", MAIL, "Find matters", "List the things going on.", "read"),
+    ToolEntry("search_matters", MAIL, "Find matters", "List the things going on.", "read"),
     ToolEntry(
         "read_recipients",
         MAIL,
@@ -156,10 +164,12 @@ TOOL_ENTRIES = (
         "run_app_command", DATA, "Use the app's commands", "Small changes no tool covers.", "data"
     ),
     ToolEntry("save_draft", MAIL, "Write drafts", "Create or change a draft.", "data"),
-    ToolEntry("delete_drafts", MAIL, "Delete drafts", "Remove saved drafts.", "data"),
+    ToolEntry("remove_drafts", MAIL, "Delete drafts", "Remove saved drafts.", "data"),
     ToolEntry("send_mail", MAIL, "Send mail", "Sending always shows you the mail first.", "send"),
-    ToolEntry("list_categories", CATEGORIES, "See categories", "See your mail categories.", "read"),
-    ToolEntry("create_categories", CATEGORIES, "Create categories", "Add categories.", "data"),
+    ToolEntry(
+        "list_mail_folders", CATEGORIES, "See categories", "See your mail categories.", "read"
+    ),
+    ToolEntry("create_mail_folders", CATEGORIES, "Create categories", "Add categories.", "data"),
     ToolEntry(
         "update_category",
         CATEGORIES,
@@ -172,28 +182,32 @@ TOOL_ENTRIES = (
     ),
     ToolEntry("reorder_categories", CATEGORIES, "Reorder categories", "Set their order.", "data"),
     ToolEntry(
-        "delete_categories", CATEGORIES, "Remove categories", "Mail stays, unlabeled.", "data"
+        "remove_mail_folders", CATEGORIES, "Remove categories", "Mail stays, unlabeled.", "data"
     ),
     ToolEntry("list_rules", CATEGORIES, "See rules", "Read your mail rules.", "read"),
     ToolEntry("save_rule", CATEGORIES, "Write rules", "Create or change a mail rule.", "data"),
     ToolEntry(
-        "move_sender", CATEGORIES, "Move senders", "Choose whether the AI reads a sender.", "data"
+        "set_sender_reading",
+        CATEGORIES,
+        "Move senders",
+        "Choose whether the AI reads a sender.",
+        "data",
     ),
-    ToolEntry("delete_rules", CATEGORIES, "Remove rules", "Delete mail rules.", "data"),
+    ToolEntry("remove_rules", CATEGORIES, "Remove rules", "Delete mail rules.", "data"),
     ToolEntry("list_tasks", PLANNER, "See tasks", "Read your task list.", "read"),
     ToolEntry("create_tasks", PLANNER, "Add tasks", "Add tasks when you ask.", "data"),
     ToolEntry("update_tasks", PLANNER, "Change tasks", "Edit or finish tasks.", "data"),
-    ToolEntry("delete_tasks", PLANNER, "Remove tasks", "Delete tasks.", "data"),
+    ToolEntry("remove_tasks", PLANNER, "Remove tasks", "Delete tasks.", "data"),
     ToolEntry("list_reminders", PLANNER, "See reminders", "Read your reminders.", "read"),
     ToolEntry("create_reminders", PLANNER, "Set reminders", "Set reminders when you ask.", "data"),
     ToolEntry("update_reminders", PLANNER, "Change reminders", "Reschedule or snooze.", "data"),
-    ToolEntry("delete_reminders", PLANNER, "Remove reminders", "Delete reminders.", "data"),
+    ToolEntry("remove_reminders", PLANNER, "Remove reminders", "Delete reminders.", "data"),
     ToolEntry("search_documents", DATA, "Search documents", "Find a document.", "read"),
     ToolEntry("list_documents", DATA, "List documents", "See documents and folders.", "read"),
     ToolEntry("read_document", DATA, "Read documents", "Open a document's text.", "read"),
     ToolEntry("update_documents", DATA, "Organize documents", "Move or tag documents.", "data"),
     ToolEntry(
-        "delete_documents", DATA, "Remove documents", "Delete uploaded documents.", "data", ASK
+        "remove_documents", DATA, "Remove documents", "Delete uploaded documents.", "data", ASK
     ),
     ToolEntry(
         "semantic_search", DATA, "Search by meaning", "Find mail and documents by topic.", "read"
@@ -201,13 +215,13 @@ TOOL_ENTRIES = (
     ToolEntry("read_database", DATA, "Look up data", "Answer questions from your data.", "read"),
     ToolEntry("list_memory", DATA, "See memory", "Read what's remembered.", "read"),
     ToolEntry("update_memory", DATA, "Change memory", "Edit something remembered.", "data"),
-    ToolEntry("forget_memory", DATA, "Forget", "Remove something remembered.", "data"),
+    ToolEntry("forget", DATA, "Forget", "Remove something remembered.", "data"),
     ToolEntry("list_panels", DATA, "See panels", "Read your panels.", "read"),
     ToolEntry("save_panel", DATA, "Write panels", "Create or change a panel.", "data"),
     ToolEntry("remove_panels", DATA, "Remove panels", "Delete panels.", "data"),
-    ToolEntry("list_schedules", AGENTS, "See schedules", "See what runs on a schedule.", "read"),
+    ToolEntry("list_routines", AGENTS, "See schedules", "See what runs on a schedule.", "read"),
     ToolEntry(
-        "create_schedule",
+        "create_routine",
         AGENTS,
         "Create schedules",
         "Make something run by itself at set times.",
@@ -215,14 +229,14 @@ TOOL_ENTRIES = (
         ASK,
     ),
     ToolEntry(
-        "update_schedule",
+        "update_routine",
         AGENTS,
         "Change schedules",
         "Edit, pause or resume a schedule.",
         "data",
         ASK,
     ),
-    ToolEntry("run_schedule", AGENTS, "Run schedules", "Run a schedule now.", "data"),
+    ToolEntry("run_routine", AGENTS, "Run schedules", "Run a schedule now.", "data"),
     ToolEntry(
         "add_mcp_server",
         AGENTS,
@@ -246,7 +260,7 @@ TOOL_ENTRIES = (
         "data",
         ASK,
     ),
-    ToolEntry("list_plugins", AGENTS, "List plugins", "See the installed plugins.", "read"),
+    ToolEntry("list_installed", AGENTS, "List plugins", "See the installed plugins.", "read"),
     ToolEntry(
         "create_plugin",
         AGENTS,
@@ -256,7 +270,7 @@ TOOL_ENTRIES = (
     ),
     ToolEntry("export_plugin", AGENTS, "Export plugins", "Save your plugin as a zip.", "data"),
     ToolEntry(
-        "remove_plugin",
+        "uninstall",
         AGENTS,
         "Remove plugins",
         "Take out a plugin and what it added.",
@@ -270,7 +284,7 @@ TOOL_ENTRIES = (
         "Get a skill from a link for you to review. It always asks first.",
         "send",
     ),
-    ToolEntry("remove_schedules", AGENTS, "Remove schedules", "Delete schedules.", "data", ASK),
+    ToolEntry("remove_routines", AGENTS, "Remove schedules", "Delete schedules.", "data", ASK),
     ToolEntry(
         "save_personal_prompt",
         AGENTS,
@@ -317,7 +331,7 @@ UNDOABLE_AFTER_READING = frozenset(
         "update_reminders",
         "update_mail",
         "save_draft",
-        "create_categories",
+        "create_mail_folders",
         "update_category",
         "reorder_categories",
         "update_memory",
@@ -356,7 +370,7 @@ def section_of(entry: ToolEntry) -> str:
     if entry.group in (FILES, COMMANDS):
         return "Your computer"
     if entry.group == AGENTS:
-        if "schedule" in entry.name:
+        if "schedule" in entry.name or "routine" in entry.name:
             return "Routines"
         return "Documents and memory" if entry.name == "save_personal_prompt" else "Add-ons"
     return {

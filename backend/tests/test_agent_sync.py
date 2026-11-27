@@ -213,16 +213,16 @@ def test_a_matter_and_its_work_open_by_address_and_name_what_to_open_next(
 ) -> None:
     matter, task = ticked_one(client, script, fake)
     other = next(t for t in open_tasks(client) if t["title"] == "Sign the 88213 cost sheet")
-    whole = tool_said(client, script, "open_item", {"address": f"[matter:{matter['id']}]"})
+    whole = tool_said(client, script, "read_item", {"address": f"[matter:{matter['id']}]"})
     assert whole.splitlines()[1].startswith(f"[matter:{matter['id']}]")
     assert "[mail:" in whole
     assert f"- suggested, not kept yet [task:{other['id']}] Sign the 88213 cost sheet" in whole
     assert f"- done [task:{task['id']}] Get CL 88213 merged" in whole
-    one = tool_said(client, script, "open_item", {"address": f"task:{other['id']}"})
+    one = tool_said(client, script, "read_item", {"address": f"task:{other['id']}"})
     assert f"In [matter:{matter['id']}]" in one and "Asked in [mail:" in one
-    found = tool_said(client, script, "find_matters", {"words": "88213"})
+    found = tool_said(client, script, "search_matters", {"words": "88213"})
     assert f"[matter:{matter['id']}]" in found
-    assert "isn't an address" in tool_said(client, script, "open_item", {"address": "matter 12"})
+    assert "isn't an address" in tool_said(client, script, "read_item", {"address": "matter 12"})
 
 
 RETIRED = {"read_matter", "read_work_board", "write_work_board", "work board"}

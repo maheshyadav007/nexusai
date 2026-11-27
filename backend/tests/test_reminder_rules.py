@@ -159,7 +159,7 @@ def test_a_schedule_that_only_reminds_is_turned_toward_the_reminder_tool(
     client: TestClient, script: Script
 ) -> None:
     ask = {"name": "Water", "instructions": "Remind me to drink water", "every": "hour"}
-    said = use_tool(client, script, ToolCall("a", "create_schedule", ask))
+    said = use_tool(client, script, ToolCall("a", "create_routine", ask))
     assert said.startswith("Not created") and "create_reminders" in said
     assert client.post("/api/queries/schedules.list", json={}).json()["schedules"] == [] or all(
         s["title"] != "Water"

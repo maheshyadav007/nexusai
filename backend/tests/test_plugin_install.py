@@ -151,7 +151,7 @@ def test_every_tool_that_takes_a_call_id_declares_it_so_the_model_never_has_to_s
     ]
     assert missing == []
     names = {tool.name for tool in built}
-    assert {"propose_plugin", "add_plugin_servers", "list_plugins", "remove_plugin"} <= names
+    assert {"propose_plugin", "add_plugin_servers", "list_installed", "uninstall"} <= names
 
 
 def test_posty_proposes_a_plugin_from_a_folder_through_its_tool(

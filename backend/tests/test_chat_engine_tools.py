@@ -194,7 +194,9 @@ def test_categories_keep_their_order_and_can_be_removed_in_bulk(
     use_tool(client, script, ToolCall("c", "reorder_categories", order))
     rows = client.post("/api/queries/categories.list").json()["categories"]
     assert [c["name"] for c in rows if c["name"] in order["names"]] == order["names"]
-    use_tool(client, script, ToolCall("d", "delete_categories", {"names": ["Cherries", "Apples"]}))
+    use_tool(
+        client, script, ToolCall("d", "remove_mail_folders", {"names": ["Cherries", "Apples"]})
+    )
     rows = client.post("/api/queries/categories.list").json()["categories"]
     assert "Bananas" in {c["name"] for c in rows}
     assert not {"Cherries", "Apples"} & {c["name"] for c in rows}
@@ -207,7 +209,7 @@ def test_categories_saved_side_by_side_all_keep_their_rules(
     session = new_session(client)
     items = [{"categories": [{"name": f"C{n}", "sender": f"s{n}"}]} for n in range(6)]
     script.replies = [
-        [ToolCall(f"c{n}", "create_categories", item) for n, item in enumerate(items)],
+        [ToolCall(f"c{n}", "create_mail_folders", item) for n, item in enumerate(items)],
         [TextChunk("Ok.")],
     ]
     chat(client, session, "Make them")
@@ -279,7 +281,7 @@ def test_rules_can_be_saved_changed_and_removed(client: TestClient, script: Scri
     assert rules[0]["conditions"][0]["value"] == "invoice"
     assert rules[0]["actions"]["skip_agent"] is True
     assert "needs" in use_tool(client, script, ToolCall("c", "save_rule", {"name": "Empty"}))
-    use_tool(client, script, ToolCall("d", "delete_rules", {"names": ["Bills"]}))
+    use_tool(client, script, ToolCall("d", "remove_rules", {"names": ["Bills"]}))
     assert rules_of(client) == []
 
 
@@ -306,7 +308,7 @@ def test_tasks_change_and_go_in_bulk_and_record_their_times(
     assert first["updated"] >= first["created"]
     assert (changed[ids["Two"]]["due"], changed[ids["Two"]]["notes"]) == (None, "Soon")
     use_tool(
-        client, script, ToolCall("c", "delete_tasks", {"task_ids": [ids["Two"], ids["Three"]]})
+        client, script, ToolCall("c", "remove_tasks", {"task_ids": [ids["Two"], ids["Three"]]})
     )
     assert [t["title"] for t in tasks_of(client, include_done=True)] == ["First"]
 
@@ -441,7 +443,7 @@ def test_reminders_change_snooze_and_go_in_bulk_and_record_their_times(
     assert (rows[one["id"]]["when"], rows[one["id"]]["repeat"]) == ("2032-01-01T08:00", "week")
     assert rows[two["id"]]["when"] != two["when"]
     ids = {"reminder_ids": [one["id"], two["id"]]}
-    use_tool(client, script, ToolCall("c", "delete_reminders", ids))
+    use_tool(client, script, ToolCall("c", "remove_reminders", ids))
     assert client.post("/api/queries/reminders.list").json()["reminders"] == []
 
 
@@ -455,14 +457,14 @@ def test_a_schedule_can_be_changed_paused_and_removed(client: TestClient, script
     assert row["updated"]
     session = new_session(client)
     change = {"schedule_id": row["id"], "enabled": False, "instructions": "Say bye"}
-    script.replies = [[ToolCall("u", "update_schedule", change)], [TextChunk("Paused.")]]
+    script.replies = [[ToolCall("u", "update_routine", change)], [TextChunk("Paused.")]]
     done = chat_in_background(client, session, "@routines Pause it")
     approve_one(client)
     wait(lambda: done, "finish")
     changed = client.post("/api/queries/schedules.list").json()["schedules"][0]
     assert (changed["enabled"], changed["prompt"], changed["title"]) == (False, "Say bye", "Note")
     gone = {"schedule_ids": [row["id"]]}
-    script.replies = [[ToolCall("r", "remove_schedules", gone)], [TextChunk("Gone.")]]
+    script.replies = [[ToolCall("r", "remove_routines", gone)], [TextChunk("Gone.")]]
     done = chat_in_background(client, session, "@routines Remove it")
     approve_one(client)
     wait(lambda: done, "removed")
@@ -476,7 +478,7 @@ def test_memory_can_be_changed_and_forgotten(client: TestClient, script: Script)
     use_tool(client, script, ToolCall("a", "update_memory", change))
     files = client.post("/api/queries/memory.list", json={"query": ""}).json()["files"]
     assert "Likes coffee" in files[0]["content"]
-    use_tool(client, script, ToolCall("b", "forget_memory", {"paths": [path]}))
+    use_tool(client, script, ToolCall("b", "forget", {"paths": [path]}))
     assert client.post("/api/queries/memory.list", json={"query": ""}).json()["files"] == []
 
 
@@ -487,12 +489,12 @@ def test_files_can_be_listed_moved_and_deleted_in_the_scratch_folder(
     script.replies = [
         [ToolCall("w", "write_file", {"path": "a.txt", "content": "hello"})],
         [ToolCall("m", "move_file", {"source": "a.txt", "destination": "b.txt"})],
-        [ToolCall("l", "list_folder", {"path": "."})],
+        [ToolCall("l", "list_files", {"path": "."})],
         [TextChunk("Listed.")],
     ]
     chat(client, session, "Do it")
     assert "b.txt" in last_result(script)
-    script.replies = [[ToolCall("d", "delete_file", {"path": "b.txt"})], [TextChunk("Gone.")]]
+    script.replies = [[ToolCall("d", "remove_file", {"path": "b.txt"})], [TextChunk("Gone.")]]
     done = chat_in_background(client, session, "Delete it")
     approve_one(client)
     wait(lambda: done, "deleted")
@@ -605,7 +607,7 @@ def test_category_tool_sets_and_reads_personalized_settings(
     saved = category_named(client, "Research")
     assert saved and saved["description"] == "Only wireless network research"
     assert saved["mode"] == "smart" and not saved["in_priority"]
-    listed = use_tool(client, script, ToolCall("read-folders", "list_categories", {}))
+    listed = use_tool(client, script, ToolCall("read-folders", "list_mail_folders", {}))
     assert "Only wireless network research" in listed and "mode: smart" in listed
 
 

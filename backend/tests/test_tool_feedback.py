@@ -28,7 +28,7 @@ def test_a_bad_call_is_explained_without_repeating_it(client: TestClient, script
     assert (
         "- thread_ids (required)" in bad_args and "Example: read_thread(thread_ids=[1])" in bad_args
     )
-    assert "no tool called delete_everything" in unknown and "Closest: delete_" in unknown
+    assert "no tool called delete_everything" in unknown and "Closest: remove_" in unknown
     assert "find_tools" in unknown
 
 

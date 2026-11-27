@@ -77,6 +77,19 @@ Run before the renames of `docs/TOOLS_PLAN.md` §5, as the baseline. Each run us
 - **6 Luna needs `find_tools` more:** it looked up the tool first on 9 cases, 6.1 Terra on 4. Both found what they needed every time.
 - **Pausing a routine:** 6.1 Terra handed it to the Routines agent at once; 6 Luna listed the routines first. Both are right.
 
+### Tool choice, after renaming tools
+
+The same cases after the 22 renames of `docs/TOOLS_PLAN.md` §5.
+
+| Model | Effort | Before | After | Tokens before | Tokens after |
+|---|---|---|---|---|---|
+| 6 Luna | Light | 18/18 | 17/18 | 183,078 | 162,564 |
+| 6.1 Terra | Medium | 18/18 | 18/18 | 154,915 | 155,665 |
+
+- **6 Luna needed fewer look-ups** after the renames: it went straight to `list_routines`, `list_mail_folders` and `search_matters`, and used 11% fewer tokens.
+- **Its one miss** was "throw away the draft I started to Karthik": it loaded the drafting skill. Run three more times, it listed the drafts twice and searched for Karthik's conversation once, all sensible first moves. No run before or after began with the removing tool, so it isn't the rename; it's 6 Luna at Light on a loosely worded ask.
+
+
 ## Findings that changed the code
 
 - **Delegated filing couldn't happen.** On a task, the Mail agent had only its mail-judging tools, which suggest changes but don't make them. It now gets `update_mail` on task runs. It has read mail, so every change still asks the person.
