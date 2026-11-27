@@ -31,7 +31,7 @@ function AgentSuggestions({ value, onPick }: { value: string; onPick: (handle: s
   );
 }
 
-const ACTION = "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-secondary transition-colors duration-fast hover:bg-surface-sunken hover:text-ink-primary disabled:cursor-not-allowed disabled:bg-transparent disabled:text-ink-faint";
+const ACTION = "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary disabled:cursor-not-allowed disabled:bg-transparent disabled:text-ink-faint";
 
 /** Where the person writes. Enter sends and Shift+Enter starts a new line. */
 export function Composer({ value, onChange, onSubmit, busy = false, onStop, stopping = false, disabled = false, holdSend = false, placeholder, label, autoFocus = false, inputRef, leading, trailing, notice }: { value: string; onChange: (value: string) => void; onSubmit: () => void; busy?: boolean; onStop?: () => void; stopping?: boolean; disabled?: boolean; holdSend?: boolean; placeholder: string; label: string; autoFocus?: boolean; inputRef?: Ref<HTMLTextAreaElement>; leading?: ReactNode; trailing?: ReactNode; notice?: ReactNode }) {

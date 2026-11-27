@@ -56,7 +56,7 @@ const ORIGIN_LABEL: Readonly<Record<string, StringKey>> = {
 function ActionButton({ label, hint, pressed, disabled, onClick, children }: { label: string; hint?: string; pressed?: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <Tooltip content={hint ?? label}>
-      <Pressable aria-label={label} {...(pressed === undefined ? {} : { "aria-pressed": pressed })} disabled={disabled} onClick={onClick} className={`inline-flex h-5 w-5 items-center justify-center rounded-sm transition-colors duration-fast hover:bg-surface-sunken hover:text-ink-primary disabled:cursor-not-allowed disabled:text-ink-faint ${pressed ? "text-ink-primary" : "text-ink-muted"}`}>
+      <Pressable aria-label={label} {...(pressed === undefined ? {} : { "aria-pressed": pressed })} disabled={disabled} onClick={onClick} className={`inline-flex h-5 w-5 items-center justify-center rounded-sm transition-colors duration-fast hover:bg-hover hover:text-ink-primary disabled:cursor-not-allowed disabled:text-ink-faint ${pressed ? "text-ink-primary" : "text-ink-muted"}`}>
         {children}
       </Pressable>
     </Tooltip>

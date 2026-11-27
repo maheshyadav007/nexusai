@@ -29,7 +29,7 @@ function Row({ row, current, onPick }: { row: SessionRow; current: boolean; onPi
   const today = new Date(row.updated).toDateString() === new Date().toDateString();
   return (
     <li>
-      <Pressable onClick={() => onPick(row.id)} aria-current={current || undefined} data-testid="conversation-option" className={`focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-md transition-colors duration-fast hover:bg-surface-sunken ${current ? "bg-surface-sunken" : ""}`}>
+      <Pressable onClick={() => onPick(row.id)} aria-current={current || undefined} data-testid="conversation-option" className={`focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-md transition-colors duration-fast hover:bg-hover ${current ? "bg-surface-sunken" : ""}`}>
         <span className="flex w-4 shrink-0 justify-center"><Lead row={row} /></span>
         <span className="min-w-0 flex-1 truncate text-ink-primary">{row.title}</span>
         {row.status === "waiting" ? (
@@ -74,7 +74,7 @@ export function ConversationSwitcher() {
     setOpen(false);
   };
   const trigger = (
-    <Pressable data-testid="conversation-switcher" className="focus-ring flex min-w-0 max-w-full items-center gap-2 rounded-md px-2 py-1 text-md text-ink-primary transition-colors duration-fast hover:bg-surface-sunken">
+    <Pressable data-testid="conversation-switcher" className="focus-ring flex min-w-0 max-w-full items-center gap-2 rounded-md px-2 py-1 text-md text-ink-primary transition-colors duration-fast hover:bg-hover">
       {current?.status === "waiting" ? <LiveDot tone="waiting" /> : current?.status === "running" ? <LiveDot /> : null}
       <span className="min-w-0 truncate"><span className="sr-only">{t("chat.switch")}: </span>{current?.title ?? t("chat.title")}</span>
       <Icon name="chevronDown" className="h-3 w-3 shrink-0 text-ink-muted" />
@@ -94,11 +94,11 @@ export function ConversationSwitcher() {
           <Group title={t("switcher.earlier")} rows={earlier} current={assistant.session} onPick={pick} />
           {!rows.length && sessions.isSuccess ? <p className="px-3 py-3 text-md text-ink-muted">{t("switcher.none")}</p> : null}
           {!all && !search && recent.length > RECENT_SHOWN ? (
-            <Pressable onClick={() => setAll(true)} className="focus-ring mt-1 w-full rounded-md px-3 py-2 text-center text-sm text-ink-muted transition-colors duration-fast hover:bg-surface-sunken hover:text-ink-primary">{t("switcher.all", { count: rows.length })}</Pressable>
+            <Pressable onClick={() => setAll(true)} className="focus-ring mt-1 w-full rounded-md px-3 py-2 text-center text-sm text-ink-muted transition-colors duration-fast hover:bg-hover hover:text-ink-primary">{t("switcher.all", { count: rows.length })}</Pressable>
           ) : null}
         </div>
         <div className="border-t border-line-subtle p-1">
-          <Pressable onClick={() => { assistant.newChat(); setOpen(false); }} className="focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2 text-md font-medium text-accent-default transition-colors duration-fast hover:bg-surface-sunken">
+          <Pressable onClick={() => { assistant.newChat(); setOpen(false); }} className="focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2 text-md font-medium text-accent-default transition-colors duration-fast hover:bg-hover">
             <Icon name="newChat" className="h-4 w-4" />{t("chat.new")}
           </Pressable>
         </div>

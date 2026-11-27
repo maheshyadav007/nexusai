@@ -179,7 +179,7 @@ function DocumentHit({ row, words, list }: { row: DocumentRow; words: string; li
   return (
     <li data-testid="search-document">
       <ContextMenu items={actions}>
-        <Pressable onClick={() => sources.open(documentSource(row.key), list)} className="focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors duration-fast hover:bg-surface-sunken">
+        <Pressable onClick={() => sources.open(documentSource(row.key), list)} className="focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors duration-fast hover:bg-hover">
           <Icon name={row.source === "email" ? "fromEmail" : "documents"} className="h-4 w-4 shrink-0 text-ink-muted" />
           <span className="min-w-0 flex-1 truncate text-md text-ink-primary"><Highlight text={row.name} words={words} /></span>
           {row.place ? <Badge>{row.place}</Badge> : null}

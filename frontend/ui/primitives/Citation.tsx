@@ -31,7 +31,7 @@ export interface SourceRow {
 function Row({ source }: { source: SourceRow }) {
   return (
     <li data-testid="source-row">
-      <Pressable onClick={source.onOpen} className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left transition-colors duration-fast hover:bg-surface-sunken">
+      <Pressable onClick={source.onOpen} className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left transition-colors duration-fast hover:bg-hover">
         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-surface-sunken text-ink-muted"><Icon name={source.icon} className="h-3 w-3" /></span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-md text-ink-primary">{source.number ? `${source.number}. ` : ""}{source.title}</span>
@@ -53,7 +53,7 @@ export function SourcesPill({ label, sources, heading, children }: { label: stri
     <Popover
       label={label}
       trigger={
-        <Pressable data-testid="sources-pill" aria-label={label} className="inline-flex items-center gap-1 rounded-full border border-line-subtle py-px pl-1 pr-2 text-sm tabular-nums text-ink-secondary transition-colors duration-fast hover:bg-surface-sunken">
+        <Pressable data-testid="sources-pill" aria-label={label} className="inline-flex items-center gap-1 rounded-full border border-line-subtle py-px pl-1 pr-2 text-sm tabular-nums text-ink-secondary transition-colors duration-fast hover:bg-hover">
           <span className="flex -space-x-1">
             {sources.slice(0, TILES_SHOWN).map((source) => (
               <span key={source.id} className="flex h-4 w-4 items-center justify-center rounded-sm border border-surface-page bg-surface-sunken text-ink-muted">

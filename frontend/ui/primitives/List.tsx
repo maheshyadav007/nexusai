@@ -35,7 +35,7 @@ export function ListRow({ lead, leadWidth = "icon", title, meta, trailing, onOpe
     </span>
   );
   return (
-    <li data-testid={testid} data-state={state} className="group flex items-center gap-3 rounded-md px-3 transition-colors duration-fast hover:bg-surface-sunken">
+    <li data-testid={testid} data-state={state} className="group flex items-center gap-3 rounded-md px-3 transition-colors duration-fast hover:bg-hover">
       {lead !== undefined ? <span className={`flex shrink-0 items-center justify-center ${LEAD[leadWidth]}`}>{lead}</span> : null}
       {onOpen ? (
         <Pressable onClick={onOpen} className="focus-ring flex min-w-0 flex-1 rounded-md py-3 text-left">{body}</Pressable>

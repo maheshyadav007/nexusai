@@ -9,7 +9,7 @@ export function Pressable({ className = "", ...props }: PressableProps) {
 
 /** A full-width row in a list. */
 export function RowButton({ className = "", ...props }: PressableProps) {
-  return <Pressable className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors duration-fast hover:bg-surface-sunken ${className}`} {...props} />;
+  return <Pressable className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors duration-fast hover:bg-hover ${className}`} {...props} />;
 }
 
 /** A field that blends into what holds it, like the message box or a quick-add line. */

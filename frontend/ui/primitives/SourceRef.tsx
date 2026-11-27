@@ -26,7 +26,7 @@ export function quickLook(onOpen: () => void, onOpenFull?: () => void) {
 
 /** A small chip naming an email or a document, wherever something came from one. */
 const LOOKS = {
-  chip: "rounded-full border border-line-subtle px-2 py-px text-ink-secondary hover:bg-surface-sunken",
+  chip: "rounded-full border border-line-subtle px-2 py-px text-ink-secondary hover:bg-hover",
   // In a row's small grey line: no border, the same grey, darker on hover.
   inline: "rounded-sm text-ink-muted hover:text-ink-primary",
 } as const;

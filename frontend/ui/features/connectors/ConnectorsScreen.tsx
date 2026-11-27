@@ -231,12 +231,12 @@ export function ConnectorsContent() {
     <Rise className="flex flex-col gap-5">
       <p className="text-md text-ink-secondary">{t("connections.choose")}</p>
       <div className="grid gap-4 md:grid-cols-2">
-        <Pressable data-testid="connection-email" onClick={() => setView("email")} className="group flex flex-col items-start gap-4 rounded-lg border border-line-subtle bg-surface-raised p-5 text-left transition-colors duration-fast hover:border-line-strong">
+        <Pressable data-testid="connection-email" onClick={() => setView("email")} className="group flex flex-col items-start gap-4 rounded-lg bg-surface-sunken p-5 text-left transition-colors duration-fast hover:border-line-strong">
           <span className="flex w-full items-center justify-between"><Icon name="inbox" className="h-5 w-5 text-ink-secondary" /><Icon name="chevronRight" className="h-3 w-3 text-ink-muted" /></span>
           <span className="flex flex-col gap-1"><span className="text-lg font-medium text-ink-primary">{t("connections.email")}</span><span className="text-sm text-ink-secondary">{t("connections.email.hint")}</span></span>
           <span className="flex items-center gap-2 text-sm text-ink-muted"><StatusDot tone={mail ? TONES[mail.state] : "idle"} />{mail ? t(STATE_LABEL[mail.state] ?? "connectors.state.off") : t("connections.email.empty")}</span>
         </Pressable>
-        <Pressable data-testid="connection-mcp" onClick={() => setView("mcp")} className="group flex flex-col items-start gap-4 rounded-lg border border-line-subtle bg-surface-raised p-5 text-left transition-colors duration-fast hover:border-line-strong">
+        <Pressable data-testid="connection-mcp" onClick={() => setView("mcp")} className="group flex flex-col items-start gap-4 rounded-lg bg-surface-sunken p-5 text-left transition-colors duration-fast hover:border-line-strong">
           <span className="flex w-full items-center justify-between"><Icon name="connectors" className="h-5 w-5 text-ink-secondary" /><Icon name="chevronRight" className="h-3 w-3 text-ink-muted" /></span>
           <span className="flex flex-col gap-1"><span className="text-lg font-medium text-ink-primary">{t("connections.mcp")}</span><span className="text-sm text-ink-secondary">{t("connections.mcp.hint")}</span></span>
           <span className="text-sm tabular-nums text-ink-muted">{tn("connections.count", servers.length)}</span>

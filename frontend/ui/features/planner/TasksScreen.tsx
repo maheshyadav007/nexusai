@@ -163,7 +163,7 @@ export function TasksScreen() {
       {save.isError ? <ErrorState title={t("planner.saveFailed")} description={save.error.message} /> : null}
       {tasks.isPending ? <Skeleton className="h-6 w-full" /> : null}
       {tasks.isError ? <ErrorState title={t("tasks.error")} onRetry={() => void tasks.refetch()} /> : null}
-      {tasks.isSuccess && shown.length === 0 ? <EmptyState icon="tasks" title={t(view === "open" ? "tasks.empty" : "tasks.empty.suggested")} /> : null}
+      {tasks.isSuccess && shown.length === 0 ? <EmptyState done={view === "open"} icon="tasks" title={t(view === "open" ? "tasks.empty" : "tasks.empty.suggested")} /> : null}
       <Presence>
         {groups.map((group) => (
           <Rise key={group.key ?? "all"} settle="position">

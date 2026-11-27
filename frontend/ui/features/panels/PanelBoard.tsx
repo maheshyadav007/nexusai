@@ -131,7 +131,7 @@ export function PanelBoard() {
           label: panel.title,
           className: SPANS[panel.size ?? "medium"] ?? "col-span-2",
           content: (
-            <section data-testid="panel" aria-label={panel.title} className="flex flex-col gap-3 rounded-lg border border-line-subtle bg-surface-raised p-4">
+            <section data-testid="panel" aria-label={panel.title} className="flex flex-col gap-3 rounded-lg bg-surface-sunken p-4">
               <header className="flex items-center justify-between gap-2">
                 <h2 className="min-w-0 truncate text-md font-medium text-ink-primary">{panel.title}</h2>
                 <div className="flex items-center gap-1">

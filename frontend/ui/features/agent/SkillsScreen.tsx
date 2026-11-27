@@ -22,7 +22,7 @@ function AddSkill() {
   return (
     <form
       aria-label={t("skills.add")}
-      className="flex flex-col gap-3 rounded-lg border border-line-subtle bg-surface-raised p-4"
+      className="flex flex-col gap-3 rounded-lg bg-surface-sunken p-4"
       onSubmit={(event) => {
         event.preventDefault();
         add.mutate(url.trim() ? { url: url.trim() } : { text }, { onSuccess: () => { setUrl(""); setText(""); } });

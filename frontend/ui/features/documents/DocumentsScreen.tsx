@@ -145,7 +145,7 @@ function Folders({ folders, current, onChoose }: { folders: readonly string[]; c
   const save = useSaveFolders();
   const [name, setName] = useState("");
   const row = (value: string, label: string) => (
-    <Pressable aria-current={current === value ? "true" : undefined} onClick={() => onChoose(value)} className={`focus-ring w-full truncate rounded-md px-2 py-1 text-left text-md transition-colors duration-fast ${current === value ? "bg-surface-sunken font-medium text-ink-primary" : "text-ink-secondary hover:bg-surface-sunken"}`}>
+    <Pressable aria-current={current === value ? "true" : undefined} onClick={() => onChoose(value)} className={`focus-ring w-full truncate rounded-md px-2 py-1 text-left text-md transition-colors duration-fast ${current === value ? "bg-surface-sunken font-medium text-ink-primary" : "text-ink-secondary hover:bg-hover"}`}>
       {label}
     </Pressable>
   );
@@ -198,7 +198,7 @@ function LibraryRow({ document, list, onOpen, format }: { document: DocumentRow;
   return (
     <li>
       <ContextMenu items={actions}>
-        <Pressable data-testid="document-row" onClick={onOpen} className="focus-ring flex w-full items-center gap-3 border-b border-line-subtle px-2 py-3 text-left transition-colors duration-fast hover:bg-surface-sunken/40">
+        <Pressable data-testid="document-row" onClick={onOpen} className="focus-ring flex w-full items-center gap-3 border-b border-line-subtle px-2 py-3 text-left transition-colors duration-fast hover:bg-hover">
           <Icon name={document.source === "email" ? "fromEmail" : document.source === "home" ? "agent" : "documents"} className="h-4 w-4 shrink-0 text-ink-muted" />
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="truncate text-md text-ink-primary">{document.name}</span>

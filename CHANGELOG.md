@@ -15,6 +15,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Right-click and dropdown menus all look the same, and a menu shows icons on every line or on none.
 - Dark mode follows the same look.
 
+**The same look everywhere**
+- Boxes across the app (matters, agents, routines, connectors, skills, settings) are soft shaded areas, like the rest of the page, instead of outlined boxes.
+- Hovering a row shows the same soft tone everywhere, including on shaded lists, where it used to be invisible.
+- "Nothing to approve", "Nothing waiting on you" and an empty task list show a small green mark: all handled. Errors show on a soft red tint instead of a hard red border.
+
 **Add-ons is now Integrations**
 - The page for plugins, MCP servers and skills is called Integrations, in the sidebar, the page title and Tool permissions.
 

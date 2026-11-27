@@ -36,7 +36,7 @@ export function DraftsScreen() {
       <ul className="flex flex-col gap-1">
         {items.map((draft) => (
           <li key={draft.id}>
-            <Pressable data-testid="draft-row" onClick={() => setEditing(draft)} className="focus-ring flex w-full items-baseline gap-3 rounded-md px-3 py-2 text-left transition-colors duration-fast hover:bg-surface-sunken">
+            <Pressable data-testid="draft-row" onClick={() => setEditing(draft)} className="focus-ring flex w-full items-baseline gap-3 rounded-md px-3 py-2 text-left transition-colors duration-fast hover:bg-hover">
               <span className="min-w-0 flex-1 truncate text-md text-ink-primary">{draft.subject || t("mail.noSubject")}</span>
               <span className="min-w-0 truncate text-sm text-ink-muted">{(draft.to ?? []).map((person) => person.address).join(", ")}</span>
               {draft.source === "agent" ? <Badge tone="accent">{t("mail.draft.agent")}</Badge> : null}

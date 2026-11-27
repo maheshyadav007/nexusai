@@ -40,7 +40,7 @@ export function NotificationCenter() {
     <Popover
       label={t("notifications.title")}
       trigger={
-        <Pressable aria-label={label} className="inline-flex items-center gap-1 rounded-md p-2 text-ink-secondary transition-colors duration-fast hover:bg-surface-sunken hover:text-ink-primary">
+        <Pressable aria-label={label} className="inline-flex items-center gap-1 rounded-md p-2 text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary">
           <Icon name="notifications" />
           {unread ? <AttentionCount value={unread} /> : null}
         </Pressable>
@@ -77,7 +77,7 @@ export function NotificationCenter() {
         <ul className="flex max-h-popover flex-col gap-1 overflow-y-auto">
           {items.map((item) => (
             <li key={item.id}>
-              <Pressable className="flex w-full items-start gap-2 rounded-sm p-2 text-left transition-colors duration-fast hover:bg-surface-sunken"
+              <Pressable className="flex w-full items-start gap-2 rounded-sm p-2 text-left transition-colors duration-fast hover:bg-hover"
                 onClick={() => {
                   if (!item.read) markRead.mutate(item.id);
                   if (item.link) router.push(item.link);
