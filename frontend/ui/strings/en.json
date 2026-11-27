@@ -380,8 +380,6 @@
   "preview.openFull": "Open full page",
   "mail.filter": "Filter this folder",
   "nav.folders": "Folders",
-  "nav.folder.fold": "Fold {name}",
-  "nav.folder.unfold": "Show what's in {name}",
   "nav.folders.showAll": "Show all ({count})",
   "nav.folders.showLess": "Show less",
   "nav.userFallback": "You",
@@ -2717,5 +2715,7 @@
   "settings.font.sample.title": "Good evening",
   "settings.font.sample.body": "20 important emails to look at. Tower B is due today.",
   "settings.textSize.sample": "Aa",
-  "settings.appearance.look": "Look"
+  "settings.appearance.look": "Look",
+  "search.box": "Search",
+  "today.brief.stamp": "{agent} · brief"
 }

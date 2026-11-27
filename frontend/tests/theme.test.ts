@@ -5,6 +5,7 @@ import { arrange } from "../ui/shell/sidebarLayout";
 import en from "../ui/strings/en.json";
 import { describe, expect, it } from "vitest";
 import { menuHasIcons } from "../ui/primitives/menuItems";
+import { clickTogglesFold } from "../ui/primitives/navRow";
 import { fontPairsCss, themeToCss } from "../ui/theme/css";
 import { FONT_PAIRS } from "../ui/theme/font-catalog";
 import { loadThemes } from "../ui/theme/generate";
@@ -163,5 +164,14 @@ describe("selection", () => {
       expect(Number(theme.state.selected)).toBeGreaterThan(Number(theme.state.hover));
       expect(theme.color.surface.page).not.toBe("#FFFFFF");
     }
+  });
+});
+
+describe("sidebar folders", () => {
+  it("are one row: a click elsewhere opens and unfolds, a click on the open one folds or unfolds", () => {
+    expect(clickTogglesFold(false, false)).toBe(true); // elsewhere, folded: open and unfold
+    expect(clickTogglesFold(false, true)).toBe(false); // elsewhere, unfolded: just open
+    expect(clickTogglesFold(true, true)).toBe(true); // here, unfolded: fold
+    expect(clickTogglesFold(true, false)).toBe(true); // here, folded: unfold
   });
 });

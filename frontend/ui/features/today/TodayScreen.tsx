@@ -31,6 +31,8 @@ import { IconButton } from "@/ui/primitives/IconButton";
 import { Textarea } from "@/ui/primitives/Input";
 import { CountPop, Presence, Rise } from "@/ui/primitives/Motion";
 import { Popover } from "@/ui/primitives/Popover";
+import { Postmark } from "@/ui/primitives/Postmark";
+import { Panel } from "@/ui/primitives/Panel";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { quickLook } from "@/ui/primitives/SourceRef";
 import { Skeleton } from "@/ui/primitives/Skeleton";
@@ -45,30 +47,6 @@ import { WeekTab } from "./matters/WeekTab";
 import { Tabs } from "@/ui/primitives/Tabs";
 
 const MAIL_AGENT = "mail-agent";
-
-/** A part of the day: what it is, how many, and what can be done about it, all at a glance. */
-function Panel({ id, icon, title, count, urgent = false, hint, action, bare = false, children }: { id?: string; icon: IconName; title: string; count?: number; urgent?: boolean; hint?: string; action?: ReactNode; bare?: boolean; children: ReactNode }) {
-  // Bare inside something that already draws the edge, like a popover.
-  const frame = bare ? "" : `rounded-lg border bg-surface-raised p-4 shadow-raised ${urgent ? "border-accent-default" : "border-line-subtle"}`;
-  return (
-    <section id={id} aria-label={title} className={`flex scroll-mt-4 flex-col gap-3 ${frame}`}>
-      <header className="flex items-start gap-3">
-        <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${urgent ? "bg-accent-default text-accent-on" : "bg-surface-sunken text-ink-secondary"}`}>
-          <Icon name={icon} />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h2 className="flex items-center gap-2 text-lg font-medium text-ink-primary">
-            {title}
-            {count ? (urgent ? <AttentionCount value={count} /> : <span className="text-md tabular-nums text-ink-muted">{count}</span>) : null}
-          </h2>
-          {hint ? <p className="text-sm text-ink-secondary">{hint}</p> : null}
-        </div>
-        {action}
-      </header>
-      {children}
-    </section>
-  );
-}
 
 /** One figure in the line beside the greeting. It takes you to what it counts. */
 type Shown = Record<"decide" | "waiting" | "others" | "working" | "due", boolean>;
@@ -448,7 +426,7 @@ export function WaitingOnYou({ inPopover = false }: { inPopover?: boolean } = {}
 
 /** The brief laid out the same way every day: what matters most, then what's new and what's
  *  still open, one line per matter. */
-function BriefSections({ sections, sources }: { sections: Sections; sources: SourceRef[] }) {
+function BriefSections({ sections, sources, stamp }: { sections: Sections; sources: SourceRef[]; stamp?: ReactNode }) {
   const time = useTimeOnly();
   const part = (key: "new" | "open", lines: BriefLine[]) =>
     lines.length ? (
@@ -470,11 +448,21 @@ function BriefSections({ sections, sources }: { sections: Sections; sources: Sou
     ) : null;
   return (
     <div className="flex flex-col gap-4">
-      <div className="font-medium"><Markdown text={sections.lead} sources={sources} /></div>
+      {/* The one thing to do, written like the opening line of a letter, with the lead agent's postmark. */}
+      <div className="flex items-start gap-5">
+        <div data-testid="brief-lead" className="min-w-0 flex-1 font-serif"><Markdown size="lead" text={sections.lead} sources={sources} /></div>
+        {stamp}
+      </div>
       {part("new", sections.new ?? [])}
       {part("open", sections.open ?? [])}
     </div>
   );
+}
+
+/** The calendar day a moment falls on, here: YYYY-MM-DD. */
+function localDay(moment: string): string {
+  const when = new Date(moment);
+  return [when.getFullYear(), when.getMonth() + 1, when.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
 }
 
 /** Today's brief, first thing on the page, and how the next one gets better. */
@@ -486,6 +474,8 @@ function MorningBrief() {
   const format = useDateTime();
   const time = useTimeOnly();
   const day = useShortDate();
+  const date = useDateOnly();
+  const lead = useLeadName();
   const data = today.data;
   const [comment, setComment] = useState("");
   const [telling, setTelling] = useState(false);
@@ -533,7 +523,7 @@ function MorningBrief() {
       </header>
       {data.prep_freshness && data.prep_freshness !== "fresh" && data.prep_freshness !== "none" ? <p role="status" className="text-sm text-ink-secondary">{t(`today.brief.freshness.${data.prep_freshness}`)}</p> : null}
       <div data-testid="today-prep" className="text-md text-ink-primary">
-        {data.prep_sections ? <BriefSections sections={data.prep_sections} sources={data.prep_sources ?? []} /> : <Markdown text={data.prep_text} sources={data.prep_sources ?? []} />}
+        {data.prep_sections ? <BriefSections sections={data.prep_sections} sources={data.prep_sources ?? []} {...(data.prep_at && lead ? { stamp: <Postmark from={t("today.brief.stamp", { agent: lead })} day={date(localDay(data.prep_at))} time={time(data.prep_at)} /> } : {})} /> : <Markdown text={data.prep_text} sources={data.prep_sources ?? []} />}
       </div>
       <DoneGroup label={t("today.brief.done")} count={data.prep_done?.length ?? 0} testid="brief-done">
         {(data.prep_done ?? []).map((item, index) => <DoneRow key={`${item.title}-${index}`} title={item.title} meta={[item.when ? day(item.when) : null, item.why || null].filter(Boolean).join(" · ")} />)}
@@ -692,7 +682,7 @@ export function TodayScreen() {
     <div className="today-container mx-auto flex max-w-page flex-col gap-6 p-6">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="font-serif text-display text-ink-primary">{greeting}</h1>
+          <h1 className="ink-tone font-serif text-display">{greeting}</h1>
           {today.data ? <p data-testid="today-brief" className="text-md tabular-nums text-ink-secondary">{today.data.brief}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-3">

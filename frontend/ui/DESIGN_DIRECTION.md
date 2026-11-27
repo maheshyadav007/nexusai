@@ -76,7 +76,7 @@ Approved on the components canvas (https://claude.ai/artifact/KpPadJtAKnPN258E1g
 - **Selection is ink, never white, never the accent.** A chosen row, tab, segment or setting gets `bg-selected` (ink at `state.selected`); hover gets `bg-hover`. Tiles and swatches show a ring of ink. The accent is for meaning only: state, due, sources, the primary action.
 - **Corners nest.** A card's radius minus its padding is the radius of a control inside it: `radius.sm` tags, `radius.md` controls, `radius.lg` cards, `radius.sheet` the sheet. Pills only for what floats alone.
 - **Fonts are a choice.** Six pairs in `ui/theme/font-catalog.ts` (`FONT_PAIRS`), picked in Appearance (`font` setting, default `soft`: Fraunces with Figtree). Headings (h1, h2, `.font-serif`) use the pair's serif; everything else its sans. Nothing else names a font.
-- **AI looks like the rest.** What the AI wrote is a plain surface with a hairline (`.ai-result`, `.ai-surface`); AI buttons look like any button. Only a model actually generating gets the turning rim. A suggestion not yet accepted keeps its thin AI edge.
+- **AI keeps its colours.** AI buttons, results and suggestions keep the AI gradient (`color.ai`), so anything the AI does is recognisable at a glance. The unread brief has only a light wash of it (`.ai-brief-attention`), and its opening line is set large in the serif with the lead agent's postmark (`Postmark`), like a letter.
 - **Icons:** 1.75 line (`icon.stroke`), in the text's colour.
 
 ### Components, defined once
@@ -90,5 +90,7 @@ Approved on the components canvas (https://claude.ai/artifact/KpPadJtAKnPN258E1g
 | Several | `Checkbox` | Checked is ink |
 | Sections of a page | `Tabs` | The same pill as `Segmented` |
 | A setting | `SettingRow` inside `Card` | Name on the left, control on the right |
-| A sidebar row | `NAV_ROW` / `navRowState` (`ui/primitives/navRow.ts`) | Every page, folder and home uses it |
+| A part of a page ("Waiting on you") | `Panel` | A tonal area, no border; accent icon only when it needs you |
+| A sidebar row | `NAV_ROW` / `navRowState` (`ui/primitives/navRow.ts`) | Every page, folder and home uses it; the hover covers the whole row. A folder holding others is one row: click opens and unfolds, click again folds |
+| Search | `SearchBox`, top of the sidebar | Always in view, above Today; opens the centred palette (also Cmd/Ctrl K); an icon in the rail |
 | A menu, dropdown or right-click | `Menu`, `ContextMenu` (one file) | Same panel and rows; icons on every line or none (`menuHasIcons`) |

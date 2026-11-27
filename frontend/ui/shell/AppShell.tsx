@@ -13,9 +13,9 @@ export function AppShell({ activities, counts, room, search, waiting, setup, chi
         {t("nav.skip")}
       </a>
       <BrowserAlerts />
-      <NavSidebar {...(counts ? { counts } : {})} {...(setup ? { setup } : {})} />
+      <NavSidebar {...(counts ? { counts } : {})} {...(setup ? { setup } : {})} {...(search ? { search } : {})} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar search={search} waiting={waiting} {...(activities ? { activities } : {})} />
+        <TopBar waiting={waiting} {...(activities ? { activities } : {})} />
         <main id="main" tabIndex={-1} className="sheet mb-3 mr-3 min-h-0 flex-1 overflow-y-auto outline-none">
           <ErrorBoundary>{children}</ErrorBoundary>
         </main>

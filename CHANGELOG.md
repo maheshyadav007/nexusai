@@ -8,7 +8,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Every page is now one soft, rounded sheet lying on the desk, with a faint paper grain, so reading feels like reading paper. The sheet is never bright white.
 - What you've chosen (a page in the sidebar, a tab, a setting) is shown by a soft darker tone, never a white or coloured highlight, so it works with any accent you pick.
 - The sidebar's words are darker and crisper.
-- Your brief, summaries and AI buttons look like the rest of the page. Only something being written right now shows the moving coloured edge.
+- Your brief reads like a letter: its main line is set large, with Posty's postmark beside it, over a lighter wash of the AI colours. AI buttons and results keep their colours.
+- "Waiting on you" and the other parts of Today are soft shaded areas instead of outlined boxes, and due dates are small tags.
+- Search is always at the top of the sidebar, above Today, and opens in the middle of the window. What's running sits in the middle of the top bar.
+- In the sidebar, the hover covers the whole row, and a folder with folders inside is one row: click it to open and unfold it, click again to fold it.
 - Right-click and dropdown menus all look the same, and a menu shows icons on every line or on none.
 - Dark mode follows the same look.
 

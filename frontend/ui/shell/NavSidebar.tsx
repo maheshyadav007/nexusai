@@ -116,7 +116,7 @@ function withHomes(items: readonly NavItem[], row: (item: NavItem) => React.Reac
 const Collapsed = createContext(false);
 export const useSidebarCollapsed = () => useContext(Collapsed);
 
-export function NavSidebar({ counts, setup }: { counts?: Readonly<Record<string, number>>; setup?: ReactNode }) {
+export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record<string, number>>; setup?: ReactNode; search?: ReactNode }) {
   const pathname = usePathname();
   const waiting = useWaitingCounts();
   const unread = useUnreadCounts();
@@ -165,6 +165,7 @@ export function NavSidebar({ counts, setup }: { counts?: Readonly<Record<string,
           <IconButton icon={collapsed ? "expand" : "collapse"} label={t(collapsed ? "nav.expand" : "nav.collapse")} aria-expanded={!collapsed} onClick={toggle} />
         </div>
       </div>
+      {search ? <div className="shrink-0 px-2 pt-2"><Collapsed.Provider value={collapsed}>{search}</Collapsed.Provider></div> : null}
       <ul className="flex shrink-0 flex-col gap-px px-2 pb-4 pt-2">{NAV_TOP.map(row)}<Collapsed.Provider value={collapsed}>{setup}</Collapsed.Provider></ul>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain category-scroll">
         <div className="flex min-h-full flex-col gap-2 px-2 pb-2">

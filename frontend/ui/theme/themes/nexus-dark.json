@@ -144,7 +144,8 @@
     "thumb": "112px",
     "thumbWide": "240px",
     "day": "112px",
-    "timeline": "480px"
+    "timeline": "480px",
+    "stamp": "72px"
   },
   "scale": {
     "density": {

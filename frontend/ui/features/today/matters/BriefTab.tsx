@@ -9,6 +9,7 @@ import { AskAgent } from "@/ui/features/agent/AskAgent";
 import { fullHref, mailSource } from "@/ui/features/sources/kinds";
 import { Icon, type IconName } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
+import { Panel } from "@/ui/primitives/Panel";
 import { Checkbox } from "@/ui/primitives/Checkbox";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { Presence, Rise } from "@/ui/primitives/Motion";
@@ -50,7 +51,7 @@ function MatterCard({ matter, chase = false, changed = false, suggested = false 
           <span className="min-w-0 truncate">{matter.title}</span>
           <Icon name="chevronRight" className="h-3 w-3 shrink-0 text-ink-faint transition-colors duration-fast group-hover:text-accent-default" />
         </Pressable>
-        {when ? <span className={`shrink-0 text-sm tabular-nums ${when.overdue ? "font-medium text-status-danger" : "text-status-warning"}`}>{when.text}</span> : null}
+        {when ? <span className={`shrink-0 rounded-sm px-2 py-px text-sm tabular-nums ${when.overdue ? "bg-status-danger/10 font-medium text-status-danger" : "bg-status-warning/10 text-status-warning"}`}>{when.text}</span> : null}
       </div>
       <p className="text-sm text-ink-muted">
         {[(matter.people ?? []).slice(0, 3).join(", "), countsOf(matter)].filter(Boolean).join(" · ")}
@@ -80,12 +81,7 @@ function Group({ id, icon, title, urgent = false, matters, quiet = false, sugges
   if (!matters.length && !suggested.length && !aside) return null;
   const shown = all ? matters : matters.slice(0, FIRST_SHOWN);
   return (
-    <section id={id} aria-label={title} className={`flex scroll-mt-4 flex-col gap-1 rounded-lg border bg-surface-raised p-4 shadow-raised ${urgent ? "border-accent-default" : "border-line-subtle"}`}>
-      <header className="flex flex-wrap items-center gap-3 pb-1">
-        <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${urgent ? "bg-accent-default text-accent-on" : "bg-surface-sunken text-ink-secondary"}`}><Icon name={icon} /></span>
-        <h2 className="flex flex-1 items-center gap-2 text-lg font-medium text-ink-primary">{title}<span className="text-md tabular-nums text-ink-muted">{matters.length}</span></h2>
-        {aside}
-      </header>
+    <Panel tight {...(id ? { id } : {})} icon={icon} title={title} count={matters.length} urgent={urgent} {...(aside ? { action: aside } : {})}>
       <ul className="flex flex-col">
         <Presence>
           {shown.map((matter) => <MatterCard key={matter.id} matter={matter} changed={changed.has(matter.id)} chase={quiet && (matter.quiet_days ?? 0) >= QUIET_DAYS} />)}
@@ -93,7 +89,7 @@ function Group({ id, icon, title, urgent = false, matters, quiet = false, sugges
         </Presence>
       </ul>
       {matters.length > FIRST_SHOWN ? <Button variant="quiet" className="self-start" onClick={() => setAll(!all)}>{all ? t("today.showFewer") : t("today.showMore", { count: matters.length - FIRST_SHOWN })}</Button> : null}
-    </section>
+    </Panel>
   );
 }
 

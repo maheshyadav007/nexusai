@@ -11,7 +11,9 @@ import { NotificationCenter } from "./NotificationCenter";
 
 const STAGES = 4;
 
-export function TopBar({ activities, search, waiting }: { activities?: readonly Activity[]; search?: ReactNode; waiting?: ReactNode }) {
+/** The desk's top edge: what's running in the middle, approvals and notices on the right. Search
+ *  lives at the top of the sidebar. */
+export function TopBar({ activities, waiting }: { activities?: readonly Activity[]; waiting?: ReactNode }) {
   const jobs = useJobs();
   const live = (jobs.data?.jobs ?? []).map((job) => ({ id: job.id, title: job.title, detail: job.status, completed: job.progress != null && job.total ? Math.floor((job.progress / job.total) * STAGES) : 1 }));
   const shown = activities ?? live;
@@ -23,13 +25,13 @@ export function TopBar({ activities, search, waiting }: { activities?: readonly 
     find(); return () => clearTimeout(timer);
   }, []);
   const content = <>
-      <ActivityIsland activities={shown} />
-      <div className="max-w-popover min-w-0 flex-1">{search}</div>
-      <div className="flex items-center gap-1">{waiting ?? <ApprovalQueue />}<NotificationCenter /></div>
+      <span aria-hidden />
+      <div className="flex min-w-0 justify-center"><ActivityIsland activities={shown} /></div>
+      <div className="flex items-center justify-end gap-1">{waiting ?? <ApprovalQueue />}<NotificationCenter /></div>
   </>;
   if (caption) return createPortal(content, caption);
   return (
-    <header className="press-text flex h-topbar shrink-0 items-center justify-between gap-4 px-5">
+    <header className="press-text grid h-topbar shrink-0 grid-cols-3 items-center gap-4 px-5">
       {content}
     </header>
   );

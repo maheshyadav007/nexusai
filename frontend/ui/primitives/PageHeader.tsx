@@ -5,7 +5,7 @@ export function PageHeader({ title, summary, action }: { title: string; summary?
   return (
     <header className="flex items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="font-serif text-display text-ink-primary">{title}</h1>
+        <h1 className="ink-tone font-serif text-display">{title}</h1>
         {summary ? <p className="mt-1 text-md tabular-nums text-ink-secondary">{summary}</p> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
