@@ -8,12 +8,15 @@ const { pathToFileURL } = require('node:url');
 const { PYTHON_FLAGS, serviceEnv, freePort, persistentFrontendPort, waitReady, waitExit, isAlive, launchInstaller, runInstaller, waitInstalledServices } = require('./runtime.cjs');
 const layout = require('./layout.cjs');
 const { createQuickAsk } = require('./quick-ask.cjs');
+const startupItem = require('./startup.cjs');
 
 const resources = app.isPackaged ? process.resourcesPath : path.join(__dirname, 'resources');
 const config = require(path.join(resources, 'runtime.json'));
 const exeName = path.basename(process.execPath);
 // <install folder>\app-<version>\<exe>; the launcher one level up starts the active version.
 const installHome = process.platform === 'win32' && app.isPackaged ? layout.installRoot(process.execPath) : null;
+// Opened by the computer at startup: it comes up minimized, on the taskbar, and catches up on mail.
+const atStartup = startupItem.openedAtStartup(process.argv, app, process.platform);
 const smokeAt = process.argv.indexOf('--smoke-dir');
 const smokeDir = smokeAt >= 0 ? process.argv[smokeAt + 1] : null;
 if (smokeAt >= 0 && !smokeDir) throw new Error('--smoke-dir needs a directory');
@@ -86,6 +89,15 @@ ipcMain.handle('nexus:notify', (event, notice) => {
 const quickAsk = createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, systemPreferences, platform: process.platform,
   file: path.join(dataDir, 'quick-ask.json'), preload: path.join(__dirname, 'preload.cjs'), origin: () => origin, main: () => window, log,
   allowed: () => startupComplete && !lifecycleMode && !shuttingDown });
+const openAtStartup = startupItem.create({ app, fs, file: path.join(dataDir, 'open-at-startup.json'), platform: process.platform, log,
+  launcher: installHome ? path.join(installHome, exeName) : process.execPath });
+ipcMain.handle('nexus:startup', (event, request) => {
+  if (!trustedSender(event)) throw new Error('Untrusted window');
+  const { action, value } = request || {};
+  if (action === 'status') return openAtStartup.status();
+  if (action === 'set') return openAtStartup.set(value);
+  throw new Error('Unknown startup action');
+});
 ipcMain.handle('nexus:quick', (event, request) => {
   const fromBox = quickAsk.isWindow(event.sender) && event.senderFrame === event.sender.mainFrame && event.senderFrame.url.startsWith(`${origin}/`);
   if (!fromBox && !trustedSender(event)) throw new Error('Untrusted window');
@@ -452,10 +464,11 @@ async function runUpdateProbe() {
 }
 
 async function start() {
-  window = new BrowserWindow({ width: 1440, height: 940, minWidth: 1000, minHeight: 700, show: true,
+  window = new BrowserWindow({ width: 1440, height: 940, minWidth: 1000, minHeight: 700, show: !atStartup,
     ...(process.platform === 'win32' ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#f4efe6', symbolColor: '#211e1a', height: 44 } } : {}),
     icon: path.join(__dirname, 'build-resources', 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.cjs'), autoplayPolicy: 'no-user-gesture-required' } });
+  if (atStartup) window.minimize();
   window.on('query-session-end', endSession);
   window.on('session-end', endSession);
   powerMonitor.on('shutdown', endSession);
@@ -534,9 +547,10 @@ async function start() {
   await window.loadURL(origin);
   log(`Startup complete: ${Date.now() - startedAt}ms`);
   startupComplete = true;
-  window.show();
+  // Opened by the computer, it stays on the taskbar until the person opens it.
+  if (!atStartup) window.show();
   setupUpdates();
-  if (!smokeDir && !probeDir) { setupTray(); quickAsk.register(); }
+  if (!smokeDir && !probeDir) { setupTray(); quickAsk.register(); openAtStartup.ensure(); }
   if (probeDir) await runUpdateProbe();
   if (smokeDir) {
     await new Promise((resolve) => setTimeout(resolve, 5000));

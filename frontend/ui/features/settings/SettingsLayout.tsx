@@ -21,7 +21,7 @@ import { QuickAskSettings } from "./QuickAskSettings";
 import { ProfileForm } from "./ProfileForm";
 import { MeSettings } from "./MeSettings";
 import { RulesSettings } from "./RulesSettings";
-import { AboutSettings, HomeSettings, NetworkSettings, ResetSettings } from "./SystemSettings";
+import { AboutSettings, ComputerSettings, HomeSettings, NetworkSettings, ResetSettings } from "./SystemSettings";
 
 // A section about one agent names its id, and its label takes that agent's name from its card.
 const SECTIONS: readonly { id: string; group: StringKey; label: StringKey; agent?: string; content: () => ReactNode }[] = [
@@ -49,7 +49,7 @@ const SECTIONS: readonly { id: string; group: StringKey; label: StringKey; agent
   { id: "guard", group: "settings.group.agents", label: "guard.title", content: () => <GuardSettings /> },
   { id: "usage", group: "settings.group.agents", label: "usage.title", content: () => <UsageSettings /> },
   { id: "notifications", group: "settings.group.agents", label: "notifications.title", content: () => <NotificationSettings /> },
-  { id: "home", group: "settings.group.system", label: "settings.section.home", content: () => <HomeSettings /> },
+  { id: "home", group: "settings.group.system", label: "settings.section.home", content: () => <div className="flex flex-col gap-4"><HomeSettings /><ComputerSettings /></div> },
   { id: "network", group: "settings.group.system", label: "settings.section.network", content: () => <NetworkSettings /> },
   { id: "reset", group: "settings.group.system", label: "reset.title", content: () => <ResetSettings /> },
   { id: "about", group: "settings.group.system", label: "settings.section.about", content: () => <AboutSettings /> },

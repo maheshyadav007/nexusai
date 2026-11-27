@@ -23,6 +23,12 @@ export interface QuickAskStatus {
   error?: "taken" | "invalid";
 }
 export interface QuickAskChange { shortcut?: string; enabled?: boolean; selection?: boolean }
+/** Opening NexusAI when the computer starts. Only an installed app can; a development run says it isn't supported. */
+export interface StartupStatus { supported: boolean; enabled: boolean }
+export interface StartupApi {
+  (action: "status"): Promise<StartupStatus>;
+  (action: "set", value: boolean): Promise<StartupStatus>;
+}
 export interface QuickAskApi {
   (action: "status" | "allow-selection" | "open"): Promise<QuickAskStatus>;
   (action: "update", value: QuickAskChange): Promise<QuickAskStatus>;
@@ -39,6 +45,7 @@ export interface DesktopApi {
   action: (action: "check" | "download" | "install" | "restart" | "quit" | "logs" | "retry-shutdown") => Promise<DesktopStatus>;
   notify: (notice: { title: string; body?: string; link?: string; silent?: boolean }) => Promise<boolean>;
   quick?: QuickAskApi;
+  startup?: StartupApi;
   onQuickOpen?: (listener: (detail: { selection: string; shortcut: string }) => void) => () => void;
 }
 declare global { interface Window { nexusDesktop?: DesktopApi } }
