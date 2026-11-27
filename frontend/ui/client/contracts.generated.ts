@@ -6701,7 +6701,7 @@ export interface PluginList {
   [k: string]: unknown;
 }
 /**
- * A link, a folder path or pasted MCP settings, from the Add-ons page's one box.
+ * A link, a folder path or pasted MCP settings, from the Integrations page's one box.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "InstallSomething".

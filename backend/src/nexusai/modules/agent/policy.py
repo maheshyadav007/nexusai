@@ -355,7 +355,7 @@ SECTIONS: tuple[tuple[str, str], ...] = (
     ("Folders and rules", "Folders, and the rules that file mail."),
     ("Documents and memory", "Tags, notes, panels and your prompts. Deleting a document asks."),
     ("Routines", "Things that run by themselves."),
-    ("Add-ons", "Installing plugins, servers and skills."),
+    ("Integrations", "Installing plugins, servers and skills."),
     ("Your computer", "Files outside your Home, and commands."),
 )
 
@@ -372,7 +372,7 @@ def section_of(entry: ToolEntry) -> str:
     if entry.group == AGENTS:
         if "schedule" in entry.name or "routine" in entry.name:
             return "Routines"
-        return "Documents and memory" if entry.name == "save_personal_prompt" else "Add-ons"
+        return "Documents and memory" if entry.name == "save_personal_prompt" else "Integrations"
     return {
         MAIL: "Mail",
         CATEGORIES: "Folders and rules",

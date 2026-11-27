@@ -2105,7 +2105,7 @@ def build_tools(
         )
 
     def _installed_in_one_step(found: Any, values: dict[str, str] | None = None) -> str:
-        """The person asked for it: the same one step the Add-ons page takes."""
+        """The person asked for it: the same one step the Integrations page takes."""
         return _said_installed(installs.one_step(ctx, found, values))
 
     def _said_installed(done: Any) -> str:

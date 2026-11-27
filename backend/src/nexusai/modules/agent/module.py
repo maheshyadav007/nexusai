@@ -1423,7 +1423,7 @@ def add_plugin_servers(command: AddPluginServers, ctx: Context) -> InstalledPlug
 
 @agent_module.command("plugins.install")
 def install_something(command: InstallSomething, ctx: Context) -> InstallResult:
-    """The Add-ons page's one box. The person typed it, so it's installed in one step."""
+    """The Integrations page's one box. The person typed it, so it's installed in one step."""
     return installs.install(ctx, command.source, "person")
 
 

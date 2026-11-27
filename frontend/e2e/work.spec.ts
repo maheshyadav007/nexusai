@@ -680,7 +680,7 @@ test("Add-ons installs a plugin from a folder in one step, lists it in its tabs,
   writeFileSync(join(folder, "hooks", "hooks.json"), "{}");
 
   await page.goto("/addons");
-  await expect(page.getByRole("heading", { level: 1, name: "Add-ons" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Integrations" })).toBeVisible();
   await noViolations(page);
   await page.getByRole("textbox", { name: /Install from a link/ }).fill(folder);
   await page.getByRole("button", { name: "Install", exact: true }).click();
