@@ -22,6 +22,7 @@ from nexusai.contracts.agent import (
 from nexusai.contracts.notifications import NotificationRequested
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import Context
+from nexusai.modules.agent import gemini_cli
 from nexusai.modules.agent import guard as guards
 from nexusai.modules.agent.guard import DataGuard
 from nexusai.modules.agent.providers import (
@@ -311,8 +312,14 @@ def stream_model(
     if run_limits_on(ctx):
         _check_run_limit(db, session)
 
-    provider, default_model = resolve_provider(ctx)
-    model = model_override or default_model
+    # A model named gemini-cli goes to the installed Gemini CLI, whatever Settings has chosen, so
+    # an agent can use it alongside the rest; everything else goes to the provider in Settings.
+    provider: ModelProvider
+    if model_override and gemini_cli.wanted(model_override):
+        provider, model = gemini_cli.GeminiCliProvider(ctx), model_override
+    else:
+        provider, default_model = resolve_provider(ctx)
+        model = model_override or default_model
     effort = effort or EFFORT_OVERRIDE
     masked_layers = [Layer(layer.name, guard.mask(layer.text)) for layer in layers]
     masked_messages = [_mask_message(guard, message) for message in messages]
