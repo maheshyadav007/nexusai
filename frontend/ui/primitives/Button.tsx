@@ -4,7 +4,7 @@ import { Icon } from "@/ui/icons";
 
 const VARIANTS = {
   primary: "bg-accent-default text-accent-on hover:bg-accent-hover",
-  secondary: "border border-line-subtle bg-surface-raised text-ink-primary hover:bg-surface-sunken",
+  secondary: "border border-line-subtle bg-surface-raised text-ink-primary hover:bg-hover",
   quiet: "text-ink-secondary hover:bg-surface-sunken hover:text-ink-primary",
   danger: "border border-status-danger text-status-danger hover:bg-surface-sunken",
   // Anything an agent does for the person.

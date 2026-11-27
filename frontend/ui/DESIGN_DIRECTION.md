@@ -66,3 +66,29 @@ Applied to `nexus-light`. `nexus-dark` follows the same rules, with its peach ti
 5. **Motion:** every movement goes through `ui/primitives/Motion.tsx`, with the theme's durations and easing. Screens say what's happening (`Rise`, `Reveal`, `Swap`, `CountPop`, `ActiveMark`, `Steps`), not how it moves. People who ask for reduced motion get none, including fades. A loop is allowed only for work really running. The patterns follow transitions.dev (origin-aware menus, number pop-in, text swap, modal scale, panel reveal), rebuilt on our tokens. Nothing is copied from it.
 6. **One door (2026-11-02).** Screens only use `ui/primitives`. They never import Motion, Radix or lucide directly and never write a raw `<button>`, `<input>`, `<textarea>` or `<select>`; `npm run check:hardcode` fails if they do. So replacing a component, or changing how every button presses, means editing one file. Icons work the same way: each icon set lives in `ui/icons/sets`, and one line in `ui/icons/index.tsx` picks which one the app draws with.
 
+
+## Letter on the desk (2026-11-28)
+
+Approved on the components canvas (https://claude.ai/artifact/KpPadJtAKnPN258E1gMNnG): calm, rounded, friendly, with character, because the app is mostly reading. It replaces the flat paper of 2026-11-01. All values live in the theme files; screens get them only through primitives.
+
+- **One sheet on a desk.** The sidebar and top bar sit on the desk (`surface.desk`); the page is one rounded sheet (`.sheet`: `surface.page`, lit from above through `surface.lit` to `surface.shade`, `shadow.sheet`, `radius.sheet`). Inside, cards are tonal areas (`surface.sunken`) without borders, so the sheet is the only real box. The sheet is never white.
+- **Grain and pressed words.** A faint paper grain on desk and sheet (`texture.grain`, `texture.blend`). Words on the desk are pressed in (`.press-text`, from `color.press`). Large serif headings use ink that deepens down each line (`.ink-tone`, `ink.tone` to `ink.primary`). Reading text stays plain ink.
+- **Selection is ink, never white, never the accent.** A chosen row, tab, segment or setting gets `bg-selected` (ink at `state.selected`); hover gets `bg-hover`. Tiles and swatches show a ring of ink. The accent is for meaning only: state, due, sources, the primary action.
+- **Corners nest.** A card's radius minus its padding is the radius of a control inside it: `radius.sm` tags, `radius.md` controls, `radius.lg` cards, `radius.sheet` the sheet. Pills only for what floats alone.
+- **Fonts are a choice.** Six pairs in `ui/theme/font-catalog.ts` (`FONT_PAIRS`), picked in Appearance (`font` setting, default `soft`: Fraunces with Figtree). Headings (h1, h2, `.font-serif`) use the pair's serif; everything else its sans. Nothing else names a font.
+- **AI looks like the rest.** What the AI wrote is a plain surface with a hairline (`.ai-result`, `.ai-surface`); AI buttons look like any button. Only a model actually generating gets the turning rim. A suggestion not yet accepted keeps its thin AI edge.
+- **Icons:** 1.75 line (`icon.stroke`), in the text's colour.
+
+### Components, defined once
+
+| Need | Use | Rule |
+|---|---|---|
+| On or off | `Switch` | On is ink |
+| One of 2–4 short options | `Segmented` | `preview` above the label when the options are visual |
+| One you must see to judge | `TileGroup` | `shape="swatch"` for colours: a dot, no tile |
+| One of 5 or more, or long names | `Select` | |
+| Several | `Checkbox` | Checked is ink |
+| Sections of a page | `Tabs` | The same pill as `Segmented` |
+| A setting | `SettingRow` inside `Card` | Name on the left, control on the right |
+| A sidebar row | `NAV_ROW` / `navRowState` (`ui/primitives/navRow.ts`) | Every page, folder and home uses it |
+| A menu, dropdown or right-click | `Menu`, `ContextMenu` (one file) | Same panel and rows; icons on every line or none (`menuHasIcons`) |

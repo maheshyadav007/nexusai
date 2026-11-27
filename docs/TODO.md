@@ -767,6 +767,8 @@ Added 2026-11-27.
 
 **Done when:** every menu and list in the app comes from the defined set, and the checks fail on a screen that strays.
 
+**Status, 2026-11-28 (branch `letter-look`):** the "Letter on the desk" look is built in the theme (light and dark) and the primitives: desk and sheet, grain, pressed sidebar words, ink selection, nested radii, the 1.75 icon line, six font pairs in Appearance, and calm AI surfaces. Menus and right-click menus are one component with the icons rule; sidebar rows are one row; choices follow the table in `ui/DESIGN_DIRECTION.md`. Still to do: search above Today and the activity island (item 40), the list row, empty and waiting states, and moving the remaining screens' own cards (Today's "Waiting on you", the matter views) onto the shared pieces.
+
 
 ## 34. Study Living Brain's memory
 

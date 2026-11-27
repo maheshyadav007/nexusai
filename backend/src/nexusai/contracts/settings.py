@@ -6,6 +6,8 @@ Density = Literal["compact", "comfortable", "spacious"]
 TextSize = Literal["small", "medium", "large"]
 Tone = Literal["formal", "friendly", "brief"]
 Accent = Literal["terracotta", "cobalt", "moss", "plum"]
+# A heading and reading font pair; the fonts themselves are in the frontend's font catalog.
+Font = Literal["soft", "bookish", "crisp", "plain", "reading", "warm"]
 DefaultScreen = Literal["today", "inbox"]
 DateFormat = Literal["system", "day-month", "month-day", "iso"]
 RemoteImages = Literal["load", "block"]
@@ -26,6 +28,7 @@ class Settings(BaseModel):
     density: Density
     text_size: TextSize
     accent: Accent
+    font: Font
     default_screen: DefaultScreen
     date_format: DateFormat
     time_format: TimeFormat
@@ -49,6 +52,7 @@ class UpdateSettings(BaseModel):
     density: Density | None = None
     text_size: TextSize | None = None
     accent: Accent | None = None
+    font: Font | None = None
     default_screen: DefaultScreen | None = None
     date_format: DateFormat | None = None
     time_format: TimeFormat | None = None

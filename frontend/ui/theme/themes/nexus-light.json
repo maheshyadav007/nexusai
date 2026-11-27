@@ -4,17 +4,21 @@
   "mode": "light",
   "color": {
     "surface": {
-      "page": "#F3EEE5",
-      "raised": "#FFFDF9",
-      "sunken": "#E8E0D3",
+      "desk": "#E9E2D6",
+      "page": "#F5F0E7",
+      "lit": "#F9F5EE",
+      "shade": "#EFE9DE",
+      "raised": "#F8F4ED",
+      "sunken": "#ECE5D9",
       "inverse": "#1B1815",
       "scrim": "#191714"
     },
     "ink": {
-      "primary": "#191714",
-      "secondary": "#3E372F",
-      "muted": "#5F564C",
+      "primary": "#24201B",
+      "secondary": "#433C34",
+      "muted": "#5E554B",
       "faint": "#857A6D",
+      "tone": "#6E5E4F",
       "inverse": "#F6E7DE"
     },
     "accent": {
@@ -35,7 +39,7 @@
       "failed": "#A83226"
     },
     "line": {
-      "subtle": "#D9D1C3",
+      "subtle": "#DCD3C5",
       "strong": "#8F7D6C"
     },
     "ai": {
@@ -43,7 +47,19 @@
       "two": "#F08A3C",
       "three": "#8A5CF6",
       "four": "#3B82F6"
+    },
+    "press": {
+      "below": "#FFFDF8",
+      "above": "#24201B"
     }
+  },
+  "state": {
+    "hover": "0.05",
+    "selected": "0.09"
+  },
+  "texture": {
+    "grain": "0.1",
+    "blend": "multiply"
   },
   "type": {
     "minSize": "11px",
@@ -58,8 +74,8 @@
       "hero": "60px"
     },
     "family": {
-      "sans": "inter",
-      "serif": "space-grotesk",
+      "sans": "figtree",
+      "serif": "fraunces",
       "mono": "jetbrains-mono"
     }
   },
@@ -73,14 +89,16 @@
     "7": "48px"
   },
   "radius": {
-    "sm": "6px",
-    "md": "9px",
-    "lg": "14px",
+    "sm": "8px",
+    "md": "10px",
+    "lg": "20px",
+    "sheet": "24px",
     "full": "999px"
   },
   "shadow": {
-    "raised": "0 1px 2px rgb(25 23 20 / 0.06), 0 6px 16px -8px rgb(25 23 20 / 0.14)",
-    "overlay": "0 22px 48px -24px rgb(25 23 20 / 0.4)"
+    "raised": "0 0 0 1px rgb(36 32 27 / 0.06), 0 1px 2px rgb(36 32 27 / 0.06), 0 8px 20px -10px rgb(36 32 27 / 0.16)",
+    "overlay": "0 0 0 1px rgb(36 32 27 / 0.08), 0 22px 48px -20px rgb(36 32 27 / 0.32)",
+    "sheet": "0 0 0 1px rgb(36 32 27 / 0.06), 0 1px 1px rgb(36 32 27 / 0.04), 0 6px 16px -6px rgb(36 32 27 / 0.10), 0 24px 48px -24px rgb(36 32 27 / 0.18), inset 0 1px 0 rgb(255 253 248 / 0.8)"
   },
   "motion": {
     "fast": "120ms",
@@ -141,7 +159,7 @@
     }
   },
   "icon": {
-    "stroke": "1.5"
+    "stroke": "1.75"
   },
   "accents": {
     "terracotta": {

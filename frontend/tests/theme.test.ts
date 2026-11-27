@@ -4,7 +4,9 @@ import { findNavItem, NAV_BOTTOM, NAV_SECTIONS, NAV_TOP } from "../ui/shell/nav"
 import { arrange } from "../ui/shell/sidebarLayout";
 import en from "../ui/strings/en.json";
 import { describe, expect, it } from "vitest";
-import { themeToCss } from "../ui/theme/css";
+import { menuHasIcons } from "../ui/primitives/menuItems";
+import { fontPairsCss, themeToCss } from "../ui/theme/css";
+import { FONT_PAIRS } from "../ui/theme/font-catalog";
 import { loadThemes } from "../ui/theme/generate";
 import { contrastFailures, themeSchema } from "../ui/theme/schema";
 
@@ -39,7 +41,7 @@ describe("themes", () => {
 
   it("changing one value in a theme file changes the CSS", () => {
     const changed = { ...light, color: { ...light.color, surface: { ...light.color.surface, page: "#102030" } } };
-    expect(themeToCss(light, true)).toContain("--color-surface-page: 243 238 229;");
+    expect(themeToCss(light, true)).toContain("--color-surface-page: 245 240 231;");
     expect(themeToCss(changed, true)).toContain("--color-surface-page: 16 32 48;");
   });
 });
@@ -76,8 +78,17 @@ describe("sidebar layout", () => {
 describe("fonts", () => {
   it("a theme chooses its font by name, and the CSS follows", () => {
     const swapped = { ...light, type: { ...light.type, family: { ...light.type.family, sans: "space-grotesk" as const } } };
-    expect(themeToCss(light, true)).toContain("--type-family-sans: var(--font-inter);");
+    expect(themeToCss(light, true)).toContain("--type-family-sans: var(--font-figtree);");
     expect(themeToCss(swapped, true)).toContain("--type-family-sans: var(--font-space-grotesk);");
+  });
+
+  it("every pair a person can pick sets both fonts, on the page and on its preview tile", () => {
+    const css = fontPairsCss();
+    for (const [id, pair] of Object.entries(FONT_PAIRS)) {
+      expect(css).toContain(`:root[data-font="${id}"], [data-font-preview="${id}"]`);
+      expect(css).toContain(`--type-family-serif: var(--font-${pair.serif});`);
+      expect(css).toContain(`--type-family-sans: var(--font-${pair.sans});`);
+    }
   });
 
   it("rejects a font that isn't in the catalog", () => {
@@ -134,5 +145,23 @@ describe("no-hardcode check", () => {
 
   it("passes on the app itself", () => {
     expect(() => execFileSync("node", ["scripts/check-no-hardcode.mjs", "ui", "app"], { encoding: "utf8" })).not.toThrow();
+  });
+});
+
+describe("menus", () => {
+  it("show icons only when every line has one, so a menu never mixes the two", () => {
+    expect(menuHasIcons([{ id: "a", label: "A", icon: "check" }, { id: "b", label: "B", icon: "check" }])).toBe(true);
+    expect(menuHasIcons([{ id: "a", label: "A", icon: "check" }, { id: "b", label: "B" }])).toBe(false);
+    // A heading isn't a line to choose, so it needs no icon.
+    expect(menuHasIcons([{ id: "h", label: "Move to", heading: true }, { id: "a", label: "A", icon: "check" }])).toBe(true);
+  });
+});
+
+describe("selection", () => {
+  it("is ink washed over the surface in every theme, never white and never the accent", () => {
+    for (const theme of themes) {
+      expect(Number(theme.state.selected)).toBeGreaterThan(Number(theme.state.hover));
+      expect(theme.color.surface.page).not.toBe("#FFFFFF");
+    }
   });
 });

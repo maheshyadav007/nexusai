@@ -8,6 +8,7 @@ import { Field } from "@/ui/primitives/Field";
 import { SettingRow } from "@/ui/primitives/SettingRow";
 import { TileGroup } from "@/ui/primitives/TileGroup";
 import { t } from "@/ui/strings";
+import { FONT_PAIRS, type FontPair } from "@/ui/theme/font-catalog";
 import { THEMES } from "@/ui/theme/generated/theme-list";
 
 const ACCENTS = [
@@ -17,17 +18,31 @@ const ACCENTS = [
   { value: "plum", label: t("settings.accent.plum") },
 ] as const;
 
-const DENSITIES = [
-  { value: "compact", label: t("settings.density.compact") },
-  { value: "comfortable", label: t("settings.density.comfortable") },
-  { value: "spacious", label: t("settings.density.spacious") },
-] as const;
+// Each option shows itself: lines drawn tight to loose, and the letters at each size.
+const DENSITY_GAP = { compact: "gap-px", comfortable: "gap-1", spacious: "gap-2" } as const;
+const SIZE_SAMPLE = { small: "text-sm", medium: "text-md", large: "text-xl" } as const;
 
-const TEXT_SIZES = [
-  { value: "small", label: t("settings.textSize.small") },
-  { value: "medium", label: t("settings.textSize.medium") },
-  { value: "large", label: t("settings.textSize.large") },
-] as const;
+const DENSITIES = (["compact", "comfortable", "spacious"] as const).map((value) => ({
+  value,
+  label: t(`settings.density.${value}`),
+  preview: <span className={`flex w-5 flex-col ${DENSITY_GAP[value]}`}>{[0, 1, 2].map((line) => <span key={line} className="h-px w-full bg-current" />)}</span>,
+}));
+
+const TEXT_SIZES = (["small", "medium", "large"] as const).map((value) => ({
+  value,
+  label: t(`settings.textSize.${value}`),
+  preview: <span className={`leading-none ${SIZE_SAMPLE[value]}`}>{t("settings.textSize.sample")}</span>,
+}));
+
+function FontPreview({ pair }: { pair: FontPair }) {
+  // The tile carries the pair's own fonts, whatever pair is on now.
+  return (
+    <span data-font-preview={pair} className="flex w-thumb-wide flex-col gap-1 rounded-md bg-surface-page p-4 text-left shadow-raised">
+      <span className="ink-tone font-serif text-xl">{t("settings.font.sample.title")}</span>
+      <span className="font-sans text-sm text-ink-secondary">{t("settings.font.sample.body")}</span>
+    </span>
+  );
+}
 
 function ThemePreview({ theme, accent }: { theme: string; accent: string }) {
   // Scoped to its own theme, so it shows that theme's real colors in the chosen accent.
@@ -57,6 +72,8 @@ function AccentPreview({ accent, theme }: { accent: string; theme: string }) {
   return <span data-theme={theme} data-accent={accent} className="block h-5 w-5 rounded-full bg-accent-default" />;
 }
 
+const PAIRS = Object.keys(FONT_PAIRS) as FontPair[];
+
 export function AppearanceSettings({ brief = false }: { brief?: boolean }) {
   const settings = useSettings();
   const update = useUpdateSettings();
@@ -69,19 +86,24 @@ export function AppearanceSettings({ brief = false }: { brief?: boolean }) {
   </div>;
   return (
     <div className="flex flex-col gap-5" aria-busy={settings.isPending}>
-      <Card title={t("settings.theme")} description={t("settings.appearance.description")}>
-        <TileGroup
-          label={t("settings.theme")}
-          value={settings.data?.theme}
-          onChange={(theme) => update.mutate({ theme })}
-          tiles={[
-            ...THEMES.map((theme) => ({ value: theme.id as string, label: theme.name, preview: <ThemePreview theme={theme.id} accent={accent} /> })),
-            { value: "system", label: t("settings.theme.system"), preview: <SystemPreview accent={accent} /> },
-          ]}
-        />
+      <Card title={t("settings.appearance.look")} description={t("settings.appearance.description")}>
+        <SettingRow label={t("settings.theme")} wide>
+          <TileGroup
+            label={t("settings.theme")}
+            value={settings.data?.theme}
+            onChange={(theme) => update.mutate({ theme })}
+            tiles={[
+              ...THEMES.map((theme) => ({ value: theme.id as string, label: theme.name, preview: <ThemePreview theme={theme.id} accent={accent} /> })),
+              { value: "system", label: t("settings.theme.system"), preview: <SystemPreview accent={accent} /> },
+            ]}
+          />
+        </SettingRow>
+        <SettingRow label={t("settings.accent")} wide>
+          <TileGroup shape="swatch" label={t("settings.accent")} value={settings.data?.accent} onChange={(accent) => update.mutate({ accent })} tiles={ACCENTS.map((accent) => ({ value: accent.value, label: accent.label, preview: <AccentPreview accent={accent.value} theme={current} /> }))} />
+        </SettingRow>
       </Card>
-      <Card title={t("settings.accent")}>
-        <TileGroup label={t("settings.accent")} value={settings.data?.accent} onChange={(accent) => update.mutate({ accent })} tiles={ACCENTS.map((accent) => ({ value: accent.value, label: accent.label, preview: <AccentPreview accent={accent.value} theme={current} /> }))} />
+      <Card title={t("settings.font")} description={t("settings.font.description")}>
+        <TileGroup label={t("settings.font")} value={settings.data?.font} onChange={(font) => update.mutate({ font })} tiles={PAIRS.map((pair) => ({ value: pair, label: t(`settings.font.${pair}`), detail: t(`settings.font.${pair}.detail`), preview: <FontPreview pair={pair} /> }))} />
       </Card>
       <Card title={t("settings.appearance.layout")}>
         <SettingRow label={t("settings.density")} wide>

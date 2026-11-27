@@ -74,9 +74,9 @@ function SettingsBody({ overPage = false }: { overPage?: boolean }) {
                         replace={overPage}
                         scroll={!overPage}
                         aria-current={section.id === current.id ? "page" : undefined}
-                        className={`focus-ring relative block rounded-md px-3 py-1 text-md transition-colors duration-fast ${section.id === current.id ? "font-medium text-accent-default" : "text-ink-secondary hover:bg-surface-raised hover:text-ink-primary"}`}
+                        className={`focus-ring relative block rounded-md px-3 py-1 text-md transition-colors duration-fast ${section.id === current.id ? "font-medium text-ink-primary" : "text-ink-secondary hover:bg-hover hover:text-ink-primary"}`}
                       >
-                        {section.id === current.id ? <ActiveMark group="settings-active" className="absolute inset-0 rounded-md border border-line-subtle bg-surface-raised shadow-raised" /> : null}
+                        {section.id === current.id ? <ActiveMark group="settings-active" /> : null}
                         <span className="relative">{t(section.label, { agent: agentName(section.agent) })}</span>
                       </Link>
                     </li>

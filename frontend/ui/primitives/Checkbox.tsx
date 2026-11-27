@@ -10,7 +10,7 @@ export function Checkbox({ label, hideLabel = false, checked, disabled, onChange
   return (
     // Relative, so a hidden label stays inside the box that scrolls instead of stretching the page.
     <div className="relative flex items-center gap-2">
-      <RadixCheckbox.Root id={id} checked={checked} {...(disabled === undefined ? {} : { disabled })} onCheckedChange={(next) => onChange(next === true)} className="focus-ring flex h-4 w-4 items-center justify-center rounded-sm border border-line-strong bg-surface-raised text-accent-on transition-colors duration-fast disabled:opacity-60 data-[state=checked]:border-accent-default data-[state=checked]:bg-accent-default">
+      <RadixCheckbox.Root id={id} checked={checked} {...(disabled === undefined ? {} : { disabled })} onCheckedChange={(next) => onChange(next === true)} className="focus-ring flex h-4 w-4 items-center justify-center rounded-sm border border-line-strong bg-surface-raised text-ink-inverse transition-colors duration-fast disabled:opacity-60 data-[state=checked]:border-ink-primary data-[state=checked]:bg-ink-primary">
         <RadixCheckbox.Indicator>
           <Tick>
             <Icon name="check" className="h-3 w-3" />

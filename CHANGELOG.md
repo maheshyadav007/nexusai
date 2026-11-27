@@ -2,6 +2,20 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-11-28
+
+**A calmer, warmer look**
+- Every page is now one soft, rounded sheet lying on the desk, with a faint paper grain, so reading feels like reading paper. The sheet is never bright white.
+- What you've chosen (a page in the sidebar, a tab, a setting) is shown by a soft darker tone, never a white or coloured highlight, so it works with any accent you pick.
+- The sidebar's words are darker and crisper.
+- Your brief, summaries and AI buttons look like the rest of the page. Only something being written right now shows the moving coloured edge.
+- Right-click and dropdown menus all look the same, and a menu shows icons on every line or on none.
+- Dark mode follows the same look.
+
+**Choose your fonts**
+- Settings › Appearance has six font pairs to choose from, each shown in its own fonts. The new default is Soft (Fraunces with Figtree).
+- Theme and Accent sit on one line each, with the choices on the right, and Density and Text size show a small picture of each choice.
+
 ## 2026-11-27
 
 **Posty can do more of what the screens do**

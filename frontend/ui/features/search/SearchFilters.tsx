@@ -50,7 +50,7 @@ export function datesOf(chosen: Chosen): { date_from?: string; date_to?: string 
 
 function Chip({ label, active, onClear, children }: { label: string; active: boolean; onClear?: (() => void) | undefined; children?: never }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors duration-fast ${active ? "border-accent-default text-accent-default" : "border-line-subtle text-ink-secondary hover:bg-surface-sunken"}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors duration-fast ${active ? "border-transparent bg-selected font-medium text-ink-primary" : "border-line-subtle text-ink-secondary hover:bg-hover"}`}>
       {label}
       {active && onClear ? null : <Icon name="chevronDown" className="h-3 w-3" />}
     </span>

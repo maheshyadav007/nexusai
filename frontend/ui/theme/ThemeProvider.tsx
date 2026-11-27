@@ -23,7 +23,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!data) return;
     const theme = data.theme === "system" ? appConfig.systemThemes[systemDark ? "dark" : "light"] : data.theme;
-    const attributes = { theme, density: data.density, "text-size": data.text_size, accent: data.accent };
+    const attributes = { theme, density: data.density, "text-size": data.text_size, accent: data.accent, font: data.font };
     for (const [name, value] of Object.entries(attributes)) {
       document.documentElement.setAttribute(`data-${name}`, value);
     }

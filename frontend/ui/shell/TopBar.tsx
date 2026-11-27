@@ -29,7 +29,7 @@ export function TopBar({ activities, search, waiting }: { activities?: readonly 
   </>;
   if (caption) return createPortal(content, caption);
   return (
-    <header className="flex h-topbar shrink-0 items-center justify-between gap-4 border-b border-line-subtle px-5">
+    <header className="press-text flex h-topbar shrink-0 items-center justify-between gap-4 px-5">
       {content}
     </header>
   );

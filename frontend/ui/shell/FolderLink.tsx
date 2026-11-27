@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import { Icon, type IconName } from "@/ui/icons";
 import { ActiveMark } from "@/ui/primitives/Motion";
+import { NAV_ROW, navRowState } from "@/ui/primitives/navRow";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { t } from "@/ui/strings";
@@ -44,7 +45,7 @@ export function FolderLink({ href, icon, tone, label, unread, active, depth = 0,
         href={href}
         aria-current={active ? "page" : undefined}
         aria-describedby={[`${id}-about`, ...(unread ? [`${id}-new`] : [])].join(" ")}
-        className={`focus-ring press relative flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-px text-md transition-colors duration-fast ${active ? "text-ink-primary" : "text-ink-secondary hover:bg-surface-raised hover:text-ink-primary"}`}
+        className={`${NAV_ROW} ${navRowState(active)} min-w-0 flex-1`}
       >
         {active ? <ActiveMark group="nav-active" /> : null}
         <Tooltip content={about} side="right">
@@ -54,7 +55,7 @@ export function FolderLink({ href, icon, tone, label, unread, active, depth = 0,
         {unread ? <span aria-hidden className="relative text-sm tabular-nums text-ink-muted">{unread.toLocaleString()}</span> : null}
       </Link>)}
       {fold ? (
-        <Pressable aria-expanded={fold.open} aria-label={t(fold.open ? "nav.folder.fold" : "nav.folder.unfold", { name: label })} onClick={fold.toggle} className="focus-ring ml-px flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-ink-muted hover:bg-surface-raised hover:text-ink-primary">
+        <Pressable aria-expanded={fold.open} aria-label={t(fold.open ? "nav.folder.fold" : "nav.folder.unfold", { name: label })} onClick={fold.toggle} className="focus-ring ml-px flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-ink-muted hover:bg-hover hover:text-ink-primary">
           <Icon name="chevronDown" className={`h-3 w-3 transition-transform duration-fast ${fold.open ? "" : "-rotate-90"}`} />
         </Pressable>
       ) : null}

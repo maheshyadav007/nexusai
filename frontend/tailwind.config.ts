@@ -35,6 +35,11 @@ const config: Config = {
     zIndex: { auto: "auto", ...vars("layer", light.layer) },
     extend: {
       // Column layouts built from the theme's own sizes, named for what they lay out.
+      // Ink washed over whatever is behind: hovered and selected. Never white, never the accent.
+      backgroundColor: {
+        hover: "rgb(var(--color-ink-primary) / var(--state-hover))",
+        selected: "rgb(var(--color-ink-primary) / var(--state-selected))",
+      },
       gridTemplateColumns: {
         change: "var(--layout-guide) var(--space-4) minmax(0, 1fr)",
         timeline: "var(--layout-guide) var(--space-4) minmax(0, 1fr)",
