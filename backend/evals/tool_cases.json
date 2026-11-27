@@ -1,0 +1,23 @@
+{
+  "about": "Plain requests to the lead and the tools that are a right first move. Old and new names (docs/TOOLS_PLAN.md §5) are both listed, so one file grades before and after a rename. A look-up that a careful agent makes first, such as listing drafts before removing one, counts as right.",
+  "cases": [
+    {"id": "remove-task", "message": "Delete my task 'Book flights to Seoul', I don't need it any more.", "expect": ["delete_tasks", "remove_tasks", "list_tasks"]},
+    {"id": "remove-reminder", "message": "Remove my reminder about the dentist.", "expect": ["delete_reminders", "remove_reminders", "list_reminders"]},
+    {"id": "list-routines", "message": "Which routines do I have running?", "expect": ["list_schedules", "list_routines", "team_assign"]},
+    {"id": "pause-routine", "message": "Pause the weekly inbox review routine for now.", "expect": ["team_assign", "update_schedule", "update_routine", "list_schedules", "list_routines"]},
+    {"id": "new-mail-folder", "message": "Make a mail folder called Vendors.", "expect": ["create_categories", "create_mail_folders", "list_categories", "list_mail_folders"]},
+    {"id": "remove-mail-folder", "message": "Delete the Newsletters mail folder; the mail can stay.", "expect": ["delete_categories", "remove_mail_folders", "list_categories", "list_mail_folders"]},
+    {"id": "remove-rule", "message": "Get rid of the rule that files Jira mail.", "expect": ["delete_rules", "remove_rules", "list_rules"]},
+    {"id": "sender-reading", "message": "Let the AI read mail from priya@acme.com from now on.", "expect": ["move_sender", "set_sender_reading"]},
+    {"id": "remove-draft", "message": "Throw away the draft I started to Karthik.", "expect": ["delete_drafts", "remove_drafts", "list_drafts"]},
+    {"id": "forget", "message": "Forget that I prefer short replies.", "expect": ["forget_memory", "forget", "list_memory"]},
+    {"id": "remove-file", "message": "Delete notes.txt from your scratch folder.", "expect": ["delete_file", "remove_file", "list_folder", "list_files"]},
+    {"id": "list-files", "message": "What's in your scratch folder?", "expect": ["list_folder", "list_files"]},
+    {"id": "remove-document", "message": "Remove the document old-cv.pdf I uploaded.", "expect": ["delete_documents", "remove_documents", "search_documents", "list_documents"]},
+    {"id": "find-pst", "message": "Find my Outlook PST archives on this computer.", "expect": ["search_pst_files"]},
+    {"id": "web", "message": "Look up on the web when 3GPP Release 20 is due to freeze.", "expect": ["web_search", "news_search"]},
+    {"id": "close-matter", "message": "The Kite launch matter is finished, close it.", "expect": ["run_app_command", "find_matters", "search_matters", "open_item", "read_item"]},
+    {"id": "find-files", "message": "Find the files in my documents that mention the budget.", "expect": ["search_files", "search_documents"]},
+    {"id": "task-list", "message": "What tasks do I have open?", "expect": ["list_tasks"]}
+  ]
+}

@@ -1,0 +1,36 @@
+{
+ "time": "2026-11-27T16:00:29.750193+00:00",
+ "runs": [
+  {
+   "model": "GPT-6-Luna",
+   "effort": "light",
+   "passed": 1,
+   "cases": 1,
+   "tokens": {
+    "calls": 1,
+    "input": 6606,
+    "output": 23
+   },
+   "plan_used": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "results": [
+    {
+     "id": "task-list",
+     "message": "What tasks do I have open?",
+     "expect": [
+      "list_tasks"
+     ],
+     "picks": [
+      [
+       "list_tasks"
+      ]
+     ],
+     "passed": true
+    }
+   ]
+  }
+ ]
+}

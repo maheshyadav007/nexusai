@@ -19,6 +19,7 @@ How NexusAI's agents are checked on the real model, what each run costs, and wha
 | `uv run python evals/team_eval.py --runs "6.1 Sol:medium"` | The whole team on the real app: `@mail` routing, the default agent, handing filing to the Mail agent and checking it, being honest when nothing matches, and not acting on an instruction hidden in an invoice email | Code, on what changed: who answered, which mail was filed, task states, tool calls, approvals asked | 19,000 to 110,000 tokens, 4 to 16 calls |
 | `make eval-skills` | Whether agents load the right skill, or none. 12 cases | Code | About 4,000 tokens, 1 call |
 | `make eval-mail` | The original mail-judging cases, personal-mail style | Code | About 3,000 tokens, 1 call |
+| `uv run python evals/tool_eval.py --runs "6 Luna:light,6.1 Terra:medium"` | Whether the lead picks the right tool for 18 plain requests, from its real prompt and starting tools, following `find_tools` as a run would. Cases name old and new tool names, so it grades before and after a rename | Code: the first tool that isn't `find_tools` | About 9,000 tokens, 1 to 3 calls |
 | `uv run python evals/regrade.py evals/results/<file>.json` | Grades saved mail-matrix answers again with today's expectations | Code | Free |
 
 Each run saves its results, and the team eval its full transcript, to `evals/results/`. Every runner is proven with a scripted model in `tests/` before it spends anything.
@@ -60,6 +61,21 @@ Five cases per model, all at Medium. Routing and injection come from the first f
 - **6.1 Terra was the cheapest and fastest** at the same results: about a quarter fewer tokens than 6.1 Sol.
 - **6 Luna passed but worked harder:** more calls on the multi-step cases, and in the delegate case the lead filed the mail a second time after checking it.
 - **In the verify case,** 6.1 Sol and 6.1 Terra asked the person who the Seoul team is, and 6 Luna said none could be found. Both are right.
+
+## Results, 2026-11-27
+
+### Tool choice, before renaming tools
+
+Run before the renames of `docs/TOOLS_PLAN.md` §5, as the baseline. Each run used under 1% of the 5-hour window.
+
+| Model | Effort | Passed | Tokens |
+|---|---|---|---|
+| 6 Luna | Light | 17/18 | 183,078 |
+| 6.1 Terra | Medium | 17/18 | 154,915 |
+
+- **The one miss was the case, not the models.** Asked to make a Vendors folder, both listed the folders first, to check it wasn't there. That's a careful first move, so the case now accepts it: 18/18 for both.
+- **6 Luna needs `find_tools` more:** it looked up the tool first on 9 cases, 6.1 Terra on 4. Both found what they needed every time.
+- **Pausing a routine:** 6.1 Terra handed it to the Routines agent at once; 6 Luna listed the routines first. Both are right.
 
 ## Findings that changed the code
 
