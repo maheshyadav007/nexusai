@@ -1071,7 +1071,7 @@ class PluginList(BaseModel):
 
 
 class InstallSomething(BaseModel):
-    """A link, a folder path or pasted MCP settings, from the Add-ons page's one box."""
+    """A link, a folder path or pasted MCP settings, from the Integrations page's one box."""
 
     model_config = ConfigDict(extra="forbid")
 

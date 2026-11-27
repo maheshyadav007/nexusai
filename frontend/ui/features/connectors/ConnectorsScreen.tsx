@@ -192,7 +192,7 @@ function AddServer() {
   );
 }
 
-/** The MCP servers list, also the Servers tab on Add-ons. */
+/** The MCP servers list, also the Servers tab on Integrations. */
 export function OtherConnectors() {
   const connectors = useConnectors();
   const servers = (connectors.data?.connectors ?? []).filter((row) => row.kind === "mcp");

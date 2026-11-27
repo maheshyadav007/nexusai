@@ -15,6 +15,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Right-click and dropdown menus all look the same, and a menu shows icons on every line or on none.
 - Dark mode follows the same look.
 
+**Add-ons is now Integrations**
+- The page for plugins, MCP servers and skills is called Integrations, in the sidebar, the page title and Tool permissions.
+
 **Choose your fonts**
 - Settings › Appearance has six font pairs to choose from, each shown in its own fonts. The new default is Soft (Fraunces with Figtree).
 - Theme and Accent sit on one line each, with the choices on the right, and Density and Text size show a small picture of each choice.
