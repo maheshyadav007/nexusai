@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-27
 
+**Opening when the computer starts**
+- The desktop app opens when the computer starts, minimized on the taskbar, so mail is caught up before you look. Turn it off in Settings › Home folder › This computer; once off, it stays off.
+
 **Catching up after the app was off**
 - Mail that arrived while NexusAI was closed (a night, a weekend) is handled like mail arriving live: your rules run first, then every email they don't keep from the AI is judged on its own. Before, more than 50 at once skipped judging and went to a cheaper grouped pass.
 

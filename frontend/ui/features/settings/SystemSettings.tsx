@@ -2,11 +2,12 @@
 
 import { DesktopUpdates } from "./DesktopUpdates";
 import { copyText } from "@/ui/client/browser";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RecoverySettings } from "@/ui/features/home/RecoveryKey";
 import { useHomeStatus, useResetEverything } from "@/ui/client/home";
 import { ApiRequestError } from "@/ui/client/api";
 import { useDiagnostics, useNetworkCheck } from "@/ui/client/system";
+import { desktopApi, type StartupStatus } from "@/ui/client/desktop";
 import { Button } from "@/ui/primitives/Button";
 import { Card } from "@/ui/primitives/Card";
 import { Checkbox } from "@/ui/primitives/Checkbox";
@@ -14,8 +15,10 @@ import { Dialog } from "@/ui/primitives/Dialog";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Field } from "@/ui/primitives/Field";
 import { Input } from "@/ui/primitives/Input";
+import { SettingRow } from "@/ui/primitives/SettingRow";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { StatusDot } from "@/ui/primitives/StatusDot";
+import { Switch } from "@/ui/primitives/Switch";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { useToast } from "@/ui/primitives/Toast";
 import { t } from "@/ui/strings";
@@ -44,6 +47,25 @@ export function HomeSettings() {
         <h3 className="text-md font-medium text-ink-primary">{t("recovery.title")}</h3>
         <RecoverySettings />
       </section>
+    </Card>
+  );
+}
+
+/** How the desktop app runs on this computer. The browser has none of it, so it shows nothing there. */
+export function ComputerSettings() {
+  const toast = useToast();
+  const [status, setStatus] = useState<StartupStatus | null>(null);
+  useEffect(() => {
+    void desktopApi()?.startup?.("status").then(setStatus).catch(() => {});
+  }, []);
+  const startup = desktopApi()?.startup;
+  if (!startup || !status?.supported) return null;
+  const change = (enabled: boolean) => void startup("set", enabled).then(setStatus).catch(() => toast({ title: t("settings.computer.failed") }));
+  return (
+    <Card title={t("settings.computer.title")} description={t("settings.computer.description")}>
+      <SettingRow label={t("settings.computer.startup")} description={t("settings.computer.startup.note")}>
+        <Switch label={t("settings.computer.startup")} hideLabel checked={status.enabled} onChange={change} />
+      </SettingRow>
     </Card>
   );
 }
