@@ -152,6 +152,9 @@ TOOL_ENTRIES = (
     ToolEntry("web_search", DATA, "Search the web", "Look things up with DuckDuckGo.", "read"),
     ToolEntry("news_search", DATA, "Search the news", "Recent news, with DuckDuckGo.", "read"),
     ToolEntry("web_fetch", DATA, "Read web pages", "Open a page a search found.", "read"),
+    ToolEntry(
+        "run_app_command", DATA, "Use the app's commands", "Small changes no tool covers.", "data"
+    ),
     ToolEntry("save_draft", MAIL, "Write drafts", "Create or change a draft.", "data"),
     ToolEntry("delete_drafts", MAIL, "Delete drafts", "Remove saved drafts.", "data"),
     ToolEntry("send_mail", MAIL, "Send mail", "Sending always shows you the mail first.", "send"),
