@@ -228,7 +228,7 @@ Added 2026-11-27. Every tool today (88) and what it becomes, by area. Proposal, 
 
 | Previous | New | Change | Permission | Asks first | Who has it |
 |---|---|---|---|---|---|
-| — | `search_files` (by name and text) | new | Reading | No | Any |
+| — | `search_files` (by name and text) | new, built 2026-11-27 | Reading | No | Any |
 | `list_folder` | `list_files` | renamed | Reading | No | Any |
 | `read_file` | `read_file` | kept, pages | Reading | No | Any |
 | `write_file` | `write_file` | kept | Your computer | Outside Home | Any |
