@@ -106,6 +106,8 @@ def test_every_card_is_as_it_was() -> None:
         data.pop("version")
         # Added since: whether it reads mail from anyone. Only the Mail agent does.
         assert data.pop("untrusted_mail") is (card.id == "mail")
+        # Added since: the model its file names. None of the built-in agents names one.
+        assert data.pop("model") == ""
         loaded[card.id] = json.loads(json.dumps(data))
     assert loaded.pop(NEW_AGENT)["default"] is False
     assert loaded == _golden_cards()
