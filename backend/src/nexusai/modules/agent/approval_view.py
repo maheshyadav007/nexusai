@@ -54,7 +54,7 @@ READ_TOOLS = {
     "list_documents", "list_tasks", "list_reminders", "list_categories", "list_rules",
     "list_drafts", "list_memory", "list_panels", "list_schedules", "read_database", "semantic_search",
     "list_mail", "read_plate", "open_item", "find_matters", "list_plugins",
-    "search_pst_files", "list_pst_imports",
+    "search_pst_files", "list_pst_imports", "web_search", "news_search", "web_fetch",
 }  # fmt: skip
 
 
