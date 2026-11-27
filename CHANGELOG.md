@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-27
 
+**Agents read long things to the end**
+- Posty and the other agents can now read a long document, file or memory in parts, and go through long lists of mail, documents, tasks and reminders page by page, instead of seeing only the first part and asking for it again.
+
 **PST archives from chat**
 - Ask Posty to find or import your PST files and it uses its own tools: it finds them on this computer, says which are already imported, imports one from its path, and tells you how each import is going. Before, it tried to run Python.
 

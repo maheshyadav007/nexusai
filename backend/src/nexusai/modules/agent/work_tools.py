@@ -51,7 +51,7 @@ from nexusai.contracts.mail import RemoveDraft as RemoveDraftCommand
 from nexusai.contracts.panels import GetPanelBoard, Panel, PanelBoard, PanelFilters
 from nexusai.kernel.database import connect_raw
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import cards, citations, memory, scheduler, signals
+from nexusai.modules.agent import cards, citations, memory, paging, scheduler, signals
 from nexusai.modules.agent.kinds import address
 from nexusai.modules.agent.matters import RECENTLY_DONE_DAYS
 from nexusai.modules.documents import module as documents_module
@@ -135,6 +135,11 @@ class _ListTasks(_Call):
     include_done: bool = Field(
         default=False, description="Include all finished tasks, not just the last two days'."
     )
+    page: int = paging.page_field()
+
+
+class _Page(_Call):
+    page: int = paging.page_field()
 
 
 REPEAT_HELP = (
@@ -207,7 +212,7 @@ class _ListMail(_Call):
         default="priority", description="priority, important, starred, all, sent, archive or trash."
     )
     category: str | None = Field(default=None, description="Only this category.")
-    limit: int = Field(default=30, description="How many conversations, up to 100.")
+    page: int = paging.page_field()
 
 
 class _ChangeMail(_Call):
@@ -349,7 +354,7 @@ class _Query(_Call):
 class _MeaningSearch(_Call):
     query: str = Field(description="What you're looking for, in plain words.")
     scope: str = Field(default="all", description="all, mail or documents.")
-    limit: int = Field(default=15, description="How many, up to 50.")
+    page: int = paging.page_field()
 
 
 Weekday = Literal["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -458,6 +463,7 @@ class _ScheduleIds(_Call):
 
 class _SearchMemory(_Call):
     query: str = Field(default="", description="Words to look for. Empty lists everything.")
+    offset: int = paging.offset_field()
 
 
 class _ChangeMemory(_Call):
@@ -471,6 +477,7 @@ class _MemoryPaths(_Call):
 
 class _ListDocuments(_Call):
     query: str = Field(default="", description="Words to look for. Empty lists recent ones.")
+    page: int = paging.page_field()
 
 
 class _ChangeDocuments(_Call):
@@ -522,13 +529,19 @@ def run_read_only(ctx: Context, sql: str) -> str:
         )
         cursor = connection.execute(sql)
         names = [column[0] for column in cursor.description or []]
-        rows = cursor.fetchmany(MAX_ROWS)
+        rows = cursor.fetchmany(MAX_ROWS + 1)
     except Exception as error:
         return f"That query didn't run: {error}"
     finally:
         connection.close()
+    more = len(rows) > MAX_ROWS
     lines = [" | ".join(names)]
-    lines += [" | ".join(str(value)[:MAX_CELL] for value in row) for row in rows]
+    lines += [" | ".join(str(value)[:MAX_CELL] for value in row) for row in rows[:MAX_ROWS]]
+    if more:
+        lines.append(
+            f"[Stopped at {MAX_ROWS} rows; there are more. Count them with COUNT(*), narrow it with"
+            f" WHERE, or read on with LIMIT {MAX_ROWS} OFFSET {MAX_ROWS}.]"
+        )
     return "\n".join(lines)
 
 
@@ -648,26 +661,31 @@ def specs(
         summary = f"Remove {_brief(titles) or 'tasks'}"
         return guard(tool_call_id, "delete_tasks", "data", summary, _lines(titles), work)
 
-    def list_tasks(tool_call_id: str, include_done: bool = False) -> str:
+    def list_tasks(tool_call_id: str, include_done: bool = False, page: int = 1) -> str:
         def work() -> str:
             # What finished lately stays listed, marked done, so it isn't taken as still open.
             since = (datetime.now(UTC) - timedelta(days=RECENTLY_DONE_DAYS)).isoformat()
             where = "" if include_done else "WHERE status != 'done' OR completed > ?"
             rows = db.fetch_all(
-                f"SELECT * FROM tasks {where} ORDER BY status = 'done', id DESC LIMIT 200",  # noqa: S608
+                f"SELECT * FROM tasks {where} ORDER BY status = 'done', id DESC",  # noqa: S608
                 () if include_done else (since,),
             )
+            shown, more = paging.window(rows, page)
+            note = paging.page_note("list_tasks", page, len(shown), more, len(rows))
             return wrap_untrusted(
-                "\n".join(
-                    f"{address('task', r['id'])} {r['title']} ("
-                    + (
-                        f"done {(r['completed'] or r['updated'] or '')[:16]}"
-                        if r["status"] == "done"
-                        else f"{r['status']}{', suggested, not kept yet' if r['proposed'] else ''}"
-                    )
-                    + f", due {r['due']}, added {r['created'][:10]})"
-                    f"{' from ' + citations.mark(citations.MAIL, r['thread']) if r['thread'] else ''}"
-                    for r in rows
+                paging.joined(
+                    [
+                        f"{address('task', r['id'])} {r['title']} ("
+                        + (
+                            f"done {(r['completed'] or r['updated'] or '')[:16]}"
+                            if r["status"] == "done"
+                            else f"{r['status']}{', suggested, not kept yet' if r['proposed'] else ''}"
+                        )
+                        + f", due {r['due']}, added {r['created'][:10]})"
+                        f"{' from ' + citations.mark(citations.MAIL, r['thread']) if r['thread'] else ''}"
+                        for r in shown
+                    ],
+                    note,
                 )
                 or "No tasks."
             )
@@ -821,21 +839,26 @@ def specs(
         summary = f"Remove {_brief(titles) or 'reminders'}"
         return guard(tool_call_id, "delete_reminders", "data", summary, _lines(titles), work)
 
-    def list_reminders(tool_call_id: str) -> str:
+    def list_reminders(tool_call_id: str, page: int = 1) -> str:
         def work() -> str:
             since = (datetime.now() - timedelta(days=RECENTLY_DONE_DAYS)).strftime("%Y-%m-%dT%H:%M")
             rows = db.fetch_all(
-                "SELECT * FROM reminders WHERE fired = 0 OR due_at > ? ORDER BY fired, due_at LIMIT 200",
+                "SELECT * FROM reminders WHERE fired = 0 OR due_at > ? ORDER BY fired, due_at",
                 (since,),
             )
+            shown, more = paging.window(rows, page)
+            note = paging.page_note("list_reminders", page, len(shown), more, len(rows))
             return wrap_untrusted(
-                "\n".join(
-                    f"{address('reminder', r['id'])} {r['title']} at {r['due_at']},"
-                    f" repeats {planner.describe_repeat(r['repeat'], planner.rule_from_row(r))}"
-                    f"{', went off' if r['fired'] else ''}"
-                    f"{', suggested, not kept yet' if r['proposed'] else ''}"
-                    f"{' from ' + citations.mark(citations.MAIL, r['thread']) if r['thread'] else ''}"
-                    for r in rows
+                paging.joined(
+                    [
+                        f"{address('reminder', r['id'])} {r['title']} at {r['due_at']},"
+                        f" repeats {planner.describe_repeat(r['repeat'], planner.rule_from_row(r))}"
+                        f"{', went off' if r['fired'] else ''}"
+                        f"{', suggested, not kept yet' if r['proposed'] else ''}"
+                        f"{' from ' + citations.mark(citations.MAIL, r['thread']) if r['thread'] else ''}"
+                        for r in shown
+                    ],
+                    note,
                 )
                 or "No reminders."
             )
@@ -847,13 +870,21 @@ def specs(
     # Mail
 
     def list_mail(
-        tool_call_id: str, folder: str = "priority", category: str | None = None, limit: int = 30
+        tool_call_id: str, folder: str = "priority", category: str | None = None, page: int = 1
     ) -> str:
         def work() -> str:
             query = ListThreads.model_validate(
-                {"folder": folder, "category": category, "limit": max(1, min(limit, 100))}
+                {
+                    "folder": folder,
+                    "category": category,
+                    "offset": (max(page, 1) - 1) * paging.LIST_SIZE,
+                    "limit": paging.LIST_SIZE,
+                }
             )
-            found = cast(ThreadList, mail.list_threads(query, ctx)).threads
+            listed = cast(ThreadList, mail.list_threads(query, ctx))
+            found = listed.threads
+            more = max(page, 1) * paging.LIST_SIZE < listed.total
+            note = paging.page_note("list_mail", page, len(found), more, listed.total)
             # Kept from the AI by its folder: only when the person asks, and said so.
             hidden = signals.hidden_threads(ctx, [t.id for t in found])
             if not signals.asked_by_person(ctx, session):
@@ -864,6 +895,7 @@ def specs(
                     f"{' | ' + signals.HIDDEN_NOTE if t.id in hidden else ''} | {t.last_date}"
                     for t in found
                 )
+                + (f"\n{note}" if note and found else note)
                 or "Nothing here."
             )
 
@@ -1306,11 +1338,11 @@ def specs(
             marks_untrusted=True,
         )
 
-    def semantic_search(query: str, tool_call_id: str, scope: str = "all", limit: int = 15) -> str:
+    def semantic_search(query: str, tool_call_id: str, scope: str = "all", page: int = 1) -> str:
         def work() -> str:
             engine = semantic.engine()
             kinds = {"mail": {"mail"}, "documents": {"document"}}.get(scope, {"mail", "document"})
-            size = max(1, min(limit, 50))
+            size = min(paging.wanted(page), 101)
             if engine is None or not engine.is_ready():
                 # It wasn't offered unless it was here, so it went during this run. Words still
                 # find things, and the person hears why this may miss some.
@@ -1321,18 +1353,23 @@ def specs(
                 found = cast(
                     SearchResults, mail.run_search(SearchMail(query=query, limit=size), ctx)
                 ).hits
+                words, more = paging.window(found, page)
                 return wrap_untrusted(
                     note
                     + (
-                        "\n".join(
-                            f"{citations.mark(citations.MAIL, h.thread.id)} {h.thread.subject}: {h.excerpt}"
-                            for h in found
+                        paging.joined(
+                            [
+                                f"{citations.mark(citations.MAIL, h.thread.id)} {h.thread.subject}: {h.excerpt}"
+                                for h in words
+                            ],
+                            paging.page_note("semantic_search", page, len(words), more),
                         )
                         or "Nothing found."
                     )
                 )
             hits = engine.search(query, kinds, size)
-            weak = not hits
+            hits, more = paging.window(hits, page)
+            weak = not hits and page == 1
             if weak:
                 # Better to look and judge than be told there's nothing, when words may have missed it.
                 hits = engine.search(query, kinds, WEAK_MATCHES_SHOWN, closest_anyway=True)
@@ -1372,6 +1409,8 @@ def specs(
                 lines.append(
                     "Nothing stands out as close in meaning. search_mail finds exact words."
                 )
+            elif note := paging.page_note("semantic_search", page, len(hits), more and not weak):
+                lines.append(note)
             return wrap_untrusted("\n".join(lines))
 
         return guard(
@@ -1651,11 +1690,13 @@ def specs(
 
     # Memory
 
-    def list_memory(tool_call_id: str, query: str = "") -> str:
+    def list_memory(tool_call_id: str, query: str = "", offset: int = 0) -> str:
         def work() -> str:
             found = memory.list_files(ctx.config.home, query)
+            text = "\n\n".join(f"{f.path}:\n{f.content}" for f in found)
+            how = f'query="{query}"' if query else ""
             return wrap_untrusted(
-                "\n\n".join(f"{f.path}:\n{f.content}" for f in found) or "Nothing remembered yet."
+                paging.part(text, offset, "list_memory", how) or "Nothing remembered yet."
             )
 
         return guard(
@@ -1684,13 +1725,20 @@ def specs(
 
     # Documents
 
-    def list_documents(tool_call_id: str, query: str = "") -> str:
+    def list_documents(tool_call_id: str, query: str = "", page: int = 1) -> str:
         def work() -> str:
             found = cast(
-                Any, documents_module.list_documents(ListDocuments(query=query, limit=50), ctx)
+                Any,
+                documents_module.list_documents(
+                    ListDocuments(query=query, limit=min(paging.wanted(page), 500)), ctx
+                ),
             ).documents
+            shown, more = paging.window(found, page)
+            note = paging.page_note("list_documents", page, len(shown), more)
             return wrap_untrusted(
-                "\n".join(f"{d.key}: {d.name} ({d.folder or 'no folder'})" for d in found)
+                paging.joined(
+                    [f"{d.key}: {d.name} ({d.folder or 'no folder'})" for d in shown], note
+                )
                 or "No documents found."
             )
 
@@ -1824,7 +1872,7 @@ def specs(
         ),
         (update_reminders, _ChangeReminders, "Change, reschedule or snooze reminders in one call."),
         (delete_reminders, _ReminderIds, "Remove reminders in one call."),
-        (list_reminders, _Nothing, "See upcoming reminders, with their IDs."),
+        (list_reminders, _Page, "See upcoming reminders, with their IDs."),
         (
             list_mail,
             _ListMail,

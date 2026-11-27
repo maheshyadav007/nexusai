@@ -10,6 +10,8 @@ Status: plan, 2026-11-26, agreed in chat ("yes, go ahead"). §4 (names and cover
 
 ## 1. Every read in parts
 
+**Built 2026-11-27** (`paging`): `modules/agent/paging.py` holds the rule (20 rows a page, 18,000 characters a part, and the note with the exact next call). Lists take `page`: `search_mail`, `list_mail`, `semantic_search`, `search_documents`, `list_documents`, `list_folder`, `list_tasks`, `list_reminders`. Texts take `offset`: `read_document`, `read_file`, `list_memory`. `read_database` says when it stopped at 200 rows and how to read on with `LIMIT`/`OFFSET`. The same call with the same long answer gets "Same answer as the last time…" (`ToolFeedback` in `tool_errors.py`). Tests: `tests/test_paging.py`.
+
 One rule for every tool that lists or reads:
 - It takes a `page` (lists and searches, 1 is the first) or an `offset` (long text, in characters).
 - Its answer ends with where it is and the exact next call: "Showing 21–40 of 134. search_mail with page=3 for more." or "Characters 0–20,000 of 84,000. read_document with offset=20000 for the next part."
