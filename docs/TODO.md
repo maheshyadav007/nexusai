@@ -59,6 +59,7 @@ Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are
 | **36. A new answer shows until it's seen** | A dot and a count on any chat with something new, routines included |
 | **37. `/` and `@` in the chat** | One list everything adds to |
 | **31. Chat polish**, and the Q&A and triage cards (4d) | Full-screen header, the "reported" line, the two cards |
+| **4d. Zip through matters** (moved here 2026-11-27) | Scroll through matters and keep or set aside each one's related items, with Undo. Mockup on the components canvas, board 7 |
 
 **Phase 4. See what the app is doing** (one mockup round)
 
@@ -89,7 +90,7 @@ Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are
 
 | Item | What it is |
 |---|---|
-| 4b, 4d (matters tab), 4f | Grouped by state, zip through matters, brief Done and Dismiss |
+| 4b, 4f | Grouped by state, brief Done and Dismiss |
 | 4c and 35's keyboard set | Double-tap to open Posty, and the obvious shortcuts |
 | **38. Developer options** | Once it's decided what they hide |
 | 8. Labels | |
@@ -757,6 +758,10 @@ Added 2026-11-27.
 **Why:** Spacing, look and feel differ from screen to screen. Some menus use icons and some don't: the Matters menu has six items and about one icon, Documents five and none.
 
 **Approach:** write the definitions in `ui/DESIGN_DIRECTION.md` (or its own file), then make `ui/primitives/*` hold them so a screen can't break them (a menu takes icons for all items or none). The check scripts catch what's left. Mockup of the set first.
+
+**Mockups, 2026-11-27, for approval:** the components canvas (https://claude.ai/artifact/KpPadJtAKnPN258E1gMNnG): foundations and rules, menus and right-click, list rows, cards and buttons, every state (empty, nothing found, loading, done, not moving, failed, offline; green only for done and success, from the theme's `status.success`), icons, and zipping through matters (4d).
+
+**Icons (raised 2026-11-27):** they feel thin and don't sit level with the text. At 16 px Iconoir's 1.5 line draws about 1 px. Proposed: a 1.75 line (`icon.stroke` in the theme), the icon in the text's colour rather than muted, and Iconoir's filled form for what's selected. If still too light, compare a fuller set (Phosphor, Lucide at 2 px) through `ui/icons`, side by side first.
 
 **Done when:** every menu and list in the app comes from the defined set, and the checks fail on a screen that strays.
 
