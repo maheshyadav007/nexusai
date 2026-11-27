@@ -47,7 +47,7 @@ from nexusai.kernel.event_bus import EventBus
 from nexusai.kernel.logging import configure_logging, sink
 from nexusai.kernel.module import CommandError, Context, Endpoint, Listener, Module
 from nexusai.kernel.secrets import secret_store
-from nexusai.modules.agent import cards
+from nexusai.modules.agent import app_commands, cards
 from nexusai.modules.agent import module as agent
 from nexusai.modules.agent.module import agent_module
 from nexusai.modules.connectors.module import connectors_module
@@ -184,6 +184,8 @@ def create_app(config: Config | None = None) -> FastAPI:
     cfg = config or load_config()
     data_dir = homes.app_data_dir()
     commands = {name: ep for m in MODULES for name, ep in m.commands.items()}
+    # The agents can run a few of these, through run_app_command.
+    app_commands.register(commands)
     queries = {name: ep for m in MODULES for name, ep in m.queries.items()}
     runtime: Runtime | None = None
     runtime_lock = threading.Lock()

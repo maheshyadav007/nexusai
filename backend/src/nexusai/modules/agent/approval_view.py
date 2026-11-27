@@ -46,7 +46,7 @@ DATA_TOOLS = {
     "suggest", "tell", "notify_person", "use", "update_category", "save_rule", "move_sender",
     "update_documents", "save_panel", "create_schedule", "update_schedule", "apply_mail_learning_answers",
     "propose_skill", "update_brief", "propose_plugin", "add_plugin_servers", "remove_plugin", "add_mcp_server", "create_plugin", "export_plugin",
-    "import_pst",
+    "import_pst", "run_app_command",
 }  # fmt: skip
 # Tools that only read never reach a person, unless their permission was set to ask.
 READ_TOOLS = {

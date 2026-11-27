@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-27
 
+**Posty can do more of what the screens do**
+- For small changes no tool covers, such as closing a matter, snoozing a reminder or clearing notifications, Posty uses the same commands the app's buttons use, so the change shows on screen and can be undone like a click. Settings, permissions, sign-ins and sending are never among them.
+
 **Finding files**
 - Posty can find files by name, or by what's written inside them, in a folder and everything under it, only where it's allowed to read.
 
