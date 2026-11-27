@@ -776,6 +776,7 @@ Added 2026-11-27, from a review of what a shippable product needs that isn't alr
 - **Problem reports: later, as a service.** A small service that collects feedback, crash reports and problem reports, each sent only when the person agrees (asked once, changeable in Settings), with what's sent shown first. Until then the diagnostics report stays as it is.
 - **Memory, CPU and battery: yes, measure it.** See below.
 - **Keyboard: the obvious ones.** Double-tap to open Posty (4c), and a small set used everywhere: new chat, search, send, close, ↑↓ through lists, Escape to go back, and a list of shortcuts on `?`. Screen-reader labels come with the component definitions (item 33).
+- **Built 2026-11-27** (`exact-pins`): manifests pinned to the locked versions, nothing installed changed; `backend/tests/test_pins.py` fails on any range.
 - **Dependency pins: pin exactly in the manifests too.** CLAUDE.md says versions are pinned exactly, and this is an app, not a library, so ranges buy nothing. `backend/pyproject.toml` gets `==` with the versions already in `uv.lock`, and the few `^` in `frontend/package.json` become exact. The lock files stay. Nothing installed changes, since the versions are the ones already locked. Upgrades are then a deliberate change, one package at a time, with `make check`.
 
 **Memory, CPU and battery**
