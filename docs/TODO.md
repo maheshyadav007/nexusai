@@ -651,6 +651,8 @@ Added 2026-11-27. **Decided 2026-11-27:** starts at sign-in by default (can be t
 
 Added 2026-11-27.
 
+**Built 2026-11-27** (`web-search`): `modules/agent/web.py` is the one door, through the `ddgs` package with DuckDuckGo set as its engine (it would otherwise mix in others); the company proxy from `HTTPS_PROXY`. Tools `web_search`, `news_search` (`since`: day, week, month) and `web_fetch` (reads a page in parts), all marked untrusted and found with `find_tools`. `web_fetch` opens only pages this chat's searches found or a link in the person's own message, since a link in mail could carry data out in its address. Failures name their cause (DuckDuckGo slowing us down is "limit"). Tests: `tests/test_web_tools.py`, with DuckDuckGo faked. **Still open:** check from the company network that DuckDuckGo answers (and through its proxy).
+
 **What:** Two tools, `web_search` and `news_search`, named for what they do, with DuckDuckGo behind them.
 
 **Today:** there's no web search tool.

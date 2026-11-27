@@ -241,9 +241,9 @@ Added 2026-11-27. Every tool today (88) and what it becomes, by area. Proposal, 
 
 | Previous | New | Change | Permission | Asks first | Who has it |
 |---|---|---|---|---|---|
-| — | `web_search` | new | Reading | No | Any |
-| — | `news_search` | new | Reading | No | Any |
-| — | `web_fetch` (open one page) | new | Reading | No | Any |
+| — | `web_search` | new, built 2026-11-27 | Reading | No | Any |
+| — | `news_search` | new, built 2026-11-27 | Reading | No | Any |
+| — | `web_fetch` (open one page) | new, built 2026-11-27; only pages a search found or the person gave | Reading | No | Any |
 
 ### Memory, preferences and panels
 

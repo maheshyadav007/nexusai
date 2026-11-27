@@ -68,8 +68,9 @@ def cause_of_reply(text: str) -> Cause | None:
         if text.startswith(start):
             return cause
     if text.startswith("Not done:"):
-        for cause, said in _SAID.items():
-            if f"failed because {said}" in text:
+        # Every failure ends with its cause's next move, whoever wrote it.
+        for cause, move in NEXT.items():
+            if move in text:
                 return cause
     return None
 

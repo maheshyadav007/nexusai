@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-27
 
+**Web and news search**
+- Posty can search the web and recent news with DuckDuckGo, and read a page a search found or one you give it. It opens only those, so a link in an email can't send your data anywhere.
+
 **When a tool fails, agents try another way**
 - When something an agent uses fails (a server that doesn't answer, a file that isn't there, a setting that doesn't allow it), it's told why and what to try instead, and after the same failure twice it changes approach rather than repeating itself. Internal error details stay in the log.
 

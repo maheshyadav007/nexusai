@@ -148,6 +148,9 @@ TOOL_ENTRIES = (
         "import_pst", MAIL, "Import a PST archive", "Bring an archive's old mail in.", "data"
     ),
     ToolEntry("list_pst_imports", MAIL, "See PST imports", "How each import is going.", "read"),
+    ToolEntry("web_search", DATA, "Search the web", "Look things up with DuckDuckGo.", "read"),
+    ToolEntry("news_search", DATA, "Search the news", "Recent news, with DuckDuckGo.", "read"),
+    ToolEntry("web_fetch", DATA, "Read web pages", "Open a page a search found.", "read"),
     ToolEntry("save_draft", MAIL, "Write drafts", "Create or change a draft.", "data"),
     ToolEntry("delete_drafts", MAIL, "Delete drafts", "Remove saved drafts.", "data"),
     ToolEntry("send_mail", MAIL, "Send mail", "Sending always shows you the mail first.", "send"),
