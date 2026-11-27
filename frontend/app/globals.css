@@ -5,7 +5,7 @@
 
 html,
 body {
-  @apply bg-surface-page font-sans text-ink-primary antialiased;
+  @apply bg-surface-desk font-sans text-ink-primary antialiased;
   overscroll-behavior: none;
 }
 
@@ -195,7 +195,7 @@ svg.icon {
   transition: background-color var(--motion-normal) var(--motion-easing);
 }
 .t-toggle[data-state="checked"] {
-  background: theme(colors.accent.default);
+  background: theme(colors.ink.primary);
 }
 .t-toggle-thumb {
   display: block;
@@ -370,14 +370,16 @@ body[data-scroll-locked] .assistant-pill {
   .today-columns { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 }
 
-.ai-brief-attention::before { opacity: 0.4; }
 
-/* Interface identity; reading surfaces retain the theme's Inter body face. */
-nav, button, [role="tab"], h1, h2, h3 { font-family: var(--font-space-grotesk), sans-serif; }
+/* The unread brief: the AI colours as a light wash, so it reads as AI without shouting. */
+.ai-brief-attention::before { opacity: 0.16; }
+
+/* Headings take the chosen pair's serif; everything else its sans (body). */
+h1, h2, .font-serif { font-family: var(--type-family-serif); font-variation-settings: "SOFT" var(--type-serif-soft, 0); }
 
 
 /* Native Windows caption buttons occupy the right side of this single app header. */
-.desktop-caption { @apply fixed inset-x-0 top-0 z-float flex items-center gap-2 border-b border-line-subtle bg-surface-page text-sm text-ink-primary; height: 44px; padding: 0 150px 0 12px; app-region: drag; }
+.desktop-caption { @apply fixed inset-x-0 top-0 z-float flex items-center gap-2 bg-surface-desk text-sm text-ink-primary; height: 44px; padding: 0 150px 0 12px; app-region: drag; }
 html[data-desktop] body { padding-top: 44px; }
 /* The quick-ask window is see-through around its box. */
 html[data-quick], html[data-quick] body { background: transparent; overflow: hidden; padding-top: 0; }
@@ -417,3 +419,44 @@ html[data-desktop] .min-h-screen { min-height: calc(100dvh - 44px); }
 .app-shell { height: 100dvh; }
 html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
 .app-shell main, .category-scroll { overscroll-behavior: contain; }
+
+/* Depth: one sheet lying on the desk. Paper grain on both, light falling across the sheet,
+   words on the desk pressed in, and large headings in ink that deepens down each line. */
+.desk,
+.sheet {
+  position: relative;
+  isolation: isolate;
+}
+.desk { background-color: theme(colors.surface.desk); }
+.sheet {
+  background-color: theme(colors.surface.page);
+  background-image: linear-gradient(180deg, theme(colors.surface.lit), theme(colors.surface.page) 45%, theme(colors.surface.shade));
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow-sheet);
+}
+.desk::before,
+.sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--texture-grain);
+  mix-blend-mode: var(--texture-blend);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.9 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+.press-text {
+  text-shadow: 0 1px 0 theme(colors.press.below / 0.85), 0 -0.5px 0 theme(colors.press.above / 0.06);
+}
+.ink-tone {
+  background-image: linear-gradient(180deg, theme(colors.ink.tone), theme(colors.ink.primary) 55%);
+  background-size: 100% 1lh;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* A chosen colour: a ring of ink around the dot, with a gap of the surface between. */
+.swatch-ring {
+  box-shadow: 0 0 0 2px theme(colors.surface.sunken), 0 0 0 4px theme(colors.ink.primary);
+}

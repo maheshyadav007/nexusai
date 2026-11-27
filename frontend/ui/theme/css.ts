@@ -1,3 +1,4 @@
+import { FONT_PAIRS } from "./font-catalog";
 import type { Theme } from "./schema";
 
 function channels(color: string): string {
@@ -21,6 +22,9 @@ export function themeToCss(theme: Theme, isDefault: boolean): string {
   for (const [name, value] of Object.entries(theme.motion)) lines.push(`--motion-${name}: ${value};`);
   for (const [name, value] of Object.entries(theme.layout)) lines.push(`--layout-${name}: ${value};`);
   for (const [name, value] of Object.entries(theme.layer)) lines.push(`--layer-${name}: ${value};`);
+  for (const [name, value] of Object.entries(theme.state)) lines.push(`--state-${name}: ${value};`);
+  lines.push(`--texture-grain: ${theme.texture.grain};`);
+  lines.push(`--texture-blend: ${theme.texture.blend};`);
   lines.push(`--glass-opacity: ${theme.glass.opacity};`);
   lines.push(`--glass-blur: ${theme.glass.blur};`);
   lines.push(`--icon-stroke: ${theme.icon.stroke};`);
@@ -38,4 +42,12 @@ export function themeToCss(theme: Theme, isDefault: boolean): string {
     return `${scoped} {\n${body}\n  --color-agent-running: ${channels(values.default)};\n}`;
   });
   return `${selector} {\n  --density-scale: 1;\n  --text-scale: 1;\n${body}\n}\n${scales.join("\n")}\n${accents.join("\n")}\n`;
+}
+
+/** The font pair a person picked, over whichever theme is on (:root raises it above the theme),
+ *  and on any element that previews a pair, such as its tile in Appearance. */
+export function fontPairsCss(): string {
+  return Object.entries(FONT_PAIRS)
+    .map(([id, pair]) => `:root[data-font="${id}"], [data-font-preview="${id}"] {\n  --type-family-serif: var(--font-${pair.serif});\n  --type-family-sans: var(--font-${pair.sans});\n  --type-serif-soft: ${pair.soft ? 100 : 0};\n}`)
+    .join("\n");
 }

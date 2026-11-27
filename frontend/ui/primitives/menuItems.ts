@@ -1,0 +1,26 @@
+import type { IconName } from "../icons";
+
+export interface MenuItem {
+  id: string;
+  label: string;
+  icon?: IconName;
+  danger?: boolean;
+  disabled?: boolean;
+  /** A line above it, setting it apart from what comes before. */
+  divider?: boolean;
+  /** A list of its own, opening beside it, such as which matter to merge with. */
+  items?: readonly MenuItem[];
+  /** On or off. With icons, a check after the words; without, a box before them, and the
+   *  menu stays open so several can be ticked. */
+  checked?: boolean;
+  /** A small title over the lines that follow, not something to choose. */
+  heading?: boolean;
+  onSelect?: () => void;
+}
+
+/** Icons in a menu are all or nothing: if any line lacks one, none of them show. */
+export function menuHasIcons(items: readonly MenuItem[]): boolean {
+  const lines = items.filter((item) => !item.heading);
+  return lines.length > 0 && lines.every((item) => item.icon);
+}
+

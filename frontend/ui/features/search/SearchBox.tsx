@@ -9,6 +9,7 @@ import { documentSource } from "@/ui/features/sources/kinds";
 import { Highlight } from "./SearchFilters";
 import { Icon } from "@/ui/icons";
 import { Dialog } from "@/ui/primitives/Dialog";
+import { useSidebarCollapsed } from "@/ui/shell/NavSidebar";
 import { Input } from "@/ui/primitives/Input";
 import { Kbd } from "@/ui/primitives/Kbd";
 import { Pressable } from "@/ui/primitives/Pressable";
@@ -125,9 +126,11 @@ function Palette({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Looks like a search field, and opens instant results over the page. Also on Cmd or Ctrl K. */
+/** Looks like a search field at the top of the sidebar, always in view, and opens instant results
+ *  in the centre of the window. Also on Cmd or Ctrl K. In the narrow rail it is just the icon. */
 export function SearchBox() {
   const [open, setOpen] = useState(false);
+  const rail = useSidebarCollapsed();
   const [onMac, setOnMac] = useState(false);
   useEffect(() => setOnMac(/mac/i.test(navigator.platform)), []);
   useEffect(() => {
@@ -142,11 +145,17 @@ export function SearchBox() {
   }, []);
   return (
     <div role="search" className="min-w-0 flex-1">
-      <Pressable data-testid="search-open" onClick={() => setOpen(true)} className="flex w-full items-center gap-2 rounded-md border border-line-subtle bg-surface-page px-3 py-2 text-left text-md text-ink-muted transition-colors duration-fast hover:bg-surface-sunken">
-        <Icon name="search" className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{t("search.placeholder")}</span>
-        <Kbd>{t(onMac ? "search.shortcut.mac" : "search.shortcut")}</Kbd>
-      </Pressable>
+      {rail ? (
+        <Pressable data-testid="search-open" aria-label={t("search.placeholder")} onClick={() => setOpen(true)} className="focus-ring press-text flex w-full justify-center rounded-md py-1 text-ink-primary transition-colors duration-fast hover:bg-hover">
+          <Icon name="search" />
+        </Pressable>
+      ) : (
+        <Pressable data-testid="search-open" onClick={() => setOpen(true)} className="focus-ring flex w-full items-center gap-2 rounded-md border border-line-subtle bg-surface-page px-3 py-2 text-left text-md text-ink-muted transition-colors duration-fast hover:bg-surface-sunken">
+          <Icon name="search" className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{t("search.box")}</span>
+          <Kbd>{t(onMac ? "search.shortcut.mac" : "search.shortcut")}</Kbd>
+        </Pressable>
+      )}
       {open ? <Palette onClose={() => setOpen(false)} /> : null}
     </div>
   );

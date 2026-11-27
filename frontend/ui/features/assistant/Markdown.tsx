@@ -89,10 +89,11 @@ const COMPONENTS: Components = {
 };
 
 /** The model's words. Raw HTML in them is shown as text, never run. */
-export function Markdown({ text, sources = [] }: { text: string; sources?: readonly MessageSource[] }) {
+/** `size` "lead" sets it as an opening line: larger, for one sentence that matters most. */
+export function Markdown({ text, sources = [], size = "body" }: { text: string; sources?: readonly MessageSource[]; size?: "body" | "lead" }) {
   return (
     <CitedSources value={sources}>
-      <div className="break-words text-md text-ink-primary">
+      <div className={`break-words text-ink-primary ${size === "lead" ? "text-xl" : "text-md"}`}>
         <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>
           {text}
         </ReactMarkdown>

@@ -13,7 +13,7 @@ export function ListGroup({ title, detail, tone = "default", label, children }: 
         {title}
         {detail ? <span className="font-normal text-ink-muted">{detail}</span> : null}
       </h2>
-      <ul className="flex flex-col rounded-lg border border-line-subtle bg-surface-raised p-1">{children}</ul>
+      <ul className="flex flex-col rounded-lg bg-surface-sunken p-1">{children}</ul>
     </section>
   );
 }

@@ -112,7 +112,7 @@ function ProfileCard({ card, selected, onSelect }: { card: AgentCard; selected: 
   const usage = usageOf(card);
   const talkable = card.accepts.includes("person");
   return (
-    <li data-testid="agent-card" data-agent={card.id} className={`flex flex-col overflow-hidden rounded-lg border bg-surface-raised transition-colors duration-fast ${selected ? "border-accent-default" : "border-line-subtle hover:border-line-strong"}`}>
+    <li data-testid="agent-card" data-agent={card.id} className={`flex flex-col overflow-hidden rounded-lg border bg-surface-raised transition-colors duration-fast ${selected ? "border-ink-primary" : "border-line-subtle hover:border-line-strong"}`}>
       <Pressable aria-pressed={selected} onClick={onSelect} className="focus-ring flex flex-1 flex-col gap-3 rounded-lg p-4 text-left">
         <span className="flex items-center gap-3">
           <Mascot seed={card.mascot.seed} shape={card.mascot.style} name={card.name} size="md" />

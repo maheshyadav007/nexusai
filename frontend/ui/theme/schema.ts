@@ -13,15 +13,24 @@ export const themeSchema = z
     name: z.string().min(1),
     mode: z.enum(["light", "dark"]),
     color: z.strictObject({
-      surface: z.strictObject({ page: hex, raised: hex, sunken: hex, inverse: hex, scrim: hex }),
-      ink: z.strictObject({ primary: hex, secondary: hex, muted: hex, faint: hex, inverse: hex }),
+      // desk: behind the sheet and the sidebar. page: the sheet you read on, never white. lit and
+      // shade: the light falling across the sheet, top to bottom.
+      surface: z.strictObject({ desk: hex, page: hex, lit: hex, shade: hex, raised: hex, sunken: hex, inverse: hex, scrim: hex }),
+      // tone: the top of large headings' ink, which deepens to primary at the bottom of each line.
+      ink: z.strictObject({ primary: hex, secondary: hex, muted: hex, faint: hex, tone: hex, inverse: hex }),
       accent: z.strictObject({ default: hex, hover: hex, bright: hex, on: hex }),
       status: z.strictObject({ success: hex, warning: hex, danger: hex }),
       agent: z.strictObject({ running: hex, waiting: hex, done: hex, failed: hex }),
       line: z.strictObject({ subtle: hex, strong: hex }),
+      // Letterpress: the light under words pressed into the desk, and the edge above them.
+      press: z.strictObject({ below: hex, above: hex }),
       // The colors of anything the agents do for you, so AI looks the same everywhere.
       ai: z.strictObject({ one: hex, two: hex, three: hex, four: hex }),
     }),
+    // How much ink washes over a surface: hovered, and selected. Never white, never the accent.
+    state: z.strictObject({ hover: z.string(), selected: z.string() }),
+    // Paper grain over the desk and the sheet, and how it mixes with them.
+    texture: z.strictObject({ grain: z.string(), blend: z.enum(["multiply", "soft-light", "overlay"]) }),
     accents: z.strictObject({ terracotta: accent, cobalt: accent, moss: accent, plum: accent }),
     type: z.strictObject({
       minSize: size,
@@ -29,10 +38,11 @@ export const themeSchema = z
       family: z.strictObject({ sans: z.enum(FONT_CATALOG.sans), serif: z.enum(FONT_CATALOG.serif), mono: z.enum(FONT_CATALOG.mono) }),
     }),
     space: z.record(z.string(), size),
-    radius: z.strictObject({ sm: size, md: size, lg: size, full: size }),
-    shadow: z.strictObject({ raised: z.string(), overlay: z.string() }),
+    // Corners nest: a card's radius minus its padding is the radius of a control inside it.
+    radius: z.strictObject({ sm: size, md: size, lg: size, sheet: size, full: size }),
+    shadow: z.strictObject({ raised: z.string(), overlay: z.string(), sheet: z.string() }),
     motion: z.strictObject({ fast: z.string(), normal: z.string(), slow: z.string(), generation: z.string(), press: z.string(), easing: z.string() }),
-    layout: z.strictObject({ content: size, page: size, sidebar: size, folderList: size, rail: size, guide: size, onboarding: size, railWide: size, dock: size, dockHeight: size, reading: size, mailList: size, topbar: size, popover: size, menu: size, drawer: size, dialog: size, modal: size, modalHeight: size, aura: size, quick: size, quickHeight: size, thumb: size, thumbWide: size, day: size, timeline: size }),
+    layout: z.strictObject({ content: size, page: size, sidebar: size, folderList: size, rail: size, guide: size, onboarding: size, railWide: size, dock: size, dockHeight: size, reading: size, mailList: size, topbar: size, popover: size, menu: size, drawer: size, dialog: size, modal: size, modalHeight: size, aura: size, quick: size, quickHeight: size, thumb: size, thumbWide: size, day: size, timeline: size, stamp: size }),
     // What sits over what: content raised in its page, the chat dock, dialogs and previews over
     // the dock, then menus, tooltips and toasts over everything.
     layer: z.strictObject({ raised: layer, dock: layer, dialog: layer, float: layer }),
@@ -56,6 +66,11 @@ export const CONTRAST_PAIRS = [
   ["ink.secondary", "surface.raised"],
   ["ink.muted", "surface.raised"],
   ["ink.muted", "surface.sunken"],
+  ["ink.primary", "surface.desk"],
+  ["ink.secondary", "surface.desk"],
+  ["ink.muted", "surface.desk"],
+  ["ink.muted", "surface.shade"],
+  ["ink.secondary", "surface.sunken"],
   ["accent.default", "surface.page"],
   ["accent.on", "accent.default"],
   ["status.success", "surface.page"],

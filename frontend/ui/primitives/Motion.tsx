@@ -68,7 +68,8 @@ export function Turn({ open, children }: { open: boolean; children: ReactNode })
 }
 
 /** The highlight behind what's selected. It glides from the last one to this one. */
-export function ActiveMark({ group, className = "absolute inset-0 rounded-md bg-surface-sunken" }: { group: string; className?: string }) {
+/** The one look for "this is chosen": ink washed over whatever is behind it, gliding between choices. */
+export function ActiveMark({ group, className = "absolute inset-0 rounded-md bg-selected" }: { group: string; className?: string }) {
   const feel = useFeel();
   return <motion.span layoutId={group} transition={feel.smooth} className={className} />;
 }

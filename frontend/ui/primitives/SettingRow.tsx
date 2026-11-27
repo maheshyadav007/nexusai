@@ -8,7 +8,7 @@ export function SettingRow({ label, description, children, wide = false }: { lab
         <p className="text-md text-ink-primary">{label}</p>
         {description ? <p className="mt-px text-sm text-ink-muted">{description}</p> : null}
       </div>
-      <div className={`shrink-0 ${wide ? "w-popover max-w-full" : "w-rail-wide"}`}>{children}</div>
+      <div className={`flex shrink-0 justify-end ${wide ? "w-popover max-w-full" : "w-rail-wide"}`}>{children}</div>
     </div>
   );
 }

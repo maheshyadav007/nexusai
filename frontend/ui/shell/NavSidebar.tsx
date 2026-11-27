@@ -22,6 +22,7 @@ import { ActiveMark, CountPop } from "@/ui/primitives/Motion";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { t, tn } from "@/ui/strings";
 import { NAV_BOTTOM, NAV_SECTIONS, NAV_TOP, type NavItem } from "./nav";
+import { NAV_ROW, navRowState } from "@/ui/primitives/navRow";
 import { AppMenu } from "./AppMenu";
 import { SidebarEditor } from "./SidebarEditor";
 import { arrange } from "./sidebarLayout";
@@ -33,7 +34,6 @@ const PRIORITY = "priority";
 
 function NavRow({ item, active, collapsed, count, attention }: { item: NavItem; active: boolean; collapsed: boolean; count: number | undefined; attention: boolean }) {
   const label = t(item.label);
-  const home = item.id === "today";
   // The link is named by its label alone ("Tasks", not "Tasks 1"); the number is described.
   const countId = useId();
   const counted = !collapsed && Boolean(count);
@@ -43,11 +43,11 @@ function NavRow({ item, active, collapsed, count, attention }: { item: NavItem; 
       aria-current={active ? "page" : undefined}
       {...(collapsed ? { "aria-label": label } : {})}
       {...(counted ? { "aria-describedby": countId } : {})}
-      className={`focus-ring press relative flex items-center gap-2 rounded-md px-2 transition-colors duration-fast ${home ? "border border-accent-default/20 bg-accent-default/5 py-2 text-lg font-medium text-ink-primary hover:bg-accent-default/10" : "py-px text-md"} ${collapsed ? "justify-center" : ""} ${active ? "text-ink-primary" : home ? "" : "text-ink-secondary hover:bg-surface-raised hover:text-ink-primary"}`}
+      className={`${NAV_ROW} ${navRowState(active)} ${collapsed ? "justify-center" : ""}`}
     >
-      {active ? <ActiveMark group={ACTIVE_ROW} {...(home ? { className: "absolute inset-0 rounded-md bg-accent-default/10" } : {})} /> : null}
+      {active ? <ActiveMark group={ACTIVE_ROW} /> : null}
       <span className="relative flex min-w-0 flex-1 items-center gap-2">
-        <Icon name={item.icon} {...(home ? { className: "text-accent-default" } : {})} />
+        <Icon name={item.icon} />
         {collapsed ? null : <span className="min-w-0 flex-1 truncate">{label}</span>}
         {counted && count ? (
           <>
@@ -116,7 +116,7 @@ function withHomes(items: readonly NavItem[], row: (item: NavItem) => React.Reac
 const Collapsed = createContext(false);
 export const useSidebarCollapsed = () => useContext(Collapsed);
 
-export function NavSidebar({ counts, setup }: { counts?: Readonly<Record<string, number>>; setup?: ReactNode }) {
+export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record<string, number>>; setup?: ReactNode; search?: ReactNode }) {
   const pathname = usePathname();
   const waiting = useWaitingCounts();
   const unread = useUnreadCounts();
@@ -157,14 +157,15 @@ export function NavSidebar({ counts, setup }: { counts?: Readonly<Record<string,
   };
 
   return (
-    <nav aria-label={t("nav.label")} className={`flex h-full shrink-0 flex-col border-r border-line-subtle bg-surface-page ${collapsed ? "w-rail" : "w-sidebar"}`}>
+    <nav aria-label={t("nav.label")} className={`flex h-full shrink-0 flex-col ${collapsed ? "w-rail" : "w-sidebar"}`}>
       <div className={`flex h-7 shrink-0 items-center px-3 ${collapsed ? "justify-center" : "justify-between"}`}>
-        {collapsed ? null : <span className="text-lg font-medium text-ink-primary">{t("app.name")}</span>}
+        {collapsed ? null : <span className="press-text font-serif text-xl text-ink-primary">{t("app.name")}</span>}
         <div className="flex items-center">
           {collapsed ? null : <SidebarEditor />}
           <IconButton icon={collapsed ? "expand" : "collapse"} label={t(collapsed ? "nav.expand" : "nav.collapse")} aria-expanded={!collapsed} onClick={toggle} />
         </div>
       </div>
+      {search ? <div className="shrink-0 px-2 pt-2"><Collapsed.Provider value={collapsed}>{search}</Collapsed.Provider></div> : null}
       <ul className="flex shrink-0 flex-col gap-px px-2 pb-4 pt-2">{NAV_TOP.map(row)}<Collapsed.Provider value={collapsed}>{setup}</Collapsed.Provider></ul>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain category-scroll">
         <div className="flex min-h-full flex-col gap-2 px-2 pb-2">
@@ -175,8 +176,8 @@ export function NavSidebar({ counts, setup }: { counts?: Readonly<Record<string,
             // the rarely needed ones wait under More, except in the narrow rail.
             const daily = mail ? items.filter((item) => (collapsed || !item.more) && (item.id !== "drafts" || draftCount > 0 || isCurrentMail(pathname, item.href))) : items;
             return (
-              <section key={section.id} aria-label={t(section.label)} className={mail ? "flex shrink-0 flex-col gap-1" : "shrink-0 border-t border-line-subtle pt-2"}>
-                {collapsed || !section.heading ? null : <h2 className="mb-1 px-2 text-sm text-ink-muted">{t(section.label)}</h2>}
+              <section key={section.id} aria-label={t(section.label)} className={mail ? "flex shrink-0 flex-col gap-1" : "shrink-0 pt-3"}>
+                {collapsed || !section.heading ? null : <h2 className="press-text mb-1 px-2 font-sans text-sm text-ink-muted">{t(section.label)}</h2>}
                 <ul className="flex flex-col gap-px">{mail ? withHomes(daily, row, collapsed) : daily.map(row)}</ul>
                 {mail && !collapsed ? <div className="mt-2 flex flex-col gap-3"><MoreNav items={items.filter((item) => item.more)} row={row} /></div> : null}
               </section>
@@ -184,12 +185,12 @@ export function NavSidebar({ counts, setup }: { counts?: Readonly<Record<string,
           })}
           {/* Little used, so they have a section of their own that stays folded; the narrow rail
               still shows each icon. */}
-          <section aria-label={t("nav.tools")} className="shrink-0 border-t border-line-subtle pt-2">
+          <section aria-label={t("nav.tools")} className="shrink-0 pt-3">
             {collapsed ? <ul className="flex flex-col gap-px">{tools.map(row)}</ul> : <SidebarFold id="tools" label={t("nav.tools")} actions={problem ? <span role="img" aria-label={t("nav.tools.problem")} data-testid="tools-problem" className="mr-2 h-2 w-2 rounded-full bg-status-danger" /> : null} holdsActive={tools.some((item) => isCurrentMail(pathname, item.href))}><ul className="flex flex-col gap-px">{tools.map(row)}</ul></SidebarFold>}
           </section>
         </div>
       </div>
-      <div className="shrink-0 border-t border-line-subtle p-2">
+      <div className="shrink-0 p-2">
         <AppMenu collapsed={collapsed} />
       </div>
     </nav>
