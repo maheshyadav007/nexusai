@@ -1345,6 +1345,40 @@ def test_archive_restore_uses_current_server_uid_and_keeps_decisions(
     assert not threads(client, folder="archive")
 
 
+def test_archived_mail_leaves_its_folder_and_archive_and_search_still_find_it(
+    client: TestClient, fake: FakeMail
+) -> None:
+    # Archived mail stayed in its folder, so archiving seemed to do nothing (2026-11-27).
+    fake.state.deliver(make_mail(subject="Folder then archive", message_id="<fa@x>"))
+    connect(client, fake)
+    thread = thread_with(client, "Folder then archive")
+    client.post(
+        "/api/commands/thread.setCategory", json={"id": thread["id"], "category": "Project"}
+    )
+
+    def in_folder() -> list[dict[str, Any]]:
+        listed = client.post(
+            "/api/queries/threads.list", json={"folder": "inbox", "category": "Project"}
+        ).json()
+        return list(listed["threads"])
+
+    def folder_count() -> int:
+        rows = client.post("/api/queries/categories.list").json()["categories"]
+        return next((row["count"] for row in rows if row["name"] == "Project"), 0)
+
+    assert len(in_folder()) == 1 and folder_count() == 1
+    client.post("/api/commands/thread.move", json={"id": thread["id"], "to": "archive"})
+    wait(lambda: not in_folder(), "to leave its folder")
+    assert folder_count() == 0
+    assert [t["subject"] for t in threads(client, folder="archive")] == ["Folder then archive"]
+    found = client.post("/api/queries/search.run", json={"query": "Folder then archive"}).json()[
+        "hits"
+    ]
+    assert [hit["thread"]["subject"] for hit in found] == ["Folder then archive"]
+    client.post("/api/commands/thread.move", json={"id": thread["id"], "to": "inbox"})
+    wait(lambda: len(in_folder()) == 1, "back in its folder")
+
+
 def test_immediate_undo_supersedes_pending_move(client: TestClient, fake: FakeMail) -> None:
     fake.state.deliver(make_mail(subject="Immediate undo", message_id="<undo@x>"))
     connect(client, fake)
