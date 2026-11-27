@@ -798,12 +798,6 @@ def learn_from_pst(event: AppEvent, ctx: Context) -> None:
         _triggers.consider_learning(history_finished=True)
 
 
-@agent_module.on("mail.bulkArrived", "agent.learn_from_bulk")
-def learn_from_bulk(event: AppEvent, ctx: Context) -> None:
-    if _triggers:
-        _triggers.consider_learning(history_finished=True)
-
-
 @agent_module.on("mail.*", "agent.custom_triggers")
 def custom_triggers(event: AppEvent, ctx: Context) -> None:
     if _triggers and event.type in triggers.EVENT_CHOICES:

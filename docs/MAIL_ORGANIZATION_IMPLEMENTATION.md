@@ -13,7 +13,7 @@ Implemented against `MAIL_ORGANIZATION.md`, 6 November 2026. Changes remain unco
 - Durable, account-scoped learning normalizes sender/subject groups and submits at most 30 per batch. Manual learning limits each click to 30 new groups; automatic bulk arrivals process all new groups. Each group has aggregate statistics and two bounded samples. Seen groups are not submitted again. Complete response coverage is validated before saving; incomplete batches retry up to three times and can be retried explicitly.
 - Onboarding, history completion, PST completion, and larger live downloads share the procedure. Small transport chunks remain one bulk arrival; overlapping imports are deferred durably.
 - New uncertainty starts the interview before marking. Explicit answers update group importance and reach subsequent judgements; Today offers Continue or Skip and displays app-counted suggestions. Marking uses bounded pages and preserves manual choices. Only the newest 200 eligible conversations within seven days receive full judgement. Older unmatched, reply-capable conversations within 30 days appear together on Today without automatic tasks.
-- `mail.organization` exposes progress, choices, merges, older reply candidates, rule coverage, recorded learning calls/input tokens, corrections, and restore checks. The bulk threshold is configurable as `agent.bulk_mail_threshold` in `backend/src/nexusai/kernel/defaults.toml`, default 50.
+- `mail.organization` exposes progress, choices, merges, older reply candidates, rule coverage, recorded learning calls/input tokens, corrections, and restore checks. (2026-11-27: there's no bulk threshold any more. New mail, however much arrives at once, goes through the rules and then each email the rules don't keep from the AI is judged on its own.)
 
 ## Priority clarification
 
@@ -65,7 +65,7 @@ Live model quality, actual onboarding token usage, and subsequent importance cor
 
 ## Flow audit: history download completion
 
-Found and corrected a timing gap: `_ingest(live=False)` could emit `mail.bulkArrived` for a historical chunk over 50 messages. History ingestion now waits for `mail.historyFinished` rather than treating internal chunks as independent bulk arrivals. Live bulk downloads keep their completed-arrival event. PST continues to start grouped learning on import completion.
+Found and corrected a timing gap: `_ingest(live=False)` could emit `mail.bulkArrived` for a historical chunk over 50 messages. History ingestion now waits for `mail.historyFinished` rather than treating internal chunks as independent bulk arrivals. Live bulk downloads kept their completed-arrival event until 2026-11-27, when the event was removed and every new email is judged on its own. PST continues to start grouped learning on import completion.
 
 Validated with three tests: initial and additional historical downloads do not emit live bulk events; grouped learning caches known groups; a live bulk download split into small chunks avoids per-message judgements. Ruff checks passed.
 

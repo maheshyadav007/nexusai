@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-27
 
+**Catching up after the app was off**
+- Mail that arrived while NexusAI was closed (a night, a weekend) is handled like mail arriving live: your rules run first, then every email they don't keep from the AI is judged on its own. Before, more than 50 at once skipped judging and went to a cheaper grouped pass.
+
 **Archive**
 - Archiving takes mail out of its folder, and the folder's count drops with it. Archive and search still find it, and moving it back to the inbox puts it back in its folder.
 

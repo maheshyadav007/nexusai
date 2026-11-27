@@ -569,7 +569,8 @@ class MailSync:
             return 0, 0
         uids = session.uids_after(last_uid)
         pulled = 0
-        bulk = len(uids) > self.ctx.config.agent.bulk_mail_threshold
+        # However many came while the app was off, each one is new mail: the rules run first, and
+        # every email they don't keep from the AI is judged on its own (decided 2026-11-27).
         for start in range(0, len(uids), self.config.backfill_batch):
             if self._stop.is_set():
                 break
@@ -577,14 +578,9 @@ class MailSync:
             # A week with the laptop closed can take a while, so that shows as downloading.
             if len(uids) > len(batch):
                 self._set_state("syncing")
-            pulled += self._ingest(session, folder, batch, live=True, advance=True, bulk=bulk)
+            pulled += self._ingest(session, folder, batch, live=True, advance=True)
             if len(uids) > len(batch):
                 self._note_progress()
-        if bulk and pulled:
-            with self.ctx.bus.unit_of_work() as work:
-                work.emit(
-                    "mail.bulkArrived", {"count": pulled}, source="mail", trace_id=self.ctx.trace_id
-                )
         return len(uids), pulled
 
     def _next_history(self, folders: list[Folder]) -> tuple[Folder, int, bool] | None:
@@ -693,7 +689,6 @@ class MailSync:
         *,
         live: bool,
         advance: bool,
-        bulk: bool = False,
     ) -> int:
         """How many emails were new to this computer. One already here just gains this folder."""
         if not uids:
@@ -770,14 +765,7 @@ class MailSync:
                     source="mail",
                     trace_id=self.ctx.trace_id,
                 )
-            if live and not bulk and len(stored) > self.ctx.config.agent.bulk_mail_threshold:
-                work.emit(
-                    "mail.bulkArrived",
-                    {"count": len(stored)},
-                    source="mail",
-                    trace_id=self.ctx.trace_id,
-                )
-            if live and not bulk and folder.role == "sent":
+            if live and folder.role == "sent":
                 for result in stored:
                     work.emit(
                         "mail.sent",
@@ -795,11 +783,7 @@ class MailSync:
                         source="mail",
                         trace_id=self.ctx.trace_id,
                     )
-                    if (
-                        not bulk
-                        and len(stored) <= self.ctx.config.agent.bulk_mail_threshold
-                        and not result.skip_agent
-                    ):
+                    if not result.skip_agent:
                         work.emit(
                             "mail.needsTriage",
                             {"message_id": result.message, "thread_id": result.thread},

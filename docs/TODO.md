@@ -633,7 +633,7 @@ Added 2026-11-27. **Built 2026-11-27** on `fix-archived-leaves-folder`: a folder
 
 ## 26. Starts with Windows, catches up on everything
 
-Added 2026-11-27.
+Added 2026-11-27. **Decided 2026-11-27:** starts at sign-in by default (can be turned off); after time off, the rules run first and then each email is judged on its own, no grouping. **Catch-up built 2026-11-27** on `catch-up-judges-each-email`: the bulk threshold is gone from sync (`bulk_mail_threshold`, `mail.bulkArrived` and its grouped-learning handler removed); test `test_mail_that_came_while_the_app_was_off_is_each_judged_after_the_rules`. Grouped learning still runs after the first download and after a PST import. **Next:** start at sign-in.
 
 **What:** The desktop app can start when the person signs in to Windows. After a restart or shutdown, it brings down and judges everything that arrived while it was off, not just the last few.
 
