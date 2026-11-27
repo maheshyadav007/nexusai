@@ -1,5 +1,6 @@
 import type { UIMessage } from "ai";
 import type { SourceRef } from "@/ui/client/contracts.generated";
+import { plainText } from "../../client/plainText";
 
 export interface ToolPart {
   type: string;
@@ -105,13 +106,9 @@ export const failureOf = (message: UIMessage): string | null => {
   return part?.data?.text ?? null;
 };
 
+// Numbers mean nothing outside this chat, so copying leaves them behind.
 export const textOf = (message: UIMessage) =>
-  message.parts
-    .flatMap((part) => (part.type === "text" ? [part.text] : []))
-    .join("\n\n")
-    // Numbers mean nothing outside this chat, so copying leaves them behind.
-    .replace(/\s?\[\d+\]\(#cite-\d+\)/g, "")
-    .trim();
+  plainText(message.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n\n"));
 
 export interface Versions {
   turns: readonly number[];

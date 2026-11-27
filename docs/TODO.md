@@ -185,6 +185,7 @@ Building each separately would give three schedulers, three histories and three 
 - The thinking trace's chips (`frontend/ui/features/assistant/ThinkingTrace.tsx`, the `TOOL_SHOWN` table): `read_document` shows its `key` (`m:12:2`); `update_documents` and `delete_documents` show `keys`; `delete_tasks`, `delete_reminders`, `run_schedule`, `remove_schedules` and `remove_panels` show bare ids.
 - Approval summaries, the text on approval cards and in Activity: "Read document m:12:2" (`read_document` in `tools.py`), "Read conversation 225" (`read_thread`), "Change tasks 3, 4" (`update_tasks` in `work_tools.py`), "Change reminders …".
 
+- **Built 2026-11-27** (`fix-markers-shown-as-text`): one helper, `plainText` in `ui/client/plainText.ts`, drops citation links and source markers wherever an agent's text is shown as-is (task outcomes in `Handoff.tsx`, `TeamScreens.tsx`, `BackgroundScreens.tsx`, and copied answers). Still open below: evidence lists, trace chips and approval summaries, which need titles from the backend.
 - **Added 2026-11-27:** `#cite-1` was seen in an agent's output. The chat turns `[1](#cite-1)` into a numbered chip (`Markdown.tsx`), but some places show the model's text plainly and turn nothing: a task's outcome in `Handoff.tsx`, `TeamScreens.tsx` and `BackgroundScreens.tsx`. There a written `[mail:123]` marker shows as is too. Which screen it was isn't known yet.
 
 **Approach:**

@@ -16,6 +16,7 @@ import { RunsScreen, TeamMap } from "@/ui/features/agent/MapScreens";
 import { SkillsScreen } from "@/ui/features/agent/SkillsScreen";
 import { TeamCards, TeamTasks } from "@/ui/features/agent/TeamScreens";
 import { t, type StringKey } from "@/ui/strings";
+import { plainText } from "@/ui/client/plainText";
 
 export function ActivityScreen() {
   const activity = useActivity();
@@ -135,7 +136,7 @@ function ChannelMessages() {
               {message.topic ? <Badge>{message.topic}</Badge> : null}
               {message.purpose ? <p className="text-sm text-ink-secondary">{message.state} · {message.purpose}</p> : null}
               {message.expected_output ? <p className="text-sm text-ink-secondary">{message.expected_output}</p> : null}
-              {message.outcome ? <p className="text-md text-ink-primary">{message.outcome}</p> : null}
+              {message.outcome ? <p className="text-md text-ink-primary">{plainText(message.outcome)}</p> : null}
               {message.untrusted ? <Badge tone="warning">{t("agentChannel.untrusted")}</Badge> : null}
             </span>
             <p className="break-words text-md text-ink-primary">{message.text}</p>

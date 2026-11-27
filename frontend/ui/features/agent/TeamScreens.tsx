@@ -22,6 +22,7 @@ import { Pressable } from "@/ui/primitives/Pressable";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { Icon } from "@/ui/icons";
 import { t, tn, type StringKey } from "@/ui/strings";
+import { plainText } from "@/ui/client/plainText";
 
 const NOW_TONE = { idle: "idle", working: "running", waiting: "waiting", blocked: "failed", off: "idle" } as const;
 const TASK_TONE: Readonly<Record<string, "neutral" | "accent" | "success" | "warning" | "danger">> = {
@@ -289,7 +290,7 @@ function TaskDetail({ task }: { task: TeamTask }) {
         {shown.references.length ? <><dt className="text-ink-muted">{t("team.task.references")}</dt><dd className="text-ink-primary md:col-span-3">{shown.references.join(", ")}</dd></> : null}
         <dt className="text-ink-muted">{t("team.task.budget")}</dt>
         <dd className="tabular-nums text-ink-primary md:col-span-3">{t("team.task.budgetValue", { used: (shown.tokens_used ?? 0).toLocaleString(), budget: shown.budget_tokens.toLocaleString() })}</dd>
-        {shown.outcome ? <><dt className="text-ink-muted">{t("team.task.outcome")}</dt><dd className="break-words text-ink-primary md:col-span-3">{shown.outcome}</dd></> : null}
+        {shown.outcome ? <><dt className="text-ink-muted">{t("team.task.outcome")}</dt><dd className="break-words text-ink-primary md:col-span-3">{plainText(shown.outcome)}</dd></> : null}
         {shown.evidence?.length ? <><dt className="text-ink-muted">{t("team.task.evidence")}</dt><dd className="text-ink-primary md:col-span-3">{shown.evidence.join(", ")}</dd></> : null}
         {shown.failure ? <><dt className="text-ink-muted">{t("team.task.why")}</dt><dd className="text-status-danger md:col-span-3">{t(`team.failure.${shown.failure}` as StringKey)}</dd></> : null}
       </dl>
