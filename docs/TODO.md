@@ -761,6 +761,8 @@ Added 2026-11-27.
 
 **Mockups, 2026-11-27, for approval:** the components canvas (https://claude.ai/artifact/KpPadJtAKnPN258E1gMNnG): foundations and rules, menus and right-click, list rows, cards and buttons, every state (empty, nothing found, loading, done, not moving, failed, offline; green only for done and success, from the theme's `status.success`), icons, and zipping through matters (4d).
 
+**Highlights (raised 2026-11-27):** no full-white highlights. A selected row, item or card is a soft step in tone from its surroundings, never the brightest thing on screen: white pulls the eye and feels sharp. The brightest thing is the text.
+
 **Icons (raised 2026-11-27):** they feel thin and don't sit level with the text. At 16 px Iconoir's 1.5 line draws about 1 px. Proposed: a 1.75 line (`icon.stroke` in the theme), the icon in the text's colour rather than muted, and Iconoir's filled form for what's selected. If still too light, compare a fuller set (Phosphor, Lucide at 2 px) through `ui/icons`, side by side first.
 
 **Done when:** every menu and list in the app comes from the defined set, and the checks fail on a screen that strays.
@@ -887,6 +889,10 @@ Added 2026-11-27. **What goes in it isn't decided yet.**
 ## 39. PST tools for the agents
 
 Added 2026-11-27. **Built 2026-11-27** on `pst-tools` (tests `test_posty_finds_and_imports_pst_files_with_its_own_tools`, `test_pst_tools_are_found_with_find_tools_not_shown_up_front`). **What:** asked to add PST mail, Posty ran Python through `run_command`, since it has no PST tool. Three tools on what the backend already does: `search_pst_files` (the Find PST search, usual places or the whole computer; waits for it, and says "still looking" for a long one), `import_pst` (a path, as the import card does; checks it exists, is a `.pst`/`.ost` and isn't imported yet), and `list_pst_imports` (each import's step, progress and whether it's not moving). Not shown up front; `find_tools` finds them. Searching and listing never ask; importing doesn't ask when the person asked for it, and asks after the chat read mail, like other changes. Failures in the `docs/TOOLS_PLAN.md` §6 shape. **Done when:** "import my PST files" finds them and imports them with no `run_command`, tested with the fake PST reader.
+
+## 40. Search at the top of Today, opening a palette in the centre
+
+Added 2026-11-27. **What:** search leaves the sidebar. It sits at the top of the Today page, and clicking it (or pressing its shortcut) opens a floating search in the centre of the window, like macOS Spotlight: type, see results grouped (mail, documents, matters, tasks, commands), Enter opens. The centre of the top bar is then free for the activity centre (item 23), as a dynamic-island-style pill. **Why:** the person, 2026-11-27: search on top of Today, a centred floating search like Spotlight, and the top centre for the activity island. **Done when:** approved from a mockup (the components canvas), then built on the component set (item 33).
 
 ## To try
 
