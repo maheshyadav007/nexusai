@@ -15,46 +15,98 @@ Items are grouped so each group is built once, as a general piece, and every lat
 
 House rules that apply to every item: show a mockup and get approval before any UI change; no real-model evals without asking first (they spend the ChatGPT allowance); test on the real Gmail account before calling a mail feature done; nothing hard-coded in the UI (theme files and the shared primitives in `ui/primitives`).
 
-Last reviewed 2026-11-25 (order of work rewritten after that day's fixes were merged). Removed as done that day: the compact hand-over in the chat panel (built in `8904a74`) and "Posty sees what the app shows" (built 2026-11-24, see `docs/AGENT_SYNC_PLAN.md`; trying it on the real account is under "To try").
+Last reviewed 2026-11-27: the feedback list of that day merged in (items 22–34, and additions to 1, 3, 5, 17, 18 and 20), the tool plan written up (19, with `docs/TOOLS_PLAN.md` §4–6), what's still missing before shipping (35), and the order of work regrouped by area.
+
+Reviewed before that 2026-11-25 (order of work rewritten after that day's fixes were merged). Removed as done that day: the compact hand-over in the chat panel (built in `8904a74`) and "Posty sees what the app shows" (built 2026-11-24, see `docs/AGENT_SYNC_PLAN.md`; trying it on the real account is under "To try").
 
 Added 2026-11-25 from a review list of nine points: reading in parts (already item 2), the Q&A card (already in 4d, widened), labels (8), the size bar beside folders (4d), the morning password (9, a bug: look at it first), the triage card (4d), the Routines number leaving out built-ins (1), Done and Dismiss on brief lines (4f) and which agent owns what, starting from reminders (10).
 
 ## Order of work
 
-Set 2026-11-25. Item numbers below stay as they are; this is the order to take them in. Mail is the product, and the agents must work on a weak model, so what breaks mail or wastes the model comes first.
+Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are. Phases run in order; within a phase, top to bottom. Why this order: mail is the product and it must work every day at work first; then the agents get a sound tool base, since they run on a weak model; then the screens, built on one set of components so nothing is done twice; then the larger agent and plugin work.
 
-**Done 2026-11-25** (merged in `16ec004`): mail signs in again by itself after a refusal (9, still to confirm on the company machine for a week), Notifications "Clear all", no `.ics` invites in Documents, no size bar beside folders.
+**Done before this:** mail signs in again after a refusal (9, still to confirm on the company machine for a week), Notifications "Clear all", no `.ics` invites in Documents, no size bar beside folders (2026-11-25); fewer approvals (17), one page for plugins, servers and skills (18) and repeating reminders (13, still to try the drink-water request on the real model) (2026-11-26, see `CHANGELOG.md`).
 
-**Small, still open:** nothing internal on screen (3): one naming helper for approval text and trace chips, plus a test that no raw key reaches the screen. Wording only.
+**Phase 1. Daily use at work never breaks** (bugs and small fixes, no mockups)
 
-**The big items, in order** (agreed 2026-11-25):
+| Item | What it is |
+|---|---|
+| **22. Long work never freezes the app** | The PST import stuck at zero, and the app couldn't quit or let Windows restart. First |
+| **25. Archived mail leaves its folder** | Small, and seen every day |
+| **26. Starts with Windows, catches up on everything** | Open at sign-in; everything that came while it was off is synced and judged |
+| **3. Nothing internal on screen** | `#cite-1`, `[mail:123]` and bare keys shown as text |
+| 35: exact dependency pins | Mechanical; nothing installed changes |
+| 9. Mail stays connected overnight | Confirm on the company machine |
 
-| # | Item | What it is |
-|---|---|---|
-| 0 | **One format: everything is a plugin (15)** | Agents, skills, connectors and routines as files in Anthropic's plugin format and names; the built-in ones ship as plugins. `docs/PLUGIN_FORMAT_PLAN.md`. Its step 1 (the loader, same behaviour) comes first, so 10, 7, 11 and 1 are each built once, on it |
-| 1 | **Who does what (10)** | One owner per job. Posty does the small jobs directly (mail actions, tasks, reminders, folders, drafts; the Organizer folds into it); specialists keep jobs that need their own instructions (Mail agent, Brief writer, a new Routines agent, First meeting). `docs/AGENT_OWNERS_PLAN.md`. First, since 2 and 3 build on it |
-| 2 | **Personalization (7)** | One tool to save what the person wants; their instructions outrank defaults. `docs/PREFERENCES_PLAN.md` |
-| 3 | **Routines (1), with the Routines agent and repeating reminders (13)** | A routine is a condition and an action: on a time, on an email, on a check. The brief writer is the only default routine. Fixes the drink-water reminder and updates the prompts in the same iteration |
-| 4 | **Tool-call optimization (2)** | One paging rule for every reading tool, and the "same call, same answer" guard. Small and helps every agent, so it may move first |
-| 5 | **Zip through matters (4d) with brief Done and Dismiss (4f)** | List and matter scroll on their own, ↑↓ through matters, a pinned decision bar, one way to close a matter everywhere. Mockup first |
-| 6 | **Plugins (11)** | Headers on MCP servers first, then skills and their tools as one install. `docs/PLUGINS_PLAN.md` |
-| 7 | **Labels (8)** | The Mail agent tags mail by the person's rules, across folders |
-| 8 | **Form filling from mail** | `docs/FORM_FILLING_PLAN.md`; may become an action a routine runs |
-| 9 | **The NexusAI guide (14)** | Docs the agents search, like Claude Code's docs: foundations, concepts, how the app is built. Shipped as the `nexusai-guide` skill |
+**Phase 2. A sound tool base for the agents** (`docs/TOOLS_PLAN.md`, item 19; no mockups)
 
-**Alongside, one mockup round for the screens:**
-- Update progress in the status bar (4e), with time left. Raised again 2026-11-25, so first.
-- The triage card (4d) and the Q&A card (4d), since both are chat cards.
-- Grouped by state (4b).
-- The shared waiting state (4a).
+| Item | What it is |
+|---|---|
+| 19, step 1: every read in parts | Paging for every reading tool (takes in 2) |
+| 19, §6: every result and failure in one shape | The cause and a next move, so the agent finds another way |
+| **27. Web search and news search**, **28. Files**: `search_files`, and `run_app_command` | New tools that rename nothing. The folder picker in 28 waits for phase 3's mockups |
+| 19, skills found when needed | No skill list up front |
+| **29. A model for each agent, and Gemini through Gemini CLI** | Needs the CLI's headless options first (`gemini --help` from the work machine) |
+| 19, renames and merges | One family at a time, with aliases for one release |
+
+**Phase 3. One set of components, then the chat** (one mockup round for the whole phase)
+
+| Item | What it is |
+|---|---|
+| **33. One defined set of components** | First, so every screen after it uses the same pieces. Right-click menus and the icon rule are part of it |
+| **24. Queue messages while an agent works** | Like Claude |
+| **36. A new answer shows until it's seen** | A dot and a count on any chat with something new, routines included |
+| **37. `/` and `@` in the chat** | One list everything adds to |
+| **31. Chat polish**, and the Q&A and triage cards (4d) | Full-screen header, the "reported" line, the two cards |
+
+**Phase 4. See what the app is doing** (one mockup round)
+
+| Item | What it is |
+|---|---|
+| **23. One activity monitor for all work** | Sync, import, indexing, agent runs, routines, updates, in one place. Takes in 4e (the real-time update progress bar) and 4a |
+| 35: usage meter and resource view | Model use by agent and routine, no limits by default; memory, CPU and a battery estimate |
+
+**Phase 5. Agents and routines**
+
+| Item | What it is |
+|---|---|
+| 15. One format: everything is a plugin | The loader is built; its remaining steps |
+| 10. Who does what | Steps 1–3 built; the rest |
+| 7. Personalization | `docs/PREFERENCES_PLAN.md` |
+| 1. Routines, with 21 (when an email mentions me) and **32** (a routine that ran after it was turned off) | Approvals for routines stay open (item 1) |
+
+**Phase 6. Integrations**
+
+| Item | What it is |
+|---|---|
+| 18. Rename Add-ons to Integrations | Small; can move earlier |
+| 11. Plugins | Remaining steps |
+| 16. Installing a plugin shouldn't ask to write a file | Check on the real model (ask first), then steer if needed |
+| **30. GitHub through `gh`, as the first plugin in the app's list** | Not built in; Slack, Linear and others later |
+
+**Phase 7. The rest of the screens and mail** (mockups first)
+
+| Item | What it is |
+|---|---|
+| 4b, 4d (matters tab), 4f | Grouped by state, zip through matters, brief Done and Dismiss |
+| 4c and 35's keyboard set | Double-tap to open Posty, and the obvious shortcuts |
+| **38. Developer options** | Once it's decided what they hide |
+| 8. Labels | |
+| 6. Vectorize only mail the AI reads | Checks left |
+
+**Decided 2026-11-27 (35):** ChatGPT's and Gemini CLI's sign-ins are used from NexusAI. Microsoft 365 mail isn't needed. Still from 35, before a wider release: restore and downgrade tested end to end, uninstall and data export, and licences.
 
 **Later:**
-- Meeting prep from mail (12), once Routines (1) is built.
+- From 35: a security and privacy sheet, tests against hostile email, and a problem-report service (feedback and crashes, sent only with the person's OK).
+- From 35, last: pull older mail from Outlook, since the server keeps only a month.
+- 5. Learn from Littlebird (a personal-OS style app).
+- 34. Study Living Brain's memory.
+- 14. The NexusAI guide; 20. a "What's new" in the app.
+- 12. Meeting prep from mail, once Routines (1) is built.
+- Form filling from mail (`docs/FORM_FILLING_PLAN.md`).
 - Reaching Posty outside the app: Telegram, WhatsApp, or Teams at work (`docs/AGENT_HARNESS_PLAN.md`).
 - NexusAI as an MCP server for company coding assistants, after a security review. See `docs/reference/LANDSCAPE_2026-11-25.md`.
-- Name and identity (`docs/IDENTITY_PLAN.md`).
-- Rollout on company machines (`docs/WINDOWS_RELEASE_PLAN.md`).
-- Double-tap to open Posty (4c), vectorize only mail the AI reads (6, checks left), learn from Littlebird (5, hands-on).
+- Name and identity (`docs/IDENTITY_PLAN.md`); rollout on company machines (`docs/WINDOWS_RELEASE_PLAN.md`).
 - "To try" at the end: on the real account, when the model allowance allows.
 
 ---
@@ -96,9 +148,13 @@ Building each separately would give three schedulers, three histories and three 
 
 **Open questions:** how a mail starter is described (a fixed rule, a plain-words description judged by the mail agent, or both); whether a mail-started job runs inside the triage run or as its own run (its own run is safer and easier to see); how the brief's special parts (its sections, citations and Today card) fit a general routine without losing anything. For the Routines number: should it count the person's routines at all, or only ones that need a look (failed, or a result not yet seen)? Leaning: only ones that need a look.
 
+**Approvals for routines (open, 2026-11-27):** a routine that runs with nobody there can't wait for a yes, yet mail and command actions ask by default. `docs/SCHEDULES_AND_MONITORS_PLAN.md` proposes approving a routine's actions once, when it's made. Left open on purpose: the person wants to find a better way to fit approvals in, and isn't sure everything should be allowable. Until then, an unattended run that needs a yes waits for it.
+
 **Done when:** the brief writer is the only default routine and runs with no special-case code; "when an email like this arrives, do this" runs on a test mailbox when a matching email arrives; "monitor this endpoint and email these people when it's down" checks without a model and emails once per failure; one page lists every routine with its last result.
 
 ## 2. How agents read: paging and limits
+
+**Folded into item 19 (2026-11-27):** planned in `docs/TOOLS_PLAN.md` §1, built as its first step. Kept here for the history.
 
 **What:** Every tool that reads something long can return it in parts, and says exactly how to get the next part.
 
@@ -129,7 +185,10 @@ Building each separately would give three schedulers, three histories and three 
 - The thinking trace's chips (`frontend/ui/features/assistant/ThinkingTrace.tsx`, the `TOOL_SHOWN` table): `read_document` shows its `key` (`m:12:2`); `update_documents` and `delete_documents` show `keys`; `delete_tasks`, `delete_reminders`, `run_schedule`, `remove_schedules` and `remove_panels` show bare ids.
 - Approval summaries, the text on approval cards and in Activity: "Read document m:12:2" (`read_document` in `tools.py`), "Read conversation 225" (`read_thread`), "Change tasks 3, 4" (`update_tasks` in `work_tools.py`), "Change reminders …".
 
+- **Added 2026-11-27:** `#cite-1` was seen in an agent's output. The chat turns `[1](#cite-1)` into a numbered chip (`Markdown.tsx`), but some places show the model's text plainly and turn nothing: a task's outcome in `Handoff.tsx`, `TeamScreens.tsx` and `BackgroundScreens.tsx`. There a written `[mail:123]` marker shows as is too. Which screen it was isn't known yet.
+
 **Approach:**
+- One clean-up for text shown plainly: citation links and markers become titles or go, in every place that doesn't render Markdown.
 - One helper on the backend that names any object for the person, by its address (`kinds.py`) and with its title from the database: "Read “Q3 budget.xlsx”", "Change “Send the RCA” and “Book flights”". It's the same lookup citations already use (`sources.describe`).
 - Approval summaries use it. The trace's chips show titles: either the backend adds a display name to each tool call, or the chip falls back to the tool's label alone.
 - A test that no text shown to the person (summaries, chips, notifications, toasts) matches a raw key pattern.
@@ -143,6 +202,8 @@ Building each separately would give three schedulers, three histories and three 
 Shared behaviour first, so every list gets it. Then the page-by-page fixes.
 
 ### 4a. Waiting pages show they're working
+
+**Linked to item 23 (2026-11-27):** the waiting line on a page and the activity monitor say the same thing in the same words.
 
 **What:** Any page waiting on server work shows a spinner and a line on what it's doing.
 
@@ -193,6 +254,8 @@ Shared behaviour first, so every list gets it. Then the page-by-page fixes.
 - **Triage card: show everything decided.** Noted 2026-11-25. When the Mail agent judges an email, the chat shows `TriageCard` (`frontend/ui/features/assistant/Cards.tsx`) with only the folder, an "Important" tag, the summary and the reason. `record_triage` (`_RecordTriage` in `modules/agent/tools.py`) records far more: status (waiting on you or others, fyi, resolved), next action, follow-up date, smart folders, notify, confidence and why it wants a review, deadlines, the matter, tasks, reminders, what's finished, a draft, what it learned, and a question for the person. Show all of it, laid out so the card still reads at a glance: a first line with the folder, status and importance; the summary and the reason; then labelled rows only for what's set (follow up on, deadlines, matter, suggested tasks and reminders, draft), and confidence when it's low. Use the same names the rest of the app uses (the matter states, "Waiting on you"). Needs a mockup. Also from the landscape review (Linear's triage): what the agent suggests stays visibly apart from what the person set, each suggestion shows its reason, and later the person can switch on "do this by itself" for one kind of suggestion at a time (for example filing newsletters), once they trust it; that switch is a preference (item 7). Done when every field `record_triage` can set appears on the card when it's set.
 
 ### 4e. Installing an update shows in the status bar
+
+**Part of item 23 (2026-11-27):** updating is one more kind of work the activity monitor shows. Asked again 2026-11-27: a progress bar that moves in real time, fed by the updater's events as they come (no polling), from download through install and the first start.
 
 **What:** While a new version downloads, installs and starts for the first time, the app says so: a progress bar where the progress is known, and at least a line in the status bar at the top ("Installing version 0.9.3…") where it isn't.
 
@@ -473,23 +536,337 @@ Added 2026-11-26. **What:** asked to install a plugin or add an MCP server from 
 
 ## 17. Fewer approvals (items 20 and 23 of the 2026-11-26 corp run)
 
+**Built 2026-11-26** (see `CHANGELOG.md`): undoable changes to the person's own data no longer ask after reading mail (`UNDOABLE_AFTER_READING` in `policy.py`), and MCP tools from servers the person added run without asking (`CONNECTOR_DEFAULT = "allow"`). The person confirmed 2026-11-27 that this is what they meant. Routines' approvals are still open (item 1).
+
 Added 2026-11-26. **Found:** most clutter comes from the untrusted-content rule (`policy.decide`): once a chat has read any mail, document or outside-tool result, every data change asks, and at work almost every chat reads mail. Installs also take three steps (fetch, skill review, server add). **Proposed:** ask only for what can't be undone or reaches outside (send and forward, permanent delete, commands, files outside Home, outside tools that change things); undoable changes to the person's own data stop asking even after reading mail, and show "Done · Undo" in chat instead; a link or settings in the person's own message need no fetch approval; MCP tools ask by default per server, tools marked `readOnlyHint` don't; Settings › Permissions grouped into about eight switches. **Open:** the person to confirm loosening the untrusted rule for undoable changes, and the reading of item 20.
 
 ## 18. One Add-ons page: plugins, MCP servers and skills (items 21 and the plugin page)
+
+**Built 2026-11-26.** **Left (2026-11-27):** rename it **Integrations**: "Add-ons" isn't a common or clear name. Rename the page, the sidebar entry and every string in `ui/strings/en.json`; the agents' prompts and tool descriptions say Integrations too.
 
 Added 2026-11-26. Connectors and the Skills tab become one page with Plugins, Servers and Skills, each item's source, state, switch, contents and Remove, and one box that takes a link, a folder path or pasted MCP settings and installs it as one step with one card. Also the person's own plugin: create skills, agents, routines and servers from chat into it, export it as a folder or zip to share. Mockup first.
 
 ## 19. Tool review: merge overlaps, page every read
 
-Added 2026-11-26. 63 tools to about 40: one `install`/`uninstall`/`list_installed` for skills, plugins and servers; one `manage_categories`; search by words or meaning as a parameter, not a separate tool; routine tools including checks and mail conditions; `remember`/`forget`. Every reading tool says "showing 1–20 of N" and takes a page or part (`search_mail`, `list_mail`, `read_document`, `read_file`, `list_documents` have none today). Folds in item 2. Skills found when needed: no skill list up front, `find_tools` finds skills too, and local search offers the top two or three for each message.
+Added 2026-11-26. Plan: `docs/TOOLS_PLAN.md`; its §4 (2026-11-27) has the naming rules and one tool per job, and §5 the full list before and after (88 tools today, 86 after with six new; create and update stay apart). §6 (2026-11-27): every result in one shape, and every failure with its cause and a next move, so the agent can find another way. First proposal, 63 tools to about 40: one `install`/`uninstall`/`list_installed` for skills, plugins and servers; one `manage_categories`; search by words or meaning as a parameter, not a separate tool; routine tools including checks and mail conditions; `remember`/`forget`. Every reading tool says "showing 1–20 of N" and takes a page or part (`search_mail`, `list_mail`, `read_document`, `read_file`, `list_documents` have none today). Folds in item 2. Skills found when needed: no skill list up front, `find_tools` finds skills too, and local search offers the top two or three for each message.
 
 ## 20. Changelog
 
-Added 2026-11-26. `CHANGELOG.md` updated with each merge, a "What's new" note after an update, and the NexusAI guide (item 14) reads it so agents know what changed.
+Added 2026-11-26. **2026-11-27:** `CHANGELOG.md` is kept up to date with each merge. Showing it in the app comes later. `CHANGELOG.md` updated with each merge, a "What's new" note after an update, and the NexusAI guide (item 14) reads it so agents know what changed.
 
 ## 21. A routine when an email mentions me
 
 Added 2026-11-26. A fourth mail condition for routines, "mentions me", using the person's names from the Reach step (full, first, @-name), with no model.
+
+## 22. Long work never freezes the app (bug)
+
+Added 2026-11-27. **First in the order of work.**
+
+**What:** No job that gets stuck (a PST import, an upload, an agent run, a sync) can freeze the app or stop it from quitting, restarting, updating or letting Windows restart.
+
+**Why:** On 2026-11-27 the person used Find PST, chose a found archive, and its import sat with no movement in the progress bar. After that the app couldn't restart or shut down.
+
+**Today:**
+- Find PST (`modules/mail/pst_search.py`) only lists files. Choosing one calls `pst.add`, which imports it from where it is, without copying (`modules/mail/module.py`). The import runs `pst_worker.py` in its own process (`PstRunner` in `modules/mail/pst.py`).
+- **A likely hang:** the worker's stderr is a pipe nobody reads until it ends (`subprocess.PIPE` in `PstRunner._run_one`). If the PST reader writes warnings, the pipe fills (only a few KB on Windows), the worker blocks, stdout stops, and the import stays `running` for ever.
+- **A long silence before any movement:** the worker first counts every message (`count_messages`) and only then sends them; the bar moves only after each batch of 200 (`BATCH`). A large archive, or one in OneDrive that isn't downloaded yet, shows nothing for a long time. An archive that Outlook has open may also be locked.
+- **Why quitting is blocked:** the desktop asks the backend to prepare to exit, and it refuses while any `agent_sessions` or `pst_imports` row is `running` or `queued` (`busy` in `api/desktop.py`). The desktop then says "NexusAI is still working…" and stays open (`shutdown` in `desktop/main.cjs`). A stuck import never stops being `running`, so the app can never quit. Windows' own restart goes through the same path (`before-quit`).
+- The upload path (`pst_upload.py`, `uploadPst` in `ui/client/documents.ts`) is a separate way in. A 40 MB file went up through the proxy in 8 MB pieces in about 20 ms each on 2026-11-27 (test instance). It has no timeout per piece, so a hung piece would also show no movement.
+
+**Approach:**
+- Read the worker's stderr as it comes (or into a file), so it can't block. A test with a fake worker that writes a lot to stderr.
+- Say what it's doing before the first batch: "Opening the archive…", "Counting messages…", then progress. Smaller first batches so the bar moves early.
+- A stalled job is noticed: no progress for a set time marks it "Not moving", with the reason when known (file locked by Outlook, file still in OneDrive) and Retry or Stop.
+- **Quitting always works.** If work is running, ask once "Stop and quit?"; then pause imports (they resume from their saved position) and park agent runs so they resume. Windows restart and shutdown never wait on the app.
+- The upload gets a timeout per piece and the same "Not moving" state.
+- **What a PST import does (answered 2026-11-27):** each email goes through the person's rules (`rule_engine` in `_store_batch`); no AI reads them; they're marked read and filed as Archive; the archive's own folders are kept apart (`pst:<id>:<folder>`), not merged into the folder tree; mail already here is skipped by `Message-ID` and the rest joins its threads. When the import finishes, the Sort page is prepared only if Sort was never done; otherwise grouped learning runs on past mail (`consider_learning` in `triggers.py`).
+
+**Open questions:** whether to read the stuck machine's log first (the day's file in `NexusAI/system/logs/`, and where the PST is kept); whether the archive's folders should join the folder tree.
+
+**Done when:** a worker that hangs, floods stderr or reads a locked file never freezes the bar silently or blocks quitting; quitting with an import running pauses it and it resumes on next start; Windows restarts with the app open. Tests for each, and tried on the company machine.
+
+## 23. One activity monitor for all work
+
+Added 2026-11-27. Takes in 4e and links to 4a.
+
+**What:** Every kind of work the app does shows in one place: syncing mail, importing a PST, indexing, agents running, routines, downloading and installing an update, backing up. Each with what it's doing, progress where known, and a way to pause or stop it.
+
+**Why:** The person wants all activity in one monitor. Today the current indicator, left of search, isn't good enough. A "dynamic island" style was thought of, but where to put it wasn't settled.
+
+**Today:** the status area at the top is `ui/shell/ActivityIsland.tsx`. It shows running agent work or "Nothing running", and knows nothing about imports or updates. The Background view (`features/agent/BackgroundScreens.tsx`) lists sync, imports, indexing and agent runs.
+
+**Approach:** one "work" list from the backend (each job's kind, state, line and progress, from events, never polled) that the top of the app and the Background view both read. At the top, a compact pill that grows while something runs and shows the one thing that matters most, opening the full list on a click. Two placements in the mockup to choose from.
+
+**Open questions:** where it sits (top bar centre, or beside search); what shows when several things run at once.
+
+**Done when:** every kind of work above shows there while it runs, and the update steps from 4e show with progress. Approved from a mockup first.
+
+## 24. Queue messages while an agent works
+
+Added 2026-11-27.
+
+**What:** Like Claude's chat: while Posty or any agent is working, the person can keep typing and sending. Each message waits in line, shown under the input, can be edited or removed, and is sent when the agent is free.
+
+**Why:** Today a message to a busy chat is refused: "This session is still working. Wait for it, or stop it." (`session.busy` in `modules/agent/runtime.py`).
+
+**Approach:** the queue belongs to the session on the backend, so it survives a reload and runs in order through `SessionRuntime.dispatch`. A queued message can be sent now (stopping the current work), edited or removed. Mockup first, following Claude's look.
+
+**Open questions:** whether queued messages run one at a time or are sent together as one turn when the agent is free.
+
+**Done when:** three messages sent while an agent works run in order after it, survive a reload, and can be edited or removed while waiting.
+
+## 25. Archived mail leaves its folder
+
+Added 2026-11-27.
+
+**What:** Archiving takes a conversation out of its folder. Archive and search still find it.
+
+**Why:** The person archived mail and it stayed where it was.
+
+**Today:** Inbox and Priority leave archived mail out, but a folder opens with `folder="all"` (`app/(app)/mail/category/[name]/layout.tsx`), and "all" is `in_inbox = 1 OR in_archive = 1` (`FOLDER_FILTERS` in `modules/mail/store.py`). So archived mail stays in its folder, like a Gmail label.
+
+**Approach:** folders show only what's in the inbox; archived mail is in Archive and in search. Folder counts follow.
+
+**Open questions:** whether a folder should offer "Show archived" too.
+
+**Done when:** an archived conversation leaves its folder at once and is found in Archive and search. Checked on the real Gmail account; nothing is deleted on the server.
+
+## 26. Starts with Windows, catches up on everything
+
+Added 2026-11-27.
+
+**What:** The desktop app can start when the person signs in to Windows. After a restart or shutdown, it brings down and judges everything that arrived while it was off, not just the last few.
+
+**Today:** no start-at-sign-in setting (no `setLoginItemSettings` in `desktop/main.cjs`). Sync already fetches everything after the last email it saw (`_fetch_new` in `modules/mail/sync.py`). More than 50 at once (`bulk_mail_threshold`) go to grouped learning instead of one judgement each, which may be why it looked like only the last few were handled. A Windows restart also hits the quit block in item 22.
+
+**Approach:** a "Start with Windows" setting (on by default on company machines?); check on the real account what happens to mail that came while it was off, and make sure every new email gets its judgement, even after a long time away.
+
+**Open questions:** on by default or not; whether a large catch-up should be judged one by one or grouped.
+
+**Done when:** after a night off, the app starts by itself at sign-in, and every email from the night is in and judged.
+
+## 27. Web search and news search
+
+Added 2026-11-27.
+
+**What:** Two tools, `web_search` and `news_search`, named for what they do, with DuckDuckGo behind them.
+
+**Today:** there's no web search tool.
+
+**Approach:** one search door with DuckDuckGo as its first provider, so another can be added later. Results count as untrusted, like email (`marks_untrusted`). Short results with title, address and date, paged like other reading tools (item 2). A page fetch tool, if needed, goes through the same door.
+
+**Open questions:** whether the company network allows DuckDuckGo; whether a proxy setting is needed.
+
+**Done when:** Posty answers a question about something recent with cited web or news results, on the fake model in tests.
+
+## 28. Files: pick folders in one click
+
+Added 2026-11-27.
+
+**What:** The person chooses which folders the agents can use with the system's folder picker, each as "read" or "read and write", or gives full access with one switch. The file tools are complete enough to work in those folders.
+
+**Why:** Asked as "a filesystem MCP and a Notepad++ MCP". The built-in file tools are the better route: an MCP server's tools run without asking (item 17), so a filesystem server would get past the folder rules.
+
+**Today:** Settings › Permissions has a "full computer" switch and a box where a folder path is typed (`AgentSettings.tsx`); `policy.py` checks every path (Home, scratch, added folders). Tools: `list_folder`, `read_file`, `write_file`, `edit_file`, `move_file`, `delete_file`. No search.
+
+**Approach:** a folder picker (the desktop's own dialog); each added folder shows read or read and write; a `search_files` tool (by name and by text); "open in editor" as a small tool if it's wanted (Notepad++ or the system default).
+
+**Done when:** a folder added in one click can be searched and read, written only when set to, and the path rules hold.
+
+## 29. A model for each agent
+
+Added 2026-11-27.
+
+**What:** An agent's definition can name its model. Agents that don't read mail can use a stronger model; the Mail agent stays on the one it's tuned for.
+
+**Why:** The person has ChatGPT and Claude through the company, and Gemini through Gemini Code Assist with the company's sign-in (it gives a code to paste).
+
+**Today:** one active model for everything (`active_settings` in `modules/models/module.py`); the agent definitions (`builtin_plugins/*/agents/*.md`) have no model field.
+
+**Approach:** `model` in the agent's frontmatter, as Claude Code's agent files have it, falling back to the active model. All model calls still go through the one door (`gateway.py`). Add Gemini Code Assist as a provider with its sign-in (open the page, paste the code), and Claude next to ChatGPT.
+
+**Gemini Code Assist, checked 2026-11-27:**
+- **How the sign-in works:** the person signs in at Google with the company SSO, Google shows a one-time code, they paste it into the app, and the app swaps it for a token it keeps and refreshes (a standard OAuth sign-in for installed apps, the manual-code form). Then the app calls the model with that token. Gemini CLI's exact client, scopes and endpoint weren't read (GitHub was down); read `packages/core/src/code_assist/` in the Gemini CLI repo before building.
+- **It's being retired.** Google's sunset page (docs.cloud.google.com/gemini/docs/codeassist/sunset): no new Standard or Enterprise subscriptions since October 9, 2026; annual ones renew until January 31, 2027; Gemini Enterprise keeps the entitlement until March 31, 2027; Google moves coding help to Antigravity. Login with Google for the individual tiers stopped on June 18, 2026.
+- **The endpoint isn't a public API for other apps.** Reusing Gemini CLI's sign-in from NexusAI has the same terms question as the ChatGPT sign-in (item 35).
+- **Three ways, in order of preference:**
+  1. **Vertex AI** with the company's Google Cloud project: the documented way for apps. Sign-in with `gcloud auth application-default login` (the company SSO), or a key from IT. Ask IT whether there's a project and a model allowance for it.
+  2. **Run the installed Gemini CLI as the model**, without a prompt screen (headless). The CLI keeps its own sign-in; NexusAI never holds Google's token. Written tool calls are already read by `providers.py` (`ReplyReader`). Slower per call, and it ends when Code Assist does.
+  3. **Gemini CLI's sign-in inside NexusAI:** only if the terms allow it, and short-lived for the same reason.
+
+**Decided 2026-11-27: Code Assist through the installed Gemini CLI (way 2).** No Vertex AI. The person signs in to Gemini CLI themselves (company SSO, paste the code); NexusAI runs the CLI and never holds Google's token.
+
+**Build plan:**
+- **A `GeminiCliProvider`** in `modules/agent/providers.py`, behind the one door (`gateway.py`), so masking, logging, pacing and usage stay as they are. It implements `stream(request)`: the request becomes one prompt as for a server without tool calling (`_chat_messages` with `native_tools=False`), sent on stdin to the CLI run headless with streamed output, and the reply goes through `ReplyReader`, which already reads written tool calls.
+- **The CLI's own tools stay off.** It runs in an empty scratch folder with its file, shell and web tools disabled and nothing auto-approved, so it only ever writes text; all actions go through NexusAI's tools and approvals.
+- **Stateless calls:** each call sends the run's context as NexusAI builds it (`context.py`), so nothing depends on the CLI's own chat history.
+- **Setup in Settings › Models:** "Gemini (Code Assist, through Gemini CLI)". The app finds the `gemini` command, checks it's signed in with a tiny test call, and if not, says how: run `gemini` once and sign in. Pick the model from the ones the CLI offers. Mockup for the settings change.
+- **Errors as causes** (`docs/TOOLS_PLAN.md` §6): CLI not installed, not signed in or sign-in expired, quota reached, timed out, unreadable reply. Each says what to do.
+- **With item 29's per-agent models,** agents that don't read mail can be set to Gemini while the Mail agent stays on its model.
+- **Tests** with a fake `gemini` script (signed in, signed out, slow, quota, a written tool call). Then on the work machine with the real CLI.
+
+**Before building:** read Gemini CLI's headless options and output format (`gemini -p`, its JSON or streamed output, how to turn tools off) from its repo or `gemini --help` on the work machine, since they weren't readable on 2026-11-27. Code Assist for Gemini Enterprise ends March 31, 2027; plan to move when the company does.
+
+**Open questions:** which agents use Gemini by default; whether calls are fast enough for chat, or only for background agents.
+
+**Done when:** an agent with a model set uses it, the rest use the active model, and Gemini Code Assist can be signed in to and used.
+
+## 30. Company GitHub through the `gh` CLI
+
+Added 2026-11-27. **Not built in (2026-11-27):** offered as a plugin the person installs from a list in the app, like Slack and Linear in other apps. The list starts with GitHub and grows later; nothing in it is on by default.
+
+**What:** A plugin for the company GitHub that uses the `gh` CLI, which the person signs in to themselves.
+
+**Why:** The company GitHub gives no API access, but `gh` may work.
+
+**Approach:** first check what `gh` can do against the company server (issues, pull requests, search, reading files). Then a small built-in connector that runs a fixed set of `gh` commands as tools, with no free shell. Reading tools run without asking; anything that writes asks.
+
+**Done when:** Posty can find and read a pull request or issue on the company GitHub through the connector.
+
+## 31. Chat polish
+
+Added 2026-11-27. Mockup first.
+
+- **Full-screen header:** in full screen the chat's header shows only what's needed (title, new chat, back to the panel).
+- **A line when a task is reported or closed:** a thin divider in the chat, "Task reported" or "Closed", so the end of a handed-out job is easy to see. What else marks the moment is to think about.
+
+## 32. A routine ran after it was turned off (bug)
+
+Added 2026-11-27. **Later**, as agreed; which routine it was isn't known.
+
+**Today:** turning a routine off marks its waiting runs skipped (`save_schedule` in `modules/agent/module.py`). Three ways one could still run: a run already started keeps going; the first brief is started by itself (`triggers.py`); turning off "Mail agent, hourly" doesn't turn off the live-mail trigger.
+
+**Done when:** the path is found from the log, fixed, and a test turns it off at that moment and sees no run.
+
+## 33. One defined set of components
+
+Added 2026-11-27.
+
+**What:** A proper definition of every component the screens use: menu and right-click menu, list row, card, section header, empty and waiting states, buttons and tags. Each with fixed spacing and one rule for icons (all items in a menu have one, or none do). Screens use only these.
+
+**Why:** Spacing, look and feel differ from screen to screen. Some menus use icons and some don't: the Matters menu has six items and about one icon, Documents five and none.
+
+**Approach:** write the definitions in `ui/DESIGN_DIRECTION.md` (or its own file), then make `ui/primitives/*` hold them so a screen can't break them (a menu takes icons for all items or none). The check scripts catch what's left. Mockup of the set first.
+
+**Done when:** every menu and list in the app comes from the defined set, and the checks fail on a screen that strays.
+
+
+## 34. Study Living Brain's memory
+
+Added 2026-11-27. **Later.** Research only.
+
+**What:** Study Living Brain (livingbrain.com, a new startup) for how it handles memory. Littlebird (item 5) is a personal-OS style app; Living Brain is on the memory side.
+
+**What it seems to be** (from its Product Hunt and listing pages, not yet tried): a hosted memory layer shared across AI tools and agents, with TypeScript and Python SDKs, a CLI and MCP connections (Claude Code, Codex, Cursor, VS Code). Hosted, so not something NexusAI would send mail to; the interest is in its ideas.
+
+**Approach:** read its docs and write a short note in `docs/reference/`: what it keeps, how memories are written, updated, merged and forgotten, how they're found again, and how the person sees and corrects them. Compare with ours (`modules/agent/memory.py`, `facts.py`, `knowledge.py`) and say what's worth taking.
+
+**Done when:** the note exists, and any idea worth taking has its own item here.
+
+## 35. Before shipping: what isn't covered yet
+
+Added 2026-11-27, from a review of what a shippable product needs that isn't already in this list, `docs/KNOWN_PROBLEMS.md`, `docs/WINDOWS_RELEASE_PLAN.md` or `docs/BETA_RELEASE_WORK.md`. Those already cover signing, Windows updates on company machines, the shared `admin` recovery key, the app being open by IP, secrets in a plain file, enterprise certificates and POP3's limits. Already in place, so not gaps: backups with restore (`kernel/backups.py`), a diagnostics report (`diagnostics.get`), and logs that leave out mail bodies and prompts (`CONTENT_KEYS` in `kernel/logging.py`).
+
+**Decided 2026-11-27:**
+
+- **Security and privacy sheet: later.** Masking before every model call (`gateway.py`) is enough for now, and the app runs mostly on a closed company network. Write the sheet when the company's review asks for it.
+- **Tests against hostile email: later, for the same reason.** Kept on the list because mail from outside the company still arrives; a few cheap fake-model cases (an email asking to forward, send or run something) can come with `run_app_command` (`docs/TOOLS_PLAN.md` §4).
+- **Usage: a meter, no limits by default.** A clean, visible view of model use (today, this week, by agent and by routine) in Settings and in the activity monitor (item 23). Limits stay off by default, since they cause friction; the person can turn one on. When the provider's own allowance runs out, say so once, clearly (the "Limit" cause in `docs/TOOLS_PLAN.md` §6).
+- **Problem reports: later, as a service.** A small service that collects feedback, crash reports and problem reports, each sent only when the person agrees (asked once, changeable in Settings), with what's sent shown first. Until then the diagnostics report stays as it is.
+- **Memory, CPU and battery: yes, measure it.** See below.
+- **Keyboard: the obvious ones.** Double-tap to open Posty (4c), and a small set used everywhere: new chat, search, send, close, ↑↓ through lists, Escape to go back, and a list of shortcuts on `?`. Screen-reader labels come with the component definitions (item 33).
+- **Dependency pins: pin exactly in the manifests too.** CLAUDE.md says versions are pinned exactly, and this is an app, not a library, so ranges buy nothing. `backend/pyproject.toml` gets `==` with the versions already in `uv.lock`, and the few `^` in `frontend/package.json` become exact. The lock files stay. Nothing installed changes, since the versions are the ones already locked. Upgrades are then a deliberate change, one package at a time, with `make check`.
+
+**Memory, CPU and battery**
+
+Yes, all three can be shown, the first two exactly and battery as an estimate:
+- **Memory and CPU, per part:** the backend reads its own process and its children (the PST worker, the attachment reader, the search model) with `psutil`, which the app already uses. The desktop app reads its own windows and the interface server with Electron's `app.getAppMetrics()`. Together that's the whole app.
+- **Battery:** no system gives one app's battery use directly in a way an app can read. What can be shown: CPU time over the last hour and how often the app woke the processor, which is what drains a battery; on Windows, `powercfg /srumutil` reports energy use per app, which the app can read on request.
+- **Where:** a "Resource use" view in Settings › System (memory and CPU now and over the last day, by part), and a line in the diagnostics report.
+- **Measured before release:** an all-day run on a typical 8 GB Windows laptop with mail syncing, search ready and a few routines, recording memory, CPU and energy, with targets written down (for example: idle CPU near zero, since nothing polls).
+
+**Still open, for a first wider release**
+
+- **Model sign-in: decided 2026-11-27,** ChatGPT's sign-in (Codex's device login, `modules/models/chatgpt.py`) and Gemini through Gemini CLI (item 29) are used from NexusAI.
+- **Microsoft 365 mail: not needed (2026-11-27).** At work, mail is the Knox mail portal; the server keeps only about a month of mail, and Outlook keeps the backup of everything older. People care about recent work, so a month on the server is what matters.
+- **When the model isn't there.** Offline, signed out, or the provider down: mail, search and the person's own actions keep working, waiting agent work queues and resumes, and the app says so once, not on every run.
+- **Restore and downgrade tested end to end.** Backups and restore exist; prove that a failed upgrade can be undone from the backup on a real-size Home, and say what happens if an older version opens a newer Home.
+- **Uninstall and data export.** Decide what uninstalling does with the Home (kept, asked, removed) and say it in the installer. A way to export the person's data in open formats.
+- **Licences.** `THIRD_PARTY_NOTICES.md` exists; check it covers LGPL `libpff` (shipped with the app) and the meaning model's licence.
+
+**Can follow after the first release**
+
+- **Pull older mail from Outlook (last priority).** Since the server keeps only a month, older mail lives in Outlook's files. PST import (item 22) already brings an archive in; this would bring mail from Outlook itself, or keep pulling from it, so the history is complete without exporting a PST by hand. People mostly care about recent work items, so it comes last.
+
+- Help for people using it: the NexusAI guide (item 14) doubles as the user help.
+- Mail in other languages: judging Korean or Hindi mail is untested (the email audit's remaining limits).
+- More than one mail account at once (`accounts.current_account`).
+- Calendar beyond `.ics` invites in mail (item 12).
+
+**Done when:** each "still open" item has its own plan or a line saying why it isn't needed; the usage meter, resource view and pins are built; the problem-report service has its own item when it's started.
+
+## 36. A new answer shows until it's seen
+
+Added 2026-11-27.
+
+**What:** When any chat gets a new answer while the person isn't looking at it, the app shows that an answer has arrived, until they open it. That covers every kind of chat: one the person started, a built-in agent's (the Mail agent, the Brief writer), a hand-over between agents, and a routine's run.
+
+**Why:** The person asked for it. Answers arrive in chats they've left, and nothing says so. It matters most for routines, which run when nobody is watching, so their results go unread.
+
+**Today:**
+- Chats have a status (`running`, `queued`, `done`, …) but no "seen" or "unread" state (`agent_sessions` in `modules/agent/runtime.py`). The chat switcher shows which are running (`ConversationSwitcher.tsx`), not which have something new.
+- The waiting count (`useWaitingCount` in `ui/client/work.ts`), used by the sidebar, the chat pill and Today, counts questions, approvals and suggestions waiting on the person, not answers.
+- The Routines count shows only failed routines (`usePlannerCounts`). A routine that ran fine and left a result shows nothing.
+- `channel.notify` raises notifications, held back in quiet hours, but a finished answer doesn't raise one.
+
+**Approach:**
+- **Seen, per chat:** each chat keeps when the person last saw it. A new answer after that makes it unread. Opening the chat, or having it open and in view when the answer lands, marks it seen. It's saved with an event like any change, so every window updates.
+- **Where it shows:**
+  - In the chat switcher and the chat list: a dot on each chat with an unread answer, and its first line.
+  - In the chat pill and the sidebar: a count of chats with unread answers, separate from "waiting on you", so an answer is never mistaken for a question.
+  - In the activity monitor (item 23): a run that finished goes to "New answers" until it's opened.
+  - For routines: each routine's last result shows as new on the Routines page and in its count until opened. The person can choose, per routine, to also get a notification when it finishes.
+- **What isn't new:** a reply in the chat the person is reading, and the person's own messages. Answers that only did housekeeping with nothing to say (for example a triage run that filed one email) don't count, so the dot means something. Which built-in runs count is part of the plan.
+- **One place for the rule:** the backend decides what's unread, so the switcher, the pill, the activity monitor and the Routines page all show the same thing.
+
+**Open questions:** whether the Mail agent's own runs ever count as new answers (leaning: only when it says something to the person); whether "new answer" and "waiting on you" share one badge with two colours or stay two badges; whether a routine's notification on finishing is on by default.
+
+**Done when:** an answer that arrives in a chat the person isn't viewing shows a dot in the chat list and a count in the pill, the activity monitor lists it under new answers, a routine's finished run shows as new on the Routines page, and all of these clear once it's opened. Tests on the backend's unread rule; approved from a mockup first.
+
+## 37. `/` and `@` in the chat, from one list
+
+Added 2026-11-27.
+
+**What:** Like other AI apps: typing `/` anywhere in the message box opens a list of actions, and `@` opens a list of things to point at. Both lists come from one registry that every part of the app (and every plugin) adds to, so a new agent, skill or routine shows up without new chat code.
+
+**Today:** `@` works only when the whole message so far is `@…`, and only lists agents (`AgentSuggestions` and `TYPING_HANDLE` in `ui/features/assistant/Composer.tsx`). There's no `/`.
+
+**Approach, to fit our needs:**
+- **`/` does something:** skills and routines by name (`/weekly-status`, `/brief`), and app actions (`/new`, `/compact`, `/clear`, `/routine` to make one from this chat, `/remember`). Plugins add their skills and commands here (the plugin format already has commands, `docs/PLUGIN_FORMAT_PLAN.md`).
+- **`@` points at something:** an agent (who to ask), and also a mail thread, a document, a matter, a task or a person, so the message carries it. A thing picked with `@` is passed as a citation marker, so the agent reads exactly that and can cite it.
+- **Anywhere in the message,** not only at the start, filtered as the person types, picked with ↑↓ and Enter, and shown as a chip in the message.
+- **One registry:** each entry has a name, a short line, an icon, its kind and who added it (built in, plugin, the person). The backend serves it, so the agents' own list of what exists and the chat's list never disagree.
+
+**Open questions:** whether `@` on a person (a contact) means "about them" or "send to them" (leaning: about them, never sending); which app actions earn a `/` entry.
+
+**Done when:** `/` lists skills, routines and app actions, `@` lists agents and the person's mail, documents, matters and tasks, a plugin's skill appears in `/` once installed, and a thing picked with `@` is what the agent reads. Approved from a mockup first.
+
+## 38. Developer options, opened by tapping seven times
+
+Added 2026-11-27. **What goes in it isn't decided yet.**
+
+**What:** Like a phone's developer options: tapping the version number in Settings › About seven times turns on developer options. With them off, some features and modules are hidden, so the app is simpler for most people; with them on, they show.
+
+**Why:** Some parts are for building and checking the app, not for daily use, and they make the app look busier than it needs to.
+
+**Approach:**
+- One setting, `developer_options`, off by default, turned on by the seven taps (with a short "You're now a developer" toast, and a counter after the third tap) and turned off in the same place.
+- Each feature or module says whether it's for developers. The sidebar, Settings pages, commands, tools and the `/` list (item 37) all read that one flag, so hiding is one rule, not a check in every screen.
+- What it might hide, to decide later: logs and traces, the agent map, raw event views, prompt files, evaluation tools, model settings beyond sign-in, plugin authoring.
+
+**Open questions:** the list of what's hidden; whether a company build can turn it off entirely.
+
+**Done when:** seven taps turn it on, the chosen features are hidden without it and shown with it, and one test checks every developer feature reads the same flag.
 
 ## To try
 
