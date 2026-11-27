@@ -42,6 +42,7 @@ Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are
 
 | Item | What it is |
 |---|---|
+| **39. PST tools for the agents** | `search_pst_files`, `import_pst`, `list_pst_imports` on the existing Find PST and import, found with `find_tools`. Small, so first |
 | 19, step 1: every read in parts | Paging for every reading tool (takes in 2) |
 | 19, §6: every result and failure in one shape | The cause and a next move, so the agent finds another way |
 | **27. Web search and news search**, **28. Files**: `search_files`, and `run_app_command` | New tools that rename nothing. The folder picker in 28 waits for phase 3's mockups |
@@ -869,6 +870,10 @@ Added 2026-11-27. **What goes in it isn't decided yet.**
 **Open questions:** the list of what's hidden; whether a company build can turn it off entirely.
 
 **Done when:** seven taps turn it on, the chosen features are hidden without it and shown with it, and one test checks every developer feature reads the same flag.
+
+## 39. PST tools for the agents
+
+Added 2026-11-27. **Built 2026-11-27** on `pst-tools` (tests `test_posty_finds_and_imports_pst_files_with_its_own_tools`, `test_pst_tools_are_found_with_find_tools_not_shown_up_front`). **What:** asked to add PST mail, Posty ran Python through `run_command`, since it has no PST tool. Three tools on what the backend already does: `search_pst_files` (the Find PST search, usual places or the whole computer; waits for it, and says "still looking" for a long one), `import_pst` (a path, as the import card does; checks it exists, is a `.pst`/`.ost` and isn't imported yet), and `list_pst_imports` (each import's step, progress and whether it's not moving). Not shown up front; `find_tools` finds them. Searching and listing never ask; importing doesn't ask when the person asked for it, and asks after the chat read mail, like other changes. Failures in the `docs/TOOLS_PLAN.md` §6 shape. **Done when:** "import my PST files" finds them and imports them with no `run_command`, tested with the fake PST reader.
 
 ## To try
 

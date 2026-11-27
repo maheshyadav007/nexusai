@@ -137,6 +137,17 @@ TOOL_ENTRIES = (
     ToolEntry("update_mail", MAIL, "Organize mail", "File, flag, mark and archive mail.", "data"),
     ToolEntry("trash_mail", MAIL, "Delete mail", "Move mail to Trash.", "data", ASK),
     ToolEntry("list_drafts", MAIL, "See drafts", "Read your saved drafts.", "read"),
+    ToolEntry(
+        "search_pst_files",
+        MAIL,
+        "Find PST archives",
+        "Look for PST files on this computer.",
+        "read",
+    ),
+    ToolEntry(
+        "import_pst", MAIL, "Import a PST archive", "Bring an archive's old mail in.", "data"
+    ),
+    ToolEntry("list_pst_imports", MAIL, "See PST imports", "How each import is going.", "read"),
     ToolEntry("save_draft", MAIL, "Write drafts", "Create or change a draft.", "data"),
     ToolEntry("delete_drafts", MAIL, "Delete drafts", "Remove saved drafts.", "data"),
     ToolEntry("send_mail", MAIL, "Send mail", "Sending always shows you the mail first.", "send"),

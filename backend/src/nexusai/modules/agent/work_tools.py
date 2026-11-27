@@ -19,15 +19,19 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 from nexusai.contracts.agent import RemoveSchedule, RunSchedule, Schedule
 from nexusai.contracts.documents import ListDocuments, RemoveDocument, UpdateDocument
 from nexusai.contracts.mail import (
+    AddPstImport,
     CategoryName,
     CategorySaved,
     Draft,
     DraftList,
+    GetPstImports,
     ListDrafts,
     ListThreads,
     MailRule,
     MergeCategories,
     MoveThread,
+    PstImport,
+    PstImports,
     Recipient,
     ReorderCategories,
     RuleActions,
@@ -60,6 +64,8 @@ from nexusai.modules.semantic import module as semantic
 
 # What read_database can see. Masking tokens, approvals and the event log stay out of reach.
 WEAK_MATCHES_SHOWN = 5
+# A search of the usual places is over in seconds; past this, the agent hears what's found so far.
+PST_SEARCH_WAIT_SECONDS = 20.0
 READABLE_TABLES = frozenset(
     {
         "messages",
@@ -315,6 +321,22 @@ class _DraftIds(_Call):
 # Everything else
 
 
+class _FindPst(_Call):
+    everywhere: bool = Field(
+        default=False,
+        description=(
+            "Look on the whole computer, not just where Outlook and people usually keep them."
+            " Slower; use it only when the usual places found nothing."
+        ),
+    )
+
+
+class _ImportPst(_Call):
+    path: str = Field(
+        min_length=1, max_length=1000, description="The full path of the .pst or .ost file."
+    )
+
+
 class _Query(_Call):
     sql: str = Field(
         description=(
@@ -508,6 +530,32 @@ def run_read_only(ctx: Context, sql: str) -> str:
     lines = [" | ".join(names)]
     lines += [" | ".join(str(value)[:MAX_CELL] for value in row) for row in rows]
     return "\n".join(lines)
+
+
+def _size(size: int) -> str:
+    return f"{size / 1024**3:.1f} GB" if size >= 1024**3 else f"{max(size // 1024**2, 1)} MB"
+
+
+def _pst_line(row: PstImport) -> str:
+    """One import, as the card shows it, so the agent can say the same."""
+    if row.status == "running" and row.stalled_since:
+        step = {"opening": "opening the archive", "counting": "counting its mail"}.get(
+            row.stage or "", "reading its mail"
+        )
+        return (
+            f"{row.name}: not moving since {row.stalled_since[:16]}, while {step}. It may still be"
+            " downloading from OneDrive, or be open in Outlook."
+        )
+    if row.status == "running" and row.stage in {"opening", "counting"}:
+        so_far = f", {row.counted} so far" if row.counted else ""
+        return f"{row.name}: {'opening the archive' if row.stage == 'opening' else 'counting its mail' + so_far}."
+    done = (
+        f"{row.position} of {row.total} read, {row.imported} added, {row.duplicates} already here"
+    )
+    state = {"queued": "waiting", "running": "importing", "paused": "paused", "done": "finished"}
+    if row.status == "failed":
+        return f"{row.name}: stopped. {row.error or ''} {done}.".replace("  ", " ")
+    return f"{row.name}: {state.get(row.status, row.status)}, {done}."
 
 
 def _brief(items: Iterable[str]) -> str:
@@ -1176,6 +1224,71 @@ def specs(
             tool_call_id, "delete_drafts", "data", f"Remove {len(draft_ids)} drafts", "", work
         )
 
+    # PST archives
+
+    def search_pst_files(tool_call_id: str, everywhere: bool = False) -> str:
+        def work() -> str:
+            found = mail.find_pst_files(ctx, everywhere, PST_SEARCH_WAIT_SECONDS)
+            added = {row["path"] for row in db.fetch_all("SELECT path FROM pst_imports")}
+            lines = [
+                f"{item.name}, {_size(item.size)}, changed {item.modified[:10]}: {item.path}"
+                + (" (already imported)" if item.path in added else "")
+                for item in found.found
+            ]
+            if found.state == "running":
+                head = (
+                    f"Partly done: still looking, {len(lines)} found so far."
+                    " Call search_pst_files again for the rest."
+                )
+            elif lines:
+                head = f"Done: found {len(lines)}. Import one with import_pst and its path."
+            else:
+                head = "Nothing found" + (
+                    " anywhere on this computer."
+                    if everywhere
+                    else " in the usual places. Try search_pst_files with everywhere=true."
+                )
+            return "\n".join([head, *lines])
+
+        place = "the whole computer" if everywhere else "the usual places"
+        return guard(
+            tool_call_id, "search_pst_files", "read", f"Look for PST files in {place}", "",
+            work, documents,
+        )  # fmt: skip
+
+    def import_pst(path: str, tool_call_id: str) -> str:
+        def work() -> str:
+            try:
+                rows = cast(PstImports, mail.pst_add(AddPstImport(path=path), ctx)).imports
+            except CommandError as error:
+                hint = (
+                    " Use search_pst_files to find it."
+                    if error.code == "pst.not_found"
+                    else " Use list_pst_imports to see how it's going."
+                    if error.code == "pst.already_added"
+                    else ""
+                )
+                return f"Not done: {error.message}{hint} Nothing was changed."
+            name = rows[0].name if rows else path
+            return (
+                f"Done: importing {name} in the background. No AI reads it; its mail shows in"
+                " Archive and search as it comes in. Use list_pst_imports to see how it's going."
+            )
+
+        name = path.replace("\\", "/").rsplit("/", 1)[-1]
+        return guard(tool_call_id, "import_pst", "data", f"Import {name}", path, work)
+
+    def list_pst_imports(tool_call_id: str) -> str:
+        def work() -> str:
+            rows = cast(PstImports, mail.pst_imports(GetPstImports(), ctx)).imports
+            if not rows:
+                return "Nothing found: no PST imports yet. Use search_pst_files to find some."
+            return "\n".join(_pst_line(row) for row in rows)
+
+        return guard(
+            tool_call_id, "list_pst_imports", "read", "See your PST imports", "", work, documents
+        )
+
     # Data
 
     def read_database(sql: str, tool_call_id: str) -> str:
@@ -1788,6 +1901,23 @@ def specs(
             "Find mail and documents by what they're about, in any language, even with no shared "
             "words. Best for a topic, in a few words rather than a sentence. For an exact name or "
             "number, use search_mail.",
+        ),
+        (
+            search_pst_files,
+            _FindPst,
+            "Find PST mail archives on this computer: where Outlook keeps them, Documents,"
+            " Desktop and Downloads, or the whole computer. Says which are already imported.",
+        ),
+        (
+            import_pst,
+            _ImportPst,
+            "Import a PST archive's old mail from its path, in the background. No AI reads it;"
+            " the person's rules file it and it shows in Archive and search.",
+        ),
+        (
+            list_pst_imports,
+            _Nothing,
+            "How each PST import is going: its step, how far it's got, and whether it's stuck.",
         ),
         (
             read_database,

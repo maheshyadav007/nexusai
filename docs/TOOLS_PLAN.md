@@ -152,6 +152,9 @@ Added 2026-11-27. Every tool today (88) and what it becomes, by area. Proposal, 
 | `read_recipients` | `read_recipients` | kept | Reading | No | Any |
 | `update_mail` | `update_mail` | kept | Mail | No | Any |
 | `trash_mail` | `trash_mail` | kept | Mail | Yes | Any |
+| — | `search_pst_files` | new (2026-11-27, TODO 39) | Reading | No | Any |
+| — | `import_pst` | new (2026-11-27, TODO 39) | Mail | No | Any |
+| — | `list_pst_imports` | new (2026-11-27, TODO 39) | Reading | No | Any |
 
 ### Drafts and sending
 

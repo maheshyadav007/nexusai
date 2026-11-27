@@ -632,3 +632,52 @@ def test_a_long_conversation_can_be_read_back_to_its_start(
     result = next(m.text for m in script.requests[-1].messages if m.role == "tool")
     assert "Step 1 " in result and "Step 2 " in result and "Step 3 " not in result
     assert "[10 newer messages left out]" in result
+
+
+def test_posty_finds_and_imports_pst_files_with_its_own_tools(
+    client: TestClient, script: Script, tmp_path: Any, monkeypatch: Any
+) -> None:
+    # Asked to add PST mail, Posty ran Python through run_command, having no tool (2026-11-27).
+    import sys
+    from pathlib import Path
+
+    from nexusai.modules.mail import pst, pst_search
+
+    tests = Path(__file__).parent
+    monkeypatch.setattr(
+        pst,
+        "worker_command",
+        lambda path, start: [sys.executable, str(tests / "fake_pst_worker.py"), path, str(start)],
+    )
+    monkeypatch.setenv("PYTHONPATH", str(tests))
+    archive = tmp_path / "Outlook Files" / "old.pst"
+    archive.parent.mkdir()
+    archive.write_bytes(b"x")
+    monkeypatch.setattr(pst_search, "usual_places", lambda: [tmp_path])
+
+    found = use_tool(client, script, ToolCall("f", "search_pst_files", {}))
+    assert "Done: found 1" in found and str(archive) in found and "already imported" not in found
+
+    started = use_tool(client, script, ToolCall("i", "import_pst", {"path": str(archive)}))
+    assert started.startswith("Done: importing old.pst")
+    wait(
+        lambda: "finished" in use_tool(client, script, ToolCall("l", "list_pst_imports", {})),
+        "import to finish",
+    )
+    assert "5 of 5 read, 5 added" in use_tool(client, script, ToolCall("l", "list_pst_imports", {}))
+    assert "already imported" in use_tool(client, script, ToolCall("f", "search_pst_files", {}))
+
+    again = use_tool(client, script, ToolCall("i", "import_pst", {"path": str(archive)}))
+    assert again.startswith("Not done:") and "list_pst_imports" in again
+    missing = use_tool(
+        client, script, ToolCall("i", "import_pst", {"path": str(tmp_path / "no.pst")})
+    )
+    assert missing.startswith("Not done:") and "search_pst_files" in missing
+
+
+def test_pst_tools_are_found_with_find_tools_not_shown_up_front(
+    client: TestClient, script: Script
+) -> None:
+    assert not {"search_pst_files", "import_pst", "list_pst_imports"} & tools.LEAD_SHOWN
+    found = use_tool(client, script, ToolCall("t", "find_tools", {"query": "import a PST archive"}))
+    assert "import_pst" in found and "search_pst_files" in found

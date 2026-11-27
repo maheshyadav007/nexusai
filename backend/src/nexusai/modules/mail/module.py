@@ -3059,6 +3059,12 @@ def pst_find(command: FindPst, ctx: Context) -> PstSearchStatus:
     return pst_search.search.status
 
 
+def find_pst_files(ctx: Context, everywhere: bool, seconds: float) -> PstSearchStatus:
+    """For an agent: the same search as the Find button, waited on for up to `seconds`."""
+    pst_search.search.start(ctx, everywhere)
+    return pst_search.search.wait(seconds)
+
+
 @mail_module.command("pst.findStop")
 def pst_find_stop(command: GetPstSearch, ctx: Context) -> PstSearchStatus:
     pst_search.search.stop()
