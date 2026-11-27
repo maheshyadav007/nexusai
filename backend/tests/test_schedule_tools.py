@@ -60,18 +60,16 @@ def test_a_wrong_call_is_explained_and_never_reaches_the_person(
     told = call(
         client,
         script,
-        "create_schedule",
+        "create_routine",
         {"name": "Status", "instructions": "Write it.", "every": "week"},
     )
     assert "every='week' needs weekday" in told
-    assert "Example: create_schedule(" in told
-    told = call(client, script, "create_schedule", {**FRIDAY, "time": "5pm"})
+    assert "Example: create_routine(" in told
+    told = call(client, script, "create_routine", {**FRIDAY, "time": "5pm"})
     assert "time" in told and "Not run" in told
-    told = call(client, script, "create_schedule", {**FRIDAY, "every": "fortnightly"})
+    told = call(client, script, "create_routine", {**FRIDAY, "every": "fortnightly"})
     assert "every" in told and "Not run" in told
-    told = call(
-        client, script, "create_schedule", {**FRIDAY, "every": "once", "date": "2020-01-01"}
-    )
+    told = call(client, script, "create_routine", {**FRIDAY, "every": "once", "date": "2020-01-01"})
     assert "in the past" in told
     assert approvals(client) == []
     assert schedules(client) == []
@@ -80,7 +78,7 @@ def test_a_wrong_call_is_explained_and_never_reaches_the_person(
 def test_the_card_says_when_in_plain_words_and_the_result_says_what_happens_next(
     client: TestClient, script: Script
 ) -> None:
-    card, told = approved(client, script, "create_schedule", FRIDAY)
+    card, told = approved(client, script, "create_routine", FRIDAY)
     assert card["summary"] == "New schedule: Friday status"
     assert "When: every Friday at 17:00" in card["detail"]
     assert "Next run: Fri " in card["detail"]
@@ -97,28 +95,28 @@ def test_the_card_says_when_in_plain_words_and_the_result_says_what_happens_next
 
 
 def test_the_same_name_points_to_the_one_that_exists(client: TestClient, script: Script) -> None:
-    approved(client, script, "create_schedule", FRIDAY)
+    approved(client, script, "create_routine", FRIDAY)
     told = call(
-        client, script, "create_schedule", {**FRIDAY, "name": "friday STATUS", "time": "18:00"}
+        client, script, "create_routine", {**FRIDAY, "name": "friday STATUS", "time": "18:00"}
     )
-    assert "is already called Friday status" in told and "update_schedule" in told
+    assert "is already called Friday status" in told and "update_routine" in told
     assert len(schedules(client)) == 1
 
 
 def test_a_change_shows_before_and_after_and_only_what_changed(
     client: TestClient, script: Script
 ) -> None:
-    approved(client, script, "create_schedule", FRIDAY)
+    approved(client, script, "create_routine", FRIDAY)
     [row] = schedules(client)
     card, told = approved(
-        client, script, "update_schedule", {"schedule_id": row["id"], "time": "18:00"}
+        client, script, "update_routine", {"schedule_id": row["id"], "time": "18:00"}
     )
     assert card["detail"] == "When: every Friday at 17:00 → every Friday at 18:00"
     assert "next run Fri " in told
-    told = call(client, script, "update_schedule", {"schedule_id": row["id"], "time": "18:00"})
+    told = call(client, script, "update_routine", {"schedule_id": row["id"], "time": "18:00"})
     assert told.startswith("Nothing to change")
     card, told = approved(
-        client, script, "update_schedule", {"schedule_id": row["id"], "enabled": False}
+        client, script, "update_routine", {"schedule_id": row["id"], "enabled": False}
     )
     assert card["detail"] == "Paused"
     assert told.startswith("Paused schedule")
@@ -129,7 +127,7 @@ def test_new_cadences_and_an_end_date(client: TestClient, script: Script) -> Non
     card, _ = approved(
         client,
         script,
-        "create_schedule",
+        "create_routine",
         {
             "name": "Month end",
             "instructions": "Sum up the month.",
@@ -143,7 +141,7 @@ def test_new_cadences_and_an_end_date(client: TestClient, script: Script) -> Non
     card, _ = approved(
         client,
         script,
-        "create_schedule",
+        "create_routine",
         {
             "name": "Standup notes",
             "instructions": "Note blockers.",
@@ -157,13 +155,13 @@ def test_new_cadences_and_an_end_date(client: TestClient, script: Script) -> Non
 def test_built_in_schedules_and_missing_ones_are_refused_with_the_way_forward(
     client: TestClient, script: Script
 ) -> None:
-    listed = call(client, script, "list_schedules", {})
+    listed = call(client, script, "list_routines", {})
     assert "Your brief — every day at 08:30 — next " in listed and "comes with the app" in listed
     brief = int(listed.split("\n")[1].split(":")[0])
-    told = call(client, script, "update_schedule", {"schedule_id": brief, "time": "09:00"})
+    told = call(client, script, "update_routine", {"schedule_id": brief, "time": "09:00"})
     assert "comes with the app" in told and "Settings" in told
-    told = call(client, script, "update_schedule", {"schedule_id": 1_000, "time": "09:00"})
-    assert "no schedule 1000" in told and "list_schedules" in told
-    told = call(client, script, "remove_schedules", {"schedule_ids": [1_000]})
+    told = call(client, script, "update_routine", {"schedule_id": 1_000, "time": "09:00"})
+    assert "no schedule 1000" in told and "list_routines" in told
+    told = call(client, script, "remove_routines", {"schedule_ids": [1_000]})
     assert "no schedule 1000" in told
     assert approvals(client) == []

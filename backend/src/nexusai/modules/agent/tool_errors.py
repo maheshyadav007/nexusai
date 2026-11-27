@@ -20,6 +20,32 @@ from nexusai.modules.agent.gateway import DailyCapReached, RunLimitReached
 
 log = structlog.get_logger()
 FIND_TOOLS = "find_tools"
+# Tools renamed on 2026-11-27 (docs/TOOLS_PLAN.md §5). For one release an old name is answered with
+# the new one, so a run in flight, an eval or a person's own skill still finds it.
+RENAMED: dict[str, str] = {
+    "delete_drafts": "remove_drafts",
+    "list_categories": "list_mail_folders",
+    "create_categories": "create_mail_folders",
+    "delete_categories": "remove_mail_folders",
+    "delete_rules": "remove_rules",
+    "move_sender": "set_sender_reading",
+    "find_matters": "search_matters",
+    "open_item": "read_item",
+    "read_plate": "list_open_work",
+    "delete_tasks": "remove_tasks",
+    "delete_reminders": "remove_reminders",
+    "delete_documents": "remove_documents",
+    "list_folder": "list_files",
+    "delete_file": "remove_file",
+    "forget_memory": "forget",
+    "list_schedules": "list_routines",
+    "create_schedule": "create_routine",
+    "update_schedule": "update_routine",
+    "remove_schedules": "remove_routines",
+    "run_schedule": "run_routine",
+    "list_plugins": "list_installed",
+    "remove_plugin": "uninstall",
+}
 # Filled in by the app, never by the model, so never shown or asked for.
 INJECTED = frozenset({"tool_call_id"})
 CLOSEST = 3
@@ -121,18 +147,33 @@ def bad_arguments(tool: str, schema_type: type[BaseModel] | None, error: Validat
 
 def unknown_tool(name: str, available: list[str], owner: str | None = None) -> str:
     """The nearest names, and how to find the right one."""
+    if name in RENAMED:
+        new = RENAMED[name]
+        reach = (
+            ""
+            if new in available
+            else f' If it isn\'t in your list yet, find_tools("{new}") adds it.'
+        )
+        return (
+            f"{name} is now called {new}. Call {new} with the same arguments; nothing was done"
+            f" yet.{reach}"
+        )
     if owner:
         return (
             f"Not run: {name} is {owner}'s work, not yours. Give it to {owner} with team_assign, "
             "with the objective in a sentence and any ids. The result comes back to you."
         )
     words = set(name.lower().replace("-", "_").split("_"))
+    # Removing tools say remove, but a model often writes delete.
+    if "delete" in words:
+        words.add("remove")
     by_words = sorted(
         (n for n in available if words & set(n.split("_")) and n != FIND_TOOLS),
         key=lambda n: -len(words & set(n.split("_"))),
     )
     near = difflib.get_close_matches(name, available, n=CLOSEST, cutoff=0.5)
-    closest = list(dict.fromkeys([*near, *by_words]))[:CLOSEST]
+    # Shared words say more than a similar spelling, so they come first.
+    closest = list(dict.fromkeys([*by_words, *near]))[:CLOSEST]
     lines = [f"Not run: there's no tool called {name}."]
     if closest:
         lines.append(f"Closest: {', '.join(closest)}.")

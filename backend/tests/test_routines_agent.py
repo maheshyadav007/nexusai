@@ -27,7 +27,7 @@ FRIDAY = {
 
 
 def test_the_lead_is_pointed_to_the_routines_agent(client: TestClient, script: Script) -> None:
-    script.replies = [[ToolCall("a", "create_schedule", FRIDAY)], [TextChunk("Handing it on.")]]
+    script.replies = [[ToolCall("a", "create_routine", FRIDAY)], [TextChunk("Handing it on.")]]
     chat(client, new_session(client), "Every Friday at 5, write my team status")
     said = last_result(script)
     routines = cards.card(agent_module.current().db, "routines")
@@ -40,8 +40,8 @@ def test_the_lead_is_pointed_to_the_routines_agent(client: TestClient, script: S
 
 def test_the_routines_agent_sets_one_up(client: TestClient, script: Script) -> None:
     script.replies = [
-        [ToolCall("l", "list_schedules", {})],
-        [ToolCall("c", "create_schedule", FRIDAY)],
+        [ToolCall("l", "list_routines", {})],
+        [ToolCall("c", "create_routine", FRIDAY)],
         [TextChunk("Set up.")],
     ]
     done = chat_in_background(
@@ -50,7 +50,7 @@ def test_the_routines_agent_sets_one_up(client: TestClient, script: Script) -> N
     approval = wait(
         lambda: client.post("/api/queries/approvals.list").json()["approvals"], "approval"
     )[0]
-    assert approval["tool"] == "create_schedule"
+    assert approval["tool"] == "create_routine"
     client.post("/api/commands/approvals.decide", json={"id": approval["id"], "choice": "once"})
     wait(lambda: done, "finish")
     titles = [
@@ -58,13 +58,13 @@ def test_the_routines_agent_sets_one_up(client: TestClient, script: Script) -> N
     ]
     assert "Friday status" in titles
     offered = {tool.name for tool in script.requests[0].tools}
-    assert {"create_schedule", "update_schedule", "remove_schedules", "run_schedule"} <= offered
+    assert {"create_routine", "update_routine", "remove_routines", "run_routine"} <= offered
     # It reads to write routines well, but changes nothing else.
     assert not {"update_mail", "send_mail", "create_tasks", "run_command"} & offered
 
 
 def test_only_the_routines_agent_has_the_routine_tools() -> None:
-    owned = {"create_schedule", "update_schedule", "remove_schedules", "run_schedule"}
+    owned = {"create_routine", "update_routine", "remove_routines", "run_routine"}
     assert owned <= tools.withheld_for("session") and owned <= tools.withheld_for("scheduled")
     assert not owned & tools.withheld_for("routines")
     assert owned <= (tools.allowed_for("routines", "person", False) or set())

@@ -827,7 +827,7 @@ def test_a_blocked_task_tells_the_giver_what_was_done_before_it_stopped(
     client: TestClient, script: TeamScript
 ) -> None:
     session = post(client, "session.create")["id"]
-    script.say(mail(), [ToolCall("l", "list_categories", {})], [TextChunk("Looked.")])
+    script.say(mail(), [ToolCall("l", "list_mail_folders", {})], [TextChunk("Looked.")])
     script.say(lead(), [ToolCall("a", "team_assign", ASSIGN)], [TextChunk("ok")])
     chat(client, session, "Go")
     task = wait(lambda: agent.current().db.fetch_all("SELECT id FROM team_tasks"), "task")[0]["id"]
@@ -835,7 +835,7 @@ def test_a_blocked_task_tells_the_giver_what_was_done_before_it_stopped(
     woken = wait(
         lambda: [t for t in script.told(lead()) if "is blocked" in t] or None, "giver woken", 20
     )[0]
-    assert "Done before it stopped, oldest first: list_categories (" in woken
+    assert "Done before it stopped, oldest first: list_mail_folders (" in woken
 
 
 def test_stop_ends_the_wait_for_a_hand_over_at_once() -> None:
@@ -1001,9 +1001,9 @@ def test_canceling_a_task_ends_the_run_doing_it(client: TestClient, script: Team
     script.say(lead(), [ToolCall("a", "team_assign", ASSIGN)], [TextChunk("Given.")])
     script.say(
         mail(),
-        [ToolCall("l", "list_categories", {})],
-        [ToolCall("l2", "list_categories", {})],
-        [ToolCall("l3", "list_categories", {})],
+        [ToolCall("l", "list_mail_folders", {})],
+        [ToolCall("l2", "list_mail_folders", {})],
+        [ToolCall("l3", "list_mail_folders", {})],
     )
     waiting, go_on = script.hold(mail(), 2)
     chat(client, session, "Go")
@@ -1031,8 +1031,8 @@ def test_an_answer_reaches_a_run_that_is_still_going(
     script.say(lead(), [ToolCall("a", "team_assign", ASSIGN)], [TextChunk("Given.")])
     script.say(
         mail(),
-        [ToolCall("l", "list_categories", {})],
-        [ToolCall("l2", "list_categories", {})],
+        [ToolCall("l", "list_mail_folders", {})],
+        [ToolCall("l2", "list_mail_folders", {})],
         [TextChunk("ok")],
     )
     waiting, go_on = script.hold(mail(), 2)
@@ -1105,7 +1105,7 @@ def test_a_report_from_a_run_that_changed_nothing_says_so(
     report = {"task": 1, "action": "report", "outcome": "Filed every PLM thread."}
     script.say(
         mail(),
-        [ToolCall("l", "list_categories", {})],
+        [ToolCall("l", "list_mail_folders", {})],
         [ToolCall("r", "team_close", report)],
         [TextChunk("Reported.")],
     )
@@ -1142,5 +1142,5 @@ def test_a_routine_runs_with_the_leads_prompt_and_a_note_that_nobody_is_waiting(
     # The lead's tools, without other agents' jobs.
     assert {"create_tasks", "draft_reply"} <= offered and not {
         "record_triage",
-        "create_schedule",
+        "create_routine",
     } & offered

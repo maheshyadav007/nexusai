@@ -1,0 +1,44 @@
+{
+ "time": "2026-11-27T16:20:49.613090+00:00",
+ "runs": [
+  {
+   "model": "GPT-6-Luna",
+   "effort": "light",
+   "passed": 0,
+   "cases": 1,
+   "tokens": {
+    "calls": 3,
+    "input": 19899,
+    "output": 75
+   },
+   "plan_used": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "results": [
+    {
+     "id": "remove-draft",
+     "message": "Throw away the draft I started to Karthik.",
+     "expect": [
+      "delete_drafts",
+      "remove_drafts",
+      "list_drafts"
+     ],
+     "picks": [
+      [
+       "search_mail"
+      ],
+      [
+       "list_drafts"
+      ],
+      [
+       "list_drafts"
+      ]
+     ],
+     "passed": false
+    }
+   ]
+  }
+ ]
+}

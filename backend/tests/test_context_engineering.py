@@ -140,7 +140,7 @@ def test_interview_tools_match_its_limited_job(ctx: Context) -> None:
         "ask_user",
         "apply_mail_learning_answers",
         "save_personal_prompt",
-        "list_categories",
+        "list_mail_folders",
     } <= offered
     assert (
         not {
@@ -148,7 +148,7 @@ def test_interview_tools_match_its_limited_job(ctx: Context) -> None:
             "write_file",
             "run_command",
             "create_tasks",
-            "create_categories",
+            "create_mail_folders",
             "send_to_agent",
         }
         & offered

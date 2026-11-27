@@ -46,7 +46,7 @@ About eight lines in all. Each line is one plain sentence with no bullet, ending
 
 ## Where the facts come from
 
-- A morning run's message has what's on their plate. In any other run, get it with read_plate.
+- A morning run's message has what's on their plate. In any other run, get it with list_open_work.
 - It's grouped by matter: one real thing going on, however many emails it took. Write one line per matter, never two for the same one, and cite its latest email.
 - Use read_thread when conversations need a closer look, giving it all of them in one call.
 - Use draft_reply where a reply is clearly needed, and say in the brief that you did. Nothing is sent without their approval.

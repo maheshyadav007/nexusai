@@ -791,11 +791,11 @@ def test_a_chat_knows_its_other_tools_and_how_to_save_what_it_learns(
     others = layers["Your other tools"]
     listed = others.split("\n", 1)[1]
     rule_line = next(line for line in listed.splitlines() if line.startswith("- rule:"))
-    assert "save_rule" in rule_line and "delete_rules" in rule_line
+    assert "save_rule" in rule_line and "remove_rules" in rule_line
     # What it starts with isn't repeated, and find_tools itself isn't a hidden tool.
     assert "list_rules" not in listed and "find_tools" not in listed
     # Tasks and reminders are the lead's own: making them is shown up front, the rest listed here.
-    assert "delete_tasks" in listed and "create_reminders" not in listed
+    assert "remove_tasks" in listed and "create_reminders" not in listed
     system = layers["System prompt"]
     assert "## Saving what you learn" in system and "## Finding tools" in system
     assert "unless you saved it in this same step" in system
@@ -805,11 +805,11 @@ def test_other_tools_are_grouped_by_what_they_act_on() -> None:
     from nexusai.modules.agent import tools
 
     text = tools.other_tools(
-        ["create_tasks", "delete_tasks", "update_tasks", "delete_reminders", "find_tools"],
+        ["create_tasks", "remove_tasks", "update_tasks", "remove_reminders", "find_tools"],
         frozenset({"create_tasks"}),
     )
     assert text.splitlines()[1:] == [
-        "- reminder: delete_reminders",
-        "- task: delete_tasks, update_tasks",
+        "- reminder: remove_reminders",
+        "- task: remove_tasks, update_tasks",
     ]
     assert tools.other_tools(["create_tasks"], None) == ""

@@ -828,7 +828,7 @@ class _AddMcpServer(BaseModel):
 
 
 class _AddPluginServers(BaseModel):
-    name: str = Field(description="The plugin's name, from list_plugins.")
+    name: str = Field(description="The plugin's name, from list_installed.")
     values: dict[str, str] = Field(
         default_factory=dict,
         description="The settings its servers ask for, by name, such as an API key the person gave.",
@@ -837,7 +837,7 @@ class _AddPluginServers(BaseModel):
 
 
 class _PluginName(BaseModel):
-    name: str = Field(description="The plugin's name, from list_plugins.")
+    name: str = Field(description="The plugin's name, from list_installed.")
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -1125,8 +1125,8 @@ MAIL_AGENT_TOOLS = frozenset(
         "record_triage",
         "search_mail",
         "read_thread",
-        "open_item",
-        "find_matters",
+        "read_item",
+        "search_matters",
         "read_recipients",
         "list_mail",
         "semantic_search",
@@ -1142,7 +1142,7 @@ MAIL_AGENT_TOOLS = frozenset(
         "read_skill_file",
         "read_feedback",
         "propose_preference",
-        "list_categories",
+        "list_mail_folders",
         "list_tasks",
         "list_reminders",
         "list_memory",
@@ -1180,11 +1180,11 @@ MAIL_AGENT_ONLY = jobs.JOBS["triage"].tools
 # The brief agent reads and searches, then writes the brief. Nothing else is its job.
 BRIEF_TOOLS = frozenset(
     {
-        "read_plate",
+        "list_open_work",
         "update_brief",
         "read_thread",
-        "open_item",
-        "find_matters",
+        "read_item",
+        "search_matters",
         "read_recipients",
         "search_mail",
         "semantic_search",
@@ -1206,19 +1206,19 @@ BRIEF_AGENT_ONLY = jobs.JOBS["brief"].tools
 # The Routines agent sets up, changes, runs and removes routines, reading enough to write them well.
 ROUTINES_TOOLS = frozenset(
     {
-        "list_schedules",
-        "create_schedule",
-        "update_schedule",
-        "remove_schedules",
-        "run_schedule",
+        "list_routines",
+        "create_routine",
+        "update_routine",
+        "remove_routines",
+        "run_routine",
         "search_mail",
         "read_thread",
-        "open_item",
-        "find_matters",
+        "read_item",
+        "search_matters",
         "list_mail",
         "list_tasks",
         "list_reminders",
-        "list_categories",
+        "list_mail_folders",
         "remember",
         "list_memory",
         "load_skill",
@@ -1242,7 +1242,7 @@ INTERVIEW_TOOLS = frozenset(
         "read_recipients",
         "search_mail",
         "semantic_search",
-        "list_categories",
+        "list_mail_folders",
         "read_feedback",
     }
 )
@@ -1254,10 +1254,10 @@ ALWAYS_SHOWN = frozenset({"ask_user", "remember", "list_memory", "load_skill"})
 # What session.md has it reach for first is shown, so a smaller model needn't search for its steps:
 # matters, documents, and every list it checks before making something.
 LEAD_SHOWN = ALWAYS_SHOWN | {
-    "open_item", "find_matters", "search_mail", "semantic_search", "search_documents", "read_thread",
+    "read_item", "search_matters", "search_mail", "semantic_search", "search_documents", "read_thread",
     "list_mail", "update_mail", "draft_reply", "draft_forward", "list_drafts",
-    "list_tasks", "list_reminders", "create_tasks", "create_reminders", "list_categories",
-    "list_rules", "list_schedules", "list_panels", "propose_preference",
+    "list_tasks", "list_reminders", "create_tasks", "create_reminders", "list_mail_folders",
+    "list_rules", "list_routines", "list_panels", "propose_preference",
     "team_assign", "team_inbox", "team_message", "team_close",
 }  # fmt: skip
 MAIL_SHOWN = ALWAYS_SHOWN | {
@@ -1296,7 +1296,7 @@ def other_tools(all_names: list[str], shown: frozenset[str] | None) -> str:
         return ""
 
     def topic(name: str) -> str:
-        # One group for "update_category" and "delete_categories".
+        # One group for "update_category" and "remove_mail_folders".
         word = name.rsplit("_", 1)[-1]
         if word.endswith("ies"):
             return word[:-3] + "y"
@@ -1562,7 +1562,7 @@ def build_tools(
             work,
         )
 
-    def list_folder(path: str, tool_call_id: str, page: int = 1) -> str:
+    def list_files(path: str, tool_call_id: str, page: int = 1) -> str:
         target = _resolve(ctx, session, path)
 
         def work() -> str:
@@ -1570,7 +1570,7 @@ def build_tools(
                 return f"{target} isn't a folder."
             entries = sorted(target.iterdir(), key=lambda item: item.name.lower())
             shown, more = paging.window(entries, page)
-            note = paging.page_note("list_folder", page, len(shown), more, len(entries))
+            note = paging.page_note("list_files", page, len(shown), more, len(entries))
             return (
                 paging.joined(
                     [f"{entry.name}{'/' if entry.is_dir() else ''}" for entry in shown], note
@@ -1582,7 +1582,7 @@ def build_tools(
             ctx,
             session,
             tool_call_id,
-            "list_folder",
+            "list_files",
             "read",
             target,
             f"List {target}",
@@ -1603,7 +1603,7 @@ def build_tools(
 
         def work() -> str:
             if not target.is_dir():
-                return f"Not done: {target} isn't a folder. Use list_folder to find the right one."
+                return f"Not done: {target} isn't a folder. Use list_files to find the right one."
             # Never NexusAI's own system folder, which the agent may not touch.
             system = frozenset({(ctx.config.home / "system").resolve()})
             found, finished = file_search.search(target, query, by, system)
@@ -1656,7 +1656,7 @@ def build_tools(
             ctx, session, tool_call_id, "move_file", "write", target, summary, "", False, work
         )
 
-    def delete_file(path: str, tool_call_id: str) -> str:
+    def remove_file(path: str, tool_call_id: str) -> str:
         target = _resolve(ctx, session, path)
         summary = f"Delete {target}"
 
@@ -1668,7 +1668,7 @@ def build_tools(
             return f"Deleted {target}."
 
         return _guarded(
-            ctx, session, tool_call_id, "delete_file", "write", target, summary, "", True, work
+            ctx, session, tool_call_id, "remove_file", "write", target, summary, "", True, work
         )
 
     def edit_file(path: str, old_text: str, new_text: str, tool_call_id: str) -> str:
@@ -1928,7 +1928,7 @@ def build_tools(
         channel.post(ctx, "tell", "Session", text, session=session)
         return "Posted."
 
-    def read_plate(tool_call_id: str) -> str:
+    def list_open_work(tool_call_id: str) -> str:
         return mail_agent.brief_task(ctx)
 
     def update_brief(
@@ -1944,7 +1944,7 @@ def build_tools(
             channel.notify(ctx, work, text, "", f"/agent/sessions/{session}", "agent", False)
         return "Sent."
 
-    def open_item(address: str, tool_call_id: str) -> str:
+    def read_item(address: str, tool_call_id: str) -> str:
         kind, _, rest = address.strip().strip("[]").partition(":")
         if kind in ("matter", "task", "reminder") and rest.isdigit():
             return _untrusted(matters.open_text(ctx, kind, int(rest)))
@@ -1972,7 +1972,7 @@ def build_tools(
             )
         return "That isn't an address. Copy one as it was shown, such as [matter:12] or [task:88]."
 
-    def find_matters(tool_call_id: str, words: str = "", state: str = "open") -> str:
+    def search_matters(tool_call_id: str, words: str = "", state: str = "open") -> str:
         return _untrusted(matters.find(ctx, words, state))
 
     def _speaker() -> str:
@@ -2290,11 +2290,11 @@ def build_tools(
             f"Save the plugin {name} as a zip", "", False, work,
         )  # fmt: skip
 
-    def list_plugins(tool_call_id: str) -> str:
+    def list_installed(tool_call_id: str) -> str:
         found = installs.listing(ctx).plugins
         return "\n".join(_plugin_line(p) for p in found) or "No plugins are installed."
 
-    def remove_plugin(name: str, tool_call_id: str) -> str:
+    def uninstall(name: str, tool_call_id: str) -> str:
         def work() -> str:
             try:
                 installs.remove(ctx, name)
@@ -2306,7 +2306,7 @@ def build_tools(
             ctx,
             session,
             tool_call_id,
-            "remove_plugin",
+            "uninstall",
             "data",
             None,
             f"Remove the plugin {name}",
@@ -2878,7 +2878,7 @@ def build_tools(
             "one is reading this chat. When they are, say it in your reply.",
         ),
         (
-            read_plate,
+            list_open_work,
             _Nothing,
             "Everything on their plate now: matters, unfinished mail, tasks, reminders and "
             "decisions waiting, with earlier briefs and how they took them. A morning run already "
@@ -2897,14 +2897,14 @@ def build_tools(
             "next look.",
         ),
         (
-            open_item,
+            read_item,
             _OpenItem,
             "Open anything by its address: a matter with its conversations, work, links and what "
             "happened; a task or reminder with its matter; a conversation with where it stands. "
             "Everything it names is an address you can open next.",
         ),
         (
-            find_matters,
+            search_matters,
             _FindMatters,
             "List matters, the real things going on, by words or state, each by its address. Use "
             "it when you don't have a matter's address yet.",
@@ -2938,7 +2938,7 @@ def build_tools(
             "Add the MCP servers a proposed plugin brings, with any settings they need from the person.",
         ),
         (
-            list_plugins,
+            list_installed,
             _Nothing,
             "See the installed plugins: their skills, servers and connectors.",
         ),
@@ -2949,7 +2949,7 @@ def build_tools(
             " as a folder in their Home and installed at once.",
         ),
         (export_plugin, _PluginName, "Save one of the person's own plugins as a zip to share."),
-        (remove_plugin, _PluginName, "Remove a plugin with its skills and connectors."),
+        (uninstall, _PluginName, "Remove a plugin with its skills and connectors."),
         (
             propose_skill,
             _ProposeSkill,
@@ -3071,7 +3071,7 @@ def build_tools(
             _ReadDocument,
             "Read the full text of a document, by its key from a search or list.",
         ),
-        (list_folder, _Folder, "See what's in a folder you're allowed to reach."),
+        (list_files, _Folder, "See what's in a folder you're allowed to reach."),
         (
             search_files,
             _FindFiles,
@@ -3090,7 +3090,7 @@ def build_tools(
             "files, and artifacts for what the person should keep.",
         ),
         (move_file, _Move, "Move or rename a file."),
-        (delete_file, _Path, "Delete a file. This can't be undone, so it asks first."),
+        (remove_file, _Path, "Delete a file. This can't be undone, so it asks first."),
         (
             edit_file,
             _Edit,
