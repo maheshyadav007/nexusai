@@ -13,6 +13,7 @@ import { t, type StringKey } from "@/ui/strings";
 import { useAssistant } from "./AssistantProvider";
 import { isFinished, type ToolPart } from "./parts";
 import { toolStep } from "./ThinkingTrace";
+import { plainText } from "@/ui/client/plainText";
 
 // team_assign names the task it gave, whether it says it was given or brings back the report.
 const TASK = /\btask (\d+)\b/i;
@@ -106,7 +107,7 @@ export function HandoffCard({ part }: { part: ToolPart }) {
               })}
             </ol>
           ) : null}
-          {row?.outcome ? <p className="text-ink-secondary">{row.outcome}</p> : null}
+          {row?.outcome ? <p className="text-ink-secondary">{plainText(row.outcome)}</p> : null}
           <div className="flex flex-wrap gap-4">
             {row?.owner_session ? <Pressable onClick={() => assistant.openSession(row.owner_session as string)} className="focus-ring rounded-sm text-accent-default underline-offset-2 hover:underline">{t("handoff.openRun")}</Pressable> : null}
             <TextLink href="/agent/channel?tab=tasks">{t("handoff.teamTasks")}</TextLink>

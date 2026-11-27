@@ -1,0 +1,12 @@
+import { describe, expect, it } from "vitest";
+import { plainText } from "../ui/client/plainText";
+
+describe("plainText", () => {
+  it("drops citation numbers and source markers, and nothing else", () => {
+    // Seen 2026-11-27: a task's outcome showed "#cite-1" as words.
+    expect(plainText("Filed the invoice [1](#cite-1) and told Priya [2](#cite-2).")).toBe("Filed the invoice and told Priya.");
+    expect(plainText("Read [mail:123#m456] and [doc:m:12:2#p3], then [task:88].")).toBe("Read and, then.");
+    expect(plainText("See [the guide](https://example.org) for more.")).toBe("See [the guide](https://example.org) for more.");
+    expect(plainText("Nothing to change")).toBe("Nothing to change");
+  });
+});

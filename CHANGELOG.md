@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-27
 
+**No internal codes in what agents report**
+- A task's outcome, on the hand-over card, the team task page and Background, no longer shows citation codes such as "#cite-1" or source markers such as "[mail:123]". Copying an answer leaves them out too.
+
 **Opening when the computer starts**
 - The desktop app opens when the computer starts, minimized on the taskbar, so mail is caught up before you look. Turn it off in Settings › Home folder › This computer; once off, it stays off.
 
