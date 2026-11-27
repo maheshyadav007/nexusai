@@ -47,7 +47,7 @@ function InstallBox() {
   return (
     <form
       aria-label={t("addons.install.action")}
-      className="flex flex-col gap-3 rounded-lg border border-line-subtle bg-surface-raised p-4"
+      className="flex flex-col gap-3 rounded-lg bg-surface-sunken p-4"
       onSubmit={(event) => {
         event.preventDefault();
         setDone(null);
@@ -73,7 +73,7 @@ function PluginRow({ plugin }: { plugin: InstalledPlugin }) {
   const yours = YOURS.test(plugin.source) && !plugin.source.includes("://");
   const skipped = plugin.skipped ?? [];
   return (
-    <li data-testid="plugin" className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-lg border border-line-subtle bg-surface-raised p-4">
+    <li data-testid="plugin" className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-lg bg-surface-sunken p-4">
       <div className="flex min-w-0 flex-col gap-2">
         <span className="flex flex-wrap items-center gap-2 text-lg font-medium text-ink-primary">
           {plugin.display_name || plugin.name}

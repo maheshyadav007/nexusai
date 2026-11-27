@@ -75,7 +75,7 @@ export function FolderPicker({ start, trigger, extension, onPick }: { start: str
           <ul className="flex flex-col gap-px p-1">
             {listing.parent ? (
               <li>
-                <Pressable onClick={() => setPath(listing.parent ?? null)} className="focus-ring flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-md text-ink-secondary transition-colors duration-fast hover:bg-surface-sunken">
+                <Pressable onClick={() => setPath(listing.parent ?? null)} className="focus-ring flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-md text-ink-secondary transition-colors duration-fast hover:bg-hover">
                   <Icon name="collapse" />
                   {t("home.picker.up")}
                 </Pressable>
@@ -83,7 +83,7 @@ export function FolderPicker({ start, trigger, extension, onPick }: { start: str
             ) : null}
             {listing.folders.map((name) => (
               <li key={name}>
-                <Pressable onClick={() => setPath(inside(listing.path, name))} className="focus-ring flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-md text-ink-primary transition-colors duration-fast hover:bg-surface-sunken">
+                <Pressable onClick={() => setPath(inside(listing.path, name))} className="focus-ring flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-md text-ink-primary transition-colors duration-fast hover:bg-hover">
                   <Icon name="all" />
                   <span className="truncate">{name}</span>
                 </Pressable>
@@ -95,7 +95,7 @@ export function FolderPicker({ start, trigger, extension, onPick }: { start: str
                     onPick(inside(listing.path, name));
                     setOpen(false);
                   }}
-                  className="focus-ring flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-md text-accent-default transition-colors duration-fast hover:bg-surface-sunken"
+                  className="focus-ring flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-md text-accent-default transition-colors duration-fast hover:bg-hover"
                 >
                   <Icon name="documents" />
                   <span className="truncate">{name}</span>

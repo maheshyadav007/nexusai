@@ -61,7 +61,7 @@ export function QuestionCard({ question, options, multiple, onAnswer, onSkip, pe
             {options.map((option) => {
               const on = picked.includes(option);
               return (
-                <Pressable key={option} type="button" role={multiple ? "checkbox" : "radio"} aria-checked={on} disabled={pending} onClick={() => choose(option)} className="focus-ring flex w-full items-center gap-2 rounded-md p-2 text-left text-md text-ink-primary transition-colors duration-fast hover:bg-surface-sunken disabled:opacity-60">
+                <Pressable key={option} type="button" role={multiple ? "checkbox" : "radio"} aria-checked={on} disabled={pending} onClick={() => choose(option)} className="focus-ring flex w-full items-center gap-2 rounded-md p-2 text-left text-md text-ink-primary transition-colors duration-fast hover:bg-hover disabled:opacity-60">
                   <span className={`flex h-4 w-4 shrink-0 items-center justify-center border transition-colors duration-fast ${multiple ? "rounded-sm" : "rounded-full"} ${on ? "border-ink-primary bg-ink-primary text-ink-inverse" : "border-line-strong"}`}>{on ? <Icon name="check" className="h-3 w-3" /> : null}</span>
                   {option}
                 </Pressable>

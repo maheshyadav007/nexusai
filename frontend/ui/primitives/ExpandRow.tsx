@@ -19,7 +19,7 @@ export function ExpandRow({ label, testid, leading, title, meta, aside, children
   const frame = variant === "plain" ? "border-b border-line-subtle" : list ? (open ? "bg-surface-sunken/40" : "") : `border bg-surface-raised ${open ? "border-line-strong" : "border-line-subtle"}`;
   return (
     <motion.div layout="position" initial={false} animate={{ borderRadius: radius }} transition={feel.smooth} data-testid={testid} className={`overflow-hidden transition-colors duration-fast ${frame}`}>
-      <div className={`group flex items-center gap-3 py-3 ${variant === "plain" ? "px-1 hover:bg-surface-sunken/40" : list ? "rounded-md px-3 hover:bg-surface-sunken" : "px-3"}`}>
+      <div className={`group flex items-center gap-3 py-3 ${variant === "plain" ? "px-1 hover:bg-hover" : list ? "rounded-md px-3 hover:bg-hover" : "px-3"}`}>
         {leading}
         {/* The arrow is the control for keyboards and screen readers. The whole row answers a click. */}
         <div onClick={() => setOpen((current) => !current)} className="flex min-w-0 flex-1 cursor-pointer flex-col">

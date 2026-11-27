@@ -187,7 +187,7 @@ function AgentDetail({ card }: { card: AgentCard }) {
   const talkable = card.accepts.includes("person");
   const lead = (useAgentCards().data?.cards ?? []).find((item) => item.default);
   return (
-    <aside aria-label={t("team.detail", { agent: card.name })} data-testid="agent-detail" className="flex flex-col gap-6 rounded-lg border border-line-subtle bg-surface-raised p-6">
+    <aside aria-label={t("team.detail", { agent: card.name })} data-testid="agent-detail" className="flex flex-col gap-6 rounded-lg bg-surface-sunken p-6">
       <div className="flex items-center gap-4">
         <Mascot seed={card.mascot.seed} shape={card.mascot.style} name={card.name} size="lg" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">

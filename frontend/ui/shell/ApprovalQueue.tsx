@@ -69,14 +69,14 @@ export function ApprovalQueue() {
     <Popover
       label={t("approvals.title")}
       trigger={
-        <Pressable aria-label={label} className="inline-flex items-center gap-1 rounded-md p-2 text-ink-secondary transition-colors duration-fast hover:bg-surface-sunken hover:text-ink-primary">
+        <Pressable aria-label={label} className="inline-flex items-center gap-1 rounded-md p-2 text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary">
           <Icon name="approvals" />
           {items.length ? <AttentionCount value={items.length} /> : null}
         </Pressable>
       }
     >
       {items.length === 0 ? (
-        <EmptyState icon="approvals" title={t("approvals.empty.title")} description={t("approvals.empty.description")} />
+        <EmptyState done icon="approvals" title={t("approvals.empty.title")} description={t("approvals.empty.description")} />
       ) : (
         <ul className="flex max-h-popover flex-col gap-4 overflow-y-auto">
           {groupApprovals(items).map((group) => {

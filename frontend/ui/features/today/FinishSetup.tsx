@@ -109,7 +109,7 @@ function StepList({ steps }: { steps: Step[] }) {
           </span>
           {step.action ? (
             step.action.href ? (
-              <Link href={step.action.href} className="focus-ring shrink-0 rounded-md px-2 py-1 text-md text-accent-primary hover:bg-surface-sunken">
+              <Link href={step.action.href} className="focus-ring shrink-0 rounded-md px-2 py-1 text-md text-accent-primary hover:bg-hover">
                 {t(step.action.label)}
               </Link>
             ) : (

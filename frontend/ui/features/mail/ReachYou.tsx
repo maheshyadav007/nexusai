@@ -50,7 +50,7 @@ export function ReachYouScreen({ onDone, onBack }: { onDone: () => void; onBack?
           <h1 className="font-serif text-title text-ink-primary">{t("reach.title")}</h1>
           <p className="text-md leading-relaxed text-ink-secondary">{t("reach.lead")}</p>
         </header>
-        <ul aria-label={t("reach.list")} className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line-subtle bg-surface-raised">
+        <ul aria-label={t("reach.list")} className="flex flex-col divide-y divide-line-subtle rounded-lg bg-surface-sunken">
           {items.map((item) => <li key={item} data-testid="reach-name" className="flex items-center gap-3 px-4 py-3">
             <span className="min-w-0 flex-1 break-words text-md text-ink-primary">{item}</span>
             <span className="shrink-0 text-sm tabular-nums text-ink-muted">{preview.data ? tn("reach.count", counts[item] ?? 0) : ""}</span>

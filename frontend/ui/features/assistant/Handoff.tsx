@@ -73,7 +73,7 @@ export function HandoffCard({ part }: { part: ToolPart }) {
   const working = state === "working";
   return (
     <div data-testid="handoff-card" data-state={state}>
-      <Pressable aria-expanded={open} onClick={() => setOpen((value) => !value)} className="focus-ring flex w-full items-center gap-2 rounded-md border border-line-subtle bg-surface-raised px-3 py-2 text-left text-md transition-colors duration-fast hover:bg-surface-sunken">
+      <Pressable aria-expanded={open} onClick={() => setOpen((value) => !value)} className="focus-ring flex w-full items-center gap-2 rounded-md border border-line-subtle bg-surface-raised px-3 py-2 text-left text-md transition-colors duration-fast hover:bg-hover">
         <span className="flex w-3 shrink-0 justify-center">
           {shown.live ? <LiveDot tone={shown.live} /> : shown.icon ? <Icon name={shown.icon} className={`h-3 w-3 ${shown.tone}`} /> : <span className="h-2 w-2 rounded-full border border-line-strong" />}
         </span>

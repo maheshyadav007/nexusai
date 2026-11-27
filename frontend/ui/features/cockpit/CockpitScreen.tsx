@@ -113,7 +113,7 @@ function Health() {
       <ul data-testid="health" className="flex flex-col">
         {items.map((item) => (
           <li key={item.id} data-testid={`health-${item.id}`}>
-            <Link href={item.link ?? "/cockpit"} className="focus-ring flex items-start gap-2 rounded-md p-2 transition-colors duration-fast hover:bg-surface-sunken">
+            <Link href={item.link ?? "/cockpit"} className="focus-ring flex items-start gap-2 rounded-md p-2 transition-colors duration-fast hover:bg-hover">
               <span className="pt-1"><StatusDot tone={HEALTH_TONES[item.state]} /></span>
               <span className="flex min-w-0 flex-col">
                 <span className="text-md text-ink-primary">{item.label}</span>

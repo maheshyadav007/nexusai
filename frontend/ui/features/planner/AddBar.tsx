@@ -62,7 +62,7 @@ export function AddBar({ label, placeholder, icon, value, onChange, onSubmit, pe
   return (
     <form
       data-testid="add-bar"
-      className="flex items-center gap-3 rounded-lg border border-line-subtle bg-surface-raised py-2 pl-4 pr-2 shadow-raised transition-colors duration-fast focus-within:border-line-strong"
+      className="flex items-center gap-3 rounded-lg bg-surface-sunken py-2 pl-4 pr-2 transition-colors duration-fast focus-within:border-line-strong"
       onSubmit={(event) => {
         event.preventDefault();
         if (ready) onSubmit();
@@ -78,7 +78,7 @@ export function AddBar({ label, placeholder, icon, value, onChange, onSubmit, pe
 
 function Option({ label, detail, picked, onPick }: { label: string; detail?: string; picked?: boolean; onPick: () => void }) {
   return (
-    <Pressable onClick={onPick} aria-pressed={picked} className={`focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-md text-ink-primary transition-colors duration-fast hover:bg-surface-sunken ${picked ? "bg-surface-sunken" : ""}`}>
+    <Pressable onClick={onPick} aria-pressed={picked} className={`focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-md text-ink-primary transition-colors duration-fast hover:bg-hover ${picked ? "bg-surface-sunken" : ""}`}>
       <span className="flex-1">{label}</span>
       {detail ? <span className="text-sm tabular-nums text-ink-muted">{detail}</span> : null}
     </Pressable>

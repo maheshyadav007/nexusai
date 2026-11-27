@@ -261,7 +261,7 @@ function BulkBar({ items, picked, onPick, onClear, onCancel }: { items: readonly
   const busy = progress !== null;
   const counting = progress ? t("today.select.progress", { done: progress.done, total: progress.total }) : null;
   return (
-    <div data-testid="bulk-bar" className="sticky top-0 z-raised flex flex-wrap items-center gap-2 rounded-lg border border-line-subtle bg-surface-raised p-2 shadow-raised">
+    <div data-testid="bulk-bar" className="sticky top-0 z-raised flex flex-wrap items-center gap-2 rounded-lg bg-surface-sunken p-2">
       <span role="status" className="px-2 text-sm tabular-nums text-ink-secondary">{chosen.length ? t("today.select.count", { count: chosen.length }) : t("today.select.none")}</span>
       <Button variant="quiet" disabled={busy} onClick={() => onPick(chosen.length === items.length ? [] : items.map((item) => item.key))}>{t("today.select.all")}</Button>
       <span className="flex-1" />
@@ -386,7 +386,7 @@ export function WaitingOnYou({ inPopover = false }: { inPopover?: boolean } = {}
         })}
       </Presence>
       {folded ? (
-        <div data-testid="suggestions-fold" className="flex items-center gap-3 rounded-lg border border-line-subtle bg-surface-raised p-3">
+        <div data-testid="suggestions-fold" className="flex items-center gap-3 rounded-lg bg-surface-sunken p-3">
           <Icon name="thinking" className="h-4 w-4 shrink-0 text-ink-muted" />
           <span className="min-w-0 flex-1 text-md text-ink-primary">{tn("today.suggestions.count", suggestionCount, { name: lead })}</span>
           <Button variant="quiet" aria-expanded={showSuggestions} onClick={() => setShowSuggestions(!showSuggestions)}>{t(showSuggestions ? "today.group.hide" : "today.group.review")}</Button>
@@ -598,7 +598,7 @@ function SinceYouLooked() {
   const changed = useChangedMatters().size;
   if (!since?.mail && !since?.judged && !changed) return null;
   return (
-    <section aria-label={t("today.since")} data-testid="since-last-look" className="flex flex-col gap-1 rounded-lg border border-line-subtle bg-surface-raised p-4 shadow-raised">
+    <section aria-label={t("today.since")} data-testid="since-last-look" className="flex flex-col gap-1 rounded-lg bg-surface-sunken p-4">
       <h2 className="text-lg font-medium text-ink-primary">{t("today.since")}</h2>
       {since?.mail || since?.judged ? <p className="text-md tabular-nums text-ink-secondary">{t("today.since.counts", { mail: since.mail ?? 0, important: since.important ?? 0, filed: since.filed ?? 0 })}</p> : null}
       {since?.proposed ? <p className="text-md tabular-nums text-ink-secondary">{tn("today.since.proposed", since.proposed, { agent: mailAgent })}</p> : null}

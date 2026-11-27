@@ -83,7 +83,7 @@ export function MailDownload({ setup = false }: { setup?: boolean }) {
   if (!total || (finished && !setup)) return null;
   const percent = Math.floor((done / total) * 100);
   return (
-    <section data-testid="mail-download" aria-label={t(finished ? "accounts.download.finished" : "accounts.download.title")} className="flex w-full flex-col gap-3 rounded-lg border border-line-subtle bg-surface-raised p-4">
+    <section data-testid="mail-download" aria-label={t(finished ? "accounts.download.finished" : "accounts.download.title")} className="flex w-full flex-col gap-3 rounded-lg bg-surface-sunken p-4">
       <header className="flex items-baseline justify-between gap-3">
         <h3 className="flex items-center gap-2 text-md font-medium text-ink-primary">
           {finished ? <Icon name="check" className="h-4 w-4 text-status-success" /> : null}

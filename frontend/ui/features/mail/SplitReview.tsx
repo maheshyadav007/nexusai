@@ -92,7 +92,7 @@ export function SplitReview() {
 
 function Half({ icon, reads = false, title, senders, children }: { icon: "inbox" | "keptFromAi"; reads?: boolean; title: string; senders: MixedFolder["read_senders"]; children: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-line-subtle bg-surface-raised p-3">
+    <div className="flex min-w-0 flex-col gap-2 rounded-lg bg-surface-sunken p-3">
       <p className="flex items-center gap-2 text-sm text-ink-muted"><Icon name={icon} className={`h-4 w-4 ${reads ? "text-accent-default" : "text-ink-faint"}`} />{title}</p>
       {children}
       <ul className="flex flex-col border-t border-line-subtle pt-2">

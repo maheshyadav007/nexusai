@@ -69,7 +69,7 @@ function Drawing({ cards, edges }: { cards: readonly AgentCard[]; edges: readonl
   const placed = positions(cards);
   const pairs = new Map<string, number>();
   return (
-    <svg role="img" aria-label={t("map.drawing")} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-auto w-full rounded-lg border border-line-subtle bg-surface-raised">
+    <svg role="img" aria-label={t("map.drawing")} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-auto w-full rounded-lg bg-surface-sunken">
       {edges.map((edge) => {
         const from = placed.get(edge.source);
         const to = placed.get(edge.target);

@@ -264,7 +264,7 @@ function Detail({ detail }: { detail: MatterDetail }) {
   const done = matter.state === "done";
   const people = detail.people.slice(0, 3);
   return (
-    <article className="flex min-w-0 max-w-reading flex-col gap-5 rounded-lg border border-line-subtle bg-surface-raised p-5 shadow-raised">
+    <article className="flex min-w-0 max-w-reading flex-col gap-5 rounded-lg bg-surface-sunken p-5">
       <ContextMenu items={actions}>
       <header data-testid="matter-header" className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -370,7 +370,7 @@ export function MattersTab() {
   if (list.isError) return <ErrorState title={t("matters.error")} onRetry={() => void list.refetch()} />;
   return (
     <div className="grid items-start gap-4 md:grid-cols-matters">
-      <aside aria-label={t("matters.list.label")} className="flex flex-col gap-2 rounded-lg border border-line-subtle bg-surface-raised p-2 shadow-raised md:sticky md:top-4">
+      <aside aria-label={t("matters.list.label")} className="flex flex-col gap-2 rounded-lg bg-surface-sunken p-2 md:sticky md:top-4">
         <h2 className="px-2 pt-2 text-lg font-medium text-ink-primary">{t("matters.list.label")}</h2>
         {list.isPending ? <Skeleton className="h-6 w-full" /> : null}
         {list.isSuccess && !rows.length ? <p className="p-3 text-md text-ink-muted">{t("matters.group.empty")}</p> : null}

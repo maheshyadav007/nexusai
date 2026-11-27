@@ -20,13 +20,13 @@ export function WaitingInbox() {
       label={t("waiting.title")}
       size="panel"
       trigger={
-        <Pressable aria-label={label} data-testid="waiting-inbox" className="inline-flex items-center gap-1 rounded-md p-2 text-ink-secondary transition-colors duration-fast hover:bg-surface-sunken hover:text-ink-primary">
+        <Pressable aria-label={label} data-testid="waiting-inbox" className="inline-flex items-center gap-1 rounded-md p-2 text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary">
           <Icon name="approvals" />
           {count ? <AttentionCount value={count} /> : null}
         </Pressable>
       }
     >
-      {count ? <WaitingOnYou inPopover /> : <EmptyState icon="approvals" title={t("waiting.empty.title")} description={t("waiting.empty.description")} />}
+      {count ? <WaitingOnYou inPopover /> : <EmptyState done icon="approvals" title={t("waiting.empty.title")} description={t("waiting.empty.description")} />}
     </Popover>
   );
 }

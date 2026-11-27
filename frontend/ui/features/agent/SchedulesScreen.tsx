@@ -334,7 +334,7 @@ export function SchedulesScreen() {
       {schedules.isError ? <ErrorState title={t("schedules.error")} onRetry={() => void schedules.refetch()} /> : null}
       {triggers.isError ? <ErrorState title={t("triggers.error")} onRetry={() => void triggers.refetch()} /> : null}
       {schedules.isSuccess && triggers.isSuccess && !rows.length && !yours.length && !checkRows.length ? (
-        <div className="flex flex-col gap-4 rounded-lg border border-line-subtle bg-surface-raised p-5">
+        <div className="flex flex-col gap-4 rounded-lg bg-surface-sunken p-5">
           <EmptyState icon="schedules" title={t("schedules.empty.title")} description={t("schedules.empty.description")} />
           <div className="flex flex-wrap gap-2">
             {TEMPLATES.map((item) => <Button key={item.title} onClick={() => setOpen({ create: item })}>{t(item.title)}</Button>)}

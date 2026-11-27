@@ -192,7 +192,7 @@ export function WeekTab() {
         </div>
       </header>
       {week.isError ? <ErrorState title={t("matters.error")} onRetry={() => void week.refetch()} /> : null}
-      <section ref={scroller} onScroll={onScroll} aria-label={t("matters.week.range", { from: day(isoDay(range.start)), to: day(isoDay(plus(range.start, range.days - 1))) })} className="overflow-x-auto overscroll-x-contain rounded-lg border border-line-subtle bg-surface-raised pb-2 shadow-raised">
+      <section ref={scroller} onScroll={onScroll} aria-label={t("matters.week.range", { from: day(isoDay(range.start)), to: day(isoDay(plus(range.start, range.days - 1))) })} className="overflow-x-auto overscroll-x-contain rounded-lg bg-surface-sunken pb-2">
         <div className="min-w-max">
           <div className="flex">
             <span className="sticky left-0 z-raised w-sidebar shrink-0 border-r border-line-subtle bg-surface-raised" />

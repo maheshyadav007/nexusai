@@ -349,9 +349,9 @@ export function ThreadScreen({ id, onLeave, folder: backTo, cited }: { id: numbe
           <MessageCard threadWhy={row.why} key={message.id} message={message} open={index === messages.length - 1} cited={message.id === cited} onReply={reply} onForward={forward} />
         ))}
       </div>
-      {draftRequested && !composing ? <section ref={composer} className="rounded-lg border border-line-subtle bg-surface-raised p-4">{replyDraft.isPending ? <GenerationSurface phase="preparing" label={t("generation.reply")} placeholder /> : null}{replyDraft.error ? <ErrorState title={t("generation.replyFailed")} description={replyDraft.error.message} onRetry={draftReply} /> : null}</section> : null}
+      {draftRequested && !composing ? <section ref={composer} className="rounded-lg bg-surface-sunken p-4">{replyDraft.isPending ? <GenerationSurface phase="preparing" label={t("generation.reply")} placeholder /> : null}{replyDraft.error ? <ErrorState title={t("generation.replyFailed")} description={replyDraft.error.message} onRetry={draftReply} /> : null}</section> : null}
       {composing ? (
-        <section ref={composer} className="rounded-lg border border-line-subtle bg-surface-raised p-4">
+        <section ref={composer} className="rounded-lg bg-surface-sunken p-4">
           <Composer key={`${composing.draft.reply_to_message_id ?? "new"}-${composing.draft.subject}`} initial={composing.draft} dropped={composing.dropped} generation={writeReply.isPending ? writeReply.phase : undefined} generated={generated} generationFailed={draftRequested && writeReply.isError} onDone={() => { setComposing(null); setDraftRequested(false); setGenerated(null); }} />
           {draftRequested && writeReply.error ? <ErrorState title={t("generation.replyFailed")} description={writeReply.error.message} onRetry={draftReply} /> : null}
         </section>

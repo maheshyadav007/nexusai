@@ -74,7 +74,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       <ul>
         {rows.map((row, position) => (
           <li key={row.id} data-testid="palette-result">
-            <Pressable onClick={() => finish(row.go)} className={`focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2 text-left ${offset + position === chosen ? "bg-surface-sunken" : ""}`}>
+            <Pressable onClick={() => finish(row.go)} className={`focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2 text-left ${offset + position === chosen ? "bg-selected" : ""}`}>
               <Icon name={row.icon} className="h-4 w-4 shrink-0 text-ink-muted" />
               <span className="min-w-0 flex-1 truncate text-md text-ink-primary"><Highlight text={row.label} words={settled} /></span>
               {row.detail ? <span className="w-1/4 shrink-0 truncate text-right text-sm text-ink-muted">{row.detail}</span> : null}
@@ -150,7 +150,7 @@ export function SearchBox() {
           <Icon name="search" />
         </Pressable>
       ) : (
-        <Pressable data-testid="search-open" onClick={() => setOpen(true)} className="focus-ring flex w-full items-center gap-2 rounded-md border border-line-subtle bg-surface-page px-3 py-2 text-left text-md text-ink-muted transition-colors duration-fast hover:bg-surface-sunken">
+        <Pressable data-testid="search-open" onClick={() => setOpen(true)} className="focus-ring flex w-full items-center gap-2 rounded-md border border-line-subtle bg-surface-page px-3 py-2 text-left text-md text-ink-muted transition-colors duration-fast hover:bg-hover">
           <Icon name="search" className="h-4 w-4 shrink-0" />
           <span className="min-w-0 flex-1 truncate">{t("search.box")}</span>
           <Kbd>{t(onMac ? "search.shortcut.mac" : "search.shortcut")}</Kbd>
