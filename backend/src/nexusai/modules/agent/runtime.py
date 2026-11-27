@@ -603,7 +603,7 @@ class SessionRuntime:
                 agent=row.agent,
                 session=session,
                 layers=prompts_builder.build_layers(self.ctx.config, row.agent, db=self.db),
-                model_override=row.model,
+                model_override=row.model or cards.model_of(self.db, row.agent),
             )
             config: dict[str, Any] = {"configurable": {"thread_id": session, "checkpoint_ns": ""}}
             if last["end_checkpoint"]:
@@ -787,10 +787,12 @@ class SessionRuntime:
                 f"{note}\n{live + chr(10) if live else ''}Now: {now.strftime('%A %d %B %Y %H:%M')} ({zone or now.tzname()}); {now.isoformat(timespec='minutes')}",
             )
         )
+        # The chat's own choice, then the agent's definition, then the one chosen in Settings.
+        chosen = row.model or cards.model_of(self.db, agent)
         if turn is not None:
-            self._stamp(turn["id"], agent, stable, row.model)
+            self._stamp(turn["id"], agent, stable, chosen)
         model = GatewayChatModel(
-            ctx=self.ctx, agent=agent, session=session, layers=layers, model_override=row.model
+            ctx=self.ctx, agent=agent, session=session, layers=layers, model_override=chosen
         )
         settings = context.load_settings(self.db, config)
         own = json.loads(turn["context"]) if turn and turn["context"] else None

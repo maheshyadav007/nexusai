@@ -38,6 +38,8 @@ About 63 to about 45 at first count; §5 (2026-11-27) counts all 88 tools and la
 
 ## 3. Skills found when they're needed
 
+**Built 2026-11-27** (`skills-on-demand`): with more than three skills besides the always-listed ones, the prompt lists only the three that share most words with the message (`skills.matching`, no model call) and `working-with-the-team` (`ALWAYS_LISTED`), then one line saying how many more there are and that `find_tools` finds them; `find_tools` lists skills that fit next to tools. With the four that ship, nothing changes. Matching is by words for now; the meaning index can replace it. Trade-off: once trimming starts, the skills lines change per message, inside the prompt's stable part, so the provider's prompt cache is used less. Tests: `tests/test_skills_on_demand.py`.
+
 - No list of skills in the prompt; one line says skills exist and `find_tools` finds them.
 - `find_tools` searches skills too and marks them: "Skill: brand-guidelines. Load it with load_skill."
 - For each message, local search over skill descriptions (the `semantic` index, no model call) names the two or three closest in that run's prompt. Built-in skills an agent always needs (such as `working-with-the-team` for a hand-over) stay listed for that agent.

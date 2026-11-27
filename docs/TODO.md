@@ -46,7 +46,7 @@ Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are
 | 19, step 1: every read in parts | **Built 2026-11-27.** Paging for every reading tool (takes in 2) |
 | 19, §6: every result and failure in one shape | **Shared part built 2026-11-27**; tool by tool next. The cause and a next move, so the agent finds another way |
 | **27. Web search and news search**, **28. Files**: `search_files`, and `run_app_command` | New tools that rename nothing. The folder picker in 28 waits for phase 3's mockups |
-| 19, skills found when needed | No skill list up front |
+| 19, skills found when needed | **Built 2026-11-27.** Only the skills that fit a message are listed once many are installed |
 | **29. A model for each agent, and Gemini through Gemini CLI** | Needs the CLI's headless options first (`gemini --help` from the work machine) |
 | 19, renames and merges | One family at a time, with aliases for one release |
 
@@ -699,6 +699,8 @@ Added 2026-11-27.
   1. **Vertex AI** with the company's Google Cloud project: the documented way for apps. Sign-in with `gcloud auth application-default login` (the company SSO), or a key from IT. Ask IT whether there's a project and a model allowance for it.
   2. **Run the installed Gemini CLI as the model**, without a prompt screen (headless). The CLI keeps its own sign-in; NexusAI never holds Google's token. Written tool calls are already read by `providers.py` (`ReplyReader`). Slower per call, and it ends when Code Assist does.
   3. **Gemini CLI's sign-in inside NexusAI:** only if the terms allow it, and short-lived for the same reason.
+
+**A model per agent, built 2026-11-27** (`skills-on-demand` branch): an agent file's top-level `model` (Anthropic's field; `inherit` or nothing means the model chosen in Settings) is used when the chat names none, and a chat's own choice still comes first (`cards.model_of`, `runtime.py`). For now the name must be one the provider in Settings offers; another provider per agent comes with the Gemini CLI provider. Test: `tests/test_agent_models.py`.
 
 **Decided 2026-11-27: Code Assist through the installed Gemini CLI (way 2).** No Vertex AI. The person signs in to Gemini CLI themselves (company SSO, paste the code); NexusAI runs the CLI and never holds Google's token.
 
