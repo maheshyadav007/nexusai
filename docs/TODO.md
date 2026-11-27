@@ -700,6 +700,8 @@ Added 2026-11-27.
   2. **Run the installed Gemini CLI as the model**, without a prompt screen (headless). The CLI keeps its own sign-in; NexusAI never holds Google's token. Written tool calls are already read by `providers.py` (`ReplyReader`). Slower per call, and it ends when Code Assist does.
   3. **Gemini CLI's sign-in inside NexusAI:** only if the terms allow it, and short-lived for the same reason.
 
+**A model per agent, built 2026-11-27** (`skills-on-demand` branch): an agent file's top-level `model` (Anthropic's field; `inherit` or nothing means the model chosen in Settings) is used when the chat names none, and a chat's own choice still comes first (`cards.model_of`, `runtime.py`). For now the name must be one the provider in Settings offers; another provider per agent comes with the Gemini CLI provider. Test: `tests/test_agent_models.py`.
+
 **Decided 2026-11-27: Code Assist through the installed Gemini CLI (way 2).** No Vertex AI. The person signs in to Gemini CLI themselves (company SSO, paste the code); NexusAI runs the CLI and never holds Google's token.
 
 **Build plan:**

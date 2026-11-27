@@ -63,10 +63,24 @@ class Card:
     hidden: bool = False
     # It reads mail from anyone, so it may never send, delete or change settings.
     untrusted_mail: bool = False
+    # The model its definition names (Anthropic's `model` field), used when a chat names none.
+    # Empty, or "inherit", is the model chosen in Settings.
+    model: str = ""
 
     @property
     def at(self) -> str:
         return f"@{self.handle}"
+
+
+def _model(value: object) -> str:
+    text = str(value or "").strip()
+    return "" if text.lower() == "inherit" else text
+
+
+def model_of(db: Database, agent: str) -> str | None:
+    """The model an agent's definition names, or None for the one chosen in Settings."""
+    found = card(db, agent)
+    return (found.model or None) if found is not None else None
 
 
 @cache
@@ -95,6 +109,7 @@ def _files() -> dict[str, Card]:
             engine=file.name,
             hidden=bool(raw.get("hidden", False)),
             untrusted_mail=bool(raw.get("readsUntrustedMail", False)),
+            model=_model(file.front.get("model")),
         )
         if not HANDLE.match(card.handle):
             raise ValueError(f"Card {card.id} has a handle that isn't allowed: {card.handle}")
