@@ -667,6 +667,8 @@ Added 2026-11-27.
 
 Added 2026-11-27.
 
+**`search_files` built 2026-11-27** (`search-files`): by name or by text inside, under one folder (the Home's documents folder when none is given), with the same folder rules as `read_file`; never enters NexusAI's system folder; skips `.git`, `node_modules` and the like, files over 2 MB and binary files; stops after 10 seconds or 20,000 files and says it was partly done; paged. `modules/agent/file_search.py`, tests `tests/test_search_files.py`. **Still open:** the one-click folder picker with read or read-and-write per folder (mockup first), and "open in editor".
+
 **What:** The person chooses which folders the agents can use with the system's folder picker, each as "read" or "read and write", or gives full access with one switch. The file tools are complete enough to work in those folders.
 
 **Why:** Asked as "a filesystem MCP and a Notepad++ MCP". The built-in file tools are the better route: an MCP server's tools run without asking (item 17), so a filesystem server would get past the folder rules.

@@ -147,6 +147,7 @@ These pass with fake mail or a fake model, but haven't run for real. Each is fin
 | Problem | What happens | How we'll solve it |
 |---|---|---|
 | Reminder test doesn't fire in the browser tests | Reminders never fired in that environment, and we didn't find out why. Notice position is checked with a question from an agent, and was measured once with real reminders | Find out why, then add a real reminder test |
+| `test_the_brief_follows_its_matters_through_the_day_without_a_model` fails now and then | Seen once in a full run on 2026-11-27, passing on its own and in three runs of `test_matters.py`. Likely a race: the brief's run and the reply's judgement take replies from one scripted model, so which gets which can vary | Give each run its own scripted replies (by agent), or wait for the brief's run to end before delivering the reply |
 | Mail eval is only a smoke test | The prompts were tuned on the same 27 emails, so 26 of 27 overstates quality | Add cases the prompts weren't tuned on, ideally reviewed real threads |
 
 

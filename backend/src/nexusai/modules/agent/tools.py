@@ -43,6 +43,7 @@ from nexusai.modules.agent import (
     cards,
     channel,
     citations,
+    file_search,
     installs,
     jobs,
     kinds,
@@ -572,6 +573,19 @@ class _Read(BaseModel):
 
 class _Path(BaseModel):
     path: str = Field(description="The file. Relative paths start in your scratch folder.")
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+class _FindFiles(BaseModel):
+    query: str = Field(min_length=1, max_length=200, description="A word or phrase to look for.")
+    folder: str = Field(
+        default="",
+        description="Where to look, and everything under it. Empty means the documents in NexusAI.",
+    )
+    by: Literal["name", "text"] = Field(
+        default="name", description="name matches file names; text looks inside text files."
+    )
+    page: int = paging.page_field()
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -1566,6 +1580,43 @@ def build_tools(
             False,
             work,
         )
+
+    def search_files(
+        query: str,
+        tool_call_id: str,
+        folder: str = "",
+        by: Literal["name", "text"] = "name",
+        page: int = 1,
+    ) -> str:
+        # The Home itself is NexusAI's own; the person's files are in its documents folder.
+        target = _resolve(ctx, session, folder) if folder else ctx.config.home / "documents"
+
+        def work() -> str:
+            if not target.is_dir():
+                return f"Not done: {target} isn't a folder. Use list_folder to find the right one."
+            # Never NexusAI's own system folder, which the agent may not touch.
+            system = frozenset({(ctx.config.home / "system").resolve()})
+            found, finished = file_search.search(target, query, by, system)
+            shown, more = paging.window(found, page)
+            lines = [str(hit) for hit in shown]
+            note = paging.page_note("search_files", page, len(shown), more, len(found))
+            if not finished:
+                note = (
+                    f"Partly done: stopped after {file_search.MOST_SECONDS:.0f} seconds or"
+                    f" {file_search.MOST_FILES:,} files. Search a smaller folder for the rest. {note}"
+                ).strip()
+            if not found:
+                where = "names" if by == "name" else "text files"
+                return note or (
+                    f"Nothing found in the {where} under {target}."
+                    + (" Try by=text to look inside them." if by == "name" else "")
+                )
+            return paging.joined(lines, note)
+
+        return _guarded(
+            ctx, session, tool_call_id, "search_files", "read", target,
+            f"Search {target} for {query}", "", False, work,
+        )  # fmt: skip
 
     def move_file(source: str, destination: str, tool_call_id: str) -> str:
         origin = _resolve(ctx, session, source)
@@ -2949,6 +3000,12 @@ def build_tools(
             "Read the full text of a document, by its key from a search or list.",
         ),
         (list_folder, _Folder, "See what's in a folder you're allowed to reach."),
+        (
+            search_files,
+            _FindFiles,
+            "Find files by name, or by what's written inside them, in a folder and everything"
+            " under it. Only where you're allowed to read.",
+        ),
         (
             read_file,
             _Read,

@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-27
 
+**Finding files**
+- Posty can find files by name, or by what's written inside them, in a folder and everything under it, only where it's allowed to read.
+
 **Web and news search**
 - Posty can search the web and recent news with DuckDuckGo, and read a page a search found or one you give it. It opens only those, so a link in an email can't send your data anywhere.
 

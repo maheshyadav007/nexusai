@@ -101,6 +101,7 @@ ASK: Literal["ask"] = "ask"
 CONNECTOR_PREFIX = "mcp_"
 TOOL_ENTRIES = (
     ToolEntry("list_folder", FILES, "See folders", "List what's in a folder.", "read"),
+    ToolEntry("search_files", FILES, "Find files", "Find files by name or text.", "read"),
     ToolEntry("read_file", FILES, "Read files", "Open a file on this computer.", "read"),
     ToolEntry("write_file", FILES, "Write files", "Create or replace a file.", "write"),
     ToolEntry("edit_file", FILES, "Edit files", "Change part of a file.", "write"),

@@ -50,7 +50,7 @@ DATA_TOOLS = {
 }  # fmt: skip
 # Tools that only read never reach a person, unless their permission was set to ask.
 READ_TOOLS = {
-    "read_file", "list_folder", "search_mail", "read_thread", "read_recipients", "search_documents", "read_document",
+    "read_file", "list_folder", "search_files", "search_mail", "read_thread", "read_recipients", "search_documents", "read_document",
     "list_documents", "list_tasks", "list_reminders", "list_categories", "list_rules",
     "list_drafts", "list_memory", "list_panels", "list_schedules", "read_database", "semantic_search",
     "list_mail", "read_plate", "open_item", "find_matters", "list_plugins",
