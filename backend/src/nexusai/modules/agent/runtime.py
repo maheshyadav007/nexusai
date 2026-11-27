@@ -24,7 +24,9 @@ from langgraph.types import Command
 from nexusai.contracts.agent import (
     ApprovalList,
     ContextProfile,
+    QueuedMessage,
     SessionCompaction,
+    SessionQueue,
     SessionRow,
     SessionView,
     ToolApproval,
@@ -195,6 +197,8 @@ class SessionRuntime:
         self.closing = False
         # Set by what hands out triggered work, which needs to know when a run is over.
         self.on_turn_end: Any = None
+        # Chats whose waiting messages go as soon as the current run stops.
+        self._send_now: set[str] = set()
         self.on_hold: Any = None
 
     def close(self) -> None:
@@ -415,6 +419,83 @@ class SessionRuntime:
             ),
             retry,
         )
+
+    # Messages typed while the agent works (item 24). They belong to the chat, so they survive a
+    # reload, and go together as one message when the agent is free, as they would to a person.
+
+    def queued(self, session: str) -> SessionQueue:
+        rows = self.db.fetch_all(
+            "SELECT id, text, created FROM session_queue WHERE session = ? ORDER BY id", (session,)
+        )
+        return SessionQueue(items=[QueuedMessage(**dict(row)) for row in rows])
+
+    def _queue_changed(self, work: Any, session: str) -> None:
+        work.emit(
+            "session.queueChanged", {"session": session}, source="agent", trace_id=self.ctx.trace_id
+        )
+
+    def queue(self, session: str, text: str) -> SessionQueue:
+        """Waits if the agent is working; goes at once if it isn't, so nothing is left behind."""
+        self.require_personal(session)
+        with self.ctx.bus.unit_of_work() as work:
+            work.tx.execute(
+                "INSERT INTO session_queue (session, text, created) VALUES (?, ?, ?)",
+                (session, text, _now()),
+            )
+            self._queue_changed(work, session)
+        if self.active_turn(session) is None:
+            self._send_queued(session)
+        return self.queued(session)
+
+    def _queued_row(self, item: int) -> Any:
+        rows = self.db.fetch_all("SELECT session FROM session_queue WHERE id = ?", (item,))
+        if not rows:
+            raise CommandError("queue.gone", "That message has already been sent.", 404)
+        return rows[0]
+
+    def edit_queued(self, item: int, text: str) -> SessionQueue:
+        session = self._queued_row(item)["session"]
+        with self.ctx.bus.unit_of_work() as work:
+            work.tx.execute("UPDATE session_queue SET text = ? WHERE id = ?", (text, item))
+            self._queue_changed(work, session)
+        return self.queued(session)
+
+    def remove_queued(self, item: int) -> SessionQueue:
+        session = self._queued_row(item)["session"]
+        with self.ctx.bus.unit_of_work() as work:
+            work.tx.execute("DELETE FROM session_queue WHERE id = ?", (item,))
+            self._queue_changed(work, session)
+        return self.queued(session)
+
+    def send_queue_now(self, session: str) -> None:
+        if self.active_turn(session) is None:
+            self._send_queued(session)
+            return
+        self._send_now.add(session)
+        self.stop(session)
+
+    def _send_queued(self, session: str) -> None:
+        """Everything waiting, oldest first, as one message. Taken off the queue only once its
+        run has started, so a refusal leaves it waiting rather than lost. No lock here: dispatch
+        refuses a second run on a busy chat, and whatever lost that race waits for the next end."""
+        if self.active_turn(session) is not None:
+            return
+        rows = self.db.fetch_all(
+            "SELECT id, text FROM session_queue WHERE session = ? ORDER BY id", (session,)
+        )
+        if not rows:
+            return
+        text = "\n\n".join(row["text"] for row in rows)
+        try:
+            self.send(session, text, acknowledge_managed=True)
+        except CommandError:
+            return
+        with self.ctx.bus.unit_of_work() as work:
+            work.tx.execute(
+                f"DELETE FROM session_queue WHERE id IN ({','.join('?' * len(rows))})",
+                [row["id"] for row in rows],
+            )
+            self._queue_changed(work, session)
 
     def route(self, session: str, text: str) -> tuple[str | None, str]:
         """The one router rule: "@handle" goes to that agent, anything else to the chat's own."""
@@ -1085,6 +1166,10 @@ class SessionRuntime:
             self.on_turn_end(
                 turn, error or ("Run stopped before completion." if status == "stopped" else None)
             )
+        # A plain Stop keeps the waiting messages waiting; anything else sends them now.
+        if status != "stopped" or session in self._send_now:
+            self._send_now.discard(session)
+            self._send_queued(session)
 
     def _announce_approvals(self, turn: int, pending: list[Any]) -> None:
         parts = []

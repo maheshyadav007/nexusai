@@ -50,6 +50,7 @@ from nexusai.contracts.agent import (
     DraftedReply,
     DraftThreadReply,
     DueItem,
+    EditQueued,
     ExpireLearnedNote,
     ExportedPlugin,
     GenerationState,
@@ -72,6 +73,7 @@ from nexusai.contracts.agent import (
     GetPreferences,
     GetQuietHours,
     GetRunTree,
+    GetSessionQueue,
     GetTeamTask,
     GetThreadRuns,
     GetToday,
@@ -146,12 +148,14 @@ from nexusai.contracts.agent import (
     PromptVersions,
     ProposePlugin,
     QueueAction,
+    QueueMessage,
     QuietHours,
     RateMessage,
     ReactToBrief,
     ReadMoreMail,
     RecordInteraction,
     RemoveMemory,
+    RemoveQueued,
     RemoveSchedule,
     RemoveTrigger,
     RenameAgent,
@@ -181,6 +185,7 @@ from nexusai.contracts.agent import (
     SessionAction,
     SessionContext,
     SessionList,
+    SessionQueue,
     SessionRow,
     SessionView,
     SetBuiltInRoutine,
@@ -376,6 +381,13 @@ agent_module = Module(
             "DELETE FROM agent_card_overrides WHERE id='organizer';",
         ),
         tools.CAUSE_MIGRATION,
+        Migration(
+            "agent_session_queue_001",
+            # Messages typed while the chat's agent works, sent together when it's free.
+            "CREATE TABLE session_queue (id INTEGER PRIMARY KEY, session TEXT NOT NULL,"
+            " text TEXT NOT NULL, created TEXT NOT NULL);"
+            "CREATE INDEX session_queue_session ON session_queue (session, id);",
+        ),
     ],
 )
 _runtime: runtime.SessionRuntime | None = None
@@ -903,6 +915,33 @@ def get_session(query: SessionAction, ctx: Context) -> SessionView:
 @agent_module.command("session.stop")
 def stop_session(command: SessionAction, ctx: Context) -> AgentDone:
     current().stop(command.id)
+    return AgentDone()
+
+
+@agent_module.query("session.queue")
+def session_queue(query: GetSessionQueue, ctx: Context) -> SessionQueue:
+    return current().queued(query.session)
+
+
+@agent_module.command("session.queue.add")
+def queue_message(command: QueueMessage, ctx: Context) -> SessionQueue:
+    return current().queue(command.session, command.text)
+
+
+@agent_module.command("session.queue.edit")
+def edit_queued(command: EditQueued, ctx: Context) -> SessionQueue:
+    return current().edit_queued(command.id, command.text)
+
+
+@agent_module.command("session.queue.remove")
+def remove_queued(command: RemoveQueued, ctx: Context) -> SessionQueue:
+    return current().remove_queued(command.id)
+
+
+@agent_module.command("session.queue.sendNow")
+def send_queue_now(command: SessionAction, ctx: Context) -> AgentDone:
+    """Stops what the agent is doing; what's waiting goes as soon as it has stopped."""
+    current().send_queue_now(command.id)
     return AgentDone()
 
 

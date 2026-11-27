@@ -34,6 +34,7 @@ const INVALIDATES: Record<string, readonly string[]> = {
   "document.indexed": ["documents", "document", "search"],
   "pst.progress": ["pst", "mail-status", "jobs"],
   "panels.changed": ["panels"],
+  "session.queueChanged": ["session-queue"],
   "session.changed": ["sessions", "session", "session-context", "jobs", "usage", "cockpit", "agent-queue", "agent-cards", "agent-map", "runs", "run-tree", "routine-runs"],
   "agent.triggered": ["sessions", "jobs", "cockpit"],
   "agent.held": ["jobs"],

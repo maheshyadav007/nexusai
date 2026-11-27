@@ -606,6 +606,8 @@ Added 2026-11-27. Takes in 4e and links to 4a.
 
 ## 24. Queue messages while an agent works
 
+**Built 2026-11-28 (branch `chat-queue`):** typing while the agent works queues the message in the chat (`session_queue`, survives a reload); the waiting messages show above the box, each editable in place or removable, and go together as one message, in order, when the run ends. A plain Stop keeps them waiting; Send now stops the run and sends them. Open question settled: together, as one turn, like Claude.
+
 Added 2026-11-27.
 
 **What:** Like Claude's chat: while Posty or any agent is working, the person can keep typing and sending. Each message waits in line, shown under the input, can be edited or removed, and is sent when the agent is free.

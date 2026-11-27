@@ -66,13 +66,13 @@ export function Composer({ value, onChange, onSubmit, busy = false, onStop, stop
         {leading}
         <div className="flex min-w-0 flex-1 items-center justify-end gap-1">
           {trailing}
-          <Swap value={busy}>
-            {busy && !onStop ? <span role="status" aria-label={t("generation.preparing")} className={ACTION}><Icon name="loading" className="h-3 w-3 animate-spin motion-reduce:animate-none" /></span> : busy ? (
+          <Swap value={busy && !value.trim()}>
+            {busy && !onStop ? <span role="status" aria-label={t("generation.preparing")} className={ACTION}><Icon name="loading" className="h-3 w-3 animate-spin motion-reduce:animate-none" /></span> : busy && !value.trim() ? (
               <Pressable aria-label={t("sessions.stop")} disabled={stopping} onClick={onStop} className={ACTION}>
                 <Icon name="stop" className="h-3 w-3" />
               </Pressable>
             ) : (
-              <Pressable type="submit" aria-label={t("sessions.send")} disabled={disabled || holdSend || !value.trim()} className={ACTION}>
+              <Pressable type="submit" aria-label={t(busy ? "chat.queue.add" : "sessions.send")} disabled={disabled || holdSend || !value.trim()} className={ACTION}>
                 <Icon name="moveUp" className="h-4 w-4" />
               </Pressable>
             )}

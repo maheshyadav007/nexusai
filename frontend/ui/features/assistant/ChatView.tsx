@@ -8,7 +8,7 @@ import { ApiRequestError, query } from "@/ui/client/api";
 import { useEvents } from "@/ui/client/events";
 import { useTimeOnly } from "@/ui/client/format";
 import { useAgentName } from "@/ui/client/work";
-import { isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession } from "@/ui/client/sessions";
+import { isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useQueueMessage } from "@/ui/client/sessions";
 import { useChannel, useCompactSession, useDismissChannel, useSessionContext, useSetContext, useTeamTasks } from "@/ui/client/work";
 import { Icon } from "@/ui/icons";
 import { useDateTime } from "@/ui/client/format";
@@ -31,6 +31,7 @@ import { InstallCard } from "./InstallCard";
 import { HandoffCard, TeamWorkingLine } from "./Handoff";
 import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached } from "./ChatControls";
 import { Composer } from "./Composer";
+import { QueuedMessages } from "./QueuedMessages";
 import { Markdown } from "./Markdown";
 import { useAgentCards } from "@/ui/client/work";
 import { Mascot } from "@/ui/primitives/Mascot";
@@ -343,7 +344,10 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
   const chat = useChat({ id, transport, messages: initial, resume: active });
   const { sendMessage, setMessages, regenerate, resumeStream, messages, status } = chat;
   const stop = useStopSession();
+  const queueMessage = useQueueMessage();
+  const agentNames = useAgentName();
   const session = useSession(id);
+  const agentName = agentNames(session.data?.session.agent);
   const managed = isManagedSession(session.data?.session);
   const format = useDateTime();
   const setModel = useSetSessionModel();
@@ -390,7 +394,9 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
     () =>
       subscribe((event) => {
         const started = event.type === "agent.triggered" && event.payload.origin !== "person";
-        if (!(started || event.type === "agent.held") || event.payload.session !== id) return;
+        // Waiting messages are sent by the app when the agent is free; catch up to show that run.
+        const queued = event.type === "session.queueChanged";
+        if (!(started || queued || event.type === "agent.held") || event.payload.session !== id) return;
         if (busy.current) behind.current = true;
         else void catchUp();
       }),
@@ -414,7 +420,13 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
       setText("");
       return;
     }
-    if ((managed && !acknowledged) || working || reading.size) return;
+    if ((managed && !acknowledged) || reading.size) return;
+    // While the agent works, it waits its turn above the box, like a message to a busy person.
+    if (working) {
+      queueMessage.mutate({ session: id, text: words });
+      setText("");
+      return;
+    }
     say(words);
     following.current = true;
     setText("");
@@ -486,6 +498,7 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
           {!managed ? <AttachedChips items={attached} reading={reading} onRemove={(ref) => setContext.mutate({ id, context: attached.filter((item) => item.ref !== ref).map((item) => item.ref) })} /> : null}
         {chat.error ? <ErrorState title={t("sessions.failed")} description={chat.error.message} /> : null}
           <TeamWorkingLine tasks={handedOut} />
+          {!managed ? <QueuedMessages session={id} agent={agentName} /> : null}
           <Composer
             value={text}
             onChange={setText}

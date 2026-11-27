@@ -42,6 +42,12 @@ export function takeFirstMessage(id: string): string | undefined {
 export const useCreateSession = () => useSessionCommand((input: CreateSession) => command("session.create", input));
 export const useAnswerSession = () => useSessionCommand((input: { id: string; answer: string }) => command("session.answer", input));
 export const useStopSession = () => useSessionCommand((id: string) => command("session.stop", { id }));
+// Messages typed while the chat's agent works. They wait in the chat and go together when it's free.
+export const useSessionQueue = (session: string) => useQuery({ queryKey: ["session-queue", session], queryFn: () => query("session.queue", { session }) });
+export const useQueueMessage = () => useSessionCommand((input: { session: string; text: string }) => command("session.queue.add", input));
+export const useEditQueued = () => useSessionCommand((input: { id: number; text: string }) => command("session.queue.edit", input));
+export const useRemoveQueued = () => useSessionCommand((id: number) => command("session.queue.remove", { id }));
+export const useSendQueueNow = () => useSessionCommand((id: string) => command("session.queue.sendNow", { id }));
 export const useRenameSession = () => useSessionCommand((input: { id: string; title: string }) => command("session.rename", input));
 export const useArchiveSession = () => useSessionCommand((id: string) => command("session.archive", { id }));
 export const useSetSessionModel = () => useSessionCommand((input: { id: string; model: string | null }) => command("session.setModel", input));
