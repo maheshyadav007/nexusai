@@ -375,6 +375,7 @@ agent_module = Module(
             "UPDATE agent_channel SET recipient='session' WHERE recipient='organizer';"
             "DELETE FROM agent_card_overrides WHERE id='organizer';",
         ),
+        tools.CAUSE_MIGRATION,
     ],
 )
 _runtime: runtime.SessionRuntime | None = None

@@ -15,6 +15,7 @@ from langchain_core.messages import ToolMessage
 from langgraph.errors import GraphBubbleUp
 from pydantic import BaseModel, ValidationError
 
+from nexusai.modules.agent import results
 from nexusai.modules.agent.gateway import DailyCapReached, RunLimitReached
 
 log = structlog.get_logger()
@@ -143,15 +144,10 @@ def unknown_tool(name: str, available: list[str], owner: str | None = None) -> s
 
 
 def failed(tool: str, error: Exception) -> str:
-    """A tool that broke. The run carries on, so the agent can try another way."""
-    reason = (
-        str(error).strip().splitlines()[0][:300] if str(error).strip() else type(error).__name__
-    )
-    return (
-        f"{tool} failed: {reason}. It may not have finished. Check with a list or read tool before "
-        "trying again, try once more if the call looks right, and otherwise tell the person what "
-        "failed and what they can do."
-    )
+    """A tool that broke. The run carries on, so the agent can try another way. It hears the
+    cause and the next move, never the exception's own text, which can hold paths, SQL or
+    internals; the log has the full error."""
+    return results.crashed(tool, error)[1]
 
 
 # How a tool's own reply says nothing was done.
@@ -165,6 +161,11 @@ SAME_ANSWER = (
     "Same answer as the last time you made this exact call: nothing has changed. To read further,"
     " call it with the next page or offset its answer gave; to find something else, change the"
     " arguments."
+)
+SAME_CAUSE = (
+    "\n{tool} has now failed {count} times for the same reason, with different arguments."
+    " Changing the arguments isn't working: try another tool or another way, or tell the"
+    " person what you tried."
 )
 REPEATED = (
     "\nThis same call has now failed {count} times. Don't make it again. Try another way: "
@@ -194,6 +195,8 @@ class ToolFeedback(AgentMiddleware):
         self.failures: dict[str, int] = {}
         # The last answer to each call this run, by tool and arguments.
         self.answers: dict[str, str] = {}
+        # Failures this run, by tool and cause, so changing only the arguments is noticed too.
+        self.causes: dict[str, int] = {}
 
     def wrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
         result = self._checked(request, handler)
@@ -211,11 +214,21 @@ class ToolFeedback(AgentMiddleware):
             self.answers[key] = content
             return result
         self.failures[key] = self.failures.get(key, 0) + 1
-        if self.failures[key] < 2 or not isinstance(result.content, str):
+        if not isinstance(result.content, str):
             return result
-        return result.model_copy(
-            update={"content": result.content + REPEATED.format(count=self.failures[key])}
-        )
+        if self.failures[key] >= 2:
+            return result.model_copy(
+                update={"content": result.content + REPEATED.format(count=self.failures[key])}
+            )
+        name = str(call.get("name"))
+        cause = getattr(result, "artifact", None) or results.cause_of_reply(result.content)
+        if cause and cause not in {"nothing_found", "declined"}:
+            seen = f"{name}:{cause}"
+            self.causes[seen] = self.causes.get(seen, 0) + 1
+            if self.causes[seen] >= 2:
+                note = SAME_CAUSE.format(tool=name, count=self.causes[seen])
+                return result.model_copy(update={"content": result.content + note})
+        return result
 
     def _checked(self, request: Any, handler: Callable[[Any], Any]) -> Any:
         call = request.tool_call
@@ -240,5 +253,8 @@ class ToolFeedback(AgentMiddleware):
             # Questions and approvals pause the run this way, and a limit ends it. Not failures.
             raise
         except Exception as error:  # noqa: BLE001 - any failure becomes a message to act on
-            log.warning("tool_failed", tool=name, exc_info=True)
-            return told(failed(name, error))
+            cause, said = results.crashed(name, error)
+            log.warning("tool_failed", tool=name, cause=cause, exc_info=True)
+            return ToolMessage(
+                content=said, tool_call_id=call_id, name=name, status="error", artifact=cause
+            )

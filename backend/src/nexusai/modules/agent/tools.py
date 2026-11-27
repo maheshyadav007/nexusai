@@ -52,6 +52,7 @@ from nexusai.modules.agent import (
     paging,
     policy,
     prompts_builder,
+    results,
     signals,
     skills,
     sources,
@@ -69,6 +70,10 @@ from nexusai.modules.planner import module as planner
 from nexusai.modules.semantic import module as semantic
 
 log = structlog.get_logger()
+# Why each call failed, in the words of docs/TOOLS_PLAN.md §6, so the commonest causes show.
+CAUSE_MIGRATION = Migration(
+    "agent_tools_cause_001", "ALTER TABLE tool_calls ADD COLUMN cause TEXT;"
+)
 MIGRATION = Migration(
     "agent_tools_001",
     """
@@ -343,11 +348,13 @@ def _guarded(
             return DENIED
         approved_by = "person"
     started = time.monotonic()
+    cause: str | None = None
     try:
         result = work()
         status = "done"
     except OSError as error:
-        result = f"That didn't work: {error.strerror or type(error).__name__}."
+        cause, result = results.crashed(tool, error)
+        log.warning("tool_failed", tool=tool, cause=cause, exc_info=True)
         status = "failed"
     if marks_untrusted:
         _mark_untrusted(ctx, session)
@@ -368,6 +375,7 @@ def _guarded(
         status,
         approved_by,
         int((time.monotonic() - started) * 1000),
+        cause,
     )
     return clipped
 
@@ -382,11 +390,17 @@ def _log_call(
     status: str,
     approved_by: str | None,
     ms: int,
+    cause: str | None = None,
 ) -> None:
+    # Every call keeps its cause, so the failures that happen most can be counted and fixed.
+    if cause is None:
+        cause = {"denied": "declined"}.get(status) or results.cause_of_reply(result or "")
+        if cause is None and status == "refused":
+            cause = "not_allowed"
     with ctx.bus.db.transaction() as tx:
         tx.execute(
-            "INSERT INTO tool_calls (session, tool_call_id, tool, input, result, status, approved_by, started, duration_ms)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO tool_calls (session, tool_call_id, tool, input, result, status, approved_by, started, duration_ms, cause)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 session,
                 call_id,
@@ -397,6 +411,7 @@ def _log_call(
                 approved_by,
                 datetime.now(UTC).isoformat(),
                 ms,
+                cause,
             ),
         )
     log.info("tool_call", tool=tool, status=status, approved_by=approved_by, ms=ms, session=session)
