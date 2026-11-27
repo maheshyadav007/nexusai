@@ -74,6 +74,13 @@ class PstSearch:
             self.thread.start()
         self._announce(ctx, force=True)
 
+    def wait(self, seconds: float) -> PstSearchStatus:
+        """The status once the search is over, or after `seconds` if it's still looking."""
+        thread = self.thread
+        if thread:
+            thread.join(timeout=seconds)
+        return self.status
+
     def stop(self) -> None:
         self.stopping.set()
         thread = self.thread

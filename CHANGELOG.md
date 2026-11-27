@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-27
 
+**PST archives from chat**
+- Ask Posty to find or import your PST files and it uses its own tools: it finds them on this computer, says which are already imported, imports one from its path, and tells you how each import is going. Before, it tried to run Python.
+
 **No internal codes in what agents report**
 - A task's outcome, on the hand-over card, the team task page and Background, no longer shows citation codes such as "#cite-1" or source markers such as "[mail:123]". Copying an answer leaves them out too.
 
