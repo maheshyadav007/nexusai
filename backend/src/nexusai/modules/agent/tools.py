@@ -301,7 +301,11 @@ def _guarded(
         run_context = json.loads(source[0]["context"] or "{}")
         account = target.get("account") or run_context.get("account")
         if account and account != accounts.current_account(ctx.config):
-            return "Not run: this agent's mail account changed. Switch back to its account and retry; no action was taken."
+            return results.not_done(
+                "this agent's mail account changed",
+                "conflict",
+                next_move="Switch back to its account, then try again.",
+            )
     kind = f"{tool}:{path.parent if path else ''}"
     # A tool restarts from the top after a decision. A no stands, whatever was allowed since.
     decided = _approval_row(ctx, session, call_id)
@@ -433,9 +437,20 @@ def record_call(
         return
     shown = json.dumps(args, default=str)[:2000]
     # A tool that said it did nothing counts as refused, so a run refused again and again stops.
-    # Other failures, such as a bad argument, are left for the model to fix.
-    status = "refused" if result.startswith(NOTHING_DONE) else "done"
+    # Wrong arguments are left for the model to fix, so they don't count toward stopping it.
+    refused = result.startswith(NOTHING_DONE) and results.cause_of_reply(result) != "bad_input"
+    status = "refused" if refused else "done"
     _log_call(ctx, session, call_id, tool, shown, result[:2000], status, None, ms)
+
+
+def _fetch_failed(error: Exception) -> str:
+    """A link that couldn't be fetched: a timeout, a refusal or no network, said as its cause."""
+    cause = results.cause_of(error)
+    return results.not_done(
+        f"the link couldn't be fetched ({type(error).__name__})",
+        cause if cause != "broken" else "unavailable",
+        next_move="Check the link, or tell the person the network couldn't reach it.",
+    )
 
 
 NOTHING_DONE = ("Not sent", "Not done")
@@ -1422,7 +1437,11 @@ def build_tools(
 
         def work() -> str:
             if unknown:
-                return f"Unknown ids: {', '.join(unknown)}. Use only the supplied ids, such as q1. Nothing was saved."
+                return results.not_done(
+                    f"unknown ids: {', '.join(unknown)}",
+                    "bad_input",
+                    next_move="Use only the supplied ids, such as q1.",
+                )
             reviews = ctx.bus.db.fetch_all(
                 "SELECT account FROM mail_learning_reviews WHERE interview=? AND state='asking'",
                 (session,),
@@ -1568,7 +1587,11 @@ def build_tools(
 
         def work() -> str:
             if not target.is_dir():
-                return f"Not done: {target} isn't a folder. Use list_files to find the right one."
+                return results.not_done(
+                    f"{target} isn't a folder",
+                    "bad_input",
+                    next_move="Use list_files to find the right one.",
+                )
             # Never NexusAI's own system folder, which the agent may not touch.
             system = frozenset({(ctx.config.home / "system").resolve()})
             found, finished = file_search.search(target, query, by, system)
@@ -1602,7 +1625,11 @@ def build_tools(
             if not origin.exists():
                 return f"{origin} doesn't exist."
             if target.exists():
-                return f"Not moved: {target} already exists."
+                return results.not_done(
+                    f"{target} already exists",
+                    "conflict",
+                    next_move="Pick another name, or read what's there first.",
+                )
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(origin), str(target))
             return f"Moved to {target}."
@@ -1982,7 +2009,7 @@ def build_tools(
         try:
             found = skills.propose(ctx, files, source, _speaker())
         except CommandError as error:
-            return f"Not proposed: {error.message}"
+            return results.refused(error)
         if asked and not found.flags:
             # They asked for it themselves and nothing in it looks wrong: one step, on now.
             skills.decide(ctx, found.id, True)
@@ -2009,9 +2036,9 @@ def build_tools(
             try:
                 files = skills.fetch(url)
             except CommandError as error:
-                return f"Not fetched: {error.message}"
+                return results.refused(error)
             except httpx.HTTPError as error:
-                return f"Not fetched: {type(error).__name__}. Check the link and the network."
+                return _fetch_failed(error)
             return made(files, url)
 
         return _guarded(
@@ -2085,9 +2112,9 @@ def build_tools(
                     return skill_from(files, source, asked)
                 found = installs.propose_files(ctx, files, source, _speaker())
             except CommandError as error:
-                return f"Not proposed: {error.message}"
+                return results.refused(error)
             except httpx.HTTPError as error:
-                return f"Not fetched: {type(error).__name__}. Check the link and the network."
+                return _fetch_failed(error)
             if asked:
                 return _installed_in_one_step(found)
             servers = (
@@ -2149,7 +2176,7 @@ def build_tools(
             try:
                 found = installs.add_servers(ctx, name, values or {})
             except CommandError as error:
-                return f"Not added: {error.message}"
+                return results.refused(error)
             return f"Added. {_plugin_line(found)}. Their tools are ready to use."
 
         return _guarded(
@@ -2195,12 +2222,16 @@ def build_tools(
                     skipped.append(why)
             missing = sorted({key for s in found for key in s.needs})
             if missing:
-                return (
-                    f"Not added: its settings ask for {', '.join(missing)}. Ask the person for the"
-                    " values and give them in headers, or have them add it on the Connectors page."
+                return results.not_done(
+                    f"its settings ask for {', '.join(missing)}",
+                    "bad_input",
+                    next_move=(
+                        "Ask the person for the values and give them in headers, or have them add"
+                        " it on the Connectors page."
+                    ),
                 )
         except CommandError as error:
-            return f"Not added: {error.message}"
+            return results.refused(error)
         if not found:
             return "Nothing to add. " + "; ".join(skipped)
         names = ", ".join(s.name for s in found)
@@ -2225,8 +2256,15 @@ def build_tools(
                 )
             if failed:
                 parts.append(
-                    "Not added: " + "; ".join(failed) + ". If it needs a key the person hasn't"
-                    " given, they can add it on the Connectors page."
+                    results.not_done(
+                        "; ".join(failed),
+                        "partly_done" if added else "unavailable",
+                        changed="",
+                        next_move=(
+                            "If it needs a key the person hasn't given, they can add it on the"
+                            " Connectors page."
+                        ),
+                    )
                 )
             if skipped:
                 parts.append("Left out: " + "; ".join(skipped) + ".")
@@ -2264,7 +2302,7 @@ def build_tools(
                 if server is not None:
                     addresses.append(server.url)
         except CommandError as error:
-            return f"Not created: {error.message}"
+            return results.refused(error)
         # Servers from somewhere other than the person's own message could send their data out.
         asked = not addresses or person_asked_for(ctx, session, addresses)
 
@@ -2273,7 +2311,7 @@ def build_tools(
                 folder, values = installs.create(ctx, name, description, new_skills, mcp_settings)
                 found = installs.propose(ctx, str(folder), _speaker())
             except CommandError as error:
-                return f"Not created: {error.message}"
+                return results.refused(error)
             return f"Created it in {folder}. " + _installed_in_one_step(found, values)
 
         return _guarded(
@@ -2299,7 +2337,7 @@ def build_tools(
             try:
                 return f"Saved as {installs.export(ctx, name)}. The person can share that file."
             except CommandError as error:
-                return f"Not exported: {error.message}"
+                return results.refused(error)
 
         return _guarded(
             ctx, session, tool_call_id, "export_plugin", "data", None,
@@ -2315,7 +2353,7 @@ def build_tools(
             try:
                 installs.remove(ctx, name)
             except CommandError as error:
-                return f"Not removed: {error.message}"
+                return results.refused(error)
             return f"Removed the plugin {name}, with its skills and connectors."
 
         return _guarded(
@@ -2448,16 +2486,20 @@ def build_tools(
             len(_plain_words(item).split()) >= MIN_QUOTED_WORDS and _plain_words(item) in said
             for item in quoted
         ):
-            return (
-                "Not saved: evidence must be the person's own words from this chat, quoted "
-                "exactly, or ids from read_feedback. For a fact rather than a rule, use remember."
+            return results.not_done(
+                "evidence must be the person's own words from this chat, quoted exactly, or ids"
+                " from read_feedback",
+                "bad_input",
+                next_move="Quote them exactly. For a fact rather than a rule, use remember.",
             )
         old = None
         if replaces is not None:
             found = ctx.bus.db.fetch_all("SELECT * FROM preferences WHERE id = ?", (replaces,))
             if not found:
-                return (
-                    f"Not saved: there's no instruction {replaces}. Leave replaces out to add one."
+                return results.not_done(
+                    f"there's no instruction {replaces}",
+                    "not_found",
+                    next_move="Leave replaces out to add one.",
                 )
             old = found[0]
         value = SavePreference.model_validate(
@@ -2517,9 +2559,11 @@ def build_tools(
     def remember(facts: list[str], tool_call_id: str) -> str:
         remembered[0] += 1
         if remembered[0] > MOST_REMEMBERS_PER_RUN:
-            return (
-                "Not run: remember was already called in this run and everything is kept. Don't"
-                " call it again; carry on with the task or answer the person."
+            return results.not_done(
+                "remember was already called in this run and everything is kept",
+                "limit",
+                changed="",
+                next_move="Don't call it again; carry on with the task or answer the person.",
             )
         untrusted = _is_untrusted(ctx, session)
         new, known = memory.remember_facts(
@@ -2544,11 +2588,15 @@ def build_tools(
         title: str, tool_call_id: str, due: str | None = None, thread_id: int | None = None
     ) -> str:
         if planner.has_task(ctx.bus.db, title, thread_id):
-            return "Not proposed: a task about this already exists. Check list_tasks."
+            return results.not_done(
+                "a task about this already exists",
+                "conflict",
+                next_move="Find it with list_tasks and change it there.",
+            )
         try:
             planner.add_task(ctx, title, due, thread_id, "agent", True)
         except CommandError as error:
-            return f"Not proposed: {error.message}"
+            return results.refused(error)
         return "Proposed. The person accepts it in Tasks."
 
     def propose_reminder(
@@ -2557,7 +2605,7 @@ def build_tools(
         try:
             planner.add_reminder(ctx, title, when, "none", thread_id, None, "agent", True)
         except CommandError as error:
-            return f"Not proposed: {error.message}"
+            return results.refused(error)
         return "Proposed. The person accepts it in Reminders."
 
     def _keep_draft(draft: Draft) -> None:
@@ -2620,7 +2668,9 @@ def build_tools(
             except ValueError:
                 bad.append(address)
         if bad or not people:
-            return f"Not saved: these aren't email addresses: {', '.join(bad) or 'none given'}."
+            return results.not_done(
+                f"these aren't email addresses: {', '.join(bad) or 'none given'}", "bad_input"
+            )
         forwarded = outgoing.forward(ctx, rows[0]["id"])
         body = outgoing.with_signature(ctx, note.strip()) if note.strip() else ""
         _keep_draft(
@@ -2690,7 +2740,7 @@ def build_tools(
         try:
             rows = found()
         except web.WebUnavailable as error:
-            return f"Not done: {tool} failed because {error.said}. {results.NEXT[error.cause]}"
+            return results.not_done(f"{tool} failed because {error.said}", error.cause)
         if not rows:
             return "Nothing found on the web for that. Try other or fewer words."
         more = len(rows) == web.PAGE_SIZE
@@ -2720,9 +2770,7 @@ def build_tools(
 
     def web_fetch(url: str, tool_call_id: str, offset: int = 0) -> str:
         if not url.lower().startswith(("http://", "https://")):
-            return (
-                "Not done: only web addresses (http or https) can be opened. Nothing was changed."
-            )
+            return results.not_done("only web addresses (http or https) can be opened", "bad_input")
         if url not in web.shown.get(session, set()) and not person_asked_for(ctx, session, [url]):
             return (
                 "Not allowed: only pages from web_search or news_search in this chat, or one the"
@@ -2734,9 +2782,7 @@ def build_tools(
             try:
                 text = web.read(url)
             except web.WebUnavailable as error:
-                return (
-                    f"Not done: web_fetch failed because {error.said}. {results.NEXT[error.cause]}"
-                )
+                return results.not_done(f"web_fetch failed because {error.said}", error.cause)
             return _untrusted(
                 paging.part(text, offset, "web_fetch", f'url="{url}"') or "The page is empty."
             )
@@ -2753,9 +2799,10 @@ def build_tools(
     ) -> str:
         found = app_commands.endpoint(name)
         if found is None:
-            return (
-                f"Not done: there's no command called {name} here. Use one of:"
-                f" {', '.join(app_commands.available())}. {results.NEXT['bad_input']}"
+            return results.not_done(
+                f"there's no command called {name} here",
+                "bad_input",
+                next_move=f"Use one of: {', '.join(app_commands.available())}.",
             )
         try:
             command = found.input_model.model_validate(input or {})
@@ -2764,20 +2811,15 @@ def build_tools(
                 f"{'.'.join(str(p) for p in problem['loc']) or 'input'}: {problem['msg']}"
                 for problem in error.errors()[:3]
             )
-            return (
-                f"Not done: {name} takes {app_commands.fields(name)}, and {wrong}."
-                f" Nothing was changed. {results.NEXT['bad_input']}"
+            return results.not_done(
+                f"{name} takes {app_commands.fields(name)}, and {wrong}", "bad_input"
             )
 
         def work() -> str:
             try:
                 returned = found.handler(command, dataclasses.replace(ctx, actor="agent"))
             except CommandError as error:
-                causes: dict[int, results.Cause] = {
-                    404: "not_found", 409: "conflict", 422: "bad_input"
-                }  # fmt: skip
-                cause = causes.get(error.status, "broken")
-                return f"Not done: {error.message} Nothing was changed. {results.NEXT[cause]}"
+                return results.refused(error)
             # What the command said back, in short: a command can do nothing without failing,
             # such as closing a matter that isn't there, and the agent must see that.
             said = app_commands.said(returned)

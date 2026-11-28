@@ -386,9 +386,9 @@ def test_a_proposal_with_a_day_that_doesnt_exist_is_refused_out_loud(
         return last_result(script)
 
     said = propose(ToolCall("a", "propose_task", {"title": "X", "due": "2031-11-31"}))
-    assert said.startswith("Not proposed") and "YYYY-MM-DD" in said
+    assert said.startswith("Not done, wrong arguments") and "YYYY-MM-DD" in said
     said = propose(ToolCall("b", "propose_reminder", {"title": "Y", "when": "2031-02-30T09:00"}))
-    assert said.startswith("Not proposed")
+    assert said.startswith("Not done, wrong arguments")
     assert client.post("/api/queries/reminders.list").json()["reminders"] == []
 
 

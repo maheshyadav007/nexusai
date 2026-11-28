@@ -62,7 +62,8 @@ def not_done(
     """A failure in the one shape (TOOLS_PLAN §6): outcome and cause, what happened, what changed,
     and the next move. `next_move` names a better move than the cause's own, by tool and argument."""
     said = said.strip().rstrip(".")
-    return f"Not done, {LABEL[cause]}: {said}. {changed} {next_move or NEXT[cause]}".strip()
+    parts = (f"Not done, {LABEL[cause]}: {said}.", changed, next_move or NEXT[cause])
+    return " ".join(part for part in parts if part)
 
 
 def refused(
