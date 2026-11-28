@@ -80,5 +80,56 @@
       "status": "running",
       "total": 12
     }
-  ]
+  ],
+  "questions": {
+    "asker": "The Mail agent",
+    "about": "A few things about your mail",
+    "list": [
+      {
+        "question": "Is mail from the Standards Office about RAN2 deadlines something you act on, or just keep an eye on?",
+        "header": "Standards mail",
+        "options": [
+          "I act on it",
+          "Just keep an eye on it",
+          "Depends on the meeting"
+        ],
+        "details": [
+          "Waiting on you, in Priority, with its deadline as a task",
+          "Worth knowing: in the brief, never in Priority",
+          "The Mail agent asks again when it can't tell"
+        ],
+        "multiple": false
+      },
+      {
+        "question": "Whose mail should always reach you first?",
+        "header": "Who matters",
+        "options": [
+          "Meera Iyer",
+          "Karthik Rao",
+          "NovaTel escalations",
+          "HR"
+        ],
+        "details": [
+          "Your manager",
+          "Orion RRC",
+          "Customer escalations",
+          "Calibration and payroll"
+        ],
+        "multiple": true
+      },
+      {
+        "question": "What should happen to vendor newsletters?",
+        "header": "Newsletters",
+        "options": [
+          "Keep them from the AI",
+          "Worth knowing"
+        ],
+        "details": [
+          "Filed away; the agents never read them",
+          "Read, never in Priority"
+        ],
+        "multiple": false
+      }
+    ]
+  }
 }

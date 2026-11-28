@@ -10,6 +10,7 @@ from nexusai.contracts.agent import (
     AgentChannelMessage,
     ChannelList,
     ChannelMessage,
+    ChannelQuestion,
     QuietHours,
 )
 from nexusai.contracts.notifications import NotificationRequested
@@ -42,6 +43,13 @@ QUESTIONS_MIGRATION = Migration(
 ALTER TABLE channel_messages ADD COLUMN multiple INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE channel_messages ADD COLUMN tool_call TEXT;
 """,
+)
+
+# Several questions in one card, asked together (TODO 4d): each with its options and whether
+# more than one can be picked.
+MANY_QUESTIONS_MIGRATION = Migration(
+    "agent_channel_many_questions_001",
+    "ALTER TABLE channel_messages ADD COLUMN questions TEXT NOT NULL DEFAULT '[]';",
 )
 
 
@@ -114,6 +122,7 @@ def post(
     triage_message: int | None = None,
     multiple: bool = False,
     tool_call: str | None = None,
+    questions: list[dict[str, object]] | None = None,
 ) -> int | None:
     """A message to the person. Repeats group together, and a daily limit keeps noise down.
 
@@ -160,8 +169,8 @@ def post(
         )
         identifier = int(cursor.lastrowid or 0)
         work.tx.execute(
-            "UPDATE channel_messages SET multiple = ?, tool_call = ? WHERE id = ?",
-            (int(multiple), tool_call, identifier),
+            "UPDATE channel_messages SET multiple = ?, tool_call = ?, questions = ? WHERE id = ?",
+            (int(multiple), tool_call, json.dumps(questions or []), identifier),
         )
         work.emit("channel.posted", {"id": identifier}, source="agent", trace_id=ctx.trace_id)
         if urgent:
@@ -187,6 +196,7 @@ def _message(db: Database, row: Any) -> ChannelMessage:
         text=row["text"],
         options=json.loads(row["options"]),
         multiple=bool(row["multiple"]),
+        questions=[ChannelQuestion(**item) for item in json.loads(row["questions"] or "[]")],
         status=row["status"],
         answer=row["answer"],
         time=row["time"],

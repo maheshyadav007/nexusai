@@ -10,7 +10,7 @@ export function Checkbox({ label, hideLabel = false, checked, disabled, onChange
   return (
     // Relative, so a hidden label stays inside the box that scrolls instead of stretching the page.
     <div className="relative flex items-center gap-2">
-      <RadixCheckbox.Root id={id} checked={checked} {...(disabled === undefined ? {} : { disabled })} onCheckedChange={(next) => onChange(next === true)} className="focus-ring flex h-4 w-4 items-center justify-center rounded-sm border border-line-strong bg-surface-raised text-ink-inverse transition-colors duration-fast disabled:opacity-60 data-[state=checked]:border-ink-primary data-[state=checked]:bg-ink-primary">
+      <RadixCheckbox.Root id={id} checked={checked} {...(disabled === undefined ? {} : { disabled })} onCheckedChange={(next) => onChange(next === true)} className="focus-ring flex h-4 w-4 items-center justify-center rounded-xs border border-line-strong bg-surface-raised text-ink-inverse transition-colors duration-fast disabled:opacity-60 data-[state=checked]:border-ink-primary data-[state=checked]:bg-ink-primary">
         <RadixCheckbox.Indicator>
           <Tick>
             <Icon name="check" className="h-3 w-3" />
@@ -21,6 +21,16 @@ export function Checkbox({ label, hideLabel = false, checked, disabled, onChange
         {label}
       </label>
     </div>
+  );
+}
+
+/** The mark beside an option a button picks: a box for pick any, a ring with a dot for pick one. Drawn,
+ * not a control, since the whole option is the button. Looks the same as Checkbox when ticked. */
+export function ChoiceMark({ multiple, checked }: { multiple: boolean; checked: boolean }) {
+  return (
+    <span aria-hidden="true" className={`flex h-4 w-4 shrink-0 items-center justify-center border text-ink-inverse transition-colors duration-fast ${multiple ? "rounded-xs" : "rounded-full"} ${checked ? "border-ink-primary bg-ink-primary" : "border-line-strong bg-surface-raised"}`}>
+      {checked ? multiple ? <Icon name="check" className="h-3 w-3" /> : <span className="h-1.5 w-1.5 rounded-full bg-ink-inverse" /> : null}
+    </span>
   );
 }
 

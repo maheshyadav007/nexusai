@@ -494,6 +494,18 @@ class SourceRef(BaseModel):
     matter: int | None = None
 
 
+class ChannelQuestion(BaseModel):
+    """One of several questions asked together in one card."""
+
+    question: str
+    # A word or two for its tab, such as "Who matters".
+    header: str = ""
+    options: list[str] = Field(default_factory=list)
+    # What each option means, in a few words, by position; may be shorter than options.
+    details: list[str] = Field(default_factory=list)
+    multiple: bool = False
+
+
 class ChannelMessage(BaseModel):
     id: int
     kind: Literal["ask", "suggest", "tell"]
@@ -503,6 +515,8 @@ class ChannelMessage(BaseModel):
     text: str
     options: list[str]
     multiple: bool = False
+    # Asked together: when set, the card steps through these and answers them all at once.
+    questions: list[ChannelQuestion] = Field(default_factory=list)
     status: Literal["open", "answered", "dismissed"]
     answer: str | None
     time: str

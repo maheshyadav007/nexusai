@@ -117,7 +117,7 @@ function AskRow({ message }: { message: ChannelMessage }) {
         )}
         {message.source_ref ? <SourceChip source={message.source_ref} /> : null}
       </p>
-      <QuestionCard question={message.text} options={message.options} multiple={message.multiple ?? false} pending={respond.isPending || dismiss.isPending} error={respond.error?.message ?? dismiss.error?.message ?? null} onAnswer={(answer) => respond.mutate({ id: message.id, answer })} onSkip={() => dismiss.mutate(message.id)} />
+      <QuestionCard questions={message.questions?.length ? message.questions.map((item) => ({ question: item.question, header: item.header ?? "", options: item.options ?? [], details: item.details ?? [], multiple: item.multiple ?? false })) : [{ question: message.text, options: message.options, multiple: message.multiple ?? false }]} about={message.text} pending={respond.isPending || dismiss.isPending} error={respond.error?.message ?? dismiss.error?.message ?? null} onAnswer={(answer) => respond.mutate({ id: message.id, answer })} onSkip={() => dismiss.mutate(message.id)} />
     </div>
   );
 }

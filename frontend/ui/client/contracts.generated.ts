@@ -1883,14 +1883,20 @@ export type Detail2 = string;
 export type Date4 = string | null;
 export type N = number | null;
 export type Matter = number | null;
+export type Question = string;
+export type Header1 = string;
+export type Options = string[];
+export type Details = string[];
+export type Multiple = boolean;
 export type Id36 = number;
 export type Kind8 = "ask" | "suggest" | "tell";
 export type Agent7 = string;
 export type Session6 = string | null;
 export type Thread5 = number | null;
 export type Text7 = string;
-export type Options = string[];
-export type Multiple = boolean;
+export type Options1 = string[];
+export type Multiple1 = boolean;
+export type Questions = ChannelQuestion[];
 export type Status9 = "open" | "answered" | "dismissed";
 export type Answer1 = string | null;
 export type Time5 = string;
@@ -3389,6 +3395,7 @@ export interface Contracts {
   PromptList?: PromptList;
   SavePrompt?: SavePrompt;
   SourceRef?: SourceRef;
+  ChannelQuestion?: ChannelQuestion;
   ChannelMessage?: ChannelMessage;
   ListChannel?: ListChannel;
   ChannelList?: ChannelList;
@@ -6035,6 +6042,20 @@ export interface SourceRef {
   [k: string]: unknown;
 }
 /**
+ * One of several questions asked together in one card.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ChannelQuestion".
+ */
+export interface ChannelQuestion {
+  question: Question;
+  header?: Header1;
+  options?: Options;
+  details?: Details;
+  multiple?: Multiple;
+  [k: string]: unknown;
+}
+/**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "ChannelMessage".
  */
@@ -6045,8 +6066,9 @@ export interface ChannelMessage {
   session: Session6;
   thread: Thread5;
   text: Text7;
-  options: Options;
-  multiple?: Multiple;
+  options: Options1;
+  multiple?: Multiple1;
+  questions?: Questions;
   status: Status9;
   answer: Answer1;
   time: Time5;

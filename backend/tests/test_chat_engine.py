@@ -144,6 +144,43 @@ def test_the_same_question_asked_twice_gets_asked_twice(client: TestClient, scri
     assert last_tool_result(script) == "They answered: No"
 
 
+def test_several_questions_are_asked_in_one_card_and_answered_together(
+    client: TestClient, script: Script
+) -> None:
+    """TODO 4d: like Claude and ChatGPT, one card steps through them; the answers come back once."""
+    session = new_session(client)
+    asked = {
+        "question": "A few things about your mail",
+        "questions": [
+            {
+                "question": "Do you act on RAN2 deadline mail?",
+                "header": "Standards",
+                "options": ["Act on it", "Keep an eye on it"],
+            },
+            {
+                "question": "Whose mail comes first?",
+                "header": "Who matters",
+                "options": ["Meera", "Karthik"],
+                "multiple": True,
+            },
+        ],
+    }
+    script.replies = [[ToolCall("c1", "ask_user", asked)], [TextChunk("Thanks.")]]
+    done = chat_in_background(client, session, "Set me up")
+    wait(lambda: status(client, session) == "waiting", "waiting")
+    [card] = [
+        m
+        for m in client.post("/api/queries/channel.list", json={}).json()["messages"]
+        if m["session"] == session
+    ]
+    assert [q["header"] for q in card["questions"]] == ["Standards", "Who matters"]
+    assert card["questions"][1]["multiple"] is True
+    answer = "Do you act on RAN2 deadline mail? Act on it\nWhose mail comes first? Meera, Karthik"
+    client.post("/api/commands/session.answer", json={"id": session, "answer": answer})
+    wait(lambda: done, "finish")
+    assert last_tool_result(script) == f"They answered: {answer}"
+
+
 def test_the_mail_agent_history_is_protected_after_a_triggered_run(
     client: TestClient, script: Script, fake: FakeMail
 ) -> None:
