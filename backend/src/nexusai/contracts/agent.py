@@ -2250,7 +2250,9 @@ class UnreadAnswers(BaseModel):
     items: list[UnreadAnswer]
 
 
-ChatEntryKind = Literal["skill", "routine", "action", "agent"]
+ChatEntryKind = Literal[
+    "skill", "routine", "action", "agent", "mail", "matter", "task", "document", "person"
+]
 ChatEntrySource = Literal["built_in", "plugin", "yours"]
 
 
@@ -2267,6 +2269,22 @@ class ChatEntry(BaseModel):
     title: str
     line: str
     source: ChatEntrySource
+    # For a thing picked with @: what the message carries, as an attached item ("thread:12"),
+    # and its date (YYYY-MM-DD), which the chat writes the person's way.
+    ref: str | None = None
+    date: str | None = None
+
+
+class FindChatThings(BaseModel):
+    """What @ points at besides agents, found as the person types after it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(max_length=200)
+
+
+class ChatThings(BaseModel):
+    items: list[ChatEntry]
 
 
 class ChatEntries(BaseModel):

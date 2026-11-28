@@ -3,7 +3,7 @@
 import * as RadixContextMenu from "@radix-ui/react-context-menu";
 import * as RadixMenu from "@radix-ui/react-dropdown-menu";
 import { Fragment, type ReactNode } from "react";
-import { Icon } from "@/ui/icons";
+import { Icon, type IconName } from "@/ui/icons";
 import { menuHasIcons, type MenuItem } from "./menuItems";
 
 export { menuHasIcons, type MenuItem } from "./menuItems";
@@ -87,5 +87,46 @@ export function ContextMenu({ items, children }: { items: readonly MenuItem[]; c
         </RadixContextMenu.Content>
       </RadixContextMenu.Portal>
     </RadixContextMenu.Root>
+  );
+}
+
+export interface SuggestRow {
+  id: string;
+  icon: IconName;
+  title: string;
+  line?: string;
+  /** What kind of thing it is, in a word, at the end of the line. */
+  kind?: string;
+}
+
+/** The menu that opens while typing, for / and @: the same panel and rows as every other menu,
+ *  in groups, with the chosen line washed. Keys stay in the text box, which names the active line. */
+export function SuggestList({ id, label, groups, active, onPick, hint }: { id: string; label: string; groups: readonly { title: string; rows: readonly SuggestRow[] }[]; active: number; onPick: (row: SuggestRow) => void; hint: string }) {
+  let index = -1;
+  return (
+    <div className={`${MENU_PANEL.replace("from-trigger ", "")} absolute inset-x-0 bottom-full mb-2 flex max-h-popover flex-col`}>
+      <ul id={id} role="listbox" aria-label={label} className="min-h-0 flex-1 overflow-y-auto">
+        {groups.filter((group) => group.rows.length).map((group) => (
+          <li key={group.title} role="presentation">
+            <p className="px-3 pb-1 pt-2 text-sm font-medium text-ink-muted">{group.title}</p>
+            <ul role="group" aria-label={group.title}>
+              {group.rows.map((row) => {
+                index += 1;
+                const on = index === active;
+                return (
+                  <li key={row.id} id={`${id}-${index}`} role="option" aria-selected={on} data-highlighted={on ? "" : undefined} onMouseDown={(event) => { event.preventDefault(); onPick(row); }} className={`${ROW} text-ink-primary`}>
+                    <Icon name={row.icon} />
+                    <span className="w-2/5 shrink-0 truncate">{row.title}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm text-ink-secondary">{row.line}</span>
+                    {row.kind ? <span className="shrink-0 text-sm text-ink-muted">{row.kind}</span> : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      <p className="px-3 pb-1 pt-2 text-sm text-ink-muted">{hint}</p>
+    </div>
   );
 }

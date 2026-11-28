@@ -1,4 +1,5 @@
 import type { AgentMap, CheckId, CheckList, GetAgentMap, GetRunTree, ListChecks, ListRoutineRuns, ListRuns, RoutineRuns, RunAgain, RunList, RunSpan, SaveCheck, SeeAlerts, SetBuiltInRoutine } from "./contracts.generated";
+import type { ChatEntries, ChatThings, FindChatThings, ListChatEntries } from "./contracts.generated";
 import type { EditQueued, GetSessionQueue, ListUnreadAnswers, QueueMessage, RemoveQueued, SessionQueue, UnreadAnswers } from "./contracts.generated";
 import type { HiddenFromAi, HideFromAi, HideFromAiPreview, HidePreview, UndoHide } from "./contracts.generated";
 import type { AddSkill, DecideSkill, ListSkills, SkillList, SkillName } from "./contracts.generated";
@@ -506,6 +507,8 @@ interface Queries {
   "session.get": [SessionAction, SessionView];
   "session.queue": [GetSessionQueue, SessionQueue];
   "sessions.unread": [ListUnreadAnswers, UnreadAnswers];
+  "chat.entries": [ListChatEntries, ChatEntries];
+  "chat.things": [FindChatThings, ChatThings];
   "approvals.list": [ListApprovals, ApprovalList];
   "modelCall.get": [GetModelCall, ModelCallView];
   "permissions.get": [GetPermissions, Permissions];

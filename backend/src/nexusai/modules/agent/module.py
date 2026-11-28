@@ -31,6 +31,7 @@ from nexusai.contracts.agent import (
     ChangeLearnedNote,
     ChannelList,
     ChatEntries,
+    ChatThings,
     CheckId,
     CheckList,
     ChooseVersion,
@@ -54,6 +55,7 @@ from nexusai.contracts.agent import (
     EditQueued,
     ExpireLearnedNote,
     ExportedPlugin,
+    FindChatThings,
     GenerationState,
     GetAgentKnowledge,
     GetAgentMap,
@@ -936,6 +938,14 @@ def chat_entries_list(query: ListChatEntries, ctx: Context) -> ChatEntries:
     from nexusai.modules.agent import chat_entries
 
     return chat_entries.entries(ctx)
+
+
+@agent_module.query("chat.things")
+def chat_things(query: FindChatThings, ctx: Context) -> ChatThings:
+    """What @ points at besides agents: mail, matters, tasks, documents and people."""
+    from nexusai.modules.agent import chat_entries
+
+    return chat_entries.find(ctx, query.text)
 
 
 @agent_module.query("sessions.unread")

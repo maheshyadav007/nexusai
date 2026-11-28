@@ -928,6 +928,23 @@ def test_a_run_that_says_nothing_is_not_a_new_answer(client: TestClient, script:
     assert all(item["session"] != session for item in unread(client))
 
 
+def test_what_is_picked_with_slash_is_said_beside_the_message(
+    client: TestClient, script: Script
+) -> None:
+    """Item 37: a skill or action picked with / is told to the model plainly, so it acts on it."""
+    script.replies = [[TextChunk("Noted."), Usage(5, 2)]]
+    session = new_session(client)
+    stream_parts(client, session, "Turn this into a status /chasing-follow-ups and /remember it")
+    sent = str(script.requests[-1])
+    assert "asked for the skill chasing-follow-ups" in sent
+    assert "asked you to remember" in sent
+    # A word that only looks like one, such as a path or an unknown name, adds nothing.
+    from nexusai.modules.agent.chat_entries import asked_for
+    from nexusai.modules.agent.module import current
+
+    assert asked_for(current().ctx, "Look in docs/remember.txt or /nothing-like-it") == ""
+
+
 def test_slash_and_at_come_from_one_registry(client: TestClient) -> None:
     """Item 37: skills, routines and chat actions for /, agents for @, from one place."""
     found = client.post("/api/queries/chat.entries", json={}).json()
@@ -935,6 +952,12 @@ def test_slash_and_at_come_from_one_registry(client: TestClient) -> None:
     assert {"skill", "routine", "action"} <= kinds
     assert {"new", "compact", "routine", "remember"} <= {e["name"] for e in found["slash"]}
     assert all(" " not in entry["name"] for entry in found["slash"] + found["at"])
+    # Picking a routine runs it, so each one that runs on a clock names its row.
+    assert any(
+        e["ref"].startswith("schedule:")
+        for e in found["slash"]
+        if e["kind"] == "routine" and e["ref"]
+    )
     assert found["at"] and all(entry["kind"] == "agent" for entry in found["at"])
     # A routine the person makes shows up by itself, by its title.
     client.post(
