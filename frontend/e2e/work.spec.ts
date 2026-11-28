@@ -366,9 +366,8 @@ test("agent screens open cleanly and what Posty learned is kept without asking",
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByTestId("memory-file").filter({ has: page.locator(`textarea:text-is("${note}")`) })).toBeVisible();
 
-  await page.getByRole("tab", { name: "Prompts" }).click();
-  await page.getByRole("button", { name: "Open About me" }).click();
-  await expect(page.getByRole("textbox", { name: "About me" })).toBeVisible();
+  // What you tell the agents lives in Settings › Your agents now; the Prompts tab is for developers.
+  await expect(page.getByRole("tab", { name: "Prompts" })).toHaveCount(0);
   await noViolations(page);
 });
 
@@ -406,7 +405,9 @@ test("the new settings sections save, and the guard masks a sample", async ({ pa
   await noViolations(page);
 
   await page.goto("/settings?section=usage");
-  await expect(page.getByTestId("usage-total")).toContainText("tokens today");
+  // Since the usage card's redesign the number stands alone, with what it counts beside it.
+  await expect(page.getByTestId("usage-total")).toHaveText(/^[\d,]+$/);
+  await expect(page.getByText(/tokens/).first()).toBeVisible();
   await noViolations(page);
 
   await page.goto("/settings?section=notifications");
@@ -519,12 +520,15 @@ test("switches animate from one place and keep their state", async ({ page }) =>
 });
 
 test("the agent list says what each one runs on and when it runs next", async ({ page }) => {
+  // The channel's tabs beyond messages are developer options.
+  await page.request.post("/api/commands/settings.update", { data: { developer_options: true } });
   await page.goto("/agent/channel");
   await page.getByRole("tab", { name: "Routines" }).click();
   const rows = page.getByTestId("agent-entry");
   await expect(rows.filter({ hasText: "Judges your mail" })).toBeVisible();
   await expect(rows.filter({ hasText: "Writes your morning brief" }).getByTestId("agent-next")).toBeVisible();
   await noViolations(page);
+  await page.request.post("/api/commands/settings.update", { data: { developer_options: false } });
 });
 
 test("a search result opens with the results still beside it", async ({ page }) => {
@@ -543,12 +547,17 @@ test("a search result opens with the results still beside it", async ({ page }) 
 });
 
 test("a long prompt opens large from its own box", async ({ page }) => {
+  await page.request.post("/api/commands/settings.update", { data: { developer_options: true } });
   await page.goto("/agent/memory");
   await page.getByRole("tab", { name: "Prompts" }).click();
   await page.getByRole("button", { name: /open/i }).first().click();
+  // Moved agents point to where their instructions are kept now.
+  await expect(page.getByRole("link", { name: "Your agents" }).first()).toBeVisible();
+  await page.getByTestId("prompt-part").first().getByRole("button").first().click();
   await page.getByTestId("view-expand").first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await noViolations(page);
+  await page.request.post("/api/commands/settings.update", { data: { developer_options: false } });
 });
 
 test("About names the team, and no third party", async ({ page }) => {

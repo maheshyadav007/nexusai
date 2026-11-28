@@ -49,15 +49,12 @@ def test_the_checklist_stays_hidden_once_dismissed(client: TestClient) -> None:
     assert back["checklist_dismissed"] is False and back["completed"] is True
 
 
-def test_a_starter_set_can_be_told_from_the_persons_own_words(client: TestClient) -> None:
+def test_a_starter_set_becomes_the_mail_agents_first_instructions(client: TestClient) -> None:
+    # Since preferences step 3 the starters are instructions the person edits in Your agents.
     client.post("/api/commands/prompts.useStarters", json={})
-    prompts = client.post("/api/queries/prompts.list").json()["prompts"]
-    importance = next(p for p in prompts if p["name"] == "importance")
-    assert importance["content"] == importance["starter"]
-    client.post(
-        "/api/commands/prompts.save",
-        json={"kind": "personal", "name": "importance", "content": "Mine"},
-    )
-    prompts = client.post("/api/queries/prompts.list").json()["prompts"]
-    importance = next(p for p in prompts if p["name"] == "importance")
-    assert importance["content"] != importance["starter"]
+    rows = client.post("/api/queries/preferences.list").json()["preferences"]
+    assert rows and all(row["purpose"] == "mail" for row in rows)
+    assert any("High:" in row["instruction"] for row in rows)
+    # Once there are instructions for mail, starters never add more.
+    client.post("/api/commands/prompts.useStarters", json={})
+    assert len(client.post("/api/queries/preferences.list").json()["preferences"]) == len(rows)

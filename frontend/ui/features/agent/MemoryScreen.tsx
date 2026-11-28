@@ -16,6 +16,8 @@ import { TextEditor, TextView } from "@/ui/primitives/TextView";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { Tabs } from "@/ui/primitives/Tabs";
+import { TextLink } from "@/ui/primitives/TextLink";
+import { useDeveloperOptions } from "@/ui/client/settings";
 import { useToast } from "@/ui/primitives/Toast";
 import { t } from "@/ui/strings";
 
@@ -38,6 +40,23 @@ function PromptParts({ prompt }: { prompt: PromptFile }) {
         })}
       </ol>
     </section>
+  );
+}
+
+// Their extra text moved into instructions (preferences step 3); the rest keep an edit box.
+const MOVED = new Set(["session", "mail", "daily-prep", "draft-reply"]);
+
+/** What an agent is told, read only, with where its instructions are now kept. */
+function PromptView({ prompt, startsOpen }: { prompt: PromptFile; startsOpen: boolean }) {
+  return (
+    <ExpandRow label={t("prompts.open", { title: prompt.title })} defaultOpen={startsOpen} title={prompt.title} meta={t("prompts.agent.description")}>
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-ink-secondary">
+          {t("prompts.moved")} <TextLink href="/settings?section=agents">{t("settings.section.agents")}</TextLink>
+        </p>
+        {prompt.layers?.length ? <PromptParts prompt={prompt} /> : null}
+      </div>
+    </ExpandRow>
   );
 }
 
@@ -82,12 +101,12 @@ export function PromptsEditor({ only }: { only?: readonly string[] }) {
   if (prompts.isPending) return <Skeleton className="h-6 w-full" />;
   if (prompts.isError) return <ErrorState title={t("prompts.error")} onRetry={() => void prompts.refetch()} />;
   const shown = prompts.data.prompts.filter((prompt) => !only || only.includes(prompt.name));
-  const row = (prompt: PromptFile) => <PromptEditor key={`${prompt.kind}-${prompt.name}`} prompt={prompt} startsOpen={Boolean(only)} />;
+  const row = (prompt: PromptFile) =>
+    MOVED.has(prompt.name) ? <PromptView key={`${prompt.kind}-${prompt.name}`} prompt={prompt} startsOpen={Boolean(only)} /> : <PromptEditor key={`${prompt.kind}-${prompt.name}`} prompt={prompt} startsOpen={Boolean(only)} />;
   if (only) return <div className="flex flex-col gap-2">{shown.map(row)}</div>;
   const groups = [
     { key: "agents", title: t("prompts.group.agents"), rows: shown.filter((prompt) => prompt.group === "agents") },
     { key: "schedules", title: t("prompts.group.schedules"), rows: shown.filter((prompt) => prompt.group === "schedules") },
-    { key: "personal", title: t("prompts.group.personal"), rows: shown.filter((prompt) => prompt.kind === "personal") },
   ];
   return (
     <div className="flex flex-col gap-6">
@@ -166,10 +185,13 @@ function MemoryBrowser() {
 }
 
 export function MemoryScreen() {
+  // Once instructions moved to Settings › Your agents, what's left here is for developers.
+  const developer = useDeveloperOptions();
+  const prompts = developer ? [{ value: "prompts", label: t("prompts.title"), content: <PromptsEditor /> }] : [];
   return (
     <div className="mx-auto flex max-w-reading flex-col gap-5 p-6">
       <PageHeader title={t("nav.memory")} />
-      <Tabs defaultValue="knows" label={t("nav.memory")} tabs={[{ value: "knows", label: t("knows.title"), content: <AgentKnows /> }, { value: "prompts", label: t("prompts.title"), content: <PromptsEditor /> }, { value: "memory", label: t("memory.title"), content: <MemoryBrowser /> }, { value: "sees", label: t("knows.sees.title"), content: <AgentSees /> }]} />
+      <Tabs defaultValue="knows" label={t("nav.memory")} tabs={[{ value: "knows", label: t("knows.title"), content: <AgentKnows /> }, ...prompts, { value: "memory", label: t("memory.title"), content: <MemoryBrowser /> }, { value: "sees", label: t("knows.sees.title"), content: <AgentSees /> }]} />
     </div>
   );
 }
