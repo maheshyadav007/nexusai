@@ -1,8 +1,9 @@
-"""What a tool says happened, in one shape, so the agent can always find another way.
+"""What a tool says when it didn't do what was asked.
 
-Every answer starts with its outcome (Done, Partly done, Nothing found, Not done). A failure names
-its cause, says whether anything changed, and gives the next move. With the right cause a small
-model tries something else instead of stopping or making the same call again (docs/TOOLS_PLAN.md §6).
+A failure starts "Not done:" and gives the actual error. Wrong arguments also say how to call it
+right. A few complicated tools use `guided`, which names the cause and the next move. The cause is
+kept for every failure, out of sight, so repeats are noticed and failures can be counted
+(docs/TOOLS_PLAN.md §6; decided 2026-11-28).
 """
 
 import errno
@@ -59,21 +60,45 @@ _BY_LABEL = {label: cause for cause, label in LABEL.items()}
 
 NOTHING_CHANGED = "Nothing was changed."
 
+# The cause of recent replies, kept apart from their words so the middleware can still count
+# failures by cause without the agent being shown a label (decided 2026-11-28).
+_RECENT: dict[str, Cause] = {}
+_RECENT_MOST = 512
+
+
+def _remember(text: str, cause: Cause) -> str:
+    if len(_RECENT) >= _RECENT_MOST:
+        _RECENT.pop(next(iter(_RECENT)))
+    _RECENT[text] = cause
+    return text
+
 
 def not_done(
+    said: str, cause: Cause, *, changed: str | None = None, next_move: str | None = None
+) -> str:
+    """A failure as it happened: "Not done:" and the actual error. Wrong arguments also say how
+    to call it right, since that's what the agent can fix; anything else adds only a next move
+    the tool names itself. `guided` is the fuller shape, for the few tools that need it."""
+    said = said.strip().rstrip(".")
+    move = next_move or (NEXT["bad_input"] if cause == "bad_input" else None)
+    return _remember(
+        " ".join(part for part in (f"Not done: {said}.", changed, move) if part), cause
+    )
+
+
+def guided(
     said: str, cause: Cause, *, changed: str = NOTHING_CHANGED, next_move: str | None = None
 ) -> str:
-    """A failure in the one shape (TOOLS_PLAN §6): outcome and cause, what happened, what changed,
-    and the next move. `next_move` names a better move than the cause's own, by tool and argument."""
+    """For complicated tools only: the cause named first, what changed, and the next move."""
     said = said.strip().rstrip(".")
     parts = (f"Not done, {LABEL[cause]}: {said}.", changed, next_move or NEXT[cause])
-    return " ".join(part for part in parts if part)
+    return _remember(" ".join(part for part in parts if part), cause)
 
 
 def refused(
-    error: CommandError, *, changed: str = NOTHING_CHANGED, next_move: str | None = None
+    error: CommandError, *, changed: str | None = None, next_move: str | None = None
 ) -> str:
-    """A command the app refused, in the one shape: its own message, written for people."""
+    """A command the app refused: its own message, which is written for people."""
     return not_done(error.message, cause_of(error), changed=changed, next_move=next_move)
 
 
@@ -118,6 +143,8 @@ def cause_of(error: BaseException) -> Cause:
 
 def cause_of_reply(text: str) -> Cause | None:
     """The cause a tool's own reply names, if it names one."""
+    if text in _RECENT:
+        return _RECENT[text]
     if text.startswith("Not done, "):
         label = text[len("Not done, ") :].split(":", 1)[0]
         if label in _BY_LABEL:
@@ -133,29 +160,13 @@ def cause_of_reply(text: str) -> Cause | None:
     return None
 
 
-# Said in plain words, without the exception's own text, which can hold paths, SQL or internals.
-_SAID: dict[Cause, str] = {
-    "timed_out": "it took too long and was stopped",
-    "not_found": "the file or folder it needed isn't there",
-    "not_allowed": "this computer didn't allow it",
-    "conflict": "something with that name is already there",
-    "unavailable": "a server or service it needs didn't answer",
-    "limit": "the disk is full",
-    "broken": "something went wrong inside NexusAI",
-}
-
-
-_MAYBE_CHANGED = "Anything it did before this stays as it is, so check with a list or read tool."
-
-
 def crashed(tool: str, error: BaseException) -> tuple[Cause, str]:
-    """The cause and what the agent is told when a tool raised instead of answering."""
+    """The cause, and what the agent is told, when a tool raised instead of answering: the actual
+    error, so it sees what really went wrong. The run carries on."""
     cause = cause_of(error)
-    if isinstance(error, CommandError) and cause != "broken":
-        # The app refused it for a reason it states for people; the agent can act on the same words.
-        return cause, not_done(error.message, cause, changed=_MAYBE_CHANGED)
-    said = _SAID.get(cause, _SAID["broken"])
-    return cause, (
-        f"Not done: {tool} failed because {said}. It may have finished part of the work, so check"
-        f" with a list or read tool before trying again. {NEXT[cause]}"
+    said = (
+        error.message
+        if isinstance(error, CommandError)
+        else f"{tool} failed: {type(error).__name__}: {error}"
     )
+    return cause, not_done(said, cause)

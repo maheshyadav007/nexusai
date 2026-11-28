@@ -206,28 +206,28 @@ def _assign(
     me = cards.card(db, sender)
     target = cards.resolve(db, to)
     if me is None:
-        return "Not done, not allowed: you have no card, so you can't give tasks."
+        return "Not done: you have no card, so you can't give tasks."
     if target is None:
         # Only those it may give tasks to, so the agent isn't offered a choice that's refused next.
         known = ", ".join(
             found.at for a in me.may_assign_to if (found := cards.card(db, a)) is not None
         )
         return (
-            f"Not done, not found: no agent is called {to}. You can give tasks to {known}."
+            f"Not done: no agent is called {to}. You can give tasks to {known}."
             if known
-            else f"Not done, not allowed: no agent is called {to}, and you give no tasks. Do it yourself."
+            else f"Not done: no agent is called {to}, and you give no tasks. Do it yourself."
         )
     if target.id == me.id:
-        return "Not done, not allowed: do this yourself, it's your own work."
+        return "Not done: do this yourself, it's your own work."
     if target.id not in me.may_assign_to:
         allowed = ", ".join(
             found.at for a in me.may_assign_to if (found := cards.card(db, a)) is not None
         )
-        return f"Not done, not allowed: you can't give tasks to {target.at}." + (
+        return f"Not done: you can't give tasks to {target.at}." + (
             f" You may give them to {allowed}." if allowed else " Do the work yourself."
         )
     if "assign" not in target.accepts:
-        return f"Not done, not allowed: {target.name} doesn't take tasks."
+        return f"Not done: {target.name} doesn't take tasks."
     missing = [
         label
         for label, value in (
@@ -239,7 +239,7 @@ def _assign(
     ]
     if missing:
         return (
-            "Not done, wrong arguments: a task needs "
+            "Not done: a task needs "
             + ", ".join(missing)
             + ". Say what to achieve, what to send back, and how you'll check it's done."
         )
@@ -247,13 +247,13 @@ def _assign(
     from nexusai.modules.agent import gateway
 
     if gateway.run_limits_on(ctx) and budget > team.task_token_budget_max:
-        return f"Not done, wrong arguments: the most a task may use is {team.task_token_budget_max} tokens."
+        return f"Not done: the most a task may use is {team.task_token_budget_max} tokens."
     turns = db.fetch_all(
         "SELECT id FROM agent_turns WHERE session = ? AND closed = 0 ORDER BY id DESC LIMIT 1",
         (session,),
     )
     if not turns:
-        return "Not done, unavailable: there's no active run."
+        return "Not done: there's no active run."
     run = turns[0]["id"]
     duplicate = db.fetch_all(
         "SELECT id FROM team_tasks WHERE assigner_session = ? AND assigner_turn = ? AND tool_call = ?",
@@ -266,15 +266,13 @@ def _assign(
         (session, run),
     )[0]["n"]
     if given >= team.assignments_per_run:
-        return (
-            f"Not done, limit reached: a run may give out {team.assignments_per_run} tasks at most."
-        )
+        return f"Not done: a run may give out {team.assignments_per_run} tasks at most."
     parent = session_task(db, session)
     chain = [*json.loads(parent["chain"]), target.id] if parent else [me.id, target.id]
     if parent is not None:
         if target.id in json.loads(parent["chain"]):
             return (
-                f"Not done, not allowed: {target.name} is already part of this task's chain, so it would "
+                f"Not done: {target.name} is already part of this task's chain, so it would "
                 "come back to them. Finish it yourself, or report what's missing."
             )
         open_children = db.fetch_all(
@@ -282,21 +280,21 @@ def _assign(
             (parent["id"],),
         )[0]["n"]
         if open_children >= team.fan_out:
-            return f"Not done, limit reached: this task already has {team.fan_out} open tasks of its own."
+            return f"Not done: this task already has {team.fan_out} open tasks of its own."
     if len(chain) - 1 > team.delegation_depth:
         return (
-            f"Not done, limit reached: tasks can be handed on {team.delegation_depth} times at most. "
+            f"Not done: tasks can be handed on {team.delegation_depth} times at most. "
             "Do this part yourself."
         )
     if _pair_is_busy(ctx, me.id, target.id):
         return (
-            f"Not done, limit reached: you and {target.name} have exchanged "
+            f"Not done: you and {target.name} have exchanged "
             f"{team.messages_per_pair_per_hour} messages in the last hour, the most allowed."
         )
     edges = waiting_edges(db)
     if _reaches(edges, target.id, me.id):
         return (
-            f"Not done, not allowed: {target.name} is already waiting on you, so you would wait on each "
+            f"Not done: {target.name} is already waiting on you, so you would wait on each "
             f"other. {_who_waits(db, edges)}."
         )
     now = _now()
@@ -383,7 +381,7 @@ def _message_on(ctx: Context, *, session: str, sender: str, task: int, kind: str
     if row is None:
         return f"No task {task}."
     if row["state"] in CLOSED:
-        return f"Not done, not allowed: task {task} is {row['state']}, so nothing more can be said on it."
+        return f"Not done: task {task} is {row['state']}, so nothing more can be said on it."
     text = text.strip()
     if not text:
         return "Say something: the message is empty."
@@ -400,23 +398,23 @@ def _message_on(ctx: Context, *, session: str, sender: str, task: int, kind: str
         kind = "answer"
     if _pair_is_busy(ctx, sender, row["assigner"] if is_owner else row["owner"]):
         return (
-            f"Not done, limit reached: you've exchanged {ctx.config.team.messages_per_pair_per_hour} messages "
+            f"Not done: you've exchanged {ctx.config.team.messages_per_pair_per_hour} messages "
             "with them in the last hour, the most allowed. Report what you have instead."
         )
     if kind == "ask":
         if not is_owner:
-            return "Not done, not allowed: only the agent doing the task can ask about it. Use team_assign to ask someone else."
+            return "Not done: only the agent doing the task can ask about it. Use team_assign to ask someone else."
         if row["assigner"] == PERSON:
             return "The person gave this task. Ask them with ask_user instead."
         if _ping_pong(db, task, ctx.config.team.ping_pong_messages):
             _pause_for_loop(ctx, row)
-            return "Not done, limit reached: you've gone back and forth too often on this task, so it's paused for the person to look at."
+            return "Not done: you've gone back and forth too often on this task, so it's paused for the person to look at."
         state, wake, recipient = "input_required", ASSIGNER, row["assigner"]
     elif kind == "answer":
         if not is_assigner:
-            return "Not done, not allowed: only the agent that gave the task can answer on it."
+            return "Not done: only the agent that gave the task can answer on it."
         if row["state"] not in {"input_required", "blocked", "reported"}:
-            return f"Not done, not allowed: task {task} isn't waiting for an answer. Use note to add something."
+            return f"Not done: task {task} isn't waiting for an answer. Use note to add something."
         # A question can come back as a report, or wait past the due time or into a pause. The
         # answer still reaches the agent, and the task carries on.
         state, wake, recipient = "working", OWNER, row["owner"]
@@ -560,9 +558,9 @@ def _close(
     now = _iso(_now())
     if action == "report":
         if not is_owner:
-            return "Not done, not allowed: only the agent doing the task can report it. Wait for its report."
+            return "Not done: only the agent doing the task can report it. Wait for its report."
         if row["state"] not in {"working", "input_required"}:
-            return f"Not done, not allowed: task {task} is {row['state']}, so it can't be reported now."
+            return f"Not done: task {task} is {row['state']}, so it can't be reported now."
         if not outcome.strip():
             return "A report needs an outcome: what you did and what you found."
         limit = ctx.config.team.report_max_chars
@@ -583,14 +581,12 @@ def _close(
         return "Reported. The agent that gave it will check it. You can end this run."
     if action in {"verify", "reject"}:
         if is_owner:
-            return "Not done, not allowed: you did this task, so someone else must check it."
+            return "Not done: you did this task, so someone else must check it."
         if not is_assigner:
-            return (
-                "Not done, not allowed: only the agent that gave the task can verify or reject it."
-            )
+            return "Not done: only the agent that gave the task can verify or reject it."
         if row["state"] != "reported":
             return (
-                f"Not done, not allowed: task {task} is {row['state']}. Only a reported task can be verified "
+                f"Not done: task {task} is {row['state']}. Only a reported task can be verified "
                 "or rejected. Wait for the report."
             )
         if action == "reject" and not _rejected_before(db, task):
@@ -606,7 +602,7 @@ def _close(
         return f"Task {task} {state}."
     if action == "cancel":
         if not is_assigner:
-            return "Not done, not allowed: only the agent that gave the task, or the person, can cancel it."
+            return "Not done: only the agent that gave the task, or the person, can cancel it."
         return cancel(ctx, task, sender, outcome)
     return "action must be report, verify, reject or cancel."
 
@@ -622,7 +618,7 @@ def _send_back(ctx: Context, row: Any, sender: str, why: str) -> str:
     A second reject closes the task."""
     why = why.strip()
     if not why:
-        return "Not done, wrong arguments: say what's wrong or missing, so it can be redone."
+        return "Not done: say what's wrong or missing, so it can be redone."
     task = row["id"]
     due = _iso(_now() + timedelta(minutes=ctx.config.team.task_due_minutes))
     with ctx.bus.unit_of_work() as work:

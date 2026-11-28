@@ -49,10 +49,9 @@ def test_a_tool_that_breaks_becomes_a_message_and_a_pause_still_pauses() -> None
         raise RuntimeError("database is locked")
 
     message = feedback.wrap_tool_call(request, broken)
-    # The cause and the next move, never the error's own words (TOOLS_PLAN §6).
+    # The actual error, and the run carries on (decided 2026-11-28).
     assert message.status == "error"
-    assert message.content.startswith("Not done: list_tasks failed because something went wrong")
-    assert "database is locked" not in message.content and "tell the person" in message.content
+    assert message.content == "Not done: list_tasks failed: RuntimeError: database is locked."
 
     def asks(_: object) -> object:
         raise GraphInterrupt(())

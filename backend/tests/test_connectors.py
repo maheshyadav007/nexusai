@@ -215,7 +215,7 @@ def test_a_server_going_down_is_a_clear_tool_result(
     session = use_it(client, script)
     wait(lambda: status(client, session) == "done", "the run")
     result = next(m.text for m in script.requests[-1].messages if m.role == "tool")
-    assert result.startswith("Not done, unavailable: ") and "Couldn't reach that server" in result
+    assert result.startswith("Not done: ") and "Couldn't reach that server" in result
 
 
 def test_a_server_call_that_fails_names_its_cause_and_keeps_its_words_marked(
@@ -234,7 +234,7 @@ def test_a_server_call_that_fails_names_its_cause_and_keeps_its_words_marked(
     wait(lambda: status(client, session) == "done", "the run")
     result = next(m.text for m in script.requests[-1].messages if m.role == "tool")
     first, rest = result.split("\n", 1)
-    assert first.startswith("Not done, failed on its side: Tickets said this call failed.")
+    assert first.startswith("Not done: Tickets said this call failed.")
     assert said not in first and said in rest and rest != said
 
 
