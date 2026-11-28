@@ -2,7 +2,7 @@
 
 > **The idea.** Agents, skills, connectors and routines are files in Anthropic's Claude Code plugin format, with Anthropic's file names and field names. The only difference between ours and anyone else's is where they come from: some plugins ship inside the app, the company can push some, the person installs some, and what the person makes lives in a plugin of their own. One loader reads them all, in one order of what wins.
 
-Status: plan, 2026-11-26. Nothing built. Supersedes the file shape in `docs/AGENT_OWNERS_PLAN.md` §6b, "The shape" in `docs/design/AGENT_FILES_MOCKUP.md`, and the format half of `docs/PLUGINS_PLAN.md` (its research, review card, secrets and headers still apply). Names checked against the Claude Code docs on 2026-11-26 (sub-agents, skills, mcp, plugins-reference, marketplace-reference, hooks, routines, memory).
+Status: plan, 2026-11-26; **checked 2026-11-28: steps 1–4, 6 and 7 built**, step 5 partly (see To do 15), step 8 with the Windows rollout. Supersedes the file shape in `docs/AGENT_OWNERS_PLAN.md` §6b, "The shape" in `docs/design/AGENT_FILES_MOCKUP.md`, and the format half of `docs/PLUGINS_PLAN.md` (its research, review card, secrets and headers still apply). Names checked against the Claude Code docs on 2026-11-26 (sub-agents, skills, mcp, plugins-reference, marketplace-reference, hooks, routines, memory).
 
 ## Contents
 

@@ -468,14 +468,11 @@ def test_summaries_only_run_when_asked_are_stored_and_update_from_new_mail(
 def test_prompts_join_every_run_and_outside_edits_are_picked_up(
     client: TestClient, script: Script, config: Config
 ) -> None:
-    client.post(
-        "/api/commands/prompts.save",
-        json={"kind": "personal", "name": "about-me", "content": "I lead procurement."},
-    )
-    client.post(
-        "/api/commands/prompts.save",
-        json={"kind": "agent", "name": "session", "content": "Always answer in French."},
-    )
+    # Files written outside the app are still read until the next start moves them (step 3).
+    (config.home / "prompts" / "personal").mkdir(parents=True, exist_ok=True)
+    (config.home / "prompts" / "personal" / "about-me.md").write_text("I lead procurement.")
+    (config.home / "prompts" / "agents").mkdir(parents=True, exist_ok=True)
+    (config.home / "prompts" / "agents" / "session.md").write_text("Always answer in French.")
     session = client.post("/api/commands/session.create", json={}).json()["id"]
     script.default = [TextChunk("ok")]
     with client.stream(
@@ -509,8 +506,7 @@ def test_prompts_join_every_run_and_outside_edits_are_picked_up(
         list(response.iter_lines())
     assert "I lead audit now." in script.requests[-1].instructions
     listed = {p["name"]: p for p in client.post("/api/queries/prompts.list").json()["prompts"]}
-    assert listed["about-me"]["content"] == "I lead audit now."
-    assert listed["mail"]["base"]
+    assert "about-me" not in listed and listed["mail"]["base"]
     # Each agent shows the whole prompt a run sends, part by part, with names filled in.
     parts = {layer["name"]: layer["text"] for layer in listed["session"]["layers"]}
     assert list(parts)[:3] == ["System prompt", "Who you are", "Agent prompt"]
@@ -521,16 +517,49 @@ def test_prompts_join_every_run_and_outside_edits_are_picked_up(
     assert listed["scheduled"]["group"] == "schedules" and listed["mail"]["group"] == "agents"
 
 
-def test_starter_priorities_fill_in_but_never_overwrite(client: TestClient, config: Config) -> None:
-    client.post(
-        "/api/commands/prompts.save",
-        json={"kind": "personal", "name": "importance", "content": "Mine."},
+def test_prompt_files_move_into_instructions_once_and_are_kept_as_a_backup(
+    client: TestClient, config: Config
+) -> None:
+    from nexusai.modules.agent import personalization
+    from nexusai.modules.agent.module import current
+
+    home = config.home
+    (home / "prompts" / "personal").mkdir(parents=True, exist_ok=True)
+    (home / "prompts" / "agents").mkdir(parents=True, exist_ok=True)
+    (home / "prompts" / "personal" / "about-me.md").write_text("I lead procurement.")
+    (home / "prompts" / "personal" / "categories.md").write_text(
+        "# My mail categories\n\n- Action: needs something from me.\n- Team: my team."
     )
-    client.post("/api/commands/prompts.useStarters", json={})
-    listed = {
-        p["name"]: p["content"] for p in client.post("/api/queries/prompts.list").json()["prompts"]
+    (home / "prompts" / "personal" / "importance.md").write_text(
+        "Recruiters are high.\n\nPromotions are low."
+    )
+    (home / "prompts" / "agents" / "session.md").write_text("Answer in French.")
+    (home / "prompts" / "agents" / "routines.md").write_text("Stays a file.")
+
+    assert personalization.move_prompt_files(current().ctx) == 4
+    rows = {
+        (r["purpose"], r["instruction"])
+        for r in client.post("/api/queries/preferences.list").json()["preferences"]
     }
-    assert listed["importance"] == "Mine." and "My mail categories" in listed["categories"]
+    assert rows == {
+        ("mail", "My mail categories\n- Action: needs something from me.\n- Team: my team."),
+        ("mail", "Recruiters are high."),
+        ("mail", "Promotions are low."),
+        ("lead", "Answer in French."),
+    }
+    assert "I lead procurement." in client.post("/api/queries/profile.get").json()["about"]
+    # Nothing is lost: every moved file is kept, and a file with no group of its own stays put.
+    kept = sorted(p.name for p in (home / "prompts" / "moved").rglob("*.md"))
+    assert kept == ["about-me.md", "categories.md", "importance.md", "session.md"]
+    assert not list((home / "prompts" / "personal").glob("*.md"))
+    assert (home / "prompts" / "agents" / "routines.md").exists()
+    # Once moved there's nothing to move, and the old editors refuse rather than write unread files.
+    assert personalization.move_prompt_files(current().ctx) == 0
+    refused = client.post(
+        "/api/commands/prompts.save",
+        json={"kind": "personal", "name": "importance", "content": "x"},
+    )
+    assert refused.status_code == 409 and refused.json()["code"] == "prompt.moved"
 
 
 def test_memory_files_can_be_edited_searched_and_only_relevant_ones_load(

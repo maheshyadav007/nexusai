@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import httpx
+import structlog
 
 from nexusai.contracts.agent import (
     ActivityList,
@@ -287,13 +288,6 @@ from nexusai.modules.mail.source import thread_source
 from nexusai.modules.semantic import module as semantic
 
 STARTER_PROMPTS = ("importance", "categories")
-PERSONAL_PROMPTS = (
-    ("about-me", "About me"),
-    ("importance", "What's important"),
-    ("categories", "Mail categories"),
-    ("senders", "Instructions for specific people"),
-    ("topics", "Instructions for specific topics"),
-)
 # Agents whose prompt the person can add to, titled by their cards.
 AGENT_PROMPTS = ("session", "mail", "daily-prep", "routines")
 
@@ -418,6 +412,11 @@ _runtime_lock = threading.Lock()
 def _startup(ctx: Context) -> None:
     global _runtime, _triggers, _scheduler
     guard.load_rules(ctx.config.home)
+    # Prompt files written before instructions had one place move into it, once (step 3).
+    try:
+        personalization.move_prompt_files(ctx)
+    except Exception:
+        structlog.get_logger().exception("prompt_files_not_moved")
     # A name changed in a card file reaches the chats and schedules titled after it.
     cards.sync(ctx.bus.db)
     # A process that ended cannot still be generating; resumed sessions start a new call.
@@ -1172,27 +1171,6 @@ def set_session_context(command: SetSessionContext, ctx: Context) -> AgentDone:
 # Memory and prompts
 
 
-def _personal_files(ctx: Context) -> list[PromptFile]:
-    folder = ctx.config.home / "prompts" / "personal"
-
-    def read(name: str) -> str:
-        path = folder / f"{name}.md"
-        return path.read_text("utf-8") if path.exists() else ""
-
-    return [
-        PromptFile(
-            name=name,
-            title=title,
-            kind="personal",
-            content=read(name),
-            starter=prompts_builder.packaged(f"starter-{name}.md")
-            if name in STARTER_PROMPTS
-            else None,
-        )
-        for name, title in PERSONAL_PROMPTS
-    ]
-
-
 @agent_module.query("prompts.list")
 def list_prompts(query: ListPrompts, ctx: Context) -> PromptList:
     agents = []
@@ -1220,12 +1198,20 @@ def list_prompts(query: ListPrompts, ctx: Context) -> PromptList:
                 group="schedules" if name == triggers.CUSTOM_AGENT else "agents",
             )
         )
-    return PromptList(prompts=[*_personal_files(ctx), *agents])
+    # The personal files moved into instructions (preferences step 3), so only agents are listed.
+    return PromptList(prompts=agents)
 
 
 @agent_module.command("prompts.save")
 def save_prompt(command: SavePrompt, ctx: Context) -> AgentDone:
-    folder = ctx.config.home / "prompts" / ("personal" if command.kind == "personal" else "agents")
+    if command.kind == "personal" or command.name in personalization.MOVED_AGENTS:
+        # Moved into instructions (preferences step 3); a file here would no longer be read.
+        raise CommandError(
+            "prompt.moved",
+            "Instructions are kept in Settings › Your agents now. Add or change them there.",
+            409,
+        )
+    folder = ctx.config.home / "prompts" / "agents"
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{command.name}.md"
     personalization.save_prompt_version(
@@ -1240,13 +1226,18 @@ def save_prompt(command: SavePrompt, ctx: Context) -> AgentDone:
 
 @agent_module.command("prompts.useStarters")
 def use_starter_prompts(command: ListPrompts, ctx: Context) -> AgentDone:
-    """Fills empty priorities with a starter set for the person to edit. Nothing is overwritten."""
-    folder = ctx.config.home / "prompts" / "personal"
-    folder.mkdir(parents=True, exist_ok=True)
-    for name in STARTER_PROMPTS:
-        path = folder / f"{name}.md"
-        if not path.exists():
-            path.write_text(prompts_builder.packaged(f"starter-{name}.md"), "utf-8")
+    """Starts the Mail agent's instructions with a starter set for the person to edit, when it has
+    none. Nothing is overwritten."""
+    mail_rows = [
+        item
+        for item in personalization.listing(ctx)
+        if item.purpose in {"mail", "draft"} and item.status in {"active", "proposed"}
+    ]
+    if not mail_rows:
+        for name in STARTER_PROMPTS:
+            text = prompts_builder.packaged(f"starter-{name}.md")
+            for block in personalization.instruction_blocks(text):
+                personalization.save(ctx, SavePreference(purpose="mail", instruction=block))
     with ctx.bus.unit_of_work() as work:
         work.emit("prompts.changed", {}, source="agent", trace_id=ctx.trace_id)
     return AgentDone()

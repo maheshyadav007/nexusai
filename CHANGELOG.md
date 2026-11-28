@@ -4,6 +4,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**Your old prompt files are now instructions**
+- What you wrote in the personal prompts (what's important, your categories, senders) is now in Settings › Your agents, one instruction per paragraph, in your own words. "About me" is now in Profile › About you.
+- The files are kept in your Home under prompts/moved, in case you want them.
+- The Prompts tab under Prompts and memory now shows only what each agent is told, and only with developer options on.
+- The Mail agent looks at your mail again once with them.
+
 **Share a folder with the agents in one click**
 - Settings › Permissions › Folders outside Home: Add folder opens your computer's own folder picker.
 - Each folder is Read or Read and write. A read-only folder is never written to; before, a write there asked you.

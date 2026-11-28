@@ -224,3 +224,85 @@ def save_prompt_version(ctx: Context, kind: str, name: str, content: str) -> Non
                 "INSERT INTO prompt_versions(kind,name,content,time) VALUES(?,?,?,?)",
                 (kind, name, content, now()),
             )
+
+
+# Preferences step 3 (docs/PREFERENCES_PLAN.md §8): the prompt files move into the one place for
+# instructions. Each agent file maps to whose instructions it holds; routines and scheduled runs
+# have no group of their own yet, so their files stay where they are.
+MOVED_AGENTS = {"session": "lead", "mail": "mail", "daily-prep": "brief", "draft-reply": "draft"}
+ABOUT_ME = "about-me"
+
+
+def instruction_blocks(text: str) -> list[str]:
+    """A prompt file as separate instructions: one per paragraph, with a heading kept on the
+    list or paragraph under it, since the list means nothing without it."""
+    blocks: list[str] = []
+    heading = ""
+    for block in re.split(r"\n\s*\n", text.strip()):
+        block = block.strip()
+        if not block:
+            continue
+        lines = block.splitlines()
+        if lines[0].lstrip().startswith("#"):
+            title = lines[0].lstrip("# ").strip()
+            rest = "\n".join(lines[1:]).strip()
+            if not rest:
+                heading = f"{heading}\n{title}".strip() if heading else title
+                continue
+            block = f"{title}\n{rest}"
+        if heading:
+            block = f"{heading}\n{block}"
+            heading = ""
+        blocks.append(block)
+    if heading:
+        blocks.append(heading)
+    return blocks
+
+
+def move_prompt_files(ctx: Context) -> int:
+    """Moves the personal prompt files and the per-agent files into instructions, once, and keeps
+    each file in prompts/moved/<time>/ as a backup. About me goes to Profile › About you. The
+    person's words stay as they wrote them. Returns how many instructions were added."""
+    from nexusai.contracts.settings import Profile
+    from nexusai.modules.settings.module import load_profile, update_profile
+
+    prompts = ctx.config.home / "prompts"
+    found: list[tuple[str, Any, str]] = []  # (purpose, path, name)
+    personal = prompts / "personal"
+    if personal.is_dir():
+        found += [("mail", path, path.stem) for path in sorted(personal.glob("*.md"))]
+    agents = prompts / "agents"
+    for agent, purpose in MOVED_AGENTS.items():
+        path = agents / f"{agent}.md"
+        if path.is_file():
+            found.append((purpose, path, agent))
+    if not found:
+        return 0
+    backup = prompts / "moved" / datetime.now(UTC).strftime("%Y-%m-%d-%H%M%S")
+    known = {
+        row["instruction"].strip()
+        for row in ctx.bus.db.fetch_all("SELECT instruction FROM preferences")
+    }
+    added = 0
+    for purpose, path, name in found:
+        text = path.read_text("utf-8").strip()
+        if text and path.parent.name == "personal" and name == ABOUT_ME:
+            profile = load_profile(ctx)
+            if text not in profile.about:
+                about = f"{profile.about}\n\n{text}".strip()
+                update_profile(
+                    Profile.model_validate({**profile.model_dump(), "about": about[:8000]}), ctx
+                )
+        elif text:
+            for block in instruction_blocks(text):
+                if block in known:
+                    continue
+                save(ctx, SavePreference(purpose=purpose, instruction=block[:4000]))
+                known.add(block)
+                added += 1
+        target = backup / path.parent.name / path.name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        path.replace(target)
+    with ctx.bus.unit_of_work() as work:
+        work.emit("prompts.changed", {"moved": added}, source="agent", trace_id=ctx.trace_id)
+    return added

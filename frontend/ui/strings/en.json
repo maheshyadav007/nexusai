@@ -2923,5 +2923,6 @@
   "permissions.folders.read": "Read",
   "permissions.folders.write": "Read and write",
   "permissions.folders.access": "What the agents can do in {folder}",
-  "permissions.folders.none": "No folders yet. Your NexusAI Home is always open to them."
+  "permissions.folders.none": "No folders yet. Your NexusAI Home is always open to them.",
+  "prompts.moved": "What you tell this agent is kept in"
 }

@@ -375,14 +375,10 @@ def test_what_it_knows_is_what_a_real_run_is_sent(
     client: TestClient, fake: FakeMail, script: Script, app_config: Config
 ) -> None:
     post(client, "profile.update", "commands", name="Sam Doe", vips="Priya")
-    post(
-        client,
-        "prompts.save",
-        "commands",
-        kind="personal",
-        name="importance",
-        content="Watch Atlas",
-    )
+    # A personal file written outside the app is still read until the next start moves it.
+    personal = app_config.home / "prompts" / "personal"
+    personal.mkdir(parents=True, exist_ok=True)
+    (personal / "importance.md").write_text("Watch Atlas")
     memory.add_learned(app_config.home, ["Works on Atlas"], 1)
     connect(client, fake)
     fake.state.deliver(make_mail(subject="Atlas plan", message_id="<k1@x>"))

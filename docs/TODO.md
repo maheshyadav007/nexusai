@@ -27,7 +27,7 @@ Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are
 
 **Done before this:** mail signs in again after a refusal (9, still to confirm on the company machine for a week), Notifications "Clear all", no `.ics` invites in Documents, no size bar beside folders (2026-11-25); fewer approvals (17), one page for plugins, servers and skills (18) and repeating reminders (13, still to try the drink-water request on the real model) (2026-11-26, see `CHANGELOG.md`).
 
-**Status, 2026-11-28 (checked against the merges on `main`):** built and merged: phase 1 (22, 25, 26, 3, the pins; 9 and 26 still to try on the company machine), phase 2 (39, 19 paging, renames and skills on demand, 27, 28's `search_files` and `run_app_command`, 29 with Gemini CLI untried on the real CLI; 19 §6 done as decided 2026-11-28: a failure is its actual error, wrong arguments also say how to fix them, causes kept out of sight; no screen for causes), phase 3 except zipping through matters (33, 24, 36, 37, 31, and the Q&A and triage cards), phase 4 (23 and 35's usage and resource view; left: updates and backups on the island, the 24-hour processor chart), from phase 5 bug 32 and preferences steps 1, 2, 4 and 5, from phase 6 the Integrations rename, and phase 7 (4b, 4f, 4c with the keyboard set, 38, 8 as smart folders shown as tags, 6). **Left:** zipping through matters (4d), preferences step 3 (real account), routines (1, 21 built), 10 and 15's remaining steps, plugins (11), 16 (real model) and 30 (GitHub through `gh`).
+**Status, 2026-11-28 (checked against the merges on `main`):** built and merged: phase 1 (22, 25, 26, 3, the pins; 9 and 26 still to try on the company machine), phase 2 (39, 19 paging, renames and skills on demand, 27, 28's `search_files` and `run_app_command`, 29 with Gemini CLI untried on the real CLI; 19 §6 done as decided 2026-11-28: a failure is its actual error, wrong arguments also say how to fix them, causes kept out of sight; no screen for causes), phase 3 except zipping through matters (33, 24, 36, 37, 31, and the Q&A and triage cards), phase 4 (23 and 35's usage and resource view; left: updates and backups on the island, the 24-hour processor chart), from phase 5 bug 32 and preferences steps 1 to 5, from phase 6 the Integrations rename, and phase 7 (4b, 4f, 4c with the keyboard set, 38, 8 as smart folders shown as tags, 6). **Left:** zipping through matters (4d), routines (1, 21 built), 10 and 15's remaining steps, plugins (11), 16 (real model) and 30 (GitHub through `gh`).
 
 **Phase 1. Daily use at work never breaks** (bugs and small fixes, no mockups)
 
@@ -347,7 +347,7 @@ Shared behaviour first, so every list gets it. Then the page-by-page fixes.
 
 **Today, approach, open questions and steps:** written out in full in `docs/PREFERENCES_PLAN.md`.
 
-**Steps 4 and 5 built 2026-11-28** (the "Saved · Undo" line in chat, and Settings › Your agents), from the approved board; see the plan. **Next: step 3, the move** of the personal prompt files and per-agent files into rows, which has to be checked on the real account. **Steps 1 and 2 built 2026-11-28** (`preferences-step1`, `one-preference-tool`; the person agreed to mail being judged again for step 2). Step 3, the move of the personal prompt files, changes what mail decisions are versioned by again, so it waits for the go-ahead and a check on the real account.
+**Step 3 built 2026-11-28** (the move; see the plan). **Steps 4 and 5 built 2026-11-28** (the "Saved · Undo" line in chat, and Settings › Your agents), from the approved board; see the plan. **Next: step 3, the move** of the personal prompt files and per-agent files into rows, which has to be checked on the real account. **Steps 1 and 2 built 2026-11-28** (`preferences-step1`, `one-preference-tool`; the person agreed to mail being judged again for step 2). Step 3, the move of the personal prompt files, changes what mail decisions are versioned by again, so it waits for the go-ahead and a check on the real account.
 
 **Done when:** as in that plan, section 9: one row per instruction wherever it was said, one "Your instructions" section per agent ranked above its defaults, and no other place storing instructions. Checked on the real Gmail account.
 
@@ -401,7 +401,7 @@ Shared behaviour first, so every list gets it. Then the page-by-page fixes.
 
 ## 10. Who does what: one owner for each job
 
-**Steps 1–3 built 2026-11-26** on `plugins-loader`: `jobs.py` names the owned jobs (triage and suggestions for the Mail agent, the brief for the Brief writer) and every refusal names the owner; the Organizer is folded into Posty, which keeps tasks and reminders in its own run; its chats and team tasks moved to Posty by migration. Not yet: the Mail agent losing drafting and suggestions in chat (open question 2–3), and agents the person makes losing specialists' tools (with Routines).
+**Checked against the code 2026-11-28:** owners plan steps 1, 2 and 4 are built (jobs table, Organizer folded into Posty, one file per agent with "Yours alone / Not yours" and generated hand-overs). **Decided 2026-11-28 (the person): keep the tools as they are for now** (owners plan step 3: the Mail agent keeps drafting and suggesting in chat, the Brief writer keeps `draft_reply`, agents the person makes keep every tool). Left: step 5 (who made it, a screen) and step 6 (try on the real account). **Steps 1–3 built 2026-11-26** on `plugins-loader`: `jobs.py` names the owned jobs (triage and suggestions for the Mail agent, the brief for the Brief writer) and every refusal names the owner; the Organizer is folded into Posty, which keeps tasks and reminders in its own run; its chats and team tasks moved to Posty by migration. Not yet: the Mail agent losing drafting and suggestions in chat (open question 2–3), and agents the person makes losing specialists' tools (with Routines).
 
 **Plan:** `docs/AGENT_OWNERS_PLAN.md` (2026-11-25), written with personalization (7) in mind. **Reorganised the same day:** small jobs that need few instructions go to Posty directly; only jobs needing their own instructions, running without the person, or reading untrusted mail at scale get a specialist. The Organizer folds into Posty. The table and questions below are the first draft; the plan supersedes them.
 
@@ -539,7 +539,7 @@ Added 2026-11-26.
 
 ## 15. One format: everything is a plugin
 
-Added 2026-11-26. Plan: `docs/PLUGIN_FORMAT_PLAN.md`.
+Added 2026-11-26. Plan: `docs/PLUGIN_FORMAT_PLAN.md`. **Checked against the code 2026-11-28:** steps 1–4, 6 and 7 are built (the loader and five built-in plugins, jobs, "Yours alone / Not yours" and generated hand-overs, personalization, installing plugins, routines as files). Left: the cap on descriptions in a prompt (step 3); a plugin's `agents/` aren't installed and a plugin you make holds skills and servers only (step 5: **left as it is for now**, the person, 2026-11-28); the company layer (step 8), with the Windows rollout.
 
 **What:** agents, skills, connectors and routines are files in Anthropic's Claude Code plugin format, with Anthropic's file and field names (`agents/<name>.md`, `skills/<name>/SKILL.md`, `.mcp.json`, `plugin.json`, `name`, `description`, `tools`, `skills`, `mcpServers`, …); what only NexusAI has sits under `nexusai`. The agents, skills and routines that ship with the app are plugins too (`nexusai`, `mail`, `brief`, `routines`, `meetings`). The person's own things are a plugin, `yours`, kept in the encrypted database. A company layer sits on top.
 
@@ -812,7 +812,7 @@ Added 2026-11-27. **Later.** Research only.
 
 ## 35. Before shipping: what isn't covered yet
 
-**Flaky under load (2026-11-28):** `test_connectors.py::test_a_tool_can_be_allowed_or_turned_off` failed once in a run of several files and passes alone and as a file. **Flaky test (2026-11-28):** `test_matters.py::test_the_brief_follows_its_matters_through_the_day_without_a_model` fails now and then in a full run (seen 2026-11-27 and 2026-11-28) and passes alone. It waits on several background events in a row; find which wait or count races under load and fix it.
+**Fixed 2026-11-28:** `test_team.py::test_an_objective_is_enough_and_the_recipient_must_be_allowed` sent its next message while the task it gave out was reporting back; it now waits for the chat to be free. **Flaky under load (2026-11-28):** `test_connectors.py::test_a_tool_can_be_allowed_or_turned_off` failed once in a run of several files and passes alone and as a file. **Flaky test (2026-11-28):** `test_matters.py::test_the_brief_follows_its_matters_through_the_day_without_a_model` fails now and then in a full run (seen 2026-11-27 and 2026-11-28) and passes alone. It waits on several background events in a row; find which wait or count races under load and fix it.
 
 Added 2026-11-27, from a review of what a shippable product needs that isn't already in this list, `docs/KNOWN_PROBLEMS.md`, `docs/WINDOWS_RELEASE_PLAN.md` or `docs/BETA_RELEASE_WORK.md`. Those already cover signing, Windows updates on company machines, the shared `admin` recovery key, the app being open by IP, secrets in a plain file, enterprise certificates and POP3's limits. Already in place, so not gaps: backups with restore (`kernel/backups.py`), a diagnostics report (`diagnostics.get`), and logs that leave out mail bodies and prompts (`CONTENT_KEYS` in `kernel/logging.py`).
 
@@ -924,7 +924,7 @@ Added 2026-11-27. **What goes in it isn't decided yet.**
 
 **Done when:** seven taps turn it on, the chosen features are hidden without it and shown with it, and one test checks every developer feature reads the same flag.
 
-**Built 2026-11-28** (approved): `developer_options` setting, off by default (`useDeveloperOptions`); seven taps on the version in About (count from the third) turn it on, Settings › Developer turns it off. Hidden when off: Logs in the sidebar (`developer` on nav items), the Agent channel's map, runs, agents and messages tabs, and `/prompt`. **Left:** the Prompts tab and plugin authoring stay visible until preferences step 3 empties the tab.
+**Built 2026-11-28** (approved): `developer_options` setting, off by default (`useDeveloperOptions`); seven taps on the version in About (count from the third) turn it on, Settings › Developer turns it off. Hidden when off: Logs in the sidebar (`developer` on nav items), the Agent channel's map, runs, agents and messages tabs, and `/prompt`. **Done 2026-11-28:** the Prompts tab is a developer option now that step 3 emptied it. **Left:** plugin authoring stays visible.
 
 ## 39. PST tools for the agents
 
