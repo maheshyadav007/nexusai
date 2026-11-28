@@ -73,16 +73,20 @@ export function HandoffCard({ part }: { part: ToolPart }) {
   const working = state === "working";
   return (
     <div data-testid="handoff-card" data-state={state}>
-      <Pressable aria-expanded={open} onClick={() => setOpen((value) => !value)} className="focus-ring flex w-full items-center gap-2 rounded-md border border-line-subtle bg-surface-raised px-3 py-2 text-left text-md transition-colors duration-fast hover:bg-hover">
-        <span className="flex w-3 shrink-0 justify-center">
-          {shown.live ? <LiveDot tone={shown.live} /> : shown.icon ? <Icon name={shown.icon} className={`h-3 w-3 ${shown.tone}`} /> : <span className="h-2 w-2 rounded-full border border-line-strong" />}
+      {/* A line across the chat where work leaves it, like the one where it's reported back;
+          a click shows the details. */}
+      <Pressable aria-expanded={open} onClick={() => setOpen((value) => !value)} className="focus-ring flex w-full items-center gap-3 rounded-md py-1 text-left text-sm transition-colors duration-fast hover:bg-hover">
+        <span aria-hidden className="h-px w-5 shrink-0 grow bg-line-subtle" />
+        <span className="flex min-w-0 items-center gap-2">
+          {shown.live ? <LiveDot tone={shown.live} /> : shown.icon ? <Icon name={shown.icon} className={`h-3 w-3 shrink-0 ${shown.tone}`} /> : <Icon name="sent" className="h-3 w-3 shrink-0 text-ink-muted" />}
+          <span className="shrink-0 text-ink-secondary">{t("handoff.line", { agent: card?.name ?? to })}</span>
+          <span className="min-w-0 truncate text-ink-muted">{objective}</span>
+          <span className={`shrink-0 ${shown.tone} ${shown.breathes ? "animate-working motion-reduce:animate-none" : ""}`}>· {t(shown.label)}</span>
+          <Turn open={open}>
+            <Icon name="chevronRight" className="h-3 w-3 text-ink-faint" />
+          </Turn>
         </span>
-        <span className="shrink-0 font-medium text-ink-primary">{card?.name ?? to}</span>
-        <span className="min-w-0 flex-1 truncate text-ink-secondary">{objective}</span>
-        <span className={`shrink-0 text-sm ${shown.tone} ${shown.breathes ? "animate-working motion-reduce:animate-none" : ""}`}>{t(shown.label)}</span>
-        <Turn open={open}>
-          <Icon name="chevronRight" className="h-3 w-3 text-ink-faint" />
-        </Turn>
+        <span aria-hidden className="h-px w-5 shrink-0 grow bg-line-subtle" />
       </Pressable>
       <Reveal open={open}>
         <div className="ml-3 mt-2 flex flex-col gap-2 border-l border-line-subtle py-1 pl-3 text-sm">

@@ -2766,5 +2766,8 @@
   "job.status.syncing": "Getting new mail",
   "job.status.backfilling": "Getting older mail",
   "job.status.downloading": "Downloading",
-  "job.status.noModel": "Waiting for the model"
+  "job.status.noModel": "Waiting for the model",
+  "handoff.line": "Handed to {agent}",
+  "chat.closed": "Closed",
+  "chat.closed.detail": "nothing left open in this chat"
 }
