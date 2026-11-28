@@ -4,6 +4,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**Developer options**
+- What's for building and checking the app is now hidden by default, so the app stays simple: Logs under Tools, the map, runs, agent list and raw messages on the Agent channel page, and /prompt in chat.
+- To turn them on, tap the version number in Settings › About seven times; it counts down from the third tap. Settings › Developer then lists what's shown, with a switch to hide them again.
+
 **Done and "nothing for me to do" on each line of the brief**
 - Point at a line in your brief: ✓ marks its matter done, × says there's nothing for you to do (its mail moves to worth knowing, so it leaves Priority).
 - The line then says what happened, "Done by you · 4:09 PM", with Undo, and leaves the brief a few seconds later. Undo puts it back exactly as it was.

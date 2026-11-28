@@ -41,6 +41,13 @@ def test_update_saves_and_emits_one_event_with_the_trace_id(client: TestClient) 
     ]
 
 
+def test_developer_options_are_off_until_turned_on(client: TestClient) -> None:
+    """TODO 38: off by default, so the app stays simple; seven taps in About turn them on."""
+    assert client.post("/api/queries/settings.get").json()["developer_options"] is False
+    client.post("/api/commands/settings.update", json={"developer_options": True})
+    assert client.post("/api/queries/settings.get").json()["developer_options"] is True
+
+
 def test_update_with_no_change_emits_nothing(client: TestClient) -> None:
     client.post("/api/commands/settings.update", json={})
     assert client.post("/api/events/log", json={}).json()["events"] == []

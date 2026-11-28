@@ -1,5 +1,6 @@
 "use client";
 
+import { useDeveloperOptions } from "@/ui/client/settings";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
@@ -21,10 +22,10 @@ import { QuickAskSettings } from "./QuickAskSettings";
 import { ProfileForm } from "./ProfileForm";
 import { MeSettings } from "./MeSettings";
 import { RulesSettings } from "./RulesSettings";
-import { AboutSettings, ComputerSettings, HomeSettings, NetworkSettings, ResetSettings, ResourceSettings } from "./SystemSettings";
+import { AboutSettings, ComputerSettings, DeveloperSettings, HomeSettings, NetworkSettings, ResetSettings, ResourceSettings } from "./SystemSettings";
 
 // A section about one agent names its id, and its label takes that agent's name from its card.
-const SECTIONS: readonly { id: string; group: StringKey; label: StringKey; agent?: string; content: () => ReactNode }[] = [
+const SECTIONS: readonly { id: string; group: StringKey; label: StringKey; agent?: string; developer?: boolean; content: () => ReactNode }[] = [
   { id: "appearance", group: "settings.group.you", label: "settings.appearance.title", content: () => <AppearanceSettings /> },
   {
     id: "profile", group: "settings.group.you",
@@ -54,21 +55,24 @@ const SECTIONS: readonly { id: string; group: StringKey; label: StringKey; agent
   { id: "network", group: "settings.group.system", label: "settings.section.network", content: () => <NetworkSettings /> },
   { id: "reset", group: "settings.group.system", label: "reset.title", content: () => <ResetSettings /> },
   { id: "about", group: "settings.group.system", label: "settings.section.about", content: () => <AboutSettings /> },
+  { id: "developer", group: "settings.group.developer", label: "developer.title", developer: true, content: () => <DeveloperSettings /> },
 ];
 
 function SettingsBody({ overPage = false }: { overPage?: boolean }) {
   const requested = useSearchParams().get("section");
   const agentName = useAgentName();
-  const current = SECTIONS.find((section) => section.id === requested) ?? (SECTIONS[0] as (typeof SECTIONS)[number]);
+  const developer = useDeveloperOptions();
+  const sections = SECTIONS.filter((section) => developer || !section.developer);
+  const current = sections.find((section) => section.id === requested) ?? (sections[0] as (typeof SECTIONS)[number]);
   return (
       <div className={`flex items-stretch gap-0 ${overPage ? "min-h-0 flex-1" : ""}`}>
         <nav aria-label={t("settings.title")} className={`w-rail-wide shrink-0 p-3 ${overPage ? "h-full overflow-y-auto" : "sticky top-0"}`}>
           <div className="flex flex-col gap-5">
-            {[...new Set(SECTIONS.map((section) => section.group))].map((group) => (
+            {[...new Set(sections.map((section) => section.group))].map((group) => (
               <div key={group} className="border-b border-line-subtle pb-4 last:border-b-0 last:pb-0">
                 <p className="mb-1 px-3 text-sm text-ink-muted">{t(group)}</p>
                 <ul className="flex flex-col gap-px">
-                  {SECTIONS.filter((section) => section.group === group).map((section) => (
+                  {sections.filter((section) => section.group === group).map((section) => (
                     <li key={section.id}>
                       <Link
                         href={`/settings?section=${section.id}`}

@@ -16,6 +16,9 @@ export function useSettings() {
   return useQuery({ queryKey: ["settings"], queryFn: () => query("settings.get", {}), enabled: ready });
 }
 
+/** Whether developer options are on (TODO 38): one flag every screen reads, so hiding is one rule. */
+export const useDeveloperOptions = () => Boolean(useSettings().data?.developer_options);
+
 export function useUpdateSettings() {
   const client = useQueryClient();
   return useMutation({

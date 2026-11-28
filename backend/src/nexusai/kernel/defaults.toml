@@ -208,6 +208,7 @@ density = "comfortable"
 text_size = "medium"
 accent = "terracotta"
 font = "soft"
+developer_options = false
 default_screen = "today"
 date_format = "system"
 time_format = "system"
