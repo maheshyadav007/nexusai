@@ -820,7 +820,7 @@ Yes, all three can be shown, the first two exactly and battery as an estimate:
 - **Battery:** no system gives one app's battery use directly in a way an app can read. What can be shown: CPU time over the last hour and how often the app woke the processor, which is what drains a battery; on Windows, `powercfg /srumutil` reports energy use per app, which the app can read on request.
 - **Where:** a "Resource use" view in Settings › System (memory and CPU now and over the last day, by part), and a line in the diagnostics report.
 
-**2026-11-28: mockup for approval** on the components canvas ("Item 35 · Usage and resource use"): Settings › Usage (today or this week, by agent and by routine, a daily limit off by default), Settings › System › Resource use, and one line in What's running.
+**Built 2026-11-28 (approved)** from the components canvas ("Item 35 · Usage and resource use"): Settings › Usage (today or this week, by agent and by routine, a daily limit off by default), Settings › System › Resource use, and one line in What's running. `usage.get` takes today or week, with the period before, calls and by routine; `system.resources` measures the backend and its children when asked. **Left:** the processor-over-24-hours chart (it needs samples taken over time, which would be a background timer; not added), and the desktop windows' own memory (Electron's `app.getAppMetrics()`, to add through the desktop bridge).
 - **Measured before release:** an all-day run on a typical 8 GB Windows laptop with mail syncing, search ready and a few routines, recording memory, CPU and energy, with targets written down (for example: idle CPU near zero, since nothing polls).
 
 **Still open, for a first wider release**

@@ -57,3 +57,25 @@ class NetworkCheck(BaseModel):
 
 class NetworkChecks(BaseModel):
     checks: list[NetworkCheck]
+
+
+class GetResources(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ResourcePart(BaseModel):
+    # What the part is, in a word the person knows: backend, pst, reader, other.
+    part: str
+    memory_bytes: int
+
+
+class Resources(BaseModel):
+    """What the app costs the computer, measured exactly, by part. The desktop windows measure
+    themselves and add their own part."""
+
+    parts: list[ResourcePart]
+    memory_bytes: int
+    # Share of one processor core over the moment measured, and processor time since it started.
+    cpu_percent: float
+    cpu_seconds: float
+    started: str

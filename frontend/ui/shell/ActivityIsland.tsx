@@ -6,7 +6,7 @@ import type { Job } from "@/ui/client/contracts.generated";
 import { usePausePst, useResumePst, useStopFindPst } from "@/ui/client/documents";
 import { useTimeOnly } from "@/ui/client/format";
 import { useApprovals, useStopSession, useUnreadAnswers } from "@/ui/client/sessions";
-import { useCockpit } from "@/ui/client/work";
+import { useCockpit, useUsage } from "@/ui/client/work";
 import { Icon, type IconName } from "@/ui/icons";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Popover } from "@/ui/primitives/Popover";
@@ -62,6 +62,18 @@ function JobRow({ job }: { job: Job }) {
       </div>
       <Controls job={job} />
     </li>
+  );
+}
+
+/** One quiet line on today's model use, opening the full meter in Settings. */
+function UsageLine() {
+  const usage = useUsage().data;
+  if (!usage?.total_today) return null;
+  return (
+    <p className="mt-3 flex items-center justify-between gap-3 rounded-md bg-surface-sunken px-3 py-2 text-sm tabular-nums text-ink-secondary">
+      {t("activity.usage", { tokens: usage.total_today.toLocaleString(), calls: (usage.calls ?? 0).toLocaleString() })}
+      <TextLink href="/settings?section=usage">{t("activity.usage.open")}</TextLink>
+    </p>
   );
 }
 
@@ -227,6 +239,7 @@ export function ActivityIsland({ jobs = [] }: { jobs?: readonly Job[] }) {
             </section>
           ) : <p className="py-2 text-md text-ink-secondary">{t("activity.quiet")}</p>}
           <DoneRecently />
+          <UsageLine />
           <p className="pt-3 text-sm"><TextLink href="/cockpit">{t("activity.open")}</TextLink></p>
         </div>
       </Popover>

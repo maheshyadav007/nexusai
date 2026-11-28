@@ -173,6 +173,7 @@ from nexusai.contracts.agent import (
     RetryTeamTask,
     RoutineRun,
     RoutineRuns,
+    RoutineUsage,
     RunAgain,
     RunList,
     RunMailAgent,
@@ -1060,7 +1061,20 @@ def get_model_call(query: GetModelCall, ctx: Context) -> ModelCallView:
 
 @agent_module.query("usage.get")
 def get_usage(query: GetUsage, ctx: Context) -> UsageView:
-    return gateway.usage_view(ctx)
+    view = gateway.usage_view(ctx, query.period)
+    # Which routines used it: the chats a routine runs in, by the agent that runs them.
+    rows = ctx.bus.db.fetch_all(
+        "SELECT s.title, SUM(m.input_tokens + m.output_tokens) AS n FROM model_calls m"
+        " JOIN agent_sessions s ON s.id = m.session WHERE m.day >= ?"
+        " AND (s.agent IN ('scheduled', 'daily-prep') OR s.agent LIKE 'schedule-%'"
+        " OR s.agent LIKE 'trigger-%')"
+        # A task handed to that agent runs in a chat of its own, and isn't a routine.
+        " AND s.id NOT IN (SELECT owner_session FROM team_tasks WHERE owner_session IS NOT NULL)"
+        " GROUP BY s.title ORDER BY n DESC LIMIT 8",
+        (gateway.period_start(query.period),),
+    )
+    view.by_routine = [RoutineUsage(title=row["title"], tokens=int(row["n"])) for row in rows]
+    return view
 
 
 @agent_module.command("usage.setCap")

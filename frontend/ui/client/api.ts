@@ -1,4 +1,5 @@
 import type { AgentMap, CheckId, CheckList, GetAgentMap, GetRunTree, ListChecks, ListRoutineRuns, ListRuns, RoutineRuns, RunAgain, RunList, RunSpan, SaveCheck, SeeAlerts, SetBuiltInRoutine } from "./contracts.generated";
+import type { GetResources, Resources } from "./contracts.generated";
 import type { ChatEntries, ChatThings, FindChatThings, ListChatEntries } from "./contracts.generated";
 import type { EditQueued, GetSessionQueue, ListUnreadAnswers, QueueMessage, RemoveQueued, SessionQueue, UnreadAnswers } from "./contracts.generated";
 import type { HiddenFromAi, HideFromAi, HideFromAiPreview, HidePreview, UndoHide } from "./contracts.generated";
@@ -464,6 +465,7 @@ interface Queries {
   "logs.search": [SearchLogs, LogLines];
   "trace.get": [GetTrace, TraceView];
   "diagnostics.get": [GetDiagnostics, Diagnostics];
+  "system.resources": [GetResources, Resources];
   "mail.accounts": [GetMailAccounts, MailAccounts];
   "mail.status": [GetMailStatus, MailStatus];
   "mail.organization": [GetMailStatus, MailOrganization];

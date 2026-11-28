@@ -1,19 +1,26 @@
+import contextlib
 import os
 import platform
 import shutil
+import time
+from datetime import UTC, datetime
 from urllib.parse import urlparse
 
 import httpx
+import psutil
 
 from nexusai import __version__
 from nexusai.contracts.system import (
     CheckNetwork,
     Diagnostics,
     GetDiagnostics,
+    GetResources,
     GetTrace,
     LogLines,
     NetworkCheck,
     NetworkChecks,
+    ResourcePart,
+    Resources,
     SearchLogs,
     TraceView,
 )
@@ -118,3 +125,49 @@ def check_network(command: CheckNetwork, ctx: Context) -> NetworkChecks:
                     NetworkCheck(name=name, host=host, ok=False, detail="Couldn't connect.")
                 )
     return NetworkChecks(checks=checks)
+
+
+# Children the backend starts, named by what's in their command line.
+CHILD_PARTS = (("pst", "pst"), ("extract", "reader"), ("reader", "reader"))
+# How long the processor is watched for the share shown now.
+CPU_SAMPLE_SECONDS = 0.2
+
+
+def _part(process: psutil.Process) -> str:
+    with contextlib.suppress(psutil.Error):
+        line = " ".join(process.cmdline()).casefold()
+        return next((part for word, part in CHILD_PARTS if word in line), "other")
+    return "other"
+
+
+@system_module.query("system.resources")
+def get_resources(query: GetResources, ctx: Context) -> Resources:
+    """Memory and processor for the backend and everything it started, measured when asked."""
+    me = psutil.Process()
+    family = [me, *me.children(recursive=True)]
+    memory: dict[str, int] = {}
+    for index, process in enumerate(family):
+        with contextlib.suppress(psutil.Error):
+            name = "backend" if index == 0 else _part(process)
+            memory[name] = memory.get(name, 0) + process.memory_info().rss
+    for process in family:
+        with contextlib.suppress(psutil.Error):
+            process.cpu_percent(None)
+    time.sleep(CPU_SAMPLE_SECONDS)
+    cpu = 0.0
+    seconds = 0.0
+    for process in family:
+        with contextlib.suppress(psutil.Error):
+            cpu += process.cpu_percent(None)
+            times = process.cpu_times()
+            seconds += times.user + times.system
+    return Resources(
+        parts=[
+            ResourcePart(part=name, memory_bytes=size)
+            for name, size in sorted(memory.items(), key=lambda item: -item[1])
+        ],
+        memory_bytes=sum(memory.values()),
+        cpu_percent=round(cpu, 1),
+        cpu_seconds=round(seconds, 1),
+        started=datetime.fromtimestamp(me.create_time(), UTC).isoformat(),
+    )

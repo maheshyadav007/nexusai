@@ -1,6 +1,7 @@
 import uuid
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -280,6 +281,25 @@ def test_usage_adds_up_by_agent_and_the_cap_stops_calls(
     with pytest.raises(DailyCapReached):
         call_model(ctx, agent="mail", session=None, layers=[Layer("S", "x")], messages=[])
     assert len(provider.requests) == 3
+
+
+def test_usage_by_week_compares_with_the_week_before(ctx: Context, provider: FakeProvider) -> None:
+    """Item 35: today or the last seven days, against the same stretch before it."""
+    call_model(ctx, agent="mail", session=None, layers=[Layer("S", "x")], messages=[])
+    with ctx.bus.db.transaction() as tx:
+        # One call three days ago (this week), and one ten days ago (the week before).
+        for days in (3, 10):
+            day = (datetime.now(UTC) - timedelta(days=days)).strftime("%Y-%m-%d")
+            tx.execute(
+                "INSERT INTO model_calls (time, day, agent, provider, model, input_tokens,"
+                " output_tokens, layers, status) VALUES (?, ?, 'chat', 'p', 'm', 50, 50, '[]', 'done')",
+                (day, day),
+            )
+    today = gateway.usage_view(ctx)
+    week = gateway.usage_view(ctx, "week")
+    assert (today.total, today.calls) == (12, 1)
+    assert (week.period, week.total, week.calls, week.previous) == ("week", 112, 2, 100)
+    assert [row.agent for row in week.today] == ["chat", "mail"]
 
 
 def test_near_the_cap_warns_once(ctx: Context, provider: FakeProvider) -> None:

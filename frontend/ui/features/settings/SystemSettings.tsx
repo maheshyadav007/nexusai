@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 import { RecoverySettings } from "@/ui/features/home/RecoveryKey";
 import { useHomeStatus, useResetEverything } from "@/ui/client/home";
 import { ApiRequestError } from "@/ui/client/api";
-import { useDiagnostics, useNetworkCheck } from "@/ui/client/system";
+import { useDiagnostics, useNetworkCheck, useResources } from "@/ui/client/system";
+import { useRelativeTime } from "@/ui/client/format";
+import { Ranked } from "./AgentSettings";
 import { desktopApi, type StartupStatus } from "@/ui/client/desktop";
 import { Button } from "@/ui/primitives/Button";
 import { Card } from "@/ui/primitives/Card";
@@ -21,7 +23,7 @@ import { StatusDot } from "@/ui/primitives/StatusDot";
 import { Switch } from "@/ui/primitives/Switch";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { useToast } from "@/ui/primitives/Toast";
-import { t } from "@/ui/strings";
+import { t, type StringKey } from "@/ui/strings";
 
 const gigabytes = (bytes: number) => new Intl.NumberFormat(undefined, { style: "unit", unit: "gigabyte", maximumFractionDigits: 0 }).format(bytes / 1024 ** 3);
 
@@ -189,6 +191,36 @@ export function AboutSettings() {
         <p data-testid="team-member" className="text-md text-ink-secondary">{t("settings.about.member")}</p>
       </section>
     <DesktopUpdates />
+    </Card>
+  );
+}
+
+const MB = 1024 * 1024;
+const SECONDS_IN_MINUTE = 60;
+
+/** What the app costs this computer: memory by part and processor, measured when opened. */
+export function ResourceSettings() {
+  const resources = useResources();
+  const relative = useRelativeTime();
+  const data = resources.data;
+  return (
+    <Card title={t("resources.title")} description={t("resources.description")}>
+      {!data ? <Skeleton className="h-6 w-full" /> : (
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-wrap gap-6">
+            <span className="flex flex-col gap-1"><span className="text-display tabular-nums text-ink-primary">{t("resources.mb", { size: Math.round(data.memory_bytes / MB).toLocaleString() })}</span><span className="text-sm text-ink-muted">{t("resources.memory")}</span></span>
+            <span className="flex flex-col gap-1"><span className="text-display tabular-nums text-ink-primary">{t("job.percent", { percent: data.cpu_percent })}</span><span className="text-sm text-ink-muted">{t("resources.cpu")}</span></span>
+          </div>
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium text-ink-muted">{t("resources.byPart")}</h3>
+            <Ranked rows={data.parts.map((part) => ({ key: part.part, label: t(`resources.part.${part.part}` as StringKey), value: part.memory_bytes, shown: t("resources.mb", { size: Math.round(part.memory_bytes / MB).toLocaleString() }) }))} />
+          </section>
+          <p className="text-md tabular-nums text-ink-secondary">{t("resources.cpuTime", { when: relative(data.started), time: data.cpu_seconds < SECONDS_IN_MINUTE ? t("resources.seconds", { count: Math.round(data.cpu_seconds) }) : t("resources.minutes", { count: Math.round(data.cpu_seconds / SECONDS_IN_MINUTE).toLocaleString() }) })}</p>
+          <SettingRow label={t("resources.battery")} description={t("resources.battery.hint")}>
+            <Button variant="quiet" loading={resources.isFetching} onClick={() => void resources.refetch()}>{t("resources.again")}</Button>
+          </SettingRow>
+        </div>
+      )}
     </Card>
   );
 }

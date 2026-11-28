@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import type { GuardRule, Permissions, QuietHours, SendCheckSettings, ToolInfo, ToolSection } from "@/ui/client/contracts.generated";
 import { usePermissions, useSavePermissions } from "@/ui/client/sessions";
-import { useGuardRules, useQuietHours, useSaveGuardRules, useSaveQuietHours, useSaveSendChecks, useSendChecks, useSetCap, useTestGuard, useToolCatalog, useUsage } from "@/ui/client/work";
+import { useAgentName, useGuardRules, useQuietHours, useSaveGuardRules, useSaveQuietHours, useSaveSendChecks, useSendChecks, useSetCap, useTestGuard, useToolCatalog, useUsage } from "@/ui/client/work";
 import { useSettings, useUpdateSettings } from "@/ui/client/settings";
 import { desktopApi } from "@/ui/client/desktop";
 import { playChime } from "@/ui/client/sound";
@@ -16,6 +16,7 @@ import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Field } from "@/ui/primitives/Field";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Input, Textarea } from "@/ui/primitives/Input";
+import { Progress } from "@/ui/primitives/Progress";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Select } from "@/ui/primitives/Select";
 import { SettingRow } from "@/ui/primitives/SettingRow";
@@ -236,35 +237,72 @@ export function GuardSettings() {
   );
 }
 
+/** One ranked line: a name, its figure and a thin bar against the largest. The first leads. */
+export function Ranked({ rows }: { rows: readonly { key: string; label: string; value: number; shown: string }[] }) {
+  const top = Math.max(1, ...rows.map((row) => row.value));
+  return (
+    <ul className="flex flex-col gap-3">
+      {rows.map((row, index) => (
+        <li key={row.key} className="flex flex-col gap-1">
+          <span className="flex justify-between gap-3 text-md"><span className="truncate text-ink-primary">{row.label}</span><span className="shrink-0 tabular-nums text-ink-muted">{row.shown}</span></span>
+          <Progress label={row.label} value={row.value} max={top} quiet={index > 0} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A meter, not a limit: what the model was used for, today or this week. */
 export function UsageSettings() {
-  const usage = useUsage();
+  const [period, setPeriod] = useState<"today" | "week">("today");
+  const usage = useUsage(period);
   const setCap = useSetCap();
+  const name = useAgentName();
   const [cap, setCapText] = useState<string | null>(null);
   if (!usage.data) return <Card title={t("usage.title")}><Skeleton className="h-6 w-full" /></Card>;
   const data = usage.data;
+  const total = data.total ?? 0;
+  const previous = data.previous ?? 0;
+  const change = previous ? Math.round(((total - previous) / previous) * 100) : null;
+  const limited = data.daily_cap > 0 || cap !== null;
   return (
     <Card title={t("usage.title")} description={t("usage.description")}>
-      <div className="flex flex-col gap-3">
-        <p data-testid="usage-total" className="text-md tabular-nums text-ink-primary">{t("usage.total", { total: data.total_today.toLocaleString() })}</p>
+      <div className="flex flex-col gap-5">
+        <Segmented label={t("usage.period")} hideLabel value={period} options={[{ value: "today", label: t("usage.today") }, { value: "week", label: t("usage.week") }]} onChange={setPeriod} />
+        <div className="flex flex-wrap gap-6">
+          <span className="flex flex-col gap-1">
+            <span data-testid="usage-total" className="text-display tabular-nums text-ink-primary">{total.toLocaleString()}</span>
+            <span className="text-sm text-ink-muted">{change === null ? t("usage.tokens") : t(change >= 0 ? "usage.tokens.more" : "usage.tokens.less", { percent: Math.abs(change), than: t(period === "week" ? "usage.than.week" : "usage.than.today") })}</span>
+          </span>
+          <span className="flex flex-col gap-1">
+            <span className="text-display tabular-nums text-ink-primary">{(data.calls ?? 0).toLocaleString()}</span>
+            <span className="text-sm text-ink-muted">{t("usage.calls")}</span>
+          </span>
+        </div>
         {data.near_cap ? <p className="text-md text-status-warning">{t("usage.near")}</p> : null}
-        <ul className="flex flex-col gap-1">
-          {data.today.map((row) => (
-            <li key={row.agent} className="flex justify-between gap-3 text-md tabular-nums text-ink-secondary">
-              <span>{row.agent}</span>
-              <span>{tn("usage.row", row.calls, { tokens: (row.input_tokens + row.output_tokens).toLocaleString() })}</span>
-            </li>
-          ))}
-        </ul>
-        <form
-          className="flex flex-col items-start gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setCap.mutate(Number(cap ?? data.daily_cap));
-          }}
-        >
-          <div className="w-full"><Field label={t("usage.cap")} hint={t("usage.cap.hint")}>{({ invalid, ...control }) => <Input type="number" min={0} invalid={invalid} value={cap ?? data.daily_cap} onChange={(event) => setCapText(event.target.value)} {...control} />}</Field></div>
-          <Button type="submit" loading={setCap.isPending}>{t("settings.save")}</Button>
-        </form>
+        {data.today.length ? (
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium text-ink-muted">{t("usage.byAgent")}</h3>
+            <Ranked rows={data.today.map((row) => { const used = row.input_tokens + row.output_tokens; return { key: row.agent, label: name(row.agent) || row.agent, value: used, shown: t("usage.share", { tokens: used.toLocaleString(), percent: total ? Math.round((used / total) * 100) : 0 }) }; })} />
+          </section>
+        ) : <p className="text-md text-ink-muted">{t("usage.none")}</p>}
+        {data.by_routine?.length ? (
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium text-ink-muted">{t("usage.byRoutine")}</h3>
+            <Ranked rows={data.by_routine.map((row) => ({ key: row.title, label: row.title, value: row.tokens, shown: row.tokens.toLocaleString() }))} />
+          </section>
+        ) : null}
+        <div className="flex flex-col">
+          <SettingRow label={t("usage.cap")} description={t("usage.cap.hint")}>
+            <Switch label={t("usage.cap")} hideLabel checked={limited} onChange={(on) => { if (on) setCapText(String(data.daily_cap || "")); else { setCapText(null); setCap.mutate(0); } }} />
+          </SettingRow>
+          {limited ? (
+            <form className="flex items-end gap-2 pt-2" onSubmit={(event) => { event.preventDefault(); setCap.mutate(Number(cap ?? data.daily_cap), { onSuccess: () => setCapText(null) }); }}>
+              <div className="flex-1"><Field label={t("usage.cap.amount")}>{({ invalid, ...control }) => <Input type="number" min={1} invalid={invalid} value={cap ?? data.daily_cap} onChange={(event) => setCapText(event.target.value)} {...control} />}</Field></div>
+              <Button type="submit" loading={setCap.isPending}>{t("settings.save")}</Button>
+            </form>
+          ) : null}
+        </div>
       </div>
     </Card>
   );
