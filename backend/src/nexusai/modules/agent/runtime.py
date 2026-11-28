@@ -30,6 +30,8 @@ from nexusai.contracts.agent import (
     SessionRow,
     SessionView,
     ToolApproval,
+    UnreadAnswer,
+    UnreadAnswers,
 )
 from nexusai.contracts.documents import GetDocument
 from nexusai.kernel.database import Migration, StandardErrorsConnection, connect_raw
@@ -419,6 +421,63 @@ class SessionRuntime:
             ),
             retry,
         )
+
+    # New answers (item 36). The one rule for what's unread, so every screen shows the same:
+    # a finished run, after the newest one the person saw, that said something in words. Runs that
+    # only did housekeeping say nothing, so they don't count, and the Mail agent's own chat never
+    # does (when it has something for the person, it says so in the channel).
+
+    _ANSWERED = (
+        "SELECT t.id, t.session FROM agent_turns t JOIN agent_sessions s ON s.id = t.session"
+        " WHERE t.closed = 1 AND t.id > s.seen_turn AND s.archived = 0 AND s.agent != 'mail'"
+        " AND EXISTS (SELECT 1 FROM agent_parts p WHERE p.turn = t.id"
+        ' AND p.part LIKE \'%"type": "text-delta"%\')'
+    )
+
+    def unread(self) -> UnreadAnswers:
+        rows = self.db.fetch_all(
+            f"SELECT a.session, MAX(a.id) AS turn FROM ({self._ANSWERED}) a GROUP BY a.session"
+        )
+        items = []
+        for row in rows:
+            session = self.db.fetch_all(
+                "SELECT title, agent, updated FROM agent_sessions WHERE id = ?", (row["session"],)
+            )[0]
+            parts = self.db.fetch_all(
+                "SELECT part FROM agent_parts WHERE turn = ? ORDER BY id", (row["turn"],)
+            )
+            said = "".join(
+                part.get("delta", "")
+                for part in (json.loads(p["part"]) for p in parts)
+                if part.get("type") == "text-delta"
+            )
+            first = next((line.strip() for line in said.splitlines() if line.strip()), "")
+            items.append(
+                UnreadAnswer(
+                    session=row["session"],
+                    title=session["title"],
+                    agent=session["agent"],
+                    preview=first[:200],
+                    at=session["updated"],
+                )
+            )
+        items.sort(key=lambda item: item.at, reverse=True)
+        return UnreadAnswers(items=items)
+
+    def mark_seen(self, session: str) -> None:
+        latest = self.db.fetch_all(
+            "SELECT COALESCE(MAX(id), 0) AS id FROM agent_turns WHERE session = ? AND closed = 1",
+            (session,),
+        )[0]["id"]
+        with self.ctx.bus.unit_of_work() as work:
+            changed = work.tx.execute(
+                "UPDATE agent_sessions SET seen_turn = ? WHERE id = ? AND seen_turn < ?",
+                (latest, session, latest),
+            ).rowcount
+            if changed:
+                work.emit(
+                    "session.changed", {"id": session}, source="agent", trace_id=self.ctx.trace_id
+                )
 
     # Messages typed while the agent works (item 24). They belong to the chat, so they survive a
     # reload, and go together as one message when the agent is free, as they would to a person.

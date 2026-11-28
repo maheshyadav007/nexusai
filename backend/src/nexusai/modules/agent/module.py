@@ -108,6 +108,7 @@ from nexusai.contracts.agent import (
     ListSessions,
     ListSkills,
     ListTeamTasks,
+    ListUnreadAnswers,
     MailAgentRun,
     MailAgentSettings,
     MailPreview,
@@ -216,6 +217,7 @@ from nexusai.contracts.agent import (
     TriggerList,
     UndoActivity,
     UnlinkThread,
+    UnreadAnswers,
     UpcomingRun,
     UsageView,
 )
@@ -387,6 +389,14 @@ agent_module = Module(
             "CREATE TABLE session_queue (id INTEGER PRIMARY KEY, session TEXT NOT NULL,"
             " text TEXT NOT NULL, created TEXT NOT NULL);"
             "CREATE INDEX session_queue_session ON session_queue (session, id);",
+        ),
+        Migration(
+            "agent_sessions_seen_001",
+            # The newest run the person has seen in each chat. Chats that exist already count as
+            # seen, so nothing lights up on upgrade.
+            "ALTER TABLE agent_sessions ADD COLUMN seen_turn INTEGER NOT NULL DEFAULT 0;"
+            "UPDATE agent_sessions SET seen_turn = COALESCE("
+            "(SELECT MAX(id) FROM agent_turns WHERE session = agent_sessions.id), 0);",
         ),
     ],
 )
@@ -915,6 +925,18 @@ def get_session(query: SessionAction, ctx: Context) -> SessionView:
 @agent_module.command("session.stop")
 def stop_session(command: SessionAction, ctx: Context) -> AgentDone:
     current().stop(command.id)
+    return AgentDone()
+
+
+@agent_module.query("sessions.unread")
+def unread_answers(query: ListUnreadAnswers, ctx: Context) -> UnreadAnswers:
+    return current().unread()
+
+
+@agent_module.command("session.seen")
+def mark_seen(command: SessionAction, ctx: Context) -> AgentDone:
+    """Opened, or open and in view when the answer came."""
+    current().mark_seen(command.id)
     return AgentDone()
 
 

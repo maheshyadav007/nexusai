@@ -885,3 +885,27 @@ def test_a_message_queued_while_idle_goes_at_once(client: TestClient, script: Sc
     session = new_session(client)
     assert queue(client, session, "now please") == []
     wait(lambda: any("now please" in str(request) for request in script.requests), "it to run")
+
+
+def unread(client: TestClient) -> list[dict[str, Any]]:
+    response = client.post("/api/queries/sessions.unread", json={})
+    assert response.status_code == 200, response.text
+    items: list[dict[str, Any]] = response.json()["items"]
+    return items
+
+
+def test_an_answer_stays_new_until_the_chat_is_seen(client: TestClient, script: Script) -> None:
+    script.replies = [[TextChunk("Here's the summary.\nMore detail."), Usage(5, 2)]]
+    session = new_session(client)
+    stream_parts(client, session, "Summarize")
+    [item] = [item for item in unread(client) if item["session"] == session]
+    assert item["preview"] == "Here's the summary."
+    client.post("/api/commands/session.seen", json={"id": session})
+    assert all(item["session"] != session for item in unread(client))
+
+
+def test_a_run_that_says_nothing_is_not_a_new_answer(client: TestClient, script: Script) -> None:
+    script.replies = [[Usage(5, 0)]]
+    session = new_session(client)
+    stream_parts(client, session, "File it quietly")
+    assert all(item["session"] != session for item in unread(client))

@@ -2813,8 +2813,14 @@ export type Text21 = string;
 export type Created6 = string;
 export type Items5 = QueuedMessage[];
 export type Session14 = string;
-export type Id101 = number;
+export type Session15 = string;
 export type Title28 = string;
+export type Agent12 = string;
+export type Preview1 = string;
+export type At1 = string;
+export type Items6 = UnreadAnswer[];
+export type Id101 = number;
+export type Title29 = string;
 export type Notes1 = string;
 export type Status23 = "todo" | "in_progress" | "done";
 export type Due3 = string | null;
@@ -2828,7 +2834,7 @@ export type LooksDone = string | null;
 export type IncludeDone1 = boolean;
 export type Tasks1 = Task[];
 export type Id102 = number | null;
-export type Title29 = string;
+export type Title30 = string;
 export type Notes2 = string;
 export type Status24 = "todo" | "in_progress" | "done";
 export type Due4 = string | null;
@@ -2836,7 +2842,7 @@ export type Thread16 = number | null;
 export type Proposed5 = boolean;
 export type Id103 = number;
 export type Id104 = number;
-export type Title30 = string;
+export type Title31 = string;
 export type When9 = string;
 export type Repeat = "none" | "interval" | "day" | "week" | "month" | "year";
 export type Thread17 = number | null;
@@ -2855,7 +2861,7 @@ export type Until2 = string | null;
 export type IncludeDone2 = boolean;
 export type Reminders = Reminder[];
 export type Id105 = number | null;
-export type Title31 = string;
+export type Title32 = string;
 export type When10 = string;
 export type Repeat1 = "none" | "interval" | "day" | "week" | "month" | "year";
 export type Thread18 = number | null;
@@ -3068,15 +3074,15 @@ export type Id118 = number | null;
 export type Id119 = number;
 export type Time25 = string;
 export type Kind32 = string;
-export type Title32 = string;
+export type Title33 = string;
 export type Detail8 = string;
 export type Link5 = string | null;
 export type Read3 = boolean;
-export type Items6 = Notification[];
+export type Items7 = Notification[];
 export type Unread3 = number;
 export type Kinds1 = string[];
 export type Kind33 = string;
-export type Title33 = string;
+export type Title34 = string;
 export type Detail9 = string;
 export type Link6 = string | null;
 export type Unread4 = number;
@@ -3559,6 +3565,9 @@ export interface Contracts {
   QueuedMessage?: QueuedMessage;
   SessionQueue?: SessionQueue;
   QueueChanged?: QueueChanged;
+  ListUnreadAnswers?: ListUnreadAnswers;
+  UnreadAnswer?: UnreadAnswer;
+  UnreadAnswers?: UnreadAnswers;
   Task?: Task;
   ListTasks?: ListTasks;
   TaskList?: TaskList;
@@ -8203,11 +8212,41 @@ export interface QueueChanged {
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ListUnreadAnswers".
+ */
+export interface ListUnreadAnswers {
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "UnreadAnswer".
+ */
+export interface UnreadAnswer {
+  session: Session15;
+  title: Title28;
+  agent: Agent12;
+  preview: Preview1;
+  at: At1;
+  [k: string]: unknown;
+}
+/**
+ * Chats with an answer the person hasn't seen, newest first. Separate from what's waiting on
+ * them: an answer is news, not a question.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "UnreadAnswers".
+ */
+export interface UnreadAnswers {
+  items: Items6;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "Task".
  */
 export interface Task {
   id: Id101;
-  title: Title28;
+  title: Title29;
   notes: Notes1;
   status: Status23;
   due: Due3;
@@ -8242,7 +8281,7 @@ export interface TaskList {
  */
 export interface SaveTask {
   id?: Id102;
-  title: Title29;
+  title: Title30;
   notes?: Notes2;
   status?: Status24;
   due?: Due4;
@@ -8262,7 +8301,7 @@ export interface TaskAction {
  */
 export interface Reminder {
   id: Id104;
-  title: Title30;
+  title: Title31;
   when: When9;
   repeat: Repeat;
   thread: Thread17;
@@ -8303,7 +8342,7 @@ export interface ReminderList {
  */
 export interface SaveReminder {
   id?: Id105;
-  title: Title31;
+  title: Title32;
   when: When10;
   repeat?: Repeat1;
   thread?: Thread18;
@@ -9070,7 +9109,7 @@ export interface Notification {
   id: Id119;
   time: Time25;
   kind: Kind32;
-  title: Title32;
+  title: Title33;
   detail: Detail8;
   link: Link5;
   read: Read3;
@@ -9081,7 +9120,7 @@ export interface Notification {
  * via the `definition` "NotificationList".
  */
 export interface NotificationList {
-  items: Items6;
+  items: Items7;
   unread: Unread3;
   kinds: Kinds1;
   [k: string]: unknown;
@@ -9094,7 +9133,7 @@ export interface NotificationList {
  */
 export interface NotificationRequested {
   kind: Kind33;
-  title: Title33;
+  title: Title34;
   detail?: Detail9;
   link?: Link6;
   [k: string]: unknown;
@@ -9155,10 +9194,10 @@ export interface SidebarChanged {
  */
 export interface SidebarLayout {
   sections?: Sections1;
-  items?: Items7;
+  items?: Items8;
   hidden?: Hidden;
 }
-export interface Items7 {
+export interface Items8 {
   [k: string]: string[];
 }
 /**

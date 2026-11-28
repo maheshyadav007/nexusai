@@ -8,7 +8,7 @@ import { ApiRequestError, query } from "@/ui/client/api";
 import { useEvents } from "@/ui/client/events";
 import { useTimeOnly } from "@/ui/client/format";
 import { useAgentName } from "@/ui/client/work";
-import { isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useQueueMessage } from "@/ui/client/sessions";
+import { isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useMarkSeen, useQueueMessage } from "@/ui/client/sessions";
 import { useChannel, useCompactSession, useDismissChannel, useSessionContext, useSetContext, useTeamTasks } from "@/ui/client/work";
 import { Icon } from "@/ui/icons";
 import { useDateTime } from "@/ui/client/format";
@@ -345,6 +345,7 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
   const { sendMessage, setMessages, regenerate, resumeStream, messages, status } = chat;
   const stop = useStopSession();
   const queueMessage = useQueueMessage();
+  const markSeen = useMarkSeen();
   const agentNames = useAgentName();
   const session = useSession(id);
   const agentName = agentNames(session.data?.session.agent);
@@ -375,6 +376,16 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
   }, [id, sendMessage]);
 
   const working = status === "submitted" || status === "streaming";
+
+  // Open and in view: what's here has been seen. Again whenever a run ends while it's in view.
+  const { mutate: seen } = markSeen;
+  useEffect(() => {
+    if (working) return;
+    const look = () => { if (document.visibilityState === "visible") seen(id); };
+    look();
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, [id, working, seen]);
 
   // An event or the clock can start a run while this is open. It appears here as it happens.
   const { subscribe } = useEvents();
