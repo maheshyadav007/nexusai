@@ -170,3 +170,31 @@ def test_support_report_has_no_personal_details(
     assert str(config.home) not in result["report"]
     assert "proxy.corp" not in result["report"]
     assert result["report"].startswith("NexusAI ")
+
+
+def test_resource_use_measures_the_backend_and_what_it_started(client: TestClient) -> None:
+    """Item 35: memory and processor, measured when asked, by part."""
+    found = client.post("/api/queries/system.resources", json={}).json()
+    parts = {part["part"]: part["memory_bytes"] for part in found["parts"]}
+    assert parts["backend"] > 0
+    assert found["memory_bytes"] == sum(parts.values())
+    assert found["cpu_percent"] >= 0 and found["cpu_seconds"] > 0
+    assert found["started"]
+
+
+def test_usage_shows_which_routines_used_the_model(client: TestClient) -> None:
+    """Item 35: by routine, from the chats routines run in."""
+    db = client.app.state.bus.db  # type: ignore[attr-defined]
+    with db.transaction() as tx:
+        tx.execute(
+            "INSERT INTO agent_sessions (id, title, agent, status, created, updated)"
+            " VALUES ('r1', 'Morning brief', 'daily-prep', 'done', '2026-01-01', '2026-01-01')"
+        )
+        tx.execute(
+            "INSERT INTO model_calls (time, day, session, agent, provider, model, input_tokens,"
+            " output_tokens, layers, status) VALUES (datetime('now'), date('now'), 'r1',"
+            " 'daily-prep', 'p', 'm', 300, 40, '[]', 'done')"
+        )
+    week = client.post("/api/queries/usage.get", json={"period": "week"}).json()
+    assert week["by_routine"] == [{"title": "Morning brief", "tokens": 340}]
+    assert week["total"] >= 340 and week["calls"] >= 1

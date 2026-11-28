@@ -6,7 +6,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import structlog
 
@@ -508,23 +508,47 @@ def call_view(db: Database, query_id: int | None, session: str | None) -> ModelC
     )
 
 
-def usage_view(ctx: Context) -> UsageView:
+def period_days(period: str) -> int:
+    return 7 if period == "week" else 1
+
+
+def period_start(period: str) -> str:
+    return (datetime.now(UTC) - timedelta(days=period_days(period) - 1)).strftime("%Y-%m-%d")
+
+
+def usage_view(ctx: Context, period: str = "today") -> UsageView:
+    """Model use for today or the last seven days, by agent and against the same stretch before
+    it. A meter, not a limit; the daily cap is separate and off by default."""
     db = ctx.bus.db
+    days = period_days(period)
+    now = datetime.now(UTC)
+    start = (now - timedelta(days=days - 1)).strftime("%Y-%m-%d")
+    before = (now - timedelta(days=2 * days - 1)).strftime("%Y-%m-%d")
     rows = db.fetch_all(
         "SELECT agent, SUM(input_tokens) AS i, SUM(output_tokens) AS o, COUNT(*) AS c FROM model_calls"
-        " WHERE day = ? GROUP BY agent ORDER BY agent",
-        (_today(),),
+        " WHERE day >= ? GROUP BY agent ORDER BY SUM(input_tokens + output_tokens) DESC",
+        (start,),
     )
+    previous = db.fetch_all(
+        "SELECT COALESCE(SUM(input_tokens + output_tokens), 0) AS n FROM model_calls"
+        " WHERE day >= ? AND day < ?",
+        (before, start),
+    )[0]["n"]
     used = used_today(db)
     cap = daily_cap(db, ctx.config.agent.daily_token_cap)
+    agents = [
+        UsageRow(agent=r["agent"], input_tokens=r["i"], output_tokens=r["o"], calls=r["c"])
+        for r in rows
+    ]
     return UsageView(
-        today=[
-            UsageRow(agent=r["agent"], input_tokens=r["i"], output_tokens=r["o"], calls=r["c"])
-            for r in rows
-        ],
+        today=agents,
         total_today=used,
         daily_cap=cap,
         near_cap=bool(cap and used >= cap * NEAR_CAP_SHARE),
+        period="week" if period == "week" else "today",
+        total=sum(row.input_tokens + row.output_tokens for row in agents),
+        previous=int(previous),
+        calls=sum(row.calls for row in agents),
     )
 
 

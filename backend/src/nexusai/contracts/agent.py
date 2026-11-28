@@ -90,7 +90,10 @@ class GetModelCall(BaseModel):
 
 
 class GetUsage(BaseModel):
-    pass
+    model_config = ConfigDict(extra="forbid")
+
+    # Today, or the last seven days with today.
+    period: Literal["today", "week"] = "today"
 
 
 class UsageRow(BaseModel):
@@ -100,11 +103,23 @@ class UsageRow(BaseModel):
     calls: int
 
 
+class RoutineUsage(BaseModel):
+    title: str
+    tokens: int
+
+
 class UsageView(BaseModel):
+    # By agent, for the period asked for (named today from before there was a choice).
     today: list[UsageRow]
     total_today: int
     daily_cap: int
     near_cap: bool
+    period: Literal["today", "week"] = "today"
+    # The period's own total, the one before it to compare with, and how many calls it took.
+    total: int = 0
+    previous: int = 0
+    calls: int = 0
+    by_routine: list[RoutineUsage] = Field(default_factory=list)
 
 
 class SetDailyCap(BaseModel):

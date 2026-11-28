@@ -20,3 +20,9 @@ export function useDiagnostics() {
 }
 
 export const useNetworkCheck = () => useMutation({ mutationFn: () => command("network.check", {}) });
+
+// Measured when the view is open, not watched in the background.
+export function useResources() {
+  const ready = useHomeReady();
+  return useQuery({ queryKey: ["resources"], queryFn: () => query("system.resources", {}), enabled: ready, staleTime: 0 });
+}

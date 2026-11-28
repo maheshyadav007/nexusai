@@ -4,6 +4,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**See how much the model was used, and what the app costs your computer**
+- Settings › Model use shows today or this week: the total in tokens, how it compares with the day or week before, the number of calls, and which agents and which routines used it. It's a meter, not a limit.
+- The daily limit is now a switch, off by default. Turn it on to pick a number; the agents stop for the day once it's reached.
+- Settings › Resource use shows the memory the app uses, by part, how busy the processor is right now, and the processor time used since the app started. No system reports one app's battery use, so it shows what drains it instead.
+- What's running ends with one line for today's model use, opening the full meter.
+
 **The island speaks up**
 - When something breaks, such as mail sync needing you to sign in again, the island in the top bar says so in red with Fix, and stays until it's fixed.
 - When Posty needs your OK, it says what for, with Review.
