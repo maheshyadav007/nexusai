@@ -15,6 +15,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Right-click and dropdown menus all look the same, and a menu shows icons on every line or on none.
 - Dark mode follows the same look.
 
+**Off means off for routines**
+- Turning a routine off, or removing it, now also stops the run it has going right then. One you started yourself with Run now still finishes.
+
 **Keep typing while Posty works**
 - While Posty or another agent is working, you can keep sending messages. They wait above the box, in order, and go together as soon as it's free. You can change or remove any of them while they wait, or press Send now to stop the agent and send them at once. They're still there after a reload.
 

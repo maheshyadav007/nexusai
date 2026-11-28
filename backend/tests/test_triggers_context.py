@@ -650,3 +650,32 @@ def test_only_events_an_agent_cant_cause_can_be_chosen(client: TestClient, scrip
         "mail.received",
         "mail.urgent",
     }
+
+
+def test_turning_a_routine_off_stops_the_run_it_has_going(
+    client: TestClient, script: Script
+) -> None:
+    """Bug 32: a routine kept running after it was turned off. Off means off, now."""
+    import threading
+
+    from nexusai.modules.agent import module as agent_module
+
+    saved = client.post(
+        "/api/commands/schedules.save", json={"title": "Nightly", "prompt": "Tidy up"}
+    ).json()
+    identifier = saved["schedules"][0]["id"]
+    script.gate = threading.Event()
+    assert agent_module._triggers is not None
+    # As the clock would start it, not the person: Run now is theirs and would keep going.
+    agent_module._triggers.fire_schedule("due-bug-32", identifier)
+    session = wait(
+        lambda: client.post("/api/queries/schedules.list").json()["schedules"][0]["last_session"],
+        "the run to start",
+    )
+    wait(lambda: status(client, session) == "running", "running")
+    client.post(
+        "/api/commands/schedules.save",
+        json={"id": identifier, "title": "Nightly", "prompt": "Tidy up", "enabled": False},
+    )
+    script.gate.set()
+    wait(lambda: status(client, session) == "stopped", "the run to stop")
