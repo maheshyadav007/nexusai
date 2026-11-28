@@ -35,6 +35,7 @@ from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context, Module
 from nexusai.kernel.network import system_ssl_context
 from nexusai.modules.mail.extract import EXTRACTOR_VERSION
+from nexusai.modules.mail.store import hidden_from_ai
 from nexusai.modules.semantic import catalog, downloader
 from nexusai.modules.semantic.catalog import BY_ID, MODELS, CatalogModel
 from nexusai.modules.semantic.embedder import Embedder, OnnxEmbedder
@@ -139,11 +140,12 @@ def place_of(text: str, chunk: int, most: int) -> str | None:
 
 
 # Spam and Trash stay in their own folders, so they're never found by meaning, and nor is mail
-# filed where the person keeps it from the AI. Keyword search still finds that.
+# the AI never sees: the mail store's one test (Kept from the AI, Automated and Calendar, unless a
+# reply there named the person), so search by meaning and the agents agree. Keyword search still
+# finds it.
 KEPT_MAIL = (
     "folder_role NOT IN ('junk', 'trash') AND NOT EXISTS (SELECT 1 FROM threads kept_t"
-    " JOIN mail_categories kept_c ON kept_c.name = kept_t.category"
-    " WHERE kept_t.id = messages.thread_id AND kept_c.ai_reads = 0)"
+    f" WHERE kept_t.id = messages.thread_id AND {hidden_from_ai('kept_t.category')})"
 )
 # The same, for queries that name messages m: its attachments are left out with it.
 KEPT_MAIL_M = KEPT_MAIL.replace("folder_role", "m.folder_role").replace(
@@ -172,6 +174,9 @@ class Engine:
         self.stale_queue = True
         self.last_refill = 0.0
         self.indexing = False
+        # A Home indexed before mail was kept from the AI holds vectors it shouldn't; tidied once
+        # when the index first goes idle, not only after new mail.
+        self.tidied = False
         self.last_notice = 0.0
         self.thread = threading.Thread(target=self._loop, daemon=True, name="semantic-index")
 
@@ -520,9 +525,11 @@ class Engine:
                 self.announce()
                 self.stopping.wait(PAUSE_SECONDS)
                 continue
-            if self.indexing:
-                self.indexing = False
-                self.announce(force=True)
+            if self.indexing or (not self.tidied and self.is_ready()):
+                if self.indexing:
+                    self.indexing = False
+                    self.announce(force=True)
+                self.tidied = True
                 self._tidy()
                 self._announce_finished()
             if not self.wake.wait(IDLE_UNLOAD_SECONDS):
