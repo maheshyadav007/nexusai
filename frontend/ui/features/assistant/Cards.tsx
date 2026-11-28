@@ -17,7 +17,7 @@ import { t, tn, type StringKey } from "@/ui/strings";
 import { ApprovalPreviewView } from "@/ui/shell/ApprovalPreviewView";
 import { useAgentCards, useMatter, useReminders, useRemoveReminder, useRemoveTask, useSaveReminder, useSaveTask, useTasks } from "@/ui/client/work";
 import { Mascot } from "@/ui/primitives/Mascot";
-import { isFinished, toolName, type ToolPart } from "./parts";
+import { isFinished, saidNotDone, toolName, type ToolPart } from "./parts";
 import { learnedGroups, nextBy } from "./triage";
 import { answerOf, answeredCount, joinAnswers, type AskedQuestion } from "./questions";
 import { SourceChip } from "@/ui/features/sources/SourceChip";
@@ -503,7 +503,7 @@ export function ResultCard({ parts }: { parts: readonly ToolPart[] }) {
   return (
     <Shell testid="result-card">
       {rows.map(({ key, part, name, title, when }) => {
-        const refused = part.state === "output-denied" || (typeof part.output === "string" && part.output.startsWith("Not allowed"));
+        const refused = part.state === "output-denied" || saidNotDone(part.output);
         return (
           <div key={key} className="flex items-center gap-3">
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-sunken text-ink-secondary">

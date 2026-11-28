@@ -57,7 +57,7 @@ from nexusai.contracts.mail import RemoveDraft as RemoveDraftCommand
 from nexusai.contracts.panels import GetPanelBoard, Panel, PanelBoard, PanelFilters
 from nexusai.kernel.database import connect_raw
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import cards, citations, memory, paging, scheduler, signals
+from nexusai.modules.agent import cards, citations, memory, paging, results, scheduler, signals
 from nexusai.modules.agent.kinds import address
 from nexusai.modules.agent.matters import RECENTLY_DONE_DAYS
 from nexusai.modules.documents import module as documents_module
@@ -543,7 +543,11 @@ class _PanelIds(_Call):
 def run_read_only(ctx: Context, sql: str) -> str:
     """Runs on its own connection that can't write, and can read only the listed tables."""
     if not SELECT_ONLY.match(sql) or ";" in sql.rstrip().rstrip(";"):
-        return "Not run: only one SELECT statement is allowed."
+        return results.not_done(
+            "only one SELECT statement is allowed",
+            "bad_input",
+            next_move="Send one SELECT, without a semicolon between statements.",
+        )
     connection = connect_raw(ctx.config.database_path, ctx.config.database_key)
     began = time.monotonic()
 
@@ -636,7 +640,7 @@ def specs(
             try:
                 check()
             except CommandError as error:
-                return f"Not done: {error.message}"
+                return results.refused(error)
         return None
 
     # Tasks
@@ -954,11 +958,17 @@ def specs(
         move_to: str | None = None,
     ) -> str:
         if move_to is not None and move_to not in MOVABLE:
-            return "Not done: move_to can be archive or inbox. Use trash_mail to delete."
+            return results.not_done(
+                "move_to can be archive or inbox",
+                "bad_input",
+                next_move="Use move_to=archive or move_to=inbox; to delete, use trash_mail.",
+            )
         # Checked once up front, so a bad status can't stop a change halfway through the list.
         statuses = get_args(SetThreadStatus.model_fields["status"].annotation)
         if status is not None and status not in statuses:
-            return f"Not done: a conversation's status can be one of: {', '.join(statuses)}."
+            return results.not_done(
+                f"a conversation's status can be one of: {', '.join(statuses)}", "bad_input"
+            )
 
         def work() -> str:
             for thread in thread_ids:
@@ -1081,7 +1091,9 @@ def specs(
             try:
                 mail.update_category(command, ctx)
             except CommandError as error:
-                return f"Not done: {error.message}"
+                return results.refused(
+                    error, next_move="See the folders as they are with list_mail_folders."
+                )
             return f"Updated {new_name or name}."
 
         summary = f"Rename {name} to {new_name}" if new_name else f"Change {name}"
@@ -1131,14 +1143,22 @@ def specs(
         model has one place to look (docs/TOOLS_PLAN.md §2)."""
         if action == "merge":
             if not names or not into:
-                return "Not done: merge needs names (the folders to fold in) and into."
+                return results.not_done(
+                    "merge needs names (the folders to fold in) and into", "bad_input"
+                )
             return merge_categories(names, into, tool_call_id)
         if action == "reorder":
             if not names:
-                return "Not done: reorder needs names, every folder in the order to show."
+                return results.not_done(
+                    "reorder needs names, every folder in the order to show", "bad_input"
+                )
             return reorder_categories(names, tool_call_id)
         if not name:
-            return "Not done: change needs name, the folder as it's called now."
+            return results.not_done(
+                "change needs name, the folder as it's called now",
+                "bad_input",
+                next_move="See the names with list_mail_folders.",
+            )
         return update_category(
             name,
             tool_call_id,
@@ -1188,7 +1208,7 @@ def specs(
             if value
         ]
         if not conditions:
-            return "Not saved: a rule needs a sender, subject or body to match."
+            return results.not_done("a rule needs a sender, subject or body to match", "bad_input")
         rule = MailRule(
             name=name,
             enabled=enabled,
@@ -1250,7 +1270,9 @@ def specs(
             try:
                 mail.send_mail(SendDraft(draft=draft), ctx)
             except CommandError as error:
-                return f"Not sent: {error.message}"
+                return results.refused(
+                    error, next_move="Leave it as a draft and tell the person why it wasn't sent."
+                )
             return "Sent."
 
         limit = ctx.config.team.sends_per_hour
@@ -1261,9 +1283,10 @@ def specs(
             (since,),
         )[0]["n"]
         if sent >= limit:
-            return (
-                f"Not sent: agents have sent {limit} emails in the last hour, the most allowed. "
-                "Save it as a draft for the person instead."
+            return results.not_done(
+                f"agents have sent {limit} emails in the last hour, the most allowed",
+                "limit",
+                next_move="Save it as a draft for the person instead, and tell them.",
             )
         # The approval shows who each person is, and every link, so a recipient or link that came
         # from mail someone else wrote stands out before it's sent.
@@ -1375,7 +1398,10 @@ def specs(
                     if error.code == "pst.already_added"
                     else ""
                 )
-                return f"Not done: {error.message}{hint} Nothing was changed."
+                if error.code == "pst.not_found":
+                    # For the person it's a path to check; for the agent, a file to find first.
+                    return results.not_done(error.message, "not_found", next_move=hint.strip())
+                return results.refused(error, next_move=hint.strip() or None)
             name = rows[0].name if rows else path
             return (
                 f"Done: importing {name} in the background. No AI reads it; its mail shows in"
@@ -1505,7 +1531,7 @@ def specs(
 
     def _schedule_problem(error: ValidationError) -> str:
         reasons = "; ".join(str(item.get("msg", "")) for item in error.errors(include_url=False))
-        return f"Not saved: {reasons}. Fix it and try again."
+        return results.not_done(reasons, "bad_input")
 
     def _when_lines(schedule: Schedule, next_run: str | None) -> str:
         zone = schedule.timezone or scheduler.system_timezone()
@@ -1545,9 +1571,10 @@ def specs(
     def _built_in(row: Any) -> str | None:
         if row["kind"] in scheduler.BUILT_IN_KINDS:
             owner = cards.name(db, "mail")
-            return (
-                f"Not changed: {row['title']} comes with the app. The person turns it on, off"
-                f" or changes its time in Settings, {owner}."
+            return results.not_done(
+                f"{row['title']} comes with the app",
+                "not_allowed",
+                next_move=f"Tell the person they turn it on, off or change its time in Settings, {owner}.",
             )
         return None
 
@@ -1643,18 +1670,22 @@ def specs(
             )
 
         if _only_a_reminder(instructions):
-            return (
-                "Not created: this only reminds the person, which needs no agent run. Use"
-                " create_reminders instead. For more than once a day give repeat interval with"
-                " every_minutes, and days, between and until if asked, such as every 60 minutes,"
-                " between 10:00-20:00, days weekdays."
+            return results.not_done(
+                "this only reminds the person, which needs no agent run",
+                "bad_input",
+                next_move=(
+                    "Use create_reminders instead. For more than once a day give repeat interval"
+                    " with every_minutes, and days, between and until if asked, such as every 60"
+                    " minutes, between 10:00-20:00, days weekdays."
+                ),
             )
         existing = _same_name(name)
         if existing is not None:
-            return (
-                f"Not created: schedule {existing['id']} is already called {existing['title']} and runs"
-                f" {scheduler.describe(_schedule_from(existing))}. Change it with update_routine,"
-                " or pick another name."
+            return results.not_done(
+                f"schedule {existing['id']} is already called {existing['title']} and runs"
+                f" {scheduler.describe(_schedule_from(existing))}",
+                "conflict",
+                next_move="Change it with update_routine, or pick another name.",
             )
         try:
             command = Schedule.model_validate(
@@ -1676,7 +1707,11 @@ def specs(
             return _schedule_problem(error)
         first = scheduler.next_scheduled_run(command, datetime.now(UTC))
         if first is None:
-            return "Not created: with that end date it would never run. Pick a later until, or leave it out."
+            return results.not_done(
+                "with that end date it would never run",
+                "bad_input",
+                next_move="Pick a later until, or leave it out.",
+            )
 
         def work() -> str:
             save_schedule(command, ctx)
@@ -1711,12 +1746,20 @@ def specs(
 
         rows = _rows("schedules", [schedule_id])
         if not rows:
-            return f"Not changed: there's no schedule {schedule_id}. See them with list_routines."
+            return results.not_done(
+                f"there's no schedule {schedule_id}",
+                "not_found",
+                next_move="See them with list_routines.",
+            )
         row = rows[0]
         if (refused := _built_in(row)) is not None:
             return refused
         if name is not None and (clash := _same_name(name, schedule_id)) is not None:
-            return f"Not changed: schedule {clash['id']} is already called {clash['title']}."
+            return results.not_done(
+                f"schedule {clash['id']} is already called {clash['title']}",
+                "conflict",
+                next_move="Pick another name, or change that one instead.",
+            )
         try:
             before = _schedule_from(row)
             command = _schedule_from(
@@ -1736,12 +1779,18 @@ def specs(
         except ValidationError as error:
             return _schedule_problem(error)
         if command.every == "once" and not command.date:
-            return "Not changed: every='once' needs date, such as date='2026-12-01'."
+            return results.not_done(
+                "every='once' needs date, such as date='2026-12-01'", "bad_input"
+            )
         following = (
             scheduler.next_scheduled_run(command, datetime.now(UTC)) if command.enabled else None
         )
         if command.enabled and following is None:
-            return "Not changed: with that end date it would never run again. Pick a later until, or pause it with enabled=false."
+            return results.not_done(
+                "with that end date it would never run again",
+                "bad_input",
+                next_move="Pick a later until, or pause it with enabled=false.",
+            )
         changes = []
         if command.title != before.title:
             changes.append(f"Name: {before.title} → {command.title}")
@@ -1780,7 +1829,11 @@ def specs(
 
         rows = _rows("schedules", [schedule_id])
         if not rows:
-            return f"Not run: there's no schedule {schedule_id}. See them with list_routines."
+            return results.not_done(
+                f"there's no schedule {schedule_id}",
+                "not_found",
+                next_move="See them with list_routines.",
+            )
         title = rows[0]["title"]
 
         def work() -> str:
@@ -1820,10 +1873,14 @@ def specs(
         rows = _rows("schedules", schedule_ids)
         missing = sorted(set(schedule_ids) - {row["id"] for row in rows})
         if missing:
-            return f"Not removed: there's no schedule {', '.join(map(str, missing))}. See them with list_routines."
+            return results.not_done(
+                f"there's no schedule {', '.join(map(str, missing))}",
+                "not_found",
+                next_move="See them with list_routines.",
+            )
         for row in rows:
             if (refused := _built_in(row)) is not None:
-                return refused.replace("Not changed", "Not removed")
+                return refused
         titles = [str(row["title"]) for row in rows]
 
         def work() -> str:

@@ -53,11 +53,11 @@ def test_a_command_not_allowed_or_filled_wrong_says_what_to_do(
     blocked = use_tool(
         client, script, ToolCall("p", "run_app_command", {"name": "permissions.save", "input": {}})
     )
-    assert blocked.startswith("Not done: there's no command called permissions.save")
+    assert blocked.startswith("Not done, wrong arguments: there's no command called permissions.save")
     wrong = use_tool(
         client, script, ToolCall("w", "run_app_command", {"name": "matters.done", "input": {}})
     )
-    assert wrong.startswith("Not done: matters.done takes {'id': 'integer'}")
+    assert wrong.startswith("Not done, wrong arguments: matters.done takes {'id': 'integer'}")
     assert results.cause_of_reply(wrong) == "bad_input"
     missing = use_tool(
         client,

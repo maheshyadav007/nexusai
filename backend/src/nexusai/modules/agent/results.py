@@ -12,6 +12,8 @@ from typing import Literal
 
 import httpx
 
+from nexusai.kernel.module import CommandError
+
 Cause = Literal[
     "bad_input", "not_found", "nothing_found", "not_allowed", "declined", "conflict",
     "unavailable", "timed_out", "limit", "too_big", "partly_done", "broken",
@@ -33,6 +35,52 @@ NEXT: dict[Cause, str] = {
     "broken": "This is a fault in NexusAI, not your call. Don't try the same way again; tell the person.",
 }
 
+# The cause in a few plain words, written after "Not done," so a small model reads why first and
+# the middleware can read the cause back without guessing from the rest of the sentence.
+LABEL: dict[Cause, str] = {
+    "bad_input": "wrong arguments",
+    "not_found": "not found",
+    "nothing_found": "nothing found",
+    "not_allowed": "not allowed",
+    "declined": "declined",
+    "conflict": "already there",
+    "unavailable": "unavailable",
+    "timed_out": "timed out",
+    "limit": "limit reached",
+    "too_big": "too big",
+    "partly_done": "partly done",
+    "broken": "a fault in NexusAI",
+}
+_BY_LABEL = {label: cause for cause, label in LABEL.items()}
+
+NOTHING_CHANGED = "Nothing was changed."
+
+
+def not_done(
+    said: str, cause: Cause, *, changed: str = NOTHING_CHANGED, next_move: str | None = None
+) -> str:
+    """A failure in the one shape (TOOLS_PLAN §6): outcome and cause, what happened, what changed,
+    and the next move. `next_move` names a better move than the cause's own, by tool and argument."""
+    said = said.strip().rstrip(".")
+    parts = (f"Not done, {LABEL[cause]}: {said}.", changed, next_move or NEXT[cause])
+    return " ".join(part for part in parts if part)
+
+
+def refused(
+    error: CommandError, *, changed: str = NOTHING_CHANGED, next_move: str | None = None
+) -> str:
+    """A command the app refused, in the one shape: its own message, written for people."""
+    return not_done(error.message, cause_of(error), changed=changed, next_move=next_move)
+
+
+# A command's status says what kind of failure it is; its message is written for people.
+_BY_STATUS: dict[int, Cause] = {
+    400: "bad_input", 422: "bad_input", 403: "not_allowed", 404: "not_found", 409: "conflict",
+    413: "too_big", 429: "limit", 408: "timed_out", 504: "timed_out", 502: "unavailable",
+    503: "unavailable",
+}  # fmt: skip
+
+
 # How a tool's own reply says what happened, for tools that write their outcome as words.
 _STARTS: tuple[tuple[str, Cause], ...] = (
     ("The person declined", "declined"),
@@ -45,6 +93,8 @@ _STARTS: tuple[tuple[str, Cause], ...] = (
 
 def cause_of(error: BaseException) -> Cause:
     """What kind of failure an exception is, so the agent hears a cause it can act on."""
+    if isinstance(error, CommandError):
+        return _BY_STATUS.get(error.status, "broken")
     if isinstance(error, (TimeoutError, socket.timeout, httpx.TimeoutException)):
         return "timed_out"
     if isinstance(error, FileNotFoundError | NotADirectoryError | IsADirectoryError):
@@ -64,6 +114,10 @@ def cause_of(error: BaseException) -> Cause:
 
 def cause_of_reply(text: str) -> Cause | None:
     """The cause a tool's own reply names, if it names one."""
+    if text.startswith("Not done, "):
+        label = text[len("Not done, ") :].split(":", 1)[0]
+        if label in _BY_LABEL:
+            return _BY_LABEL[label]
     for start, cause in _STARTS:
         if text.startswith(start):
             return cause
@@ -87,9 +141,15 @@ _SAID: dict[Cause, str] = {
 }
 
 
+_MAYBE_CHANGED = "Anything it did before this stays as it is, so check with a list or read tool."
+
+
 def crashed(tool: str, error: BaseException) -> tuple[Cause, str]:
     """The cause and what the agent is told when a tool raised instead of answering."""
     cause = cause_of(error)
+    if isinstance(error, CommandError) and cause != "broken":
+        # The app refused it for a reason it states for people; the agent can act on the same words.
+        return cause, not_done(error.message, cause, changed=_MAYBE_CHANGED)
     said = _SAID.get(cause, _SAID["broken"])
     return cause, (
         f"Not done: {tool} failed because {said}. It may have finished part of the work, so check"

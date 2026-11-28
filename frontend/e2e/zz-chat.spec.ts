@@ -297,6 +297,8 @@ test("the chat follows you around, minimizes to a pill, and remembers", async ({
   await page.getByTestId("assistant-pill").click();
   const dock = page.getByTestId("assistant-dock");
   await expect(dock).toBeVisible();
+  // The dock reopens the last chat; an earlier test may have left one, so start afresh.
+  await dock.getByRole("button", { name: "New chat" }).click();
   await noViolations(page);
   await dock.getByRole("button", { name: "Set a reminder for me" }).click();
   await expect(dock.getByTestId("user-message")).toContainText("Set a reminder for me");
@@ -515,6 +517,7 @@ test("the chat sits attached on the right, beside the page, and keeps the conver
   const dock = page.getByTestId("assistant-dock");
   // Floating was retired: the chat is always attached beside the page.
   await expect(dock).toHaveAttribute("data-pinned", "true");
+  await dock.getByRole("button", { name: "New chat" }).click();
   await dock.getByRole("button", { name: "Set a reminder for me" }).click();
   await expect(dock.getByTestId("agent-message")).toBeVisible();
   const session = dock.getByTestId("conversation-switcher");

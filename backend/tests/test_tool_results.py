@@ -93,3 +93,43 @@ def test_a_declined_call_is_logged_as_declined(client: TestClient) -> None:
         db.fetch_all("SELECT cause FROM tool_calls WHERE tool_call_id = 'c'")[0]["cause"]
         == "declined"
     )
+
+
+def test_a_command_refusal_is_its_cause_not_a_fault() -> None:
+    # Bug: a tool that let a CommandError through (no such task, already exists) was told
+    # "something went wrong inside NexusAI", so the agent stopped instead of looking it up.
+    from nexusai.kernel.module import CommandError
+
+    cause, said = results.crashed(
+        "update_task", CommandError("task.not_found", "Task 88 is gone.", 404)
+    )
+    assert cause == "not_found"
+    assert said.startswith("Not done, not found: Task 88 is gone.")
+    assert results.NEXT["not_found"] in said
+    assert results.cause_of_reply(said) == "not_found"
+    assert results.cause_of(CommandError("x", "Already there.", 409)) == "conflict"
+    assert results.cause_of(CommandError("x", "Bad date.", 422)) == "bad_input"
+    assert results.cause_of(CommandError("x", "Odd.", 500)) == "broken"
+
+
+def test_every_failure_reads_the_same_and_its_cause_reads_back() -> None:
+    for cause in results.NEXT:
+        said = results.not_done("there's no task 88.", cause)
+        assert said.startswith(f"Not done, {results.LABEL[cause]}: there's no task 88. ")
+        assert results.cause_of_reply(said) == cause
+    told = results.not_done("there's no task 88", "not_found", next_move="Find it with list_tasks.")
+    assert (
+        told
+        == "Not done, not found: there's no task 88. Nothing was changed. Find it with list_tasks."
+    )
+
+
+def test_a_tools_own_failure_is_counted_by_its_cause(client: TestClient, script: Script) -> None:
+    # Every failure is kept with its cause, so the most common can be found and fixed; wrong
+    # arguments are for the agent to fix and don't count toward stopping the run.
+    ask = {"name": "Water", "instructions": "Remind me to drink water", "every": "hour"}
+    said = use_tool(client, script, ToolCall("w", "create_routine", ask))
+    assert said.startswith("Not done, wrong arguments:")
+    db = client.app.state.bus.db  # type: ignore[attr-defined]
+    row = db.fetch_all("SELECT status, cause FROM tool_calls WHERE tool_call_id = 'w'")[0]
+    assert (row["status"], row["cause"]) == ("done", "bad_input")

@@ -208,7 +208,8 @@ def failed(tool: str, error: Exception) -> str:
 # How a tool's own reply says nothing was done.
 REFUSED_START = (
     "Not run", "Not allowed", "Not assigned", "Not proposed", "Not saved", "Not sent", "Not done",
-    "Error",
+    "Not changed", "Not created", "Not removed", "Not added", "Not moved", "Not fetched",
+    "Not exported", "Error",
 )  # fmt: skip
 # The same call with the same answer again: worth saying so rather than sending it all again.
 SAME_ANSWER_CHARS = 400

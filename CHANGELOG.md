@@ -4,6 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**Agents recover better when something doesn't work**
+- When a tool can't do what an agent asked, it now always says why (not found, not allowed, already there, unavailable…) and what to try instead, so the agent finds another way rather than giving up or repeating itself.
+- An integration's server failing is now read as a failure, with its own words kept apart as untrusted.
+- Fixed: a task or reminder the app refused could show as done in the chat.
+
 **Your instructions to the agents, in one place**
 - Say "from now on…" in a chat, and a thin line shows what was saved and for which agent, with Undo and See all.
 - When an agent only suggests an instruction from what you did, the line waits with Keep and No thanks; nothing applies until you keep it.

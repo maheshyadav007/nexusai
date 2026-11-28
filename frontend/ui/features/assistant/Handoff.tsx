@@ -11,7 +11,7 @@ import { Pressable } from "@/ui/primitives/Pressable";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { t, type StringKey } from "@/ui/strings";
 import { useAssistant } from "./AssistantProvider";
-import { isFinished, type ToolPart } from "./parts";
+import { isFinished, saidNotDone, type ToolPart } from "./parts";
 import { toolStep } from "./ThinkingTrace";
 import { plainText } from "@/ui/client/plainText";
 
@@ -63,10 +63,10 @@ export function HandoffCard({ part }: { part: ToolPart }) {
   const to = String(input.to ?? "").replace(/^@/, "");
   const card = cards.find((item) => item.handle === to || item.id === to);
   const output = typeof part.output === "string" ? part.output : null;
-  const given = output && !output.startsWith("Not ") ? TASK.exec(output) : null;
+  const given = output && !saidNotDone(output) ? TASK.exec(output) : null;
   const task = useTeamTask(given ? Number(given[1]) : null).data;
   const row = task?.task;
-  const refused = part.state === "output-denied" || part.state === "output-error" || Boolean(output?.startsWith("Not "));
+  const refused = part.state === "output-denied" || part.state === "output-error" || saidNotDone(output);
   const state = refused ? "refused" : !isFinished(part) || !row ? "handing" : row.state;
   const shown = STATES[state] ?? STATES.queued!;
   const objective = String(input.objective ?? "");
