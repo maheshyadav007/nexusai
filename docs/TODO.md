@@ -863,6 +863,8 @@ Added 2026-11-27.
 
 **Done when:** an answer that arrives in a chat the person isn't viewing shows a dot in the chat list and a count in the pill, the activity monitor lists it under new answers, a routine's finished run shows as new on the Routines page, and all of these clear once it's opened. Tests on the backend's unread rule; approved from a mockup first.
 
+**2026-11-28:** the rule is built (`sessions.unread`, `session.seen`; the chat marks itself seen when open and in view), with tests. Open questions settled: the Mail agent's own chat never counts (when it has something for the person it says so in the channel); "new" is its own quiet badge, never the filled "waiting on you" count. **Mockup for approval** on the components canvas ("Item 36 · New answers"): the switcher, the pill and the sidebar wait for it.
+
 ## 37. `/` and `@` in the chat, from one list
 
 Added 2026-11-27.
@@ -880,6 +882,8 @@ Added 2026-11-27.
 **Open questions:** whether `@` on a person (a contact) means "about them" or "send to them" (leaning: about them, never sending); which app actions earn a `/` entry.
 
 **Done when:** `/` lists skills, routines and app actions, `@` lists agents and the person's mail, documents, matters and tasks, a plugin's skill appears in `/` once installed, and a thing picked with `@` is what the agent reads. Approved from a mockup first.
+
+**2026-11-28:** the registry is built (`chat.entries`, `modules/agent/chat_entries.py`): skills, routines (built-in and the person's, by title) and the chat actions for `/`, the agents for `@`, each with its source. Mail, documents, matters and tasks for `@` come from the existing searches as the person types. **Mockup for approval** on the components canvas ("Item 37 · / and @ in the chat"); the menu in the box waits for it. Open questions settled as leaned: `@` on a person means about them, never sending; the chat's own `/` actions are new, compact, routine and remember.
 
 ## 38. Developer options, opened by tapping seven times
 

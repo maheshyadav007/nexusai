@@ -2244,3 +2244,30 @@ class UnreadAnswers(BaseModel):
     them: an answer is news, not a question."""
 
     items: list[UnreadAnswer]
+
+
+ChatEntryKind = Literal["skill", "routine", "action", "agent"]
+ChatEntrySource = Literal["built_in", "plugin", "yours"]
+
+
+class ListChatEntries(BaseModel):
+    pass
+
+
+class ChatEntry(BaseModel):
+    """One line in the chat's / or @ list."""
+
+    kind: ChatEntryKind
+    # What's typed after / or @, with no spaces.
+    name: str
+    title: str
+    line: str
+    source: ChatEntrySource
+
+
+class ChatEntries(BaseModel):
+    """The one registry behind / (things to do) and @ (who to ask). Mail, documents, matters and
+    tasks for @ come from search as the person types, so they aren't listed here."""
+
+    slash: list[ChatEntry]
+    at: list[ChatEntry]

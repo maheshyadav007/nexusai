@@ -909,3 +909,20 @@ def test_a_run_that_says_nothing_is_not_a_new_answer(client: TestClient, script:
     session = new_session(client)
     stream_parts(client, session, "File it quietly")
     assert all(item["session"] != session for item in unread(client))
+
+
+def test_slash_and_at_come_from_one_registry(client: TestClient) -> None:
+    """Item 37: skills, routines and chat actions for /, agents for @, from one place."""
+    found = client.post("/api/queries/chat.entries", json={}).json()
+    kinds = {entry["kind"] for entry in found["slash"]}
+    assert {"skill", "routine", "action"} <= kinds
+    assert {"new", "compact", "routine", "remember"} <= {e["name"] for e in found["slash"]}
+    assert all(" " not in entry["name"] for entry in found["slash"] + found["at"])
+    assert found["at"] and all(entry["kind"] == "agent" for entry in found["at"])
+    # A routine the person makes shows up by itself, by its title.
+    client.post(
+        "/api/commands/schedules.save", json={"title": "Friday wrap up", "prompt": "Sum up my week"}
+    )
+    again = client.post("/api/queries/chat.entries", json={}).json()["slash"]
+    mine = next(entry for entry in again if entry["name"] == "friday-wrap-up")
+    assert (mine["kind"], mine["source"], mine["line"]) == ("routine", "yours", "Sum up my week")

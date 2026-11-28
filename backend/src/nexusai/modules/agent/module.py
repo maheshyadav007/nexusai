@@ -30,6 +30,7 @@ from nexusai.contracts.agent import (
     CardList,
     ChangeLearnedNote,
     ChannelList,
+    ChatEntries,
     CheckId,
     CheckList,
     ChooseVersion,
@@ -94,6 +95,7 @@ from nexusai.contracts.agent import (
     ListApprovals,
     ListCards,
     ListChannel,
+    ListChatEntries,
     ListChecks,
     ListJobs,
     ListMailSuggestions,
@@ -926,6 +928,14 @@ def get_session(query: SessionAction, ctx: Context) -> SessionView:
 def stop_session(command: SessionAction, ctx: Context) -> AgentDone:
     current().stop(command.id)
     return AgentDone()
+
+
+@agent_module.query("chat.entries")
+def chat_entries_list(query: ListChatEntries, ctx: Context) -> ChatEntries:
+    """What / and @ offer, from one registry the agents and plugins add to."""
+    from nexusai.modules.agent import chat_entries
+
+    return chat_entries.entries(ctx)
 
 
 @agent_module.query("sessions.unread")
