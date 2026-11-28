@@ -751,6 +751,8 @@ Added 2026-11-27. **Later**, as agreed; which routine it was isn't known.
 
 **Done when:** the path is found from the log, fixed, and a test turns it off at that moment and sees no run.
 
+**Fixed 2026-11-28 (branch `routine-off-bug`), without the log:** of the three paths, the first was real: turning a routine off (or removing it, or turning off a built-in one) now stops the run it has going, not only its next ones. A run the person started with Run now keeps going. The first brief already checks the routine is on, and a waiting run is re-checked when it starts. Turning off "Mail agent, hourly" leaves live mail alone by design: that's the Mail agent's own setting. Test: `test_turning_a_routine_off_stops_the_run_it_has_going`, which fails without the fix.
+
 ## 33. One defined set of components
 
 Added 2026-11-27.

@@ -1498,6 +1498,20 @@ def remove_plugin(command: PluginName, ctx: Context) -> PluginList:
     return installs.remove(ctx, command.name)
 
 
+def _stop_running(ctx: Context, *, schedule: int | None = None, trigger: str | None = None) -> None:
+    """Turning a routine off stops what it's running now, not only what it would run next (bug
+    32). A run the person started themselves (Run now) is theirs and keeps going."""
+    if _runtime is None:
+        return
+    where, value = ("schedule = ?", schedule) if schedule is not None else ("trigger = ?", trigger)
+    for row in ctx.bus.db.fetch_all(
+        f"SELECT session FROM trigger_runs WHERE {where} AND status = 'running' AND manual = 0"
+        " AND session IS NOT NULL",
+        (value,),
+    ):
+        _runtime.stop(row["session"])
+
+
 @agent_module.command("schedules.setBuiltIn")
 def set_built_in_routine(command: SetBuiltInRoutine, ctx: Context) -> ScheduleList:
     """Turns a built-in routine on or off, through the row that runs it."""
@@ -1512,8 +1526,14 @@ def set_built_in_routine(command: SetBuiltInRoutine, ctx: Context) -> ScheduleLi
             )
         if _triggers:
             _triggers.wake.set()
+        if not command.enabled:
+            _stop_running(ctx, trigger=str(file.key))
     else:
         scheduler.set_built_in(ctx, file.key, command.enabled)
+        if not command.enabled:
+            ids = ctx.bus.db.fetch_all("SELECT id FROM schedules WHERE kind = ?", (file.key,))
+            for row in ids:
+                _stop_running(ctx, schedule=row["id"])
         if _scheduler:
             _scheduler.poke()
     with ctx.bus.unit_of_work() as work:
@@ -1585,6 +1605,8 @@ def save_schedule(command: Schedule, ctx: Context) -> ScheduleList:
                 (command.id,),
             )
         work.emit("schedule.changed", {}, source="agent", trace_id=ctx.trace_id)
+    if command.id is not None and not command.enabled:
+        _stop_running(ctx, schedule=command.id)
     if _scheduler:
         _scheduler.poke()
     return _schedule_list(ctx)
@@ -1592,6 +1614,7 @@ def save_schedule(command: Schedule, ctx: Context) -> ScheduleList:
 
 @agent_module.command("schedules.remove")
 def remove_schedule(command: RemoveSchedule, ctx: Context) -> ScheduleList:
+    _stop_running(ctx, schedule=command.id)
     with ctx.bus.unit_of_work() as work:
         work.tx.execute("DELETE FROM schedules WHERE id = ?", (command.id,))
         work.emit("schedule.changed", {}, source="agent", trace_id=ctx.trace_id)
