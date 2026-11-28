@@ -25,6 +25,7 @@ ACTIONS: tuple[tuple[str, str, str], ...] = (
     ("compact", "Make room", "Summarize what's older so the chat has room"),
     ("routine", "Make a routine", "Make this a routine that runs by itself"),
     ("remember", "Remember", "Keep something for every chat"),
+    ("prompt", "View final prompt", "See exactly what the model was sent"),
 )
 
 
@@ -178,7 +179,7 @@ def _thing(
 
 # A / word anywhere in a message: at its start or after a space.
 SLASH = re.compile(r"(?:^|\s)/([a-z0-9][a-z0-9-]*)")
-# The chat actions the agent carries out; new and compact are done by the chat screen itself.
+# The chat actions the agent carries out; new, compact and prompt are done by the chat screen.
 ASKED = {
     "routine": "The person asked to make this chat a routine: offer one with create_routine,"
     " saying what it does and when it runs.",

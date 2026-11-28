@@ -76,7 +76,10 @@ test("sensitive values stay on this computer, and the final prompt shows both ve
   expect(sent).toContain("<EMAIL_");
   await expect(page.getByTestId("user-message")).toContainText(secret);
 
-  await page.getByRole("button", { name: "View final prompt" }).click();
+  // /prompt opens it, from the same / list as everything else the chat does.
+  const box = page.getByRole("textbox", { name: "Message the agent" });
+  await box.fill("/prom");
+  await page.getByRole("option", { name: /\/prompt/ }).click();
   const task = page.getByTestId("prompt-layer").filter({ hasText: "Task content" });
   await expect(task).not.toContainText(secret);
   await expect(page.getByTestId("prompt-layer").first()).toContainText("System prompt");

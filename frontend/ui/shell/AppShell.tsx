@@ -16,11 +16,15 @@ export function AppShell({ jobs, counts, room, search, waiting, setup, children 
       <NavSidebar {...(counts ? { counts } : {})} {...(setup ? { setup } : {})} {...(search ? { search } : {})} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar waiting={waiting} {...(jobs ? { jobs } : {})} />
-        <main id="main" tabIndex={-1} className="sheet mb-3 mr-3 min-h-0 flex-1 overflow-y-auto outline-none">
-          <ErrorBoundary>{children}</ErrorBoundary>
-        </main>
+        {/* The chat panel's room is beside the page, not beside the top bar, so the top bar keeps
+            the full width and its notices stay at the top right. */}
+        <div className="flex min-h-0 flex-1">
+          <main id="main" tabIndex={-1} className="sheet mb-3 mr-3 min-h-0 min-w-0 flex-1 overflow-y-auto outline-none">
+            <ErrorBoundary>{children}</ErrorBoundary>
+          </main>
+          {room}
+        </div>
       </div>
-      {room}
     </div>
   );
 }
