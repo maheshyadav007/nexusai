@@ -14,6 +14,7 @@ import { Card } from "@/ui/primitives/Card";
 import { ExpandRow } from "@/ui/primitives/ExpandRow";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Field } from "@/ui/primitives/Field";
+import { Icon } from "@/ui/icons";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Input, Textarea } from "@/ui/primitives/Input";
 import { Progress } from "@/ui/primitives/Progress";
@@ -102,12 +103,10 @@ export function PermissionsSettings() {
   const permissions = usePermissions();
   const catalog = useToolCatalog();
   const save = useSavePermissions();
-  const [folder, setFolder] = useState("");
   if (permissions.isPending || catalog.isPending) return <Card title={t("permissions.title")}><Skeleton className="h-6 w-full" /></Card>;
   if (permissions.isError || catalog.isError) return <Card title={t("permissions.title")}><ErrorState title={t("permissions.error")} onRetry={() => void permissions.refetch()} /></Card>;
   const value = permissions.data;
   const update = (changes: Partial<Permissions>) => save.mutate({ ...value, ...changes });
-  const folders = value.folders ?? [];
   const sections = (catalog.data.sections ?? []).filter((section) => catalog.data.tools.some((tool) => tool.section === section.name));
   return (
     <div className="flex flex-col gap-5">
@@ -127,29 +126,69 @@ export function PermissionsSettings() {
             <Switch label={t("permissions.full")} hideLabel checked={value.full_computer_access ?? false} onChange={(full_computer_access) => update({ full_computer_access })} />
           </div>
         </SettingRow>
+      </Card>
+      <SharedFolders value={value} update={update} />
+    </div>
+  );
+}
+
+/** Folders outside the Home the agents may use, each read only or read and write. In the desktop
+ * app a folder is added with the system's own dialog; in a browser its path is typed. */
+function SharedFolders({ value, update }: { value: Permissions; update: (changes: Partial<Permissions>) => void }) {
+  const [typed, setTyped] = useState("");
+  const folders = value.folders ?? [];
+  const writable = value.writable_folders ?? [];
+  const pick = desktopApi()?.pickFolder;
+  const add = (path: string) => {
+    if (path && !folders.includes(path)) update({ folders: [...folders, path] });
+  };
+  const access = (path: string, next: "read" | "write") =>
+    update({ writable_folders: next === "write" ? [...writable.filter((item) => item !== path), path] : writable.filter((item) => item !== path) });
+  const remove = (path: string) => update({ folders: folders.filter((item) => item !== path), writable_folders: writable.filter((item) => item !== path) });
+  return (
+    <Card
+      title={t("permissions.folders.title")}
+      description={t("permissions.folders.description")}
+      aside={pick ? <Button onClick={() => void pick().then((path) => add(path ?? ""))}>{t("permissions.folders.add")}</Button> : undefined}
+    >
+      {pick ? null : (
         <form
-          className="mt-3 flex items-end gap-2"
+          className="mb-3 flex items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            update({ folders: [...folders, folder.trim()] });
-            setFolder("");
+            add(typed.trim());
+            setTyped("");
           }}
         >
-          <div className="min-w-0 flex-1"><Field label={t("permissions.addFolder")}>{({ invalid, ...control }) => <Input invalid={invalid} spellCheck={false} value={folder} onChange={(event) => setFolder(event.target.value)} {...control} />}</Field></div>
-          <Button type="submit" disabled={!folder.trim()}>{t("memory.addAction")}</Button>
+          <div className="min-w-0 flex-1"><Field label={t("permissions.addFolder")}>{({ invalid, ...control }) => <Input invalid={invalid} spellCheck={false} value={typed} onChange={(event) => setTyped(event.target.value)} {...control} />}</Field></div>
+          <Button type="submit" disabled={!typed.trim()}>{t("memory.addAction")}</Button>
         </form>
-        {folders.length ? (
-          <ul className="mt-2 flex flex-col gap-1">
-            {folders.map((item) => (
-              <li key={item} className="flex items-center justify-between gap-2 text-md text-ink-secondary">
-                <span className="min-w-0 break-all font-mono text-sm">{item}</span>
-                <IconButton icon="close" label={t("tasks.remove", { title: item })} onClick={() => update({ folders: folders.filter((entry) => entry !== item) })} />
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </Card>
-    </div>
+      )}
+      {folders.length ? (
+        <ul data-testid="shared-folders" className="flex flex-col">
+          {folders.map((path) => (
+            <li key={path} className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle py-3 first:border-t-0 first:pt-0">
+              <span className="flex min-w-0 items-center gap-2">
+                <Icon name="folder" className="h-4 w-4 shrink-0 text-ink-muted" />
+                <span className="min-w-0 break-all font-mono text-sm text-ink-secondary">{path}</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                <Segmented
+                  label={t("permissions.folders.access", { folder: path })}
+                  hideLabel
+                  value={writable.includes(path) ? "write" : "read"}
+                  options={[{ value: "read", label: t("permissions.folders.read") }, { value: "write", label: t("permissions.folders.write") }]}
+                  onChange={(next) => access(path, next)}
+                />
+                <IconButton icon="close" label={t("tasks.remove", { title: path })} onClick={() => remove(path)} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-ink-muted">{t("permissions.folders.none")}</p>
+      )}
+    </Card>
   );
 }
 

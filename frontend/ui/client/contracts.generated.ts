@@ -1810,6 +1810,10 @@ export type Data = "off" | "ask" | "allow";
  * @maxItems 100
  */
 export type Folders5 = string[];
+/**
+ * @maxItems 100
+ */
+export type WritableFolders = string[];
 export type FullComputerAccess = boolean;
 export type Name29 = string;
 export type Group = string;
@@ -5803,6 +5807,7 @@ export interface Permissions {
   data?: Data;
   tools?: Tools;
   folders?: Folders5;
+  writable_folders?: WritableFolders;
   full_computer_access?: FullComputerAccess;
 }
 export interface Tools {

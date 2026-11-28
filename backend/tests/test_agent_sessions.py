@@ -698,7 +698,30 @@ HOME = Path("/h")
         ("write", HOME / "documents/a", False, {}, "allow"),
         ("write", HOME / "prompts/a", False, {}, "deny"),
         ("write", HOME / "system/a", False, {}, "deny"),
-        ("write", Path("/added/x"), False, {"folders": ["/added"]}, "ask"),
+        # A shared folder is read only unless it's also writable (TODO 28).
+        ("write", Path("/added/x"), False, {"folders": ["/added"]}, "deny"),
+        (
+            "write",
+            Path("/added/x"),
+            False,
+            {"folders": ["/added"], "writable_folders": ["/added"]},
+            "allow",
+        ),
+        (
+            "write",
+            Path("/added/x"),
+            True,
+            {"folders": ["/added"], "writable_folders": ["/added"]},
+            "ask",
+        ),
+        ("write", Path("/added/x"), False, {"folders": [], "writable_folders": ["/added"]}, "ask"),
+        (
+            "read",
+            Path("/added/x"),
+            False,
+            {"folders": ["/added"], "writable_folders": ["/added"]},
+            "allow",
+        ),
         ("write", Path("/etc/x"), False, {}, "ask"),
         ("write", Path("/etc/x"), False, {"full_computer_access": True}, "allow"),
         ("write", HOME / "scratch/a", True, {}, "allow"),
@@ -966,3 +989,15 @@ def test_slash_and_at_come_from_one_registry(client: TestClient) -> None:
     again = client.post("/api/queries/chat.entries", json={}).json()["slash"]
     mine = next(entry for entry in again if entry["name"] == "friday-wrap-up")
     assert (mine["kind"], mine["source"], mine["line"]) == ("routine", "yours", "Sum up my week")
+
+
+def test_a_read_only_folder_stays_read_only_even_when_writes_were_allowed_for_the_session() -> None:
+    decision = policy.decide(
+        "write",
+        path=Path("/added/x"),
+        home=HOME,
+        permissions=Permissions(folders=["/added"]),
+        untrusted=False,
+        session_allowed=True,
+    )
+    assert decision.verdict == "deny" and "reading only" in decision.reason

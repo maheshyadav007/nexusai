@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('nexusDesktop', Object.freeze({
   notify: (notice) => ipcRenderer.invoke('nexus:notify', notice),
   quick: (action, value) => ipcRenderer.invoke('nexus:quick', { action, value }),
   startup: (action, value) => ipcRenderer.invoke('nexus:startup', { action, value }),
+  pickFolder: () => ipcRenderer.invoke('nexus:pick-folder'),
   onQuickOpen: (listener) => {
     const handler = (_, detail) => listener(detail);
     ipcRenderer.on('nexus:quick-open', handler);

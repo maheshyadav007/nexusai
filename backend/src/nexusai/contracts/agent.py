@@ -305,7 +305,10 @@ class Permissions(BaseModel):
     data: Permission = "allow"
     # One tool's setting, which wins over the groups above.
     tools: dict[str, Permission] = Field(default_factory=dict)
+    # Folders outside the Home the agents may read. Those also in writable_folders may be written;
+    # the rest are read only.
     folders: list[str] = Field(default_factory=list, max_length=100)
+    writable_folders: list[str] = Field(default_factory=list, max_length=100)
     full_computer_access: bool = False
 
 

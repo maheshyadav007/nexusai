@@ -91,6 +91,12 @@ const quickAsk = createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboa
   allowed: () => startupComplete && !lifecycleMode && !shuttingDown });
 const openAtStartup = startupItem.create({ app, fs, file: path.join(dataDir, 'open-at-startup.json'), platform: process.platform, log,
   launcher: installHome ? path.join(installHome, exeName) : process.execPath });
+// The system's own folder dialog, so a folder is shared with the agents in one click.
+ipcMain.handle('nexus:pick-folder', async (event) => {
+  if (!trustedSender(event)) throw new Error('Untrusted window');
+  const picked = await dialog.showOpenDialog(window, { properties: ['openDirectory', 'createDirectory'] });
+  return picked.canceled || !picked.filePaths.length ? null : picked.filePaths[0];
+});
 ipcMain.handle('nexus:startup', (event, request) => {
   if (!trustedSender(event)) throw new Error('Untrusted window');
   const { action, value } = request || {};

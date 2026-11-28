@@ -4,6 +4,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**Share a folder with the agents in one click**
+- Settings › Permissions › Folders outside Home: Add folder opens your computer's own folder picker.
+- Each folder is Read or Read and write. A read-only folder is never written to; before, a write there asked you.
+
 **Agents recover better when something doesn't work**
 - When a tool can't do what an agent asked, the agent now sees the actual error, and when it called the tool wrong, how to call it right, so it can fix it instead of giving up.
 - An integration's server failing is now read as a failure, with its own words kept apart as untrusted.

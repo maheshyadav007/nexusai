@@ -50,6 +50,8 @@ export interface DesktopApi {
   notify: (notice: { title: string; body?: string; link?: string; silent?: boolean }) => Promise<boolean>;
   quick?: QuickAskApi;
   startup?: StartupApi;
+  /** The system's folder dialog; null when cancelled. Older desktop builds don't have it. */
+  pickFolder?: () => Promise<string | null>;
   onQuickOpen?: (listener: (detail: { selection: string; shortcut: string }) => void) => () => void;
 }
 declare global { interface Window { nexusDesktop?: DesktopApi } }
