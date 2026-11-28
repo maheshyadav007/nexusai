@@ -16,6 +16,9 @@ export const CARD_TOOLS = new Set(["ask_user", "send_mail", "record_triage", "cr
 
 export const toolName = (part: ToolPart) => part.type.slice("tool-".length);
 
+/** A tool that said it did nothing: every such answer starts "Not" (Not done, Not allowed…). */
+export const saidNotDone = (output: unknown) => typeof output === "string" && output.startsWith("Not ");
+
 // Tools that install a plugin get their own card once they say they did. Asking first, or failing,
 // stays in the trace and the approval card as before.
 const INSTALL_TOOLS = new Set(["propose_plugin", "create_plugin", "add_plugin_servers"]);
