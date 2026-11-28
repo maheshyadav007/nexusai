@@ -27,7 +27,7 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { useToast } from "@/ui/primitives/Toast";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { t, type StringKey } from "@/ui/strings";
-import { AnsweredQuestion, ApprovalGroupCard, MailCard, QuestionCard, ResultCard, TriageCard } from "./Cards";
+import { AnsweredQuestion, ApprovalGroupCard, MailCard, QuestionCard, type AskedQuestion, ResultCard, TriageCard } from "./Cards";
 import { InstallCard } from "./InstallCard";
 import { HandoffCard, TeamWorkingLine } from "./Handoff";
 import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached } from "./ChatControls";
@@ -173,6 +173,21 @@ function VersionSwitcher({ versions, disabled, onChoose }: { versions: Versions;
   );
 }
 
+/** What ask_user asked: its list of questions, or the one question with its options. */
+function askedQuestions(input: Record<string, unknown>, question: string, options: string[]): AskedQuestion[] {
+  const listed = Array.isArray(input.questions) ? (input.questions as Record<string, unknown>[]) : [];
+  if (listed.length) {
+    return listed.map((item) => ({
+      question: String(item.question ?? ""),
+      header: String(item.header ?? ""),
+      options: Array.isArray(item.options) ? item.options.map(String) : [],
+      details: Array.isArray(item.details) ? item.details.map(String) : [],
+      multiple: item.multiple === true,
+    }));
+  }
+  return [{ question, options, multiple: input.multiple === true }];
+}
+
 function QuestionPart({ part, session }: { part: ToolPart; session: string }) {
   const answer = useAnswerSession();
   const channel = useChannel();
@@ -181,6 +196,7 @@ function QuestionPart({ part, session }: { part: ToolPart; session: string }) {
   const input = part.input ?? {};
   const question = String(input.question ?? "");
   const options = Array.isArray(input.options) ? input.options.map(String) : [];
+  const questions = askedQuestions(input, question, options);
   if (isFinished(part)) {
     const output = typeof part.output === "string" ? part.output : "";
     return <AnsweredQuestion question={question} answer={output.startsWith(ANSWER_PREFIX) ? output.slice(ANSWER_PREFIX.length) : null} />;
@@ -190,9 +206,7 @@ function QuestionPart({ part, session }: { part: ToolPart; session: string }) {
   const refused = answer.error instanceof ApiRequestError ? answer.error.detail.message : answer.error ? t("chat.question.failed") : null;
   return (
     <QuestionCard
-      question={question}
-      options={options}
-      multiple={input.multiple === true}
+      questions={questions}
       pending={answer.isPending}
       error={refused}
       onAnswer={(text) => answer.mutate({ id: session, answer: text }, { onSuccess: () => setSaid(text) })}

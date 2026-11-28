@@ -321,6 +321,7 @@ agent_module = Module(
         memory.MIGRATION,
         channel.MIGRATION,
         channel.QUESTIONS_MIGRATION,
+        channel.MANY_QUESTIONS_MIGRATION,
         channel.HANDOFF_MIGRATION,
         mail_agent.MIGRATION,
         mail_agent.TRIGGER_MIGRATION,

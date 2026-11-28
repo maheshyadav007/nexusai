@@ -29,79 +29,159 @@ export function Shell({ children, testid }: { children: ReactNode; testid?: stri
   );
 }
 
+export interface AskedQuestion {
+  question: string;
+  header?: string;
+  options: readonly string[];
+  details?: readonly string[];
+  multiple: boolean;
+}
+
+/** What one question's answer reads as: the options picked and anything typed, or nothing. */
+const answerOf = (picked: readonly string[], other: string) => [...picked, ...(other.trim() ? [other.trim()] : [])].join(", ");
+
+/** Several answers in one reply the agent reads: each question, then its answer or "skipped". */
+export function joinAnswers(questions: readonly AskedQuestion[], answers: readonly string[]) {
+  return questions.map((item, index) => `${item.question} ${answers[index] || t("chat.question.skipped")}`).join("\n");
+}
+
 /**
- * One question, single or multiple choice, always with room to say something else. A single
- * choice answers as soon as it's picked; several wait for Continue. Based on Beautiful UI's
- * Approval Card (MIT).
+ * Questions the way Claude and ChatGPT ask them (TODO 4d): one card, a tab for each, pick one or
+ * any with a line on what each means, room to say something else, Back and Next, and a review
+ * before every answer goes at once. One question is the same card without the steps.
  */
-export function QuestionCard({ question, options, multiple, onAnswer, onSkip, pending, error }: { question: string; options: readonly string[]; multiple: boolean; onAnswer: (answer: string) => void; onSkip?: () => void; pending?: boolean; error?: string | null }) {
-  const [picked, setPicked] = useState<readonly string[]>([]);
-  const [other, setOther] = useState("");
+export function QuestionCard({ questions, asker, onAnswer, onSkip, pending, error }: { questions: readonly AskedQuestion[]; asker?: string; onAnswer: (answer: string) => void; onSkip?: () => void; pending?: boolean; error?: string | null }) {
+  const many = questions.length > 1;
+  const [step, setStep] = useState(0);
+  const [picked, setPicked] = useState<readonly (readonly string[])[]>(() => questions.map(() => []));
+  const [other, setOther] = useState<readonly string[]>(() => questions.map(() => ""));
+  const reviewing = many && step === questions.length;
+  const answers = questions.map((_, index) => answerOf(picked[index] ?? [], other[index] ?? ""));
+  const current = questions[step];
+  const set = <T,>(list: readonly T[], index: number, value: T) => list.map((item, at) => (at === index ? value : item));
+  const next = () => setStep((value) => Math.min(value + 1, many ? questions.length : 0));
+  const send = () => onAnswer(many ? joinAnswers(questions, answers) : answers[0] ?? "");
   const choose = (option: string) => {
-    if (!multiple) {
-      setPicked([option]);
-      onAnswer(option);
+    if (!current) return;
+    if (current.multiple) {
+      const mine = picked[step] ?? [];
+      setPicked(set(picked, step, mine.includes(option) ? mine.filter((item) => item !== option) : [...mine, option]));
       return;
     }
-    setPicked((current) => (current.includes(option) ? current.filter((item) => item !== option) : [...current, option]));
+    setPicked(set(picked, step, [option]));
+    // One pick is the answer: on to the next question, or straight back with only one.
+    if (!many) onAnswer(option);
+    else next();
   };
-  const answer = [...picked, ...(other.trim() ? [other.trim()] : [])].join(", ");
   return (
     <Shell testid="question-card">
-      <p className="text-md font-medium text-ink-primary">{question}</p>
-      <form
-        className="flex flex-col gap-1"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (answer) onAnswer(answer);
-        }}
-      >
-        {options.length ? (
-          <div role={multiple ? "group" : "radiogroup"} aria-label={question} className="flex flex-col gap-px">
-            {options.map((option) => {
-              const on = picked.includes(option);
-              return (
-                <Pressable key={option} type="button" role={multiple ? "checkbox" : "radio"} aria-checked={on} disabled={pending} onClick={() => choose(option)} className="focus-ring flex w-full items-center gap-2 rounded-md p-2 text-left text-md text-ink-primary transition-colors duration-fast hover:bg-hover disabled:opacity-60">
-                  <span className={`flex h-4 w-4 shrink-0 items-center justify-center border transition-colors duration-fast ${multiple ? "rounded-sm" : "rounded-full"} ${on ? "border-ink-primary bg-ink-primary text-ink-inverse" : "border-line-strong"}`}>{on ? <Icon name="check" className="h-3 w-3" /> : null}</span>
-                  {option}
-                </Pressable>
-              );
-            })}
-          </div>
-        ) : null}
-        <BareInput
-          aria-label={t(options.length ? "chat.question.other" : "chat.question.answer")}
-          placeholder={t(options.length ? "chat.question.other" : "chat.question.answer")}
-          value={other}
-          disabled={pending}
-          onChange={(event) => setOther(event.target.value)}
-          className="focus-ring mt-1 w-full rounded-md border border-line-subtle bg-surface-page p-2 text-md text-ink-primary transition-colors duration-fast placeholder:text-ink-muted focus:border-line-strong"
-        />
-        {error ? <p role="alert" className="text-sm text-status-danger">{error}</p> : null}
-        <div className="mt-2 flex items-center justify-end gap-2">
-          {onSkip ? (
-            <Button variant="quiet" disabled={pending} onClick={onSkip}>
-              {t("channel.skip")}
-            </Button>
-          ) : null}
-          <Button type="submit" variant="primary" loading={pending ?? false} disabled={!answer}>
-            {t("chat.question.continue")}
-          </Button>
+      {many || asker ? (
+        <div className="flex items-center justify-between gap-3 text-sm text-ink-muted">
+          <span>{asker ? tn("chat.question.asks", questions.length, { agent: asker }) : null}</span>
+          {many ? <span className="tabular-nums">{reviewing ? t("chat.question.allDone") : t("chat.question.of", { at: step + 1, count: questions.length })}</span> : null}
         </div>
-      </form>
+      ) : null}
+      {many ? (
+        <div role="tablist" aria-label={t("chat.question.steps")} className="flex flex-wrap gap-1">
+          {[...questions.map((item, index) => item.header || t("chat.question.number", { at: index + 1 })), t("chat.question.review")].map((label, index) => {
+            const on = index === step;
+            const done = index < questions.length && (index < step || reviewing);
+            return (
+              <Pressable key={label + index} role="tab" aria-selected={on} onClick={() => setStep(index)} className={`focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm transition-colors duration-fast ${on ? "bg-selected font-medium text-ink-primary" : done ? "text-ink-secondary hover:bg-hover" : "text-ink-muted hover:bg-hover"}`}>
+                {done ? <Icon name="check" className="h-3 w-3 text-status-success" /> : null}
+                {label}
+              </Pressable>
+            );
+          })}
+        </div>
+      ) : null}
+      {reviewing ? (
+        <div className="flex flex-col">
+          <p className="pb-2 text-md text-ink-primary">{t("chat.question.yourAnswers")}</p>
+          {questions.map((item, index) => (
+            <div key={item.question} className="flex items-center justify-between gap-3 border-t border-line-subtle py-2">
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="text-sm text-ink-muted">{item.question}</span>
+                <span className={`text-md ${answers[index] ? "text-ink-primary" : "text-ink-muted"}`}>{answers[index] || t("chat.question.skipped")}</span>
+              </span>
+              <Button variant="quiet" onClick={() => setStep(index)}>{t("chat.question.change")}</Button>
+            </div>
+          ))}
+        </div>
+      ) : current ? (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (many) next();
+            else if (answers[0]) send();
+          }}
+        >
+          <p className="text-md font-medium text-ink-primary">{current.question}</p>
+          {current.options.length ? <p className="text-sm text-ink-muted">{t(current.multiple ? "chat.question.pickAny" : "chat.question.pickOne")}</p> : null}
+          {current.options.length ? (
+            <div role={current.multiple ? "group" : "radiogroup"} aria-label={current.question} className="flex flex-col gap-1">
+              {current.options.map((option, index) => {
+                const on = (picked[step] ?? []).includes(option);
+                const detail = current.details?.[index];
+                return (
+                  <Pressable key={option} type="button" role={current.multiple ? "checkbox" : "radio"} aria-checked={on} disabled={pending} onClick={() => choose(option)} className={`focus-ring flex w-full items-start gap-3 rounded-md border p-2 text-left text-md text-ink-primary transition-colors duration-fast disabled:opacity-60 ${on ? "border-transparent bg-selected" : "border-line-subtle hover:bg-hover"}`}>
+                    <span className={`mt-1 flex h-4 w-4 shrink-0 items-center justify-center border transition-colors duration-fast ${current.multiple ? "rounded-sm" : "rounded-full"} ${on ? "border-ink-primary bg-ink-primary text-ink-inverse" : "border-line-strong"}`}>{on ? <Icon name="check" className="h-3 w-3" /> : null}</span>
+                    <span className="flex min-w-0 flex-col gap-px">
+                      <span className={on ? "font-medium" : ""}>{option}</span>
+                      {detail ? <span className="text-sm text-ink-secondary">{detail}</span> : null}
+                    </span>
+                  </Pressable>
+                );
+              })}
+            </div>
+          ) : null}
+          <BareInput
+            aria-label={t(current.options.length ? "chat.question.other" : "chat.question.answer")}
+            placeholder={t(current.options.length ? "chat.question.other" : "chat.question.answer")}
+            value={other[step] ?? ""}
+            disabled={pending}
+            onChange={(event) => setOther(set(other, step, event.target.value))}
+            className="focus-ring w-full rounded-md border border-line-subtle bg-surface-page p-2 text-md text-ink-primary transition-colors duration-fast placeholder:text-ink-muted focus:border-line-strong"
+          />
+          {/* Enter in the box goes on; the buttons below do the rest. */}
+          <Pressable type="submit" hidden />
+        </form>
+      ) : null}
+      {error ? <p role="alert" className="text-sm text-status-danger">{error}</p> : null}
+      <div className="flex items-center gap-2 border-t border-line-subtle pt-3">
+        {many && !reviewing ? (
+          <Button variant="quiet" disabled={pending} onClick={() => { setPicked(set(picked, step, [])); setOther(set(other, step, "")); next(); }}>{t("chat.question.skipOne")}</Button>
+        ) : !many && onSkip ? (
+          <Button variant="quiet" disabled={pending} onClick={onSkip}>{t("channel.skip")}</Button>
+        ) : null}
+        <span className="flex-1" />
+        {many && step > 0 ? <Button disabled={pending} onClick={() => setStep(step - 1)}>{t("chat.question.back")}</Button> : null}
+        {many && !reviewing ? (
+          <Button variant="primary" disabled={pending} onClick={next}>{t(step === questions.length - 1 ? "chat.question.toReview" : "chat.question.next")}</Button>
+        ) : (
+          <Button variant="primary" loading={pending ?? false} disabled={many ? answers.every((item) => !item) : !answers[0]} onClick={send}>{t(many ? "chat.question.send" : "chat.question.continue")}</Button>
+        )}
+      </div>
     </Shell>
   );
 }
 
-/** A question that's been answered: what was asked, and what the person said. */
+/** Answered: one line with the question and the answer; several open on a click to show each. */
 export function AnsweredQuestion({ question, answer }: { question: string; answer: string | null }) {
+  const [open, setOpen] = useState(false);
+  const lines = (answer ?? "").split("\n").filter(Boolean);
+  const several = lines.length > 1;
   return (
-    <div data-testid="answered-question" className="flex flex-col gap-1 text-md">
-      <p className="text-ink-muted">{question}</p>
-      <p className="flex items-center gap-2 text-ink-primary">
-        <Icon name="check" className="h-3 w-3 text-status-success" />
-        {answer ?? t("chat.question.skipped")}
-      </p>
+    <div data-testid="answered-question" className="flex flex-col gap-1 rounded-md bg-surface-sunken px-3 py-2 text-md">
+      <Pressable aria-expanded={several ? open : undefined} disabled={!several} onClick={() => setOpen(!open)} className="focus-ring flex w-full items-center gap-2 rounded-sm text-left">
+        <Icon name="check" className="h-3 w-3 shrink-0 text-status-success" />
+        <span className="min-w-0 truncate text-ink-secondary">{question}</span>
+        <span className="shrink-0 text-ink-muted">→</span>
+        <span className="min-w-0 truncate font-medium text-ink-primary">{several ? tn("chat.question.answered", lines.length) : answer ?? t("chat.question.skipped")}</span>
+        {several ? <Icon name={open ? "chevronDown" : "chevronRight"} className="ml-auto h-3 w-3 shrink-0 text-ink-muted" /> : null}
+      </Pressable>
+      {several && open ? <ul className="flex flex-col gap-1 pl-5 text-sm text-ink-secondary">{lines.map((line) => <li key={line}>{line}</li>)}</ul> : null}
     </div>
   );
 }

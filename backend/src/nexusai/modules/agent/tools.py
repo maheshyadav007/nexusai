@@ -689,13 +689,33 @@ class _ReadRecipients(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-class _AskUser(BaseModel):
+class _Question(BaseModel):
     question: str = Field(description="What you need to know.")
+    header: str = Field(
+        default="", max_length=30, description="A word or two naming it, like Who matters."
+    )
+    options: list[str] = Field(
+        default_factory=list, max_length=6, description="Likely answers to pick from."
+    )
+    details: list[str] = Field(
+        default_factory=list, max_length=6, description="What each option means, a few words each."
+    )
+    multiple: bool = Field(default=False, description="Whether they can pick more than one.")
+
+
+class _AskUser(BaseModel):
+    question: str = Field(description="What you need to know. With questions, what they're about.")
     options: list[str] = Field(
         default_factory=list,
         description="Choices to offer, when a few likely answers exist. They can always type one.",
     )
     multiple: bool = Field(default=False, description="Whether they can pick more than one.")
+    questions: list[_Question] = Field(
+        default_factory=list,
+        max_length=5,
+        description="Several questions at once, answered together in one card. Use instead of "
+        "asking one after another.",
+    )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -1844,8 +1864,13 @@ def build_tools(
         tool_call_id: str,
         options: list[str] | None = None,
         multiple: bool = False,
+        questions: list[_Question] | list[dict[str, Any]] | None = None,
     ) -> str:
         """Waits for the answer. Other work carries on meanwhile."""
+        asked = [
+            (item if isinstance(item, _Question) else _Question.model_validate(item)).model_dump()
+            for item in questions or []
+        ]
         # By call, because the same question can fairly be asked twice.
         row = ctx.bus.db.fetch_all(
             "SELECT id, status, answer FROM channel_messages WHERE session = ? AND tool_call = ?",
@@ -1867,6 +1892,7 @@ def build_tools(
                 options=options or [],
                 multiple=multiple,
                 tool_call=tool_call_id,
+                questions=asked,
             )
         )
         answer = interrupt({"channel": identifier, "tool_call_id": tool_call_id})
@@ -2847,7 +2873,8 @@ def build_tools(
             ask_user,
             _AskUser,
             "Ask the person something only they can answer, when the answer changes what you do. "
-            "The run pauses until they reply, so search first and don't ask what you can find out.",
+            "The run pauses until they reply, so search first and don't ask what you can find out. "
+            "With several questions, ask them together in questions: one card, answered at once.",
         ),
         (
             suggest,
