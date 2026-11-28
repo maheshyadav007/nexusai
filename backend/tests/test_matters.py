@@ -459,6 +459,37 @@ def test_the_brief_follows_its_matters_through_the_day_without_a_model(
     added = wait(lambda: (lambda got: got if len(got) == 2 else None)(lines()), "added")
     assert added[0]["mark"] == "added" and added[0]["text"].startswith("**Badge renewal**")
 
+    # Dismissed from the brief (TODO 4f): it says so, and Undo puts it back as it was.
+    badge_matter = added[0]["matter"]
+    command(client, "matters.dismiss", id=badge_matter)
+    marked = wait(
+        lambda: (lambda got: got if got[0].get("mark") == "dismissed" else None)(lines()),
+        "dismissed",
+    )
+    assert marked[0]["matter"] == badge_matter
+    command(client, "matters.undismiss", id=badge_matter)
+    back = wait(
+        lambda: (lambda got: got if got[0].get("mark") == "added" else None)(lines()), "as it was"
+    )
+    assert back[0]["text"] == added[0]["text"] and back[0]["at"] == added[0]["at"]
+
+    # Done from the brief: the line stays and says so, until the morning.
+    command(client, "matters.done", id=matter)
+    done = wait(
+        lambda: [
+            line for line in lines() if line["matter"] == matter and line.get("mark") == "done"
+        ],
+        "done",
+    )
+    assert done
+    command(client, "matters.reopen", id=matter)
+    wait(
+        lambda: [
+            line for line in lines() if line["matter"] == matter and line.get("mark") == "updated"
+        ],
+        "reopened",
+    )
+
     # Finished, it leaves the brief and shows with what got done.
     command(client, "thread.setStatus", id=rca, status="resolved")
     wait(lambda: all(line["matter"] != matter for line in lines()) or None, "gone")

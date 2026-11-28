@@ -922,8 +922,59 @@ def done(ctx: Context, matter: int) -> int:
     with ctx.bus.unit_of_work() as work:
         _event(work.tx, matter, "done", "You marked it done", by="person", undo=before,
                why=f"Closed {closed} open item{'' if closed == 1 else 's'} with it" if closed else "")  # fmt: skip
-        work.emit("matters.changed", {"matter": matter}, source="agent", trace_id=ctx.trace_id)
+        work.emit(
+            "matters.changed",
+            {"matter": matter, "what": "done"},
+            source="agent",
+            trace_id=ctx.trace_id,
+        )
     return closed
+
+
+def dismiss(ctx: Context, matter: int) -> int:
+    """Nothing for the person to do here: what waits on them becomes worth knowing, so it leaves
+    Priority and the brief's waiting lines. The matter stays open; Undo puts each back."""
+    db = ctx.bus.db
+    before = {
+        str(t["id"]): t["status"]
+        for t in _threads_of(db, matter)
+        if t["status"] == "waiting_on_you"
+    }
+    moved = sum(
+        1
+        for thread in before
+        if conversations._set_status(ctx, int(thread), "fyi", "waiting_on_you")
+    )
+    with ctx.bus.unit_of_work() as work:
+        _event(
+            work.tx,
+            matter,
+            "dismissed",
+            "You said there's nothing for you to do",
+            by="person",
+            undo=before,
+        )
+        work.emit(
+            "matters.changed",
+            {"matter": matter, "what": "dismissed"},
+            source="agent",
+            trace_id=ctx.trace_id,
+        )
+    return moved
+
+
+def undismiss(ctx: Context, matter: int) -> None:
+    """Undo for Dismiss: each conversation back to waiting on the person."""
+    rows = ctx.bus.db.fetch_all(
+        "SELECT undo FROM matter_events WHERE matter = ? AND kind = 'dismissed' ORDER BY id DESC LIMIT 1",
+        (matter,),
+    )
+    before: dict[str, str] = json.loads(rows[0]["undo"] or "{}") if rows else {}
+    for thread, status in before.items():
+        conversations._set_status(ctx, int(thread), status, "fyi")
+    with ctx.bus.unit_of_work() as work:
+        _event(work.tx, matter, "reopened", "Opened again", by="person")
+        work.emit("matters.changed", {"matter": matter}, source="agent", trace_id=ctx.trace_id)
 
 
 def finished(tx: Any, matter: int) -> None:

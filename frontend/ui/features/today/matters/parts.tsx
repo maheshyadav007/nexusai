@@ -39,6 +39,7 @@ export const KIND_MARK: Record<MatterEventKind, { shape: MarkShape; tone: MarkTo
   due: { shape: "diamondRing", tone: "warning" },
   closed: { shape: "dot", tone: "success" },
   done: { shape: "dot", tone: "success" },
+  dismissed: { shape: "ring", tone: "muted" },
   reopened: { shape: "ring", tone: "warning" },
   moved: { shape: "ring", tone: "ink" },
   merged: { shape: "ring", tone: "ink" },

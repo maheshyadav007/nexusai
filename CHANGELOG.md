@@ -4,6 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**Done and "nothing for me to do" on each line of the brief**
+- Point at a line in your brief: ✓ marks its matter done, × says there's nothing for you to do (its mail moves to worth knowing, so it leaves Priority).
+- The line then says what happened, "Done by you · 4:09 PM", with Undo, and leaves the brief a few seconds later. Undo puts it back exactly as it was.
+- Fixed: a matter marked done and then opened again no longer shows under Done since yesterday, and a matter shows there once.
+
 **Lists grouped the same way**
 - Today › Week groups matters by where they stand: waiting on you, waiting on others, worth knowing. What's finished folds into Done at the bottom; click it to see them.
 - Reminders shows suggestions apart, first, under "Suggested, waiting for you", as Tasks already does.

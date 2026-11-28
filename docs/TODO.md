@@ -301,6 +301,8 @@ Shared behaviour first, so every list gets it. Then the page-by-page fixes.
 - A line the person closed fades out after Undo has passed, rather than jumping away.
 - Shares its actions with the Matters tab's decision bar (4d), so there's one way to close a matter everywhere.
 
+**Built 2026-11-28** (approved): ✓ Done (`matters.done`) and × "Nothing for me to do" (`matters.dismiss`: the matter's waiting-on-you mail to fyi; `matters.undismiss` undoes it) on each line, shown on hover; `briefs.follow` is told what the person did and keeps the line with "Done by you · time" or "Nothing for you to do · time" and Undo, which restores the line exactly; the line leaves the brief 10 s later. `done_since` now counts a matter once and not when reopened.
+
 - Later, from the landscape review (Littlebird): reply to the brief in Posty ("push that to Friday", "done with Kite"), using the same actions.
 
 **Open questions:** what Dismiss means (above); whether lines also need "Snooze until tomorrow".

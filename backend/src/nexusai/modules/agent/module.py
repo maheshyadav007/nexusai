@@ -462,7 +462,7 @@ def _shutdown() -> None:
 @agent_module.on("matters.changed", "agent.brief_follows_matter")
 def brief_follows_matter(event: AppEvent, ctx: Context) -> None:
     if event.payload.get("matter"):
-        briefs.follow(ctx, int(event.payload["matter"]))
+        briefs.follow(ctx, int(event.payload["matter"]), event.payload.get("what"))
 
 
 @agent_module.on("mail.triaged", "agent.brief_follows_triage")
@@ -2405,6 +2405,18 @@ def matters_get(query: GetMatter, ctx: Context) -> MatterDetail:
 @agent_module.command("matters.done")
 def matters_done(command: MatterAction, ctx: Context) -> MatterDone:
     return MatterDone(closed=matters.done(ctx, command.id))
+
+
+@agent_module.command("matters.dismiss")
+def matters_dismiss(command: MatterAction, ctx: Context) -> MatterDone:
+    """Nothing for the person to do here (TODO 4f): what waits on them becomes worth knowing."""
+    return MatterDone(closed=matters.dismiss(ctx, command.id))
+
+
+@agent_module.command("matters.undismiss")
+def matters_undismiss(command: MatterAction, ctx: Context) -> AgentDone:
+    matters.undismiss(ctx, command.id)
+    return AgentDone()
 
 
 @agent_module.command("matters.reopen")

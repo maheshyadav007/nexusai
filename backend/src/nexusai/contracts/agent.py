@@ -1473,8 +1473,9 @@ class BriefLine(BaseModel):
     text: str
     # The matter it's about, so the line can follow it during the day.
     matter: int | None = None
-    # Code changed it since the morning: added for a matter that came up, or updated.
-    mark: Literal["added", "updated"] | None = None
+    # Code changed it since the morning: added for a matter that came up, or updated; or the
+    # person marked its matter done or dismissed it from here, which the line says until morning.
+    mark: Literal["added", "updated", "done", "dismissed"] | None = None
     at: str | None = None
 
 
@@ -1960,6 +1961,7 @@ MatterEventKind = Literal[
     "due",
     "closed",
     "done",
+    "dismissed",
     "reopened",
     "moved",
     "merged",
