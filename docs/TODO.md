@@ -401,7 +401,7 @@ Shared behaviour first, so every list gets it. Then the page-by-page fixes.
 
 ## 10. Who does what: one owner for each job
 
-**Steps 1–3 built 2026-11-26** on `plugins-loader`: `jobs.py` names the owned jobs (triage and suggestions for the Mail agent, the brief for the Brief writer) and every refusal names the owner; the Organizer is folded into Posty, which keeps tasks and reminders in its own run; its chats and team tasks moved to Posty by migration. Not yet: the Mail agent losing drafting and suggestions in chat (open question 2–3), and agents the person makes losing specialists' tools (with Routines).
+**Checked against the code 2026-11-28:** owners plan steps 1, 2 and 4 are built (jobs table, Organizer folded into Posty, one file per agent with "Yours alone / Not yours" and generated hand-overs). **Decided 2026-11-28 (the person): keep the tools as they are for now** (owners plan step 3: the Mail agent keeps drafting and suggesting in chat, the Brief writer keeps `draft_reply`, agents the person makes keep every tool). Left: step 5 (who made it, a screen) and step 6 (try on the real account). **Steps 1–3 built 2026-11-26** on `plugins-loader`: `jobs.py` names the owned jobs (triage and suggestions for the Mail agent, the brief for the Brief writer) and every refusal names the owner; the Organizer is folded into Posty, which keeps tasks and reminders in its own run; its chats and team tasks moved to Posty by migration. Not yet: the Mail agent losing drafting and suggestions in chat (open question 2–3), and agents the person makes losing specialists' tools (with Routines).
 
 **Plan:** `docs/AGENT_OWNERS_PLAN.md` (2026-11-25), written with personalization (7) in mind. **Reorganised the same day:** small jobs that need few instructions go to Posty directly; only jobs needing their own instructions, running without the person, or reading untrusted mail at scale get a specialist. The Organizer folds into Posty. The table and questions below are the first draft; the plan supersedes them.
 
@@ -539,7 +539,7 @@ Added 2026-11-26.
 
 ## 15. One format: everything is a plugin
 
-Added 2026-11-26. Plan: `docs/PLUGIN_FORMAT_PLAN.md`.
+Added 2026-11-26. Plan: `docs/PLUGIN_FORMAT_PLAN.md`. **Checked against the code 2026-11-28:** steps 1–4, 6 and 7 are built (the loader and five built-in plugins, jobs, "Yours alone / Not yours" and generated hand-overs, personalization, installing plugins, routines as files). Left: the cap on descriptions in a prompt (step 3); a plugin's `agents/` aren't installed and a plugin you make holds skills and servers only (step 5: **left as it is for now**, the person, 2026-11-28); the company layer (step 8), with the Windows rollout.
 
 **What:** agents, skills, connectors and routines are files in Anthropic's Claude Code plugin format, with Anthropic's file and field names (`agents/<name>.md`, `skills/<name>/SKILL.md`, `.mcp.json`, `plugin.json`, `name`, `description`, `tools`, `skills`, `mcpServers`, …); what only NexusAI has sits under `nexusai`. The agents, skills and routines that ship with the app are plugins too (`nexusai`, `mail`, `brief`, `routines`, `meetings`). The person's own things are a plugin, `yours`, kept in the encrypted database. A company layer sits on top.
 
@@ -812,7 +812,7 @@ Added 2026-11-27. **Later.** Research only.
 
 ## 35. Before shipping: what isn't covered yet
 
-**Flaky under load (2026-11-28):** `test_connectors.py::test_a_tool_can_be_allowed_or_turned_off` failed once in a run of several files and passes alone and as a file. **Flaky test (2026-11-28):** `test_matters.py::test_the_brief_follows_its_matters_through_the_day_without_a_model` fails now and then in a full run (seen 2026-11-27 and 2026-11-28) and passes alone. It waits on several background events in a row; find which wait or count races under load and fix it.
+**Fixed 2026-11-28:** `test_team.py::test_an_objective_is_enough_and_the_recipient_must_be_allowed` sent its next message while the task it gave out was reporting back; it now waits for the chat to be free. **Flaky under load (2026-11-28):** `test_connectors.py::test_a_tool_can_be_allowed_or_turned_off` failed once in a run of several files and passes alone and as a file. **Flaky test (2026-11-28):** `test_matters.py::test_the_brief_follows_its_matters_through_the_day_without_a_model` fails now and then in a full run (seen 2026-11-27 and 2026-11-28) and passes alone. It waits on several background events in a row; find which wait or count races under load and fix it.
 
 Added 2026-11-27, from a review of what a shippable product needs that isn't already in this list, `docs/KNOWN_PROBLEMS.md`, `docs/WINDOWS_RELEASE_PLAN.md` or `docs/BETA_RELEASE_WORK.md`. Those already cover signing, Windows updates on company machines, the shared `admin` recovery key, the app being open by IP, secrets in a plain file, enterprise certificates and POP3's limits. Already in place, so not gaps: backups with restore (`kernel/backups.py`), a diagnostics report (`diagnostics.get`), and logs that leave out mail bodies and prompts (`CONTENT_KEYS` in `kernel/logging.py`).
 

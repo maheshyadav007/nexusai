@@ -298,6 +298,10 @@ def test_an_objective_is_enough_and_the_recipient_must_be_allowed(
     assert " given to " in script.told(lead())[-1]
     row = agent.current().db.fetch_all("SELECT * FROM team_tasks ORDER BY id DESC LIMIT 1")[0]
     assert dict(row)["done_criteria"] == team.DEFAULT_DONE, dict(row)
+    # The task given out reports back into this chat; wait for that before the next message,
+    # or the chat is still busy with it (it failed this way under a full run's load).
+    idle = lambda: post(client, "session.get", {"id": session})["session"]["status"] != "running"  # noqa: E731
+    wait(idle, "the chat to be free")
     script.say(
         lead(),
         [ToolCall("b", "team_assign", {**ASSIGN, "to": "@meeting"})],
@@ -305,6 +309,7 @@ def test_an_objective_is_enough_and_the_recipient_must_be_allowed(
     )
     chat(client, session, "Go")
     assert "can't give tasks to @meeting" in script.told(lead())[-1]
+    wait(idle, "the chat to be free")
     script.say(
         lead(), [ToolCall("c", "team_assign", {**ASSIGN, "to": "@posty"})], [TextChunk("ok")]
     )
