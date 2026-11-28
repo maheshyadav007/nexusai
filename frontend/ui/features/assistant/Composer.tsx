@@ -9,10 +9,10 @@ import { Swap } from "@/ui/primitives/Motion";
 import { BareTextarea, Pressable } from "@/ui/primitives/Pressable";
 import { useToast } from "@/ui/primitives/Toast";
 import type { Attached } from "./ChatControls";
-import { useSuggestions, type Pick } from "./ChatSuggest";
+import { SCREEN_ACTIONS, useSuggestions, type Pick } from "./ChatSuggest";
 import { typingAt } from "./typing";
 
-export type ScreenAction = "new" | "compact";
+export type ScreenAction = (typeof SCREEN_ACTIONS)[number];
 const SCHEDULE = "schedule:";
 
 /** / and @ anywhere in the message: the list for the word at the cursor, and what picking does.
@@ -27,7 +27,7 @@ function useSlashAt({ value, onChange, onPoint, onAction, field }: { value: stri
   const [closedAt, setClosedAt] = useState<number | null>(null);
   const typing = typingAt(value, Math.min(caret, value.length));
   const open = typing && closedAt !== typing.start ? typing : null;
-  const { groups, picks } = useSuggestions(open, { canPoint: Boolean(onPoint), actions: onAction ? ["new", "compact"] : [] });
+  const { groups, picks } = useSuggestions(open, { canPoint: Boolean(onPoint), actions: onAction ? SCREEN_ACTIONS : [] });
   const shown = Math.min(active, Math.max(picks.length - 1, 0));
   const replace = (insert: string) => {
     if (!open) return;
@@ -42,9 +42,9 @@ function useSlashAt({ value, onChange, onPoint, onAction, field }: { value: stri
     if (entry.kind === "routine" && entry.ref?.startsWith(SCHEDULE)) {
       replace("");
       run.mutate(Number(entry.ref.slice(SCHEDULE.length)), { onSuccess: () => toast({ title: t("suggest.routineStarted", { title: entry.title }) }), onError: () => toast({ title: t("suggest.routineFailed", { title: entry.title }) }) });
-    } else if (entry.kind === "action" && (entry.name === "new" || entry.name === "compact")) {
+    } else if (entry.kind === "action" && (SCREEN_ACTIONS as readonly string[]).includes(entry.name)) {
       replace("");
-      onAction?.(entry.name);
+      onAction?.(entry.name as ScreenAction);
     } else if (entry.ref) {
       replace("");
       onPoint?.([{ ref: entry.ref, label: entry.title }]);
@@ -100,8 +100,7 @@ export function Composer({ value, onChange, onSubmit, busy = false, onStop, stop
       <BareTextarea
         ref={bind}
         aria-label={label}
-        role="combobox"
-        aria-expanded={Boolean(suggest.open)}
+        // Stays a textbox (it's where the message is written); the list it opens is named here.
         aria-controls={suggest.open ? list : undefined}
         aria-activedescendant={suggest.open ? `${list}-${suggest.active}` : undefined}
         aria-autocomplete="list"

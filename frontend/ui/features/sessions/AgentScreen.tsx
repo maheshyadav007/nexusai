@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { isManagedSession, useSession } from "@/ui/client/sessions";
-import { CompactAction, FinalPrompt } from "@/ui/features/assistant/ChatView";
 import { ChatViewActions } from "@/ui/features/assistant/ChatViewActions";
 import { SessionChat } from "@/ui/features/assistant/SessionChat";
 import { Icon } from "@/ui/icons";
@@ -53,8 +52,6 @@ function FullAgentScreen({ id }: { id: string }) {
           ) : null}
         </nav>
         <div className="flex shrink-0 items-center gap-1">
-          {row && !isManagedSession(row) ? <CompactAction session={id} wide /> : null}
-          <FinalPrompt session={id} />
           <ChatViewActions session={id} full />
         </div>
         </div>

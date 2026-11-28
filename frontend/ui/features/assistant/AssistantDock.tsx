@@ -73,6 +73,10 @@ export function NewChat() {
 const TITLE_LENGTH = 60;
 
 const GAP = readSpace(light.space["4"]);
+// The page sheet's own gap to the window edge (mr-3, mb-3), its corner and the top bar's height.
+const SHEET_GAP = readSpace(light.space["3"]);
+const SHEET_RADIUS = readSpace(light.radius.sheet);
+const TOP_BAR = readSpace(light.layout.topbar);
 // Retained for a future floating presentation; no control enables it today.
 const FLOATING_VIEW_ENABLED = false;
 const FLOATING_HEIGHT = readSpace(light.layout.dockHeight);
@@ -95,7 +99,8 @@ function Panel() {
   // Only one panel ever exists, so pinning moves it instead of restarting the conversation.
   // Out from the edge it sits against that edge, so the pointer that called it is already on it.
   const attached = !FLOATING_VIEW_ENABLED || (assistant.pinned && width >= SMALL_SCREEN);
-  const place = attached ? { top: caption, right: 0, bottom: 0, borderRadius: 0 } : { top: Math.max(GAP, height - GAP - FLOATING_HEIGHT), right: GAP, bottom: GAP, borderRadius: GAP - 2 };
+  // Attached, it starts where the page starts, under the top bar, as a sheet of its own.
+  const place = attached ? { top: caption + TOP_BAR, right: SHEET_GAP, bottom: SHEET_GAP, borderRadius: SHEET_RADIUS } : { top: Math.max(GAP, height - GAP - FLOATING_HEIGHT), right: GAP, bottom: GAP, borderRadius: GAP - 2 };
   return (
     <SlidePanel
       attached={attached}
@@ -103,7 +108,7 @@ function Panel() {
       aria-label={t("chat.title")}
       data-testid="assistant-dock"
       data-pinned={assistant.pinned && attached}
-      className={`fixed z-dock flex w-dock max-w-full flex-col overflow-hidden border border-line-subtle bg-surface-page ${attached ? "border-y-0 border-r-0" : "shadow-overlay"}`}
+      className={`!fixed z-dock flex w-dock max-w-full flex-col overflow-hidden ${attached ? "sheet" : "border border-line-subtle bg-surface-page shadow-overlay"}`}
     >
       <header className="flex h-topbar shrink-0 items-center gap-1 border-b border-line-subtle px-2">
         <div className="min-w-0 flex-1">
@@ -128,7 +133,8 @@ export function AssistantRoom() {
   const pathname = usePathname();
   const { width } = useWindowSize();
   const showing = assistant.open && width >= SMALL_SCREEN && !pathname.startsWith("/agent/sessions/");
-  return <Room width={showing ? light.layout.dock : null} />;
+  // The panel's width and the gap after it, so the page and the panel sit a sheet's gap apart.
+  return <Room width={showing ? `${readSpace(light.layout.dock) + SHEET_GAP}px` : null} />;
 }
 
 /** The chat, from anywhere in the app. It tucks into a small pill when it isn't needed. */

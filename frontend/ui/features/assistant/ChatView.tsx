@@ -286,27 +286,12 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
   );
 }
 
-/** Summarizes older messages now, for the model. The chat keeps showing all of them. */
-export function CompactAction({ session, wide = false }: { session: string; wide?: boolean }) {
-  const toast = useToast();
-  const compact = useCompactSession();
-  const run = () =>
-    compact.mutate(session, {
-      onSuccess: (result) => toast({ title: t(result.compacted ? "chat.compact.done" : "chat.compact.nothing") }),
-      onError: (error) => toast({ title: error instanceof ApiRequestError ? error.detail.message : t("chat.compact.failed") }),
-    });
-  return <div className="flex flex-col gap-2">
-    {wide ? <Button variant="quiet" loading={compact.isPending} onClick={run}>{t("chat.compact")}</Button> : <IconButton icon="compact" label={t("chat.compact")} disabled={compact.isPending} onClick={run} />}
-    {compact.isPending ? <p role="status" className="flex items-center gap-2 text-sm text-ink-muted"><Icon name="loading" className="h-3 w-3 animate-spin motion-reduce:animate-none" />{t("generation.preparing")}</p> : null}
-  </div>;
-}
-
-export function FinalPrompt({ session }: { session: string }) {
-  const [open, setOpen] = useState(false);
+/** What the model was sent for this chat's last answer, opened with /prompt. */
+export function FinalPrompt({ session, open, onOpenChange }: { session: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const [masked, setMasked] = useState(true);
   const call = useModelCall(session, open);
   return (
-    <Dialog title={t("sessions.prompt.title")} description={t("sessions.prompt.description")} shape="drawer" open={open} onOpenChange={setOpen} trigger={<Button variant="quiet">{t("sessions.prompt.open")}</Button>}>
+    <Dialog title={t("sessions.prompt.title")} description={t("sessions.prompt.description")} shape="drawer" open={open} onOpenChange={onOpenChange}>
       <div className="flex flex-col gap-3 overflow-y-auto">
         <div>
           <Button onClick={() => setMasked((current) => !current)}>{t(masked ? "sessions.prompt.showReal" : "sessions.prompt.showMasked")}</Button>
@@ -459,8 +444,10 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
   const assistant = useAssistant();
   const toast = useToast();
   const compact = useCompactSession();
+  const [prompt, setPrompt] = useState(false);
   const screenAction = (action: ScreenAction) => {
     if (action === "new") assistant.newChat();
+    else if (action === "prompt") setPrompt(true);
     else compact.mutate(id, { onSuccess: (result) => toast({ title: t(result.compacted ? "chat.compact.done" : "chat.compact.nothing") }), onError: (error) => toast({ title: error instanceof ApiRequestError ? error.detail.message : t("chat.compact.failed") }) });
   };
   const lastAssistant = messages.findLastIndex((message) => message.role === "assistant");
@@ -541,6 +528,7 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
           />
 
           {footer}
+          <FinalPrompt session={id} open={prompt} onOpenChange={setPrompt} />
       </div>
     </div>
   );

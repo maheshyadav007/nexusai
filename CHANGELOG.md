@@ -4,6 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**A calmer chat header, and the top bar stays whole**
+- The chat beside the page now starts where the page starts, as a second sheet, instead of running the full height of the window. The top bar keeps the full width, so what's running stays in the middle and approvals and notifications stay at the top right.
+- The chat's header has the same three icons in both views: New chat, Full screen (or back to the panel) and Minimize. Each says its name when you point at it.
+- Compact now and View final prompt left the full-screen header: type `/compact` to make room, and the new `/prompt` to see exactly what the model was sent. Rename and Archive are on the Sessions page as before.
+
 **One place for everything the app is doing**
 - The pill in the middle of the top bar names the one thing running, with how far along it is, and "+2 more" when several things run.
 - Click it for "What's running": mail sync, PST imports, search indexing, documents being read, the Mail agent and chats, each with progress. An import can be paused or resumed, and a chat or PST search stopped, right there.
