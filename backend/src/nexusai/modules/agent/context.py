@@ -29,6 +29,7 @@ from langgraph.graph.message import REMOVE_ALL_MESSAGES
 from nexusai.contracts.agent import ContextProfile, ContextSettings
 from nexusai.kernel.config import Config
 from nexusai.kernel.database import Database
+from nexusai.modules.agent import results
 from nexusai.modules.agent.guard import DAMAGED_KEY
 from nexusai.modules.agent.model import is_summary
 from nexusai.modules.agent.prompts_builder import packaged
@@ -360,10 +361,11 @@ class Placeholders(AgentMiddleware):
         if not damaged:
             return handler(request)
         return ToolMessage(
-            content=(
-                f"Not run: {', '.join(damaged)} isn't a value you were given. Copy placeholders "
-                "exactly as they were written, like <PHONE_3>, or leave that value out. "
-                "Then call the tool again."
+            content=results.not_done(
+                f"{', '.join(damaged)} isn't a value you were given",
+                "bad_input",
+                next_move="Copy placeholders exactly as they were written, like <PHONE_3>, or"
+                " leave that value out. Then call the tool again.",
             ),
             tool_call_id=str(call.get("id") or ""),
             name=str(call.get("name") or ""),

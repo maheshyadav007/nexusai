@@ -122,3 +122,14 @@ def test_every_failure_reads_the_same_and_its_cause_reads_back() -> None:
         told
         == "Not done, not found: there's no task 88. Nothing was changed. Find it with list_tasks."
     )
+
+
+def test_a_tools_own_failure_is_counted_by_its_cause(client: TestClient, script: Script) -> None:
+    # Every failure is kept with its cause, so the most common can be found and fixed; wrong
+    # arguments are for the agent to fix and don't count toward stopping the run.
+    ask = {"name": "Water", "instructions": "Remind me to drink water", "every": "hour"}
+    said = use_tool(client, script, ToolCall("w", "create_routine", ask))
+    assert said.startswith("Not done, wrong arguments:")
+    db = client.app.state.bus.db  # type: ignore[attr-defined]
+    row = db.fetch_all("SELECT status, cause FROM tool_calls WHERE tool_call_id = 'w'")[0]
+    assert (row["status"], row["cause"]) == ("done", "bad_input")
