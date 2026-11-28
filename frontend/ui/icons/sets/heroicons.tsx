@@ -1,4 +1,5 @@
 import {
+  PauseIcon,
   AdjustmentsHorizontalIcon, ArchiveBoxIcon, ArrowDownIcon, ArrowPathIcon, ArrowTurnDownRightIcon, ArrowUpIcon,
   ArrowUpTrayIcon, ArrowUturnLeftIcon, ArrowUturnRightIcon, ArrowsPointingInIcon, ArrowsPointingOutIcon, BellAlertIcon,
   BellIcon, BoltIcon, BookOpenIcon, CalendarDaysIcon, CalendarIcon, ChatBubbleLeftIcon, ChatBubbleLeftRightIcon,
@@ -40,6 +41,7 @@ export const HEROICONS = {
   previous: ChevronLeftIcon,
   edit: PencilIcon,
   stop: StopIcon,
+  pause: PauseIcon,
   minimize: MinusIcon,
   fewer: MinusIcon,
   openFull: ArrowsPointingOutIcon,

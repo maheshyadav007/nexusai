@@ -606,6 +606,8 @@ Added 2026-11-27. Takes in 4e and links to 4a.
 
 **Open questions:** where it sits (top bar centre, or beside search); what shows when several things run at once.
 
+**Built 2026-11-28** from the approved mockup: the island in the top bar centre reads `jobs.list` (already one list from the backend, refreshed by events) and shows the first job with its count and bar, or "+N more"; the panel lists every job with its icon, state, count, bar and percent, Pause/Resume for a PST import, Stop for a chat or the PST search, and new answers under "Done recently" (item 36). A `pause` icon was added to every icon set. **Left:** the mockup's "App" group (an update downloaded, ready on restart) waits for the desktop's update state to reach the app; backups aren't a job yet; Pause for sync and indexing needs commands of their own.
+
 **Done when:** every kind of work above shows there while it runs, and the update steps from 4e show with progress. Approved from a mockup first.
 
 ## 24. Queue messages while an agent works

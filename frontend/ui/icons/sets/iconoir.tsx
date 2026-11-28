@@ -1,4 +1,5 @@
 import {
+  Pause,
   Activity, Alarm, Archive, ArrowDown, ArrowDownRight, ArrowUp, Attachment, Bell, Bookmark, Brain, Calendar, CalendarRotate,
   ChatBubble, ChatLines, Check, CheckCircle, Clock, ClockRotateRight, Collapse, Copy, Cpu, DashboardSpeed, EditPencil, Expand, FilterList,
   Eye, EyeClosed, FastArrowLeft, FastArrowRight, Flash, Folder, FolderSettings, ForwardMessage, InfoCircle, Label, LightBulb, List, Lock, Mail,
@@ -31,6 +32,7 @@ export const ICONOIR = {
   previous: NavArrowLeft,
   edit: EditPencil,
   stop: Square,
+  pause: Pause,
   minimize: Minus,
   fewer: Minus,
   openFull: Expand,
