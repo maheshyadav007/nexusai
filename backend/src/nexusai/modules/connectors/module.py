@@ -395,8 +395,17 @@ def agent_tools(ctx: Context) -> list[AgentTool]:
     ]
 
 
-def call(ctx: Context, tool: AgentTool, arguments: dict[str, Any]) -> str:
-    """Words for the agent, whatever happens. A server being down shouldn't stop the run."""
+@dataclass(frozen=True)
+class Answer:
+    """What a server's tool gave back. `failed` says how it failed, so the agent hears a cause:
+    unreachable, too slow, wanting a sign-in, or the server's own call failing."""
+
+    text: str
+    failed: str | None = None  # "unavailable", "timed_out", "not_allowed" or "server"
+
+
+def call(ctx: Context, tool: AgentTool, arguments: dict[str, Any]) -> Answer:
+    """What happened, whatever happens. A server being down shouldn't stop the run."""
     try:
         text, failed = client.call_tool(
             tool.url,
@@ -408,8 +417,18 @@ def call(ctx: Context, tool: AgentTool, arguments: dict[str, Any]) -> str:
             tool.transport,
         )
     except ConnectorUnavailable as error:
-        return f"That didn't work: {error}"
-    return f"The server reported an error: {text}" if failed else text or "It returned nothing."
+        said = str(error)
+        kind = (
+            "not_allowed"
+            if "sign in" in said
+            else "timed_out"
+            if "Timeout" in said
+            else "unavailable"
+        )
+        return Answer(said, kind)
+    if failed:
+        return Answer(text, "server")
+    return Answer(text or "It returned nothing.")
 
 
 def _check_all(ctx: Context) -> None:

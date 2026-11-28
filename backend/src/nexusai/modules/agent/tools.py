@@ -1381,7 +1381,32 @@ def _untrusted(text: str) -> str:
 def _connector_tool(ctx: Context, session: str, tool: connectors.AgentTool) -> StructuredTool:
     def use(tool_call_id: str, **arguments: Any) -> str:
         def work() -> str:
-            return _untrusted(connectors.call(ctx, tool, arguments))
+            answer = connectors.call(ctx, tool, arguments)
+            if answer.failed is None:
+                return _untrusted(answer.text)
+            server = tool.connector_name
+            if answer.failed == "server":
+                # The outcome and cause come first, outside the marking; the server's own words
+                # stay inside it, since they could say anything.
+                return (
+                    results.not_done(
+                        f"{server} said this call failed",
+                        "bad_input",
+                        changed="",
+                        next_move="Read what it said below; fix the arguments if it says how, or"
+                        " try another way.",
+                    )
+                    + "\n"
+                    + _untrusted(answer.text)
+                )
+            cause = cast(results.Cause, answer.failed)
+            return results.not_done(
+                f"{server}: {answer.text}",
+                cause,
+                next_move=None
+                if cause != "unavailable"
+                else "Try again later, use a tool that works without it, or tell the person it's down.",
+            )
 
         return _guarded(
             ctx,
