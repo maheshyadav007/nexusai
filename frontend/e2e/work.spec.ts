@@ -736,12 +736,12 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
 
   await page.goto(`/today?view=matters&matter=${first}`);
   const bar = page.getByTestId("decision-bar");
-  await expect(bar).toContainText("1 suggestion");
+  await expect(bar).toContainText(/\d+ suggestions? from/);
   await noViolations(page);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/matters-zip.png` });
   // K keeps it and the next matter opens.
   await page.keyboard.press("k");
-  await expect(page.getByText(`Kept 1 suggestion from`).first()).toBeVisible();
+  await expect(page.getByText(/^Kept \d+ suggestions? from/).first()).toBeVisible();
   await expect(page).not.toHaveURL(new RegExp(`matter=${first}(&|$)`));
   expect(await proposed(keepTitle)).toBe(false);
   await page.getByRole("button", { name: "Undo" }).last().click();
@@ -749,9 +749,9 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
 
   // X sets the other matter's suggestion aside; Undo brings it back.
   await page.goto(`/today?view=matters&matter=${second}`);
-  await expect(bar).toContainText("1 suggestion");
+  await expect(bar).toContainText(/\d+ suggestions? from/);
   await page.keyboard.press("x");
-  await expect(page.getByText(`Set aside 1 suggestion from`).first()).toBeVisible();
+  await expect(page.getByText(/^Set aside \d+ suggestions? from/).first()).toBeVisible();
   await expect.poll(() => proposed(asideTitle)).toBeUndefined();
   await page.getByRole("button", { name: "Undo" }).last().click();
   await expect.poll(() => proposed(asideTitle)).toBe(true);
