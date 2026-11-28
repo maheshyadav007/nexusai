@@ -27,6 +27,8 @@ Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are
 
 **Done before this:** mail signs in again after a refusal (9, still to confirm on the company machine for a week), Notifications "Clear all", no `.ics` invites in Documents, no size bar beside folders (2026-11-25); fewer approvals (17), one page for plugins, servers and skills (18) and repeating reminders (13, still to try the drink-water request on the real model) (2026-11-26, see `CHANGELOG.md`).
 
+**Status, 2026-11-28 (checked against the merges on `main`):** built and merged: phase 1 (22, 25, 26, 3, the pins; 9 and 26 still to try on the company machine), phase 2 (39, 19 paging, renames and skills on demand, 27, 28's `search_files` and `run_app_command`, 29 with Gemini CLI untried on the real CLI; 19 §6 has its shared part, tool by tool left), phase 3 except zipping through matters (33, 24, 36, 37, 31, and the Q&A and triage cards), phase 4 (23 and 35's usage and resource view; left: updates and backups on the island, the 24-hour processor chart), from phase 5 bug 32 and preferences steps 1, 2, 4 and 5, from phase 6 the Integrations rename, and phase 7 (4b, 4f, 4c with the keyboard set, 38, 8 as smart folders shown as tags, 6). **Left:** zipping through matters (4d), 19 §6 tool by tool, 28's folder picker (mockup), preferences step 3 (real account), routines (1, 21 built), 10 and 15's remaining steps, plugins (11), 16 (real model) and 30 (GitHub through `gh`).
+
 **Phase 1. Daily use at work never breaks** (bugs and small fixes, no mockups)
 
 | Item | What it is |
@@ -345,7 +347,7 @@ Shared behaviour first, so every list gets it. Then the page-by-page fixes.
 
 **Today, approach, open questions and steps:** written out in full in `docs/PREFERENCES_PLAN.md`.
 
-**Steps 4 and 5 built 2026-11-28** (the "Saved · Undo" line in chat, and Settings › Your agents), from the approved board; see the plan. **Next: step 3, the move** of the personal prompt files and per-agent files into rows, which has to be checked on the real account. **Step 1 built 2026-11-28 (branch `preferences-step1`).** Steps 2 and 3 change what mail decisions are versioned by (preferences gain a field; the personal prompt files move), which makes the Mail agent judge mail again on the real model and spends the allowance. They wait for the person's go-ahead.
+**Steps 4 and 5 built 2026-11-28** (the "Saved · Undo" line in chat, and Settings › Your agents), from the approved board; see the plan. **Next: step 3, the move** of the personal prompt files and per-agent files into rows, which has to be checked on the real account. **Steps 1 and 2 built 2026-11-28** (`preferences-step1`, `one-preference-tool`; the person agreed to mail being judged again for step 2). Step 3, the move of the personal prompt files, changes what mail decisions are versioned by again, so it waits for the go-ahead and a check on the real account.
 
 **Done when:** as in that plan, section 9: one row per instruction wherever it was said, one "Your instructions" section per agent ranked above its defaults, and no other place storing instructions. Checked on the real Gmail account.
 
@@ -557,7 +559,7 @@ Added 2026-11-26. **Found:** most clutter comes from the untrusted-content rule 
 
 ## 18. One Add-ons page: plugins, MCP servers and skills (items 21 and the plugin page)
 
-**Built 2026-11-26.** **Left (2026-11-27):** rename it **Integrations**: "Add-ons" isn't a common or clear name. Rename the page, the sidebar entry and every string in `ui/strings/en.json`; the agents' prompts and tool descriptions say Integrations too.
+**Built 2026-11-26.** **Renamed 2026-11-28** (branch `integrations-rename`). Was left (2026-11-27): rename it **Integrations**: "Add-ons" isn't a common or clear name. Rename the page, the sidebar entry and every string in `ui/strings/en.json`; the agents' prompts and tool descriptions say Integrations too.
 
 Added 2026-11-26. Connectors and the Skills tab become one page with Plugins, Servers and Skills, each item's source, state, switch, contents and Remove, and one box that takes a link, a folder path or pasted MCP settings and installs it as one step with one card. Also the person's own plugin: create skills, agents, routines and servers from chat into it, export it as a folder or zip to share. Mockup first.
 
