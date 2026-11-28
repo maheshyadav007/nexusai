@@ -59,6 +59,17 @@ class NetworkChecks(BaseModel):
     checks: list[NetworkCheck]
 
 
+class ExportData(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ExportStarted(BaseModel):
+    """Where the export goes. Each part (mail, documents, tasks, instructions and memory) writes
+    itself there and says when it's done."""
+
+    folder: str
+
+
 class GetResources(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

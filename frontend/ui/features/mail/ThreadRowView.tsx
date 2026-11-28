@@ -97,6 +97,10 @@ export function ThreadRowView({ thread, excerpt, href, active = false, highlight
                 <span data-testid="thread-folder" className={`truncate rounded-sm px-1 ${why.hidden ? "bg-surface-sunken text-ink-muted" : "bg-accent-default/10 text-ink-secondary"}`}>{why.chip}</span>
               </Tooltip>
             ) : null}
+            {/* Labels: the smart folders it's also in, as tags, without moving it (TODO 8). */}
+            {(thread.extra_categories ?? []).filter((name) => name && name !== thread.category).map((name) => (
+              <span key={name} data-testid="thread-label" className="shrink-0 truncate rounded-sm bg-surface-sunken px-1 text-ink-secondary">{t("mail.label", { name })}</span>
+            ))}
             {reason ? <span data-testid="priority-why" className="sr-only">{reason}</span> : null}
           </span>
       </span>

@@ -1,5 +1,5 @@
 import type { AgentMap, CheckId, CheckList, GetAgentMap, GetRunTree, ListChecks, ListRoutineRuns, ListRuns, RoutineRuns, RunAgain, RunList, RunSpan, SaveCheck, SeeAlerts, SetBuiltInRoutine } from "./contracts.generated";
-import type { GetResources, Resources } from "./contracts.generated";
+import type { ExportData, ExportStarted, GetResources, Resources } from "./contracts.generated";
 import type { ChatEntries, ChatThings, FindChatThings, ListChatEntries } from "./contracts.generated";
 import type { EditQueued, GetSessionQueue, ListUnreadAnswers, QueueMessage, RemoveQueued, SessionQueue, UnreadAnswers } from "./contracts.generated";
 import type { HiddenFromAi, HideFromAi, HideFromAiPreview, HidePreview, UndoHide } from "./contracts.generated";
@@ -286,6 +286,7 @@ interface Commands {
   "notifications.clear": [ClearNotifications, NotificationsCleared];
   "notifications.restore": [RestoreNotifications, NotificationsChanged];
   "network.check": [CheckNetwork, NetworkChecks];
+  "data.export": [ExportData, ExportStarted];
   "mail.accounts.test": [TestMailAccount, MailTestResult];
   "mail.history.stop": [StopHistory, MailStatus];
   "mail.history.more": [GetMoreMail, MailStatus];

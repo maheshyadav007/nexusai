@@ -17,7 +17,7 @@ import { StatusDot } from "@/ui/primitives/StatusDot";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { t, type StringKey } from "@/ui/strings";
 
-const ICONS: Readonly<Record<Job["kind"], IconName>> = { sync: "allMail", pst: "file", "pst-search": "search", "pst-upload": "uploaded", triage: "chat", session: "chat", schedule: "schedules", trigger: "chat", model: "background", index: "search", reading: "documents" };
+const ICONS: Readonly<Record<Job["kind"], IconName>> = { sync: "allMail", pst: "file", "pst-search": "search", "pst-upload": "uploaded", triage: "chat", session: "chat", schedule: "schedules", trigger: "chat", model: "background", index: "search", reading: "documents", export: "archive" };
 const SESSION = "/agent/sessions/";
 // The words the backend uses for a job's state, said the person's way; anything else shows as is.
 const STATUS: Readonly<Record<string, StringKey>> = { running: "job.status.running", queued: "job.status.queued", paused: "job.status.paused", waiting: "job.status.waiting", syncing: "job.status.syncing", backfilling: "job.status.backfilling", downloading: "job.status.downloading", "waiting for the model": "job.status.noModel" };

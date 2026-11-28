@@ -84,6 +84,8 @@ from nexusai.contracts.settings import (
 from nexusai.contracts.system import (
     CheckNetwork,
     Diagnostics,
+    ExportData,
+    ExportStarted,
     GetDiagnostics,
     GetResources,
     GetTrace,
@@ -174,6 +176,8 @@ MODELS: list[type[BaseModel]] = [
     SidebarLayout,
     CheckNetwork,
     Diagnostics,
+    ExportData,
+    ExportStarted,
     GetDiagnostics,
     GetResources,
     ResourcePart,

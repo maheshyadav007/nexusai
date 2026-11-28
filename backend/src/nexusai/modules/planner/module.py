@@ -1,11 +1,14 @@
 """The person's own to-dos and reminders. The agent may only propose them."""
 
 import calendar
+import json
 import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Any, cast, get_args
 
+from nexusai.contracts.events import AppEvent
 from nexusai.contracts.notifications import NotificationRequested
 from nexusai.contracts.planner import (
     ListReminders,
@@ -882,3 +885,17 @@ def fire_due_reminders(ctx: Context, now: datetime) -> int:
             )
             work.emit("reminders.changed", {}, source="planner", trace_id=ctx.trace_id)
     return len(rows)
+
+
+@planner_module.on("data.exportRequested", "planner.export")
+def export_planner(event: AppEvent, ctx: Context) -> None:
+    """Tasks and reminders as JSON, every field as it's kept."""
+    target = Path(str(event.payload["folder"]))
+    db = ctx.bus.db
+    for name, table in (("tasks", "tasks"), ("reminders", "reminders")):
+        rows = [dict(row) for row in db.fetch_all(f"SELECT * FROM {table} ORDER BY id")]  # noqa: S608
+        (target / f"{name}.json").write_text(
+            json.dumps(rows, indent=2, ensure_ascii=False), "utf-8"
+        )
+    with ctx.bus.unit_of_work() as work:
+        work.emit("data.exported", {"part": "planner"}, source="planner", trace_id=ctx.trace_id)

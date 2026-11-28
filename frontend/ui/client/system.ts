@@ -19,6 +19,8 @@ export function useDiagnostics() {
   return useQuery({ queryKey: ["diagnostics"], queryFn: () => query("diagnostics.get", {}), enabled: ready, staleTime: 0 });
 }
 
+// Everything that's the person's, in open formats; each part shows as running work while it writes.
+export const useExportData = () => useMutation({ mutationFn: () => command("data.export", {}) });
 export const useNetworkCheck = () => useMutation({ mutationFn: () => command("network.check", {}) });
 
 // Measured when the view is open, not watched in the background.
