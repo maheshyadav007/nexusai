@@ -579,3 +579,26 @@ def test_imported_files_are_checked_too(tmp_path: Path) -> None:
     other = tmp_path / "other"
     with pytest.raises(downloader.DownloadFailed):
         downloader.import_files(other, tiny(), source)
+
+
+def test_mail_the_ai_never_sees_is_never_found_by_meaning(
+    client: TestClient, fake: FakeMail, model_here: None
+) -> None:
+    """Item 6: the index uses the mail store's one test, so Automated mail is left out (it used to
+    count only folders marked kept), a reply that names the person brings it back, and vectors
+    already made for it go when the index next tidies."""
+    connect(client, fake)
+    fake.state.deliver(make_mail(subject="Finance review", body="cut the spending"))
+    fake.state.deliver(make_mail(subject="Build notice", body="budget pipeline green"))
+    wait(lambda: all_indexed(client) and status(client)["total"] == 2, "indexing")
+    found = semantic.engine()
+    assert found is not None
+    notice = thread_named(client, "Build notice")["id"]
+    with found.db.transaction() as tx:
+        tx.execute("UPDATE threads SET category = 'Automated' WHERE id = ?", (notice,))
+    wait(lambda: status(client)["total"] == 1, "Automated mail to leave the index's count")
+    found._tidy()
+    assert [h["thread"]["subject"] for h in search(client, "finance")] == ["Finance review"]
+    with found.db.transaction() as tx:
+        tx.execute("UPDATE threads SET named = 'Asha' WHERE id = ?", (notice,))
+    wait(lambda: status(client)["total"] == 2, "a reply naming the person to bring it back")

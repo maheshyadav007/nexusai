@@ -329,6 +329,8 @@ Shared behaviour first, so every list gets it. Then the page-by-page fixes.
 
 **Done when:** nothing kept from the AI, by folder or by rule, is in the index, on a new Home and on an old one.
 
+**Done 2026-11-28 (branch `index-kept-mail`):** the index now uses the mail store's one test for what the AI never sees (`hidden_from_ai`): folders in Kept from the AI, plus Automated and Calendar, which it used to miss, unless a reply there named the person. Old Homes clean up on their own: the index tidies once when it first goes idle, not only after new mail. Test: `test_mail_the_ai_never_sees_is_never_found_by_meaning`.
+
 ## 7. Preferences: one tool, the fewest places
 
 **What:** Everything the person wants from Posty, the Mail agent and the Brief agent is saved by one tool (`save_preference`), called wherever they say it (chat, the brief, the first meeting, Settings), into one place for instructions (the `preferences` table). Each agent reads its instructions as one section and is told they come before its own prompt and every default.

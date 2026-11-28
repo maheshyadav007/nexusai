@@ -15,6 +15,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Right-click and dropdown menus all look the same, and a menu shows icons on every line or on none.
 - Dark mode follows the same look.
 
+**Search by meaning leaves out what the AI never sees**
+- Automated and Calendar mail, which the AI doesn't read, is no longer found by meaning either (words still find it). Older setups clear it from the index on their own.
+- Your instructions to an agent (what you add for it) now come before its built-in prompt, so they win when the two disagree.
+
 **Off means off for routines**
 - Turning a routine off, or removing it, now also stops the run it has going right then. One you started yourself with Run now still finishes.
 
