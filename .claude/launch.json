@@ -28,7 +28,7 @@
     {
       "name": "nexusai-test-dev",
       "runtimeExecutable": "bash",
-      "runtimeArgs": ["-c", "cd frontend && NEXUSAI_DESKTOP_BACKEND_URL=http://127.0.0.1:4101 NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4001,http://localhost:4001 npx next dev -p 4001"],
+      "runtimeArgs": ["-c", "cd frontend && NEXUSAI_APP_DATA=$(dirname $PWD)/.test-instance/app-data NEXUSAI_DESKTOP_BACKEND_URL=http://127.0.0.1:4101 NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4001,http://localhost:4001 npx next dev -p 4001"],
       "port": 4001
     }
   ]

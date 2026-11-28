@@ -4,6 +4,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**Your instructions to the agents, in one place**
+- Say "from now on…" in a chat, and a thin line shows what was saved and for which agent, with Undo and See all.
+- When an agent only suggests an instruction from what you did, the line waits with Keep and No thanks; nothing applies until you keep it.
+- Settings › Your agents lists everything you've told Everyone, Posty, the Mail agent and your brief, with where you said it, and a box under each to add one. Edit, History and Remove sit in each instruction's ⋯ menu, and Remove can be undone.
+- This replaces the Preferences tab under Prompts and memory.
+- Fixed: the instructions list no longer fails once you've given Posty an instruction of its own.
+
 **The Mail agent's judgement reads at a glance**
 - Each judgement starts with one line: waiting on you or others, what to do and by when, its folder, and how important it is.
 - Below the summary and why, only what's set shows: deadlines, when to follow up, the matter by name, the next step and key facts.
@@ -119,6 +126,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 **Keep typing while Posty works**
 - While Posty or another agent is working, you can keep sending messages. They wait above the box, in order, and go together as soon as it's free. You can change or remove any of them while they wait, or press Send now to stop the agent and send them at once. They're still there after a reload.
+- Fixed: pressing Stop at just the wrong moment could send your waiting messages anyway. Now they always keep waiting.
 
 **The same look everywhere**
 - Boxes across the app (matters, agents, routines, connectors, skills, settings) are soft shaded areas, like the rest of the page, instead of outlined boxes.
@@ -133,6 +141,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Theme and Accent sit on one line each, with the choices on the right, and Density and Text size show a small picture of each choice.
 
 ## 2026-11-27
+
+**Gemini for an agent**
+- An agent can be set to run on Gemini through the installed Gemini CLI, in its definition. It isn't in Settings yet, and hasn't been tried on the company setup.
 
 **Posty can do more of what the screens do**
 - For small changes no tool covers, such as closing a matter, snoozing a reminder or clearing notifications, Posty uses the same commands the app's buttons use, so the change shows on screen and can be undone like a click. Settings, permissions, sign-ins and sending are never among them.
