@@ -358,3 +358,21 @@ def test_each_agent_is_told_which_jobs_are_its_alone_and_whose_the_rest_are(
     assert "Yours alone" not in lead_block and "reading each email" in lead_block
     # Suggestions aren't handed over, so the lead isn't told to send them anywhere.
     assert "suggesting tasks and reminders" not in lead_block
+
+
+def test_what_the_person_added_for_an_agent_is_their_instruction_not_its_job(
+    config: Config,
+) -> None:
+    """Preferences step 1: the person's extra text ranks above the agent's prompt, and the text
+    mail decisions are versioned by doesn't change, so nothing is judged again."""
+    from nexusai.modules.agent import prompts_builder
+
+    folder = config.home / "prompts" / "agents"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "session.md").write_text("Always answer in two lines.", "utf-8")
+    layers = {layer.name: layer.text for layer in prompts_builder.build_layers(config, "session")}
+    assert "Always answer in two lines." in layers["Your instructions"]
+    assert "Always answer in two lines." not in layers["Agent prompt"]
+    assert "These come before your agent prompt and every default" in layers["System prompt"]
+    versioned = prompts_builder.agent_prompt(config.home, "session")
+    assert versioned == prompts_builder.agent_base("session") + "\n\nAlways answer in two lines."

@@ -85,10 +85,20 @@ def agent_base(agent: str) -> str:
     return body if body is not None else packaged(f"{agent}.md")
 
 
-def agent_prompt(home: Path, agent: str) -> str:
-    base = agent_base(agent)
+def agent_extra(home: Path, agent: str) -> str:
+    """What the person added for one agent (the Prompts tab). Their words, so it's read as their
+    instructions, above the agent's own prompt, not as part of its job."""
     added = home / "prompts" / "agents" / f"{agent}.md"
-    return f"{base}\n\n{added.read_text('utf-8').strip()}" if added.exists() else base
+    return added.read_text("utf-8").strip() if added.exists() else ""
+
+
+def agent_prompt(home: Path, agent: str) -> str:
+    """The built-in prompt and the person's extra text together, as they were before the extra
+    text moved to "Your instructions". Mail decisions hash this exact text, so it stays the same
+    and moving the text doesn't make the Mail agent judge everything again."""
+    base = agent_base(agent)
+    extra = agent_extra(home, agent)
+    return f"{base}\n\n{extra}" if extra else base
 
 
 def build_layers(
@@ -110,7 +120,7 @@ def build_layers(
     found = cards.card(db, agent) if db is not None else None
     base = found.engine if found is not None and found.engine else agent
     # Only the known fields are filled in, so braces in someone's own prompt stay as written.
-    text = agent_prompt(home, base)
+    text = agent_base(base)
     for name, value in values.items():
         text = text.replace(f"{{{name}}}", value)
     if db is not None:
@@ -141,8 +151,18 @@ def build_layers(
         layers.append(
             Layer("This routine", cards.fill(db, note, agent) if db is not None else note)
         )
-    if found is not None and found.instructions:
-        layers.append(Layer("Your instructions", found.instructions.strip()))
+    # The person's words for this agent, ranked above its prompt by the system prompt's rule 2:
+    # what they added in the Prompts tab, and the instructions on a card they made.
+    instructions = [
+        part
+        for part in (
+            agent_extra(home, base),
+            found.instructions.strip() if found is not None and found.instructions else "",
+        )
+        if part
+    ]
+    if instructions:
+        layers.append(Layer("Your instructions", "\n\n".join(instructions)))
     if about:
         layers.append(Layer("About the person", about))
     personal = personal_prompts(home)

@@ -337,6 +337,8 @@ Shared behaviour first, so every list gets it. Then the page-by-page fixes.
 
 **Today, approach, open questions and steps:** written out in full in `docs/PREFERENCES_PLAN.md`.
 
+**Step 1 built 2026-11-28 (branch `preferences-step1`).** Steps 2 and 3 change what mail decisions are versioned by (preferences gain a field; the personal prompt files move), which makes the Mail agent judge mail again on the real model and spends the allowance. They wait for the person's go-ahead.
+
 **Done when:** as in that plan, section 9: one row per instruction wherever it was said, one "Your instructions" section per agent ranked above its defaults, and no other place storing instructions. Checked on the real Gmail account.
 
 ## 8. Labels from what the person wants
