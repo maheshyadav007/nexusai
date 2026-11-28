@@ -488,6 +488,8 @@ def test_prompts_join_every_run_and_outside_edits_are_picked_up(
         "System prompt",
         "Who you are",
         "Agent prompt",
+        # What the person added for the agent is theirs, ranked above its prompt (preferences 1).
+        "Your instructions",
         "About the person",
         "Personalized prompts",
         "Your other tools",
@@ -496,8 +498,9 @@ def test_prompts_join_every_run_and_outside_edits_are_picked_up(
         "Task content",
     ]
     assert (
-        "I lead procurement." in call["layers"][4]["real"]
-        and "Always answer in French." in call["layers"][2]["real"]
+        "I lead procurement." in call["layers"][5]["real"]
+        and "Always answer in French." in call["layers"][3]["real"]
+        and "Always answer in French." not in call["layers"][2]["real"]
     )
 
     (config.home / "prompts" / "personal" / "about-me.md").write_text("I lead audit now.")
