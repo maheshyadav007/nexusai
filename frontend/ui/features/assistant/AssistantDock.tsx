@@ -29,10 +29,11 @@ export function NewChat() {
   const assistant = useAssistant();
   const [draft, setDraft] = useChatDraft<{ text: string; model: string | null; attached: readonly Attached[] }>("new", { text: assistant.startError ? assistant.startingText ?? "" : "", model: null, attached: [] });
   const { text, model, attached } = draft;
-  const setText = (text: string) => setDraft({ ...draft, text });
-  const setModel = (model: string | null) => setDraft({ ...draft, model });
-  const setAttached = (attached: readonly Attached[]) => setDraft({ ...draft, attached });
+  const setText = (text: string) => setDraft((current) => ({ ...current, text }));
+  const setModel = (model: string | null) => setDraft((current) => ({ ...current, model }));
+  const setAttached = (attached: readonly Attached[]) => setDraft((current) => ({ ...current, attached }));
   const reading = useAttachedReading(attached);
+  const attach = (items: readonly Attached[]) => setDraft((current) => ({ ...current, attached: [...current.attached, ...items.filter((item) => !current.attached.some((other) => other.ref === item.ref))] }));
   const send = (words: string) => {
     if (words.trim() && !reading.size && !assistant.starting) assistant.start({ text: words.trim(), title: words.trim().slice(0, TITLE_LENGTH), model, context: attached.map((item) => item.ref) });
   };
@@ -61,7 +62,8 @@ export function NewChat() {
         busy={assistant.starting}
         holdSend={reading.size > 0}
         autoFocus
-        leading={<AttachMenu onAttach={(items) => setAttached([...attached, ...items.filter((item) => !attached.some((other) => other.ref === item.ref))])} />}
+        onPoint={attach}
+        leading={<AttachMenu onAttach={attach} />}
         trailing={<ModelPicker value={model} onChange={setModel} />}
       />
     </div>

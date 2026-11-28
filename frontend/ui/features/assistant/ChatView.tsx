@@ -30,7 +30,8 @@ import { AnsweredQuestion, ApprovalGroupCard, MailCard, QuestionCard, ResultCard
 import { InstallCard } from "./InstallCard";
 import { HandoffCard, TeamWorkingLine } from "./Handoff";
 import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached } from "./ChatControls";
-import { Composer } from "./Composer";
+import { useAssistant } from "./AssistantProvider";
+import { Composer, type ScreenAction } from "./Composer";
 import { QueuedMessages } from "./QueuedMessages";
 import { Markdown } from "./Markdown";
 import { useAgentCards } from "@/ui/client/work";
@@ -454,6 +455,14 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
     const refs = attached.map((item) => item.ref);
     setContext.mutate({ id, context: [...refs, ...items.map((item) => item.ref).filter((ref) => !refs.includes(ref))] });
   };
+  // What / does here by itself: a new chat, or room made in this one.
+  const assistant = useAssistant();
+  const toast = useToast();
+  const compact = useCompactSession();
+  const screenAction = (action: ScreenAction) => {
+    if (action === "new") assistant.newChat();
+    else compact.mutate(id, { onSuccess: (result) => toast({ title: t(result.compacted ? "chat.compact.done" : "chat.compact.nothing") }), onError: (error) => toast({ title: error instanceof ApiRequestError ? error.detail.message : t("chat.compact.failed") }) });
+  };
   const lastAssistant = messages.findLastIndex((message) => message.role === "assistant");
 
   return (
@@ -522,6 +531,7 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
             placeholder={t(asking ? "chat.placeholder.answer" : managed && !acknowledged ? "chat.managed.placeholder" : deciding ? "chat.placeholder.decide" : "sessions.prompt.placeholder")}
             label={t("sessions.prompt")}
             inputRef={editor}
+            {...(!managed ? { onPoint: attach, onAction: screenAction } : {})}
             leading={!managed ? <AttachMenu onAttach={attach} /> : !acknowledged && !asking ? <Icon name="lockedChat" className="h-4 w-4 text-ink-muted" /> : null}
             trailing={!managed ? <ModelPicker value={session.data?.session.model ?? null} onChange={(model) => setModel.mutate({ id, model })} /> : null}
             notice={managed && !asking ? <div data-testid="managed-chat-notice" className="flex items-start justify-between gap-3 px-1">

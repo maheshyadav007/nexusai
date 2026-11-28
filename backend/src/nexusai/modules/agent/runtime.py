@@ -41,11 +41,13 @@ from nexusai.modules.agent import (
     approval_view,
     cards,
     channel,
+    chat_entries,
     citations,
     context,
     gateway,
     guard,
     knowledge,
+    matters,
     personalization,
     plugins,
     policy,
@@ -60,6 +62,7 @@ from nexusai.modules.agent.gateway import Layer
 from nexusai.modules.agent.model import GatewayChatModel
 from nexusai.modules.agent.prompt_data import untrusted
 from nexusai.modules.mail import accounts, store
+from nexusai.modules.mail.store import hidden_from_ai
 from nexusai.modules.semantic import module as semantic
 
 log = structlog.get_logger()
@@ -657,6 +660,8 @@ class SessionRuntime:
                     messages.append(RemoveMessage(id=REMOVE_ALL_MESSAGES))
             else:
                 attached = self.context_text(session)
+                if request.origin == PERSON:
+                    attached += chat_entries.asked_for(self.ctx, request.text)
                 # Always from the end of the answer on screen. That may not be the newest thing
                 # saved, after going back to an earlier answer or holding a run for the model.
                 start_from = last["end_checkpoint"] if last else None
@@ -1511,6 +1516,34 @@ def resolve_context(ctx: Context, ref: str) -> str:
         if not rows:
             return ""
         return f"Task {value}: {rows[0]['title']}\nDue: {rows[0]['due']}\nNotes: {rows[0]['notes']}\nConversation: {rows[0]['thread']}"
+    if kind == "matter":
+        found = ctx.bus.db.fetch_all("SELECT * FROM matters WHERE id = ?", (int(value),))
+        if not found:
+            return ""
+        shown = matters.row(ctx, found[0])
+        # What a folder keeps from the AI stays out, as everywhere else.
+        talks = ctx.bus.db.fetch_all(
+            "SELECT t.id, t.subject, t.status FROM matter_threads mt JOIN threads t ON t.id = mt.thread"  # noqa: S608
+            f" WHERE mt.matter = ? AND NOT {hidden_from_ai('t.category')} ORDER BY t.last_date DESC LIMIT ?",
+            (int(value), ctx.config.agent.max_recent_thread_messages),
+        )
+        lines = [f"[mail:{t['id']}] {t['subject']} ({t['status']})" for t in talks]
+        return (
+            f"Matter {value}: {shown.title} · {shown.state} · due {shown.due or 'none'}"
+            f" · next: {shown.next or 'nothing set'}\nConversations:\n" + "\n".join(lines)
+        )
+    if kind == "person":
+        # About them, never to them: their latest conversations the AI may read.
+        talks = ctx.bus.db.fetch_all(
+            "SELECT DISTINCT t.id, t.subject, t.last_date, t.snippet FROM messages m JOIN threads t ON t.id = m.thread_id"  # noqa: S608
+            f" WHERE m.from_addr = ? COLLATE NOCASE AND NOT {hidden_from_ai('t.category')}"
+            " ORDER BY t.last_date DESC LIMIT ?",
+            (value, ctx.config.agent.max_recent_thread_messages),
+        )
+        lines = [
+            f"[mail:{t['id']}] {t['last_date'][:10]} {t['subject']}: {t['snippet']}" for t in talks
+        ]
+        return f"About {value}, their latest mail:\n" + "\n".join(lines)
     return ""
 
 
@@ -1526,6 +1559,9 @@ def context_label(ctx: Context, ref: str) -> str:
             return value
     if kind == "task":
         rows = ctx.bus.db.fetch_all("SELECT title FROM tasks WHERE id = ?", (int(value),))
+        return rows[0]["title"] if rows else value
+    if kind == "matter":
+        rows = ctx.bus.db.fetch_all("SELECT title FROM matters WHERE id = ?", (int(value),))
         return rows[0]["title"] if rows else value
     return value[:60]
 

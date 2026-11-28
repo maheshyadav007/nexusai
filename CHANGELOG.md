@@ -4,6 +4,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**/ and @ in the chat**
+- Type `/` anywhere in a message for your skills, your routines and what the chat can do (new chat, make room, make a routine, remember). Picking a skill tells Posty plainly to use it; picking a routine runs it now.
+- Type `@` for an agent to ask, or to point at an email, matter, task, document or person. What you pick is attached to the message, so Posty reads exactly that. A person means "about them": their recent mail, never sending to them.
+- Mail you keep from the AI never shows in the `@` list and is never handed over this way.
+- Move with ↑↓, pick with Enter or Tab, close with Esc.
+
 **New answers show until you read them**
 - When an answer arrives in a chat you're not looking at, Ask Posty, Sessions and Routines say "1 new" with a small dot. It's a quiet mark, separate from the filled count that means something waits on you.
 - The chat switcher lists new answers first, with the first line of each answer.

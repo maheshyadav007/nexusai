@@ -2821,11 +2821,15 @@ export type Preview1 = string;
 export type At1 = string;
 export type Routine1 = number | null;
 export type Items6 = UnreadAnswer[];
-export type Kind26 = "skill" | "routine" | "action" | "agent";
+export type Kind26 = "skill" | "routine" | "action" | "agent" | "mail" | "matter" | "task" | "document" | "person";
 export type Name53 = string;
 export type Title29 = string;
 export type Line3 = string;
 export type Source13 = "built_in" | "plugin" | "yours";
+export type Ref6 = string | null;
+export type Date7 = string | null;
+export type Text22 = string;
+export type Items7 = ChatEntry[];
 export type Slash = ChatEntry[];
 export type At2 = ChatEntry[];
 export type Id101 = number;
@@ -2922,7 +2926,7 @@ export type Mirror1 = string | null;
 export type Id111 = string;
 export type Folder16 = string;
 export type Kind29 = "mail" | "document";
-export type Ref6 = string;
+export type Ref7 = string;
 export type Score1 = number;
 export type Excerpt1 = string;
 export type Place2 = string | null;
@@ -3022,7 +3026,7 @@ export type UserCode = string | null;
 export type VerificationUrl = string | null;
 export type Error10 = string | null;
 export type Model6 = string;
-export type Text22 = string;
+export type Text23 = string;
 export type Change = "login_started" | "login_failed" | "login_cancelled" | "connected" | "disconnected" | "selected";
 export type Connected = boolean;
 export type AccountEmail = string | null;
@@ -3087,7 +3091,7 @@ export type Title34 = string;
 export type Detail8 = string;
 export type Link5 = string | null;
 export type Read3 = boolean;
-export type Items7 = Notification[];
+export type Items8 = Notification[];
 export type Unread3 = number;
 export type Kinds1 = string[];
 export type Kind34 = string;
@@ -3130,7 +3134,7 @@ export type Ok8 = boolean;
 export type Detail10 = string;
 export type Checks1 = NetworkCheck[];
 export type Level4 = string | null;
-export type Text23 = string | null;
+export type Text24 = string | null;
 export type Events5 = {
   [k: string]: unknown;
 }[];
@@ -3579,6 +3583,8 @@ export interface Contracts {
   UnreadAnswers?: UnreadAnswers;
   ListChatEntries?: ListChatEntries;
   ChatEntry?: ChatEntry;
+  FindChatThings?: FindChatThings;
+  ChatThings?: ChatThings;
   ChatEntries?: ChatEntries;
   Task?: Task;
   ListTasks?: ListTasks;
@@ -8273,6 +8279,25 @@ export interface ChatEntry {
   title: Title29;
   line: Line3;
   source: Source13;
+  ref?: Ref6;
+  date?: Date7;
+  [k: string]: unknown;
+}
+/**
+ * What @ points at besides agents, found as the person types after it.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FindChatThings".
+ */
+export interface FindChatThings {
+  text: Text22;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ChatThings".
+ */
+export interface ChatThings {
+  items: Items7;
   [k: string]: unknown;
 }
 /**
@@ -8548,7 +8573,7 @@ export interface ImportModel {
  */
 export interface SemanticHit {
   kind: Kind29;
-  ref: Ref6;
+  ref: Ref7;
   score: Score1;
   excerpt: Excerpt1;
   place?: Place2;
@@ -8881,7 +8906,7 @@ export interface ModelLogin {
  */
 export interface ModelReply {
   model: Model6;
-  text: Text22;
+  text: Text23;
   [k: string]: unknown;
 }
 /**
@@ -9167,7 +9192,7 @@ export interface Notification {
  * via the `definition` "NotificationList".
  */
 export interface NotificationList {
-  items: Items7;
+  items: Items8;
   unread: Unread3;
   kinds: Kinds1;
   [k: string]: unknown;
@@ -9241,10 +9266,10 @@ export interface SidebarChanged {
  */
 export interface SidebarLayout {
   sections?: Sections1;
-  items?: Items8;
+  items?: Items9;
   hidden?: Hidden;
 }
-export interface Items8 {
+export interface Items9 {
   [k: string]: string[];
 }
 /**
@@ -9318,7 +9343,7 @@ export interface NetworkChecks {
  */
 export interface SearchLogs {
   level?: Level4;
-  text?: Text23;
+  text?: Text24;
 }
 /**
  * Everything that happened under one trace ID, oldest first.

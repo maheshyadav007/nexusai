@@ -49,6 +49,12 @@ export const useEditQueued = () => useSessionCommand((input: { id: number; text:
 export const useRemoveQueued = () => useSessionCommand((id: number) => command("session.queue.remove", { id }));
 // Chats with an answer the person hasn't seen; the backend decides, so every screen agrees.
 export const useUnreadAnswers = () => useQuery({ queryKey: ["unread-answers"], queryFn: () => query("sessions.unread", {}) });
+// What / and @ offer, from the one registry, and what @ points at as the person types.
+export const useChatEntries = () => useQuery({ queryKey: ["chat-entries"], queryFn: () => query("chat.entries", {}), staleTime: 60_000 });
+export function useChatThings(text: string) {
+  const wanted = text.trim();
+  return useQuery({ queryKey: ["chat-things", wanted], queryFn: () => query("chat.things", { text: wanted }), enabled: wanted.length >= 2, staleTime: 30_000 });
+}
 export const useMarkSeen = () => useSessionCommand((id: string) => command("session.seen", { id }));
 export const useSendQueueNow = () => useSessionCommand((id: string) => command("session.queue.sendNow", { id }));
 export const useRenameSession = () => useSessionCommand((input: { id: string; title: string }) => command("session.rename", input));
@@ -115,7 +121,13 @@ export const isManagedSession = (row: Pick<SessionRow, "agent"> | undefined) => 
 const drafts = new Map<string, unknown>();
 export const clearChatDraft = (id: string) => void drafts.delete(id);
 export const setChatDraft = (id: string, value: unknown) => void drafts.set(id, value);
-export function useChatDraft<T>(id: string, initial: T): [T, (value: T) => void] {
+export function useChatDraft<T>(id: string, initial: T): [T, (value: T | ((current: T) => T)) => void] {
   const [value, setValue] = useState<T>(() => (drafts.get(id) as T | undefined) ?? initial);
-  return [value, (next) => { drafts.set(id, next); setValue(next); }];
+  // An update function builds on the latest draft, so two changes in one go both stay.
+  return [value, (next) => {
+    const current = (drafts.get(id) as T | undefined) ?? value;
+    const updated = typeof next === "function" ? (next as (current: T) => T)(current) : next;
+    drafts.set(id, updated);
+    setValue(updated);
+  }];
 }

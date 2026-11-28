@@ -1,60 +1,120 @@
 "use client";
 
-import type { ReactNode, Ref } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type MutableRefObject, type ReactNode, type Ref } from "react";
+import { useRunSchedule } from "@/ui/client/work";
 import { Icon } from "@/ui/icons";
 import { t } from "@/ui/strings";
+import { SuggestList } from "@/ui/primitives/Menu";
 import { Swap } from "@/ui/primitives/Motion";
 import { BareTextarea, Pressable } from "@/ui/primitives/Pressable";
-import { Mascot } from "@/ui/primitives/Mascot";
-import { useAgentCards } from "@/ui/client/work";
+import { useToast } from "@/ui/primitives/Toast";
+import type { Attached } from "./ChatControls";
+import { useSuggestions, type Pick } from "./ChatSuggest";
+import { typingAt } from "./typing";
 
-const TYPING_HANDLE = /^@([a-z0-9-]*)$/i;
+export type ScreenAction = "new" | "compact";
+const SCHEDULE = "schedule:";
 
-/** While the message is only "@…", the agents it could go to. Picking one fills in its handle. */
-function AgentSuggestions({ value, onPick }: { value: string; onPick: (handle: string) => void }) {
-  const cards = useAgentCards().data?.cards ?? [];
-  const typed = TYPING_HANDLE.exec(value)?.[1]?.toLowerCase();
-  if (typed === undefined) return null;
-  const matches = cards.filter((card) => card.accepts.includes("person") && card.handle.startsWith(typed));
-  if (!matches.length) return null;
-  return (
-    <ul aria-label={t("chat.agents")} className="flex flex-wrap gap-1 px-1">
-      {matches.map((card) => (
-        <li key={card.id}>
-          <Pressable onClick={() => onPick(card.handle)} className="flex items-center gap-1 rounded-full border border-line-subtle px-2 py-px text-sm text-ink-secondary hover:border-line-strong hover:text-ink-primary">
-            <Mascot seed={card.mascot.seed} shape={card.mascot.style} name={card.name} size="sm" />
-            <span>{t("chat.agentChoice", { agent: card.name, handle: card.handle })}</span>
-          </Pressable>
-        </li>
-      ))}
-    </ul>
-  );
+/** / and @ anywhere in the message: the list for the word at the cursor, and what picking does.
+ *  A name to type goes into the text; a thing found by search is attached, so the agent reads
+ *  exactly it; a routine runs; new and compact are done by the screen. */
+function useSlashAt({ value, onChange, onPoint, onAction, field }: { value: string; onChange: (value: string) => void; onPoint?: (items: readonly Attached[]) => void; onAction?: (action: ScreenAction) => void; field: MutableRefObject<HTMLTextAreaElement | null> }) {
+  const toast = useToast();
+  const run = useRunSchedule();
+  const [caret, setCaret] = useState(0);
+  const [active, setActive] = useState(0);
+  // Esc closes the list for this word; typing on opens it again.
+  const [closedAt, setClosedAt] = useState<number | null>(null);
+  const typing = typingAt(value, Math.min(caret, value.length));
+  const open = typing && closedAt !== typing.start ? typing : null;
+  const { groups, picks } = useSuggestions(open, { canPoint: Boolean(onPoint), actions: onAction ? ["new", "compact"] : [] });
+  const shown = Math.min(active, Math.max(picks.length - 1, 0));
+  const replace = (insert: string) => {
+    if (!open) return;
+    const next = value.slice(0, open.start) + insert + value.slice(caret);
+    onChange(next);
+    const at = open.start + insert.length;
+    setCaret(at);
+    requestAnimationFrame(() => field.current?.setSelectionRange(at, at));
+  };
+  const pick = ({ entry }: Pick) => {
+    setActive(0);
+    if (entry.kind === "routine" && entry.ref?.startsWith(SCHEDULE)) {
+      replace("");
+      run.mutate(Number(entry.ref.slice(SCHEDULE.length)), { onSuccess: () => toast({ title: t("suggest.routineStarted", { title: entry.title }) }), onError: () => toast({ title: t("suggest.routineFailed", { title: entry.title }) }) });
+    } else if (entry.kind === "action" && (entry.name === "new" || entry.name === "compact")) {
+      replace("");
+      onAction?.(entry.name);
+    } else if (entry.ref) {
+      replace("");
+      onPoint?.([{ ref: entry.ref, label: entry.title }]);
+    } else {
+      replace(`${open?.sign ?? ""}${entry.name} `);
+    }
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    if (!open || !picks.length) return false;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setActive((shown + (event.key === "ArrowDown" ? 1 : picks.length - 1)) % picks.length);
+      return true;
+    }
+    if ((event.key === "Enter" && !event.shiftKey) || event.key === "Tab") {
+      event.preventDefault();
+      const chosen = picks[shown];
+      if (chosen) pick(chosen);
+      return true;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setClosedAt(open.start);
+      return true;
+    }
+    return false;
+  };
+  const track = (node: HTMLTextAreaElement) => setCaret(node.selectionStart);
+  return { open: open && picks.length ? open : null, groups, picks, active: shown, pick, onKeyDown, track, reset: () => setActive(0) };
 }
 
 const ACTION = "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary disabled:cursor-not-allowed disabled:bg-transparent disabled:text-ink-faint";
 
 /** Where the person writes. Enter sends and Shift+Enter starts a new line. */
-export function Composer({ value, onChange, onSubmit, busy = false, onStop, stopping = false, disabled = false, holdSend = false, placeholder, label, autoFocus = false, inputRef, leading, trailing, notice }: { value: string; onChange: (value: string) => void; onSubmit: () => void; busy?: boolean; onStop?: () => void; stopping?: boolean; disabled?: boolean; holdSend?: boolean; placeholder: string; label: string; autoFocus?: boolean; inputRef?: Ref<HTMLTextAreaElement>; leading?: ReactNode; trailing?: ReactNode; notice?: ReactNode }) {
+export function Composer({ value, onChange, onSubmit, busy = false, onStop, stopping = false, disabled = false, holdSend = false, placeholder, label, autoFocus = false, inputRef, leading, trailing, notice, onPoint, onAction }: { value: string; onChange: (value: string) => void; onSubmit: () => void; busy?: boolean; onStop?: () => void; stopping?: boolean; disabled?: boolean; holdSend?: boolean; placeholder: string; label: string; autoFocus?: boolean; inputRef?: Ref<HTMLTextAreaElement>; leading?: ReactNode; trailing?: ReactNode; notice?: ReactNode; onPoint?: (items: readonly Attached[]) => void; onAction?: (action: ScreenAction) => void }) {
+  const field = useRef<HTMLTextAreaElement | null>(null);
+  const list = useId();
+  const suggest = useSlashAt({ value, onChange, field, ...(onPoint ? { onPoint } : {}), ...(onAction ? { onAction } : {}) });
+  const bind = (node: HTMLTextAreaElement | null) => {
+    field.current = node;
+    if (typeof inputRef === "function") inputRef(node);
+    else if (inputRef) (inputRef as MutableRefObject<HTMLTextAreaElement | null>).current = node;
+  };
   return (
     <form
-      className="flex flex-col gap-1 rounded-lg border border-line-subtle bg-surface-raised p-2 shadow-raised transition-colors duration-fast focus-within:border-line-strong"
+      className="relative flex flex-col gap-1 rounded-lg border border-line-subtle bg-surface-raised p-2 shadow-raised transition-colors duration-fast focus-within:border-line-strong"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
       }}
     >
-      <AgentSuggestions value={value} onPick={(handle) => onChange(`@${handle} `)} />
+      {suggest.open ? <SuggestList id={list} label={t(suggest.open.sign === "/" ? "suggest.slash" : "suggest.at")} groups={suggest.groups} active={suggest.active} onPick={(row) => { const chosen = suggest.picks.find((item) => item.row.id === row.id); if (chosen) suggest.pick(chosen); }} hint={t("suggest.hint")} /> : null}
       <BareTextarea
-        ref={inputRef}
+        ref={bind}
         aria-label={label}
+        role="combobox"
+        aria-expanded={Boolean(suggest.open)}
+        aria-controls={suggest.open ? list : undefined}
+        aria-activedescendant={suggest.open ? `${list}-${suggest.active}` : undefined}
+        aria-autocomplete="list"
         placeholder={placeholder}
         rows={2}
         value={value}
         disabled={disabled || (busy && !onStop)}
         // eslint-disable-next-line jsx-a11y/no-autofocus -- only when the person just opened the chat
         autoFocus={autoFocus}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => { onChange(event.target.value); suggest.track(event.target); suggest.reset(); }}
+        onSelect={(event) => suggest.track(event.currentTarget)}
         onKeyDown={(event) => {
+          if (suggest.onKeyDown(event)) return;
           if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
             onSubmit();
