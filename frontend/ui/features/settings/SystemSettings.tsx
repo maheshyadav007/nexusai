@@ -7,6 +7,7 @@ import { RecoverySettings } from "@/ui/features/home/RecoveryKey";
 import { useHomeStatus, useResetEverything } from "@/ui/client/home";
 import { ApiRequestError } from "@/ui/client/api";
 import { useDiagnostics, useNetworkCheck, useResources } from "@/ui/client/system";
+import { useDeveloperOptions, useUpdateSettings } from "@/ui/client/settings";
 import { useRelativeTime } from "@/ui/client/format";
 import { Ranked } from "./AgentSettings";
 import { desktopApi, type StartupStatus } from "@/ui/client/desktop";
@@ -21,9 +22,10 @@ import { SettingRow } from "@/ui/primitives/SettingRow";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { Switch } from "@/ui/primitives/Switch";
+import { Pressable } from "@/ui/primitives/Pressable";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { useToast } from "@/ui/primitives/Toast";
-import { t, type StringKey } from "@/ui/strings";
+import { t, tn, type StringKey } from "@/ui/strings";
 
 const gigabytes = (bytes: number) => new Intl.NumberFormat(undefined, { style: "unit", unit: "gigabyte", maximumFractionDigits: 0 }).format(bytes / 1024 ** 3);
 
@@ -178,12 +180,37 @@ export function ResetSettings() {
   );
 }
 
+// Like a phone's developer options: seven taps on the version, counting down from the third.
+const DEVELOPER_TAPS = 7;
+const COUNT_FROM = 3;
+
 export function AboutSettings() {
   const diagnostics = useDiagnostics();
+  const toast = useToast();
+  const developer = useDeveloperOptions();
+  const update = useUpdateSettings();
+  const [taps, setTaps] = useState(0);
+  const tap = () => {
+    if (developer) {
+      toast({ title: t("developer.already") });
+      return;
+    }
+    const next = taps + 1;
+    setTaps(next);
+    if (next >= DEVELOPER_TAPS) {
+      update.mutate({ developer_options: true }, { onSuccess: () => toast({ title: t("developer.on") }) });
+      setTaps(0);
+    } else if (next >= COUNT_FROM) {
+      toast({ title: tn("developer.tapsLeft", DEVELOPER_TAPS - next) });
+    }
+  };
   return (
     <Card title={t("settings.section.about")} description={t("app.description")}>
       <dl className="flex flex-col gap-2">
-        <Row label={t("settings.about.version")} value={diagnostics.data?.version ?? ""} />
+        <div className="flex items-center justify-between gap-4">
+          <dt className="text-md text-ink-secondary">{t("settings.about.version")}</dt>
+          <dd><Pressable data-testid="about-version" onClick={tap} className="focus-ring rounded-sm px-1 text-md tabular-nums text-ink-primary">{diagnostics.data?.version ?? ""}</Pressable></dd>
+        </div>
       </dl>
       <p className="mt-4 text-md text-ink-secondary">{t("settings.about.what")}</p>
       <section aria-label={t("settings.about.team")} className="mt-4 flex flex-col gap-1">
@@ -221,6 +248,32 @@ export function ResourceSettings() {
           </SettingRow>
         </div>
       )}
+    </Card>
+  );
+}
+
+/** Developer options (TODO 38): what they show, and the switch that hides them again. */
+export function DeveloperSettings() {
+  const developer = useDeveloperOptions();
+  const update = useUpdateSettings();
+  const shown: readonly [StringKey, StringKey][] = [
+    ["developer.logs", "developer.logs.what"],
+    ["developer.map", "developer.map.what"],
+    ["developer.prompt", "developer.prompt.what"],
+  ];
+  return (
+    <Card title={t("developer.title")} description={t("developer.description")}>
+      <SettingRow label={t("developer.show")}>
+        <Switch label={t("developer.show")} hideLabel checked={developer} onChange={(on) => update.mutate({ developer_options: on })} />
+      </SettingRow>
+      <ul className="mt-2 flex flex-col">
+        {shown.map(([name, what]) => (
+          <li key={name} className="border-t border-line-subtle py-3">
+            <p className="text-md text-ink-primary">{t(name)}</p>
+            <p className="text-sm text-ink-muted">{t(what)}</p>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

@@ -166,7 +166,8 @@
       "id": "logs",
       "labelKey": "nav.logs",
       "icon": "logs",
-      "href": "/logs"
+      "href": "/logs",
+      "developer": true
     },
     {
       "id": "settings",

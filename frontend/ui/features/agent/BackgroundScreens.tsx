@@ -2,6 +2,7 @@
 
 import type { AgentEntry } from "@/ui/client/contracts.generated";
 import { useDateTime, useRelativeTime } from "@/ui/client/format";
+import { useDeveloperOptions } from "@/ui/client/settings";
 import { useActivity, useAgentChannel, useAgents, useMuteTopic, useUndo } from "@/ui/client/work";
 import { Badge } from "@/ui/primitives/Badge";
 import { Button } from "@/ui/primitives/Button";
@@ -90,6 +91,7 @@ function AgentList() {
 }
 
 export function AgentChannelScreen() {
+  const developer = useDeveloperOptions();
   // Page width, not reading width: the team's cards and details sit side by side, and the map needs room.
   return (
     <div className="mx-auto flex max-w-page flex-col gap-5 p-6">
@@ -98,12 +100,17 @@ export function AgentChannelScreen() {
         label={t("nav.channel")}
         tabs={[
           { value: "team", label: t("team.title"), content: <TeamCards /> },
-          { value: "map", label: t("map.title"), content: <TeamMap /> },
+          // The map, runs, agent list and raw messages are for building and checking the app.
+          ...(developer ? [{ value: "map", label: t("map.title"), content: <TeamMap /> }] : []),
           { value: "tasks", label: t("team.tasks.title"), content: <TeamTasks /> },
-          { value: "runs", label: t("trace.title"), content: <RunsScreen /> },
+          ...(developer ? [{ value: "runs", label: t("trace.title"), content: <RunsScreen /> }] : []),
           { value: "skills", label: t("skills.title"), content: <SkillsScreen /> },
-          { value: "agents", label: t("team.runs"), content: <AgentList /> },
-          { value: "messages", label: t("agents.messages"), content: <ChannelMessages /> },
+          ...(developer
+            ? [
+                { value: "agents", label: t("team.runs"), content: <AgentList /> },
+                { value: "messages", label: t("agents.messages"), content: <ChannelMessages /> },
+              ]
+            : []),
         ]}
       />
     </div>

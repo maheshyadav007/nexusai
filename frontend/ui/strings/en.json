@@ -2815,5 +2815,19 @@
   "today.brief.dismissAction": "Nothing for me to do",
   "matters.kind.dismissed": "Nothing for you to do",
   "today.brief.mark.done": "Done by you · {when}",
-  "today.brief.mark.dismissed": "Nothing for you to do · {when}"
+  "today.brief.mark.dismissed": "Nothing for you to do · {when}",
+  "settings.group.developer": "Developer",
+  "developer.title": "Developer options",
+  "developer.description": "For building and checking the app. Off, these are hidden so the app stays simple.",
+  "developer.show": "Show developer options",
+  "developer.logs": "Logs and traces",
+  "developer.logs.what": "Every step a run took, with its timings, under Tools.",
+  "developer.map": "The agent map, runs and messages",
+  "developer.map.what": "Who handed what to whom, on the Agent channel page.",
+  "developer.prompt": "The final prompt",
+  "developer.prompt.what": "/prompt in chat: exactly what the model was sent.",
+  "developer.on": "Developer options are on. Find them in Settings › Developer.",
+  "developer.already": "Developer options are already on.",
+  "developer.tapsLeft.one": "Tap {count} more time to turn on developer options",
+  "developer.tapsLeft.other": "Tap {count} more times to turn on developer options"
 }

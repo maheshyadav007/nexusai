@@ -76,7 +76,10 @@ test("sensitive values stay on this computer, and the final prompt shows both ve
   expect(sent).toContain("<EMAIL_");
   await expect(page.getByTestId("user-message")).toContainText(secret);
 
-  // /prompt opens it, from the same / list as everything else the chat does.
+  // /prompt opens it, from the same / list as everything else the chat does. It's a developer
+  // option, so they're turned on first.
+  await page.request.post("/api/commands/settings.update", { data: { developer_options: true } });
+  await page.reload();
   const box = page.getByRole("textbox", { name: "Message the agent" });
   await box.fill("/prom");
   await page.getByRole("option", { name: /\/prompt/ }).click();

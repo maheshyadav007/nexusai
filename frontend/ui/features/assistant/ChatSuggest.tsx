@@ -3,6 +3,7 @@
 import type { ChatEntry } from "@/ui/client/contracts.generated";
 import { useShortDate } from "@/ui/client/format";
 import { useChatEntries, useChatThings } from "@/ui/client/sessions";
+import { useDeveloperOptions } from "@/ui/client/settings";
 import type { IconName } from "@/ui/icons";
 import type { SuggestRow } from "@/ui/primitives/Menu";
 import { t, type StringKey } from "@/ui/strings";
@@ -12,6 +13,8 @@ const ICONS: Readonly<Record<ChatEntry["kind"], IconName>> = { skill: "memory", 
 const ACTION_ICONS: Readonly<Record<string, IconName>> = { new: "add", compact: "compact", routine: "schedules", remember: "starred", prompt: "eye" };
 // Done by the chat screen itself, so offered only where the screen can do them.
 export const SCREEN_ACTIONS = ["new", "compact", "prompt"] as const;
+// Shown only with developer options on (TODO 38).
+const DEVELOPER_ACTIONS = new Set(["prompt"]);
 
 export interface Pick {
   row: SuggestRow;
@@ -21,6 +24,7 @@ export interface Pick {
 /** The groups the menu shows for what's being typed, from the one registry. */
 export function useSuggestions(typing: Typing | null, { canPoint, actions }: { canPoint: boolean; actions: readonly string[] }) {
   const entries = useChatEntries().data;
+  const developer = useDeveloperOptions();
   const day = useShortDate();
   const things = useChatThings(typing?.sign === "@" && canPoint ? typing.word : "").data?.items ?? [];
   if (!typing || !entries) return { groups: [], picks: [] as Pick[] };
@@ -32,7 +36,7 @@ export function useSuggestions(typing: Typing | null, { canPoint, actions }: { c
     entry,
     row: { id: `${entry.kind}:${entry.ref ?? entry.name}`, icon: entry.kind === "action" ? (ACTION_ICONS[entry.name] ?? "chat") : ICONS[entry.kind], title: named(entry) ? `${sign}${entry.name}` : entry.title, line: [entry.line, entry.date ? day(entry.date) : ""].filter(Boolean).join(" · "), kind: t(`suggest.kind.${entry.kind}` as StringKey) },
   });
-  const slash = entries.slash.filter(matches).filter((entry) => entry.kind !== "routine" || entry.ref).filter((entry) => entry.kind !== "action" || !(SCREEN_ACTIONS as readonly string[]).includes(entry.name) || actions.includes(entry.name));
+  const slash = entries.slash.filter(matches).filter((entry) => entry.kind !== "routine" || entry.ref).filter((entry) => entry.kind !== "action" || !(SCREEN_ACTIONS as readonly string[]).includes(entry.name) || actions.includes(entry.name)).filter((entry) => developer || !DEVELOPER_ACTIONS.has(entry.name));
   const groups: { title: string; picks: Pick[] }[] =
     typing.sign === "/"
       ? [

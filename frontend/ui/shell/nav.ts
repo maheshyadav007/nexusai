@@ -9,6 +9,8 @@ export interface NavItem {
   href: string;
   /** Rarely needed, so it waits folded under More. */
   more?: boolean;
+  /** For building and checking the app: shown only with developer options on. */
+  developer?: boolean;
 }
 
 export interface NavSection {
@@ -25,9 +27,10 @@ interface RawItem {
   icon: string;
   href: string;
   more?: boolean;
+  developer?: boolean;
 }
 
-const item = (raw: RawItem): NavItem => ({ id: raw.id, label: raw.labelKey as StringKey, icon: raw.icon as IconName, href: raw.href, ...(raw.more ? { more: true } : {}) });
+const item = (raw: RawItem): NavItem => ({ id: raw.id, label: raw.labelKey as StringKey, icon: raw.icon as IconName, href: raw.href, ...(raw.more ? { more: true } : {}), ...(raw.developer ? { developer: true } : {}) });
 
 export const NAV_TOP: NavItem[] = nav.top.map((raw) => item(raw));
 export const NAV_SECTIONS: NavSection[] = nav.sections.map((section) => ({

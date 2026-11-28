@@ -14,7 +14,7 @@ import { createContext, useContext, useEffect, useId, useState, type ReactNode }
 import { useCategories, useDrafts, useMailFolders } from "@/ui/client/mail";
 import appConfig from "@/app.config.json";
 import { Icon } from "@/ui/icons";
-import { useSidebar } from "@/ui/client/settings";
+import { useDeveloperOptions, useSidebar } from "@/ui/client/settings";
 import { AttentionCount } from "@/ui/primitives/AttentionCount";
 import { Button } from "@/ui/primitives/Button";
 import { IconButton } from "@/ui/primitives/IconButton";
@@ -143,7 +143,8 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
   const layout = useSidebar();
   const sections = arrange(NAV_SECTIONS, layout.data).filter((section) => !section.hidden);
   const [collapsed, setCollapsed] = useState(false);
-  const tools = NAV_BOTTOM.filter((item) => item.id !== "settings");
+  const developer = useDeveloperOptions();
+  const tools = NAV_BOTTOM.filter((item) => item.id !== "settings" && (developer || !item.developer));
   // Something of the app's own needs fixing: Tools says so, as Today does.
   const problem = (useCockpit().data?.health ?? []).some((item) => item.state === "problem");
 

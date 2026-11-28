@@ -37,6 +37,8 @@ class Settings(BaseModel):
     # Kinds of notification that make no sound.
     sound_off: list[str]
     priority_shows: list[PriorityShow]
+    # Off, what's for building and checking the app is hidden (logs, the agent map, /prompt).
+    developer_options: bool = False
 
 
 class GetSettings(BaseModel):
@@ -58,6 +60,7 @@ class UpdateSettings(BaseModel):
     time_format: TimeFormat | None = None
     remote_images: RemoteImages | None = None
     sound_muted: bool | None = None
+    developer_options: bool | None = None
     sound_off: list[str] | None = None
     priority_shows: list[PriorityShow] | None = None
 
