@@ -1,7 +1,9 @@
 "use client";
 
 import { useSettings, useUpdateSettings } from "@/ui/client/settings";
+import { Button } from "@/ui/primitives/Button";
 import { Card } from "@/ui/primitives/Card";
+import { Kbd } from "@/ui/primitives/Kbd";
 import { Select } from "@/ui/primitives/Select";
 import { SettingRow } from "@/ui/primitives/SettingRow";
 import { t } from "@/ui/strings";
@@ -43,6 +45,19 @@ export function PreferencesSettings() {
       </SettingRow>
       <SettingRow label={t("preferences.time")}>
         <Select compact label={t("preferences.time")} {...(settings.data?.time_format ? { value: settings.data.time_format } : {})} options={TIMES} onChange={(time_format) => update.mutate({ time_format: time_format as (typeof TIMES)[number]["value"] })} />
+      </SettingRow>
+    </Card>
+  );
+}
+
+/** What the keyboard does in the app; the button opens the same sheet as ? (TODO 4c). */
+export function KeyboardSettings() {
+  return (
+    <Card title={t("keyboard.title")}>
+      <SettingRow label={t("shortcuts.show")} description={t("shortcuts.show.hint")}>
+        <Button variant="quiet" onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" }))}>
+          {t("shortcuts.show")} <Kbd>?</Kbd>
+        </Button>
       </SettingRow>
     </Card>
   );
