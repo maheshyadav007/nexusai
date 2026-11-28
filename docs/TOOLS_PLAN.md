@@ -1,6 +1,6 @@
 # Tools: fewer, clearer, and every read in parts
 
-Status: plan, 2026-11-26, agreed in chat ("yes, go ahead"). §4 (names and coverage) added 2026-11-27, still a proposal. To do 19, folding in To do 2. Built in steps, each with tests; tool names an eval or a skill uses are updated in the same step.
+Status: plan, 2026-11-26, agreed in chat ("yes, go ahead"). **Built by 2026-11-28:** §1 paging, §3 skills found when needed, §4–5 the renames and merges, the new tools (web and news search, `web_fetch`, `search_files`, `run_app_command`), and §6 as decided on 2026-11-28 (a failure returns its actual error; wrong arguments say how to fix them). §4 (names and coverage) added 2026-11-27. To do 19, folding in To do 2. Built in steps, each with tests; tool names an eval or a skill uses are updated in the same step.
 
 ## Why
 
