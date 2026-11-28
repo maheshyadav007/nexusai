@@ -27,7 +27,8 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { useToast } from "@/ui/primitives/Toast";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { t, type StringKey } from "@/ui/strings";
-import { AnsweredQuestion, ApprovalGroupCard, MailCard, QuestionCard, type AskedQuestion, ResultCard, TriageCard } from "./Cards";
+import { AnsweredQuestion, ApprovalGroupCard, MailCard, QuestionCard, ResultCard, TriageCard } from "./Cards";
+import type { AskedQuestion } from "./questions";
 import { InstallCard } from "./InstallCard";
 import { HandoffCard, TeamWorkingLine } from "./Handoff";
 import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached } from "./ChatControls";
@@ -207,6 +208,7 @@ function QuestionPart({ part, session }: { part: ToolPart; session: string }) {
   return (
     <QuestionCard
       questions={questions}
+      about={question}
       pending={answer.isPending}
       error={refused}
       onAnswer={(text) => answer.mutate({ id: session, answer: text }, { onSuccess: () => setSaid(text) })}

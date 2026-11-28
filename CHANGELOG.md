@@ -4,6 +4,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**Agents ask several questions in one card**
+- When an agent needs a few answers, they come together in one card: a tab for each, "2 of 3", and Review at the end.
+- Each question says whether to pick one or any, every option has a line on what it means, and you can always answer in your own words.
+- Back and Next move between questions, Skip this one leaves it out, and Review shows every answer with Change before Send answers sends them all at once. The card then folds to one line.
+- Checkboxes across the app are square again; they had turned round.
+
 **Open Posty by tapping Ctrl twice**
 - In the desktop app, tap Ctrl twice quickly (Option on a Mac) from any app to open Posty's quick ask. Typing, holding the key and shortcuts like Ctrl+C never set it off.
 - On a Mac it needs Accessibility, the same permission quick ask already asks for to read your selection; until then the Ctrl+Alt+Space shortcut still works.

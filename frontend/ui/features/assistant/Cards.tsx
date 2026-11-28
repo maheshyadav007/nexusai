@@ -9,7 +9,7 @@ import { useDecideApproval, useDecideApprovals } from "@/ui/client/sessions";
 import { Icon, type IconName } from "@/ui/icons";
 import { Badge } from "@/ui/primitives/Badge";
 import { Button } from "@/ui/primitives/Button";
-import { Checkbox } from "@/ui/primitives/Checkbox";
+import { Checkbox, ChoiceMark } from "@/ui/primitives/Checkbox";
 import { TextView } from "@/ui/primitives/TextView";
 import { Rise } from "@/ui/primitives/Motion";
 import { BareInput, Pressable } from "@/ui/primitives/Pressable";
@@ -18,6 +18,7 @@ import { ApprovalPreviewView } from "@/ui/shell/ApprovalPreviewView";
 import { useAgentCards, useReminders, useRemoveReminder, useRemoveTask, useSaveReminder, useSaveTask, useTasks } from "@/ui/client/work";
 import { Mascot } from "@/ui/primitives/Mascot";
 import { isFinished, toolName, type ToolPart } from "./parts";
+import { answerOf, answeredCount, joinAnswers, type AskedQuestion } from "./questions";
 import { SourceChip } from "@/ui/features/sources/SourceChip";
 import { mailSource } from "@/ui/features/sources/kinds";
 
@@ -29,28 +30,12 @@ export function Shell({ children, testid }: { children: ReactNode; testid?: stri
   );
 }
 
-export interface AskedQuestion {
-  question: string;
-  header?: string;
-  options: readonly string[];
-  details?: readonly string[];
-  multiple: boolean;
-}
-
-/** What one question's answer reads as: the options picked and anything typed, or nothing. */
-const answerOf = (picked: readonly string[], other: string) => [...picked, ...(other.trim() ? [other.trim()] : [])].join(", ");
-
-/** Several answers in one reply the agent reads: each question, then its answer or "skipped". */
-export function joinAnswers(questions: readonly AskedQuestion[], answers: readonly string[]) {
-  return questions.map((item, index) => `${item.question} ${answers[index] || t("chat.question.skipped")}`).join("\n");
-}
-
 /**
  * Questions the way Claude and ChatGPT ask them (TODO 4d): one card, a tab for each, pick one or
  * any with a line on what each means, room to say something else, Back and Next, and a review
  * before every answer goes at once. One question is the same card without the steps.
  */
-export function QuestionCard({ questions, asker, onAnswer, onSkip, pending, error }: { questions: readonly AskedQuestion[]; asker?: string; onAnswer: (answer: string) => void; onSkip?: () => void; pending?: boolean; error?: string | null }) {
+export function QuestionCard({ questions, asker, about, onAnswer, onSkip, pending, error }: { questions: readonly AskedQuestion[]; asker?: string; about?: string; onAnswer: (answer: string) => void; onSkip?: () => void; pending?: boolean; error?: string | null }) {
   const many = questions.length > 1;
   const [step, setStep] = useState(0);
   const [picked, setPicked] = useState<readonly (readonly string[])[]>(() => questions.map(() => []));
@@ -77,7 +62,7 @@ export function QuestionCard({ questions, asker, onAnswer, onSkip, pending, erro
     <Shell testid="question-card">
       {many || asker ? (
         <div className="flex items-center justify-between gap-3 text-sm text-ink-muted">
-          <span>{asker ? tn("chat.question.asks", questions.length, { agent: asker }) : null}</span>
+          <span>{[asker ? tn("chat.question.asks", questions.length, { agent: asker }) : null, many ? about : null].filter(Boolean).join(" · ")}</span>
           {many ? <span className="tabular-nums">{reviewing ? t("chat.question.allDone") : t("chat.question.of", { at: step + 1, count: questions.length })}</span> : null}
         </div>
       ) : null}
@@ -85,10 +70,10 @@ export function QuestionCard({ questions, asker, onAnswer, onSkip, pending, erro
         <div role="tablist" aria-label={t("chat.question.steps")} className="flex flex-wrap gap-1">
           {[...questions.map((item, index) => item.header || t("chat.question.number", { at: index + 1 })), t("chat.question.review")].map((label, index) => {
             const on = index === step;
-            const done = index < questions.length && (index < step || reviewing);
+            const done = index < questions.length && Boolean(answers[index]);
             return (
               <Pressable key={label + index} role="tab" aria-selected={on} onClick={() => setStep(index)} className={`focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm transition-colors duration-fast ${on ? "bg-selected font-medium text-ink-primary" : done ? "text-ink-secondary hover:bg-hover" : "text-ink-muted hover:bg-hover"}`}>
-                {done ? <Icon name="check" className="h-3 w-3 text-status-success" /> : null}
+                {done ? <Icon name="check" className="h-3 w-3 text-status-success" /> : index < questions.length ? <span className="tabular-nums">{index + 1}</span> : null}
                 {label}
               </Pressable>
             );
@@ -126,7 +111,7 @@ export function QuestionCard({ questions, asker, onAnswer, onSkip, pending, erro
                 const detail = current.details?.[index];
                 return (
                   <Pressable key={option} type="button" role={current.multiple ? "checkbox" : "radio"} aria-checked={on} disabled={pending} onClick={() => choose(option)} className={`focus-ring flex w-full items-start gap-3 rounded-md border p-2 text-left text-md text-ink-primary transition-colors duration-fast disabled:opacity-60 ${on ? "border-transparent bg-selected" : "border-line-subtle hover:bg-hover"}`}>
-                    <span className={`mt-1 flex h-4 w-4 shrink-0 items-center justify-center border transition-colors duration-fast ${current.multiple ? "rounded-sm" : "rounded-full"} ${on ? "border-ink-primary bg-ink-primary text-ink-inverse" : "border-line-strong"}`}>{on ? <Icon name="check" className="h-3 w-3" /> : null}</span>
+                    <span className="mt-1"><ChoiceMark multiple={current.multiple} checked={on} /></span>
                     <span className="flex min-w-0 flex-col gap-px">
                       <span className={on ? "font-medium" : ""}>{option}</span>
                       {detail ? <span className="text-sm text-ink-secondary">{detail}</span> : null}
@@ -178,7 +163,7 @@ export function AnsweredQuestion({ question, answer }: { question: string; answe
         <Icon name="check" className="h-3 w-3 shrink-0 text-status-success" />
         <span className="min-w-0 truncate text-ink-secondary">{question}</span>
         <span className="shrink-0 text-ink-muted">→</span>
-        <span className="min-w-0 truncate font-medium text-ink-primary">{several ? tn("chat.question.answered", lines.length) : answer ?? t("chat.question.skipped")}</span>
+        <span className="min-w-0 truncate font-medium text-ink-primary">{several ? tn("chat.question.answered", answeredCount(lines)) : answer ?? t("chat.question.skipped")}</span>
         {several ? <Icon name={open ? "chevronDown" : "chevronRight"} className="ml-auto h-3 w-3 shrink-0 text-ink-muted" /> : null}
       </Pressable>
       {several && open ? <ul className="flex flex-col gap-1 pl-5 text-sm text-ink-secondary">{lines.map((line) => <li key={line}>{line}</li>)}</ul> : null}

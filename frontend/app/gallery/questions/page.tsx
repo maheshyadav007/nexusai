@@ -11,7 +11,7 @@ export default function GalleryQuestionsPage() {
   if (process.env.NODE_ENV === "production") notFound();
   return (
     <div className="mx-auto flex max-w-reading flex-col gap-4 p-6">
-      {sent ? <AnsweredQuestion question={demo.questions.about} answer={sent} /> : <QuestionCard asker={demo.questions.asker} questions={demo.questions.list} onAnswer={setSent} />}
+      {sent ? <AnsweredQuestion question={demo.questions.about} answer={sent} /> : <QuestionCard asker={demo.questions.asker} about={demo.questions.about} questions={demo.questions.list} onAnswer={setSent} />}
     </div>
   );
 }
