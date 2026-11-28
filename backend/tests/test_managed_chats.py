@@ -110,17 +110,22 @@ def test_managed_chat_can_approve_an_explicit_action(client: TestClient, script:
     run = current()
     session = run.create("Guided setup", [], "interview").id
     run._set(session, untrusted=1)
+    said = "Mail from Priya Nair is always urgent for me."
     script.replies = [
         [
             ToolCall(
                 "save1",
-                "save_personal_prompt",
-                {"name": "about-me", "content": "I work in design."},
+                "save_preference",
+                {
+                    "instruction": "Priya Nair's mail is urgent",
+                    "applies_to": "mail",
+                    "evidence": [said],
+                },
             )
         ],
         [TextChunk("Saved with your approval.")],
     ]
-    run.dispatch(TurnRequest(session, "Start setup", "setup"))
+    run.dispatch(TurnRequest(session, said, "person"))
     pending = wait(
         lambda: client.post("/api/queries/approvals.list").json()["approvals"], "approval"
     )[0]
@@ -132,9 +137,8 @@ def test_managed_chat_can_approve_an_explicit_action(client: TestClient, script:
         == 200
     )
     wait(lambda: run.row(session).status == "done", "approved run")
-    assert (
-        run.ctx.config.home / "prompts" / "personal" / "about-me.md"
-    ).read_text() == "I work in design."
+    saved = client.post("/api/queries/preferences.list", json={}).json()["preferences"]
+    assert [p["instruction"] for p in saved] == ["Priya Nair's mail is urgent"]
 
 
 @pytest.mark.parametrize("agent", ["mail", "daily-prep", "scheduled", "interview"])

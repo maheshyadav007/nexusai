@@ -152,6 +152,7 @@ def layer(
     senders: set[str] | None = None,
 ) -> str:
     purpose = {
+        "session": "lead",
         "mail": "mail",
         "draft-reply": "draft",
         "daily-prep": "brief",

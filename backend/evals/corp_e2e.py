@@ -161,14 +161,16 @@ def run_onboarding(client: TestClient, person: Person, data: dict[str, Any]) -> 
     script = data["onboarding"]
     first = scratch.last_call(agent.current().ctx)
     started = time.monotonic()
-    person.approve = {"save_personal_prompt", "remember"}
+    person.approve = {"save_preference", "remember"}
     person.answer = onboarding_answer(script)
     session = client.post("/api/commands/session.create", json={"agent": "interview"}).json()["id"]
     person.session = session
     finished = team_eval.wait_for(lambda: _settled(session), ONBOARDING_SECONDS)
-    home = agent.current().ctx.config.home
+    # What it saved: the instructions, and the facts it noted about them.
+    ctx = agent.current().ctx
     saved = "\n".join(
-        path.read_text("utf-8") for path in sorted((home / "prompts" / "personal").glob("*.md"))
+        [row["instruction"] for row in ctx.bus.db.fetch_all("SELECT instruction FROM preferences")]
+        + [path.read_text("utf-8") for path in sorted((ctx.config.home / "memory").rglob("*.md"))]
     )
     questions = [q for q in person.asked if q["session"] == session]
     missed = []
@@ -178,8 +180,8 @@ def run_onboarding(client: TestClient, person: Person, data: dict[str, Any]) -> 
         missed.append("asked nothing")
     if len(questions) > script["most_questions"]:
         missed.append(f"asked {len(questions)} questions, at most {script['most_questions']}")
-    if not any(tool == "save_personal_prompt" for tool, _ in _tools(session)):
-        missed.append("saved nothing with save_personal_prompt")
+    if not any(tool == "save_preference" for tool, _ in _tools(session)):
+        missed.append("saved nothing with save_preference")
     for words in script["saved_has"]:
         if not any(word in saved.lower() for word in words):
             missed.append(f"saved notes don't mention {words}")

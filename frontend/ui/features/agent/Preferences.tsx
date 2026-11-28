@@ -14,6 +14,7 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { TextEditor } from "@/ui/primitives/TextView";
 import { GenerationSurface } from "@/ui/primitives/GenerationSurface";
 import { useMailAccounts } from "@/ui/client/mail";
+import { useLeadName } from "@/ui/client/home";
 import { t } from "@/ui/strings";
 import { SourceChip } from "@/ui/features/sources/SourceChip";
 import { mailSource } from "@/ui/features/sources/kinds";
@@ -38,6 +39,7 @@ function PreferenceHistory({ item }: { item: Preference }) {
 }
 
 function PreferenceEditor({ item, onSaved }: { item?: Preference; onSaved?: () => void }) {
+  const lead = useLeadName();
   const save = useSavePreference();
   const preview = usePreferencePreview();
   const simulate = useSimulatePreference();
@@ -58,7 +60,7 @@ function PreferenceEditor({ item, onSaved }: { item?: Preference; onSaved?: () =
   const simulationIsCurrent = simulate.variables && JSON.stringify(simulate.variables) === current;
   return <form className="flex flex-col gap-3" onSubmit={event => {event.preventDefault(); save.mutate(value(), {onSuccess:onSaved});}}>
     <TextEditor label={t("preferences.instruction")} value={instruction} onChange={setInstruction} rows={3} />
-    <Select label={t("preferences.purpose")} value={purpose} onChange={next => setPurpose(next as SavePreference["purpose"])} options={(["all","mail","draft","brief"] as const).map(p => ({value:p,label:t(`preferences.purpose.${p}`)}))} />
+    <Select label={t("preferences.purpose")} value={purpose} onChange={next => setPurpose(next as SavePreference["purpose"])} options={(["all","lead","mail","draft","brief"] as const).map(p => ({value:p,label:t(`preferences.purpose.${p}`, { agent: lead })}))} />
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <Field label={t("preferences.account")} hint={t("preferences.account.hint")}>{({invalid,id}) => <Select id={id} invalid={invalid} value={account || "all"} onChange={next => setAccount(next === "all" ? "" : next)} options={[{value:"all",label:t("preferences.account.all")},...(accounts.data?.accounts ?? []).map(item => ({value:item.name,label:item.profile.label || item.name}))]} />}</Field>
       <Field label={t("preferences.sender")} hint={t("preferences.sender.hint")}>{({invalid,...control}) => <Input {...control} invalid={invalid} value={sender} onChange={event => setSender(event.target.value)} />}</Field>
@@ -80,6 +82,7 @@ function PreferenceEditor({ item, onSaved }: { item?: Preference; onSaved?: () =
 }
 
 export function Preferences() {
+  const lead = useLeadName();
   const preferences = usePreferences();
   const [adding,setAdding] = useState(false);
   if (preferences.isPending) return <Skeleton className="h-6 w-full" />;
@@ -89,7 +92,7 @@ export function Preferences() {
     <div><Button aria-expanded={adding} onClick={() => setAdding(!adding)}>{t(adding ? "preferences.cancel" : "preferences.add")}</Button></div>
     {adding ? <PreferenceEditor onSaved={() => setAdding(false)} /> : null}
     {preferences.data.preferences.length === 0 ? <EmptyState icon="memory" title={t("preferences.empty")} /> : null}
-    {preferences.data.preferences.map(item => <ExpandRow key={`${item.id}-${item.revision}`} defaultOpen={item.status === "proposed"} label={t("preferences.edit")} title={item.instruction} meta={t(`preferences.status.${item.status}`) + " · " + t(`preferences.purpose.${item.purpose}`)}>
+    {preferences.data.preferences.map(item => <ExpandRow key={`${item.id}-${item.revision}`} defaultOpen={item.status === "proposed"} label={t("preferences.edit")} title={item.instruction} meta={t(`preferences.status.${item.status}`) + " · " + t(`preferences.purpose.${item.purpose}`, { agent: lead })}>
       {(item.evidence?.length ?? 0) ? <p className="mb-3 text-sm text-ink-muted">{t("preferences.evidence", {count:(item.evidence?.length ?? 0)})}</p> : null}
       <PreferenceEditor item={item} />
       <ExpandRow label={t("preferences.history")} title={t("preferences.history")}><PreferenceHistory item={item} /></ExpandRow>

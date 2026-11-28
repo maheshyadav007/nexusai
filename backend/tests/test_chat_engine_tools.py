@@ -129,7 +129,11 @@ def test_a_category_can_be_renamed_with_its_mail_and_rule(
     result = use_tool(
         client,
         script,
-        ToolCall("c", "update_category", {"name": "Reports", "new_name": "Reporting"}),
+        ToolCall(
+            "c",
+            "update_mail_folders",
+            {"action": "change", "name": "Reports", "new_name": "Reporting"},
+        ),
     )
     assert result == "Updated Reporting."
     assert category_named(client, "Reports") is None
@@ -147,7 +151,11 @@ def test_renaming_onto_a_name_in_use_is_refused(client: TestClient, script: Scri
     client.post("/api/commands/categories.save", json={"name": "One"})
     client.post("/api/commands/categories.save", json={"name": "Two"})
     result = use_tool(
-        client, script, ToolCall("c", "update_category", {"name": "One", "new_name": "Two"})
+        client,
+        script,
+        ToolCall(
+            "c", "update_mail_folders", {"action": "change", "name": "One", "new_name": "Two"}
+        ),
     )
     assert "already a folder" in result
     assert category_named(client, "One")
@@ -157,14 +165,28 @@ def test_a_rule_can_be_set_changed_and_cleared_on_a_category(
     client: TestClient, script: Script
 ) -> None:
     client.post("/api/commands/categories.save", json={"name": "Bills"})
-    use_tool(client, script, ToolCall("a", "update_category", {"name": "Bills", "sender": "acme"}))
+    use_tool(
+        client,
+        script,
+        ToolCall(
+            "a", "update_mail_folders", {"action": "change", "name": "Bills", "sender": "acme"}
+        ),
+    )
     assert rules_of(client)[0]["conditions"][0]["value"] == "acme"
     use_tool(
-        client, script, ToolCall("b", "update_category", {"name": "Bills", "sender": "globex"})
+        client,
+        script,
+        ToolCall(
+            "b", "update_mail_folders", {"action": "change", "name": "Bills", "sender": "globex"}
+        ),
     )
     assert [r["conditions"][0]["value"] for r in rules_of(client)] == ["globex"]
     use_tool(
-        client, script, ToolCall("c", "update_category", {"name": "Bills", "clear_rule": True})
+        client,
+        script,
+        ToolCall(
+            "c", "update_mail_folders", {"action": "change", "name": "Bills", "clear_rule": True}
+        ),
     )
     assert rules_of(client) == []
     assert (category_named(client, "Bills") or {})["sender"] is None
@@ -178,7 +200,11 @@ def test_categories_merge_and_keep_their_mail(
     use_tool(
         client,
         script,
-        ToolCall("c", "merge_categories", {"names": ["Reports", "Old"], "into": "Everything"}),
+        ToolCall(
+            "c",
+            "update_mail_folders",
+            {"action": "merge", "names": ["Reports", "Old"], "into": "Everything"},
+        ),
     )
     assert category_named(client, "Reports") is None
     assert category_named(client, "Old") is None
@@ -190,8 +216,8 @@ def test_categories_keep_their_order_and_can_be_removed_in_bulk(
 ) -> None:
     for name in ("Apples", "Bananas", "Cherries"):
         client.post("/api/commands/categories.save", json={"name": name})
-    order = {"names": ["Cherries", "Apples", "Bananas"]}
-    use_tool(client, script, ToolCall("c", "reorder_categories", order))
+    order = {"action": "reorder", "names": ["Cherries", "Apples", "Bananas"]}
+    use_tool(client, script, ToolCall("c", "update_mail_folders", order))
     rows = client.post("/api/queries/categories.list").json()["categories"]
     assert [c["name"] for c in rows if c["name"] in order["names"]] == order["names"]
     use_tool(
@@ -529,7 +555,7 @@ def test_every_powerful_tool_has_a_row_in_settings(client: TestClient) -> None:
         "load_skill",
         "read_skill_file",
         "read_feedback",
-        "propose_preference",
+        "save_preference",
         "remember",
         "find_tools",
         "propose_task",
@@ -538,8 +564,8 @@ def test_every_powerful_tool_has_a_row_in_settings(client: TestClient) -> None:
         "draft_forward",
     }
     assert built - catalog == talking
-    # It isn't offered until its model has been downloaded.
-    assert catalog - {"semantic_search"} <= built
+    # Merging is part of update_mail_folders, with a row of its own since it can't be undone.
+    assert catalog - {"merge_mail_folders"} <= built
 
 
 # Counts follow events
@@ -594,8 +620,9 @@ def test_category_tool_sets_and_reads_personalized_settings(
         script,
         ToolCall(
             "personalize",
-            "update_category",
+            "update_mail_folders",
             {
+                "action": "change",
                 "name": "Research",
                 "mode": "smart",
                 "description": "Only wireless network research",

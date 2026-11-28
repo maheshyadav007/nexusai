@@ -634,7 +634,7 @@ def _servers_from_settings(ctx: Context, text: str) -> InstallResult:
     return InstallResult(kind="servers", name=", ".join(added), servers=added, skipped=skipped)
 
 
-def _looks_like_one_skill(files: dict[str, str]) -> bool:
+def looks_like_one_skill(files: dict[str, str]) -> bool:
     return (
         skills.ENTRY in files
         and not any(path in files for path in (*MANIFESTS, *MCP_FILES))
@@ -652,7 +652,7 @@ def install(ctx: Context, source: str, by: str) -> InstallResult:
         files = skills.fetch(text)
     else:
         files = fetch(text)
-    if _looks_like_one_skill(files):
+    if looks_like_one_skill(files):
         proposal = skills.propose(ctx, files, text, by)
         if proposal.flags:
             return InstallResult(kind="skill", name=proposal.name, waiting=[proposal.name])

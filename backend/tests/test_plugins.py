@@ -37,10 +37,84 @@ def renamed(text: str) -> str:
 def renamed_all(names: list[str] | None) -> list[str] | None:
     from nexusai.modules.agent.tool_errors import RENAMED
 
-    return None if names is None else sorted(RENAMED.get(name, name) for name in names)
+    # A merge maps two old names onto one, so each name is counted once.
+    return None if names is None else sorted({RENAMED.get(name, name) for name in names})
 
 
 SOURCE = Path(plugins.__file__).parent / "builtin_plugins"
+
+
+# Changed on purpose 2026-11-28, approved by the person knowing it re-judges mail: one
+# save_preference tool for every instruction (docs/PREFERENCES_PLAN.md step 2), the Mail agent told
+# that "Your instructions" come first, and the tool merges of TOOLS_PLAN §2: search by meaning into
+# search_mail, the folder changes into update_mail_folders, and the install tools into install. Each pair is (the golden text, under today's tool names; the new).
+INTERVIEW_SAVE_OLD = """Then save what you learned with save_preference, one call for each of these, all in the same step:
+- about-me: their role and what they're working towards.
+- importance: what's high and what's low for them, specifically, with names.
+- senders: people and organizations, and how to treat each.
+- categories: the areas their mail falls into, if they said.
+
+Write only what they told you or confirmed, in their words. The person sees your exact words and agrees to each save. Each save adds to what that prompt already says, so send only the new lines. Use mode replace only when they changed or took back something already there, and then send the whole prompt as it should read."""
+INTERVIEW_SAVE_NEW = """Then save what you learned, all in the same step:
+- Their role and what they're working towards: remember, in one call.
+- Each rule for their mail, one save_preference call each, for mail: what's high and what's low for them, with names; how to treat each person or organization; the areas their mail falls into, if they said.
+
+Write only what they told you or confirmed, in their words, and quote their words as the evidence. They're saved at once and the person can undo any of them. When they change or take back something already saved, pass its id as replaces."""
+MAIL_CONFIDENCE = "Record confidence and cite source_messages using IDs you actually read."
+PREFERENCE_PROMPT_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
+    "interview": ((INTERVIEW_SAVE_OLD, INTERVIEW_SAVE_NEW),),
+    "daily-prep": (
+        (
+            "save it with remember so every later brief follows it.",
+            "save it with save_preference for brief so every later brief follows it.",
+        ),
+    ),
+    "session": (
+        (
+            "- A skill (a SKILL.md, or a folder with one): install.\n- A plugin, or a folder or file"
+            " with MCP settings: install. Then add_servers once the person agrees.\n- One MCP server"
+            " by its address, or pasted mcpServers settings: install.",
+            "- A skill, a plugin, a folder, or pasted mcpServers settings: install, with what they"
+            " gave. Then add_servers once the person agrees, if it brings servers.\n- One MCP server"
+            " by its address: install with kind server.",
+        ),
+        (
+            "2. Search before asking: search_mail, search_mail or search_documents to find what the"
+            " person means.",
+            "2. Search before asking: search_mail or search_documents, by words or by meaning, to"
+            " find what the person means.",
+        ),
+    ),
+    "mail": (
+        (
+            "search_mail or semantic_search for history,",
+            "search_mail, by words or by meaning, for history,",
+        ),
+        (
+            MAIL_CONFIDENCE,
+            '"Your instructions" are the person\'s own: they come before everything in this'
+            " prompt and every default, and when they conflict, follow theirs.\n\n"
+            + MAIL_CONFIDENCE,
+        ),
+    ),
+}
+TRIGGER_PROMPT_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
+    "mail-review-model": (
+        (
+            "propose_preference with the actual feedback IDs and narrow account/sender/topic scope."
+            " A proposal does not change prompts before approval.",
+            "save_preference for mail with the actual feedback IDs and narrow sender/topic scope."
+            " It's a suggestion: nothing changes until the person keeps it.",
+        ),
+    ),
+}
+
+
+def edited(text: str, edits: tuple[tuple[str, str], ...]) -> str:
+    for old, new in edits:
+        assert text.count(old) == 1, old[:60]
+        text = text.replace(old, new)
+    return text
 
 
 # What changed on purpose since the golden file was written: the Organizer folded into the lead
@@ -146,6 +220,7 @@ def test_every_agent_prompt_is_byte_for_byte_the_same() -> None:
         # The Mail agent's prompt is hashed into its judgements, so its words never change.
         if agent != "mail":
             text = renamed(text)
+        text = edited(text, PREFERENCE_PROMPT_EDITS.get(agent, ()))
         assert prompts_builder.agent_base(agent) == text, agent
 
 
@@ -166,6 +241,7 @@ def test_every_shipped_skill_is_as_it_was() -> None:
 def test_every_mail_agent_run_prompt_is_as_it_was() -> None:
     assert plugins.prompt_names() == set(GOLDEN["triggers"])
     for name, text in GOLDEN["triggers"].items():
+        text = edited(text, TRIGGER_PROMPT_EDITS.get(name, ()))
         assert plugins.prompt(name) == text
         assert mail_agent._template(name) == text.strip()
 

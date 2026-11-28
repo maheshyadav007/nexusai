@@ -138,20 +138,20 @@ def test_the_lead_proposes_from_text_and_asks_before_fetching(
     client: TestClient, script: TeamScript
 ) -> None:
     session = post(client, "session.create")["id"]
-    script.say(lead(), [ToolCall("p", "propose_skill", {"text": GOOD})], [TextChunk("ok")])
+    script.say(lead(), [ToolCall("p", "install", {"source": GOOD})], [TextChunk("ok")])
     chat(client, session, "Make me a release notes skill")
     proposals = call(client, "skills.list")["proposals"]
     assert proposals[0]["name"] == "release-notes" and proposals[0]["proposed_by"] == "session"
     script.say(
         lead(),
-        [ToolCall("f", "propose_skill", {"url": "https://example.com/SKILL.md"})],
+        [ToolCall("f", "install", {"source": "https://example.com/SKILL.md"})],
         [TextChunk("ok")],
     )
     import threading
 
     threading.Thread(target=chat, args=(client, session, "Add this skill"), daemon=True).start()
     approval = wait(lambda: call(client, "approvals.list")["approvals"], "approval")[0]
-    assert approval["tool"] == "propose_skill" and "example.com" in approval["summary"]
+    assert approval["tool"] == "install" and "example.com" in approval["summary"]
     call(client, "approvals.decide", {"id": approval["id"], "choice": "deny"})
 
 

@@ -40,19 +40,19 @@ MAIL_TOOLS = {
 }
 DATA_TOOLS = {
     "create_tasks", "update_tasks", "remove_tasks", "create_reminders", "update_reminders",
-    "remove_reminders", "create_mail_folders", "remove_mail_folders", "merge_categories",
-    "reorder_categories", "remove_rules", "update_memory", "forget", "remember",
-    "save_personal_prompt", "remove_documents", "remove_panels", "remove_routines", "run_routine",
-    "suggest", "tell", "notify_person", "use", "update_category", "save_rule", "set_sender_reading",
+    "remove_reminders", "create_mail_folders", "remove_mail_folders", "merge_mail_folders",
+    "remove_rules", "update_memory", "forget", "remember",
+    "save_preference", "remove_documents", "remove_panels", "remove_routines", "run_routine",
+    "suggest", "tell", "notify_person", "use", "update_mail_folders", "save_rule", "set_sender_reading",
     "update_documents", "save_panel", "create_routine", "update_routine", "apply_mail_learning_answers",
-    "propose_skill", "update_brief", "propose_plugin", "add_plugin_servers", "uninstall", "add_mcp_server", "create_plugin", "export_plugin",
+    "install", "update_brief", "add_servers", "uninstall", "create_plugin", "export_plugin",
     "import_pst", "run_app_command",
 }  # fmt: skip
 # Tools that only read never reach a person, unless their permission was set to ask.
 READ_TOOLS = {
     "read_file", "list_files", "search_files", "search_mail", "read_thread", "read_recipients", "search_documents", "read_document",
     "list_documents", "list_tasks", "list_reminders", "list_mail_folders", "list_rules",
-    "list_drafts", "list_memory", "list_panels", "list_routines", "read_database", "semantic_search",
+    "list_drafts", "list_memory", "list_panels", "list_routines", "read_database",
     "list_mail", "list_open_work", "read_item", "search_matters", "list_installed",
     "search_pst_files", "list_pst_imports", "web_search", "news_search", "web_fetch",
 }  # fmt: skip

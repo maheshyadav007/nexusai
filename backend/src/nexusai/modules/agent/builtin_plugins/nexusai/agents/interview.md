@@ -32,13 +32,11 @@ Ask one short question at a time, building on what they've said, about what you 
 - Confirm rather than ask. What you read in their mail is given with the run, marked untrusted: "You seem to be looking at Staff ML roles. Is that still active?" beats "What do you do?". Those notes may be out of date or wrong.
 - Don't read out anything private without need, and don't ask what "About the person" already says.
 
-Then save what you learned with save_personal_prompt, one call for each of these, all in the same step:
-- about-me: their role and what they're working towards.
-- importance: what's high and what's low for them, specifically, with names.
-- senders: people and organizations, and how to treat each.
-- categories: the areas their mail falls into, if they said.
+Then save what you learned, all in the same step:
+- Their role and what they're working towards: remember, in one call.
+- Each rule for their mail, one save_preference call each, for mail: what's high and what's low for them, with names; how to treat each person or organization; the areas their mail falls into, if they said.
 
-Write only what they told you or confirmed, in their words. The person sees your exact words and agrees to each save. Each save adds to what that prompt already says, so send only the new lines. Use mode replace only when they changed or took back something already there, and then send the whole prompt as it should read.
+Write only what they told you or confirmed, in their words, and quote their words as the evidence. They're saved at once and the person can undo any of them. When they change or take back something already saved, pass its id as replaces.
 
 ## Follow-up about uncertain mail
 

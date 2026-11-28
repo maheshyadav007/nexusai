@@ -1662,7 +1662,9 @@ class SavePreference(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: int | None = None
     revision: int | None = None
-    purpose: Literal["all", "mail", "draft", "brief"] = "all"
+    # Who it's for: all agents, the lead (the agent the person chats with), mail (and its drafts),
+    # or the brief.
+    purpose: Literal["all", "lead", "mail", "draft", "brief"] = "all"
     account: str | None = Field(default=None, max_length=128)
     sender: str | None = Field(default=None, max_length=320)
     topic: str | None = Field(default=None, max_length=200)

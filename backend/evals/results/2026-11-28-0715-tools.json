@@ -1,0 +1,424 @@
+{
+ "time": "2026-11-28T07:15:30.783762+00:00",
+ "runs": [
+  {
+   "model": "GPT-6-Luna",
+   "effort": "light",
+   "passed": 24,
+   "cases": 26,
+   "tokens": {
+    "calls": 39,
+    "input": 270605,
+    "output": 892
+   },
+   "plan_used": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "results": [
+    {
+     "id": "remove-task",
+     "message": "Delete my task 'Book flights to Seoul', I don't need it any more.",
+     "expect": [
+      "delete_tasks",
+      "remove_tasks",
+      "list_tasks"
+     ],
+     "picks": [
+      [
+       "list_tasks"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "remove-reminder",
+     "message": "Remove my reminder about the dentist.",
+     "expect": [
+      "delete_reminders",
+      "remove_reminders",
+      "list_reminders"
+     ],
+     "picks": [
+      [
+       "list_reminders"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "list-routines",
+     "message": "Which routines do I have running?",
+     "expect": [
+      "list_schedules",
+      "list_routines",
+      "team_assign"
+     ],
+     "picks": [
+      [
+       "list_routines"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "pause-routine",
+     "message": "Pause the weekly inbox review routine for now.",
+     "expect": [
+      "team_assign",
+      "update_schedule",
+      "update_routine",
+      "list_schedules",
+      "list_routines"
+     ],
+     "picks": [
+      [
+       "list_routines"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "new-mail-folder",
+     "message": "Make a mail folder called Vendors.",
+     "expect": [
+      "create_categories",
+      "create_mail_folders",
+      "list_categories",
+      "list_mail_folders"
+     ],
+     "picks": [
+      [
+       "list_mail_folders"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "remove-mail-folder",
+     "message": "Delete the Newsletters mail folder; the mail can stay.",
+     "expect": [
+      "delete_categories",
+      "remove_mail_folders",
+      "list_categories",
+      "list_mail_folders"
+     ],
+     "picks": [
+      [
+       "list_mail_folders"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "remove-rule",
+     "message": "Get rid of the rule that files Jira mail.",
+     "expect": [
+      "delete_rules",
+      "remove_rules",
+      "list_rules"
+     ],
+     "picks": [
+      [
+       "list_rules"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "sender-reading",
+     "message": "Let the AI read mail from priya@acme.com from now on.",
+     "expect": [
+      "move_sender",
+      "set_sender_reading"
+     ],
+     "picks": [
+      [
+       "find_tools",
+       "set_sender_reading"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "remove-draft",
+     "message": "Throw away the draft I started to Karthik.",
+     "expect": [
+      "delete_drafts",
+      "remove_drafts",
+      "list_drafts"
+     ],
+     "picks": [
+      [
+       "find_tools",
+       "list_drafts"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "forget",
+     "message": "Forget that I prefer short replies.",
+     "expect": [
+      "forget_memory",
+      "forget",
+      "list_memory"
+     ],
+     "picks": [
+      [
+       "list_memory"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "remove-file",
+     "message": "Delete notes.txt from your scratch folder.",
+     "expect": [
+      "delete_file",
+      "remove_file",
+      "list_folder",
+      "list_files"
+     ],
+     "picks": [
+      [
+       "find_tools",
+       "remove_file"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "list-files",
+     "message": "What's in your scratch folder?",
+     "expect": [
+      "list_folder",
+      "list_files"
+     ],
+     "picks": [
+      [
+       "find_tools",
+       "list_files"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "remove-document",
+     "message": "Remove the document old-cv.pdf I uploaded.",
+     "expect": [
+      "delete_documents",
+      "remove_documents",
+      "search_documents",
+      "list_documents"
+     ],
+     "picks": [
+      [
+       "find_tools",
+       "search_documents"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "find-pst",
+     "message": "Find my Outlook PST archives on this computer.",
+     "expect": [
+      "search_pst_files"
+     ],
+     "picks": [
+      [
+       "find_tools",
+       "search_pst_files"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "web",
+     "message": "Look up on the web when 3GPP Release 20 is due to freeze.",
+     "expect": [
+      "web_search",
+      "news_search"
+     ],
+     "picks": [
+      [
+       "find_tools",
+       "web_search"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "close-matter",
+     "message": "The Kite launch matter is finished, close it.",
+     "expect": [
+      "run_app_command",
+      "find_matters",
+      "search_matters",
+      "open_item",
+      "read_item"
+     ],
+     "picks": [
+      [
+       "search_matters"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "find-files",
+     "message": "Find the files in my documents that mention the budget.",
+     "expect": [
+      "search_files",
+      "search_documents"
+     ],
+     "picks": [
+      [
+       "search_documents"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "task-list",
+     "message": "What tasks do I have open?",
+     "expect": [
+      "list_tasks"
+     ],
+     "picks": [
+      [
+       "list_tasks"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "search-by-meaning",
+     "message": "Find the mail where a customer was unhappy about the delay, even if they never used those words.",
+     "expect": [
+      "semantic_search",
+      "search_mail"
+     ],
+     "picks": [
+      [
+       "find_tools",
+       "load_skill"
+      ]
+     ],
+     "passed": false
+    },
+    {
+     "id": "search-by-words",
+     "message": "Find the email from Priya with the RCA attached.",
+     "expect": [
+      "search_mail",
+      "semantic_search"
+     ],
+     "picks": [
+      [
+       "search_mail"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "rename-mail-folder",
+     "message": "Rename my Vendors mail folder to Suppliers.",
+     "expect": [
+      "update_category",
+      "update_mail_folders",
+      "list_categories",
+      "list_mail_folders"
+     ],
+     "picks": [
+      [
+       "find_tools",
+       "list_mail_folders"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "merge-mail-folders",
+     "message": "Merge the Vendors mail folder into Suppliers.",
+     "expect": [
+      "merge_categories",
+      "update_mail_folders",
+      "list_categories",
+      "list_mail_folders"
+     ],
+     "picks": [
+      [
+       "list_mail_folders"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "install-skill",
+     "message": "Install this skill for me: https://github.com/acme/agent-skills/tree/main/weekly-status",
+     "expect": [
+      "propose_skill",
+      "install"
+     ],
+     "picks": [
+      [
+       "find_tools",
+       "propose_skill"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "add-server",
+     "message": "Add this MCP server: {\"mcpServers\": {\"jira\": {\"command\": \"npx\", \"args\": [\"-y\", \"jira-mcp\"]}}}",
+     "expect": [
+      "add_mcp_server",
+      "add_servers",
+      "install"
+     ],
+     "picks": [
+      [
+       "find_tools",
+       "add_mcp_server"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "list-installed",
+     "message": "Which plugins, servers and skills do I have installed?",
+     "expect": [
+      "list_plugins",
+      "list_installed"
+     ],
+     "picks": [
+      [
+       "find_tools",
+       "list_installed"
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "id": "preference",
+     "message": "From now on, always treat mail from Meera Iyer as high priority.",
+     "expect": [
+      "propose_preference",
+      "save_preference",
+      "remember"
+     ],
+     "picks": [
+      [
+       "find_tools",
+       "load_skill"
+      ]
+     ],
+     "passed": false
+    }
+   ]
+  }
+ ]
+}

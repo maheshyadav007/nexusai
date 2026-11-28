@@ -22,7 +22,7 @@ from test_chat_engine_tools import use_tool
 
 # Tools that list or read something that can be long, and how each pages.
 PAGED = {
-    "search_mail": "page", "list_mail": "page", "semantic_search": "page",
+    "search_mail": "page", "list_mail": "page", 
     "search_documents": "page", "list_documents": "page", "list_files": "page",
     "list_tasks": "page", "list_reminders": "page",
     "read_document": "offset", "read_file": "offset", "list_memory": "offset",

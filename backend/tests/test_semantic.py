@@ -188,7 +188,7 @@ def test_the_agent_tool_finds_by_meaning(
     result = use_tool(
         client,
         script,
-        ToolCall("t1", "semantic_search", {"query": "budget", "scope": "mail"}),
+        ToolCall("t1", "search_mail", {"query": "budget", "by": "meaning"}),
     )
     assert "Finance review" in result
 
@@ -215,7 +215,7 @@ def test_when_the_model_goes_midway_the_agent_hears_why(
     session = client.post("/api/commands/session.create", json={}).json()["id"]
     script.gate = threading.Event()
     script.replies = [
-        [ToolCall("t1", "semantic_search", {"query": "budget"})],
+        [ToolCall("t1", "search_mail", {"query": "budget", "by": "meaning"})],
         [TextChunk("Done.")],
     ]
     before = len(script.requests)
@@ -249,8 +249,19 @@ def test_partial_results_say_how_much_they_cover(
     assert current is not None
     # As if one email had just arrived and isn't ready yet.
     current._total = lambda kind: 2 if kind == "mail" else 0  # type: ignore[method-assign]
-    result = use_tool(client, script, ToolCall("t1", "semantic_search", {"query": "budget"}))
+    result = use_tool(
+        client, script, ToolCall("t1", "search_mail", {"query": "budget", "by": "meaning"})
+    )
     assert "covers 1 of 2 emails" in result and "Finance review" in result
+
+
+def test_the_old_search_by_meaning_name_points_at_search_mail(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    """TOOLS_PLAN §2: search by meaning is a way of searching; the old name says where it went."""
+    connect(client, fake)
+    result = use_tool(client, script, ToolCall("t1", "semantic_search", {"query": "budget"}))
+    assert "search_mail" in result
 
 
 # Separate indexes and versions

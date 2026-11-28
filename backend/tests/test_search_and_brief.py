@@ -133,33 +133,40 @@ def test_agent_told_when_words_find_nothing(
     script: Script,  # noqa: F811
 ) -> None:
     _, told = run_tool(mailbox, script, ToolCall("c1", "search_mail", {"query": "zzqqxx"}))
-    assert "semantic_search" in told
+    assert "search_mail by meaning" in told
 
 
-def test_a_prompt_only_changes_from_a_session_that_read_mail_once_the_person_agrees(
+def test_an_instruction_only_changes_from_a_session_that_read_mail_once_the_person_agrees(
     mailbox: TestClient,
     script: Script,  # noqa: F811
-    config: Config,  # noqa: F811
 ) -> None:
+    """Mail can't quietly change how the agents work: after reading mail, an instruction waits
+    for the person to see its words and agree, even with their own words as evidence."""
     session, _ = run_tool(mailbox, script, ToolCall("c1", "search_mail", {"query": "lunch"}))
-    target = config.home / "prompts" / "personal" / "about-me.md"
-    for choice, saved in (("deny", False), ("once", True)):
+    for choice, saved in (("deny", 0), ("once", 1)):
+        said = f"Always treat lunch invites as low, {choice}."
         script.replies = [
             [
                 ToolCall(
-                    f"c-{choice}", "save_personal_prompt", {"name": "about-me", "content": "Hi"}
+                    f"c-{choice}",
+                    "save_preference",
+                    {
+                        "instruction": "Lunch invites are low",
+                        "applies_to": "mail",
+                        "evidence": [said],
+                    },
                 )
             ],
             [TextChunk("ok")],
         ]
-        start_turn(mailbox, session, "Save it")
+        start_turn(mailbox, session, said)
         pending = wait(lambda: post(mailbox, "approvals.list").json()["approvals"], "ask")[0]
         # What's agreed to is the words themselves, and never for the rest of the session.
-        assert pending["detail"] == "Hi" and pending["can_remember"] is False
-        assert not target.exists()
+        assert pending["detail"] == "Lunch invites are low" and pending["can_remember"] is False
         post(mailbox, "approvals.decide", "commands", id=pending["id"], choice=choice)
         wait(lambda: status(mailbox, session) == "done", "finished")
-        assert target.exists() is saved
+        rows = post(mailbox, "preferences.list").json()["preferences"]
+        assert len(rows) == saved
 
 
 def test_documents_rank_a_name_above_a_mention(

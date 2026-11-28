@@ -2807,5 +2807,6 @@
   "activity.usage.open": "Details",
   "resources.mb": "{size} MB",
   "resources.seconds": "{count} s",
-  "resources.minutes": "{count} min"
+  "resources.minutes": "{count} min",
+  "preferences.purpose.lead": "{agent}"
 }

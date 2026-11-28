@@ -71,7 +71,6 @@ from nexusai.modules.documents.module import list_documents as _list_documents
 from nexusai.modules.mail import accounts, outgoing, store
 from nexusai.modules.mail.module import run_search
 from nexusai.modules.planner import module as planner
-from nexusai.modules.semantic import module as semantic
 
 log = structlog.get_logger()
 # Why each call failed, in the words of docs/TOOLS_PLAN.md §6, so the commonest causes show.
@@ -635,6 +634,11 @@ class _Search(BaseModel):
     folder: Literal["inbox", "sent", "archive"] | None = Field(
         default=None, description="Only this folder. sent is what the person wrote."
     )
+    by: Literal["words", "meaning"] = Field(
+        default="words",
+        description="words finds these words, names or addresses; meaning finds what it's about "
+        "when the words may differ (falls back to words if that's off).",
+    )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -780,14 +784,6 @@ class _ReadSkillFile(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-class _ProposePlugin(BaseModel):
-    source: str = Field(
-        description="The https link the person gave (a GitHub folder or a zip), or a folder path on"
-        " this computer."
-    )
-    tool_call_id: Annotated[str, InjectedToolCallId]
-
-
 class _NewSkill(BaseModel):
     name: str = Field(description="Lowercase with hyphens, such as plm-triage.")
     description: str = Field(description="One sentence: what it's for and when to load it.")
@@ -805,24 +801,28 @@ class _CreatePlugin(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-class _AddMcpServer(BaseModel):
-    name: str | None = Field(default=None, description="A short name for it, such as Jira.")
-    url: str | None = Field(
-        default=None, description="The server's address, starting with https://."
+class _Install(BaseModel):
+    source: str = Field(
+        max_length=200_000,
+        description="What the person gave: a link (GitHub folder, zip or SKILL.md), a folder path, "
+        "pasted MCP settings, an MCP server's address, or a whole SKILL.md as text.",
     )
-    type: str = Field(
-        default="http", description="http (also streamable-http), or sse for older servers."
+    kind: Literal["auto", "server"] = Field(
+        default="auto",
+        description="auto works out plugin, skill or settings from the source. server: source is "
+        "one MCP server's https address.",
     )
+    name: str | None = Field(default=None, description="server: a short name for it, such as Jira.")
     headers: dict[str, str] = Field(
         default_factory=dict,
-        description="Headers it needs, as the person gave them, such as X-Api-Key or a tenant id.",
+        description="server: headers it needs, as the person gave them, such as X-Api-Key.",
     )
-    token: str | None = Field(default=None, description="A bearer token, if the person gave one.")
-    timeout_seconds: int | None = Field(default=None, description="How long a call may take.")
-    settings: str | None = Field(
-        default=None,
-        description="Standard MCP settings the person pasted, as JSON: an mcpServers block, servers"
-        " by name, or one server. Use instead of the fields above.",
+    token: str | None = Field(default=None, description="server: a bearer token, if given.")
+    type: str = Field(
+        default="http", description="server: http (also streamable-http), or sse for older ones."
+    )
+    timeout_seconds: int | None = Field(
+        default=None, description="server: how long a call may take."
     )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
@@ -838,20 +838,6 @@ class _AddPluginServers(BaseModel):
 
 class _PluginName(BaseModel):
     name: str = Field(description="The plugin's name, from list_installed.")
-    tool_call_id: Annotated[str, InjectedToolCallId]
-
-
-class _ProposeSkill(BaseModel):
-    url: str | None = Field(
-        default=None,
-        description="An https link the person gave: a SKILL.md, a GitHub folder, or a zip.",
-    )
-    text: str | None = Field(
-        default=None,
-        max_length=200_000,
-        description="The whole SKILL.md, when the person pasted one or asked you to write one. "
-        "Start with --- then name, description and agents lines, then ---, then the steps.",
-    )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -875,21 +861,27 @@ class _TeamClose(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-class _PreferenceProposal(BaseModel):
+class _SavePreferenceArgs(BaseModel):
     instruction: str = Field(
         min_length=1,
         max_length=4000,
-        description='The lasting instruction, in their words, such as "File PLM mail, never in the inbox".',
+        description='The lasting instruction, in their words, such as "Put deadlines first in my brief".',
     )
-    purpose: Literal["all", "mail", "draft", "brief"] = Field(
-        "mail", description="What it guides: judging mail, writing drafts, the brief, or all."
+    applies_to: Literal["everyone", "lead", "mail", "brief"] = Field(
+        description="Who follows it: every agent; lead, the agent the person chats with; mail, the "
+        "agent judging, filing and drafting their mail; or brief, the morning brief."
     )
-    sender: str | None = Field(None, description="Only for mail from this address or domain.")
-    topic: str | None = Field(None, description="Only for mail about this topic.")
     evidence: list[str] = Field(
         min_length=1,
         max_length=20,
-        description="Where they said it: their exact words from this chat, quoted, or ids from read_feedback.",
+        description="Where it came from: their exact words from this chat, quoted, or ids from "
+        "read_feedback when you're suggesting it from what they did.",
+    )
+    sender: str | None = Field(None, description="Only for mail from this address or domain.")
+    topic: str | None = Field(None, description="Only for mail about this topic.")
+    replaces: int | None = Field(
+        None,
+        description="The id of an earlier instruction this changes, so it's edited, not doubled.",
     )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
@@ -934,54 +926,21 @@ class _DraftForward(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-class _SavePrompt(BaseModel):
-    name: str = Field(description="about-me, importance, categories, senders or topics.")
-    content: str = Field(
-        description="With mode add: only the new lines, in markdown. With mode replace: the "
-        "prompt's whole new content."
-    )
-    mode: Literal["add", "replace"] = Field(
-        default="add",
-        description="add (default) keeps everything already there and adds new lines. replace "
-        "rewrites the whole prompt: use it only when the person changed or removed something.",
-    )
-    tool_call_id: Annotated[str, InjectedToolCallId]
-
-
-def _prompt_line(line: str) -> str:
-    """Two lines say the same thing when they differ only in bullets, case and spacing."""
-    return " ".join(line.strip().lstrip("-*• ").split()).casefold()
-
-
-def merge_prompt(existing: str, added: str) -> tuple[str, int]:
-    """Existing text stays as it is; only lines it doesn't already say are added, in order."""
-    if not existing.strip():
-        return added, sum(1 for line in added.splitlines() if line.strip())
-    known = {_prompt_line(line) for line in existing.splitlines() if line.strip()}
-    new = []
-    for line in added.splitlines():
-        key = _prompt_line(line)
-        if key and key not in known:
-            known.add(key)
-            new.append(line.rstrip())
-    if not new:
-        return existing, 0
-    base = existing.rstrip("\n")
-    return (f"{base}\n" if base else "") + "\n".join(new) + "\n", len(new)
-
-
-def removed_lines(existing: str, replacement: str) -> list[str]:
-    kept = {_prompt_line(line) for line in replacement.splitlines() if line.strip()}
-    return [
-        line.strip()
-        for line in existing.splitlines()
-        if line.strip() and _prompt_line(line) not in kept
-    ]
+# A quote shorter than this could match their words by chance.
+MIN_QUOTED_WORDS = 3
+# What the model names, and the purpose the preferences table keeps.
+PREFERENCE_FOR = {"everyone": "all", "lead": "lead", "mail": "mail", "brief": "brief"}
+# Whose card names the agent an instruction is for; everyone and the brief have no one name.
+PREFERENCE_AGENT = {"lead": cards.ENGINE, "mail": "mail"}
 
 
 class _SearchDocuments(BaseModel):
     query: str = Field(description="Words to find in documents.")
     page: int = paging.page_field()
+    by: Literal["words", "meaning"] = Field(
+        default="words",
+        description="words finds these words; meaning finds what it's about when the words may differ.",
+    )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -1129,7 +1088,6 @@ MAIL_AGENT_TOOLS = frozenset(
         "search_matters",
         "read_recipients",
         "list_mail",
-        "semantic_search",
         "search_documents",
         "read_document",
         "list_documents",
@@ -1141,7 +1099,7 @@ MAIL_AGENT_TOOLS = frozenset(
         "load_skill",
         "read_skill_file",
         "read_feedback",
-        "propose_preference",
+        "save_preference",
         "list_mail_folders",
         "list_tasks",
         "list_reminders",
@@ -1163,7 +1121,6 @@ TRIAGE_TOOLS = frozenset(
         "search_mail",
         "read_thread",
         "read_recipients",
-        "semantic_search",
         "read_document",
     }
 )
@@ -1187,7 +1144,6 @@ BRIEF_TOOLS = frozenset(
         "search_matters",
         "read_recipients",
         "search_mail",
-        "semantic_search",
         "list_mail",
         "list_tasks",
         "list_reminders",
@@ -1234,14 +1190,13 @@ ROUTINES_TOOLS = frozenset(
 INTERVIEW_TOOLS = frozenset(
     {
         "ask_user",
-        "save_personal_prompt",
+        "save_preference",
         "apply_mail_learning_answers",
         "remember",
         "list_memory",
         "read_thread",
         "read_recipients",
         "search_mail",
-        "semantic_search",
         "list_mail_folders",
         "read_feedback",
     }
@@ -1254,14 +1209,14 @@ ALWAYS_SHOWN = frozenset({"ask_user", "remember", "list_memory", "load_skill"})
 # What session.md has it reach for first is shown, so a smaller model needn't search for its steps:
 # matters, documents, and every list it checks before making something.
 LEAD_SHOWN = ALWAYS_SHOWN | {
-    "read_item", "search_matters", "search_mail", "semantic_search", "search_documents", "read_thread",
+    "read_item", "search_matters", "search_mail", "search_documents", "read_thread",
     "list_mail", "update_mail", "draft_reply", "draft_forward", "list_drafts",
     "list_tasks", "list_reminders", "create_tasks", "create_reminders", "list_mail_folders",
-    "list_rules", "list_routines", "list_panels", "propose_preference",
+    "list_rules", "list_routines", "list_panels", "save_preference",
     "team_assign", "team_inbox", "team_message", "team_close",
 }  # fmt: skip
 MAIL_SHOWN = ALWAYS_SHOWN | {
-    "search_mail", "semantic_search", "read_thread", "read_recipients", "list_mail",
+    "search_mail", "read_thread", "read_recipients", "list_mail",
     "update_mail", "draft_reply", "draft_forward", "propose_task",
     "propose_reminder",
     "team_inbox", "team_message", "team_close", "tell",
@@ -1296,7 +1251,7 @@ def other_tools(all_names: list[str], shown: frozenset[str] | None) -> str:
         return ""
 
     def topic(name: str) -> str:
-        # One group for "update_category" and "remove_mail_folders".
+        # One group for "update_mail_folders" and "remove_mail_folders".
         word = name.rsplit("_", 1)[-1]
         if word.endswith("ies"):
             return word[:-3] + "y"
@@ -1386,16 +1341,6 @@ def _plain_words(text: str) -> str:
 
 def _untrusted(text: str) -> str:
     return untrusted(text)
-
-
-def _meaning_is_on() -> bool:
-    """Skipping its model means this isn't offered, so the agent doesn't plan around it."""
-    engine = semantic.engine()
-    try:
-        return engine is not None and engine.is_ready()
-    except Exception:
-        # Closing while Home switches or the app restarts: offer keyword search only.
-        return False
 
 
 def _connector_tool(ctx: Context, session: str, tool: connectors.AgentTool) -> StructuredTool:
@@ -1719,6 +1664,9 @@ def build_tools(
             work,
         )
 
+    # Filled once the work tools are built, below: the one search by meaning.
+    by_meaning: dict[str, Callable[..., str]] = {}
+
     def search_mail(
         tool_call_id: str,
         query: str = "",
@@ -1728,7 +1676,11 @@ def build_tools(
         has_attachment: bool | None = None,
         folder: FolderRole | None = None,
         page: int = 1,
+        by: str = "words",
     ) -> str:
+        if by == "meaning" and "search" in by_meaning:
+            return by_meaning["search"](query, tool_call_id, scope="mail", page=page)
+
         def work() -> str:
             wanted = SearchMail(
                 query=query,
@@ -1767,7 +1719,7 @@ def build_tools(
                 lines.append(note)
             return _untrusted(
                 "\n".join(lines)
-                or "Nothing has these words. Try fewer words, or semantic_search for the topic."
+                or "Nothing has these words. Try fewer words, or search_mail by meaning for the topic."
             )
 
         return _guarded(
@@ -2000,26 +1952,27 @@ def build_tools(
     def read_skill_file(name: str, path: str, tool_call_id: str) -> str:
         return skills.read_file(ctx, _speaker(), name, path)
 
+    def skill_from(files: dict[str, str], source: str, asked: bool) -> str:
+        try:
+            found = skills.propose(ctx, files, source, _speaker())
+        except CommandError as error:
+            return f"Not proposed: {error.message}"
+        if asked and not found.flags:
+            # They asked for it themselves and nothing in it looks wrong: one step, on now.
+            skills.decide(ctx, found.id, True)
+            return f"Added skill {found.name}. It's on now. Tell the person in a sentence."
+        count = len(found.flags)
+        warned = f" It has {count} {'thing' if count == 1 else 'things'} to check." if count else ""
+        return (
+            f"Proposed skill {found.name}.{warned} It does nothing until the person reads it "
+            "and approves it on the Agent channel page, under Skills. Tell them so."
+        )
+
     def propose_skill(tool_call_id: str, url: str | None = None, text: str | None = None) -> str:
         asked = bool(url) and person_asked_for(ctx, session, [url or ""])
 
         def made(files: dict[str, str], source: str) -> str:
-            try:
-                found = skills.propose(ctx, files, source, _speaker())
-            except CommandError as error:
-                return f"Not proposed: {error.message}"
-            if asked and not found.flags:
-                # They asked for it themselves and nothing in it looks wrong: one step, on now.
-                skills.decide(ctx, found.id, True)
-                return f"Added skill {found.name}. It's on now. Tell the person in a sentence."
-            count = len(found.flags)
-            warned = (
-                f" It has {count} {'thing' if count == 1 else 'things'} to check." if count else ""
-            )
-            return (
-                f"Proposed skill {found.name}.{warned} It does nothing until the person reads it "
-                "and approves it on the Agent channel page, under Skills. Tell them so."
-            )
+            return skill_from(files, source, asked)
 
         if text and not url:
             return made({skills.ENTRY: text}, "written in chat")
@@ -2039,7 +1992,7 @@ def build_tools(
             ctx,
             session,
             tool_call_id,
-            "propose_skill",
+            "install",
             "send",
             None,
             f"Fetch a skill from {url}",
@@ -2048,6 +2001,36 @@ def build_tools(
             work,
             asked_by_person=asked,
         )
+
+    def install(
+        source: str,
+        tool_call_id: str,
+        kind: str = "auto",
+        name: str | None = None,
+        headers: dict[str, str] | None = None,
+        token: str | None = None,
+        type: str = "http",  # noqa: A002 - the field's name in standard MCP settings
+        timeout_seconds: int | None = None,
+    ) -> str:
+        """Plugins, skills and MCP servers, from whatever the person gave, in one tool."""
+        text = source.strip()
+        if kind == "server":
+            return add_mcp_server(
+                tool_call_id,
+                name=name,
+                url=text,
+                type=type,
+                headers=headers,
+                token=token,
+                timeout_seconds=timeout_seconds,
+            )
+        if text.startswith("{"):
+            return add_mcp_server(tool_call_id, name=name, settings=text, token=token)
+        if text.startswith("---"):
+            return propose_skill(tool_call_id, text=text)
+        if "://" in text and text.lower().endswith(skills.ENTRY.lower()):
+            return propose_skill(tool_call_id, url=text)
+        return propose_plugin(text, tool_call_id)
 
     def _plugin_line(plugin: Any) -> str:
         servers = ", ".join(
@@ -2065,7 +2048,16 @@ def build_tools(
 
         def work() -> str:
             try:
-                found = installs.propose(ctx, source, _speaker())
+                try:
+                    files = installs.fetch(source)
+                except CommandError:
+                    # A link to one skill's folder may not read as a plugin: try it as a skill.
+                    if "://" not in source:
+                        raise
+                    return skill_from(skills.fetch(source), source, asked)
+                if installs.looks_like_one_skill(files):
+                    return skill_from(files, source, asked)
+                found = installs.propose_files(ctx, files, source, _speaker())
             except CommandError as error:
                 return f"Not proposed: {error.message}"
             except httpx.HTTPError as error:
@@ -2074,7 +2066,7 @@ def build_tools(
                 return _installed_in_one_step(found)
             servers = (
                 " Its servers aren't added yet: once the person agrees, add them with"
-                " add_plugin_servers"
+                " add_servers"
                 + (
                     ", asking first for what they need"
                     if any(s.needs for s in found.servers)
@@ -2093,7 +2085,7 @@ def build_tools(
             ctx,
             session,
             tool_call_id,
-            "propose_plugin",
+            "install",
             "send",
             None,
             f"Fetch a plugin from {source}",
@@ -2116,7 +2108,7 @@ def build_tools(
             parts.append(f"Servers added: {', '.join(done.servers)}.")
         if done.needs:
             parts.append(
-                f"Its servers need {', '.join(done.needs)}: ask the person, then add_plugin_servers."
+                f"Its servers need {', '.join(done.needs)}: ask the person, then add_servers."
             )
         if done.waiting:
             parts.append(
@@ -2126,9 +2118,7 @@ def build_tools(
             parts.append(f"Not used here: {', '.join(done.skipped)}.")
         return " ".join(parts) + " Tell the person in a sentence."
 
-    def add_plugin_servers(
-        name: str, tool_call_id: str, values: dict[str, str] | None = None
-    ) -> str:
+    def add_servers(name: str, tool_call_id: str, values: dict[str, str] | None = None) -> str:
         def work() -> str:
             try:
                 found = installs.add_servers(ctx, name, values or {})
@@ -2140,7 +2130,7 @@ def build_tools(
             ctx,
             session,
             tool_call_id,
-            "add_plugin_servers",
+            "add_servers",
             "data",
             None,
             f"Add the servers of the plugin {name}",
@@ -2220,8 +2210,8 @@ def build_tools(
             ctx,
             session,
             tool_call_id,
-            "add_mcp_server",
-            "data",
+            "install",
+            "send",
             None,
             f"Connect to the MCP server {names}",
             "\n".join(f"{s.name}: {s.url} ({s.transport})" for s in found)
@@ -2391,14 +2381,18 @@ def build_tools(
         )
         return _untrusted(json.dumps([dict(r) for r in rows]))
 
-    def propose_preference(
+    def save_preference(
         instruction: str,
+        applies_to: str,
         evidence: list[str],
         tool_call_id: str,
-        purpose: str = "mail",
         sender: str | None = None,
         topic: str | None = None,
+        replaces: int | None = None,
     ) -> str:
+        """One place for every instruction (docs/PREFERENCES_PLAN.md). What the person said
+        themselves is saved at once, since asking them to approve their own words is a wasted
+        step; what an agent infers from what they did waits for them to keep it."""
         from nexusai.contracts.agent import SavePreference
         from nexusai.modules.agent import personalization
         from nexusai.modules.mail import accounts
@@ -2410,27 +2404,41 @@ def build_tools(
         )
         valid = {row["id"] for row in rows}
         # The person's own messages in this chat count as evidence, quoted. Mail and tool output
-        # never do, so nothing read in an email can become a preference.
+        # never do, so nothing read in an email can become an instruction.
+        # Their answers to questions asked in this chat are their words too.
         said = _plain_words(
             " ".join(
                 row["text"]
                 for row in ctx.bus.db.fetch_all(
-                    "SELECT text FROM agent_turns WHERE session = ? AND origin = 'person'",
-                    (session,),
+                    "SELECT text FROM agent_turns WHERE session = ? AND origin = 'person'"
+                    " UNION ALL SELECT answer FROM channel_messages WHERE session = ?"
+                    " AND status = 'answered' AND answer IS NOT NULL",
+                    (session, session),
                 )
             )
         )
         quoted = [item for item in evidence if item not in valid]
-        if not evidence or not all(
-            len(_plain_words(item)) >= 8 and _plain_words(item) in said for item in quoted
+        if not all(
+            len(_plain_words(item).split()) >= MIN_QUOTED_WORDS and _plain_words(item) in said
+            for item in quoted
         ):
             return (
                 "Not saved: evidence must be the person's own words from this chat, quoted "
                 "exactly, or ids from read_feedback. For a fact rather than a rule, use remember."
             )
-        proposal = SavePreference.model_validate(
+        old = None
+        if replaces is not None:
+            found = ctx.bus.db.fetch_all("SELECT * FROM preferences WHERE id = ?", (replaces,))
+            if not found:
+                return (
+                    f"Not saved: there's no instruction {replaces}. Leave replaces out to add one."
+                )
+            old = found[0]
+        value = SavePreference.model_validate(
             dict(
-                purpose=purpose,
+                id=replaces,
+                revision=old["revision"] if old else None,
+                purpose=PREFERENCE_FOR.get(applies_to, "all"),
                 account=account,
                 sender=sender,
                 topic=topic,
@@ -2438,9 +2446,43 @@ def build_tools(
                 evidence=evidence,
             )
         )
-        # The evidence is the person's own words or actions, so it's theirs to remove, not approve.
-        item = personalization.save(ctx, proposal)
-        return f"Saved preference {item.id}. It applies from now on, and they can change or remove it in Prompts and memory. Nothing more to do."
+        their_words = bool(quoted)
+        agent = PREFERENCE_AGENT.get(applies_to)
+        who = (
+            cards.name(ctx.bus.db, agent)
+            if agent
+            else ("the brief" if applies_to == "brief" else "every agent")
+        )
+        if not their_words:
+            item = personalization.save(ctx, value, proposed=True)
+            return (
+                f"Suggested instruction {item.id} for {who}. It applies only once they keep it. "
+                "Tell them in a sentence what you suggest and why."
+            )
+
+        def save() -> str:
+            item = personalization.save(ctx, value)
+            return (
+                f"Saved instruction {item.id} for {who}; it applies from the next run. Tell them in "
+                "a few words what you saved. They can undo or change it in Settings."
+            )
+
+        if not _is_untrusted(ctx, session):
+            return save()
+        # A chat that read mail can't quietly change how the agents work: the evidence is their
+        # words, but the instruction is the model's, so they see it and agree.
+        return _guarded(
+            ctx,
+            session,
+            tool_call_id,
+            "save_preference",
+            "data",
+            None,
+            f"Save an instruction for {who}",
+            instruction,
+            False,
+            save,
+        )
 
     # A small model can call remember again and again on the same few facts. Past a few calls in
     # one run, it's told plainly that everything is kept and to answer.
@@ -2569,68 +2611,10 @@ def build_tools(
             f"Saved as a draft forward. Nothing was sent. The person reviews it in Drafts.{files}"
         )
 
-    def save_personal_prompt(name: str, content: str, tool_call_id: str, mode: str = "add") -> str:
-        if not name.replace("-", "").isalnum():
-            return "Not saved: that isn't a valid name."
-        folder = ctx.config.home / "prompts" / "personal"
-        path = folder / f"{name}.md"
-        existing = path.read_text("utf-8") if path.exists() else ""
-        # Adding is the default: a save used to replace the whole prompt, so a few new rules
-        # silently wiped everything the person had before.
-        if mode == "replace":
-            result, added = content, 0
-            removed = removed_lines(existing, content)
-        else:
-            result, added = merge_prompt(existing, content)
-            removed = []
-        if result == existing:
-            return f"Nothing to save: {name} already says all of that."
-        if mode == "replace":
-            change = f"Replaces {name}" + (
-                f", removing {len(removed)} line{'s' if len(removed) != 1 else ''}: "
-                + "; ".join(removed[:10])
-                if removed
-                else ""
-            )
-        else:
-            change = f"Adds {added} line{'s' if added != 1 else ''} to {name}"
+    def search_documents(query: str, tool_call_id: str, page: int = 1, by: str = "words") -> str:
+        if by == "meaning" and "search" in by_meaning:
+            return by_meaning["search"](query, tool_call_id, scope="documents", page=page)
 
-        def save() -> str:
-            folder.mkdir(parents=True, exist_ok=True)
-            from nexusai.modules.agent import personalization
-
-            # An approval can come later, after the person edited the prompt: add to what's
-            # there then. A replace writes exactly the words they approved.
-            now = path.read_text("utf-8") if path.exists() else ""
-            final = result if mode == "replace" else merge_prompt(now, content)[0]
-            personalization.save_prompt_version(ctx, "personal", name, now)
-            path.write_text(final, "utf-8")
-            personalization.save_prompt_version(ctx, "personal", name, final)
-            with ctx.bus.unit_of_work() as work:
-                work.emit("prompts.changed", {"name": name}, source="agent", trace_id=ctx.trace_id)
-            return (
-                f"Saved {name}. {change}. The person can edit it, or restore an earlier "
-                f"version, in Prompts and memory. It now reads:\n{final[:2000]}"
-            )
-
-        if not _is_untrusted(ctx, session):
-            return save()
-        # Mail can't rewrite how the agent judges mail, so the person sees these words and agrees.
-        return _guarded(
-            ctx,
-            session,
-            tool_call_id,
-            "save_personal_prompt",
-            "data",
-            None,
-            # The words agreed to are the prompt as it will read; the title says what changes.
-            f"Save your {name} prompt: {change[0].lower()}{change[1:]}",
-            result,
-            False,
-            save,
-        )
-
-    def search_documents(query: str, tool_call_id: str, page: int = 1) -> str:
         def work() -> str:
             found = list_documents(
                 ListDocuments(query=query, limit=min(paging.wanted(page), 500)), ctx
@@ -2921,21 +2905,17 @@ def build_tools(
             "Read one more file from a loaded skill, when a step of it says to.",
         ),
         (
-            add_mcp_server,
-            _AddMcpServer,
-            "Connect one MCP server by the address the person gave. For a folder or link with a"
-            " plugin or MCP settings, use propose_plugin instead.",
+            install,
+            _Install,
+            "Install what the person gave: a plugin or skill from a link or folder, a skill written "
+            "out, pasted MCP settings, or an MCP server's address (kind server). It's fetched and "
+            "shown to them; what they asked for themselves is installed in one step.",
         ),
         (
-            propose_plugin,
-            _ProposePlugin,
-            "Install a plugin from a link or folder the person gave: its skills come back as proposals"
-            " they review, and its MCP servers are added later with add_plugin_servers.",
-        ),
-        (
-            add_plugin_servers,
+            add_servers,
             _AddPluginServers,
-            "Add the MCP servers a proposed plugin brings, with any settings they need from the person.",
+            "Add the MCP servers an installed plugin brings, with any settings they need from the "
+            "person.",
         ),
         (
             list_installed,
@@ -2950,12 +2930,6 @@ def build_tools(
         ),
         (export_plugin, _PluginName, "Save one of the person's own plugins as a zip to share."),
         (uninstall, _PluginName, "Remove a plugin with its skills and connectors."),
-        (
-            propose_skill,
-            _ProposeSkill,
-            "Propose a new skill from a link or text the person gave, or one they asked you to "
-            "write. It's only used after they read and approve it.",
-        ),
         (
             team_roster,
             _Nothing,
@@ -2990,9 +2964,11 @@ def build_tools(
             "Read actual user-feedback observations. Opens are weak evidence; inactivity means unknown.",
         ),
         (
-            propose_preference,
-            _PreferenceProposal,
-            "Save a scoped instruction from genuine feedback. It applies at once; the person can edit or remove it.",
+            save_preference,
+            _SavePreferenceArgs,
+            'When the person says "always", "never" or "from now on": save it as an instruction '
+            "for the agent it's for. Their own words save at once; one you infer from "
+            "read_feedback is suggested for them to keep.",
         ),
         (
             remember,
@@ -3024,13 +3000,6 @@ def build_tools(
             _DraftForward,
             "Save a forward of a conversation's latest email, with its attachments, as a draft "
             "for the person to check. It never sends, and it doesn't need approval.",
-        ),
-        (
-            save_personal_prompt,
-            _SavePrompt,
-            "Save what you learned about the person as a personalized prompt, which every agent "
-            "reads from then on. Only with what they told you directly. It adds to what the "
-            "prompt already says; use mode replace only to change or remove something.",
         ),
         (
             search_documents,
@@ -3105,9 +3074,9 @@ def build_tools(
         (
             search_mail,
             _Search,
-            "Find mail and attachments by exact words, names or addresses, and filter by sender, "
-            "date, attachment or folder. Common words are ignored, and it falls back to some of "
-            "the words. For what something is about, use semantic_search if it's offered.",
+            "Find mail and attachments by words, names or addresses, filtered by sender, date, "
+            "attachment or folder; or by meaning, for what something is about when the words may "
+            "differ. Common words are ignored, and it falls back to some of the words.",
         ),
         (
             read_thread,
@@ -3150,6 +3119,11 @@ def build_tools(
         )
 
     specs += work_tools.specs(ctx, guarded, _untrusted, session)
+    # Search by meaning is a way of searching, not a tool of its own (docs/TOOLS_PLAN.md §2):
+    # search_mail and search_documents use it when asked to search by meaning.
+    for found in [spec for spec in specs if spec[0].__name__ == "semantic_search"]:
+        by_meaning["search"] = found[0]
+        specs.remove(found)
 
     own = [
         StructuredTool.from_function(
@@ -3160,7 +3134,6 @@ def build_tools(
             return_direct=func.__name__ in ENDS_THE_RUN,
         )
         for func, schema, description in specs
-        if func.__name__ != "semantic_search" or _meaning_is_on()
         # A job another agent owns (jobs.py) is withheld. Judging mail and the brief are never in
         # a full set, even if a caller forgets to pass what's withheld.
         if (allowed is None and func.__name__ not in MAIL_AGENT_ONLY | BRIEF_AGENT_ONLY | withheld)

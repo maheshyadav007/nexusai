@@ -16,7 +16,13 @@ from typing import Annotated, Any, Literal, cast, get_args
 from langchain_core.tools import InjectedToolCallId
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
-from nexusai.contracts.agent import RemoveSchedule, RunSchedule, Schedule
+from nexusai.contracts.agent import (
+    RemoveSchedule,
+    RunSchedule,
+    SaveCheck,
+    SaveTrigger,
+    Schedule,
+)
 from nexusai.contracts.documents import ListDocuments, RemoveDocument, UpdateDocument
 from nexusai.contracts.mail import (
     AddPstImport,
@@ -249,28 +255,34 @@ class _NewCategories(_Call):
     categories: list[_CategoryItem] = Field(description="One or many.")
 
 
-class _ChangeCategory(_Call):
-    name: str = Field(description="The category as it's called now.")
-    new_name: str | None = Field(default=None, description="Rename it. Its mail goes with it.")
-    in_priority: bool | None = Field(default=None, description="Show it in the Priority inbox.")
-    sender: str | None = Field(default=None, description="File mail from this sender here.")
-    subject: str | None = Field(default=None, description="File mail with this subject here.")
-    clear_rule: bool = Field(default=False, description="Stop filing mail here automatically.")
-    mode: Literal["exact", "smart"] | None = None
-    description: str | None = Field(default=None, max_length=500)
-
-
 class _CategoryNames(_Call):
     names: list[str] = Field(description="One or many. Their mail stays, without the label.")
 
 
-class _MergeCategories(_Call):
-    names: list[str] = Field(description="The categories to fold in.")
-    into: str = Field(description="The category they become. It's created if it's new.")
-
-
-class _OrderCategories(_Call):
-    names: list[str] = Field(description="Category names, in the order they should appear.")
+class _UpdateMailFolders(_Call):
+    action: Literal["change", "merge", "reorder"] = Field(
+        description="change one folder (name, new_name, in_priority, sender, subject, clear_rule, "
+        "mode, description); merge several (names, into); or reorder them all (names, in order)."
+    )
+    name: str | None = Field(default=None, description="change: the folder as it's called now.")
+    new_name: str | None = Field(default=None, description="change: rename it; its mail goes too.")
+    in_priority: bool | None = Field(default=None, description="change: show it in Priority.")
+    sender: str | None = Field(default=None, description="change: file mail from this sender here.")
+    subject: str | None = Field(
+        default=None, description="change: file mail with this subject here."
+    )
+    clear_rule: bool = Field(
+        default=False, description="change: stop filing mail here automatically."
+    )
+    mode: Literal["exact", "smart"] | None = None
+    description: str | None = Field(default=None, max_length=500)
+    names: list[str] | None = Field(
+        default=None,
+        description="merge: the folders to fold in. reorder: every folder, in the order to show.",
+    )
+    into: str | None = Field(
+        default=None, description="merge: the folder they become; made if new."
+    )
 
 
 class _Rule(_Call):
@@ -412,9 +424,30 @@ class _NewSchedule(_When):
         default="08:00", pattern=CLOCK, description="24-hour HH:MM local time, like 17:00 for 5 pm."
     )
     token_limit: int = Field(default=0, ge=0, description="Most tokens per run. 0 means no limit.")
+    starts: Literal["time", "mail", "check"] = Field(
+        default="time",
+        description="What starts it: time (every, time and the rest); mail, when new mail like "
+        "mail_from, mail_subject, mail_words or mentions_me arrives; or check, a web address looked "
+        "at every so often (check_url).",
+    )
+    mail_from: str = Field(
+        default="", max_length=200, description="mail: from this address or domain."
+    )
+    mail_subject: str = Field(
+        default="", max_length=200, description="mail: these words in the subject."
+    )
+    mail_words: str = Field(default="", max_length=500, description="mail: these words anywhere.")
+    mentions_me: bool = Field(default=False, description="mail: only mail that names the person.")
+    urgent_only: bool = Field(default=False, description="mail: only mail judged urgent.")
+    check_url: str | None = Field(default=None, max_length=2000, description="check: the address.")
+    check_every_minutes: int = Field(default=60, ge=5, le=1440, description="check: how often.")
 
     @model_validator(mode="after")
     def _needs(self) -> "_NewSchedule":
+        if self.starts == "check" and not self.check_url:
+            raise ValueError("starts='check' needs check_url, the address to look at")
+        if self.starts != "time":
+            return self
         needs = {
             "once": ("date", "date='2026-12-01'"),
             "week": ("weekday", "weekday='Friday'"),
@@ -1054,7 +1087,7 @@ def specs(
         summary = f"Rename {name} to {new_name}" if new_name else f"Change {name}"
         if in_priority is not None and not new_name:
             summary = f"{'Show' if in_priority else 'Stop showing'} {name} in the Priority inbox"
-        return guard(tool_call_id, "update_category", "data", summary, "", work)
+        return guard(tool_call_id, "update_mail_folders", "data", summary, "", work)
 
     def remove_mail_folders(names: list[str], tool_call_id: str) -> str:
         def work() -> str:
@@ -1071,14 +1104,52 @@ def specs(
             return f"Merged into {into}."
 
         summary = f"Merge {_brief(names)} into {into}"
-        return guard(tool_call_id, "merge_categories", "data", summary, "", work)
+        return guard(tool_call_id, "merge_mail_folders", "data", summary, "", work)
 
     def reorder_categories(names: list[str], tool_call_id: str) -> str:
         def work() -> str:
             mail.reorder_categories(ReorderCategories(names=names), ctx)
             return "Reordered."
 
-        return guard(tool_call_id, "reorder_categories", "data", "Reorder categories", "", work)
+        return guard(tool_call_id, "update_mail_folders", "data", "Reorder categories", "", work)
+
+    def update_mail_folders(
+        action: str,
+        tool_call_id: str,
+        name: str | None = None,
+        new_name: str | None = None,
+        in_priority: bool | None = None,
+        sender: str | None = None,
+        subject: str | None = None,
+        clear_rule: bool = False,
+        mode: Literal["exact", "smart"] | None = None,
+        description: str | None = None,
+        names: list[str] | None = None,
+        into: str | None = None,
+    ) -> str:
+        """Change, merge or reorder mail folders: one tool, the action saying which, so a small
+        model has one place to look (docs/TOOLS_PLAN.md §2)."""
+        if action == "merge":
+            if not names or not into:
+                return "Not done: merge needs names (the folders to fold in) and into."
+            return merge_categories(names, into, tool_call_id)
+        if action == "reorder":
+            if not names:
+                return "Not done: reorder needs names, every folder in the order to show."
+            return reorder_categories(names, tool_call_id)
+        if not name:
+            return "Not done: change needs name, the folder as it's called now."
+        return update_category(
+            name,
+            tool_call_id,
+            new_name,
+            in_priority,
+            sender,
+            subject,
+            clear_rule,
+            mode,
+            description,
+        )
 
     # Rules
 
@@ -1347,6 +1418,8 @@ def specs(
             engine = semantic.engine()
             kinds = {"mail": {"mail"}, "documents": {"document"}}.get(scope, {"mail", "document"})
             size = min(paging.wanted(page), 101)
+            # It answers for search_mail or search_documents, by meaning.
+            asked_as = "search_documents" if scope == "documents" else "search_mail"
             if engine is None or not engine.is_ready():
                 # It wasn't offered unless it was here, so it went during this run. Words still
                 # find things, and the person hears why this may miss some.
@@ -1366,7 +1439,7 @@ def specs(
                                 f"{citations.mark(citations.MAIL, h.thread.id)} {h.thread.subject}: {h.excerpt}"
                                 for h in words
                             ],
-                            paging.page_note("semantic_search", page, len(words), more),
+                            paging.page_note(asked_as, page, len(words), more),
                         )
                         or "Nothing found."
                     )
@@ -1382,7 +1455,7 @@ def specs(
             if weak and hits:
                 lines.append(
                     "Nothing stands out as close in meaning. These are the nearest and may be"
-                    " unrelated, so check them, or use search_mail for exact words."
+                    " unrelated, so check them, or search by words for exact words."
                 )
             seen: set[int] = set()
             for hit in hits:
@@ -1411,15 +1484,15 @@ def specs(
                 lines.append(f"{name} ({hit.score:.2f}): {hit.excerpt}")
             if not hits:
                 lines.append(
-                    "Nothing stands out as close in meaning. search_mail finds exact words."
+                    "Nothing stands out as close in meaning. Searching by words finds exact words."
                 )
-            elif note := paging.page_note("semantic_search", page, len(hits), more and not weak):
+            elif note := paging.page_note(asked_as, page, len(hits), more and not weak):
                 lines.append(note)
             return wrap_untrusted("\n".join(lines))
 
         return guard(
             tool_call_id,
-            "semantic_search",
+            "search_documents" if scope == "documents" else "search_mail",
             "read",
             f"Search by meaning: {query}",
             "",
@@ -1497,8 +1570,77 @@ def specs(
         date: str | None = None,
         until: str | None = None,
         token_limit: int = 0,
+        starts: str = "time",
+        mail_from: str = "",
+        mail_subject: str = "",
+        mail_words: str = "",
+        mentions_me: bool = False,
+        urgent_only: bool = False,
+        check_url: str | None = None,
+        check_every_minutes: int = 60,
     ) -> str:
-        from nexusai.modules.agent.module import save_schedule
+        from nexusai.modules.agent.module import save_check, save_schedule, save_trigger
+
+        # One tool for every kind of routine (docs/TOOLS_PLAN.md §2): on new mail, or a check.
+        if starts == "mail":
+            trigger = SaveTrigger(
+                title=name.strip(),
+                event="mail.urgent" if urgent_only else "mail.received",
+                prompt=instructions,
+                token_limit=token_limit,
+                match_from=mail_from,
+                match_subject=mail_subject,
+                match_words=mail_words,
+                match_me=mentions_me,
+            )
+
+            def on_mail() -> str:
+                save_trigger(trigger, ctx)
+                return (
+                    f"Created the routine {trigger.title}: it runs on new mail"
+                    f"{' judged urgent' if urgent_only else ''} that matches. Each run has its own"
+                    " chat, on the Routines page."
+                )
+
+            conditions = ", ".join(
+                part
+                for part in (
+                    f"from {mail_from}" if mail_from else "",
+                    f"subject has {mail_subject}" if mail_subject else "",
+                    f"mentions {mail_words}" if mail_words else "",
+                    "names the person" if mentions_me else "",
+                )
+                if part
+            )
+            detail = f"On new mail{': ' + conditions if conditions else ''}\n\n{instructions}"
+            return guard(
+                tool_call_id,
+                "create_routine",
+                "data",
+                f"New routine: {trigger.title}",
+                detail,
+                on_mail,
+            )
+        if starts == "check":
+            check = SaveCheck(
+                title=name.strip(), url=check_url or "", every_minutes=check_every_minutes
+            )
+
+            def on_check() -> str:
+                save_check(check, ctx)
+                return (
+                    f"Created the check {check.title}: it looks at {check.url} every"
+                    f" {check.every_minutes} minutes, with no model, and says when it fails."
+                )
+
+            return guard(
+                tool_call_id,
+                "create_routine",
+                "data",
+                f"New check: {check.title}",
+                f"{check.url}, every {check.every_minutes} minutes",
+                on_check,
+            )
 
         if _only_a_reminder(instructions):
             return (
@@ -1908,22 +2050,17 @@ def specs(
             "when none of the existing ones fit.",
         ),
         (
-            update_category,
-            _ChangeCategory,
-            "Change one category in place: rename it, change its Priority setting, mode or personalized description, or set "
-            "or clear its exact sender / literal subject-prefix rule. Prefer this to creating a new one and moving mail across.",
+            update_mail_folders,
+            _UpdateMailFolders,
+            "Change mail folders: change one in place (rename it, its Priority setting, mode, "
+            "description, or its sender or subject rule), merge several into one (moving their "
+            "mail), or set their order. Prefer changing to creating a new one and moving mail.",
         ),
         (
             remove_mail_folders,
             _CategoryNames,
             "Remove categories in one call. Their mail stays, without a category.",
         ),
-        (
-            merge_categories,
-            _MergeCategories,
-            "Fold categories into one, moving all their mail and removing the old ones.",
-        ),
-        (reorder_categories, _OrderCategories, "Set the order categories appear in."),
         (list_rules, _Nothing, "See the mail rules. They run before any agent sees the mail."),
         (
             save_rule,
@@ -1980,8 +2117,9 @@ def specs(
         (
             create_routine,
             _NewSchedule,
-            "Make something run by itself at set times, like a Friday status or a morning check."
-            " Only when the person wants it to repeat or happen later. It asks the person first.",
+            "Make something run by itself: at set times (a Friday status, a morning check), when new"
+            " mail like this arrives (starts mail), or when a web address stops answering (starts"
+            " check). Only when the person wants it to repeat or happen later. It asks them first.",
         ),
         (
             update_routine,

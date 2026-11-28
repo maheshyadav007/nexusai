@@ -858,7 +858,13 @@ def test_the_chat_can_put_a_category_in_priority(
     client.post("/api/commands/categories.save", json={"name": "Customers"})
     session = new_session(client)
     script.replies = [
-        [ToolCall("c1", "update_category", {"name": "Customers", "in_priority": True})],
+        [
+            ToolCall(
+                "c1",
+                "update_mail_folders",
+                {"action": "change", "name": "Customers", "in_priority": True},
+            )
+        ],
         [TextChunk("Done.")],
     ]
     chat(client, session, "Put Customers in my priority inbox")
