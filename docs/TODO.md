@@ -810,6 +810,8 @@ Added 2026-11-27. **Later.** Research only.
 
 ## 35. Before shipping: what isn't covered yet
 
+**Flaky test (2026-11-28):** `test_matters.py::test_the_brief_follows_its_matters_through_the_day_without_a_model` fails now and then in a full run (seen 2026-11-27 and 2026-11-28) and passes alone. It waits on several background events in a row; find which wait or count races under load and fix it.
+
 Added 2026-11-27, from a review of what a shippable product needs that isn't already in this list, `docs/KNOWN_PROBLEMS.md`, `docs/WINDOWS_RELEASE_PLAN.md` or `docs/BETA_RELEASE_WORK.md`. Those already cover signing, Windows updates on company machines, the shared `admin` recovery key, the app being open by IP, secrets in a plain file, enterprise certificates and POP3's limits. Already in place, so not gaps: backups with restore (`kernel/backups.py`), a diagnostics report (`diagnostics.get`), and logs that leave out mail bodies and prompts (`CONTENT_KEYS` in `kernel/logging.py`).
 
 **Decided 2026-11-27:**
