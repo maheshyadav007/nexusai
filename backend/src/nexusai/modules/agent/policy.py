@@ -419,6 +419,17 @@ def decide(
         return Decision(
             "deny", "Skills change only when the person approves them. Use propose_skill instead."
         )
+    writable = scope == "added" and any(
+        _inside(resolved, Path(folder))
+        for folder in permissions.writable_folders
+        if folder in permissions.folders
+    )
+    if action == "write" and scope == "added" and not writable:
+        return Decision(
+            "deny",
+            "This folder is shared for reading only. The person can allow writing to it in"
+            " Settings › Permissions.",
+        )
     if action == "write" and untrusted and scope != "scratch":
         return Decision(
             "ask", "This session has read mail or documents, so writes outside scratch always ask."
@@ -436,4 +447,6 @@ def decide(
         return Decision("ask", "This file is outside your NexusAI Home.")
     if scope in {"scratch", "home"} or permissions.full_computer_access:
         return Decision("allow", "Allowed by your settings.")
+    if scope == "added" and writable:
+        return Decision("allow", "This folder is shared for reading and writing.")
     return Decision("ask", "This file is outside your NexusAI Home.")

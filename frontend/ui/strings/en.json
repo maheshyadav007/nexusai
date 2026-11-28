@@ -2916,5 +2916,12 @@
   "agents.removed": "Instruction removed",
   "agents.undo": "Undo",
   "agents.failed": "Couldn't save the instruction",
-  "agents.none": "Nothing yet"
+  "agents.none": "Nothing yet",
+  "permissions.folders.title": "Folders outside Home",
+  "permissions.folders.description": "The agents can read these folders. Choose Read and write to let them change files there too.",
+  "permissions.folders.add": "Add folder",
+  "permissions.folders.read": "Read",
+  "permissions.folders.write": "Read and write",
+  "permissions.folders.access": "What the agents can do in {folder}",
+  "permissions.folders.none": "No folders yet. Your NexusAI Home is always open to them."
 }
