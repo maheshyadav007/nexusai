@@ -3,6 +3,8 @@
 import hashlib
 import json
 import mimetypes
+import re
+import shutil
 import threading
 import uuid
 from datetime import UTC, datetime
@@ -359,6 +361,30 @@ def extract_message(ctx: Context, message: int) -> None:
             work.emit(
                 "document.indexed", {"message": message}, source="documents", trace_id=ctx.trace_id
             )
+
+
+@documents_module.on("data.exportRequested", "documents.export")
+def export_documents(event: AppEvent, ctx: Context) -> None:
+    """The person's uploaded documents, as they are. Attachments go with their mail."""
+    target = Path(str(event.payload["folder"])) / "documents"
+    target.mkdir(parents=True, exist_ok=True)
+    copied = 0
+    for row in ctx.bus.db.fetch_all("SELECT name, stored_name FROM documents"):
+        source = _file_folder(ctx) / row["stored_name"]
+        if source.exists():
+            name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", row["name"]) or row["stored_name"]
+            place = target / name
+            if place.exists():
+                place = target / f"{place.stem}-{row['stored_name']}{place.suffix}"
+            shutil.copyfile(source, place)
+            copied += 1
+    with ctx.bus.unit_of_work() as work:
+        work.emit(
+            "data.exported",
+            {"part": "documents", "count": copied},
+            source="documents",
+            trace_id=ctx.trace_id,
+        )
 
 
 @documents_module.on("mail.received", "documents.extract_new_mail")

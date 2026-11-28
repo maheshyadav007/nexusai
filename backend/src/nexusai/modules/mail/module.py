@@ -149,6 +149,7 @@ from nexusai.modules.mail import (
     sorting,
     store,
 )
+from nexusai.modules.mail import export as mail_export
 from nexusai.modules.mail.imap import DELETING_ROLES, Folder, distinct_total, test_imap
 from nexusai.modules.mail.parse import SUBJECT_PREFIX, normalize_subject, parse_message
 from nexusai.modules.mail.pop3 import test_pop3
@@ -2045,6 +2046,11 @@ def _announce_categories(work: Any, ctx: Context) -> None:
     current = [row.model_dump(mode="json") for row in category_rows(ctx)]
     _last_categories[str(ctx.config.home)] = current
     work.emit("categories.changed", {"categories": current}, source="mail", trace_id=ctx.trace_id)
+
+
+@mail_module.on("data.exportRequested", "mail.export")
+def export_mail(event: AppEvent, ctx: Context) -> None:
+    mail_export.start(ctx, Path(str(event.payload["folder"])))
 
 
 @mail_module.on("thread.updated", "mail.category_counts_thread")

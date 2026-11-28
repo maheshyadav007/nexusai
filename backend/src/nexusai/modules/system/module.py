@@ -13,6 +13,8 @@ from nexusai import __version__
 from nexusai.contracts.system import (
     CheckNetwork,
     Diagnostics,
+    ExportData,
+    ExportStarted,
     GetDiagnostics,
     GetResources,
     GetTrace,
@@ -171,3 +173,16 @@ def get_resources(query: GetResources, ctx: Context) -> Resources:
         cpu_seconds=round(seconds, 1),
         started=datetime.fromtimestamp(me.create_time(), UTC).isoformat(),
     )
+
+
+@system_module.command("data.export")
+def export_data(command: ExportData, ctx: Context) -> ExportStarted:
+    """Everything that's the person's, in open formats, in a new folder in their Home. One event
+    asks for it; each module writes its own part, so none reads another's tables."""
+    folder = ctx.config.home / "exports" / datetime.now().strftime("%Y-%m-%d-%H%M%S")
+    folder.mkdir(parents=True, exist_ok=True)
+    with ctx.bus.unit_of_work() as work:
+        work.emit(
+            "data.exportRequested", {"folder": str(folder)}, source="system", trace_id=ctx.trace_id
+        )
+    return ExportStarted(folder=str(folder))

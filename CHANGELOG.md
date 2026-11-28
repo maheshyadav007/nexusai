@@ -4,6 +4,14 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**Export your data**
+- Settings › Home folder › Export everything writes everything that's yours into a new folder in your Home: every email as an .eml file, by folder; your documents as they are; tasks and reminders as JSON; your instructions and what the agents remember as Markdown. Nothing leaves your computer.
+- While it runs, the island at the top shows how many emails are done.
+- Uninstalling still asks, with the installer's own tick box, whether to keep your data.
+
+**Labels on mail**
+- When an email is in a smart folder besides its own folder, the row shows it as a # tag, so mail can be marked by project or client without moving it.
+
 **Keyboard shortcuts**
 - Press ? anywhere in the app (outside a text box) to see every shortcut. Settings › Preferences › Keyboard opens the same list.
 - ⌘N (Ctrl+N on Windows) starts a new chat from anywhere.

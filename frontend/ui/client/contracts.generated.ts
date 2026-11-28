@@ -1957,7 +1957,8 @@ export type Kind9 =
   | "trigger"
   | "model"
   | "index"
-  | "reading";
+  | "reading"
+  | "export";
 export type Title7 = string;
 export type Status11 = string;
 export type Progress = number | null;
@@ -3135,6 +3136,7 @@ export type Proxy = string | null;
 export type EventCount = number;
 export type FailedEvents = number;
 export type Report = string;
+export type Folder17 = string;
 export type Part = string;
 export type MemoryBytes1 = number;
 export type Parts = ResourcePart[];
@@ -3700,6 +3702,8 @@ export interface Contracts {
   SidebarLayout?: SidebarLayout;
   CheckNetwork?: CheckNetwork;
   Diagnostics?: Diagnostics;
+  ExportData?: ExportData;
+  ExportStarted?: ExportStarted;
   GetDiagnostics?: GetDiagnostics;
   GetResources?: GetResources;
   ResourcePart?: ResourcePart;
@@ -9332,6 +9336,22 @@ export interface Diagnostics {
   event_count: EventCount;
   failed_events: FailedEvents;
   report: Report;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ExportData".
+ */
+export interface ExportData {}
+/**
+ * Where the export goes. Each part (mail, documents, tasks, instructions and memory) writes
+ * itself there and says when it's done.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ExportStarted".
+ */
+export interface ExportStarted {
+  folder: Folder17;
   [k: string]: unknown;
 }
 /**

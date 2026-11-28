@@ -2843,5 +2843,10 @@
   "shortcuts.ctrl": "Ctrl",
   "shortcuts.show": "Show all shortcuts",
   "shortcuts.show.hint": "Or press ? anywhere in the app.",
-  "keyboard.title": "Keyboard"
+  "keyboard.title": "Keyboard",
+  "export.title": "Export your data",
+  "export.what": "Everything that's yours, in open formats anyone can read: mail as one .eml file per email, by folder; your documents as they are; tasks and reminders as JSON; your instructions and memory as Markdown. It goes into a new folder in your Home, and nothing leaves this computer.",
+  "export.start": "Export everything",
+  "export.into": "Going into {folder}. It shows at the top while it runs.",
+  "mail.label": "# {name}"
 }

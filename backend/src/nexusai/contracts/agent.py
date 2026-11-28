@@ -644,6 +644,7 @@ class Job(BaseModel):
         "model",
         "index",
         "reading",
+        "export",
     ]
     title: str
     status: str

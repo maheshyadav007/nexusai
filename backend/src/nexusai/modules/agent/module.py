@@ -1,8 +1,10 @@
 import json
 import re
+import shutil
 import threading
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, cast
 
 import httpx
@@ -279,6 +281,7 @@ from nexusai.modules.agent import (
 )
 from nexusai.modules.connectors import module as connectors
 from nexusai.modules.mail import accounts, pst_search, pst_upload
+from nexusai.modules.mail import export as mail_export
 from nexusai.modules.mail import module as mail
 from nexusai.modules.mail.source import thread_source
 from nexusai.modules.semantic import module as semantic
@@ -457,6 +460,27 @@ def _shutdown() -> None:
         if _runtime:
             _runtime.close()
             _runtime = None
+
+
+@agent_module.on("data.exportRequested", "agent.export")
+def export_agent(event: AppEvent, ctx: Context) -> None:
+    """The person's instructions and what the agents remember, as Markdown."""
+    target = Path(str(event.payload["folder"]))
+    rows = ctx.bus.db.fetch_all(
+        "SELECT purpose, sender, topic, instruction, status FROM preferences"
+        " WHERE status IN ('active', 'proposed') ORDER BY purpose, id"
+    )
+    lines = ["# Your instructions", ""]
+    for row in rows:
+        scope = ", ".join(x for x in (row["purpose"], row["sender"], row["topic"]) if x)
+        waiting = " (suggested, not kept)" if row["status"] == "proposed" else ""
+        lines.append(f"- {row['instruction']} — for {scope}{waiting}")
+    (target / "instructions.md").write_text("\n".join(lines) + "\n", "utf-8")
+    memory_root = ctx.config.home / "memory"
+    if memory_root.exists():
+        shutil.copytree(memory_root, target / "memory", dirs_exist_ok=True)
+    with ctx.bus.unit_of_work() as work:
+        work.emit("data.exported", {"part": "agent"}, source="agent", trace_id=ctx.trace_id)
 
 
 @agent_module.on("matters.changed", "agent.brief_follows_matter")
@@ -2039,6 +2063,19 @@ def list_jobs(query: ListJobs, ctx: Context) -> JobList:
                 progress=syncing.done if syncing.total else None,
                 total=syncing.total or None,
                 link="/connectors",
+            )
+        )
+    exporting = mail_export.progress
+    if exporting.running:
+        jobs.append(
+            Job(
+                id="data-export",
+                kind="export",
+                title="Exporting your data",
+                status="running",
+                progress=exporting.done,
+                total=exporting.total or None,
+                link="/settings?section=home",
             )
         )
     looking = pst_search.search.status

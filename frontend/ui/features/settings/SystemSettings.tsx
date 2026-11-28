@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { RecoverySettings } from "@/ui/features/home/RecoveryKey";
 import { useHomeStatus, useResetEverything } from "@/ui/client/home";
 import { ApiRequestError } from "@/ui/client/api";
-import { useDiagnostics, useNetworkCheck, useResources } from "@/ui/client/system";
+import { useDiagnostics, useExportData, useNetworkCheck, useResources } from "@/ui/client/system";
 import { useDeveloperOptions, useUpdateSettings } from "@/ui/client/settings";
 import { useRelativeTime } from "@/ui/client/format";
 import { Ranked } from "./AgentSettings";
@@ -40,6 +40,7 @@ function Row({ label, value }: { label: string; value: string }) {
 
 export function HomeSettings() {
   const home = useHomeStatus();
+  const exporting = useExportData();
   const diagnostics = useDiagnostics();
   return (
     <Card title={t("settings.section.home")} description={t("settings.home.description")}>
@@ -47,6 +48,14 @@ export function HomeSettings() {
         <Row label={t("home.location")} value={home.data?.path ?? ""} />
         {diagnostics.data ? <Row label={t("settings.home.free")} value={gigabytes(diagnostics.data.free_bytes)} /> : null}
       </dl>
+      <section aria-label={t("export.title")} className="mt-5 flex flex-col gap-3 border-t border-line-subtle pt-4">
+        <h3 className="text-md font-medium text-ink-primary">{t("export.title")}</h3>
+        <p className="text-md text-ink-secondary">{t("export.what")}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button loading={exporting.isPending} onClick={() => exporting.mutate()}>{t("export.start")}</Button>
+          {exporting.data ? <span data-testid="export-folder" className="min-w-0 break-all text-sm text-ink-muted">{t("export.into", { folder: exporting.data.folder })}</span> : null}
+        </div>
+      </section>
       <section aria-label={t("recovery.title")} className="mt-5 flex flex-col gap-3 border-t border-line-subtle pt-4">
         <h3 className="text-md font-medium text-ink-primary">{t("recovery.title")}</h3>
         <RecoverySettings />
