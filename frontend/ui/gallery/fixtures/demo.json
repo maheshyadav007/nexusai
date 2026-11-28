@@ -131,5 +131,135 @@
         "multiple": false
       }
     ]
+  },
+  "triage": {
+    "full": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "normal",
+      "category": "",
+      "smart_folders": [
+        "Calibration"
+      ],
+      "summary": "HR asks people managers to complete mid-year calibration sheets for their direct reports by Friday.",
+      "reason": "it's addressed to people managers, you confirmed you manage people, and the deadline is Friday.",
+      "deadlines": [
+        {
+          "what": "Calibration sheets",
+          "due": "2026-11-27"
+        }
+      ],
+      "matter": 1,
+      "facts": [
+        "Six direct reports",
+        "Form in the HR portal"
+      ],
+      "tasks": [
+        {
+          "title": "Complete the calibration sheets",
+          "due": "2026-11-27"
+        }
+      ]
+    },
+    "fyi": {
+      "status": "fyi",
+      "importance": "low",
+      "category": "Newsletters",
+      "summary": "Vendor newsletter on November releases."
+    },
+    "learning": {
+      "groups": [
+        {
+          "id": 0
+        },
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        },
+        {
+          "id": 4
+        },
+        {
+          "id": 5
+        },
+        {
+          "id": 6
+        },
+        {
+          "id": 7
+        },
+        {
+          "id": 8
+        },
+        {
+          "id": 9
+        },
+        {
+          "id": 10
+        },
+        {
+          "id": 11
+        },
+        {
+          "id": 12
+        },
+        {
+          "id": 13
+        },
+        {
+          "id": 14
+        },
+        {
+          "id": 15
+        },
+        {
+          "id": 16
+        },
+        {
+          "id": 17
+        },
+        {
+          "id": 18
+        },
+        {
+          "id": 19
+        },
+        {
+          "id": 20
+        },
+        {
+          "id": 21
+        },
+        {
+          "id": 22
+        },
+        {
+          "id": 23
+        },
+        {
+          "id": 24
+        },
+        {
+          "id": 25
+        },
+        {
+          "id": 26
+        },
+        {
+          "id": 27
+        },
+        {
+          "id": 28
+        },
+        {
+          "id": 29
+        }
+      ]
+    }
   }
 }

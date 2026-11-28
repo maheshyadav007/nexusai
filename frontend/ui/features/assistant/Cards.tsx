@@ -15,9 +15,10 @@ import { Rise } from "@/ui/primitives/Motion";
 import { BareInput, Pressable } from "@/ui/primitives/Pressable";
 import { t, tn, type StringKey } from "@/ui/strings";
 import { ApprovalPreviewView } from "@/ui/shell/ApprovalPreviewView";
-import { useAgentCards, useReminders, useRemoveReminder, useRemoveTask, useSaveReminder, useSaveTask, useTasks } from "@/ui/client/work";
+import { useAgentCards, useMatter, useReminders, useRemoveReminder, useRemoveTask, useSaveReminder, useSaveTask, useTasks } from "@/ui/client/work";
 import { Mascot } from "@/ui/primitives/Mascot";
 import { isFinished, toolName, type ToolPart } from "./parts";
+import { learnedGroups, nextBy } from "./triage";
 import { answerOf, answeredCount, joinAnswers, type AskedQuestion } from "./questions";
 import { SourceChip } from "@/ui/features/sources/SourceChip";
 import { mailSource } from "@/ui/features/sources/kinds";
@@ -342,9 +343,9 @@ function Suggestion({ kind, title, detail, thread }: { kind: "task" | "reminder"
   };
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="flex min-w-0 flex-col gap-1">
-        <span className="break-words text-md text-ink-primary">{t(kind === "task" ? "chat.triage.task" : "chat.triage.reminder", { title })}</span>
-        {detail ? <span className="text-sm text-ink-muted">{detail}</span> : null}
+      <span className="min-w-0 break-words text-md text-ink-primary">
+        {t(kind === "task" ? "chat.triage.task" : "chat.triage.reminder", { title })}
+        {detail ? <span className="text-ink-muted"> · {detail}</span> : null}
       </span>
       {pending ? (
         <span className="flex shrink-0 items-center gap-1">
@@ -352,39 +353,76 @@ function Suggestion({ kind, title, detail, thread }: { kind: "task" | "reminder"
           <Button variant="primary" onClick={keep}>{t("tasks.keep")}</Button>
         </span>
       ) : item ? (
-        <span className="shrink-0 text-sm text-ink-muted">{t("chat.triage.kept")}</span>
+        <span className="flex shrink-0 items-center gap-1 text-sm text-ink-secondary"><Icon name="check" className="h-3 w-3 text-status-success" />{t("chat.triage.kept")}</span>
       ) : null}
     </div>
   );
 }
 
-/** Everything the Mail agent recorded about one email. Only what's set is shown, so a newsletter
- * stays one line and an invoice shows its deadline, matter and suggestions. What it only suggests
- * sits apart from what it decided, and waits for Keep. */
+const STATUS_DOT: Readonly<Record<string, string>> = { waiting_on_you: "bg-accent-default", waiting_on_others: "bg-ink-muted", resolved: "bg-status-success", fyi: "bg-line-strong" };
+
+/** A matter named by its title, linked to it. */
+function MatterLink({ id }: { id: number }) {
+  const matter = useMatter(id);
+  return (
+    <Link className="focus-ring rounded-sm text-accent-default underline hover:text-accent-hover" href={`/today?view=matters&matter=${id}`}>
+      {matter.data?.matter.title ?? t("chat.triage.openMatter")}
+    </Link>
+  );
+}
+
+/** A grouped learning run on past mail: one quiet line, not a card per group. */
+function LearnedLine({ count }: { count: number }) {
+  return (
+    <div data-testid="learned-line" className="flex flex-wrap items-center gap-2 text-sm text-ink-secondary">
+      <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-ink-muted" />
+      <span>{tn("chat.triage.learnedGroups", count)}</span>
+      <span aria-hidden className="text-ink-muted">·</span>
+      <Link className="focus-ring rounded-sm text-accent-default underline hover:text-accent-hover" href="/agent/memory">{t("chat.triage.seeLearned")}</Link>
+    </div>
+  );
+}
+
+/** Everything the Mail agent recorded about one email, readable at a glance: one line with the
+ * status and when, its folder and importance; the summary and why; then labelled rows only for
+ * what's set. What it only suggests sits apart, and nothing happens until it's kept. */
 export function TriageCard({ part, thread }: { part: ToolPart; thread: number | null | undefined }) {
   const input = part.input ?? {};
   const day = useDateOnly();
   const moment = useDateTime();
-  const category = text(input.category) || null;
-  const importance = String(input.importance ?? "normal");
-  const status = text(input.status);
-  const next = text(input.next_action);
+  const groups = learnedGroups(input);
+  if (groups) return <LearnedLine count={groups} />;
+  const category = text(input.category);
+  const smart = words(input.smart_folders);
+  const importance = ["low", "normal", "high"].includes(String(input.importance)) ? String(input.importance) : "normal";
+  const status = text(input.status) || "fyi";
   const deadlines = list(input.deadlines);
   const tasks = list(input.tasks).filter((item) => text(item.title));
   const reminders = list(input.reminders).filter((item) => text(item.title));
   const draft = text(input.draft);
   const learned = words(input.learned);
   const finished = words(input.finished);
+  const facts = words(input.facts);
+  const action = text(input.suggested_action);
   const matter = typeof input.matter === "number" ? input.matter : null;
   const unsure = input.confidence === "low" ? text(input.review_reason) : "";
-  const hasRows = deadlines.length > 0 || Boolean(text(input.follow_up_on)) || matter !== null || finished.length > 0;
+  const todo = nextBy(input);
+  const doing = todo ? (todo.by ? t("chat.triage.nextBy", { next: t(`chat.triage.next.${todo.next}` as StringKey), date: day(todo.by) }) : t(`chat.triage.next.${todo.next}` as StringKey)) : "";
+  const hasRows = deadlines.length > 0 || Boolean(text(input.follow_up_on)) || matter !== null || finished.length > 0 || facts.length > 0 || Boolean(action);
   return (
     <Shell testid="triage-card">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge>{category ?? t("chat.triage.noCategory")}</Badge>
-        {status && status !== "fyi" ? <Badge tone="neutral">{t(`chat.triage.status.${status}` as StringKey)}{next && next !== "none" ? ` · ${t(`chat.triage.next.${next}` as StringKey)}` : ""}</Badge> : status === "fyi" ? <Badge>{t("chat.triage.status.fyi")}</Badge> : null}
-        {importance === "high" ? <Badge tone="accent">{t("today.important")}</Badge> : null}
-      </div>
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-secondary">
+        <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[status] ?? "bg-line-strong"}`} />
+        <span className="font-medium text-ink-primary">{t(`chat.triage.status.${status}` as StringKey)}</span>
+        {[doing, category || t("chat.triage.notFiled"), ...smart.map((name) => `# ${name}`), t(`chat.triage.importance.${importance}` as StringKey), input.notify === true ? t("chat.triage.notify") : ""]
+          .filter(Boolean)
+          .map((item, index) => (
+            <span key={index} className="flex items-center gap-2">
+              <span aria-hidden className="text-ink-muted">·</span>
+              {item}
+            </span>
+          ))}
+      </p>
       {input.summary ? <p className="break-words text-md text-ink-primary">{String(input.summary)}</p> : null}
       {input.reason ? <p className="break-words text-sm text-ink-muted">{t("chat.triage.why", { reason: String(input.reason) })}</p> : null}
       {unsure ? <p className="text-sm text-status-warning">{t("chat.triage.unsure", { why: unsure })}</p> : null}
@@ -392,13 +430,15 @@ export function TriageCard({ part, thread }: { part: ToolPart; thread: number | 
         <dl className="grid grid-cols-1 gap-x-4 gap-y-1 border-t border-line-subtle pt-3 text-md sm:grid-cols-4 sm:gap-y-2">
           {deadlines.map((item, index) => <TriageRow key={`d${index}`} label={t("chat.triage.deadline")}>{[text(item.what), text(item.due) ? day(text(item.due)) : ""].filter(Boolean).join(" · ")}</TriageRow>)}
           {text(input.follow_up_on) ? <TriageRow label={t("chat.triage.followUp")}>{day(text(input.follow_up_on))}</TriageRow> : null}
-          {matter !== null ? <TriageRow label={t("chat.triage.matter")}><Link className="focus-ring rounded-sm text-accent-default hover:text-accent-hover" href={`/today?view=matters&matter=${matter}`}>{t("chat.triage.openMatter")}</Link></TriageRow> : null}
+          {matter !== null ? <TriageRow label={t("chat.triage.matter")}><MatterLink id={matter} /></TriageRow> : null}
+          {action ? <TriageRow label={t("chat.triage.nextStep")}>{action}</TriageRow> : null}
+          {facts.length ? <TriageRow label={t("chat.triage.facts")}>{facts.join(" · ")}</TriageRow> : null}
           {finished.map((line, index) => <TriageRow key={`f${index}`} label={t("chat.triage.finished")}>{line}</TriageRow>)}
         </dl>
       ) : null}
       {tasks.length || reminders.length || draft ? (
-        <div aria-label={t("chat.triage.suggested")} className="flex flex-col gap-3 rounded-md border border-line-subtle bg-surface-sunken p-3">
-          <span className="text-sm font-medium text-ink-secondary">{t("chat.triage.suggested")}</span>
+        <div aria-label={t("chat.triage.suggested")} className="flex flex-col gap-2 border-t border-line-subtle pt-3">
+          <span className="text-sm text-ink-muted">{t("chat.triage.suggested")}</span>
           {tasks.map((item, index) => <Suggestion key={`t${index}`} kind="task" title={text(item.title)} detail={text(item.due) ? day(text(item.due)) : ""} thread={thread} />)}
           {reminders.map((item, index) => <Suggestion key={`r${index}`} kind="reminder" title={text(item.title)} detail={text(item.when) ? moment(text(item.when)) : ""} thread={thread} />)}
           {draft ? (

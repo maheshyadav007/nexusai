@@ -4,6 +4,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**The Mail agent's judgement reads at a glance**
+- Each judgement starts with one line: waiting on you or others, what to do and by when, its folder, and how important it is.
+- Below the summary and why, only what's set shows: deadlines, when to follow up, the matter by name, the next step and key facts.
+- Suggested tasks and reminders sit under "nothing done until you keep it", and say ✓ Kept once kept.
+- Learning from past mail now shows as one quiet line, "Learned from 30 sender groups in your past mail", with a link to what it learned, instead of empty cards.
+
 **Agents ask several questions in one card**
 - When an agent needs a few answers, they come together in one card: a tab for each, "2 of 3", and Review at the end.
 - Each question says whether to pick one or any, every option has a line on what it means, and you can always answer in your own words.
