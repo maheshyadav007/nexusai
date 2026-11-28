@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Job } from "@/ui/client/contracts.generated";
 import { usePausePst, useResumePst, useStopFindPst } from "@/ui/client/documents";
 import { useTimeOnly } from "@/ui/client/format";
-import { useStopSession, useUnreadAnswers } from "@/ui/client/sessions";
+import { useApprovals, useStopSession, useUnreadAnswers } from "@/ui/client/sessions";
+import { useCockpit } from "@/ui/client/work";
 import { Icon, type IconName } from "@/ui/icons";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Popover } from "@/ui/primitives/Popover";
 import { Pressable } from "@/ui/primitives/Pressable";
+import { Swap } from "@/ui/primitives/Motion";
 import { Progress } from "@/ui/primitives/Progress";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { TextLink } from "@/ui/primitives/TextLink";
@@ -86,38 +89,148 @@ function DoneRecently() {
   );
 }
 
-/** The island in the middle of the top bar: quiet when nothing runs, the one thing that matters
- *  most while something does, and a click opens everything the app is doing. */
+// How long "just finished" holds the island, and how long each of several jobs shows in turn.
+const MOMENT_MS = 6000;
+const TURN_MS = 4000;
+const PEEK = 3;
+const PILL = "focus-ring flex min-w-0 max-w-full items-center gap-2 rounded-full bg-surface-raised px-3 py-1 text-md text-ink-secondary shadow-raised transition-colors duration-fast hover:text-ink-primary";
+
+interface Moment {
+  key: string;
+  tone: "failed" | "waiting" | "done";
+  text: string;
+  detail?: string;
+  action: string;
+  href: string;
+}
+
+/** An answer that arrives while the app is open: shown for a moment, then left to the panel. */
+function useJustFinished(): Moment | null {
+  const items = useUnreadAnswers().data?.items;
+  const seen = useRef<Set<string> | null>(null);
+  const [moment, setMoment] = useState<Moment | null>(null);
+  useEffect(() => {
+    if (!items) return;
+    // What was already unread when the app opened isn't news; only what arrives after.
+    if (seen.current === null) {
+      seen.current = new Set(items.map((item) => item.session));
+      return;
+    }
+    const fresh = items.find((item) => !seen.current?.has(item.session));
+    items.forEach((item) => seen.current?.add(item.session));
+    if (!fresh) return;
+    setMoment({ key: `done-${fresh.session}`, tone: "done", text: t("island.ready", { title: fresh.title }), detail: t("island.newAnswer"), action: t("island.open"), href: `${SESSION}${fresh.session}` });
+    const timer = setTimeout(() => setMoment(null), MOMENT_MS);
+    return () => clearTimeout(timer);
+  }, [items]);
+  return moment;
+}
+
+/** What the island says before any running work: something broke, then something needs the
+ *  person, then an answer that just arrived. One line, never two. */
+function useMoment(): Moment | null {
+  const broken = (useCockpit().data?.health ?? []).find((item) => item.state === "problem");
+  const asking = (useApprovals().data?.approvals ?? []).find((item) => item.status === "pending");
+  const finished = useJustFinished();
+  if (broken) return { key: `broken-${broken.id}`, tone: "failed", text: `${broken.label}: ${broken.detail}`, action: t("island.fix"), href: broken.link ?? "/cockpit" };
+  if (asking) return { key: `asking-${asking.id}`, tone: "waiting", text: asking.summary, action: t("island.review"), href: `${SESSION}${asking.session}` };
+  return finished;
+}
+
+/** Several jobs take turns at the front, a few seconds each. */
+function useTurn(count: number): number {
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    if (count < 2) return;
+    const timer = setInterval(() => setTurn((value) => value + 1), TURN_MS);
+    return () => clearInterval(timer);
+  }, [count]);
+  return count ? turn % count : 0;
+}
+
+const ACTION_TONE = { failed: "text-status-danger", waiting: "text-agent-waiting", done: "text-accent-default" } as const;
+
+/** Hovering a busy island shows the top few with their bars, before the full panel. */
+function Peek({ jobs }: { jobs: readonly Job[] }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute left-1/2 top-full z-float mt-2 flex w-popover -translate-x-1/2 flex-col gap-2 rounded-lg bg-surface-raised p-3 shadow-overlay">
+      {jobs.slice(0, PEEK).map((job) => {
+        const percent = share(job);
+        return (
+          <div key={job.id} className="flex flex-col gap-1">
+            <span className="flex justify-between gap-3 text-sm"><span className="truncate text-ink-primary">{job.title}</span><span className="shrink-0 tabular-nums text-ink-muted">{percent !== null ? t("job.percent", { percent }) : counted(job) ?? status(job)}</span></span>
+            {job.total ? <Progress label={job.title} {...(job.progress != null ? { value: job.progress, max: job.total } : {})} /> : null}
+          </div>
+        );
+      })}
+      <span className="text-sm text-ink-muted">{t("island.peek")}</span>
+    </div>
+  );
+}
+
+/** The island in the middle of the top bar: it grows when there's something to say and settles
+ *  back when there isn't. A moment (broken, needs you, just finished) is a link to it; otherwise
+ *  a click opens everything the app is doing. */
 export function ActivityIsland({ jobs = [] }: { jobs?: readonly Job[] }) {
-  const [first] = jobs;
+  const moment = useMoment();
+  const turn = useTurn(jobs.length);
+  const [open, setOpen] = useState(false);
+  const [hover, setHover] = useState(false);
+  const first = jobs[turn];
   const fresh = useUnreadAnswers().data?.items.length ?? 0;
   const percent = first ? share(first) : null;
-  const trigger = (
-    <Pressable data-testid={first ? "activity-running" : "activity-idle"} className="focus-ring flex min-w-0 max-w-full items-center gap-2 rounded-full bg-surface-raised px-3 py-1 text-md text-ink-secondary shadow-raised transition-colors duration-fast hover:text-ink-primary">
-      <StatusDot tone={first ? "running" : "done"} />
-      <span className="min-w-0 truncate">{first ? first.title : t("activity.idle")}</span>
-      {first && jobs.length === 1 && counted(first) ? <span className="shrink-0 text-sm tabular-nums text-ink-muted">{counted(first)}</span> : null}
-      {first && percent !== null ? <span className="w-7 shrink-0"><Progress label={first.title} value={percent} /></span> : null}
-      {jobs.length > 1 ? <span className="shrink-0 rounded-full bg-surface-sunken px-2 text-sm tabular-nums text-ink-secondary">{t("activity.more", { count: jobs.length - 1 })}</span> : null}
-      {!first && fresh ? <span className="sr-only">{t("chat.newCount", { count: fresh })}</span> : null}
-    </Pressable>
-  );
+  let body: ReactNode;
+  if (moment) {
+    return (
+      <Swap value={moment.key} className="flex min-w-0 max-w-full">
+        <Link href={moment.href} data-testid={`island-${moment.tone}`} className={PILL}>
+          {moment.tone === "done" ? <Icon name="check" className="h-3 w-3 shrink-0 text-status-success" /> : <StatusDot tone={moment.tone} />}
+          <span className="min-w-0 truncate text-ink-primary">{moment.text}</span>
+          {moment.detail ? <span className="shrink-0 text-sm text-ink-muted">{moment.detail}</span> : null}
+          <span className={`shrink-0 text-sm font-medium ${ACTION_TONE[moment.tone]}`}>{moment.action}</span>
+        </Link>
+      </Swap>
+    );
+  }
+  if (first) {
+    body = (
+      <>
+        <StatusDot tone="running" />
+        <Swap value={first.id} className="min-w-0 truncate"><span className="truncate">{first.title}</span></Swap>
+        {jobs.length === 1 && counted(first) ? <span className="shrink-0 text-sm tabular-nums text-ink-muted">{counted(first)}</span> : null}
+        {percent !== null ? <span className="w-7 shrink-0"><Progress label={first.title} value={percent} /></span> : null}
+        {jobs.length > 1 ? <span className="shrink-0 rounded-full bg-surface-sunken px-2 text-sm tabular-nums text-ink-secondary">{t("activity.more", { count: jobs.length - 1 })}</span> : null}
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <StatusDot tone="done" />
+        <span className="min-w-0 truncate">{t("activity.idle")}</span>
+        {fresh ? <span className="sr-only">{t("chat.newCount", { count: fresh })}</span> : null}
+      </>
+    );
+  }
+  const trigger = <Pressable data-testid={first ? "activity-running" : "activity-idle"} className={PILL}>{body}</Pressable>;
   return (
-    <Popover label={t("activity.title")} trigger={trigger} align="center" size="panel">
-      <div className="flex flex-col px-2">
-        <div className="flex items-baseline justify-between gap-3 pb-1">
-          <h2 className="font-serif text-lg text-ink-primary">{t("activity.title")}</h2>
-          {jobs.length ? <span className="text-sm tabular-nums text-ink-muted">{t("activity.now", { count: jobs.length })}</span> : null}
+    <div className="relative flex min-w-0 max-w-full justify-center" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      <Popover label={t("activity.title")} trigger={trigger} align="center" size="panel" open={open} onOpenChange={(next) => { setOpen(next); setHover(false); }}>
+        <div className="flex flex-col px-2">
+          <div className="flex items-baseline justify-between gap-3 pb-1">
+            <h2 className="font-serif text-lg text-ink-primary">{t("activity.title")}</h2>
+            {jobs.length ? <span className="text-sm tabular-nums text-ink-muted">{t("activity.now", { count: jobs.length })}</span> : null}
+          </div>
+          {jobs.length ? (
+            <section aria-label={t("activity.nowTitle")} className="flex flex-col">
+              <h3 className="pt-2 text-sm font-medium text-ink-muted">{t("activity.nowTitle")}</h3>
+              <ul className="flex flex-col">{jobs.map((job) => <JobRow key={job.id} job={job} />)}</ul>
+            </section>
+          ) : <p className="py-2 text-md text-ink-secondary">{t("activity.quiet")}</p>}
+          <DoneRecently />
+          <p className="pt-3 text-sm"><TextLink href="/cockpit">{t("activity.open")}</TextLink></p>
         </div>
-        {jobs.length ? (
-          <section aria-label={t("activity.nowTitle")} className="flex flex-col">
-            <h3 className="pt-2 text-sm font-medium text-ink-muted">{t("activity.nowTitle")}</h3>
-            <ul className="flex flex-col">{jobs.map((job) => <JobRow key={job.id} job={job} />)}</ul>
-          </section>
-        ) : <p className="py-2 text-md text-ink-secondary">{t("activity.quiet")}</p>}
-        <DoneRecently />
-        <p className="pt-3 text-sm"><TextLink href="/cockpit">{t("activity.open")}</TextLink></p>
-      </div>
-    </Popover>
+      </Popover>
+      {hover && !open && jobs.length > 1 ? <Peek jobs={jobs} /> : null}
+    </div>
   );
 }

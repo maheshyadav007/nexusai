@@ -2769,5 +2769,11 @@
   "job.status.noModel": "Waiting for the model",
   "handoff.line": "Handed to {agent}",
   "chat.closed": "Closed",
-  "chat.closed.detail": "nothing left open in this chat"
+  "chat.closed.detail": "nothing left open in this chat",
+  "island.ready": "{title} is ready",
+  "island.newAnswer": "a new answer",
+  "island.open": "Open",
+  "island.review": "Review",
+  "island.fix": "Fix",
+  "island.peek": "Click for everything, with Pause and Stop"
 }

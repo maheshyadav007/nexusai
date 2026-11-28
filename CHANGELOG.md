@@ -4,6 +4,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**The island speaks up**
+- When something breaks, such as mail sync needing you to sign in again, the island in the top bar says so in red with Fix, and stays until it's fixed.
+- When Posty needs your OK, it says what for, with Review.
+- When an answer arrives while you're in the app, it shows "… is ready · Open" for a few seconds, then the answer waits under Done recently.
+- With several things running, each takes a turn at the front. Point at the island to see the top three with their progress before clicking.
+
 **A line where work changes hands in a chat**
 - When Posty hands work to another agent, the chat shows one thin line across it, "Handed to Mail agent", with what and how it's going; click it for the details.
 - When that agent reports back, the same kind of line says so.
