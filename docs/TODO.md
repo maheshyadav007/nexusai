@@ -529,6 +529,8 @@ Added 2026-11-26.
 
 **Why:** today an agent explaining the app answers from its prompt, which is either too long or out of date. Claude Code answers questions about itself the same way: a docs site and a guide agent that reads it.
 
+**Asked again 2026-11-28 (the person):** "create docs of how the app works, so Posty can look into them if needed to solve a problem with the tools it's given." So the guide is also for problem solving: when a tool fails or Posty doesn't know how to do something in the app, it looks up how that part works (what each tool does, its limits, which setting governs it, what to try instead) and works it out with the tools it has. Pages per area of tools and settings, not only concepts.
+
 **Approach:**
 - Pages in `docs/guide/*.md`, one topic each, with frontmatter `title` and `description` (the same two-step shape as skills). Written for end users first; a "How it's built" section for the agents and for people extending it with plugins.
 - Shipped as the skill `nexusai-guide` in the built-in `nexusai` plugin (`docs/PLUGIN_FORMAT_PLAN.md`): its `SKILL.md` lists the pages by title and description, and pages come with `read_skill_file`. Searched with the same local search the documents use, so it costs no model call to find the right page.
