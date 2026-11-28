@@ -10,7 +10,8 @@
     "check:installer": "node installer/compile-check.cjs"
   },
   "dependencies": {
-    "electron-updater": "6.8.11"
+    "electron-updater": "6.8.11",
+    "uiohook-napi": "1.5.5"
   },
   "devDependencies": {
     "adm-zip": "0.5.16",

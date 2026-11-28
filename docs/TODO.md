@@ -249,7 +249,7 @@ Shared behaviour first, so every list gets it. Then the page-by-page fixes.
 
 **Done when:** a double tap opens quick ask on Windows and Mac in the built desktop app, typing never triggers it, and the chord still works.
 
-**Built 2026-11-28 (in the app, approved):** the ? sheet listing every shortcut (`Shortcuts.tsx`, one list), ⌘/Ctrl+N for a new chat, and a Keyboard card in Settings › Preferences that opens the sheet. **Left: the double tap itself**, which needs the native key listener in the desktop app (`uiohook-napi` or similar) built and signed in Windows CI, and macOS Accessibility; its choice (double-tap / chord / off) joins the quick-ask card then.
+**Built 2026-11-28 (in the app, approved):** the ? sheet listing every shortcut (`Shortcuts.tsx`, one list), ⌘/Ctrl+N for a new chat, and a Keyboard card in Settings › Preferences that opens the sheet. **Double tap built 2026-11-28:** `desktop/double-tap.cjs` with `uiohook-napi` 1.5.5 (N-API prebuilds for win32-x64/arm64, darwin, linux; loads in Electron 45), two taps under 350 ms, each under 250 ms, nothing else pressed; on a Mac only with Accessibility. A `doubleTap` quick-ask setting, on by default, beside the chord, which stays. Tests: `tests/double-tap.test.cjs`, and the wiring in `quick-ask.test.cjs`. **Left:** check it in the signed Windows build (antivirus can flag global key hooks) and on a Mac with Accessibility on.
 
 ### 4d. Page by page
 

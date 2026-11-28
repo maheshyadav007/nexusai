@@ -6,6 +6,9 @@ const path = require('node:path');
 const quick = require('../quick-ask.cjs');
 
 const area = { x: 0, y: 25, width: 1440, height: 875 };
+// The real key hook listens system-wide; tests count starts and stops instead.
+const tapsHeard = { started: 0, stopped: 0, fire: null };
+const fakeTaps = ({ fire }) => { tapsHeard.started += 1; tapsHeard.fire = fire; return () => { tapsHeard.stopped += 1; }; };
 const tempFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nexusai-quick-')), 'quick-ask.json');
 
 test('shortcuts need a modifier other than Shift and exactly one key', () => {
@@ -110,7 +113,7 @@ test('the shortcut opens the box with the selection, and pressing it again puts 
   const electron = fakes();
   const clipboard = fakeClipboard({ text: 'kept' });
   const copy = async () => { clipboard.board.text = 'selected words'; return true; };
-  const box = quick.createQuickAsk({ ...electron, clipboard, platform: 'win32', file: tempFile(), preload: 'preload.cjs', origin: () => 'http://127.0.0.1:4001', main: () => null, copy });
+  const box = quick.createQuickAsk({ listenTaps: fakeTaps, ...electron, clipboard, platform: 'win32', file: tempFile(), preload: 'preload.cjs', origin: () => 'http://127.0.0.1:4001', main: () => null, copy });
   assert.ok(box.register());
   // Loaded with the shortcut, so the first press doesn't wait for the page.
   assert.ok(!electron.shown.length);
@@ -133,7 +136,7 @@ test('the shortcut opens the box with the selection, and pressing it again puts 
 test('a shortcut another app holds is refused and the old one keeps working', () => {
   const electron = fakes({ taken: ['Alt+Space'] });
   const file = tempFile();
-  const box = quick.createQuickAsk({ ...electron, clipboard: fakeClipboard({}), platform: 'win32', file, preload: '', origin: () => '', main: () => null, copy: async () => false });
+  const box = quick.createQuickAsk({ listenTaps: fakeTaps, ...electron, clipboard: fakeClipboard({}), platform: 'win32', file, preload: '', origin: () => '', main: () => null, copy: async () => false });
   box.register();
   assert.equal(box.update({ shortcut: 'Alt+Space' }).error, 'taken');
   assert.ok(electron.held.has('Control+Alt+Space'));
@@ -150,7 +153,7 @@ test('a shortcut another app holds is refused and the old one keeps working', ()
 test('without Accessibility on a Mac the box opens without reading the selection', async () => {
   const electron = fakes();
   let pressed = false;
-  const box = quick.createQuickAsk({ ...electron, clipboard: fakeClipboard({}), systemPreferences: { isTrustedAccessibilityClient: () => false }, platform: 'darwin',
+  const box = quick.createQuickAsk({ listenTaps: fakeTaps, ...electron, clipboard: fakeClipboard({}), systemPreferences: { isTrustedAccessibilityClient: () => false }, platform: 'darwin',
     file: tempFile(), preload: '', origin: () => '', main: () => null, copy: async () => { pressed = true; return true; } });
   box.register();
   await box.open();
@@ -162,7 +165,7 @@ test('without Accessibility on a Mac the box opens without reading the selection
 test("Try it from Settings opens the box without pressing copy in NexusAI's own window", async () => {
   const electron = fakes();
   let pressed = false;
-  const box = quick.createQuickAsk({ ...electron, clipboard: fakeClipboard({}), platform: 'win32', file: tempFile(), preload: '', origin: () => '', main: () => null, copy: async () => { pressed = true; return true; } });
+  const box = quick.createQuickAsk({ listenTaps: fakeTaps, ...electron, clipboard: fakeClipboard({}), platform: 'win32', file: tempFile(), preload: '', origin: () => '', main: () => null, copy: async () => { pressed = true; return true; } });
   box.register();
   await box.open({ fromApp: true });
   assert.ok(!pressed);
@@ -170,7 +173,7 @@ test("Try it from Settings opens the box without pressing copy in NexusAI's own 
 });
 
 test('the tray notice is shown once', () => {
-  const box = quick.createQuickAsk({ ...fakes(), clipboard: fakeClipboard({}), platform: 'win32', file: tempFile(), preload: '', origin: () => '', main: () => null, copy: async () => false });
+  const box = quick.createQuickAsk({ listenTaps: fakeTaps, ...fakes(), clipboard: fakeClipboard({}), platform: 'win32', file: tempFile(), preload: '', origin: () => '', main: () => null, copy: async () => false });
   const notices = [];
   box.noticeHidden((shortcut) => notices.push(shortcut));
   box.noticeHidden((shortcut) => notices.push(shortcut));
@@ -180,9 +183,24 @@ test('the tray notice is shown once', () => {
 test('only app pages open in the main window', () => {
   const loaded = [];
   const app = { loadURL: (url) => { loaded.push(url); return Promise.resolve(); }, show() {}, focus() {} };
-  const box = quick.createQuickAsk({ ...fakes(), clipboard: fakeClipboard({}), platform: 'win32', file: tempFile(), preload: '', origin: () => 'http://127.0.0.1:4001', main: () => app, copy: async () => false });
+  const box = quick.createQuickAsk({ listenTaps: fakeTaps, ...fakes(), clipboard: fakeClipboard({}), platform: 'win32', file: tempFile(), preload: '', origin: () => 'http://127.0.0.1:4001', main: () => app, copy: async () => false });
   box.openInApp('//evil.example');
   box.openInApp('https://evil.example');
   box.openInApp('/agent/sessions/12?view=full');
   assert.deepEqual(loaded, ['http://127.0.0.1:4001/agent/sessions/12?view=full']);
+});
+
+test('a double tap opens the box too, and turning it off stops listening', () => {
+  const electron = fakes();
+  const before = tapsHeard.started;
+  const box = quick.createQuickAsk({ listenTaps: fakeTaps, ...electron, clipboard: fakeClipboard({}), platform: 'win32', file: tempFile(), preload: '', origin: () => '', main: () => null, copy: async () => false });
+  box.register();
+  assert.equal(tapsHeard.started, before + 1);
+  assert.equal(box.status().doubleTapActive, true);
+  const stoppedBefore = tapsHeard.stopped;
+  box.update({ doubleTap: false });
+  assert.equal(tapsHeard.stopped, stoppedBefore + 1);
+  assert.equal(box.status().doubleTapActive, false);
+  assert.equal(box.status().registered, true);
+  box.dispose();
 });
