@@ -2723,5 +2723,10 @@
   "chat.queue.edit": "Edit",
   "chat.queue.remove": "Remove",
   "chat.queue.sendNow": "Send now",
-  "chat.queue.add": "Add to the queue"
+  "chat.queue.add": "Add to the queue",
+  "newMark.new": "New",
+  "newMark.count": "{count} new",
+  "switcher.newAnswers": "New answers · {count}",
+  "nav.count.new": "{count} new answers",
+  "chat.newCount": "{count} new answers"
 }

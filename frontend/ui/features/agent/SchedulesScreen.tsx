@@ -5,8 +5,10 @@ import type { Schedule, ScheduleList, ScheduleRow, Trigger } from "@/ui/client/c
 import { useLeadName } from "@/ui/client/home";
 import { useDateOnly, useDateTime, useRelativeTime, useTimeOnly } from "@/ui/client/format";
 import { useAgentName, useChecks, usePausePipeline, usePipelines, useRemoveSchedule, useRunSchedule, useSaveSchedule, useSaveTrigger, useSchedules, useSetBuiltIn, useSetDefaults, useTriggers } from "@/ui/client/work";
+import { useUnreadAnswers } from "@/ui/client/sessions";
 import { SessionGeneration } from "@/ui/features/agent/SessionGeneration";
 import { AskAgent } from "@/ui/features/agent/AskAgent";
+import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { SessionLink } from "@/ui/features/assistant/SessionLink";
 import { PIPELINE_TONES } from "@/ui/features/cockpit/Pipelines";
 import { Button } from "@/ui/primitives/Button";
@@ -17,6 +19,7 @@ import { Field } from "@/ui/primitives/Field";
 import { Input, Textarea } from "@/ui/primitives/Input";
 import { ListGroup, ListRow } from "@/ui/primitives/List";
 import { PageHeader } from "@/ui/primitives/PageHeader";
+import { NewMark } from "@/ui/primitives/NewMark";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Select } from "@/ui/primitives/Select";
@@ -216,12 +219,23 @@ function NewSchedule({ template, onTemplate, onDone }: { template: Template | nu
   );
 }
 
+/** A routine's last result, marked new until the person opens it; the mark opens it. */
+function NewResult({ routine }: { routine: number | null | undefined }) {
+  const assistant = useAssistant();
+  const found = (useUnreadAnswers().data?.items ?? []).find((item) => routine != null && item.routine === routine);
+  if (!found) return null;
+  return <Pressable onClick={() => assistant.openSession(found.session)} data-testid="routine-new" className="focus-ring mr-2 rounded-sm"><NewMark /></Pressable>;
+}
+
 function ScheduleItem({ row, onOpen }: { row: ScheduleRow; onOpen: () => void }) {
   const save = useSaveSchedule();
   const cadence = useCadence();
   const relative = useRelativeTime();
   const lead = useLeadName();
   const on = row.enabled ?? true;
+  // Its last result, until the person opens it.
+  const assistant = useAssistant();
+  const fresh = (useUnreadAnswers().data?.items ?? []).some((item) => item.routine === row.id);
   return (
     <ListRow
       testid="schedule"
@@ -230,7 +244,12 @@ function ScheduleItem({ row, onOpen }: { row: ScheduleRow; onOpen: () => void })
       title={row.title}
       meta={`${cadence(row)} · ${t("routines.doneBy", { agent: lead })} · ${on && row.next_run ? t("schedules.nextIn", { when: relative(row.next_run) }) : t(on ? "schedules.noNext" : "schedules.paused")}`}
       onOpen={onOpen}
-      trailing={<Switch label={t("rules.enabled")} hideLabel checked={on} onChange={(enabled) => save.mutate(saved(row, enabled))} />}
+      trailing={
+        <>
+          <NewResult routine={row.id} />
+          <Switch label={t("rules.enabled")} hideLabel checked={on} onChange={(enabled) => save.mutate(saved(row, enabled))} />
+        </>
+      }
     />
   );
 }
@@ -263,6 +282,9 @@ function BuiltIn({ list, triggers }: { list: ScheduleList; triggers: React.React
   const name = useAgentName();
   const timeCheck = list.time_check_enabled;
   const count = (pipelines.data?.pipelines.length ?? 0) + (list.built_in?.length ?? 0) + 1;
+  // Folded, the section still says when one of its routines has a result not yet read.
+  const unread = useUnreadAnswers().data?.items ?? [];
+  const fresh = unread.some((item) => (list.built_in ?? []).some((routine) => routine.routine != null && routine.routine === item.routine));
   return (
     <div className="flex flex-col gap-3">
       <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 items-center justify-between gap-4 rounded-lg border border-dashed border-line-subtle px-4 py-3 text-left transition-colors duration-fast hover:border-line-strong">
@@ -270,7 +292,10 @@ function BuiltIn({ list, triggers }: { list: ScheduleList; triggers: React.React
           <span className="text-md font-medium text-ink-secondary">{t("routines.builtIn.title", { count })}</span>
           <span className="text-sm text-ink-muted">{t("routines.builtIn.line")}</span>
         </span>
-        <span className="shrink-0 text-md text-accent-default">{t(open ? "routines.builtIn.hide" : "routines.builtIn.show")}</span>
+        <span className="flex shrink-0 items-center gap-3">
+          {fresh && !open ? <NewMark /> : null}
+          <span className="text-md text-accent-default">{t(open ? "routines.builtIn.hide" : "routines.builtIn.show")}</span>
+        </span>
       </Pressable>
       {open ? (
     <ListGroup title={t("schedules.group.builtIn")}>
@@ -281,7 +306,12 @@ function BuiltIn({ list, triggers }: { list: ScheduleList; triggers: React.React
           lead={<StatusDot tone={routine.enabled ? "done" : "idle"} />}
           title={routine.title}
           meta={[routine.time ? t("routines.brief.when", { time: routine.time }) : routine.description, t("routines.doneBy", { agent: name(routine.agent) }), routine.enabled ? (routine.next_run ? t("schedules.nextIn", { when: relative(routine.next_run) }) : null) : t("schedules.paused")].filter(Boolean).join(" · ")}
-          trailing={<Switch label={routine.title} hideLabel checked={routine.enabled} onChange={(enabled) => builtIn.mutate({ name: routine.name, enabled })} />}
+          trailing={
+            <>
+              <NewResult routine={routine.routine} />
+              <Switch label={routine.title} hideLabel checked={routine.enabled} onChange={(enabled) => builtIn.mutate({ name: routine.name, enabled })} />
+            </>
+          }
         />
       ))}
       {pipelines.data?.pipelines.map((row) => {

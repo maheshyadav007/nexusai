@@ -1366,11 +1366,12 @@ def _built_in_routines(ctx: Context) -> list[BuiltInRoutine]:
     for file in plugins.routine_files():
         if file.table == "agent_triggers":
             rows = db.fetch_all("SELECT enabled FROM agent_triggers WHERE id = ?", (file.key,))
-            time = next_run = None
+            time = next_run = routine = None
         else:
             rows = db.fetch_all(
-                "SELECT enabled, time, next_run FROM schedules WHERE kind = ?", (file.key,)
+                "SELECT id, enabled, time, next_run FROM schedules WHERE kind = ?", (file.key,)
             )
+            routine = rows[0]["id"] if rows else None
             time = rows[0]["time"] if rows else None
             next_run = rows[0]["next_run"] if rows and rows[0]["enabled"] else None
         if not rows:
@@ -1386,6 +1387,7 @@ def _built_in_routines(ctx: Context) -> list[BuiltInRoutine]:
                 enabled=bool(rows[0]["enabled"]),
                 time=time,
                 next_run=next_run,
+                routine=routine,
             )
         )
     return found

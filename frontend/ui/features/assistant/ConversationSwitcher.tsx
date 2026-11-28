@@ -3,12 +3,13 @@
 import { useState } from "react";
 import type { SessionRow } from "@/ui/client/contracts.generated";
 import { useShortDate, useTimeOnly } from "@/ui/client/format";
-import { isManagedSession, useSessions } from "@/ui/client/sessions";
+import { isManagedSession, useSessions, useUnreadAnswers } from "@/ui/client/sessions";
 import { useAgentCards } from "@/ui/client/work";
 import { groupSessions } from "@/ui/features/sessions/sessionGroups";
 import { Icon } from "@/ui/icons";
 import { LiveDot } from "@/ui/primitives/LiveDot";
 import { Mascot } from "@/ui/primitives/Mascot";
+import { NewMark } from "@/ui/primitives/NewMark";
 import { Popover } from "@/ui/primitives/Popover";
 import { BareInput, Pressable } from "@/ui/primitives/Pressable";
 import { t } from "@/ui/strings";
@@ -44,6 +45,22 @@ function Row({ row, current, onPick }: { row: SessionRow; current: boolean; onPi
   );
 }
 
+/** A chat with an answer the person hasn't seen: a little stronger, with the answer's first line. */
+function NewRow({ row, preview, current, onPick }: { row: SessionRow; preview: string; current: boolean; onPick: (id: string) => void }) {
+  return (
+    <li>
+      <Pressable onClick={() => onPick(row.id)} aria-current={current || undefined} data-testid="conversation-new" className={`focus-ring flex w-full items-start gap-3 rounded-md px-3 py-2 text-left text-md transition-colors duration-fast hover:bg-hover ${current ? "bg-surface-sunken" : ""}`}>
+        <span className="flex h-5 w-4 shrink-0 items-center justify-center"><Lead row={row} /></span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-medium text-ink-primary">{row.title}</span>
+          {preview ? <span className="truncate text-sm text-ink-secondary">{preview}</span> : null}
+        </span>
+        <span className="flex h-5 items-center"><NewMark /></span>
+      </Pressable>
+    </li>
+  );
+}
+
 function Group({ title, rows, current, onPick }: { title: string; rows: readonly SessionRow[]; current: string | null; onPick: (id: string) => void }) {
   if (!rows.length) return null;
   return (
@@ -64,7 +81,10 @@ export function ConversationSwitcher() {
   const sessions = useSessions(search);
   const rows = sessions.data?.sessions ?? [];
   const current = rows.find((row) => row.id === assistant.session);
-  const groups = groupSessions(rows);
+  const unread = useUnreadAnswers().data?.items ?? [];
+  // New answers come first, so they're left out of the groups below.
+  const fresh = unread.flatMap((item) => rows.filter((row) => row.id === item.session).map((row) => ({ row, preview: item.preview })));
+  const groups = groupSessions(rows.filter((row) => !fresh.some((item) => item.row.id === row.id)));
   const recent = [...groups.today, ...groups.earlier];
   const shown = all || search ? recent : recent.slice(0, RECENT_SHOWN);
   const today = shown.filter((row) => groups.today.includes(row));
@@ -88,6 +108,12 @@ export function ConversationSwitcher() {
           <BareInput aria-label={t("switcher.find")} placeholder={t("switcher.find")} value={search} onChange={(event) => setSearch(event.target.value)} className="min-w-0 flex-1 text-md outline-none" />
         </label>
         <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-2">
+          {fresh.length ? (
+            <div role="group" aria-label={t("switcher.newAnswers", { count: fresh.length })} className="flex flex-col">
+              <h3 className="px-3 pb-1 pt-3 text-sm font-medium text-ink-muted">{t("switcher.newAnswers", { count: fresh.length })}</h3>
+              <ul className="flex flex-col">{fresh.map((item) => <NewRow key={item.row.id} row={item.row} preview={item.preview} current={item.row.id === assistant.session} onPick={pick} />)}</ul>
+            </div>
+          ) : null}
           <Group title={t("sessions.waitingOnYou")} rows={groups.waiting} current={assistant.session} onPick={pick} />
           <Group title={t("switcher.agents")} rows={groups.agents} current={assistant.session} onPick={pick} />
           <Group title={t("switcher.today")} rows={today} current={assistant.session} onPick={pick} />

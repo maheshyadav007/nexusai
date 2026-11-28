@@ -1130,6 +1130,8 @@ class BuiltInRoutine(BaseModel):
     # HH:MM for one that runs at a time; None for one an event starts.
     time: str | None = None
     next_run: str | None = None
+    # The row that runs it, so its last result can show as new until it's opened.
+    routine: int | None = None
 
 
 class SetBuiltInRoutine(BaseModel):
@@ -2237,6 +2239,8 @@ class UnreadAnswer(BaseModel):
     # The first line of the newest answer, so the list says what arrived.
     preview: str
     at: str
+    # The routine whose last run this chat is, so the Routines page and its count can say so.
+    routine: int | None = None
 
 
 class UnreadAnswers(BaseModel):

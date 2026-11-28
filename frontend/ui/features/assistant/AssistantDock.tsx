@@ -3,13 +3,15 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import light from "@/ui/theme/themes/nexus-light.json";
-import { useChatDraft, useSessions } from "@/ui/client/sessions";
+import { useChatDraft, useSessions, useUnreadAnswers } from "@/ui/client/sessions";
 import { useWaitingCount } from "@/ui/client/work";
 import { useLeadName } from "@/ui/client/home";
 import { Icon } from "@/ui/icons";
 import { Skeleton } from "@/ui/primitives/Skeleton";
+import { AttentionCount } from "@/ui/primitives/AttentionCount";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Presence, readSpace, RiseButton, Room, SlidePanel, Swap } from "@/ui/primitives/Motion";
+import { NewMark } from "@/ui/primitives/NewMark";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { t, tn } from "@/ui/strings";
@@ -137,6 +139,9 @@ export function AssistantDock() {
   const running = sessions.data?.running ?? 0;
   // A chat waiting on the person, such as the first meeting, is what the pill opens.
   const waitingChat = (sessions.data?.sessions ?? []).find((row) => row.status === "waiting" && row.id !== MAIL_AGENT);
+  // Answers the person hasn't seen; the pill opens the newest when nothing waits on them.
+  const fresh = useUnreadAnswers().data?.items ?? [];
+  const opens = waitingChat?.id ?? fresh[0]?.session;
   // The session page already is this conversation, and two live views of one chat would fight.
   // Sorting is one focused step, and the pill would sit on its "Sort my mail" button.
   if (pathname.startsWith("/agent/sessions/") || pathname === "/mail/sort") return null;
@@ -145,15 +150,21 @@ export function AssistantDock() {
       {assistant.open ? (
         <Panel key="panel" />
       ) : (
-        <RiseButton key="pill" onClick={() => (waitingChat ? assistant.openSession(waitingChat.id) : assistant.setOpen(true))} data-testid="assistant-pill" className="assistant-pill ai-glow focus-ring fixed bottom-4 right-4 z-dock flex items-center gap-2 rounded-full px-4 py-2 text-md font-medium text-ink-primary shadow-overlay">
+        <RiseButton key="pill" onClick={() => (opens ? assistant.openSession(opens) : assistant.setOpen(true))} data-testid="assistant-pill" className="assistant-pill ai-glow focus-ring fixed bottom-4 right-4 z-dock flex items-center gap-2 rounded-full px-4 py-2 text-md font-medium text-ink-primary shadow-overlay">
           <Icon name="chat" />
           {t("chat.pill", { agent: lead })}
+          {fresh.length ? (
+            <>
+              <NewMark count={fresh.length} chip />
+              <span className="sr-only">{t("chat.newCount", { count: fresh.length })}</span>
+            </>
+          ) : null}
           {waiting ? (
-            <span className="flex items-center gap-1 text-sm tabular-nums text-accent-default">
-              <StatusDot tone="waiting" />
-              <Swap value={waiting}>{tn("chat.waitingCount", waiting)}</Swap>
-            </span>
-          ) : running ? (
+            <>
+              <Swap value={waiting}><AttentionCount value={waiting} /></Swap>
+              <span className="sr-only">{tn("chat.waitingCount", waiting)}</span>
+            </>
+          ) : running && !fresh.length ? (
             <StatusDot tone="running" />
           ) : null}
         </RiseButton>
