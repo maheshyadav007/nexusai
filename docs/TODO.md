@@ -561,7 +561,7 @@ Added 2026-11-26. **2026-11-27:** `CHANGELOG.md` is kept up to date with each me
 
 ## 21. A routine when an email mentions me
 
-Added 2026-11-26. A fourth mail condition for routines, "mentions me", using the person's names from the Reach step (full, first, @-name), with no model.
+Added 2026-11-26. A fourth mail condition for routines, "mentions me", using the person's names from the Reach step (full, first, @-name), with no model. **Built** (commit `1d815a7`, "A routine on mail can be for mail that mentions me"; `match_me` in `triggers.py`, `TriggerForm.tsx`, `test_routine_starters.py`).
 
 ## 22. Long work never freezes the app (bug)
 
@@ -738,6 +738,8 @@ Added 2026-11-27. **Not built in (2026-11-27):** offered as a plugin the person 
 
 **Done when:** Posty can find and read a pull request or issue on the company GitHub through the connector.
 
+**How to build it (noted 2026-11-28):** as a small local MCP server that ships with the app and runs a fixed list of `gh` commands (search, list and view issues and pull requests, read a file), installed from the Integrations list like any server. Built-in tools are part of every agent's fixed tool list, so a GitHub that's off until installed fits the MCP path, which already has install, per-tool permissions and off-by-default. Waits on: a run of `gh auth status`, `gh issue list` and `gh pr view` against the company server from the work machine, and the Integrations list mockup.
+
 ## 31. Chat polish
 
 Added 2026-11-27. Mockup first.
@@ -818,7 +820,7 @@ Yes, all three can be shown, the first two exactly and battery as an estimate:
 - **When the model isn't there.** Offline, signed out, or the provider down: mail, search and the person's own actions keep working, waiting agent work queues and resumes, and the app says so once, not on every run.
 - **Restore and downgrade tested end to end.** Backups and restore exist; prove that a failed upgrade can be undone from the backup on a real-size Home, and say what happens if an older version opens a newer Home.
 - **Uninstall and data export.** Decide what uninstalling does with the Home (kept, asked, removed) and say it in the installer. A way to export the person's data in open formats.
-- **Licences.** `THIRD_PARTY_NOTICES.md` exists; check it covers LGPL `libpff` (shipped with the app) and the meaning model's licence.
+- **Licences.** `THIRD_PARTY_NOTICES.md` exists; check it covers LGPL `libpff` (shipped with the app) and the meaning model's licence. **Checked 2026-11-28:** libpff (LGPL 3.0+) and the twelve bundled fonts (SIL OFL 1.1, added with the font pairs) are now listed, with what each asks of a release. Still open: the release must ship the LGPL and OFL texts, and the e5 model's ONNX conversion declares no licence of its own, so confirm before distributing it (it's downloaded on demand, not shipped).
 
 **Can follow after the first release**
 
