@@ -249,6 +249,8 @@ Shared behaviour first, so every list gets it. Then the page-by-page fixes.
 
 **Done when:** a double tap opens quick ask on Windows and Mac in the built desktop app, typing never triggers it, and the chord still works.
 
+**Built 2026-11-28 (in the app, approved):** the ? sheet listing every shortcut (`Shortcuts.tsx`, one list), ⌘/Ctrl+N for a new chat, and a Keyboard card in Settings › Preferences that opens the sheet. **Left: the double tap itself**, which needs the native key listener in the desktop app (`uiohook-napi` or similar) built and signed in Windows CI, and macOS Accessibility; its choice (double-tap / chord / off) joins the quick-ask card then.
+
 ### 4d. Page by page
 
 - **Notifications: Clear all.** Noted 2026-11-24. The notification centre (`frontend/ui/shell/NotificationCenter.tsx`) only clears one notification at a time; the backend has `notifications.list` and `notifications.markRead`. Add a "Clear all" that clears every notification in one step, with undo. Done when one click empties the list and undo brings it back. **Built 2026-11-25** (`notifications.clear` and `notifications.restore`; cleared ones are kept but never listed; clears the chosen type when filtered).

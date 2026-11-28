@@ -2829,5 +2829,19 @@
   "developer.on": "Developer options are on. Find them in Settings › Developer.",
   "developer.already": "Developer options are already on.",
   "developer.tapsLeft.one": "Tap {count} more time to turn on developer options",
-  "developer.tapsLeft.other": "Tap {count} more times to turn on developer options"
+  "developer.tapsLeft.other": "Tap {count} more times to turn on developer options",
+  "shortcuts.title": "Shortcuts",
+  "shortcuts.newChat": "New chat",
+  "shortcuts.search": "Search",
+  "shortcuts.send": "Send",
+  "shortcuts.newLine": "New line",
+  "shortcuts.list": "Move through a list",
+  "shortcuts.open": "Open",
+  "shortcuts.back": "Back, or close",
+  "shortcuts.this": "This list",
+  "shortcuts.cmd": "⌘",
+  "shortcuts.ctrl": "Ctrl",
+  "shortcuts.show": "Show all shortcuts",
+  "shortcuts.show.hint": "Or press ? anywhere in the app.",
+  "keyboard.title": "Keyboard"
 }
