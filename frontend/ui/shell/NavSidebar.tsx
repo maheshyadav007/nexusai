@@ -1,6 +1,6 @@
 "use client";
 
-import { useSessions } from "@/ui/client/sessions";
+import { useSessions, useUnreadAnswers } from "@/ui/client/sessions";
 import { useCockpit, usePlannerCounts, useWaitingCount } from "@/ui/client/work";
 import { MailNavMenu } from "./MailNavMenu";
 import type { MailCategory, MarkFolderRead } from "@/ui/client/contracts.generated";
@@ -19,6 +19,7 @@ import { AttentionCount } from "@/ui/primitives/AttentionCount";
 import { Button } from "@/ui/primitives/Button";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { ActiveMark, CountPop } from "@/ui/primitives/Motion";
+import { NewMark } from "@/ui/primitives/NewMark";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { t, tn } from "@/ui/strings";
 import { NAV_BOTTOM, NAV_SECTIONS, NAV_TOP, type NavItem } from "./nav";
@@ -32,17 +33,19 @@ const ACTIVE_ROW = "nav-active";
 const MAIL_SECTION = "mail";
 const PRIORITY = "priority";
 
-function NavRow({ item, active, collapsed, count, attention }: { item: NavItem; active: boolean; collapsed: boolean; count: number | undefined; attention: boolean }) {
+function NavRow({ item, active, collapsed, count, attention, fresh }: { item: NavItem; active: boolean; collapsed: boolean; count: number | undefined; attention: boolean; fresh: number | undefined }) {
   const label = t(item.label);
   // The link is named by its label alone ("Tasks", not "Tasks 1"); the number is described.
   const countId = useId();
   const counted = !collapsed && Boolean(count);
+  const news = !collapsed && Boolean(fresh);
+  const describedBy = [counted ? countId : "", news ? `${countId}-new` : ""].filter(Boolean).join(" ");
   const row = (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
       {...(collapsed ? { "aria-label": label } : {})}
-      {...(counted ? { "aria-describedby": countId } : {})}
+      {...(describedBy ? { "aria-describedby": describedBy } : {})}
       className={`${NAV_ROW} ${navRowState(active)} ${collapsed ? "justify-center" : ""}`}
     >
       {active ? <ActiveMark group={ACTIVE_ROW} /> : null}
@@ -54,6 +57,13 @@ function NavRow({ item, active, collapsed, count, attention }: { item: NavItem; 
             <span aria-hidden>{attention ? <AttentionCount value={count} /> : <CountPop value={count} className="text-sm text-ink-muted" />}</span>
             {/* Hidden, so it isn't part of the link's name, yet still read as its description. */}
             <span id={countId} hidden>{t(attention ? "nav.count.attention" : "nav.count.quiet", { count })}</span>
+          </>
+        ) : null}
+        {/* New answers are news, not a question: their own quiet mark beside any count. */}
+        {news && fresh ? (
+          <>
+            <span aria-hidden><NewMark count={fresh} /></span>
+            <span id={`${countId}-new`} hidden>{t("nav.count.new", { count: fresh })}</span>
           </>
         ) : null}
       </span>
@@ -75,6 +85,13 @@ function useWaitingCounts(): Readonly<Record<string, number>> {
   const planner = usePlannerCounts();
   const waiting = (sessions.data?.sessions ?? []).filter((row) => row.status === "waiting").length;
   return { ...planner, ...(waiting ? { sessions: waiting } : {}), ...(decisions ? { today: decisions } : {}) };
+}
+
+/** Chats with an answer the person hasn't seen, and which of them are routines' runs. */
+function useNewAnswerCounts(): Readonly<Record<string, number>> {
+  const items = useUnreadAnswers().data?.items ?? [];
+  const routines = items.filter((item) => item.routine !== undefined && item.routine !== null).length;
+  return { ...(items.length ? { sessions: items.length } : {}), ...(routines ? { schedules: routines } : {}) };
 }
 
 /** Unread conversations in each fixed mail folder, the same as any other folder shows. */
@@ -120,6 +137,7 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
   const pathname = usePathname();
   const waiting = useWaitingCounts();
   const unread = useUnreadCounts();
+  const fresh = useNewAnswerCounts();
   const drafts = useDrafts();
   const draftCount = (drafts.data?.drafts.length ?? 0) + (unread.drafts ?? 0);
   const layout = useSidebar();
@@ -151,7 +169,7 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
     const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
     return (
       <li key={item.id}>
-        <NavRow item={item} active={active} collapsed={collapsed} count={(counts ?? { ...unread, ...waiting })[item.id]} attention={item.id in waiting} />
+        <NavRow item={item} active={active} collapsed={collapsed} count={(counts ?? { ...unread, ...waiting })[item.id]} attention={item.id in waiting} fresh={fresh[item.id]} />
       </li>
     );
   };

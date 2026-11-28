@@ -4,6 +4,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**New answers show until you read them**
+- When an answer arrives in a chat you're not looking at, Ask Posty, Sessions and Routines say "1 new" with a small dot. It's a quiet mark, separate from the filled count that means something waits on you.
+- The chat switcher lists new answers first, with the first line of each answer.
+- Clicking Ask Posty opens what's waiting on you first, otherwise the newest answer. Opening a chat clears its mark everywhere.
+- On the Routines page, a routine whose last result you haven't read says "New"; click it to open the result.
+
 **A calmer, warmer look**
 - Every page is now one soft, rounded sheet lying on the desk, with a faint paper grain, so reading feels like reading paper. The sheet is never bright white.
 - What you've chosen (a page in the sidebar, a tab, a setting) is shown by a soft darker tone, never a white or coloured highlight, so it works with any accent you pick.

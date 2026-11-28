@@ -455,6 +455,10 @@ class SessionRuntime:
                 if part.get("type") == "text-delta"
             )
             first = next((line.strip() for line in said.splitlines() if line.strip()), "")
+            routine = self.db.fetch_all(
+                "SELECT id FROM schedules WHERE last_session = ? ORDER BY id LIMIT 1",
+                (row["session"],),
+            )
             items.append(
                 UnreadAnswer(
                     session=row["session"],
@@ -462,6 +466,7 @@ class SessionRuntime:
                     agent=session["agent"],
                     preview=first[:200],
                     at=session["updated"],
+                    routine=routine[0]["id"] if routine else None,
                 )
             )
         items.sort(key=lambda item: item.at, reverse=True)

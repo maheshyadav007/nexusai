@@ -904,6 +904,23 @@ def test_an_answer_stays_new_until_the_chat_is_seen(client: TestClient, script: 
     assert all(item["session"] != session for item in unread(client))
 
 
+def test_a_routines_new_answer_names_the_routine(client: TestClient, script: Script) -> None:
+    """Item 36: the Routines page and its count show a routine's unread result as new."""
+    script.replies = [[TextChunk("Two things need you today."), Usage(5, 2)]]
+    session = new_session(client)
+    stream_parts(client, session, "Morning check")
+    [item] = [item for item in unread(client) if item["session"] == session]
+    assert item["routine"] is None
+    client.post("/api/commands/schedules.save", json={"title": "Morning check", "prompt": "Check"})
+    with client.app.state.bus.db.transaction() as tx:  # type: ignore[attr-defined]
+        tx.execute(
+            "UPDATE schedules SET last_session = ? WHERE title = 'Morning check'", (session,)
+        )
+        routine = tx.execute("SELECT id FROM schedules WHERE title = 'Morning check'").fetchone()
+    [item] = [item for item in unread(client) if item["session"] == session]
+    assert item["routine"] == routine["id"]
+
+
 def test_a_run_that_says_nothing_is_not_a_new_answer(client: TestClient, script: Script) -> None:
     script.replies = [[Usage(5, 0)]]
     session = new_session(client)
