@@ -1,12 +1,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const taps = require('./double-tap.cjs');
 const { spawn } = require('node:child_process');
 
 // The quick-ask box: a system-wide shortcut opens a small chat at the bottom of the screen, with
 // whatever text was selected in the app in front. Pure helpers first; the Electron wiring is
 // createQuickAsk, which takes Electron's modules so tests can hand it fakes.
 
-const DEFAULTS = Object.freeze({ shortcut: 'Control+Alt+Space', enabled: true, selection: true, trayNoticeShown: false });
+const DEFAULTS = Object.freeze({ shortcut: 'Control+Alt+Space', enabled: true, selection: true, doubleTap: true, trayNoticeShown: false });
 // The box itself, and the room around it for its shadow. The page draws the box; this is the window.
 const WIDTH = 760, MARGIN = 24, MIN_HEIGHT = 96, MAX_HEIGHT = 640;
 const SELECTION_LIMIT = 8000;
@@ -32,7 +33,7 @@ function readSettings(file) {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
     const settings = { ...DEFAULTS };
     if (validShortcut(saved.shortcut)) settings.shortcut = saved.shortcut;
-    for (const flag of ['enabled', 'selection', 'trayNoticeShown']) if (typeof saved[flag] === 'boolean') settings[flag] = saved[flag];
+    for (const flag of ['enabled', 'selection', 'doubleTap', 'trayNoticeShown']) if (typeof saved[flag] === 'boolean') settings[flag] = saved[flag];
     return settings;
   } catch { return { ...DEFAULTS }; }
 }
@@ -164,13 +165,15 @@ function copier(platform, log = () => {}) {
  * The box and its shortcut. `main()` is the app's window, `origin()` the app's address once it
  * runs, `allowed()` whether the app can open the box right now.
  */
-function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, systemPreferences, platform, file, preload, origin, main, allowed = () => true, log = () => {}, copy = copier(platform, log) }) {
+function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, systemPreferences, platform, file, preload, origin, main, allowed = () => true, log = () => {}, copy = copier(platform, log), listenTaps = taps.listen }) {
   let settings = readSettings(file), win = null, registered = null, opening = false;
+  // Stops the double-tap listener while it runs; null when it's off or can't run here.
+  let stopTaps = null;
   // The last press, until the page takes it: the first one can come before the page listens.
   let pending = null;
 
   const canReadSelection = () => platform !== 'darwin' || Boolean(systemPreferences?.isTrustedAccessibilityClient(false));
-  const status = () => ({ ...settings, registered: registered === settings.shortcut, selectionAllowed: canReadSelection(), platform, visible: Boolean(win && !win.isDestroyed() && win.isVisible()) });
+  const status = () => ({ ...settings, doubleTapActive: Boolean(stopTaps), registered: registered === settings.shortcut, selectionAllowed: canReadSelection(), platform, visible: Boolean(win && !win.isDestroyed() && win.isVisible()) });
 
   function window() {
     if (win && !win.isDestroyed()) return win;
@@ -209,8 +212,15 @@ function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, syst
     } finally { opening = false; }
   }
 
+  // The double tap is heard alongside the chord, which stays as the fallback.
+  function listenForTaps() {
+    stopTaps?.();
+    stopTaps = settings.enabled && settings.doubleTap ? listenTaps({ platform, systemPreferences, fire: () => void open(), log }) : null;
+  }
+
   function register(shortcut = settings.shortcut) {
     if (registered) { globalShortcut.unregister(registered); registered = null; }
+    listenForTaps();
     if (!settings.enabled) return true;
     let ok = false;
     try { ok = globalShortcut.register(shortcut, () => void open()); } catch (error) { log(`Quick ask: ${error.message}`); }
@@ -222,7 +232,7 @@ function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, syst
   function update(change) {
     const next = { ...settings };
     if (change.shortcut !== undefined) { if (!validShortcut(change.shortcut)) return { ...status(), error: 'invalid' }; next.shortcut = change.shortcut; }
-    for (const flag of ['enabled', 'selection']) if (typeof change[flag] === 'boolean') next[flag] = change[flag];
+    for (const flag of ['enabled', 'selection', 'doubleTap']) if (typeof change[flag] === 'boolean') next[flag] = change[flag];
     const before = settings;
     settings = next;
     if (!register()) { settings = before; register(); return { ...status(), error: 'taken' }; }
@@ -258,7 +268,7 @@ function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, syst
     hide: () => win?.hide(), open,
     take: () => { const detail = pending; pending = null; return detail; }, register, update, resize, openInApp, status, noticeHidden,
     requestSelectionAccess: () => { if (platform === 'darwin') systemPreferences?.isTrustedAccessibilityClient(true); return status(); },
-    dispose: () => { if (registered) globalShortcut.unregister(registered); registered = null; copy.stop?.(); },
+    dispose: () => { if (registered) globalShortcut.unregister(registered); registered = null; stopTaps?.(); stopTaps = null; copy.stop?.(); },
   };
 }
 

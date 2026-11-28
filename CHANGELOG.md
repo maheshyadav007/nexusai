@@ -4,6 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**Open Posty by tapping Ctrl twice**
+- In the desktop app, tap Ctrl twice quickly (Option on a Mac) from any app to open Posty's quick ask. Typing, holding the key and shortcuts like Ctrl+C never set it off.
+- On a Mac it needs Accessibility, the same permission quick ask already asks for to read your selection; until then the Ctrl+Alt+Space shortcut still works.
+- Settings › Preferences › Quick ask has a switch to turn it off.
+
 **Export your data**
 - Settings › Home folder › Export everything writes everything that's yours into a new folder in your Home: every email as an .eml file, by folder; your documents as they are; tasks and reminders as JSON; your instructions and what the agents remember as Markdown. Nothing leaves your computer.
 - While it runs, the island at the top shows how many emails are done.

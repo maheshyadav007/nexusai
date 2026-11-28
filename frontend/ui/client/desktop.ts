@@ -13,6 +13,10 @@ export interface QuickAskStatus {
   shortcut: string;
   enabled: boolean;
   selection: boolean;
+  /** Open by tapping Ctrl twice (Option on a Mac); older desktop builds don't send it. */
+  doubleTap?: boolean;
+  /** Whether the double tap is being heard: on a Mac it needs Accessibility. */
+  doubleTapActive?: boolean;
   /** Whether the shortcut is held right now; another app may have it. */
   registered: boolean;
   /** On a Mac, reading the selection needs Accessibility. */
@@ -22,7 +26,7 @@ export interface QuickAskStatus {
   visible: boolean;
   error?: "taken" | "invalid";
 }
-export interface QuickAskChange { shortcut?: string; enabled?: boolean; selection?: boolean }
+export interface QuickAskChange { shortcut?: string; enabled?: boolean; selection?: boolean; doubleTap?: boolean }
 /** Opening NexusAI when the computer starts. Only an installed app can; a development run says it isn't supported. */
 export interface StartupStatus { supported: boolean; enabled: boolean }
 export interface StartupApi {

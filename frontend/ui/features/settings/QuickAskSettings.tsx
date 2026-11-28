@@ -71,6 +71,14 @@ export function QuickAskSettings() {
           </div>
         </SettingRow>
       ) : null}
+      {status.enabled && status.doubleTap !== undefined ? (
+        <SettingRow
+          label={t(status.platform === "darwin" ? "quick.settings.doubleTap.mac" : "quick.settings.doubleTap")}
+          description={t(status.doubleTap && !status.doubleTapActive && status.platform === "darwin" ? "quick.settings.doubleTap.needsAccess" : "quick.settings.doubleTap.hint")}
+        >
+          <Switch label={t(status.platform === "darwin" ? "quick.settings.doubleTap.mac" : "quick.settings.doubleTap")} hideLabel checked={status.doubleTap} onChange={(doubleTap) => change({ doubleTap })} />
+        </SettingRow>
+      ) : null}
       {problem ? <p role="alert" className="pb-3 text-sm text-status-danger">{t(problem)}</p> : null}
       {status.enabled ? (
         <SettingRow label={t("quick.settings.selection")} description={t("quick.settings.selection.hint")}>

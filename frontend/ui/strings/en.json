@@ -2848,5 +2848,9 @@
   "export.what": "Everything that's yours, in open formats anyone can read: mail as one .eml file per email, by folder; your documents as they are; tasks and reminders as JSON; your instructions and memory as Markdown. It goes into a new folder in your Home, and nothing leaves this computer.",
   "export.start": "Export everything",
   "export.into": "Going into {folder}. It shows at the top while it runs.",
-  "mail.label": "# {name}"
+  "mail.label": "# {name}",
+  "quick.settings.doubleTap": "Also open with a double tap of Ctrl",
+  "quick.settings.doubleTap.mac": "Also open with a double tap of Option",
+  "quick.settings.doubleTap.hint": "Tap it twice quickly, from any app. Typing and shortcuts never set it off.",
+  "quick.settings.doubleTap.needsAccess": "Needs Accessibility, the same permission as reading the selection below. Until then, use the shortcut."
 }
