@@ -93,3 +93,32 @@ def test_a_declined_call_is_logged_as_declined(client: TestClient) -> None:
         db.fetch_all("SELECT cause FROM tool_calls WHERE tool_call_id = 'c'")[0]["cause"]
         == "declined"
     )
+
+
+def test_a_command_refusal_is_its_cause_not_a_fault() -> None:
+    # Bug: a tool that let a CommandError through (no such task, already exists) was told
+    # "something went wrong inside NexusAI", so the agent stopped instead of looking it up.
+    from nexusai.kernel.module import CommandError
+
+    cause, said = results.crashed(
+        "update_task", CommandError("task.not_found", "Task 88 is gone.", 404)
+    )
+    assert cause == "not_found"
+    assert said.startswith("Not done, not found: Task 88 is gone.")
+    assert results.NEXT["not_found"] in said
+    assert results.cause_of_reply(said) == "not_found"
+    assert results.cause_of(CommandError("x", "Already there.", 409)) == "conflict"
+    assert results.cause_of(CommandError("x", "Bad date.", 422)) == "bad_input"
+    assert results.cause_of(CommandError("x", "Odd.", 500)) == "broken"
+
+
+def test_every_failure_reads_the_same_and_its_cause_reads_back() -> None:
+    for cause in results.NEXT:
+        said = results.not_done("there's no task 88.", cause)
+        assert said.startswith(f"Not done, {results.LABEL[cause]}: there's no task 88. ")
+        assert results.cause_of_reply(said) == cause
+    told = results.not_done("there's no task 88", "not_found", next_move="Find it with list_tasks.")
+    assert (
+        told
+        == "Not done, not found: there's no task 88. Nothing was changed. Find it with list_tasks."
+    )
