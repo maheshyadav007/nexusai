@@ -15,6 +15,7 @@ import { useDateTime } from "@/ui/client/format";
 import { MessageSources } from "./MessageSources";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { WavyDivider } from "@/ui/primitives/WavyDivider";
+import { MarkLine } from "@/ui/primitives/Divider";
 import type { MenuItem } from "@/ui/primitives/Menu";
 import { Button } from "@/ui/primitives/Button";
 import { Dialog } from "@/ui/primitives/Dialog";
@@ -109,11 +110,8 @@ function UserMessage({ message, onEdit }: { message: UIMessage; onEdit?: (text: 
   // Work handed out came back: the giver's wake-up is a quiet divider, not words the person typed.
   if (origin === "task-report") {
     return (
-      <div data-testid="team-report-divider" role="note" className="flex items-center gap-3 py-1 text-sm text-ink-faint">
-        <span className="h-px flex-1 bg-line-subtle" />
-        <span className="min-w-0 truncate">{text}</span>
-        <MessageTime value={timeOf(message)} />
-        <span className="h-px flex-1 bg-line-subtle" />
+      <div data-testid="team-report-divider">
+        <MarkLine icon="agent" label={text} end={<MessageTime value={timeOf(message)} />} />
       </div>
     );
   }
@@ -309,11 +307,16 @@ export function FinalPrompt({ session, open, onOpenChange }: { session: string; 
   );
 }
 
+// A task handed out that isn't finished: still with its owner, or waiting on an answer.
+const OPEN_TASK: readonly string[] = ["queued", "working", "input_required"];
+
 /** The one conversation view: the dock, the session page and setup all use it. */
 export function ChatView({ id, initial, active, footer }: { id: string; initial: UIMessage[]; active: boolean; footer?: React.ReactNode }) {
   const [acknowledged, setAcknowledged] = useChatDraft(`managed-warning:${id}`, false);
   const openTasks = useTeamTasks(true).data?.tasks ?? [];
-  const handedOut = openTasks.filter((task) => task.assigner_session === id && ["queued", "working", "input_required"].includes(task.state));
+  const handedOut = openTasks.filter((task) => task.assigner_session === id && OPEN_TASK.includes(task.state));
+  // Everything this chat handed out, finished or not, for the line that says it's all closed.
+  const given = (useTeamTasks(false).data?.tasks ?? []).filter((task) => task.assigner_session === id);
   const transport = useMemo(
     () =>
       new DefaultChatTransport<UIMessage>({
@@ -478,6 +481,9 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
               </Fragment>
             ),
           )}
+          {given.length && !working && given.every((task) => !OPEN_TASK.includes(task.state)) ? (
+            <div data-testid="chat-closed"><MarkLine icon="check" tone="done" label={t("chat.closed")} detail={t("chat.closed.detail")} /></div>
+          ) : null}
           {working && !waiting && !showsItsWork(messages[messages.length - 1]) ? (
             <p data-testid="thinking-start" className="flex items-center gap-2 py-1 text-md text-ink-muted">
               <Icon name="loading" className="h-4 w-4 animate-spin motion-reduce:animate-none" />

@@ -4,6 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**A line where work changes hands in a chat**
+- When Posty hands work to another agent, the chat shows one thin line across it, "Handed to Mail agent", with what and how it's going; click it for the details.
+- When that agent reports back, the same kind of line says so.
+- Once everything a chat handed out is finished, a last line says "Closed · nothing left open in this chat". Typing again carries on as usual.
+
 **A calmer chat header, and the top bar stays whole**
 - The chat beside the page now starts where the page starts, as a second sheet, instead of running the full height of the window. The top bar keeps the full width, so what's running stays in the middle and approvals and notifications stay at the top right.
 - The chat's header has the same three icons in both views: New chat, Full screen (or back to the panel) and Minimize. Each says its name when you point at it.
