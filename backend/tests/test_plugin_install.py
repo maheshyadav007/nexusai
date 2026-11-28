@@ -247,7 +247,7 @@ def test_posty_adds_an_mcp_server_by_its_address_alone(client: TestClient, scrip
     next(server)
     try:
         said = ask({"name": "Locked", "url": URL})
-        assert said.startswith("Not done, ") and "Connectors page" in said
+        assert said.startswith("Not done: ") and "Connectors page" in said
     finally:
         next(server, None)
 
@@ -334,7 +334,7 @@ def test_settings_that_ask_for_a_value_are_not_guessed(client: TestClient, scrip
     ]
     chat(client, new_session(client), "Add it")
     said = last_result(script)
-    assert said.startswith("Not done, wrong arguments") and "WIKI_KEY" in said
+    assert said.startswith("Not done: ") and "WIKI_KEY" in said
 
 
 @pytest.mark.parametrize(

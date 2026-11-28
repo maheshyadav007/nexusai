@@ -32,17 +32,16 @@ def test_each_kind_of_error_has_a_cause_it_can_act_on() -> None:
     assert set(results.NEXT) == set(results.Cause.__args__)  # type: ignore[attr-defined]
 
 
-def test_a_crash_never_passes_on_the_errors_own_words() -> None:
+def test_a_crash_passes_on_the_actual_error() -> None:
+    # Decided 2026-11-28: the agent sees what really went wrong, and the run carries on.
     cause, said = results.crashed(
         "read_database", sqlite3.OperationalError("no such table: vault_keys")
     )
-    assert cause == "broken" and "vault_keys" not in said
-    assert said.startswith("Not done: read_database failed because")
-    assert results.NEXT["broken"] in said
-    assert results.cause_of_reply(said) == "broken"
+    assert cause == "broken"
+    assert said == "Not done: read_database failed: OperationalError: no such table: vault_keys."
 
 
-def test_a_tool_that_fails_tells_the_agent_why_and_what_next_and_the_log_keeps_it(
+def test_a_tool_that_fails_tells_the_agent_the_actual_error_and_the_log_keeps_its_cause(
     client: TestClient, script: Script, monkeypatch: Any
 ) -> None:
     from nexusai.modules.mail import module as mail
@@ -52,8 +51,9 @@ def test_a_tool_that_fails_tells_the_agent_why_and_what_next_and_the_log_keeps_i
 
     monkeypatch.setattr(mail, "find_pst_files", down)
     said = use_tool(client, script, ToolCall("f", "search_pst_files", {}))
-    assert said.startswith("Not done: search_pst_files failed because a server or service")
-    assert "10.0.0.7" not in said and results.NEXT["unavailable"] in said
+    assert (
+        said == "Not done: search_pst_files failed: ConnectionRefusedError: 10.0.0.7:445 refused."
+    )
     db = client.app.state.bus.db  # type: ignore[attr-defined]
     rows = db.fetch_all("SELECT status, cause FROM tool_calls WHERE tool = 'search_pst_files'")
     assert [(r["status"], r["cause"]) for r in rows] == [("failed", "unavailable")]
@@ -95,33 +95,35 @@ def test_a_declined_call_is_logged_as_declined(client: TestClient) -> None:
     )
 
 
-def test_a_command_refusal_is_its_cause_not_a_fault() -> None:
-    # Bug: a tool that let a CommandError through (no such task, already exists) was told
-    # "something went wrong inside NexusAI", so the agent stopped instead of looking it up.
+def test_a_command_refusal_is_its_own_message_and_its_cause_is_kept() -> None:
+    # Bug: a tool that let a CommandError through (no such task) was told "something went wrong
+    # inside NexusAI", so the agent stopped. Now it gets the app's own message.
     from nexusai.kernel.module import CommandError
 
     cause, said = results.crashed(
         "update_task", CommandError("task.not_found", "Task 88 is gone.", 404)
     )
-    assert cause == "not_found"
-    assert said.startswith("Not done, not found: Task 88 is gone.")
-    assert results.NEXT["not_found"] in said
+    assert (cause, said) == ("not_found", "Not done: Task 88 is gone.")
     assert results.cause_of_reply(said) == "not_found"
     assert results.cause_of(CommandError("x", "Already there.", 409)) == "conflict"
-    assert results.cause_of(CommandError("x", "Bad date.", 422)) == "bad_input"
     assert results.cause_of(CommandError("x", "Odd.", 500)) == "broken"
 
 
-def test_every_failure_reads_the_same_and_its_cause_reads_back() -> None:
-    for cause in results.NEXT:
-        said = results.not_done("there's no task 88.", cause)
-        assert said.startswith(f"Not done, {results.LABEL[cause]}: there's no task 88. ")
-        assert results.cause_of_reply(said) == cause
+def test_only_wrong_arguments_add_guidance() -> None:
+    # Decided 2026-11-28: a failure is its actual error; wrong arguments also say how to fix them.
+    assert results.not_done("there's no task 88", "not_found") == "Not done: there's no task 88."
     told = results.not_done("there's no task 88", "not_found", next_move="Find it with list_tasks.")
-    assert (
-        told
-        == "Not done, not found: there's no task 88. Nothing was changed. Find it with list_tasks."
-    )
+    assert told == "Not done: there's no task 88. Find it with list_tasks."
+    wrong = results.not_done("'soon' isn't a date", "bad_input")
+    assert wrong == f"Not done: 'soon' isn't a date. {results.NEXT['bad_input']}"
+    for cause in results.NEXT:
+        assert results.cause_of_reply(results.not_done(f"case {cause}", cause)) == cause
+
+
+def test_complicated_tools_can_name_the_cause_and_next_move() -> None:
+    said = results.guided("Tickets didn't answer", "unavailable")
+    assert said.startswith("Not done, unavailable: Tickets didn't answer. Nothing was changed.")
+    assert results.cause_of_reply(said) == "unavailable"
 
 
 def test_a_tools_own_failure_is_counted_by_its_cause(client: TestClient, script: Script) -> None:
@@ -129,29 +131,7 @@ def test_a_tools_own_failure_is_counted_by_its_cause(client: TestClient, script:
     # arguments are for the agent to fix and don't count toward stopping the run.
     ask = {"name": "Water", "instructions": "Remind me to drink water", "every": "hour"}
     said = use_tool(client, script, ToolCall("w", "create_routine", ask))
-    assert said.startswith("Not done, wrong arguments:")
+    assert said.startswith("Not done: this only reminds the person")
     db = client.app.state.bus.db  # type: ignore[attr-defined]
     row = db.fetch_all("SELECT status, cause FROM tool_calls WHERE tool_call_id = 'w'")[0]
     assert (row["status"], row["cause"]) == ("done", "bad_input")
-
-
-def test_a_refusal_label_never_contradicts_the_apps_own_words() -> None:
-    # Bug: every 409 was labelled "already there", so "Connect a mail account first" and "still
-    # working" read as if the thing already existed. 409 covers many states, so its label is
-    # neutral and its move is to look before acting.
-    from nexusai.kernel.module import CommandError
-
-    for message in (
-        "Connect a mail account first.",
-        "This session is still working.",
-        "A folder called Kite already exists.",
-    ):
-        said = results.crashed("t", CommandError("x", message, 409))[1]
-        assert said.startswith(f"Not done, not possible now: {message}")
-        assert "already there" not in said and results.cause_of_reply(said) == "conflict"
-    # A server's own failure isn't claimed to be the agent's wrong arguments.
-    told = results.not_done("Tickets said this call failed", "failed_there")
-    assert (
-        told.startswith("Not done, failed on its side:")
-        and results.cause_of_reply(told) == "failed_there"
-    )
