@@ -4,6 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**One place for everything the app is doing**
+- The pill in the middle of the top bar names the one thing running, with how far along it is, and "+2 more" when several things run.
+- Click it for "What's running": mail sync, PST imports, search indexing, documents being read, the Mail agent and chats, each with progress. An import can be paused or resumed, and a chat or PST search stopped, right there.
+- New answers you haven't read show under "Done recently", with Open.
+
 **/ and @ in the chat**
 - Type `/` anywhere in a message for your skills, your routines and what the chat can do (new chat, make room, make a routine, remember). Picking a skill tells Posty plainly to use it; picking a routine runs it now.
 - Type `@` for an agent to ask, or to point at an email, matter, task, document or person. What you pick is attached to the message, so Posty reads exactly that. A person means "about them": their recent mail, never sending to them.

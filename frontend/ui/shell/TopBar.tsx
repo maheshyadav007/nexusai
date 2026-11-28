@@ -5,18 +5,16 @@ import { createPortal } from "react-dom";
 import { desktopApi } from "@/ui/client/desktop";
 import { t } from "@/ui/strings";
 import { useJobs } from "@/ui/client/work";
-import { ActivityIsland, type Activity } from "./ActivityIsland";
+import type { Job } from "@/ui/client/contracts.generated";
+import { ActivityIsland } from "./ActivityIsland";
 import { ApprovalQueue } from "./ApprovalQueue";
 import { NotificationCenter } from "./NotificationCenter";
 
-const STAGES = 4;
-
 /** The desk's top edge: what's running in the middle, approvals and notices on the right. Search
  *  lives at the top of the sidebar. */
-export function TopBar({ activities, waiting }: { activities?: readonly Activity[]; waiting?: ReactNode }) {
-  const jobs = useJobs();
-  const live = (jobs.data?.jobs ?? []).map((job) => ({ id: job.id, title: job.title, detail: job.status, completed: job.progress != null && job.total ? Math.floor((job.progress / job.total) * STAGES) : 1 }));
-  const shown = activities ?? live;
+export function TopBar({ jobs, waiting }: { jobs?: readonly Job[]; waiting?: ReactNode }) {
+  const live = useJobs();
+  const shown = jobs ?? live.data?.jobs ?? [];
   const [caption, setCaption] = useState<HTMLElement | null>(null);
   useEffect(() => {
     if (desktopApi()?.platform !== "win32") return;
@@ -26,7 +24,7 @@ export function TopBar({ activities, waiting }: { activities?: readonly Activity
   }, []);
   const content = <>
       <span aria-hidden />
-      <div className="flex min-w-0 justify-center"><ActivityIsland activities={shown} /></div>
+      <div className="flex min-w-0 justify-center"><ActivityIsland jobs={shown} /></div>
       <div className="flex items-center justify-end gap-1">{waiting ?? <ApprovalQueue />}<NotificationCenter /></div>
   </>;
   if (caption) return createPortal(content, caption);
