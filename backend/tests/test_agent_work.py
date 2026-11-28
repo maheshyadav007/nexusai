@@ -1234,3 +1234,20 @@ def test_reading_past_mail_is_one_running_job_not_three(client: TestClient) -> N
     module._triggers.model_changed()
     jobs = client.post("/api/queries/jobs.list", json={}).json()["jobs"]
     assert next(job for job in jobs if job["id"] == "mail-learning")["status"] == "running"
+
+
+def test_a_task_or_reminder_can_be_saved_back_as_a_suggestion(client: TestClient) -> None:
+    # Bug: creating ignored proposed, so Undo after setting a suggestion aside brought it back
+    # as an accepted task. Now it comes back as the suggestion it was.
+    client.post("/api/commands/tasks.save", json={"title": "Send the budget", "proposed": True})
+    client.post(
+        "/api/commands/reminders.save",
+        json={"title": "Book flights", "when": "2031-05-01T09:00", "proposed": True},
+    )
+    tasks = client.post("/api/queries/tasks.list", json={}).json()["tasks"]
+    reminders = client.post("/api/queries/reminders.list", json={}).json()["reminders"]
+    assert [t["proposed"] for t in tasks if t["title"] == "Send the budget"] == [True]
+    assert [r["proposed"] for r in reminders if r["title"] == "Book flights"] == [True]
+    client.post("/api/commands/tasks.save", json={"title": "Made by hand"})
+    tasks = client.post("/api/queries/tasks.list", json={}).json()["tasks"]
+    assert [t["proposed"] for t in tasks if t["title"] == "Made by hand"] == [False]

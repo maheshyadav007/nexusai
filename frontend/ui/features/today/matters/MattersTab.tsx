@@ -24,6 +24,8 @@ import { useToast } from "@/ui/primitives/Toast";
 import { MarkGlyph } from "@/ui/primitives/Track";
 import { t, tn, type StringKey } from "@/ui/strings";
 import { useMatterActions, useTimelineActions } from "./matterActions";
+import { DecisionBar } from "./DecisionBar";
+import { typing } from "@/ui/features/assistant/Shortcuts";
 import { KIND_MARK, StateText, countsOf, kindLabel, useDue, useMatterDoneWithUndo, useTodayView } from "./parts";
 
 function ListItem({ matter, selected, onPick }: { matter: MatterRow; selected: boolean; onPick: () => void }) {
@@ -243,7 +245,7 @@ function Timeline({ detail, startRef }: { detail: MatterDetail; startRef: { curr
 
 /** One matter, top to bottom in the order it's needed: what to do next, what's open, what
  * happened. What it's alike, its files, and why its conversations are together come last. */
-function Detail({ detail }: { detail: MatterDetail }) {
+function Detail({ detail, onNext }: { detail: MatterDetail; onNext: () => void }) {
   const matter = detail.matter;
   const short = useShortDate();
   const due = useDue();
@@ -265,6 +267,7 @@ function Detail({ detail }: { detail: MatterDetail }) {
   const people = detail.people.slice(0, 3);
   return (
     <article className="flex min-w-0 max-w-reading flex-col gap-5 rounded-lg bg-surface-sunken p-5">
+      {done ? null : <DecisionBar matter={matter} onNext={onNext} />}
       <ContextMenu items={actions}>
       <header data-testid="matter-header" className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -367,11 +370,32 @@ export function MattersTab() {
   const done = everything.filter((row) => row.state === "done");
   const id = chosen ?? rows[0]?.id ?? null;
   const detail = useMatter(id);
+  // ↑↓ move through the matters and open each at once (TODO 4d); after a decision, the next.
+  const at = rows.findIndex((row) => row.id === id);
+  const step = (by: number) => {
+    const next = rows[Math.min(Math.max(at + by, 0), rows.length - 1)];
+    if (next && next.id !== id) go("matters", next.id);
+  };
+  const move = useRef(step);
+  move.current = step;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || typing(event.target)) return;
+      // A list, menu or timeline that has the focus moves itself.
+      if (event.target instanceof HTMLElement && event.target.closest("[role=listbox],[role=menu],[data-testid=matter-timeline]")) return;
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      event.preventDefault();
+      move.current(event.key === "ArrowDown" ? 1 : -1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   if (list.isError) return <ErrorState title={t("matters.error")} onRetry={() => void list.refetch()} />;
   return (
     <div className="grid items-start gap-4 md:grid-cols-matters">
       <aside aria-label={t("matters.list.label")} className="flex flex-col gap-2 rounded-lg bg-surface-sunken p-2 md:sticky md:top-4">
         <h2 className="px-2 pt-2 text-lg font-medium text-ink-primary">{t("matters.list.label")}</h2>
+        {rows.length ? <p className="px-2 text-sm text-ink-muted">{tn("matters.decide.left", rows.filter((row) => row.work?.some((item) => item.proposed)).length)}</p> : null}
         {list.isPending ? <Skeleton className="h-6 w-full" /> : null}
         {list.isSuccess && !rows.length ? <p className="p-3 text-md text-ink-muted">{t("matters.group.empty")}</p> : null}
         <ul data-testid="matter-list" className="flex flex-col">{rows.map((row) => <ListItem key={row.id} matter={row} selected={row.id === id} onPick={() => go("matters", row.id)} />)}</ul>
@@ -385,7 +409,7 @@ export function MattersTab() {
         {id === null ? <EmptyState icon="tasks" title={t("matters.pick")} /> : null}
         {detail.isPending && id !== null ? <Skeleton className="h-7 w-full" /> : null}
         {detail.isError ? <ErrorState title={t("matters.notFound")} onRetry={() => void detail.refetch()} /> : null}
-        {detail.data ? <Detail detail={detail.data} /> : null}
+        {detail.data ? <Detail detail={detail.data} onNext={() => step(1)} /> : null}
       </div>
     </div>
   );

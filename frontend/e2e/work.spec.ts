@@ -709,3 +709,62 @@ test("Add-ons installs a plugin from a folder in one step, lists it in its tabs,
   await row.getByRole("button", { name: "Remove" }).click();
   await expect(row).toHaveCount(0);
 });
+
+test("matters can be zipped through: K keeps, X sets aside, the next opens, and Undo puts it back", async ({ page }) => {
+  // Two matters, each with one suggestion from its own mail (TODO 4d).
+  const a = unique("Zip alpha budget");
+  const b = unique("Zip beta travel");
+  await deliver(page, { subject: a, sender: "Ann <ann@example.com>", body: "Please send the budget." });
+  await deliver(page, { subject: b, sender: "Bo <bo@example.com>", body: "Book the flights." });
+  const listed = async () => ((await (await page.request.post("/api/queries/matters.list", { data: { include_done: false } })).json()) as { matters: { id: number; title: string }[] }).matters;
+  await expect.poll(async () => (await listed()).filter((m) => m.title.includes(a) || m.title.includes(b)).length, { timeout: 30_000 }).toBe(2);
+  const matterOf = async (subject: string) => (await listed()).find((m) => m.title.includes(subject))!;
+  const suggest = async (subject: string, title: string) => {
+    const matter = await matterOf(subject);
+    const detail = (await (await page.request.post("/api/queries/matters.get", { data: { id: matter.id } })).json()) as { threads: { id: number }[] };
+    await page.request.post("/api/commands/tasks.save", { data: { title, thread: detail.threads[0]!.id } });
+    const tasks = (await (await page.request.post("/api/queries/tasks.list", { data: {} })).json()) as { tasks: { id: number; title: string }[] };
+    const made = tasks.tasks.find((task) => task.title === title)!;
+    await page.request.post("/api/commands/tasks.save", { data: { id: made.id, title, thread: detail.threads[0]!.id, proposed: true } });
+    return matter.id;
+  };
+  const keepTitle = unique("Send the budget");
+  const asideTitle = unique("Book the flights");
+  const first = await suggest(a, keepTitle);
+  const second = await suggest(b, asideTitle);
+  const proposed = async (title: string) => ((await (await page.request.post("/api/queries/tasks.list", { data: {} })).json()) as { tasks: { title: string; proposed?: boolean }[] }).tasks.find((task) => task.title === title)?.proposed;
+
+  await page.goto(`/today?view=matters&matter=${first}`);
+  const bar = page.getByTestId("decision-bar");
+  await expect(bar).toContainText("1 suggestion");
+  await noViolations(page);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/matters-zip.png` });
+  // K keeps it and the next matter opens.
+  await page.keyboard.press("k");
+  await expect(page.getByText(`Kept 1 suggestion from`).first()).toBeVisible();
+  await expect(page).not.toHaveURL(new RegExp(`matter=${first}(&|$)`));
+  expect(await proposed(keepTitle)).toBe(false);
+  await page.getByRole("button", { name: "Undo" }).last().click();
+  await expect.poll(() => proposed(keepTitle)).toBe(true);
+
+  // X sets the other matter's suggestion aside; Undo brings it back.
+  await page.goto(`/today?view=matters&matter=${second}`);
+  await expect(bar).toContainText("1 suggestion");
+  await page.keyboard.press("x");
+  await expect(page.getByText(`Set aside 1 suggestion from`).first()).toBeVisible();
+  await expect.poll(() => proposed(asideTitle)).toBeUndefined();
+  await page.getByRole("button", { name: "Undo" }).last().click();
+  await expect.poll(() => proposed(asideTitle)).toBe(true);
+
+  // ↓ and ↑ move through the matters, opening each; from the first, ↓ opens the second.
+  await page.goto("/today?view=matters");
+  const items = page.getByTestId("matter-list-item");
+  await expect(items.nth(1)).toBeVisible();
+  const [top, next] = [await items.nth(0).innerText(), await items.nth(1).innerText()];
+  const header = page.getByTestId("matter-header");
+  await expect(header).toContainText(top.split("\n")[0]!);
+  await page.keyboard.press("ArrowDown");
+  await expect(header).toContainText(next.split("\n")[0]!);
+  await page.keyboard.press("ArrowUp");
+  await expect(header).toContainText(top.split("\n")[0]!);
+});
