@@ -1066,7 +1066,7 @@ class Triggers:
             assembled = ui_stream.assemble_messages([{"id": turn, "text": "", "parts": events}])
             parts = assembled[-1]["parts"] if assembled else []
             output = any(p.get("type") == "text" and str(p.get("text", "")).strip() for p in parts)
-            outcome_tools = {"propose_preference", "tell"}
+            outcome_tools = {"save_preference", "tell"}
             output = output or any(
                 p.get("type", "").removeprefix("tool-") in outcome_tools
                 and p.get("state") == "output-available"

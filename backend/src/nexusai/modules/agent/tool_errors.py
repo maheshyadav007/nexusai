@@ -43,6 +43,20 @@ RENAMED: dict[str, str] = {
     "update_schedule": "update_routine",
     "remove_schedules": "remove_routines",
     "run_schedule": "run_routine",
+    # One place for instructions (docs/PREFERENCES_PLAN.md step 2, 2026-11-28).
+    "propose_preference": "save_preference",
+    "save_personal_prompt": "save_preference",
+    # Search by meaning is a way of searching (TOOLS_PLAN §2): search_mail or search_documents.
+    "semantic_search": "search_mail",
+    # One tool for changing, merging and ordering folders (TOOLS_PLAN §2).
+    "update_category": "update_mail_folders",
+    "merge_categories": "update_mail_folders",
+    "reorder_categories": "update_mail_folders",
+    # One way to install anything (TOOLS_PLAN §2).
+    "propose_skill": "install",
+    "propose_plugin": "install",
+    "add_mcp_server": "install",
+    "add_plugin_servers": "add_servers",
     "list_plugins": "list_installed",
     "remove_plugin": "uninstall",
 }

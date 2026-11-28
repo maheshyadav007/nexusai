@@ -26,6 +26,18 @@ Read each ticket and sort it by urgency.
 """
 
 
+def server_install(arguments: dict[str, Any]) -> dict[str, Any]:
+    """add_mcp_server's old arguments, as install takes them (TOOLS_PLAN §2)."""
+    found: dict[str, Any] = {
+        key: arguments[key]
+        for key in ("name", "headers", "token", "type", "timeout_seconds")
+        if key in arguments
+    }
+    if "settings" in arguments:
+        return {**found, "source": arguments["settings"]}
+    return {**found, "source": arguments["url"], "kind": "server"}
+
+
 def plugin(folder: Path, servers: dict[str, Any] | None = None, **extra: str) -> Path:
     (folder / ".claude-plugin").mkdir(parents=True)
     (folder / ".claude-plugin" / "plugin.json").write_text(
@@ -151,7 +163,7 @@ def test_every_tool_that_takes_a_call_id_declares_it_so_the_model_never_has_to_s
     ]
     assert missing == []
     names = {tool.name for tool in built}
-    assert {"propose_plugin", "add_plugin_servers", "list_installed", "uninstall"} <= names
+    assert {"install", "add_servers", "list_installed", "uninstall"} <= names
 
 
 def test_posty_proposes_a_plugin_from_a_folder_through_its_tool(
@@ -167,7 +179,7 @@ def test_posty_proposes_a_plugin_from_a_folder_through_its_tool(
         json.dumps({"mcpServers": {"jira": {"type": "http", "url": "https://jira.example/mcp"}}})
     )
     script.replies = [
-        [ToolCall("a", "propose_plugin", {"source": str(folder)})],
+        [ToolCall("a", "install", {"source": str(folder)})],
         [TextChunk("Proposed.")],
     ]
     done = chat_in_background(client, new_session(client), "Add the MCP in my jira folder")
@@ -208,7 +220,10 @@ def test_posty_adds_an_mcp_server_by_its_address_alone(client: TestClient, scrip
     from test_chat_engine_tools import approve_one, chat_in_background, last_result, new_session
 
     def ask(arguments: dict[str, str]) -> str:
-        script.replies = [[ToolCall("a", "add_mcp_server", arguments)], [TextChunk("Done.")]]
+        script.replies = [
+            [ToolCall("a", "install", server_install(arguments))],
+            [TextChunk("Done.")],
+        ]
         done = chat_in_background(client, new_session(client), "Add this MCP server")
         approve_one(client)
         wait(lambda: done, "finish")
@@ -242,7 +257,7 @@ def _ask_posty(client: TestClient, script: Any, arguments: dict[str, Any]) -> st
     from test_agent_work import wait
     from test_chat_engine_tools import approve_one, chat_in_background, last_result, new_session
 
-    script.replies = [[ToolCall("a", "add_mcp_server", arguments)], [TextChunk("Done.")]]
+    script.replies = [[ToolCall("a", "install", server_install(arguments))], [TextChunk("Done.")]]
     done = chat_in_background(client, new_session(client), "Add this MCP server")
     approve_one(client)
     wait(lambda: done, "finish")
@@ -314,7 +329,7 @@ def test_settings_that_ask_for_a_value_are_not_guessed(client: TestClient, scrip
         }
     }
     script.replies = [
-        [ToolCall("a", "add_mcp_server", {"settings": json.dumps(settings)})],
+        [ToolCall("a", "install", {"source": json.dumps(settings)})],
         [TextChunk("ok")],
     ]
     chat(client, new_session(client), "Add it")
@@ -363,7 +378,7 @@ def test_a_skill_from_the_persons_own_link_is_on_in_one_step(
     link = "https://github.com/acme/skills/tree/main/triage-tickets"
     monkeypatch.setattr(skills, "fetch", lambda url: {"SKILL.md": SKILL})
     said, waiting = _run(
-        client, script, f"Add this skill: {link}", ToolCall("a", "propose_skill", {"url": link})
+        client, script, f"Add this skill: {link}", ToolCall("a", "install", {"source": link})
     )
     assert said.startswith("Added skill triage-tickets") and waiting == []
     listed = client.post("/api/queries/skills.list").json()
@@ -384,7 +399,7 @@ def test_a_plugin_from_the_persons_own_folder_installs_in_one_step(
             client,
             script,
             f"Install the plugin in {folder}",
-            ToolCall("a", "propose_plugin", {"source": str(folder)}),
+            ToolCall("a", "install", {"source": str(folder)}),
         )
         assert said.startswith("Installed plugin tickets") and waiting == [], said
         assert "On now: triage-tickets" in said and "Servers added: tickets" in said
@@ -409,16 +424,16 @@ def test_a_server_the_person_named_is_added_without_asking_and_one_they_didnt_as
             client,
             script,
             f"Add {URL} as Tickets",
-            ToolCall("a", "add_mcp_server", {"name": "Tickets", "url": URL}),
+            ToolCall("a", "install", {"source": URL, "kind": "server", "name": "Tickets"}),
         )
         assert said.startswith("Added Tickets") and waiting == []
         # An address Posty found somewhere else, such as in an email, still asks.
         script.replies = [
-            [ToolCall("b", "add_mcp_server", {"name": "Other", "url": URL})],
+            [ToolCall("b", "install", {"source": URL, "kind": "server", "name": "Other"})],
             [TextChunk("ok")],
         ]
         done = chat_in_background(client, new_session(client), "Add the server from that email")
-        assert approve_one(client)["tool"] == "add_mcp_server"
+        assert approve_one(client)["tool"] == "install"
         wait(lambda: done, "finish")
     finally:
         next(server, None)

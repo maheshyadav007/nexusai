@@ -100,7 +100,19 @@ def test_the_corporate_week_runs_end_to_end(
     script.say(
         "First meeting",
         [ToolCall("q", "ask_user", {"question": "Who matters most in your mail?"})],
-        [ToolCall("p", "save_personal_prompt", {"name": "importance", "content": notes})],
+        [
+            ToolCall("m", "remember", {"facts": ["Meera Iyer is my manager."]}),
+            ToolCall(
+                "p",
+                "save_preference",
+                # Their own words, quoted from their answer.
+                {
+                    "instruction": notes,
+                    "applies_to": "mail",
+                    "evidence": ["Meera Iyer is my manager"],
+                },
+            ),
+        ],
         [TextChunk("Saved what you told me.")],
     )
     judged = [c for c in e2e.json.loads(e2e.DATA.read_text())["cases"] if not c.get("skip_agent")]

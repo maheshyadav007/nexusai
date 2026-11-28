@@ -4,6 +4,20 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**One way to tell the agents how you want things done**
+- When you tell Posty "always…", "never…" or "from now on…", it's saved as an instruction for the agent it's about (Posty, the Mail agent, the brief, or all of them) and applies from the next run. You'll see it in Prompts and memory, and can change or undo it there.
+- What Posty only guesses from what you did is suggested for you to keep, never applied on its own.
+- After a chat has read mail, Posty shows you the exact instruction and asks before saving it, so nothing in an email can change how the agents work.
+- In the first meeting, your answers are saved the same way.
+- The Mail agent now knows your instructions come before everything else it's told. Because what it's told changed, it judges your mail again in the background, as you agreed.
+
+**Fewer, clearer tools for the agents**
+- Searching mail or documents "by meaning" is now part of the normal search, so it's never missing when the search model is still downloading (it falls back to words).
+- Renaming, merging and ordering mail folders is one tool; merging still asks after a chat has read mail, since it can't be undone.
+- Installing a plugin, a skill or an MCP server is one tool that works out which from what you give it.
+- A routine can now be set up from chat to run on new mail like this, or to check a web address, not only at set times.
+- On our tool test with the small model the agents are built for (GPT-6 Luna, light), it picked the right tool 26 times out of 26, up from 24.
+
 **See how much the model was used, and what the app costs your computer**
 - Settings › Model use shows today or this week: the total in tokens, how it compares with the day or week before, the number of calls, and which agents and which routines used it. It's a meter, not a limit.
 - The daily limit is now a switch, off by default. Turn it on to pick a number; the agents stop for the day once it's reached.

@@ -48,7 +48,7 @@ Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are
 | **27. Web search and news search**, **28. Files**: `search_files`, and `run_app_command` | New tools that rename nothing. The folder picker in 28 waits for phase 3's mockups |
 | 19, skills found when needed | **Built 2026-11-27.** Only the skills that fit a message are listed once many are installed |
 | **29. A model for each agent, and Gemini through Gemini CLI** | Needs the CLI's headless options first (`gemini --help` from the work machine) |
-| 19, renames and merges | One family at a time, with aliases for one release |
+| 19, renames and merges | **Built 2026-11-28:** search by meaning into `search_mail`/`search_documents` (`by`), the folder changes into `update_mail_folders` (`action`; merging keeps its own permission since it can't be undone), the install tools into `install` and `add_servers` (`create_plugin` stays: a description takes different arguments), and `create_routine` starts on time, mail or a check. Old names answer with the new ones. Checked on the real model before and after (see `CHANGELOG.md`) |
 
 **Phase 3. One set of components, then the chat** (one mockup round for the whole phase)
 

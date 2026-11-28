@@ -48,7 +48,7 @@ MEMORY_NUDGE = "memory-nudge-"
 # Older chats still hold a citation nudge, which the app no longer sends.
 CITE_NUDGE = "cite-nudge-"
 # Longer than a sentence or two. "Done, it's filed." needs no citation.
-SAVES_MEMORY = frozenset({"remember", "propose_preference", "save_personal_prompt"})
+SAVES_MEMORY = frozenset({"remember", "save_preference"})
 # A reply that says something was kept: "Noted", "I'll remember", "I'll keep that in mind".
 PROMISED = re.compile(
     r"(?<!as )(?<!been )\b(noted|i(?:'|’)?ll (?:remember|keep (?:that|this|it) in mind|make a note|note (?:that|this|it))"
@@ -342,7 +342,7 @@ class PromisedMemory(AgentMiddleware):
         nudge = HumanMessage(
             content=(
                 "You said you'd keep something, but nothing was saved in this turn. Save it now "
-                "with remember, or propose_preference for an always or never rule. Then reply "
+                "with remember, or save_preference for an always or never rule. Then reply "
                 "again in a sentence, saying what you saved."
             ),
             id=f"{MEMORY_NUDGE}{uuid.uuid4().hex}",

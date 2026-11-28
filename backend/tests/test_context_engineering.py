@@ -139,7 +139,7 @@ def test_interview_tools_match_its_limited_job(ctx: Context) -> None:
     assert {
         "ask_user",
         "apply_mail_learning_answers",
-        "save_personal_prompt",
+        "save_preference",
         "list_mail_folders",
     } <= offered
     assert (

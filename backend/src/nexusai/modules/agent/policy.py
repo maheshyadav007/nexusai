@@ -171,16 +171,16 @@ TOOL_ENTRIES = (
     ),
     ToolEntry("create_mail_folders", CATEGORIES, "Create categories", "Add categories.", "data"),
     ToolEntry(
-        "update_category",
+        "update_mail_folders",
         CATEGORIES,
         "Change categories",
-        "Rename one, set its rule, or show it in the Priority inbox.",
+        "Rename one, set its rule, show it in the Priority inbox, or set their order.",
         "data",
     ),
+    # Part of update_mail_folders, with its own say: merging can't be undone.
     ToolEntry(
-        "merge_categories", CATEGORIES, "Merge categories", "Fold categories into one.", "data"
+        "merge_mail_folders", CATEGORIES, "Merge categories", "Fold categories into one.", "data"
     ),
-    ToolEntry("reorder_categories", CATEGORIES, "Reorder categories", "Set their order.", "data"),
     ToolEntry(
         "remove_mail_folders", CATEGORIES, "Remove categories", "Mail stays, unlabeled.", "data"
     ),
@@ -209,9 +209,6 @@ TOOL_ENTRIES = (
     ToolEntry(
         "remove_documents", DATA, "Remove documents", "Delete uploaded documents.", "data", ASK
     ),
-    ToolEntry(
-        "semantic_search", DATA, "Search by meaning", "Find mail and documents by topic.", "read"
-    ),
     ToolEntry("read_database", DATA, "Look up data", "Answer questions from your data.", "read"),
     ToolEntry("list_memory", DATA, "See memory", "Read what's remembered.", "read"),
     ToolEntry("update_memory", DATA, "Change memory", "Edit something remembered.", "data"),
@@ -238,22 +235,16 @@ TOOL_ENTRIES = (
     ),
     ToolEntry("run_routine", AGENTS, "Run schedules", "Run a schedule now.", "data"),
     ToolEntry(
-        "add_mcp_server",
+        "install",
         AGENTS,
-        "Add MCP servers",
-        "Connect to an MCP server by its address. Keys are added on the Connectors page.",
-        "data",
+        "Install plugins, skills and servers",
+        "Fetch a plugin or skill, or connect an MCP server, from what you gave. Asks first unless"
+        " you shared it yourself.",
+        "send",
         ASK,
     ),
     ToolEntry(
-        "propose_plugin",
-        AGENTS,
-        "Fetch plugins",
-        "Get a plugin from a link for you to review. It always asks first.",
-        "send",
-    ),
-    ToolEntry(
-        "add_plugin_servers",
+        "add_servers",
         AGENTS,
         "Add plugins' servers",
         "Connect to the MCP servers a plugin brings.",
@@ -277,22 +268,7 @@ TOOL_ENTRIES = (
         "data",
         ASK,
     ),
-    ToolEntry(
-        "propose_skill",
-        AGENTS,
-        "Fetch skills",
-        "Get a skill from a link for you to review. It always asks first.",
-        "send",
-    ),
     ToolEntry("remove_routines", AGENTS, "Remove schedules", "Delete schedules.", "data", ASK),
-    ToolEntry(
-        "save_personal_prompt",
-        AGENTS,
-        "Save your prompts",
-        "Write what it learned from you into your personal prompts.",
-        "data",
-        ASK,
-    ),
 )
 TOOLS_BY_NAME = {entry.name: entry for entry in TOOL_ENTRIES}
 
@@ -332,8 +308,7 @@ UNDOABLE_AFTER_READING = frozenset(
         "update_mail",
         "save_draft",
         "create_mail_folders",
-        "update_category",
-        "reorder_categories",
+        "update_mail_folders",
         "update_memory",
         "save_panel",
         "update_documents",
@@ -372,7 +347,7 @@ def section_of(entry: ToolEntry) -> str:
     if entry.group == AGENTS:
         if "schedule" in entry.name or "routine" in entry.name:
             return "Routines"
-        return "Documents and memory" if entry.name == "save_personal_prompt" else "Integrations"
+        return "Integrations"
     return {
         MAIL: "Mail",
         CATEGORIES: "Folders and rules",

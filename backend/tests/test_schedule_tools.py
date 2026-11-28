@@ -165,3 +165,53 @@ def test_built_in_schedules_and_missing_ones_are_refused_with_the_way_forward(
     told = call(client, script, "remove_routines", {"schedule_ids": [1_000]})
     assert "no schedule 1000" in told
     assert approvals(client) == []
+
+
+def test_one_tool_makes_a_routine_on_mail_or_a_check(client: TestClient, script: Script) -> None:
+    """TOOLS_PLAN §2: create_routine sets up every kind the Routines page can."""
+    card, told = approved(
+        client,
+        script,
+        "create_routine",
+        {
+            "name": "Jira digest",
+            "instructions": "Sum up what changed",
+            "starts": "mail",
+            "mail_from": "jira@acme.com",
+            "mentions_me": True,
+        },
+    )
+    assert "from jira@acme.com" in card["detail"] and "names the person" in card["detail"]
+    assert told.startswith("Created the routine Jira digest")
+    triggers = client.post("/api/queries/triggers.list", json={}).json()["triggers"]
+    made = next(t for t in triggers if t["title"] == "Jira digest")
+    assert (made["match_from"], made["match_me"], made["prompt"]) == (
+        "jira@acme.com",
+        True,
+        "Sum up what changed",
+    )
+    _, told = approved(
+        client,
+        script,
+        "create_routine",
+        {
+            "name": "Wiki up",
+            "instructions": "Tell me if it's down",
+            "starts": "check",
+            "check_url": "https://wiki.acme.com",
+            "check_every_minutes": 15,
+        },
+    )
+    assert told.startswith("Created the check Wiki up")
+    checks = client.post("/api/queries/checks.list", json={}).json()["checks"]
+    assert [(c["url"], c["every_minutes"]) for c in checks if c["title"] == "Wiki up"] == [
+        ("https://wiki.acme.com", 15)
+    ]
+    # A check needs its address.
+    told = call(
+        client,
+        script,
+        "create_routine",
+        {"name": "No address", "instructions": "x", "starts": "check"},
+    )
+    assert "check_url" in told

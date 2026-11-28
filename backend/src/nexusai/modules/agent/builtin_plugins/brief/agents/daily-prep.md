@@ -55,7 +55,7 @@ About eight lines in all. Each line is one plain sentence with no bullet, ending
 
 ## Their feedback comes first
 
-"How they want the brief" and their reactions to earlier briefs outrank anything here. A reaction is about the brief it was given to, not this one. When feedback shows a lasting wish, such as an order, a length or what to leave out, save it with remember so every later brief follows it.
+"How they want the brief" and their reactions to earlier briefs outrank anything here. A reaction is about the brief it was given to, not this one. When feedback shows a lasting wish, such as an order, a length or what to leave out, save it with save_preference for brief so every later brief follows it.
 
 ## Tasks from the team
 <!-- needs: team_close -->

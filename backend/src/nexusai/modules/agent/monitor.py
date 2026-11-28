@@ -34,7 +34,7 @@ DAY_QUESTION = re.compile(
     r"|what'?s (?:pending|open|due|left))\b",
     re.IGNORECASE,
 )
-MAIL_SEARCHES = frozenset({"search_mail", "semantic_search"})
+MAIL_SEARCHES = frozenset({"search_mail"})
 LINKS = {
     "spike": "/agent/channel?tab=team",
     "silence": "/agent/channel?tab=tasks",
