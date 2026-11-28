@@ -201,6 +201,9 @@ class SessionRuntime:
         self.on_turn_end: Any = None
         # Chats whose waiting messages go as soon as the current run stops.
         self._send_now: set[str] = set()
+        # Chats the person stopped: what's waiting stays waiting. Kept as intent, not read from
+        # the run's end status, which a stop at the wrong moment can leave as something else.
+        self._stopped: set[str] = set()
         self.on_hold: Any = None
 
     def close(self) -> None:
@@ -590,6 +593,8 @@ class SessionRuntime:
                 raise CommandError(
                     "session.busy", "This session is still working. Wait for it, or stop it.", 409
                 )
+            # A new run starts clean: an earlier Stop says nothing about this one.
+            self._stopped.discard(session)
             last = self._last_chosen(session)
             retry_of: int | None = None
             messages: list[Any] = []
@@ -1226,7 +1231,9 @@ class SessionRuntime:
                 turn, error or ("Run stopped before completion." if status == "stopped" else None)
             )
         # A plain Stop keeps the waiting messages waiting; anything else sends them now.
-        if status != "stopped" or session in self._send_now:
+        stopped = session in self._stopped
+        self._stopped.discard(session)
+        if not stopped or session in self._send_now:
             self._send_now.discard(session)
             self._send_queued(session)
 
@@ -1363,6 +1370,8 @@ class SessionRuntime:
         return "denied"
 
     def stop(self, session: str) -> None:
+        if self.active_turn(session) is not None:
+            self._stopped.add(session)
         with self.lock:
             live = self.live.get(session)
         if live:
