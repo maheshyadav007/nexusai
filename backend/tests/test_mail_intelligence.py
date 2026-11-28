@@ -748,6 +748,12 @@ def test_the_names_they_gave_tell_the_agent_who_they_are(
 def test_an_instruction_for_the_lead_agent_is_listed(client: TestClient) -> None:
     # Bug: save_preference stores Posty's instructions as purpose "lead", which the listing
     # contract didn't allow, so preferences.list failed once one was saved.
-    post(client, "preferences.save", "commands", instruction="Reply in short sentences", purpose="lead")
+    post(
+        client,
+        "preferences.save",
+        "commands",
+        instruction="Reply in short sentences",
+        purpose="lead",
+    )
     listed = post(client, "preferences.list")["preferences"]
     assert [item["purpose"] for item in listed] == ["lead"]

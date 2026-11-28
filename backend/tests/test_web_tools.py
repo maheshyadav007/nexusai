@@ -110,6 +110,8 @@ def test_a_refusal_from_duckduckgo_names_the_cause(client: TestClient, script: S
 
     FakeDDGS.fail = RatelimitException("202 Ratelimit")
     said = use_tool(client, script, ToolCall("w", "web_search", {"query": "kite"}))
-    assert said.startswith("Not done, limit reached: web_search failed because DuckDuckGo asked to slow down")
+    assert said.startswith(
+        "Not done, limit reached: web_search failed because DuckDuckGo asked to slow down"
+    )
     assert results.NEXT["limit"] in said and "202" not in said
     assert results.cause_of_reply(said) == "limit"
