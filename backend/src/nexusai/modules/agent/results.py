@@ -65,6 +65,13 @@ def not_done(
     return f"Not done, {LABEL[cause]}: {said}. {changed} {next_move or NEXT[cause]}".strip()
 
 
+def refused(
+    error: CommandError, *, changed: str = NOTHING_CHANGED, next_move: str | None = None
+) -> str:
+    """A command the app refused, in the one shape: its own message, written for people."""
+    return not_done(error.message, cause_of(error), changed=changed, next_move=next_move)
+
+
 # A command's status says what kind of failure it is; its message is written for people.
 _BY_STATUS: dict[int, Cause] = {
     400: "bad_input", 422: "bad_input", 403: "not_allowed", 404: "not_found", 409: "conflict",
