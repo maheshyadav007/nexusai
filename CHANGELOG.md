@@ -4,6 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**Zip through your matters**
+- On Today › Matters, a bar stays at the top of the open matter with what Posty suggests from its mail: Keep all (K) or Not for me (X). Either way the next matter opens, and Undo in the corner puts it back.
+- ↑ and ↓ move through the matters and open each one straight away.
+- The list says how many matters have something to decide.
+
 **Your old prompt files are now instructions**
 - What you wrote in the personal prompts (what's important, your categories, senders) is now in Settings › Your agents, one instruction per paragraph, in your own words. "About me" is now in Profile › About you.
 - The files are kept in your Home under prompts/moved, in case you want them.

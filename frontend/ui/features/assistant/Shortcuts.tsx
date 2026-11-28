@@ -16,10 +16,13 @@ const SHORTCUTS: readonly [StringKey, readonly string[]][] = [
   ["shortcuts.list", ["↑", "↓"]],
   ["shortcuts.open", ["Enter"]],
   ["shortcuts.back", ["Esc"]],
+  ["shortcuts.matters.move", ["↑", "↓"]],
+  ["shortcuts.matters.keep", ["K"]],
+  ["shortcuts.matters.notForMe", ["X"]],
   ["shortcuts.this", ["?"]],
 ];
 
-const typing = (target: EventTarget | null) =>
+export const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
 /** ? shows every shortcut and ⌘/Ctrl+N starts a new chat, from anywhere that isn't a text field. */

@@ -695,7 +695,10 @@ def list_tasks(query: ListTasks, ctx: Context) -> TaskList:
 @planner_module.command("tasks.save")
 def save_task(command: SaveTask, ctx: Context) -> PlannerDone:
     if command.id is None:
-        add_task(ctx, command.title, command.due, command.thread, "user", False, command.notes)
+        # Proposed when asked, so Undo can put back a suggestion that was set aside as it was.
+        add_task(
+            ctx, command.title, command.due, command.thread, "user", command.proposed, command.notes
+        )
         return PlannerDone()
     with ctx.bus.unit_of_work() as work:
         before = work.tx.execute("SELECT * FROM tasks WHERE id = ?", (command.id,)).fetchone()
@@ -787,7 +790,7 @@ def save_reminder(command: SaveReminder, ctx: Context) -> PlannerDone:
             command.thread,
             command.task,
             "user",
-            False,
+            command.proposed,
             rule=rule,
         )
         return PlannerDone()
