@@ -606,7 +606,7 @@ Added 2026-11-27. Takes in 4e and links to 4a.
 
 **Open questions:** where it sits (top bar centre, or beside search); what shows when several things run at once.
 
-**Built 2026-11-28** from the approved mockup: the island in the top bar centre reads `jobs.list` (already one list from the backend, refreshed by events) and shows the first job with its count and bar, or "+N more"; the panel lists every job with its icon, state, count, bar and percent, Pause/Resume for a PST import, Stop for a chat or the PST search, and new answers under "Done recently" (item 36). A `pause` icon was added to every icon set. **Left:** the mockup's "App" group (an update downloaded, ready on restart) waits for the desktop's update state to reach the app; backups aren't a job yet; Pause for sync and indexing needs commands of their own.
+**Built 2026-11-28** from the approved mockup: the island in the top bar centre reads `jobs.list` (already one list from the backend, refreshed by events) and shows the first job with its count and bar, or "+N more"; the panel lists every job with its icon, state, count, bar and percent, Pause/Resume for a PST import, Stop for a chat or the PST search, and new answers under "Done recently" (item 36). A `pause` icon was added to every icon set. **2026-11-28: a second mockup for approval**, "Item 23 · The dynamic island, every state": quiet, one running, several (rotating), just finished (6 s), needs you, something broke, and a hover peek, with the order and motion rules. **Left:** the mockup's "App" group (an update downloaded, ready on restart) waits for the desktop's update state to reach the app; backups aren't a job yet; Pause for sync and indexing needs commands of their own.
 
 **Done when:** every kind of work above shows there while it runs, and the update steps from 4e show with progress. Approved from a mockup first.
 
@@ -751,6 +751,8 @@ Added 2026-11-27. Mockup first.
 - **Full-screen header:** in full screen the chat's header shows only what's needed (title, new chat, back to the panel).
 - **A line when a task is reported or closed:** a thin divider in the chat, "Task reported" or "Closed", so the end of a handed-out job is easy to see. What else marks the moment is to think about.
 
+**2026-11-28: mockup for approval** on the components canvas ("Item 31 · Chat polish"): full screen keeps back, the title and New chat; three kinds of line, Handed out, Task reported and Closed.
+
 ## 32. A routine ran after it was turned off (bug)
 
 Added 2026-11-27. **Later**, as agreed; which routine it was isn't known.
@@ -815,6 +817,8 @@ Yes, all three can be shown, the first two exactly and battery as an estimate:
 - **Memory and CPU, per part:** the backend reads its own process and its children (the PST worker, the attachment reader, the search model) with `psutil`, which the app already uses. The desktop app reads its own windows and the interface server with Electron's `app.getAppMetrics()`. Together that's the whole app.
 - **Battery:** no system gives one app's battery use directly in a way an app can read. What can be shown: CPU time over the last hour and how often the app woke the processor, which is what drains a battery; on Windows, `powercfg /srumutil` reports energy use per app, which the app can read on request.
 - **Where:** a "Resource use" view in Settings › System (memory and CPU now and over the last day, by part), and a line in the diagnostics report.
+
+**2026-11-28: mockup for approval** on the components canvas ("Item 35 · Usage and resource use"): Settings › Usage (today or this week, by agent and by routine, a daily limit off by default), Settings › System › Resource use, and one line in What's running.
 - **Measured before release:** an all-day run on a typical 8 GB Windows laptop with mail syncing, search ready and a few routines, recording memory, CPU and energy, with targets written down (for example: idle CPU near zero, since nothing polls).
 
 **Still open, for a first wider release**
