@@ -2,7 +2,7 @@
 
 > **The idea.** What the person wants from Posty, the Mail agent and the Brief agent is saved by **one tool**, called wherever they say it (in chat, on the brief, in the first meeting, or in Settings), into **one place for instructions**. Each agent reads its instructions as one section, and is told plainly that they come before its own prompt and every default.
 
-Status: direction agreed on 2026-11-25. Not built. A mockup comes before any UI is built (house rule).
+Status: direction agreed on 2026-11-25. **Built 2026-11-28: steps 1 to 5** (see §8). Not moved: brief wishes in memory, and the routines and scheduled agents' extra text, which have no group of their own yet.
 
 > **Proposed change, 2026-11-25** (`docs/AGENT_OWNERS_PLAN.md` §5): key each row by **job** from the owner table (`everyone`, `mail-judging`, `drafts`, `tasks`, `brief`, `routines`, …) instead of by agent, so whoever does a job reads its instructions, and moving a job between agents moves nothing here. Built after the owner table.
 

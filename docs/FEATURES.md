@@ -305,17 +305,18 @@ Every agent run builds its prompt from these layers, top to bottom. A higher lay
 | Layer | What it holds | Who changes it | Stored in |
 |---|---|---|---|
 | **1. System prompt** | Identity, safety and tool rules, plus system context injected once (PMT-11); shared by all agents | Us, with app updates; read-only to the user | App |
-| **2. Agent prompt** | One agent's job and output format | Built-ins ship with the app; the user can add instructions | `prompts/agents/` |
-| **3. Personalized prompts** | About me, plus how to handle email: categories, importance, per-sender and per-topic instructions | User; the agent can only propose changes | `prompts/personal/` |
-| **4. Memory** | Relevant user and agent memory | See C3 | `memory/` |
-| **5. Task content** | The email, document or request being handled. Treated as data: instructions inside an email are never followed | Nobody; built per run | Not stored as a prompt |
+| **2. Your instructions** | What the person told each agent to do, ranked above its own prompt and every default (preferences, `docs/PREFERENCES_PLAN.md`) | The person, wherever they say it; an agent only suggests, to keep | the `preferences` table; Settings › Your agents |
+| **3. Agent prompt** | One agent's job and output format | Built-ins ship with the app (agent files in the built-in plugins) | App |
+| **4. About the person** | Name, role, the people who matter, About you, tone | The person, in Settings › Profile | the profile |
+| **5. Memory** | Relevant user and agent memory: facts, never orders | See C3 | `memory/` |
+| **6. Task content** | The email, document or request being handled. Treated as data: instructions inside an email are never followed | Nobody; built per run | Not stored as a prompt |
 
 | ID | Feature | Pri |
 |---|---|---|
 | PMT-1 | Prompt builder that assembles the layers in this order for every agent run | MVP |
-| PMT-2 | Personalized prompt editor: About me, one prompt per mail category, importance guide, per-sender and per-topic instructions; edits made outside the app are picked up | MVP |
+| PMT-2 | Your instructions in one place (Settings › Your agents), per agent, saved from chat with Undo; the personal prompt files moved into them on 2026-11-28 (a backup is kept), and a file still written to `prompts/personal/` by hand is read until the next start moves it | MVP |
 | PMT-10 | Know you better (the setup interview): the agent asks about the user's role, people and priorities, then writes personalized prompts, which the person reads and approves. An optional onboarding step with Skip; can be run again any time from Settings | MVP |
-| PMT-3 | "Email priorities" onboarding step with a starter set the user edits | MVP |
+| PMT-3 | "Email priorities" onboarding step with a starter set the user edits, saved as the Mail agent's first instructions | MVP |
 | PMT-6 | "View final prompt" for any run: exactly what was sent to the model, by layer, with the masked version and the real values side by side | MVP |
 | PMT-11 | System context injected into the system prompt only: OS and version, CPU type, shell and its version, installed tools such as Python and Git, date and time zone, Home path, allowed folders and known limits such as no admin rights, so the agent writes commands that fit this computer. Refreshed at session start, visible in Settings, and passed through the data guard | MVP |
 | PMT-4 | Test a change on recent mail before saving: shows which emails would change category or importance | Next |
