@@ -2809,5 +2809,11 @@
   "resources.seconds": "{count} s",
   "resources.minutes": "{count} min",
   "preferences.purpose.lead": "{agent}",
-  "reminders.group.suggested": "Suggested, waiting for you"
+  "reminders.group.suggested": "Suggested, waiting for you",
+  "today.brief.undo": "Undo",
+  "today.brief.doneAction": "Done",
+  "today.brief.dismissAction": "Nothing for me to do",
+  "matters.kind.dismissed": "Nothing for you to do",
+  "today.brief.mark.done": "Done by you · {when}",
+  "today.brief.mark.dismissed": "Nothing for you to do · {when}"
 }

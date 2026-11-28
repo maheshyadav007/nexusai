@@ -10,7 +10,7 @@ import { useMailStatus, useSetImportance, useSetStatus } from "@/ui/client/mail"
 import { groupApprovals, useApprovals, useDecideApprovals, useSessions } from "@/ui/client/sessions";
 import { useLeadName } from "@/ui/client/home";
 import { useProfile } from "@/ui/client/onboarding";
-import { useChannel, useCockpit, useMattersBrief, useMatterList, useDismissChannel, useMarkTodaySeen, useReactToBrief, useReminders, useRemoveReminder, useRemoveTask, useRespondChannel, useSaveReminder, useSaveTask, useTasks, useToday, useWaitingCount, useAgentName } from "@/ui/client/work";
+import { useChannel, useCockpit, useMattersBrief, useMatterList, useDismissChannel, useMarkTodaySeen, useReactToBrief, useReminders, useRemoveReminder, useRemoveTask, useRespondChannel, useSaveReminder, useSaveTask, useTasks, useToday, useWaitingCount, useAgentName, useMatterDismiss, useMatterDone, useMatterReopen, useMatterUndismiss } from "@/ui/client/work";
 import { AskAgent } from "@/ui/features/agent/AskAgent";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { ApprovalGroupCard, QuestionCard } from "@/ui/features/assistant/Cards";
@@ -424,24 +424,70 @@ export function WaitingOnYou({ inPopover = false }: { inPopover?: boolean } = {}
   );
 }
 
+// How long a line done or dismissed from the brief keeps its Undo before it leaves.
+const UNDO_MS = 10_000;
+const CLOSED = new Set(["done", "dismissed"]);
+const settled = (line: BriefLine, now: number) => CLOSED.has(line.mark ?? "") && Boolean(line.at) && now - new Date(line.at ?? "").getTime() > UNDO_MS;
+
+/** One line of the brief: Done and Dismiss when pointed at, and what happened once used (4f). */
+function BriefLineRow({ line, fresh, sources }: { line: BriefLine; fresh: boolean; sources: SourceRef[] }) {
+  const time = useTimeOnly();
+  const done = useMatterDone();
+  const reopen = useMatterReopen();
+  const dismiss = useMatterDismiss();
+  const undismiss = useMatterUndismiss();
+  const closed = CLOSED.has(line.mark ?? "");
+  const matter = line.matter;
+  return (
+    <li data-testid="brief-line" data-mark={line.mark ?? undefined} className={`group flex gap-3 rounded-md transition-opacity duration-fast ${closed ? "opacity-60" : ""}`}>
+      {closed ? (
+        <Icon name="check" className="mt-1 h-4 w-4 shrink-0 text-status-success" />
+      ) : (
+        <span aria-hidden="true" className={`mt-2 h-2 w-2 shrink-0 rounded-full ${fresh ? "bg-accent-default" : "border border-line-strong"}`} />
+      )}
+      <div className="min-w-0 flex-1">
+        <div className={closed ? "line-through" : ""}><Markdown text={line.text} sources={sources} /></div>
+        {/* Kept in step during the day by the app; the morning run writes it afresh. */}
+        {line.mark && line.at ? (
+          <span data-testid="brief-line-mark" className={`text-sm ${closed ? "text-ink-muted" : "font-medium text-accent-default"}`}>
+            {t((closed ? `today.brief.mark.${line.mark}` : `today.brief.${line.mark}`) as StringKey, { when: time(line.at) })}
+            {closed && matter != null ? (
+              <>
+                {" · "}
+                <Pressable onClick={() => (line.mark === "done" ? reopen.mutate(matter) : undismiss.mutate(matter))} className="focus-ring rounded-sm text-accent-default underline">{t("today.brief.undo")}</Pressable>
+              </>
+            ) : null}
+          </span>
+        ) : null}
+      </div>
+      {!closed && matter != null ? (
+        <span className="flex shrink-0 items-start gap-1 opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100">
+          <IconButton icon="check" label={t("today.brief.doneAction")} disabled={done.isPending} onClick={() => done.mutate(matter)} />
+          <IconButton icon="close" label={t("today.brief.dismissAction")} disabled={dismiss.isPending} onClick={() => dismiss.mutate(matter)} />
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
 /** The brief laid out the same way every day: what matters most, then what's new and what's
  *  still open, one line per matter. */
 function BriefSections({ sections, sources, stamp }: { sections: Sections; sources: SourceRef[]; stamp?: ReactNode }) {
-  const time = useTimeOnly();
+  // A line done or dismissed from here stays while Undo is offered, then leaves the brief.
+  const [now, setNow] = useState(() => Date.now());
+  const pending = [...(sections.new ?? []), ...(sections.open ?? [])].filter((line) => CLOSED.has(line.mark ?? "") && !settled(line, now));
+  useEffect(() => {
+    if (!pending.length) return;
+    const timer = setTimeout(() => setNow(Date.now()), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [pending.length]);
   const part = (key: "new" | "open", lines: BriefLine[]) =>
     lines.length ? (
       <section aria-label={t(`today.brief.${key}`)} data-testid={`brief-${key}`} className="flex flex-col gap-2">
         <h3 className="text-sm font-medium text-ink-muted">{t(`today.brief.${key}`)}</h3>
         <ul className="flex flex-col gap-2">
-          {lines.map((line, index) => (
-            <li key={`${line.matter ?? "x"}-${index}`} data-testid="brief-line" className="flex gap-3">
-              <span aria-hidden="true" className={`mt-2 h-2 w-2 shrink-0 rounded-full ${key === "new" ? "bg-accent-default" : "border border-line-strong"}`} />
-              <div className="min-w-0 flex-1">
-                <Markdown text={line.text} sources={sources} />
-                {/* Kept in step during the day by the app; the morning run writes it afresh. */}
-                {line.mark && line.at ? <span data-testid="brief-line-mark" className="text-sm font-medium text-accent-default">{t(`today.brief.${line.mark}`, { when: time(line.at) })}</span> : null}
-              </div>
-            </li>
+          {lines.filter((line) => !settled(line, now)).map((line, index) => (
+            <BriefLineRow key={`${line.matter ?? "x"}-${index}`} line={line} fresh={key === "new"} sources={sources} />
           ))}
         </ul>
       </section>

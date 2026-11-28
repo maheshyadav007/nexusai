@@ -417,6 +417,8 @@ interface Commands {
   "today.markSeen": [MarkTodaySeen, AgentDone];
   "matters.done": [MatterAction, MatterDone];
   "matters.reopen": [MatterAction, AgentDone];
+  "matters.dismiss": [MatterAction, MatterDone];
+  "matters.undismiss": [MatterAction, AgentDone];
   "matters.unlink": [UnlinkThread, MatterDone];
   "matters.closeItems": [CloseMatterItems, MatterDone];
   "matters.reopenItems": [ReopenMatterItems, MatterDone];

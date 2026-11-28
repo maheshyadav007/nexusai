@@ -210,8 +210,14 @@ def done_since(ctx: Context, since: str) -> list[dict[str, str]]:
             "address": address("matter", row["matter"]),
         }
         for row in db.fetch_all(
-            "SELECT e.matter, m.title, e.time FROM matter_events e JOIN matters m ON m.id = e.matter"
-            " WHERE e.kind = 'done' AND e.time >= ? AND m.account = ?",
+            # Once per matter, and only if it wasn't opened again after its last done step.
+            "SELECT e.matter, m.title, MAX(e.time) AS time FROM matter_events e"
+            " JOIN matters m ON m.id = e.matter"
+            " WHERE e.kind = 'done' AND e.time >= ? AND m.account = ?"
+            " AND NOT EXISTS (SELECT 1 FROM matter_events r WHERE r.matter = e.matter"
+            " AND r.kind = 'reopened' AND r.time >= (SELECT MAX(d.time) FROM matter_events d"
+            " WHERE d.matter = e.matter AND d.kind = 'done'))"
+            " GROUP BY e.matter",
             (since, accounts.current_account(ctx.config)),
         )
     ]
@@ -293,7 +299,7 @@ def _plain(text: str) -> str:
     return " ".join(re.sub(r"[\[\]*_`<>]", "", text).split())
 
 
-def follow(ctx: Context, matter: int) -> bool:
+def follow(ctx: Context, matter: int, what: str | None = None) -> bool:
     """Keeps the brief on Today in step with one matter, with no model call. A line it has is
     rewritten when the matter changes, and goes when the matter is done. A matter it doesn't
     have gets a line only when it's waiting on the person and due soon. The morning run
@@ -320,6 +326,28 @@ def follow(ctx: Context, matter: int) -> bool:
         if line.get("matter") == matter
     ]
     state = matters.row(ctx, found[0]) if found else None
+    # Done or dismissed by the person from the brief: the line stays and says so, until morning.
+    if held and what in {"done", "dismissed"} and state is not None:
+        first = held[0][1]
+        for key in ("new", "open"):
+            sections[key] = [
+                # What it said before, so Undo can put it back as it was.
+                {**line, "mark": what, "was": line.get("mark"), "was_at": line.get("at"), "at": now}
+                if line is first
+                else line
+                for line in sections[key]
+                if line.get("matter") != matter or line is first
+            ]
+        if state.state == "done":
+            with ctx.bus.db.transaction() as tx:
+                matters.finished(tx, matter)
+        with ctx.bus.unit_of_work() as work:
+            work.tx.execute(
+                "UPDATE brief_artifacts SET sections = ?, text = ?, updated = ? WHERE id = ?",
+                (json.dumps(sections), _text_of(sections), now, brief["id"]),
+            )
+            work.emit("brief.ready", {"turn": brief["turn"]}, source="agent", trace_id=ctx.trace_id)
+        return True
     if state is None or state.state == "done":
         if not held:
             return False
@@ -331,12 +359,20 @@ def follow(ctx: Context, matter: int) -> bool:
                 matters.finished(tx, matter)
     elif held:
         text = _line_for(ctx, state, sources)
-        if held[0][1]["text"] == text:
+        # Undone from the brief: the line goes back to how it was, not marked as changed.
+        undone = held[0][1].get("mark") in {"done", "dismissed"}
+        if held[0][1]["text"] == text and not undone:
             return False
         first = held[0][1]
         for key in ("new", "open"):
             sections[key] = [
-                {"text": text, "matter": matter, "mark": "updated", "at": now}
+                # Undone, it reads exactly as it did; otherwise the app's line for it now.
+                {
+                    "text": first["text"] if undone else text,
+                    "matter": matter,
+                    "mark": first.get("was") if undone else "updated",
+                    "at": first.get("was_at") if undone else now,
+                }
                 if line is first
                 else line
                 for line in sections[key]

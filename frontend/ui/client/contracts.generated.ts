@@ -2447,7 +2447,7 @@ export type Id72 = number;
 export type Id73 = number;
 export type Text12 = string;
 export type Matter1 = number | null;
-export type Mark = ("added" | "updated") | null;
+export type Mark = ("added" | "updated" | "done" | "dismissed") | null;
 export type At = string | null;
 export type Lead = string;
 export type New = BriefLine[];
@@ -2537,7 +2537,7 @@ export type Created4 = string;
 export type Updated6 = string;
 export type Id77 = number | null;
 export type Revision2 = number | null;
-export type Purpose2 = "all" | "posty" | "mail" | "draft" | "brief";
+export type Purpose2 = "all" | "lead" | "mail" | "draft" | "brief";
 export type Account3 = string | null;
 export type Sender21 = string | null;
 export type Topic3 = string | null;
@@ -2575,7 +2575,7 @@ export type Name48 = string;
 export type Version2 = number;
 export type Id82 = number | null;
 export type Revision4 = number | null;
-export type Purpose3 = "all" | "posty" | "mail" | "draft" | "brief";
+export type Purpose3 = "all" | "lead" | "mail" | "draft" | "brief";
 export type Account4 = string | null;
 export type Sender22 = string | null;
 export type Topic4 = string | null;
@@ -2609,7 +2609,7 @@ export type Revision5 = number;
 export type ExpiresAt4 = string | null;
 export type Id85 = number | null;
 export type Revision6 = number | null;
-export type Purpose4 = "all" | "posty" | "mail" | "draft" | "brief";
+export type Purpose4 = "all" | "lead" | "mail" | "draft" | "brief";
 export type Account5 = string | null;
 export type Sender23 = string | null;
 export type Topic5 = string | null;
@@ -2721,6 +2721,7 @@ export type Kind22 =
   | "due"
   | "closed"
   | "done"
+  | "dismissed"
   | "reopened"
   | "moved"
   | "merged"

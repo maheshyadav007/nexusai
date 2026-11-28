@@ -41,6 +41,8 @@ export function useMatter(id: number | null) {
 }
 export const useMatterDone = () => useCommand(MATTER_KEYS, (id: number) => command("matters.done", { id }));
 export const useMatterReopen = () => useCommand(MATTER_KEYS, (id: number) => command("matters.reopen", { id }));
+export const useMatterDismiss = () => useCommand(MATTER_KEYS, (id: number) => command("matters.dismiss", { id }));
+export const useMatterUndismiss = () => useCommand(MATTER_KEYS, (id: number) => command("matters.undismiss", { id }));
 export const useUnlinkThread = () => useCommand(MATTER_KEYS, (thread: number) => command("matters.unlink", { thread }));
 export const useMatterRelated = (ref: string | null) => {
   const ready = useHomeReady();
