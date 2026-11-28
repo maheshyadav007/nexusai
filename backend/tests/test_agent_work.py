@@ -704,7 +704,9 @@ def test_remember_called_over_and_over_in_one_run_is_told_to_stop(
     results = [m.text for m in script.requests[-1].messages if m.role == "tool"]
     assert len(results) == 5
     assert all(r.startswith("Saved to memory") for r in results[:3])
-    assert all(r.startswith("Not done, limit reached: remember was already called") for r in results[3:])
+    assert all(
+        r.startswith("Not done, limit reached: remember was already called") for r in results[3:]
+    )
 
 
 def test_memory_is_noted_in_one_file_once(

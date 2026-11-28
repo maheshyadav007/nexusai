@@ -1391,7 +1391,7 @@ def _connector_tool(ctx: Context, session: str, tool: connectors.AgentTool) -> S
                 return (
                     results.not_done(
                         f"{server} said this call failed",
-                        "bad_input",
+                        "failed_there",
                         changed="",
                         next_move="Read what it said below; fix the arguments if it says how, or"
                         " try another way.",

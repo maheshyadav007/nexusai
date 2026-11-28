@@ -133,3 +133,25 @@ def test_a_tools_own_failure_is_counted_by_its_cause(client: TestClient, script:
     db = client.app.state.bus.db  # type: ignore[attr-defined]
     row = db.fetch_all("SELECT status, cause FROM tool_calls WHERE tool_call_id = 'w'")[0]
     assert (row["status"], row["cause"]) == ("done", "bad_input")
+
+
+def test_a_refusal_label_never_contradicts_the_apps_own_words() -> None:
+    # Bug: every 409 was labelled "already there", so "Connect a mail account first" and "still
+    # working" read as if the thing already existed. 409 covers many states, so its label is
+    # neutral and its move is to look before acting.
+    from nexusai.kernel.module import CommandError
+
+    for message in (
+        "Connect a mail account first.",
+        "This session is still working.",
+        "A folder called Kite already exists.",
+    ):
+        said = results.crashed("t", CommandError("x", message, 409))[1]
+        assert said.startswith(f"Not done, not possible now: {message}")
+        assert "already there" not in said and results.cause_of_reply(said) == "conflict"
+    # A server's own failure isn't claimed to be the agent's wrong arguments.
+    told = results.not_done("Tickets said this call failed", "failed_there")
+    assert (
+        told.startswith("Not done, failed on its side:")
+        and results.cause_of_reply(told) == "failed_there"
+    )

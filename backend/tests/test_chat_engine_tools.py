@@ -697,7 +697,7 @@ def test_posty_finds_and_imports_pst_files_with_its_own_tools(
     assert "already imported" in use_tool(client, script, ToolCall("f", "search_pst_files", {}))
 
     again = use_tool(client, script, ToolCall("i", "import_pst", {"path": str(archive)}))
-    assert again.startswith("Not done, already there:") and "list_pst_imports" in again
+    assert again.startswith("Not done, not possible now:") and "list_pst_imports" in again
     missing = use_tool(
         client, script, ToolCall("i", "import_pst", {"path": str(tmp_path / "no.pst")})
     )

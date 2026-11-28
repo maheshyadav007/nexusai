@@ -16,7 +16,7 @@ from nexusai.kernel.module import CommandError
 
 Cause = Literal[
     "bad_input", "not_found", "nothing_found", "not_allowed", "declined", "conflict",
-    "unavailable", "timed_out", "limit", "too_big", "partly_done", "broken",
+    "unavailable", "timed_out", "limit", "too_big", "partly_done", "broken", "failed_there",
 ]  # fmt: skip
 
 # The move each cause points to, when the tool itself doesn't name a better one.
@@ -26,13 +26,16 @@ NEXT: dict[Cause, str] = {
     "nothing_found": "Widen it: other words, by meaning, a longer date range or another folder.",
     "not_allowed": "Find another way that's allowed, or tell the person which setting would allow it.",
     "declined": "Don't make this call again in this run. Ask what they'd like instead, or stop.",
-    "conflict": "Read it again, then decide whether to use what's there or change it.",
+    # The app says "not now" for many states (already exists, changed, busy, not ready, already
+    # decided), so the move is to look at how things are, not to assume which one.
+    "conflict": "Look at how things are now with a list or read tool, then use what's there, change it, or wait.",
     "unavailable": "Use a tool that works without it, or tell the person what's unavailable and stop.",
     "timed_out": "Ask for less (a filter, fewer rows), or try once more later.",
     "limit": "Stop and tell the person; it resets later. Don't try again now.",
     "too_big": "Read it in parts with the page or offset the answer gave.",
     "partly_done": "Redo only the parts that didn't work.",
     "broken": "This is a fault in NexusAI, not your call. Don't try the same way again; tell the person.",
+    "failed_there": "Read what it said; fix the arguments if it says how, or try another way.",
 }
 
 # The cause in a few plain words, written after "Not done," so a small model reads why first and
@@ -43,13 +46,14 @@ LABEL: dict[Cause, str] = {
     "nothing_found": "nothing found",
     "not_allowed": "not allowed",
     "declined": "declined",
-    "conflict": "already there",
+    "conflict": "not possible now",
     "unavailable": "unavailable",
     "timed_out": "timed out",
     "limit": "limit reached",
     "too_big": "too big",
     "partly_done": "partly done",
     "broken": "a fault in NexusAI",
+    "failed_there": "failed on its side",
 }
 _BY_LABEL = {label: cause for cause, label in LABEL.items()}
 
