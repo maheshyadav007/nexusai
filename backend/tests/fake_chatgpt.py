@@ -174,6 +174,22 @@ def create_fake() -> FastAPI:
                         ),
                     },
                 )
+            elif "from now on" in said.lower():
+                yield event(
+                    "response.output_item.done",
+                    item={
+                        "type": "function_call",
+                        "call_id": f"pref-{uuid.uuid4().hex}",
+                        "name": "save_preference",
+                        "arguments": json.dumps(
+                            {
+                                "instruction": "Deadlines first",
+                                "applies_to": "brief",
+                                "evidence": ["put deadlines first in my brief"],
+                            }
+                        ),
+                    },
+                )
             elif "add three tasks" in said:
                 for title in ("First task", "Second task", "Third task"):
                     yield event(

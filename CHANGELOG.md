@@ -4,6 +4,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**Your instructions to the agents, in one place**
+- Say "from now on…" in a chat, and a thin line shows what was saved and for which agent, with Undo and See all.
+- When an agent only suggests an instruction from what you did, the line waits with Keep and No thanks; nothing applies until you keep it.
+- Settings › Your agents lists everything you've told Everyone, Posty, the Mail agent and your brief, with where you said it, and a box under each to add one. Edit, History and Remove sit in each instruction's ⋯ menu, and Remove can be undone.
+- This replaces the Preferences tab under Prompts and memory.
+- Fixed: the instructions list no longer fails once you've given Posty an instruction of its own.
+
 **The Mail agent's judgement reads at a glance**
 - Each judgement starts with one line: waiting on you or others, what to do and by when, its folder, and how important it is.
 - Below the summary and why, only what's set shows: deadlines, when to follow up, the matter by name, the next step and key facts.

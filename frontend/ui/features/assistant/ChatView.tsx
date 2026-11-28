@@ -29,6 +29,8 @@ import { Tooltip } from "@/ui/primitives/Tooltip";
 import { t, type StringKey } from "@/ui/strings";
 import { AnsweredQuestion, ApprovalGroupCard, MailCard, QuestionCard, ResultCard, TriageCard } from "./Cards";
 import type { AskedQuestion } from "./questions";
+import { PreferenceLine } from "./PreferenceLine";
+import { savedPreference } from "./preference";
 import { InstallCard } from "./InstallCard";
 import { HandoffCard, TeamWorkingLine } from "./Handoff";
 import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached } from "./ChatControls";
@@ -259,6 +261,8 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
         if (name === "send_mail") return <MailCard key={block.key} part={part} approval={pending.get(part.toolCallId)} />;
         if (name === "record_triage") return <TriageCard key={block.key} part={part} thread={thread} />;
         if (name === "team_assign") return <HandoffCard key={block.key} part={part} />;
+        // Saved or suggested, it's a line; still waiting for a yes, it falls through to the approval card.
+        if (name === "save_preference" && savedPreference(part.output)) return <PreferenceLine key={block.key} part={part} />;
         if (installedName(part)) return <InstallCard key={block.key} part={part} />;
         // The first of a group speaks for the rest.
         const group = groups.find((items) => items.some((item) => item.tool_call_id === part.toolCallId));

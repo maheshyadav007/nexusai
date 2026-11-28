@@ -1661,7 +1661,7 @@ MemoryList.model_rebuild()
 
 class Preference(BaseModel):
     id: int
-    purpose: Literal["all", "mail", "draft", "brief"]
+    purpose: Literal["all", "lead", "mail", "draft", "brief"]
     account: str | None = None
     sender: str | None = None
     topic: str | None = None

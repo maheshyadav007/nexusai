@@ -2,7 +2,6 @@
 
 import { newId } from "@/ui/client/browser";
 import { useEffect, useState } from "react";
-import { Preferences } from "./Preferences";
 import { AgentKnows, AgentSees, layerTitle } from "./AgentKnows";
 import type { MemoryFile, PromptFile } from "@/ui/client/contracts.generated";
 import { useDecideMemory, useMemory, usePrompts, useRemoveMemory, useSaveMemory, useSavePrompt, usePromptHistory, useRestorePrompt } from "@/ui/client/work";
@@ -170,7 +169,7 @@ export function MemoryScreen() {
   return (
     <div className="mx-auto flex max-w-reading flex-col gap-5 p-6">
       <PageHeader title={t("nav.memory")} />
-      <Tabs defaultValue="knows" label={t("nav.memory")} tabs={[{value:"preferences",label:t("preferences.title"),content:<Preferences />}, { value: "knows", label: t("knows.title"), content: <AgentKnows /> }, { value: "prompts", label: t("prompts.title"), content: <PromptsEditor /> }, { value: "memory", label: t("memory.title"), content: <MemoryBrowser /> }, { value: "sees", label: t("knows.sees.title"), content: <AgentSees /> }]} />
+      <Tabs defaultValue="knows" label={t("nav.memory")} tabs={[{ value: "knows", label: t("knows.title"), content: <AgentKnows /> }, { value: "prompts", label: t("prompts.title"), content: <PromptsEditor /> }, { value: "memory", label: t("memory.title"), content: <MemoryBrowser /> }, { value: "sees", label: t("knows.sees.title"), content: <AgentSees /> }]} />
     </div>
   );
 }

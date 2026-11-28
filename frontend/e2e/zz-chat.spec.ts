@@ -67,6 +67,20 @@ test("a question appears as choices in the chat, and picking one carries on", as
   await expect(page.getByTestId("agent-message")).toContainText("Tool said: They answered: Tuesday");
 });
 
+test("an instruction said in chat is saved at once, with Undo and See all", async ({ page }) => {
+  await openFresh(page);
+  await say(page, "From now on, put deadlines first in my brief.");
+  const line = page.getByRole("note").filter({ hasText: "Saved for your brief" });
+  await expect(line).toContainText("Deadlines first");
+  await noViolations(page);
+  await line.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("note").filter({ hasText: "Undone for your brief" })).toBeVisible();
+  await page.getByRole("note").getByRole("link", { name: "See all" }).click();
+  await expect(page.getByTestId("your-agents")).toBeVisible();
+  // Undone, it no longer applies, so it isn't listed under the brief.
+  await expect(page.getByTestId("your-agents")).not.toContainText("Deadlines first");
+});
+
 test("while asked, the message box answers it instead of hanging", async ({ page }) => {
   await openFresh(page);
   await say(page, "ask me something");

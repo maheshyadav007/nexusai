@@ -2,11 +2,9 @@
 
 import { useState } from "react";
 import type { Preference, SavePreference } from "@/ui/client/contracts.generated";
-import { usePreferences, useSavePreference, usePreferenceHistory, useRestorePreference, usePreferencePreview, useSimulatePreference } from "@/ui/client/work";
+import { useSavePreference, usePreferenceHistory, useRestorePreference, usePreferencePreview, useSimulatePreference } from "@/ui/client/work";
 import { Button } from "@/ui/primitives/Button";
-import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
-import { ExpandRow } from "@/ui/primitives/ExpandRow";
 import { Field } from "@/ui/primitives/Field";
 import { Input } from "@/ui/primitives/Input";
 import { Select } from "@/ui/primitives/Select";
@@ -19,7 +17,7 @@ import { t } from "@/ui/strings";
 import { SourceChip } from "@/ui/features/sources/SourceChip";
 import { mailSource } from "@/ui/features/sources/kinds";
 
-function PreferenceHistory({ item }: { item: Preference }) {
+export function PreferenceHistory({ item }: { item: Preference }) {
   const history = usePreferenceHistory(item.id);
   const restore = useRestorePreference();
   return <div className="flex flex-col gap-3">
@@ -38,7 +36,7 @@ function PreferenceHistory({ item }: { item: Preference }) {
   </div>;
 }
 
-function PreferenceEditor({ item, onSaved }: { item?: Preference; onSaved?: () => void }) {
+export function PreferenceEditor({ item, onSaved }: { item?: Preference; onSaved?: () => void }) {
   const lead = useLeadName();
   const save = useSavePreference();
   const preview = usePreferencePreview();
@@ -79,23 +77,4 @@ function PreferenceEditor({ item, onSaved }: { item?: Preference; onSaved?: () =
       {item?.status === "proposed" ? <Button loading={save.isPending} onClick={() => save.mutate(value("declined"))}>{t("preferences.decline")}</Button> : item?.status === "active" ? <Button loading={save.isPending} onClick={() => save.mutate(value("retired"))}>{t("preferences.retire")}</Button> : null}
     </div>
   </form>;
-}
-
-export function Preferences() {
-  const lead = useLeadName();
-  const preferences = usePreferences();
-  const [adding,setAdding] = useState(false);
-  if (preferences.isPending) return <Skeleton className="h-6 w-full" />;
-  if (preferences.isError) return <ErrorState title={t("preferences.failed")} onRetry={() => void preferences.refetch()} />;
-  return <div className="flex flex-col gap-4" data-testid="preferences">
-    <p className="text-md text-ink-secondary">{t("preferences.description")}</p>
-    <div><Button aria-expanded={adding} onClick={() => setAdding(!adding)}>{t(adding ? "preferences.cancel" : "preferences.add")}</Button></div>
-    {adding ? <PreferenceEditor onSaved={() => setAdding(false)} /> : null}
-    {preferences.data.preferences.length === 0 ? <EmptyState icon="memory" title={t("preferences.empty")} /> : null}
-    {preferences.data.preferences.map(item => <ExpandRow key={`${item.id}-${item.revision}`} defaultOpen={item.status === "proposed"} label={t("preferences.edit")} title={item.instruction} meta={t(`preferences.status.${item.status}`) + " · " + t(`preferences.purpose.${item.purpose}`, { agent: lead })}>
-      {(item.evidence?.length ?? 0) ? <p className="mb-3 text-sm text-ink-muted">{t("preferences.evidence", {count:(item.evidence?.length ?? 0)})}</p> : null}
-      <PreferenceEditor item={item} />
-      <ExpandRow label={t("preferences.history")} title={t("preferences.history")}><PreferenceHistory item={item} /></ExpandRow>
-    </ExpandRow>)}
-  </div>;
 }
