@@ -4,6 +4,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-28
 
+**Lists grouped the same way**
+- Today › Week groups matters by where they stand: waiting on you, waiting on others, worth knowing. What's finished folds into Done at the bottom; click it to see them.
+- Reminders shows suggestions apart, first, under "Suggested, waiting for you", as Tasks already does.
+
 **One way to tell the agents how you want things done**
 - When you tell Posty "always…", "never…" or "from now on…", it's saved as an instruction for the agent it's about (Posty, the Mail agent, the brief, or all of them) and applies from the next run. You'll see it in Prompts and memory, and can change or undo it there.
 - What Posty only guesses from what you did is suggested for you to keep, never applied on its own.

@@ -2808,5 +2808,6 @@
   "resources.mb": "{size} MB",
   "resources.seconds": "{count} s",
   "resources.minutes": "{count} min",
-  "preferences.purpose.lead": "{agent}"
+  "preferences.purpose.lead": "{agent}",
+  "reminders.group.suggested": "Suggested, waiting for you"
 }

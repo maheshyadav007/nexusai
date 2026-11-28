@@ -128,7 +128,13 @@ export function RemindersScreen() {
   const all = reminders.data?.reminders ?? [];
   const rows = all.filter((row) => !row.fired).sort((a, b) => a.when.localeCompare(b.when));
   const done = all.filter((row) => row.fired).sort((a, b) => b.when.localeCompare(a.when));
-  const groups = ORDER.map((key) => ({ key, rows: rows.filter((row) => bucket(row.when) === key) })).filter((group) => group.rows.length);
+  // Suggestions wait apart from what the person kept, first, as on Tasks (TODO 4b).
+  const suggested = rows.filter((row) => row.proposed);
+  const kept = rows.filter((row) => !row.proposed);
+  const groups = [
+    ...(suggested.length ? [{ key: "reminders.group.suggested" as StringKey, rows: suggested }] : []),
+    ...ORDER.map((key) => ({ key, rows: kept.filter((row) => bucket(row.when) === key) })).filter((group) => group.rows.length),
+  ];
   const next = rows.find((row) => new Date(row.when).getTime() >= Date.now());
   const add = () => save.mutate({ title: title.trim(), when, repeat }, { onSuccess: () => { setTitle(""); setRepeat("none"); } });
   return (

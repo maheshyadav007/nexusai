@@ -228,6 +228,8 @@ Shared behaviour first, so every list gets it. Then the page-by-page fixes.
 
 **Done when:** Week, Tasks and Reminders show the same grouping and order, approved from a mockup.
 
+**Built 2026-11-28** (approved): Week groups lanes by matter state with Done folded; Reminders puts suggestions first in their own group. Tasks already had Overdue, Today, This week, Later and No date, with suggestions on their own tab.
+
 ### 4c. Open Posty by double-tapping a key
 
 **What:** Double-tapping **Ctrl** (Windows) or **Option** (Mac) opens Posty's quick ask from anywhere on the computer, the way Spotlight-style tools work.

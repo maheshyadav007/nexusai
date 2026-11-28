@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MatterLane, MatterMark } from "@/ui/client/contracts.generated";
 import { useDateOnly, useDateTime, useTimeOnly } from "@/ui/client/format";
 import { useMattersWeek } from "@/ui/client/work";
@@ -9,6 +9,7 @@ import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Pressable } from "@/ui/primitives/Pressable";
+import { Icon } from "@/ui/icons";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { CountGlyph, MarkGlyph, Track, TrackCluster, TrackMark, TrackNow, TrackSpan, type MarkShape, type MarkTone } from "@/ui/primitives/Track";
 import light from "@/ui/theme/themes/nexus-light.json";
@@ -18,6 +19,8 @@ import { useMatterActions } from "./matterActions";
 import { StateText, placeIn, useTodayView, type MatterMarkKind } from "./parts";
 
 const WEEK = 7;
+// One grouping for lists of work across the app: what waits on the person first, done last.
+const STATE_ORDER = ["waiting_on_you", "waiting_on_others", "fyi", "done"] as const;
 // It opens on last week, this week and next, and grows a week at a time at either edge.
 const FIRST_WEEKS = 3;
 // Half a year at most, the most the server gives at once.
@@ -132,6 +135,8 @@ function Lane({ lane, start, days, now }: { lane: MatterLane; start: Date; days:
 /** Every matter as one line through the days, with each email, reply, due date and close on it.
  * The names stay; the days scroll sideways, and more load at either end. */
 export function WeekTab() {
+  // What's finished waits folded at the bottom, so the week reads at a glance (TODO 4b).
+  const [showDone, setShowDone] = useState(false);
   const [range, setRange] = useState(() => ({ start: plus(mondayOf(new Date()), -WEEK), days: FIRST_WEEKS * WEEK }));
   const week = useMattersWeek(isoDay(range.start), range.days);
   const now = useNow();
@@ -211,7 +216,33 @@ export function WeekTab() {
             </div>
           </div>
           {week.isPending ? <Skeleton className="mx-4 mb-3 h-12" /> : null}
-          <ul>{lanes.map((lane) => <Lane key={lane.matter.id} lane={lane} start={range.start} days={range.days} now={now} />)}</ul>
+          <ul>
+            {STATE_ORDER.map((state) => {
+              const rows = lanes.filter((lane) => lane.matter.state === state);
+              if (!rows.length) return null;
+              const folded = state === "done" && !showDone;
+              return (
+                <Fragment key={state}>
+                  <li data-testid="week-group" className="border-t border-line-subtle">
+                    {/* Sticky, so the name stays in view however far the days are scrolled. */}
+                    {state === "done" ? (
+                      <Pressable aria-expanded={!folded} onClick={() => setShowDone(!showDone)} className="focus-ring sticky left-0 flex items-center gap-2 rounded-sm px-4 py-2 text-sm font-medium text-ink-secondary hover:text-ink-primary">
+                        <Icon name={folded ? "chevronRight" : "chevronDown"} className="h-3 w-3" />
+                        {t("matters.state.done")}
+                        <span className="font-normal tabular-nums text-ink-muted">{rows.length}</span>
+                      </Pressable>
+                    ) : (
+                      <h3 className="sticky left-0 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-ink-secondary">
+                        {t(`matters.state.${state}` as StringKey)}
+                        <span className="font-normal tabular-nums text-ink-muted">{rows.length}</span>
+                      </h3>
+                    )}
+                  </li>
+                  {folded ? null : rows.map((lane) => <Lane key={lane.matter.id} lane={lane} start={range.start} days={range.days} now={now} />)}
+                </Fragment>
+              );
+            })}
+          </ul>
         </div>
       </section>
       {week.isSuccess && lanes.length === 0 ? <EmptyState icon="calendar" title={t("matters.week.empty")} /> : null}
