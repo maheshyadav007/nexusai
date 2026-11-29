@@ -53,6 +53,12 @@ export function useAssistant(): Assistant {
   return value;
 }
 
+/** The same, or null where there's no main chat panel, such as the quick-ask window: parts shown
+ *  in both leave out what only the panel can do (2026-11-29: the quick window crashed). */
+export function useAssistantIfAny(): Assistant | null {
+  return use(AssistantContext);
+}
+
 // Only remembers where the person left off in this browser. It's fine if it comes back empty.
 function remembered(): { open: boolean; pinned: boolean; session: string | null } {
   const fresh = { open: false, pinned: false, session: null };

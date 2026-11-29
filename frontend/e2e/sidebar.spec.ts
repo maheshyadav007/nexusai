@@ -32,7 +32,8 @@ test("each home shows its three biggest folders, and Show all keeps the open one
   await expect(rows.first()).toContainText("Action needed");
   await expect(inbox.getByRole("link", { name: "Read by AI", exact: true })).toBeVisible();
   // Hidden from AI starts folded: its home, and none of its folders.
-  await expect(nav.getByTestId("nav-home-kept").getByRole("button", { name: "Show what's in Hidden from AI" })).toHaveAttribute("aria-expanded", "false");
+  // The row itself folds (since 2026-11-28 the arrow is part of the row, not a button of its own).
+  await expect(nav.getByTestId("nav-home-kept").getByRole("link", { name: "Hidden from AI", exact: true })).toHaveAttribute("aria-expanded", "false");
   // The server's labels wait under More.
   await expect(nav.locator('[data-testid="nav-folder"]')).toHaveCount(0);
   await expect(today).toHaveAttribute("aria-current", "page");
@@ -110,7 +111,8 @@ test("folders sit inside folders, each home holds its own side, and a parent cou
   await expect(kept.getByRole("link", { name: "Hidden from AI", exact: true })).toContainText("41");
   // Folded at first; opened, it shows its folders with Calendar in its own place under them.
   await expect(kept.locator('[data-testid="nav-category"]')).toHaveCount(0);
-  await kept.getByRole("button", { name: "Show what's in Hidden from AI" }).click();
+  // Clicking a folded row opens it and unfolds it.
+  await kept.getByRole("link", { name: "Hidden from AI", exact: true }).click();
   // Automated, the catch-all, is never listed; its mail is simply hidden.
   await expect(kept.locator('[data-testid="nav-category"]')).toHaveText([/linkedin/, /beehiiv/]);
   await expect(kept.getByTestId("nav-calendar")).toContainText("Calendar");
@@ -119,7 +121,7 @@ test("folders sit inside folders, each home holds its own side, and a parent cou
   const projects = inbox.getByRole("link", { name: "Projects", exact: true });
   await expect(projects).toContainText("3");
   await expect(inbox.getByRole("link", { name: "Alpha", exact: true })).toHaveCount(0);
-  await inbox.getByRole("button", { name: "Show what's in Projects" }).click();
+  await projects.click();
   await expect(inbox.getByRole("link", { name: "Alpha", exact: true })).toBeVisible();
   // A home's menu makes a folder for that side.
   await kept.getByRole("link", { name: "Hidden from AI", exact: true }).click({ button: "right" });
