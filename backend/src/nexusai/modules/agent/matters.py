@@ -932,46 +932,40 @@ def done(ctx: Context, matter: int) -> int:
 
 
 def dismiss(ctx: Context, matter: int) -> int:
-    """Nothing for the person to do here: what waits on them becomes worth knowing, so it leaves
-    Priority and the brief's waiting lines. The matter stays open; Undo puts each back."""
+    """Not interested: the matter closes as Done does, with its conversations and their open work,
+    but it's kept as "not for you", apart from "done", so what the person passes on can be told
+    from what they finished (asked 2026-11-29; before, it only moved the mail to worth knowing and
+    the matter stayed open). Undo puts each back."""
     db = ctx.bus.db
-    before = {
-        str(t["id"]): t["status"]
-        for t in _threads_of(db, matter)
-        if t["status"] == "waiting_on_you"
-    }
-    moved = sum(
-        1
-        for thread in before
-        if conversations._set_status(ctx, int(thread), "fyi", "waiting_on_you")
-    )
+    threads = _threads_of(db, matter)
+    before = {str(t["id"]): t["status"] for t in threads if t["status"] != "resolved"}
+    closed = 0
+    for thread, status in before.items():
+        if conversations._set_status(ctx, int(thread), "resolved", status):
+            closed += conversations.close_work(ctx, int(thread))
     with ctx.bus.unit_of_work() as work:
-        _event(
-            work.tx,
-            matter,
-            "dismissed",
-            "You said there's nothing for you to do",
-            by="person",
-            undo=before,
-        )
+        _event(work.tx, matter, "dismissed", "You said it's not for you", by="person",
+               undo=before,
+               why=f"Closed {closed} open item{'' if closed == 1 else 's'} with it" if closed else "")  # fmt: skip
         work.emit(
             "matters.changed",
             {"matter": matter, "what": "dismissed"},
             source="agent",
             trace_id=ctx.trace_id,
         )
-    return moved
+    return len(before)
 
 
 def undismiss(ctx: Context, matter: int) -> None:
-    """Undo for Dismiss: each conversation back to waiting on the person."""
+    """Undo for Dismiss: each conversation back as it was, with what closing it closed."""
     rows = ctx.bus.db.fetch_all(
         "SELECT undo FROM matter_events WHERE matter = ? AND kind = 'dismissed' ORDER BY id DESC LIMIT 1",
         (matter,),
     )
     before: dict[str, str] = json.loads(rows[0]["undo"] or "{}") if rows else {}
     for thread, status in before.items():
-        conversations._set_status(ctx, int(thread), status, "fyi")
+        if conversations._set_status(ctx, int(thread), status, "resolved"):
+            conversations.reopen_work(ctx, int(thread))
     with ctx.bus.unit_of_work() as work:
         _event(work.tx, matter, "reopened", "Opened again", by="person")
         work.emit("matters.changed", {"matter": matter}, source="agent", trace_id=ctx.trace_id)

@@ -193,10 +193,15 @@ test("Today shows one matter per thing, as a brief, a week and a timeline", asyn
   await expect(page.getByRole("menuitem", { name: "Open" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await header.getByTestId("matter-done").click();
-  // Two toasts can offer Undo now; the matter's own button is the one meant here.
-  await header.getByRole("button", { name: "Undo" }).click();
-  await expect(header.getByTestId("matter-done")).toBeVisible();
+  // Done is in the bar at the top of the matter (2026-11-29); it closes it and opens the next,
+  // and the toast's Undo opens it again.
+  const doneId = Number(new URL(page.url()).searchParams.get("matter"));
+  await page.getByTestId("decision-bar").getByTestId("matter-done").click();
+  await expect(page.getByText(/^Done: /).first()).toBeVisible();
+  const open = async () => ((await (await page.request.post("/api/queries/matters.list", { data: { include_done: false } })).json()) as { matters: { id: number }[] }).matters.map((m) => m.id);
+  await expect.poll(open).not.toContain(doneId);
+  await page.getByRole("region", { name: /Notifications/ }).getByRole("button", { name: "Undo" }).last().click();
+  await expect.poll(open).toContain(doneId);
 });
 
 test("a proposed task is accepted, finished, and removed", async ({ page }) => {
@@ -751,7 +756,7 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
   await page.goto(`/today?view=matters&matter=${second}`);
   await expect(bar).toContainText(/\d+ suggestions? from/);
   await page.keyboard.press("x");
-  await expect(page.getByText(/^Set aside \d+ suggestions? from/).first()).toBeVisible();
+  await expect(page.getByText(/^Dismissed “.*”: not for you/).first()).toBeVisible();
   await expect.poll(() => proposed(asideTitle)).toBeUndefined();
   await page.getByRole("button", { name: "Undo" }).last().click();
   await expect.poll(() => proposed(asideTitle)).toBe(true);

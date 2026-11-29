@@ -2442,7 +2442,7 @@ def matters_done(command: MatterAction, ctx: Context) -> MatterDone:
 
 @agent_module.command("matters.dismiss")
 def matters_dismiss(command: MatterAction, ctx: Context) -> MatterDone:
-    """Nothing for the person to do here (TODO 4f): what waits on them becomes worth knowing."""
+    """Not interested: closes the matter, kept apart from done (2026-11-29)."""
     return MatterDone(closed=matters.dismiss(ctx, command.id))
 
 

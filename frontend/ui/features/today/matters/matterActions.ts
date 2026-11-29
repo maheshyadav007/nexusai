@@ -1,7 +1,7 @@
 "use client";
 
 import type { MatterChange, MatterRow } from "@/ui/client/contracts.generated";
-import { useMatterList, useMatterReopen, useMergeMatter, useUnlinkThread, useUnmergeMatter } from "@/ui/client/work";
+import { useMatterDismiss, useMatterList, useMatterReopen, useMatterUndismiss, useMergeMatter, useUnlinkThread, useUnmergeMatter } from "@/ui/client/work";
 import { useLeadName } from "@/ui/client/home";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { useHideFromAi } from "@/ui/features/mail/HideFromAi";
@@ -20,6 +20,8 @@ export function useMatterActions(matter: MatterRow, { open = true, toStart }: { 
   const { go } = useTodayView();
   const finish = useMatterDoneWithUndo();
   const reopen = useMatterReopen();
+  const dismiss = useMatterDismiss();
+  const undismiss = useMatterUndismiss();
   const merge = useMergeMatter();
   const unmerge = useUnmergeMatter();
   const others = useMatterList(false).data?.matters.filter((other) => other.id !== matter.id) ?? [];
@@ -37,6 +39,10 @@ export function useMatterActions(matter: MatterRow, { open = true, toStart }: { 
     matter.state === "done"
       ? { id: "reopen", label: t("matters.menu.reopen"), onSelect: () => reopen.mutate(matter.id) }
       : { id: "done", label: t("matters.done"), icon: "check" as const, onSelect: () => finish(matter) },
+    // Not for you: closes it, kept apart from done (2026-11-29), with Undo.
+    ...(matter.state === "done"
+      ? []
+      : [{ id: "dismiss", label: t("matters.menu.dismiss"), icon: "close" as const, onSelect: () => dismiss.mutate(matter.id, { onSuccess: () => toast({ title: t("matters.decide.dismissed", { title: matter.title }), action: { label: t("matters.decide.undo"), run: () => undismiss.mutate(matter.id) } }) }) }]),
     { id: "merge", label: t("matters.menu.merge"), items: others.slice(0, 12).map((other) => ({ id: `merge-${other.id}`, label: other.title, onSelect: () => into(other) })) },
     ...(toStart ? [{ id: "start", label: t("matters.menu.toStart"), icon: "moveUp" as const, onSelect: toStart }] : []),
     ...(thread ? [

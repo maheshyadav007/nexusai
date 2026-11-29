@@ -4,13 +4,13 @@ import { SortMailCard } from "./SortMailCard";
 import Link from "next/link";
 import appConfig from "@/app.config.json";
 import { useEffect, useState, type ReactNode } from "react";
-import type { BriefLine, BriefSections as Sections, ChannelMessage, DueItem, SourceRef, TodayThread, ToolApproval } from "@/ui/client/contracts.generated";
+import type { MatterRow, BriefLine, BriefSections as Sections, ChannelMessage, DueItem, SourceRef, TodayThread, ToolApproval } from "@/ui/client/contracts.generated";
 import { useDateOnly, useDateTime, useShortDate, useTimeOnly } from "@/ui/client/format";
 import { useMailStatus, useSetImportance, useSetStatus } from "@/ui/client/mail";
 import { groupApprovals, useApprovals, useDecideApprovals, useSessions } from "@/ui/client/sessions";
 import { useLeadName } from "@/ui/client/home";
 import { useProfile } from "@/ui/client/onboarding";
-import { useChannel, useCockpit, useMattersBrief, useMatterList, useDismissChannel, useMarkTodaySeen, useReactToBrief, useReminders, useRemoveReminder, useRemoveTask, useRespondChannel, useSaveReminder, useSaveTask, useTasks, useToday, useWaitingCount, useAgentName, useMatterDismiss, useMatterDone, useMatterReopen, useMatterUndismiss } from "@/ui/client/work";
+import { useChannel, useCockpit, useMattersBrief, useMatterList, useDismissChannel, useMarkTodaySeen, useReactToBrief, useReminders, useRemoveReminder, useRemoveTask, useRespondChannel, useSaveReminder, useSaveTask, useTasks, useToday, useWaitingCount, useAgentName, useMatterReopen, useMatterUndismiss } from "@/ui/client/work";
 import { AskAgent } from "@/ui/features/agent/AskAgent";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { ApprovalGroupCard, QuestionCard } from "@/ui/features/assistant/Cards";
@@ -28,6 +28,9 @@ import { Checkbox } from "@/ui/primitives/Checkbox";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { IconButton } from "@/ui/primitives/IconButton";
+import { ContextMenu } from "@/ui/primitives/ContextMenu";
+import { Menu, type MenuItem } from "@/ui/primitives/Menu";
+import { useMatterActions } from "./matters/matterActions";
 import { Textarea } from "@/ui/primitives/Input";
 import { CountPop, Presence, Rise } from "@/ui/primitives/Motion";
 import { Popover } from "@/ui/primitives/Popover";
@@ -429,16 +432,18 @@ const UNDO_MS = 10_000;
 const CLOSED = new Set(["done", "dismissed"]);
 const settled = (line: BriefLine, now: number) => CLOSED.has(line.mark ?? "") && Boolean(line.at) && now - new Date(line.at ?? "").getTime() > UNDO_MS;
 
-/** One line of the brief: Done and Dismiss when pointed at, and what happened once used (4f). */
+/** One line of the brief: the matter's own menu (right-click or ⋯), and what happened once used (4f). */
 function BriefLineRow({ line, fresh, sources }: { line: BriefLine; fresh: boolean; sources: SourceRef[] }) {
   const time = useTimeOnly();
-  const done = useMatterDone();
   const reopen = useMatterReopen();
-  const dismiss = useMatterDismiss();
   const undismiss = useMatterUndismiss();
   const closed = CLOSED.has(line.mark ?? "");
   const matter = line.matter;
-  return (
+  const row = useBriefLineMatter(matter);
+  if (row && !closed) return <WithMatterMenu row={row}>{(actions) => body(actions)}</WithMatterMenu>;
+  return body([]);
+  function body(actions: MenuItem[]) {
+    return (
     <li data-testid="brief-line" data-mark={line.mark ?? undefined} className={`group flex gap-3 rounded-md transition-opacity duration-fast ${closed ? "opacity-60" : ""}`}>
       {closed ? (
         <Icon name="check" className="mt-1 h-4 w-4 shrink-0 text-status-success" />
@@ -460,14 +465,25 @@ function BriefLineRow({ line, fresh, sources }: { line: BriefLine; fresh: boolea
           </span>
         ) : null}
       </div>
-      {!closed && matter != null ? (
-        <span className="flex shrink-0 items-start gap-1 opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100">
-          <IconButton icon="check" label={t("today.brief.doneAction")} disabled={done.isPending} onClick={() => done.mutate(matter)} />
-          <IconButton icon="close" label={t("today.brief.dismissAction")} disabled={dismiss.isPending} onClick={() => dismiss.mutate(matter)} />
+      {actions.length ? (
+        <span className="flex shrink-0 items-start opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100">
+          <Menu label={t("today.brief.more")} trigger={<IconButton icon="more" label={t("today.brief.more")} className="p-1" />} items={actions} />
         </span>
       ) : null}
     </li>
-  );
+    );
+  }
+}
+
+/** The matter's own menu, the same as everywhere: right-click the line, or its ⋯ (2026-11-29;
+ *  a brief line had ✓ and × of its own). */
+function WithMatterMenu({ row, children }: { row: MatterRow; children: (actions: MenuItem[]) => ReactNode }) {
+  const actions = useMatterActions(row);
+  return <ContextMenu items={actions}>{children(actions)}</ContextMenu>;
+}
+
+function useBriefLineMatter(matter: number | null | undefined) {
+  return useMatterList(false).data?.matters.find((row) => row.id === matter);
 }
 
 /** The brief laid out the same way every day: what matters most, then what's new and what's

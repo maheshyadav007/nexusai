@@ -26,15 +26,20 @@ import { t, tn, type StringKey } from "@/ui/strings";
 import { useMatterActions, useTimelineActions } from "./matterActions";
 import { DecisionBar } from "./DecisionBar";
 import { typing } from "@/ui/features/assistant/Shortcuts";
-import { KIND_MARK, StateText, countsOf, kindLabel, useDue, useMatterDoneWithUndo, useTodayView } from "./parts";
+import { KIND_MARK, StateText, countsOf, kindLabel, useDue, useTodayView } from "./parts";
 
 function ListItem({ matter, selected, onPick }: { matter: MatterRow; selected: boolean; onPick: () => void }) {
   const due = useDue();
+  const row = useRef<HTMLLIElement>(null);
+  // Moving with ↑↓ keeps the open matter's row in view in the list's own scroll.
+  useEffect(() => {
+    if (selected) row.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
   const actions = useMatterActions(matter);
   const when = matter.due ? due(matter.due) : null;
   return (
     <ContextMenu items={actions}>
-    <li data-testid="matter-list-item">
+    <li ref={row} data-testid="matter-list-item">
       <RowButton aria-current={selected ? "true" : undefined} onClick={onPick} className={`flex-col items-stretch gap-1 py-3 ${selected ? "bg-surface-sunken" : ""}`}>
         <span className="flex items-baseline justify-between gap-2">
           <span className={`truncate text-md ${selected ? "font-medium text-ink-primary" : "text-ink-primary"}`}>{matter.title}</span>
@@ -249,7 +254,6 @@ function Detail({ detail, onNext }: { detail: MatterDetail; onNext: () => void }
   const matter = detail.matter;
   const short = useShortDate();
   const due = useDue();
-  const finish = useMatterDoneWithUndo();
   const reopen = useMatterReopen();
   const unlink = useUnlinkThread();
   const merge = useMergeMatter();
@@ -285,7 +289,8 @@ function Detail({ detail, onNext }: { detail: MatterDetail; onNext: () => void }
             <span>{countsOf(matter)}</span>
           </p>
         </div>
-        {done ? <Button onClick={() => reopen.mutate(matter.id)} loading={reopen.isPending}>{t("matters.undo")}</Button> : <Button variant="primary" data-testid="matter-done" onClick={() => finish(matter)}>{t("matters.done")}</Button>}
+        {/* Done is in the bar above, with Dismiss; a done matter can be opened again here. */}
+        {done ? <Button onClick={() => reopen.mutate(matter.id)} loading={reopen.isPending}>{t("matters.undo")}</Button> : null}
       </header>
       </ContextMenu>
       {matter.work?.length || detail.done?.length ? (
@@ -393,16 +398,19 @@ export function MattersTab() {
   if (list.isError) return <ErrorState title={t("matters.error")} onRetry={() => void list.refetch()} />;
   return (
     <div className="grid items-start gap-4 md:grid-cols-matters">
-      <aside aria-label={t("matters.list.label")} className="flex flex-col gap-2 rounded-lg bg-surface-sunken p-2 md:sticky md:top-4">
+      <aside aria-label={t("matters.list.label")} className="flex min-h-0 flex-col gap-2 rounded-lg bg-surface-sunken p-2 md:sticky md:top-4 md:max-h-matters-list">
         <h2 className="px-2 pt-2 text-lg font-medium text-ink-primary">{t("matters.list.label")}</h2>
         {rows.length ? <p className="px-2 text-sm text-ink-muted">{tn("matters.decide.left", rows.filter((row) => row.work?.some((item) => item.proposed)).length)}</p> : null}
         {list.isPending ? <Skeleton className="h-6 w-full" /> : null}
         {list.isSuccess && !rows.length ? <p className="p-3 text-md text-ink-muted">{t("matters.group.empty")}</p> : null}
+        {/* Its own scroll, so the list is flicked through while the open matter stays put. */}
+        <div className="category-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <ul data-testid="matter-list" className="flex flex-col">{rows.map((row) => <ListItem key={row.id} matter={row} selected={row.id === id} onPick={() => go("matters", row.id)} />)}</ul>
         <div className="px-2">
           <DoneGroup label={t("done.label")} count={done.length} testid="matters-done">
             {done.map((row) => <DoneRow key={row.id} testid="matter-done-row" title={row.title} meta={row.last_date ? day(row.last_date) : null} current={row.id === id} onOpen={() => go("matters", row.id)} />)}
           </DoneGroup>
+        </div>
         </div>
       </aside>
       <div className="min-w-0">
