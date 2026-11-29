@@ -9,6 +9,8 @@ const ownAddresses = Object.values(networkInterfaces()).flat().filter((net) => n
 
 export default {
   ...(process.env.NEXUSAI_DESKTOP_BUILD === "1" ? { output: "standalone" } : {}),
+  // The test instance builds into its own folder, so building it never touches the app you use.
+  ...(process.env.NEXUSAI_NEXT_DIR ? { distDir: process.env.NEXUSAI_NEXT_DIR } : {}),
   // Compression holds back streamed events until a buffer fills, and this server is local.
   compress: false,
   // Next trusts only localhost in development, and blocks its live connection elsewhere.

@@ -5,6 +5,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { needsBuild } from "./needs-build.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const backend = join(root, "backend");
@@ -19,9 +20,11 @@ if (process.argv[2] === "setup") {
 }
 
 const fast = process.argv[2] === "start";
-if (fast) {
+if (fast && needsBuild()) {
   const built = spawnSync("npm run build", { cwd: frontend, shell: true, stdio: "inherit" });
   if (built.status !== 0) process.exit(built.status ?? 1);
+} else if (fast) {
+  console.log("The frontend hasn't changed since its last build, so it starts as built.");
 }
 
 const running = [

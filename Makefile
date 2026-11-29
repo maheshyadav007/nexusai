@@ -1,4 +1,4 @@
-.PHONY: setup dev start serve backend frontend check speed eval-mail eval-skills test-start test-backend test-serve test-company test-reset
+.PHONY: setup dev start run serve backend frontend check speed eval-mail eval-skills test-start test-backend test-serve test-company test-reset
 
 setup:
 	cd backend && uv sync
@@ -16,7 +16,12 @@ dev:
 
 # The fast build, for using the app. Pages compile as they're opened in dev, which feels slow.
 start:
-	cd frontend && npm run build
+	@if node scripts/needs-build.mjs; then cd frontend && npm run build; \
+	else echo "The frontend hasn't changed since its last build, so it starts as built."; fi
+	$(MAKE) -j2 backend serve
+
+# Starts the last build at once, without checking for changes.
+run:
 	$(MAKE) -j2 backend serve
 
 serve:
@@ -54,7 +59,7 @@ COMPANY_MAIL := NEXUSAI_MAIL_PROTOCOL=pop3 NEXUSAI_MAIL_HOST=127.0.0.1 NEXUSAI_M
 	NEXUSAI_MAIL_DOMAIN=korvia.example NEXUSAI_MAIL_LABEL="Korvia mail (mockup)"
 
 test-start:
-	cd frontend && npm run build
+	cd frontend && NEXUSAI_NEXT_DIR=.next-test npm run build
 	$(MAKE) -j3 test-backend test-serve $(if $(COMPANY),test-company)
 
 test-backend:
@@ -64,7 +69,7 @@ test-company:
 	cd backend && uv run python tests/company_server.py
 
 test-serve:
-	cd frontend && $(TEST_DATA) NEXUSAI_DESKTOP_BACKEND_URL=http://127.0.0.1:4101 NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4001,http://localhost:4001 npx next start -p 4001
+	cd frontend && $(TEST_DATA) NEXUSAI_DESKTOP_BACKEND_URL=http://127.0.0.1:4101 NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4001,http://localhost:4001 NEXUSAI_NEXT_DIR=.next-test npx next start -p 4001
 
 test-reset:
 	rm -rf $(TEST_DIR)
