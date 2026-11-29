@@ -4,51 +4,45 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-29
 
+**Today is your brief**
+- Today shows the brief, what's due and what came in since you looked. The lists of matters and decisions have moved to the Matters page, and the counts at the top open them: "For your decision" opens Approvals, "Waiting on you" and "Waiting on others" open that group of matters.
+- Clicking a line of the brief opens its matter; right-click or ⋯ has Done and Dismiss in place of the ✓ and × that were there.
+- Week is shown only with developer options on, while its use is judged.
+- The paper grain is gone from the page and the desk.
+
+**Matters have their own page**
+- Matters is in the sidebar, under Today, with the number of open matters. Its page has two tabs: Matters, and Approvals.
+- One menu picks what the list shows: all open (waiting on you first, then waiting on others, then worth knowing), one of those groups, or done and dismissed.
+- The list rolls like a drum: each notch of the wheel, or a short swipe, ticks the next matter into the middle and opens it, while the ones around it turn away and fade. ↑ ↓ and a click do the same. With reduced motion, the rows stand flat.
+- The list and the matter each scroll on their own, once each, and the page stays put; the matters end above the Ask Posty button.
+- Under the matter: Dismiss (X), where you are ("3 of 13"), Done (D) and, when Posty has suggestions, Keep all (K). Done is "finished"; Dismiss is "not for me", kept apart from Done so the agents can learn the difference later. After any of them, or after accepting or declining a matter's last suggestion, the next matter rolls in by itself, with Undo.
+- A matter with an undecided suggestion from Posty stays in its group, marked "Posty suggests" or "Only Posty's suggestion", so nothing waits unseen. Matters new since you looked are marked New, and ones you're waiting on that went quiet are marked Follow up.
+- A reply to draft, or a nudge to send, is offered on the matter itself. A smaller title leaves more room.
+- A link to a done matter opens the done list on it.
+
+**Approvals in one place**
+- The Approvals tab holds everything waiting for your yes that isn't part of a matter: agents' questions, actions they ask to take, and suggestions with no matter (to-dos, reminders, new folders and preferences). Suggested folders and preferences used to be only on their own pages. Select does several at once.
+- The shield at the top right is called Approvals too, counts the same, and opens the tab from its top right.
+- Notices such as "Done" with Undo appear at the top right, so they never cover a page's buttons.
+
 **Agents working together**
 - A task Posty hands to another agent is one row in the chat that says where it is now (Working, Done, Not accepted, Couldn't finish…) with a mark for each time the agent came back. Opening it lists what happened, one line each with its time; the details are in the agent's own chat, one click away. A task sent back and redone stays on the same row.
 - The line where an agent's report wakes Posty reads "Brief writer reported back", with no task number, and the "Closed · nothing left open" line is gone.
 - When an agent hands a task to another and the work is saving the brief, writing a draft or making a suggestion, the work is now recognised as done. Before, Posty was told such a run "changed nothing", sent it back, and could tell you the brief wasn't updated when it was.
-
-**Today and Matters**
-- A matter scrolls as one page: its timeline no longer has a scroll box of its own inside it, and "Load earlier" brings older changes.
-- Clicking a line of the brief opens its matter; right-click or ⋯ still has Done and Dismiss.
-- Skip is gone from the bar under a matter: scrolling the list or ↓ already moves on without deciding.
-- Today is your brief: the counts at the top open what they count, and the lists of matters and decisions have moved off it.
-- The Matters page has two tabs. Matters holds each matter with its own suggestions; Approvals holds everything else waiting for your yes: agents' questions, actions they ask to take, and suggestions that aren't part of a matter (to-dos, reminders, new folders and preferences). "For your decision" on Today, and the shield at the top right, count the same things, and the shield's panel opens the Approvals tab from its top right. The shield's panel is called Approvals too, and the tab has no heading of its own under the tab name. Suggested folders and preferences used to be found only on their own pages.
-- Matters have their own page in the sidebar. One menu picks what it lists: all open (waiting on you first, then waiting on others, then worth knowing), one of those groups, or done. "Waiting on you" on Today opens that group.
-- A matter with a suggestion from Posty stays in its group, marked "Posty suggests" (or "Only Posty's suggestion"), so it can't be missed; matters new since you looked are marked New, and quiet ones you're waiting on are marked Follow up.
-- A reply to draft or a nudge to send is offered on the matter itself.
-- Notices such as "Done" with Undo appear at the top right, so they never cover a page's buttons; the matters end above the Ask Posty button.
-- Week is kept for developer options while its use is judged.
-- The matters list rolls like a drum: each notch of the wheel, or a short swipe, ticks the next matter into the middle and opens it, while the ones around it turn away and fade. With reduced motion turned on, the rows stand flat.
-- After Done, Dismiss, or accepting or declining a matter's last suggestion, the next matter rolls in by itself.
-- The list and the matter each scroll on their own, and the page stays put.
-- Dismiss and Done sit at the bottom of a matter, like on the Sort screen, with where you are ("3 of 15") between them.
-- Open and Done matters each get their own list; a done matter can be looked through the same way and reopened from the bottom bar.
+- When an agent wants to add a skill or plugin that needs your OK, it asks in the chat with the usual approval card, with the skill's text or the plugin's contents under View details. Approve turns it on; Decline leaves nothing behind. No more going to the Agent channel page to approve a skill.
+- /routine in the chat hands the conversation straight to the Routines agent.
 
 **Faster clicks and pages**
-- Pages no longer wait for each other: reading from your mail and matters used to queue behind every other read and write, so a screen asking for several things at once waited for all of them in turn. On a Home with 15,000 emails, Today, Mail and Matters each waited about 0.6 s; now the slowest single part sets the pace.
+- Pages no longer wait for each other: reading from your mail and matters used to queue behind every other read and write, so a screen asking for several things at once waited for all of them in turn. On a Home with 15,000 emails, Today, Mail and Matters each waited about 0.6 s; now about 0.2 s.
 - The sidebar's folder counts, and the health line at the top, are worked out with far less counting.
 - `make start` rebuilds the app only when it changed, and `make run` starts it at once.
-
-**Zip through matters, properly**
-- The list of matters scrolls on its own beside the open one, and ↑ ↓ keep the open matter in view.
-- Each matter has Done (D) for "finished" and Dismiss (X) for "not for me" in the bar at the top, next to Keep all (K). Both close it and open the next, with Undo. Dismiss is now really "not interested": it closes the matter, and it's kept apart from Done so the agents can learn the difference.
-- Lines in the written brief have the matter's own menu (right-click, or ⋯ when you point at them) instead of ✓ and ×.
 
 **Fixes**
 - / and @ in the chat work again after the first message (pressing Esc once kept them shut).
 - "Other connectors: 1 of 5 need a look" clears as soon as you fix the connector.
-- The paper look of the page now continues all the way down as you scroll.
 - Web and news search try DuckDuckGo three times before giving up, and say what DuckDuckGo said.
 - The quick-ask window no longer goes blank when the answer starts.
 - On Windows, the chat panel lines up with the top of the page instead of leaving a gap above it.
-- The paper grain is gone from the page and the desk, for a cleaner look.
-
-**Skills and plugins ask right in the chat**
-- When an agent wants to add a skill or plugin that needs your OK, it asks in the chat with the usual approval card, with the skill's text or the plugin's contents under View details. Approve turns it on; Decline leaves nothing behind.
-- You no longer have to go to the Agent channel page to approve a skill.
-- /routine in the chat now hands the conversation straight to the Routines agent.
 
 ## 2026-11-28
 
