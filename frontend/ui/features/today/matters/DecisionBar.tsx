@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import type { MatterRow, Reminder, SaveReminder, SaveTask, Task } from "@/ui/client/contracts.generated";
-import { useLeadName } from "@/ui/client/home";
 import { useMatterDismiss, useMatterDone, useMatterReopen, useMatterUndismiss, useReminders, useRemoveReminder, useRemoveTask, useSaveReminder, useSaveTask, useTasks } from "@/ui/client/work";
 import { Button } from "@/ui/primitives/Button";
 import { Kbd } from "@/ui/primitives/Kbd";
@@ -17,12 +16,12 @@ const asReminder = (reminder: Reminder, proposed: boolean): SaveReminder => ({
 });
 const fresh = <T extends { id?: number | null }>(saved: T): T => ({ ...saved, id: null });
 
-/** Pinned at the top of a matter so it never scrolls away (TODO 4d): the three ways through it,
+/** At the bottom of a matter, where Skip and Done sit on the Sort screen (2026-11-29): the ways
+ * through it,
  * each then on to the next matter, with Undo. Keep all (K) keeps what Posty suggests from its
  * mail; Done (D) closes it, interested and finished; Dismiss (X) closes it as not for you, kept
  * apart from done so the agents can learn the difference (2026-11-29). */
-export function DecisionBar({ matter, onNext }: { matter: MatterRow; onNext: () => void }) {
-  const lead = useLeadName();
+export function DecisionBar({ matter, position, onNext }: { matter: MatterRow; position: string; onNext: () => void }) {
   const toast = useToast();
   const tasks = useTasks(false);
   const reminders = useReminders();
@@ -92,23 +91,30 @@ export function DecisionBar({ matter, onNext }: { matter: MatterRow; onNext: () 
   }, []);
 
   return (
-    <div data-testid="decision-bar" className="sticky top-0 z-raised -mx-5 -mt-5 flex flex-wrap items-center justify-between gap-3 rounded-t-lg border-b border-line-subtle bg-surface-raised px-5 py-3 shadow-raised">
-      <p className="text-sm text-ink-secondary">{pending.length ? tn("matters.decide.waiting", pending.length, { name: lead }) : t("matters.decide.none")}</p>
-      <span className="flex flex-wrap items-center gap-2">
-        <Button variant="quiet" disabled={!ready || busy} onClick={() => void notForMe()}>
-          {t("matters.decide.notForMe")} <Kbd>{t("matters.decide.notForMe.key")}</Kbd>
+    <div data-testid="decision-bar" className="flex items-center gap-2 border-t border-line-subtle px-4 py-3">
+      <Button variant="quiet" disabled={!ready || busy} onClick={() => void notForMe()}>
+        {t("matters.decide.notForMe")} <Kbd>{t("matters.decide.notForMe.key")}</Kbd>
+      </Button>
+      <p className="min-w-0 flex-1 text-center text-sm tabular-nums text-ink-muted">{position}</p>
+      <Button variant={pending.length ? "secondary" : "primary"} data-testid="matter-done" disabled={!ready || busy} onClick={() => void done()}>
+        {t("matters.decide.doneButton")} <Kbd>{t("matters.decide.done.key")}</Kbd>
+      </Button>
+      {pending.length ? (
+        <Button variant="primary" disabled={!ready || busy} onClick={() => void keep()}>
+          {t("matters.decide.keepAll")} <Kbd>{t("matters.decide.keepAll.key")}</Kbd>
         </Button>
-        <Button variant={pending.length ? "secondary" : "primary"} data-testid="matter-done" disabled={!ready || busy} onClick={() => void done()}>
-          {t("matters.decide.doneButton")} <Kbd>{t("matters.decide.done.key")}</Kbd>
-        </Button>
-        {pending.length ? (
-          <Button variant="primary" disabled={!ready || busy} onClick={() => void keep()}>
-            {t("matters.decide.keepAll")} <Kbd>{t("matters.decide.keepAll.key")}</Kbd>
-          </Button>
-        ) : (
-          <Button variant="quiet" onClick={onNext}>{t("matters.decide.next")}</Button>
-        )}
-      </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** A done matter's bar, in the same place: where it is in the list, and Reopen. */
+export function DoneBar({ matter, position }: { matter: MatterRow; position: string }) {
+  const reopen = useMatterReopen();
+  return (
+    <div data-testid="decision-bar" className="flex items-center gap-3 border-t border-line-subtle px-5 py-3">
+      <p className="min-w-0 flex-1 text-sm tabular-nums text-ink-muted">{position}</p>
+      <Button onClick={() => reopen.mutate(matter.id)} loading={reopen.isPending}>{t("matters.reopen")}</Button>
     </div>
   );
 }

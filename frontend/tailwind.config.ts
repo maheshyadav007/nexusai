@@ -50,7 +50,9 @@ const config: Config = {
       },
       inset: layout,
       width: layout,
-      height: layout,
+      // Measured on the page and set as variables: the matters filling the sheet, and the room
+      // above and below a wheel's rows so either end can rest in the middle.
+      height: { ...layout, "matters-fill": "var(--matters-fill, auto)", "wheel-room": "var(--wheel-room, 0)" },
       minHeight: layout,
       minWidth: layout,
       // The matters list beside the open matter scrolls on its own, within the window below the top bar.

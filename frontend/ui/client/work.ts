@@ -2,6 +2,7 @@
 
 import type { ExpireLearnedNote, ListRoutineRuns, PreviewPreference, PromptHistory, QueueAction, RecordInteraction, RestorePreference, RestorePrompt, SaveCheck, SavePreference, SimulatePreference } from "./contracts.generated";
 
+import { useCallback } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { command, query } from "./api";
 import type { RenameAgent, SetMascot, ContextSettings, SaveTrigger, GetCockpitEvents, MailAgentSettings, QuietHours, Schedule, SaveMemory, SavePrompt, SaveReminder, SaveTask, SendCheckSettings, SetSessionContext, GuardRules, SaveModelProvider, ListProviderModels } from "./contracts.generated";
@@ -38,6 +39,11 @@ export const useMatterList = (includeDone: boolean) => useReady(["matters", "lis
 export function useMatter(id: number | null) {
   const ready = useHomeReady();
   return useQuery({ queryKey: ["matters", "one", id], queryFn: () => query("matters.get", { id: id as number }), enabled: ready && id !== null });
+}
+/** Loads a matter ahead, so moving to it shows it at once. */
+export function usePrefetchMatter(): (id: number) => void {
+  const client = useQueryClient();
+  return useCallback((id: number) => void client.prefetchQuery({ queryKey: ["matters", "one", id], queryFn: () => query("matters.get", { id }), staleTime: 30_000 }), [client]);
 }
 export const useMatterDone = () => useCommand(MATTER_KEYS, (id: number) => command("matters.done", { id }));
 export const useMatterReopen = () => useCommand(MATTER_KEYS, (id: number) => command("matters.reopen", { id }));
