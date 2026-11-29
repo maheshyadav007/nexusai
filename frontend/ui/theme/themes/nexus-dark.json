@@ -58,7 +58,7 @@
     "selected": "0.11"
   },
   "texture": {
-    "grain": "0.08",
+    "grain": "0",
     "blend": "soft-light"
   },
   "type": {

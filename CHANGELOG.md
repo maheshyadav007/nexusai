@@ -21,6 +21,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Web and news search try DuckDuckGo three times before giving up, and say what DuckDuckGo said.
 - The quick-ask window no longer goes blank when the answer starts.
 - On Windows, the chat panel lines up with the top of the page instead of leaving a gap above it.
+- The paper grain is gone from the page and the desk, for a cleaner look.
 
 **Skills and plugins ask right in the chat**
 - When an agent wants to add a skill or plugin that needs your OK, it asks in the chat with the usual approval card, with the skill's text or the plugin's contents under View details. Approve turns it on; Decline leaves nothing behind.
