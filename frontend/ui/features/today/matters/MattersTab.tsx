@@ -156,8 +156,8 @@ function WorkList({ work, onNext }: { work: readonly MatterWork[]; onNext: () =>
   );
 }
 
-/** Everything that happened, top to bottom as it happened, in its own scrolling box. It opens at
- *  the newest; scrolling up loads earlier changes until the start. */
+/** Everything that happened, top to bottom as it happened, in the matter's own scroll. It starts
+ *  with the latest page of changes; "Load earlier" brings earlier ones, up to the start. */
 /** One change on the timeline, with its own menu: open its email, go to the start, take its
  *  conversation out of the matter, or off the AI. */
 function Entry({ event, toStart, children }: { event: MatterChange; toStart: () => void; children: ReactNode }) {
@@ -177,23 +177,12 @@ function Timeline({ detail, startRef }: { detail: MatterDetail; startRef: { curr
   const [earlier, setEarlier] = useState<MatterChange[]>([]);
   const [more, setMore] = useState(detail.earlier);
   const [loading, setLoading] = useState(false);
-  const kept = useRef<number | null>(null);
   const events = [...earlier, ...detail.events];
   // A new matter starts at its newest change.
   useEffect(() => {
     setEarlier([]);
     setMore(detail.earlier);
   }, [detail.matter.id]);
-  useLayoutEffect(() => {
-    if (box.current) box.current.scrollTop = box.current.scrollHeight;
-  }, [detail.matter.id]);
-  // Earlier changes go above without moving what's being read.
-  useLayoutEffect(() => {
-    if (box.current && kept.current !== null) {
-      box.current.scrollTop = box.current.scrollHeight - kept.current;
-      kept.current = null;
-    }
-  }, [earlier.length]);
   // Everything up to where it started, then the top of it in view.
   const toStart = async () => {
     let oldest = events[0];
@@ -212,7 +201,7 @@ function Timeline({ detail, startRef }: { detail: MatterDetail; startRef: { curr
     } finally {
       setLoading(false);
     }
-    requestAnimationFrame(() => box.current?.scrollTo({ top: 0, behavior: "smooth" }));
+    requestAnimationFrame(() => box.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
   };
   startRef.current = () => void toStart();
   const loadEarlier = async () => {
@@ -221,7 +210,6 @@ function Timeline({ detail, startRef }: { detail: MatterDetail; startRef: { curr
     setLoading(true);
     try {
       const page = await query("matters.events", { id: detail.matter.id, before: oldest.id });
-      kept.current = box.current ? box.current.scrollHeight - box.current.scrollTop : null;
       setEarlier((shown) => [...page.events, ...shown]);
       setMore(page.earlier);
     } finally {
@@ -241,10 +229,8 @@ function Timeline({ detail, startRef }: { detail: MatterDetail; startRef: { curr
         aria-busy={loading}
         // Home goes to where it started, as the menus' "Go to the start" does.
         onKeyDown={(event) => { if (event.key === "Home") { event.preventDefault(); void toStart(); } }}
-        onScroll={(event) => {
-          if (event.currentTarget.scrollTop < 48) void loadEarlier();
-        }}
-        className="category-scroll flex max-h-timeline flex-col overflow-y-auto overscroll-contain pr-2"
+        // Part of the matter's one scroll (2026-11-29); earlier changes come with the button.
+        className="flex flex-col"
       >
         <li className="pb-3 text-sm text-ink-muted">
           {more ? <Button variant="quiet" className="-ml-3 py-px" loading={loading} onClick={() => void loadEarlier()}>{t("matters.timeline.loading")}</Button> : t("matters.timeline.start")}

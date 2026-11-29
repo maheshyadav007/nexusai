@@ -2391,8 +2391,6 @@
   "matters.mark.followUp": "Follow up",
   "matters.changed.short": "New",
   "matters.mark.onlySuggested": "Only {name}'s suggestion",
-  "matters.decide.skip": "Skip",
-  "matters.decide.skip.key": "S",
   "matters.list.hint": "Scroll or ↑↓ to move",
   "matters.position": "{at} of {count}",
   "matters.reopen": "Reopen",

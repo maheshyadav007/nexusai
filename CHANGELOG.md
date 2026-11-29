@@ -5,11 +5,14 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-11-29
 
 **Today and Matters**
+- A matter scrolls as one page: its timeline no longer has a scroll box of its own inside it, and "Load earlier" brings older changes.
+- Clicking a line of the brief opens its matter; right-click or ⋯ still has Done and Dismiss.
+- Skip is gone from the bar under a matter: scrolling the list or ↓ already moves on without deciding.
 - Today is your brief: the counts at the top open what they count, and the lists of matters and decisions have moved off it.
 - The Matters page has two tabs. Matters holds each matter with its own suggestions; Approvals holds everything else waiting for your yes: agents' questions, actions they ask to take, and suggestions that aren't part of a matter (to-dos, reminders, new folders and preferences). "For your decision" on Today, and the shield at the top right, count the same things, and the shield's panel opens the Approvals tab from its top right. The shield's panel is called Approvals too, and the tab has no heading of its own under the tab name. Suggested folders and preferences used to be found only on their own pages.
 - Matters have their own page in the sidebar. One menu picks what it lists: all open (waiting on you first, then waiting on others, then worth knowing), one of those groups, or done. "Waiting on you" on Today opens that group.
 - A matter with a suggestion from Posty stays in its group, marked "Posty suggests" (or "Only Posty's suggestion"), so it can't be missed; matters new since you looked are marked New, and quiet ones you're waiting on are marked Follow up.
-- The bar under a matter has Skip (S) beside Dismiss and Done, like the Sort screen; a reply to draft or a nudge to send is offered on the matter itself.
+- A reply to draft or a nudge to send is offered on the matter itself.
 - Notices such as "Done" with Undo appear at the top right, so they never cover a page's buttons; the matters end above the Ask Posty button.
 - Week is kept for developer options while its use is judged.
 - The matters list rolls like a drum: each notch of the wheel, or a short swipe, ticks the next matter into the middle and opens it, while the ones around it turn away and fade. With reduced motion turned on, the rows stand flat.
