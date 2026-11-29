@@ -5,14 +5,16 @@ import Link from "next/link";
 import appConfig from "@/app.config.json";
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { useCategories, useDecideCategory } from "@/ui/client/mail";
+import { asSave } from "@/ui/features/assistant/preference";
 import { useDeveloperOptions } from "@/ui/client/settings";
-import type { MatterRow, BriefLine, BriefSections as Sections, ChannelMessage, DueItem, SourceRef, TodayThread, ToolApproval } from "@/ui/client/contracts.generated";
+import type { MatterRow, BriefLine, BriefSections as Sections, ChannelMessage, DueItem, Preference, SourceRef, TodayThread, ToolApproval } from "@/ui/client/contracts.generated";
 import { useDateOnly, useDateTime, useShortDate, useTimeOnly } from "@/ui/client/format";
 import { useMailStatus, useSetImportance, useSetStatus } from "@/ui/client/mail";
 import { groupApprovals, useApprovals, useDecideApprovals, useSessions } from "@/ui/client/sessions";
 import { useLeadName } from "@/ui/client/home";
 import { useProfile } from "@/ui/client/onboarding";
-import { useChannel, useCockpit, useMattersBrief, useMatterList, useDismissChannel, useMarkTodaySeen, useReactToBrief, useReminders, useRemoveReminder, useRemoveTask, useRespondChannel, useSaveReminder, useSaveTask, useTasks, useToday, useWaitingCount, useAgentName, useMatterReopen, useMatterUndismiss } from "@/ui/client/work";
+import { useChannel, useCockpit, useMatterWork, usePreferences, useSavePreference, useMattersBrief, useMatterList, useDismissChannel, useMarkTodaySeen, useReactToBrief, useReminders, useRemoveReminder, useRemoveTask, useRespondChannel, useSaveReminder, useSaveTask, useTasks, useToday, useWaitingCount, useAgentName, useMatterReopen, useMatterUndismiss } from "@/ui/client/work";
 import { AskAgent } from "@/ui/features/agent/AskAgent";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { ApprovalGroupCard, QuestionCard } from "@/ui/features/assistant/Cards";
@@ -46,8 +48,7 @@ import { useToast } from "@/ui/primitives/Toast";
 import { t, tn, type StringKey } from "@/ui/strings";
 import { FinishSetup } from "./FinishSetup";
 import { useChangedMatters } from "./matters/BriefTab";
-import { matterHref, useTodayView, type TodayView } from "./matters/parts";
-import { openWaitingInbox } from "./waitingOpen";
+import { APPROVALS_HREF, matterHref, useTodayView, type TodayView } from "./matters/parts";
 import { WeekTab } from "./matters/WeekTab";
 import { Tabs } from "@/ui/primitives/Tabs";
 
@@ -295,7 +296,11 @@ function useMatterOf(): (key: string) => MatterOf | undefined {
   return (key) => found.get(key);
 }
 
-export function WaitingOnYou({ inPopover = false }: { inPopover?: boolean } = {}) {
+/** Everything waiting for the person's yes that isn't inside a matter (2026-11-29): agents'
+ *  questions and approvals first, then suggestions with no matter: to-dos, reminders, folders and
+ *  preferences. A matter's own suggestions wait on the Matters page. Shown in the Approvals tab
+ *  and the shield's panel, so both always agree. */
+export function WaitingOnYou({ inPopover = false, bare = false }: { inPopover?: boolean; bare?: boolean } = {}) {
   const lead = useLeadName();
   const channel = useChannel();
   const approvals = useApprovals();
@@ -312,11 +317,20 @@ export function WaitingOnYou({ inPopover = false }: { inPopover?: boolean } = {}
   const formatDay = useDateOnly();
   const asks = (channel.data?.messages ?? []).filter((message) => message.kind === "ask");
   const pending = approvals.data?.approvals ?? [];
-  const proposedTasks = (tasks.data?.tasks ?? []).filter((task) => task.proposed);
-  const proposedReminders = (reminders.data?.reminders ?? []).filter((reminder) => reminder.proposed);
+  const inMatter = useMatterWork();
+  const loose = (kind: "task" | "reminder", id: number) => !inMatter.has(`${kind}:${id}`);
+  const proposedTasks = (tasks.data?.tasks ?? []).filter((task) => task.proposed && loose("task", task.id));
+  const proposedReminders = (reminders.data?.reminders ?? []).filter((reminder) => reminder.proposed && loose("reminder", reminder.id));
   // A later email shows these done. The person closes them, or keeps them open.
-  const doneTasks = (tasks.data?.tasks ?? []).filter((task) => task.looks_done && !task.proposed);
-  const doneReminders = (reminders.data?.reminders ?? []).filter((reminder) => reminder.looks_done && !reminder.proposed);
+  const doneTasks = (tasks.data?.tasks ?? []).filter((task) => task.looks_done && !task.proposed && loose("task", task.id));
+  const doneReminders = (reminders.data?.reminders ?? []).filter((reminder) => reminder.looks_done && !reminder.proposed && loose("reminder", reminder.id));
+  // Folders and preferences the agents suggested, which have no matter of their own.
+  const categories = useCategories();
+  const decideCategory = useDecideCategory();
+  const preferences = usePreferences();
+  const savePreference = useSavePreference();
+  const proposedFolders = (categories.data?.categories ?? []).filter((category) => category.proposed);
+  const proposedPreferences = (preferences.data?.preferences ?? []).filter((preference) => preference.status === "proposed");
   const count = useWaitingCount();
   const [selecting, setSelecting] = useState(false);
   // What only an agent can't settle (approvals, questions) shows first. Suggestions can wait, so
@@ -335,8 +349,10 @@ export function WaitingOnYou({ inPopover = false }: { inPopover?: boolean } = {}
     const careful = group.some((row) => row.preview?.kind === "mail" || row.preview?.kind === "command");
     return { key: groupKey(group), title: group[0]?.tool_label ?? group[0]?.tool ?? "", ...(careful ? {} : { doIt: () => decideApprovals.mutateAsync({ allow: ids }) }), decline: () => decideApprovals.mutateAsync({ deny: ids }) };
   };
+  const folderItem = (name: string): WaitingItem => ({ key: `folder-${name}`, title: name, doIt: () => decideCategory.mutateAsync({ name, accept: true }), decline: () => decideCategory.mutateAsync({ name, accept: false }) });
+  const preferenceItem = (preference: Preference): WaitingItem => ({ key: `preference-${preference.id}`, title: preference.instruction, doIt: () => savePreference.mutateAsync(asSave(preference, "active")), decline: () => savePreference.mutateAsync(asSave(preference, "declined")) });
   const askItem = (message: ChannelMessage): WaitingItem => ({ key: `ask-${message.id}`, title: message.text, decline: () => dismiss.mutateAsync(message.id) });
-  const suggestionCount = proposedTasks.length + proposedReminders.length + doneTasks.length + doneReminders.length;
+  const suggestionCount = proposedTasks.length + proposedReminders.length + doneTasks.length + doneReminders.length + proposedFolders.length + proposedPreferences.length;
   const folded = !selecting && suggestionCount > SUGGESTIONS_SHOWN;
   const allItems: readonly WaitingItem[] = [
     ...groups.map(approvalItem),
@@ -345,6 +361,8 @@ export function WaitingOnYou({ inPopover = false }: { inPopover?: boolean } = {}
     ...proposedReminders.map(reminderItem),
     ...doneTasks.map(doneTaskItem),
     ...doneReminders.map(doneReminderItem),
+    ...proposedFolders.map((folder) => folderItem(folder.name)),
+    ...proposedPreferences.map(preferenceItem),
   ];
   const toggle = (key: string) =>
     setPicked((current) => {
@@ -358,7 +376,7 @@ export function WaitingOnYou({ inPopover = false }: { inPopover?: boolean } = {}
   // Nothing waiting is said once, by the page, not by an empty panel.
   if (!channel.isSuccess || count === 0) return null;
   return (
-    <Panel {...(inPopover ? { bare: true } : { id: "today-needs" })} icon="approvals" title={t(inPopover ? "waiting.title" : "today.needsYou")} count={count} urgent={count > 0} {...(count && !inPopover ? { hint: t("today.needsYou.hint") } : {})} action={allItems.length > 1 && !selecting ? <Button variant="quiet" className="py-px" data-testid="bulk-select" onClick={() => setSelecting(true)}>{t("today.select")}</Button> : undefined}>
+    <Panel {...(inPopover || bare ? { bare: true } : { id: "today-needs" })} icon="approvals" title={t(inPopover || bare ? "waiting.title" : "today.needsYou")} count={count} urgent={count > 0} {...(count && !inPopover && !bare ? { hint: t("today.needsYou.hint") } : {})} action={inPopover ? <TextLink className="text-sm" href={APPROVALS_HREF}>{t("waiting.openAll")}</TextLink> : allItems.length > 1 && !selecting ? <Button variant="quiet" className="py-px" data-testid="bulk-select" onClick={() => setSelecting(true)}>{t("today.select")}</Button> : undefined}>
       {selecting ? (
         <>
           <BulkBar items={allItems} picked={picked} onPick={(keys) => setPicked(new Set(keys))} onClear={() => setPicked(new Set())} onCancel={() => { setSelecting(false); setPicked(new Set()); }} />
@@ -425,6 +443,14 @@ export function WaitingOnYou({ inPopover = false }: { inPopover?: boolean } = {}
           {doneReminders.map((reminder) => {
             const item = doneReminderItem(reminder);
             return <ProposalRow key={item.key} {...row(item)} icon="check" kicker={t("today.looksDone")} title={reminder.title} source={reminder.source_ref} matter={matterOf(`reminder:${reminder.id}`)} meta={t("today.proposal.reminder", { when: formatWhen(reminder.when) })} why={reminder.looks_done} accept={t("today.looksDone.close")} decline={t("today.looksDone.keep")} />;
+          })}
+          {proposedFolders.map((folder) => {
+            const item = folderItem(folder.name);
+            return <ProposalRow key={item.key} {...row(item)} icon="folder" title={folder.name} meta={t("today.proposal.folder")} why={folder.why} accept={t("today.proposal.folder.make")} />;
+          })}
+          {proposedPreferences.map((preference) => {
+            const item = preferenceItem(preference);
+            return <ProposalRow key={item.key} {...row(item)} icon="memory" title={preference.instruction} meta={t("today.proposal.preference")} accept={t("saved.keep")} decline={t("saved.noThanks")} />;
           })}
         </Presence>
       </ul>}
@@ -755,7 +781,7 @@ export function TodayScreen() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <nav aria-label={t("today.stat.label")} className="flex flex-wrap items-baseline divide-x divide-line-subtle">
-            {shown.decide ? <Stat onOpen={openWaitingInbox} label={t("today.stat.needsYou")} value={needed} urgent /> : null}
+            {shown.decide ? <Stat href={APPROVALS_HREF} label={t("today.stat.needsYou")} value={needed} urgent /> : null}
             {/* Matters, so a conversation of seven emails counts once. */}
             {shown.waiting ? <Stat href={matterHref(null, "you")} label={t("today.stat.important")} value={matters.data?.needs_you.length ?? 0} urgent /> : null}
             {shown.others ? <Stat href={matterHref(null, "others")} label={t("today.stat.others")} value={matters.data?.waiting.length ?? 0} /> : null}

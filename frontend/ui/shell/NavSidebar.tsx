@@ -1,7 +1,7 @@
 "use client";
 
 import { useSessions, useUnreadAnswers } from "@/ui/client/sessions";
-import { useCockpit, useMatterList, usePlannerCounts, useWaitingCount } from "@/ui/client/work";
+import { useCockpit, useMatterList, usePlannerCounts } from "@/ui/client/work";
 import { MailNavMenu } from "./MailNavMenu";
 import type { MailCategory, MarkFolderRead } from "@/ui/client/contracts.generated";
 import { FolderNav, SpamNav } from "./FolderNav";
@@ -81,10 +81,9 @@ function NavRow({ item, active, collapsed, count, attention, fresh }: { item: Na
 
 function useWaitingCounts(): Readonly<Record<string, number>> {
   const sessions = useSessions("");
-  const decisions = useWaitingCount();
   const planner = usePlannerCounts();
   const waiting = (sessions.data?.sessions ?? []).filter((row) => row.status === "waiting").length;
-  return { ...planner, ...(waiting ? { sessions: waiting } : {}), ...(decisions ? { today: decisions } : {}) };
+  return { ...planner, ...(waiting ? { sessions: waiting } : {}) };
 }
 
 /** Chats with an answer the person hasn't seen, and which of them are routines' runs. */

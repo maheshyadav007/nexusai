@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { query } from "@/ui/client/api";
 import type { MatterChange, MatterDetail, MatterRow, MatterWork } from "@/ui/client/contracts.generated";
 import { useDateOnly, useShortDate, useTimeOnly } from "@/ui/client/format";
-import { useMatter, useMatterList, useMattersBrief, usePrefetchMatter, useMergeMatter, useRemoveTask, useSaveTask, useTasks, useUnlinkThread, useUnmergeMatter } from "@/ui/client/work";
+import { useMatter, useMatterList, useMattersBrief, usePrefetchMatter, useWaitingCount, useMergeMatter, useRemoveTask, useSaveTask, useTasks, useUnlinkThread, useUnmergeMatter } from "@/ui/client/work";
 import { useLeadName } from "@/ui/client/home";
 import { useHideFromAi } from "@/ui/features/mail/HideFromAi";
 import { useOpenSource } from "@/ui/features/sources/context";
@@ -22,7 +22,8 @@ import { DoneGroup, DoneRow } from "@/ui/primitives/DoneGroup";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Pressable, RowButton } from "@/ui/primitives/Pressable";
-import { PageHeader } from "@/ui/primitives/PageHeader";
+import { Tabs } from "@/ui/primitives/Tabs";
+import { WaitingOnYou } from "@/ui/features/today/TodayScreen";
 import { Select } from "@/ui/primitives/Select";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { Wheel } from "@/ui/primitives/Wheel";
@@ -32,7 +33,7 @@ import { t, tn, type StringKey } from "@/ui/strings";
 import { useMatterActions, useTimelineActions } from "./matterActions";
 import { DecisionBar, DoneBar } from "./DecisionBar";
 import { typing } from "@/ui/features/assistant/Shortcuts";
-import { KIND_MARK, MATTERS_SHOW, StateText, countsOf, kindLabel, useDue, useMattersView, useTodayView, type MattersShow } from "./parts";
+import { KIND_MARK, MATTERS_SHOW, StateText, countsOf, kindLabel, useDue, useMattersView, useTodayView, type MattersShow, type MattersTabName } from "./parts";
 
 /** A matter waiting on someone else this long is due a nudge, as on the brief. */
 const chasing = (matter: MatterRow) => matter.state === "waiting_on_others" && (matter.quiet_days ?? 0) >= QUIET_DAYS;
@@ -437,10 +438,37 @@ function useFillHeight(box: { current: HTMLElement | null }): number | undefined
 const GROUP_ORDER: Record<MatterRow["state"], number> = { waiting_on_you: 0, waiting_on_others: 1, fyi: 2, done: 3 };
 const SHOWS: Record<Exclude<MattersShow, "open" | "done">, MatterRow["state"]> = { you: "waiting_on_you", others: "waiting_on_others", fyi: "fyi" };
 
-/** The Matters page (2026-11-29): one list picked from a menu, all open by default, and the
+/** The Matters page (2026-11-29): two tabs. Matters, each with its own suggestions; and
+ * Approvals, everything else waiting for a yes: agents' questions, actions they ask to take, and
+ * suggestions that aren't in a matter. Today's counts open either one. */
+export function MattersScreen() {
+  const { tab, setTab } = useMattersView();
+  const open = useMatterList(false).data?.matters.length ?? 0;
+  const waiting = useWaitingCount();
+  return (
+    <div className="mx-auto flex max-w-page flex-col gap-4 p-6">
+      <h1 className="sr-only">{t("nav.matters")}</h1>
+      <Tabs
+        label={t("matters.tabs.label")}
+        value={tab}
+        onValueChange={(next) => setTab(next as MattersTabName)}
+        tabs={[
+          { value: "matters", label: t("matters.tab.list", { count: open }), content: <MattersList /> },
+          { value: "approvals", label: t("matters.tab.approvals", { count: waiting }), content: <ApprovalsList count={waiting} /> },
+        ]}
+      />
+    </div>
+  );
+}
+
+function ApprovalsList({ count }: { count: number }) {
+  return <div className="max-w-reading">{count ? <WaitingOnYou bare /> : <EmptyState done icon="approvals" title={t("approvals.empty.title")} description={t("approvals.empty.description")} />}</div>;
+}
+
+/** The matters: one list picked from a menu, all open by default, and the
  * matter beside it. The list is a wheel: scrolling it opens each matter in turn. A matter with
  * a suggestion from the lead stays in its group, marked, so it's never missed. */
-export function MattersScreen() {
+function MattersList() {
   const list = useMatterList(true);
   const brief = useMattersBrief();
   const { matter: chosen, show: asked, open: openMatter, choose } = useMattersView();
@@ -500,8 +528,6 @@ export function MattersScreen() {
   const options = MATTERS_SHOW.filter((key) => key === "open" || key === show || counts[key] > 0).map((key) => ({ value: key, label: t(`matters.show.${key}` as StringKey, { count: counts[key] }) }));
   if (list.isError) return <ErrorState title={t("matters.error")} onRetry={() => void list.refetch()} />;
   return (
-    <div className="mx-auto flex max-w-page flex-col gap-4 p-6">
-      <PageHeader title={t("nav.matters")} />
       <div ref={box} className={`grid gap-4 md:grid-cols-matters ${height ? "h-matters-fill" : "items-start"}`}>
         <aside aria-label={t("matters.list.label")} className="flex min-h-0 flex-col gap-2 rounded-lg bg-surface-sunken p-2">
           <div className="px-1 pt-1">
@@ -531,6 +557,5 @@ export function MattersScreen() {
           {shown && id !== null ? <Detail detail={shown} position={t("matters.position", { at: Math.max(at, 0) + 1, count: rows.length })} onNext={onward} /> : null}
         </div>
       </div>
-    </div>
   );
 }

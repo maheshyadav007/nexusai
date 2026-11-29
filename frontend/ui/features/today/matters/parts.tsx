@@ -82,16 +82,23 @@ export function matterHref(id: number | null = null, show: MattersShow = "open")
   return `/matters${query ? `?${query}` : ""}`;
 }
 
+/** The Approvals tab beside Matters: everything waiting for a yes that isn't in a matter. */
+export const APPROVALS_HREF = "/matters?tab=approvals";
+export type MattersTabName = "matters" | "approvals";
+
 /** The Matters page's group and chosen matter, in the address. */
-export function useMattersView(): { matter: number | null; show: MattersShow; open: (id: number | null) => void; choose: (show: MattersShow) => void } {
+export function useMattersView(): { matter: number | null; show: MattersShow; tab: MattersTabName; setTab: (tab: MattersTabName) => void; open: (id: number | null) => void; choose: (show: MattersShow) => void } {
   const params = useSearchParams();
   const router = useRouter();
+  const tab: MattersTabName = params.get("tab") === "approvals" ? "approvals" : "matters";
   const asked = params.get("show");
   const show = MATTERS_SHOW.includes(asked as MattersShow) ? (asked as MattersShow) : "open";
   const matter = Number(params.get("matter")) || null;
   return {
     matter,
     show,
+    tab,
+    setTab: (next) => router.replace(next === "approvals" ? APPROVALS_HREF : matterHref(matter, show), { scroll: false }),
     open: (id) => router.replace(matterHref(id, show), { scroll: false }),
     choose: (next) => router.replace(matterHref(null, next), { scroll: false }),
   };

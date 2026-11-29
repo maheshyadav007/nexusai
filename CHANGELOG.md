@@ -5,7 +5,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-11-29
 
 **Today and Matters**
-- Today is your brief: the counts at the top open what they count, and the lists of matters and decisions have moved off it. "For your decision" opens the shield's panel, where several can be done at once with Select.
+- Today is your brief: the counts at the top open what they count, and the lists of matters and decisions have moved off it.
+- The Matters page has two tabs. Matters holds each matter with its own suggestions; Approvals holds everything else waiting for your yes: agents' questions, actions they ask to take, and suggestions that aren't part of a matter (to-dos, reminders, new folders and preferences). "For your decision" on Today, and the shield at the top right, count the same things, and the shield's panel opens the Approvals tab from its top right. Suggested folders and preferences used to be found only on their own pages.
 - Matters have their own page in the sidebar. One menu picks what it lists: all open (waiting on you first, then waiting on others, then worth knowing), one of those groups, or done. "Waiting on you" on Today opens that group.
 - A matter with a suggestion from Posty stays in its group, marked "Posty suggests" (or "Only Posty's suggestion"), so it can't be missed; matters new since you looked are marked New, and quiet ones you're waiting on are marked Follow up.
 - The bar under a matter has Skip (S) beside Dismiss and Done, like the Sort screen; a reply to draft or a nudge to send is offered on the matter itself.

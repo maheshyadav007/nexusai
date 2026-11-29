@@ -624,6 +624,20 @@ test("an action for your decision blocks its row while it runs, and a failure ca
   await expect(row).toHaveCount(0);
 });
 
+test("the shield opens the Approvals tab from its top right, and Matters in the sidebar counts open matters", async ({ page }) => {
+  await proposeTask(page, unique("Shield task"));
+  await page.goto("/today");
+  await page.getByTestId("waiting-inbox").click();
+  await page.getByRole("link", { name: "Open Approvals" }).click();
+  await expect(page).toHaveURL(/\/matters\?tab=approvals/);
+  await expect(page.getByRole("tab", { name: /^Approvals/ })).toHaveAttribute("data-state", "active");
+  // The sidebar counts matters, not what waits for a yes: that's the shield's count.
+  const open = ((await (await page.request.post("/api/queries/matters.list", { data: { include_done: false } })).json()) as { matters: unknown[] }).matters.length;
+  const matters = page.locator('a[href="/matters"]').first();
+  if (open) await expect(matters).toContainText(String(open));
+  else await expect(matters).toHaveText("Matters");
+});
+
 test("several things for your decision can be done or declined together", async ({ page }) => {
   const [one, two, three] = [unique("Bulk one"), unique("Bulk two"), unique("Bulk three")];
   for (const title of [one, two, three]) await proposeTask(page, title);

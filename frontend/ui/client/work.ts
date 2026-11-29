@@ -9,6 +9,7 @@ import type { RenameAgent, SetMascot, ContextSettings, SaveTrigger, GetCockpitEv
 import { useHomeReady } from "./home";
 import { useGenerationCommand } from "./generation";
 import { askAboutRest } from "./rest";
+import { useCategories } from "./mail";
 import { useApprovals } from "./sessions";
 
 function useReady<T>(key: readonly unknown[], fn: () => Promise<T>) {
@@ -251,17 +252,32 @@ export function usePlannerCounts(): Readonly<Record<string, number>> {
   return { tasks: open, reminders: coming, schedules: needsLook };
 }
 
+/** The to-dos and reminders that belong to a matter, as "task:3" and "reminder:7": their matter
+ *  shows them, with its own Accept and Decline. */
+export function useMatterWork(): ReadonlySet<string> {
+  const matters = useMatterList(true);
+  return new Set((matters.data?.matters ?? []).flatMap((matter) => (matter.work ?? []).map((work) => `${work.kind}:${work.id}`)));
+}
+
+/** Everything waiting for the person's yes that isn't inside a matter (2026-11-29): an agent's
+ *  questions, approvals, and suggestions with no matter (to-dos, reminders, folders, preferences).
+ *  Suggestions inside a matter wait on the Matters page instead. */
 export function useWaitingCount(): number {
   const channel = useChannel();
   const approvals = useApprovals();
   const tasks = useTasks(false);
   const reminders = useReminders();
+  const categories = useCategories();
+  const preferences = usePreferences();
+  const inMatter = useMatterWork();
   // Suggested work, and work a later email shows done: both wait on the person's word.
   return (
     (channel.data?.messages ?? []).filter((message) => message.kind === "ask").length +
     (approvals.data?.approvals.length ?? 0) +
-    (tasks.data?.tasks ?? []).filter((task) => task.proposed || task.looks_done).length +
-    (reminders.data?.reminders ?? []).filter((reminder) => reminder.proposed || reminder.looks_done).length
+    (tasks.data?.tasks ?? []).filter((task) => (task.proposed || task.looks_done) && !inMatter.has(`task:${task.id}`)).length +
+    (reminders.data?.reminders ?? []).filter((reminder) => (reminder.proposed || reminder.looks_done) && !inMatter.has(`reminder:${reminder.id}`)).length +
+    (categories.data?.categories ?? []).filter((category) => category.proposed).length +
+    (preferences.data?.preferences ?? []).filter((preference) => preference.status === "proposed").length
   );
 }
 
