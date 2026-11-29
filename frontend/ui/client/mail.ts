@@ -267,6 +267,8 @@ function useCategoryCommand<I, R>(run: (input: I) => Promise<R>) {
 }
 
 export const useSaveCategory = () => useCategoryCommand((input: SaveCategory) => command("categories.save", input));
+/** A folder the AI suggested: made, or let go. */
+export const useDecideCategory = () => useCategoryCommand((input: { name: string; accept: boolean }) => command("categories.decide", input));
 export const useUpdateCategory = () => useCategoryCommand((input: UpdateCategory) => command("categories.update", input));
 export const useReorderCategories = () => useCategoryCommand((names: string[]) => command("categories.reorder", { names }));
 export const useRemoveCategory = () => useCategoryCommand((name: string) => command("categories.remove", { name }));
