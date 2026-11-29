@@ -38,7 +38,7 @@ function ListItem({ matter, selected, onPick }: { matter: MatterRow; selected: b
   return (
     <ContextMenu items={actions}>
     <div data-testid="matter-list-item">
-      <RowButton aria-current={selected ? "true" : undefined} onClick={onPick} className={`flex-col items-stretch gap-1 py-3 ${selected ? "bg-surface-raised shadow-raised" : ""}`}>
+      <RowButton aria-current={selected ? "true" : undefined} onClick={onPick} className="flex-col items-stretch gap-1 py-3 hover:bg-transparent">
         <span className="flex items-baseline justify-between gap-2">
           <span className={`truncate text-md ${selected ? "font-medium text-ink-primary" : "text-ink-primary"}`}>{matter.title}</span>
           {when ? <span className={`shrink-0 text-sm tabular-nums ${when.overdue ? "text-status-danger" : "text-status-warning"}`}>{when.text}</span> : null}
@@ -54,7 +54,9 @@ function ListItem({ matter, selected, onPick }: { matter: MatterRow; selected: b
   );
 }
 
-function WorkItem({ item }: { item: MatterWork }) {
+/** `onLast` runs after the matter's last suggestion is accepted or declined: nothing is left to
+ * decide there, so the next matter rolls in, as after Done or Dismiss (2026-11-29). */
+function WorkItem({ item, onLast }: { item: MatterWork; onLast?: (() => void) | undefined }) {
   const due = useDue();
   const lead = useLeadName();
   const tasks = useTasks(false);
@@ -75,8 +77,8 @@ function WorkItem({ item }: { item: MatterWork }) {
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-1">
-          <Button variant="quiet" className="py-px" disabled={!task || remove.isPending} onClick={() => remove.mutate(item.id)}>{t("memory.decline")}</Button>
-          <Button variant="primary" className="py-px" disabled={!task || save.isPending} onClick={() => task && save.mutate({ id: task.id, title: task.title, notes: task.notes, status: task.status, due: task.due ?? null, thread: task.thread ?? null, proposed: false })}>{t("tasks.accept")}</Button>
+          <Button variant="quiet" className="py-px" disabled={!task || remove.isPending} onClick={() => remove.mutate(item.id, { onSuccess: () => onLast?.() })}>{t("memory.decline")}</Button>
+          <Button variant="primary" className="py-px" disabled={!task || save.isPending} onClick={() => task && save.mutate({ id: task.id, title: task.title, notes: task.notes, status: task.status, due: task.due ?? null, thread: task.thread ?? null, proposed: false }, { onSuccess: () => onLast?.() })}>{t("tasks.accept")}</Button>
         </span>
       </li>
     );
@@ -101,7 +103,9 @@ function WorkItem({ item }: { item: MatterWork }) {
   );
 }
 
-function WorkList({ work }: { work: readonly MatterWork[] }) {
+function WorkList({ work, onNext }: { work: readonly MatterWork[]; onNext: () => void }) {
+  // Only the last suggestion waiting moves on; with others left, the matter stays open.
+  const onLast = work.filter((item) => item.proposed).length === 1 ? onNext : undefined;
   const ids = new Set(work.filter((item) => item.kind === "task").map((item) => item.id));
   // A reminder that belongs to a to-do is listed under it: it finishes and moves with it.
   const top = work.filter((item) => !(item.kind === "reminder" && item.parent != null && ids.has(item.parent)));
@@ -111,10 +115,10 @@ function WorkList({ work }: { work: readonly MatterWork[] }) {
         const under = item.kind === "task" ? work.filter((child) => child.kind === "reminder" && child.parent === item.id) : [];
         return (
           <li key={`${item.kind}-${item.id}`} className="flex flex-col gap-2">
-            <ul className="flex flex-col"><WorkItem item={item} /></ul>
+            <ul className="flex flex-col"><WorkItem item={item} onLast={item.proposed ? onLast : undefined} /></ul>
             {under.length ? (
               <ul aria-label={t("matters.work.under")} className="ml-5 flex flex-col gap-2 border-l border-line-subtle pl-3">
-                {under.map((child) => <WorkItem key={`reminder-${child.id}`} item={child} />)}
+                {under.map((child) => <WorkItem key={`reminder-${child.id}`} item={child} onLast={child.proposed ? onLast : undefined} />)}
               </ul>
             ) : null}
           </li>
@@ -293,7 +297,7 @@ function Detail({ detail, position, onNext }: { detail: MatterDetail; position: 
       {matter.work?.length || detail.done?.length ? (
         <section aria-label={t("matters.work")} className="flex flex-col gap-3 border-t border-line-subtle pt-4">
           <h3 className="text-md font-medium text-ink-primary">{t("matters.work")}</h3>
-          {matter.work?.length ? <WorkList work={matter.work} /> : null}
+          {matter.work?.length ? <WorkList work={matter.work} onNext={onNext} /> : null}
           <DoneGroup label={t("done.label")} count={detail.done?.length ?? 0} testid="matter-work-done">
             {(detail.done ?? []).map((item) => <DoneRow key={`${item.kind}-${item.id}`} testid="work-done" title={item.title} meta={[t(`matters.work.${item.kind}` as StringKey), item.when ? short(item.when) : null].filter(Boolean).join(" · ")} />)}
           </DoneGroup>
