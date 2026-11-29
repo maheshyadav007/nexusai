@@ -181,8 +181,11 @@ def _thing(
 SLASH = re.compile(r"(?:^|\s)/([a-z0-9][a-z0-9-]*)")
 # The chat actions the agent carries out; new, compact and prompt are done by the chat screen.
 ASKED = {
-    "routine": "The person asked to make this chat a routine: offer one with create_routine,"
-    " saying what it does and when it runs.",
+    # Routines are the Routines agent's job (jobs.py), so the lead hands it over with what
+    # this chat did; a call to create_routine from the lead would only be refused.
+    "routine": "The person asked to make this chat a routine. Hand it to {routines} with"
+    " team_assign: say what this chat did, step by step, and how often or when they want it, so"
+    " it can write the routine's instructions.",
     "remember": "The person asked you to remember what their message says, with remember.",
 }
 
@@ -198,5 +201,8 @@ def asked_for(ctx: Context, text: str) -> str:
                 f"The person asked for the skill {name}: load it with load_skill and follow it."
             )
         elif name in ASKED:
-            lines.append(ASKED[name])
+            found = cards.card(ctx.bus.db, "routines")
+            lines.append(
+                ASKED[name].replace("{routines}", found.at if found else "the Routines agent")
+            )
     return "".join(f"{line}\n" for line in lines) + ("\n" if lines else "")

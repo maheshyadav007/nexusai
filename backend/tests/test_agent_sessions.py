@@ -966,6 +966,13 @@ def test_what_is_picked_with_slash_is_said_beside_the_message(
     from nexusai.modules.agent.module import current
 
     assert asked_for(current().ctx, "Look in docs/remember.txt or /nothing-like-it") == ""
+    # Bug: /routine told Posty to use create_routine, which is the Routines agent's tool, so the
+    # call was refused first. Now it hands the chat to the Routines agent, by its handle.
+    from nexusai.modules.agent import jobs
+
+    told = asked_for(current().ctx, "/routine every Friday")
+    assert "create_routine" not in told and "@routines" in told and "team_assign" in told
+    assert "create_routine" in jobs.withheld_for("session")
 
 
 def test_slash_and_at_come_from_one_registry(client: TestClient) -> None:
