@@ -4,10 +4,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-29
 
-**Faster clicks and pages**
+**Matters**
 - Matters scroll like a date picker: turn the wheel over the list and each matter opens in turn, no clicking. The list and the matter each scroll on their own, and the page stays put.
 - Dismiss and Done sit at the bottom of a matter, like on the Sort screen, with where you are ("3 of 15") between them.
 - Open and Done matters each get their own list; a done matter can be looked through the same way and reopened from the bottom bar.
+
+**Faster clicks and pages**
 - Pages no longer wait for each other: reading from your mail and matters used to queue behind every other read and write, so a screen asking for several things at once waited for all of them in turn. On a Home with 15,000 emails, Today, Mail and Matters each waited about 0.6 s; now the slowest single part sets the pace.
 - The sidebar's folder counts, and the health line at the top, are worked out with far less counting.
 - `make start` rebuilds the app only when it changed, and `make run` starts it at once.
