@@ -744,7 +744,7 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
 
   await page.goto(`/today?view=matters&matter=${first}`);
   const bar = page.getByTestId("decision-bar");
-  await expect(bar).toContainText(/\d+ suggestions? from/);
+  await expect(bar.getByRole("button", { name: /Keep all/ })).toBeVisible();
   await noViolations(page);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/matters-zip.png` });
   // K keeps it and the next matter opens.
@@ -757,7 +757,7 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
 
   // X sets the other matter's suggestion aside; Undo brings it back.
   await page.goto(`/today?view=matters&matter=${second}`);
-  await expect(bar).toContainText(/\d+ suggestions? from/);
+  await expect(bar.getByRole("button", { name: /Keep all/ })).toBeVisible();
   await page.keyboard.press("x");
   await expect(page.getByText(/^Dismissed “.*”: not for you/).first()).toBeVisible();
   await expect.poll(() => proposed(asideTitle)).toBeUndefined();
@@ -775,4 +775,22 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
   await expect(header).toContainText(next.split("\n")[0]!);
   await page.keyboard.press("ArrowUp");
   await expect(header).toContainText(top.split("\n")[0]!);
+
+  // Scrolling the list opens the next matter with no click, like a date picker (2026-11-29).
+  await page.getByTestId("matter-list").hover();
+  await page.mouse.wheel(0, 120);
+  await expect(header).toContainText(next.split("\n")[0]!);
+  await expect(bar).toContainText("2 of");
+  // The page itself stays put: the list and the matter each scroll on their own. (A short
+  // window keeps them at least half its height, so this is checked on a tall one.)
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  await expect.poll(() => page.locator("#main").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+
+  // Done matters get the same wheel, with Reopen where Done was.
+  await page.request.post("/api/commands/matters.done", { data: { id: second } });
+  await page.goto(`/today?view=matters&matter=${second}`);
+  await expect(page.getByRole("radio", { name: /^Done/ })).toBeChecked();
+  await expect(page.getByTestId("matters-done")).toBeVisible();
+  await bar.getByRole("button", { name: "Reopen" }).click();
+  await expect.poll(async () => ((await (await page.request.post("/api/queries/matters.list", { data: { include_done: false } })).json()) as { matters: { id: number }[] }).matters.map((m) => m.id)).toContain(second);
 });

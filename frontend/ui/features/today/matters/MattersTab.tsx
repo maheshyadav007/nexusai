@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { query } from "@/ui/client/api";
 import type { MatterChange, MatterDetail, MatterRow, MatterWork } from "@/ui/client/contracts.generated";
 import { useDateOnly, useShortDate, useTimeOnly } from "@/ui/client/format";
-import { useMatter, useMatterList, useMatterReopen, useMergeMatter, useRemoveTask, useSaveTask, useTasks, useUnlinkThread, useUnmergeMatter } from "@/ui/client/work";
+import { useMatter, useMatterList, usePrefetchMatter, useMergeMatter, useRemoveTask, useSaveTask, useTasks, useUnlinkThread, useUnmergeMatter } from "@/ui/client/work";
 import { useLeadName } from "@/ui/client/home";
 import { useHideFromAi } from "@/ui/features/mail/HideFromAi";
 import { useOpenSource } from "@/ui/features/sources/context";
@@ -19,28 +19,26 @@ import { DoneGroup, DoneRow } from "@/ui/primitives/DoneGroup";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Pressable, RowButton } from "@/ui/primitives/Pressable";
+import { Segmented } from "@/ui/primitives/Segmented";
 import { Skeleton } from "@/ui/primitives/Skeleton";
+import { Wheel } from "@/ui/primitives/Wheel";
 import { useToast } from "@/ui/primitives/Toast";
 import { MarkGlyph } from "@/ui/primitives/Track";
 import { t, tn, type StringKey } from "@/ui/strings";
 import { useMatterActions, useTimelineActions } from "./matterActions";
-import { DecisionBar } from "./DecisionBar";
+import { DecisionBar, DoneBar } from "./DecisionBar";
 import { typing } from "@/ui/features/assistant/Shortcuts";
 import { KIND_MARK, StateText, countsOf, kindLabel, useDue, useTodayView } from "./parts";
 
 function ListItem({ matter, selected, onPick }: { matter: MatterRow; selected: boolean; onPick: () => void }) {
   const due = useDue();
-  const row = useRef<HTMLLIElement>(null);
-  // Moving with ↑↓ keeps the open matter's row in view in the list's own scroll.
-  useEffect(() => {
-    if (selected) row.current?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+  const day = useShortDate();
   const actions = useMatterActions(matter);
   const when = matter.due ? due(matter.due) : null;
   return (
     <ContextMenu items={actions}>
-    <li ref={row} data-testid="matter-list-item">
-      <RowButton aria-current={selected ? "true" : undefined} onClick={onPick} className={`flex-col items-stretch gap-1 py-3 ${selected ? "bg-surface-sunken" : ""}`}>
+    <div data-testid="matter-list-item">
+      <RowButton aria-current={selected ? "true" : undefined} onClick={onPick} className={`flex-col items-stretch gap-1 py-3 ${selected ? "bg-surface-raised shadow-raised" : ""}`}>
         <span className="flex items-baseline justify-between gap-2">
           <span className={`truncate text-md ${selected ? "font-medium text-ink-primary" : "text-ink-primary"}`}>{matter.title}</span>
           {when ? <span className={`shrink-0 text-sm tabular-nums ${when.overdue ? "text-status-danger" : "text-status-warning"}`}>{when.text}</span> : null}
@@ -48,10 +46,10 @@ function ListItem({ matter, selected, onPick }: { matter: MatterRow; selected: b
         <span className="flex items-center gap-2 text-sm text-ink-muted">
           <StateText state={matter.state} />
           <span aria-hidden>·</span>
-          <span className="truncate">{countsOf(matter)}</span>
+          <span className="truncate">{matter.state === "done" && matter.last_date ? `${day(matter.last_date)} · ${countsOf(matter)}` : countsOf(matter)}</span>
         </span>
       </RowButton>
-    </li>
+    </div>
     </ContextMenu>
   );
 }
@@ -250,11 +248,10 @@ function Timeline({ detail, startRef }: { detail: MatterDetail; startRef: { curr
 
 /** One matter, top to bottom in the order it's needed: what to do next, what's open, what
  * happened. What it's alike, its files, and why its conversations are together come last. */
-function Detail({ detail, onNext }: { detail: MatterDetail; onNext: () => void }) {
+function Detail({ detail, position, onNext }: { detail: MatterDetail; position: string; onNext: () => void }) {
   const matter = detail.matter;
   const short = useShortDate();
   const due = useDue();
-  const reopen = useMatterReopen();
   const unlink = useUnlinkThread();
   const merge = useMergeMatter();
   const unmerge = useUnmergeMatter();
@@ -270,8 +267,10 @@ function Detail({ detail, onNext }: { detail: MatterDetail; onNext: () => void }
   const done = matter.state === "done";
   const people = detail.people.slice(0, 3);
   return (
-    <article className="flex min-w-0 max-w-reading flex-col gap-5 rounded-lg bg-surface-sunken p-5">
-      {done ? null : <DecisionBar matter={matter} onNext={onNext} />}
+    <article className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface-sunken">
+      {/* Its own scroll: reading a long matter never moves the list beside it. */}
+      <div data-testid="matter-body" className="category-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-5">
+      <div className="flex max-w-reading flex-col gap-5">
       <ContextMenu items={actions}>
       <header data-testid="matter-header" className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -289,8 +288,6 @@ function Detail({ detail, onNext }: { detail: MatterDetail; onNext: () => void }
             <span>{countsOf(matter)}</span>
           </p>
         </div>
-        {/* Done is in the bar above, with Dismiss; a done matter can be opened again here. */}
-        {done ? <Button onClick={() => reopen.mutate(matter.id)} loading={reopen.isPending}>{t("matters.undo")}</Button> : null}
       </header>
       </ContextMenu>
       {matter.work?.length || detail.done?.length ? (
@@ -360,24 +357,65 @@ function Detail({ detail, onNext }: { detail: MatterDetail; onNext: () => void }
           </ul>
         ) : null}
       </section>
+      </div>
+      </div>
+      {done ? <DoneBar matter={matter} position={position} /> : <DecisionBar matter={matter} position={position} onNext={onNext} />}
     </article>
   );
 }
 
-/** Every matter, and the one picked with everything that happened to it. */
+type Which = "open" | "done";
+
+/** How tall the matters can be so the page itself never scrolls: from where they start down to
+ * the bottom of the sheet. Only when the list and the matter sit side by side; stacked, the page
+ * scrolls as usual. */
+function useFillHeight(box: { current: HTMLElement | null }): number | undefined {
+  const [height, setHeight] = useState<number>();
+  useLayoutEffect(() => {
+    const el = box.current;
+    const page = el?.closest("main");
+    if (!el || !page) return;
+    const measure = () => {
+      if (getComputedStyle(el).gridTemplateColumns.split(" ").length < 2) return setHeight(undefined);
+      let below = 0;
+      for (let up: HTMLElement | null = el.parentElement; up && up !== page; up = up.parentElement) below += parseFloat(getComputedStyle(up).paddingBottom) || 0;
+      const top = el.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop;
+      setHeight(Math.max(Math.floor(page.clientHeight - top - below), Math.floor(page.clientHeight / 2)));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(page);
+    if (el.parentElement) watch.observe(el.parentElement.parentElement ?? el.parentElement);
+    return () => watch.disconnect();
+  }, [box]);
+  return height;
+}
+
+/** Every matter, and the one picked with everything that happened to it. The list is a wheel:
+ * scrolling it opens each matter in turn (2026-11-29), and Open and Done each get one. */
 export function MattersTab() {
-  // Done ones too, so they can sit at the bottom the way done things do everywhere.
   const list = useMatterList(true);
   const { matter: chosen, go } = useTodayView();
-  const day = useShortDate();
   const everything = list.data?.matters ?? [];
-  const rows = everything.filter((row) => row.state !== "done");
+  const open = everything.filter((row) => row.state !== "done");
   const done = everything.filter((row) => row.state === "done");
-  const id = chosen ?? rows[0]?.id ?? null;
+  // A link to a done matter opens the Done list; after that, the person's choice holds.
+  const [picked, setPicked] = useState<Which | null>(null);
+  const which: Which = picked ?? (done.some((row) => row.id === chosen) ? "done" : "open");
+  const rows = which === "done" ? done : open;
+  const id = rows.some((row) => row.id === chosen) ? chosen : rows[0]?.id ?? null;
   const detail = useMatter(id);
-  // ↑↓ move through the matters and open each at once (TODO 4d); after a decision, the next.
+  // While the next matter loads, the last one stays rather than flashing empty.
+  const last = useRef(detail.data);
+  if (detail.data) last.current = detail.data;
+  const shown = detail.data ?? (id !== null && last.current && rows.some((row) => row.id === last.current?.matter.id) ? last.current : undefined);
+  const prefetch = usePrefetchMatter();
   const at = rows.findIndex((row) => row.id === id);
+  useEffect(() => {
+    for (const near of [rows[at - 1], rows[at + 1]]) if (near) prefetch(near.id);
+  }, [at, rows, prefetch]);
   const step = (by: number) => {
+    setPicked(which);
     const next = rows[Math.min(Math.max(at + by, 0), rows.length - 1)];
     if (next && next.id !== id) go("matters", next.id);
   };
@@ -395,29 +433,55 @@ export function MattersTab() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  const box = useRef<HTMLDivElement>(null);
+  const height = useFillHeight(box);
+  useLayoutEffect(() => {
+    if (height) box.current?.style.setProperty("--matters-fill", `${height}px`);
+  }, [height]);
+  const choose = (next: Which) => {
+    setPicked(next);
+    const first = (next === "done" ? done : open)[0];
+    go("matters", first?.id ?? null);
+  };
   if (list.isError) return <ErrorState title={t("matters.error")} onRetry={() => void list.refetch()} />;
   return (
-    <div className="grid items-start gap-4 md:grid-cols-matters">
-      <aside aria-label={t("matters.list.label")} className="flex min-h-0 flex-col gap-2 rounded-lg bg-surface-sunken p-2 md:sticky md:top-4 md:max-h-matters-list">
-        <h2 className="px-2 pt-2 text-lg font-medium text-ink-primary">{t("matters.list.label")}</h2>
-        {rows.length ? <p className="px-2 text-sm text-ink-muted">{tn("matters.decide.left", rows.filter((row) => row.work?.some((item) => item.proposed)).length)}</p> : null}
+    <div ref={box} className={`grid gap-4 md:grid-cols-matters ${height ? "h-matters-fill" : "items-start"}`}>
+      <aside aria-label={t("matters.list.label")} className="flex min-h-0 flex-col gap-2 rounded-lg bg-surface-sunken p-2">
+        <div className="p-1">
+          <Segmented
+            label={t("matters.list.which")}
+            hideLabel
+            value={which}
+            onChange={choose}
+            options={[
+              { value: "open", label: t("matters.list.open", { count: open.length }) },
+              { value: "done", label: t("matters.list.done", { count: done.length }) },
+            ]}
+          />
+        </div>
         {list.isPending ? <Skeleton className="h-6 w-full" /> : null}
-        {list.isSuccess && !rows.length ? <p className="p-3 text-md text-ink-muted">{t("matters.group.empty")}</p> : null}
-        {/* Its own scroll, so the list is flicked through while the open matter stays put. */}
-        <div className="category-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <ul data-testid="matter-list" className="flex flex-col">{rows.map((row) => <ListItem key={row.id} matter={row} selected={row.id === id} onPick={() => go("matters", row.id)} />)}</ul>
-        <div className="px-2">
-          <DoneGroup label={t("done.label")} count={done.length} testid="matters-done">
-            {done.map((row) => <DoneRow key={row.id} testid="matter-done-row" title={row.title} meta={row.last_date ? day(row.last_date) : null} current={row.id === id} onOpen={() => go("matters", row.id)} />)}
-          </DoneGroup>
-        </div>
-        </div>
+        {list.isSuccess && !rows.length ? <p className="p-3 text-md text-ink-muted">{t(which === "done" ? "matters.done.empty" : "matters.group.empty")}</p> : null}
+        <Wheel
+          label={t("matters.list.label")}
+          testid={which === "done" ? "matters-done" : "matter-list"}
+          items={rows}
+          keyOf={(row) => row.id}
+          current={at}
+          onSettle={(index) => {
+            setPicked(which);
+            const row = rows[index];
+            if (row) go("matters", row.id);
+          }}
+        >
+          {(row, selected) => <ListItem matter={row} selected={selected} onPick={() => { setPicked(which); go("matters", row.id); }} />}
+        </Wheel>
+        {rows.length > 1 ? <p className="px-2 pb-1 text-sm text-ink-muted">{t("matters.list.hint")}</p> : null}
       </aside>
-      <div className="min-w-0">
+      <div className="flex min-h-0 min-w-0 flex-col">
         {id === null ? <EmptyState icon="tasks" title={t("matters.pick")} /> : null}
-        {detail.isPending && id !== null ? <Skeleton className="h-7 w-full" /> : null}
+        {!shown && detail.isPending && id !== null ? <Skeleton className="h-7 w-full" /> : null}
         {detail.isError ? <ErrorState title={t("matters.notFound")} onRetry={() => void detail.refetch()} /> : null}
-        {detail.data ? <Detail detail={detail.data} onNext={() => step(1)} /> : null}
+        {shown && id !== null ? <Detail detail={shown} position={t("matters.position", { at: Math.max(at, 0) + 1, count: rows.length })} onNext={() => step(1)} /> : null}
       </div>
     </div>
   );
