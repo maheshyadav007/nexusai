@@ -159,7 +159,7 @@ test("Today counts decisions, matters waiting on you and on others, and Due stay
   await expect(stats).not.toContainText("Due");
   // The shield opens what's waiting, or says nothing is.
   await page.getByTestId("waiting-inbox").click();
-  await expect(page.getByRole("dialog", { name: "Waiting for you" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Approvals" })).toBeVisible();
 });
 
 test("account menu aligns above the user button and supports keyboard and collapsed navigation", async ({ page }) => {

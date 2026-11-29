@@ -376,7 +376,7 @@ export function WaitingOnYou({ inPopover = false, bare = false }: { inPopover?: 
   // Nothing waiting is said once, by the page, not by an empty panel.
   if (!channel.isSuccess || count === 0) return null;
   return (
-    <Panel {...(inPopover || bare ? { bare: true } : { id: "today-needs" })} icon="approvals" title={t(inPopover || bare ? "waiting.title" : "today.needsYou")} count={count} urgent={count > 0} {...(count && !inPopover && !bare ? { hint: t("today.needsYou.hint") } : {})} action={inPopover ? <TextLink className="text-sm" href={APPROVALS_HREF}>{t("waiting.openAll")}</TextLink> : allItems.length > 1 && !selecting ? <Button variant="quiet" className="py-px" data-testid="bulk-select" onClick={() => setSelecting(true)}>{t("today.select")}</Button> : undefined}>
+    <Panel {...(inPopover || bare ? { bare: true } : { id: "today-needs" })} headless={bare} icon="approvals" title={t(inPopover || bare ? "waiting.title" : "today.needsYou")} count={count} urgent={count > 0} {...(count && !inPopover && !bare ? { hint: t("today.needsYou.hint") } : {})} action={inPopover ? <TextLink className="text-sm" href={APPROVALS_HREF}>{t("waiting.openAll")}</TextLink> : allItems.length > 1 && !selecting ? <Button variant="quiet" className="py-px" data-testid="bulk-select" onClick={() => setSelecting(true)}>{t("today.select")}</Button> : undefined}>
       {selecting ? (
         <>
           <BulkBar items={allItems} picked={picked} onPick={(keys) => setPicked(new Set(keys))} onClear={() => setPicked(new Set())} onCancel={() => { setSelecting(false); setPicked(new Set()); }} />

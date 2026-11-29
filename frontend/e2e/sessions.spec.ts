@@ -115,8 +115,8 @@ test("approvals can be answered from the top bar, and a denied command never run
 
   await page.goto("/today");
   // The shield holds everything waiting for the person: approvals, questions and suggestions.
-  await page.getByRole("button", { name: /^Waiting for you, \d+$/ }).click();
-  const waiting = page.getByRole("dialog", { name: "Waiting for you" });
+  await page.getByRole("button", { name: /^Approvals, \d+$/ }).click();
+  const waiting = page.getByRole("dialog", { name: "Approvals" });
   await expect(waiting.getByRole("button", { name: "Deny" })).toBeVisible();
   await noViolations(page);
   // Today shows the same approval, so this answers the one in the top bar's list.
