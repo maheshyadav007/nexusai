@@ -113,7 +113,10 @@ function Panel() {
   // Only one panel ever exists, so pinning moves it instead of restarting the conversation.
   // Out from the edge it sits against that edge, so the pointer that called it is already on it.
   const attached = !FLOATING_VIEW_ENABLED || (assistant.pinned && width >= SMALL_SCREEN);
-  // Attached, it starts where the page starts, under the top bar, as a sheet of its own.
+  // With room beside the page, the chat and the page are one sheet split by a line; on a small
+  // screen it lies over the page as a sheet of its own.
+  const joined = attached && width >= SMALL_SCREEN;
+  // Attached, it starts where the page starts, under the top bar.
   const place = attached ? { top: pageTop, right: SHEET_GAP, bottom: SHEET_GAP, borderRadius: SHEET_RADIUS } : { top: Math.max(GAP, height - GAP - FLOATING_HEIGHT), right: GAP, bottom: GAP, borderRadius: GAP - 2 };
   return (
     <SlidePanel
@@ -122,7 +125,8 @@ function Panel() {
       aria-label={t("chat.title")}
       data-testid="assistant-dock"
       data-pinned={assistant.pinned && attached}
-      className={`!fixed z-dock flex w-dock max-w-full flex-col overflow-hidden ${attached ? "sheet" : "border border-line-subtle bg-surface-page shadow-overlay"}`}
+      data-sheet-joined={joined}
+      className={`!fixed z-dock flex w-dock max-w-full flex-col overflow-hidden ${attached ? `sheet${joined ? " sheet-joined" : ""}` : "border border-line-subtle bg-surface-page shadow-overlay"}`}
     >
       <header className="flex h-topbar shrink-0 items-center gap-1 border-b border-line-subtle px-2">
         <div className="min-w-0 flex-1">
