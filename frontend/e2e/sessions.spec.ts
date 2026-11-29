@@ -88,6 +88,8 @@ test("sensitive values stay on this computer, and the final prompt shows both ve
   await expect(page.getByTestId("prompt-layer").first()).toContainText("System prompt");
   await page.getByRole("button", { name: "Show real values" }).click();
   await expect(task).toContainText(secret);
+  // Off again, so later tests see the app as people do.
+  await page.request.post("/api/commands/settings.update", { data: { developer_options: false } });
 });
 
 test("a command waits for approval in the session, then runs and finishes", async ({ page }) => {

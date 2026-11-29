@@ -372,6 +372,9 @@ test("agent screens open cleanly and what Posty learned is kept without asking",
   await expect(page.getByTestId("memory-file").filter({ has: page.locator(`textarea:text-is("${note}")`) })).toBeVisible();
 
   // What you tell the agents lives in Settings › Your agents now; the Prompts tab is for developers.
+  await page.request.post("/api/commands/settings.update", { data: { developer_options: false } });
+  await page.reload();
+  await page.getByRole("tab", { name: "Memory" }).click();
   await expect(page.getByRole("tab", { name: "Prompts" })).toHaveCount(0);
   await noViolations(page);
 });
