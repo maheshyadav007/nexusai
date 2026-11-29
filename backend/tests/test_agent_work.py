@@ -314,18 +314,24 @@ def test_proposals_wait_for_the_person(client: TestClient, script: Script, fake:
     # With a task, the deadline is the task's date rather than a second line beside it.
     assert task["due"] == "2099-01-10"
     assert len(client.post("/api/queries/tasks.list", json={}).json()["tasks"]) == 1
-    reminder = client.post("/api/queries/reminders.list").json()["reminders"][0]
+    # The reminder and draft are saved after the task, so wait for each: on Windows CI they
+    # weren't there yet when the task was (2026-11-30).
+    reminder = wait(
+        lambda: client.post("/api/queries/reminders.list").json()["reminders"], "reminder"
+    )[0]
     assert reminder["proposed"] is True
-    draft = client.post("/api/queries/drafts.list").json()["drafts"][0]
+    draft = wait(lambda: client.post("/api/queries/drafts.list").json()["drafts"], "draft")[0]
     assert draft["source"] == "agent" and draft["subject"] == "Re: Contract"
     assert fake.sent == []
     # What it learns is kept at once, marked with the email it came from, for them to remove.
-    kept = client.post("/api/queries/memory.list", json={}).json()
+    note = f"Priya runs procurement. [mail:{thread['id']}]"
+
+    def learned() -> dict[str, Any] | None:
+        found: dict[str, Any] = client.post("/api/queries/memory.list", json={}).json()
+        return found if any(note in file["content"] for file in found["files"]) else None
+
+    kept = wait(learned, "the learned note")
     assert kept["proposals"] == []
-    assert any(
-        f"Priya runs procurement. [mail:{thread['id']}]" in file["content"]
-        for file in kept["files"]
-    )
 
 
 def test_a_question_gives_a_best_guess_then_updates_when_answered(

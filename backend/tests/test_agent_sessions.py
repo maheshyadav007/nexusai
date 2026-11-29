@@ -901,7 +901,11 @@ def test_stop_keeps_waiting_messages_and_send_now_stops_then_sends_them(
     script.gate = None
     client.post("/api/commands/session.queue.sendNow", json={"id": session})
     wait(lambda: queued(client, session) == [], "sent")
-    wait(lambda: "later" in str(script.requests[-1]), "the waiting message to run")
+    # The list is empty until the model is first asked, which is slower on Windows CI (2026-11-30).
+    wait(
+        lambda: bool(script.requests) and "later" in str(script.requests[-1]),
+        "the waiting message to run",
+    )
 
 
 def test_a_message_queued_while_idle_goes_at_once(client: TestClient, script: Script) -> None:
