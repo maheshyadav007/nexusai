@@ -272,6 +272,56 @@ TOOL_ENTRIES = (
 )
 TOOLS_BY_NAME = {entry.name: entry for entry in TOOL_ENTRIES}
 
+# Every agent tool says what it does (2026-11-29). TOOL_ENTRIES have a row in Settings, where the
+# person can switch them; these don't, because there's nothing to switch: reading, talking and
+# notes, the agents' own jobs (the brief, judging mail), suggestions that wait for a yes, and
+# changes that ask through their own card. tests/test_tool_actions.py fails if a tool has
+# neither, so "could this run have changed something?" never has to guess.
+UNLISTED_ACTIONS: dict[str, Action] = {
+    # Reading and finding.
+    "list_open_work": "read",
+    "read_feedback": "read",
+    "find_tools": "read",
+    "load_skill": "read",
+    "read_skill_file": "read",
+    "team_inbox": "read",
+    "team_roster": "read",
+    # The agents' own jobs, and suggestions that wait for the person's yes.
+    "update_brief": "data",
+    "record_triage": "data",
+    "save_what_i_learned": "data",
+    "save_preference": "data",
+    "propose_task": "data",
+    "propose_reminder": "data",
+    # A draft is saved in the person's mail; nothing is sent without their approval.
+    "draft_reply": "data",
+    "draft_forward": "data",
+    # Talking and notes: each writes a message or a note in the app.
+    "ask_user": "data",
+    "tell": "data",
+    "suggest": "data",
+    "notify_person": "data",
+    "remember": "data",
+    "team_assign": "data",
+    "team_message": "data",
+    "team_close": "data",
+}
+
+
+def action_of(tool: str) -> Action | None:
+    """What a tool does, from its Settings row or its unlisted entry; None if it has neither."""
+    if tool.startswith(CONNECTOR_PREFIX):
+        # Tools from servers the person added can do anything, so they count as changes.
+        return "data"
+    entry = TOOLS_BY_NAME.get(tool)
+    return entry.action if entry is not None else UNLISTED_ACTIONS.get(tool)
+
+
+def changes_something(tool: str) -> bool:
+    """Whether a call to this tool may have changed something. A tool with no entry counts as a
+    change: a check must never say "nothing happened" because a tool wasn't listed."""
+    return action_of(tool) != "read"
+
 
 def tool_level(permissions: Permissions, entry: ToolEntry) -> Literal["off", "ask", "allow"]:
     """What this tool is set to: its own setting, its default, or its group's."""

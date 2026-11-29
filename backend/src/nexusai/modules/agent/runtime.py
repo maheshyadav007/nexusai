@@ -1133,8 +1133,7 @@ class SessionRuntime:
         for part in parts:
             if part.get("type") != "tool-input-available" or part.get("toolCallId") in denied:
                 continue
-            entry = policy.TOOLS_BY_NAME.get(part.get("toolName", ""))
-            if entry is None or entry.action != "read":
+            if policy.changes_something(part.get("toolName", "")):
                 return True
         return False
 
