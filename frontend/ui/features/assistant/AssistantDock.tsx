@@ -83,24 +83,38 @@ const FLOATING_HEIGHT = readSpace(light.layout.dockHeight);
 const SMALL_SCREEN = readSpace(light.layout.page);
 
 function useWindowSize() {
-  const [size, setSize] = useState({ width: 0, height: 0, caption: 0 });
+  const [size, setSize] = useState({ width: 0, height: 0, caption: 0, pageTop: 0 });
   useEffect(() => {
-    const measure = () => setSize({ width: window.innerWidth, height: window.innerHeight, caption: document.querySelector(".desktop-caption")?.getBoundingClientRect().bottom ?? 0 });
+    // Where the page starts: under the top bar, or right under the desktop caption on Windows,
+    // where the top bar's contents sit in the caption (it was always the caption plus a top bar's
+    // height there, a gap of 56px; found 2026-11-29). The page's own box says, whichever it is.
+    const measure = () => {
+      const caption = document.querySelector(".desktop-caption")?.getBoundingClientRect().bottom ?? 0;
+      const main = document.getElementById("main")?.getBoundingClientRect().top;
+      setSize({ width: window.innerWidth, height: window.innerHeight, caption, pageTop: main ?? caption + TOP_BAR });
+    };
     measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    // The top bar moves into the caption a moment after the page opens, which resizes the page.
+    const main = document.getElementById("main");
+    const watch = main ? new ResizeObserver(measure) : null;
+    if (main) watch?.observe(main);
+    return () => {
+      window.removeEventListener("resize", measure);
+      watch?.disconnect();
+    };
   }, []);
   return size;
 }
 
 function Panel() {
   const assistant = useAssistant();
-  const { width, height, caption } = useWindowSize();
+  const { width, height, pageTop } = useWindowSize();
   // Only one panel ever exists, so pinning moves it instead of restarting the conversation.
   // Out from the edge it sits against that edge, so the pointer that called it is already on it.
   const attached = !FLOATING_VIEW_ENABLED || (assistant.pinned && width >= SMALL_SCREEN);
   // Attached, it starts where the page starts, under the top bar, as a sheet of its own.
-  const place = attached ? { top: caption + TOP_BAR, right: SHEET_GAP, bottom: SHEET_GAP, borderRadius: SHEET_RADIUS } : { top: Math.max(GAP, height - GAP - FLOATING_HEIGHT), right: GAP, bottom: GAP, borderRadius: GAP - 2 };
+  const place = attached ? { top: pageTop, right: SHEET_GAP, bottom: SHEET_GAP, borderRadius: SHEET_RADIUS } : { top: Math.max(GAP, height - GAP - FLOATING_HEIGHT), right: GAP, bottom: GAP, borderRadius: GAP - 2 };
   return (
     <SlidePanel
       attached={attached}

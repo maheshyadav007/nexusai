@@ -10,7 +10,7 @@ import { Reveal, Turn } from "@/ui/primitives/Motion";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { t, type StringKey } from "@/ui/strings";
-import { useAssistant } from "./AssistantProvider";
+import { useAssistantIfAny } from "./AssistantProvider";
 import { isFinished, saidNotDone, type ToolPart } from "./parts";
 import { toolStep } from "./ThinkingTrace";
 import { plainText } from "@/ui/client/plainText";
@@ -57,7 +57,7 @@ export function HandoffCard({ part }: { part: ToolPart }) {
       else OPENED.delete(part.toolCallId);
       return next;
     });
-  const assistant = useAssistant();
+  const assistant = useAssistantIfAny();
   const cards = useAgentCards().data?.cards ?? [];
   const input = part.input ?? {};
   const to = String(input.to ?? "").replace(/^@/, "");
@@ -113,7 +113,7 @@ export function HandoffCard({ part }: { part: ToolPart }) {
           ) : null}
           {row?.outcome ? <p className="text-ink-secondary">{plainText(row.outcome)}</p> : null}
           <div className="flex flex-wrap gap-4">
-            {row?.owner_session ? <Pressable onClick={() => assistant.openSession(row.owner_session as string)} className="focus-ring rounded-sm text-accent-default underline-offset-2 hover:underline">{t("handoff.openRun")}</Pressable> : null}
+            {row?.owner_session && assistant ? <Pressable onClick={() => assistant.openSession(row.owner_session as string)} className="focus-ring rounded-sm text-accent-default underline-offset-2 hover:underline">{t("handoff.openRun")}</Pressable> : null}
             <TextLink href="/agent/channel?tab=tasks">{t("handoff.teamTasks")}</TextLink>
           </div>
         </div>

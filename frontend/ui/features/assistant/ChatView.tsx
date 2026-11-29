@@ -34,7 +34,7 @@ import { savedPreference } from "./preference";
 import { InstallCard } from "./InstallCard";
 import { HandoffCard, TeamWorkingLine } from "./Handoff";
 import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached } from "./ChatControls";
-import { useAssistant } from "./AssistantProvider";
+import { useAssistantIfAny } from "./AssistantProvider";
 import { Composer, type ScreenAction } from "./Composer";
 import { QueuedMessages } from "./QueuedMessages";
 import { Markdown } from "./Markdown";
@@ -464,12 +464,12 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
     setContext.mutate({ id, context: [...refs, ...items.map((item) => item.ref).filter((ref) => !refs.includes(ref))] });
   };
   // What / does here by itself: a new chat, or room made in this one.
-  const assistant = useAssistant();
+  const assistant = useAssistantIfAny();
   const toast = useToast();
   const compact = useCompactSession();
   const [prompt, setPrompt] = useState(false);
   const screenAction = (action: ScreenAction) => {
-    if (action === "new") assistant.newChat();
+    if (action === "new") assistant?.newChat();
     else if (action === "prompt") setPrompt(true);
     else compact.mutate(id, { onSuccess: (result) => toast({ title: t(result.compacted ? "chat.compact.done" : "chat.compact.nothing") }), onError: (error) => toast({ title: error instanceof ApiRequestError ? error.detail.message : t("chat.compact.failed") }) });
   };
