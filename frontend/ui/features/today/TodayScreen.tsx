@@ -471,11 +471,19 @@ function BriefLineRow({ line, fresh, sources }: { line: BriefLine; fresh: boolea
   const closed = CLOSED.has(line.mark ?? "");
   const matter = line.matter;
   const row = useBriefLineMatter(matter);
+  const { go } = useTodayView();
+  const opens = Boolean(row) && !closed && matter != null;
   if (row && !closed) return <WithMatterMenu row={row}>{(actions) => body(actions)}</WithMatterMenu>;
   return body([]);
   function body(actions: MenuItem[]) {
     return (
-    <li data-testid="brief-line" data-mark={line.mark ?? undefined} className={`group flex gap-3 rounded-md transition-opacity duration-fast ${closed ? "opacity-60" : ""}`}>
+    // A click opens the line's matter; its links and menu keep their own clicks (2026-11-29).
+    <li
+      data-testid="brief-line"
+      data-mark={line.mark ?? undefined}
+      onClick={opens ? (event) => { if (!(event.target as HTMLElement).closest("a, button, [role=menu]")) go("matters", matter); } : undefined}
+      className={`group flex gap-3 rounded-md transition-opacity duration-fast ${closed ? "opacity-60" : ""} ${opens ? "cursor-pointer" : ""}`}
+    >
       {closed ? (
         <Icon name="check" className="mt-1 h-4 w-4 shrink-0 text-status-success" />
       ) : (

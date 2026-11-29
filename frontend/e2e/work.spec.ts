@@ -825,11 +825,10 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
   await page.keyboard.press("ArrowUp");
   await expect(header).toContainText(top.split("\n")[0]!);
 
-  // Skip (S) moves on and leaves the matter as it was.
-  await page.keyboard.press("s");
-  await expect(header).toContainText(next.split("\n")[0]!);
-  await page.keyboard.press("ArrowUp");
-  await expect(header).toContainText(top.split("\n")[0]!);
+  // No Skip: ↓ and the wheel move on without deciding (2026-11-29).
+  await expect(page.getByTestId("matter-skip")).toHaveCount(0);
+  // One scroll for the matter: its timeline has none of its own.
+  expect(await page.getByTestId("matter-timeline").evaluate((el) => getComputedStyle(el).overflowY)).toBe("visible");
   // The menu shows one group; Today's "Waiting on you" opens it there.
   await page.goto("/matters?show=you");
   await expect(page.getByRole("combobox", { name: "Which matters" })).toContainText("Waiting on you");
