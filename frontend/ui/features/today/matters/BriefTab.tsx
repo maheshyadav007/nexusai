@@ -20,7 +20,7 @@ import { useMatterActions } from "./matterActions";
 import { SourceLink, countsOf, useDue, useTodayView } from "./parts";
 
 // How long a conversation can sit quietly before it's worth a nudge.
-const QUIET_DAYS = 3;
+export const QUIET_DAYS = 3;
 // The first screen shows a few, not twenty: the rest are a click away and nothing is lost.
 const FIRST_SHOWN = 5;
 

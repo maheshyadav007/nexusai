@@ -4,12 +4,15 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { query } from "@/ui/client/api";
 import type { MatterChange, MatterDetail, MatterRow, MatterWork } from "@/ui/client/contracts.generated";
 import { useDateOnly, useShortDate, useTimeOnly } from "@/ui/client/format";
-import { useMatter, useMatterList, usePrefetchMatter, useMergeMatter, useRemoveTask, useSaveTask, useTasks, useUnlinkThread, useUnmergeMatter } from "@/ui/client/work";
+import { useMatter, useMatterList, useMattersBrief, usePrefetchMatter, useMergeMatter, useRemoveTask, useSaveTask, useTasks, useUnlinkThread, useUnmergeMatter } from "@/ui/client/work";
 import { useLeadName } from "@/ui/client/home";
 import { useHideFromAi } from "@/ui/features/mail/HideFromAi";
 import { useOpenSource } from "@/ui/features/sources/context";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
-import { mailSource } from "@/ui/features/sources/kinds";
+import Link from "next/link";
+import { AskAgent } from "@/ui/features/agent/AskAgent";
+import { fullHref, mailSource } from "@/ui/features/sources/kinds";
+import { QUIET_DAYS, useChangedMatters } from "./BriefTab";
 import { SourceChip } from "@/ui/features/sources/SourceChip";
 import { Icon } from "@/ui/icons";
 import { Avatar } from "@/ui/primitives/Avatar";
@@ -19,7 +22,8 @@ import { DoneGroup, DoneRow } from "@/ui/primitives/DoneGroup";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Pressable, RowButton } from "@/ui/primitives/Pressable";
-import { Segmented } from "@/ui/primitives/Segmented";
+import { PageHeader } from "@/ui/primitives/PageHeader";
+import { Select } from "@/ui/primitives/Select";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { Wheel } from "@/ui/primitives/Wheel";
 import { useToast } from "@/ui/primitives/Toast";
@@ -28,11 +32,15 @@ import { t, tn, type StringKey } from "@/ui/strings";
 import { useMatterActions, useTimelineActions } from "./matterActions";
 import { DecisionBar, DoneBar } from "./DecisionBar";
 import { typing } from "@/ui/features/assistant/Shortcuts";
-import { KIND_MARK, StateText, countsOf, kindLabel, useDue, useTodayView } from "./parts";
+import { KIND_MARK, MATTERS_SHOW, StateText, countsOf, kindLabel, useDue, useMattersView, useTodayView, type MattersShow } from "./parts";
 
-function ListItem({ matter, selected, onPick }: { matter: MatterRow; selected: boolean; onPick: () => void }) {
+/** A matter waiting on someone else this long is due a nudge, as on the brief. */
+const chasing = (matter: MatterRow) => matter.state === "waiting_on_others" && (matter.quiet_days ?? 0) >= QUIET_DAYS;
+
+function ListItem({ matter, selected, onlySuggested, changed, onPick }: { matter: MatterRow; selected: boolean; onlySuggested: boolean; changed: boolean; onPick: () => void }) {
   const due = useDue();
   const day = useShortDate();
+  const lead = useLeadName();
   const actions = useMatterActions(matter);
   const when = matter.due ? due(matter.due) : null;
   return (
@@ -47,6 +55,25 @@ function ListItem({ matter, selected, onPick }: { matter: MatterRow; selected: b
           <StateText state={matter.state} />
           <span aria-hidden>·</span>
           <span className="truncate">{matter.state === "done" && matter.last_date ? `${day(matter.last_date)} · ${countsOf(matter)}` : countsOf(matter)}</span>
+          {changed ? (
+            <>
+              <span aria-hidden>·</span>
+              <span data-testid="matter-changed" className="shrink-0 font-medium text-accent-default">{t("matters.changed.short")}</span>
+            </>
+          ) : null}
+          {chasing(matter) ? (
+            <>
+              <span aria-hidden>·</span>
+              <span data-testid="matter-chase" className="shrink-0 text-status-warning">{t("matters.mark.followUp")}</span>
+            </>
+          ) : null}
+          {/* The lead's undecided suggestions mark the matter where it is; they never move it. */}
+          {matter.state !== "done" && (onlySuggested || matter.work?.some((item) => item.proposed)) ? (
+            <>
+              <span aria-hidden>·</span>
+              <span data-testid="matter-suggests" className="shrink-0 text-accent-default">{t(onlySuggested ? "matters.mark.onlySuggested" : "matters.mark.suggests", { name: lead })}</span>
+            </>
+          ) : null}
         </span>
       </RowButton>
     </div>
@@ -269,6 +296,7 @@ function Detail({ detail, position, onNext }: { detail: MatterDetail; position: 
   const actions = useMatterActions(matter, { open: false, toStart: () => startRef.current?.() });
   const when = matter.due ? due(matter.due) : null;
   const done = matter.state === "done";
+  const thread = matter.latest ? Number(matter.latest.ref) : null;
   const people = detail.people.slice(0, 3);
   return (
     <article className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface-sunken">
@@ -279,7 +307,7 @@ function Detail({ detail, position, onNext }: { detail: MatterDetail; position: 
       <header data-testid="matter-header" className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <StateText state={matter.state} />
-          <h2 className="font-serif text-title text-ink-primary">{matter.title}</h2>
+          <h2 className="font-serif text-xl text-ink-primary">{matter.title}</h2>
           {matter.next || when ? (
             <p className="text-md text-ink-secondary">
               {matter.next ? t("matters.next", { next: matter.next }) : null}
@@ -291,6 +319,13 @@ function Detail({ detail, position, onNext }: { detail: MatterDetail; position: 
             {matter.started ? <span>{t("matters.started", { when: short(matter.started) })}</span> : null}
             <span>{countsOf(matter)}</span>
           </p>
+          {/* What was on its card on Today: a reply to write, or a nudge when it's gone quiet. */}
+          {thread && !done ? (
+            <span className="flex flex-wrap items-center gap-2 empty:hidden">
+              {chasing(matter) ? <AskAgent context={[`mail:${thread}`]} title={t("today.chase.title")} label={t("today.chase.draft")} text={t("today.chase.ask")} /> : null}
+              {matter.state === "waiting_on_you" ? <Link href={`${fullHref(mailSource(thread))}?draft`} data-testid="matter-draft" className="focus-ring press ai-glow relative inline-flex items-center self-start rounded-md px-3 py-2 text-md font-medium text-ink-primary">{t("mail.draftReply")}</Link> : null}
+            </span>
+          ) : null}
         </div>
       </header>
       </ContextMenu>
@@ -368,11 +403,9 @@ function Detail({ detail, position, onNext }: { detail: MatterDetail; position: 
   );
 }
 
-type Which = "open" | "done";
-
 /** How tall the matters can be so the page itself never scrolls: from where they start down to
- * the bottom of the sheet. Only when the list and the matter sit side by side; stacked, the page
- * scrolls as usual. */
+ * the bottom of the sheet, stopping above the Ask Posty button where it sits over them. Only
+ * when the list and the matter sit side by side; stacked, the page scrolls as usual. */
 function useFillHeight(box: { current: HTMLElement | null }): number | undefined {
   const [height, setHeight] = useState<number>();
   useLayoutEffect(() => {
@@ -383,8 +416,13 @@ function useFillHeight(box: { current: HTMLElement | null }): number | undefined
       if (getComputedStyle(el).gridTemplateColumns.split(" ").length < 2) return setHeight(undefined);
       let below = 0;
       for (let up: HTMLElement | null = el.parentElement; up && up !== page; up = up.parentElement) below += parseFloat(getComputedStyle(up).paddingBottom) || 0;
-      const top = el.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop;
-      setHeight(Math.max(Math.floor(page.clientHeight - top - below), Math.floor(page.clientHeight / 2)));
+      const box = el.getBoundingClientRect();
+      const sheet = page.getBoundingClientRect();
+      let bottom = sheet.bottom - below;
+      const pill = document.querySelector<HTMLElement>("[data-testid=assistant-pill]")?.getBoundingClientRect();
+      if (pill && pill.left < box.right && pill.top < bottom) bottom = Math.min(bottom, pill.top - (sheet.bottom - pill.bottom));
+      const top = box.top - sheet.top + page.scrollTop;
+      setHeight(Math.max(Math.floor(bottom - sheet.top - top), Math.floor(page.clientHeight / 2)));
     };
     measure();
     const watch = new ResizeObserver(measure);
@@ -395,18 +433,25 @@ function useFillHeight(box: { current: HTMLElement | null }): number | undefined
   return height;
 }
 
-/** Every matter, and the one picked with everything that happened to it. The list is a wheel:
- * scrolling it opens each matter in turn (2026-11-29), and Open and Done each get one. */
-export function MattersTab() {
+// Open matters by who moves next: the person first, then others, then what's only worth knowing.
+const GROUP_ORDER: Record<MatterRow["state"], number> = { waiting_on_you: 0, waiting_on_others: 1, fyi: 2, done: 3 };
+const SHOWS: Record<Exclude<MattersShow, "open" | "done">, MatterRow["state"]> = { you: "waiting_on_you", others: "waiting_on_others", fyi: "fyi" };
+
+/** The Matters page (2026-11-29): one list picked from a menu, all open by default, and the
+ * matter beside it. The list is a wheel: scrolling it opens each matter in turn. A matter with
+ * a suggestion from the lead stays in its group, marked, so it's never missed. */
+export function MattersScreen() {
   const list = useMatterList(true);
-  const { matter: chosen, go } = useTodayView();
+  const brief = useMattersBrief();
+  const { matter: chosen, show: asked, open: openMatter, choose } = useMattersView();
   const everything = list.data?.matters ?? [];
-  const open = everything.filter((row) => row.state !== "done");
+  const open = everything.filter((row) => row.state !== "done").sort((a, b) => GROUP_ORDER[a.state] - GROUP_ORDER[b.state]);
   const done = everything.filter((row) => row.state === "done");
-  // A link to a done matter opens the Done list; after that, the person's choice holds.
-  const [picked, setPicked] = useState<Which | null>(null);
-  const which: Which = picked ?? (done.some((row) => row.id === chosen) ? "done" : "open");
-  const rows = which === "done" ? done : open;
+  // A link to a done matter opens the Done list on it.
+  const show: MattersShow = asked === "open" && done.some((row) => row.id === chosen) ? "done" : asked;
+  const rows = show === "open" ? open : show === "done" ? done : open.filter((row) => row.state === SHOWS[show]);
+  const onlySuggested = new Set((brief.data?.suggested ?? []).map((row) => row.id));
+  const changed = useChangedMatters();
   const id = rows.some((row) => row.id === chosen) ? chosen : rows[0]?.id ?? null;
   const detail = useMatter(id);
   // While the next matter loads, the last one stays rather than flashing empty.
@@ -419,10 +464,12 @@ export function MattersTab() {
     for (const near of [rows[at - 1], rows[at + 1]]) if (near) prefetch(near.id);
   }, [at, rows, prefetch]);
   const step = (by: number) => {
-    setPicked(which);
     const next = rows[Math.min(Math.max(at + by, 0), rows.length - 1)];
-    if (next && next.id !== id) go("matters", next.id);
+    if (next && next.id !== id) openMatter(next.id);
   };
+  // After a decision: the next one, or from the last, the one before it, so a matter just closed
+  // never stays open on the page.
+  const onward = () => openMatter((rows[at + 1] ?? rows[at - 1])?.id ?? null);
   const move = useRef(step);
   move.current = step;
   useEffect(() => {
@@ -442,50 +489,47 @@ export function MattersTab() {
   useLayoutEffect(() => {
     if (height) box.current?.style.setProperty("--matters-fill", `${height}px`);
   }, [height]);
-  const choose = (next: Which) => {
-    setPicked(next);
-    const first = (next === "done" ? done : open)[0];
-    go("matters", first?.id ?? null);
+  // Each group that has matters, and always the one showing; an empty one isn't offered.
+  const counts: Record<MattersShow, number> = {
+    open: open.length,
+    you: open.filter((row) => row.state === "waiting_on_you").length,
+    others: open.filter((row) => row.state === "waiting_on_others").length,
+    fyi: open.filter((row) => row.state === "fyi").length,
+    done: done.length,
   };
+  const options = MATTERS_SHOW.filter((key) => key === "open" || key === show || counts[key] > 0).map((key) => ({ value: key, label: t(`matters.show.${key}` as StringKey, { count: counts[key] }) }));
   if (list.isError) return <ErrorState title={t("matters.error")} onRetry={() => void list.refetch()} />;
   return (
-    <div ref={box} className={`grid gap-4 md:grid-cols-matters ${height ? "h-matters-fill" : "items-start"}`}>
-      <aside aria-label={t("matters.list.label")} className="flex min-h-0 flex-col gap-2 rounded-lg bg-surface-sunken p-2">
-        <div className="p-1">
-          <Segmented
-            label={t("matters.list.which")}
-            hideLabel
-            value={which}
-            onChange={choose}
-            options={[
-              { value: "open", label: t("matters.list.open", { count: open.length }) },
-              { value: "done", label: t("matters.list.done", { count: done.length }) },
-            ]}
-          />
+    <div className="mx-auto flex max-w-page flex-col gap-4 p-6">
+      <PageHeader title={t("nav.matters")} />
+      <div ref={box} className={`grid gap-4 md:grid-cols-matters ${height ? "h-matters-fill" : "items-start"}`}>
+        <aside aria-label={t("matters.list.label")} className="flex min-h-0 flex-col gap-2 rounded-lg bg-surface-sunken p-2">
+          <div className="px-1 pt-1">
+            <Select quiet label={t("matters.list.which")} value={show} options={options} onChange={(next) => choose(next as MattersShow)} />
+          </div>
+          {list.isPending ? <Skeleton className="h-6 w-full" /> : null}
+          {list.isSuccess && !rows.length ? <p className="p-3 text-md text-ink-muted">{t(show === "done" ? "matters.done.empty" : "matters.group.empty")}</p> : null}
+          <Wheel
+            label={t("matters.list.label")}
+            testid={show === "done" ? "matters-done" : "matter-list"}
+            items={rows}
+            keyOf={(row) => row.id}
+            current={at}
+            onSettle={(index) => {
+              const row = rows[index];
+              if (row) openMatter(row.id);
+            }}
+          >
+            {(row, selected) => <ListItem matter={row} selected={selected} onlySuggested={onlySuggested.has(row.id)} changed={changed.has(row.id)} onPick={() => openMatter(row.id)} />}
+          </Wheel>
+          {rows.length > 1 ? <p className="px-2 pb-1 text-sm text-ink-muted">{t("matters.list.hint")}</p> : null}
+        </aside>
+        <div className="flex min-h-0 min-w-0 flex-col">
+          {id === null ? <EmptyState icon="tasks" title={t("matters.pick")} /> : null}
+          {!shown && detail.isPending && id !== null ? <Skeleton className="h-7 w-full" /> : null}
+          {detail.isError ? <ErrorState title={t("matters.notFound")} onRetry={() => void detail.refetch()} /> : null}
+          {shown && id !== null ? <Detail detail={shown} position={t("matters.position", { at: Math.max(at, 0) + 1, count: rows.length })} onNext={onward} /> : null}
         </div>
-        {list.isPending ? <Skeleton className="h-6 w-full" /> : null}
-        {list.isSuccess && !rows.length ? <p className="p-3 text-md text-ink-muted">{t(which === "done" ? "matters.done.empty" : "matters.group.empty")}</p> : null}
-        <Wheel
-          label={t("matters.list.label")}
-          testid={which === "done" ? "matters-done" : "matter-list"}
-          items={rows}
-          keyOf={(row) => row.id}
-          current={at}
-          onSettle={(index) => {
-            setPicked(which);
-            const row = rows[index];
-            if (row) go("matters", row.id);
-          }}
-        >
-          {(row, selected) => <ListItem matter={row} selected={selected} onPick={() => { setPicked(which); go("matters", row.id); }} />}
-        </Wheel>
-        {rows.length > 1 ? <p className="px-2 pb-1 text-sm text-ink-muted">{t("matters.list.hint")}</p> : null}
-      </aside>
-      <div className="flex min-h-0 min-w-0 flex-col">
-        {id === null ? <EmptyState icon="tasks" title={t("matters.pick")} /> : null}
-        {!shown && detail.isPending && id !== null ? <Skeleton className="h-7 w-full" /> : null}
-        {detail.isError ? <ErrorState title={t("matters.notFound")} onRetry={() => void detail.refetch()} /> : null}
-        {shown && id !== null ? <Detail detail={shown} position={t("matters.position", { at: Math.max(at, 0) + 1, count: rows.length })} onNext={() => step(1)} /> : null}
       </div>
     </div>
   );

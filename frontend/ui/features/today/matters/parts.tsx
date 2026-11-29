@@ -16,6 +16,7 @@ import type { MarkShape, MarkTone } from "@/ui/primitives/Track";
 import { t, tn, type StringKey } from "@/ui/strings";
 
 export type TodayView = "brief" | "week" | "matters";
+// Matters isn't a view of Today any more; an old address with it is sent to the Matters page.
 export const VIEWS: readonly TodayView[] = ["brief", "week", "matters"];
 
 /** The state as quiet text, with a dot only when it's the person's move. */
@@ -54,7 +55,8 @@ export const KIND_MARK: Record<MatterEventKind, { shape: MarkShape; tone: MarkTo
 
 export const kindLabel = (kind: MatterEventKind) => t(`matters.kind.${kind}` as StringKey);
 
-/** The page's view and chosen matter live in the address, so a link or Back brings them back. */
+/** Today's view lives in the address, so a link or Back brings it back. Matters have their own
+ * page (2026-11-29); `go("matters", id)` opens it at that matter. */
 export function useTodayView(): { view: TodayView; matter: number | null; go: (view: TodayView, matter?: number | null) => void } {
   const params = useSearchParams();
   const router = useRouter();
@@ -63,10 +65,36 @@ export function useTodayView(): { view: TodayView; matter: number | null; go: (v
   const view = VIEWS.includes(asked as TodayView) ? (asked as TodayView) : "brief";
   const matter = Number(params.get("matter")) || null;
   const go = (next: TodayView, id: number | null = null) => {
+    if (next === "matters") return router.push(matterHref(id));
     const query = new URLSearchParams({ view: next, ...(id ? { matter: String(id) } : {}) });
     router.replace(`${path}?${query.toString()}`, { scroll: false });
   };
   return { view, matter, go };
+}
+
+/** Which matters the Matters page lists: all open ones, one group of them, or the done ones. */
+export type MattersShow = "open" | "you" | "others" | "fyi" | "done";
+export const MATTERS_SHOW: readonly MattersShow[] = ["open", "you", "others", "fyi", "done"];
+
+/** The address of a matter, or of the Matters page showing one group. */
+export function matterHref(id: number | null = null, show: MattersShow = "open"): string {
+  const query = new URLSearchParams({ ...(show !== "open" ? { show } : {}), ...(id ? { matter: String(id) } : {}) }).toString();
+  return `/matters${query ? `?${query}` : ""}`;
+}
+
+/** The Matters page's group and chosen matter, in the address. */
+export function useMattersView(): { matter: number | null; show: MattersShow; open: (id: number | null) => void; choose: (show: MattersShow) => void } {
+  const params = useSearchParams();
+  const router = useRouter();
+  const asked = params.get("show");
+  const show = MATTERS_SHOW.includes(asked as MattersShow) ? (asked as MattersShow) : "open";
+  const matter = Number(params.get("matter")) || null;
+  return {
+    matter,
+    show,
+    open: (id) => router.replace(matterHref(id, show), { scroll: false }),
+    choose: (next) => router.replace(matterHref(null, next), { scroll: false }),
+  };
 }
 
 /** A due date as the person reads it, and whether it has passed. Dates are local days; times

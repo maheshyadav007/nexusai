@@ -373,7 +373,9 @@ test("new mail appears live in the Mail agent's chat, as a message and a judgeme
 test("Today leads with the day; the app speaks there only when something of its own needs fixing", async ({ page }) => {
   await page.goto("/today");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Good (morning|afternoon|evening)/);
-  await expect(page.getByTestId("today-brief")).toBeVisible();
+  // The counts lead, not a sentence repeating the brief (2026-11-29).
+  await expect(page.getByTestId("today-stat").first()).toBeVisible();
+  await expect(page.getByTestId("today-brief")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Ask the agent to do something" })).toHaveCount(0);
   // No status line and no count of filed mail: those live in the Cockpit and the sidebar.
   await expect(page.getByTestId("today-status")).toHaveCount(0);

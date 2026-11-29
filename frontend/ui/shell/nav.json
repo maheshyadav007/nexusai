@@ -5,6 +5,12 @@
       "labelKey": "nav.today",
       "icon": "today",
       "href": "/today"
+    },
+    {
+      "id": "matters",
+      "labelKey": "nav.matters",
+      "icon": "categories",
+      "href": "/matters"
     }
   ],
   "sections": [

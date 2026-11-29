@@ -402,7 +402,7 @@ class Scheduler:
                     work,
                     f"Overdue: {row['title']}",
                     "",
-                    f"/today?view=matters&matter={row['matter']}"
+                    f"/matters?matter={row['matter']}"
                     if row["matter"]
                     else "/planner/tasks",
                     OVERDUE_NOTICE_KIND,

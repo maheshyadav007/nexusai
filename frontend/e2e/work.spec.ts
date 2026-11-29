@@ -65,17 +65,24 @@ test("new mail is judged, and reaches Today, the thread and the channel", async 
   const subject = unique("Urgent question");
   await deliver(page, { subject, body: "Urgent: please add a task, keep a draft, remember me, and answer my question." });
 
-  const row = page.getByTestId("today-thread").filter({ hasText: subject });
-  await expect(row).toBeVisible({ timeout: 30_000 });
+  // The agent's question is for the person's decision: Today's count opens it (2026-11-29).
+  const decide = page.getByTestId("today-stat").filter({ hasText: "For your decision" });
+  await expect(decide).not.toContainText(/^0/, { timeout: 20_000 });
+  await decide.click();
   await expect(page.getByTestId("question-card").first()).toContainText("Is this urgent for you?", { timeout: 20_000 });
   await noViolations(page);
-
   const question = page.getByTestId("question-card").filter({ hasText: "Is this urgent for you?" }).first();
   await question.getByRole("textbox").fill("Yes it is");
   await question.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByTestId("question-card").filter({ hasText: "Is this urgent for you?" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
-  // A click previews it over Today; Cmd or Ctrl and a click opens the email itself.
+  // The mail became a matter on the Matters page. Its email on the timeline previews with a
+  // click; Cmd or Ctrl and a click opens the email itself.
+  await page.goto("/matters");
+  await page.getByTestId("matter-list-item").filter({ hasText: subject }).click({ timeout: 30_000 });
+  await expect(page.getByTestId("matter-header")).toContainText(subject);
+  const row = page.getByTestId("matter-timeline").getByTestId("source-ref").filter({ hasText: subject }).first();
   await row.click();
   const preview = page.getByTestId("thread-preview");
   await expect(preview.getByRole("heading", { name: subject })).toBeVisible();
@@ -106,7 +113,7 @@ test("new mail is judged, and reaches Today, the thread and the channel", async 
   await expect(page.getByTestId("context-chip")).toHaveCount(0);
 });
 
-test("Today shows one matter per thing, as a brief, a week and a timeline", async ({ page }) => {
+test("Today is the brief; matters have their own page, with a week for developers and a timeline", async ({ page }) => {
   const shots = process.env.E2E_SHOTS;
   // The page scrolls inside its frame, so a tall window shows all of it in one picture.
   if (shots) await page.setViewportSize({ width: 1440, height: 1700 });
@@ -114,21 +121,26 @@ test("Today shows one matter per thing, as a brief, a week and a timeline", asyn
   const first = unique(`${ticket} VPN drops`);
   await deliver(page, { subject: first, body: "The VPN drops every hour." });
   await deliver(page, { subject: unique(`Update on ${ticket}`), sender: "Helpdesk <helpdesk@example.com>", body: "Still looking. Could you send logs?" });
+  // Today is the brief (2026-11-29): no matter lists, no Matters tab, and Week only for developers.
   await page.goto("/today");
-  const row = page.getByTestId("matter-row").filter({ hasText: first });
-  await expect(row).toBeVisible({ timeout: 30_000 });
-  await expect(row).toContainText("2 emails", { timeout: 30_000 });
-  // New since the person last looked: counted at the top and marked on the matter itself.
-  await expect(row.getByTestId("matter-changed")).toBeVisible();
-  await expect(page.getByTestId("since-changed")).toBeVisible();
-  // A Brief row has no Done button: it's in the row's menu.
-  await expect(row.getByRole("button", { name: "Done" })).toHaveCount(0);
-  await row.click({ button: "right" });
-  await expect(page.getByRole("menuitem", { name: "Done" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("since-changed")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("matter-row")).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Matters" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Week" })).toHaveCount(0);
   await noViolations(page);
   if (shots) await page.screenshot({ path: `${shots}/brief.png`, fullPage: true });
+  // What changed opens Matters, where the matter is new since the person last looked.
+  await page.getByTestId("since-changed").click();
+  await expect(page).toHaveURL(/\/matters/);
+  const row = page.getByTestId("matter-list-item").filter({ hasText: first });
+  await expect(row).toContainText("2 emails", { timeout: 30_000 });
+  await expect(row.getByTestId("matter-changed")).toBeVisible();
+  // An old address to a matter on Today goes to the Matters page.
+  await page.goto("/matters");
+  await expect(page).toHaveURL(/\/matters/);
 
+  await page.request.post("/api/commands/settings.update", { data: { developer_options: true } });
+  await page.goto("/today");
   await page.getByRole("tab", { name: "Week" }).click();
   await expect(page).toHaveURL(/view=week/);
   await expect(page.getByTestId("week-lane").filter({ hasText: first })).toBeVisible();
@@ -136,7 +148,8 @@ test("Today shows one matter per thing, as a brief, a week and a timeline", asyn
   if (shots) await page.screenshot({ path: `${shots}/week.png`, fullPage: true });
 
   await page.getByTestId("week-lane").filter({ hasText: first }).getByRole("button").first().click();
-  await expect(page).toHaveURL(/view=matters&matter=\d+/);
+  await expect(page).toHaveURL(/\/matters\?matter=\d+/);
+  await page.request.post("/api/commands/settings.update", { data: { developer_options: false } });
   const header = page.getByTestId("matter-header");
   await expect(header).toContainText(first);
   await expect(page.getByTestId("matter-timeline")).toContainText(`Both mention ${ticket.replace("-", "")}`);
@@ -172,9 +185,6 @@ test("Today shows one matter per thing, as a brief, a week and a timeline", asyn
     await page.screenshot({ path: `${shots}/matter.png`, fullPage: true });
     await page.emulateMedia({ colorScheme: "dark" });
     await page.screenshot({ path: `${shots}/matter-dark.png`, fullPage: true });
-    await page.getByRole("tab", { name: "Week" }).click();
-    await page.screenshot({ path: `${shots}/week-dark.png`, fullPage: true });
-    await page.getByRole("tab", { name: "Matters" }).click();
     await page.emulateMedia({ colorScheme: "light" });
   }
 
@@ -193,7 +203,7 @@ test("Today shows one matter per thing, as a brief, a week and a timeline", asyn
   await expect(page.getByRole("menuitem", { name: "Open" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // Done is in the bar at the top of the matter (2026-11-29); it closes it and opens the next,
+  // Done is in the bar at the bottom of the matter (2026-11-29); it closes it and opens the next,
   // and the toast's Undo opens it again.
   const doneId = Number(new URL(page.url()).searchParams.get("matter"));
   await page.getByTestId("decision-bar").getByTestId("matter-done").click();
@@ -582,10 +592,20 @@ const proposeTask = async (page: Page, title: string) => {
   expect((await page.request.post("/api/commands/tasks.save", { data: { id: made?.id, title, proposed: true } })).ok()).toBe(true);
 };
 
-test("an action on Needs you blocks its row while it runs, and a failure can be tried again", async ({ page }) => {
+/** For your decision lives behind the shield (2026-11-29): Today's count opens it, and its
+ *  folded suggestions are unfolded. */
+async function openDecisions(page: Page) {
+  await page.goto("/today");
+  await page.getByTestId("today-stat").filter({ hasText: "For your decision" }).click();
+  // Past a few, suggestions fold into one line; it's there once the panel has its items.
+  const fold = page.getByTestId("suggestions-fold");
+  if (await fold.waitFor({ timeout: 5_000 }).then(() => true, () => false)) await fold.getByRole("button").first().click();
+}
+
+test("an action for your decision blocks its row while it runs, and a failure can be tried again", async ({ page }) => {
   const title = unique("Slow task");
   await proposeTask(page, title);
-  await page.goto("/today");
+  await openDecisions(page);
   const row = page.getByTestId("proposal").filter({ hasText: title });
   await expect(row).toBeVisible();
   let fail = true;
@@ -604,10 +624,12 @@ test("an action on Needs you blocks its row while it runs, and a failure can be 
   await expect(row).toHaveCount(0);
 });
 
-test("several things on Needs you can be done or declined together", async ({ page }) => {
+test("several things for your decision can be done or declined together", async ({ page }) => {
   const [one, two, three] = [unique("Bulk one"), unique("Bulk two"), unique("Bulk three")];
   for (const title of [one, two, three]) await proposeTask(page, title);
   await page.goto("/today");
+  // For your decision is the shield's panel; Today's count opens it (2026-11-29).
+  await page.getByTestId("today-stat").filter({ hasText: "For your decision" }).click();
   // Selecting unfolds the list, however many suggestions earlier tests left.
   await page.getByTestId("bulk-select").click();
   await expect(page.getByTestId("proposal").filter({ hasText: three })).toBeVisible();
@@ -742,7 +764,7 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
   const second = await suggest(b, asideTitle);
   const proposed = async (title: string) => ((await (await page.request.post("/api/queries/tasks.list", { data: {} })).json()) as { tasks: { title: string; proposed?: boolean }[] }).tasks.find((task) => task.title === title)?.proposed;
 
-  await page.goto(`/today?view=matters&matter=${first}`);
+  await page.goto(`/matters?matter=${first}`);
   const bar = page.getByTestId("decision-bar");
   await expect(bar.getByRole("button", { name: /Keep all/ })).toBeVisible();
   await noViolations(page);
@@ -755,7 +777,7 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
   await page.getByRole("button", { name: "Undo" }).last().click();
   await expect.poll(() => proposed(keepTitle)).toBe(true);
   // Accepting a matter's last suggestion moves on too, as Done and Dismiss do.
-  await page.goto(`/today?view=matters&matter=${first}`);
+  await page.goto(`/matters?matter=${first}`);
   // While others wait, the matter stays open; the last one moves on.
   const suggested = page.getByTestId("matter-suggested");
   await expect(suggested.first()).toBeVisible();
@@ -769,7 +791,7 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
   await expect.poll(() => proposed(keepTitle)).toBe(false);
 
   // X sets the other matter's suggestion aside; Undo brings it back.
-  await page.goto(`/today?view=matters&matter=${second}`);
+  await page.goto(`/matters?matter=${second}`);
   await expect(bar.getByRole("button", { name: /Keep all/ })).toBeVisible();
   await page.keyboard.press("x");
   await expect(page.getByText(/^Dismissed “.*”: not for you/).first()).toBeVisible();
@@ -778,7 +800,7 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
   await expect.poll(() => proposed(asideTitle)).toBe(true);
 
   // ↓ and ↑ move through the matters, opening each; from the first, ↓ opens the second.
-  await page.goto("/today?view=matters");
+  await page.goto("/matters");
   const items = page.getByTestId("matter-list-item");
   await expect(items.nth(1)).toBeVisible();
   const [top, next] = [await items.nth(0).innerText(), await items.nth(1).innerText()];
@@ -788,6 +810,17 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
   await expect(header).toContainText(next.split("\n")[0]!);
   await page.keyboard.press("ArrowUp");
   await expect(header).toContainText(top.split("\n")[0]!);
+
+  // Skip (S) moves on and leaves the matter as it was.
+  await page.keyboard.press("s");
+  await expect(header).toContainText(next.split("\n")[0]!);
+  await page.keyboard.press("ArrowUp");
+  await expect(header).toContainText(top.split("\n")[0]!);
+  // The menu shows one group; Today's "Waiting on you" opens it there.
+  await page.goto("/matters?show=you");
+  await expect(page.getByRole("combobox", { name: "Which matters" })).toContainText("Waiting on you");
+  for (const text of await page.getByTestId("matter-list-item").allInnerTexts()) expect(text).toContain("Waiting on you");
+  await page.goto("/matters");
 
   // Scrolling the list opens the next matter with no click, like a date picker (2026-11-29).
   await page.getByTestId("matter-list").hover();
@@ -801,8 +834,8 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
 
   // Done matters get the same wheel, with Reopen where Done was.
   await page.request.post("/api/commands/matters.done", { data: { id: second } });
-  await page.goto(`/today?view=matters&matter=${second}`);
-  await expect(page.getByRole("radio", { name: /^Done/ })).toBeChecked();
+  await page.goto(`/matters?matter=${second}`);
+  await expect(page.getByRole("combobox", { name: "Which matters" })).toContainText("Done");
   await expect(page.getByTestId("matters-done")).toBeVisible();
   await bar.getByRole("button", { name: "Reopen" }).click();
   await expect.poll(async () => ((await (await page.request.post("/api/queries/matters.list", { data: { include_done: false } })).json()) as { matters: { id: number }[] }).matters.map((m) => m.id)).toContain(second);

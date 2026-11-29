@@ -4,6 +4,8 @@ import { SortMailCard } from "./SortMailCard";
 import Link from "next/link";
 import appConfig from "@/app.config.json";
 import { useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useDeveloperOptions } from "@/ui/client/settings";
 import type { MatterRow, BriefLine, BriefSections as Sections, ChannelMessage, DueItem, SourceRef, TodayThread, ToolApproval } from "@/ui/client/contracts.generated";
 import { useDateOnly, useDateTime, useShortDate, useTimeOnly } from "@/ui/client/format";
 import { useMailStatus, useSetImportance, useSetStatus } from "@/ui/client/mail";
@@ -43,9 +45,9 @@ import { TextLink } from "@/ui/primitives/TextLink";
 import { useToast } from "@/ui/primitives/Toast";
 import { t, tn, type StringKey } from "@/ui/strings";
 import { FinishSetup } from "./FinishSetup";
-import { MatterGroups, useChangedMatters } from "./matters/BriefTab";
-import { MattersTab } from "./matters/MattersTab";
-import { useTodayView, type TodayView } from "./matters/parts";
+import { useChangedMatters } from "./matters/BriefTab";
+import { matterHref, useTodayView, type TodayView } from "./matters/parts";
+import { openWaitingInbox } from "./waitingOpen";
 import { WeekTab } from "./matters/WeekTab";
 import { Tabs } from "@/ui/primitives/Tabs";
 
@@ -92,14 +94,17 @@ function CustomizeToday({ shown, onChange }: { shown: Shown; onChange: (next: Sh
   );
 }
 
-function Stat({ href, label, value, urgent = false, alarming = false }: { href: string; label: string; value: number; urgent?: boolean; alarming?: boolean }) {
+/** A count at the top of Today that opens what it counts: a page, or the shield's panel. */
+function Stat({ href, onOpen, label, value, urgent = false, alarming = false }: { href?: string; onOpen?: () => void; label: string; value: number; urgent?: boolean; alarming?: boolean }) {
   const tone = !value ? "text-ink-faint" : alarming ? "text-status-danger" : urgent ? "text-accent-default" : "text-ink-primary";
-  return (
-    <Link href={href} data-testid="today-stat" className="focus-ring group flex items-baseline gap-2 rounded-sm px-4 first:pl-0 last:pr-0">
+  const className = "focus-ring group flex items-baseline gap-2 rounded-sm px-4 first:pl-0 last:pr-0";
+  const inside = (
+    <>
       <CountPop value={value} className={`text-xl font-medium tabular-nums ${tone}`} />
       <span className="text-sm text-ink-secondary underline-offset-4 transition-colors duration-fast group-hover:text-ink-primary group-hover:underline">{label}</span>
-    </Link>
+    </>
   );
+  return onOpen ? <Pressable data-testid="today-stat" onClick={onOpen} className={className}>{inside}</Pressable> : <Link href={href ?? "/today"} data-testid="today-stat" className={className}>{inside}</Link>;
 }
 
 function AskRow({ message }: { message: ChannelMessage }) {
@@ -353,7 +358,7 @@ export function WaitingOnYou({ inPopover = false }: { inPopover?: boolean } = {}
   // Nothing waiting is said once, by the page, not by an empty panel.
   if (!channel.isSuccess || count === 0) return null;
   return (
-    <Panel {...(inPopover ? { bare: true } : { id: "today-needs" })} icon="approvals" title={t(inPopover ? "waiting.title" : "today.needsYou")} count={count} urgent={count > 0} {...(count && !inPopover ? { hint: t("today.needsYou.hint") } : {})} action={inPopover ? <TextLink className="text-sm" href="/today#today-needs">{t("waiting.openToday")}</TextLink> : allItems.length > 1 && !selecting ? <Button variant="quiet" className="py-px" data-testid="bulk-select" onClick={() => setSelecting(true)}>{t("today.select")}</Button> : undefined}>
+    <Panel {...(inPopover ? { bare: true } : { id: "today-needs" })} icon="approvals" title={t(inPopover ? "waiting.title" : "today.needsYou")} count={count} urgent={count > 0} {...(count && !inPopover ? { hint: t("today.needsYou.hint") } : {})} action={allItems.length > 1 && !selecting ? <Button variant="quiet" className="py-px" data-testid="bulk-select" onClick={() => setSelecting(true)}>{t("today.select")}</Button> : undefined}>
       {selecting ? (
         <>
           <BulkBar items={allItems} picked={picked} onPick={(keys) => setPicked(new Set(keys))} onClear={() => setPicked(new Set())} onCancel={() => { setSelecting(false); setPicked(new Set()); }} />
@@ -664,7 +669,7 @@ function SinceYouLooked() {
       <h2 className="text-lg font-medium text-ink-primary">{t("today.since")}</h2>
       {since?.mail || since?.judged ? <p className="text-md tabular-nums text-ink-secondary">{t("today.since.counts", { mail: since.mail ?? 0, important: since.important ?? 0, filed: since.filed ?? 0 })}</p> : null}
       {since?.proposed ? <p className="text-md tabular-nums text-ink-secondary">{tn("today.since.proposed", since.proposed, { agent: mailAgent })}</p> : null}
-      {changed ? <TextLink href="#today-important" data-testid="since-changed" className="self-start text-md">{tn("today.since.changed", changed)}</TextLink> : null}
+      {changed ? <TextLink href={matterHref()} data-testid="since-changed" className="self-start text-md">{tn("today.since.changed", changed)}</TextLink> : null}
       <Pressable onClick={() => assistant.openSession(MAIL_AGENT)} className="self-start rounded-sm text-sm text-ink-secondary underline underline-offset-2 hover:text-ink-primary">{t("today.since.open", { agent: mailAgent })}</Pressable>
     </section>
   );
@@ -716,7 +721,13 @@ export function TodayScreen() {
   const [shown, setShown] = useTodayShown();
   const cockpit = useCockpit();
   const due = today.data?.due ?? [];
-  const { view, go } = useTodayView();
+  const { view, matter: linked, go } = useTodayView();
+  const developer = useDeveloperOptions();
+  const router = useRouter();
+  // Matters have their own page now; an old address to one goes there.
+  useEffect(() => {
+    if (view === "matters") router.replace(matterHref(linked));
+  }, [view, linked, router]);
   const matters = useMattersBrief();
   const open = matters.data ? matters.data.needs_you.length + matters.data.waiting.length + matters.data.fyi.length : null;
   const clear = Boolean(today.data) && !noMail && needed === 0 && due.length === 0 && open === 0 && !today.data?.needs_you.length;
@@ -728,15 +739,11 @@ export function TodayScreen() {
       {today.isPending ? <Skeleton className="h-6 w-full" /> : null}
       {today.data && noMail ? <EmptyState icon="today" title={t("today.empty.title")} description={t("today.empty.description")} action={<TextLink href="/connectors?connector=email">{t("mail.noAccount.action")}</TextLink>} /> : null}
       {clear ? <p data-testid="today-clear" className="flex items-center gap-2 text-md text-ink-secondary"><Icon name="check" className="h-4 w-4 text-status-success" />{t("today.clear")}</p> : null}
+      {/* The brief and what's due. Decisions are behind the shield, matters on their own page
+          (2026-11-29); the counts above open both. */}
       <div className="today-columns grid items-start gap-6">
-        <div className="flex min-w-0 flex-col gap-6">
-          <WaitingOnYou />
-          {today.data && !noMail ? <MatterGroups /> : null}
-        </div>
-        <div className="flex min-w-0 flex-col gap-6">
-          {shown.due ? <DueToday items={due} /> : null}
-          {today.data && !noMail ? <SinceYouLooked /> : null}
-        </div>
+        {shown.due && due.length ? <DueToday items={due} /> : null}
+        {today.data && !noMail ? <SinceYouLooked /> : null}
       </div>
     </div>
   );
@@ -745,14 +752,13 @@ export function TodayScreen() {
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="ink-tone font-serif text-display">{greeting}</h1>
-          {today.data ? <p data-testid="today-brief" className="text-md tabular-nums text-ink-secondary">{today.data.brief}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <nav aria-label={t("today.stat.label")} className="flex flex-wrap items-baseline divide-x divide-line-subtle">
-            {shown.decide ? <Stat href="#today-needs" label={t("today.stat.needsYou")} value={needed} urgent /> : null}
+            {shown.decide ? <Stat onOpen={openWaitingInbox} label={t("today.stat.needsYou")} value={needed} urgent /> : null}
             {/* Matters, so a conversation of seven emails counts once. */}
-            {shown.waiting ? <Stat href="#today-important" label={t("today.stat.important")} value={matters.data?.needs_you.length ?? 0} urgent /> : null}
-            {shown.others ? <Stat href="#today-waiting" label={t("today.stat.others")} value={matters.data?.waiting.length ?? 0} /> : null}
+            {shown.waiting ? <Stat href={matterHref(null, "you")} label={t("today.stat.important")} value={matters.data?.needs_you.length ?? 0} urgent /> : null}
+            {shown.others ? <Stat href={matterHref(null, "others")} label={t("today.stat.others")} value={matters.data?.waiting.length ?? 0} /> : null}
             {shown.working ? <Stat href="/cockpit" label={t("today.stat.working")} value={cockpit.data?.jobs.length ?? 0} /> : null}
             {shown.due ? <Stat href="#today-due" label={t("today.stat.due")} value={due.length} alarming={due.some((item) => item.overdue)} urgent /> : null}
           </nav>
@@ -762,16 +768,20 @@ export function TodayScreen() {
       <ProblemLine />
       {/* Until it's sorted the AI reads nothing, so this comes before everything else. */}
       <SortMailCard />
-      <Tabs
-        label={t("matters.tabs")}
-        value={view}
-        onValueChange={(next) => go(next as TodayView)}
-        tabs={[
-          { value: "brief", label: t("matters.tab.brief"), content: brief },
-          { value: "week", label: t("matters.tab.week"), content: <WeekTab /> },
-          { value: "matters", label: t("matters.tab.matters"), content: <MattersTab /> },
-        ]}
-      />
+      {/* Week is kept for developer options while its use is judged (2026-11-29). */}
+      {developer ? (
+        <Tabs
+          label={t("matters.tabs")}
+          value={view === "week" ? "week" : "brief"}
+          onValueChange={(next) => go(next as TodayView)}
+          tabs={[
+            { value: "brief", label: t("matters.tab.brief"), content: brief },
+            { value: "week", label: t("matters.tab.week"), content: <WeekTab /> },
+          ]}
+        />
+      ) : (
+        brief
+      )}
     </div>
   );
 }
