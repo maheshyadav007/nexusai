@@ -4,6 +4,22 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-29
 
+**Faster clicks and pages**
+- Pages no longer wait for each other: reading from your mail and matters used to queue behind every other read and write, so a screen asking for several things at once waited for all of them in turn. On a Home with 15,000 emails, Today, Mail and Matters each waited about 0.6 s; now the slowest single part sets the pace.
+- The sidebar's folder counts, and the health line at the top, are worked out with far less counting.
+- `make start` rebuilds the app only when it changed, and `make run` starts it at once.
+
+**Zip through matters, properly**
+- The list of matters scrolls on its own beside the open one, and ↑ ↓ keep the open matter in view.
+- Each matter has Done (D) for "finished" and Dismiss (X) for "not for me" in the bar at the top, next to Keep all (K). Both close it and open the next, with Undo. Dismiss is now really "not interested": it closes the matter, and it's kept apart from Done so the agents can learn the difference.
+- Lines in the written brief have the matter's own menu (right-click, or ⋯ when you point at them) instead of ✓ and ×.
+
+**Fixes**
+- / and @ in the chat work again after the first message (pressing Esc once kept them shut).
+- "Other connectors: 1 of 5 need a look" clears as soon as you fix the connector.
+- The paper look of the page now continues all the way down as you scroll.
+- Web and news search try DuckDuckGo three times before giving up, and say what DuckDuckGo said.
+
 **Skills and plugins ask right in the chat**
 - When an agent wants to add a skill or plugin that needs your OK, it asks in the chat with the usual approval card, with the skill's text or the plugin's contents under View details. Approve turns it on; Decline leaves nothing behind.
 - You no longer have to go to the Agent channel page to approve a skill.
