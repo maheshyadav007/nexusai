@@ -247,9 +247,13 @@ test("a hand-over is one quiet line that opens to what it's doing", async ({ pag
   // Opened once the reply has finished, so the settled message keeps it open.
   await expect(page.getByTestId("session-status")).toContainText("Done");
   await line.getByRole("button", { expanded: false }).click();
-  await expect(line).toContainText("Every PLM thread from last week is in PLM");
-  await expect(line).toContainText(/#\d+ · \d+:\d\d · /);
-  await expect(line.getByRole("link", { name: "Team tasks" })).toBeVisible();
+  // What happened to it, one line each, with no task number and no inside details: those are
+  // in the agent's own chat (2026-11-29).
+  await expect(line.getByTestId("handoff-history")).toContainText("Handed over");
+  await expect(line).not.toContainText(/#\d+/);
+  await expect(line.getByRole("button", { name: "Open the run" })).toBeVisible();
+  // No "Closed" line under the chat: the row says where the task is.
+  await expect(page.getByTestId("chat-closed")).toHaveCount(0);
   await noViolations(page);
 });
 

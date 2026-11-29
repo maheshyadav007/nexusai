@@ -5,6 +5,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-11-29
 
 **Agents working together**
+- A task Posty hands to another agent is one row in the chat that says where it is now (Working, Done, Not accepted, Couldn't finish…) with a mark for each time the agent came back. Opening it lists what happened, one line each with its time; the details are in the agent's own chat, one click away. A task sent back and redone stays on the same row.
+- The line where an agent's report wakes Posty reads "Brief writer reported back", with no task number, and the "Closed · nothing left open" line is gone.
 - When an agent hands a task to another and the work is saving the brief, writing a draft or making a suggestion, the work is now recognised as done. Before, Posty was told such a run "changed nothing", sent it back, and could tell you the brief wasn't updated when it was.
 
 **Today and Matters**
