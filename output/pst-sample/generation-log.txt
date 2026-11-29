@@ -1,0 +1,23 @@
+Created output/pst-sample/sample-user.pst with 22 synthetic messages.
+/Top of Personal Folders/Deleted Items | Old newsletter(Aspose.Email Evaluation) | categories=null
+/Top of Personal Folders/Inbox | Inbox test 1(Aspose.Email Evaluation) | categories=[Work, Important]
+/Top of Personal Folders/Inbox | Inbox test 2(Aspose.Email Evaluation) | categories=[Personal]
+/Top of Personal Folders/Inbox | Inbox test 3(Aspose.Email Evaluation) | categories=[Work, Important]
+/Top of Personal Folders/Inbox | Inbox test 4(Aspose.Email Evaluation) | categories=[Personal]
+/Top of Personal Folders/Inbox | Inbox test 5(Aspose.Email Evaluation) | categories=[Work, Important]
+/Top of Personal Folders/Inbox | Inbox test 6(Aspose.Email Evaluation) | categories=[Personal]
+/Top of Personal Folders/Inbox | Inbox test 7(Aspose.Email Evaluation) | categories=[Work, Important]
+/Top of Personal Folders/Inbox | Inbox test 8(Aspose.Email Evaluation) | categories=[Personal]
+/Top of Personal Folders/Sent Items | Sent update 1(Aspose.Email Evaluation) | categories=[Work]
+/Top of Personal Folders/Sent Items | Sent update 2(Aspose.Email Evaluation) | categories=[Work]
+/Top of Personal Folders/Sent Items | Sent update 3(Aspose.Email Evaluation) | categories=[Work]
+/Top of Personal Folders/Sent Items | Sent update 4(Aspose.Email Evaluation) | categories=[Work]
+/Top of Personal Folders/Drafts | Draft - proposal in progress(Aspose.Email Evaluation) | categories=[Work]
+/Top of Personal Folders/Drafts | Draft - weekend plans(Aspose.Email Evaluation) | categories=[Personal]
+/Top of Personal Folders/Junk Email | Synthetic promotional message(Aspose.Email Evaluation) | categories=null
+/Top of Personal Folders/Projects/Project Alpha | Project Alpha kickoff(Aspose.Email Evaluation) | categories=[Work, Project Alpha]
+/Top of Personal Folders/Projects/Project Alpha | Project Alpha review(Aspose.Email Evaluation) | categories=[Project Alpha]
+/Top of Personal Folders/Projects/Project Beta | Project Beta schedule(Aspose.Email Evaluation) | categories=[Work]
+/Top of Personal Folders/Personal | Family dinner(Aspose.Email Evaluation) | categories=[Personal]
+/Top of Personal Folders/Personal/Travel | Trip confirmation(Aspose.Email Evaluation) | categories=[Personal, Travel]
+/Top of Personal Folders/Invoices | Invoice TEST-001(Aspose.Email Evaluation) | categories=[Finance, Important]

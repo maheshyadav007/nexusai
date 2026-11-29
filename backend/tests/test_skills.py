@@ -137,18 +137,29 @@ def test_a_built_in_skill_name_cant_be_taken(client: TestClient) -> None:
 def test_the_lead_proposes_from_text_and_asks_before_fetching(
     client: TestClient, script: TeamScript
 ) -> None:
+    import threading
+
     session = post(client, "session.create")["id"]
     script.say(lead(), [ToolCall("p", "install", {"source": GOOD})], [TextChunk("ok")])
-    chat(client, session, "Make me a release notes skill")
-    proposals = call(client, "skills.list")["proposals"]
-    assert proposals[0]["name"] == "release-notes" and proposals[0]["proposed_by"] == "session"
+    # Written by the agent, so it asks in the chat with the approval card first (2026-11-29).
+    threading.Thread(
+        target=chat, args=(client, session, "Make me a release notes skill"), daemon=True
+    ).start()
+    card = wait(lambda: call(client, "approvals.list")["approvals"], "approval")[0]
+    assert card["summary"] == "Add skill release-notes"
+    call(client, "approvals.decide", {"id": card["id"], "choice": "once"})
+    on = wait(
+        lambda: [s for s in call(client, "skills.list")["skills"] if s["name"] == "release-notes"],
+        "the skill on",
+    )
+    assert on[0]["active"] and on[0]["origin"] == "yours"
+    assert call(client, "skills.list")["proposals"] == []  # decided, so no longer waiting
+    wait(lambda: not call(client, "approvals.list")["approvals"], "the first card settled")
     script.say(
         lead(),
         [ToolCall("f", "install", {"source": "https://example.com/SKILL.md"})],
         [TextChunk("ok")],
     )
-    import threading
-
     threading.Thread(target=chat, args=(client, session, "Add this skill"), daemon=True).start()
     approval = wait(lambda: call(client, "approvals.list")["approvals"], "approval")[0]
     assert approval["tool"] == "install" and "example.com" in approval["summary"]
