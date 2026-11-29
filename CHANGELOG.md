@@ -4,7 +4,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-29
 
-**Matters**
+**Today and Matters**
+- Today is your brief: the counts at the top open what they count, and the lists of matters and decisions have moved off it. "For your decision" opens the shield's panel, where several can be done at once with Select.
+- Matters have their own page in the sidebar. One menu picks what it lists: all open (waiting on you first, then waiting on others, then worth knowing), one of those groups, or done. "Waiting on you" on Today opens that group.
+- A matter with a suggestion from Posty stays in its group, marked "Posty suggests" (or "Only Posty's suggestion"), so it can't be missed; matters new since you looked are marked New, and quiet ones you're waiting on are marked Follow up.
+- The bar under a matter has Skip (S) beside Dismiss and Done, like the Sort screen; a reply to draft or a nudge to send is offered on the matter itself.
+- Notices such as "Done" with Undo appear at the top right, so they never cover a page's buttons; the matters end above the Ask Posty button.
+- Week is kept for developer options while its use is judged.
 - The matters list rolls like a drum: each notch of the wheel, or a short swipe, ticks the next matter into the middle and opens it, while the ones around it turn away and fade. With reduced motion turned on, the rows stand flat.
 - After Done, Dismiss, or accepting or declining a matter's last suggestion, the next matter rolls in by itself.
 - The list and the matter each scroll on their own, and the page stays put.

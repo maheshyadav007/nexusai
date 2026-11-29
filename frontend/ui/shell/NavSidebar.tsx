@@ -1,7 +1,7 @@
 "use client";
 
 import { useSessions, useUnreadAnswers } from "@/ui/client/sessions";
-import { useCockpit, usePlannerCounts, useWaitingCount } from "@/ui/client/work";
+import { useCockpit, useMatterList, usePlannerCounts, useWaitingCount } from "@/ui/client/work";
 import { MailNavMenu } from "./MailNavMenu";
 import type { MailCategory, MarkFolderRead } from "@/ui/client/contracts.generated";
 import { FolderNav, SpamNav } from "./FolderNav";
@@ -98,7 +98,9 @@ function useNewAnswerCounts(): Readonly<Record<string, number>> {
 function useUnreadCounts(): Readonly<Record<string, number>> {
   const folders = useMailFolders();
   const found = folders.data?.counts ?? {};
-  return { priority: found.priority ?? 0, important: found.important ?? 0, starred: found.starred ?? 0, "all-mail": found.all ?? 0, sent: found.sent ?? 0, drafts: found.drafts ?? 0, archive: found.archive ?? 0, trash: found.trash ?? 0 };
+  // Matters still open, quietly, the way a folder shows what's in it.
+  const matters = useMatterList(false).data?.matters.length ?? 0;
+  return { matters, priority: found.priority ?? 0, important: found.important ?? 0, starred: found.starred ?? 0, "all-mail": found.all ?? 0, sent: found.sent ?? 0, drafts: found.drafts ?? 0, archive: found.archive ?? 0, trash: found.trash ?? 0 };
 }
 
 /** The system folders, needed now and then: Important, All mail, Archive, Spam and Trash, and

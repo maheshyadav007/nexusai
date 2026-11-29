@@ -963,6 +963,16 @@ Added 2026-11-27. **Built 2026-11-27** on `pst-tools` (tests `test_posty_finds_a
 
 Added 2026-11-27. **What:** search leaves the sidebar. It sits at the top of the Today page, and clicking it (or pressing its shortcut) opens a floating search in the centre of the window, like macOS Spotlight: type, see results grouped (mail, documents, matters, tasks, commands), Enter opens. The centre of the top bar is then free for the activity centre (item 23), as a dynamic-island-style pill. **Why:** the person, 2026-11-27: search on top of Today, a centred floating search like Spotlight, and the top centre for the activity island. **Done when:** approved from a mockup (the components canvas), then built on the component set (item 33).
 
+## 41. New mail on a done or dismissed matter
+
+Added 2026-11-29. **Not now: the person, 2026-11-29, "we will handle it later".** **Today (checked in `matters.py`):** a new email in the same conversation joins the matter, and the matter quietly opens again whenever the Mail agent judges that email as needing someone (`row()` works the state out from its conversations), with no "reopened" entry and the dismissal ignored. A new conversation about the same thing never matches a done or dismissed matter (`_candidates` takes only matters with an open conversation), so a new matter starts with no link to the old one. Nothing learns from Dismiss.
+**What:**
+1. **New email on a dismissed matter:** it stays dismissed and the email goes on its timeline quietly, unless the email asks the person something directly or brings a date. Then the matter opens again with a timeline entry saying why ("Opened again: Priya asked you to confirm by Friday"), and can be dismissed again.
+2. **New email on a done matter:** it opens again with the same kind of entry. Finished once, new mail about it is worth seeing.
+3. **A new conversation about the same thing:** a new matter starts, linked to the old one, with a line such as "You dismissed a related matter on 18 Nov". The history stays, and the person isn't asked the same thing twice without knowing.
+4. **Learning from Dismiss:** for the learner (deferred), which is why Dismiss is kept apart from Done.
+**Done when:** 1–3 are built with tests on the fake model; 4 waits for the learner.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).

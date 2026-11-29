@@ -74,14 +74,16 @@ export function DecisionBar({ matter, position, onNext }: { matter: MatterRow; p
     onNext();
   };
 
-  // K, D and X act on the open matter; the latest choice is read when the key comes.
-  const act = useRef({ keep, notForMe, done, can: false, suggestions: false });
-  act.current = { keep, notForMe, done, can: ready && !busy, suggestions: pending.length > 0 };
+  // K, D, X and S act on the open matter; the latest choice is read when the key comes.
+  // Skip leaves the matter as it is and moves on, as on the Sort screen.
+  const skip = async () => onNext();
+  const act = useRef({ keep, notForMe, done, skip, can: false, suggestions: false });
+  act.current = { keep, notForMe, done, skip, can: ready && !busy, suggestions: pending.length > 0 };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || typing(event.target) || !act.current.can) return;
       const key = event.key.toLowerCase();
-      const run = key === "k" && act.current.suggestions ? act.current.keep : key === "x" ? act.current.notForMe : key === "d" ? act.current.done : null;
+      const run = key === "k" && act.current.suggestions ? act.current.keep : key === "x" ? act.current.notForMe : key === "d" ? act.current.done : key === "s" ? act.current.skip : null;
       if (!run) return;
       event.preventDefault();
       void run();
@@ -94,6 +96,9 @@ export function DecisionBar({ matter, position, onNext }: { matter: MatterRow; p
     <div data-testid="decision-bar" className="flex items-center gap-2 border-t border-line-subtle px-4 py-3">
       <Button variant="quiet" disabled={!ready || busy} onClick={() => void notForMe()}>
         {t("matters.decide.notForMe")} <Kbd>{t("matters.decide.notForMe.key")}</Kbd>
+      </Button>
+      <Button variant="quiet" data-testid="matter-skip" disabled={busy} onClick={onNext}>
+        {t("matters.decide.skip")} <Kbd>{t("matters.decide.skip.key")}</Kbd>
       </Button>
       <p className="min-w-0 flex-1 text-center text-sm tabular-nums text-ink-muted">{position}</p>
       <Button variant={pending.length ? "secondary" : "primary"} data-testid="matter-done" disabled={!ready || busy} onClick={() => void done()}>

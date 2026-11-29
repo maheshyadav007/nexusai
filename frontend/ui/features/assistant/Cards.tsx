@@ -365,7 +365,7 @@ const STATUS_DOT: Readonly<Record<string, string>> = { waiting_on_you: "bg-accen
 function MatterLink({ id }: { id: number }) {
   const matter = useMatter(id);
   return (
-    <Link className="focus-ring rounded-sm text-accent-default underline hover:text-accent-hover" href={`/today?view=matters&matter=${id}`}>
+    <Link className="focus-ring rounded-sm text-accent-default underline hover:text-accent-hover" href={`/matters?matter=${id}`}>
       {matter.data?.matter.title ?? t("chat.triage.openMatter")}
     </Link>
   );

@@ -28,7 +28,7 @@ export function fullHref(source: PreviewSource): string {
   if (source.kind === "mail") return `/mail/all/${encodeURIComponent(source.ref)}`;
   if (source.kind === "doc") return `/documents/view?key=${encodeURIComponent(source.ref)}`;
   if (source.kind === "file") return `/documents/view?path=${encodeURIComponent(source.ref)}`;
-  if (source.matter) return `/today?view=matters&matter=${source.matter}`;
+  if (source.matter) return `/matters?matter=${source.matter}`;
   return source.kind === "reminder" ? "/planner/reminders" : "/planner/tasks";
 }
 
