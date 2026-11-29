@@ -105,6 +105,18 @@ function MessageTime({ value }: { value: string | null }) {
   return value ? <time dateTime={value} className="text-sm tabular-nums text-ink-muted">{format(value)}</time> : null;
 }
 
+// The giver's wake-up line is saved as "Mail agent reported task 6" (triggers.py); it reads in
+// words here, with no task number: the hand-over's row above says which task (2026-11-29).
+const WAKE = /^(.*) (reported|asked about) task \d+$/;
+const WAKE_STATE = /^Task \d+ for (.*) is (\w+)$/;
+function inWords(text: string): string {
+  const found = WAKE.exec(text);
+  if (found) return t(found[2] === "reported" ? "handoff.wake.reported" : "handoff.wake.asked", { agent: found[1]! });
+  const state = WAKE_STATE.exec(text);
+  if (state) return t(state[2] === "failed" ? "handoff.wake.stopped" : state[2] === "blocked" ? "handoff.wake.paused" : "handoff.wake.update", { agent: state[1]! });
+  return text;
+}
+
 function UserMessage({ message, onEdit }: { message: UIMessage; onEdit?: (text: string) => void }) {
   const text = textOf(message);
   const { quote, rest } = splitQuote(text);
@@ -114,7 +126,7 @@ function UserMessage({ message, onEdit }: { message: UIMessage; onEdit?: (text: 
   if (origin === "task-report") {
     return (
       <div data-testid="team-report-divider">
-        <MarkLine icon="agent" label={text} end={<MessageTime value={timeOf(message)} />} />
+        <MarkLine icon="agent" label={inWords(text)} end={<MessageTime value={timeOf(message)} />} />
       </div>
     );
   }
@@ -335,8 +347,6 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
   const [acknowledged, setAcknowledged] = useChatDraft(`managed-warning:${id}`, false);
   const openTasks = useTeamTasks(true).data?.tasks ?? [];
   const handedOut = openTasks.filter((task) => task.assigner_session === id && OPEN_TASK.includes(task.state));
-  // Everything this chat handed out, finished or not, for the line that says it's all closed.
-  const given = (useTeamTasks(false).data?.tasks ?? []).filter((task) => task.assigner_session === id);
   const transport = useMemo(
     () =>
       new DefaultChatTransport<UIMessage>({
@@ -501,9 +511,7 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
               </Fragment>
             ),
           )}
-          {given.length && !working && given.every((task) => !OPEN_TASK.includes(task.state)) ? (
-            <div data-testid="chat-closed"><MarkLine icon="check" tone="done" label={t("chat.closed")} detail={t("chat.closed.detail")} /></div>
-          ) : null}
+          {/* No "closed" line: each hand-over's row already says where its task is (2026-11-29). */}
           {working && !waiting && !showsItsWork(messages[messages.length - 1]) ? (
             <p data-testid="thinking-start" className="flex items-center gap-2 py-1 text-md text-ink-muted">
               <Icon name="loading" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
