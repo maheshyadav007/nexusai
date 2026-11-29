@@ -5,7 +5,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-11-29
 
 **Matters**
-- Matters scroll like a date picker: turn the wheel over the list and each matter opens in turn, no clicking. The list and the matter each scroll on their own, and the page stays put.
+- The matters list rolls like a drum: each notch of the wheel, or a short swipe, ticks the next matter into the middle and opens it, while the ones around it turn away and fade. With reduced motion turned on, the rows stand flat.
+- After Done, Dismiss, or accepting or declining a matter's last suggestion, the next matter rolls in by itself.
+- The list and the matter each scroll on their own, and the page stays put.
 - Dismiss and Done sit at the bottom of a matter, like on the Sort screen, with where you are ("3 of 15") between them.
 - Open and Done matters each get their own list; a done matter can be looked through the same way and reopened from the bottom bar.
 

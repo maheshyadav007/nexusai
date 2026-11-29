@@ -754,6 +754,19 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
   expect(await proposed(keepTitle)).toBe(false);
   await page.getByRole("button", { name: "Undo" }).last().click();
   await expect.poll(() => proposed(keepTitle)).toBe(true);
+  // Accepting a matter's last suggestion moves on too, as Done and Dismiss do.
+  await page.goto(`/today?view=matters&matter=${first}`);
+  // While others wait, the matter stays open; the last one moves on.
+  const suggested = page.getByTestId("matter-suggested");
+  await expect(suggested.first()).toBeVisible();
+  for (let left = await suggested.count(); left > 1; left--) {
+    await suggested.first().getByRole("button", { name: "Accept" }).click();
+    await expect(suggested).toHaveCount(left - 1);
+    await expect(page).toHaveURL(new RegExp(`matter=${first}(&|$)`));
+  }
+  await suggested.getByRole("button", { name: "Accept" }).click();
+  await expect(page).not.toHaveURL(new RegExp(`matter=${first}(&|$)`));
+  await expect.poll(() => proposed(keepTitle)).toBe(false);
 
   // X sets the other matter's suggestion aside; Undo brings it back.
   await page.goto(`/today?view=matters&matter=${second}`);
