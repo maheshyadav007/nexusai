@@ -169,6 +169,27 @@ def test_done_closes_every_conversation_and_undo_brings_it_back(
     ] == "Enrol in the MFA app"
 
 
+def test_dismiss_closes_it_as_not_for_you_kept_apart_from_done_and_undo_brings_it_back(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    # Asked 2026-11-29: Dismiss is "not interested", Done is "interested but closed". Both
+    # close the matter; the record says which, for what the agents learn about the person.
+    connect(client, fake)
+    script.replies = [triage_reply(tasks=[{"title": "Read the vendor deck", "due": "2099-01-09"}])]
+    fake.state.deliver(make_mail(subject="Vendor deck for the Q3 tooling review"))
+    triaged(client, "Vendor deck")
+    matter = wait(lambda: matters(client), "matter")[0]
+    command(client, "matters.dismiss", id=matter["id"])
+    assert matters(client) == []
+    kinds = [e["kind"] for e in query(client, "matters.get", id=matter["id"])["events"]]
+    assert kinds[-1] == "dismissed" and "done" not in kinds[-1:]
+    command(client, "matters.undismiss", id=matter["id"])
+    back = matters(client)
+    assert [m["id"] for m in back] == [matter["id"]] and back[0]["work"][0][
+        "title"
+    ] == "Read the vendor deck"
+
+
 def test_a_wrong_join_is_undone_in_one_step(
     client: TestClient, script: Script, fake: FakeMail
 ) -> None:

@@ -23,13 +23,17 @@ class FakeDDGS:
 
     calls: list[tuple[str, str, dict[str, Any]]] = []
     fail: Exception | None = None
+    # Fails only this many times, then answers, as DuckDuckGo often does with a new client.
+    fail_times: int | None = None
 
     def __init__(self, **_: Any) -> None:
         pass
 
     def text(self, query: str, **options: Any) -> list[dict[str, Any]]:
         FakeDDGS.calls.append(("text", query, options))
-        if FakeDDGS.fail:
+        if FakeDDGS.fail and (FakeDDGS.fail_times is None or FakeDDGS.fail_times > 0):
+            if FakeDDGS.fail_times is not None:
+                FakeDDGS.fail_times -= 1
             raise FakeDDGS.fail
         return [
             {"title": f"Result {n}", "href": f"https://example.org/{n}", "body": "About it"}
@@ -49,8 +53,9 @@ class FakeDDGS:
 
 @pytest.fixture(autouse=True)
 def no_web(monkeypatch: pytest.MonkeyPatch) -> None:
-    FakeDDGS.calls, FakeDDGS.fail = [], None
+    FakeDDGS.calls, FakeDDGS.fail, FakeDDGS.fail_times = [], None, None
     monkeypatch.setattr(web, "DDGS", FakeDDGS)
+    monkeypatch.setattr(web, "PAUSE_SECONDS", 0)
 
 
 def test_web_search_uses_duckduckgo_and_pages(client: TestClient, script: Script) -> None:
@@ -110,6 +115,16 @@ def test_a_refusal_from_duckduckgo_names_the_cause(client: TestClient, script: S
 
     FakeDDGS.fail = RatelimitException("202 Ratelimit")
     said = use_tool(client, script, ToolCall("w", "web_search", {"query": "kite"}))
-    assert said.startswith("Not done: web_search failed because DuckDuckGo asked to slow down")
-    assert "202" not in said
+    # Tried three times, then the real reason (2026-11-28: a failure is its actual error).
+    assert said.startswith("Not done: web_search failed because DuckDuckGo said: 202 Ratelimit")
+    assert len(FakeDDGS.calls) == web.TRIES
     assert results.cause_of_reply(said) == "limit"
+
+
+def test_a_search_turned_away_at_first_is_tried_again(client: TestClient, script: Script) -> None:
+    # Asked 2026-11-29: searches failed at first and worked when asked again by hand.
+    from ddgs.exceptions import RatelimitException
+
+    FakeDDGS.fail, FakeDDGS.fail_times = RatelimitException("202 Ratelimit"), 2
+    said = use_tool(client, script, ToolCall("w", "web_search", {"query": "kite"}))
+    assert "Result 0" in said and len(FakeDDGS.calls) == 3

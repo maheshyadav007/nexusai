@@ -73,7 +73,13 @@ function useSlashAt({ value, onChange, onPoint, onAction, field }: { value: stri
     return false;
   };
   const track = (node: HTMLTextAreaElement) => setCaret(node.selectionStart);
-  return { open: open && picks.length ? open : null, groups, picks, active: shown, pick, onKeyDown, track, reset: () => setActive(0) };
+  // Any typing opens it again, as the Esc comment above says. Kept closed by position alone, it
+  // stayed shut for the rest of a chat: after sending, a new / sits where the old one was.
+  const reset = () => {
+    setActive(0);
+    setClosedAt(null);
+  };
+  return { open: open && picks.length ? open : null, groups, picks, active: shown, pick, onKeyDown, track, reset };
 }
 
 const ACTION = "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary disabled:cursor-not-allowed disabled:bg-transparent disabled:text-ink-faint";

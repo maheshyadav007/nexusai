@@ -18,6 +18,7 @@ const SHORTCUTS: readonly [StringKey, readonly string[]][] = [
   ["shortcuts.back", ["Esc"]],
   ["shortcuts.matters.move", ["↑", "↓"]],
   ["shortcuts.matters.keep", ["K"]],
+  ["shortcuts.matters.done", ["D"]],
   ["shortcuts.matters.notForMe", ["X"]],
   ["shortcuts.this", ["?"]],
 ];

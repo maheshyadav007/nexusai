@@ -300,7 +300,8 @@ def test_an_objective_is_enough_and_the_recipient_must_be_allowed(
     assert dict(row)["done_criteria"] == team.DEFAULT_DONE, dict(row)
     # The task given out reports back into this chat; wait for that before the next message,
     # or the chat is still busy with it (it failed this way under a full run's load).
-    idle = lambda: post(client, "session.get", {"id": session})["session"]["status"] != "running"  # noqa: E731
+    # The same test the busy refusal uses: no turn still open in this chat.
+    idle = lambda: agent.current().active_turn(session) is None  # noqa: E731
     wait(idle, "the chat to be free")
     script.say(
         lead(),

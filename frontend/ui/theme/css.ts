@@ -5,6 +5,12 @@ function channels(color: string): string {
   return [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)).join(" ");
 }
 
+/** Paper grain, its strength baked in, for a background layer. */
+export function grainImage(strength: number): string {
+  const alpha = Math.round(0.9 * strength * 1000) / 1000;
+  return `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${alpha} 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")`;
+}
+
 export function themeToCss(theme: Theme, isDefault: boolean): string {
   const lines: string[] = [`color-scheme: ${theme.mode};`];
   for (const [group, values] of Object.entries(theme.color)) {
@@ -24,6 +30,9 @@ export function themeToCss(theme: Theme, isDefault: boolean): string {
   for (const [name, value] of Object.entries(theme.layer)) lines.push(`--layer-${name}: ${value};`);
   for (const [name, value] of Object.entries(theme.state)) lines.push(`--state-${name}: ${value};`);
   lines.push(`--texture-grain: ${theme.texture.grain};`);
+  // The same grain as an image with its strength inside, so the sheet can paint it as a background
+  // layer that scrolls with the page (a ::before on a scrolling box covers only the first screen).
+  lines.push(`--texture-grain-image: ${grainImage(Number(theme.texture.grain))};`);
   lines.push(`--texture-blend: ${theme.texture.blend};`);
   lines.push(`--glass-opacity: ${theme.glass.opacity};`);
   lines.push(`--glass-blur: ${theme.glass.blur};`);

@@ -10,11 +10,12 @@ Needs `uv` and Node 22 (`.nvmrc`). On Windows without `make`, use `node scripts/
 
 ```sh
 make setup        # uv sync + npm ci
-make start        # production build, then backend + frontend (use this to try the app)
+make start        # backend + frontend on the production build, rebuilt only if the frontend changed (use this to try the app)
+make run          # backend + frontend on the last build, at once
 make dev          # dev servers; pages compile on first open, so it's slow
 make check        # everything CI-like: ruff format/lint, mypy --strict, import-linter, pytest, speed tests, frontend check
 make speed        # 100,000-message mailbox speed targets (pytest -m speed)
-make test-start   # a second instance on 4001/4101 with its own Home and secrets in .test-instance/
+make test-start   # a second instance on 4001/4101 with its own Home, secrets and build (.test-instance/, frontend/.next-test/)
 make test-start COMPANY=1   # also runs a fake company POP3/SMTP server (sign in admin/admin)
 make test-reset   # wipe .test-instance/
 ```

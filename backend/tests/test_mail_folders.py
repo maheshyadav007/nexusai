@@ -419,3 +419,24 @@ def test_a_mailbox_sorted_before_sorting_was_saved_counts_as_sorted(ctx: Context
     assert sorting.record_past_sorting(ctx)
     assert sorting.decided(ctx) == "done"
     assert not sorting.record_past_sorting(ctx)
+
+
+def test_unread_counts_in_one_pass_match_counting_each_folder(ctx: Context) -> None:  # noqa: F811
+    """The sidebar's unread counts are worked out in one pass now (2026-11-29, for speed); each
+    must be what counting that folder alone gives."""
+    for index in range(6):
+        stored(ctx, f"Note {index}", f"person{index}@example.com")
+    db = ctx.bus.db
+    account = db.fetch_all("SELECT account FROM threads LIMIT 1")[0]["account"]
+    # Some read, some flagged, so the filters differ.
+    with db.transaction() as tx:
+        tx.execute("UPDATE threads SET unread_count = 0 WHERE id % 3 = 0")
+        tx.execute("UPDATE threads SET flagged = 1 WHERE id % 2 = 0")
+    one_pass = store.unread_counts(db, account)
+    for name, where in store.FOLDER_FILTERS.items():
+        alone = db.fetch_all(
+            f"SELECT COUNT(*) AS n FROM threads WHERE account = ? AND unread_count > 0 AND {where}",  # noqa: S608
+            (account,),
+        )[0]["n"]
+        assert one_pass[name] == alone, name
+    assert any(one_pass.values())

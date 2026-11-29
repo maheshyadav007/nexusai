@@ -53,7 +53,8 @@ const config: Config = {
       height: layout,
       minHeight: layout,
       minWidth: layout,
-      maxHeight: layout,
+      // The matters list beside the open matter scrolls on its own, within the window below the top bar.
+      maxHeight: { ...layout, "matters-list": "calc(100dvh - var(--layout-topbar) - var(--space-7) * 2)" },
       keyframes: {
         fade: { from: { opacity: "0" } },
         rise: { from: { opacity: "0", transform: "translateY(var(--space-2))" } },
