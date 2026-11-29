@@ -4,6 +4,18 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 
 // The smallest step a mouse wheel's notch makes; a trackpad sends many smaller ones.
 const NOTCH = 50;
+// How long after the last notch the wheel counts from the chosen row again.
+const SETTLED_MS = 400;
+
+/** Which row a mouse wheel's notch moves to, or null to stay. Quick notches count on from where
+ * the last one went (`ahead`), before the chosen row has caught up; after a pause, or when
+ * `ahead` no longer fits the list, they count from the chosen row. */
+export function notchTo({ ahead, chosen, last, since, by }: { ahead: number; chosen: number; last: number; since: number; by: number }): number | null {
+  if (last < 0 || chosen < 0 || chosen > last || !by) return null;
+  const from = since > SETTLED_MS || ahead < 0 || ahead > last ? chosen : ahead;
+  const next = Math.min(Math.max(from + by, 0), last);
+  return next === from ? null : next;
+}
 
 /** A list that picks by scrolling, like a date picker: the row resting in the middle is the
  * chosen one, so turning the wheel or flicking the trackpad moves through the rows without a
@@ -85,15 +97,18 @@ export function Wheel<T>({ label, items, keyOf, current, onSettle, children, tes
     };
     // A mouse wheel's notch moves exactly one row, like a date picker; a trackpad's small steps
     // scroll freely and snap.
-    let ahead: number | null = null;
+    // Quick notches add up ahead of the chosen row catching up; after a pause they start from
+    // the chosen row again, so a notch that came while the list was loading is forgotten.
+    let ahead = -1;
+    let lastNotch = 0;
     const onWheel = (event: WheelEvent) => {
       const notch = event.deltaMode !== 0 || Math.abs(event.deltaY) >= NOTCH;
       if (!notch || event.ctrlKey) return;
       event.preventDefault();
-      if (ahead === null || ahead === chosen.current) ahead = chosen.current;
-      const last = rows().length - 1;
-      const next = Math.min(Math.max(ahead + Math.sign(event.deltaY), 0), last);
-      if (next === ahead) return;
+      const now = performance.now();
+      const next = notchTo({ ahead, chosen: chosen.current, last: rows().length - 1, since: now - lastNotch, by: Math.sign(event.deltaY) });
+      lastNotch = now;
+      if (next === null) return;
       ahead = next;
       settle.current(next);
     };
