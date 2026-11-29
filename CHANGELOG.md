@@ -2,6 +2,13 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-11-29
+
+**Skills and plugins ask right in the chat**
+- When an agent wants to add a skill or plugin that needs your OK, it asks in the chat with the usual approval card, with the skill's text or the plugin's contents under View details. Approve turns it on; Decline leaves nothing behind.
+- You no longer have to go to the Agent channel page to approve a skill.
+- /routine in the chat now hands the conversation straight to the Routines agent.
+
 ## 2026-11-28
 
 **Zip through your matters**

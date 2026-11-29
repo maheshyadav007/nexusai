@@ -16,6 +16,10 @@ export const CARD_TOOLS = new Set(["ask_user", "send_mail", "record_triage", "cr
 
 export const toolName = (part: ToolPart) => part.type.slice("tool-".length);
 
+/** The tool call an approval belongs to. A tool that asks about part of its work (adding a skill
+ * or a plugin) asks as its call's id plus "#skill" or "#plugin", so the card shows at that call. */
+export const approvalCall = (id: string) => id.split("#")[0] ?? id;
+
 /** A tool that said it did nothing: every such answer starts "Not" (Not done, Not allowed…). */
 export const saidNotDone = (output: unknown) => typeof output === "string" && output.startsWith("Not ");
 

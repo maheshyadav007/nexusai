@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { saidNotDone, splitQuote } from "../ui/features/assistant/parts";
+import { approvalCall, saidNotDone, splitQuote } from "../ui/features/assistant/parts";
 
 describe("splitQuote", () => {
   it("separates the quoted lines a message opens with", () => {
@@ -20,5 +20,12 @@ describe("saidNotDone", () => {
     expect(saidNotDone("Not allowed: turned off in Settings.")).toBe(true);
     expect(saidNotDone("Added 'Call Priya' for Friday.")).toBe(false);
     expect(saidNotDone(undefined)).toBe(false);
+  });
+});
+
+describe("approvalCall", () => {
+  it("puts an approval asked from inside a tool at that tool's call", () => {
+    expect(approvalCall("call_42#skill")).toBe("call_42");
+    expect(approvalCall("call_42")).toBe("call_42");
   });
 });
