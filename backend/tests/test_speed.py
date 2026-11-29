@@ -302,3 +302,34 @@ def test_search_by_meaning_stays_quick() -> None:
     median, slowest = timed(lambda _: index.search(query, 200))
     report("Search by meaning", median, slowest, SEARCH_TARGET_MS)
     assert median < SEARCH_TARGET_MS
+
+
+def test_reads_run_side_by_side_not_one_after_another(mailbox: Mailbox) -> None:
+    """A screen asks for several things at once. With one connection behind one lock they
+    queued (a Today page waited ~0.6 s on 15,000 emails, 2026-11-29); reads now each have
+    their own connection, so the slowest one sets the pace, not the sum."""
+    import threading
+
+    def heavy() -> None:
+        mailbox.db.fetch_all(
+            "SELECT l.folder, COUNT(*) FROM message_locations l JOIN messages m ON m.id = l.message"
+            " WHERE l.account = ? GROUP BY l.folder",
+            (ACCOUNT,),
+        )
+
+    heavy()
+    began = time.perf_counter()
+    for _ in range(8):
+        heavy()
+    serial = time.perf_counter() - began
+    threads = [threading.Thread(target=heavy) for _ in range(8)]
+    began = time.perf_counter()
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    together = time.perf_counter() - began
+    print(
+        f"\nEight reads: one after another {serial * 1000:.0f} ms, side by side {together * 1000:.0f} ms"
+    )
+    assert together < serial * 0.6

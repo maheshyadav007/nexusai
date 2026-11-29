@@ -268,6 +268,12 @@ CREATE TABLE mail_draft_uploads (
         "mail_named_you_001",
         "ALTER TABLE threads ADD COLUMN named TEXT;ALTER TABLE messages ADD COLUMN named TEXT;",
     ),
+    # Counting each folder's mail for the sidebar read every location (2026-11-29).
+    Migration(
+        "mail_locations_by_folder_001",
+        "CREATE INDEX IF NOT EXISTS message_locations_folder"
+        " ON message_locations (account, folder, message);",
+    ),
 ]
 ATTACHMENTS_FROM_PARTS = (
     "UPDATE messages SET has_attachments = EXISTS (SELECT 1 FROM message_parts p WHERE p.message = ?"
@@ -940,15 +946,18 @@ def list_threads(
 
 
 def unread_counts(db: Database, account: str) -> dict[str, int]:
-    return {
-        name: int(
-            db.fetch_all(
-                f"SELECT COUNT(*) AS n FROM threads WHERE account = ? AND unread_count > 0 AND {where}",  # noqa: S608
-                (account,),
-            )[0]["n"]
-        )
-        for name, where in FOLDER_FILTERS.items()
-    }
+    """Unread conversations for each folder, in one pass over the unread ones (it was one pass
+    per folder: 13 on every sidebar refresh)."""
+    names = list(FOLDER_FILTERS)
+    columns = ", ".join(
+        f"COALESCE(SUM(CASE WHEN {FOLDER_FILTERS[name]} THEN 1 ELSE 0 END), 0) AS c{index}"
+        for index, name in enumerate(names)
+    )
+    row = db.fetch_all(
+        f"SELECT {columns} FROM threads WHERE account = ? AND unread_count > 0",  # noqa: S608
+        (account,),
+    )[0]
+    return {name: int(row[f"c{index}"]) for index, name in enumerate(names)}
 
 
 def raw_of(db: Database, message: int) -> bytes | None:

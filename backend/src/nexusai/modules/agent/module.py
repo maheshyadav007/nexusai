@@ -1911,8 +1911,7 @@ def _index_health(info: IndexInfo) -> tuple[Any, str]:
     return ("working", counts) if info.state == "partial" else ("ok", counts)
 
 
-def _health(ctx: Context) -> list[HealthItem]:
-    status = cast(MailStatus, mail.get_status(GetMailStatus(), ctx))
+def _health(ctx: Context, status: MailStatus) -> list[HealthItem]:
     mail_states: dict[str, tuple[Any, str]] = {
         "live": ("ok", f"Up to date, {status.messages} messages"),
         "off": ("off", "Not connected"),
@@ -1978,10 +1977,12 @@ def cockpit_view(query: GetCockpit, ctx: Context) -> Cockpit:
         "SELECT id, title, kind, next_run FROM schedules WHERE enabled = 1 AND next_run IS NOT NULL"
         " ORDER BY next_run LIMIT 5"
     )
+    # The mail status is the costly part of both, so it's worked out once (2026-11-29).
+    status = cast(MailStatus, mail.get_status(GetMailStatus(), ctx))
     return Cockpit(
-        jobs=cast(JobList, list_jobs(ListJobs(), ctx)).jobs,
+        jobs=_jobs(ctx, status),
         upcoming=[UpcomingRun(id=r["id"], title=r["title"], when=r["next_run"]) for r in rows],
-        health=_health(ctx),
+        health=_health(ctx, status),
     )
 
 
@@ -2027,6 +2028,10 @@ def cockpit_events(query: GetCockpitEvents, ctx: Context) -> CockpitEvents:
 
 @agent_module.query("jobs.list")
 def list_jobs(query: ListJobs, ctx: Context) -> JobList:
+    return JobList(jobs=_jobs(ctx, cast(MailStatus, mail.get_status(GetMailStatus(), ctx))))
+
+
+def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
     db = ctx.bus.db
     jobs: list[Job] = []
     # Without a model nothing moves, and the row says so rather than "running".
@@ -2044,7 +2049,6 @@ def list_jobs(query: ListJobs, ctx: Context) -> JobList:
                 link=f"/agent/sessions/{mail_agent.SESSION_ID}",
             )
         )
-    syncing = cast(MailStatus, mail.get_status(GetMailStatus(), ctx))
     if syncing.state in {"syncing", "backfilling"}:
         jobs.append(
             Job(
@@ -2181,7 +2185,7 @@ def list_jobs(query: ListJobs, ctx: Context) -> JobList:
                 link=f"/agent/sessions/{row['id']}",
             )
         )
-    return JobList(jobs=jobs)
+    return jobs
 
 
 def _quiet_days(last_date: str) -> int:
