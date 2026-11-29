@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-11-30
+
+**The chat and the page are one sheet**
+- With the chat open beside the page, the two now join into one sheet with a straight line between them, instead of two separate rounded cards with a gap. Close the chat and the page gets its rounded corners back.
+
 ## 2026-11-29
 
 **Today is your brief**

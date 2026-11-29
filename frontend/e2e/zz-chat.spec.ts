@@ -531,11 +531,13 @@ test("the chat sits attached on the right, beside the page, and keeps the conver
   await expect(session).toHaveText(title ?? "");
   // The same conversation, still on screen rather than loaded again.
   await expect(dock.getByTestId("agent-message")).toBeVisible();
-  // The page moves over rather than sitting underneath.
+  // The page moves over rather than sitting underneath, and the two meet as one sheet (2026-11-30):
+  // the page ends where the chat starts, with no gap and the same top and bottom.
+  await expect(dock).toHaveAttribute("data-sheet-joined", "true");
   await expect.poll(async () => {
     const main = await page.locator("main").boundingBox();
     const chat = await dock.boundingBox();
-    return main && chat ? main.x + main.width <= chat.x + 1 : false;
+    return main && chat ? Math.abs(main.x + main.width - chat.x) <= 1 && Math.abs(main.y - chat.y) <= 1 && Math.abs(main.y + main.height - (chat.y + chat.height)) <= 1 : false;
   }).toBe(true);
   await noViolations(page);
   await page.reload();
