@@ -1,5 +1,7 @@
 "use client";
 
+import { INVALIDATES } from "./invalidates";
+
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { EVENTS_URL, latestSeq } from "./api";
@@ -7,69 +9,6 @@ import type { AppEvent } from "./contracts.generated";
 import { useHomeStatus } from "./home";
 import type { GenerationState } from "./contracts.generated";
 
-/** Which saved query goes out of date when an event happens. Screens never poll. */
-const INVALIDATES: Record<string, readonly string[]> = {
-  "settings.changed": ["settings"],
-  "models.changed": ["models", "models-available", "cockpit"],
-  "onboarding.changed": ["onboarding"],
-  "profile.changed": ["profile"],
-  "sidebar.changed": ["sidebar"],
-  "mail.changed": ["threads", "thread", "mail-status", "search", "documents", "panel-results", "today", "summary", "triage-estimate", "mail-folders", "matters"],
-  "mail.syncChanged": ["mail-status", "connectors", "cockpit", "pipelines", "mail-folders"],
-  "mail.syncProgress": ["mail-status", "jobs", "cockpit", "pipelines"],
-  "mail.pulled": ["mail-status", "cockpit", "pipelines", "mail-folders"],
-  "mail.historyFinished": ["mail-status", "mail-sort", "cockpit", "pipelines", "mail-folders", "cockpit-events"],
-  "mail.sortChanged": ["mail-sort"],
-  "mail.sorted": ["mail-sort", "categories", "mail-organization"],
-  "pst.searchChanged": ["pst-search", "jobs", "cockpit"],
-  "pst.uploadProgress": ["jobs", "cockpit"],
-  "data.exportRequested": ["jobs"],
-  "data.exportProgress": ["jobs"],
-  "data.exported": ["jobs"],
-  "triggers.changed": ["triggers", "schedules", "routine-runs"],
-  "connectors.changed": ["connectors"],
-  "mail.accountsChanged": ["mail-accounts", "mail-status", "threads", "connectors", "pipelines"],
-  "thread.updated": ["threads", "thread", "mail-folders"],
-  "drafts.changed": ["drafts"],
-  "rules.changed": ["rules", "mixed-folders", "rule-preview"],
-  "categories.changed": ["mixed-folders", "mail-folders"],
-  "documents.changed": ["documents", "document", "panel-results"],
-  "document.indexed": ["documents", "document", "search"],
-  "pst.progress": ["pst", "mail-status", "jobs"],
-  "panels.changed": ["panels"],
-  "session.queueChanged": ["session-queue"],
-  "session.changed": ["unread-answers", "sessions", "session", "session-context", "jobs", "usage", "cockpit", "agent-queue", "agent-cards", "agent-map", "runs", "run-tree", "routine-runs"],
-  "agent.triggered": ["sessions", "jobs", "cockpit"],
-  "agent.held": ["jobs"],
-  "mailAgent.changed": ["mail-agent", "schedules"],
-  "context.changed": ["context"],
-  "schedule.due": ["schedules", "agent-queue"],
-  "queue.changed": ["agent-queue", "cockpit"],
-  "channel.posted": ["channel", "today"],
-  "tasks.changed": ["tasks", "today", "matters"],
-  "reminders.changed": ["reminders", "today", "matters"],
-  "schedule.changed": ["schedules", "routine-runs"],
-  "checks.changed": ["checks"],
-  "schedule.ran": ["schedules", "jobs"],
-  "activity.added": ["activity"],
-  "memory.changed": ["memory", "knowledge"],
-  "suggestions.changed": ["suggestions", "today"],
-  "prompts.changed": ["prompts", "prompt-history", "knowledge"],
-  "preferences.changed": ["preferences", "preference-history", "knowledge", "today"],
-  "brief.ready": ["today"],
-  "matters.changed": ["matters"],
-  "agentChannel.posted": ["agent-channel"],
-  "skills.changed": ["skills", "plugins"],
-  "plugins.changed": ["plugins", "skills", "connectors"],
-  "monitor.alerted": ["agent-map", "notifications"],
-  "team.changed": ["team-tasks", "team-task", "agent-cards", "agent-channel", "agent-map", "runs", "run-tree"],
-  "agents.changed": ["agent-cards", "sessions", "session", "agents", "schedules", "triggers", "prompts", "home"],
-  "summary.ready": ["summary"],
-  "mail.triaged": ["threads", "thread", "today", "matters", "runs", "jobs", "triage-estimate"],
-  "approval.changed": ["approvals"],
-  "permissions.changed": ["permissions"],
-  "notifications.changed": ["notifications"],
-};
 
 const EVENT_RECONNECT_MS = 3000;
 // Events come in bursts while mail downloads. What they make stale is read again once per

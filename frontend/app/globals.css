@@ -430,12 +430,17 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
 .desk { background-color: theme(colors.surface.desk); }
 .sheet {
   background-color: theme(colors.surface.page);
-  background-image: linear-gradient(180deg, theme(colors.surface.lit), theme(colors.surface.page) 45%, theme(colors.surface.shade));
+  /* The sheet scrolls, so its grain is a background layer that scrolls with the page ("local"):
+     as a ::before it covered only the first screen, and the page below showed without it
+     (2026-11-29). The light across the sheet stays where it is. */
+  background-image: var(--texture-grain-image), linear-gradient(180deg, theme(colors.surface.lit), theme(colors.surface.page) 45%, theme(colors.surface.shade));
+  background-attachment: local, scroll;
+  background-size: 240px 240px, auto;
+  background-blend-mode: var(--texture-blend), normal;
   border-radius: var(--radius-sheet);
   box-shadow: var(--shadow-sheet);
 }
-.desk::before,
-.sheet::before {
+.desk::before {
   content: "";
   position: absolute;
   inset: 0;
