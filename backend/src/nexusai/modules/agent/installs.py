@@ -659,3 +659,29 @@ def install(ctx: Context, source: str, by: str) -> InstallResult:
         skills.decide(ctx, proposal.id, True)
         return InstallResult(kind="skill", name=proposal.name, on=[proposal.name])
     return one_step(ctx, propose_files(ctx, files, text, by))
+
+
+def preview(
+    files: dict[str, str], source: str
+) -> tuple[str, list[tuple[str, str, list[str]]], list[PluginServer], list[str]]:
+    """What a plugin holds, read but not saved, for the approval card: its name, each skill with
+    its description and anything worth checking, its servers, and what isn't used here."""
+    manifest, found_skills, servers, skipped = read(files, _name_of(source))
+    items = []
+    for skill_files in found_skills.values():
+        parsed = skills.parse(skill_files, "yours")
+        items.append((parsed.name, parsed.description, skills.flags(skill_files)))
+    return str(manifest["name"]), items, servers, skipped
+
+
+def approve_all(ctx: Context, name: str) -> list[str]:
+    """The person approved the plugin with what's flagged in view, so every waiting skill goes on.
+    Returns the skills turned on."""
+    rows = ctx.bus.db.fetch_all("SELECT proposals FROM plugin_installs WHERE name = ?", (name,))
+    on = []
+    for identifier in json.loads(rows[0]["proposals"]) if rows else []:
+        found = skills.proposal(ctx.bus.db, identifier)
+        if found.status == "waiting":
+            skills.decide(ctx, identifier, True)
+            on.append(found.name)
+    return on

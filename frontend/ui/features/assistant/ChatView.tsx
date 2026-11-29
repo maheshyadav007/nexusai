@@ -40,7 +40,7 @@ import { QueuedMessages } from "./QueuedMessages";
 import { Markdown } from "./Markdown";
 import { useAgentCards } from "@/ui/client/work";
 import { Mascot } from "@/ui/primitives/Mascot";
-import { factsOf, failureOf, followUpsOf, sourcesOf, isFinished, mergeResults, showsItsWork, splitQuote, textOf, timeOf, toBlocks, toolName, type ToolPart, type Versions, installedName } from "./parts";
+import { factsOf, failureOf, followUpsOf, sourcesOf, isFinished, mergeResults, showsItsWork, splitQuote, textOf, timeOf, toBlocks, toolName, type ToolPart, type Versions, installedName, approvalCall } from "./parts";
 import { ThinkingTrace } from "./ThinkingTrace";
 
 const COPIED_MS = 1500;
@@ -233,7 +233,7 @@ function Byline({ agent }: { agent: string }) {
 
 function AssistantMessage({ message, session, ownAgent, running, isLast, onFollowUp, followUpsDisabled, canRetry, onRetry, onChooseVersion }: { message: UIMessage; session: string; ownAgent: string | undefined; running: boolean; isLast: boolean; onFollowUp: (text: string) => void; followUpsDisabled: boolean; canRetry: boolean; onRetry: () => void; onChooseVersion: (turn: number) => void }) {
   const approvals = useApprovals();
-  const pending = useMemo(() => new Map((approvals.data?.approvals ?? []).filter((item) => item.session === session).map((item) => [item.tool_call_id, item])), [approvals.data, session]);
+  const pending = useMemo(() => new Map((approvals.data?.approvals ?? []).filter((item) => item.session === session).map((item) => [approvalCall(item.tool_call_id), item])), [approvals.data, session]);
   const blocks = toBlocks(message, new Set(pending.keys()));
   const merged = mergeResults(blocks, pending);
   const groups = groupApprovals([...pending.values()]);
@@ -265,8 +265,8 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
         if (name === "save_preference" && savedPreference(part.output)) return <PreferenceLine key={block.key} part={part} />;
         if (installedName(part)) return <InstallCard key={block.key} part={part} />;
         // The first of a group speaks for the rest.
-        const group = groups.find((items) => items.some((item) => item.tool_call_id === part.toolCallId));
-        return group?.[0]?.tool_call_id === part.toolCallId ? <ApprovalGroupCard key={block.key} approvals={group} /> : null;
+        const group = groups.find((items) => items.some((item) => approvalCall(item.tool_call_id) === part.toolCallId));
+        return group?.[0] && approvalCall(group[0].tool_call_id) === part.toolCallId ? <ApprovalGroupCard key={block.key} approvals={group} /> : null;
       })}
       {failure ? <ErrorState title={t("sessions.failed")} description={failure} /> : null}
       {settled && !pending.size && merged.length + (failure ? 1 : 0) > 0 ? (

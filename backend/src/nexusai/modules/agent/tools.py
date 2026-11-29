@@ -249,10 +249,13 @@ def _ask(
                 trace_id=ctx.trace_id,
             )
         row = _approval_row(ctx, session, call_id)
-    if row["status"] != "pending":
-        return bool(row["status"] == "approved")
-    decision = interrupt({"approval": row["id"], "tool_call_id": call_id})
-    return bool(decision == "approved")
+    # The saved decision is what counts. When one tool asks twice (fetching, then the plugin it
+    # found), the framework replays the first answer at the second ask, so a pending row means
+    # that answer wasn't this one's: pause again until this approval is decided.
+    while row["status"] == "pending":
+        interrupt({"approval": row["id"], "tool_call_id": call_id})
+        row = _approval_row(ctx, session, call_id)
+    return bool(row["status"] == "approved")
 
 
 def _words(text: str) -> str:
@@ -453,6 +456,10 @@ def _fetch_failed(error: Exception) -> str:
     )
 
 
+# An approval asked from inside a tool, kept apart from the call's own: the call's id, then this.
+# The chat shows the card at that call (`approvalCall` in the frontend).
+SKILL_APPROVAL = "#skill"
+PLUGIN_APPROVAL = "#plugin"
 NOTHING_DONE = ("Not sent", "Not done")
 REFUSED = frozenset({"refused", "denied"})
 # Each live run's stop handle, so a run that keeps being refused can be stopped from its tools.
@@ -2030,27 +2037,40 @@ def build_tools(
     def read_skill_file(name: str, path: str, tool_call_id: str) -> str:
         return skills.read_file(ctx, _speaker(), name, path)
 
-    def skill_from(files: dict[str, str], source: str, asked: bool) -> str:
+    def skill_from(files: dict[str, str], source: str, asked: bool, call_id: str) -> str:
+        """A skill goes in at once when the person asked for it and nothing in it looks wrong.
+        Otherwise it asks in the chat, with the same approval card as every other approval,
+        before anything is saved (2026-11-29; it used to wait on the Agent channel page)."""
+        try:
+            parsed = skills.parse(files, "yours")
+        except ValueError as error:
+            return results.not_done(str(error), "bad_input")
+        checks = skills.flags(files)
+        if not asked or checks:
+            reason = "A skill changes how the agents work. Nothing in it is used until you approve."
+            if checks:
+                reason += f" Worth checking: {'; '.join(checks)}."
+            detail = "\n\n".join(
+                f"{path}\n\n{text}" if path != skills.ENTRY else text
+                for path, text in sorted(files.items(), key=lambda item: item[0] != skills.ENTRY)
+            )
+            asked_id = f"{call_id}{SKILL_APPROVAL}"
+            summary = f"Add skill {parsed.name}"
+            if not _ask(ctx, session, asked_id, "install", "skill", summary, reason, detail, True):
+                _log_call(ctx, session, asked_id, "install", summary, DENIED, "denied", "person", 0)
+                return DENIED
         try:
             found = skills.propose(ctx, files, source, _speaker())
         except CommandError as error:
             return results.refused(error)
-        if asked and not found.flags:
-            # They asked for it themselves and nothing in it looks wrong: one step, on now.
-            skills.decide(ctx, found.id, True)
-            return f"Added skill {found.name}. It's on now. Tell the person in a sentence."
-        count = len(found.flags)
-        warned = f" It has {count} {'thing' if count == 1 else 'things'} to check." if count else ""
-        return (
-            f"Proposed skill {found.name}.{warned} It does nothing until the person reads it "
-            "and approves it on the Agent channel page, under Skills. Tell them so."
-        )
+        skills.decide(ctx, found.id, True)
+        return f"Added skill {found.name}. It's on now. Tell the person in a sentence."
 
     def propose_skill(tool_call_id: str, url: str | None = None, text: str | None = None) -> str:
         asked = bool(url) and person_asked_for(ctx, session, [url or ""])
 
         def made(files: dict[str, str], source: str) -> str:
-            return skill_from(files, source, asked)
+            return skill_from(files, source, asked, tool_call_id)
 
         if text and not url:
             return made({skills.ENTRY: text}, "written in chat")
@@ -2132,32 +2152,53 @@ def build_tools(
                     # A link to one skill's folder may not read as a plugin: try it as a skill.
                     if "://" not in source:
                         raise
-                    return skill_from(skills.fetch(source), source, asked)
+                    return skill_from(skills.fetch(source), source, asked, tool_call_id)
                 if installs.looks_like_one_skill(files):
-                    return skill_from(files, source, asked)
+                    return skill_from(files, source, asked, tool_call_id)
+                name, items, servers, skipped = installs.preview(files, source)
+            except (CommandError, ValueError) as error:
+                return (
+                    results.refused(error)
+                    if isinstance(error, CommandError)
+                    else results.not_done(str(error), "bad_input")
+                )
+            except httpx.HTTPError as error:
+                return _fetch_failed(error)
+            flagged = any(checks for _, _, checks in items)
+            if not asked or flagged:
+                # The same approval card as every other approval, asked before anything is saved.
+                lines = [
+                    f"Skill {skill}: {about}"
+                    + (f" (worth checking: {'; '.join(checks)})" if checks else "")
+                    for skill, about, checks in items
+                ]
+                lines += [
+                    f"Server {s.name}" + (f", needs {', '.join(s.needs)}" if s.needs else "")
+                    for s in servers
+                ]
+                if skipped:
+                    lines.append(f"Not used here: {', '.join(skipped)}")
+                reason = "A plugin's skills change how the agents work, and its servers add tools."
+                if flagged:
+                    reason += " Some of it is worth checking first."
+                asked_id = f"{tool_call_id}{PLUGIN_APPROVAL}"
+                summary = f"Install plugin {name}"
+                detail = "\n".join(lines) or "It has nothing that's used here."
+                if not _ask(
+                    ctx, session, asked_id, "install", "plugin", summary, reason, detail, True
+                ):
+                    _log_call(
+                        ctx, session, asked_id, "install", summary, DENIED, "denied", "person", 0
+                    )
+                    return DENIED
+            try:
                 found = installs.propose_files(ctx, files, source, _speaker())
             except CommandError as error:
                 return results.refused(error)
-            except httpx.HTTPError as error:
-                return _fetch_failed(error)
-            if asked:
-                return _installed_in_one_step(found)
-            servers = (
-                " Its servers aren't added yet: once the person agrees, add them with"
-                " add_servers"
-                + (
-                    ", asking first for what they need"
-                    if any(s.needs for s in found.servers)
-                    else ""
-                )
-                + "."
-                if found.servers
-                else ""
-            )
-            return (
-                f"Proposed plugin {found.name}. {_plugin_line(found)}. Its skills do nothing until the"
-                f" person reads and approves each on the Agent channel page, under Skills.{servers}"
-            )
+            # Approved with everything in view (or asked for, with nothing flagged): all of it on.
+            on = installs.approve_all(ctx, found.name)
+            done = installs.one_step(ctx, found)
+            return _said_installed(done.model_copy(update={"on": [*on, *done.on]}))
 
         return _guarded(
             ctx,

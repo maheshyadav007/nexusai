@@ -1,0 +1,273 @@
+{
+  "file": "sample-user.pst",
+  "size_bytes": 271360,
+  "message_count": 22,
+  "folders": [
+    {
+      "path": "",
+      "messages": 0
+    },
+    {
+      "path": "SPAM Search Folder 2",
+      "messages": 0
+    },
+    {
+      "path": "Top of Personal Folders",
+      "messages": 0
+    },
+    {
+      "path": "Top of Personal Folders/Deleted Items",
+      "messages": 1
+    },
+    {
+      "path": "Top of Personal Folders/Inbox",
+      "messages": 8
+    },
+    {
+      "path": "Top of Personal Folders/Sent Items",
+      "messages": 4
+    },
+    {
+      "path": "Top of Personal Folders/Drafts",
+      "messages": 2
+    },
+    {
+      "path": "Top of Personal Folders/Junk Email",
+      "messages": 1
+    },
+    {
+      "path": "Top of Personal Folders/Outbox",
+      "messages": 0
+    },
+    {
+      "path": "Top of Personal Folders/Calendar",
+      "messages": 0
+    },
+    {
+      "path": "Top of Personal Folders/Contacts",
+      "messages": 0
+    },
+    {
+      "path": "Top of Personal Folders/Tasks",
+      "messages": 0
+    },
+    {
+      "path": "Top of Personal Folders/Notes",
+      "messages": 0
+    },
+    {
+      "path": "Top of Personal Folders/Projects",
+      "messages": 0
+    },
+    {
+      "path": "Top of Personal Folders/Projects/Project Alpha",
+      "messages": 2
+    },
+    {
+      "path": "Top of Personal Folders/Projects/Project Beta",
+      "messages": 1
+    },
+    {
+      "path": "Top of Personal Folders/Personal",
+      "messages": 1
+    },
+    {
+      "path": "Top of Personal Folders/Personal/Travel",
+      "messages": 1
+    },
+    {
+      "path": "Top of Personal Folders/Invoices",
+      "messages": 1
+    },
+    {
+      "path": "Top of Personal Folders/Archive",
+      "messages": 0
+    },
+    {
+      "path": "Top of Personal Folders/Archive/2025",
+      "messages": 0
+    },
+    {
+      "path": "Search Root",
+      "messages": 0
+    }
+  ],
+  "messages": [
+    {
+      "folder": "Top of Personal Folders/Deleted Items",
+      "subject": "Old newsletter(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-02 00:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Inbox",
+      "subject": "Inbox test 1(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-01 10:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Inbox",
+      "subject": "Inbox test 2(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-01 11:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Inbox",
+      "subject": "Inbox test 3(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-01 12:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Inbox",
+      "subject": "Inbox test 4(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-01 13:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Inbox",
+      "subject": "Inbox test 5(Aspose.Email Evaluation)",
+      "attachments": 1,
+      "date": "2026-11-01 14:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Inbox",
+      "subject": "Inbox test 6(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-01 15:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Inbox",
+      "subject": "Inbox test 7(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-01 16:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Inbox",
+      "subject": "Inbox test 8(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-01 17:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Sent Items",
+      "subject": "Sent update 1(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-01 18:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Sent Items",
+      "subject": "Sent update 2(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-01 19:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Sent Items",
+      "subject": "Sent update 3(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-01 20:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Sent Items",
+      "subject": "Sent update 4(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-01 21:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Drafts",
+      "subject": "Draft - proposal in progress(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-01 22:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Drafts",
+      "subject": "Draft - weekend plans(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-01 23:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Junk Email",
+      "subject": "Synthetic promotional message(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-02 01:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Projects/Project Alpha",
+      "subject": "Project Alpha kickoff(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-02 02:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Projects/Project Alpha",
+      "subject": "Project Alpha review(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-02 03:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Projects/Project Beta",
+      "subject": "Project Beta schedule(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-02 04:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Personal",
+      "subject": "Family dinner(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-02 05:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Personal/Travel",
+      "subject": "Trip confirmation(Aspose.Email Evaluation)",
+      "attachments": 0,
+      "date": "2026-11-02 06:00:00",
+      "body_present": true,
+      "headers_present": true
+    },
+    {
+      "folder": "Top of Personal Folders/Invoices",
+      "subject": "Invoice TEST-001(Aspose.Email Evaluation)",
+      "attachments": 1,
+      "date": "2026-11-02 07:00:00",
+      "body_present": true,
+      "headers_present": true
+    }
+  ]
+}

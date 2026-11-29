@@ -3,6 +3,7 @@
 with the settings they ask for, the rest listed as not used, and all of it removed as one."""
 
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -171,7 +172,13 @@ def test_posty_proposes_a_plugin_from_a_folder_through_its_tool(
 ) -> None:
     from nexusai.modules.agent.providers import TextChunk, ToolCall
     from test_agent_work import wait
-    from test_chat_engine_tools import approve_one, chat_in_background, last_result, new_session
+    from test_chat_engine_tools import (
+        approve_one,
+        chat_in_background,
+        last_result,
+        new_session,
+        pending,
+    )
 
     folder = tmp_path / "jira"
     folder.mkdir()
@@ -184,9 +191,19 @@ def test_posty_proposes_a_plugin_from_a_folder_through_its_tool(
     ]
     done = chat_in_background(client, new_session(client), "Add the MCP in my jira folder")
     approve_one(client)
+    # Not in the person's own words, so the plugin itself asks next, with the same approval card
+    # as every other approval, showing what's in it (2026-11-29; it used to wait on the Agent
+    # channel page).
+    card = pending(client, 1)[0]
+    assert card["summary"] == "Install plugin jira" and "Server jira" in card["detail"]
+    # The second ask really waits: the framework replays the first answer to a second ask in one
+    # tool, which installed it before the person answered (found 2026-11-29).
+    time.sleep(0.5)
+    assert client.post("/api/queries/plugins.list").json()["plugins"] == []
+    approve_one(client)
     wait(lambda: done, "finish")
     said = last_result(script)
-    assert said.startswith("Proposed plugin jira"), said
+    assert said.startswith("Installed plugin jira"), said
     listed = client.post("/api/queries/plugins.list").json()["plugins"]
     assert [p["name"] for p in listed] == ["jira"] and listed[0]["servers"][0][
         "url"
@@ -583,3 +600,40 @@ def test_a_value_asked_for_inside_a_header_is_filled_in() -> None:
     assert server is not None and server.needs == ["API_KEY"]
     added = installs.connector_for(server, {"API_KEY": "k2"})
     assert (added.token, added.headers) == ("k2", {"X-Team": "docs"})
+
+
+SKILL_TEXT = """---
+name: weekly-status
+description: Writes the weekly status from this week's mail.
+---
+List what moved this week, then what's stuck, in short lines.
+"""
+
+
+def test_a_skill_from_chat_asks_with_the_same_approval_card(
+    client: TestClient, script: Any
+) -> None:
+    # Bug, 2026-11-29: a skill the person didn't ask for waited on the Agent channel page; now it
+    # asks in the chat like every other approval, and nothing is saved before the answer.
+    from nexusai.modules.agent.providers import TextChunk, ToolCall
+    from test_agent_work import wait
+    from test_chat_engine_tools import chat_in_background, last_result, new_session, pending
+
+    def skills_now() -> tuple[list[str], list[str]]:
+        listed = client.post("/api/queries/skills.list").json()
+        return [s["name"] for s in listed["skills"]], [p["name"] for p in listed["proposals"]]
+
+    for choice, outcome in (("deny", "declined"), ("once", "Added skill weekly-status")):
+        script.replies = [
+            [ToolCall(f"s-{choice}", "install", {"source": SKILL_TEXT})],
+            [TextChunk("ok")],
+        ]
+        done = chat_in_background(client, new_session(client), "Can you write me a status skill?")
+        card = pending(client, 1)[0]
+        assert card["summary"] == "Add skill weekly-status"
+        assert "List what moved this week" in card["detail"]
+        assert "weekly-status" not in skills_now()[1]  # nothing saved before the answer
+        client.post("/api/commands/approvals.decide", json={"id": card["id"], "choice": choice})
+        wait(lambda finished=done: finished, "finish")
+        assert outcome in last_result(script), last_result(script)
+    assert "weekly-status" in skills_now()[0]

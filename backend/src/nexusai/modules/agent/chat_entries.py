@@ -203,6 +203,6 @@ def asked_for(ctx: Context, text: str) -> str:
         elif name in ASKED:
             found = cards.card(ctx.bus.db, "routines")
             lines.append(
-                ASKED[name].replace("{routines}", found.at if found else "the Routines agent")
+                ASKED[name].replace("{routines}", found.at if found else "@routines")
             )
     return "".join(f"{line}\n" for line in lines) + ("\n" if lines else "")
