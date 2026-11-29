@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-29
 
+**Agents working together**
+- When an agent hands a task to another and the work is saving the brief, writing a draft or making a suggestion, the work is now recognised as done. Before, Posty was told such a run "changed nothing", sent it back, and could tell you the brief wasn't updated when it was.
+
 **Today and Matters**
 - A matter scrolls as one page: its timeline no longer has a scroll box of its own inside it, and "Load earlier" brings older changes.
 - Clicking a line of the brief opens its matter; right-click or ⋯ still has Done and Dismiss.

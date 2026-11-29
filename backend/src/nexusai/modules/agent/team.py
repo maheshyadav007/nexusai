@@ -790,7 +790,18 @@ def report_text(db: Database, row: Any) -> str:
 
 
 # Tools that talk or take notes. Calling them isn't doing the task.
-NOT_THE_WORK = frozenset({"remember", "team_message", "team_close", "team_assign", "ask_user"})
+NOT_THE_WORK = frozenset(
+    {
+        "remember",
+        "team_message",
+        "team_close",
+        "team_assign",
+        "ask_user",
+        "tell",
+        "suggest",
+        "notify_person",
+    }
+)
 
 
 def _changed_nothing(db: Database, row: Any) -> str:
@@ -804,9 +815,10 @@ def _changed_nothing(db: Database, row: Any) -> str:
         "SELECT tool FROM tool_calls WHERE session = ? AND status = 'done' AND started >= ?",
         (row["owner_session"], row["created"]),
     )
+    # Every tool says what it does (policy.action_of); one with no entry counts as a change, so a
+    # run is never called empty because a tool wasn't listed (2026-11-29: update_brief wasn't).
     for call in calls:
-        entry = policy.TOOLS_BY_NAME.get(call["tool"])
-        if call["tool"] not in NOT_THE_WORK and entry is not None and entry.action != "read":
+        if call["tool"] not in NOT_THE_WORK and policy.changes_something(call["tool"]):
             return ""
     return (
         "Its run changed nothing. If the task asked for a change, it isn't done: reject it and say"

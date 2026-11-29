@@ -120,6 +120,12 @@ A1–A11 were committed as `d4bb3e9`. Then:
 
 Tests: `test_team_tools_refused_again_and_again_stop_the_run`, `test_the_first_reject_sends_the_work_back_and_the_second_closes_it`, `test_a_report_to_a_closed_chat_carries_on_in_a_new_one`.
 
+**A17, fixed 2026-11-29: a report was called "changed nothing" when it had changed something.** In the person's "update my brief" chat, the Brief writer saved the brief twice, and both times Posty was told "Its run changed nothing", rejected the work and told the person the brief wasn't updated. The check (`team._changed_nothing`) counted only tools with a row in the permissions table, and about 25 agent tools had none, among them `update_brief`, `draft_reply`, `draft_forward`, `propose_task`, `propose_reminder`, `save_preference` and `record_triage`. The runtime's own "could this run have had effects?" check (`runtime._has_potential_effects`) used the same table with the opposite default.
+- **Fix:** every agent tool now says what it does in one place: a Settings row in `policy.TOOL_ENTRIES`, or `policy.UNLISTED_ACTIONS` for tools the person doesn't switch (reading, talking, notes, the agents' own jobs, suggestions). `policy.action_of` reads it and `policy.changes_something` answers the question; a tool with no entry counts as a change, never as "nothing happened". Both checks use it. Talking tools (`tell`, `suggest`, `notify_person`) join `team.NOT_THE_WORK`: they post into the app, but they aren't the task's work.
+- **So it can't come back:** `tests/test_tool_actions.py` builds every tool every agent can have and fails if any has no entry, naming it; it also checks that a task that saved the brief, wrote a draft or made a suggestion isn't "changed nothing", and that one that only read or talked is.
+- **Not changed:** what asks for approval. The new entries are read only by these two checks.
+- **Still open:** how the chat shows a hand-over (the line shows the final state at the start, only the last report has its own line, reasons are folded into Thought, "task 6" is a number). Proposed to the person 2026-11-29; waits for their answer.
+
 **Done when:**
 - The task 2 scenario can't loop: one ask, one answer, carry on.
 - A pause, overdue or cancel stops the run and someone is told.
