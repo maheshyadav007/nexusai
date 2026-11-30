@@ -221,14 +221,17 @@ def create_app(config: Config | None = None) -> FastAPI:
         """Stops everything and closes every file, so the Home can be left, or removed."""
         nonlocal runtime
         reset_login()
-        # Backups first: one opening a database while a module closes its connection to the same
-        # file can leave both waiting on each other in SQLCipher, and quitting never finishes.
+        # A backup opening a database while a module closed its connection to the same file left
+        # both waiting on each other in SQLCipher, and quitting never finished. So backups are told
+        # first to open nothing more; waiting for one to finish comes after the modules stop, since
+        # agents waiting that long could start work while the app is quitting.
         if runtime is not None:
-            runtime.daily_backups.stop()
+            runtime.daily_backups.request_stop()
         for module in MODULES:
             for stop in module.on_stop:
                 stop()
         if runtime is not None:
+            runtime.daily_backups.stop()
             runtime.bus.stop()
             runtime.db.close()
             (runtime.config.home / "system" / RUNNING_FILE).unlink(missing_ok=True)

@@ -163,6 +163,10 @@ class DailyBackups:
     def start(self) -> None:
         self.thread.start()
 
+    def request_stop(self) -> None:
+        """No further database is opened for a backup. Returns at once; stop() waits for it."""
+        self.stopping.set()
+
     def stop(self) -> None:
         self.stopping.set()
         self.thread.join(timeout=10)
