@@ -68,6 +68,8 @@ from nexusai.modules.semantic import module as semantic
 log = structlog.get_logger()
 # How long quitting waits for running turns before letting them go.
 CLOSE_SECONDS = 10.0
+# Times a run is picked up again after the app stopped while it ran, before it is given up.
+MOST_RESUMES = 3
 MIGRATION = Migration(
     "agent_sessions_001",
     """
@@ -1427,6 +1429,20 @@ class SessionRuntime:
                 self.db.fetch_all("SELECT 1 FROM agent_parts WHERE turn = ? LIMIT 1", (turn,))
             )
             if started and has_checkpoint:
+                resumes = self._count_resume(turn)
+                if resumes > MOST_RESUMES:
+                    # It was running each time the app stopped: it may be what stops it.
+                    self._finish(
+                        row["id"],
+                        turn,
+                        ui_stream.UiTranslator(started=True),
+                        "failed",
+                        "This run was cut off each time it was resumed, so it wasn't started"
+                        " again. You can try again.",
+                        "error",
+                        "resume_limit",
+                    )
+                    continue
                 # It was running: it carries on from its own last checkpoint.
                 self._submit(row["id"], turn, None)
                 continue
@@ -1438,6 +1454,61 @@ class SessionRuntime:
                 messages.append(RemoveMessage(id=REMOVE_ALL_MESSAGES))
             payload = {"messages": [*messages, HumanMessage(content=turn_text)]}
             self._submit(row["id"], turn, payload, said["checkpoint"])
+
+    def prune_checkpoints(self) -> int:
+        """Drops the steps in between from finished runs. Every step of every run was kept, so
+        checkpoints.db (copied into each backup too) grew with each email the agent read.
+
+        Kept: each chat's latest state, where every answer started and ended (trying again and
+        going back to an earlier answer start there), and all of a chat that's still working or
+        waiting for a person.
+        """
+        kept = {
+            value
+            for row in self.db.fetch_all(
+                "SELECT checkpoint, end_checkpoint FROM agent_turns"
+                " WHERE checkpoint IS NOT NULL OR end_checkpoint IS NOT NULL"
+            )
+            for value in (row["checkpoint"], row["end_checkpoint"])
+            if value
+        }
+        busy = {
+            row["session"]
+            for row in self.db.fetch_all(
+                "SELECT DISTINCT session FROM agent_turns WHERE closed = 0"
+            )
+        }
+        with self.saver.cursor() as cursor:
+            cursor.execute("CREATE TEMP TABLE IF NOT EXISTS kept_checkpoints (id TEXT PRIMARY KEY)")
+            cursor.execute("CREATE TEMP TABLE IF NOT EXISTS busy_threads (id TEXT PRIMARY KEY)")
+            cursor.execute("DELETE FROM kept_checkpoints")
+            cursor.execute("DELETE FROM busy_threads")
+            cursor.executemany("INSERT INTO kept_checkpoints VALUES (?)", [(i,) for i in kept])
+            cursor.executemany("INSERT INTO busy_threads VALUES (?)", [(i,) for i in busy])
+            cursor.execute(
+                "DELETE FROM checkpoints WHERE checkpoint_ns = ''"
+                " AND thread_id NOT IN (SELECT id FROM busy_threads)"
+                " AND checkpoint_id NOT IN (SELECT id FROM kept_checkpoints)"
+                " AND checkpoint_id < (SELECT MAX(newest.checkpoint_id) FROM checkpoints newest"
+                " WHERE newest.thread_id = checkpoints.thread_id AND newest.checkpoint_ns = '')"
+            )
+            dropped = int(cursor.rowcount)
+            cursor.execute(
+                "DELETE FROM writes WHERE checkpoint_ns = '' AND NOT EXISTS (SELECT 1 FROM"
+                " checkpoints kept WHERE kept.thread_id = writes.thread_id"
+                " AND kept.checkpoint_ns = '' AND kept.checkpoint_id = writes.checkpoint_id)"
+            )
+        if dropped:
+            log.info("checkpoints_pruned", dropped=dropped)
+        return dropped
+
+    def _count_resume(self, turn: int) -> int:
+        """Counted before the run starts, so a run that takes the app down still counts."""
+        with self.db.transaction() as tx:
+            tx.execute("UPDATE agent_turns SET resumes = resumes + 1 WHERE id = ?", (turn,))
+            return int(
+                tx.execute("SELECT resumes FROM agent_turns WHERE id = ?", (turn,)).fetchone()[0]
+            )
 
     async def stream_turn(self, turn: int, disconnected: Any) -> AsyncIterator[str]:
         """Everything in the turn so far, then new parts as they arrive. It's safe to reopen."""

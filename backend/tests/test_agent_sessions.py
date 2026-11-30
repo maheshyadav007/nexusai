@@ -660,6 +660,42 @@ def test_a_message_waiting_in_line_is_answered_after_a_restart(
         assert "First question" in json.dumps([m.text for m in sent.messages])
 
 
+def test_old_checkpoint_steps_are_pruned_and_chats_carry_on(
+    client: TestClient, script: Script, config: Config
+) -> None:
+    """Every step of every run was kept, so checkpoints.db grew with each email read."""
+    from nexusai.modules.agent import module as agent_module
+
+    session = new_session(client)
+    script.replies = [
+        [write_call("a.txt", call_id="c1")],
+        [write_call("b.txt", call_id="c2")],
+        [TextChunk("First answer")],
+        [TextChunk("Second answer")],
+    ]
+    stream_parts(client, session, "First question")
+    stream_parts(client, session, "Second question")
+    engine = agent_module.current()
+    count = lambda: engine.connection.execute("SELECT COUNT(*) FROM checkpoints").fetchone()[0]  # noqa: E731
+    before = count()
+    assert engine.prune_checkpoints() > 0
+    assert count() < before
+    assert engine.prune_checkpoints() == 0
+    # The chat carries on from where it was, and an answer can still be tried again.
+    script.replies = [[TextChunk("Third answer")], [TextChunk("Second answer, again")]]
+    stream_parts(client, session, "Third question")
+    asked = json.dumps([m.text for m in script.requests[-1].messages])
+    assert "First question" in asked and "Second answer" in asked
+    with client.stream(
+        "POST", "/api/sessions/chat", json={"id": session, "text": "Third question", "retry": True}
+    ) as response:
+        assert response.status_code == 200
+        list(response.iter_lines())
+    retried = json.dumps([m.text for m in script.requests[-1].messages])
+    assert "Second answer" in retried and "Third question" in retried
+    assert "Third answer" not in retried
+
+
 def test_final_prompt_is_viewable_by_session_with_each_layer(
     client: TestClient, script: Script
 ) -> None:
