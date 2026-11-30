@@ -146,4 +146,10 @@ function serviceEnv(env, packaged) {
   return Object.fromEntries(Object.entries(env).filter(([name]) => !/^(NODE_OPTIONS|NODE_PATH)$/i.test(name) && !(packaged && /^NEXUSAI_/i.test(name))));
 }
 
-module.exports = { PYTHON_FLAGS, serviceEnv, freePort, persistentFrontendPort, waitReady, waitExit, isAlive, launchInstaller, runInstaller, waitInstalledServices };
+// A local service that stops by itself is started again, but only once in a while: one that
+// keeps stopping has a real problem, and starting it over and over would hide it.
+function mayRestart(stops, now, { most = 1, withinMs = 10 * 60 * 1000 } = {}) {
+  return stops.filter((time) => now - time < withinMs).length < most;
+}
+
+module.exports = { mayRestart, PYTHON_FLAGS, serviceEnv, freePort, persistentFrontendPort, waitReady, waitExit, isAlive, launchInstaller, runInstaller, waitInstalledServices };
