@@ -632,6 +632,34 @@ def test_a_running_session_resumes_after_a_restart(app_config: Config, script: S
         assert status(second, session) == "done"
 
 
+def test_a_message_waiting_in_line_is_answered_after_a_restart(
+    app_config: Config, script: Script
+) -> None:
+    """A turn still queued at quit was resumed with no input, and its message was lost."""
+    config = replace(app_config, agent=replace(app_config.agent, max_running_sessions=1))
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100") as first:
+        waiting = new_session(first)
+        script.replies = [[TextChunk("First answer")]]
+        stream_parts(first, waiting, "First question")
+        busy = new_session(first)
+        script.gate = threading.Event()
+        start_turn(first, busy, "Long job")
+        wait(lambda: status(first, busy) == "running", "running")
+        start_turn(first, waiting, "Second question")
+        wait(lambda: status(first, waiting) == "queued", "queued")
+        threading.Timer(0.3, script.gate.set).start()
+    script.gate = None
+    before = len(script.requests)
+    script.replies = [[TextChunk("Second answer")]] * 3
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100") as second:
+        wait(lambda: "Second answer" in json.dumps(view(second, waiting)["messages"]), "answer")
+        asked = [request.messages[-1].text for request in script.requests[before:]]
+        assert any("Second question" in text for text in asked)
+        # It carried on from the first answer, not from nothing.
+        sent = next(r for r in script.requests[before:] if "Second question" in r.messages[-1].text)
+        assert "First question" in json.dumps([m.text for m in sent.messages])
+
+
 def test_final_prompt_is_viewable_by_session_with_each_layer(
     client: TestClient, script: Script
 ) -> None:

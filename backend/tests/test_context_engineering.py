@@ -310,7 +310,7 @@ def test_restart_without_checkpoint_keeps_attached_context(
         submitted = []
         monkeypatch.setattr(engine, "_submit", lambda *args: submitted.append(args))
         engine.resume_after_restart()
-        assert submitted[0][2]["messages"][0]["content"] == "Attached evidence\n\nModel instruction"
+        assert submitted[0][2]["messages"][-1].content == "Attached evidence\n\nModel instruction"
     finally:
         engine.close()
 

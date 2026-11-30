@@ -1419,13 +1419,25 @@ class SessionRuntime:
                 self.saver.get_tuple({"configurable": {"thread_id": row["id"]}}) is not None
             )
             said = self.db.fetch_all(
-                "SELECT text, model_text, attached FROM agent_turns WHERE id = ?", (turn,)
+                "SELECT text, model_text, attached, checkpoint FROM agent_turns WHERE id = ?",
+                (turn,),
             )[0]
             turn_text = said["attached"] + (said["model_text"] or said["text"])
-            payload = (
-                None if has_checkpoint else {"messages": [{"role": "user", "content": turn_text}]}
+            started = bool(
+                self.db.fetch_all("SELECT 1 FROM agent_parts WHERE turn = ? LIMIT 1", (turn,))
             )
-            self._submit(row["id"], turn, payload)
+            if started and has_checkpoint:
+                # It was running: it carries on from its own last checkpoint.
+                self._submit(row["id"], turn, None)
+                continue
+            # It was still waiting in line, so nothing of it was saved. Resuming the chat's last
+            # checkpoint with no input finished at once and the message was never answered: it
+            # starts again from where it was meant to, with its message, as dispatch sent it.
+            messages: list[Any] = []
+            if has_checkpoint and said["checkpoint"] is None:
+                messages.append(RemoveMessage(id=REMOVE_ALL_MESSAGES))
+            payload = {"messages": [*messages, HumanMessage(content=turn_text)]}
+            self._submit(row["id"], turn, payload, said["checkpoint"])
 
     async def stream_turn(self, turn: int, disconnected: Any) -> AsyncIterator[str]:
         """Everything in the turn so far, then new parts as they arrive. It's safe to reopen."""
