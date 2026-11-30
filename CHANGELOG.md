@@ -4,6 +4,16 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-30
 
+**More reliable as an everyday app** (from a review of what's built)
+- The daily backup finishes on a busy, large Home. Before, it started over every time the app saved something, so a Home that was syncing mail could go without a backup. Each kind of backup (daily, before an upgrade) now keeps one copy, which the next one replaces once it's complete, so backups no longer pile up on your computer. Copies cut off by a crash are cleaned away.
+- Background work (sorting new mail, the brief, notifications, search) no longer stops for the rest of the day after one passing error, such as a busy disk. It tries again by itself.
+- If saving something fails (for example, a full disk), the app no longer refuses to save anything else until it's restarted.
+- A message you sent while agents were busy, still waiting in line when NexusAI closed, is answered when it opens again. Before, it was dropped without a word.
+- If your mail server leaves a folder out of its list once, the mail in it stays. It's only removed here if the folder is really gone.
+- Pages no longer reload everything after a network blip or when the computer wakes from sleep, which redrew the chat while you were in it.
+- Background agent work that keeps stopping the app isn't started again after three tries; it shows as failed, so you can try it again yourself. Old in-between steps of finished agent runs are cleared once a day, so the agents' saved work stops growing with every email.
+- On the desktop app, if a part of NexusAI stops by itself, it starts again on its own instead of closing the app.
+
 **The chat and the page are one sheet**
 - With the chat open beside the page, the two now join into one sheet with a straight line between them, instead of two separate rounded cards with a gap. Close the chat and the page gets its rounded corners back.
 
