@@ -358,6 +358,35 @@ test("a session waiting on you is first in the list and says so at the top", asy
   await expect(dock.getByTestId("answered-question")).toContainText("Monday");
 });
 
+test("agents' chats fold into one row at the top of Sessions, and the picker leaves them out", async ({ page }) => {
+  const own = unique("Mine");
+  await page.request.post("/api/commands/session.create", { data: { title: own } });
+  await page.goto("/agent/sessions");
+  const fold = page.getByTestId("agent-chats");
+  // The Mail agent's own chat is always there, folded away until opened.
+  await expect(fold).toContainText("Agents’ chats");
+  await expect(fold.getByTestId("session-row")).toHaveCount(0);
+  await expect(page.getByTestId("session-row").filter({ hasText: own })).toBeVisible();
+  await fold.getByRole("button", { name: /Agents’ chats/ }).click();
+  await expect(fold.getByTestId("session-row").filter({ hasText: "Mail agent" })).toBeVisible();
+  await noViolations(page);
+  // Remembered: it stays open after a reload.
+  await page.reload();
+  await expect(page.getByTestId("agent-chats").getByTestId("session-row").first()).toBeVisible();
+  await page.getByTestId("agent-chats").getByRole("button", { name: /Agents’ chats/ }).click();
+  // The chat's picker offers the person's own chats and a way to the rest.
+  await page.getByTestId("assistant-pill").click();
+  const dock = page.getByTestId("assistant-dock");
+  await dock.getByRole("button", { name: "New chat", exact: true }).click();
+  await expect(dock.getByTestId("conversation-switcher")).toContainText("New chat");
+  await dock.getByTestId("conversation-switcher").click();
+  const picker = page.getByRole("dialog", { name: "Switch conversation" });
+  await expect(picker.getByTestId("conversation-option").filter({ hasText: own })).toBeVisible();
+  await expect(picker.getByTestId("conversation-option").filter({ hasText: "Mail agent" })).toHaveCount(0);
+  await picker.getByTestId("all-sessions").click();
+  await expect(page).toHaveURL(/\/agent\/sessions$/);
+});
+
 test("new mail appears live in the Mail agent's chat, as a message and a judgement", async ({ page }) => {
   await page.goto("/agent/sessions/mail-agent");
   await expect(page.getByRole("textbox", { name: "Message the agent" })).toBeVisible();
@@ -523,7 +552,8 @@ test("the chat sits attached on the right, beside the page, and keeps the conver
   const dock = page.getByTestId("assistant-dock");
   // Floating was retired: the chat is always attached beside the page.
   await expect(dock).toHaveAttribute("data-pinned", "true");
-  await dock.getByRole("button", { name: "New chat" }).click();
+  // Exact: on a new chat the conversation picker reads "New chat" too.
+  await dock.getByRole("button", { name: "New chat", exact: true }).click();
   await dock.getByRole("button", { name: "Set a reminder for me" }).click();
   await expect(dock.getByTestId("agent-message")).toBeVisible();
   const session = dock.getByTestId("conversation-switcher");
