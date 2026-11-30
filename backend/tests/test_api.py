@@ -193,24 +193,30 @@ def test_requests_need_this_install_s_token(config: Config, tmp_path: Path) -> N
         assert token_file.read_text() == token
 
 
-def test_backups_stop_before_modules_close_their_databases(
+def test_backups_open_nothing_more_once_quitting_starts(
     config: Config, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A backup opening a database while a module closed its connection to the same file left
-    both waiting in SQLCipher, and shutting down never finished (seen in the test run 2026-12-01)."""
+    both waiting in SQLCipher, and shutting down never finished (seen in the test run 2026-12-01).
+    Waiting for the backup comes after the modules stop, so agents don't start work meanwhile."""
     from nexusai.api import app as app_module
     from nexusai.kernel import backups
 
     order: list[str] = []
-    stop = backups.DailyBackups.stop
+    request, stop = backups.DailyBackups.request_stop, backups.DailyBackups.stop
 
-    def backups_stop(self: backups.DailyBackups) -> None:
-        order.append("backups")
+    def requested(self: backups.DailyBackups) -> None:
+        order.append("backups told")
+        request(self)
+
+    def stopped(self: backups.DailyBackups) -> None:
+        order.append("backups waited for")
         stop(self)
 
-    monkeypatch.setattr(backups.DailyBackups, "stop", backups_stop)
+    monkeypatch.setattr(backups.DailyBackups, "request_stop", requested)
+    monkeypatch.setattr(backups.DailyBackups, "stop", stopped)
     first = app_module.MODULES[0]
     monkeypatch.setattr(first, "on_stop", [*first.on_stop, lambda: order.append("modules")])
     with TestClient(create_app(config), base_url="http://127.0.0.1:4100"):
         pass
-    assert order[:2] == ["backups", "modules"]
+    assert order == ["backups told", "modules", "backups waited for"]

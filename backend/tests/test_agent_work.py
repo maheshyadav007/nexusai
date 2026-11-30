@@ -1147,6 +1147,9 @@ def test_a_draft_the_agent_already_wrote_is_used_without_another_model_call(
     script.replies = [triage_reply(draft="Happy to.")]
     fake.state.deliver(make_mail(subject="Can you help"))
     thread = triaged(client, "Can you help")
+    # The draft is saved after the judgement: on Windows CI it wasn't there yet when the thread
+    # showed as judged, so a second model call was made (2026-12-01, run 46494152956).
+    wait(lambda: client.post("/api/queries/drafts.list").json()["drafts"], "the triage draft")
     calls = len(script.requests)
     answer = client.post("/api/commands/thread.draftReply", json={"id": thread["id"]}).json()
     assert answer["body"] == "Happy to." and answer["draft_id"]
