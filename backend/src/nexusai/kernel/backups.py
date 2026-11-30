@@ -1,7 +1,8 @@
 """Copies of a Home's databases.
 
-Before an upgrade they're plain file copies while nothing has them open. The daily one mustn't
-hold up launch on a large mailbox, so it copies page by page while the app keeps working.
+Before an upgrade they're plain file copies while nothing has them open. The daily one is taken
+while the app keeps working. Each kind keeps only its newest copy, which replaces the last one
+once it's complete, so backups never pile up on a personal computer.
 """
 
 import re
@@ -22,8 +23,10 @@ DATABASES = ("nexusai.db", "checkpoints.db")
 NAME = re.compile(r"^\d{8}-\d{6}-\d{6}-(daily|upgrade|before-restore)$")
 # Room to spare, so a backup can't be what fills the drive.
 SPACE_MARGIN = 1.5
-ONLINE_PAGES = 2000
-ONLINE_PAUSE_SECONDS = 0.01
+# The whole copy in one step. Copied in pieces, SQLite starts over whenever the app writes in
+# between, and the app writes all the time, so a large Home's copy never finished (2026-11-30).
+# In WAL mode one step reads a single snapshot and doesn't hold up the app's writes.
+ONLINE_PAGES = -1
 CHECK_EVERY_SECONDS = 3600.0
 
 
@@ -87,7 +90,9 @@ def _new_name(reason: str) -> str:
 
 
 def _finished(home: Path, name: str, keep: int) -> Backup:
-    for old in listing(home)[keep:]:
+    """The new copy is complete, so older ones of the same kind go: each kind keeps `keep`."""
+    reason = name[23:]
+    for old in [item for item in listing(home) if item.reason == reason][keep:]:
         shutil.rmtree(_root(home) / old.name, ignore_errors=True)
     found = next(item for item in listing(home) if item.name == name)
     log.info("backup_created", reason=found.reason, size=found.size)
@@ -105,6 +110,14 @@ def create(home: Path, reason: str, keep: int) -> Backup | None:
     return _finished(home, name, keep)
 
 
+def clear_unfinished(home: Path) -> None:
+    """A copy cut off by a crash or a quit is never offered, and shouldn't keep taking space."""
+    root = _root(home)
+    if root.exists():
+        for folder in root.glob("*.partial"):
+            shutil.rmtree(folder, ignore_errors=True)
+
+
 def create_online(home: Path, key: str, keep: int, stopping: threading.Event) -> Backup | None:
     """Safe while the app is running. Encrypted with the same key, like the original."""
     system = home / "system"
@@ -115,26 +128,24 @@ def create_online(home: Path, key: str, keep: int, stopping: threading.Event) ->
     temporary = target.with_name(target.name + ".partial")
     temporary.mkdir(parents=True)
 
-    def pause_or_stop(_: int, __: int, ___: int) -> None:
-        if stopping.is_set():
-            raise InterruptedError
-
     try:
         for database in DATABASES:
+            if stopping.is_set():
+                raise InterruptedError
             if not (system / database).exists():
                 continue
             source = connect_raw(system / database, key)
             copy = connect_raw(temporary / database, key)
             try:
-                source.backup(
-                    copy, pages=ONLINE_PAGES, progress=pause_or_stop, sleep=ONLINE_PAUSE_SECONDS
-                )
+                source.backup(copy, pages=ONLINE_PAGES)
             finally:
                 copy.close()
                 source.close()
-    except InterruptedError:
+    except BaseException:
         shutil.rmtree(temporary, ignore_errors=True)
-        return None
+        if stopping.is_set():
+            return None
+        raise
     for leftover in temporary.glob("*-*"):
         leftover.unlink(missing_ok=True)
     replace_file(temporary, target)
@@ -157,6 +168,7 @@ class DailyBackups:
         self.thread.join(timeout=10)
 
     def _loop(self) -> None:
+        clear_unfinished(self.home)
         while not self.stopping.is_set():
             try:
                 if is_due(self.home, self.hours):
