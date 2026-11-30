@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SessionRow } from "@/ui/client/contracts.generated";
 import { useShortDate, useTimeOnly } from "@/ui/client/format";
@@ -15,8 +16,9 @@ import { BareInput, Pressable } from "@/ui/primitives/Pressable";
 import { t } from "@/ui/strings";
 import { useAssistant } from "./AssistantProvider";
 
-// The recent ones show; the rest are one search away.
-const RECENT_SHOWN = 8;
+// The recent ones show; the rest are one search away, or on the Sessions page.
+const RECENT_SHOWN = 10;
+const SESSIONS_PAGE = "/agent/sessions";
 
 function Lead({ row }: { row: SessionRow }) {
   const card = (useAgentCards().data?.cards ?? []).find((item) => item.id === row.agent);
@@ -77,16 +79,19 @@ export function ConversationSwitcher() {
   const assistant = useAssistant();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [all, setAll] = useState(false);
   const sessions = useSessions(search);
   const rows = sessions.data?.sessions ?? [];
   const current = rows.find((row) => row.id === assistant.session);
+  const router = useRouter();
   const unread = useUnreadAnswers().data?.items ?? [];
+  // Only the person's own chats are offered here. An agent's chat shows only while it waits on
+  // their answer; the rest are folded on the Sessions page, one click away.
+  const own = rows.filter((row) => !isManagedSession(row) || row.status === "waiting");
   // New answers come first, so they're left out of the groups below.
-  const fresh = unread.flatMap((item) => rows.filter((row) => row.id === item.session).map((row) => ({ row, preview: item.preview })));
-  const groups = groupSessions(rows.filter((row) => !fresh.some((item) => item.row.id === row.id)));
+  const fresh = unread.flatMap((item) => own.filter((row) => row.id === item.session).map((row) => ({ row, preview: item.preview })));
+  const groups = groupSessions(own.filter((row) => !fresh.some((item) => item.row.id === row.id)));
   const recent = [...groups.today, ...groups.earlier];
-  const shown = all || search ? recent : recent.slice(0, RECENT_SHOWN);
+  const shown = search ? recent : recent.slice(0, RECENT_SHOWN);
   const today = shown.filter((row) => groups.today.includes(row));
   const earlier = shown.filter((row) => groups.earlier.includes(row));
   const pick = (id: string) => {
@@ -96,13 +101,13 @@ export function ConversationSwitcher() {
   const trigger = (
     <Pressable data-testid="conversation-switcher" className="focus-ring flex min-w-0 max-w-full items-center gap-2 rounded-md px-2 py-1 text-md text-ink-primary transition-colors duration-fast hover:bg-hover">
       {current?.status === "waiting" ? <LiveDot tone="waiting" /> : current?.status === "running" ? <LiveDot /> : null}
-      <span className="min-w-0 truncate"><span className="sr-only">{t("chat.switch")}: </span>{current?.title ?? t("chat.title")}</span>
+      <span className="min-w-0 truncate"><span className="sr-only">{t("chat.switch")}: </span>{current?.title ?? t("chat.new")}</span>
       <Icon name="chevronDown" className="h-3 w-3 shrink-0 text-ink-muted" />
     </Pressable>
   );
   return (
-    <Popover label={t("chat.switch")} trigger={trigger} align="start" size="menu" open={open} onOpenChange={(next) => { setOpen(next); if (!next) { setSearch(""); setAll(false); } }}>
-      <div className="flex max-h-popover flex-col">
+    <Popover label={t("chat.switch")} trigger={trigger} align="start" size="menu" open={open} onOpenChange={(next) => { setOpen(next); if (!next) setSearch(""); }}>
+      <div className="flex max-h-dialog flex-col">
         <label className="m-2 flex items-center gap-2 rounded-md border border-line-subtle px-3 py-2 text-ink-muted focus-within:border-line-strong">
           <Icon name="search" className="h-3 w-3 shrink-0" />
           <BareInput aria-label={t("switcher.find")} placeholder={t("switcher.find")} value={search} onChange={(event) => setSearch(event.target.value)} className="min-w-0 flex-1 text-md outline-none" />
@@ -115,13 +120,12 @@ export function ConversationSwitcher() {
             </div>
           ) : null}
           <Group title={t("sessions.waitingOnYou")} rows={groups.waiting} current={assistant.session} onPick={pick} />
-          <Group title={t("switcher.agents")} rows={groups.agents} current={assistant.session} onPick={pick} />
           <Group title={t("switcher.today")} rows={today} current={assistant.session} onPick={pick} />
           <Group title={t("switcher.earlier")} rows={earlier} current={assistant.session} onPick={pick} />
-          {!rows.length && sessions.isSuccess ? <p className="px-3 py-3 text-md text-ink-muted">{t("switcher.none")}</p> : null}
-          {!all && !search && recent.length > RECENT_SHOWN ? (
-            <Pressable onClick={() => setAll(true)} className="focus-ring mt-1 w-full rounded-md px-3 py-2 text-center text-sm text-ink-muted transition-colors duration-fast hover:bg-hover hover:text-ink-primary">{t("switcher.all", { count: rows.length })}</Pressable>
-          ) : null}
+          {!own.length && sessions.isSuccess ? <p className="px-3 py-3 text-md text-ink-muted">{t("switcher.none")}</p> : null}
+          <Pressable data-testid="all-sessions" onClick={() => { router.push(SESSIONS_PAGE); setOpen(false); }} className="focus-ring mt-1 flex w-full items-center justify-center gap-1 rounded-md px-3 py-2 text-sm text-ink-muted transition-colors duration-fast hover:bg-hover hover:text-ink-primary">
+            {t("switcher.allSessions")}<Icon name="chevronRight" className="h-3 w-3" />
+          </Pressable>
         </div>
         <div className="border-t border-line-subtle p-1">
           <Pressable onClick={() => { assistant.newChat(); setOpen(false); }} className="focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2 text-md font-medium text-accent-default transition-colors duration-fast hover:bg-hover">

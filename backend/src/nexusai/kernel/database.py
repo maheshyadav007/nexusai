@@ -10,6 +10,8 @@ from sqlcipher3 import dbapi2 as sqlcipher
 
 # What a database that isn't encrypted starts with.
 PLAIN_HEADER = b"SQLite format 3\0"
+# How long closing waits for reads still in progress on other threads.
+CLOSE_WAIT_SECONDS = 5
 RAW_KEY = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -72,6 +74,10 @@ class Database:
         self._readers: list[Any] = []
         self._readers_lock = threading.Lock()
         self._closed = False
+        # Reads in progress on their own connections. Closing waits for them: a connection closed
+        # while another thread reads on it crashes the process (seen in the test run 2026-12-01).
+        self._reading = 0
+        self._reads_done = threading.Condition()
         try:
             self._conn.execute("PRAGMA journal_mode=WAL")
             self._conn.execute("PRAGMA foreign_keys=ON")
@@ -177,15 +183,28 @@ class Database:
     def fetch_all(self, sql: str, params: Sequence[object] = ()) -> list[sqlite3.Row]:
         # Inside a change (a transaction or a serialized sequence) it reads through the writer, so
         # it sees what that change hasn't committed yet. Otherwise it reads on its own.
-        if getattr(self._holding, "depth", 0) or self._closed:
-            with self._writer():
-                return self._conn.execute(sql, params).fetchall()
-        rows: list[sqlite3.Row] = self._reader().execute(sql, params).fetchall()
-        return rows
+        if not getattr(self._holding, "depth", 0):
+            with self._reads_done:
+                reading = not self._closed
+                if reading:
+                    self._reading += 1
+            if reading:
+                try:
+                    rows: list[sqlite3.Row] = self._reader().execute(sql, params).fetchall()
+                    return rows
+                finally:
+                    with self._reads_done:
+                        self._reading -= 1
+                        self._reads_done.notify_all()
+        with self._writer():
+            return self._conn.execute(sql, params).fetchall()
 
     def close(self) -> None:
         with self._writer():
-            self._closed = True
+            with self._reads_done:
+                self._closed = True
+                # A read takes milliseconds; one that hangs mustn't stop quitting for good.
+                self._reads_done.wait_for(lambda: self._reading == 0, timeout=CLOSE_WAIT_SECONDS)
             with self._readers_lock:
                 for reader in self._readers:
                     reader.close()

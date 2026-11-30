@@ -227,6 +227,29 @@
    "problem": null,
    "version": "1"
   },
+  "skill-creator": {
+   "folder": "skill-creator",
+   "name": "skill-creator",
+   "description": "Turns what worked in this chat into a skill, so the job is done the same way next time. Use when the person picks /save-as-skill, or says \"save this as a skill\", \"keep how you did it\", \"remember how to do this\", or \"make a skill\".",
+   "agents": [
+    "session"
+   ],
+   "needs_tools": [
+    "read_chat_steps",
+    "list_skills",
+    "save_skill"
+   ],
+   "body": "# Saving what worked as a skill\n\nA skill keeps how a job is done. The person's corrections are what makes it theirs, so every one of them must end up in it. Work from what the chat did, not from memory.\n\n- [ ] 1. Call read_chat_steps.\n- [ ] 2. Pick the goal.\n  - One goal: use it.\n  - More than one: ask with ask_user which to save, offering each goal, the latest first.\n- [ ] 3. Check it's worth a skill. read_chat_steps says \"make a skill\" or \"too simple for a skill\". When it's too simple, tell the person in a sentence that this needs no skill, and stop.\n- [ ] 4. Call list_skills. If one of theirs already does this job, write the new one with the same name, keeping what it had and adding the new corrections.\n- [ ] 5. Write the skill and call save_skill:\n  - **name:** the job in gerund form, lowercase with dashes, such as `writing-weekly-status`. Name the job, not the occasion: not `ravi-friday`.\n  - **description:** what it does, then \"Use when …\" in the words the person asked with. Third person, one or two sentences.\n  - **instructions**, in Markdown, with these sections:\n    - `## Inputs`: whatever would change next time (a person, a period, a folder, a project, a count), one line each, with this chat's value as the default. For example: \"- For: who it's for. Default: Ravi.\"\n    - `## Steps`: only the path that worked, numbered, one action each, naming the tool. Leave out tools that failed or were refused. End with a step that checks the result against Output.\n    - `## Rules`: each correction, as a plain rule, such as \"Leave out newsletters.\"\n    - `## Output`: the shape the person accepted: sections, order, length.\n    - `## Avoid`: only what the person rejected in words. Leave it out if there's none.\n  - Never put in dates, times, \"every Friday\", or ids of one email or task. Those change, so they're inputs or nothing.\n  - **uses_tools:** the tools named in the steps.\n- [ ] 6. When it's saved, tell the person in one sentence what it does and how to use it again, such as: \"Ask for a weekly status, or type /writing-weekly-status.\"",
+   "files": {
+    "SKILL.md": "---\nname: skill-creator\ndescription: Turns what worked in this chat into a skill, so the job is done the same way next time. Use when the person picks /save-as-skill, or says \"save this as a skill\", \"keep how you did it\", \"remember how to do this\", or \"make a skill\".\nagents: [session]\nneeds_tools: [read_chat_steps, list_skills, save_skill]\nversion: 1\n---\n# Saving what worked as a skill\n\nA skill keeps how a job is done. The person's corrections are what makes it theirs, so every one of them must end up in it. Work from what the chat did, not from memory.\n\n- [ ] 1. Call read_chat_steps.\n- [ ] 2. Pick the goal.\n  - One goal: use it.\n  - More than one: ask with ask_user which to save, offering each goal, the latest first.\n- [ ] 3. Check it's worth a skill. read_chat_steps says \"make a skill\" or \"too simple for a skill\". When it's too simple, tell the person in a sentence that this needs no skill, and stop.\n- [ ] 4. Call list_skills. If one of theirs already does this job, write the new one with the same name, keeping what it had and adding the new corrections.\n- [ ] 5. Write the skill and call save_skill:\n  - **name:** the job in gerund form, lowercase with dashes, such as `writing-weekly-status`. Name the job, not the occasion: not `ravi-friday`.\n  - **description:** what it does, then \"Use when …\" in the words the person asked with. Third person, one or two sentences.\n  - **instructions**, in Markdown, with these sections:\n    - `## Inputs`: whatever would change next time (a person, a period, a folder, a project, a count), one line each, with this chat's value as the default. For example: \"- For: who it's for. Default: Ravi.\"\n    - `## Steps`: only the path that worked, numbered, one action each, naming the tool. Leave out tools that failed or were refused. End with a step that checks the result against Output.\n    - `## Rules`: each correction, as a plain rule, such as \"Leave out newsletters.\"\n    - `## Output`: the shape the person accepted: sections, order, length.\n    - `## Avoid`: only what the person rejected in words. Leave it out if there's none.\n  - Never put in dates, times, \"every Friday\", or ids of one email or task. Those change, so they're inputs or nothing.\n  - **uses_tools:** the tools named in the steps.\n- [ ] 6. When it's saved, tell the person in one sentence what it does and how to use it again, such as: \"Ask for a weekly status, or type /writing-weekly-status.\"\n"
+   },
+   "origin": "built_in",
+   "hash": "7fff3f320b58fe554c7948b74a9243d3f92f75ed90b9e7fc2d954ba8edbf6f9a",
+   "active": true,
+   "problem": null,
+   "version": "1",
+   "extra": {}
+  },
   "working-with-the-team": {
    "active": true,
    "agents": [

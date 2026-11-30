@@ -211,6 +211,7 @@ class AutoCompact(SummarizationMiddleware):
 
 
 FIND_TOOLS = "find_tools"
+LOAD_SKILL = "load_skill"
 FOUND_LINE = re.compile(r"^- ([^\s:]+):", re.MULTILINE)
 
 
@@ -249,7 +250,8 @@ class ToolSearch(AgentMiddleware):
         names = {_tool_name(tool) for tool in tools}
         found: list[str] = []
         for message in request.messages:
-            if isinstance(message, ToolMessage) and message.name == FIND_TOOLS:
+            # A loaded skill names its tools the same way, so they're shown with it.
+            if isinstance(message, ToolMessage) and message.name in {FIND_TOOLS, LOAD_SKILL}:
                 found += FOUND_LINE.findall(str(message.content))
             elif isinstance(message, AIMessage):
                 found += [str(call["name"]) for call in message.tool_calls]

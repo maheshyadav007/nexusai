@@ -4,6 +4,16 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-11-30
 
+**Your chats first**
+- The chat's list of conversations now shows only your own chats, with room for ten before it scrolls. An agent's chat appears there only while it's waiting on your answer. "All sessions, with the agents' chats" at the bottom opens the Sessions page.
+- On a new chat, the top of the chat now says "New chat ▾", so it's clear you can switch to an earlier one.
+- On the Sessions page, the agents' own chats (mail sorting, your brief, routines, hand-overs) are folded into one row at the top. Click it to open them; it stays the way you left it, and opens by itself when a search finds something in them.
+
+**Save what worked as a skill**
+- After a chat where you showed Posty how you want something done, type `/save-as-skill` (or say "save this as a skill"). Posty reads back what the chat actually did (what you asked, the tools it used and every correction you made) and writes a skill that does the job your way next time. You see the whole skill and approve it before it's used.
+- If the chat covered more than one job, Posty asks which one to keep. A job too simple to need a skill is left as it is, and Posty says so.
+- Saving a skill with the same name as one of yours improves it rather than making a second one.
+
 **More reliable as an everyday app** (from a review of what's built)
 - The daily backup finishes on a busy, large Home. Before, it started over every time the app saved something, so a Home that was syncing mail could go without a backup. Each kind of backup (daily, before an upgrade) now keeps one copy, which the next one replaces once it's complete, so backups no longer pile up on your computer. Copies cut off by a crash are cleaned away.
 - Background work (sorting new mail, the brief, notifications, search) no longer stops for the rest of the day after one passing error, such as a busy disk. It tries again by itself.
@@ -12,6 +22,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - If your mail server leaves a folder out of its list once, the mail in it stays. It's only removed here if the folder is really gone.
 - Pages no longer reload everything after a network blip or when the computer wakes from sleep, which redrew the chat while you were in it.
 - Background agent work that keeps stopping the app isn't started again after three tries; it shows as failed, so you can try it again yourself. Old in-between steps of finished agent runs are cleared once a day, so the agents' saved work stops growing with every email.
+- Quitting NexusAI no longer hangs now and then when the daily backup is starting at that moment, or crashes when an agent is reading the search index as it closes.
 - On the desktop app, if a part of NexusAI stops by itself, it starts again on its own instead of closing the app.
 - An email the model refuses to read leaves the triage queue at the same moment its error shows, instead of still counting as waiting for a moment. A new to-do with a deadline gets its date as it's made, instead of showing for a moment without one.
 

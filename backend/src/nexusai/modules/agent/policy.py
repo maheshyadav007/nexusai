@@ -284,6 +284,8 @@ UNLISTED_ACTIONS: dict[str, Action] = {
     "find_tools": "read",
     "load_skill": "read",
     "read_skill_file": "read",
+    "read_chat_steps": "read",
+    "list_skills": "read",
     "team_inbox": "read",
     "team_roster": "read",
     # The agents' own jobs, and suggestions that wait for the person's yes.
@@ -291,6 +293,8 @@ UNLISTED_ACTIONS: dict[str, Action] = {
     "record_triage": "data",
     "save_what_i_learned": "data",
     "save_preference": "data",
+    # A skill saved from a chat always asks with the skill approval card first.
+    "save_skill": "data",
     "propose_task": "data",
     "propose_reminder": "data",
     # A draft is saved in the person's mail; nothing is sent without their approval.

@@ -23,6 +23,7 @@ from nexusai.modules.mail.store import hidden_from_ai
 ACTIONS: tuple[tuple[str, str, str], ...] = (
     ("new", "New chat", "Start a new chat"),
     ("compact", "Make room", "Summarize what's older so the chat has room"),
+    ("save-as-skill", "Save as skill", "Keep how this chat did the job, as a skill"),
     ("routine", "Make a routine", "Make this a routine that runs by itself"),
     ("remember", "Remember", "Keep something for every chat"),
     ("prompt", "View final prompt", "See exactly what the model was sent"),
@@ -187,6 +188,9 @@ ASKED = {
     " team_assign: say what this chat did, step by step, and how often or when they want it, so"
     " it can write the routine's instructions.",
     "remember": "The person asked you to remember what their message says, with remember.",
+    # Named in full, with the first tool, so a small model starts the right way every time.
+    "save-as-skill": f"The person asked to save how this chat did the job as a skill. Load"
+    f" {skills.CREATOR} with load_skill and follow it, starting with read_chat_steps.",
 }
 
 
