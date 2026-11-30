@@ -257,6 +257,27 @@ def test_flagged_mail_stays_uncategorized_and_shows_the_error(
     assert runs[0]["status"] == "failed"
 
 
+def test_a_flagged_email_leaves_the_queue_as_its_error_shows(
+    client: TestClient, script: Script, fake: FakeMail, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The error and the queue were two changes: a slow computer (the Windows CI runner) saw the
+    error while the queue still counted the email as waiting. Any delay between them shows it."""
+    from nexusai.modules.agent import mail_agent
+
+    real = mail_agent.settle
+
+    def slow(*args: Any, **kwargs: Any) -> None:
+        time.sleep(1)
+        real(*args, **kwargs)
+
+    monkeypatch.setattr(mail_agent, "settle", slow)
+    connect(client, fake)
+    script.replies = [[ModelFlagged("The model refused this content under its policy.")]]
+    fake.state.deliver(make_mail(subject="Flag me slowly"))
+    wait(lambda: thread_named(client, "Flag me slowly")["why"], "error shown")
+    assert client.post("/api/queries/triage.estimate").json()["queued"] == 0
+
+
 def test_what_the_person_chose_isnt_overwritten(
     client: TestClient, script: Script, fake: FakeMail
 ) -> None:

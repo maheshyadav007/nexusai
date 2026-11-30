@@ -1002,7 +1002,6 @@ def after_turn(ctx: Context, turn: int, runs: list[Any], error: str | None) -> N
         return
     reason = error or UNREADABLE
     Triage(ctx)._failed(runs[0]["thread"], runs, reason)
-    settle(ctx, [run["id"] for run in runs], "failed", reason)
 
 
 def record(ctx: Context, session: str, fields: dict[str, Any]) -> str:
@@ -1084,13 +1083,22 @@ class Triage:
         self.ctx = ctx
 
     def _failed(self, thread: int, rows: list[Any], error: str) -> None:
-        """A flagged email stays uncategorized, and shows why."""
+        """A flagged email stays uncategorized, and shows why.
+
+        Its place in the queue is settled in the same change: settled after it, the
+        conversation showed the error while the queue still counted it as waiting, which a
+        slower computer (the Windows CI runner) caught between the two.
+        """
         message = f"Not triaged: {error}"
         with self.ctx.bus.unit_of_work() as work:
             for row in rows:
                 work.tx.execute(
                     "INSERT INTO triage_runs (message, thread, time, status, error) VALUES (?, ?, ?, 'failed', ?)",
                     (row["message"], thread, _now(), error),
+                )
+                work.tx.execute(
+                    "UPDATE trigger_runs SET status = 'failed', error = ? WHERE id = ?",
+                    (error, row["id"]),
                 )
             work.tx.execute(
                 "UPDATE threads SET why = ? WHERE id = ? AND COALESCE(category_source, '') != 'user'",
