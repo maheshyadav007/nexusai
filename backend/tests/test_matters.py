@@ -453,6 +453,9 @@ def test_the_brief_follows_its_matters_through_the_day_without_a_model(
         return sections["new"] if sections else []
 
     assert wait(lambda: lines(), "brief")[0]["matter"] == matter
+    # The brief's run must have finished: the fake model answers calls in turn, and a run still
+    # going took the reply's triage answer meant for the Mail agent.
+    wait(lambda: current().active_turn(session) is None, "the brief run to finish")
     asked = len(script.requests)
 
     # A reply in the matter: code rewrites its one line, and no model is asked.
