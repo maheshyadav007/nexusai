@@ -13,6 +13,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Pages no longer reload everything after a network blip or when the computer wakes from sleep, which redrew the chat while you were in it.
 - Background agent work that keeps stopping the app isn't started again after three tries; it shows as failed, so you can try it again yourself. Old in-between steps of finished agent runs are cleared once a day, so the agents' saved work stops growing with every email.
 - On the desktop app, if a part of NexusAI stops by itself, it starts again on its own instead of closing the app.
+- An email the model refuses to read leaves the triage queue at the same moment its error shows, instead of still counting as waiting for a moment. A new to-do with a deadline gets its date as it's made, instead of showing for a moment without one.
 
 **The chat and the page are one sheet**
 - With the chat open beside the page, the two now join into one sheet with a straight line between them, instead of two separate rounded cards with a gap. Close the chat and the page gets its rounded corners back.
