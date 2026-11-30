@@ -1374,10 +1374,26 @@ class Triage:
         source = asked[0]["id"] if asked else None
         # On the timeline when the email was sent, not when it was read: past mail stays past.
         sent_at = asked[0]["date"] if asked else None
+        # With no open task yet, a deadline is the date of the first new task that has none.
+        # Saved with the task, rather than set a moment after, so it never shows without it.
+        deadline = next(
+            (
+                found
+                for item in parsed.get("deadlines") or []
+                if isinstance(item, dict) and (found := _valid_date(item.get("due")))
+            ),
+            None,
+        )
+        if deadline and db.fetch_all(
+            "SELECT 1 FROM tasks WHERE thread = ? AND status != 'done' LIMIT 1", (thread,)
+        ):
+            deadline = None
         for item in parsed.get("tasks") or []:
             if not isinstance(item, dict) or not _title(item.get("title")):
                 continue
             title, due = _title(item["title"]), _valid_date(item.get("due"))
+            if not due and deadline:
+                due, deadline = deadline, None
             # One task per thing. The AI names the open task an email updates; otherwise the
             # conversation's own task, or one in its matter worded alike, is the same task. A
             # resend or a reminder email moves its date instead of adding a copy.
