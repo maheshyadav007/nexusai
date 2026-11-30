@@ -228,11 +228,18 @@ def available(ctx: Context, agent: str) -> list[Skill]:
     return [skill for skill in all_skills(ctx).values() if can_load(ctx.bus.db, skill, agent)]
 
 
+# The built-in skill an agent follows to save what worked in a chat as a skill. Always listed, so
+# "save this as a skill" in plain words finds it as surely as /save-as-skill does.
+CREATOR = "skill-creator"
+# What load_skill says before a skill's tools, one "- name:" line each, so the tool search shows
+# them from the next step without a find_tools (context.ToolSearch reads the same lines).
+TOOLS_HEAD = "Tools this skill uses, ready from your next step:"
+
 # Skills listed in the prompt for each message, at most, besides those always listed. With many
 # installed, every one of them in every prompt would crowd out the work (docs/TOOLS_PLAN.md §3).
 SHOWN_AT_MOST = 3
 # Built-in skills an agent needs whatever the message says, such as handing work over.
-ALWAYS_LISTED = frozenset({"working-with-the-team"})
+ALWAYS_LISTED = frozenset({"working-with-the-team", CREATOR})
 
 
 def _words(text: str) -> set[str]:
@@ -306,7 +313,25 @@ def load(ctx: Context, session: str, agent: str, name: str) -> str:
         else ""
     )
     body = cards.fill(ctx.bus.db, skill.body, agent)
-    return f"Skill {skill.name} loaded. Follow it where it applies.\n\n{body}{more}"
+    tools = (
+        f"\n\n{TOOLS_HEAD}\n" + "\n".join(f"- {name}: ready" for name in skill.needs_tools)
+        if skill.needs_tools
+        else ""
+    )
+    return f"Skill {skill.name} loaded. Follow it where it applies.\n\n{body}{more}{tools}"
+
+
+def compose(name: str, description: str, body: str, needs_tools: list[str]) -> dict[str, str]:
+    """A skill's files from its parts, in the open SKILL.md format, for the person's own skills."""
+    header: dict[str, Any] = {
+        "name": name.strip(),
+        "description": " ".join(description.split()),
+        "agents": ["session"],
+    }
+    if needs_tools:
+        header["needs_tools"] = list(dict.fromkeys(needs_tools))
+    front = yaml.safe_dump(header, sort_keys=False, allow_unicode=True, width=100).strip()
+    return {ENTRY: f"---\n{front}\n---\n{body.strip()}\n"}
 
 
 def read_file(ctx: Context, agent: str, name: str, path: str) -> str:

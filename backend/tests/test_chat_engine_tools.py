@@ -554,6 +554,10 @@ def test_every_powerful_tool_has_a_row_in_settings(client: TestClient) -> None:
         "team_close",
         "load_skill",
         "read_skill_file",
+        # Saving a chat as a skill: reading the chat, listing skills, and a save that always asks.
+        "read_chat_steps",
+        "list_skills",
+        "save_skill",
         "read_feedback",
         "save_preference",
         "remember",

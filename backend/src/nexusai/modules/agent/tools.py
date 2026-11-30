@@ -44,6 +44,7 @@ from nexusai.modules.agent import (
     bulk_learning,
     cards,
     channel,
+    chat_steps,
     citations,
     file_search,
     installs,
@@ -839,6 +840,23 @@ class _CreatePlugin(BaseModel):
     mcp_settings: str | None = Field(
         default=None,
         description="Its MCP servers as JSON (an mcpServers block, servers by name, or one server).",
+    )
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+class _SaveSkill(BaseModel):
+    name: str = Field(
+        description="The job in gerund form, lowercase with dashes: writing-weekly-status."
+    )
+    description: str = Field(
+        max_length=1024,
+        description="What it does, then 'Use when …' in the person's words. Third person.",
+    )
+    instructions: str = Field(
+        description="The skill's body in Markdown: Inputs, Steps, Rules, Output and Avoid."
+    )
+    uses_tools: list[str] = Field(
+        default_factory=list, description="The tools its steps name, such as search_mail."
     )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
@@ -2100,6 +2118,52 @@ def build_tools(
             asked_by_person=asked,
         )
 
+    def read_chat_steps(tool_call_id: str) -> str:
+        open_turns = ctx.bus.db.fetch_all(
+            "SELECT id FROM agent_turns WHERE session = ? AND closed = 0 ORDER BY id DESC LIMIT 1",
+            (session,),
+        )
+        before = int(open_turns[0]["id"]) if open_turns else None
+        # The answers it lays out can quote mail, so they come back as data.
+        return _untrusted(chat_steps.describe(chat_steps.goals(ctx.bus.db, session, before)))
+
+    def list_skills(tool_call_id: str) -> str:
+        found = skills.all_skills(ctx)
+        if not found:
+            return "No skills yet."
+        lines = []
+        for skill in sorted(found.values(), key=lambda item: (item.origin != "yours", item.name)):
+            whose = "yours" if skill.origin == "yours" else "built in"
+            state = "" if skill.active else f" (off: {skill.problem})"
+            lines.append(f"- {skill.name} [{whose}]{state}: {skill.description}")
+        return "\n".join(lines)
+
+    def save_skill(
+        name: str,
+        description: str,
+        instructions: str,
+        tool_call_id: str,
+        uses_tools: list[str] | None = None,
+    ) -> str:
+        # The run's own tools: catalog is filled once the tools are built, before any call.
+        known = {tool.name for tool in catalog}
+        unknown = sorted(set(uses_tools or ()) - known)
+        if unknown:
+            return results.not_done(
+                f"there's no tool called {', '.join(unknown)}",
+                "bad_input",
+                next_move="Give only tool names from your own list, such as search_mail.",
+            )
+        existing = skills.all_skills(ctx).get(name.strip())
+        if existing is not None and existing.origin == "built_in":
+            return results.not_done(
+                f"{name} is the name of a skill that comes with the app",
+                "conflict",
+                next_move="Pick another name for the job, such as writing-weekly-status.",
+            )
+        files = skills.compose(name, description, instructions, list(uses_tools or ()))
+        return skill_from(files, "saved from a chat", False, tool_call_id)
+
     def install(
         source: str,
         tool_call_id: str,
@@ -3038,6 +3102,25 @@ def build_tools(
             read_skill_file,
             _ReadSkillFile,
             "Read one more file from a loaded skill, when a step of it says to.",
+        ),
+        (
+            read_chat_steps,
+            _Nothing,
+            "Read what this chat did, to save it as a skill: its goals, the person's asks and "
+            "corrections, the tools that worked, the final answer's shape, and whether it's worth "
+            "a skill. Read by code, not from memory.",
+        ),
+        (
+            list_skills,
+            _Nothing,
+            "See every skill, built in and the person's, with what each does. Check here before "
+            "saving one, so a skill for the same job is improved, not made twice.",
+        ),
+        (
+            save_skill,
+            _SaveSkill,
+            "Save a skill the person can use again, such as what worked in this chat. They see "
+            "it in full and approve it before it's used. The same name replaces their skill.",
         ),
         (
             install,
