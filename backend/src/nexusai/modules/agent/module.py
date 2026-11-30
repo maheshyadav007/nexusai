@@ -401,6 +401,12 @@ agent_module = Module(
             "UPDATE agent_sessions SET seen_turn = COALESCE("
             "(SELECT MAX(id) FROM agent_turns WHERE session = agent_sessions.id), 0);",
         ),
+        Migration(
+            "agent_turn_resumes_001",
+            # How many times a run was picked up again after the app stopped mid-run, so one that
+            # brings the app down each time doesn't do it forever.
+            "ALTER TABLE agent_turns ADD COLUMN resumes INTEGER NOT NULL DEFAULT 0;",
+        ),
     ],
 )
 _runtime: runtime.SessionRuntime | None = None
@@ -434,7 +440,7 @@ def _startup(ctx: Context) -> None:
         # that was on the old default of "both" stops running it.
         scheduler.set_hourly(ctx, mail_agent.mode(ctx) != "each")
         scheduler.start_built_ins(ctx)
-        _scheduler = scheduler.Scheduler(ctx)
+        _scheduler = scheduler.Scheduler(ctx, _runtime.prune_checkpoints)
         _scheduler.start()
         # What was open before matters existed becomes matters, once, and work takes its matter.
         matters.backfill(ctx)

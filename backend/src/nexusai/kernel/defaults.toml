@@ -9,7 +9,9 @@ allowed_origins = ["http://127.0.0.1:4000", "http://localhost:4000", "http://[::
 min_free_bytes = 5368709120
 max_upload_bytes = 209715200
 
-backups_kept = 3
+# Copies kept of each kind (daily, before an upgrade, before a restore). A new one replaces
+# the last once it's complete.
+backups_kept = 1
 backup_interval_hours = 24
 
 [events]

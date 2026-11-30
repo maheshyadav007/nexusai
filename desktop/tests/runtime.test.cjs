@@ -9,3 +9,12 @@ test('bundled services ignore the Python, Node and NexusAI set up on the compute
   // PYTHON* stays for the person's own commands; our Python ignores it because of -I.
   assert.ok(PYTHON_FLAGS.includes('-I'));
 });
+
+test('a local service that stops by itself is started again only once in ten minutes', () => {
+  const { mayRestart } = require('../runtime.cjs');
+  const minute = 60 * 1000;
+  assert.equal(mayRestart([], 0), true);
+  // A crash used to close the app; one that keeps crashing still does, with the error shown.
+  assert.equal(mayRestart([0], 5 * minute), false);
+  assert.equal(mayRestart([0], 11 * minute), true);
+});

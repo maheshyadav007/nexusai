@@ -1,6 +1,7 @@
 import json
 import sqlite3
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -202,7 +203,64 @@ def test_backups_are_taken_before_an_upgrade_and_old_ones_go(config: Config) -> 
 
     for _ in range(5):
         backups.create(home, "daily", config.backups_kept)
-    assert len(backups.listing(home)) == config.backups_kept
+    # Each kind keeps only its newest: the daily one replaces the last, and the copy from
+    # before the upgrade stays.
+    assert sorted(b.reason for b in backups.listing(home)) == ["daily", "upgrade"]
+
+
+def test_the_daily_backup_finishes_while_the_app_keeps_writing(config: Config) -> None:
+    """Copied in pieces, SQLite started over at every write and a busy Home never got one."""
+    with running(config):
+        pass
+    home = config.home
+    key = vault.open_key(home, secret_store(config.secrets_test_file))
+    db = Database(home / "system" / "nexusai.db", key)
+    with db.transaction() as tx:
+        # Larger than one old piece of 2,000 pages, so it can't finish in one go by luck.
+        tx.execute("CREATE TABLE filler (data BLOB)")
+        tx.execute(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000)"
+            " INSERT INTO filler SELECT randomblob(4000) FROM n"
+        )
+    done = threading.Event()
+
+    def write() -> None:
+        while not done.is_set():
+            with db.transaction() as tx:
+                tx.execute("INSERT INTO filler VALUES (randomblob(10))")
+            time.sleep(0.005)
+
+    writer = threading.Thread(target=write, daemon=True)
+    writer.start()
+    made: list[backups.Backup | None] = []
+    stop = threading.Event()
+    copier = threading.Thread(
+        target=lambda: made.extend(backups.create_online(home, key, 1, stop) for _ in range(2)),
+        daemon=True,
+    )
+    copier.start()
+    copier.join(20)
+    finished = not copier.is_alive()
+    stop.set()
+    done.set()
+    writer.join()
+    copier.join(10)
+    db.close()
+    assert finished, "the daily backup never finished"
+    first, second = made
+    assert first and second
+    # The second replaced the first: one daily copy is kept.
+    assert [b.name for b in backups.listing(home)] == [second.name]
+
+
+def test_a_backup_cut_off_by_a_crash_is_cleared_away(config: Config) -> None:
+    with running(config):
+        pass
+    left = config.home / "system" / "backups" / "20260101-000000-000000-daily.partial"
+    left.mkdir(parents=True)
+    (left / "nexusai.db").write_bytes(b"x" * 100)
+    backups.clear_unfinished(config.home)
+    assert not left.exists()
 
 
 def test_the_daily_backup_runs_while_the_app_works_and_can_be_restored(config: Config) -> None:

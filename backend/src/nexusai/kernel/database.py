@@ -2,7 +2,7 @@ import re
 import sqlite3
 import threading
 from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any, cast
 
@@ -158,10 +158,15 @@ class Database:
             self._conn.execute("BEGIN IMMEDIATE")
             try:
                 yield self._conn
+                self._conn.execute("COMMIT")
             except BaseException:
-                self._conn.execute("ROLLBACK")
+                # A COMMIT that fails (a full disk, a deferred constraint) leaves the transaction
+                # open, and every later write was refused until restart. SQLite may also have
+                # rolled back already, so the original error is the one raised.
+                if self._conn.in_transaction:
+                    with suppress(sqlcipher.Error):
+                        self._conn.execute("ROLLBACK")
                 raise
-            self._conn.execute("COMMIT")
 
     @contextmanager
     def serialized(self) -> Iterator[None]:

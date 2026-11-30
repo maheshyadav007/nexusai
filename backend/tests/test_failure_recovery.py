@@ -3,7 +3,7 @@
 
 import io
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -582,3 +582,15 @@ def test_quitting_does_not_wait_forever_for_a_stuck_turn(
     engine.close()
     assert time.monotonic() - started < 3
     never.set()
+
+
+def test_daily_housekeeping_tidies_agent_checkpoints_once_a_day(ctx: Context) -> None:
+    """Old checkpoint steps are dropped with the daily event prune, and only once that day."""
+    tidied: list[int] = []
+    timer = scheduler.Scheduler(ctx, lambda: tidied.append(1))
+    morning = datetime(2026, 12, 1, 8, tzinfo=UTC)
+    timer._prune_events(morning)
+    timer._prune_events(morning + timedelta(hours=6))
+    assert tidied == [1]
+    timer._prune_events(morning + timedelta(days=1))
+    assert tidied == [1, 1]

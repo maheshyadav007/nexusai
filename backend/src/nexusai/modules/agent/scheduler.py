@@ -294,8 +294,10 @@ def set_hourly(ctx: Context, enabled: bool) -> None:
 
 
 class Scheduler:
-    def __init__(self, ctx: Context) -> None:
+    def __init__(self, ctx: Context, tidy: Callable[[], object] | None = None) -> None:
         self.ctx = ctx
+        # Daily housekeeping beyond the event log, such as old agent checkpoints.
+        self.tidy = tidy
         self.wake = threading.Event()
         self.stopping = threading.Event()
         self.thread = threading.Thread(target=self._loop, daemon=True, name="scheduler")
@@ -359,6 +361,8 @@ class Scheduler:
             return
         keep = timedelta(days=self.ctx.config.log_retention_days)
         self.ctx.bus.prune((datetime.now(UTC) - keep).isoformat())
+        if self.tidy is not None:
+            self.tidy()
         self.pruned_on = day
 
     def tick(self, now: datetime) -> None:

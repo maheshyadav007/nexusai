@@ -3,6 +3,7 @@ import subprocess
 import sys
 import textwrap
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -154,3 +155,56 @@ async def test_stream_format_carries_the_position_for_reconnecting(bus: EventBus
     assert await anext(body) == ": connected\n\n"
     assert (await anext(body)).startswith(f"id: {event.seq}\ndata: ")
     await body.aclose()
+
+
+def test_delivery_carries_on_after_a_failure_outside_any_handler(
+    bus: EventBus, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One bad moment (a busy database) ended the worker, and with it all background work."""
+    import time
+
+    from nexusai.kernel import event_bus
+
+    seen: list[str] = []
+    bus.subscribe("listener", "test.*", lambda e: seen.append(e.type))
+    real = event_bus._row_to_event
+    failures = iter([True])
+
+    def once_broken(row: Any) -> AppEvent:
+        if next(failures, False):
+            raise RuntimeError("database is locked")
+        return real(row)
+
+    monkeypatch.setattr(event_bus, "_row_to_event", once_broken)
+    monkeypatch.setattr(event_bus, "DELIVERY_RETRY_SECONDS", 0.05)
+    bus.start()
+    try:
+        emit(bus, "test.one")
+        emit(bus, "test.two")
+        deadline = time.monotonic() + 5
+        while len(seen) < 2 and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert seen == ["test.one", "test.two"]
+    finally:
+        bus.stop()
+
+
+def test_events_nobody_listens_for_are_passed_over_cheaply(bus: EventBus) -> None:
+    """Each event used to cost a save for every listener: ~10 s for 1,000 events and 35."""
+    import time
+
+    for index in range(35):
+        bus.subscribe(f"listener-{index}", "never.*", lambda e: None)
+    seen: list[int] = []
+    bus.subscribe("mail", "mail.*", lambda e: seen.append(e.seq))
+    with bus.unit_of_work() as work:
+        for _ in range(1000):
+            work.emit("other.thing", {}, source="test")
+        work.emit("mail.received", {}, source="test")
+    started = time.perf_counter()
+    bus.deliver_pending()
+    assert time.perf_counter() - started < 1
+    assert len(seen) == 1
+    # Every position moved past the lot, so a restart doesn't read them again.
+    positions = {row["seq"] for row in bus.db.fetch_all("SELECT seq FROM event_cursors")}
+    assert positions == {bus.latest_seq()}

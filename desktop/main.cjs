@@ -5,7 +5,7 @@ const { randomBytes } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { PYTHON_FLAGS, serviceEnv, freePort, persistentFrontendPort, waitReady, waitExit, isAlive, launchInstaller, runInstaller, waitInstalledServices } = require('./runtime.cjs');
+const { mayRestart, PYTHON_FLAGS, serviceEnv, freePort, persistentFrontendPort, waitReady, waitExit, isAlive, launchInstaller, runInstaller, waitInstalledServices } = require('./runtime.cjs');
 const layout = require('./layout.cjs');
 const { createQuickAsk } = require('./quick-ask.cjs');
 const startupItem = require('./startup.cjs');
@@ -145,7 +145,10 @@ let probeReport = null, probeExitAttempts = 0;
 const controlToken = randomBytes(32).toString('hex');
 const errors = [];
 
-function child(command, args, options) {
+// When each local service last stopped by itself, so a crash is restarted only once in a while.
+const unexpectedStops = [];
+
+function child(command, args, options, restart) {
   const service = spawn(command, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], ...options });
   service.stdout.on('data', (data) => log(String(data)));
   service.stderr.on('data', (data) => log(String(data)));
@@ -154,6 +157,14 @@ function child(command, args, options) {
     log(`Service exited: ${path.basename(command)} code=${code} signal=${signal}`);
     if (lifecycleMode && !shuttingDown) {
       void lifecycleScreen('Local services have stopped. Retry shutdown to continue, or reopen NexusAI.', true);
+      return;
+    }
+    if (!shuttingDown && window && startupComplete && restart && !probeDir && mayRestart(unexpectedStops, Date.now())) {
+      // A crash used to close the app with "Restart NexusAI". Started again on the same port,
+      // the screen reconnects by itself and running work carries on from where it was.
+      unexpectedStops.push(Date.now());
+      log(`Restarting ${path.basename(command)} after it stopped`);
+      restart();
       return;
     }
     if (!shuttingDown && window && startupComplete) {
@@ -522,12 +533,25 @@ async function start() {
       env.NEXUSAI_LEARN_EMAILS = '0';
     }
     log(`Starting NexusAI ${app.getVersion()} (${config.signed ? 'signed' : 'unsigned pilot'})`);
-    backend = child(path.join(resources, 'python', process.platform === 'win32' ? 'python.exe' : 'bin/python3'),
-      [...PYTHON_FLAGS, '-m', 'nexusai.api.desktop'], { env: { ...env, NEXUSAI_DESKTOP_CONTROL_TOKEN: controlToken }, cwd: dataDir });
+    const startBackend = () => {
+      backend = child(path.join(resources, 'python', process.platform === 'win32' ? 'python.exe' : 'bin/python3'),
+        [...PYTHON_FLAGS, '-m', 'nexusai.api.desktop'], { env: { ...env, NEXUSAI_DESKTOP_CONTROL_TOKEN: controlToken }, cwd: dataDir }, startBackend);
+    };
+    startBackend();
     const site = path.join(resources, 'frontend');
-    frontend = child(path.join(resources, 'node', process.platform === 'win32' ? 'node.exe' : 'node'),
-      [path.join(resources, 'frontend-server.cjs'), path.join(site, 'server.js')], { cwd: site, env: { ...env, PORT: String(frontendPort), HOSTNAME: '127.0.0.1',
-        NEXUSAI_DESKTOP_BACKEND_URL: backendUrl } });
+    const startFrontend = () => {
+      frontend = child(path.join(resources, 'node', process.platform === 'win32' ? 'node.exe' : 'node'),
+        [path.join(resources, 'frontend-server.cjs'), path.join(site, 'server.js')], { cwd: site, env: { ...env, PORT: String(frontendPort), HOSTNAME: '127.0.0.1',
+          NEXUSAI_DESKTOP_BACKEND_URL: backendUrl } }, restartFrontend);
+    };
+    // The window showed the interface from the old process, so it loads again once it's back.
+    const restartFrontend = () => {
+      startFrontend();
+      void waitReady(origin, frontend)
+        .then(() => { if (window && !window.isDestroyed()) window.webContents.reload(); })
+        .catch((error) => log(`Interface did not come back: ${error.message}`));
+    };
+    startFrontend();
     await startupStage('Opening your encrypted workspace and starting the interface…');
     await Promise.all([waitReady(`${backendUrl}/api/health`, backend), waitReady(`http://127.0.0.1:${frontendPort}`, frontend)]);
     await startupStage('Connecting your workspace…');

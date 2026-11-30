@@ -1478,3 +1478,35 @@ def test_a_folder_counts_what_its_sorting_rules_keep_from_the_ai(
         "both filed",
     )
     assert shopping["kept"] == 1
+
+
+def test_a_folder_missing_from_one_list_keeps_its_mail(
+    config: Config, fake: FakeMail, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One short folder list from the server deleted every email that was only in that folder."""
+    monkeypatch.setattr(sync, "FOLDER_GONE_AFTER", 6)
+    mail = replace(config.mail, check_every_seconds=0.5, connect_timeout_seconds=3)
+    with TestClient(
+        create_app(replace(config, mail=mail)), base_url="http://127.0.0.1:4100"
+    ) as client:
+        fake.state.deliver(make_mail(subject="Filed away"), box="Archive")
+        connect(client, fake)
+        thread_with(client, "Filed away", folder="archive")
+        with fake.state.lock:
+            hidden = fake.state.boxes.pop("Archive")
+        # A few lists without it (each half a second apart), then it's back: nothing is lost.
+        time.sleep(1.6)
+        with fake.state.lock:
+            fake.state.boxes["Archive"] = hidden
+        time.sleep(1)
+        assert any(t["subject"] == "Filed away" for t in threads(client, folder="archive"))
+        # Gone for good: once it's left out enough times, its mail goes too.
+        monkeypatch.setattr(sync, "FOLDER_GONE_AFTER", 2)
+        with fake.state.lock:
+            fake.state.boxes.pop("Archive")
+        wait(
+            lambda: (
+                not any(t["subject"] == "Filed away" for t in threads(client, folder="archive"))
+            ),
+            "the folder to be forgotten",
+        )

@@ -17,6 +17,10 @@ from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.logging import log
 
 Handler = Callable[[AppEvent], None]
+# Events read at once for delivery, so a long backlog isn't all held in memory.
+DELIVERY_PAGE = 500
+# After delivery itself fails (not a handler), how long before it tries again.
+DELIVERY_RETRY_SECONDS = 5.0
 
 MIGRATIONS = [
     Migration(
@@ -145,11 +149,16 @@ class EventBus:
 
     @contextmanager
     def unit_of_work(self) -> Iterator[UnitOfWork]:
-        with self.db.transaction() as tx:
-            work = UnitOfWork(tx, self)
-            yield work
+        # Handed to live streams before the writer's lock is let go, so they get events in the
+        # order they were saved. Two changes published after it could swap, and a stream skips
+        # anything older than what it last sent, so the screen missed one now and then.
+        with self.db.serialized():
+            with self.db.transaction() as tx:
+                work = UnitOfWork(tx, self)
+                yield work
+            for event in work.events:
+                self._publish_to_streams(event)
         for event in work.events:
-            self._publish_to_streams(event)
             log.info("event", type=event.type, seq=event.seq, trace_id=event.trace_id)
         if work.events:
             self._wake.set()
@@ -165,20 +174,50 @@ class EventBus:
             )
 
     def deliver_pending(self) -> None:
-        for listener in self._listeners:
-            cursor = self.db.fetch_all(
-                "SELECT seq FROM event_cursors WHERE listener = ?", (listener.name,)
-            )[0]["seq"]
-            rows = self.db.fetch_all("SELECT * FROM events WHERE seq > ? ORDER BY seq", (cursor,))
-            for row in rows:
-                event = _row_to_event(row)
-                if fnmatch.fnmatch(event.type, listener.pattern):
+        """Every listener's events since its saved position, a page at a time.
+
+        A listener's position is saved after each event it handles, so a crash repeats at most
+        that one. Events it doesn't listen for are passed over with one save per page: saving
+        each one for every listener took ~10 s for 1,000 events and held the writer throughout.
+        """
+        if not self._listeners:
+            return
+        cursors = {
+            row["listener"]: int(row["seq"])
+            for row in self.db.fetch_all("SELECT listener, seq FROM event_cursors")
+        }
+        while not self._stopping:
+            low = min(cursors.get(listener.name, 0) for listener in self._listeners)
+            rows = self.db.fetch_all(
+                "SELECT * FROM events WHERE seq > ? ORDER BY seq LIMIT ?", (low, DELIVERY_PAGE)
+            )
+            if not rows:
+                return
+            events = [_row_to_event(row) for row in rows]
+            last = events[-1].seq
+            passed: dict[str, int] = {}
+            for listener in self._listeners:
+                position = cursors.get(listener.name, 0)
+                for event in events:
+                    if event.seq <= position or not fnmatch.fnmatch(event.type, listener.pattern):
+                        continue
                     self._deliver(listener, event)
-                with self.db.transaction() as tx:
-                    tx.execute(
-                        "UPDATE event_cursors SET seq = ? WHERE listener = ?",
-                        (event.seq, listener.name),
-                    )
+                    self._save_cursors({listener.name: event.seq})
+                    position = cursors[listener.name] = event.seq
+                if position < last:
+                    passed[listener.name] = cursors[listener.name] = last
+            self._save_cursors(passed)
+            if len(rows) < DELIVERY_PAGE:
+                return
+
+    def _save_cursors(self, positions: dict[str, int]) -> None:
+        if not positions:
+            return
+        with self.db.transaction() as tx:
+            tx.executemany(
+                "UPDATE event_cursors SET seq = ? WHERE listener = ?",
+                [(seq, name) for name, seq in positions.items()],
+            )
 
     def _deliver(self, listener: _Listener, event: AppEvent) -> None:
         for attempt in range(1, self.config.handler_max_attempts + 1):
@@ -216,7 +255,15 @@ class EventBus:
 
         def run() -> None:
             while not self._stopping:
-                self.deliver_pending()
+                try:
+                    self.deliver_pending()
+                except Exception:
+                    # Anything outside a handler (a busy or full disk) used to end this thread
+                    # for good, and with it triage, briefs and notifications, with nothing on
+                    # screen. Nothing was lost, since positions are saved: it tries again.
+                    log.exception("event_delivery_failed")
+                    self._wake.wait(DELIVERY_RETRY_SECONDS)
+                    continue
                 self._wake.wait()
                 self._wake.clear()
 

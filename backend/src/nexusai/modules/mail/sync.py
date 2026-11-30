@@ -52,6 +52,8 @@ BUSY_RETRY_SECONDS = 120.0
 # before the person is asked for it.
 SIGN_IN_RETRY_SECONDS = 300.0
 SIGN_IN_TRIES = 4
+# Folder lists in a row that must leave a folder out before its mail here is forgotten.
+FOLDER_GONE_AFTER = 3
 MailSession = ImapSession | Pop3Session
 
 
@@ -111,6 +113,8 @@ class MailSync:
         self._older: dict[str, list[int]] = {}
         self._copies: dict[str, list[int]] = {}
         self._turn = 0
+        # Folders the server's list left out, and how many lists in a row.
+        self._missing: dict[str, int] = {}
 
     def start(self) -> None:
         self._thread.start()
@@ -294,10 +298,19 @@ class MailSync:
                     (self.account, folder.name, folder.role),
                 )
             names = {folder.name for folder in wanted}
+            for name in list(self._missing):
+                if name in names:
+                    del self._missing[name]
             for row in tx.execute(
                 "SELECT name FROM mail_folders WHERE account = ?", (self.account,)
             ).fetchall():
-                if row["name"] not in names:
+                if row["name"] in names:
+                    continue
+                # Forgetting a folder deletes every email that was only there, so one folder
+                # list that comes back short (a server hiccup) mustn't be enough.
+                self._missing[row["name"]] = self._missing.get(row["name"], 0) + 1
+                if self._missing[row["name"]] >= FOLDER_GONE_AFTER:
+                    del self._missing[row["name"]]
                     self._forget_folder(tx, row["name"])
         return wanted
 

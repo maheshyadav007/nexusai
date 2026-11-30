@@ -310,7 +310,33 @@ def test_restart_without_checkpoint_keeps_attached_context(
         submitted = []
         monkeypatch.setattr(engine, "_submit", lambda *args: submitted.append(args))
         engine.resume_after_restart()
-        assert submitted[0][2]["messages"][0]["content"] == "Attached evidence\n\nModel instruction"
+        assert submitted[0][2]["messages"][-1].content == "Attached evidence\n\nModel instruction"
+    finally:
+        engine.close()
+
+
+def test_a_run_cut_off_every_time_is_not_resumed_forever(
+    ctx: Context, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run that brings the app down was picked up again at every start, without end."""
+    engine = runtime.SessionRuntime(ctx)
+    try:
+        monkeypatch.setattr(engine, "_submit", lambda *_: None)
+        session = engine.create("Crashy", [], "session").id
+        turn = engine.dispatch(TurnRequest(session, "Do it"))
+        engine._append(turn, [{"type": "start"}])
+        engine._set(session, status="running")
+        saved = SimpleNamespace(config={"configurable": {"checkpoint_id": "saved"}})
+        monkeypatch.setattr(engine.saver, "get_tuple", lambda _: saved)
+        submitted: list[Any] = []
+        monkeypatch.setattr(engine, "_submit", lambda *args: submitted.append(args))
+        for _ in range(runtime.MOST_RESUMES):
+            engine.resume_after_restart()
+        assert len(submitted) == runtime.MOST_RESUMES
+        engine.resume_after_restart()
+        assert len(submitted) == runtime.MOST_RESUMES
+        assert engine.row(session).status == "failed"
+        assert engine.active_turn(session) is None
     finally:
         engine.close()
 
