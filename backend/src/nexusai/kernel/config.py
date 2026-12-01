@@ -94,6 +94,9 @@ class AgentConfig:
     max_steps: int
     # Off: no run stops at a per-run token limit. Limits are still stored for later.
     run_token_limits: bool = False
+    # Connector tools sent in full with every model call while there are this many or fewer; past
+    # it they're listed by name and found with find_tools (TODO item 42, 2026-12-01).
+    connector_tools_shown: int = 15
 
 
 @dataclass(frozen=True)

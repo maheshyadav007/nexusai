@@ -103,6 +103,9 @@ no_key = "none"
 [agent]
 # 0 means no limit.
 daily_token_cap = 0
+# Connector tools sent in full while there are this many or fewer; past it, by name, found with
+# find_tools. The Browser integration alone brings 25.
+connector_tools_shown = 15
 max_running_sessions = 3
 triage_batch = 10
 triage_retry_seconds = 60
