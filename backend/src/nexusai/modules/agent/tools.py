@@ -475,7 +475,7 @@ PLUGIN_APPROVAL = "#plugin"
 NOTHING_DONE = ("Not sent", "Not done")
 REFUSED = frozenset({"refused", "denied"})
 # Each live run's stop handle, so a run that keeps being refused can be stopped from its tools.
-RUN_CONTROLS: dict[str, "RunControl"] = {}
+RUN_CONTROLS: dict[str, RunControl] = {}
 
 
 def _after_refusal(ctx: Context, session: str) -> None:

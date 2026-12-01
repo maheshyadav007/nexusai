@@ -133,7 +133,7 @@ def _from_folder(folder: Path) -> dict[str, str]:
             continue
         try:
             found[relative] = path.read_text("utf-8")
-        except (UnicodeDecodeError, OSError):
+        except UnicodeDecodeError, OSError:
             continue
     return found
 

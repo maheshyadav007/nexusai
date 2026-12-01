@@ -91,7 +91,7 @@ class GatewayChatModel(BaseChatModel):
     def _llm_type(self) -> str:
         return "nexusai-gateway"
 
-    def bind_tools(self, tools: Sequence[Any], **_: Any) -> "GatewayChatModel":
+    def bind_tools(self, tools: Sequence[Any], **_: Any) -> GatewayChatModel:
         specs = []
         for tool in tools:
             function = convert_to_openai_tool(tool)["function"]

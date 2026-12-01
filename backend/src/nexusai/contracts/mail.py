@@ -547,7 +547,7 @@ class SaveCategory(BaseModel):
     parent: str | None = Field(default=None, max_length=64)
     ai_reads: bool = True
     # A rule of any shape, every condition matching; takes the place of sender and subject.
-    conditions: list["RuleCondition"] = Field(default_factory=list, max_length=10)
+    conditions: list[RuleCondition] = Field(default_factory=list, max_length=10)
     # Whether mail already here that matches is filed too, or only what comes from now on.
     file_existing: bool = True
 
@@ -557,7 +557,7 @@ class PreviewCategoryRule(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    conditions: list["RuleCondition"] = Field(min_length=1, max_length=10)
+    conditions: list[RuleCondition] = Field(min_length=1, max_length=10)
 
 
 class CategoryRulePreview(BaseModel):
@@ -568,8 +568,8 @@ class MixedFolder(BaseModel):
     """A folder with senders on both sides, and what its two halves would be."""
 
     name: str
-    read_senders: list["SenderCount"]
-    kept_senders: list["SenderCount"]
+    read_senders: list[SenderCount]
+    kept_senders: list[SenderCount]
     read_emails: int
     kept_emails: int
     suggested: str

@@ -160,7 +160,7 @@ def _read_folder(folder: Any) -> dict[str, str]:
             elif PurePosixPath(entry.name).suffix.lower() in TEXT_SUFFIXES:
                 try:
                     found[path] = entry.read_text("utf-8")
-                except (UnicodeDecodeError, OSError):
+                except UnicodeDecodeError, OSError:
                     continue
 
     walk(folder, "")

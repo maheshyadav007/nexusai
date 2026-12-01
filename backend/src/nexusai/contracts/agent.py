@@ -413,7 +413,7 @@ class ListMemory(BaseModel):
 
 class MemoryList(BaseModel):
     files: list[MemoryFile]
-    proposals: list["MemoryProposal"]
+    proposals: list[MemoryProposal]
 
 
 class MemoryProposal(BaseModel):
@@ -1953,7 +1953,7 @@ class RunSpan(BaseModel):
     status: str | None = None
     detail: str | None = None
     tokens: int = 0
-    children: list["RunSpan"] = Field(default_factory=list)
+    children: list[RunSpan] = Field(default_factory=list)
 
 
 class ListRuns(BaseModel):

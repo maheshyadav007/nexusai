@@ -59,7 +59,7 @@ def read_pointer(data_dir: Path) -> Path | None:
         return Path(
             json.loads((data_dir / "home-pointer.json").read_text(encoding="utf-8"))["path"]
         )
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         return None
 
 
@@ -106,7 +106,7 @@ def is_home(path: Path) -> bool:
         return (
             int(json.loads((path / "home.json").read_text(encoding="utf-8"))["format_version"]) >= 1
         )
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         return False
 
 
@@ -116,7 +116,7 @@ def too_new(path: Path) -> bool:
             int(json.loads((path / "home.json").read_text(encoding="utf-8"))["format_version"])
             > FORMAT_VERSION
         )
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         return False
 
 

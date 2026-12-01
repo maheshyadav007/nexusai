@@ -82,7 +82,7 @@ def _row_to_event(row: sqlite3.Row) -> AppEvent:
 class UnitOfWork:
     """A data change and its events, committed together or not at all."""
 
-    def __init__(self, tx: sqlite3.Connection, bus: "EventBus") -> None:
+    def __init__(self, tx: sqlite3.Connection, bus: EventBus) -> None:
         self.tx = tx
         self._bus = bus
         self.events: list[AppEvent] = []
@@ -329,7 +329,7 @@ class EventBus:
             for loop, queue in self._streams:
                 loop.call_soon_threadsafe(queue.put_nowait, event)
 
-    async def stream(self, since: int) -> AsyncGenerator[AppEvent, None]:
+    async def stream(self, since: int) -> AsyncGenerator[AppEvent]:
         """Saved events after `since`, then live ones, with no gap and no repeats."""
         loop = asyncio.get_running_loop()
         queue: asyncio.Queue[AppEvent] = asyncio.Queue()

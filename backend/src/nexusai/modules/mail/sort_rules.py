@@ -36,7 +36,7 @@ class Seen:
     reply: bool
 
     @classmethod
-    def of(cls, parsed: ParsedMessage) -> "Seen":
+    def of(cls, parsed: ParsedMessage) -> Seen:
         return cls(parsed.from_addr, parsed.subject, is_reply(parsed))
 
 

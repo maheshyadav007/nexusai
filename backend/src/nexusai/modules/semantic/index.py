@@ -59,7 +59,7 @@ class IndexStore:
     def close(self) -> None:
         self.db.close()
 
-    def vector_index(self, model: str) -> "VectorIndex":
+    def vector_index(self, model: str) -> VectorIndex:
         with self.lock:
             found = self.vectors.get(model)
             if found is None:

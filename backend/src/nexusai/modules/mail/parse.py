@@ -174,7 +174,7 @@ def _addresses(message: EmailMessage, name: str) -> list[str]:
 def _decode(part: EmailMessage) -> str:
     try:
         return str(part.get_content())
-    except (LookupError, UnicodeError, ValueError, KeyError):
+    except LookupError, UnicodeError, ValueError, KeyError:
         payload = part.get_payload(decode=True)
         return payload.decode("utf-8", "replace") if isinstance(payload, bytes) else ""
 
@@ -185,7 +185,7 @@ def _date(message: EmailMessage) -> str:
         if value.tzinfo is None:
             value = value.replace(tzinfo=UTC)
         return value.astimezone(UTC).isoformat()
-    except (TypeError, ValueError, IndexError):
+    except TypeError, ValueError, IndexError:
         return datetime.now(UTC).isoformat()
 
 

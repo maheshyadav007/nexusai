@@ -2197,7 +2197,7 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
 def _quiet_days(last_date: str) -> int:
     try:
         return max((datetime.now(UTC) - datetime.fromisoformat(last_date)).days, 0)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0
 
 

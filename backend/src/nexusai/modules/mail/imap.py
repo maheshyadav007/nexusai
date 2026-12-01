@@ -192,7 +192,7 @@ class ImapSession:
         except IMAPClientAbortError:
             # An outage is not evidence that any particular message is bad.
             raise
-        except (IMAPClientError, ValueError):
+        except IMAPClientError, ValueError:
             self._recover_fetch()
         rows: dict[int, Any] = {}
         for uid in uids:

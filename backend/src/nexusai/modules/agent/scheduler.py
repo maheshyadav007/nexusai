@@ -88,7 +88,7 @@ def system_timezone() -> str:
         candidate = os.environ.get("TZ") or get_localzone_name()
         ZoneInfo(candidate)
         return candidate
-    except (ZoneInfoNotFoundError, ValueError, OSError, RuntimeError, LookupError):
+    except ZoneInfoNotFoundError, ValueError, OSError, RuntimeError, LookupError:
         return "UTC"
 
 
