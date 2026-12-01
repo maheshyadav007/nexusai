@@ -675,3 +675,49 @@ def test_a_plugin_runs_its_own_server_script_from_its_kept_files(
         assert not kept.parent.exists()
     finally:
         local.servers.stop_all()
+
+
+def _zip(files: dict[str, str]) -> bytes:
+    import io
+    import zipfile
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for path, text in files.items():
+            archive.writestr(f"owner-repo-abc123/{path}", text)
+    return buffer.getvalue()
+
+
+def test_a_marketplace_link_lists_its_plugins_to_pick_from() -> None:
+    # 2026-12-01: github.com/gleanwork/claude-plugins is a marketplace of two plugins.
+    market = {
+        ".claude-plugin/marketplace.json": json.dumps(
+            {
+                "name": "glean-plugins",
+                "plugins": [
+                    {"name": "glean", "source": "./plugins/glean", "description": "Search"},
+                    {"name": "docs", "source": {"source": "github", "repo": "org/docs"}},
+                ],
+            }
+        ),
+        "plugins/glean/.claude-plugin/plugin.json": json.dumps({"name": "glean"}),
+    }
+    files = installs._from_zip(_zip(market))
+    found = installs.marketplace_choices(files, "https://github.com/gleanwork/claude-plugins")
+    assert found is not None and found.kind == "marketplace" and found.name == "glean-plugins"
+    assert [(c.name, c.source) for c in found.choices] == [
+        ("glean", "https://github.com/gleanwork/claude-plugins/tree/HEAD/plugins/glean"),
+        ("docs", "https://github.com/org/docs"),
+    ]
+    # One plugin's folder from the same zip is a plugin, not a marketplace.
+    one = installs._from_zip(_zip(market), "plugins/glean")
+    assert installs.marketplace_choices(one, "x") is None and ".claude-plugin/plugin.json" in one
+
+
+def test_a_plugin_with_a_large_bundled_server_fits_but_a_huge_one_doesnt() -> None:
+    # Glean's server is one 1.6 MB script; the per-file skill limit (1 MB) refused it.
+    big = {"plugin.json": json.dumps({"name": "big"}), "mcp/dist/index.js": "x" * 1_600_000}
+    assert "mcp/dist/index.js" in installs._from_zip(_zip(big))
+    huge = {**big, "more.js": "y" * 2_000_000}
+    with pytest.raises(installs.CommandError, match="larger than a plugin"):
+        installs._from_zip(_zip(huge))

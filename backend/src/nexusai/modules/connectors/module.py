@@ -2,11 +2,13 @@
 
 import hashlib
 import json
+import os
 import re
 import threading
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, cast
 
 import structlog
@@ -183,7 +185,11 @@ def checked_env(env: dict[str, str]) -> dict[str, str]:
 
 def _program(command: str, args: list[str], env: dict[str, str]) -> StdioServerParameters:
     """How a program server is started. It gets its own variables and the safe few, never
-    NexusAI's own environment."""
+    NexusAI's own environment. `node` is the one NexusAI ships when there is one: a work computer
+    may have no Node, or one too old (Glean's plugin needs 22 or newer)."""
+    shipped = os.environ.get(local.NODE)
+    if command == "node" and shipped and Path(shipped).exists():
+        command = shipped
     return StdioServerParameters(command=command, args=list(args), env=local.passed_env(env))
 
 

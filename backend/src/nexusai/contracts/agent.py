@@ -1128,17 +1128,27 @@ class ExportedPlugin(BaseModel):
     path: str
 
 
+class MarketplacePlugin(BaseModel):
+    """One plugin a marketplace lists, and the link that installs it."""
+
+    name: str
+    description: str = ""
+    source: str
+
+
 class InstallResult(BaseModel):
     """What one install did: what's on, what waits for the person's review, which servers were
-    added, which settings they still need, and what isn't used here."""
+    added, which settings they still need, and what isn't used here. A marketplace (a repository
+    that lists several plugins) installs nothing yet: it says which plugins it has to pick from."""
 
-    kind: Literal["plugin", "skill", "servers"]
+    kind: Literal["plugin", "skill", "servers", "marketplace"]
     name: str
     on: list[str] = Field(default_factory=list)
     waiting: list[str] = Field(default_factory=list)
     servers: list[str] = Field(default_factory=list)
     needs: list[str] = Field(default_factory=list)
     skipped: list[str] = Field(default_factory=list)
+    choices: list[MarketplacePlugin] = Field(default_factory=list)
 
 
 class ListPlugins(BaseModel):

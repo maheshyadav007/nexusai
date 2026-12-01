@@ -22,7 +22,13 @@ from urllib.parse import urlparse
 
 import httpx
 
-from nexusai.contracts.agent import InstalledPlugin, InstallResult, PluginList, PluginServer
+from nexusai.contracts.agent import (
+    InstalledPlugin,
+    InstallResult,
+    MarketplacePlugin,
+    PluginList,
+    PluginServer,
+)
 from nexusai.contracts.connectors import AddConnector, ConnectorAction, Connectors, GetConnectors
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context
@@ -66,7 +72,12 @@ NOT_USED = {
     ".lsp.json": "Language servers",
 }
 MOST_FILES = 300
+# A plugin's own files, all together. A bundled MCP server can be one large script (Glean's is
+# 1.6 MB), so this is the plugin's total, never a per-file skill limit (2026-12-01).
 MOST_BYTES = 3_000_000
+# A GitHub repository comes down as one zip, holding every plugin of a marketplace.
+MOST_ZIP_BYTES = 40_000_000
+MARKETPLACE = ".claude-plugin/marketplace.json"
 FETCH_SECONDS = 20
 
 
@@ -79,17 +90,30 @@ def _text(path: str) -> bool:
     return name.suffix.lower() in skills.TEXT_SUFFIXES or name.name in MCP_FILES
 
 
-def _from_zip(data: bytes) -> dict[str, str]:
+def _from_zip(data: bytes, inside: str = "") -> dict[str, str]:
+    """A zip's text files; with `inside`, only those under that folder, relative to it."""
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         names = [n for n in archive.namelist() if not n.endswith("/")]
         # A zip of a folder has the folder's name in front of everything.
         roots = {PurePosixPath(n).parts[0] for n in names if len(PurePosixPath(n).parts) > 1}
         strip = next(iter(roots)) if len(roots) == 1 and all("/" in n for n in names) else None
+        prefix = f"{inside.strip('/')}/" if inside.strip("/") else ""
         found: dict[str, str] = {}
+        total = 0
         for name in names:
             relative = name.split("/", 1)[1] if strip else name
+            if prefix:
+                if not relative.startswith(prefix):
+                    continue
+                relative = relative[len(prefix) :]
             if ".." in PurePosixPath(relative).parts or not _text(relative):
                 continue
+            size = archive.getinfo(name).file_size
+            total += size
+            if total > MOST_BYTES:
+                raise CommandError(
+                    "plugin.fetch", "That's larger than a plugin should be (3 MB of files).", 422
+                )
             try:
                 found[relative] = archive.read(name).decode("utf-8")
             except UnicodeDecodeError:
@@ -99,29 +123,43 @@ def _from_zip(data: bytes) -> dict[str, str]:
         return found
 
 
+def _download(client: httpx.Client, url: str, most: int) -> bytes:
+    response = client.get(url)
+    if response.status_code != 200:
+        raise CommandError(
+            "plugin.fetch", f"{url} answered {response.status_code}, so nothing was fetched.", 422
+        )
+    if len(response.content) > most:
+        raise CommandError("plugin.fetch", "That download is larger than a plugin should be.", 422)
+    return response.content
+
+
 def _from_github(
     client: httpx.Client, owner: str, repo: str, ref: str, path: str
 ) -> dict[str, str]:
-    found: dict[str, str] = {}
+    """The folder's files, from the repository as one zip: one request rather than one a file,
+    which ran into GitHub's 60 an hour for a plugin like Glean's (2026-12-01)."""
+    data = _download(
+        client, f"https://api.github.com/repos/{owner}/{repo}/zipball/{ref}", MOST_ZIP_BYTES
+    )
+    try:
+        return _from_zip(data, path)
+    except CommandError:
+        if path:
+            raise
+        # Too large as a whole: a marketplace lists its plugins, and each is read on its own.
+        listed = _from_zip_file(data, MARKETPLACE)
+        if listed is None:
+            raise
+        return {MARKETPLACE: listed}
 
-    def walk(folder: str, prefix: str, depth: int) -> None:
-        listing = skills._get(
-            client, f"https://api.github.com/repos/{owner}/{repo}/contents/{folder}?ref={ref}"
-        ).json()
-        for item in listing if isinstance(listing, list) else []:
-            if len(found) >= MOST_FILES:
-                return
-            name = f"{prefix}{item['name']}"
-            if item["type"] == "dir" and depth < 5:
-                walk(item["path"], f"{name}/", depth + 1)
-            elif item["type"] == "file" and _text(name):
-                try:
-                    found[name] = skills._get(client, item["download_url"]).content.decode("utf-8")
-                except UnicodeDecodeError:
-                    continue
 
-    walk(path, "", 0)
-    return found
+def _from_zip_file(data: bytes, wanted: str) -> str | None:
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        for name in archive.namelist():
+            if name.split("/", 1)[-1] == wanted:
+                return archive.read(name).decode("utf-8", "replace")
+    return None
 
 
 def _from_folder(folder: Path) -> dict[str, str]:
@@ -742,6 +780,46 @@ def _servers_from_settings(ctx: Context, text: str) -> InstallResult:
     return InstallResult(kind="servers", name=", ".join(added), servers=added, skipped=skipped)
 
 
+def marketplace_choices(files: dict[str, str], source: str) -> InstallResult | None:
+    """A repository that lists several plugins (Claude Code's marketplace.json) rather than being
+    one: the plugins to pick from, each with the link that installs it."""
+    if MARKETPLACE not in files or any(path in files for path in MANIFESTS):
+        return None
+    try:
+        listed = json.loads(files[MARKETPLACE])
+    except json.JSONDecodeError as error:
+        raise CommandError("plugin.invalid", f"{MARKETPLACE} isn't valid JSON.", 422) from error
+    base = source.rstrip("/")
+    parsed = urlparse(base)
+    parts = [part for part in parsed.path.split("/") if part]
+    choices = []
+    for entry in listed.get("plugins") or []:
+        if not isinstance(entry, dict) or not entry.get("name"):
+            continue
+        where = entry.get("source")
+        if isinstance(where, str) and where.startswith("./"):
+            folder = where[2:].strip("/")
+            if parsed.netloc == "github.com" and len(parts) >= 2:
+                link = f"https://github.com/{parts[0]}/{parts[1]}/tree/HEAD/{folder}"
+            else:
+                link = f"{base}/{folder}"
+        elif isinstance(where, dict) and where.get("source") == "github" and where.get("repo"):
+            link = f"https://github.com/{where['repo']}"
+        elif isinstance(where, dict) and str(where.get("url", "")).startswith("https://"):
+            link = str(where["url"])
+        else:
+            continue
+        choices.append(
+            MarketplacePlugin(
+                name=str(entry["name"]), description=str(entry.get("description", "")), source=link
+            )
+        )
+    if not choices:
+        raise CommandError("plugin.invalid", "That marketplace lists no plugin to install.", 422)
+    name = str(listed.get("name") or (parts[-1] if parts else "marketplace"))
+    return InstallResult(kind="marketplace", name=name, choices=choices)
+
+
 def looks_like_one_skill(files: dict[str, str]) -> bool:
     return (
         skills.ENTRY in files
@@ -760,6 +838,9 @@ def install(ctx: Context, source: str, by: str) -> InstallResult:
         files = skills.fetch(text)
     else:
         files = fetch(text)
+    choices = marketplace_choices(files, text)
+    if choices is not None:
+        return choices
     if looks_like_one_skill(files):
         proposal = skills.propose(ctx, files, text, by)
         if proposal.flags:

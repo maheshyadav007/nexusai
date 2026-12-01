@@ -2250,6 +2250,17 @@ def build_tools(
                     if "://" not in source:
                         raise
                     return skill_from(skills.fetch(source), source, asked, tool_call_id)
+                market = installs.marketplace_choices(files, source)
+                if market is not None:
+                    # Several plugins in one repository: say which, so one can be picked.
+                    listed = "\n".join(
+                        f"- {choice.name}: {choice.description} ({choice.source})"
+                        for choice in market.choices
+                    )
+                    return (
+                        f"{market.name} is a marketplace of {len(market.choices)} plugins, not one"
+                        f" plugin:\n{listed}\nInstall one by its link, as the person chooses."
+                    )
                 if installs.looks_like_one_skill(files):
                     return skill_from(files, source, asked, tool_call_id)
                 name, items, servers, skipped = installs.preview(files, source)
