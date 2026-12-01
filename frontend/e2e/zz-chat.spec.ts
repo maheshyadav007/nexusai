@@ -305,7 +305,7 @@ test("the chat follows you around, minimizes to a pill, and remembers", async ({
   const dock = page.getByTestId("assistant-dock");
   await expect(dock).toBeVisible();
   // The dock reopens the last chat; an earlier test may have left one, so start afresh.
-  await dock.getByRole("button", { name: "New chat" }).click();
+  await dock.getByRole("button", { name: "New chat", exact: true }).click();
   await noViolations(page);
   await dock.getByRole("button", { name: "Set a reminder for me" }).click();
   await expect(dock.getByTestId("user-message")).toContainText("Set a reminder for me");

@@ -73,8 +73,8 @@ export function NewChat() {
 const TITLE_LENGTH = 60;
 
 const GAP = readSpace(light.space["4"]);
-// The page sheet's own gap to the window edge (mr-3, mb-3), its corner and the top bar's height.
-const SHEET_GAP = readSpace(light.space["3"]);
+// The pinned chat, like the page, runs to the window's right and bottom edges (2026-12-01); only its
+// top left corner is rounded. The top bar's height places it.
 const SHEET_RADIUS = readSpace(light.radius.sheet);
 const TOP_BAR = readSpace(light.layout.topbar);
 // Retained for a future floating presentation; no control enables it today.
@@ -117,7 +117,7 @@ function Panel() {
   // screen it lies over the page as a sheet of its own.
   const joined = attached && width >= SMALL_SCREEN;
   // Attached, it starts where the page starts, under the top bar.
-  const place = attached ? { top: pageTop, right: SHEET_GAP, bottom: SHEET_GAP, borderRadius: SHEET_RADIUS } : { top: Math.max(GAP, height - GAP - FLOATING_HEIGHT), right: GAP, bottom: GAP, borderRadius: GAP - 2 };
+  const place = attached ? { top: pageTop, right: 0, bottom: 0, borderRadius: `${SHEET_RADIUS}px 0 0 0` } : { top: Math.max(GAP, height - GAP - FLOATING_HEIGHT), right: GAP, bottom: GAP, borderRadius: GAP - 2 };
   return (
     <SlidePanel
       attached={attached}
@@ -152,7 +152,7 @@ export function AssistantRoom() {
   const { width } = useWindowSize();
   const showing = assistant.open && width >= SMALL_SCREEN && !pathname.startsWith("/agent/sessions/");
   // The panel's width and the gap after it, so the page and the panel sit a sheet's gap apart.
-  return <Room width={showing ? `${readSpace(light.layout.dock) + SHEET_GAP}px` : null} />;
+  return <Room width={showing ? `${readSpace(light.layout.dock)}px` : null} />;
 }
 
 /** The chat, from anywhere in the app. It tucks into a small pill when it isn't needed. */
