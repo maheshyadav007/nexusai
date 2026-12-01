@@ -18,6 +18,7 @@ from test_agent_work import (
     client,  # noqa: F401
     fake,  # noqa: F401
     script,  # noqa: F401
+    wait,
 )
 
 FAKE_PROGRAM = str(Path(__file__).with_name("fake_stdio_mcp.py"))
@@ -73,8 +74,8 @@ def test_a_plugin_s_skills_are_proposed_its_servers_added_and_all_removed_as_one
                 "url": URL,
                 "headers": {"X-Api-Key": "${user_config.TICKETS_KEY}"},
             },
-            # Its script comes with the plugin, whose own files aren't kept: listed, not used.
-            "local": {"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/server.js"]},
+            # A transport NexusAI doesn't speak: listed, not used.
+            "local": {"type": "ws", "url": "ws://127.0.0.1:1/mcp"},
         }
         folder = plugin(tmp_path / "tickets", servers)
         made = post(client, "plugins.propose", {"source": str(folder)})
@@ -84,7 +85,7 @@ def test_a_plugin_s_skills_are_proposed_its_servers_added_and_all_removed_as_one
         assert [s["name"] for s in found["servers"]] == ["tickets"] and found["servers"][0][
             "needs"
         ] == ["TICKETS_KEY"]
-        # What runs the plugin's own code here is listed, not used.
+        # What can't be used here is listed, not used.
         assert any("local" in why for why in found["skipped"]) and "Hooks" in found["skipped"]
         # The skill waits for the person's review, as any proposed skill does.
         proposals = client.post("/api/queries/skills.list").json()["proposals"]
@@ -641,3 +642,36 @@ def test_a_skill_from_chat_asks_with_the_same_approval_card(
         wait(lambda finished=done: finished, "finish")
         assert outcome in last_result(script), last_result(script)
     assert "weekly-status" in skills_now()[0]
+
+
+def test_a_plugin_runs_its_own_server_script_from_its_kept_files(
+    client: TestClient, tmp_path: Path, app_config: Any
+) -> None:
+    # 2026-12-01: a server started from ${CLAUDE_PLUGIN_ROOT} needs the plugin's own files.
+    from nexusai.modules.connectors import local
+
+    folder = plugin(
+        tmp_path / "tickets",
+        {"bundled": {"command": sys.executable, "args": ["${CLAUDE_PLUGIN_ROOT}/server.py"]}},
+    )
+    (folder / "server.py").write_text(Path(FAKE_PROGRAM).read_text())
+    made = post(client, "plugins.propose", {"source": str(folder)})
+    assert made.status_code == 200, made.text
+    assert [s["name"] for s in made.json()["servers"]] == ["bundled"]
+    assert made.json()["servers"][0]["needs"] == []
+    kept = app_config.home / "system" / "plugin-files" / "tickets" / "server.py"
+    assert kept.exists()
+    try:
+        assert post(client, "plugins.addServers", {"name": "tickets"}).status_code == 200
+        rows = lambda: {  # noqa: E731
+            c["id"]: c for c in client.post("/api/queries/connectors.list").json()["connectors"]
+        }
+        wait(lambda: rows()["bundled"]["state"] in {"ok", "failed"}, "the server")
+        server = rows()["bundled"]
+        assert server["state"] == "ok", server["detail"]
+        assert server["args"] == [str(kept)]
+        assert "click" in {tool["name"] for tool in server["tools"]}
+        post(client, "plugins.remove", {"name": "tickets"})
+        assert not kept.parent.exists()
+    finally:
+        local.servers.stop_all()
