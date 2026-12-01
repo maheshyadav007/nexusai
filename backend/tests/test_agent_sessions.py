@@ -660,6 +660,21 @@ def test_a_message_waiting_in_line_is_answered_after_a_restart(
         assert "First question" in json.dumps([m.text for m in sent.messages])
 
 
+def test_a_message_waiting_in_line_stays_waiting_while_other_modules_stop_slowly(
+    app_config: Config, script: Script
+) -> None:
+    """Agents stopped last, so a run that ended while slower modules stopped (as on Windows)
+    started the message waiting in line inside the quitting app, and it was lost after restart."""
+    from nexusai.api import app as app_module
+
+    slow_stop = lambda: time.sleep(0.6)  # noqa: E731
+    app_module.connectors_module.on_stop.insert(0, slow_stop)
+    try:
+        test_a_message_waiting_in_line_is_answered_after_a_restart(app_config, script)
+    finally:
+        app_module.connectors_module.on_stop.remove(slow_stop)
+
+
 def test_old_checkpoint_steps_are_pruned_and_chats_carry_on(
     client: TestClient, script: Script, config: Config
 ) -> None:

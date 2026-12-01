@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-01
+
+**Quitting keeps your waiting messages**
+- A message waiting in line when you quit could start while the app was closing and get lost. Now the agents stop first, and the message is answered after the next start.
+
 ## 2026-11-30
 
 **Your chats first**

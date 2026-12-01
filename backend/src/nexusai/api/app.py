@@ -227,7 +227,10 @@ def create_app(config: Config | None = None) -> FastAPI:
         # agents waiting that long could start work while the app is quitting.
         if runtime is not None:
             runtime.daily_backups.request_stop()
-        for module in MODULES:
+        # Stopped in reverse of starting, so what uses the others stops first. Agents stopping
+        # last let a run that ended while mail and the rest stopped start the next message
+        # waiting in line, inside a quitting app, and it was lost after restart.
+        for module in reversed(MODULES):
             for stop in module.on_stop:
                 stop()
         if runtime is not None:
