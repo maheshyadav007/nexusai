@@ -1179,3 +1179,17 @@ def test_the_app_ships_with_yolo_on() -> None:
     from nexusai.contracts import agent
 
     assert agent.YOLO_DEFAULT is True
+
+
+def test_starting_again_stops_what_the_last_start_left_running(app_config: Config) -> None:
+    # 2026-12-01: a second app in the same process left the first one's trigger loop running, and
+    # it polled a closed database ten times a second.
+    from nexusai.api.app import create_app
+    from nexusai.modules.agent import module as agent_module
+
+    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100"):
+        first = agent_module._triggers
+        assert first is not None and first.thread.is_alive()
+        with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100"):
+            assert agent_module._triggers is not first
+            assert not first.thread.is_alive()
