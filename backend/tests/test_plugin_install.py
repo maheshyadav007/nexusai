@@ -721,3 +721,53 @@ def test_a_plugin_with_a_large_bundled_server_fits_but_a_huge_one_doesnt() -> No
     huge = {**big, "more.js": "y" * 2_000_000}
     with pytest.raises(installs.CommandError, match="larger than a plugin"):
         installs._from_zip(_zip(huge))
+
+
+def test_a_plugins_page_lists_everything_it_brings_and_what_is_used(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # 2026-12-02: agents, commands and hooks are shown, greyed, with why; skills and servers used.
+    folder = plugin(tmp_path / "tickets", {"t": {"type": "http", "url": URL}})
+    (folder / "agents").mkdir()
+    (folder / "agents" / "triager.md").write_text(
+        "---\nname: triager\ndescription: Sorts tickets by urgency\n---\nYou sort tickets."
+    )
+    (folder / "commands").mkdir()
+    (folder / "commands" / "close.md").write_text(
+        "---\ndescription: Close a ticket\n---\nClose it."
+    )
+    (folder / "hooks" / "hooks.json").write_text(
+        json.dumps(
+            {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "echo hi"}]}]}}
+        )
+    )
+    made = post(client, "plugins.propose", {"source": str(folder)})
+    assert made.status_code == 200, made.text
+    parts = {(p["kind"], p["name"]): p for p in made.json()["parts"]}
+    assert parts[("skill", "triage-tickets")]["used"] and parts[("server", "t")]["used"]
+    agent = parts[("agent", "triager")]
+    assert not agent["used"] and agent["description"] == "Sorts tickets by urgency" and agent["why"]
+    assert not parts[("command", "close")]["used"]
+    hook = parts[("hook", "SessionStart")]
+    assert not hook["used"] and hook["description"] == "echo hi"
+    # Its files are kept, for its Files tab, and only its own can be read.
+    listed = client.post("/api/queries/plugins.files", json={"name": "tickets"}).json()["paths"]
+    assert "agents/triager.md" in listed and "skills/triage-tickets/SKILL.md" in listed
+    read = client.post(
+        "/api/queries/plugins.file", json={"name": "tickets", "path": "agents/triager.md"}
+    )
+    assert "You sort tickets." in read.json()["text"]
+    outside = client.post(
+        "/api/queries/plugins.file", json={"name": "tickets", "path": "../../vault.json"}
+    )
+    assert outside.status_code == 404
+
+
+def test_a_skill_named_with_an_underscore_is_read_with_a_dash() -> None:
+    # Glean's plugin has a skill called glean_run, which Claude Code accepts.
+    from nexusai.modules.agent import skills
+
+    found = skills.parse(
+        {"SKILL.md": "---\nname: glean_run\ndescription: Run things\n---\nDo it."}, "yours"
+    )
+    assert found.name == "glean-run"

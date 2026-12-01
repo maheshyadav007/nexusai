@@ -127,7 +127,8 @@ def parse(files: dict[str, str], origin: str, source_hash: str | None = None) ->
         raise ValueError(f"Its header isn't valid YAML: {error}") from error
     if not isinstance(raw, dict):
         raise ValueError("Its header must be a list of fields.")
-    name = str(raw.get("name", "")).strip()
+    # Claude Code takes "glean_run" (Glean's plugin, 2026-12-02); here it's read as glean-run.
+    name = str(raw.get("name", "")).strip().replace("_", "-")
     description = " ".join(str(raw.get("description", "")).split())
     if not NAME.match(name):
         raise ValueError("Its name must be lowercase letters, numbers and dashes, up to 64.")

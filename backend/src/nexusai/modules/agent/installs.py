@@ -13,6 +13,7 @@ See docs/PLUGINS_PLAN.md and docs/PLUGIN_FORMAT_PLAN.md.
 import io
 import json
 import re
+import shlex
 import shutil
 import zipfile
 from datetime import UTC, datetime
@@ -21,12 +22,16 @@ from typing import Any, cast
 from urllib.parse import urlparse
 
 import httpx
+import yaml
 
 from nexusai.contracts.agent import (
     InstalledPlugin,
     InstallResult,
     MarketplacePlugin,
+    PluginFile,
+    PluginFiles,
     PluginList,
+    PluginPart,
     PluginServer,
 )
 from nexusai.contracts.connectors import AddConnector, ConnectorAction, Connectors, GetConnectors
@@ -43,6 +48,12 @@ CREATE TABLE plugin_installs (
   source TEXT NOT NULL, skills TEXT NOT NULL, proposals TEXT NOT NULL, servers TEXT NOT NULL,
   connectors TEXT NOT NULL DEFAULT '[]', skipped TEXT NOT NULL, created TEXT NOT NULL);
 """,
+)
+# Everything a plugin brings, used or not, for its page (2026-12-02).
+PARTS_MIGRATION = Migration(
+    "agent_plugin_installs_002",
+    "ALTER TABLE plugin_installs ADD COLUMN parts TEXT NOT NULL DEFAULT '[]';"
+    "ALTER TABLE plugin_installs ADD COLUMN homepage TEXT NOT NULL DEFAULT '';",
 )
 MANIFESTS = ("plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json")
 MCP_FILES = (".mcp.json", "mcp.json")
@@ -485,6 +496,101 @@ def read(
     return manifest, found_skills, servers, skipped
 
 
+WHY = {
+    "agent": "NexusAI's agents don't take a plugin's agents yet: they're written for Claude Code's"
+    " tools.",
+    "command": "Commands aren't used here yet.",
+    "hook": "Hooks run scripts on Claude Code's own events, which NexusAI doesn't have.",
+    "other": "Not something NexusAI uses.",
+}
+
+
+def _front(text: str) -> dict[str, Any]:
+    match = skills.FRONT.match(text.lstrip("\ufeff"))
+    if not match:
+        return {}
+    try:
+        found = yaml.safe_load(match.group(1)) or {}
+    except yaml.YAMLError:
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def _one_line(text: Any) -> str:
+    return " ".join(str(text or "").split())[:300]
+
+
+def parts_of(
+    files: dict[str, str],
+    manifest: dict[str, Any],
+    found_skills: dict[str, dict[str, str]],
+    servers: list[PluginServer],
+    skipped: list[str],
+) -> list[PluginPart]:
+    """What a plugin brings, for its page: skills and servers used; agents, commands, hooks and the
+    rest listed with why they aren't."""
+    parts: list[PluginPart] = []
+    for skill_files in found_skills.values():
+        parsed = skills.parse(skill_files, "yours")
+        parts.append(
+            PluginPart(kind="skill", name=parsed.name, description=parsed.description, used=True)
+        )
+    for server in servers:
+        where = (
+            f"Runs on this computer: {shlex.join([server.command, *server.args])}"
+            if server.transport == "stdio"
+            else f"At {server.url}"
+        )
+        parts.append(PluginPart(kind="server", name=server.name, description=where, used=True))
+    for why in skipped:
+        if why.startswith("MCP server "):
+            name, _, reason = why.removeprefix("MCP server ").partition(": ")
+            parts.append(PluginPart(kind="server", name=name, used=False, why=reason))
+    for path, text in sorted(files.items()):
+        bits = PurePosixPath(path).parts
+        if len(bits) == 2 and bits[0] in {"agents", "commands"} and bits[1].endswith(".md"):
+            front = _front(text)
+            kind = "agent" if bits[0] == "agents" else "command"
+            parts.append(
+                PluginPart(
+                    kind=kind,
+                    name=str(front.get("name") or PurePosixPath(bits[1]).stem),
+                    description=_one_line(front.get("description")),
+                    used=False,
+                    why=WHY[kind],
+                )
+            )
+    hooks_text = files.get("hooks/hooks.json")
+    hooks = manifest.get("hooks") if isinstance(manifest.get("hooks"), dict) else None
+    if hooks is None and hooks_text:
+        try:
+            loaded = json.loads(hooks_text)
+            hooks = loaded.get("hooks", loaded) if isinstance(loaded, dict) else None
+        except json.JSONDecodeError:
+            hooks = None
+    for event, entries in (hooks or {}).items():
+        for entry in entries if isinstance(entries, list) else []:
+            for hook in (entry.get("hooks") or []) if isinstance(entry, dict) else []:
+                if not isinstance(hook, dict):
+                    continue
+                matcher = entry.get("matcher")
+                said = _one_line(hook.get("command") or hook.get("prompt") or hook.get("type"))
+                parts.append(
+                    PluginPart(
+                        kind="hook",
+                        name=str(event) + (f" ({matcher})" if matcher else ""),
+                        description=said,
+                        used=False,
+                        why=WHY["hook"],
+                    )
+                )
+    tops = {PurePosixPath(path).parts[0] for path in files}
+    for top, label in NOT_USED.items():
+        if top in tops and top not in {"agents", "commands", "hooks"}:
+            parts.append(PluginPart(kind="other", name=label, used=False, why=WHY["other"]))
+    return parts
+
+
 def _name_of(source: str) -> str:
     """What to call a plugin with no manifest: its folder, or the folder its settings file is in."""
     text = source.strip().rstrip("/")
@@ -507,7 +613,29 @@ def _row(row: Any) -> InstalledPlugin:
         servers=[PluginServer(**s) for s in json.loads(row["servers"])],
         connector_ids=json.loads(row["connectors"]),
         skipped=json.loads(row["skipped"]),
+        parts=[PluginPart(**part) for part in json.loads(row["parts"] or "[]")],
+        homepage=row["homepage"] or "",
+        created=row["created"],
     )
+
+
+def files_of(ctx: Context, name: str) -> PluginFiles:
+    """A plugin's kept files, for its Files tab."""
+    folder = plugin_files(ctx, name)
+    if not folder.is_dir():
+        return PluginFiles(paths=[])
+    paths = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
+    return PluginFiles(paths=paths)
+
+
+def file_of(ctx: Context, name: str, path: str) -> PluginFile:
+    """One kept file's text. Only files inside the plugin's own folder."""
+    folder = plugin_files(ctx, name).resolve()
+    target = (folder / path).resolve()
+    if folder not in target.parents or not target.is_file():
+        raise CommandError("plugin.file", "That file isn't part of the plugin.", 404)
+    text = target.read_text("utf-8", errors="replace")
+    return PluginFile(path=path, text=text[:200_000])
 
 
 def listing(ctx: Context) -> PluginList:
@@ -529,8 +657,9 @@ def propose_files(ctx: Context, files: dict[str, str], source: str, by: str) -> 
         raise CommandError(
             "plugin.exists", f"The plugin {name} is already installed. Remove it first.", 409
         )
-    if any(server.transport == "stdio" for server in servers):
-        _keep_files(ctx, name, files)
+    # Kept for its Files tab, and so a server it brings can run its own scripts.
+    _keep_files(ctx, name, files)
+    parts = parts_of(files, manifest, found_skills, servers, skipped)
     proposals = []
     for skill_files in found_skills.values():
         proposals.append(skills.propose(ctx, skill_files, f"{source} (plugin {name})", by).id)
@@ -538,7 +667,8 @@ def propose_files(ctx: Context, files: dict[str, str], source: str, by: str) -> 
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
             "INSERT INTO plugin_installs (name, display_name, version, description, source, skills,"
-            " proposals, servers, skipped, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " proposals, servers, skipped, created, parts, homepage)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 name,
                 str(manifest.get("displayName") or name),
@@ -550,6 +680,8 @@ def propose_files(ctx: Context, files: dict[str, str], source: str, by: str) -> 
                 json.dumps([s.model_dump() for s in servers]),
                 json.dumps(skipped),
                 _now(),
+                json.dumps([part.model_dump() for part in parts]),
+                str(manifest.get("homepage") or manifest.get("repository") or ""),
             ),
         )
         work.emit("plugins.changed", {"name": name}, source="agent", trace_id=ctx.trace_id)
