@@ -256,8 +256,9 @@ function Row({ item }: { item: Item }) {
 const ORDER: readonly Kind[] = ["connector", "plugin", "skill"];
 const GROUP_LABEL: Readonly<Record<Kind, Parameters<typeof t>[0]>> = { connector: "addons.group.connectors", plugin: "addons.group.plugins", skill: "addons.group.skills" };
 
-function Group({ title, items }: { title: string; items: readonly Item[] }) {
-  if (!items.length) return null;
+/** after: what closes the group, such as the Included line at the end of Active. */
+function Group({ title, items, after }: { title: string; items: readonly Item[]; after?: ReactNode }) {
+  if (!items.length && !after) return null;
   return (
     <section aria-label={title} className="flex flex-col gap-1">
       <h2 className="text-md font-medium text-ink-primary">{title}</h2>
@@ -270,6 +271,7 @@ function Group({ title, items }: { title: string; items: readonly Item[] }) {
           </div>
         ) : null;
       })}
+      {after}
     </section>
   );
 }
@@ -283,7 +285,7 @@ function Included({ items }: { items: readonly Item[] }) {
   const names = items.map((item) => item.title);
   const line = names.length > INCLUDED_NAMED ? t("addons.includedMore", { names: names.slice(0, INCLUDED_NAMED).join(", "), count: names.length - INCLUDED_NAMED }) : t("addons.includedAll", { names: names.join(", ") });
   return (
-    <section aria-label={t("addons.included")} className="flex flex-col">
+    <section aria-label={t("addons.included")} className="flex flex-col pt-3">
       <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="focus-ring flex items-center gap-2 rounded-md py-1 text-left text-sm text-ink-muted hover:text-ink-primary">
         <Icon name={open ? "chevronDown" : "chevronRight"} className="h-4 w-4 shrink-0" />
         <span className="truncate">{line}</span>
@@ -313,8 +315,10 @@ export function AddOnsScreen() {
     filter === "all" ||
     (filter === "connectors" ? item.kind === "connector" || Boolean(item.brings?.servers) : item.kind === "skill" || Boolean(item.brings?.skills));
   const matched = items.filter((item) => fits(item) && (!words || `${item.title} ${item.sub}`.toLowerCase().includes(words)));
-  const shown = matched.filter((item) => !item.included);
-  const included = matched.filter((item) => item.included);
+  // NexusAI's own skills fold into one Included line at the end of Active; one turned off is a
+  // row under Not active like anything else (2026-12-02).
+  const included = matched.filter((item) => item.included && item.active);
+  const shown = matched.filter((item) => !item.included || !item.active);
   const proposals = skills.data?.proposals ?? [];
   const upload = async () => {
     const folder = await desktopApi()?.pickFolder?.();
@@ -346,9 +350,8 @@ export function AddOnsScreen() {
       ) : null}
       {loading ? <Skeleton className="h-24 w-full" /> : shown.length || included.length ? (
         <div className="flex flex-col gap-6">
-          <Group title={t("addons.active")} items={shown.filter((item) => item.active)} />
+          <Group title={t("addons.active")} items={shown.filter((item) => item.active)} after={included.length ? <Included items={included} /> : undefined} />
           <Group title={t("addons.notActive")} items={shown.filter((item) => !item.active)} />
-          <Included items={included} />
         </div>
       ) : <EmptyState icon="connectors" title={t(words ? "addons.noMatch" : "addons.empty")} />}
       <AddServer open={adding === "connector"} onOpenChange={(open) => setAdding(open ? "connector" : null)} />
