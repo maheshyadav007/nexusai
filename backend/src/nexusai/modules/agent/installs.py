@@ -13,6 +13,7 @@ See docs/PLUGINS_PLAN.md and docs/PLUGIN_FORMAT_PLAN.md.
 import io
 import json
 import re
+import shutil
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -272,8 +273,12 @@ def standard_server(
     )
 
 
-# Where Claude Code puts a plugin's own files; a server started from there needs them.
-PLUGIN_FOLDER = ("${CLAUDE_PLUGIN_ROOT}", "${CLAUDE_PROJECT_DIR}", "${CLAUDE_PLUGIN_DATA}")
+# Where Claude Code puts a plugin's own files, and a folder it may keep data in. A plugin's files are
+# kept in the Home's system folder, which agents can't write to, so a script can't be changed
+# between the review and the run (2026-12-01).
+PLUGIN_VARS = ("CLAUDE_PLUGIN_ROOT", "CLAUDE_PLUGIN_DATA", "CLAUDE_PROJECT_DIR")
+PLUGIN_FILES = ("system", "plugin-files")
+PLUGIN_DATA = ("system", "plugin-data")
 # A variable whose name says it holds a secret. From a plugin it must ask for its value.
 SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|PAT\b", re.IGNORECASE)
 
@@ -287,9 +292,14 @@ def _program_server(
         return None, f"MCP server {name}: it names no command to run"
     given_args = raw.get("args")
     args = [str(arg) for arg in given_args] if isinstance(given_args, list) else []
-    if any(root in part for part in (command, *args) for root in PLUGIN_FOLDER):
-        # Its script comes with the plugin, and a plugin's own files aren't kept yet.
-        return None, f"MCP server {name}: it runs a script that comes with the plugin"
+    uses_plugin = any(
+        f"${{{var}}}" in part
+        for part in (command, *args, *raw_env_values(raw))
+        for var in PLUGIN_VARS
+    )
+    if uses_plugin and secrets_allowed:
+        # Pasted on its own, there's no plugin whose files it could run.
+        return None, f"MCP server {name}: it runs a script from a plugin that isn't here"
     given_env = raw.get("env")
     env = {str(k): str(v) for k, v in (given_env if isinstance(given_env, dict) else {}).items()}
     needs: list[str] = []
@@ -303,8 +313,10 @@ def _program_server(
                 " secrets instead, so it isn't installed.",
                 422,
             )
-    for arg in args:
-        needs.extend(m.group(1) for m in SETTING.finditer(arg) if m.group(2) is None)
+    for part in (command, *args):
+        needs.extend(m.group(1) for m in SETTING.finditer(part) if m.group(2) is None)
+    # The plugin's own folders are filled in when its servers are added, never asked for.
+    needs = [need for need in needs if need not in PLUGIN_VARS]
     timeout = raw.get("timeout")
     seconds = (
         max(1, min(MOST_TIMEOUT_SECONDS, round(timeout / 1000)))
@@ -323,6 +335,29 @@ def _program_server(
         ),
         None,
     )
+
+
+def raw_env_values(raw: dict[str, Any]) -> list[str]:
+    given = raw.get("env")
+    return [str(v) for v in given.values()] if isinstance(given, dict) else []
+
+
+def plugin_files(ctx: Context, name: str) -> Path:
+    return ctx.config.home.joinpath(*PLUGIN_FILES, name)
+
+
+def _keep_files(ctx: Context, name: str, files: dict[str, str]) -> None:
+    """A plugin's files, kept so a server it brings can run its own scripts."""
+    folder = plugin_files(ctx, name)
+    if folder.exists():
+        shutil.rmtree(folder)
+    for path, text in files.items():
+        parts = PurePosixPath(path).parts
+        if not parts or PurePosixPath(path).is_absolute() or ".." in parts:
+            continue
+        target = folder.joinpath(*parts)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, "utf-8")
 
 
 def _server(name: str, raw: Any) -> tuple[PluginServer | None, str | None]:
@@ -456,6 +491,8 @@ def propose_files(ctx: Context, files: dict[str, str], source: str, by: str) -> 
         raise CommandError(
             "plugin.exists", f"The plugin {name} is already installed. Remove it first.", 409
         )
+    if any(server.transport == "stdio" for server in servers):
+        _keep_files(ctx, name, files)
     proposals = []
     for skill_files in found_skills.values():
         proposals.append(skills.propose(ctx, skill_files, f"{source} (plugin {name})", by).id)
@@ -515,6 +552,15 @@ def add_servers(ctx: Context, name: str, values: dict[str, str]) -> InstalledPlu
         raise CommandError(
             "plugin.needs", f"Its servers need {', '.join(missing)}. Ask the person for them.", 422
         )
+    data = ctx.config.home.joinpath(*PLUGIN_DATA, name)
+    data.mkdir(parents=True, exist_ok=True)
+    root = str(plugin_files(ctx, name))
+    values = {
+        **values,
+        "CLAUDE_PLUGIN_ROOT": root,
+        "CLAUDE_PROJECT_DIR": root,
+        "CLAUDE_PLUGIN_DATA": str(data),
+    }
     added = list(plugin.connector_ids)
     for server in plugin.servers:
         before = _connector_ids(ctx)
@@ -548,6 +594,8 @@ def remove(ctx: Context, name: str) -> PluginList:
             connectors.remove_connector(ConnectorAction(id=connector), ctx)
         except CommandError:
             continue
+    for folder in (plugin_files(ctx, name), ctx.config.home.joinpath(*PLUGIN_DATA, name)):
+        shutil.rmtree(folder, ignore_errors=True)
     with ctx.bus.unit_of_work() as work:
         work.tx.execute("DELETE FROM plugin_installs WHERE name = ?", (name,))
         work.emit("plugins.changed", {"name": name}, source="agent", trace_id=ctx.trace_id)

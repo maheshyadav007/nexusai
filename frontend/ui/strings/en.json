@@ -1139,7 +1139,7 @@
   "connectors.mcp.description": "Give the agents tools from other systems. Their tools run without asking; set one to ask or off.",
   "connectors.mcp.empty": "No servers added",
   "connectors.add": "Add a server",
-  "connectors.add.description": "Enter its web address and test it, so you can read its tools before adding it.",
+  "connectors.add.description": "Enter its web address, or the program that starts it, and test it, so you can read its tools before adding it.",
   "connectors.add.confirm": "Add",
   "connectors.add.failed": "Couldn't add that server",
   "connectors.name": "Name",
@@ -3021,5 +3021,18 @@
   "island.words": "stamping, postmarking, envelope-ing, pigeonholing, sealing envelopes, licking stamps, sorting, folding letters, franking, daydreaming, doodling, pondering, mulling, noodling, percolating, brewing chai, dunking biscuits, whistling, rummaging, tidying, shuffling, pottering, dawdling, wool-gathering, twiddling, humming, sharpening pencils, untangling string, filing, collating, squinting, fluffing, puttering, moseying, cogitating, ruminating, musing, gallivanting, lollygagging",
   "island.quiet": "All quiet",
   "appearance.islandWords": "{agent}'s words in the island",
-  "appearance.islandWords.note": "While nothing runs, the island types what {agent} is up to. Off, it just says All quiet."
+  "appearance.islandWords.note": "While nothing runs, the island types what {agent} is up to. Off, it just says All quiet.",
+  "connectors.transport.stdio": "A program on this computer",
+  "connectors.program.note": "This runs a program on your computer, with your rights. Add only programs you trust.",
+  "connectors.command": "Command",
+  "connectors.command.hint": "What starts the server, such as npx, uvx, node or python.",
+  "connectors.command.placeholder": "npx",
+  "connectors.args": "Arguments",
+  "connectors.args.hint": "One a line, as the server's instructions give them.",
+  "connectors.args.placeholder": "-y\n@modelcontextprotocol/server-github",
+  "connectors.vars": "Variables",
+  "connectors.var.name": "Name",
+  "connectors.var.name.placeholder": "GITHUB_TOKEN",
+  "connectors.var.add": "Add a variable",
+  "connectors.vars.hint": "For an API key or a setting the server reads. Values are kept as secrets and never shown again."
 }

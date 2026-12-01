@@ -28,8 +28,10 @@ CLICK = "mcp_notes_click"
 
 
 @pytest.fixture
-def app_config(base_config: Config) -> Config:
-    return replace(base_config, agent=replace(base_config.agent, connector_tools_shown=2))
+def app_config(base_config: Config, request: pytest.FixtureRequest) -> Config:
+    # 2 by default, so the fake server's 4 tools are too many; a test can ask for more room.
+    shown = getattr(request, "param", 2)
+    return replace(base_config, agent=replace(base_config.agent, connector_tools_shown=shown))
 
 
 @pytest.fixture
@@ -89,17 +91,11 @@ def test_find_tools_brings_one_in_and_it_stays(client: TestClient, script: Scrip
     assert CLICK in sent_names(script, 2)
 
 
-def test_within_the_limit_they_are_all_sent_as_before(
-    client: TestClient, script: Script, app_config: Config
-) -> None:
-    # The same server, with room for its 4 tools.
-    roomy = replace(app_config, agent=replace(app_config.agent, connector_tools_shown=15))
-    local.servers.stop_all()
-    with TestClient(create_app(roomy), base_url="http://127.0.0.1:4100") as test:
-        session = new_session(test)
-        script.replies = [[TextChunk("ok")]]
-        chat(test, session, "Hi")
-        wait(lambda: status(test, session) == "done", "the run")
-        assert {CLICK, "mcp_notes_env_of"} <= sent_names(script, len(script.requests) - 1)
-        others = layers(test, session).get("Your other tools", "")
-        assert "(connector)" not in others
+@pytest.mark.parametrize("app_config", [15], indirect=True)
+def test_within_the_limit_they_are_all_sent_as_before(client: TestClient, script: Script) -> None:
+    session = new_session(client)
+    script.replies = [[TextChunk("ok")]]
+    chat(client, session, "Hi")
+    wait(lambda: status(client, session) == "done", "the run")
+    assert {CLICK, "mcp_notes_env_of"} <= sent_names(script, len(script.requests) - 1)
+    assert "(connector)" not in layers(client, session).get("Your other tools", "")

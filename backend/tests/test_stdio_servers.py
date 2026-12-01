@@ -151,12 +151,27 @@ def test_a_plugins_program_asks_for_its_secrets_and_never_has_them_written_in() 
         ),
     }
     _, _, servers, skipped = installs.read(files)
-    assert [s.name for s in servers] == ["notes"]
+    assert [s.name for s in servers] == ["notes", "bundled"]
     assert servers[0].transport == "stdio" and servers[0].needs == ["NOTES_TOKEN"]
-    assert any("comes with the plugin" in why for why in skipped)
+    # The plugin's own folder is filled in when its servers are added, never asked for.
+    assert servers[1].needs == [] and not skipped
     filled = installs.connector_for(servers[0], {"NOTES_TOKEN": "abc"})
     assert filled.command == "npx" and filled.env == {"NOTES_TOKEN": "abc", "MODE": "fast"}
     written = json.loads(files[".mcp.json"])
     written["mcpServers"]["notes"]["env"]["NOTES_TOKEN"] = "plain-secret"
     with pytest.raises(installs.CommandError):
         installs.read({**files, ".mcp.json": json.dumps(written)})
+
+
+def test_pasted_settings_naming_a_plugin_folder_are_listed_not_used(client: TestClient) -> None:
+    pasted = json.dumps(
+        {
+            "mcpServers": {
+                "bundled": {"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/server.js"]},
+                "Notes": {"command": sys.executable, "args": [FAKE]},
+            }
+        }
+    )
+    result = install(client, pasted).json()
+    assert result["servers"] == ["Notes"]
+    assert any("from a plugin that isn't here" in why for why in result["skipped"])

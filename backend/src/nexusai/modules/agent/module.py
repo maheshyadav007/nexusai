@@ -430,6 +430,9 @@ def _startup(ctx: Context) -> None:
         tx.execute(
             "UPDATE model_generation SET phase = 'stopped' WHERE phase IN ('queued', 'generating')"
         )
+    # A start that finds the last one's work still running stops it first: left alone, its loop
+    # went on polling a database that had closed, ten times a second (seen in tests 2026-12-01).
+    _shutdown()
     with _runtime_lock:
         _runtime = runtime.SessionRuntime(ctx)
         _triggers = triggers.Triggers(ctx, _runtime)

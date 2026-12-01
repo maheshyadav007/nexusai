@@ -18,7 +18,7 @@ import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { ExpandRow } from "@/ui/primitives/ExpandRow";
 import { Field } from "@/ui/primitives/Field";
-import { Input } from "@/ui/primitives/Input";
+import { Input, Textarea } from "@/ui/primitives/Input";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Select } from "@/ui/primitives/Select";
@@ -94,7 +94,7 @@ function ServerRow({ connector }: { connector: Connector }) {
       defaultOpen={state === "changed"}
     >
       <div className="flex flex-col gap-3">
-        <p className="break-all text-sm text-ink-muted">{connector.url}</p>
+        <p className="break-all text-sm text-ink-muted">{connector.transport === "stdio" ? [connector.command, ...(connector.args ?? [])].join(" ") : connector.transport === "local" ? connector.name : connector.url}</p>
         {connector.detail ? <p data-testid="connector-detail" className="text-md text-ink-secondary">{connector.detail}</p> : null}
         {state === "changed" ? <div><Button variant="primary" loading={approve.isPending} onClick={() => approve.mutate(connector.id)}>{t("connectors.approve")}</Button></div> : null}
         <ul className="flex flex-col">
@@ -119,11 +119,21 @@ function AddServer() {
   const [url, setUrl] = useState("");
   const [token, setToken] = useState("");
   const [audience, setAudience] = useState<Audience>("internal");
-  const [transport, setTransport] = useState<"http" | "sse">("http");
+  const [transport, setTransport] = useState<"http" | "sse" | "stdio">("http");
+  // A program (stdio): what runs, one argument a line, and its variables, kept as secrets.
+  const [command, setCommand] = useState("");
+  const [args, setArgs] = useState("");
+  const [vars, setVars] = useState<{ name: string; value: string }[]>([]);
+  const program = transport === "stdio";
   // Headers such as an API key or a tenant id. Values are kept as secrets once added.
   const [headers, setHeaders] = useState<{ name: string; value: string }[]>([]);
   const sent = Object.fromEntries(headers.filter((row) => row.name.trim() && row.value).map((row) => [row.name.trim(), row.value]));
-  const input = { url: url.trim(), transport, headers: sent, ...(token ? { token } : {}) };
+  const env = Object.fromEntries(vars.filter((row) => row.name.trim()).map((row) => [row.name.trim(), row.value]));
+  const input = program
+    ? { transport, command: command.trim(), args: args.split("\n").map((line) => line.trim()).filter(Boolean), env }
+    : { url: url.trim(), transport, headers: sent, ...(token ? { token } : {}) };
+  const ready = program ? Boolean(command.trim()) : Boolean(url.trim());
+  const setVar = (index: number, change: Partial<{ name: string; value: string }>) => setVars(vars.map((row, at) => (at === index ? { ...row, ...change } : row)));
   const setHeader = (index: number, change: Partial<{ name: string; value: string }>) => setHeaders(headers.map((row, at) => (at === index ? { ...row, ...change } : row)));
   const reset = () => {
     setName("");
@@ -131,6 +141,9 @@ function AddServer() {
     setToken("");
     setHeaders([]);
     setTransport("http");
+    setCommand("");
+    setArgs("");
+    setVars([]);
     test.reset();
     add.reset();
   };
@@ -153,9 +166,29 @@ function AddServer() {
         }}
       >
         <Field label={t("connectors.name")}>{({ invalid, ...control }) => <Input invalid={invalid} value={name} onChange={(event) => setName(event.target.value)} {...control} />}</Field>
+        <Segmented label={t("connectors.transport")} value={transport} options={[{ value: "http", label: t("connectors.transport.http") }, { value: "sse", label: t("connectors.transport.sse") }, { value: "stdio", label: t("connectors.transport.stdio") }]} onChange={(next) => { setTransport(next); test.reset(); }} />
+        {program ? (
+          <>
+            <p className="text-sm text-status-warning">{t("connectors.program.note")}</p>
+            <Field label={t("connectors.command")} hint={t("connectors.command.hint")}>{({ invalid, ...control }) => <Input spellCheck={false} placeholder={t("connectors.command.placeholder")} invalid={invalid} value={command} onChange={(event) => setCommand(event.target.value)} {...control} />}</Field>
+            <Field label={t("connectors.args")} hint={t("connectors.args.hint")}>{({ invalid, ...control }) => <Textarea spellCheck={false} rows={3} placeholder={t("connectors.args.placeholder")} invalid={invalid} value={args} onChange={(event) => setArgs(event.target.value)} {...control} />}</Field>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-sm font-medium text-ink-muted">{t("connectors.vars")}</legend>
+              {vars.map((row, index) => (
+                <div key={index} className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+                  <div className="sm:col-span-2"><Field label={t("connectors.var.name")}>{({ invalid, ...control }) => <Input spellCheck={false} placeholder={t("connectors.var.name.placeholder")} invalid={invalid} value={row.name} onChange={(event) => setVar(index, { name: event.target.value })} {...control} />}</Field></div>
+                  <div className="sm:col-span-2"><Field label={t("connectors.header.value")}>{({ invalid, ...control }) => <Input type="password" autoComplete="off" invalid={invalid} value={row.value} onChange={(event) => setVar(index, { value: event.target.value })} {...control} />}</Field></div>
+                  <div className="flex items-end"><Button variant="quiet" onClick={() => setVars(vars.filter((_, at) => at !== index))}>{t("connectors.header.remove")}</Button></div>
+                </div>
+              ))}
+              <div><Button variant="quiet" onClick={() => setVars([...vars, { name: "", value: "" }])}>{t("connectors.var.add")}</Button></div>
+              <p className="text-sm text-ink-muted">{t("connectors.vars.hint")}</p>
+            </fieldset>
+          </>
+        ) : (
+          <>
         <Field label={t("connectors.url")} {...(url.startsWith(INSECURE) ? { hint: t("connectors.url.insecure") } : {})}>{({ invalid, ...control }) => <Input spellCheck={false} placeholder={t("connectors.url.placeholder")} invalid={invalid} value={url} onChange={(event) => setUrl(event.target.value)} {...control} />}</Field>
         <Field label={t("connectors.token")} hint={t("connectors.token.hint")}>{({ invalid, ...control }) => <Input type="password" autoComplete="off" invalid={invalid} value={token} onChange={(event) => setToken(event.target.value)} {...control} />}</Field>
-        <Segmented label={t("connectors.transport")} value={transport} options={[{ value: "http", label: t("connectors.transport.http") }, { value: "sse", label: t("connectors.transport.sse") }]} onChange={setTransport} />
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium text-ink-muted">{t("connectors.headers")}</legend>
           {headers.map((row, index) => (
@@ -168,6 +201,8 @@ function AddServer() {
           <div><Button variant="quiet" onClick={() => setHeaders([...headers, { name: "", value: "" }])}>{t("connectors.header.add")}</Button></div>
           <p className="text-sm text-ink-muted">{t("connectors.headers.hint")}</p>
         </fieldset>
+          </>
+        )}
         <Segmented label={t("connectors.audience")} value={audience} options={[{ value: "internal", label: t("connectors.audience.internal") }, { value: "public", label: t("connectors.audience.public") }]} onChange={setAudience} />
         <p className="text-sm text-ink-muted">{t("connectors.realValues")}</p>
         {test.data && !test.data.ok ? <ErrorState title={t("connectors.test.failed")} description={test.data.error ?? ""} /> : null}
@@ -185,7 +220,7 @@ function AddServer() {
         ) : null}
         {add.isError ? <ErrorState title={t("connectors.add.failed")} description={add.error instanceof ApiRequestError ? add.error.detail.message : ""} /> : null}
         <div className="flex flex-wrap gap-2">
-          <Button loading={test.isPending} disabled={!url.trim()} onClick={() => test.mutate(input)}>{t("connectors.test")}</Button>
+          <Button loading={test.isPending} disabled={!ready} onClick={() => test.mutate(input)}>{t("connectors.test")}</Button>
           <Button type="submit" variant="primary" loading={add.isPending} disabled={!name.trim() || !test.data?.ok}>{t("connectors.add.confirm")}</Button>
         </div>
       </form>
