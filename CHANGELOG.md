@@ -13,6 +13,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - A browser left running after a crash no longer blocks the Browser integration.
 
 **MCP servers that run a program**
+- Add server has a third choice, A program on this computer: the command, its arguments one a line, and variables kept as secrets.
+- A plugin can run its own server script: its files are kept where agents can't change them.
 - Pasting standard MCP settings with a command (such as `npx some-server`) now adds that server; NexusAI runs it and keeps it running. Plugins can bring them too, and their review shows exactly what runs. A server's variables are kept as secrets, and it never gets NexusAI's own settings.
 
 **The island**

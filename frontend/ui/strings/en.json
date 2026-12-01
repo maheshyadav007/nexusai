@@ -1139,7 +1139,7 @@
   "connectors.mcp.description": "Give the agents tools from other systems. Their tools run without asking; set one to ask or off.",
   "connectors.mcp.empty": "No servers added",
   "connectors.add": "Add a server",
-  "connectors.add.description": "Enter its web address and test it, so you can read its tools before adding it.",
+  "connectors.add.description": "Enter its web address, or the program that starts it, and test it, so you can read its tools before adding it.",
   "connectors.add.confirm": "Add",
   "connectors.add.failed": "Couldn't add that server",
   "connectors.name": "Name",
