@@ -141,6 +141,17 @@ async function build(config) {
   await fsp.mkdir(path.join(resources, 'node'), { recursive: true });
   await fsp.copyFile(process.execPath, path.join(resources, 'node', 'node.exe'));
   const env = { ...process.env, NEXUSAI_DESKTOP_BUILD: '1', NODE_ENV: 'production' };
+  // Built-in integrations ride in the installer, so adding one downloads nothing: a company network may block
+  // downloads. Playwright MCP uses the Edge already on the PC, so no browser is fetched (--ignore-scripts).
+  const integrations = path.join(resources, 'integrations');
+  const playwrightMcp = path.join(integrations, 'playwright-mcp');
+  await fsp.mkdir(playwrightMcp, { recursive: true });
+  await fsp.writeFile(path.join(playwrightMcp, 'package.json'), JSON.stringify({ private: true, dependencies: { '@playwright/mcp': pins.playwrightMcp } }, null, 2));
+  await npm(['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], playwrightMcp, env);
+  if (!fs.existsSync(path.join(playwrightMcp, 'node_modules', '@playwright', 'mcp', 'cli.js'))) throw new Error('Playwright MCP was not installed for the Browser integration.');
+  const windowsMcp = path.join(integrations, 'windows-mcp');
+  await run(uv, ['pip', 'install', '--python', python, '--target', windowsMcp, `windows-mcp==${pins.windowsMcp}`]);
+  await run(python, ['-I', '-c', `import sys; sys.path.insert(0, ${JSON.stringify(windowsMcp)}); import windows_mcp; print("Windows-MCP for the Windows apps integration OK")`]);
   await npm(['ci', '--include=dev', '--no-audit', '--no-fund'], frontendRoot, env);
   await npm(['run', 'check'], frontendRoot, { ...env, NODE_ENV: 'test' });
   await npm(['run', 'build'], frontendRoot, env);

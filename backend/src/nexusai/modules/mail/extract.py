@@ -185,5 +185,5 @@ def extract_safely(filename: str, data: bytes, seconds: float = WORKER_SECONDS) 
         return Extraction(**json.loads(done.stdout))
     except subprocess.TimeoutExpired:
         return Extraction("", "failed", "This file took too long to read, so it was skipped.")
-    except (subprocess.CalledProcessError, ValueError, OSError):
+    except subprocess.CalledProcessError, ValueError, OSError:
         return Extraction("", "failed", "This file couldn't be read.")

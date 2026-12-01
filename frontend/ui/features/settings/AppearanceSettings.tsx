@@ -5,7 +5,9 @@ import { Card } from "@/ui/primitives/Card";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Select } from "@/ui/primitives/Select";
 import { Field } from "@/ui/primitives/Field";
+import { useLeadName } from "@/ui/client/home";
 import { SettingRow } from "@/ui/primitives/SettingRow";
+import { Switch } from "@/ui/primitives/Switch";
 import { TileGroup } from "@/ui/primitives/TileGroup";
 import { t } from "@/ui/strings";
 import { FONT_PAIRS, type FontPair } from "@/ui/theme/font-catalog";
@@ -77,6 +79,7 @@ const PAIRS = Object.keys(FONT_PAIRS) as FontPair[];
 export function AppearanceSettings({ brief = false }: { brief?: boolean }) {
   const settings = useSettings();
   const update = useUpdateSettings();
+  const lead = useLeadName();
   const accent = settings.data?.accent ?? ACCENTS[0].value;
   const current = settings.data?.theme && settings.data.theme !== "system" ? settings.data.theme : THEMES[0]?.id ?? "";
   if (brief) return <div className="grid gap-3 border-y border-line-subtle py-3 md:grid-cols-2" aria-busy={settings.isPending}>
@@ -100,6 +103,11 @@ export function AppearanceSettings({ brief = false }: { brief?: boolean }) {
         </SettingRow>
         <SettingRow label={t("settings.accent")} wide>
           <TileGroup shape="swatch" label={t("settings.accent")} value={settings.data?.accent} onChange={(accent) => update.mutate({ accent })} tiles={ACCENTS.map((accent) => ({ value: accent.value, label: accent.label, preview: <AccentPreview accent={accent.value} theme={current} /> }))} />
+        </SettingRow>
+        <SettingRow label={t("appearance.islandWords", { agent: lead })} description={t("appearance.islandWords.note", { agent: lead })}>
+          <div className="flex justify-end">
+            <Switch label={t("appearance.islandWords", { agent: lead })} hideLabel checked={settings.data?.island_words ?? true} onChange={(island_words) => update.mutate({ island_words })} />
+          </div>
         </SettingRow>
       </Card>
       <Card title={t("settings.font")} description={t("settings.font.description")}>

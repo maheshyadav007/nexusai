@@ -14,7 +14,7 @@ def _limit_memory() -> None:
         import resource
 
         resource.setrlimit(resource.RLIMIT_AS, (MEMORY_LIMIT_BYTES, MEMORY_LIMIT_BYTES))
-    except (ImportError, ValueError, OSError):
+    except ImportError, ValueError, OSError:
         # Not every system allows this, and the time limit still applies.
         pass
 

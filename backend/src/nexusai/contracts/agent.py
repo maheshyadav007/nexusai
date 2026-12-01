@@ -413,7 +413,7 @@ class ListMemory(BaseModel):
 
 class MemoryList(BaseModel):
     files: list[MemoryFile]
-    proposals: list["MemoryProposal"]
+    proposals: list[MemoryProposal]
 
 
 class MemoryProposal(BaseModel):
@@ -1082,15 +1082,20 @@ class RunAgain(BaseModel):
 
 
 class PluginServer(BaseModel):
-    """A remote MCP server a plugin brings. Headers hold only ${user_config.KEY} placeholders."""
+    """An MCP server a plugin or pasted settings bring: at a web address, or a program NexusAI runs
+    (stdio). From a plugin, secrets are only ${user_config.KEY} placeholders."""
 
     name: str
-    url: str
+    url: str = ""
     headers: dict[str, str] = Field(default_factory=dict)
     # The settings it asks the person for, such as an API key.
     needs: list[str] = Field(default_factory=list)
-    transport: Literal["http", "sse"] = "http"
+    transport: Literal["http", "sse", "stdio"] = "http"
     timeout_seconds: int | None = None
+    # A program: what runs, with what, and its environment.
+    command: str = ""
+    args: list[str] = Field(default_factory=list)
+    env: dict[str, str] = Field(default_factory=dict)
 
 
 class InstalledPlugin(BaseModel):
@@ -1953,7 +1958,7 @@ class RunSpan(BaseModel):
     status: str | None = None
     detail: str | None = None
     tokens: int = 0
-    children: list["RunSpan"] = Field(default_factory=list)
+    children: list[RunSpan] = Field(default_factory=list)
 
 
 class ListRuns(BaseModel):

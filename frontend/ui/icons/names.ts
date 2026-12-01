@@ -21,6 +21,10 @@ export const ICON_NAMES = [
   "loading", "logs", "memory", "moveDown", "moveUp", "notifications", "offline", "panels",
   "reminders", "schedules", "date", "time", "search", "sent", "sessions", "settings", "tasks",
   "background", "today", "uploaded",
+  // Built-in integrations: the apps on this computer, and a browser.
+  "computer", "globe",
+  // The island while nothing runs: Posty off duty.
+  "chilling",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

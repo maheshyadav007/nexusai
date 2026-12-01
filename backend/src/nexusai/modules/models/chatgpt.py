@@ -49,7 +49,7 @@ class Tokens:
         return json.dumps({"access_token": self.access_token, "refresh_token": self.refresh_token})
 
     @classmethod
-    def from_json(cls, value: str) -> "Tokens":
+    def from_json(cls, value: str) -> Tokens:
         raw = json.loads(value)
         return cls(raw["access_token"], raw["refresh_token"])
 
@@ -59,7 +59,7 @@ def claims(access_token: str) -> dict[str, Any]:
     try:
         payload = access_token.split(".")[1]
         decoded = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-    except (IndexError, ValueError):
+    except IndexError, ValueError:
         return {}
     return decoded if isinstance(decoded, dict) else {}
 

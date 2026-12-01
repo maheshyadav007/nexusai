@@ -6,6 +6,7 @@ import difflib
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -475,7 +476,7 @@ PLUGIN_APPROVAL = "#plugin"
 NOTHING_DONE = ("Not sent", "Not done")
 REFUSED = frozenset({"refused", "denied"})
 # Each live run's stop handle, so a run that keeps being refused can be stopped from its tools.
-RUN_CONTROLS: dict[str, "RunControl"] = {}
+RUN_CONTROLS: dict[str, RunControl] = {}
 
 
 def _after_refusal(ctx: Context, session: str) -> None:
@@ -2256,7 +2257,14 @@ def build_tools(
                     for skill, about, checks in items
                 ]
                 lines += [
-                    f"Server {s.name}" + (f", needs {', '.join(s.needs)}" if s.needs else "")
+                    f"Server {s.name}"
+                    # A program runs on this computer, so the card shows exactly what runs.
+                    + (
+                        f", runs: {shlex.join([s.command, *s.args])}"
+                        if s.transport == "stdio"
+                        else ""
+                    )
+                    + (f", needs {', '.join(s.needs)}" if s.needs else "")
                     for s in servers
                 ]
                 if skipped:

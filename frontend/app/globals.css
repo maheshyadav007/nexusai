@@ -135,6 +135,30 @@ svg.icon {
 }
 
 @layer components {
+  /* The island: pure black in every theme. Everything inside it, buttons, bars, dots and its
+     panel, draws from the island's own colors, so no part of it needs colors of its own. */
+  .nx-island {
+    --color-surface-raised: var(--color-island-bg);
+    --color-surface-page: var(--color-island-bg);
+    --color-surface-lit: var(--color-island-bg);
+    --color-surface-shade: var(--color-island-bg);
+    --color-surface-sunken: var(--color-island-bg);
+    --color-ink-primary: var(--color-island-ink);
+    --color-ink-secondary: var(--color-island-ink);
+    --color-ink-muted: var(--color-island-muted);
+    --color-ink-faint: var(--color-island-muted);
+    --color-line-subtle: var(--color-island-edge);
+    --color-line-strong: var(--color-island-muted);
+    --color-agent-running: var(--color-island-running);
+    --color-agent-waiting: var(--color-island-waiting);
+    --color-agent-done: var(--color-island-done);
+    --color-agent-failed: var(--color-island-failed);
+    --color-status-success: var(--color-island-done);
+    --color-status-warning: var(--color-island-waiting);
+    --color-status-danger: var(--color-island-failed);
+    --color-accent-default: var(--color-island-running);
+    --color-accent-hover: var(--color-island-ink);
+  }
   /* A message box that grows with what's typed, up to a point. */
   .grow-field {
     field-sizing: content;
@@ -413,6 +437,9 @@ html[data-desktop] .min-h-screen { min-height: calc(100dvh - 44px); }
 }
 
 .desktop-tools { app-region: drag; }
+/* The island sits on the window's centre line, in the middle of whichever bar holds it. */
+.island-anchor { height: var(--layout-topbar); }
+.desktop-caption .island-anchor { height: 44px; }
 .desktop-tools button, .desktop-tools input, .desktop-tools a, .desktop-tools [role="button"] { app-region: no-drag; }
 
 /* The workspace stays still; only its individual content regions scroll. */

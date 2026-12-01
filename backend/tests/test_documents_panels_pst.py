@@ -409,6 +409,33 @@ def test_pst_pause_and_resume_continue_exactly(
     assert client.post("/api/queries/mail.status").json()["messages"] == 30
 
 
+def test_a_running_or_paused_import_can_be_stopped_and_resumed_later(
+    client: TestClient, tmp_path: Path, fake_worker: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 2026-12-01: a paused import had Resume and nothing else, so it stayed in the island forever.
+    monkeypatch.setattr(pst, "BATCH", 2)
+    monkeypatch.setenv("FAKE_PST_TOTAL", "60")
+    monkeypatch.setenv("FAKE_PST_DELAY", "0.05")
+    job = add_pst(client, tmp_path)
+    wait(lambda: imports(client)[0]["position"] >= 2, "some progress")
+    client.post("/api/commands/pst.pause", json={"id": job["id"]})
+    wait(lambda: status_is(client, "paused"), "pause")
+    client.post("/api/commands/pst.stop", json={"id": job["id"]})
+    wait(lambda: status_is(client, "stopped"), "stop while paused")
+    # It's no longer among what's running, so the island lets it go; what it read stays.
+    jobs = client.post("/api/queries/jobs.list", json={}).json()["jobs"]
+    assert not [found for found in jobs if found["kind"] == "pst"]
+    assert imports(client)[0]["imported"] > 0
+    client.post("/api/commands/pst.resume", json={"id": job["id"]})
+    position = imports(client)[0]["position"]
+    wait(lambda: imports(client)[0]["position"] > position, "running again")
+    client.post("/api/commands/pst.stop", json={"id": job["id"]})
+    wait(lambda: status_is(client, "stopped"), "stop while running")
+    client.post("/api/commands/pst.resume", json={"id": job["id"]})
+    wait(lambda: status_is(client, "done"), "finish from where it got to")
+    assert imports(client)[0]["imported"] == 60
+
+
 def test_pst_resumes_by_itself_after_a_restart(
     app_config: Config, tmp_path: Path, fake_worker: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:

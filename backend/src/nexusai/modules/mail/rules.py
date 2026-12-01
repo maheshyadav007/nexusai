@@ -363,7 +363,7 @@ def change_rules(home: Path, change: Callable[[list[MailRule]], list[MailRule]])
 def _reads(folder: Any) -> bool:
     try:
         return bool(folder["ai_reads"])
-    except (KeyError, IndexError):
+    except KeyError, IndexError:
         return True
 
 

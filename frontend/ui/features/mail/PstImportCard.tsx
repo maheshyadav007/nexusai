@@ -25,6 +25,7 @@ const STATES: Readonly<Record<string, { label: StringKey; tone: "running" | "wai
   paused: { label: "pst.status.paused", tone: "waiting" },
   done: { label: "pst.status.done", tone: "done" },
   failed: { label: "pst.status.failed", tone: "failed" },
+  stopped: { label: "pst.status.stopped", tone: "waiting" },
 };
 
 const sizeOf = (bytes: number) => new Intl.NumberFormat(undefined, { style: "unit", unit: bytes < 1024 ** 3 ? "megabyte" : "gigabyte", maximumFractionDigits: 1 }).format(bytes / (bytes < 1024 ** 3 ? 1024 ** 2 : 1024 ** 3));
@@ -205,7 +206,7 @@ function ImportRow({ item }: { item: PstImport }) {
       <div className="flex gap-2">
         {stalled ? <Button loading={restart.isPending} onClick={() => restart.mutate(item.id)}>{t("pst.restart")}</Button> : null}
         {item.status === "running" || item.status === "queued" ? <Button onClick={() => pause.mutate(item.id)}>{t("pst.pause")}</Button> : null}
-        {item.status === "paused" || item.status === "failed" ? <Button onClick={() => resume.mutate(item.id)}>{t(item.status === "failed" ? "pst.retry" : "pst.resume")}</Button> : null}
+        {item.status === "paused" || item.status === "failed" || item.status === "stopped" ? <Button onClick={() => resume.mutate(item.id)}>{t(item.status === "failed" ? "pst.retry" : "pst.resume")}</Button> : null}
       </div>
     </li>
   );

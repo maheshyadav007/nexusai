@@ -313,7 +313,7 @@ def _part_data(ctx: Context, message: int, index: int) -> bytes | None:
             return read_attachment(
                 rows[0]["path"], rows[0]["folder"], rows[0]["item"], index - PST_PART_OFFSET
             )
-        except (OSError, FileNotFoundError):
+        except OSError, FileNotFoundError:
             return None
     raw = store.raw_of(ctx.bus.db, message)
     found = part_bytes(raw, index) if raw else None

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answeredCount, answerOf, joinAnswers } from "../ui/features/assistant/questions";
+import { answeredCount, answerOf, joinAnswers, withAnswer } from "../ui/features/assistant/questions";
 
 const asked = [
   { question: "Standards mail?", options: ["I act on it"], multiple: false },
@@ -19,5 +19,12 @@ describe("questions asked together", () => {
 
   it("doesn't count a skipped question as an answer", () => {
     expect(answeredCount(joinAnswers(asked, ["I act on it", "Meera Iyer", ""]).split("\n"))).toBe(2);
+  });
+
+  it("keeps an answer for a question that arrived after the card appeared", () => {
+    // The card started with one slot; typing on the second question did nothing (2026-12-01).
+    expect(withAnswer([""], 1, "my team", "")).toEqual(["", "my team"]);
+    expect(withAnswer<readonly string[]>([[]], 2, ["HR"], [])).toEqual([[], [], ["HR"]]);
+    expect(withAnswer(["a", "b"], 0, "c", "")).toEqual(["c", "b"]);
   });
 });

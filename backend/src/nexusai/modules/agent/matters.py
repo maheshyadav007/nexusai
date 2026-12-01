@@ -550,7 +550,7 @@ def _people(db: Database, threads: list[int], own: set[str]) -> list[str]:
 def _quiet(last: str) -> int:
     try:
         return max((datetime.now(UTC) - datetime.fromisoformat(last)).days, 0)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0
 
 

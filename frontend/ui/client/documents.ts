@@ -106,6 +106,8 @@ function usePstSearchCommand<T>(run: (input: T) => Promise<PstSearchStatus>) {
 export const useAddPst = () => usePstCommand((path: string) => command("pst.add", { path }));
 export const usePausePst = () => usePstCommand((id: number) => command("pst.pause", { id }));
 export const useResumePst = () => usePstCommand((id: number) => command("pst.resume", { id }));
+/** Stops an import for now: what it read stays, and Resume reads on from there. */
+export const useStopPst = () => usePstCommand((id: number) => command("pst.stop", { id }));
 export const useRestartPst = () => usePstCommand((id: number) => command("pst.restart", { id }));
 
 export function usePanelBoard() {

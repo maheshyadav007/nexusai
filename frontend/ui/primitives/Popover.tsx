@@ -11,12 +11,13 @@ const SIZES = {
   panel: "w-dialog max-h-modal-height overflow-y-auto p-3",
 } as const;
 
-export function Popover({ trigger, label, children, align = "end", size = "default", open, onOpenChange }: { trigger: ReactNode; label: string; children: ReactNode; align?: "start" | "center" | "end"; size?: keyof typeof SIZES; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+/** tone "island": the black of the island it opens from, for the island's own panel. */
+export function Popover({ trigger, label, children, align = "end", size = "default", open, onOpenChange, tone }: { trigger: ReactNode; label: string; children: ReactNode; align?: "start" | "center" | "end"; size?: keyof typeof SIZES; open?: boolean; onOpenChange?: (open: boolean) => void; tone?: "island" }) {
   return (
     <RadixPopover.Root {...(open === undefined ? {} : { open })} {...(onOpenChange ? { onOpenChange } : {})}>
       <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
       <RadixPopover.Portal>
-        <RadixPopover.Content onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }} aria-label={label} align={align} sideOffset={8} collisionPadding={16} className={`focus-ring z-float max-w-full from-trigger animate-pop-in rounded-lg data-[state=closed]:animate-pop-out border border-line-subtle bg-surface-raised text-ink-primary shadow-overlay ${SIZES[size]}`}>
+        <RadixPopover.Content onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }} aria-label={label} align={align} sideOffset={8} collisionPadding={16} className={`focus-ring z-float max-w-full from-trigger animate-pop-in rounded-lg data-[state=closed]:animate-pop-out border border-line-subtle bg-surface-raised text-ink-primary shadow-overlay ${SIZES[size]} ${tone === "island" ? "nx-island" : ""}`}>
           {children}
         </RadixPopover.Content>
       </RadixPopover.Portal>

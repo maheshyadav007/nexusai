@@ -68,6 +68,8 @@ class _Running:
     import_id: int
     process: subprocess.Popen[str]
     pausing: bool = False
+    # Stopped by the person: it leaves the list of what's running, and can be resumed later.
+    stopping: bool = False
     # Stopped to start again from its saved position, as when it wasn't moving.
     restarting: bool = False
 
@@ -95,6 +97,15 @@ class PstRunner:
         with self._lock:
             if self._current and self._current.import_id == import_id:
                 self._current.pausing = True
+                self._current.process.terminate()
+                return True
+        return False
+
+    def stop_one(self, import_id: int) -> bool:
+        """Stops this import if it's the one running. What it read stays."""
+        with self._lock:
+            if self._current and self._current.import_id == import_id:
+                self._current.stopping = True
                 self._current.process.terminate()
                 return True
         return False
@@ -220,6 +231,7 @@ class PstRunner:
             heard.set()
         with self._lock:
             pausing = self._current.pausing if self._current else False
+            stopping = self._current.stopping if self._current else False
             restarting = self._current.restarting if self._current else False
             self._current = None
         # Only its end says why it stopped, and the file can be large.
@@ -227,7 +239,9 @@ class PstRunner:
         detail = errors.read().decode("utf-8", "replace")[-_stderr_limit:]
         if self._stopping:
             return
-        if restarting:
+        if stopping:
+            _set_status(ctx, import_id, "stopped", None)
+        elif restarting:
             # Queued again, so the runner picks it up next and reads on from its position.
             _set_status(ctx, import_id, "queued", None)
         elif pausing:

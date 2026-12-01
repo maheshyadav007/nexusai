@@ -50,7 +50,7 @@ class UiTranslator:
         started: bool,
         declined_text: str = "",
         metadata: dict[str, Any] | None = None,
-        citations: "Citations | None" = None,
+        citations: Citations | None = None,
     ) -> None:
         self.citations = citations
         self.started = started

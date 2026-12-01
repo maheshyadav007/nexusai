@@ -227,7 +227,7 @@ def status(ctx: Context) -> MailSort:
     return view.model_copy(update={"state": state, "review": review})
 
 
-def _view(job: "_Job | None") -> MailSort:
+def _view(job: _Job | None) -> MailSort:
     if job is None:
         return MailSort(state="none")
     if job.state != "ready":

@@ -237,7 +237,7 @@ class DataGuard:
             return {self.restore(str(k)): self._restore_known(v) for k, v in value.items()}
         return value
 
-    def stream_restorer(self) -> "StreamRestorer":
+    def stream_restorer(self) -> StreamRestorer:
         return StreamRestorer(self)
 
 

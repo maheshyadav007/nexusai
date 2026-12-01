@@ -19,7 +19,7 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   "data.exported": ["jobs"],
   "triggers.changed": ["triggers", "schedules", "routine-runs"],
   // The health line on Today and in the island counts connectors that need a look.
-  "connectors.changed": ["connectors", "cockpit"],
+  "connectors.changed": ["connectors", "cockpit", "built-ins"],
   "mail.accountsChanged": ["mail-accounts", "mail-status", "threads", "connectors", "pipelines"],
   "thread.updated": ["threads", "thread", "mail-folders"],
   "drafts.changed": ["drafts"],
@@ -52,7 +52,7 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   "matters.changed": ["matters"],
   "agentChannel.posted": ["agent-channel"],
   "skills.changed": ["skills", "plugins"],
-  "plugins.changed": ["plugins", "skills", "connectors", "cockpit"],
+  "plugins.changed": ["plugins", "skills", "connectors", "cockpit", "built-ins"],
   "monitor.alerted": ["agent-map", "notifications"],
   "team.changed": ["team-tasks", "team-task", "agent-cards", "agent-channel", "agent-map", "runs", "run-tree"],
   "agents.changed": ["agent-cards", "sessions", "session", "agents", "schedules", "triggers", "prompts", "home"],

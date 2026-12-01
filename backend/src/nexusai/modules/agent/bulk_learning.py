@@ -358,7 +358,7 @@ def record(ctx: Context, batch: int, fields: dict[str, Any], turn: int) -> str:
             cleaned["importance"] = cleaned["importance"].strip().casefold()
         try:
             results[key] = GroupResult.model_validate(cleaned)
-        except (ValidationError, ValueError, TypeError):
+        except ValidationError, ValueError, TypeError:
             problems.append(f"{alias_of[key]} has invalid fields")
     # Folders are settled when the person sorts their mail, so learning only suggests them before.
     sorted_already = sorting.decided(ctx) == "done"

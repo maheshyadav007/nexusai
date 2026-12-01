@@ -1339,7 +1339,7 @@ export type By = string;
 export type Id14 = number;
 export type Name18 = string;
 export type Path = string;
-export type Status2 = "queued" | "running" | "paused" | "done" | "failed";
+export type Status2 = "queued" | "running" | "paused" | "done" | "failed" | "stopped";
 export type Total5 = number;
 export type Position = number;
 export type Imported = number;
@@ -2282,8 +2282,10 @@ export type Run = number;
 export type Name36 = string;
 export type Url3 = string;
 export type Needs = string[];
-export type Transport = "http" | "sse";
+export type Transport = "http" | "sse" | "stdio";
 export type TimeoutSeconds = number | null;
+export type Command1 = string;
+export type Args = string[];
 export type Name37 = string;
 export type DisplayName = string;
 export type Version = string;
@@ -2960,17 +2962,25 @@ export type Kind30 = "email" | "mcp";
 export type Url5 = string | null;
 export type Audience = ("internal" | "public") | null;
 export type Enabled11 = boolean;
-export type State17 = "ok" | "failed" | "changed" | "off";
+export type State17 = "ok" | "failed" | "changed" | "off" | "starting";
 export type Detail7 = string | null;
 export type Tools3 = ConnectorTool[];
 export type HasToken = boolean;
 export type HeaderNames = string[];
-export type Transport1 = "http" | "sse";
+export type Transport1 = "http" | "sse" | "local" | "stdio";
 export type TimeoutSeconds1 = number | null;
+export type Command2 = string | null;
+export type Args1 = string[];
+export type EnvNames = string[];
 export type Connectors1 = Connector[];
 export type Url6 = string;
 export type Token = string | null;
-export type Transport2 = "http" | "sse";
+export type Transport2 = "http" | "sse" | "local" | "stdio";
+export type Command3 = string | null;
+/**
+ * @maxItems 50
+ */
+export type Args2 = string[];
 export type Ok6 = boolean;
 export type Error8 = string | null;
 export type Tools4 = ConnectorTool[];
@@ -2978,15 +2988,28 @@ export type Name56 = string;
 export type Url7 = string;
 export type Token1 = string | null;
 export type Audience1 = "internal" | "public";
-export type Transport3 = "http" | "sse";
+export type Transport3 = "http" | "sse" | "local" | "stdio";
 export type TimeoutSeconds2 = number | null;
+export type Command4 = string | null;
+/**
+ * @maxItems 50
+ */
+export type Args3 = string[];
 export type Id114 = string;
 export type Id115 = string;
 export type Enabled12 = boolean;
+export type Id116 = string;
+export type Name57 = string;
+export type By1 = string;
+export type Description10 = string;
+export type Note2 = string;
+export type Available1 = boolean;
+export type Integrations = BuiltInIntegration[];
+export type Id117 = string;
 export type Code = string;
 export type Message6 = string;
 export type TraceId2 = string | null;
-export type Id116 = string;
+export type Id118 = string;
 export type Seq1 = number;
 export type Type2 = string;
 export type Version3 = number;
@@ -3016,6 +3039,7 @@ export type SoundMuted = boolean;
 export type SoundOff = string[];
 export type PriorityShows = ("waiting_on_you" | "waiting_on_others" | "important" | "folders" | "unfiled")[];
 export type DeveloperOptions = boolean;
+export type IslandWords = boolean;
 export type Theme1 = string | null;
 export type Density1 = ("compact" | "comfortable" | "spacious") | null;
 export type TextSize1 = ("small" | "medium" | "large") | null;
@@ -3027,10 +3051,11 @@ export type TimeFormat1 = ("system" | "12" | "24") | null;
 export type RemoteImages1 = ("load" | "block") | null;
 export type SoundMuted1 = boolean | null;
 export type DeveloperOptions1 = boolean | null;
+export type IslandWords1 = boolean | null;
 export type SoundOff1 = string[] | null;
 export type PriorityShows1 = ("waiting_on_you" | "waiting_on_others" | "important" | "folders" | "unfiled")[] | null;
-export type Id117 = string;
-export type Name57 = string;
+export type Id119 = string;
+export type Name58 = string;
 export type Models1 = AvailableModel[];
 export type BaseUrl = string;
 export type ApiKey = string | null;
@@ -3075,7 +3100,7 @@ export type Problems1 = string[];
 export type Warnings = string[];
 export type FreeBytes1 = number | null;
 export type IsExistingHome = boolean;
-export type Name58 = string;
+export type Name59 = string;
 export type Reason8 = string;
 export type Time24 = string;
 export type Size8 = number;
@@ -3083,7 +3108,7 @@ export type Backups = BackupRow[];
 export type Pending1 = string | null;
 export type Confirm2 = string;
 export type KeepModels = boolean;
-export type Name59 = string;
+export type Name60 = string;
 export type RecoveryKey = string;
 export type State19 = "ready" | "unset" | "missing" | "locked" | "damaged";
 export type Path18 = string | null;
@@ -3097,7 +3122,7 @@ export type CurrentStep = string | null;
 export type ChecklistDismissed = boolean;
 export type Back = boolean;
 export type Step2 = string;
-export type Name60 = string;
+export type Name61 = string;
 export type Role4 = string;
 export type Signature = string;
 export type Tone = "formal" | "friendly" | "brief";
@@ -3106,8 +3131,8 @@ export type About = string;
 export type Fields = string[];
 export type Kind31 = string | null;
 export type Kind32 = string | null;
-export type Id118 = number | null;
-export type Id119 = number;
+export type Id120 = number | null;
+export type Id121 = number;
 export type Time25 = string;
 export type Kind33 = string;
 export type Title35 = string;
@@ -3159,7 +3184,7 @@ export type TraceId4 = string;
 export type Lines = {
   [k: string]: unknown;
 }[];
-export type Name61 = string;
+export type Name62 = string;
 export type Host1 = string;
 export type Ok8 = boolean;
 export type Detail10 = string;
@@ -3652,6 +3677,10 @@ export interface Contracts {
   AddConnector?: AddConnector;
   ConnectorAction?: ConnectorAction;
   SetConnectorEnabled?: SetConnectorEnabled;
+  GetBuiltIns?: GetBuiltIns;
+  BuiltInIntegration?: BuiltInIntegration;
+  BuiltIns?: BuiltIns;
+  AddBuiltIn?: AddBuiltIn;
   ApiError?: ApiError;
   AppEvent?: AppEvent;
   EventLog?: EventLog;
@@ -6773,21 +6802,28 @@ export interface RunAgain {
   run: Run;
 }
 /**
- * A remote MCP server a plugin brings. Headers hold only ${user_config.KEY} placeholders.
+ * An MCP server a plugin or pasted settings bring: at a web address, or a program NexusAI runs
+ * (stdio). From a plugin, secrets are only ${user_config.KEY} placeholders.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "PluginServer".
  */
 export interface PluginServer {
   name: Name36;
-  url: Url3;
+  url?: Url3;
   headers?: Headers;
   needs?: Needs;
   transport?: Transport;
   timeout_seconds?: TimeoutSeconds;
+  command?: Command1;
+  args?: Args;
+  env?: Env;
   [k: string]: unknown;
 }
 export interface Headers {
+  [k: string]: string;
+}
+export interface Env {
   [k: string]: string;
 }
 /**
@@ -8689,6 +8725,9 @@ export interface Connector {
   header_names?: HeaderNames;
   transport?: Transport1;
   timeout_seconds?: TimeoutSeconds1;
+  command?: Command2;
+  args?: Args1;
+  env_names?: EnvNames;
   [k: string]: unknown;
 }
 /**
@@ -8704,12 +8743,18 @@ export interface Connectors {
  * via the `definition` "TestConnector".
  */
 export interface TestConnector {
-  url: Url6;
+  url?: Url6;
   token?: Token;
   headers?: Headers1;
   transport?: Transport2;
+  command?: Command3;
+  args?: Args2;
+  env?: Env1;
 }
 export interface Headers1 {
+  [k: string]: string;
+}
+export interface Env1 {
   [k: string]: string;
 }
 /**
@@ -8728,14 +8773,20 @@ export interface ConnectorTest {
  */
 export interface AddConnector {
   name: Name56;
-  url: Url7;
+  url?: Url7;
   token?: Token1;
   audience: Audience1;
   headers?: Headers2;
   transport?: Transport3;
   timeout_seconds?: TimeoutSeconds2;
+  command?: Command4;
+  args?: Args3;
+  env?: Env2;
 }
 export interface Headers2 {
+  [k: string]: string;
+}
+export interface Env2 {
   [k: string]: string;
 }
 /**
@@ -8755,6 +8806,44 @@ export interface SetConnectorEnabled {
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "GetBuiltIns".
+ */
+export interface GetBuiltIns {
+  [k: string]: unknown;
+}
+/**
+ * One of the integrations NexusAI sets up by itself, and whether it's added here.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "BuiltInIntegration".
+ */
+export interface BuiltInIntegration {
+  id: Id116;
+  name: Name57;
+  by: By1;
+  description: Description10;
+  note: Note2;
+  available: Available1;
+  connector?: Connector | null;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "BuiltIns".
+ */
+export interface BuiltIns {
+  integrations: Integrations;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AddBuiltIn".
+ */
+export interface AddBuiltIn {
+  id: Id117;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "ApiError".
  */
 export interface ApiError {
@@ -8770,7 +8859,7 @@ export interface ApiError {
  * via the `definition` "AppEvent".
  */
 export interface AppEvent {
-  id: Id116;
+  id: Id118;
   seq: Seq1;
   type: Type2;
   version: Version3;
@@ -8839,6 +8928,7 @@ export interface Settings {
   sound_off: SoundOff;
   priority_shows: PriorityShows;
   developer_options?: DeveloperOptions;
+  island_words?: IslandWords;
   [k: string]: unknown;
 }
 /**
@@ -8870,6 +8960,7 @@ export interface UpdateSettings {
   remote_images?: RemoteImages1;
   sound_muted?: SoundMuted1;
   developer_options?: DeveloperOptions1;
+  island_words?: IslandWords1;
   sound_off?: SoundOff1;
   priority_shows?: PriorityShows1;
 }
@@ -8878,8 +8969,8 @@ export interface UpdateSettings {
  * via the `definition` "AvailableModel".
  */
 export interface AvailableModel {
-  id: Id117;
-  name: Name57;
+  id: Id119;
+  name: Name58;
   [k: string]: unknown;
 }
 /**
@@ -9090,7 +9181,7 @@ export interface BackupList {
  * via the `definition` "BackupRow".
  */
 export interface BackupRow {
-  name: Name58;
+  name: Name59;
   reason: Reason8;
   time: Time24;
   size: Size8;
@@ -9119,7 +9210,7 @@ export interface ResetHome {
  * via the `definition` "RestoreBackup".
  */
 export interface RestoreBackup {
-  name: Name59;
+  name: Name60;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -9201,7 +9292,7 @@ export interface GetProfile {
  * via the `definition` "Profile".
  */
 export interface Profile {
-  name?: Name60;
+  name?: Name61;
   role?: Role4;
   signature?: Signature;
   tone?: Tone;
@@ -9242,14 +9333,14 @@ export interface ListNotifications {
  * via the `definition` "MarkNotificationsRead".
  */
 export interface MarkNotificationsRead {
-  id?: Id118;
+  id?: Id120;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "Notification".
  */
 export interface Notification {
-  id: Id119;
+  id: Id121;
   time: Time25;
   kind: Kind33;
   title: Title35;
@@ -9439,7 +9530,7 @@ export interface LogLines {
  * via the `definition` "NetworkCheck".
  */
 export interface NetworkCheck {
-  name: Name61;
+  name: Name62;
   host: Host1;
   ok: Ok8;
   detail: Detail10;

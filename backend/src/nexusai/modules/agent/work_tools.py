@@ -405,7 +405,7 @@ class _When(_Call):
     )
 
     @model_validator(mode="after")
-    def _complete(self) -> "_When":
+    def _complete(self) -> _When:
         today = _today()
         if self.date and self.date < today:
             raise ValueError(f"date {self.date} is in the past; today is {today}")
@@ -443,7 +443,7 @@ class _NewSchedule(_When):
     check_every_minutes: int = Field(default=60, ge=5, le=1440, description="check: how often.")
 
     @model_validator(mode="after")
-    def _needs(self) -> "_NewSchedule":
+    def _needs(self) -> _NewSchedule:
         if self.starts == "check" and not self.check_url:
             raise ValueError("starts='check' needs check_url, the address to look at")
         if self.starts != "time":

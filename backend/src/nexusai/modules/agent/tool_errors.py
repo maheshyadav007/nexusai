@@ -305,7 +305,7 @@ class ToolFeedback(AgentMiddleware):
                 return told(bad_arguments(name, schema, error))
         try:
             return handler(request)
-        except (GraphBubbleUp, RunLimitReached, DailyCapReached):
+        except GraphBubbleUp, RunLimitReached, DailyCapReached:
             # Questions and approvals pause the run this way, and a limit ends it. Not failures.
             raise
         except Exception as error:  # noqa: BLE001 - any failure becomes a message to act on

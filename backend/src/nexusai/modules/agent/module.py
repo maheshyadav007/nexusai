@@ -489,6 +489,19 @@ def export_agent(event: AppEvent, ctx: Context) -> None:
         work.emit("data.exported", {"part": "agent"}, source="agent", trace_id=ctx.trace_id)
 
 
+@agent_module.on("connectors.added", "agent.ask_first_on_risky_tools")
+def ask_first_on_risky_tools(event: AppEvent, ctx: Context) -> None:
+    """A built-in integration's tools that can change anything (PowerShell, the registry) start
+    as Ask. What the person already set for a tool stays as they set it."""
+    risky = [str(tool) for tool in event.payload.get("ask_first") or []]
+    with ctx.bus.db.serialized():
+        permissions = policy.load_permissions(ctx.bus.db)
+        unset = {tool: "ask" for tool in risky if tool not in permissions.tools}
+        if unset:
+            tools = {**permissions.tools, **unset}
+            policy.save_permissions(ctx.bus.db, permissions.model_copy(update={"tools": tools}))
+
+
 @agent_module.on("matters.changed", "agent.brief_follows_matter")
 def brief_follows_matter(event: AppEvent, ctx: Context) -> None:
     if event.payload.get("matter"):
@@ -2197,7 +2210,7 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
 def _quiet_days(last_date: str) -> int:
     try:
         return max((datetime.now(UTC) - datetime.fromisoformat(last_date)).days, 0)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0
 
 

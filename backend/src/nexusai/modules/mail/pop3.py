@@ -212,7 +212,7 @@ class Pop3Session:
             return
         try:
             client.quit()
-        except (OSError, EOFError, poplib.error_proto):
+        except OSError, EOFError, poplib.error_proto:
             client.close()
 
 

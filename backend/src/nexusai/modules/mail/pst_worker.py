@@ -72,7 +72,7 @@ def _attachment_name(item: Any) -> str | None:
             if record.get_entry_type() in (0x3707, 0x3704):
                 try:
                     return str(record.get_data_as_string())
-                except (OSError, ValueError):
+                except OSError, ValueError:
                     continue
     return None
 

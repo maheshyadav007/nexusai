@@ -739,6 +739,8 @@ test("Add-ons installs a plugin from a folder in one step, lists it in its tabs,
   await page.getByRole("button", { name: "Install", exact: true }).click();
   await expect(page.getByTestId("install-result")).toContainText("Installed e2e-notes.");
   await expect(page.getByTestId("install-result")).toContainText("On now: release-notes.");
+  // Built in is the first tab (2026-12-01); plugins have their own.
+  await page.getByRole("tab", { name: /Plugins/ }).click();
   const row = page.getByTestId("plugin").filter({ hasText: "e2e-notes" });
   await expect(row).toContainText("Skill: release-notes");
   await expect(row).toContainText("1 part not used here");

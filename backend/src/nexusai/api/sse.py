@@ -6,7 +6,7 @@ from nexusai.contracts.events import AppEvent
 
 
 async def sse_stream(
-    stream: AsyncGenerator[AppEvent, None],
+    stream: AsyncGenerator[AppEvent],
     keepalive_seconds: float,
     is_disconnected: Callable[[], Awaitable[bool]],
 ) -> AsyncIterator[str]:
