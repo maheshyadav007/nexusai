@@ -13,6 +13,7 @@ See docs/PLUGINS_PLAN.md and docs/PLUGIN_FORMAT_PLAN.md.
 import io
 import json
 import re
+import shlex
 import shutil
 import zipfile
 from datetime import UTC, datetime
@@ -21,9 +22,25 @@ from typing import Any, cast
 from urllib.parse import urlparse
 
 import httpx
+import yaml
 
-from nexusai.contracts.agent import InstalledPlugin, InstallResult, PluginList, PluginServer
-from nexusai.contracts.connectors import AddConnector, ConnectorAction, Connectors, GetConnectors
+from nexusai.contracts.agent import (
+    InstalledPlugin,
+    InstallResult,
+    MarketplacePlugin,
+    PluginFile,
+    PluginFiles,
+    PluginList,
+    PluginPart,
+    PluginServer,
+)
+from nexusai.contracts.connectors import (
+    AddConnector,
+    ConnectorAction,
+    Connectors,
+    GetConnectors,
+    SetConnectorEnabled,
+)
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import skills
@@ -37,6 +54,17 @@ CREATE TABLE plugin_installs (
   source TEXT NOT NULL, skills TEXT NOT NULL, proposals TEXT NOT NULL, servers TEXT NOT NULL,
   connectors TEXT NOT NULL DEFAULT '[]', skipped TEXT NOT NULL, created TEXT NOT NULL);
 """,
+)
+# Whether a plugin is on: its skills and servers go off and on together (2026-12-02).
+ENABLED_MIGRATION = Migration(
+    "agent_plugin_installs_003",
+    "ALTER TABLE plugin_installs ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1;",
+)
+# Everything a plugin brings, used or not, for its page (2026-12-02).
+PARTS_MIGRATION = Migration(
+    "agent_plugin_installs_002",
+    "ALTER TABLE plugin_installs ADD COLUMN parts TEXT NOT NULL DEFAULT '[]';"
+    "ALTER TABLE plugin_installs ADD COLUMN homepage TEXT NOT NULL DEFAULT '';",
 )
 MANIFESTS = ("plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json")
 MCP_FILES = (".mcp.json", "mcp.json")
@@ -66,7 +94,12 @@ NOT_USED = {
     ".lsp.json": "Language servers",
 }
 MOST_FILES = 300
+# A plugin's own files, all together. A bundled MCP server can be one large script (Glean's is
+# 1.6 MB), so this is the plugin's total, never a per-file skill limit (2026-12-01).
 MOST_BYTES = 3_000_000
+# A GitHub repository comes down as one zip, holding every plugin of a marketplace.
+MOST_ZIP_BYTES = 40_000_000
+MARKETPLACE = ".claude-plugin/marketplace.json"
 FETCH_SECONDS = 20
 
 
@@ -79,17 +112,30 @@ def _text(path: str) -> bool:
     return name.suffix.lower() in skills.TEXT_SUFFIXES or name.name in MCP_FILES
 
 
-def _from_zip(data: bytes) -> dict[str, str]:
+def _from_zip(data: bytes, inside: str = "") -> dict[str, str]:
+    """A zip's text files; with `inside`, only those under that folder, relative to it."""
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         names = [n for n in archive.namelist() if not n.endswith("/")]
         # A zip of a folder has the folder's name in front of everything.
         roots = {PurePosixPath(n).parts[0] for n in names if len(PurePosixPath(n).parts) > 1}
         strip = next(iter(roots)) if len(roots) == 1 and all("/" in n for n in names) else None
+        prefix = f"{inside.strip('/')}/" if inside.strip("/") else ""
         found: dict[str, str] = {}
+        total = 0
         for name in names:
             relative = name.split("/", 1)[1] if strip else name
+            if prefix:
+                if not relative.startswith(prefix):
+                    continue
+                relative = relative[len(prefix) :]
             if ".." in PurePosixPath(relative).parts or not _text(relative):
                 continue
+            size = archive.getinfo(name).file_size
+            total += size
+            if total > MOST_BYTES:
+                raise CommandError(
+                    "plugin.fetch", "That's larger than a plugin should be (3 MB of files).", 422
+                )
             try:
                 found[relative] = archive.read(name).decode("utf-8")
             except UnicodeDecodeError:
@@ -99,29 +145,43 @@ def _from_zip(data: bytes) -> dict[str, str]:
         return found
 
 
+def _download(client: httpx.Client, url: str, most: int) -> bytes:
+    response = client.get(url)
+    if response.status_code != 200:
+        raise CommandError(
+            "plugin.fetch", f"{url} answered {response.status_code}, so nothing was fetched.", 422
+        )
+    if len(response.content) > most:
+        raise CommandError("plugin.fetch", "That download is larger than a plugin should be.", 422)
+    return response.content
+
+
 def _from_github(
     client: httpx.Client, owner: str, repo: str, ref: str, path: str
 ) -> dict[str, str]:
-    found: dict[str, str] = {}
+    """The folder's files, from the repository as one zip: one request rather than one a file,
+    which ran into GitHub's 60 an hour for a plugin like Glean's (2026-12-01)."""
+    data = _download(
+        client, f"https://api.github.com/repos/{owner}/{repo}/zipball/{ref}", MOST_ZIP_BYTES
+    )
+    try:
+        return _from_zip(data, path)
+    except CommandError:
+        if path:
+            raise
+        # Too large as a whole: a marketplace lists its plugins, and each is read on its own.
+        listed = _from_zip_file(data, MARKETPLACE)
+        if listed is None:
+            raise
+        return {MARKETPLACE: listed}
 
-    def walk(folder: str, prefix: str, depth: int) -> None:
-        listing = skills._get(
-            client, f"https://api.github.com/repos/{owner}/{repo}/contents/{folder}?ref={ref}"
-        ).json()
-        for item in listing if isinstance(listing, list) else []:
-            if len(found) >= MOST_FILES:
-                return
-            name = f"{prefix}{item['name']}"
-            if item["type"] == "dir" and depth < 5:
-                walk(item["path"], f"{name}/", depth + 1)
-            elif item["type"] == "file" and _text(name):
-                try:
-                    found[name] = skills._get(client, item["download_url"]).content.decode("utf-8")
-                except UnicodeDecodeError:
-                    continue
 
-    walk(path, "", 0)
-    return found
+def _from_zip_file(data: bytes, wanted: str) -> str | None:
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        for name in archive.namelist():
+            if name.split("/", 1)[-1] == wanted:
+                return archive.read(name).decode("utf-8", "replace")
+    return None
 
 
 def _from_folder(folder: Path) -> dict[str, str]:
@@ -447,6 +507,101 @@ def read(
     return manifest, found_skills, servers, skipped
 
 
+WHY = {
+    "agent": "NexusAI's agents don't take a plugin's agents yet: they're written for Claude Code's"
+    " tools.",
+    "command": "Commands aren't used here yet.",
+    "hook": "Hooks run scripts on Claude Code's own events, which NexusAI doesn't have.",
+    "other": "Not something NexusAI uses.",
+}
+
+
+def _front(text: str) -> dict[str, Any]:
+    match = skills.FRONT.match(text.lstrip("\ufeff"))
+    if not match:
+        return {}
+    try:
+        found = yaml.safe_load(match.group(1)) or {}
+    except yaml.YAMLError:
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def _one_line(text: Any) -> str:
+    return " ".join(str(text or "").split())[:300]
+
+
+def parts_of(
+    files: dict[str, str],
+    manifest: dict[str, Any],
+    found_skills: dict[str, dict[str, str]],
+    servers: list[PluginServer],
+    skipped: list[str],
+) -> list[PluginPart]:
+    """What a plugin brings, for its page: skills and servers used; agents, commands, hooks and the
+    rest listed with why they aren't."""
+    parts: list[PluginPart] = []
+    for skill_files in found_skills.values():
+        parsed = skills.parse(skill_files, "yours")
+        parts.append(
+            PluginPart(kind="skill", name=parsed.name, description=parsed.description, used=True)
+        )
+    for server in servers:
+        where = (
+            f"Runs on this computer: {shlex.join([server.command, *server.args])}"
+            if server.transport == "stdio"
+            else f"At {server.url}"
+        )
+        parts.append(PluginPart(kind="server", name=server.name, description=where, used=True))
+    for why in skipped:
+        if why.startswith("MCP server "):
+            name, _, reason = why.removeprefix("MCP server ").partition(": ")
+            parts.append(PluginPart(kind="server", name=name, used=False, why=reason))
+    for path, text in sorted(files.items()):
+        bits = PurePosixPath(path).parts
+        if len(bits) == 2 and bits[0] in {"agents", "commands"} and bits[1].endswith(".md"):
+            front = _front(text)
+            kind = "agent" if bits[0] == "agents" else "command"
+            parts.append(
+                PluginPart(
+                    kind=kind,
+                    name=str(front.get("name") or PurePosixPath(bits[1]).stem),
+                    description=_one_line(front.get("description")),
+                    used=False,
+                    why=WHY[kind],
+                )
+            )
+    hooks_text = files.get("hooks/hooks.json")
+    hooks = manifest.get("hooks") if isinstance(manifest.get("hooks"), dict) else None
+    if hooks is None and hooks_text:
+        try:
+            loaded = json.loads(hooks_text)
+            hooks = loaded.get("hooks", loaded) if isinstance(loaded, dict) else None
+        except json.JSONDecodeError:
+            hooks = None
+    for event, entries in (hooks or {}).items():
+        for entry in entries if isinstance(entries, list) else []:
+            for hook in (entry.get("hooks") or []) if isinstance(entry, dict) else []:
+                if not isinstance(hook, dict):
+                    continue
+                matcher = entry.get("matcher")
+                said = _one_line(hook.get("command") or hook.get("prompt") or hook.get("type"))
+                parts.append(
+                    PluginPart(
+                        kind="hook",
+                        name=str(event) + (f" ({matcher})" if matcher else ""),
+                        description=said,
+                        used=False,
+                        why=WHY["hook"],
+                    )
+                )
+    tops = {PurePosixPath(path).parts[0] for path in files}
+    for top, label in NOT_USED.items():
+        if top in tops and top not in {"agents", "commands", "hooks"}:
+            parts.append(PluginPart(kind="other", name=label, used=False, why=WHY["other"]))
+    return parts
+
+
 def _name_of(source: str) -> str:
     """What to call a plugin with no manifest: its folder, or the folder its settings file is in."""
     text = source.strip().rstrip("/")
@@ -469,7 +624,53 @@ def _row(row: Any) -> InstalledPlugin:
         servers=[PluginServer(**s) for s in json.loads(row["servers"])],
         connector_ids=json.loads(row["connectors"]),
         skipped=json.loads(row["skipped"]),
+        parts=[PluginPart(**part) for part in json.loads(row["parts"] or "[]")],
+        homepage=row["homepage"] or "",
+        created=row["created"],
+        enabled=bool(row["enabled"]),
     )
+
+
+def set_enabled(ctx: Context, name: str, enabled: bool) -> PluginList:
+    """A plugin's switch: all its skills and servers off, or on, together."""
+    rows = ctx.bus.db.fetch_all("SELECT * FROM plugin_installs WHERE name = ?", (name,))
+    if not rows:
+        raise CommandError("plugin.not_found", f"No plugin called {name} is installed.", 404)
+    plugin = _row(rows[0])
+    installed = skills.all_skills(ctx)
+    for skill in plugin.skills:
+        if skill in installed:
+            skills.set_enabled(ctx, skill, enabled)
+    for connector in plugin.connector_ids:
+        try:
+            connectors.set_enabled(SetConnectorEnabled(id=connector, enabled=enabled), ctx)
+        except CommandError:
+            continue
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "UPDATE plugin_installs SET enabled = ? WHERE name = ?", (int(enabled), name)
+        )
+        work.emit("plugins.changed", {"name": name}, source="person", trace_id=ctx.trace_id)
+    return listing(ctx)
+
+
+def files_of(ctx: Context, name: str) -> PluginFiles:
+    """A plugin's kept files, for its Files tab."""
+    folder = plugin_files(ctx, name)
+    if not folder.is_dir():
+        return PluginFiles(paths=[])
+    paths = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
+    return PluginFiles(paths=paths)
+
+
+def file_of(ctx: Context, name: str, path: str) -> PluginFile:
+    """One kept file's text. Only files inside the plugin's own folder."""
+    folder = plugin_files(ctx, name).resolve()
+    target = (folder / path).resolve()
+    if folder not in target.parents or not target.is_file():
+        raise CommandError("plugin.file", "That file isn't part of the plugin.", 404)
+    text = target.read_text("utf-8", errors="replace")
+    return PluginFile(path=path, text=text[:200_000])
 
 
 def listing(ctx: Context) -> PluginList:
@@ -491,8 +692,9 @@ def propose_files(ctx: Context, files: dict[str, str], source: str, by: str) -> 
         raise CommandError(
             "plugin.exists", f"The plugin {name} is already installed. Remove it first.", 409
         )
-    if any(server.transport == "stdio" for server in servers):
-        _keep_files(ctx, name, files)
+    # Kept for its Files tab, and so a server it brings can run its own scripts.
+    _keep_files(ctx, name, files)
+    parts = parts_of(files, manifest, found_skills, servers, skipped)
     proposals = []
     for skill_files in found_skills.values():
         proposals.append(skills.propose(ctx, skill_files, f"{source} (plugin {name})", by).id)
@@ -500,7 +702,8 @@ def propose_files(ctx: Context, files: dict[str, str], source: str, by: str) -> 
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
             "INSERT INTO plugin_installs (name, display_name, version, description, source, skills,"
-            " proposals, servers, skipped, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " proposals, servers, skipped, created, parts, homepage)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 name,
                 str(manifest.get("displayName") or name),
@@ -512,6 +715,8 @@ def propose_files(ctx: Context, files: dict[str, str], source: str, by: str) -> 
                 json.dumps([s.model_dump() for s in servers]),
                 json.dumps(skipped),
                 _now(),
+                json.dumps([part.model_dump() for part in parts]),
+                str(manifest.get("homepage") or manifest.get("repository") or ""),
             ),
         )
         work.emit("plugins.changed", {"name": name}, source="agent", trace_id=ctx.trace_id)
@@ -742,6 +947,46 @@ def _servers_from_settings(ctx: Context, text: str) -> InstallResult:
     return InstallResult(kind="servers", name=", ".join(added), servers=added, skipped=skipped)
 
 
+def marketplace_choices(files: dict[str, str], source: str) -> InstallResult | None:
+    """A repository that lists several plugins (Claude Code's marketplace.json) rather than being
+    one: the plugins to pick from, each with the link that installs it."""
+    if MARKETPLACE not in files or any(path in files for path in MANIFESTS):
+        return None
+    try:
+        listed = json.loads(files[MARKETPLACE])
+    except json.JSONDecodeError as error:
+        raise CommandError("plugin.invalid", f"{MARKETPLACE} isn't valid JSON.", 422) from error
+    base = source.rstrip("/")
+    parsed = urlparse(base)
+    parts = [part for part in parsed.path.split("/") if part]
+    choices = []
+    for entry in listed.get("plugins") or []:
+        if not isinstance(entry, dict) or not entry.get("name"):
+            continue
+        where = entry.get("source")
+        if isinstance(where, str) and where.startswith("./"):
+            folder = where[2:].strip("/")
+            if parsed.netloc == "github.com" and len(parts) >= 2:
+                link = f"https://github.com/{parts[0]}/{parts[1]}/tree/HEAD/{folder}"
+            else:
+                link = f"{base}/{folder}"
+        elif isinstance(where, dict) and where.get("source") == "github" and where.get("repo"):
+            link = f"https://github.com/{where['repo']}"
+        elif isinstance(where, dict) and str(where.get("url", "")).startswith("https://"):
+            link = str(where["url"])
+        else:
+            continue
+        choices.append(
+            MarketplacePlugin(
+                name=str(entry["name"]), description=str(entry.get("description", "")), source=link
+            )
+        )
+    if not choices:
+        raise CommandError("plugin.invalid", "That marketplace lists no plugin to install.", 422)
+    name = str(listed.get("name") or (parts[-1] if parts else "marketplace"))
+    return InstallResult(kind="marketplace", name=name, choices=choices)
+
+
 def looks_like_one_skill(files: dict[str, str]) -> bool:
     return (
         skills.ENTRY in files
@@ -760,6 +1005,9 @@ def install(ctx: Context, source: str, by: str) -> InstallResult:
         files = skills.fetch(text)
     else:
         files = fetch(text)
+    choices = marketplace_choices(files, text)
+    if choices is not None:
+        return choices
     if looks_like_one_skill(files):
         proposal = skills.propose(ctx, files, text, by)
         if proposal.flags:

@@ -76,6 +76,7 @@ from nexusai.contracts.agent import (
     GetMattersWeek,
     GetModelCall,
     GetPermissions,
+    GetPluginFiles,
     GetPreferences,
     GetQuietHours,
     GetRunTree,
@@ -137,6 +138,8 @@ from nexusai.contracts.agent import (
     Permissions,
     PipelineList,
     PipelineMore,
+    PluginFile,
+    PluginFiles,
     PluginList,
     PluginName,
     PreferenceDecision,
@@ -161,6 +164,7 @@ from nexusai.contracts.agent import (
     RateMessage,
     ReactToBrief,
     ReadMoreMail,
+    ReadPluginFile,
     RecordInteraction,
     RemoveMemory,
     RemoveQueued,
@@ -201,8 +205,10 @@ from nexusai.contracts.agent import (
     SetDailyCap,
     SetDefaults,
     SetMascot,
+    SetPluginEnabled,
     SetSessionContext,
     SetSessionModel,
+    SetSkillEnabled,
     SetTopicMuted,
     SimulatePreference,
     SinceLastLook,
@@ -329,6 +335,9 @@ agent_module = Module(
         triggers.MATCH_ME_MIGRATION,
         checks.MIGRATION,
         installs.MIGRATION,
+        installs.PARTS_MIGRATION,
+        installs.ENABLED_MIGRATION,
+        skills.OFF_MIGRATION,
         scheduler.BUILT_IN_MIGRATION,
         feedback.MIGRATION,
         feedback.BRIEF_MIGRATION,
@@ -631,6 +640,17 @@ def decide_skill(command: DecideSkill, ctx: Context) -> SkillList:
 def reapprove_skill(command: SkillName, ctx: Context) -> SkillList:
     skills.approve_current(ctx, command.name)
     return skills.listing(ctx)
+
+
+@agent_module.command("skills.setEnabled")
+def set_skill_enabled(command: SetSkillEnabled, ctx: Context) -> SkillList:
+    skills.set_enabled(ctx, command.name, command.enabled)
+    return skills.listing(ctx)
+
+
+@agent_module.command("plugins.setEnabled")
+def set_plugin_enabled(command: SetPluginEnabled, ctx: Context) -> PluginList:
+    return installs.set_enabled(ctx, command.name, command.enabled)
 
 
 @agent_module.command("skills.remove")
@@ -1544,6 +1564,16 @@ def run_again(command: RunAgain, ctx: Context) -> AgentDone:
 @agent_module.query("plugins.list")
 def list_plugins(query: ListPlugins, ctx: Context) -> PluginList:
     return installs.listing(ctx)
+
+
+@agent_module.query("plugins.files")
+def plugin_files(query: GetPluginFiles, ctx: Context) -> PluginFiles:
+    return installs.files_of(ctx, query.name)
+
+
+@agent_module.query("plugins.file")
+def plugin_file(query: ReadPluginFile, ctx: Context) -> PluginFile:
+    return installs.file_of(ctx, query.name, query.path)
 
 
 @agent_module.command("plugins.propose")

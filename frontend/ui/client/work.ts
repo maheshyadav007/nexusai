@@ -151,6 +151,16 @@ export const usePlugins = () => useReady(["plugins"], () => query("plugins.list"
 export const useInstall = () => useCommand(["plugins", "skills", "connectors"], (input: { source: string }) => command("plugins.install", input));
 export const useExportPlugin = () => useCommand([], (input: { name: string }) => command("plugins.export", input));
 export const useRemovePlugin = () => useCommand(["plugins", "skills", "connectors"], (input: { name: string }) => command("plugins.remove", input));
+/** On or off: a skill stays installed, but no agent is offered it while it's off. */
+export const useSetSkillEnabled = () => useCommand(["skills", "plugins"], (input: { name: string; enabled: boolean }) => command("skills.setEnabled", input));
+/** A plugin's switch: its skills and servers together. */
+export const useSetPluginEnabled = () => useCommand(["plugins", "skills", "connectors", "built-ins"], (input: { name: string; enabled: boolean }) => command("plugins.setEnabled", input));
+/** A plugin's kept files, for its Files tab, and one file's text. */
+export const usePluginFiles = (name: string) => useReady(["plugin-files", name], () => query("plugins.files", { name }));
+export function usePluginFile(name: string, path: string | null) {
+  const ready = useHomeReady();
+  return useQuery({ queryKey: ["plugin-file", name, path], queryFn: () => query("plugins.file", { name, path: path ?? "" }), enabled: ready && Boolean(path) });
+}
 
 /** A name for an agent id, from its card. Ids are never shown, so a missing card shows nothing. */
 export function useAgentName(): (id: string | null | undefined) => string {

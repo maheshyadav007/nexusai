@@ -212,10 +212,21 @@ function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, syst
     } finally { opening = false; }
   }
 
+  // With NexusAI in front, the double tap opens its own chat; anywhere else, the quick-ask box
+  // (2026-12-02). The chord always opens the box.
+  function tapped() {
+    const app = main();
+    if (app && !app.isDestroyed() && app.isVisible() && !app.isMinimized() && app.isFocused()) {
+      app.webContents.send('nexus:open-chat');
+      return;
+    }
+    void open();
+  }
+
   // The double tap is heard alongside the chord, which stays as the fallback.
   function listenForTaps() {
     stopTaps?.();
-    stopTaps = settings.enabled && settings.doubleTap ? listenTaps({ platform, systemPreferences, fire: () => void open(), log }) : null;
+    stopTaps = settings.enabled && settings.doubleTap ? listenTaps({ platform, systemPreferences, fire: () => tapped(), log }) : null;
   }
 
   function register(shortcut = settings.shortcut) {
@@ -268,6 +279,7 @@ function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, syst
     hide: () => win?.hide(), open,
     take: () => { const detail = pending; pending = null; return detail; }, register, update, resize, openInApp, status, noticeHidden,
     requestSelectionAccess: () => { if (platform === 'darwin') systemPreferences?.isTrustedAccessibilityClient(true); return status(); },
+    tapped,
     dispose: () => { if (registered) globalShortcut.unregister(registered); registered = null; stopTaps?.(); stopTaps = null; copy.stop?.(); },
   };
 }

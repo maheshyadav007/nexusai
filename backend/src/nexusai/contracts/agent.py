@@ -1098,6 +1098,17 @@ class PluginServer(BaseModel):
     env: dict[str, str] = Field(default_factory=dict)
 
 
+class PluginPart(BaseModel):
+    """One thing a plugin brings, for its page: what it is, and whether NexusAI uses it."""
+
+    kind: Literal["skill", "server", "agent", "command", "hook", "other"]
+    name: str
+    description: str = ""
+    used: bool
+    # Why it isn't used here, in words for the person.
+    why: str = ""
+
+
 class InstalledPlugin(BaseModel):
     name: str
     display_name: str
@@ -1110,10 +1121,38 @@ class InstalledPlugin(BaseModel):
     connector_ids: list[str] = Field(default_factory=list)
     # What it has that isn't used here, such as hooks or servers that run on this computer.
     skipped: list[str] = Field(default_factory=list)
+    # Everything it brings, used or not (2026-12-02). Empty for plugins installed before.
+    parts: list[PluginPart] = Field(default_factory=list)
+    homepage: str = ""
+    # Off: its skills and servers are off together.
+    enabled: bool = True
+    created: str = ""
 
 
 class PluginList(BaseModel):
     plugins: list[InstalledPlugin]
+
+
+class GetPluginFiles(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=64)
+
+
+class PluginFiles(BaseModel):
+    paths: list[str]
+
+
+class ReadPluginFile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=64)
+    path: str = Field(min_length=1, max_length=500)
+
+
+class PluginFile(BaseModel):
+    path: str
+    text: str
 
 
 class InstallSomething(BaseModel):
@@ -1128,17 +1167,27 @@ class ExportedPlugin(BaseModel):
     path: str
 
 
+class MarketplacePlugin(BaseModel):
+    """One plugin a marketplace lists, and the link that installs it."""
+
+    name: str
+    description: str = ""
+    source: str
+
+
 class InstallResult(BaseModel):
     """What one install did: what's on, what waits for the person's review, which servers were
-    added, which settings they still need, and what isn't used here."""
+    added, which settings they still need, and what isn't used here. A marketplace (a repository
+    that lists several plugins) installs nothing yet: it says which plugins it has to pick from."""
 
-    kind: Literal["plugin", "skill", "servers"]
+    kind: Literal["plugin", "skill", "servers", "marketplace"]
     name: str
     on: list[str] = Field(default_factory=list)
     waiting: list[str] = Field(default_factory=list)
     servers: list[str] = Field(default_factory=list)
     needs: list[str] = Field(default_factory=list)
     skipped: list[str] = Field(default_factory=list)
+    choices: list[MarketplacePlugin] = Field(default_factory=list)
 
 
 class ListPlugins(BaseModel):
@@ -1857,6 +1906,8 @@ class Skill(BaseModel):
     origin: Literal["built_in", "yours"]
     active: bool
     problem: str | None = None
+    # Turned off by the person: installed, but no agent is offered it (2026-12-02).
+    off: bool = False
     agents: list[str]
     needs_tools: list[str]
     files: list[str]
@@ -1881,6 +1932,20 @@ class SkillProposal(BaseModel):
 
 class ListSkills(BaseModel):
     pass
+
+
+class SetSkillEnabled(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=64)
+    enabled: bool
+
+
+class SetPluginEnabled(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=64)
+    enabled: bool
 
 
 class SkillList(BaseModel):

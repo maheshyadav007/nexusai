@@ -53,6 +53,8 @@ export interface DesktopApi {
   /** The system's folder dialog; null when cancelled. Older desktop builds don't have it. */
   pickFolder?: () => Promise<string | null>;
   onQuickOpen?: (listener: (detail: { selection: string; shortcut: string }) => void) => () => void;
+  /** Double-tapping the key while NexusAI is in front: open its chat. Older desktop builds lack it. */
+  onOpenChat?: (listener: () => void) => () => void;
 }
 declare global { interface Window { nexusDesktop?: DesktopApi } }
 export const desktopApi = () => typeof window === "undefined" ? undefined : window.nexusDesktop;

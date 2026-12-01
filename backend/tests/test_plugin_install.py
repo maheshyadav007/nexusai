@@ -675,3 +675,126 @@ def test_a_plugin_runs_its_own_server_script_from_its_kept_files(
         assert not kept.parent.exists()
     finally:
         local.servers.stop_all()
+
+
+def _zip(files: dict[str, str]) -> bytes:
+    import io
+    import zipfile
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for path, text in files.items():
+            archive.writestr(f"owner-repo-abc123/{path}", text)
+    return buffer.getvalue()
+
+
+def test_a_marketplace_link_lists_its_plugins_to_pick_from() -> None:
+    # 2026-12-01: github.com/gleanwork/claude-plugins is a marketplace of two plugins.
+    market = {
+        ".claude-plugin/marketplace.json": json.dumps(
+            {
+                "name": "glean-plugins",
+                "plugins": [
+                    {"name": "glean", "source": "./plugins/glean", "description": "Search"},
+                    {"name": "docs", "source": {"source": "github", "repo": "org/docs"}},
+                ],
+            }
+        ),
+        "plugins/glean/.claude-plugin/plugin.json": json.dumps({"name": "glean"}),
+    }
+    files = installs._from_zip(_zip(market))
+    found = installs.marketplace_choices(files, "https://github.com/gleanwork/claude-plugins")
+    assert found is not None and found.kind == "marketplace" and found.name == "glean-plugins"
+    assert [(c.name, c.source) for c in found.choices] == [
+        ("glean", "https://github.com/gleanwork/claude-plugins/tree/HEAD/plugins/glean"),
+        ("docs", "https://github.com/org/docs"),
+    ]
+    # One plugin's folder from the same zip is a plugin, not a marketplace.
+    one = installs._from_zip(_zip(market), "plugins/glean")
+    assert installs.marketplace_choices(one, "x") is None and ".claude-plugin/plugin.json" in one
+
+
+def test_a_plugin_with_a_large_bundled_server_fits_but_a_huge_one_doesnt() -> None:
+    # Glean's server is one 1.6 MB script; the per-file skill limit (1 MB) refused it.
+    big = {"plugin.json": json.dumps({"name": "big"}), "mcp/dist/index.js": "x" * 1_600_000}
+    assert "mcp/dist/index.js" in installs._from_zip(_zip(big))
+    huge = {**big, "more.js": "y" * 2_000_000}
+    with pytest.raises(installs.CommandError, match="larger than a plugin"):
+        installs._from_zip(_zip(huge))
+
+
+def test_a_plugins_page_lists_everything_it_brings_and_what_is_used(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # 2026-12-02: agents, commands and hooks are shown, greyed, with why; skills and servers used.
+    folder = plugin(tmp_path / "tickets", {"t": {"type": "http", "url": URL}})
+    (folder / "agents").mkdir()
+    (folder / "agents" / "triager.md").write_text(
+        "---\nname: triager\ndescription: Sorts tickets by urgency\n---\nYou sort tickets."
+    )
+    (folder / "commands").mkdir()
+    (folder / "commands" / "close.md").write_text(
+        "---\ndescription: Close a ticket\n---\nClose it."
+    )
+    (folder / "hooks" / "hooks.json").write_text(
+        json.dumps(
+            {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "echo hi"}]}]}}
+        )
+    )
+    made = post(client, "plugins.propose", {"source": str(folder)})
+    assert made.status_code == 200, made.text
+    parts = {(p["kind"], p["name"]): p for p in made.json()["parts"]}
+    assert parts[("skill", "triage-tickets")]["used"] and parts[("server", "t")]["used"]
+    agent = parts[("agent", "triager")]
+    assert not agent["used"] and agent["description"] == "Sorts tickets by urgency" and agent["why"]
+    assert not parts[("command", "close")]["used"]
+    hook = parts[("hook", "SessionStart")]
+    assert not hook["used"] and hook["description"] == "echo hi"
+    # Its files are kept, for its Files tab, and only its own can be read.
+    listed = client.post("/api/queries/plugins.files", json={"name": "tickets"}).json()["paths"]
+    assert "agents/triager.md" in listed and "skills/triage-tickets/SKILL.md" in listed
+    read = client.post(
+        "/api/queries/plugins.file", json={"name": "tickets", "path": "agents/triager.md"}
+    )
+    assert "You sort tickets." in read.json()["text"]
+    outside = client.post(
+        "/api/queries/plugins.file", json={"name": "tickets", "path": "../../vault.json"}
+    )
+    assert outside.status_code == 404
+
+
+def test_a_skill_named_with_an_underscore_is_read_with_a_dash() -> None:
+    # Glean's plugin has a skill called glean_run, which Claude Code accepts.
+    from nexusai.modules.agent import skills
+
+    found = skills.parse(
+        {"SKILL.md": "---\nname: glean_run\ndescription: Run things\n---\nDo it."}, "yours"
+    )
+    assert found.name == "glean-run"
+
+
+def test_a_skill_or_a_whole_plugin_can_be_turned_off_and_on(
+    client: TestClient, tmp_path: Path
+) -> None:
+    folder = plugin(tmp_path / "tickets")
+    made = post(client, "plugins.propose", {"source": str(folder)})
+    assert made.status_code == 200, made.text
+    proposal = client.post("/api/queries/skills.list").json()["proposals"][0]
+    post(client, "skills.decide", {"id": proposal["id"], "approve": True})
+
+    def offered() -> bool:
+        # Which agents can use it: none while it's off.
+        found = client.post("/api/queries/skills.list").json()["skills"]
+        return bool(next(s for s in found if s["name"] == "triage-tickets")["agents"])
+
+    assert offered()
+    listed = post(client, "skills.setEnabled", {"name": "triage-tickets", "enabled": False}).json()
+    row = next(s for s in listed["skills"] if s["name"] == "triage-tickets")
+    assert row["off"] and not row["active"] and not offered()
+    post(client, "skills.setEnabled", {"name": "triage-tickets", "enabled": True})
+    assert offered()
+    # The plugin's switch turns its skills off and on together.
+    off = post(client, "plugins.setEnabled", {"name": "tickets", "enabled": False}).json()
+    assert not off["plugins"][0]["enabled"] and not offered()
+    post(client, "plugins.setEnabled", {"name": "tickets", "enabled": True})
+    assert offered()

@@ -720,7 +720,7 @@ test("a check and a trigger for some mail are set up from Routines, and runs are
   await expect(drawer.getByRole("textbox", { name: "Subject has" })).toHaveValue("invoice");
 });
 
-test("Add-ons installs a plugin from a folder in one step, lists it in its tabs, and removes it", async ({ page }) => {
+test("Integrations installs a plugin from a folder in one step, lists it, opens its page, and removes it", async ({ page }) => {
   const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
@@ -730,7 +730,7 @@ test("Add-ons installs a plugin from a folder in one step, lists it in its tabs,
   mkdirSync(join(folder, "hooks"));
   writeFileSync(join(folder, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "e2e-notes", description: "Release notes the team's way." }));
   writeFileSync(join(folder, "skills", "release-notes", "SKILL.md"), "---\nname: release-notes\ndescription: Writing release notes from merged changes.\n---\n\nList what changed for the person, newest first.\n");
-  writeFileSync(join(folder, "hooks", "hooks.json"), "{}");
+  writeFileSync(join(folder, "hooks", "hooks.json"), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: "command", command: "echo hi" }] }] } }));
 
   await page.goto("/addons");
   await expect(page.getByRole("heading", { level: 1, name: "Integrations" })).toBeVisible();
@@ -739,21 +739,24 @@ test("Add-ons installs a plugin from a folder in one step, lists it in its tabs,
   await page.getByRole("button", { name: "Install", exact: true }).click();
   await expect(page.getByTestId("install-result")).toContainText("Installed e2e-notes.");
   await expect(page.getByTestId("install-result")).toContainText("On now: release-notes.");
-  // Built in is the first tab (2026-12-01); plugins have their own.
-  await page.getByRole("tab", { name: /Plugins/ }).click();
-  const row = page.getByTestId("plugin").filter({ hasText: "e2e-notes" });
-  await expect(row).toContainText("Skill: release-notes");
-  await expect(row).toContainText("1 part not used here");
-
-  await page.getByRole("tab", { name: /Skills/ }).click();
-  await expect(page.getByText("release-notes").first()).toBeVisible();
-  await page.getByRole("tab", { name: /Servers/ }).click();
-  await expect(page.getByRole("heading", { name: "MCP servers" })).toBeVisible();
+  // One list (2026-12-02): the plugin is a row, its skill a row of its own, from the plugin.
+  const row = page.getByTestId("integration-plugin").filter({ hasText: "e2e-notes" });
+  await expect(row).toContainText("1 skill");
+  await expect(row).toContainText("1 part not used");
+  await expect(page.getByTestId("integration-skill").filter({ hasText: "release-notes" })).toContainText("From e2e-notes");
+  await page.getByRole("radio", { name: "Skills" }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole("radio", { name: "All" }).click();
   await noViolations(page);
 
-  await page.getByRole("tab", { name: /Plugins/ }).click();
-  await row.getByRole("button", { name: "Remove" }).click();
-  await expect(row).toHaveCount(0);
+  // Its own page: the skill used, the hook listed with why it isn't.
+  await row.getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1, name: "e2e-notes" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Skills" })).toContainText("release-notes");
+  await noViolations(page);
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(page).toHaveURL(/\/addons$/);
+  await expect(page.getByTestId("integration-plugin").filter({ hasText: "e2e-notes" })).toHaveCount(0);
 });
 
 test("matters can be zipped through: K keeps, X sets aside, the next opens, and Undo puts it back", async ({ page }) => {

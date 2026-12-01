@@ -4,6 +4,16 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-02
 
+**Integrations, simpler**
+- One list instead of tabs: every plugin, connector and skill is a row with its own switch and a ··· menu, under Active and Not active. Search, show All, Connectors or Skills, and Add a connector, a skill or a plugin from the button on the right.
+- Each one opens its own page. A plugin's page shows its MCP servers and skills (each skill with its switch), and its agents, commands and hooks with why they aren't used here, plus a Files tab to read anything in it.
+- Skills and whole plugins can be turned off and on without removing them.
+- A link to a marketplace (a repository of several plugins, such as Glean's) lists its plugins to install. Plugins with a large bundled server now install; Glean's failed before.
+- The chat steps aside when you open Integrations.
+
+**Double-tap Ctrl opens the chat**
+- With NexusAI in front, double-tapping Ctrl (Option on a Mac) opens its chat with the cursor in the box. Anywhere else it still opens quick ask.
+
 **More room for the page**
 - The page and the chat run to the window's right and bottom edges, with no strip of desk left showing. Only the top-left corner stays rounded.
 

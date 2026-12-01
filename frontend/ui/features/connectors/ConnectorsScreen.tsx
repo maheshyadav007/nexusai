@@ -75,7 +75,7 @@ function ToolRow({ tool }: { tool: ConnectorTool }) {
   );
 }
 
-function ServerRow({ connector }: { connector: Connector }) {
+export function ServerRow({ connector }: { connector: Connector }) {
   const refresh = useRefreshConnector();
   const approve = useApproveConnector();
   const remove = useRemoveConnector();
@@ -111,10 +111,13 @@ function ServerRow({ connector }: { connector: Connector }) {
   );
 }
 
-function AddServer() {
+/** Adding a server. Opened by its own button, or, given open and onOpenChange, by a menu. */
+export function AddServer({ open: given, onOpenChange }: { open?: boolean; onOpenChange?: (open: boolean) => void } = {}) {
   const test = useTestConnector();
   const add = useAddConnector();
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = given ?? own;
+  const setOpen = (next: boolean) => (onOpenChange ?? setOwn)(next);
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [token, setToken] = useState("");
@@ -156,7 +159,7 @@ function AddServer() {
         setOpen(next);
         if (!next) reset();
       }}
-      trigger={<Button variant="primary">{t("connectors.add")}</Button>}
+      {...(given === undefined ? { trigger: <Button variant="primary">{t("connectors.add")}</Button> } : {})}
     >
       <form
         className="flex max-h-dialog flex-col gap-3 overflow-y-auto"
