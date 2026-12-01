@@ -163,3 +163,31 @@ def test_a_built_in_cant_be_added_by_address(client: TestClient, script: Script)
     # "local:" addresses are only made by one click on a built-in, never typed in.
     body = {"name": "x", "url": "local:windows", "audience": "internal", "transport": "local"}
     assert client.post("/api/commands/connectors.add", json=body).status_code == 422
+
+
+def test_the_pinned_versions_match_what_the_installer_carries() -> None:
+    import json
+
+    pins = json.loads((Path(__file__).parents[2] / "desktop" / "toolchain.json").read_text())
+    assert (pins["playwrightMcp"], pins["windowsMcp"]) == (local.PLAYWRIGHT_MCP, local.WINDOWS_MCP)
+
+
+def test_the_installers_copy_is_used_when_it_is_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.undo()  # the real command, not the fake server
+    bundled = tmp_path / "integrations"
+    cli = bundled / "playwright-mcp" / "node_modules" / "@playwright" / "mcp" / "cli.js"
+    cli.parent.mkdir(parents=True)
+    cli.write_text("")
+    (bundled / "windows-mcp").mkdir()
+    monkeypatch.setenv(local.BUNDLED, str(bundled))
+    monkeypatch.setenv(local.NODE, "/bundled/node")
+    monkeypatch.setenv("NEXUSAI_BROWSER_PATH", "/some/chromium")
+    browser = local.command("browser", tmp_path)
+    assert browser.command == "/bundled/node" and browser.args[0] == str(cli)
+    assert "--user-data-dir" in browser.args
+    windows = local.command("windows", tmp_path)
+    assert windows.command == sys.executable and windows.args == ["-m", "windows_mcp", "serve"]
+    assert windows.env is not None and windows.env["PYTHONPATH"] == str(bundled / "windows-mcp")
+    assert windows.env["ANONYMIZED_TELEMETRY"] == "false"

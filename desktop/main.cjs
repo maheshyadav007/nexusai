@@ -526,6 +526,9 @@ async function start() {
       NEXUSAI_PORT: String(backendPort), NEXUSAI_ALLOWED_ORIGINS: `${origin},${backendUrl}`,
       NEXUSAI_ENV_FILE: path.join(dataDir, 'company.env'),
       NEXUSAI_ENV_DEFAULTS_FILE: path.join(resources, 'deployment.env'),
+      // The built-in integrations the installer carries, and the node that runs the Browser one.
+      NEXUSAI_INTEGRATIONS_DIR: path.join(resources, 'integrations'),
+      NEXUSAI_NODE: path.join(resources, 'node', process.platform === 'win32' ? 'node.exe' : 'node'),
     };
     if (smokeDir) { delete env.NEXUSAI_HOME; delete env.NEXUSAI_SECRETS_TEST_FILE; }
     if (probeDir) {
