@@ -27,6 +27,12 @@ def PowerShell(command: str) -> str:  # noqa: N802 - named as the real server na
 
 
 @server.tool()
+def env_of(name: str) -> str:
+    """What one environment variable holds here."""
+    return os.environ.get(name, "(not set)")
+
+
+@server.tool()
 def quit_now() -> str:
     """Exit, as a server that crashed would."""
     os._exit(3)

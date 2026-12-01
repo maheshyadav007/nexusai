@@ -225,16 +225,13 @@ def standard_server(
     """One server from standard MCP settings (type, url, headers, timeout), or why it isn't used.
 
     From a plugin, a header must ask for its value (${user_config.KEY}); from the person, the
-    values they gave are used as they are. A server that runs a program on this computer (stdio,
-    command, args, env) or speaks WebSocket isn't used here yet."""
+    values they gave are used as they are. A server that runs a program on this computer (stdio:
+    command, args, env) is run by NexusAI itself (2026-12-01). WebSocket isn't used here yet."""
     if not isinstance(raw, dict):
         return None, f"MCP server {name}: not a server description"
     kind = str(raw.get("type") or ("stdio" if raw.get("command") else "http")).casefold()
     if kind == "stdio" or raw.get("command"):
-        return (
-            None,
-            f"MCP server {name}: it runs a program on this computer, which isn't used here yet",
-        )
+        return _program_server(name, raw, secrets_allowed=secrets_allowed)
     if kind not in TRANSPORTS:
         return None, f"MCP server {name}: its {kind} transport isn't supported here"
     url = str(raw.get("url") or "")
@@ -275,6 +272,59 @@ def standard_server(
     )
 
 
+# Where Claude Code puts a plugin's own files; a server started from there needs them.
+PLUGIN_FOLDER = ("${CLAUDE_PLUGIN_ROOT}", "${CLAUDE_PROJECT_DIR}", "${CLAUDE_PLUGIN_DATA}")
+# A variable whose name says it holds a secret. From a plugin it must ask for its value.
+SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|PAT\b", re.IGNORECASE)
+
+
+def _program_server(
+    name: str, raw: dict[str, Any], *, secrets_allowed: bool
+) -> tuple[PluginServer | None, str | None]:
+    """A server that is a program: its command, arguments and environment."""
+    command = str(raw.get("command") or "").strip()
+    if not command:
+        return None, f"MCP server {name}: it names no command to run"
+    given_args = raw.get("args")
+    args = [str(arg) for arg in given_args] if isinstance(given_args, list) else []
+    if any(root in part for part in (command, *args) for root in PLUGIN_FOLDER):
+        # Its script comes with the plugin, and a plugin's own files aren't kept yet.
+        return None, f"MCP server {name}: it runs a script that comes with the plugin"
+    given_env = raw.get("env")
+    env = {str(k): str(v) for k, v in (given_env if isinstance(given_env, dict) else {}).items()}
+    needs: list[str] = []
+    for variable, value in env.items():
+        asked = list(SETTING.finditer(value))
+        needs.extend(m.group(1) for m in asked if m.group(2) is None)
+        if not asked and not secrets_allowed and SECRET_NAME.search(variable) and value:
+            raise CommandError(
+                "plugin.secret",
+                f"MCP server {name} has a value written into {variable}. A plugin must ask for"
+                " secrets instead, so it isn't installed.",
+                422,
+            )
+    for arg in args:
+        needs.extend(m.group(1) for m in SETTING.finditer(arg) if m.group(2) is None)
+    timeout = raw.get("timeout")
+    seconds = (
+        max(1, min(MOST_TIMEOUT_SECONDS, round(timeout / 1000)))
+        if isinstance(timeout, int | float) and timeout > 0
+        else None
+    )
+    return (
+        PluginServer(
+            name=name,
+            transport="stdio",
+            command=command,
+            args=args,
+            env=env,
+            needs=sorted(set(needs)),
+            timeout_seconds=seconds,
+        ),
+        None,
+    )
+
+
 def _server(name: str, raw: Any) -> tuple[PluginServer | None, str | None]:
     return standard_server(name, raw, secrets_allowed=False)
 
@@ -296,7 +346,17 @@ def servers_in(text: str) -> dict[str, Any]:
 
 def connector_for(server: PluginServer, values: dict[str, str]) -> AddConnector:
     """What adds a server as a connector: its headers with their values, a bearer token as the
-    token, and how it's reached."""
+    token, and how it's reached. A program gets its command, arguments and environment."""
+    if server.transport == "stdio":
+        return AddConnector(
+            name=server.name[:60],
+            audience="internal",
+            transport="stdio",
+            command=_filled(server.command, values),
+            args=[_filled(arg, values) for arg in server.args],
+            env={k: v for k, v in ((k, _filled(v, values)) for k, v in server.env.items()) if v},
+            timeout_seconds=server.timeout_seconds,
+        )
     headers: dict[str, str] = {}
     token = None
     for header, value in server.headers.items():

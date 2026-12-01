@@ -138,7 +138,7 @@ def stop_leftovers(profile: Path) -> int:
 def command(identifier: str, home: Path) -> StdioServerParameters:
     """How to start a built-in server: from the installer's copy, else fetched for a developer."""
     bundled = os.environ.get(BUNDLED)
-    env = {**os.environ, "ANONYMIZED_TELEMETRY": "false"}
+    env = passed_env({"ANONYMIZED_TELEMETRY": "false"})
     if identifier == "browser":
         profile = home / "system" / "browser"
         profile.mkdir(parents=True, exist_ok=True)
@@ -177,6 +177,16 @@ def command(identifier: str, home: Path) -> StdioServerParameters:
     raise LocalUnavailable(f"There's no built-in integration called {identifier}.")
 
 
+# What a server program is given of NexusAI's own environment, beyond the safe few the MCP library
+# always passes (PATH, HOME, USER and the like): a company proxy, so it can reach the web. Never the
+# rest, which holds NexusAI's own settings (2026-12-01).
+PASSED = ("HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy")
+
+
+def passed_env(extra: dict[str, str]) -> dict[str, str]:
+    return {**{name: os.environ[name] for name in PASSED if name in os.environ}, **extra}
+
+
 def _which(program: str) -> str:
     found = shutil.which(program)
     if not found:
@@ -211,6 +221,8 @@ class Servers:
         self._guard = threading.Lock()
         # How each one is started, so a stopped one can be started again. Set by the module.
         self.starter: Callable[[str], StdioServerParameters] | None = None
+        # Servers started from settings given now rather than saved ones: the Add form's test.
+        self.given: dict[str, StdioServerParameters] = {}
 
     def _ensure_loop(self) -> asyncio.AbstractEventLoop:
         with self._guard:
@@ -269,9 +281,11 @@ class Servers:
     async def _open(self, identifier: str) -> _Held:
         found = self._held.get(identifier)
         if found is None:
-            if self.starter is None:
-                raise LocalUnavailable("Built-in integrations aren't ready yet.")
-            parameters = self.starter(identifier)
+            parameters = self.given.get(identifier)
+            if parameters is None:
+                if self.starter is None:
+                    raise LocalUnavailable("Built-in integrations aren't ready yet.")
+                parameters = self.starter(identifier)
             loop = asyncio.get_running_loop()
             found = _Held(asyncio.Queue(), loop.create_future())
             found.task = loop.create_task(self._own(identifier, found, parameters))
@@ -370,8 +384,20 @@ def _flatten(error: BaseException) -> BaseException:
 servers = Servers()
 
 
+STDIO = "stdio:"
+
+
 def identifier_of(url: str) -> str | None:
     return url[len(PREFIX) :] if url.startswith(PREFIX) else None
+
+
+def key_of(url: str, transport: str) -> str | None:
+    """Which held server an address names: a built-in by its id, a program server by its address."""
+    if transport == "local":
+        return identifier_of(url)
+    if transport == "stdio" and url.startswith(STDIO):
+        return url
+    return None
 
 
 def describe_tools(found: Any) -> list[tuple[str, str, dict[str, Any]]]:

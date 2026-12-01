@@ -4,11 +4,13 @@ import hashlib
 import json
 import re
 import threading
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, cast
 
 import structlog
+from mcp import StdioServerParameters
 
 from nexusai.contracts.connectors import (
     AddBuiltIn,
@@ -57,6 +59,14 @@ CREATE TABLE connectors (
             # How a server is reached, and how long its tools may take.
             "ALTER TABLE connectors ADD COLUMN transport TEXT NOT NULL DEFAULT 'http';"
             "ALTER TABLE connectors ADD COLUMN timeout_seconds INTEGER;",
+        ),
+        Migration(
+            "connectors_stdio_001",
+            # A program server: its command and arguments, and the names of its environment
+            # variables. Their values are secrets, kept in the system's secure store.
+            "ALTER TABLE connectors ADD COLUMN command TEXT;"
+            "ALTER TABLE connectors ADD COLUMN args TEXT NOT NULL DEFAULT '[]';"
+            "ALTER TABLE connectors ADD COLUMN env_names TEXT NOT NULL DEFAULT '[]';",
         ),
     ],
 )
@@ -151,6 +161,32 @@ def _headers(ctx: Context, identifier: str) -> dict[str, str]:
     return {str(k): str(v) for k, v in found.items()} if isinstance(found, dict) else {}
 
 
+def _env_key(identifier: str) -> str:
+    return f"connector-env:{identifier}"
+
+
+def _env(ctx: Context, identifier: str) -> dict[str, str]:
+    stored = secret_store(ctx.config.secrets_test_file).get(_env_key(identifier))
+    found = json.loads(stored) if stored else {}
+    return {str(k): str(v) for k, v in found.items()} if isinstance(found, dict) else {}
+
+
+ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
+
+
+def checked_env(env: dict[str, str]) -> dict[str, str]:
+    for name, value in env.items():
+        if not ENV_NAME.match(name) or "\0" in value:
+            raise CommandError("connector.env", f"{name!r} can't be used as a variable.", 422)
+    return dict(env)
+
+
+def _program(command: str, args: list[str], env: dict[str, str]) -> StdioServerParameters:
+    """How a program server is started. It gets its own variables and the safe few, never
+    NexusAI's own environment."""
+    return StdioServerParameters(command=command, args=list(args), env=local.passed_env(env))
+
+
 def checked_headers(headers: dict[str, str]) -> dict[str, str]:
     """Headers as given, or a plain error saying which one can't be sent and why."""
     clean: dict[str, str] = {}
@@ -212,6 +248,9 @@ def _row(ctx: Context, row: Any) -> Connector:
         header_names=json.loads(row["header_names"] or "[]"),
         transport=row["transport"] or "http",
         timeout_seconds=row["timeout_seconds"],
+        command=row["command"],
+        args=json.loads(row["args"] or "[]"),
+        env_names=json.loads(row["env_names"] or "[]"),
     )
 
 
@@ -227,6 +266,23 @@ def list_connectors(query: GetConnectors, ctx: Context) -> Connectors:
 
 @connectors_module.command("connectors.test")
 def test_connector(command: TestConnector, ctx: Context) -> ConnectorTest:
+    if command.transport == "stdio":
+        # Started from what was given, read, and stopped again: nothing is kept.
+        key = f"{local.STDIO}test-{uuid.uuid4().hex}"
+        local.servers.given[key] = _program(
+            command.command or "", command.args, checked_env(command.env)
+        )
+        try:
+            listed = client.list_tools(key, None, local.START_SECONDS, None, "stdio")
+        except ConnectorUnavailable as error:
+            return ConnectorTest(ok=False, error=str(error))
+        finally:
+            local.servers.stop(key)
+            local.servers.given.pop(key, None)
+        tools = _tools_from("new", listed)
+        return ConnectorTest(ok=True, tools=[ConnectorTool(**tool) for tool in tools])
+    if command.transport == "local":
+        return ConnectorTest(ok=False, error="Built-in integrations are added on their own tab.")
     try:
         client.check_url(command.url)
         listed = client.list_tools(
@@ -256,6 +312,12 @@ def _free_id(ctx: Context, name: str) -> str:
 @connectors_module.command("connectors.add")
 def add_connector(command: AddConnector, ctx: Context) -> Connectors:
     identifier = _free_id(ctx, command.name)
+    if command.transport == "stdio":
+        return _add_program(command, identifier, ctx)
+    if command.transport == "local":
+        raise CommandError(
+            "connector.local", "Built-in integrations are added on their own tab.", 422
+        )
     headers = checked_headers(command.headers)
     try:
         client.check_url(command.url)
@@ -289,6 +351,38 @@ def add_connector(command: AddConnector, ctx: Context) -> Connectors:
             ),
         )
     _announce(ctx, identifier, "ok")
+    return _everything(ctx)
+
+
+def _add_program(command: AddConnector, identifier: str, ctx: Context) -> Connectors:
+    """A program the person added: saved, then started in the background, since its first start
+    may fetch packages. Its card says Setting up until its tools are read."""
+    env = checked_env(command.env)
+    if env:
+        secret_store(ctx.config.secrets_test_file).set(_env_key(identifier), json.dumps(env))
+    url = f"{local.STDIO}{identifier}"
+    with ctx.bus.db.transaction() as tx:
+        tx.execute(
+            "INSERT INTO connectors (id, name, url, audience, state, tools, tools_hash, created,"
+            " transport, timeout_seconds, command, args, env_names)"
+            " VALUES (?, ?, ?, ?, 'starting', '[]', ?, ?, 'stdio', ?, ?, ?, ?)",
+            (
+                identifier,
+                command.name,
+                url,
+                command.audience,
+                _hash([]),
+                datetime.now(UTC).isoformat(),
+                command.timeout_seconds,
+                command.command,
+                json.dumps(command.args),
+                json.dumps(sorted(env)),
+            ),
+        )
+    _announce(ctx, identifier, "starting")
+    threading.Thread(
+        target=_set_up, args=(ctx, url, "stdio", identifier, ()), daemon=True, name="mcp-setup"
+    ).start()
     return _everything(ctx)
 
 
@@ -356,10 +450,10 @@ def approve_connector(command: ConnectorAction, ctx: Context) -> Connectors:
 @connectors_module.command("connectors.setEnabled")
 def set_enabled(command: SetConnectorEnabled, ctx: Context) -> Connectors:
     row = _found(ctx, command.id)
-    built_in = local.identifier_of(row["url"]) if row["transport"] == "local" else None
-    if built_in is not None and not command.enabled:
+    held = local.key_of(row["url"], row["transport"])
+    if held is not None and not command.enabled:
         # Turned off, its program stops; it starts again when next used.
-        local.servers.stop(built_in)
+        local.servers.stop(held)
     with ctx.bus.db.transaction() as tx:
         tx.execute(
             "UPDATE connectors SET enabled = ? WHERE id = ?", (int(command.enabled), command.id)
@@ -371,11 +465,12 @@ def set_enabled(command: SetConnectorEnabled, ctx: Context) -> Connectors:
 @connectors_module.command("connectors.remove")
 def remove_connector(command: ConnectorAction, ctx: Context) -> Connectors:
     row = _found(ctx, command.id)
-    built_in = local.identifier_of(row["url"]) if row["transport"] == "local" else None
-    if built_in is not None:
-        local.servers.stop(built_in)
+    held = local.key_of(row["url"], row["transport"])
+    if held is not None:
+        local.servers.stop(held)
     secret_store(ctx.config.secrets_test_file).delete(_token_key(command.id))
     secret_store(ctx.config.secrets_test_file).delete(_headers_key(command.id))
+    secret_store(ctx.config.secrets_test_file).delete(_env_key(command.id))
     with ctx.bus.db.transaction() as tx:
         tx.execute("DELETE FROM connectors WHERE id = ?", (command.id,))
     _announce(ctx, command.id, "removed")
@@ -412,13 +507,13 @@ def list_built_ins(query: GetBuiltIns, ctx: Context) -> BuiltIns:
     return BuiltIns(integrations=found)
 
 
-def _set_up(ctx: Context, identifier: str, connector: str) -> None:
-    """Starts it and reads its tools, in the background: the first start can take a while."""
-    entry = local.BY_ID[identifier]
+def _set_up(
+    ctx: Context, url: str, transport: str, connector: str, ask_first: tuple[str, ...]
+) -> None:
+    """Starts a server NexusAI runs itself and reads its tools, in the background: the first start
+    can take a while."""
     try:
-        listed = client.list_tools(
-            local.url_of(identifier), None, local.START_SECONDS, None, "local"
-        )
+        listed = client.list_tools(url, None, local.START_SECONDS, None, transport)
     except ConnectorUnavailable as error:
         with ctx.bus.db.transaction() as tx:
             tx.execute(
@@ -428,7 +523,7 @@ def _set_up(ctx: Context, identifier: str, connector: str) -> None:
         _announce(ctx, connector, "failed")
         return
     tools = _tools_from(connector, listed)
-    risky = sorted(tool["id"] for tool in tools if tool["name"] in entry.ask_first)
+    risky = sorted(tool["id"] for tool in tools if tool["name"] in ask_first)
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
             "UPDATE connectors SET state = 'ok', detail = NULL, tools = ?, tools_hash = ?"
@@ -480,7 +575,10 @@ def add_built_in(command: AddBuiltIn, ctx: Context) -> BuiltIns:
             )
     _announce(ctx, connector, "starting")
     threading.Thread(
-        target=_set_up, args=(ctx, entry.id, connector), daemon=True, name="integration-setup"
+        target=_set_up,
+        args=(ctx, local.url_of(entry.id), "local", connector, entry.ask_first),
+        daemon=True,
+        name="integration-setup",
     ).start()
     return cast(BuiltIns, list_built_ins(GetBuiltIns(), ctx))
 
@@ -553,10 +651,11 @@ def _check_all(ctx: Context) -> None:
     for row in ctx.bus.db.fetch_all("SELECT * FROM connectors WHERE enabled = 1"):
         try:
             built_in = local.identifier_of(row["url"]) if row["transport"] == "local" else None
-            if built_in is not None and row["state"] == "starting":
+            if row["state"] == "starting" and row["transport"] in {"local", "stdio"}:
                 # NexusAI quit while it was being set up: finish that, rather than flag its
                 # tools as changed from the empty list it started with.
-                _set_up(ctx, built_in, row["id"])
+                ask_first = local.BY_ID[built_in].ask_first if built_in in local.BY_ID else ()
+                _set_up(ctx, row["url"], row["transport"], row["id"], ask_first)
             else:
                 _refresh(ctx, row)
         except Exception:
@@ -565,7 +664,21 @@ def _check_all(ctx: Context) -> None:
 
 def _start(ctx: Context) -> None:
     home = ctx.config.home
-    local.servers.starter = lambda identifier: local.command(identifier, home)
+
+    def start(key: str) -> StdioServerParameters:
+        """How a held server starts: a built-in from its entry, a program from what was saved."""
+        if not key.startswith(local.STDIO):
+            return local.command(key, home)
+        rows = ctx.bus.db.fetch_all(
+            "SELECT id, command, args FROM connectors WHERE url = ? AND transport = 'stdio'",
+            (key,),
+        )
+        if not rows or not rows[0]["command"]:
+            raise local.LocalUnavailable("That server no longer exists.")
+        row = rows[0]
+        return _program(row["command"], json.loads(row["args"] or "[]"), _env(ctx, row["id"]))
+
+    local.servers.starter = start
     # In the background, because a slow server shouldn't hold up the app opening.
     threading.Thread(target=_check_all, args=(ctx,), daemon=True, name="connectors").start()
 
@@ -579,6 +692,8 @@ def _forget(ctx: Context) -> None:
     store = secret_store(ctx.config.secrets_test_file)
     for row in ctx.bus.db.fetch_all("SELECT id FROM connectors"):
         store.delete(_token_key(row["id"]))
+        store.delete(_headers_key(row["id"]))
+        store.delete(_env_key(row["id"]))
 
 
 connectors_module.on_reset.append(_forget)

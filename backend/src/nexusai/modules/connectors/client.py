@@ -48,9 +48,10 @@ def _run[T](
     headers: dict[str, str] | None = None,
     transport: str = "http",
 ) -> T:
-    """Agents run on plain threads, so each call gets its own short-lived event loop. A built-in
-    server is the exception: it's held open, so it goes to the one that holds it."""
-    built_in = local.identifier_of(url) if transport == "local" else None
+    """Agents run on plain threads, so each call gets its own short-lived event loop. A server
+    NexusAI runs itself (built in, or a program the person added) is the exception: it's held
+    open, so it goes to the one that holds it."""
+    built_in = local.key_of(url, transport)
     if built_in is not None:
         try:
             return local.servers.run(built_in, work, seconds)

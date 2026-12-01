@@ -2282,8 +2282,10 @@ export type Run = number;
 export type Name36 = string;
 export type Url3 = string;
 export type Needs = string[];
-export type Transport = "http" | "sse";
+export type Transport = "http" | "sse" | "stdio";
 export type TimeoutSeconds = number | null;
+export type Command1 = string;
+export type Args = string[];
 export type Name37 = string;
 export type DisplayName = string;
 export type Version = string;
@@ -2965,12 +2967,20 @@ export type Detail7 = string | null;
 export type Tools3 = ConnectorTool[];
 export type HasToken = boolean;
 export type HeaderNames = string[];
-export type Transport1 = "http" | "sse" | "local";
+export type Transport1 = "http" | "sse" | "local" | "stdio";
 export type TimeoutSeconds1 = number | null;
+export type Command2 = string | null;
+export type Args1 = string[];
+export type EnvNames = string[];
 export type Connectors1 = Connector[];
 export type Url6 = string;
 export type Token = string | null;
-export type Transport2 = "http" | "sse" | "local";
+export type Transport2 = "http" | "sse" | "local" | "stdio";
+export type Command3 = string | null;
+/**
+ * @maxItems 50
+ */
+export type Args2 = string[];
 export type Ok6 = boolean;
 export type Error8 = string | null;
 export type Tools4 = ConnectorTool[];
@@ -2978,8 +2988,13 @@ export type Name56 = string;
 export type Url7 = string;
 export type Token1 = string | null;
 export type Audience1 = "internal" | "public";
-export type Transport3 = "http" | "sse" | "local";
+export type Transport3 = "http" | "sse" | "local" | "stdio";
 export type TimeoutSeconds2 = number | null;
+export type Command4 = string | null;
+/**
+ * @maxItems 50
+ */
+export type Args3 = string[];
 export type Id114 = string;
 export type Id115 = string;
 export type Enabled12 = boolean;
@@ -6787,21 +6802,28 @@ export interface RunAgain {
   run: Run;
 }
 /**
- * A remote MCP server a plugin brings. Headers hold only ${user_config.KEY} placeholders.
+ * An MCP server a plugin or pasted settings bring: at a web address, or a program NexusAI runs
+ * (stdio). From a plugin, secrets are only ${user_config.KEY} placeholders.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "PluginServer".
  */
 export interface PluginServer {
   name: Name36;
-  url: Url3;
+  url?: Url3;
   headers?: Headers;
   needs?: Needs;
   transport?: Transport;
   timeout_seconds?: TimeoutSeconds;
+  command?: Command1;
+  args?: Args;
+  env?: Env;
   [k: string]: unknown;
 }
 export interface Headers {
+  [k: string]: string;
+}
+export interface Env {
   [k: string]: string;
 }
 /**
@@ -8703,6 +8725,9 @@ export interface Connector {
   header_names?: HeaderNames;
   transport?: Transport1;
   timeout_seconds?: TimeoutSeconds1;
+  command?: Command2;
+  args?: Args1;
+  env_names?: EnvNames;
   [k: string]: unknown;
 }
 /**
@@ -8718,12 +8743,18 @@ export interface Connectors {
  * via the `definition` "TestConnector".
  */
 export interface TestConnector {
-  url: Url6;
+  url?: Url6;
   token?: Token;
   headers?: Headers1;
   transport?: Transport2;
+  command?: Command3;
+  args?: Args2;
+  env?: Env1;
 }
 export interface Headers1 {
+  [k: string]: string;
+}
+export interface Env1 {
   [k: string]: string;
 }
 /**
@@ -8742,14 +8773,20 @@ export interface ConnectorTest {
  */
 export interface AddConnector {
   name: Name56;
-  url: Url7;
+  url?: Url7;
   token?: Token1;
   audience: Audience1;
   headers?: Headers2;
   transport?: Transport3;
   timeout_seconds?: TimeoutSeconds2;
+  command?: Command4;
+  args?: Args3;
+  env?: Env2;
 }
 export interface Headers2 {
+  [k: string]: string;
+}
+export interface Env2 {
   [k: string]: string;
 }
 /**

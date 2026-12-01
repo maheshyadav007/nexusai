@@ -1,12 +1,27 @@
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-# "starting": a built-in server being set up for the first time.
+# "starting": a server NexusAI runs itself, being started for the first time.
 ConnectorState = Literal["ok", "failed", "changed", "off", "starting"]
 Audience = Literal["internal", "public"]
-# "local": a built-in server NexusAI runs itself (`local:<id>` as its address).
-Transport = Literal["http", "sse", "local"]
+# "local": a built-in server NexusAI runs itself (`local:<id>` as its address). "stdio": a program
+# the person added (`stdio:<id>`), run the same way: started by NexusAI, talked to over its input
+# and output, kept running between calls (2026-12-01).
+Transport = Literal["http", "sse", "local", "stdio"]
+# What a program server is given: its command, arguments and environment.
+MOST_ARGS = 50
+MOST_ENV = 30
+
+
+def _reached(model: Any) -> Any:
+    """A program needs its command; anything else needs a web address."""
+    if model.transport == "stdio":
+        if not (model.command or "").strip():
+            raise ValueError("A program server needs the command that starts it.")
+    elif not model.url.strip():
+        raise ValueError("A server needs its web address.")
+    return model
 
 
 class GetConnectors(BaseModel):
@@ -38,6 +53,10 @@ class Connector(BaseModel):
     header_names: list[str] = Field(default_factory=list)
     transport: Transport = "http"
     timeout_seconds: int | None = None
+    # A program server: what runs, and the names of the variables it's given (never their values).
+    command: str | None = None
+    args: list[str] = Field(default_factory=list)
+    env_names: list[str] = Field(default_factory=list)
 
 
 class Connectors(BaseModel):
@@ -47,10 +66,17 @@ class Connectors(BaseModel):
 class TestConnector(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    url: str = Field(min_length=1, max_length=2000)
+    url: str = Field(default="", max_length=2000)
     token: str | None = Field(default=None, max_length=8000)
     headers: dict[str, str] = Field(default_factory=dict, max_length=10)
     transport: Transport = "http"
+    command: str | None = Field(default=None, max_length=1000)
+    args: list[str] = Field(default_factory=list, max_length=MOST_ARGS)
+    env: dict[str, str] = Field(default_factory=dict, max_length=MOST_ENV)
+
+    @model_validator(mode="after")
+    def _reachable(self) -> TestConnector:
+        return _reached(self)  # type: ignore[no-any-return]
 
 
 class ConnectorTest(BaseModel):
@@ -63,7 +89,7 @@ class AddConnector(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1, max_length=60)
-    url: str = Field(min_length=1, max_length=2000)
+    url: str = Field(default="", max_length=2000)
     token: str | None = Field(default=None, max_length=8000)
     audience: Audience
     # Headers the server needs, such as an API key or a tenant id. Every value is kept as a
@@ -73,6 +99,15 @@ class AddConnector(BaseModel):
     transport: Transport = "http"
     # How long a tool call may take before it's given up, in seconds. None is the app's default.
     timeout_seconds: int | None = Field(default=None, ge=1, le=600)
+    # A program server (transport "stdio"): the command, its arguments, and its environment. The
+    # values are kept as secrets, like headers.
+    command: str | None = Field(default=None, max_length=1000)
+    args: list[str] = Field(default_factory=list, max_length=MOST_ARGS)
+    env: dict[str, str] = Field(default_factory=dict, max_length=MOST_ENV)
+
+    @model_validator(mode="after")
+    def _reachable(self) -> AddConnector:
+        return _reached(self)  # type: ignore[no-any-return]
 
 
 class ConnectorAction(BaseModel):

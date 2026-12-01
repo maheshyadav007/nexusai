@@ -6,6 +6,7 @@ import difflib
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -2256,7 +2257,14 @@ def build_tools(
                     for skill, about, checks in items
                 ]
                 lines += [
-                    f"Server {s.name}" + (f", needs {', '.join(s.needs)}" if s.needs else "")
+                    f"Server {s.name}"
+                    # A program runs on this computer, so the card shows exactly what runs.
+                    + (
+                        f", runs: {shlex.join([s.command, *s.args])}"
+                        if s.transport == "stdio"
+                        else ""
+                    )
+                    + (f", needs {', '.join(s.needs)}" if s.needs else "")
                     for s in servers
                 ]
                 if skipped:

@@ -3,6 +3,7 @@
 with the settings they ask for, the rest listed as not used, and all of it removed as one."""
 
 import json
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,8 @@ from test_agent_work import (
     fake,  # noqa: F401
     script,  # noqa: F401
 )
+
+FAKE_PROGRAM = str(Path(__file__).with_name("fake_stdio_mcp.py"))
 
 SKILL = """---
 name: triage-tickets
@@ -70,7 +73,8 @@ def test_a_plugin_s_skills_are_proposed_its_servers_added_and_all_removed_as_one
                 "url": URL,
                 "headers": {"X-Api-Key": "${user_config.TICKETS_KEY}"},
             },
-            "local": {"command": "npx", "args": ["some-server"]},
+            # Its script comes with the plugin, whose own files aren't kept: listed, not used.
+            "local": {"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/server.js"]},
         }
         folder = plugin(tmp_path / "tickets", servers)
         made = post(client, "plugins.propose", {"source": str(folder)})
@@ -80,7 +84,7 @@ def test_a_plugin_s_skills_are_proposed_its_servers_added_and_all_removed_as_one
         assert [s["name"] for s in found["servers"]] == ["tickets"] and found["servers"][0][
             "needs"
         ] == ["TICKETS_KEY"]
-        # What runs code here is listed, not used.
+        # What runs the plugin's own code here is listed, not used.
         assert any("local" in why for why in found["skipped"]) and "Hooks" in found["skipped"]
         # The skill waits for the person's review, as any proposed skill does.
         proposals = client.post("/api/queries/skills.list").json()["proposals"]
@@ -318,12 +322,12 @@ def test_posty_adds_servers_from_pasted_standard_settings(client: TestClient, sc
                     "headers": {"Authorization": "Bearer tok-5"},
                     "timeout": 20000,
                 },
-                "local": {"command": "npx", "args": ["-y", "some-mcp"], "env": {"KEY": "x"}},
+                # A program: run by NexusAI since 2026-12-01 (the fake one here, never npx).
+                "local": {"command": sys.executable, "args": [FAKE_PROGRAM], "env": {"KEY": "x"}},
             }
         }
         said = _ask_posty(client, script, {"settings": json.dumps(settings)})
-        assert said.startswith("Added events"), said
-        assert "local: it runs a program on this computer" in said
+        assert said.startswith("Added events, local"), said
         row = {
             c["name"]: c for c in client.post("/api/queries/connectors.list").json()["connectors"]
         }["events"]

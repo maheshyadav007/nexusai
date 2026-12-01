@@ -72,7 +72,12 @@ def test_both_built_ins_are_listed_with_who_makes_them(client: TestClient, scrip
 def test_one_click_starts_it_and_its_tools_reach_posty(client: TestClient, script: Script) -> None:
     connector = add(client)
     assert connector["state"] == "ok" and connector["transport"] == "local"
-    assert {tool["name"] for tool in connector["tools"]} == {"click", "PowerShell", "quit_now"}
+    assert {tool["name"] for tool in connector["tools"]} == {
+        "click",
+        "PowerShell",
+        "env_of",
+        "quit_now",
+    }
     session = new_session(client)
     script.replies = [[TextChunk("ok")]]
     chat(client, session, "What can you do?")
