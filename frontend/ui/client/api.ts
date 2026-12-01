@@ -6,6 +6,7 @@ import type { HiddenFromAi, HideFromAi, HideFromAiPreview, HidePreview, UndoHide
 import type { AddSkill, DecideSkill, ListSkills, SkillList, SkillName } from "./contracts.generated";
 import type { AddBuiltIn, BuiltIns, GetBuiltIns } from "./contracts.generated";
 import type { ExportedPlugin, InstallResult, InstallSomething, ListPlugins, PluginList, PluginName } from "./contracts.generated";
+import type { GetPluginFiles, PluginFile, PluginFiles, ReadPluginFile, SetPluginEnabled, SetSkillEnabled } from "./contracts.generated";
 import type { CancelTeamTask, CardList, GetTeamTask, ListCards, ListTeamTasks, NoteOnTeamTask, RenameAgent, ResetAgentName, RetryTeamTask, SetMascot, TeamTaskList, TeamTaskView } from "./contracts.generated";
 import type { MarkFolderRead } from "./contracts.generated";
 import type { GetMailMe, GetNamedYou, MailMe, MePreview, NamedYouList, NotAboutMe, PreviewMe, PreviewRule, RulePreview } from "./contracts.generated";
@@ -377,6 +378,8 @@ interface Commands {
   "skills.decide": [DecideSkill, SkillList];
   "skills.reapprove": [SkillName, SkillList];
   "skills.remove": [SkillName, SkillList];
+  "skills.setEnabled": [SetSkillEnabled, SkillList];
+  "plugins.setEnabled": [SetPluginEnabled, PluginList];
   "plugins.install": [InstallSomething, InstallResult];
   "plugins.export": [PluginName, ExportedPlugin];
   "plugins.remove": [PluginName, PluginList];
@@ -540,6 +543,8 @@ interface Queries {
   "team.task": [GetTeamTask, TeamTaskView];
   "skills.list": [ListSkills, SkillList];
   "plugins.list": [ListPlugins, PluginList];
+  "plugins.files": [GetPluginFiles, PluginFiles];
+  "plugins.file": [ReadPluginFile, PluginFile];
   "agents.map": [GetAgentMap, AgentMap];
   "runs.list": [ListRuns, RunList];
   "run.tree": [GetRunTree, RunSpan];

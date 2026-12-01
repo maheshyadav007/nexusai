@@ -15,7 +15,7 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { TextView } from "@/ui/primitives/TextView";
 import { t } from "@/ui/strings";
 
-function AddSkill() {
+export function AddSkill() {
   const [url, setUrl] = useState("");
   const [text, setText] = useState("");
   const add = useAddSkill();
@@ -46,7 +46,7 @@ function who(agents: readonly string[], name: (id: string) => string): string {
   return agents.map((id) => name(id) || id).join(", ");
 }
 
-function Proposal({ proposal }: { proposal: SkillProposal }) {
+export function Proposal({ proposal }: { proposal: SkillProposal }) {
   const decide = useDecideSkill();
   const name = useAgentName();
   const relative = useRelativeTime();
@@ -84,7 +84,7 @@ function Proposal({ proposal }: { proposal: SkillProposal }) {
   );
 }
 
-function SkillRow({ skill }: { skill: Skill }) {
+export function SkillRow({ skill }: { skill: Skill }) {
   const reapprove = useReapproveSkill();
   const remove = useRemoveSkill();
   const relative = useRelativeTime();
