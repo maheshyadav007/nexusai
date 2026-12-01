@@ -13,23 +13,24 @@ export interface SegmentedOption<T extends string> {
   preview?: ReactNode;
 }
 
-export function Segmented<T extends string>({ label, hideLabel = false, value, options, onChange }: { label: string; hideLabel?: boolean; value: T | undefined; options: readonly SegmentedOption<T>[]; onChange: (value: T) => void }) {
+/** fill: as tall as the row it sits in, to line up with a search box and a button beside it. */
+export function Segmented<T extends string>({ label, hideLabel = false, value, options, onChange, fill = false }: { label: string; hideLabel?: boolean; value: T | undefined; options: readonly SegmentedOption<T>[]; onChange: (value: T) => void; fill?: boolean }) {
   const thumb = useId();
   return (
-    <div className={`flex flex-wrap items-center gap-3 ${hideLabel ? "justify-end" : "justify-between"}`}>
+    <div className={`flex flex-wrap gap-3 ${fill ? "items-stretch self-stretch" : "items-center"} ${hideLabel ? "justify-end" : "justify-between"}`}>
       {hideLabel ? null : <span className="text-md text-ink-secondary">{label}</span>}
       <RadioGroup.Root
         aria-label={label}
         value={value ?? ""}
         onValueChange={(next) => onChange(next as T)}
-        className="inline-flex gap-px rounded-md bg-surface-sunken p-px"
+        className={`inline-flex gap-px rounded-md bg-surface-sunken p-px ${fill ? "items-stretch" : ""}`}
       >
         {options.map((option) => (
           <RadioGroup.Item
             key={option.value}
             value={option.value}
             {...(option.disabled ? { disabled: true } : {})}
-            className={`focus-ring relative rounded-md px-3 text-sm text-ink-secondary transition-colors duration-fast hover:text-ink-primary data-[state=checked]:font-medium data-[state=checked]:text-ink-primary data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-faint data-[disabled]:hover:text-ink-faint ${option.preview ? "flex min-w-rail flex-col items-center gap-1 py-2" : "py-1"}`}
+            className={`focus-ring relative rounded-md px-3 text-sm text-ink-secondary transition-colors duration-fast hover:text-ink-primary data-[state=checked]:font-medium data-[state=checked]:text-ink-primary data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-faint data-[disabled]:hover:text-ink-faint ${option.preview ? "flex min-w-rail flex-col items-center gap-1 py-2" : fill ? "flex items-center" : "py-1"}`}
           >
             {value === option.value ? <ActiveMark group={thumb} /> : null}
             {option.preview ? <span aria-hidden className="relative flex h-5 items-end">{option.preview}</span> : null}

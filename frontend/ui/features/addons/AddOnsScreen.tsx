@@ -1,14 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { ApiRequestError } from "@/ui/client/api";
-import { useAddBuiltIn, useBuiltIns, useConnectors, useRefreshConnector, useRemoveConnector, useSetConnectorEnabled } from "@/ui/client/connectors";
+import { useAddBuiltIn, useBuiltIns, useConnectors, useSetConnectorEnabled } from "@/ui/client/connectors";
 import type { BuiltInIntegration, Connector, InstalledPlugin, InstallResult } from "@/ui/client/contracts.generated";
 import { desktopApi } from "@/ui/client/desktop";
 import { useLeadName } from "@/ui/client/home";
-import { useInstall, usePlugins, useRemovePlugin, useRemoveSkill, useSetPluginEnabled, useSetSkillEnabled, useSkills } from "@/ui/client/work";
+import { useInstall, usePlugins, useSetPluginEnabled, useSetSkillEnabled, useSkills } from "@/ui/client/work";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { AddSkill, Proposal } from "@/ui/features/agent/SkillsScreen";
 import { AddServer } from "@/ui/features/connectors/ConnectorsScreen";
@@ -22,7 +21,6 @@ import { Menu } from "@/ui/primitives/Menu";
 import type { MenuItem } from "@/ui/primitives/menuItems";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Segmented } from "@/ui/primitives/Segmented";
-import { Pressable } from "@/ui/primitives/Pressable";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { Switch } from "@/ui/primitives/Switch";
@@ -110,7 +108,6 @@ interface Item {
   // The switch, when it has one.
   on?: { checked: boolean; change: (next: boolean) => void };
   href?: string;
-  menu: MenuItem[];
   action?: ReactNode;
   dot?: "done" | "waiting" | "failed";
 }
@@ -123,13 +120,9 @@ function useItems(): { items: Item[]; loading: boolean } {
   const plugins = usePlugins();
   const skills = useSkills();
   const setConnector = useSetConnectorEnabled();
-  const refresh = useRefreshConnector();
-  const removeConnector = useRemoveConnector();
   const addBuiltIn = useAddBuiltIn();
   const setPlugin = useSetPluginEnabled();
-  const removePlugin = useRemovePlugin();
   const setSkill = useSetSkillEnabled();
-  const removeSkill = useRemoveSkill();
   const items = useMemo(() => {
     const found: Item[] = [];
     const installed = plugins.data?.plugins ?? [];
@@ -149,16 +142,10 @@ function useItems(): { items: Item[]; loading: boolean } {
         dot: state === "ok" ? "done" : state === "failed" ? "failed" : state === "changed" || state === "starting" ? "waiting" : undefined,
         on: { checked: Boolean(connector.enabled), change: (enabled) => setConnector.mutate({ id: connector.id, enabled }) },
         href: `/addons/connector/${encodeURIComponent(connector.id)}`,
-        menu: [
-          { id: "open", label: t("addons.menu.open"), onSelect: () => undefined },
-          { id: "refresh", label: t("addons.menu.refresh"), onSelect: () => refresh.mutate(connector.id) },
-          { id: "remove", label: t("addons.menu.remove"), danger: true, divider: true, onSelect: () => removeConnector.mutate(connector.id) },
-        ],
         ...extra,
       };
     };
     for (const entry of builtIns.data?.integrations ?? []) {
-      if (!entry.available) continue;
       const added = entry.connector;
       if (added) found.push(connectorItem(added, { key: `built-in-${entry.id}`, title: entry.name, badges: [t("addons.builtIn")], icon: BUILT_IN_ICONS[entry.id] ?? "connectors", sub: [t(`connectors.state.${added.state}` as Parameters<typeof t>[0]), tn("connectors.tools", added.tools?.length ?? 0), entry.by].join(" · ") }));
       else found.push(builtInOffer(entry, () => addBuiltIn.mutate(entry.id), addBuiltIn.isPending));
@@ -180,10 +167,6 @@ function useItems(): { items: Item[]; loading: boolean } {
         active: plugin.enabled ?? true,
         on: { checked: plugin.enabled ?? true, change: (enabled) => setPlugin.mutate({ name: plugin.name, enabled }) },
         href: `/addons/plugin/${encodeURIComponent(plugin.name)}`,
-        menu: [
-          { id: "open", label: t("addons.menu.open"), onSelect: () => undefined },
-          { id: "remove", label: t("addons.menu.remove"), danger: true, divider: true, onSelect: () => removePlugin.mutate({ name: plugin.name }) },
-        ],
       });
     }
     for (const skill of skills.data?.skills ?? []) {
@@ -198,14 +181,10 @@ function useItems(): { items: Item[]; loading: boolean } {
         icon: "agent",
         on: { checked: !skill.off, change: (enabled) => setSkill.mutate({ name: skill.name, enabled }) },
         href: `/addons/skill/${encodeURIComponent(skill.name)}`,
-        menu: [
-          { id: "open", label: t("addons.menu.open"), onSelect: () => undefined },
-          ...(skill.origin === "yours" && !from ? [{ id: "remove", label: t("addons.menu.remove"), danger: true, divider: true, onSelect: () => removeSkill.mutate({ name: skill.name }) }] : []),
-        ],
       });
     }
     return found;
-  }, [connectors.data, builtIns.data, plugins.data, skills.data, setConnector, refresh, removeConnector, addBuiltIn, setPlugin, removePlugin, setSkill, removeSkill]);
+  }, [connectors.data, builtIns.data, plugins.data, skills.data, setConnector, addBuiltIn, setPlugin, setSkill]);
   return { items, loading: connectors.isPending || plugins.isPending || skills.isPending };
 }
 
@@ -218,13 +197,12 @@ function builtInOffer(entry: BuiltInIntegration, add: () => void, pending: boole
     badges: [t("addons.builtIn")],
     active: false,
     icon: BUILT_IN_ICONS[entry.id] ?? "connectors",
-    menu: [],
-    action: <Button loading={pending} onClick={add}>{t("addons.connect")}</Button>,
+    // Shown on every computer, so it's known to exist; offered only where it runs.
+    action: entry.available ? <Button loading={pending} onClick={add}>{t("addons.connect")}</Button> : <span className="whitespace-nowrap text-sm text-ink-muted">{entry.note}</span>,
   };
 }
 
 function Row({ item }: { item: Item }) {
-  const router = useRouter();
   const body = (
     <span className="flex min-w-0 flex-1 items-center gap-3">
       <Mark name={item.title} {...(item.icon ? { icon: item.icon } : {})} />
@@ -241,17 +219,11 @@ function Row({ item }: { item: Item }) {
     </span>
   );
   return (
-    <li data-testid={`integration-${item.kind}`} className="flex items-center gap-3 border-b border-line-subtle py-3 last:border-b-0">
+    // The words, then room, then the switch: nothing else on the row (2026-12-02).
+    <li data-testid={`integration-${item.kind}`} className="flex items-center gap-8 border-b border-line-subtle py-3 last:border-b-0">
       {item.href ? <Link href={item.href} className="focus-ring flex min-w-0 flex-1 rounded-md">{body}</Link> : body}
       {item.action}
       {item.on ? <Switch label={t("addons.switch", { name: item.title })} hideLabel checked={item.on.checked} onChange={item.on.change} /> : null}
-      {item.menu.length ? (
-        <Menu
-          label={t("addons.menu", { name: item.title })}
-          trigger={<Pressable aria-label={t("addons.menu", { name: item.title })} className="focus-ring rounded-md p-1 text-ink-muted hover:bg-hover hover:text-ink-primary"><Icon name="more" className="h-4 w-4" /></Pressable>}
-          items={item.menu.map((entry) => (entry.id === "open" && item.href ? { ...entry, onSelect: () => router.push(item.href as string) } : entry))}
-        />
-      ) : null}
     </li>
   );
 }
@@ -309,9 +281,10 @@ export function AddOnsScreen() {
       <PageHeader title={t("nav.addons")} summary={t("addons.summary")} />
       <InstallBox />
       {uploaded ? <div role="status" className="flex flex-col gap-1 text-md text-ink-secondary">{installSummary(uploaded, lead).map((line) => <p key={line}>{line}</p>)}</div> : null}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1"><Input type="search" aria-label={t("addons.search")} placeholder={t("addons.search")} value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-        <Segmented label={t("addons.filter")} hideLabel value={filter} options={[{ value: "all", label: t("addons.filter.all") }, { value: "connectors", label: t("addons.filter.connectors") }, { value: "skills", label: t("addons.filter.skills") }]} onChange={setFilter} />
+      {/* Search, the filter and Add stand on one line at one height. */}
+      <div className="flex flex-wrap items-stretch gap-3">
+        <div className="flex min-w-0 flex-1"><Input type="search" aria-label={t("addons.search")} placeholder={t("addons.search")} value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+        <Segmented label={t("addons.filter")} hideLabel value={filter} options={[{ value: "all", label: t("addons.filter.all") }, { value: "connectors", label: t("addons.filter.connectors") }, { value: "skills", label: t("addons.filter.skills") }]} onChange={setFilter} fill />
         <Menu label={t("addons.add")} trigger={<Button variant="primary">{t("addons.add")}<Icon name="chevronDown" className="h-4 w-4" /></Button>} items={addItems} />
       </div>
       {proposals.length ? (
