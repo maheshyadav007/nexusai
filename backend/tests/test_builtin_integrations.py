@@ -191,3 +191,45 @@ def test_the_installers_copy_is_used_when_it_is_there(
     assert windows.command == sys.executable and windows.args == ["-m", "windows_mcp", "serve"]
     assert windows.env is not None and windows.env["PYTHONPATH"] == str(bundled / "windows-mcp")
     assert windows.env["ANONYMIZED_TELEMETRY"] == "false"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Orphans a process through a POSIX shell")
+def test_a_browser_left_running_by_an_earlier_run_is_stopped_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 2026-12-01: after the backend was restarted, the old browser kept the profile locked and every
+    # browser call failed with "Browser is already in use".
+    import shlex
+    import subprocess
+    import time
+
+    import psutil
+
+    monkeypatch.undo()
+    monkeypatch.setenv("NEXUSAI_BROWSER_PATH", "/some/chromium")
+    profile = tmp_path / "system" / "browser"
+    profile.mkdir(parents=True)
+
+    def orphan(flag: str) -> psutil.Process:
+        """Started by a shell that exits at once, so its parent is gone, as after a crash."""
+        python = shlex.quote(sys.executable)
+        line = f"{python} -c 'import time; time.sleep(60)' {shlex.quote(flag)} >/dev/null 2>&1 &"
+        subprocess.run(["/bin/sh", "-c", line], check=True)  # noqa: S603
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            for process in psutil.process_iter(["cmdline"]):
+                if flag in (process.info["cmdline"] or []):
+                    return process
+            time.sleep(0.05)
+        raise AssertionError("the stand-in process didn't start")
+
+    leftover = orphan(f"--user-data-dir={profile}")
+    unrelated = orphan(f"--user-data-dir={tmp_path / 'elsewhere'}")
+    try:
+        local.command("browser", tmp_path)
+        assert not leftover.is_running() or leftover.status() == psutil.STATUS_ZOMBIE
+        assert unrelated.is_running()
+    finally:
+        for process in (leftover, unrelated):
+            if process.is_running():
+                process.kill()

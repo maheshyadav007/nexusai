@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import psutil
 import structlog
 from mcp import Client, StdioServerParameters
 
@@ -102,6 +103,38 @@ def _browser() -> list[str]:
     raise LocalUnavailable("The Browser integration needs Google Chrome or Microsoft Edge.")
 
 
+def stop_leftovers(profile: Path) -> int:
+    """Stops what an earlier run left using this browser profile, and says how many there were.
+
+    A backend that is killed or crashes doesn't stop its browser server, and the server's browser
+    keeps the profile locked: every later start then fails with "Browser is already in use"
+    (2026-12-01, the test copy after restarts). Only processes naming this Home's own profile are
+    touched, and never the ones this backend started itself."""
+    ours = {child.pid for child in psutil.Process().children(recursive=True)}
+    found = []
+    for process in psutil.process_iter(["pid", "cmdline"]):
+        try:
+            parts = process.info["cmdline"] or []
+        except psutil.NoSuchProcess, psutil.AccessDenied:
+            continue
+        if process.pid not in ours and any(str(profile) in str(part) for part in parts):
+            found.append(process)
+    for process in found:
+        try:
+            process.terminate()
+        except psutil.NoSuchProcess:
+            continue
+    _, alive = psutil.wait_procs(found, timeout=5)
+    for process in alive:
+        try:
+            process.kill()
+        except psutil.NoSuchProcess:
+            continue
+    if found:
+        log.info("local_mcp_leftovers_stopped", profile=str(profile), count=len(found))
+    return len(found)
+
+
 def command(identifier: str, home: Path) -> StdioServerParameters:
     """How to start a built-in server: from the installer's copy, else fetched for a developer."""
     bundled = os.environ.get(BUNDLED)
@@ -109,6 +142,7 @@ def command(identifier: str, home: Path) -> StdioServerParameters:
     if identifier == "browser":
         profile = home / "system" / "browser"
         profile.mkdir(parents=True, exist_ok=True)
+        stop_leftovers(profile)
         options = [
             *_browser(),
             "--user-data-dir",
