@@ -19,7 +19,7 @@ import { useAgentCards, useMatter, useReminders, useRemoveReminder, useRemoveTas
 import { Mascot } from "@/ui/primitives/Mascot";
 import { isFinished, saidNotDone, toolName, type ToolPart } from "./parts";
 import { learnedGroups, nextBy } from "./triage";
-import { answerOf, answeredCount, joinAnswers, type AskedQuestion } from "./questions";
+import { answerOf, answeredCount, joinAnswers, withAnswer, type AskedQuestion } from "./questions";
 import { SourceChip } from "@/ui/features/sources/SourceChip";
 import { mailSource } from "@/ui/features/sources/kinds";
 
@@ -44,17 +44,16 @@ export function QuestionCard({ questions, asker, about, onAnswer, onSkip, pendin
   const reviewing = many && step === questions.length;
   const answers = questions.map((_, index) => answerOf(picked[index] ?? [], other[index] ?? ""));
   const current = questions[step];
-  const set = <T,>(list: readonly T[], index: number, value: T) => list.map((item, at) => (at === index ? value : item));
   const next = () => setStep((value) => Math.min(value + 1, many ? questions.length : 0));
   const send = () => onAnswer(many ? joinAnswers(questions, answers) : answers[0] ?? "");
   const choose = (option: string) => {
     if (!current) return;
     if (current.multiple) {
       const mine = picked[step] ?? [];
-      setPicked(set(picked, step, mine.includes(option) ? mine.filter((item) => item !== option) : [...mine, option]));
+      setPicked(withAnswer(picked, step, mine.includes(option) ? mine.filter((item) => item !== option) : [...mine, option], []));
       return;
     }
-    setPicked(set(picked, step, [option]));
+    setPicked(withAnswer(picked, step, [option], []));
     // One pick is the answer: on to the next question, or straight back with only one.
     if (!many) onAnswer(option);
     else next();
@@ -127,7 +126,7 @@ export function QuestionCard({ questions, asker, about, onAnswer, onSkip, pendin
             placeholder={t(current.options.length ? "chat.question.other" : "chat.question.answer")}
             value={other[step] ?? ""}
             disabled={pending}
-            onChange={(event) => setOther(set(other, step, event.target.value))}
+            onChange={(event) => setOther(withAnswer(other, step, event.target.value, ""))}
             className="focus-ring w-full rounded-md border border-line-subtle bg-surface-page p-2 text-md text-ink-primary transition-colors duration-fast placeholder:text-ink-muted focus:border-line-strong"
           />
           {/* Enter in the box goes on; the buttons below do the rest. */}
@@ -137,7 +136,7 @@ export function QuestionCard({ questions, asker, about, onAnswer, onSkip, pendin
       {error ? <p role="alert" className="text-sm text-status-danger">{error}</p> : null}
       <div className="flex items-center gap-2 border-t border-line-subtle pt-3">
         {many && !reviewing ? (
-          <Button variant="quiet" disabled={pending} onClick={() => { setPicked(set(picked, step, [])); setOther(set(other, step, "")); next(); }}>{t("chat.question.skipOne")}</Button>
+          <Button variant="quiet" disabled={pending} onClick={() => { setPicked(withAnswer(picked, step, [], [])); setOther(withAnswer(other, step, "", "")); next(); }}>{t("chat.question.skipOne")}</Button>
         ) : !many && onSkip ? (
           <Button variant="quiet" disabled={pending} onClick={onSkip}>{t("channel.skip")}</Button>
         ) : null}
