@@ -1556,6 +1556,14 @@ def build_tools(
         target = _resolve(ctx, session, path)
 
         def work() -> str:
+            # Windows refuses to open a folder as a file with "[Errno 13] Permission denied",
+            # which read like a permissions problem (2026-12-01, an Obsidian vault).
+            if target.is_dir():
+                return results.not_done(
+                    f"{target} is a folder, not a file",
+                    "bad_input",
+                    next_move="List it with list_files, then read the files in it.",
+                )
             text = target.read_text("utf-8", errors="replace")
             return paging.part(text, offset, "read_file", f'path="{path}"')
 

@@ -372,6 +372,20 @@ def test_system_folder_is_refused_outright(
     assert script.requests[1].messages[-1].text.startswith("Not allowed:")
 
 
+def test_reading_a_folder_says_it_is_a_folder(
+    client: TestClient, script: Script, config: Config
+) -> None:
+    # On Windows, opening a folder as a file failed as "[Errno 13] Permission denied" (an
+    # Obsidian vault, 2026-12-01), which looked like a permissions problem.
+    session = new_session(client)
+    vault = config.home / "scratch" / session / "Vault"
+    vault.mkdir(parents=True)
+    script.replies = [[ToolCall("c1", "read_file", {"path": str(vault)})], [TextChunk("ok")]]
+    stream_parts(client, session, "Read my vault")
+    said = script.requests[1].messages[-1].text
+    assert said.startswith("Not done:") and "is a folder" in said and "list_files" in said
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="Needs symlinks or POSIX file modes")
 def test_paths_with_dots_and_links_cant_escape_scratch(
     client: TestClient, script: Script, config: Config, tmp_path: Path
