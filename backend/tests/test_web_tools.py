@@ -1,5 +1,5 @@
 # ruff: noqa: F811
-"""Web and news search through DuckDuckGo, and reading a page it found (To do 27)."""
+"""Web and news search through a chain of engines, and reading a page it found (To do 27)."""
 
 from typing import Any
 
@@ -19,18 +19,24 @@ from test_chat_engine_tools import chat, new_session, use_tool
 
 
 class FakeDDGS:
-    """Stands in for DuckDuckGo, so no test reaches the web."""
+    """Stands in for the search engines, so no test reaches the web."""
 
     calls: list[tuple[str, str, dict[str, Any]]] = []
     fail: Exception | None = None
     # Fails only this many times, then answers, as DuckDuckGo often does with a new client.
     fail_times: int | None = None
+    # Engines that have nothing, as an engine that turns a client away says it.
+    empty: frozenset[str] = frozenset()
 
     def __init__(self, **_: Any) -> None:
         pass
 
     def text(self, query: str, **options: Any) -> list[dict[str, Any]]:
         FakeDDGS.calls.append(("text", query, options))
+        if options.get("backend") in FakeDDGS.empty:
+            from ddgs.exceptions import DDGSException
+
+            raise DDGSException("No results found.")
         if FakeDDGS.fail and (FakeDDGS.fail_times is None or FakeDDGS.fail_times > 0):
             if FakeDDGS.fail_times is not None:
                 FakeDDGS.fail_times -= 1
@@ -54,11 +60,12 @@ class FakeDDGS:
 @pytest.fixture(autouse=True)
 def no_web(monkeypatch: pytest.MonkeyPatch) -> None:
     FakeDDGS.calls, FakeDDGS.fail, FakeDDGS.fail_times = [], None, None
+    FakeDDGS.empty = frozenset()
     monkeypatch.setattr(web, "DDGS", FakeDDGS)
     monkeypatch.setattr(web, "PAUSE_SECONDS", 0)
 
 
-def test_web_search_uses_duckduckgo_and_pages(client: TestClient, script: Script) -> None:
+def test_web_search_uses_the_first_engine_and_pages(client: TestClient, script: Script) -> None:
     found = use_tool(client, script, ToolCall("w", "web_search", {"query": "kite launch"}))
     assert "Result 0 | https://example.org/0 | About it" in found
     assert "web_search with page=2 for more" in found
@@ -66,7 +73,7 @@ def test_web_search_uses_duckduckgo_and_pages(client: TestClient, script: Script
     assert (kind, query, options["backend"], options["page"]) == (
         "text",
         "kite launch",
-        "duckduckgo",
+        web.TEXT_ENGINES[0],
         1,
     )
 
@@ -110,14 +117,32 @@ def test_a_page_opens_only_from_a_search_or_the_persons_own_message(
     assert any("Page at https://example.org/given" in answer for answer in answers)
 
 
-def test_a_refusal_from_duckduckgo_names_the_cause(client: TestClient, script: Script) -> None:
+def test_an_engine_with_nothing_hands_over_to_the_next(client: TestClient, script: Script) -> None:
+    # 2026-12-01: DuckDuckGo found nothing for every search, and the agent was told so.
+    FakeDDGS.empty = frozenset(web.TEXT_ENGINES[:2])
+    said = use_tool(client, script, ToolCall("w", "web_search", {"query": "kite"}))
+    assert "Result 0" in said
+    assert [call[2]["backend"] for call in FakeDDGS.calls] == list(web.TEXT_ENGINES[:3])
+
+
+def test_no_results_anywhere_is_said_as_nothing_found(client: TestClient, script: Script) -> None:
+    FakeDDGS.empty = frozenset(web.TEXT_ENGINES)
+    said = use_tool(client, script, ToolCall("w", "web_search", {"query": "kite"}))
+    assert "Not done" not in said
+    # Asked twice over: an engine that turns a client away says "No results" too.
+    assert len(FakeDDGS.calls) == web.TRIES * len(web.TEXT_ENGINES)
+
+
+def test_a_refusal_from_every_engine_names_the_cause(client: TestClient, script: Script) -> None:
     from ddgs.exceptions import RatelimitException
 
     FakeDDGS.fail = RatelimitException("202 Ratelimit")
     said = use_tool(client, script, ToolCall("w", "web_search", {"query": "kite"}))
-    # Tried three times, then the real reason (2026-11-28: a failure is its actual error).
-    assert said.startswith("Not done: web_search failed because DuckDuckGo said: 202 Ratelimit")
-    assert len(FakeDDGS.calls) == web.TRIES
+    # Every engine, twice, then the real reason (2026-11-28: a failure is its actual error).
+    assert said.startswith(
+        "Not done: web_search failed because The search engines said: 202 Ratelimit"
+    )
+    assert len(FakeDDGS.calls) == web.TRIES * len(web.TEXT_ENGINES)
     assert results.cause_of_reply(said) == "limit"
 
 
