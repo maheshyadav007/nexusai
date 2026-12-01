@@ -23,10 +23,21 @@ The target is good results from a low-capability model (`CLAUDE.md`). Screenshot
 
 **Not recommended now:** a vision-first agent like Operator, or a hosted virtual machine. Both need a frontier vision model and send screens off the machine, which breaks local-first.
 
+## The first tasks (the person, 2026-12-01)
+
+**Logging in, completing courses, filling forms**, on the work machine. All three happen in web pages (company portals, the learning site), so this changes step 1: **a browser NexusAI drives comes first**, desktop control later. A browser page has the same kind of named-element tree (buttons, fields, links), so the weak-model argument above holds, and it works the same on Windows and Mac.
+
+- **The browser:** a separate browser profile of NexusAI's own (Playwright with the installed Chrome or Edge), kept between runs so a sign-in lasts. The agent reads the page as its accessibility tree, acts on named elements, and saves a screenshot per step for the chat.
+- **Logging in:** the agent never types or sees a password. The person signs in once in that browser (company SSO and the phone prompt are theirs); the session is reused after that. When a site asks again, the run waits with "Sign in, then Continue" in the chat and the island. Later, the system's password manager can fill it without the model seeing it.
+- **Courses:** the agent can open a course, move through slides and videos, keep track of what's left across courses, take notes and summarise each module, and remind about deadlines. It stops at **quizzes, assessments and attestations** ("I confirm I completed this training"): those certify that the person did it, so the person answers them. Having an agent answer them would misstate what the person did and likely break the company's training policy.
+- **Forms:** web forms on portals: the agent fills each field from memory, profile, mail and documents with a source per value (the rules in `FORM_FILLING_PLAN.md`), shows the filled form, and only the person's yes submits. File forms (.xlsx, .docx, PDF) stay on that plan.
+
+**So the steps become:** (1) the browser tool with a kept sign-in, reading and clicking by name, every action through `_guarded` (YOLO honoured; submit and sign-in always shown); (2) forms on top of it; (3) course progress; (4) desktop apps through Windows-MCP, as above, if still wanted.
+
 ## Open questions for the person
 
-- Which two or three tasks on the work machine should it handle first?
-- Is a third-party MCP server acceptable on the corp machine for step 1, or does it need a security review first?
+- Which portal and course site first, so the first test is on the real thing?
+- Is a third-party MCP server acceptable on the corp machine for the desktop step, or does it need a security review first?
 
 ## Sources
 
