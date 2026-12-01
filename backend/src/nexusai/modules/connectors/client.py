@@ -11,6 +11,8 @@ from mcp import Client
 from mcp.client.sse import sse_client
 from mcp.client.streamable_http import streamable_http_client
 
+from nexusai.modules.connectors import local
+
 HTTP_SCHEMES = {"http", "https"}
 MESSAGE_LIMIT = 300
 
@@ -46,7 +48,14 @@ def _run[T](
     headers: dict[str, str] | None = None,
     transport: str = "http",
 ) -> T:
-    """Agents run on plain threads, so each call gets its own short-lived event loop."""
+    """Agents run on plain threads, so each call gets its own short-lived event loop. A built-in
+    server is the exception: it's held open, so it goes to the one that holds it."""
+    built_in = local.identifier_of(url) if transport == "local" else None
+    if built_in is not None:
+        try:
+            return local.servers.run(built_in, work, seconds)
+        except (local.LocalUnavailable, local.ConnectorError) as error:
+            raise ConnectorUnavailable(str(error)) from error
 
     # What the server answered over HTTP, read only for its status: a 401 or 403 means it wants a
     # sign-in or a key, which its own words (never passed on) don't always say.

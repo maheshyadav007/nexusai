@@ -11,13 +11,17 @@ from typing import Any, cast
 import structlog
 
 from nexusai.contracts.connectors import (
+    AddBuiltIn,
     AddConnector,
+    BuiltInIntegration,
+    BuiltIns,
     Connector,
     ConnectorAction,
     Connectors,
     ConnectorState,
     ConnectorTest,
     ConnectorTool,
+    GetBuiltIns,
     GetConnectors,
     SetConnectorEnabled,
     TestConnector,
@@ -26,7 +30,7 @@ from nexusai.contracts.mail import GetMailStatus, MailStatus
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context, Module
 from nexusai.kernel.secrets import secret_store
-from nexusai.modules.connectors import client
+from nexusai.modules.connectors import client, local
 from nexusai.modules.connectors.client import ConnectorUnavailable
 from nexusai.modules.mail import module as mail
 
@@ -78,6 +82,8 @@ NOT_NAME = re.compile(r"[^a-zA-Z0-9_-]+")
 DESCRIPTION_LIMIT = 1000
 LIST_SECONDS = 10.0
 CALL_SECONDS = 60.0
+# A built-in server's calls: a page load or a slow app can take a while.
+LOCAL_CALL_SECONDS = 120
 EMAIL_STATES: dict[str, tuple[ConnectorState, str]] = {
     "live": ("ok", "Up to date"),
     "off": ("off", "Not connected"),
@@ -296,11 +302,12 @@ def _found(ctx: Context, identifier: str) -> Any:
 def _refresh(ctx: Context, row: Any) -> str:
     identifier = row["id"]
     detail: str | None
+    local_server = (row["transport"] or "http") == "local"
     try:
         listed = client.list_tools(
             row["url"],
             _token(ctx, identifier),
-            LIST_SECONDS,
+            local.START_SECONDS if local_server else LIST_SECONDS,
             _headers(ctx, identifier),
             row["transport"] or "http",
         )
@@ -348,7 +355,11 @@ def approve_connector(command: ConnectorAction, ctx: Context) -> Connectors:
 
 @connectors_module.command("connectors.setEnabled")
 def set_enabled(command: SetConnectorEnabled, ctx: Context) -> Connectors:
-    _found(ctx, command.id)
+    row = _found(ctx, command.id)
+    built_in = local.identifier_of(row["url"]) if row["transport"] == "local" else None
+    if built_in is not None and not command.enabled:
+        # Turned off, its program stops; it starts again when next used.
+        local.servers.stop(built_in)
     with ctx.bus.db.transaction() as tx:
         tx.execute(
             "UPDATE connectors SET enabled = ? WHERE id = ?", (int(command.enabled), command.id)
@@ -359,13 +370,119 @@ def set_enabled(command: SetConnectorEnabled, ctx: Context) -> Connectors:
 
 @connectors_module.command("connectors.remove")
 def remove_connector(command: ConnectorAction, ctx: Context) -> Connectors:
-    _found(ctx, command.id)
+    row = _found(ctx, command.id)
+    built_in = local.identifier_of(row["url"]) if row["transport"] == "local" else None
+    if built_in is not None:
+        local.servers.stop(built_in)
     secret_store(ctx.config.secrets_test_file).delete(_token_key(command.id))
     secret_store(ctx.config.secrets_test_file).delete(_headers_key(command.id))
     with ctx.bus.db.transaction() as tx:
         tx.execute("DELETE FROM connectors WHERE id = ?", (command.id,))
     _announce(ctx, command.id, "removed")
     return _everything(ctx)
+
+
+# Built-in integrations: servers NexusAI runs itself, added with one click (2026-12-01)
+
+
+def _built_in_row(ctx: Context, identifier: str) -> Any:
+    rows = ctx.bus.db.fetch_all(
+        "SELECT * FROM connectors WHERE transport = 'local' AND url = ?",
+        (local.url_of(identifier),),
+    )
+    return rows[0] if rows else None
+
+
+@connectors_module.query("integrations.builtIns")
+def list_built_ins(query: GetBuiltIns, ctx: Context) -> BuiltIns:
+    found = []
+    for entry in local.CATALOG:
+        row = _built_in_row(ctx, entry.id)
+        found.append(
+            BuiltInIntegration(
+                id=entry.id,
+                name=entry.name,
+                by=entry.by,
+                description=entry.description,
+                note=entry.note,
+                available=local.available(entry),
+                connector=_row(ctx, row) if row is not None else None,
+            )
+        )
+    return BuiltIns(integrations=found)
+
+
+def _set_up(ctx: Context, identifier: str, connector: str) -> None:
+    """Starts it and reads its tools, in the background: the first start can take a while."""
+    entry = local.BY_ID[identifier]
+    try:
+        listed = client.list_tools(
+            local.url_of(identifier), None, local.START_SECONDS, None, "local"
+        )
+    except ConnectorUnavailable as error:
+        with ctx.bus.db.transaction() as tx:
+            tx.execute(
+                "UPDATE connectors SET state = 'failed', detail = ? WHERE id = ?",
+                (str(error), connector),
+            )
+        _announce(ctx, connector, "failed")
+        return
+    tools = _tools_from(connector, listed)
+    risky = sorted(tool["id"] for tool in tools if tool["name"] in entry.ask_first)
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "UPDATE connectors SET state = 'ok', detail = NULL, tools = ?, tools_hash = ?"
+            " WHERE id = ?",
+            (json.dumps(tools), _hash(tools), connector),
+        )
+        # The agent module keeps permissions: tools that can change anything start as Ask.
+        work.emit(
+            "connectors.added",
+            {"id": connector, "ask_first": risky},
+            source="connectors",
+            trace_id=ctx.trace_id,
+        )
+    _announce(ctx, connector, "ok")
+
+
+@connectors_module.command("integrations.addBuiltIn")
+def add_built_in(command: AddBuiltIn, ctx: Context) -> BuiltIns:
+    entry = local.BY_ID.get(command.id)
+    if entry is None:
+        raise CommandError("integration.not_found", "There's no such integration.", 404)
+    if not local.available(entry):
+        raise CommandError(
+            "integration.unavailable", f"{entry.name} isn't available on this computer.", 422
+        )
+    row = _built_in_row(ctx, entry.id)
+    if row is not None and row["enabled"] and row["state"] in {"ok", "starting"}:
+        return cast(BuiltIns, list_built_ins(GetBuiltIns(), ctx))
+    connector = row["id"] if row is not None else _free_id(ctx, entry.name)
+    with ctx.bus.db.transaction() as tx:
+        if row is None:
+            tx.execute(
+                "INSERT INTO connectors (id, name, url, audience, state, tools, tools_hash, created,"
+                " transport, timeout_seconds) VALUES (?, ?, ?, 'internal', 'starting', '[]', ?, ?,"
+                " 'local', ?)",
+                (
+                    connector,
+                    entry.name,
+                    local.url_of(entry.id),
+                    _hash([]),
+                    datetime.now(UTC).isoformat(),
+                    LOCAL_CALL_SECONDS,
+                ),
+            )
+        else:
+            tx.execute(
+                "UPDATE connectors SET state = 'starting', detail = NULL, enabled = 1 WHERE id = ?",
+                (connector,),
+            )
+    _announce(ctx, connector, "starting")
+    threading.Thread(
+        target=_set_up, args=(ctx, entry.id, connector), daemon=True, name="integration-setup"
+    ).start()
+    return cast(BuiltIns, list_built_ins(GetBuiltIns(), ctx))
 
 
 def list_mcp(ctx: Context) -> list[Any]:
@@ -375,7 +492,8 @@ def list_mcp(ctx: Context) -> list[Any]:
 def agent_tools(ctx: Context) -> list[AgentTool]:
     """Read from what's saved, so starting an agent never waits on the network."""
     rows = ctx.bus.db.fetch_all(
-        "SELECT * FROM connectors WHERE enabled = 1 AND state != 'changed' ORDER BY created"
+        "SELECT * FROM connectors WHERE enabled = 1 AND state NOT IN ('changed', 'starting')"
+        " ORDER BY created"
     )
     return [
         AgentTool(
@@ -434,17 +552,27 @@ def call(ctx: Context, tool: AgentTool, arguments: dict[str, Any]) -> Answer:
 def _check_all(ctx: Context) -> None:
     for row in ctx.bus.db.fetch_all("SELECT * FROM connectors WHERE enabled = 1"):
         try:
-            _refresh(ctx, row)
+            built_in = local.identifier_of(row["url"]) if row["transport"] == "local" else None
+            if built_in is not None and row["state"] == "starting":
+                # NexusAI quit while it was being set up: finish that, rather than flag its
+                # tools as changed from the empty list it started with.
+                _set_up(ctx, built_in, row["id"])
+            else:
+                _refresh(ctx, row)
         except Exception:
             log.exception("connector_check_failed", connector=row["id"])
 
 
 def _start(ctx: Context) -> None:
+    home = ctx.config.home
+    local.servers.starter = lambda identifier: local.command(identifier, home)
     # In the background, because a slow server shouldn't hold up the app opening.
     threading.Thread(target=_check_all, args=(ctx,), daemon=True, name="connectors").start()
 
 
 connectors_module.on_start.append(_start)
+# Quitting stops the built-in servers' programs, so none is left running.
+connectors_module.on_stop.append(local.servers.stop_all)
 
 
 def _forget(ctx: Context) -> None:

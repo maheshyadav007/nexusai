@@ -2,9 +2,11 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-ConnectorState = Literal["ok", "failed", "changed", "off"]
+# "starting": a built-in server being set up for the first time.
+ConnectorState = Literal["ok", "failed", "changed", "off", "starting"]
 Audience = Literal["internal", "public"]
-Transport = Literal["http", "sse"]
+# "local": a built-in server NexusAI runs itself (`local:<id>` as its address).
+Transport = Literal["http", "sse", "local"]
 
 
 class GetConnectors(BaseModel):
@@ -84,3 +86,31 @@ class SetConnectorEnabled(BaseModel):
 
     id: str = Field(max_length=64)
     enabled: bool
+
+
+class GetBuiltIns(BaseModel):
+    pass
+
+
+class BuiltInIntegration(BaseModel):
+    """One of the integrations NexusAI sets up by itself, and whether it's added here."""
+
+    id: str
+    name: str
+    by: str
+    description: str
+    note: str
+    # Not offered on this computer (Windows apps on a Mac).
+    available: bool
+    # The connector it became, once added.
+    connector: Connector | None = None
+
+
+class BuiltIns(BaseModel):
+    integrations: list[BuiltInIntegration]
+
+
+class AddBuiltIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(max_length=40)

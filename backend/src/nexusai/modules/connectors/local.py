@@ -1,0 +1,346 @@
+"""Servers NexusAI runs itself: the built-in integrations, set up with one click (2026-12-01).
+
+A server added by address is reached over HTTP, a fresh connection per call. A built-in one is a
+program NexusAI starts, talking to it over its own input and output (stdio): no port, no token,
+nothing else on the computer can reach it. It has to stay running between calls, since a browser
+that closed after every click would lose its sign-in and its page. So each one is held open here,
+on one background event loop, started when first needed, started again if it stopped, and stopped
+when NexusAI quits.
+
+What can be added is the list below. The installer carries each server's files, so adding one
+downloads nothing (a company network may block downloads); a developer's copy fetches them with
+npx or uvx instead.
+"""
+
+import asyncio
+import os
+import platform
+import shutil
+import sys
+import threading
+from collections.abc import Awaitable, Callable, Coroutine
+from concurrent.futures import TimeoutError as FutureTimeout
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import structlog
+from mcp import Client, StdioServerParameters
+
+log = structlog.get_logger()
+
+PREFIX = "local:"
+# Where the installer puts the servers' files. Unset in a developer's copy.
+BUNDLED = "NEXUSAI_INTEGRATIONS_DIR"
+NODE = "NEXUSAI_NODE"
+PLAYWRIGHT_MCP = "0.0.86"
+WINDOWS_MCP = "0.9.0"
+# The first start may fetch packages in a developer's copy, which takes a while.
+START_SECONDS = 300.0
+
+
+@dataclass(frozen=True)
+class BuiltIn:
+    id: str
+    name: str
+    by: str
+    description: str
+    platforms: tuple[str, ...]
+    note: str
+    # Tools that can change anything on the computer start as Ask (with YOLO off, they ask).
+    ask_first: tuple[str, ...] = ()
+
+
+CATALOG = (
+    BuiltIn(
+        id="windows",
+        name="Windows apps",
+        by="Windows-MCP · open source, MIT · CursorTouch",
+        description="Lets the agents see and use the apps on this PC: open an app, read a"
+        " window, click and type.",
+        platforms=("Windows",),
+        note="Windows only",
+        ask_first=("PowerShell", "Registry", "FileSystem", "Process"),
+    ),
+    BuiltIn(
+        id="browser",
+        name="Browser",
+        by="Playwright MCP · Microsoft",
+        description="A browser of NexusAI's own that stays signed in: portals, courses and web"
+        " forms. You sign in yourself; the agents never see a password.",
+        platforms=("Windows", "Darwin"),
+        note="Uses Edge or Chrome",
+        # Running code in a page, or sending a file from the computer to a site.
+        ask_first=("browser_evaluate", "browser_run_code_unsafe", "browser_file_upload"),
+    ),
+)
+BY_ID = {entry.id: entry for entry in CATALOG}
+
+
+def available(entry: BuiltIn) -> bool:
+    return platform.system() in entry.platforms
+
+
+def url_of(identifier: str) -> str:
+    return f"{PREFIX}{identifier}"
+
+
+def _browser() -> list[str]:
+    """Edge is on every Windows PC. On a Mac, Chrome or Edge, whichever is there."""
+    if platform.system() == "Windows":
+        return ["--browser", "msedge"]
+    for channel, app in (
+        ("chrome", "/Applications/Google Chrome.app"),
+        ("msedge", "/Applications/Microsoft Edge.app"),
+    ):
+        if Path(app).exists():
+            return ["--browser", channel]
+    # A test or a developer can name a browser, such as Playwright's own Chromium.
+    chosen = os.environ.get("NEXUSAI_BROWSER_PATH")
+    if chosen:
+        return ["--executable-path", chosen]
+    raise LocalUnavailable("The Browser integration needs Google Chrome or Microsoft Edge.")
+
+
+def command(identifier: str, home: Path) -> StdioServerParameters:
+    """How to start a built-in server: from the installer's copy, else fetched for a developer."""
+    bundled = os.environ.get(BUNDLED)
+    env = {**os.environ, "ANONYMIZED_TELEMETRY": "false"}
+    if identifier == "browser":
+        profile = home / "system" / "browser"
+        profile.mkdir(parents=True, exist_ok=True)
+        options = [
+            *_browser(),
+            "--user-data-dir",
+            str(profile),
+            "--output-dir",
+            str(home / "scratch" / "browser"),
+            "--image-responses",
+            "omit",
+        ]
+        script = Path(
+            bundled or "", "playwright-mcp", "node_modules", "@playwright", "mcp", "cli.js"
+        )
+        if bundled and script.exists():
+            return StdioServerParameters(
+                command=os.environ.get(NODE) or "node", args=[str(script), *options], env=env
+            )
+        return StdioServerParameters(
+            command=_which("npx"),
+            args=["-y", f"@playwright/mcp@{PLAYWRIGHT_MCP}", *options],
+            env=env,
+        )
+    if identifier == "windows":
+        site = Path(bundled or "", "windows-mcp")
+        if bundled and site.exists():
+            env["PYTHONPATH"] = str(site)
+            return StdioServerParameters(
+                command=sys.executable, args=["-m", "windows_mcp", "serve"], env=env
+            )
+        return StdioServerParameters(
+            command=_which("uvx"), args=[f"windows-mcp=={WINDOWS_MCP}", "serve"], env=env
+        )
+    raise LocalUnavailable(f"There's no built-in integration called {identifier}.")
+
+
+def _which(program: str) -> str:
+    found = shutil.which(program)
+    if not found:
+        raise LocalUnavailable(f"{program} isn't installed, so this can't be set up here.")
+    return found
+
+
+class LocalUnavailable(Exception):
+    """The message is shown to the person."""
+
+
+Work = Callable[[Client], Awaitable[Any]]
+
+
+@dataclass
+class _Held:
+    """One server: a task that opened its session and keeps it, taking requests in turn. The
+    session must be closed by the task that opened it, so only this task ever touches it."""
+
+    queue: asyncio.Queue[tuple[Work, asyncio.Future[Any]] | None]
+    ready: asyncio.Future[None]
+    task: asyncio.Task[None] | None = None
+
+
+class Servers:
+    """The running built-in servers, one session each, on one background loop."""
+
+    def __init__(self) -> None:
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._thread: threading.Thread | None = None
+        self._held: dict[str, _Held] = {}
+        self._guard = threading.Lock()
+        # How each one is started, so a stopped one can be started again. Set by the module.
+        self.starter: Callable[[str], StdioServerParameters] | None = None
+
+    def _ensure_loop(self) -> asyncio.AbstractEventLoop:
+        with self._guard:
+            if self._loop is None or not self._loop.is_running():
+                loop = asyncio.new_event_loop()
+                ready = threading.Event()
+
+                def run() -> None:
+                    asyncio.set_event_loop(loop)
+                    loop.call_soon(ready.set)
+                    loop.run_forever()
+
+                self._thread = threading.Thread(target=run, daemon=True, name="local-mcp")
+                self._thread.start()
+                ready.wait(5)
+                self._loop = loop
+            return self._loop
+
+    def _submit[T](self, work: Coroutine[Any, Any, T], seconds: float) -> T:
+        future = asyncio.run_coroutine_threadsafe(work, self._ensure_loop())
+        try:
+            return future.result(seconds)
+        except FutureTimeout as error:
+            future.cancel()
+            raise LocalUnavailable(f"It didn't answer within {int(seconds)} seconds.") from error
+
+    async def _own(self, identifier: str, held: _Held, parameters: StdioServerParameters) -> None:
+        try:
+            async with Client(parameters) as client:
+                held.ready.set_result(None)
+                log.info("local_mcp_started", integration=identifier)
+                while (item := await held.queue.get()) is not None:
+                    work, answer = item
+                    try:
+                        answer.set_result(await work(client))
+                    except BaseException as error:  # noqa: BLE001 - handed to whoever asked
+                        if not answer.done():
+                            answer.set_exception(error)
+                        if not isinstance(error, Exception):
+                            raise
+        except BaseException as error:  # noqa: BLE001 - it failed to start or died
+            if not held.ready.done():
+                held.ready.set_exception(error)
+            # Whoever is waiting hears it stopped, rather than waiting forever.
+            while not held.queue.empty():
+                item = held.queue.get_nowait()
+                if item is not None and not item[1].done():
+                    item[1].set_exception(ConnectionError("The server stopped."))
+            if isinstance(error, asyncio.CancelledError):
+                raise
+        finally:
+            if self._held.get(identifier) is held:
+                del self._held[identifier]
+            log.info("local_mcp_stopped", integration=identifier)
+
+    async def _open(self, identifier: str) -> _Held:
+        found = self._held.get(identifier)
+        if found is None:
+            if self.starter is None:
+                raise LocalUnavailable("Built-in integrations aren't ready yet.")
+            parameters = self.starter(identifier)
+            loop = asyncio.get_running_loop()
+            found = _Held(asyncio.Queue(), loop.create_future())
+            found.task = loop.create_task(self._own(identifier, found, parameters))
+            self._held[identifier] = found
+        await asyncio.shield(found.ready)
+        return found
+
+    async def _close(self, identifier: str) -> None:
+        held = self._held.get(identifier)
+        if held is not None:
+            held.queue.put_nowait(None)
+            if held.task is not None:
+                try:
+                    await asyncio.wait_for(held.task, 20)
+                except BaseException:  # noqa: BLE001 - a server that won't stop is cancelled
+                    held.task.cancel()
+            self._held.pop(identifier, None)
+
+    async def _with[T](self, identifier: str, work: Callable[[Client], Awaitable[T]]) -> T:
+        """One try. A call is never sent twice: if the program died mid-way through clicking
+        Submit, sending it again could submit twice. A program that stopped is cleared away, so
+        the next call starts it fresh."""
+        try:
+            held = await self._open(identifier)
+            answer: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
+            held.queue.put_nowait((work, answer))
+            return await answer  # type: ignore[no-any-return]
+        except LocalUnavailable:
+            raise
+        except Exception as error:  # noqa: BLE001 - its own errors arrive grouped
+            cause = _flatten(error)
+            if not _gone(cause) and self.running(identifier):
+                # The server answered with an error (wrong arguments, say): that's the tool's
+                # result. Starting it again would lose a browser's page for nothing.
+                raise ConnectorError(f"{type(cause).__name__}: {cause}") from error
+            log.warning(
+                "local_mcp_failed", integration=identifier, error=f"{type(cause).__name__}: {cause}"
+            )
+            await self._close(identifier)
+            raise LocalUnavailable(
+                f"It stopped before answering ({type(cause).__name__}: {cause}). It starts again"
+                " on the next call; check whether this one took effect before repeating it."
+            ) from error
+
+    def run[T](self, identifier: str, work: Callable[[Client], Awaitable[T]], seconds: float) -> T:
+        return self._submit(self._with(identifier, work), seconds)
+
+    def running(self, identifier: str) -> bool:
+        held = self._held.get(identifier)
+        return (
+            held is not None
+            and held.task is not None
+            and held.ready.done()
+            and not held.task.done()
+        )
+
+    def stop(self, identifier: str) -> None:
+        if self._loop is not None and self._loop.is_running():
+            self._submit(self._close(identifier), 30)
+
+    def stop_all(self) -> None:
+        loop = self._loop
+        if loop is None or not loop.is_running():
+            return
+
+        async def everything() -> None:
+            for identifier in list(self._held):
+                await self._close(identifier)
+
+        try:
+            self._submit(everything(), 30)
+        finally:
+            loop.call_soon_threadsafe(loop.stop)
+            if self._thread is not None:
+                self._thread.join(5)
+            self._loop = None
+
+
+def _gone(cause: BaseException) -> bool:
+    """Whether the program itself stopped, rather than a call failing inside it."""
+    return isinstance(cause, (ConnectionError, OSError, EOFError)) or (
+        "connection closed" in str(cause).casefold()
+    )
+
+
+class ConnectorError(Exception):
+    """A call the server itself failed; the message is its error, shown as the tool's result."""
+
+
+def _flatten(error: BaseException) -> BaseException:
+    while isinstance(error, BaseExceptionGroup) and error.exceptions:
+        error = error.exceptions[0]
+    return error
+
+
+servers = Servers()
+
+
+def identifier_of(url: str) -> str | None:
+    return url[len(PREFIX) :] if url.startswith(PREFIX) else None
+
+
+def describe_tools(found: Any) -> list[tuple[str, str, dict[str, Any]]]:
+    return [
+        (tool.name, tool.description or "", dict(tool.input_schema or {})) for tool in found.tools
+    ]
