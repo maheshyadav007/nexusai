@@ -1307,19 +1307,28 @@ def shown_for(agent: str, has_email: bool) -> frozenset[str] | None:
     return None if agent in {"daily-prep", "routines"} else LEAD_SHOWN
 
 
-def other_tools(all_names: list[str], shown: frozenset[str] | None) -> str:
+def other_tools(
+    all_names: list[str],
+    shown: frozenset[str] | None,
+    connectors_by_tool: dict[str, str] | None = None,
+) -> str:
     """The names of the tools a run has but doesn't start with, grouped by what they act on.
 
     Only names, so it costs little; without it a small model never knows to look, and says it
-    can't delete a task it has a tool for."""
+    can't delete a task it has a tool for. Connector tools are listed by their connector when there
+    are too many to send in full (connectors_by_tool, tool name to connector name)."""
     if shown is None:
         return ""
+    by_connector: dict[str, list[str]] = {}
+    for name, connector in sorted((connectors_by_tool or {}).items()):
+        if name in all_names:
+            by_connector.setdefault(connector, []).append(name)
     hidden = sorted(
         name
         for name in all_names
         if name not in shown and name != "find_tools" and not name.startswith(CONNECTOR_PREFIX)
     )
-    if not hidden:
+    if not hidden and not by_connector:
         return ""
 
     def topic(name: str) -> str:
@@ -1333,6 +1342,10 @@ def other_tools(all_names: list[str], shown: frozenset[str] | None) -> str:
     for name in hidden:
         groups.setdefault(topic(name), []).append(name)
     lines = [f"- {topic}: {', '.join(names)}" for topic, names in sorted(groups.items())]
+    lines += [
+        f"- {connector} (connector): {', '.join(names)}"
+        for connector, names in sorted(by_connector.items())
+    ]
     return (
         "Yours too, not loaded yet. Load one with find_tools, naming it, before you use it.\n"
         + "\n".join(lines)

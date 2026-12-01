@@ -61,6 +61,7 @@ from nexusai.modules.agent.context import PERSON, TurnRequest
 from nexusai.modules.agent.gateway import Layer
 from nexusai.modules.agent.model import GatewayChatModel
 from nexusai.modules.agent.prompt_data import untrusted
+from nexusai.modules.connectors import module as connectors
 from nexusai.modules.mail import accounts, store
 from nexusai.modules.mail.store import hidden_from_ai
 from nexusai.modules.semantic import module as semantic
@@ -921,7 +922,17 @@ class SessionRuntime:
             scratch=str(config.home / "scratch" / session),
         )
         shown = tools.shown_for(engine, has_email)
-        others = tools.other_tools([tool.name for tool in built], shown)
+        # The person's connectors are sent in full while they're few; past that, by name, found
+        # with find_tools like any other tool (TODO item 42).
+        names = [tool.name for tool in built]
+        connector_names = [name for name in names if name.startswith(tools.CONNECTOR_PREFIX)]
+        many = len(connector_names) > self.ctx.config.agent.connector_tools_shown
+        connectors_by_tool = (
+            {tool.id: tool.connector_name for tool in connectors.agent_tools(self.ctx)}
+            if many
+            else None
+        )
+        others = tools.other_tools(names, shown, connectors_by_tool)
         if others:
             # Stable for this agent and kind of run, so it sits with the cached layers.
             layers.append(Layer("Your other tools", others))
@@ -969,7 +980,7 @@ class SessionRuntime:
                     self.ctx, session, call, tool, args, result, ms
                 ),
                 shown_tools=shown,
-                always_shown_prefix=tools.CONNECTOR_PREFIX,
+                always_shown_prefix="" if many else tools.CONNECTOR_PREFIX,
                 tool_names=[tool.name for tool in built],
                 owners=tools.owners_of_withheld(self.db, engine),
             ),

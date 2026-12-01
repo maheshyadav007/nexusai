@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-01
 
+**Many integrations stay cheap**
+- Once your integrations bring more than 15 tools, Posty is told their names and loads the ones a task needs, instead of reading every tool's description on every step. Fewer tokens, and better choices from a smaller model.
+
 **Built-in integrations, one click**
 - Integrations has a new Built in tab. Browser gives the agents a browser of their own that stays signed in (you sign in yourself; they never see a password). Windows apps lets them see and use the apps on a Windows PC. Add sets everything up; nothing to install or keep running.
 - Tools that can run code or reach your files start as Ask (with YOLO off).
