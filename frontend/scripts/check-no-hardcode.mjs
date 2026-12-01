@@ -16,6 +16,10 @@ const BANNED = [
   [/\bbg-gradient-|\b(?:from|via)-(?:surface|ink|accent|status|agent|line)\b/, "gradient; use a solid surface"],
   [/\bfont-serif\b.*\btabular-nums\b|\btabular-nums\b.*\bfont-serif\b/, "numbers in the serif; its 1 reads as l"],
 ];
+// Spacing comes only from the theme's scale; a step it doesn't have makes no space at all, silently
+// (gap-8 on Integrations' rows, 2026-12-02).
+const SPACE = new Set(Object.keys(JSON.parse(readFileSync("ui/theme/themes/nexus-light.json", "utf8")).space));
+const SPACING = /(?:^|[\s"'`:])-?(?:gap|gap-x|gap-y|p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|space-x|space-y|inset|inset-x|inset-y|top|bottom|left|right)-(\d+(?:\.\d+)?)(?=[\s"'`]|$)/g;
 const TEXT_ATTRIBUTES = new Set(["title", "placeholder", "alt", "aria-label", "label", "description"]);
 
 function* files(path) {
@@ -35,6 +39,9 @@ function scanText(path, text, report) {
     if (COLOR.test(line)) report(path, i + 1, "hardcoded color; use a theme token");
     if (ARBITRARY.test(line.replace(ALLOWED_ARBITRARY, ""))) report(path, i + 1, "arbitrary Tailwind value; use a theme token");
     for (const [pattern, message] of BANNED) if (pattern.test(line)) report(path, i + 1, message);
+    for (const match of line.matchAll(SPACING)) {
+      if (match[1] !== "0" && !SPACE.has(match[1])) report(path, i + 1, `spacing step ${match[1]} isn't in the theme's scale (${[...SPACE].join(", ")})`);
+    }
   });
 }
 

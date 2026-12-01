@@ -220,7 +220,7 @@ function Row({ item }: { item: Item }) {
   );
   return (
     // The words, then room, then the switch: nothing else on the row (2026-12-02).
-    <li data-testid={`integration-${item.kind}`} className="flex items-center gap-8 border-b border-line-subtle py-3 last:border-b-0">
+    <li data-testid={`integration-${item.kind}`} className="flex items-center gap-7 border-b border-line-subtle py-3 last:border-b-0">
       {item.href ? <Link href={item.href} className="focus-ring flex min-w-0 flex-1 rounded-md">{body}</Link> : body}
       {item.action}
       {item.on ? <Switch label={t("addons.switch", { name: item.title })} hideLabel checked={item.on.checked} onChange={item.on.change} /> : null}
