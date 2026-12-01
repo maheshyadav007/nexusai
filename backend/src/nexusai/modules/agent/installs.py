@@ -684,6 +684,28 @@ def propose(ctx: Context, source: str, by: str) -> InstalledPlugin:
     return propose_files(ctx, fetch(source), source, by)
 
 
+def _usable_skills(
+    ctx: Context, plugin: str, found: dict[str, dict[str, str]]
+) -> tuple[dict[str, dict[str, str]], list[str]]:
+    """The plugin's skills that can be added, and why any can't. One sharing a name with a
+    skill already here is renamed with the plugin's name in front (glean-meeting-prep)."""
+    taken = set(skills.all_skills(ctx))
+    usable: dict[str, dict[str, str]] = {}
+    unusable: list[str] = []
+    for folder, skill_files in found.items():
+        try:
+            parsed = skills.parse(skill_files, "yours")
+        except ValueError as error:
+            unusable.append(f"Skill {folder}: {error}")
+            continue
+        name = parsed.name
+        if name in taken or name in {skills.parse(f, "yours").name for f in usable.values()}:
+            name = f"{plugin}-{name}"[:64].strip("-")
+            skill_files = skills.renamed(skill_files, name)
+        usable[folder] = skill_files
+    return usable, unusable
+
+
 def propose_files(ctx: Context, files: dict[str, str], source: str, by: str) -> InstalledPlugin:
     """As propose, for files already fetched."""
     manifest, found_skills, servers, skipped = read(files, _name_of(source))
@@ -692,6 +714,11 @@ def propose_files(ctx: Context, files: dict[str, str], source: str, by: str) -> 
         raise CommandError(
             "plugin.exists", f"The plugin {name} is already installed. Remove it first.", 409
         )
+    # Every skill is checked before any is proposed, so one that can't be used never leaves the
+    # install half done (2026-12-02: Glean's meeting-prep shares a built-in's name, and the
+    # install stopped after proposing the skills before it).
+    found_skills, unusable = _usable_skills(ctx, name, found_skills)
+    skipped = [*skipped, *unusable]
     # Kept for its Files tab, and so a server it brings can run its own scripts.
     _keep_files(ctx, name, files)
     parts = parts_of(files, manifest, found_skills, servers, skipped)
