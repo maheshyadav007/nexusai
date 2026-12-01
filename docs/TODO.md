@@ -990,6 +990,16 @@ Added 2026-12-01. **What:** once the person's connectors bring more than a handf
 **Open questions:** the threshold; whether one connector's tools come in together when one of them is found.
 **Done when:** with many fake connectors (`tests/fake_mcp.py`), a run's first model call carries no connector schemas but lists them by name, `find_tools` brings in the right one, and a test with a few connectors shows them all as today.
 
+## 43. @claude and @gemini: coding assistants as teammates (later)
+
+**Asked 2026-12-01 (review item 18), for later.** Once Claude Code or Gemini CLI is installed and signed in on the machine, `@claude` and `@gemini` in a chat hand them a task, like any other teammate.
+
+**What's there:** Gemini CLI already works as a *model* (`modules/agent/gemini_cli.py`), with its own tools off, so NexusAI's tools do the work. It was written from the CLI's docs and not yet tried on a real CLI. The company has Claude and Gemini Code Assist (SSO).
+
+**What it needs:** each CLI as a teammate in `team.py`, run headless in one folder (`claude -p`, `gemini -p`), read only by default, its answer coming back as a hand-over row. Their own tools run commands outside NexusAI's approvals, so decide first which folder they get, whether writing asks, and how YOLO applies.
+
+**Done when:** `@claude summarise this repo` on the work machine returns the answer as a hand-over, nothing outside the chosen folder is touched, and a test with a fake CLI covers it.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
