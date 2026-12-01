@@ -2960,17 +2960,17 @@ export type Kind30 = "email" | "mcp";
 export type Url5 = string | null;
 export type Audience = ("internal" | "public") | null;
 export type Enabled11 = boolean;
-export type State17 = "ok" | "failed" | "changed" | "off";
+export type State17 = "ok" | "failed" | "changed" | "off" | "starting";
 export type Detail7 = string | null;
 export type Tools3 = ConnectorTool[];
 export type HasToken = boolean;
 export type HeaderNames = string[];
-export type Transport1 = "http" | "sse";
+export type Transport1 = "http" | "sse" | "local";
 export type TimeoutSeconds1 = number | null;
 export type Connectors1 = Connector[];
 export type Url6 = string;
 export type Token = string | null;
-export type Transport2 = "http" | "sse";
+export type Transport2 = "http" | "sse" | "local";
 export type Ok6 = boolean;
 export type Error8 = string | null;
 export type Tools4 = ConnectorTool[];
@@ -2978,15 +2978,23 @@ export type Name56 = string;
 export type Url7 = string;
 export type Token1 = string | null;
 export type Audience1 = "internal" | "public";
-export type Transport3 = "http" | "sse";
+export type Transport3 = "http" | "sse" | "local";
 export type TimeoutSeconds2 = number | null;
 export type Id114 = string;
 export type Id115 = string;
 export type Enabled12 = boolean;
+export type Id116 = string;
+export type Name57 = string;
+export type By1 = string;
+export type Description10 = string;
+export type Note2 = string;
+export type Available1 = boolean;
+export type Integrations = BuiltInIntegration[];
+export type Id117 = string;
 export type Code = string;
 export type Message6 = string;
 export type TraceId2 = string | null;
-export type Id116 = string;
+export type Id118 = string;
 export type Seq1 = number;
 export type Type2 = string;
 export type Version3 = number;
@@ -3029,8 +3037,8 @@ export type SoundMuted1 = boolean | null;
 export type DeveloperOptions1 = boolean | null;
 export type SoundOff1 = string[] | null;
 export type PriorityShows1 = ("waiting_on_you" | "waiting_on_others" | "important" | "folders" | "unfiled")[] | null;
-export type Id117 = string;
-export type Name57 = string;
+export type Id119 = string;
+export type Name58 = string;
 export type Models1 = AvailableModel[];
 export type BaseUrl = string;
 export type ApiKey = string | null;
@@ -3075,7 +3083,7 @@ export type Problems1 = string[];
 export type Warnings = string[];
 export type FreeBytes1 = number | null;
 export type IsExistingHome = boolean;
-export type Name58 = string;
+export type Name59 = string;
 export type Reason8 = string;
 export type Time24 = string;
 export type Size8 = number;
@@ -3083,7 +3091,7 @@ export type Backups = BackupRow[];
 export type Pending1 = string | null;
 export type Confirm2 = string;
 export type KeepModels = boolean;
-export type Name59 = string;
+export type Name60 = string;
 export type RecoveryKey = string;
 export type State19 = "ready" | "unset" | "missing" | "locked" | "damaged";
 export type Path18 = string | null;
@@ -3097,7 +3105,7 @@ export type CurrentStep = string | null;
 export type ChecklistDismissed = boolean;
 export type Back = boolean;
 export type Step2 = string;
-export type Name60 = string;
+export type Name61 = string;
 export type Role4 = string;
 export type Signature = string;
 export type Tone = "formal" | "friendly" | "brief";
@@ -3106,8 +3114,8 @@ export type About = string;
 export type Fields = string[];
 export type Kind31 = string | null;
 export type Kind32 = string | null;
-export type Id118 = number | null;
-export type Id119 = number;
+export type Id120 = number | null;
+export type Id121 = number;
 export type Time25 = string;
 export type Kind33 = string;
 export type Title35 = string;
@@ -3159,7 +3167,7 @@ export type TraceId4 = string;
 export type Lines = {
   [k: string]: unknown;
 }[];
-export type Name61 = string;
+export type Name62 = string;
 export type Host1 = string;
 export type Ok8 = boolean;
 export type Detail10 = string;
@@ -3652,6 +3660,10 @@ export interface Contracts {
   AddConnector?: AddConnector;
   ConnectorAction?: ConnectorAction;
   SetConnectorEnabled?: SetConnectorEnabled;
+  GetBuiltIns?: GetBuiltIns;
+  BuiltInIntegration?: BuiltInIntegration;
+  BuiltIns?: BuiltIns;
+  AddBuiltIn?: AddBuiltIn;
   ApiError?: ApiError;
   AppEvent?: AppEvent;
   EventLog?: EventLog;
@@ -8755,6 +8767,44 @@ export interface SetConnectorEnabled {
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "GetBuiltIns".
+ */
+export interface GetBuiltIns {
+  [k: string]: unknown;
+}
+/**
+ * One of the integrations NexusAI sets up by itself, and whether it's added here.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "BuiltInIntegration".
+ */
+export interface BuiltInIntegration {
+  id: Id116;
+  name: Name57;
+  by: By1;
+  description: Description10;
+  note: Note2;
+  available: Available1;
+  connector?: Connector | null;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "BuiltIns".
+ */
+export interface BuiltIns {
+  integrations: Integrations;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AddBuiltIn".
+ */
+export interface AddBuiltIn {
+  id: Id117;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "ApiError".
  */
 export interface ApiError {
@@ -8770,7 +8820,7 @@ export interface ApiError {
  * via the `definition` "AppEvent".
  */
 export interface AppEvent {
-  id: Id116;
+  id: Id118;
   seq: Seq1;
   type: Type2;
   version: Version3;
@@ -8878,8 +8928,8 @@ export interface UpdateSettings {
  * via the `definition` "AvailableModel".
  */
 export interface AvailableModel {
-  id: Id117;
-  name: Name57;
+  id: Id119;
+  name: Name58;
   [k: string]: unknown;
 }
 /**
@@ -9090,7 +9140,7 @@ export interface BackupList {
  * via the `definition` "BackupRow".
  */
 export interface BackupRow {
-  name: Name58;
+  name: Name59;
   reason: Reason8;
   time: Time24;
   size: Size8;
@@ -9119,7 +9169,7 @@ export interface ResetHome {
  * via the `definition` "RestoreBackup".
  */
 export interface RestoreBackup {
-  name: Name59;
+  name: Name60;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -9201,7 +9251,7 @@ export interface GetProfile {
  * via the `definition` "Profile".
  */
 export interface Profile {
-  name?: Name60;
+  name?: Name61;
   role?: Role4;
   signature?: Signature;
   tone?: Tone;
@@ -9242,14 +9292,14 @@ export interface ListNotifications {
  * via the `definition` "MarkNotificationsRead".
  */
 export interface MarkNotificationsRead {
-  id?: Id118;
+  id?: Id120;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "Notification".
  */
 export interface Notification {
-  id: Id119;
+  id: Id121;
   time: Time25;
   kind: Kind33;
   title: Title35;
@@ -9439,7 +9489,7 @@ export interface LogLines {
  * via the `definition` "NetworkCheck".
  */
 export interface NetworkCheck {
-  name: Name61;
+  name: Name62;
   host: Host1;
   ok: Ok8;
   detail: Detail10;

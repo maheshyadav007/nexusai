@@ -1,5 +1,6 @@
 "use client";
 
+import { BuiltIns } from "@/ui/features/addons/BuiltIns";
 import { useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import { useConnectors } from "@/ui/client/connectors";
@@ -117,6 +118,7 @@ export function AddOnsScreen() {
       <Tabs
         label={t("addons.tabs")}
         tabs={[
+          { value: "built-in", label: t("addons.tab.builtIn"), content: <div className="pt-4"><BuiltIns /></div> },
           { value: "plugins", label: t("addons.tab.plugins", { count: plugins.data?.plugins.length ?? 0 }), content: <div className="pt-4"><PluginList /></div> },
           { value: "servers", label: t("addons.tab.servers", { count: servers }), content: <div className="pt-4"><OtherConnectors /></div> },
           { value: "skills", label: t("addons.tab.skills", { count: skills.data?.skills.length ?? 0 }), content: <div className="pt-4"><SkillsScreen /></div> },

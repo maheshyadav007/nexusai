@@ -1,5 +1,5 @@
 import {
-  PauseIcon,
+  PauseIcon, ComputerDesktopIcon, GlobeAltIcon,
   AdjustmentsHorizontalIcon, ArchiveBoxIcon, ArrowDownIcon, ArrowPathIcon, ArrowTurnDownRightIcon, ArrowUpIcon,
   ArrowUpTrayIcon, ArrowUturnLeftIcon, ArrowUturnRightIcon, ArrowsPointingInIcon, ArrowsPointingOutIcon, BellAlertIcon,
   BellIcon, BoltIcon, BookOpenIcon, CalendarDaysIcon, CalendarIcon, ChatBubbleLeftIcon, ChatBubbleLeftRightIcon,
@@ -33,6 +33,8 @@ export const HEROICONS = {
   copy: DocumentDuplicateIcon,
   skipped: MinusIcon,
   connectors: PuzzlePieceIcon,
+  computer: ComputerDesktopIcon,
+  globe: GlobeAltIcon,
   cockpit: PresentationChartLineIcon,
   compact: ArrowsPointingInIcon,
   like: HandThumbUpIcon,

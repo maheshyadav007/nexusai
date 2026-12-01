@@ -30,12 +30,13 @@ import { t, tn, type StringKey } from "@/ui/strings";
 type Audience = AddConnector["audience"];
 type Level = "allow" | "ask" | "off";
 
-const TONES = { ok: "done", failed: "failed", changed: "waiting", off: "idle" } as const;
+const TONES = { ok: "done", failed: "failed", changed: "waiting", off: "idle", starting: "running" } as const;
 const STATE_LABEL: Readonly<Record<string, StringKey>> = {
   ok: "connectors.state.ok",
   failed: "connectors.state.failed",
   changed: "connectors.state.changed",
   off: "connectors.state.off",
+  starting: "connectors.state.starting",
 };
 const INSECURE = "http://";
 
