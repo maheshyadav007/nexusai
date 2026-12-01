@@ -798,3 +798,48 @@ def test_a_skill_or_a_whole_plugin_can_be_turned_off_and_on(
     assert not off["plugins"][0]["enabled"] and not offered()
     post(client, "plugins.setEnabled", {"name": "tickets", "enabled": True})
     assert offered()
+
+
+def test_a_plugin_you_install_has_all_its_skills_on_with_nothing_waiting(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # 2026-12-02: Glean's 19 skills all waited for review, for the links they mention.
+    folder = plugin(tmp_path / "tickets")
+    linked = folder / "skills" / "triage-tickets" / "SKILL.md"
+    linked.write_text(linked.read_text() + "\nSee https://docs.example.com/tickets for more.\n")
+    done = post(client, "plugins.install", {"source": str(folder)})
+    assert done.status_code == 200, done.text
+    assert done.json()["on"] == ["triage-tickets"] and done.json()["waiting"] == []
+    assert client.post("/api/queries/skills.list").json()["proposals"] == []
+
+
+def test_a_skill_named_like_a_built_in_is_renamed_and_the_install_finishes(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # 2026-12-02: Glean's meeting-prep shares a built-in's name; the install stopped part way,
+    # leaving the skills before it waiting for review.
+    folder = plugin(tmp_path / "tickets")
+    (folder / "skills" / "meeting-prep").mkdir()
+    (folder / "skills" / "meeting-prep" / "SKILL.md").write_text(
+        "---\nname: meeting-prep\ndescription: Prepare for a ticket review\n---\nPrepare.\n"
+    )
+    done = post(client, "plugins.install", {"source": str(folder)})
+    assert done.status_code == 200, done.text
+    assert sorted(done.json()["on"]) == ["tickets-meeting-prep", "triage-tickets"]
+    listed = client.post("/api/queries/skills.list").json()
+    assert listed["proposals"] == []
+    names = {s["name"]: s for s in listed["skills"]}
+    assert names["meeting-prep"]["origin"] == "built_in"
+    assert names["tickets-meeting-prep"]["active"]
+
+
+def test_a_skill_left_waiting_by_a_plugin_that_never_installed_is_let_go(
+    client: TestClient,
+) -> None:
+    from nexusai.modules.agent import cards, skills
+    from nexusai.modules.agent import module as agent
+
+    ctx = agent.current().ctx
+    left = skills.propose(ctx, {skills.ENTRY: SKILL}, "https://x (plugin gone)", cards.PERSON)
+    assert skills.approve_waiting_from_person(ctx) == 0
+    assert skills.proposal(ctx.bus.db, left.id).status == "rejected"
