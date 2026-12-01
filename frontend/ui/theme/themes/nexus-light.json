@@ -51,6 +51,16 @@
     "press": {
       "below": "#FFFDF8",
       "above": "#24201B"
+    },
+    "island": {
+      "bg": "#000000",
+      "ink": "#F2EFEA",
+      "muted": "#A39C93",
+      "edge": "#000000",
+      "running": "#F0A080",
+      "waiting": "#E8BC62",
+      "done": "#9CCB8D",
+      "failed": "#F0958A"
     }
   },
   "state": {
@@ -147,7 +157,8 @@
     "thumbWide": "240px",
     "day": "112px",
     "timeline": "480px",
-    "stamp": "72px"
+    "stamp": "72px",
+    "island": "38px"
   },
   "scale": {
     "density": {

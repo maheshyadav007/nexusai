@@ -108,12 +108,22 @@ export function PermissionsSettings() {
   const value = permissions.data;
   const update = (changes: Partial<Permissions>) => save.mutate({ ...value, ...changes });
   const sections = (catalog.data.sections ?? []).filter((section) => catalog.data.tools.some((tool) => tool.section === section.name));
+  const yolo = value.yolo ?? true;
   return (
     <div className="flex flex-col gap-5">
+      <Card title={t("permissions.yolo")} hideTitle>
+        <SettingRow label={t("permissions.yolo")} description={t("permissions.yolo.note")}>
+          <div className="flex justify-end">
+            <Switch label={t("permissions.yolo")} hideLabel checked={yolo} onChange={(on) => update({ yolo: on })} />
+          </div>
+        </SettingRow>
+        {yolo ? <p data-testid="yolo-on" className="mt-3 rounded-md bg-surface-raised px-3 py-2 text-sm text-ink-secondary">{t("permissions.yolo.on")}</p> : null}
+      </Card>
+      <div className={yolo ? "flex flex-col gap-5 opacity-60" : "flex flex-col gap-5"}>
       <Card title={t("presets.label", { name: lead })} description={t("presets.note")}>
         <AgentPresets />
       </Card>
-      <Card title={t("permissions.title")} description={t("permissions.description")}>
+      <Card title={t("permissions.title")} description={t(yolo ? "permissions.yolo.skipped" : "permissions.description")}>
         <div className="flex flex-col">
           {sections.map((section) => (
             <PermissionSection key={section.name} section={section} tools={catalog.data.tools.filter((tool) => tool.section === section.name)} value={value} update={update} />
@@ -128,6 +138,7 @@ export function PermissionsSettings() {
         </SettingRow>
       </Card>
       <SharedFolders value={value} update={update} />
+      </div>
     </div>
   );
 }

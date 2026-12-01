@@ -919,7 +919,8 @@ class ThreadUpdated(BaseModel):
     by: str = "person"
 
 
-PstStatus = Literal["queued", "running", "paused", "done", "failed"]
+# "stopped": the person stopped it; what was read stays, and Resume reads on from there.
+PstStatus = Literal["queued", "running", "paused", "done", "failed", "stopped"]
 # Where a running import is: opening the file, counting its mail, or reading it in.
 PstStage = Literal["opening", "counting", "reading"]
 

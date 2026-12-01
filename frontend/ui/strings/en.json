@@ -924,7 +924,7 @@
   "permissions.command": "Run commands",
   "permissions.full": "Full computer access",
   "permissions.commandsNote": "Commands run with your own rights and aren't sandboxed, so folder limits apply to file tools only.",
-  "permissions.untrustedNote": "Once a session has read mail or documents, commands and writes outside its scratch folder always ask, whatever is set here.",
+  "permissions.untrustedNote": "What you set to Allow never asks, even after a chat has read mail or documents. Otherwise, once a chat has read them, commands and writes outside its scratch folder ask first.",
   "permissions.addFolder": "Add a folder outside Home",
   "checks.title": "Send checks",
   "checks.description": "Checked before anything is sent, by you or the agent.",
@@ -3011,5 +3011,10 @@
   "builtIn.allowed": "Allowed",
   "builtIn.askFirst": "Ask first",
   "builtIn.askFirst.note": "these can run code or reach your files",
-  "builtIn.notHere": "Not on this computer"
+  "builtIn.notHere": "Not on this computer",
+  "pst.status.stopped": "Stopped",
+  "permissions.yolo": "YOLO",
+  "permissions.yolo.note": "Posty and the other agents do everything without asking, with full computer access. Sending email still asks.",
+  "permissions.yolo.on": "On. Nothing asks, except sending email. What you turned Off below stays off. Every change can still be undone from the chat.",
+  "permissions.yolo.skipped": "YOLO is on, so these are skipped. They come back when you turn it off."
 }

@@ -333,6 +333,7 @@ interface Commands {
   "pst.add": [AddPstImport, PstImports];
   "pst.pause": [PstImportAction, PstImports];
   "pst.resume": [PstImportAction, PstImports];
+  "pst.stop": [PstImportAction, PstImports];
   "pst.restart": [PstImportAction, PstImports];
   "panels.saveBoard": [PanelBoard, PanelBoard];
   "panels.reset": [ResetPanelBoard, PanelBoard];

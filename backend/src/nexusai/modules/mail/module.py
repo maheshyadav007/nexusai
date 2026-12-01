@@ -3099,6 +3099,26 @@ def pst_pause(command: PstImportAction, ctx: Context) -> PstImports:
     return _pst_rows(ctx)
 
 
+@mail_module.command("pst.stop")
+def pst_stop(command: PstImportAction, ctx: Context) -> PstImports:
+    """The person stops an import: it leaves what's running. Mail it already read stays, and
+    Resume reads on from where it got to (2026-12-01: a paused import had no way to go)."""
+    if not pst.runner.stop_one(command.id):
+        with ctx.bus.unit_of_work() as work:
+            work.tx.execute(
+                "UPDATE pst_imports SET status = 'stopped' WHERE id = ?"
+                " AND status IN ('queued', 'paused')",
+                (command.id,),
+            )
+            work.emit(
+                "pst.progress",
+                {"id": command.id, "status": "stopped"},
+                source="mail",
+                trace_id=ctx.trace_id,
+            )
+    return _pst_rows(ctx)
+
+
 @mail_module.command("pst.restart")
 def pst_restart(command: PstImportAction, ctx: Context) -> PstImports:
     """Starts a running import's reader again, as when it isn't moving. It reads on from where it
@@ -3112,7 +3132,7 @@ def pst_restart(command: PstImportAction, ctx: Context) -> PstImports:
 def pst_resume(command: PstImportAction, ctx: Context) -> PstImports:
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
-            "UPDATE pst_imports SET status = 'queued', error = NULL WHERE id = ? AND status IN ('paused', 'failed')",
+            "UPDATE pst_imports SET status = 'queued', error = NULL WHERE id = ? AND status IN ('paused', 'failed', 'stopped')",
             (command.id,),
         )
         work.emit(

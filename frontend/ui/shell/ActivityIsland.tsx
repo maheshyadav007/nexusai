@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Job } from "@/ui/client/contracts.generated";
-import { usePausePst, useResumePst, useStopFindPst } from "@/ui/client/documents";
+import { usePausePst, useResumePst, useStopFindPst, useStopPst } from "@/ui/client/documents";
 import { useTimeOnly } from "@/ui/client/format";
 import { useApprovals, useStopSession, useUnreadAnswers } from "@/ui/client/sessions";
 import { useCockpit, useUsage } from "@/ui/client/work";
@@ -26,11 +26,13 @@ const status = (job: Job) => (STATUS[job.status] ? t(STATUS[job.status] as Strin
 const counted = (job: Job) => (job.total ? (job.progress != null ? t("job.count", { done: job.progress.toLocaleString(), total: job.total.toLocaleString() }) : t("job.left", { count: job.total.toLocaleString() })) : null);
 const share = (job: Job) => (job.total && job.progress != null ? Math.min(100, Math.round((job.progress / job.total) * 100)) : null);
 
-/** Pause and Stop, only where they mean something: an import pauses, a chat or a search stops. */
+/** Pause and Stop, only where they mean something: an import pauses and stops, a chat or a search
+ *  stops, a waiting chat too. Everything here can be stopped, so nothing sits in the island for ever. */
 function Controls({ job }: { job: Job }) {
   const pause = usePausePst();
   const resume = useResumePst();
   const stopFind = useStopFindPst();
+  const stopPst = useStopPst();
   const stop = useStopSession();
   const pst = job.kind === "pst" ? Number(job.id.slice("pst-".length)) : null;
   const session = job.link?.startsWith(SESSION) && (job.kind === "session" || job.kind === "schedule") ? job.link.slice(SESSION.length) : null;
@@ -38,8 +40,9 @@ function Controls({ job }: { job: Job }) {
     <span className="flex shrink-0 items-center gap-1">
       {pst !== null && job.status !== "paused" ? <IconButton icon="pause" label={t("job.pause", { title: job.title })} disabled={pause.isPending} onClick={() => pause.mutate(pst)} /> : null}
       {pst !== null && job.status === "paused" ? <IconButton icon="retry" label={t("job.resume", { title: job.title })} disabled={resume.isPending} onClick={() => resume.mutate(pst)} /> : null}
+      {pst !== null ? <IconButton icon="stop" label={t("job.stop", { title: job.title })} disabled={stopPst.isPending} onClick={() => stopPst.mutate(pst)} /> : null}
       {job.kind === "pst-search" ? <IconButton icon="stop" label={t("job.stop", { title: job.title })} disabled={stopFind.isPending} onClick={() => stopFind.mutate()} /> : null}
-      {session && job.status !== "waiting" ? <IconButton icon="stop" label={t("job.stop", { title: job.title })} disabled={stop.isPending} onClick={() => stop.mutate(session)} /> : null}
+      {session ? <IconButton icon="stop" label={t("job.stop", { title: job.title })} disabled={stop.isPending} onClick={() => stop.mutate(session)} /> : null}
     </span>
   );
 }
@@ -105,7 +108,9 @@ function DoneRecently() {
 const MOMENT_MS = 6000;
 const TURN_MS = 4000;
 const PEEK = 3;
-const PILL = "focus-ring flex min-w-0 max-w-full items-center gap-2 rounded-full bg-surface-raised px-3 py-1 text-md text-ink-secondary shadow-raised transition-colors duration-fast hover:text-ink-primary";
+// Black like a phone's island, in every theme (2026-12-01): nx-island gives everything inside it the
+// island's colors, and the edge only shows where black meets a dark desk.
+const PILL = "nx-island focus-ring flex h-island min-w-0 max-w-full items-center gap-2 rounded-full border border-line-subtle bg-surface-raised px-4 text-md text-ink-secondary shadow-raised transition-colors duration-fast hover:text-ink-primary";
 
 interface Moment {
   key: string;
@@ -165,7 +170,7 @@ const ACTION_TONE = { failed: "text-status-danger", waiting: "text-agent-waiting
 /** Hovering a busy island shows the top few with their bars, before the full panel. */
 function Peek({ jobs }: { jobs: readonly Job[] }) {
   return (
-    <div aria-hidden className="pointer-events-none absolute left-1/2 top-full z-float mt-2 flex w-popover -translate-x-1/2 flex-col gap-2 rounded-lg bg-surface-raised p-3 shadow-overlay">
+    <div aria-hidden className="nx-island pointer-events-none absolute left-1/2 top-full z-float mt-2 flex w-popover -translate-x-1/2 flex-col gap-2 rounded-lg border border-line-subtle bg-surface-raised p-3 text-ink-primary shadow-overlay">
       {jobs.slice(0, PEEK).map((job) => {
         const percent = share(job);
         return (
@@ -211,7 +216,7 @@ export function ActivityIsland({ jobs = [] }: { jobs?: readonly Job[] }) {
         <Swap value={first.id} className="min-w-0 truncate"><span className="truncate">{first.title}</span></Swap>
         {jobs.length === 1 && counted(first) ? <span className="shrink-0 text-sm tabular-nums text-ink-muted">{counted(first)}</span> : null}
         {percent !== null ? <span className="w-7 shrink-0"><Progress label={first.title} value={percent} /></span> : null}
-        {jobs.length > 1 ? <span className="shrink-0 rounded-full bg-surface-sunken px-2 text-sm tabular-nums text-ink-secondary">{t("activity.more", { count: jobs.length - 1 })}</span> : null}
+        {jobs.length > 1 ? <span className="shrink-0 rounded-full border border-line-strong/40 px-2 text-sm tabular-nums text-ink-secondary">{t("activity.more", { count: jobs.length - 1 })}</span> : null}
       </>
     );
   } else {
@@ -226,7 +231,7 @@ export function ActivityIsland({ jobs = [] }: { jobs?: readonly Job[] }) {
   const trigger = <Pressable data-testid={first ? "activity-running" : "activity-idle"} className={PILL}>{body}</Pressable>;
   return (
     <div className="relative flex min-w-0 max-w-full justify-center" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
-      <Popover label={t("activity.title")} trigger={trigger} align="center" size="panel" open={open} onOpenChange={(next) => { setOpen(next); setHover(false); }}>
+      <Popover label={t("activity.title")} trigger={trigger} align="center" size="panel" tone="island" open={open} onOpenChange={(next) => { setOpen(next); setHover(false); }}>
         <div className="flex flex-col px-2">
           <div className="flex items-baseline justify-between gap-3 pb-1">
             <h2 className="font-serif text-lg text-ink-primary">{t("activity.title")}</h2>
