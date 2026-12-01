@@ -437,6 +437,9 @@ html[data-desktop] .min-h-screen { min-height: calc(100dvh - 44px); }
 }
 
 .desktop-tools { app-region: drag; }
+/* The island sits on the window's centre line, in the middle of whichever bar holds it. */
+.island-anchor { height: var(--layout-topbar); }
+.desktop-caption .island-anchor { height: 44px; }
 .desktop-tools button, .desktop-tools input, .desktop-tools a, .desktop-tools [role="button"] { app-region: no-drag; }
 
 /* The workspace stays still; only its individual content regions scroll. */

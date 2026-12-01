@@ -10,7 +10,8 @@ import { ActivityIsland } from "./ActivityIsland";
 import { ApprovalQueue } from "./ApprovalQueue";
 import { NotificationCenter } from "./NotificationCenter";
 
-/** The desk's top edge: what's running in the middle, approvals and notices on the right. Search
+/** The desk's top edge: what's running in the middle of the window, approvals and notices at the
+ *  right edge. Search
  *  lives at the top of the sidebar. */
 export function TopBar({ jobs, waiting }: { jobs?: readonly Job[]; waiting?: ReactNode }) {
   const live = useJobs();
@@ -24,12 +25,13 @@ export function TopBar({ jobs, waiting }: { jobs?: readonly Job[]; waiting?: Rea
   }, []);
   const content = <>
       <span aria-hidden />
-      <div className="flex min-w-0 justify-center"><ActivityIsland jobs={shown} /></div>
-      <div className="flex items-center justify-end gap-1">{waiting ?? <ApprovalQueue />}<NotificationCenter /></div>
+      {/* Centred on the window, whatever sits left of the bar (the sidebar, the app's name). */}
+      <div className="island-anchor pointer-events-none fixed left-1/2 top-0 z-float flex -translate-x-1/2 items-center"><div className="pointer-events-auto"><ActivityIsland jobs={shown} /></div></div>
+      <div className="col-start-3 flex items-center justify-end gap-1">{waiting ?? <ApprovalQueue />}<NotificationCenter /></div>
   </>;
   if (caption) return createPortal(content, caption);
   return (
-    <header className="press-text grid h-topbar shrink-0 grid-cols-topbar items-center gap-4 px-5">
+    <header className="press-text grid h-topbar shrink-0 grid-cols-3 items-center gap-4 px-5">
       {content}
     </header>
   );

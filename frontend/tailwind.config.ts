@@ -45,8 +45,6 @@ const config: Config = {
         timeline: "var(--layout-guide) var(--space-4) minmax(0, 1fr)",
         lane: "var(--layout-sidebar) minmax(0, 1fr)",
         week: "repeat(7, minmax(0, 1fr))",
-        // The top bar: the island keeps its own width in the middle; the two sides share the rest.
-        topbar: "minmax(0, 1fr) auto minmax(0, 1fr)",
         matters: "var(--layout-mailList) minmax(0, 1fr)",
         // One email in a folder's window: who, what, when.
       },
