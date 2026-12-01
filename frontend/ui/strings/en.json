@@ -3034,5 +3034,8 @@
   "connectors.var.name": "Name",
   "connectors.var.name.placeholder": "GITHUB_TOKEN",
   "connectors.var.add": "Add a variable",
-  "connectors.vars.hint": "For an API key or a setting the server reads. Values are kept as secrets and never shown again."
+  "connectors.vars.hint": "For an API key or a setting the server reads. Values are kept as secrets and never shown again.",
+  "shortcuts.openChat": "Open the chat (anywhere else: quick ask)",
+  "shortcuts.tapTwice": "Ctrl Ctrl",
+  "shortcuts.tapTwice.mac": "⌥ ⌥"
 }

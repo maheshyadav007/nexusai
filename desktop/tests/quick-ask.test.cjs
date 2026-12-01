@@ -204,3 +204,23 @@ test('a double tap opens the box too, and turning it off stops listening', () =>
   assert.equal(box.status().registered, true);
   box.dispose();
 });
+
+test('a double tap with NexusAI in front opens its chat; anywhere else, the quick-ask box', async () => {
+  // 2026-12-02: the same double tap, routed by where the person is.
+  const electron = fakes();
+  const app = { visible: true, focused: true, minimized: false, sent: [],
+    isDestroyed: () => false, isVisible() { return this.visible; }, isMinimized() { return this.minimized; }, isFocused() { return this.focused; },
+    webContents: { send(...args) { app.sent.push(args); } } };
+  const box = quick.createQuickAsk({ listenTaps: fakeTaps, ...electron, clipboard: fakeClipboard({}), platform: 'win32', file: tempFile(), preload: '',
+    origin: () => 'http://127.0.0.1:4001', main: () => app, copy: async () => false });
+  box.register();
+  box.tapped();
+  assert.deepEqual(app.sent, [['nexus:open-chat']]);
+  assert.equal(electron.shown.length, 0);
+  app.minimized = true;
+  box.tapped();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(app.sent.length, 1);
+  assert.equal(electron.shown.length, 1);
+  box.dispose();
+});

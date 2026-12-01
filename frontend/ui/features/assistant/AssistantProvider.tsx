@@ -19,7 +19,8 @@ interface Start {
 // Every page that makes the chat step aside, in one place: opening an email, from any list or
 // from search. Each fires once, when the page changes to it, so it never fights the person
 // opening the chat again. Everything else, previews included, opens over the chat instead.
-const NEEDS_ROOM: readonly RegExp[] = [/^\/(mail\/.+|search)\/\d+$/];
+// Integrations is a wide list with its own pages, so the chat steps aside there too (2026-12-02).
+const NEEDS_ROOM: readonly RegExp[] = [/^\/(mail\/.+|search)\/\d+$/, /^\/addons(\/|$)/];
 const needsRoom = (path: string) => NEEDS_ROOM.some((rule) => rule.test(path));
 
 interface Assistant {
