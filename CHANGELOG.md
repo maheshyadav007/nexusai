@@ -4,6 +4,25 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-01
 
+**Built-in integrations, one click**
+- Integrations has a new Built in tab. Browser gives the agents a browser of their own that stays signed in (you sign in yourself; they never see a password). Windows apps lets them see and use the apps on a Windows PC. Add sets everything up; nothing to install or keep running.
+- Tools that can run code or reach your files start as Ask (with YOLO off).
+- A browser left running after a crash no longer blocks the Browser integration.
+
+**MCP servers that run a program**
+- Pasting standard MCP settings with a command (such as `npx some-server`) now adds that server; NexusAI runs it and keeps it running. Plugins can bring them too, and their review shows exactly what runs. A server's variables are kept as secrets, and it never gets NexusAI's own settings.
+
+**The island**
+- Pure black in light and dark, always the same size, centred on the window.
+- When nothing is running, it types what Posty is up to ("Posty is doodling") in soft italic beside a stamp, so it never looks like work is going on. Turn it off in Appearance.
+- A paused or running PST import, and a chat waiting for you, can be stopped from the island. A stopped import keeps what it read and resumes from there.
+
+**YOLO switch**
+- The first card on Permissions. On by default: nothing asks except sending email.
+
+**Questions**
+- When Posty asks several questions at once, you can type and pick on every one, not only the first.
+
 **Newer Python inside the app**
 - NexusAI now runs on Python 3.14 (was 3.12). Nothing changes for you; it lets the app use tools that need the newer version, such as Windows apps control.
 
