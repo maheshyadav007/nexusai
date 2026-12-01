@@ -475,6 +475,11 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
+/* The page runs to the window's right and bottom edges (2026-12-01): no desk showing past it, and
+   only the corner that meets the sidebar and the top bar stays rounded. */
+.sheet-edge {
+  border-radius: var(--radius-sheet) 0 0 0;
+}
 .sheet-joined {
   border-top-left-radius: 0 !important;
   border-bottom-left-radius: 0 !important;

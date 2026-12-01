@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-02
+
+**More room for the page**
+- The page and the chat run to the window's right and bottom edges, with no strip of desk left showing. Only the top-left corner stays rounded.
+
 ## 2026-12-01
 
 **Many integrations stay cheap**
