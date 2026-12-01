@@ -843,3 +843,20 @@ def test_a_skill_left_waiting_by_a_plugin_that_never_installed_is_let_go(
     left = skills.propose(ctx, {skills.ENTRY: SKILL}, "https://x (plugin gone)", cards.PERSON)
     assert skills.approve_waiting_from_person(ctx) == 0
     assert skills.proposal(ctx.bus.db, left.id).status == "rejected"
+
+
+def test_a_plugin_keeps_every_text_file_its_server_needs() -> None:
+    # 2026-12-02: Glean's server starts from mcp/start.mjs, which wasn't kept, so it couldn't run.
+    files = installs._from_zip(
+        _zip(
+            {
+                "plugin.json": json.dumps({"name": "x"}),
+                "mcp/start.mjs": "import './dist/index.js';",
+                "mcp/config.toml": "a = 1",
+                "src/tool.ts": "export {};",
+                "logo.png": "not really an image",
+            }
+        )
+    )
+    assert {"mcp/start.mjs", "mcp/config.toml", "src/tool.ts"} <= set(files)
+    assert "logo.png" not in files

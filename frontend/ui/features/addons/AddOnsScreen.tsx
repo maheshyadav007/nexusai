@@ -21,6 +21,7 @@ import { Menu } from "@/ui/primitives/Menu";
 import type { MenuItem } from "@/ui/primitives/menuItems";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Segmented } from "@/ui/primitives/Segmented";
+import { Pressable } from "@/ui/primitives/Pressable";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { Switch } from "@/ui/primitives/Switch";
@@ -110,6 +111,30 @@ interface Item {
   href?: string;
   action?: ReactNode;
   dot?: "done" | "waiting" | "failed";
+  // A plugin: whether it brings skills, or MCP servers, so it shows under those filters too.
+  brings?: { skills: boolean; servers: boolean };
+  // One of NexusAI's own skills: folded into one "Included" line, as Claude does.
+  included?: boolean;
+}
+
+/** What a plugin brings, as Claude puts it: "Hooks, agents, local MCP server & skills". */
+function brings(plugin: InstalledPlugin): string {
+  const parts = plugin.parts ?? [];
+  const count = (test: (kind: string, description: string) => boolean) => parts.filter((part) => test(part.kind, part.description ?? "")).length;
+  const local = count((kind, said) => kind === "server" && said.startsWith(t("addons.runsHere.prefix")));
+  const remote = count((kind) => kind === "server") - local;
+  const listed: [Parameters<typeof tn>[0], number][] = [
+    ["addons.has.hooks", count((kind) => kind === "hook")],
+    ["addons.has.agents", count((kind) => kind === "agent")],
+    ["addons.has.commands", count((kind) => kind === "command")],
+    ["addons.has.localServers", local || (parts.length ? 0 : (plugin.servers ?? []).filter((server) => server.transport === "stdio").length)],
+    ["addons.has.servers", remote || (parts.length ? 0 : (plugin.servers ?? []).filter((server) => server.transport !== "stdio").length)],
+    ["addons.has.skills", parts.length ? count((kind) => kind === "skill") : (plugin.skills ?? []).length],
+  ];
+  const words = listed.filter(([, n]) => n > 0).map(([key, n]) => tn(key, n));
+  if (!words.length) return "";
+  const joined = words.length > 1 ? `${words.slice(0, -1).join(", ")} & ${words.at(-1)}` : words[0] ?? "";
+  return joined.charAt(0).toUpperCase() + joined.slice(1);
 }
 
 const BUILT_IN_ICONS: Readonly<Record<string, IconName>> = { windows: "computer", browser: "globe" };
@@ -155,14 +180,12 @@ function useItems(): { items: Item[]; loading: boolean } {
       found.push(connectorItem(connector));
     }
     for (const plugin of installed) {
-      const parts = plugin.parts ?? [];
-      const unused = parts.filter((part) => !part.used);
-      const used = [tn("addons.count.skills", (plugin.skills ?? []).length), (plugin.servers ?? []).length ? tn("addons.count.servers", (plugin.servers ?? []).length) : ""].filter(Boolean).join(", ");
       found.push({
         key: `plugin-${plugin.name}`,
         kind: "plugin",
         title: plugin.display_name || plugin.name,
-        sub: [used, unused.length ? tn("addons.count.notUsed", unused.length) : "", plugin.source.replace(/^https:\/\/github\.com\//, "")].filter(Boolean).join(" · "),
+        sub: [brings(plugin), plugin.source.replace(/^https:\/\/github\.com\//, "")].filter(Boolean).join(" · "),
+        brings: { skills: (plugin.skills ?? []).length > 0, servers: (plugin.servers ?? []).length > 0 },
         badges: [],
         active: plugin.enabled ?? true,
         on: { checked: plugin.enabled ?? true, change: (enabled) => setPlugin.mutate({ name: plugin.name, enabled }) },
@@ -170,12 +193,14 @@ function useItems(): { items: Item[]; loading: boolean } {
       });
     }
     for (const skill of skills.data?.skills ?? []) {
-      const from = pluginOf((plugin) => (plugin.skills ?? []).includes(skill.name));
+      // A plugin's skills are on its own page; the plugin is the row (2026-12-02, as in Claude).
+      if (pluginOf((plugin) => (plugin.skills ?? []).includes(skill.name))) continue;
       found.push({
         key: `skill-${skill.name}`,
         kind: "skill",
         title: skill.name,
-        sub: [skill.description, from ? t("addons.fromPlugin", { name: from }) : t(skill.origin === "yours" ? "team.yours" : "addons.included")].filter(Boolean).join(" · "),
+        sub: [skill.description, t(skill.origin === "yours" ? "team.yours" : "addons.included")].filter(Boolean).join(" · "),
+        included: skill.origin !== "yours",
         badges: skill.problem && !skill.off ? [t("skills.off")] : [],
         active: skill.active,
         icon: "agent",
@@ -249,6 +274,25 @@ function Group({ title, items }: { title: string; items: readonly Item[] }) {
   );
 }
 
+const INCLUDED_NAMED = 3;
+
+/** NexusAI's own skills, in one line that opens to them: "Included: a, b, c and 2 more". */
+function Included({ items }: { items: readonly Item[] }) {
+  const [open, setOpen] = useState(false);
+  if (!items.length) return null;
+  const names = items.map((item) => item.title);
+  const line = names.length > INCLUDED_NAMED ? t("addons.includedMore", { names: names.slice(0, INCLUDED_NAMED).join(", "), count: names.length - INCLUDED_NAMED }) : t("addons.includedAll", { names: names.join(", ") });
+  return (
+    <section aria-label={t("addons.included")} className="flex flex-col">
+      <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="focus-ring flex items-center gap-2 rounded-md py-1 text-left text-sm text-ink-muted hover:text-ink-primary">
+        <Icon name={open ? "chevronDown" : "chevronRight"} className="h-4 w-4 shrink-0" />
+        <span className="truncate">{line}</span>
+      </Pressable>
+      {open ? <ul className="flex flex-col pl-6">{items.map((item) => <Row key={item.key} item={item} />)}</ul> : null}
+    </section>
+  );
+}
+
 type Filter = "all" | "connectors" | "skills";
 
 /** Integrations: plugins, connectors and skills in one list (2026-12-02). */
@@ -263,7 +307,14 @@ export function AddOnsScreen() {
   const [adding, setAdding] = useState<"connector" | "skill" | "upload" | null>(null);
   const [uploaded, setUploaded] = useState<InstallResult | null>(null);
   const words = search.trim().toLowerCase();
-  const shown = items.filter((item) => (filter === "all" || (filter === "connectors" ? item.kind === "connector" : item.kind === "skill")) && (!words || `${item.title} ${item.sub}`.toLowerCase().includes(words)));
+  // Connectors: connectors and plugins that bring servers. Skills: your skills and plugins that
+  // bring skills. NexusAI's own skills fold into one Included line under All and Skills.
+  const fits = (item: Item) =>
+    filter === "all" ||
+    (filter === "connectors" ? item.kind === "connector" || Boolean(item.brings?.servers) : item.kind === "skill" || Boolean(item.brings?.skills));
+  const matched = items.filter((item) => fits(item) && (!words || `${item.title} ${item.sub}`.toLowerCase().includes(words)));
+  const shown = matched.filter((item) => !item.included);
+  const included = matched.filter((item) => item.included);
   const proposals = skills.data?.proposals ?? [];
   const upload = async () => {
     const folder = await desktopApi()?.pickFolder?.();
@@ -293,10 +344,11 @@ export function AddOnsScreen() {
           <ul className="flex flex-col gap-3">{proposals.map((item) => <Proposal key={item.id} proposal={item} />)}</ul>
         </section>
       ) : null}
-      {loading ? <Skeleton className="h-24 w-full" /> : shown.length ? (
+      {loading ? <Skeleton className="h-24 w-full" /> : shown.length || included.length ? (
         <div className="flex flex-col gap-6">
           <Group title={t("addons.active")} items={shown.filter((item) => item.active)} />
           <Group title={t("addons.notActive")} items={shown.filter((item) => !item.active)} />
+          <Included items={included} />
         </div>
       ) : <EmptyState icon="connectors" title={t(words ? "addons.noMatch" : "addons.empty")} />}
       <AddServer open={adding === "connector"} onOpenChange={(open) => setAdding(open ? "connector" : null)} />

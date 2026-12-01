@@ -3092,5 +3092,19 @@
   "addons.side.source": "Source",
   "addons.side.version": "Version",
   "addons.side.runs": "Runs on this computer",
-  "addons.side.runsNothing": "Nothing: its skills are instructions."
+  "addons.side.runsNothing": "Nothing: its skills are instructions.",
+  "addons.has.hooks.one": "hook",
+  "addons.has.hooks.other": "hooks",
+  "addons.has.agents.one": "agent",
+  "addons.has.agents.other": "agents",
+  "addons.has.commands.one": "command",
+  "addons.has.commands.other": "commands",
+  "addons.has.localServers.one": "local MCP server",
+  "addons.has.localServers.other": "local MCP servers",
+  "addons.has.servers.one": "MCP server",
+  "addons.has.servers.other": "MCP servers",
+  "addons.has.skills.one": "skill",
+  "addons.has.skills.other": "skills",
+  "addons.includedMore": "Included: {names} and {count} more",
+  "addons.includedAll": "Included: {names}"
 }

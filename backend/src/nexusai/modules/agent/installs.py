@@ -107,9 +107,19 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
+# A plugin's own scripts can be any text: .mjs, .cjs, .ts, .toml (Glean's server starts from
+# mcp/start.mjs, which wasn't kept, so it couldn't start; 2026-12-02). Every file that reads as text
+# is kept; these, never text, aren't read at all.
+BINARY_SUFFIXES = frozenset(
+    {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".icns", ".bmp", ".pdf", ".zip", ".gz",
+     ".tgz", ".tar", ".7z", ".woff", ".woff2", ".ttf", ".otf", ".eot", ".mp3", ".mp4", ".mov",
+     ".wav", ".exe", ".dll", ".so", ".dylib", ".node", ".wasm", ".pyc", ".class", ".jar"}
+)  # fmt: skip
+
+
 def _text(path: str) -> bool:
     name = PurePosixPath(path)
-    return name.suffix.lower() in skills.TEXT_SUFFIXES or name.name in MCP_FILES
+    return name.suffix.lower() not in BINARY_SUFFIXES or name.name in MCP_FILES
 
 
 def _from_zip(data: bytes, inside: str = "") -> dict[str, str]:
