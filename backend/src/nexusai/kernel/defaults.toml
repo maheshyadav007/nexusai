@@ -211,6 +211,8 @@ text_size = "medium"
 accent = "terracotta"
 font = "soft"
 developer_options = false
+# The island types what Posty is up to while nothing runs; false says "All quiet".
+island_words = true
 default_screen = "today"
 date_format = "system"
 time_format = "system"

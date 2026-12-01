@@ -3014,7 +3014,12 @@
   "builtIn.notHere": "Not on this computer",
   "pst.status.stopped": "Stopped",
   "permissions.yolo": "YOLO",
-  "permissions.yolo.note": "Posty and the other agents do everything without asking, with full computer access. Sending email still asks.",
+  "permissions.yolo.note": "{agent} and the other agents do everything without asking, with full computer access. Sending email still asks.",
   "permissions.yolo.on": "On. Nothing asks, except sending email. What you turned Off below stays off. Every change can still be undone from the chat.",
-  "permissions.yolo.skipped": "YOLO is on, so these are skipped. They come back when you turn it off."
+  "permissions.yolo.skipped": "YOLO is on, so these are skipped. They come back when you turn it off.",
+  "island.chill": "{name} is {word}",
+  "island.words": "stamping, postmarking, envelope-ing, pigeonholing, sealing envelopes, licking stamps, sorting, folding letters, franking, daydreaming, doodling, pondering, mulling, noodling, percolating, brewing chai, dunking biscuits, whistling, rummaging, tidying, shuffling, pottering, dawdling, wool-gathering, twiddling, humming, sharpening pencils, untangling string, filing, collating, squinting, fluffing, puttering, moseying, cogitating, ruminating, musing, gallivanting, lollygagging",
+  "island.quiet": "All quiet",
+  "appearance.islandWords": "{agent}'s words in the island",
+  "appearance.islandWords.note": "While nothing runs, the island types what {agent} is up to. Off, it just says All quiet."
 }

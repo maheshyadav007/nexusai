@@ -112,7 +112,7 @@ export function PermissionsSettings() {
   return (
     <div className="flex flex-col gap-5">
       <Card title={t("permissions.yolo")} hideTitle>
-        <SettingRow label={t("permissions.yolo")} description={t("permissions.yolo.note")}>
+        <SettingRow label={t("permissions.yolo")} description={t("permissions.yolo.note", { agent: lead })}>
           <div className="flex justify-end">
             <Switch label={t("permissions.yolo")} hideLabel checked={yolo} onChange={(on) => update({ yolo: on })} />
           </div>

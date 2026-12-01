@@ -158,7 +158,8 @@
     "day": "112px",
     "timeline": "480px",
     "stamp": "72px",
-    "island": "38px"
+    "island": "38px",
+    "islandWidth": "360px"
   },
   "scale": {
     "density": {

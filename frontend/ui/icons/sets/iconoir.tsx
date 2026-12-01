@@ -1,5 +1,5 @@
 import {
-  Pause, Computer, Globe,
+  Pause, Computer, Globe, MailOut,
   Activity, Alarm, Archive, ArrowDown, ArrowDownRight, ArrowUp, Attachment, Bell, Bookmark, Brain, Calendar, CalendarRotate,
   ChatBubble, ChatLines, Check, CheckCircle, Clock, ClockRotateRight, Collapse, Copy, Cpu, DashboardSpeed, EditPencil, Expand, FilterList,
   Eye, EyeClosed, FastArrowLeft, FastArrowRight, Flash, Folder, FolderSettings, ForwardMessage, InfoCircle, Label, LightBulb, List, Lock, Mail,
@@ -26,6 +26,7 @@ export const ICONOIR = {
   connectors: Puzzle,
   computer: Computer,
   globe: Globe,
+  chilling: MailOut,
   cockpit: DashboardSpeed,
   compact: Collapse,
   like: ThumbsUp,

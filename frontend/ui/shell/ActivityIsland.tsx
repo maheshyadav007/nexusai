@@ -5,7 +5,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Job } from "@/ui/client/contracts.generated";
 import { usePausePst, useResumePst, useStopFindPst, useStopPst } from "@/ui/client/documents";
 import { useTimeOnly } from "@/ui/client/format";
+import { useLeadName } from "@/ui/client/home";
 import { useApprovals, useStopSession, useUnreadAnswers } from "@/ui/client/sessions";
+import { useSettings } from "@/ui/client/settings";
 import { useCockpit, useUsage } from "@/ui/client/work";
 import { Icon, type IconName } from "@/ui/icons";
 import { IconButton } from "@/ui/primitives/IconButton";
@@ -16,6 +18,7 @@ import { Progress } from "@/ui/primitives/Progress";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { t, type StringKey } from "@/ui/strings";
+import { useTypedWord } from "./typedWords";
 
 const ICONS: Readonly<Record<Job["kind"], IconName>> = { sync: "allMail", pst: "file", "pst-search": "search", "pst-upload": "uploaded", triage: "chat", session: "chat", schedule: "schedules", trigger: "chat", model: "background", index: "search", reading: "documents", export: "archive" };
 const SESSION = "/agent/sessions/";
@@ -110,7 +113,7 @@ const TURN_MS = 4000;
 const PEEK = 3;
 // Black like a phone's island, in every theme (2026-12-01): nx-island gives everything inside it the
 // island's colors, and the edge only shows where black meets a dark desk.
-const PILL = "nx-island focus-ring flex h-island min-w-0 max-w-full items-center gap-2 rounded-full border border-line-subtle bg-surface-raised px-4 text-md text-ink-secondary shadow-raised transition-colors duration-fast hover:text-ink-primary";
+const PILL = "nx-island focus-ring flex h-island min-w-0 max-w-full items-center gap-2 w-island-width rounded-full border border-line-subtle bg-surface-raised px-4 text-md text-ink-secondary shadow-raised transition-colors duration-fast hover:text-ink-primary";
 
 interface Moment {
   key: string;
@@ -185,6 +188,27 @@ function Peek({ jobs }: { jobs: readonly Job[] }) {
   );
 }
 
+const WORDS = t("island.words").split(", ");
+
+/** Nothing running: Posty off duty. A stamp, not a dot, and soft italic words typed one letter at a
+ *  time, so it never looks like work is going on (2026-12-01). Off in Appearance: "All quiet". */
+function Chilling() {
+  const lead = useLeadName();
+  // The lead's own name, as the person may have renamed it; until it's known, plainly quiet.
+  const words = (useSettings().data?.island_words ?? true) && Boolean(lead);
+  const typed = useTypedWord(WORDS, words);
+  return (
+    <>
+      <Icon name="chilling" className="h-4 w-4 shrink-0 text-ink-muted" />
+      <span data-testid="island-chilling" className="min-w-0 flex-1 truncate text-left font-serif italic text-ink-muted">
+        {words ? t("island.chill", { name: lead, word: typed.text }) : t("island.quiet")}
+        {words && typed.typing ? <span aria-hidden className="ml-px inline-block h-4 w-px translate-y-1 bg-ink-muted" /> : null}
+      </span>
+      <span className="sr-only">{t("activity.idle")}</span>
+    </>
+  );
+}
+
 /** The island in the middle of the top bar: it grows when there's something to say and settles
  *  back when there isn't. A moment (broken, needs you, just finished) is a link to it; otherwise
  *  a click opens everything the app is doing. */
@@ -222,8 +246,7 @@ export function ActivityIsland({ jobs = [] }: { jobs?: readonly Job[] }) {
   } else {
     body = (
       <>
-        <StatusDot tone="done" />
-        <span className="min-w-0 truncate">{t("activity.idle")}</span>
+        <Chilling />
         {fresh ? <span className="sr-only">{t("chat.newCount", { count: fresh })}</span> : null}
       </>
     );

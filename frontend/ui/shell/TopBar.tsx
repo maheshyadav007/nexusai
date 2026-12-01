@@ -29,7 +29,7 @@ export function TopBar({ jobs, waiting }: { jobs?: readonly Job[]; waiting?: Rea
   </>;
   if (caption) return createPortal(content, caption);
   return (
-    <header className="press-text grid h-topbar shrink-0 grid-cols-3 items-center gap-4 px-5">
+    <header className="press-text grid h-topbar shrink-0 grid-cols-topbar items-center gap-4 px-5">
       {content}
     </header>
   );

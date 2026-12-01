@@ -39,6 +39,9 @@ class Settings(BaseModel):
     priority_shows: list[PriorityShow]
     # Off, what's for building and checking the app is hidden (logs, the agent map, /prompt).
     developer_options: bool = False
+    # When nothing runs, the island types what Posty is up to ("Posty is doodling"). Off, it says
+    # "All quiet" and stays still (2026-12-01).
+    island_words: bool = True
 
 
 class GetSettings(BaseModel):
@@ -61,6 +64,7 @@ class UpdateSettings(BaseModel):
     remote_images: RemoteImages | None = None
     sound_muted: bool | None = None
     developer_options: bool | None = None
+    island_words: bool | None = None
     sound_off: list[str] | None = None
     priority_shows: list[PriorityShow] | None = None
 

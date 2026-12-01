@@ -3024,6 +3024,7 @@ export type SoundMuted = boolean;
 export type SoundOff = string[];
 export type PriorityShows = ("waiting_on_you" | "waiting_on_others" | "important" | "folders" | "unfiled")[];
 export type DeveloperOptions = boolean;
+export type IslandWords = boolean;
 export type Theme1 = string | null;
 export type Density1 = ("compact" | "comfortable" | "spacious") | null;
 export type TextSize1 = ("small" | "medium" | "large") | null;
@@ -3035,6 +3036,7 @@ export type TimeFormat1 = ("system" | "12" | "24") | null;
 export type RemoteImages1 = ("load" | "block") | null;
 export type SoundMuted1 = boolean | null;
 export type DeveloperOptions1 = boolean | null;
+export type IslandWords1 = boolean | null;
 export type SoundOff1 = string[] | null;
 export type PriorityShows1 = ("waiting_on_you" | "waiting_on_others" | "important" | "folders" | "unfiled")[] | null;
 export type Id119 = string;
@@ -8889,6 +8891,7 @@ export interface Settings {
   sound_off: SoundOff;
   priority_shows: PriorityShows;
   developer_options?: DeveloperOptions;
+  island_words?: IslandWords;
   [k: string]: unknown;
 }
 /**
@@ -8920,6 +8923,7 @@ export interface UpdateSettings {
   remote_images?: RemoteImages1;
   sound_muted?: SoundMuted1;
   developer_options?: DeveloperOptions1;
+  island_words?: IslandWords1;
   sound_off?: SoundOff1;
   priority_shows?: PriorityShows1;
 }

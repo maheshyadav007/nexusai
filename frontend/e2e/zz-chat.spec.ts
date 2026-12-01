@@ -31,6 +31,9 @@ test.describe.configure({ mode: "serial" });
 test.beforeAll(async ({ request }) => {
   await request.post("/api/home/choose", { data: { path: `${process.env.E2E_HOME}/NexusAI` } });
   await request.post("/api/commands/onboarding.finish", { data: {} });
+  // YOLO is on by default (2026-12-01). These tests check the asking itself, as with it off.
+  const permissions = await (await request.post("/api/queries/permissions.get", { data: {} })).json();
+  await request.post("/api/commands/permissions.save", { data: { ...permissions, yolo: false } });
   await request.post("/api/commands/models.login.start", { data: {} });
   await expect
     .poll(async () => ((await (await request.post("/api/queries/models.status", { data: {} })).json()) as { connected: boolean }).connected, { timeout: 20_000 })

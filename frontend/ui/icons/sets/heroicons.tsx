@@ -35,6 +35,7 @@ export const HEROICONS = {
   connectors: PuzzlePieceIcon,
   computer: ComputerDesktopIcon,
   globe: GlobeAltIcon,
+  chilling: EnvelopeIcon,
   cockpit: PresentationChartLineIcon,
   compact: ArrowsPointingInIcon,
   like: HandThumbUpIcon,
