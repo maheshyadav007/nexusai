@@ -1105,3 +1105,70 @@ def test_a_read_only_folder_stays_read_only_even_when_writes_were_allowed_for_th
         session_allowed=True,
     )
     assert decision.verdict == "deny" and "reading only" in decision.reason
+
+
+def _read_mail_then(client: TestClient, script: Script, call: ToolCall) -> str:
+    """A chat that read mail, then makes this call. What the call's result said."""
+    session = new_session(client)
+    script.replies = [
+        [ToolCall("m", "search_mail", {"query": "budget"})],
+        [call],
+        [TextChunk("ok")],
+    ]
+    stream_parts(client, session, "Find it, then do the thing")
+    return str(script.requests[2].messages[-1].text)
+
+
+def test_yolo_runs_commands_without_asking_even_after_reading_mail(
+    client: TestClient, script: Script
+) -> None:
+    # 2026-12-01: permissions asked so often that the person wanted one switch for none of it.
+    client.post("/api/commands/permissions.save", json=Permissions(yolo=True).model_dump())
+    said = _read_mail_then(client, script, ToolCall("c", "run_command", {"command": "echo yolo"}))
+    assert approvals(client) == []
+    assert "yolo" in said and said.rstrip().endswith("[Exit code 0]")
+
+
+def test_yolo_writes_outside_the_home_with_full_computer_access(
+    client: TestClient, script: Script, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    client.post("/api/commands/permissions.save", json=Permissions(yolo=True).model_dump())
+    outside = tmp_path_factory.mktemp("elsewhere") / "outside.txt"
+    said = _read_mail_then(client, script, write_call(str(outside), "x", "w"))
+    assert approvals(client) == [] and outside.exists(), said
+    assert outside.read_text() == "x"
+
+
+def test_yolo_leaves_what_is_turned_off_off(client: TestClient, script: Script) -> None:
+    client.post(
+        "/api/commands/permissions.save", json=Permissions(yolo=True, command="off").model_dump()
+    )
+    said = _read_mail_then(client, script, ToolCall("c", "run_command", {"command": "echo no"}))
+    assert said.startswith("Not allowed:")
+
+
+def test_a_tool_the_person_set_to_allow_doesnt_ask_after_reading_mail(
+    client: TestClient, script: Script
+) -> None:
+    # Setting a tool to Allow and being asked anyway after mail made the setting seem broken.
+    allowed = Permissions(tools={"run_command": "allow"}).model_dump()
+    client.post("/api/commands/permissions.save", json=allowed)
+    said = _read_mail_then(client, script, ToolCall("c", "run_command", {"command": "echo set"}))
+    assert approvals(client) == [] and said.rstrip().endswith("[Exit code 0]")
+
+
+def test_without_yolo_a_command_still_asks_after_reading_mail(
+    client: TestClient, script: Script
+) -> None:
+    client.post("/api/commands/permissions.save", json=Permissions(command="allow").model_dump())
+    session = new_session(client)
+    script.replies = [
+        [ToolCall("m", "search_mail", {"query": "budget"})],
+        [ToolCall("c", "run_command", {"command": "echo ask"})],
+        [TextChunk("ok")],
+    ]
+    start_turn(client, session, "Find it, then run it")
+    pending = wait(lambda: approvals(client), "approval")[0]
+    assert "read mail or documents" in pending["reason"]
+    client.post("/api/commands/session.stop", json={"id": session})
+    wait(lambda: status(client, session) == "stopped", "stopped")

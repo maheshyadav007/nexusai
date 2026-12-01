@@ -323,10 +323,19 @@ def _guarded(
         return f"Not allowed: {reason}"
     untrusted = _is_untrusted(ctx, session)
     granted = policy.allowed_for_session(db, session, kind)
+    if permissions.yolo:
+        permissions = permissions.model_copy(update={"full_computer_access": True})
     if (
-        tool.startswith(policy.CONNECTOR_PREFIX)
-        and policy.connector_level(permissions, tool) == "allow"
-    ) or tool in policy.UNDOABLE_AFTER_READING:
+        (
+            tool.startswith(policy.CONNECTOR_PREFIX)
+            and policy.connector_level(permissions, tool) == "allow"
+        )
+        or tool in policy.UNDOABLE_AFTER_READING
+        # The person set this tool (or its section) to Allow themselves: asking anyway after the
+        # chat read mail made the setting seem broken (2026-12-01). So did YOLO.
+        or permissions.tools.get(tool) == "allow"
+        or permissions.yolo
+    ):
         # The person's own servers' tools, and small changes to their own data that are easy to
         # put back, run without asking even after the chat read mail (decided 2026-11-26).
         untrusted = False
@@ -344,6 +353,8 @@ def _guarded(
             "ask", "Asking again: this chat has read mail or documents since you allowed it."
         )
     approved_by = "settings"
+    if permissions.yolo and decision.verdict == "ask" and action != "send":
+        decision = policy.Decision("allow", "YOLO is on in Settings.")
     if asked_by_person and decision.verdict == "ask":
         # What it acts on is in the person's own message, so their asking is the approval.
         decision = policy.Decision("allow", "You asked for this in your message.")
@@ -3241,8 +3252,7 @@ def build_tools(
         (
             news_search,
             _NewsSearch,
-            "Search recent news, newest first. since limits it to the last day,"
-            " week or month.",
+            "Search recent news, newest first. since limits it to the last day, week or month.",
         ),
         (
             web_fetch,
