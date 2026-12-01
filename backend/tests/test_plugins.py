@@ -233,7 +233,9 @@ def test_every_shipped_skill_is_as_it_was() -> None:
     assert [folder.name for folder in folders] == [s["folder"] for s in GOLDEN["skills"].values()]
     for folder in folders:
         skill = skills.parse(skills._read_folder(folder), "built_in")
-        assert json.loads(json.dumps(dataclasses.asdict(skill))) == {
+        # Whether it's turned off is the person's setting, not the skill's content (2026-12-02).
+        found = {k: v for k, v in dataclasses.asdict(skill).items() if k != "off"}
+        assert json.loads(json.dumps(found)) == {
             k: v for k, v in GOLDEN["skills"][skill.name].items() if k != "folder"
         }
 
