@@ -4,6 +4,16 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-01
 
+**Web search works again**
+- Web and news search no longer depend on DuckDuckGo alone, which had stopped answering. Several engines are tried in turn until one has results.
+
+**Fewer permission questions**
+- A tool or section you set to Allow now stays allowed, even after a chat has read your mail.
+- YOLO, off by default: when on, the agents do everything without asking, with full computer access. Sending email still asks. The switch in Settings comes next.
+
+**Reading a folder**
+- Asking an agent to read a folder (such as an Obsidian vault) no longer fails with "Permission denied" on Windows. It says it's a folder and lists it instead.
+
 **Quitting keeps your waiting messages**
 - A message waiting in line when you quit could start while the app was closing and get lost. Now the agents stop first, and the message is answered after the next start.
 

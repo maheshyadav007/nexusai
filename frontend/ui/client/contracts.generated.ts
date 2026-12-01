@@ -1815,6 +1815,7 @@ export type Folders5 = string[];
  */
 export type WritableFolders = string[];
 export type FullComputerAccess = boolean;
+export type Yolo = boolean;
 export type Name29 = string;
 export type Group = string;
 export type Label5 = string;
@@ -5809,6 +5810,7 @@ export interface Permissions {
   folders?: Folders5;
   writable_folders?: WritableFolders;
   full_computer_access?: FullComputerAccess;
+  yolo?: Yolo;
 }
 export interface Tools {
   [k: string]: "off" | "ask" | "allow";

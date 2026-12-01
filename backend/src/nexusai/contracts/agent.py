@@ -310,6 +310,9 @@ class Permissions(BaseModel):
     folders: list[str] = Field(default_factory=list, max_length=100)
     writable_folders: list[str] = Field(default_factory=list, max_length=100)
     full_computer_access: bool = False
+    # One switch, off by default (2026-12-01): every tool runs without asking, with full computer
+    # access, even after a chat read mail. Sending mail still asks; what's turned off stays off.
+    yolo: bool = False
 
 
 class ToolInfo(BaseModel):
