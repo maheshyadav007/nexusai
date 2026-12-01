@@ -9,7 +9,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 **Fewer permission questions**
 - A tool or section you set to Allow now stays allowed, even after a chat has read your mail.
-- YOLO, off by default: when on, the agents do everything without asking, with full computer access. Sending email still asks. The switch in Settings comes next.
+- YOLO, on by default: the agents do everything without asking, with full computer access. Sending email still asks, and what you turn off stays off. Turn YOLO off to choose tool by tool. The switch in Settings comes next.
 
 **Reading a folder**
 - Asking an agent to read a folder (such as an Obsidian vault) no longer fails with "Permission denied" on Windows. It says it's a folder and lists it instead.
