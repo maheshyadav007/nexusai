@@ -1,8 +1,10 @@
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
+from nexusai.contracts.agent import Permissions
 from nexusai.kernel.config import Config, load_config
 from nexusai.modules.semantic import downloader
 
@@ -25,6 +27,22 @@ def no_model_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
         raise downloader.DownloadFailed("Downloads are off in tests.")
 
     monkeypatch.setattr(downloader, "download", blocked)
+
+
+@pytest.fixture(autouse=True)
+def yolo_off_in_tests() -> Iterator[None]:
+    """The app ships with YOLO on (2026-12-01), so nothing asks. Most tests check the asking
+    itself, which is what a person gets with YOLO off, so tests start with it off. The tests named
+    for YOLO turn it on, and one checks the app's own default."""
+    field = Permissions.model_fields["yolo"]
+    shipped = field.default
+    field.default = False
+    Permissions.model_rebuild(force=True)
+    try:
+        yield
+    finally:
+        field.default = shipped
+        Permissions.model_rebuild(force=True)
 
 
 @pytest.fixture

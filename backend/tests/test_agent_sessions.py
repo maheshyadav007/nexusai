@@ -1172,3 +1172,10 @@ def test_without_yolo_a_command_still_asks_after_reading_mail(
     assert "read mail or documents" in pending["reason"]
     client.post("/api/commands/session.stop", json={"id": session})
     wait(lambda: status(client, session) == "stopped", "stopped")
+
+
+def test_the_app_ships_with_yolo_on() -> None:
+    # Decided 2026-12-01. Tests start with it off (conftest), so this checks what the app uses.
+    from nexusai.contracts import agent
+
+    assert agent.YOLO_DEFAULT is True
