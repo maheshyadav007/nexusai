@@ -115,6 +115,7 @@ Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are
 - From 35, last: pull older mail from Outlook, since the server keeps only a month.
 - 5. Learn from Littlebird (a personal-OS style app).
 - 34. Study Living Brain's memory.
+- 42. Connector tools found with find_tools once there are many.
 - 14. The NexusAI guide; 20. a "What's new" in the app.
 - 12. Meeting prep from mail, once Routines (1) is built.
 - Form filling from mail (`docs/FORM_FILLING_PLAN.md`).
@@ -980,6 +981,14 @@ Added 2026-11-29. **Not now: the person, 2026-11-29, "we will handle it later".*
 3. **A new conversation about the same thing:** a new matter starts, linked to the old one, with a line such as "You dismissed a related matter on 18 Nov". The history stays, and the person isn't asked the same thing twice without knowing.
 4. **Learning from Dismiss:** for the learner (deferred), which is why Dismiss is kept apart from Done.
 **Done when:** 1–3 are built with tests on the fake model; 4 waits for the learner.
+
+## 42. Connector (MCP) tools found with find_tools, not all shown
+
+Added 2026-12-01. **What:** once the person's connectors bring more than a handful of tools, keep their schemas out of the prompt and let the agent find them with `find_tools`, as built-in tools already work. **Why:** the person asked how 20 skills and 20 integrations scale. Skills and built-in tools load lazily, but every tool of every enabled connector is sent with every model call. At 20 connectors that's 100–200 tool schemas on each call: cost, and worse choices from a weak model. Claude Code defers MCP tools the same way (names listed, schemas loaded through tool search). A plugin stays an install unit only; there's no "load plugin" tool, since loading a whole plugin would undo the lazy loading.
+**Today:** `ToolSearch` in `backend/src/nexusai/modules/agent/context.py` always shows tools starting with the connector prefix (`always_prefix`: "the person's own connectors are few, and theirs"). `other_tools()` in `agent/tools.py` leaves connector tools out of the "not loaded yet" list. Tool lists come from the `connectors` table (`connectors.agent_tools`), so starting a run never waits on the network, and each call opens and closes its own connection. That part stays.
+**Approach:** show connector tools up front while their total is small (a threshold in `defaults.toml`, say 15); above it, list them in `other_tools()` grouped by connector name with one line each, and let `find_tools` match on the connector's name and the tool's description. A tool found or already called stays shown, as for built-in tools.
+**Open questions:** the threshold; whether one connector's tools come in together when one of them is found.
+**Done when:** with many fake connectors (`tests/fake_mcp.py`), a run's first model call carries no connector schemas but lists them by name, `find_tools` brings in the right one, and a test with a few connectors shows them all as today.
 
 ## To try
 
