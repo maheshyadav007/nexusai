@@ -13,7 +13,7 @@ import json
 import re
 import shutil
 import zipfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -101,6 +101,7 @@ class Skill:
     active: bool = True
     problem: str | None = None
     version: str = ""
+    off: bool = False
     extra: dict[str, Any] = field(default_factory=dict)
 
 
@@ -172,8 +173,36 @@ def _home_folder(ctx: Context) -> Path:
     return ctx.config.home / "skills"
 
 
+OFF_MIGRATION = Migration(
+    "agent_skill_off_001",
+    "CREATE TABLE skill_off (name TEXT PRIMARY KEY, time TEXT NOT NULL);",
+)
+
+
+def set_enabled(ctx: Context, name: str, enabled: bool) -> None:
+    """Off, a skill stays installed but no agent is offered it."""
+    if name not in all_skills(ctx):
+        raise CommandError("skill.not_found", f"There's no skill called {name}.", 404)
+    with ctx.bus.unit_of_work() as work:
+        if enabled:
+            work.tx.execute("DELETE FROM skill_off WHERE name = ?", (name,))
+        else:
+            work.tx.execute(
+                "INSERT OR IGNORE INTO skill_off (name, time) VALUES (?, ?)", (name, _now())
+            )
+        work.emit("skills.changed", {"name": name}, source="person", trace_id=ctx.trace_id)
+
+
 def all_skills(ctx: Context) -> dict[str, Skill]:
     """Shipped skills, then the person's. A shipped name can't be taken by another skill."""
+    found = _all_skills(ctx)
+    off = {row["name"] for row in ctx.bus.db.fetch_all("SELECT name FROM skill_off")}
+    for name in off & set(found):
+        found[name] = replace(found[name], active=False, off=True)
+    return found
+
+
+def _all_skills(ctx: Context) -> dict[str, Skill]:
     found: dict[str, Skill] = {}
     for folder in plugins.skill_folders():
         skill = parse(_read_folder(folder), "built_in")
@@ -514,6 +543,7 @@ def listing(ctx: Context) -> SkillList:
                 origin="yours" if skill.origin == "yours" else "built_in",
                 active=skill.active,
                 problem=skill.problem,
+                off=skill.off,
                 agents=who,
                 needs_tools=list(skill.needs_tools),
                 files=sorted(skill.files),

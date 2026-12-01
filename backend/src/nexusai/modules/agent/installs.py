@@ -34,7 +34,13 @@ from nexusai.contracts.agent import (
     PluginPart,
     PluginServer,
 )
-from nexusai.contracts.connectors import AddConnector, ConnectorAction, Connectors, GetConnectors
+from nexusai.contracts.connectors import (
+    AddConnector,
+    ConnectorAction,
+    Connectors,
+    GetConnectors,
+    SetConnectorEnabled,
+)
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import skills
@@ -48,6 +54,11 @@ CREATE TABLE plugin_installs (
   source TEXT NOT NULL, skills TEXT NOT NULL, proposals TEXT NOT NULL, servers TEXT NOT NULL,
   connectors TEXT NOT NULL DEFAULT '[]', skipped TEXT NOT NULL, created TEXT NOT NULL);
 """,
+)
+# Whether a plugin is on: its skills and servers go off and on together (2026-12-02).
+ENABLED_MIGRATION = Migration(
+    "agent_plugin_installs_003",
+    "ALTER TABLE plugin_installs ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1;",
 )
 # Everything a plugin brings, used or not, for its page (2026-12-02).
 PARTS_MIGRATION = Migration(
@@ -616,7 +627,31 @@ def _row(row: Any) -> InstalledPlugin:
         parts=[PluginPart(**part) for part in json.loads(row["parts"] or "[]")],
         homepage=row["homepage"] or "",
         created=row["created"],
+        enabled=bool(row["enabled"]),
     )
+
+
+def set_enabled(ctx: Context, name: str, enabled: bool) -> PluginList:
+    """A plugin's switch: all its skills and servers off, or on, together."""
+    rows = ctx.bus.db.fetch_all("SELECT * FROM plugin_installs WHERE name = ?", (name,))
+    if not rows:
+        raise CommandError("plugin.not_found", f"No plugin called {name} is installed.", 404)
+    plugin = _row(rows[0])
+    installed = skills.all_skills(ctx)
+    for skill in plugin.skills:
+        if skill in installed:
+            skills.set_enabled(ctx, skill, enabled)
+    for connector in plugin.connector_ids:
+        try:
+            connectors.set_enabled(SetConnectorEnabled(id=connector, enabled=enabled), ctx)
+        except CommandError:
+            continue
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "UPDATE plugin_installs SET enabled = ? WHERE name = ?", (int(enabled), name)
+        )
+        work.emit("plugins.changed", {"name": name}, source="person", trace_id=ctx.trace_id)
+    return listing(ctx)
 
 
 def files_of(ctx: Context, name: str) -> PluginFiles:

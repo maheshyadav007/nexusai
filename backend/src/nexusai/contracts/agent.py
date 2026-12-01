@@ -1124,6 +1124,8 @@ class InstalledPlugin(BaseModel):
     # Everything it brings, used or not (2026-12-02). Empty for plugins installed before.
     parts: list[PluginPart] = Field(default_factory=list)
     homepage: str = ""
+    # Off: its skills and servers are off together.
+    enabled: bool = True
     created: str = ""
 
 
@@ -1904,6 +1906,8 @@ class Skill(BaseModel):
     origin: Literal["built_in", "yours"]
     active: bool
     problem: str | None = None
+    # Turned off by the person: installed, but no agent is offered it (2026-12-02).
+    off: bool = False
     agents: list[str]
     needs_tools: list[str]
     files: list[str]
@@ -1928,6 +1932,20 @@ class SkillProposal(BaseModel):
 
 class ListSkills(BaseModel):
     pass
+
+
+class SetSkillEnabled(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=64)
+    enabled: bool
+
+
+class SetPluginEnabled(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=64)
+    enabled: bool
 
 
 class SkillList(BaseModel):

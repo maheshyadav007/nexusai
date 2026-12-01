@@ -771,3 +771,30 @@ def test_a_skill_named_with_an_underscore_is_read_with_a_dash() -> None:
         {"SKILL.md": "---\nname: glean_run\ndescription: Run things\n---\nDo it."}, "yours"
     )
     assert found.name == "glean-run"
+
+
+def test_a_skill_or_a_whole_plugin_can_be_turned_off_and_on(
+    client: TestClient, tmp_path: Path
+) -> None:
+    folder = plugin(tmp_path / "tickets")
+    made = post(client, "plugins.propose", {"source": str(folder)})
+    assert made.status_code == 200, made.text
+    proposal = client.post("/api/queries/skills.list").json()["proposals"][0]
+    post(client, "skills.decide", {"id": proposal["id"], "approve": True})
+
+    def offered() -> bool:
+        # Which agents can use it: none while it's off.
+        found = client.post("/api/queries/skills.list").json()["skills"]
+        return bool(next(s for s in found if s["name"] == "triage-tickets")["agents"])
+
+    assert offered()
+    listed = post(client, "skills.setEnabled", {"name": "triage-tickets", "enabled": False}).json()
+    row = next(s for s in listed["skills"] if s["name"] == "triage-tickets")
+    assert row["off"] and not row["active"] and not offered()
+    post(client, "skills.setEnabled", {"name": "triage-tickets", "enabled": True})
+    assert offered()
+    # The plugin's switch turns its skills off and on together.
+    off = post(client, "plugins.setEnabled", {"name": "tickets", "enabled": False}).json()
+    assert not off["plugins"][0]["enabled"] and not offered()
+    post(client, "plugins.setEnabled", {"name": "tickets", "enabled": True})
+    assert offered()

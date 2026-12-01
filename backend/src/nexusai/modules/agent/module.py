@@ -205,8 +205,10 @@ from nexusai.contracts.agent import (
     SetDailyCap,
     SetDefaults,
     SetMascot,
+    SetPluginEnabled,
     SetSessionContext,
     SetSessionModel,
+    SetSkillEnabled,
     SetTopicMuted,
     SimulatePreference,
     SinceLastLook,
@@ -334,6 +336,8 @@ agent_module = Module(
         checks.MIGRATION,
         installs.MIGRATION,
         installs.PARTS_MIGRATION,
+        installs.ENABLED_MIGRATION,
+        skills.OFF_MIGRATION,
         scheduler.BUILT_IN_MIGRATION,
         feedback.MIGRATION,
         feedback.BRIEF_MIGRATION,
@@ -636,6 +640,17 @@ def decide_skill(command: DecideSkill, ctx: Context) -> SkillList:
 def reapprove_skill(command: SkillName, ctx: Context) -> SkillList:
     skills.approve_current(ctx, command.name)
     return skills.listing(ctx)
+
+
+@agent_module.command("skills.setEnabled")
+def set_skill_enabled(command: SetSkillEnabled, ctx: Context) -> SkillList:
+    skills.set_enabled(ctx, command.name, command.enabled)
+    return skills.listing(ctx)
+
+
+@agent_module.command("plugins.setEnabled")
+def set_plugin_enabled(command: SetPluginEnabled, ctx: Context) -> PluginList:
+    return installs.set_enabled(ctx, command.name, command.enabled)
 
 
 @agent_module.command("skills.remove")
