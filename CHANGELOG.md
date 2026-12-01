@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-01
 
+**Newer Python inside the app**
+- NexusAI now runs on Python 3.14 (was 3.12). Nothing changes for you; it lets the app use tools that need the newer version, such as Windows apps control.
+
 **Web search works again**
 - Web and news search no longer depend on DuckDuckGo alone, which had stopped answering. Several engines are tried in turn until one has results.
 
