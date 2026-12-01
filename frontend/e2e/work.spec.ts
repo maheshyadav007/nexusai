@@ -740,11 +740,16 @@ test("Integrations installs a plugin from a folder in one step, lists it, opens 
   await expect(page.getByTestId("install-result")).toContainText("Installed e2e-notes.");
   await expect(page.getByTestId("install-result")).toContainText("On now: release-notes.");
   // One list (2026-12-02): the plugin is a row, its skill a row of its own, from the plugin.
+  // Grouped by plugin, as Claude does (2026-12-02): the plugin says what it brings, and its
+  // skill lives on its page rather than as a row of its own.
   const row = page.getByTestId("integration-plugin").filter({ hasText: "e2e-notes" });
-  await expect(row).toContainText("1 skill");
-  await expect(row).toContainText("1 part not used");
-  await expect(page.getByTestId("integration-skill").filter({ hasText: "release-notes" })).toContainText("From e2e-notes");
+  await expect(row).toContainText("Hook & skill");
+  await expect(page.getByTestId("integration-skill").filter({ hasText: "release-notes" })).toHaveCount(0);
+  // It brings a skill, so it's under Skills; no server, so not under Connectors.
   await page.getByRole("radio", { name: "Skills" }).click();
+  await expect(row).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^Included:/ })).toBeVisible();
+  await page.getByRole("radio", { name: "Connectors" }).click();
   await expect(row).toHaveCount(0);
   await page.getByRole("radio", { name: "All" }).click();
   await noViolations(page);
