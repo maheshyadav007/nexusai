@@ -92,7 +92,7 @@ function Frame({ step, index, actions, children }: { step: Step; index: number; 
           <div className="mx-auto flex min-h-onboarding w-full max-w-onboarding flex-col">
             <p className="mb-2 text-sm font-medium tracking-wide text-ink-muted">{t(step.label, { name: lead })}</p>
             <h2 className="font-serif text-title text-ink-primary">{t(step.formTitle, { name: lead })}</h2>
-            <p className="mb-8 mt-2 text-md leading-relaxed text-ink-muted">{t(step.formNote)}</p>
+            <p className="mt-2 text-md leading-relaxed text-ink-muted">{t(step.formNote)}</p>
             <Steps step={step.id} forward={forward}>
               <section className="onboarding-fields flex flex-1 flex-col gap-5">
                 {children}

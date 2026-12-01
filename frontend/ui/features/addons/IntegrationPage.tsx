@@ -125,7 +125,7 @@ function PluginPage({ name }: { name: string }) {
         </div>
         <Switch label={t("addons.switch", { name: plugin.display_name || plugin.name })} hideLabel checked={plugin.enabled ?? true} onChange={(enabled) => setPlugin.mutate({ name: plugin.name, enabled })} />
       </div>
-      <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
+      <div className="grid grid-cols-1 gap-7 md:grid-cols-4">
         <div className="min-w-0 md:col-span-3">
           <Tabs
             label={t("addons.pluginTabs")}

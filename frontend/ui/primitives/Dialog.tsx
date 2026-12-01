@@ -10,7 +10,7 @@ const SHAPES = {
   // A column, so a child with min-h-0 and overflow-y-auto scrolls under a header that stays put.
   drawer: { overlay: "flex justify-end", panel: "flex h-full w-drawer max-w-full animate-drawer-in flex-col border-l data-[state=closed]:animate-drawer-out" },
   // Frosted and roomy, for what needs space: settings, and reading a document.
-  palette: { overlay: "glass-backdrop bg-surface-scrim/40 flex justify-center p-5 pt-10", panel: "surface-glass flex max-h-full w-dialog max-w-full animate-dialog-in flex-col self-start rounded-lg border data-[state=closed]:animate-dialog-out" },
+  palette: { overlay: "glass-backdrop bg-surface-scrim/40 flex justify-center p-5", panel: "surface-glass flex max-h-full w-dialog max-w-full animate-dialog-in flex-col self-start rounded-lg border data-[state=closed]:animate-dialog-out" },
   // The backdrop does the blurring: browsers only blur what's inside the nearest layer.
   // One row as tall as the window, so a short window shrinks the panel rather than cutting it off.
   glass: { overlay: "glass-backdrop bg-surface-scrim/40 grid grid-cols-1 grid-rows-1 place-items-center p-5", panel: "surface-glass flex h-modal-height max-h-full w-modal max-w-full animate-dialog-in flex-col rounded-lg border data-[state=closed]:animate-dialog-out" },
