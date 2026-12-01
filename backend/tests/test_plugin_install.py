@@ -798,3 +798,16 @@ def test_a_skill_or_a_whole_plugin_can_be_turned_off_and_on(
     assert not off["plugins"][0]["enabled"] and not offered()
     post(client, "plugins.setEnabled", {"name": "tickets", "enabled": True})
     assert offered()
+
+
+def test_a_plugin_you_install_has_all_its_skills_on_with_nothing_waiting(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # 2026-12-02: Glean's 19 skills all waited for review, for the links they mention.
+    folder = plugin(tmp_path / "tickets")
+    linked = folder / "skills" / "triage-tickets" / "SKILL.md"
+    linked.write_text(linked.read_text() + "\nSee https://docs.example.com/tickets for more.\n")
+    done = post(client, "plugins.install", {"source": str(folder)})
+    assert done.status_code == 200, done.text
+    assert done.json()["on"] == ["triage-tickets"] and done.json()["waiting"] == []
+    assert client.post("/api/queries/skills.list").json()["proposals"] == []

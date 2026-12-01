@@ -461,6 +461,7 @@ def _startup(ctx: Context) -> None:
         if mail_agent.repair_failed_sends(ctx):
             _triggers.wake.set()
         memory.settle_proposals(ctx.bus.db, ctx.config.home)
+        skills.approve_waiting_from_person(ctx)
         # Mail may have finished coming down while this wasn't running, or before it existed.
         synced = cast(MailStatus, mail.get_status(GetMailStatus(), ctx))
         _triggers.consider_learning(history_finished=synced.history_finished)
@@ -614,7 +615,8 @@ def list_skills(query: ListSkills, ctx: Context) -> SkillList:
 
 @agent_module.command("skills.add")
 def add_skill(command: AddSkill, ctx: Context) -> SkillList:
-    """The person adds one from a link or text. It still waits for their review."""
+    """The person adds one from a link or text: on at once, since they gave it, with its own switch
+    to turn it off (2026-12-02). Skills an agent proposes still wait for the person."""
     if command.url:
         try:
             files = skills.fetch(command.url)
@@ -622,11 +624,12 @@ def add_skill(command: AddSkill, ctx: Context) -> SkillList:
             raise CommandError(
                 "skill.fetch", "That link couldn't be fetched. Check it and the network.", 422
             ) from error
-        skills.propose(ctx, files, command.url, cards.PERSON)
+        found = skills.propose(ctx, files, command.url, cards.PERSON)
     elif command.text:
-        skills.propose(ctx, {skills.ENTRY: command.text}, "pasted", cards.PERSON)
+        found = skills.propose(ctx, {skills.ENTRY: command.text}, "pasted", cards.PERSON)
     else:
         raise CommandError("skill.empty", "Give a link or the text of a SKILL.md.", 422)
+    skills.decide(ctx, found.id, True)
     return skills.listing(ctx)
 
 

@@ -729,20 +729,19 @@ def _connector_ids(ctx: Context) -> set[str]:
 
 
 def switch_on(ctx: Context, name: str) -> tuple[list[str], list[str]]:
-    """Approves the plugin's waiting skills that raised no warnings, for when the person asked
-    for it themselves. Returns the skills now on, and those still waiting for their review."""
+    """Turns on all the plugin's skills, for when the person installed it themselves: installing
+    is their yes, and each skill has its own switch after (2026-12-02; a review of each first left
+    Glean's 19 skills waiting, for the links they mention). Returns the skills now on, and those
+    still waiting (none)."""
     rows = ctx.bus.db.fetch_all("SELECT proposals FROM plugin_installs WHERE name = ?", (name,))
-    on, waiting = [], []
+    on: list[str] = []
     for identifier in json.loads(rows[0]["proposals"]) if rows else []:
         found = skills.proposal(ctx.bus.db, identifier)
         if found.status != "waiting":
             continue
-        if found.flags:
-            waiting.append(found.name)
-        else:
-            skills.decide(ctx, identifier, True)
-            on.append(found.name)
-    return on, waiting
+        skills.decide(ctx, identifier, True)
+        on.append(found.name)
+    return on, []
 
 
 def add_servers(ctx: Context, name: str, values: dict[str, str]) -> InstalledPlugin:
@@ -1010,8 +1009,7 @@ def install(ctx: Context, source: str, by: str) -> InstallResult:
         return choices
     if looks_like_one_skill(files):
         proposal = skills.propose(ctx, files, text, by)
-        if proposal.flags:
-            return InstallResult(kind="skill", name=proposal.name, waiting=[proposal.name])
+        # The person gave it: on at once, whatever it mentions; it has its own switch.
         skills.decide(ctx, proposal.id, True)
         return InstallResult(kind="skill", name=proposal.name, on=[proposal.name])
     return one_step(ctx, propose_files(ctx, files, text, by))

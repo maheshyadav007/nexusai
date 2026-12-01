@@ -434,6 +434,21 @@ def propose(ctx: Context, files: dict[str, str], source: str, by: str) -> SkillP
     return proposal(db, int(cursor.lastrowid or 0))
 
 
+def approve_waiting_from_person(ctx: Context) -> int:
+    """Skills the person gave that still wait from before they were turned on at once
+    (2026-12-02): on now. What an agent proposed keeps waiting for them."""
+    rows = ctx.bus.db.fetch_all(
+        "SELECT id FROM skill_proposals WHERE status = 'waiting' AND proposed_by = ?",
+        (cards.PERSON,),
+    )
+    for row in rows:
+        try:
+            decide(ctx, row["id"], True)
+        except CommandError:
+            continue
+    return len(rows)
+
+
 def proposal(db: Database, identifier: int) -> SkillProposal:
     rows = db.fetch_all("SELECT * FROM skill_proposals WHERE id = ?", (identifier,))
     if not rows:

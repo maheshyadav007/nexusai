@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from nexusai.api.app import create_app
 from nexusai.kernel.config import Config
-from nexusai.modules.agent import gateway, skills
+from nexusai.modules.agent import cards, gateway, skills
 from nexusai.modules.agent import module as agent
 from nexusai.modules.agent.providers import TextChunk, ToolCall
 from test_team import TeamScript, chat, lead, post, wait
@@ -94,13 +94,12 @@ def test_skill_files_cant_be_read_outside_the_skill(client: TestClient) -> None:
     assert "has no file" in told
 
 
-def test_a_pasted_skill_waits_for_review_shows_its_risks_and_is_pinned(
+def test_a_skill_the_person_adds_is_on_at_once_and_pinned_to_what_they_gave(
     client: TestClient, script: TeamScript
 ) -> None:
-    listed = call(client, "skills.add", {"text": SHADY})
-    shady = listed["proposals"][0]
-    assert shady["status"] == "waiting"
-    flagged = " ".join(shady["flags"])
+    # 2026-12-02: the person giving it is the yes; it has its own switch. The scanner still marks
+    # what's worth checking, for skills an agent proposes.
+    flagged = " ".join(skills.flags({skills.ENTRY: SHADY}))
     for sign in (
         "ignore its instructions",
         "send something",
@@ -109,12 +108,9 @@ def test_a_pasted_skill_waits_for_review_shows_its_risks_and_is_pinned(
         "Links to",
     ):
         assert sign in flagged, sign
-    call(client, "skills.decide", {"id": shady["id"], "approve": False})
-    good = call(client, "skills.add", {"text": GOOD})["proposals"][0]
+    listed = call(client, "skills.add", {"text": GOOD})
+    assert listed["proposals"] == []
     ctx = agent.current().ctx
-    # Not usable until approved.
-    assert "No skill called release-notes" in skills.load(ctx, "s", "session", "release-notes")
-    call(client, "skills.decide", {"id": good["id"], "approve": True})
     assert "Lead with what users notice" in skills.load(ctx, "s", "session", "release-notes")
     # A change on disk turns it off until it's approved again.
     path = ctx.config.home / "skills" / "release-notes" / "SKILL.md"
@@ -212,3 +208,17 @@ def test_fetching_a_skill_file_a_zip_and_refusing_http(monkeypatch: pytest.Monke
     assert set(files) == {"SKILL.md", "examples.md"}
     with pytest.raises(Exception, match="https"):
         skills.fetch("http://example.com/SKILL.md")
+
+
+def test_skills_the_person_gave_that_still_wait_go_on_and_an_agents_keep_waiting(
+    client: TestClient, script: TeamScript
+) -> None:
+    # Left waiting by plugins installed before 2026-12-02, when they were reviewed one by one.
+    ctx = agent.current().ctx
+    mine = skills.propose(ctx, {skills.ENTRY: GOOD}, "a plugin", cards.PERSON)
+    theirs = skills.propose(
+        ctx, {skills.ENTRY: GOOD.replace("release-notes", "agent-notes")}, "chat", "posty"
+    )
+    assert skills.approve_waiting_from_person(ctx) == 1
+    assert skills.proposal(ctx.bus.db, mine.id).status == "approved"
+    assert skills.proposal(ctx.bus.db, theirs.id).status == "waiting"
