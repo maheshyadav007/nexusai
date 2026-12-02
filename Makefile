@@ -28,7 +28,7 @@ serve:
 	cd frontend && npm start
 
 check:
-	cd backend && uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run lint-imports && uv run pytest -q && uv run pytest -q -m speed
+	cd backend && uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run lint-imports && uv run pytest -q
 	cd frontend && npm run check
 
 # Builds a 100,000-message mailbox, so it stays out of everyday checks.
