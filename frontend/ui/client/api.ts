@@ -169,10 +169,12 @@ import type {
   CreateSession,
   DecideApproval,
   GetModelCall,
+  GetRawReplies,
   GetPermissions,
   ListApprovals,
   ListSessions,
   ModelCallView,
+  RawReplies,
   Permissions,
   RenameSession,
   SessionAction,
@@ -523,6 +525,7 @@ interface Queries {
   "chat.things": [FindChatThings, ChatThings];
   "approvals.list": [ListApprovals, ApprovalList];
   "modelCall.get": [GetModelCall, ModelCallView];
+  "modelReplies.get": [GetRawReplies, RawReplies];
   "permissions.get": [GetPermissions, Permissions];
   "tools.catalog": [GetToolCatalog, ToolCatalog];
   "categories.list": [ListCategories, CategoryList];

@@ -140,7 +140,16 @@ class Usage:
     output_tokens: int = 0
 
 
-Chunk = TextChunk | ReasoningChunk | ToolCall | Usage
+@dataclass
+class RawText:
+    """What the model server sent as the reply's words, exactly, before anything is read out of
+    it (written tool calls, thinking tags). Kept so a reply shown wrong can be seen as it came
+    (developer options, "Copy raw reply"); never shown or sent anywhere else."""
+
+    text: str
+
+
+Chunk = TextChunk | ReasoningChunk | ToolCall | Usage | RawText
 
 
 class ModelProvider(Protocol):
@@ -523,6 +532,7 @@ class OpenAiCompatibleProvider:
                             if isinstance(delta.get(name), str) and delta[name]:
                                 yield ReasoningChunk(delta[name])
                         if delta.get("content"):
+                            yield RawText(delta["content"])
                             yield from reader.feed(delta["content"])
                         for call in delta.get("tool_calls") or []:
                             slot = calls.setdefault(

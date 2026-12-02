@@ -82,6 +82,30 @@ test("a sent message slides to the top of the chat", async ({ page }) => {
     .toBeLessThan(40);
 });
 
+// 2026-12-02: with developer options on, an answer's model calls can be copied as the server sent them.
+test("developer options copy a reply exactly as the model sent it", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.request.post("/api/commands/settings.update", { data: { developer_options: true } });
+  try {
+    await newSession(page);
+    await say(page, "Raw please");
+    const reply = page.getByTestId("agent-message");
+    await expect(reply).toContainText("Hello from gpt-best");
+    await expect(page.getByTestId("session-status")).toContainText("Done");
+    await reply.hover();
+    await reply.getByRole("button", { name: "Copy raw reply" }).click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toMatch(/^--- model call 1 of 1 · gpt-best · done/);
+    expect(copied).toContain("Hello from gpt-best");
+  } finally {
+    await page.request.post("/api/commands/settings.update", { data: { developer_options: false } });
+  }
+  // Off, the button isn't there.
+  await page.reload();
+  await page.getByTestId("agent-message").hover();
+  await expect(page.getByRole("button", { name: "Copy raw reply" })).toHaveCount(0);
+});
+
 test("a reply streams in, and the session is kept", async ({ page }) => {
   await newSession(page);
   await noViolations(page);

@@ -1,6 +1,7 @@
 """The one door for model calls. Nothing else in the app talks to a model."""
 
 import json
+import sqlite3
 import threading
 import time
 from collections import deque
@@ -32,6 +33,7 @@ from nexusai.modules.agent.providers import (
     ModelProvider,
     ModelRateLimited,
     ModelRequest,
+    RawText,
     ReasoningChunk,
     TextChunk,
     ToolCall,
@@ -64,6 +66,51 @@ CREATE INDEX model_generation_trace ON model_generation (trace_id, call_id);
 CREATE INDEX model_generation_session ON model_generation (session, call_id);
 """,
 )
+
+# What each model call's reply was, exactly as the server sent it (developer options, "Copy raw
+# reply"), with the chat turn it was for. Only the newest are kept.
+RAW_REPLIES_MIGRATION = Migration(
+    "model_replies_001",
+    """
+CREATE TABLE model_replies (
+  call_id INTEGER PRIMARY KEY, session TEXT NOT NULL, turn INTEGER, text TEXT NOT NULL);
+CREATE INDEX model_replies_turn ON model_replies (session, turn, call_id);
+""",
+)
+RAW_REPLIES_KEPT = 2000
+
+
+def _keep_raw(db: Database, call_id: int, session: str | None, text: str) -> None:
+    if not session:
+        return
+    # Only for looking into a reply later: failing to keep it never fails the reply itself.
+    try:
+        _save_raw(db, call_id, session, text)
+    except Exception as error:  # noqa: BLE001
+        log.warning("raw_reply_not_kept", kind=type(error).__name__)
+
+
+def _save_raw(db: Database, call_id: int, session: str, text: str) -> None:
+    with db.transaction() as tx:
+        open_turn = tx.execute(
+            "SELECT id FROM agent_turns WHERE session = ? AND closed = 0 ORDER BY id DESC LIMIT 1",
+            (session,),
+        ).fetchone()
+        tx.execute(
+            "INSERT OR REPLACE INTO model_replies (call_id, session, turn, text) VALUES (?, ?, ?, ?)",
+            (call_id, session, open_turn["id"] if open_turn else None, text),
+        )
+        tx.execute("DELETE FROM model_replies WHERE call_id <= ?", (call_id - RAW_REPLIES_KEPT,))
+
+
+def raw_replies(db: Database, session: str, turn: int) -> list[sqlite3.Row]:
+    """Every model call of a chat turn, oldest first, with what it replied as it came."""
+    return db.fetch_all(
+        "SELECT r.call_id, r.text, c.time, c.model, c.status, c.error FROM model_replies r"
+        " JOIN model_calls c ON c.id = r.call_id WHERE r.session = ? AND r.turn = ?"
+        " ORDER BY r.call_id",
+        (session, turn),
+    )
 
 
 def generation_state(ctx: Context, query: GetGeneration) -> GenerationState:
@@ -363,6 +410,10 @@ def stream_model(
     restorer = guard.stream_restorer()
     thought = guard.stream_restorer()
     raw_calls: list[ToolCall] = []
+    # The reply as it came: the server's own words when the provider gives them, otherwise the
+    # words and the tool calls as the provider read them.
+    raw: list[str] = []
+    read: list[str] = []
 
     def finish(status: str, error: str | None) -> None:
         with db.transaction() as tx:
@@ -370,6 +421,11 @@ def stream_model(
                 "UPDATE model_calls SET status = ?, error = ?, input_tokens = ?, output_tokens = ? WHERE id = ?",
                 (status, error, usage.input_tokens, usage.output_tokens, call_id),
             )
+        calls = "".join(
+            f"\n[tool call] {call.name} {json.dumps(call.arguments, ensure_ascii=False)}"
+            for call in raw_calls
+        )
+        _keep_raw(db, call_id, session, ("".join(raw) if raw else "".join(read)) + calls)
 
     last_phase: GenerationPhase | None = None
 
@@ -381,7 +437,10 @@ def stream_model(
 
     try:
         for chunk in _within_limits(ctx, provider, request, phase):
-            if isinstance(chunk, TextChunk):
+            if isinstance(chunk, RawText):
+                raw.append(chunk.text)
+            elif isinstance(chunk, TextChunk):
+                read.append(chunk.text)
                 text = restorer.feed(chunk.text)
                 if text:
                     yield TextChunk(text)

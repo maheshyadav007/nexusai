@@ -27,6 +27,7 @@ from nexusai.modules.agent.providers import (
     ModelRequest,
     ModelUnavailable,
     OpenAiCompatibleProvider,
+    RawText,
     ReasoningChunk,
     ReplyReader,
     TextChunk,
@@ -467,6 +468,10 @@ def test_litellm_json_fallback_turns_replies_into_tool_calls() -> None:
         )
     )
     assert [c.name for c in chunks if isinstance(c, ToolCall)] == ["read"]
+    # The server's own words are kept too, written call and all, for "Copy raw reply".
+    assert "".join(c.text for c in chunks if isinstance(c, RawText)) == (
+        '{"tool": "read", "arguments": {}}'
+    )
 
 
 @pytest.mark.parametrize(
