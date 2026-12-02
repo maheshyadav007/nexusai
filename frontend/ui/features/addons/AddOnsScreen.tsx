@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import { useAddBuiltIn, useBuiltIns, useConnectors, useSetConnectorEnabled } from "@/ui/client/connectors";
-import type { BuiltInIntegration, Connector, InstalledPlugin, InstallResult } from "@/ui/client/contracts.generated";
+import type { BuiltInIntegration, BuiltInPlugin, Connector, InstalledPlugin, InstallResult } from "@/ui/client/contracts.generated";
 import { desktopApi } from "@/ui/client/desktop";
 import { useLeadName } from "@/ui/client/home";
-import { useInstall, usePlugins, useSetPluginEnabled, useSetSkillEnabled, useSkills } from "@/ui/client/work";
+import { useBuiltInPlugins, useInstall, usePlugins, useSetAgentEnabled, useSetPluginEnabled, useSetSkillEnabled, useSkills } from "@/ui/client/work";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { AddSkill, Proposal } from "@/ui/features/agent/SkillsScreen";
 import { AddServer } from "@/ui/features/connectors/ConnectorsScreen";
@@ -137,7 +137,22 @@ function brings(plugin: InstalledPlugin): string {
   return joined.charAt(0).toUpperCase() + joined.slice(1);
 }
 
-const BUILT_IN_ICONS: Readonly<Record<string, IconName>> = { windows: "computer", browser: "globe" };
+const BUILT_IN_ICONS: Readonly<Record<string, IconName>> = { windows: "computer", browser: "globe", github: "connectors", computer: "agent" };
+
+/** What a built-in brings, as for any plugin: "Local MCP server & skill", "Agent". */
+function builtInBrings(plugin: BuiltInPlugin): string {
+  const listed: [Parameters<typeof tn>[0], number][] = [
+    ["addons.has.agents", (plugin.agents ?? []).length],
+    ["addons.has.localServers", plugin.server ? 1 : 0],
+    ["addons.has.skills", (plugin.skills ?? []).length],
+  ];
+  const words = listed.filter(([, n]) => n > 0).map(([key, n]) => tn(key, n));
+  const joined = words.length > 1 ? `${words.slice(0, -1).join(", ")} & ${words.at(-1)}` : words[0] ?? "";
+  return sentence(joined);
+}
+
+/** Text from the app, such as why an agent can't work yet, starting as a sentence does. */
+export const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function useItems(): { items: Item[]; loading: boolean } {
   const connectors = useConnectors();
@@ -148,6 +163,8 @@ function useItems(): { items: Item[]; loading: boolean } {
   const addBuiltIn = useAddBuiltIn();
   const setPlugin = useSetPluginEnabled();
   const setSkill = useSetSkillEnabled();
+  const builtInPlugins = useBuiltInPlugins();
+  const setAgent = useSetAgentEnabled();
   const items = useMemo(() => {
     const found: Item[] = [];
     const installed = plugins.data?.plugins ?? [];
@@ -170,10 +187,39 @@ function useItems(): { items: Item[]; loading: boolean } {
         ...extra,
       };
     };
-    for (const entry of builtIns.data?.integrations ?? []) {
-      const added = entry.connector;
-      if (added) found.push(connectorItem(added, { key: `built-in-${entry.id}`, title: entry.name, badges: [t("addons.builtIn")], icon: BUILT_IN_ICONS[entry.id] ?? "connectors", sub: [t(`connectors.state.${added.state}` as Parameters<typeof t>[0]), tn("connectors.tools", added.tools?.length ?? 0), entry.by].join(" · ") }));
-      else found.push(builtInOffer(entry, () => addBuiltIn.mutate(entry.id), addBuiltIn.isPending));
+    // Each built-in is one plugin row: its server, skill and agents together (2026-12-02).
+    for (const plugin of builtInPlugins.data?.plugins ?? []) {
+      const entry = (builtIns.data?.integrations ?? []).find((item) => item.id === plugin.server);
+      const base = {
+        key: `builtin-${plugin.name}`,
+        kind: "plugin" as const,
+        title: plugin.display_name,
+        badges: [t("addons.builtIn")],
+        icon: BUILT_IN_ICONS[plugin.name] ?? ("agent" as IconName),
+        href: `/addons/builtin/${encodeURIComponent(plugin.name)}`,
+        brings: { skills: (plugin.skills ?? []).length > 0, servers: Boolean(plugin.server) },
+      };
+      const what = builtInBrings(plugin);
+      if (entry && !entry.connector) {
+        found.push({ ...builtInOffer(entry, () => addBuiltIn.mutate(entry.id), addBuiltIn.isPending), ...base, sub: [what, entry.description].filter(Boolean).join(" · ") });
+        continue;
+      }
+      if (entry?.connector) {
+        const added = entry.connector;
+        found.push(connectorItem(added, { ...base, sub: [t(`connectors.state.${added.state}` as Parameters<typeof t>[0]), tn("connectors.tools", added.tools?.length ?? 0), what, entry.by].join(" · ") }));
+        continue;
+      }
+      // An agent alone (Computer): its switch is its agents', and why one can't work yet shows.
+      const agents = plugin.agents ?? [];
+      const on = agents.some((agent) => agent.enabled);
+      const waiting = agents.find((agent) => agent.enabled && agent.waiting)?.waiting;
+      found.push({
+        ...base,
+        sub: [what, waiting ? sentence(waiting) : plugin.by].filter(Boolean).join(" · "),
+        active: on,
+        dot: waiting ? "waiting" : undefined,
+        on: { checked: on, change: (enabled) => agents.forEach((agent) => setAgent.mutate({ id: agent.id, enabled })) },
+      });
     }
     for (const connector of connectors.data?.connectors ?? []) {
       if (connector.kind !== "mcp" || connector.transport === "local") continue;
@@ -192,9 +238,11 @@ function useItems(): { items: Item[]; loading: boolean } {
         href: `/addons/plugin/${encodeURIComponent(plugin.name)}`,
       });
     }
+    // A built-in's skill is on its plugin's row and page, not in the Included line.
+    const companions = new Set((builtInPlugins.data?.plugins ?? []).flatMap((plugin) => plugin.skills ?? []));
     for (const skill of skills.data?.skills ?? []) {
       // A plugin's skills are on its own page; the plugin is the row (2026-12-02, as in Claude).
-      if (pluginOf((plugin) => (plugin.skills ?? []).includes(skill.name))) continue;
+      if (pluginOf((plugin) => (plugin.skills ?? []).includes(skill.name)) || companions.has(skill.name)) continue;
       found.push({
         key: `skill-${skill.name}`,
         kind: "skill",
@@ -209,8 +257,8 @@ function useItems(): { items: Item[]; loading: boolean } {
       });
     }
     return found;
-  }, [connectors.data, builtIns.data, plugins.data, skills.data, setConnector, addBuiltIn, setPlugin, setSkill]);
-  return { items, loading: connectors.isPending || plugins.isPending || skills.isPending };
+  }, [connectors.data, builtIns.data, plugins.data, skills.data, builtInPlugins.data, setConnector, addBuiltIn, setPlugin, setSkill, setAgent]);
+  return { items, loading: connectors.isPending || plugins.isPending || skills.isPending || builtInPlugins.isPending };
 }
 
 function builtInOffer(entry: BuiltInIntegration, add: () => void, pending: boolean): Item {

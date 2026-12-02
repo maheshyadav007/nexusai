@@ -216,6 +216,8 @@ def test_every_card_is_as_it_was() -> None:
         assert data.pop("untrusted_mail") is (card.id == "mail")
         # Added since: the model its file names. None of the built-in agents names one.
         assert data.pop("model") == ""
+        # Added since (2026-12-02): its own switch on its plugin's page. On unless switched off.
+        assert data.pop("enabled") is True
         loaded[card.id] = json.loads(json.dumps(data))
     assert loaded.pop(NEW_AGENT)["default"] is False
     newer = loaded.pop(NEWER_AGENT)

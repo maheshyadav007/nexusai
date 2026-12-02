@@ -147,6 +147,8 @@ export const useDecideSkill = () => useCommand(["skills", "agent-cards"], (input
 export const useReapproveSkill = () => useCommand(["skills"], (input: { name: string }) => command("skills.reapprove", input));
 export const useRemoveSkill = () => useCommand(["skills"], (input: { name: string }) => command("skills.remove", input));
 export const usePlugins = () => useReady(["plugins"], () => query("plugins.list", {}));
+/** The plugins that come with the app and bring an integration or an agent (Browser, Computer…). */
+export const useBuiltInPlugins = () => useReady(["builtin-plugins"], () => query("plugins.builtIn", {}));
 // One box for a link, a folder or pasted MCP settings: what it is gets worked out on the server.
 export const useInstall = () => useCommand(["plugins", "skills", "connectors"], (input: { source: string }) => command("plugins.install", input));
 export const useExportPlugin = () => useCommand([], (input: { name: string }) => command("plugins.export", input));
@@ -154,6 +156,8 @@ export const useRemovePlugin = () => useCommand(["plugins", "skills", "connector
 /** On or off: a skill stays installed, but no agent is offered it while it's off. */
 export const useSetSkillEnabled = () => useCommand(["skills", "plugins"], (input: { name: string; enabled: boolean }) => command("skills.setEnabled", input));
 /** A plugin's switch: its skills and servers together. */
+/** An agent's own switch on its plugin's page. */
+export const useSetAgentEnabled = () => useCommand(["builtin-plugins", "plugins", "agent-cards"], (input: { id: string; enabled: boolean }) => command("agents.setEnabled", input));
 export const useSetPluginEnabled = () => useCommand(["plugins", "skills", "connectors", "built-ins"], (input: { name: string; enabled: boolean }) => command("plugins.setEnabled", input));
 /** A plugin's kept files, for its Files tab, and one file's text. */
 export const usePluginFiles = (name: string) => useReady(["plugin-files", name], () => query("plugins.files", { name }));

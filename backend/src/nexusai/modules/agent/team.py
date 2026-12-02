@@ -219,6 +219,8 @@ def _assign(
         )
     if target.id == me.id:
         return "Not done: do this yourself, it's your own work."
+    if not target.enabled:
+        return f"Not done: {target.at} is switched off. Do it yourself or tell the person."
     if target.id not in me.may_assign_to:
         allowed = ", ".join(
             found.at for a in me.may_assign_to if (found := cards.card(db, a)) is not None

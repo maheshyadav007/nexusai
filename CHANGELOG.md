@@ -4,6 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-02
 
+**Integrations: each built-in is one plugin**
+- Browser, Windows apps, GitHub and the Computer agent are each one row under Plugins, marked Built in, saying what they bring. Their skills no longer show in the Included line.
+- Each has its own page, like any plugin's: its server, its skill with a switch, its agents, and its files.
+- Every agent a plugin brings has its own switch. One that can't work yet says why, such as the Computer agent before Browser or Windows apps is added. Anything waiting for your yes stays on the Approvals page.
+
 **Agents from plugins join the team**
 - A plugin's agents (in Claude Code's format) now work in NexusAI: Posty hands them work by what they say they do, and you can call one directly with @, such as @legal-reviewer.
 - Each agent uses the tools, skills, step limit and effort its file gives, as in Claude Code.

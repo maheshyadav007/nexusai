@@ -39,7 +39,7 @@ Consolidated at the person's request, after many separate reports in one day. Wo
 
 **C. Screen changes, mockup first**
 9. ~~GitHub step 2~~ Dropped 2026-12-02: GitHub's settings stay in the env file (30).
-10. The three built-ins as plugin rows on Integrations (47, step 6).
+10. ~~The three built-ins as plugin rows on Integrations~~ **Built 2026-12-02** (47, step 6), with the Computer agent's row and agents' switches.
 11. Mail as a connector on Integrations, no Connectors page (45, later).
 
 **D. Watching**
@@ -1102,7 +1102,8 @@ Added 2026-12-01. **What:** once the person's connectors bring more than a handf
 - **Skills:** browser-use (rules; forms, navigating, reading, when-it-fails), windows-use (rules; apps, scrolling, forms in apps, settings recipes with `volume.ps1` for an exact volume, when-it-fails), github-use. Written for no vision: look, act on what you saw, look again. Kept true by `tests/fixtures/servers/*.json`: Browser's and GitHub's dumped from the running servers; Windows-MCP's from its README until it's dumped on Windows.
 - **Computer agent** (`computer`, @computer): only the Browser and Windows tools (a limited set can name whole servers, `server:browser`), skills, files, team reports; Posty hands it longer browser and desktop jobs.
 - **Windows-MCP** starts with `--exclude-tools Registry`; a server that only loses tools is no longer flagged "tools changed".
-- **Left:** dump Windows-MCP's real tool list on Windows (one command) into `tests/fixtures/servers/windows.json`; try the settings recipes there; plan step 6 (Integrations rows, mockup) and step 7 (real-model evals, when the person says).
+- **Step 6 built 2026-12-02** (mockup approved): each built-in is one plugin row on Integrations (Browser, Windows apps, GitHub, Computer; `plugins.builtIn`), its skill out of the Included line, its own page at `/addons/builtin/<name>` with its server, skills (switches), agents (switches, why one can't work yet) and files. Test: e2e `work.spec.ts`.
+- **Left:** dump Windows-MCP's real tool list on Windows (one command) into `tests/fixtures/servers/windows.json`; try the settings recipes there; step 7 (real-model evals, when the person says).
 ## 48. Plugin agents and hooks, as Anthropic does them
 
 **Planned 2026-12-02:** `docs/PLUGIN_AGENTS_HOOKS_PLAN.md`. An agent is defined by its file as in Claude Code (`tools` mapped to ours, `mcp__server__*` for a server's tools, `disallowedTools`, `skills` preloaded, `model`, `effort`, `maxTurns`; `hooks`, `mcpServers`, `permissionMode` in a plugin's agent ignored, as Anthropic does). An agent is live when its plugin and switch are on and a server it needs is there; Posty's hand-over table lists only live agents, and `team_assign` refuses one that isn't (fixes the Computer agent being offered with no Browser or Windows added). Installed plugins' agents join the team. Hooks second: the events and handler types we can honour, never loosening an approval. **Decided 2026-12-02:** an agent without `tools` gets every tool; plugin agents work through Posty as subagents, and the person can call one with `@`; **hooks later** (plan step 5), once installed agents are in use.
@@ -1112,7 +1113,16 @@ Added 2026-12-01. **What:** once the person's connectors bring more than a handf
 - **Live or waiting:** `tools.waiting_reason` (every server an agent's tools come from is missing). Posty's hand-over table leaves a waiting agent out, and `team_assign` refuses it with the reason.
 - **Installed plugins' agents** (`installs.load_agents`, at start and on `plugins.changed`): cards of kind `plugin` with defaults for our fields, id `plugin:name`, a handle such as `legal-reviewer`; the lead may hand work to them; `hooks`, `mcpServers` and `permissionMode` in their files are dropped, as Claude Code does; their final answer is their report; the person can @ them by handle or `plugin:name`; a plugin that brings only agents installs.
 - Tests: `test_agent_files.py`, `test_plugin_agents.py`.
-- **Left:** step 4 (the Agents section on a plugin's page, and the team showing installed agents with their plugin; mockup first), hooks (step 5, later), and the real-model check (step 6).
+- **Step 4 built 2026-12-02** (mockup approved, board 4): each agent has its own switch on its plugin's page (`agent_switches`, `agents.setEnabled`; off: not offered, refused a task, not reached by @; the lead and the Mail agent can't be switched off), a quiet line says why one can't work yet, and tools its file asks for that aren't here are named. Approvals stay on the Approvals page.
+- **Left:** hooks (step 5, later), and the real-model check (step 6).
+
+## 49. Check every prompt is built right, under every circumstance (next, after 47's screens)
+
+**Asked 2026-12-02 by the person.** With the fake model, drive the real APIs through many variations and check what each agent is actually sent and what passes between agents. Then only the model's own performance and prompt wording are left, and those come later.
+
+**What to check, case by case:** the agents offered in the hand-over table (built-in, installed, switched off, waiting for a server); the skills listed and the rules that come with each server's tools; the tools each agent gets (Posty, Mail agent, Brief writer, Routines, Computer, an installed agent with and without `tools`); approvals (YOLO on and off, after reading mail, sending, Off, per-tool settings, connector tools); a task's whole path between agents (assign, the contract the owner is told, report, verify, reject, an installed agent's answer as its report); the citations a turn may use; "Your day", instructions and memory in the right agents' prompts and not in others.
+
+**Done when:** a suite in `backend/tests` covers each case above, every failure it finds is fixed with its own test, and a short report lists what was checked and what was fixed.
 
 ## To try
 

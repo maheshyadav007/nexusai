@@ -26,9 +26,12 @@ import httpx
 import yaml
 
 from nexusai.contracts.agent import (
+    BuiltInPlugin,
+    BuiltInPlugins,
     InstalledPlugin,
     InstallResult,
     MarketplacePlugin,
+    PluginAgent,
     PluginFile,
     PluginFiles,
     PluginList,
@@ -717,9 +720,15 @@ def set_enabled(ctx: Context, name: str, enabled: bool) -> PluginList:
     return listing(ctx)
 
 
+def _built_in_folder(name: str) -> Path | None:
+    """A built-in integration plugin's own folder, read-only, for its Files tab."""
+    found = next((p for p in plugins.built_in() if p.name == name and p.integration), None)
+    return Path(str(found.root)) if found is not None else None
+
+
 def files_of(ctx: Context, name: str) -> PluginFiles:
-    """A plugin's kept files, for its Files tab."""
-    folder = plugin_files(ctx, name)
+    """A plugin's kept files, or a built-in integration plugin's own, for its Files tab."""
+    folder = _built_in_folder(name) or plugin_files(ctx, name)
     if not folder.is_dir():
         return PluginFiles(paths=[])
     paths = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
@@ -728,7 +737,7 @@ def files_of(ctx: Context, name: str) -> PluginFiles:
 
 def file_of(ctx: Context, name: str, path: str) -> PluginFile:
     """One kept file's text. Only files inside the plugin's own folder."""
-    folder = plugin_files(ctx, name).resolve()
+    folder = (_built_in_folder(name) or plugin_files(ctx, name)).resolve()
     target = (folder / path).resolve()
     if folder not in target.parents or not target.is_file():
         raise CommandError("plugin.file", "That file isn't part of the plugin.", 404)
@@ -738,7 +747,117 @@ def file_of(ctx: Context, name: str, path: str) -> PluginFile:
 
 def listing(ctx: Context) -> PluginList:
     rows = ctx.bus.db.fetch_all("SELECT * FROM plugin_installs ORDER BY created")
-    return PluginList(plugins=[_row(row) for row in rows])
+    found = []
+    for row in rows:
+        plugin = _row(row)
+        named = [part for part in plugin.parts if part.kind == "agent" and part.used]
+        plugin.agents = [
+            agent_view(ctx, f"{plugin.name}:{part.name}", part.name, part.description or "")
+            for part in named
+        ]
+        found.append(plugin)
+    return PluginList(plugins=found)
+
+
+def agent_view(
+    ctx: Context, agent: str, name: str, description: str, switchable: bool = True
+) -> PluginAgent:
+    """An agent as its plugin's page shows it: its switch, why it can't work now, and tools its
+    file asks for that aren't here (PLUGIN_AGENTS_HOOKS_PLAN step 4)."""
+    from nexusai.modules.agent import cards, tools
+
+    found = cards.card(ctx.bus.db, agent)
+    switch = ctx.bus.db.fetch_all("SELECT enabled FROM agent_switches WHERE agent = ?", (agent,))
+    enabled = bool(switch[0]["enabled"]) if switch else True
+    spec = tools.file_tools(agent)
+    return PluginAgent(
+        id=agent,
+        name=found.name if found else name,
+        handle=found.handle if found else "",
+        # Its role, written for people; the description is for Posty choosing who gets work.
+        description=" ".join((found.role if found and found.role else description).split()),
+        enabled=enabled,
+        # Off, or its plugin off: nothing to explain beyond the switch.
+        waiting=tools.waiting_reason(ctx, agent) if found and enabled else None,
+        unknown_tools=list(spec.unknown) if spec else [],
+        switchable=switchable,
+    )
+
+
+def built_in_plugins(ctx: Context) -> BuiltInPlugins:
+    """The plugins that come with the app and bring an integration or an agent, each with its
+    server, skills and agents (BUILTIN_PLUGINS_SKILLS_PLAN step 6)."""
+    from nexusai.modules.connectors import local
+
+    found = []
+    for plugin in plugins.built_in():
+        if not plugin.integration:
+            continue
+        server = None
+        pointer = plugin.root.joinpath("mcp.json")
+        if pointer.is_file():
+            entries = json.loads(pointer.read_text("utf-8")).get("mcpServers", {})
+            server = next(
+                (
+                    str(entry["nexusai"]["builtIn"])
+                    for entry in entries.values()
+                    if "nexusai" in entry
+                ),
+                None,
+            )
+        skill_names = sorted(
+            entry.name
+            for entry in (
+                plugin.root.joinpath("skills").iterdir()
+                if plugin.root.joinpath("skills").is_dir()
+                else []
+            )
+            if entry.is_dir()
+        )
+        agents = [
+            agent_view(ctx, file.name, file.name, file.description)
+            for file in plugins.built_in_agent_files().values()
+            if file.plugin == plugin.name
+        ]
+        found.append(
+            BuiltInPlugin(
+                name=plugin.name,
+                display_name=plugin.display_name,
+                description=plugin.description,
+                by=local.BY_ID[server].by if server in local.BY_ID else "NexusAI",
+                server=server,
+                skills=skill_names,
+                agents=agents,
+            )
+        )
+    return BuiltInPlugins(plugins=found)
+
+
+def set_agent_enabled(ctx: Context, agent: str, enabled: bool) -> None:
+    """An agent's own switch. Only agents of plugins the person may turn off: never one the app
+    can't do without (the lead, the Mail agent)."""
+    from nexusai.modules.agent import cards
+
+    found = cards.card(ctx.bus.db, agent)
+    file = plugins.agent_files().get(agent)
+    plugin = next((p for p in plugins.built_in() if file and p.name == file.plugin), None)
+    known = found is not None or any(
+        f"{row['name']}:" in agent
+        for row in ctx.bus.db.fetch_all("SELECT name FROM plugin_installs")
+    )
+    if (
+        not known
+        or (found is not None and found.default)
+        or (plugin is not None and plugin.required)
+    ):
+        raise CommandError("agent.not_switchable", "That agent can't be switched off.", 422)
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "INSERT INTO agent_switches (agent, enabled) VALUES (?, ?)"
+            " ON CONFLICT (agent) DO UPDATE SET enabled = excluded.enabled",
+            (agent, int(enabled)),
+        )
+        work.emit("plugins.changed", {"agent": agent}, source="person", trace_id=ctx.trace_id)
 
 
 def propose(ctx: Context, source: str, by: str) -> InstalledPlugin:

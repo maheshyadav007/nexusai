@@ -38,6 +38,9 @@ class Plugin:
     layer: str
     required: bool
     root: Traversable = field(repr=False, compare=False)
+    # One that brings an integration or an agent the person turns on (Browser, Computer…): a row
+    # of its own on Integrations (2026-12-02).
+    integration: bool = False
 
 
 @dataclass(frozen=True)
@@ -107,6 +110,7 @@ def built_in() -> tuple[Plugin, ...]:
                 layer=BUILT_IN,
                 required=bool(ours.get("required", False)),
                 root=folder,
+                integration=bool(ours.get("integration", False)),
             )
         )
     return tuple(found)

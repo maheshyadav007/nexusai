@@ -764,6 +764,35 @@ test("Integrations installs a plugin from a folder in one step, lists it, opens 
   await expect(page.getByTestId("integration-plugin").filter({ hasText: "e2e-notes" })).toHaveCount(0);
 });
 
+// 2026-12-02: each built-in is one plugin row and page (its server, skill and agents together),
+// and an agent has its own switch, with why it can't work yet.
+test("built-ins are plugins: one row each, their own page, and an agent's switch", async ({ page }) => {
+  await page.goto("/addons");
+  const titled = (name: string) => page.getByTestId("integration-plugin").filter({ has: page.getByText(name, { exact: true }) });
+  const computer = titled("Computer");
+  await expect(computer).toContainText("Built in");
+  await expect(computer).toContainText("It needs Browser or Windows apps");
+  const browser = titled("Browser");
+  await expect(browser).toContainText("skill");
+  // A built-in's skill is on its row, not in the Included line.
+  await expect(page.getByRole("button", { name: /^Included:/ })).not.toContainText("browser-use");
+  await noViolations(page);
+
+  await computer.getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Computer" })).toBeVisible();
+  const agent = page.getByTestId("plugin-agent").filter({ hasText: "@computer" });
+  await expect(agent).toContainText("It needs Browser or Windows apps");
+  await noViolations(page);
+  await agent.getByRole("switch").click();
+  await expect.poll(async () => ((await (await page.request.post("/api/queries/plugins.builtIn", { data: {} })).json()) as { plugins: { name: string; agents: { enabled: boolean }[] }[] }).plugins.find((p) => p.name === "computer")!.agents[0]!.enabled).toBe(false);
+  await agent.getByRole("switch").click();
+
+  await page.goto("/addons/builtin/browser");
+  await expect(page.getByRole("heading", { level: 1, name: "Browser" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Skills" })).toContainText("browser-use");
+  await noViolations(page);
+});
+
 test("matters can be zipped through: K keeps, X sets aside, the next opens, and Undo puts it back", async ({ page }) => {
   // Two matters, each with one suggestion from its own mail (TODO 4d).
   const a = unique("Zip alpha budget");
