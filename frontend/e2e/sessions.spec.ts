@@ -94,6 +94,8 @@ test("developer options copy a reply exactly as the model sent it", async ({ pag
     await expect(page.getByTestId("session-status")).toContainText("Done");
     await reply.hover();
     await reply.getByRole("button", { name: "Copy raw reply" }).click();
+    // It asks the app for the reply first, then copies.
+    await expect(reply.getByRole("button", { name: "Copied" })).toBeVisible();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toMatch(/^--- model call 1 of 1 · gpt-best · done/);
     expect(copied).toContain("Hello from gpt-best");
