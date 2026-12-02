@@ -6,6 +6,7 @@ import { Kbd } from "@/ui/primitives/Kbd";
 import { desktopApi } from "@/ui/client/desktop";
 import { t, type StringKey } from "@/ui/strings";
 import { useAssistant } from "./AssistantProvider";
+import { focusWhenThere } from "./focusWhenThere";
 
 // The one list of what the keyboard does in the app, shown on ? (TODO 4c). The search box handles
 // its own ⌘/Ctrl+K and lists, the message box and dialogs their own keys; this names them all.
@@ -31,8 +32,8 @@ const TAP_MS = 400;
 /** Opens the chat with the cursor in its message box. */
 function openChat(setOpen: (open: boolean) => void) {
   setOpen(true);
-  // The box appears with the panel; it's focused once it's there.
-  window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('[data-testid="assistant-dock"] textarea')?.focus(), 150);
+  // The box appears with the panel; it's focused once it's there, however long that takes.
+  focusWhenThere(() => document.querySelector<HTMLTextAreaElement>('[data-testid="assistant-dock"] textarea'));
 }
 
 export const typing = (target: EventTarget | null) =>
