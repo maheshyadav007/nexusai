@@ -276,8 +276,11 @@ TOOLS_HEAD = "Tools this skill uses, ready from your next step:"
 # Skills listed in the prompt for each message, at most, besides those always listed. With many
 # installed, every one of them in every prompt would crowd out the work (docs/TOOLS_PLAN.md §3).
 SHOWN_AT_MOST = 3
+# How the app works (TODO item 14), for "how do I…" and for finding another way when a tool fails.
+# Always listed: a failed tool doesn't share words with the message that led to it.
+GUIDE = "nexusai-guide"
 # Built-in skills an agent needs whatever the message says, such as handing work over.
-ALWAYS_LISTED = frozenset({"working-with-the-team", CREATOR})
+ALWAYS_LISTED = frozenset({"working-with-the-team", CREATOR, GUIDE})
 
 
 def _words(text: str) -> set[str]:
@@ -380,7 +383,8 @@ def read_file(ctx: Context, agent: str, name: str, path: str) -> str:
     if ".." in PurePosixPath(wanted).parts or wanted not in skill.files:
         files = ", ".join(sorted(skill.files)) or "none"
         return f"{name} has no file {path}. Its files: {files}."
-    text = skill.files[wanted]
+    # Agents' names come from their cards, in every file of a skill as in its SKILL.md.
+    text = cards.fill(ctx.bus.db, skill.files[wanted], agent)
     if len(text) > MOST_FILE_CHARS:
         text = text[:MOST_FILE_CHARS] + "\n[Cut here: the file is longer.]"
     return text

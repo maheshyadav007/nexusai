@@ -118,7 +118,7 @@ Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are
 - 5. Learn from Littlebird (a personal-OS style app).
 - 34. Study Living Brain's memory.
 - 42. Connector tools found with find_tools once there are many.
-- 14. The NexusAI guide; 20. a "What's new" in the app.
+- 14. The NexusAI guide (**built 2026-12-02**; real-model check left); 20. a "What's new" in the app.
 - 12. Meeting prep from mail, once Routines (1) is built.
 - Form filling from mail (`docs/FORM_FILLING_PLAN.md`).
 - Reaching Posty outside the app: Telegram, WhatsApp, or Teams at work (`docs/AGENT_HARNESS_PLAN.md`).
@@ -572,6 +572,8 @@ Added 2026-11-26.
 - The plans in `docs/*_PLAN.md` stay for us; the guide says only what's built.
 
 **Done when:** asked "how do I make a routine?", "what does the Mail agent do?" or "why is this in Priority?", Posty loads the guide, cites the page, and answers right, on the fake model in tests; and on the real model after asking.
+
+**Built 2026-12-02** (branch `nexusai-guide`), simpler than the approach above: the pages live inside the skill, not in `docs/guide/`, so there's one copy and it ships with the app. `builtin_plugins/nexusai/skills/nexusai-guide/`: `SKILL.md` says how to use it and lists 15 pages (basics, mail folders, sorting and rules, mail accounts, search, Today and matters, tasks/reminders/routines, agents, instructions and memory, integrations, permissions and safety, chat, settings, every tool, when something fails). Posty and the Routines agent always see it in their skill list (`skills.GUIDE` in `ALWAYS_LISTED`), since a failed tool rarely shares words with the message. Pages are read with `read_skill_file`, which now fills agents' names from their cards in every skill file, as `load_skill` did for `SKILL.md`. No search index: the list of 15 pages is enough to pick from. Kept true by `tests/test_guide.py`: every agent tool has a line in `pages/tools.md`, and every tool, argument, app command and `Settings › …` section a page names exists, so a rename without its line fails. **Left:** the real-model check (ask first); pages for Panels and Documents in more depth if Posty is found guessing there.
 
 ## 15. One format: everything is a plugin
 

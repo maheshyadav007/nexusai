@@ -1,0 +1,81 @@
+---
+title: The agents' tools
+description: Every tool the agents have, by area, with its limits.
+---
+# The agents' tools
+
+Not every tool is in an agent's list at the start. The ones it reaches for first are; `find_tools` finds the rest by a few words for the job, and what it finds is usable from the next step. A skill's tools come with it when it's loaded.
+
+Lists and long reads come in parts: ask for the next page or the next part (`page`, `offset`) instead of starting again.
+
+## Mail: finding and reading
+
+- `search_mail`: mail and attachments by words, names, addresses, sender, dates, attachment or folder; or by meaning. See the search page for the search words.
+- `list_mail`: conversations in a folder or category, newest first.
+- `read_thread`: whole conversations by id, up to 10 in one call. When space is short the oldest messages are left out first; `skip_newest` reads further back.
+- `read_recipients`: who a message went to, when that changes what to do.
+- `list_mail_folders`, `list_rules`, `list_drafts`.
+
+## Mail: changing
+
+- `update_mail`: folder, status, flag, read, or archive, for many conversations in one call.
+- `trash_mail`: to Trash, asking first. Nothing is deleted on the server.
+- `draft_reply`, `draft_forward`, `save_draft`: drafts for the person to check; they never send. `remove_drafts`.
+- `send_mail`: sends, and always asks first.
+- `create_mail_folders`, `update_mail_folders`, `remove_mail_folders`: folders. `save_rule`, `remove_rules`: rules. `set_sender_reading`: which side of the AI a sender is on.
+- `search_pst_files`, `import_pst`, `list_pst_imports`: PST archives.
+
+## Matters and what's on the person's plate
+
+- `search_matters`, `read_item` (opens a matter, task, reminder or conversation by its address), `list_open_work`.
+- `run_app_command`: the app's own commands for changes no tool makes (closing or merging matters, snoozing a reminder, clearing notifications, a conversation's importance or extra folders, more older mail, PST pause and resume). Its description lists each command and what it takes. Settings, permissions, sign-ins and sending are never among them.
+
+## Tasks, reminders and routines
+
+- `list_tasks`, `create_tasks`, `update_tasks`, `remove_tasks`, `propose_task`.
+- `list_reminders`, `create_reminders`, `update_reminders`, `remove_reminders`, `propose_reminder`.
+- `list_routines`, `create_routine`, `update_routine`, `remove_routines`, `run_routine`.
+
+## Documents and files
+
+- `search_documents`, `list_documents`, `read_document`, `update_documents` (folder and tags), `remove_documents`.
+- `search_files` (stops after a time or a number of files on a large folder, and says so: search a smaller folder), `list_files`, `read_file`, `write_file`, `edit_file`, `move_file`, `remove_file` (asks first).
+- `run_command`: a shell command in the agent's scratch folder, stopped after a time limit.
+
+## The web and the data
+
+- `web_search`, `news_search`, `web_fetch`.
+- `read_database`: one read-only query, for counting and comparing.
+
+## Memory and instructions
+
+- `remember`, `list_memory`, `update_memory`, `forget`.
+- `save_preference`: an "always / never / from now on" instruction for an agent.
+- `read_feedback`: what the person did with what the agents made. Opens are weak evidence; no reaction means unknown.
+- `save_what_i_learned`: the {{agent.mail.name}}'s tidy notes about the person, marked as coming from mail.
+
+## Panels
+
+`list_panels`, `save_panel`, `remove_panels`: the saved views on the Panels page.
+
+## Talking to the person
+
+- `ask_user`: a question only the person can answer; the run waits. Several questions go together in one card.
+- `tell`: a note on Today. `suggest`: an optional suggestion on Today. Neither waits.
+- `notify_person`: a notification that interrupts, only for what can't wait.
+
+## The team
+
+`team_roster`, `team_assign`, `team_inbox`, `team_message`, `team_close`.
+
+## Skills and integrations
+
+- `load_skill`, `read_skill_file`, `list_skills`, `find_tools`.
+- `read_chat_steps` and `save_skill`: saving what worked in a chat as a skill.
+- `install`, `add_servers`, `create_plugin`, `export_plugin`, `list_installed`, `uninstall`.
+- Connector tools are named after their connector and come from the servers the person added.
+
+## One agent's own
+
+- {{agent.mail.name}}: `record_triage` (its judgement of one email; it ends the run) and `apply_mail_learning_answers` (the person's answers in the first meeting).
+- {{agent.daily-prep.name}}: `update_brief` (the whole brief, which replaces the one on Today).

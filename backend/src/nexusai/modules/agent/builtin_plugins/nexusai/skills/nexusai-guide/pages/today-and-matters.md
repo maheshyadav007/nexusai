@@ -1,0 +1,27 @@
+---
+title: Today, matters and approvals
+description: The brief, matters, Done and Dismiss, and the Approvals tab.
+---
+# Today, matters and approvals
+
+## Today
+
+- Today is the brief: what needs the person, what's due, and what came in since they looked. The counts at the top open Approvals and the matching group of matters.
+- The {{agent.daily-prep.name}} writes the brief every morning (a built-in routine), after new mail is in and judged. It saves it with `update_brief`; a reply in its chat isn't shown on Today.
+- Clicking a line of the brief opens its matter. Right-click or ⋯ on a line has Done and Dismiss.
+- To change how the brief is written, the person tells the {{agent.daily-prep.name}} (or {{agent.session.name}}) "from now on…", which saves an instruction for it.
+
+## Matters
+
+- A matter is one real thing going on, such as a deal, a request or a trip, with its conversations, tasks, reminders and what happened. The {{agent.mail.name}} puts mail into matters as it judges it.
+- The Matters page lists open matters in groups: waiting on the person first, then waiting on others, then worth knowing. One menu picks a group, or done and dismissed.
+- **Done** means finished. **Dismiss** means "not for me": its mail moves to worth knowing and leaves Priority. The two are kept apart.
+- Under the open matter: Dismiss (X), where you are ("3 of 13"), Done (D), and Keep all (K) when {{agent.session.name}} has suggestions for it. After any of them the next matter opens, with Undo.
+- Agents find matters with `search_matters` and open one with `read_item` (its address, such as a matter's, comes from a search). They close, reopen, merge, link and unlink with `run_app_command`: `matters.done`, `matters.reopen`, `matters.merge`, `matters.unmerge`, `matters.attach`, `matters.unlink`, `matters.closeItems`, `matters.reopenItems`.
+- `list_open_work` gives everything on the person's plate at once.
+
+## Approvals
+
+- Matters › Approvals holds everything waiting for the person's yes that isn't part of a matter: agents' questions, actions they ask to take, and suggestions with no matter (tasks, reminders, folders, instructions). The shield at the top right counts the same and opens it.
+- A suggestion that belongs to a matter waits on the matter instead.
+- Nothing suggested applies until the person keeps it. Agents suggest with `propose_task`, `propose_reminder` and `suggest`; they do what was asked directly with `create_tasks` and `create_reminders`.
