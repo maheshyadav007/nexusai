@@ -35,7 +35,7 @@ CLICK = "mcp_browser_click"
 def fake_servers(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Every built-in starts the fake server, and Windows apps is offered here too."""
 
-    def start(identifier: str, home: Path) -> StdioServerParameters:
+    def start(identifier: str, home: Path, fields: Any = None) -> StdioServerParameters:
         return StdioServerParameters(command=sys.executable, args=[str(FAKE)], env=dict(os.environ))
 
     monkeypatch.setattr(local, "command", start)
@@ -64,7 +64,7 @@ def said(script: Script, index: int) -> str:
 
 def test_both_built_ins_are_listed_with_who_makes_them(client: TestClient, script: Script) -> None:
     listed = built_ins(client)
-    assert set(listed) == {"windows", "browser"}
+    assert set(listed) == {"windows", "github", "browser"}
     assert "CursorTouch" in listed["windows"]["by"] and "Microsoft" in listed["browser"]["by"]
     assert listed["browser"]["connector"] is None
 
@@ -139,7 +139,7 @@ def test_tools_that_can_change_anything_start_as_ask(client: TestClient, script:
 def test_a_server_that_cant_start_says_why(
     client: TestClient, script: Script, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def broken(identifier: str, home: Path) -> StdioServerParameters:
+    def broken(identifier: str, home: Path, fields: Any = None) -> StdioServerParameters:
         raise local.LocalUnavailable("npx isn't installed, so this can't be set up here.")
 
     monkeypatch.setattr(local, "command", broken)

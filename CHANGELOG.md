@@ -4,6 +4,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-02
 
+**GitHub, through your own gh**
+- Integrations has GitHub under Built in. Add it, and Posty and the other agents can find and read issues, pull requests, their diffs and checks, and files, on github.com or your company's GitHub server. It only reads.
+- It works through the GitHub CLI (gh) on your computer, which you sign in to yourself with your company's SSO in the browser. NexusAI never sees a password or a token.
+- A company install can set its GitHub server and organisation, so nobody has to type them.
+- If gh isn't installed or signed in, the agent tells you the exact command to run.
+
 **Copy raw reply (developer options)**
 - With developer options on, each answer has Copy raw reply: every model call behind it, exactly as the model sent it (written tool calls and any stray markup included), with the model's name and time. Paste it when an answer looks wrong. Hidden values stay hidden, and only the newest 2,000 calls are kept.
 

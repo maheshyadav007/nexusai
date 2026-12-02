@@ -9,6 +9,8 @@ const publicKeys = new Set([
   'NEXUSAI_SMTP_HOST', 'NEXUSAI_SMTP_PORT', 'NEXUSAI_SMTP_SECURE',
   'NEXUSAI_MODEL_URL', 'NEXUSAI_MODEL_NAMES', 'NEXUSAI_MODEL_TOOLS',
   'NEXUSAI_MODEL_CALLS_PER_MINUTE',
+  // The company GitHub for the GitHub integration: an address, not a credential.
+  'NEXUSAI_GITHUB_HOST', 'NEXUSAI_GITHUB_ORG', 'NEXUSAI_GH_PATH',
 ]);
 
 function deploymentDefaults(text, embedCredentials = false) {

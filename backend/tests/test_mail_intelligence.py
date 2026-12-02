@@ -48,6 +48,17 @@ def told(request: Any) -> str:
     return f"{request.instructions}\n{said}"
 
 
+def told_about(script: Any, subject: str) -> str:
+    """What the model was sent for the email with this subject. Several emails can be judged
+    close together, so the newest request isn't always this one's (2026-12-02: a sent email's
+    run finished last now and then, and the check read the wrong request)."""
+    for request in reversed(script.requests):
+        sent = told(request)
+        if f"Subject: {subject}" in sent:
+            return sent
+    raise AssertionError(f"Nothing was sent to the model about {subject}")
+
+
 def judged(client: TestClient, subject: str) -> dict[str, Any]:
     return wait(
         lambda: next(
@@ -488,7 +499,7 @@ def test_mail_for_them_alone_or_naming_them_is_pointed_out(
     )
     fake.state.deliver(make_mail(subject="Just you", message_id="<n1@x>"))
     judged(client, "Just you")
-    sent = told(script.requests[-1])
+    sent = told_about(script, "Just you")
     assert "addressed to the person alone" in sent and "names the person" not in sent
 
     fake.state.deliver(
@@ -500,7 +511,7 @@ def test_mail_for_them_alone_or_naming_them_is_pointed_out(
         )
     )
     judged(client, "Team update")
-    sent = told(script.requests[-1])
+    sent = told_about(script, "Team update")
     assert "names the person (“Tess”)" in sent and "addressed to the person alone" not in sent
 
 
