@@ -1,0 +1,12 @@
+{
+  "name": "github",
+  "displayName": "GitHub",
+  "version": "2026.12.02",
+  "description": "Read issues, pull requests, diffs and files through your own gh sign-in, with the skill for using it.",
+  "author": {
+    "name": "NexusAI"
+  },
+  "nexusai": {
+    "required": false
+  }
+}

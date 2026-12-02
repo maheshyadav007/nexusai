@@ -53,6 +53,7 @@ from nexusai.modules.agent import (
     policy,
     prompts_builder,
     providers,
+    skills,
     team,
     tools,
     ui_stream,
@@ -939,6 +940,15 @@ class SessionRuntime:
         if others:
             # Stable for this agent and kind of run, so it sits with the cached layers.
             layers.append(Layer("Your other tools", others))
+        # A server's tools come with the rules for using them, whether shown or found later, so
+        # an agent never uses them without (BUILTIN_PLUGINS_SKILLS_PLAN §2).
+        servers = {
+            str(tool.metadata["server"])
+            for tool in built
+            if tool.metadata and "server" in tool.metadata
+        }
+        for name, rules in skills.companions(self.ctx, session, agent, servers):
+            layers.append(Layer(f"How to use these tools ({name})", rules))
         stable = list(layers)
         if engine == "session":
             from nexusai.modules.agent import mail_agent

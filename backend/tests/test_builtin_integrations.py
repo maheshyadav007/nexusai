@@ -4,6 +4,7 @@ A fake server, run as its own program over stdio, stands in for Windows-MCP and 
 """
 # ruff: noqa: F811
 
+import json
 import os
 import re
 import sys
@@ -200,6 +201,34 @@ def test_a_server_marked_changed_with_no_tools_recovers_on_its_next_start(
     assert built_ins(client)["browser"]["connector"]["state"] == "ok"
 
 
+# 2026-12-02: Windows apps started without its Registry tool, by choice. A server that only lost
+# tools adds nothing for the model to see, so it isn't stopped as "tools changed".
+def test_a_server_that_only_lost_a_tool_stays_ready(client: TestClient, script: Script) -> None:
+    from nexusai.modules.agent import module as agent_module
+    from nexusai.modules.connectors import client as mcp_client
+    from nexusai.modules.connectors import module as connectors
+
+    connector = add(client)
+    db = agent_module.current().db
+    had = json.loads(
+        db.fetch_all("SELECT tools FROM connectors WHERE id = ?", (connector["id"],))[0]["tools"]
+    )
+    gone = {**had[0], "id": f"{had[0]['id']}_old", "name": "Registry", "description": "Gone now"}
+    with db.transaction() as tx:
+        tx.execute(
+            "UPDATE connectors SET tools = ?, tools_hash = ? WHERE id = ?",
+            (json.dumps([*had, gone]), connectors._hash([*had, gone]), connector["id"]),
+        )
+    local.servers.stop_all()
+    said, failed = mcp_client.call_tool(
+        local.url_of("browser"), None, "click", {"target": "OK"}, 30, transport="local"
+    )
+    assert not failed and "Clicked OK" in said
+    after = built_ins(client)["browser"]["connector"]
+    assert after["state"] == "ok"
+    assert "Registry" not in {tool["name"] for tool in after["tools"]}
+
+
 def test_removing_or_turning_it_off_stops_the_program(client: TestClient, script: Script) -> None:
     connector = add(client)
     assert local.servers.running("browser")
@@ -242,7 +271,13 @@ def test_the_installers_copy_is_used_when_it_is_there(
     assert browser.command == "/bundled/node" and browser.args[0] == str(cli)
     assert "--user-data-dir" in browser.args
     windows = local.command("windows", tmp_path)
-    assert windows.command == sys.executable and windows.args == ["-m", "windows_mcp", "serve"]
+    assert windows.command == sys.executable and windows.args == [
+        "-m",
+        "windows_mcp",
+        "serve",
+        "--exclude-tools",
+        "Registry",
+    ]
     assert windows.env is not None and windows.env["PYTHONPATH"] == str(bundled / "windows-mcp")
     assert windows.env["ANONYMIZED_TELEMETRY"] == "false"
 

@@ -1,0 +1,25 @@
+{
+ "source": "windows-mcp 0.9.0, names from its README with Registry left out; parameters not documented. Replace with a dump from the running server on Windows.",
+ "tools": {
+  "App": [],
+  "Click": [],
+  "Clipboard": [],
+  "ControlStatus": [],
+  "DisplayInventory": [],
+  "FileSystem": [],
+  "Move": [],
+  "MultiEdit": [],
+  "MultiSelect": [],
+  "Notification": [],
+  "PowerShell": [],
+  "Process": [],
+  "Scrape": [],
+  "Screenshot": [],
+  "Scroll": [],
+  "Shortcut": [],
+  "Snapshot": [],
+  "Type": [],
+  "Wait": [],
+  "WaitFor": []
+ }
+}

@@ -4,9 +4,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { desktopApi } from "@/ui/client/desktop";
 import { useHomeReady, useHomeStatus, useLeadName } from "@/ui/client/home";
+import type { CreateSession } from "@/ui/client/contracts.generated";
 import { leaveFirstMessage, useCreateSession } from "@/ui/client/sessions";
 import { useAgentCards } from "@/ui/client/work";
 import { PreviewInApp } from "@/ui/features/sources/context";
+import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached } from "./ChatControls";
 import { Icon } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
 import { ErrorState } from "@/ui/primitives/ErrorState";
@@ -55,6 +57,12 @@ export function QuickAsk() {
   const client = useQueryClient();
   const [text, setText] = useState("");
   const [selection, setSelection] = useState("");
+  // The same second line as the chat's box: things attached, and which model answers.
+  const [model, setModel] = useState<string | null>(null);
+  const [attached, setAttached] = useState<readonly Attached[]>([]);
+  const reading = useAttachedReading(attached);
+  const attach = (items: readonly Attached[]) =>
+    setAttached((current) => [...current, ...items.filter((item) => !current.some((other) => other.ref === item.ref))]);
   const [session, setSession] = useState<string | null>(null);
   const [last, setLast] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -73,6 +81,7 @@ export function QuickAsk() {
     });
     setText("");
     setSelection(selected);
+    setAttached([]);
     reset();
     focus();
   }, [reset, focus]);
@@ -135,8 +144,12 @@ export function QuickAsk() {
 
   const send = () => {
     const message = quickMessage(text, selection);
-    if (!message || create.isPending) return;
-    create.mutate({}, {
+    if (!message || create.isPending || reading.size) return;
+    const input = {
+      ...(attached.length ? { context: attached.map((item) => item.ref) as CreateSession["context"] } : {}),
+      ...(model ? { model } : {}),
+    };
+    create.mutate(input, {
       onSuccess: (row) => {
         leaveFirstMessage(row.id, message);
         // SessionChat loads it once it's on screen; a copy fetched before then would never count.
@@ -182,8 +195,11 @@ export function QuickAsk() {
           <IconButton icon="newChat" label={t("chat.new")} onClick={() => fresh("")} />
           {desktop ? <IconButton icon="close" label={t("quick.close")} tooltip={false} onClick={close} /> : null}
         </header>
-        <div className="flex max-h-quick-height flex-col animate-fade">
-          <SessionChat id={session} />
+        {/* A definite height, not only a largest one: the chat's list then scrolls, and a sent
+            message can sit at its top with the answer below, as in the app (2026-12-02: with
+            only max-h the list grew past the box and was cut off). */}
+        <div data-testid="quick-chat" className="flex h-quick-height flex-col animate-fade">
+          <SessionChat id={session} autoFocus />
         </div>
       </>
     );
@@ -227,6 +243,14 @@ export function QuickAsk() {
             <Icon name={create.isPending ? "loading" : "moveUp"} className={`h-4 w-4 ${create.isPending ? "animate-spin motion-reduce:animate-none" : ""}`} />
           </Pressable>
         </form>
+        {/* The chat's own second line: attach and the model, as in the panel (2026-12-02). */}
+        <div className="flex flex-col gap-2 pb-3 pl-5 pr-4">
+          <AttachedChips items={attached} reading={reading} onRemove={(ref) => setAttached(attached.filter((item) => item.ref !== ref))} />
+          <div className="flex items-center justify-between gap-2">
+            <AttachMenu onAttach={attach} />
+            <ModelPicker value={model} onChange={setModel} />
+          </div>
+        </div>
         {create.isError ? <div className="px-5 pb-4"><ErrorState title={t("sessions.failed")} description={create.error.message} /></div> : null}
       </>
     );

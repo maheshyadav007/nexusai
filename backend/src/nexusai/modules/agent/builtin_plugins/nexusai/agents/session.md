@@ -17,6 +17,7 @@ nexusai:
   - mail
   - daily-prep
   - routines
+  - computer
   talksToPerson: true
   accepts:
   - person

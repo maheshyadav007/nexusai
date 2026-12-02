@@ -130,6 +130,9 @@ def edited(text: str, edits: tuple[tuple[str, str], ...]) -> str:
 FOLDED = "organizer"
 # Added since: the Routines agent, which owns setting up routines (To do 1).
 NEW_AGENT = "routines"
+# 2026-12-02: the Computer agent, in its own built-in plugin, that the lead hands longer browser and
+# desktop jobs to.
+NEWER_AGENT = "computer"
 LEAD_CAN_DO = "Adds, changes and clears your tasks and reminders, without duplicates"
 LEAD_PROMPT_EDITS = (
     (
@@ -195,7 +198,11 @@ def _golden_cards() -> dict[str, object]:
     lead = dict(expected["session"])
     can_do = list(lead["can_do"])
     lead["can_do"] = [*can_do[:-1], LEAD_CAN_DO, can_do[-1]]
-    lead["may_assign_to"] = [*(a for a in lead["may_assign_to"] if a != FOLDED), NEW_AGENT]
+    lead["may_assign_to"] = [
+        *(a for a in lead["may_assign_to"] if a != FOLDED),
+        NEW_AGENT,
+        NEWER_AGENT,
+    ]
     expected["session"] = lead
     return expected
 
@@ -211,9 +218,14 @@ def test_every_card_is_as_it_was() -> None:
         assert data.pop("model") == ""
         loaded[card.id] = json.loads(json.dumps(data))
     assert loaded.pop(NEW_AGENT)["default"] is False
+    newer = loaded.pop(NEWER_AGENT)
+    assert newer["default"] is False and newer["may_assign_to"] == []
+    assert newer["talks_to_person"] is False
     assert loaded == _golden_cards()
     # The team is listed in the same order as before.
-    assert [c for c in cards._files() if c != NEW_AGENT] == sorted(_golden_cards())
+    assert [c for c in cards._files() if c not in {NEW_AGENT, NEWER_AGENT}] == sorted(
+        _golden_cards()
+    )
 
 
 def test_every_agent_prompt_is_byte_for_byte_the_same() -> None:
@@ -243,6 +255,10 @@ def test_every_shipped_skill_is_as_it_was() -> None:
         skill = skills.parse(skills._read_folder(folder), "built_in")
         # Whether it's turned off is the person's setting, not the skill's content (2026-12-02).
         found = {k: v for k, v in dataclasses.asdict(skill).items() if k != "off"}
+        # Added since (2026-12-02): the servers a skill goes with. Only the integrations' skills.
+        expected_with = {"browser-use": ["browser"], "windows-use": ["windows"]}
+        expected_with["github-use"] = ["github"]
+        assert list(found.pop("with_servers")) == expected_with.get(skill.name, [])
         assert json.loads(json.dumps(found)) == {
             k: v for k, v in GOLDEN["skills"][skill.name].items() if k != "folder"
         }
@@ -264,7 +280,18 @@ def test_a_card_version_comes_from_its_agent_file() -> None:
 
 def test_built_in_plugins_follow_the_format() -> None:
     names = {plugin.name for plugin in plugins.built_in()}
-    assert names == {"nexusai", "mail", "brief", "meetings", "routines"}
+    assert names == {
+        "nexusai",
+        "mail",
+        "brief",
+        "meetings",
+        "routines",
+        # 2026-12-02: each integration with its skill, and the Computer agent.
+        "browser",
+        "windows",
+        "github",
+        "computer",
+    }
     assert {p.name for p in plugins.built_in() if p.required} == {"nexusai", "mail"}
     for folder in SOURCE.iterdir():
         if not folder.is_dir():

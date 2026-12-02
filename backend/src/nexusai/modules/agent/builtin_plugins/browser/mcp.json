@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "browser": {
+      "type": "stdio",
+      "nexusai": {
+        "builtIn": "browser"
+      }
+    }
+  }
+}

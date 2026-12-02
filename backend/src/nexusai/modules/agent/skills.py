@@ -48,7 +48,11 @@ CREATE INDEX skill_loads_skill ON skill_loads (skill, id);
 ENTRY = "SKILL.md"
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 FRONT = re.compile(r"\A---\s*\n(.*?)\n---\s*\n?(.*)\Z", re.DOTALL)
-TEXT_SUFFIXES = {".md", ".txt", ".json", ".yaml", ".yml", ".csv", ".tsv", ".py", ".js", ".sh", ""}
+TEXT_SUFFIXES = {
+    *(".md", ".txt", ".json", ".yaml", ".yml", ".csv", ".tsv"),
+    # Scripts are kept as text, never run (a PowerShell one is how windows-use sets the volume).
+    *(".py", ".js", ".sh", ".ps1", ""),
+}
 MOST_FILES = 50
 MOST_BYTES = 1_000_000
 MOST_FILE_CHARS = 50_000
@@ -104,6 +108,9 @@ class Skill:
     version: str = ""
     off: bool = False
     extra: dict[str, Any] = field(default_factory=dict)
+    # The servers this skill goes with (nexusai: {with: [browser]}): whenever an agent has any of
+    # their tools, its rules are in the prompt, with no load_skill (BUILTIN_PLUGINS_SKILLS_PLAN).
+    with_servers: tuple[str, ...] = ()
 
 
 def _now() -> str:
@@ -139,6 +146,8 @@ def parse(files: dict[str, str], origin: str, source_hash: str | None = None) ->
     agents = raw.get("agents", ["session"])
     agents = ("all",) if agents == "all" else tuple(str(item) for item in agents or ())
     needs = tuple(str(item) for item in raw.get("needs_tools", ()) or ())
+    ours: dict[str, Any] = raw["nexusai"] if isinstance(raw.get("nexusai"), dict) else {}
+    with_servers = tuple(str(item) for item in ours.get("with", ()) or ())
     return Skill(
         name=name,
         description=description,
@@ -149,6 +158,7 @@ def parse(files: dict[str, str], origin: str, source_hash: str | None = None) ->
         origin=origin,
         hash=source_hash or digest(files),
         version=str(raw.get("version", "")),
+        with_servers=with_servers,
     )
 
 
@@ -304,7 +314,8 @@ def matching(found: list[Skill], text: str) -> list[Skill]:
 def index(ctx: Context, agent: str, text: str = "") -> list[str]:
     """What sits in the prompt: one line per skill that fits this message, and how to find the
     rest. With only a few skills, all of them, since there's nothing to save."""
-    found = available(ctx, agent)
+    # A skill that goes with a server comes in with that server's tools, not from this list.
+    found = [skill for skill in available(ctx, agent) if not skill.with_servers]
 
     def line(skill: Skill) -> str:
         return f"{skill.name}: {skill.description}"
@@ -362,6 +373,47 @@ def load(ctx: Context, session: str, agent: str, name: str) -> str:
     return f"Skill {skill.name} loaded. Follow it where it applies.\n\n{body}{more}{tools}"
 
 
+def companions(ctx: Context, session: str, agent: str, servers: set[str]) -> list[tuple[str, str]]:
+    """The skills that go with servers this run has tools from: (name, the rules to put in the
+    prompt). Each counts as loaded for this run, so its use is recorded as if load_skill ran."""
+    found = [
+        skill
+        for skill in available(ctx, agent)
+        if skill.with_servers and servers & set(skill.with_servers)
+    ]
+    if not found:
+        return []
+    turns = ctx.bus.db.fetch_all(
+        "SELECT id FROM agent_turns WHERE session = ? AND closed = 0 ORDER BY id DESC LIMIT 1",
+        (session,),
+    )
+    turn = turns[0]["id"] if turns else None
+    rules = []
+    with ctx.bus.db.transaction() as tx:
+        for skill in sorted(found, key=lambda item: item.name):
+            if (
+                turn is not None
+                and not tx.execute(
+                    "SELECT 1 FROM skill_loads WHERE session = ? AND turn = ? AND skill = ? LIMIT 1",
+                    (session, turn, skill.name),
+                ).fetchone()
+            ):
+                tx.execute(
+                    "INSERT INTO skill_loads (session, turn, agent, skill, hash, time)"
+                    " VALUES (?, ?, ?, ?, ?, ?)",
+                    (session, turn, agent, skill.name, skill.hash, _now()),
+                )
+            others = sorted(path for path in skill.files if path != ENTRY)
+            more = (
+                f"\n\nMore in this skill, read with read_skill_file (name {skill.name}) when a rule"
+                " says to: " + ", ".join(others)
+                if others
+                else ""
+            )
+            rules.append((skill.name, cards.fill(ctx.bus.db, skill.body, agent) + more))
+    return rules
+
+
 def compose(name: str, description: str, body: str, needs_tools: list[str]) -> dict[str, str]:
     """A skill's files from its parts, in the open SKILL.md format, for the person's own skills."""
     header: dict[str, Any] = {
@@ -402,7 +454,7 @@ def flags(files: dict[str, str]) -> list[str]:
         links = sorted(set(LINK.findall(text)))
         if links:
             found.append(f"{path}: Links to " + ", ".join(links[:10]))
-        if PurePosixPath(path).suffix.lower() in {".py", ".js", ".sh"}:
+        if PurePosixPath(path).suffix.lower() in {".py", ".js", ".sh", ".ps1"}:
             found.append(f"{path}: A script. It's kept as text and never run")
     return found
 

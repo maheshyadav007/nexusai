@@ -37,6 +37,8 @@ BUNDLED = "NEXUSAI_INTEGRATIONS_DIR"
 NODE = "NEXUSAI_NODE"
 PLAYWRIGHT_MCP = "0.0.86"
 WINDOWS_MCP = "0.9.0"
+# Windows-MCP's tools left out: nothing the agents do needs the registry (the person, 2026-12-02).
+WINDOWS_LEFT_OUT = ("--exclude-tools", "Registry")
 # The first start may fetch packages in a developer's copy, which takes a while.
 START_SECONDS = 300.0
 # How long a server is given to stop before it's cancelled.
@@ -64,7 +66,7 @@ CATALOG = (
         " window, click and type.",
         platforms=("Windows",),
         note="Windows only",
-        ask_first=("PowerShell", "Registry", "FileSystem", "Process"),
+        ask_first=("PowerShell", "FileSystem", "Process"),
     ),
     BuiltIn(
         id="github",
@@ -207,10 +209,14 @@ def command(
         if bundled and site.exists():
             env["PYTHONPATH"] = str(site)
             return StdioServerParameters(
-                command=sys.executable, args=["-m", "windows_mcp", "serve"], env=env
+                command=sys.executable,
+                args=["-m", "windows_mcp", "serve", *WINDOWS_LEFT_OUT],
+                env=env,
             )
         return StdioServerParameters(
-            command=_which("uvx"), args=[f"windows-mcp=={WINDOWS_MCP}", "serve"], env=env
+            command=_which("uvx"),
+            args=[f"windows-mcp=={WINDOWS_MCP}", "serve", *WINDOWS_LEFT_OUT],
+            env=env,
         )
     raise LocalUnavailable(f"There's no built-in integration called {identifier}.")
 

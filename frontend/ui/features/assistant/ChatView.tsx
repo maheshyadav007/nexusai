@@ -371,7 +371,7 @@ export function FinalPrompt({ session, open, onOpenChange }: { session: string; 
 const OPEN_TASK: readonly string[] = ["queued", "working", "input_required"];
 
 /** The one conversation view: the dock, the session page and setup all use it. */
-export function ChatView({ id, initial, active, footer, full = false }: { id: string; initial: UIMessage[]; active: boolean; footer?: React.ReactNode; full?: boolean }) {
+export function ChatView({ id, initial, active, footer, full = false, autoFocus = false }: { id: string; initial: UIMessage[]; active: boolean; footer?: React.ReactNode; full?: boolean; autoFocus?: boolean }) {
   const [acknowledged, setAcknowledged] = useChatDraft(`managed-warning:${id}`, false);
   const openTasks = useTeamTasks(true).data?.tasks ?? [];
   const handedOut = openTasks.filter((task) => task.assigner_session === id && OPEN_TASK.includes(task.state));
@@ -633,6 +633,8 @@ export function ChatView({ id, initial, active, footer, full = false }: { id: st
             placeholder={t(asking ? "chat.placeholder.answer" : managed && !acknowledged ? "chat.managed.placeholder" : deciding ? "chat.placeholder.decide" : "sessions.prompt.placeholder")}
             label={t("sessions.prompt")}
             inputRef={editor}
+            // Where the chat is all there is (quick ask), the cursor is in its box at once.
+            autoFocus={autoFocus}
             {...(!managed ? { onPoint: attach, onAction: screenAction } : {})}
             leading={!managed ? <AttachMenu onAttach={attach} /> : !acknowledged && !asking ? <Icon name="lockedChat" className="h-4 w-4 text-ink-muted" /> : null}
             trailing={!managed ? <ModelPicker value={session.data?.session.model ?? null} onChange={(model) => setModel.mutate({ id, model })} /> : null}

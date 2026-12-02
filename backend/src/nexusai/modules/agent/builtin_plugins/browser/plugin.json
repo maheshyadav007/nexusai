@@ -1,0 +1,12 @@
+{
+  "name": "browser",
+  "displayName": "Browser",
+  "version": "2026.12.02",
+  "description": "A browser of NexusAI's own that stays signed in, and the skill for using it without seeing the screen: navigating, reading pages and filling forms.",
+  "author": {
+    "name": "NexusAI"
+  },
+  "nexusai": {
+    "required": false
+  }
+}

@@ -66,10 +66,16 @@ test("a question from the shortcut starts a new chat that answers in the box", a
   const { violations } = await new AxeBuilder({ page }).include("section").analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
 
+  // The chat's own second line: attach and the model (2026-12-02).
+  await expect(box.getByRole("button", { name: "Attach" })).toBeVisible();
+  await expect(box.getByRole("combobox", { name: "Model for this chat" })).toBeVisible();
+
   await box.getByRole("textbox").fill("Quick hello");
   await box.getByRole("textbox").press("Enter");
   await expect(page.getByTestId("agent-message")).toContainText("Hello from gpt-best");
   await expect(page.getByTestId("user-message")).toContainText("Quick hello");
+  // The conversation's own box has the cursor: typing carries on with no click (2026-12-02).
+  await expect(box.getByRole("textbox", { name: "Message the agent" })).toBeFocused();
   // The window grew to fit the conversation.
   expect((await calls(page)).filter(([action]) => action === "resize").length).toBeGreaterThan(0);
 
@@ -84,10 +90,41 @@ test("a question from the shortcut starts a new chat that answers in the box", a
   await expect(box.getByRole("textbox")).toHaveValue("");
   await box.getByRole("button", { name: "Last chat" }).click();
   await expect(page.getByTestId("user-message")).toContainText("Quick hello");
+  await expect(box.getByRole("textbox", { name: "Message the agent" })).toBeFocused();
 
   // It plays its way out, then the window hides.
   await page.keyboard.press("Escape");
   await expect.poll(async () => (await calls(page)).at(-1)?.[0]).toBe("hide");
+});
+
+// 2026-12-02: the quick chat couldn't scroll and didn't read like the app's. Same chat, smaller.
+test("the quick chat scrolls, and reads like the app's chat while an answer writes", async ({ page }) => {
+  await asDesktop(page);
+  await page.goto("/quick");
+  const box = page.getByRole("region", { name: /^Ask / });
+  await press(page, "");
+  await box.getByRole("textbox").fill("Quick opening");
+  await box.getByRole("textbox").press("Enter");
+  await expect(page.getByTestId("agent-message")).toContainText("Hello from gpt-best");
+
+  const chat = page.getByTestId("quick-chat");
+  await chat.getByRole("textbox", { name: "Message the agent" }).fill("Give me a long answer");
+  await chat.getByRole("button", { name: "Send" }).click();
+  const log = chat.getByRole("log");
+  const sent = chat.getByTestId("user-message").filter({ hasText: "Give me a long answer" });
+  await expect
+    .poll(async () => ((await sent.boundingBox())?.y ?? 0) - ((await log.boundingBox())?.y ?? 0))
+    .toBeLessThan(40);
+  await page.waitForTimeout(400);
+  const settled = await log.evaluate((element) => element.scrollTop);
+  await expect(chat.getByTestId("agent-message").last()).toContainText("Line 59.");
+  // It scrolls (taller than the box), and it stayed where it was while the answer came.
+  expect(await log.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(200);
+  expect(await log.evaluate((element) => element.scrollTop)).toBe(settled);
+  await chat.getByRole("button", { name: /Go to the latest/ }).click();
+  await expect
+    .poll(() => log.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight))
+    .toBeLessThan(5);
 });
 
 test("text selected in another app is quoted with the question", async ({ page }) => {

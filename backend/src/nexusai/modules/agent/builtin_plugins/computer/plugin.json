@@ -1,0 +1,12 @@
+{
+  "name": "computer",
+  "displayName": "Computer",
+  "version": "2026.12.02",
+  "description": "The Computer agent: does longer jobs in the browser and on the Windows desktop for the team, following the Browser and Windows apps skills.",
+  "author": {
+    "name": "NexusAI"
+  },
+  "nexusai": {
+    "required": false
+  }
+}
