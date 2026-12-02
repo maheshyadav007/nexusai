@@ -84,6 +84,14 @@ PREFERENCE_PROMPT_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
             "2. Search before asking: search_mail or search_documents, by words or by meaning, to"
             " find what the person means.",
         ),
+        # 2026-12-02: asked about the guide, Posty searched the person's documents first.
+        (
+            "to find what the person means.",
+            "to find what the person means. A question about NexusAI itself (how to do something"
+            " in the app, what a setting, agent or feature does, why the app did something, a tool"
+            " that failed) goes to the nexusai-guide skill instead: search_documents only finds"
+            " the person's own files.",
+        ),
     ),
     "mail": (
         (

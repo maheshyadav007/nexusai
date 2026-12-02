@@ -3279,7 +3279,9 @@ def build_tools(
         (
             search_documents,
             _SearchDocuments,
-            "Find documents by words in their name or text. Returns keys for read_document.",
+            "Find the person's own documents (their files and mail attachments) by words in their"
+            " name or text. Returns keys for read_document. For how NexusAI works, use the"
+            " nexusai-guide skill.",
         ),
         (
             web_search,
