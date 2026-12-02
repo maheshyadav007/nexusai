@@ -13,6 +13,7 @@ npx or uvx instead.
 """
 
 import asyncio
+import contextlib
 import os
 import platform
 import shutil
@@ -318,10 +319,9 @@ class Servers:
             held.queue.put_nowait(None)
             if held.task is not None and at_once:
                 held.task.cancel()
-                try:
+                # Its own end is the cancellation asked for, or an error already handed on.
+                with contextlib.suppress(Exception, asyncio.CancelledError):
                     await asyncio.wait_for(held.task, CLOSE_SECONDS)
-                except BaseException:  # noqa: BLE001 - cancelled, as asked
-                    pass
             elif held.task is not None:
                 try:
                     await asyncio.wait_for(held.task, CLOSE_SECONDS)
