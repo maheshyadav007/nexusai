@@ -260,8 +260,16 @@ class Servers:
             future.cancel()
             raise LocalTimedOut(f"It didn't answer within {int(seconds)} seconds.") from error
 
-    async def _own(self, identifier: str, held: _Held, parameters: StdioServerParameters) -> None:
+    async def _own(
+        self, identifier: str, held: _Held, parameters: StdioServerParameters | None
+    ) -> None:
         try:
+            if parameters is None:
+                if self.starter is None:
+                    raise LocalUnavailable("Built-in integrations aren't ready yet.")
+                # Off the loop: working out how to start can stop a browser left running, which
+                # waits up to 5 seconds, and every server shares this loop (review 2026-12-02).
+                parameters = await asyncio.to_thread(self.starter, identifier)
             async with Client(parameters) as client:
                 if self.checker is not None:
                     found = await client.list_tools()
@@ -299,11 +307,8 @@ class Servers:
     async def _open(self, identifier: str) -> _Held:
         found = self._held.get(identifier)
         if found is None:
+            # Held before it starts, so a second call waits for this start rather than its own.
             parameters = self.given.get(identifier)
-            if parameters is None:
-                if self.starter is None:
-                    raise LocalUnavailable("Built-in integrations aren't ready yet.")
-                parameters = self.starter(identifier)
             loop = asyncio.get_running_loop()
             found = _Held(asyncio.Queue(), loop.create_future())
             found.task = loop.create_task(self._own(identifier, found, parameters))
@@ -407,6 +412,16 @@ class Servers:
             if self._thread is not None:
                 self._thread.join(5)
             self._loop = None
+
+    def close(self) -> None:
+        """NexusAI quitting: every server stopped, and how they start forgotten. The starter and
+        checker hold the app that set them, so a call after quitting must not reach its closed
+        database (review 2026-12-02; the trigger loop had the same fault, fixed 2026-12-01)."""
+        try:
+            self.stop_all()
+        finally:
+            self.starter = None
+            self.checker = None
 
 
 def _gone(cause: BaseException) -> bool:

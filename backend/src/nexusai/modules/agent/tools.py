@@ -1482,7 +1482,9 @@ def _connector_tool(ctx: Context, session: str, tool: connectors.AgentTool) -> S
         name=tool.id,
         description=f"From the {tool.connector_name} connector. {tool.description}",
         args_schema=_ConnectorArguments,
-        metadata={"parameters": tool.parameters},
+        # Its connector's name goes with it, so a run can list it by connector without reading
+        # the connectors again (review 2026-12-02).
+        metadata={"parameters": tool.parameters, "connector_name": tool.connector_name},
     )
 
 

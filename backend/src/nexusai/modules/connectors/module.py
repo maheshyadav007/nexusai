@@ -747,7 +747,7 @@ def _start(ctx: Context) -> None:
 
 connectors_module.on_start.append(_start)
 # Quitting stops the built-in servers' programs, so none is left running.
-connectors_module.on_stop.append(local.servers.stop_all)
+connectors_module.on_stop.append(local.servers.close)
 
 
 def _forget(ctx: Context) -> None:

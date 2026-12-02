@@ -647,9 +647,7 @@ def set_enabled(ctx: Context, name: str, enabled: bool) -> PluginList:
         raise CommandError("plugin.not_found", f"No plugin called {name} is installed.", 404)
     plugin = _row(rows[0])
     installed = skills.all_skills(ctx)
-    for skill in plugin.skills:
-        if skill in installed:
-            skills.set_enabled(ctx, skill, enabled)
+    skills.set_many(ctx, [skill for skill in plugin.skills if skill in installed], enabled)
     for connector in plugin.connector_ids:
         try:
             connectors.set_enabled(SetConnectorEnabled(id=connector, enabled=enabled), ctx)

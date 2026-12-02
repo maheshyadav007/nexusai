@@ -166,3 +166,10 @@ def test_a_held_server_whose_tools_changed_takes_no_call_until_checked(
     assert connector["state"] == "changed"
     # What it has now is shown for the person to check.
     assert "extra" in {tool["name"] for tool in connector["tools"]}
+
+
+def test_quitting_forgets_how_servers_start(app_config: Config, script: Script) -> None:
+    # Review 2026-12-02: the module-wide holder kept the closed app's database after quitting.
+    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100"):
+        assert local.servers.starter is not None and local.servers.checker is not None
+    assert local.servers.starter is None and local.servers.checker is None
