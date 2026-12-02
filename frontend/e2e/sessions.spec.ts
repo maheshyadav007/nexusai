@@ -82,6 +82,28 @@ test("a sent message slides to the top of the chat", async ({ page }) => {
     .toBeLessThan(40);
 });
 
+// 2026-12-02: the answer writes below like an endless page; the chat never follows it.
+test("a long answer streams below without scrolling the chat", async ({ page }) => {
+  await newSession(page);
+  await say(page, "Opening message");
+  await expect(page).toHaveURL(SESSION_PAGE);
+  await expect(page.getByTestId("session-status")).toContainText("Done");
+  const log = page.getByRole("log");
+  await say(page, "Give me a long answer");
+  const sent = page.getByTestId("user-message").filter({ hasText: "Give me a long answer" });
+  await expect
+    .poll(async () => ((await sent.boundingBox())?.y ?? 0) - ((await log.boundingBox())?.y ?? 0))
+    .toBeLessThan(40);
+  // The slide to the top is smooth; read where it came to rest.
+  await page.waitForTimeout(400);
+  const settled = await log.evaluate((box) => box.scrollTop);
+  await expect(page.getByTestId("agent-message").last()).toContainText("Line 59.");
+  // Grown well past the screen, and still exactly where the person left it.
+  expect(await log.evaluate((box) => box.scrollHeight - box.clientHeight)).toBeGreaterThan(settled + 200);
+  expect(await log.evaluate((box) => box.scrollTop)).toBe(settled);
+  await expect(page.getByRole("button", { name: /Go to the latest/ })).toBeVisible();
+});
+
 // 2026-12-02: with developer options on, an answer's model calls can be copied as the server sent them.
 test("developer options copy a reply exactly as the model sent it", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);

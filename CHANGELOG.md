@@ -8,7 +8,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - With developer options on, each answer has Copy raw reply: every model call behind it, exactly as the model sent it (written tool calls and any stray markup included), with the model's name and time. Paste it when an answer looks wrong. Hidden values stay hidden, and only the newest 2,000 calls are kept.
 
 **Reading while Posty writes**
-- When you send a message, it slides to the top of the chat and the answer writes itself below it. Nothing scrolls while it writes, so you can read along without the text jumping. The arrow at the bottom still takes you to the end.
+- When you send a message, it slides to the top of the chat and the answer writes itself below it, like an endless page. The chat never scrolls by itself while an answer arrives (it did still follow a long answer before this fix): you scroll when you want. The arrow at the bottom shows there's more below and takes you to the end.
 
 **Full-screen chat, like the panel**
 - The full-screen chat has the same chat picker at the top as the panel, in place of "Sessions › name", so an earlier chat or a new one is one click away, even from a new chat.
