@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from nexusai.modules.agent.citations import (
+    ANGLED_PARTIAL,
     DOUBLED_PARTIAL,
     MARKER,
     PARTIAL,
@@ -263,6 +264,9 @@ class UiTranslator:
         # cut off. A bare key at the very end is rewritten like any other.
         leftover = block.pop("cite_held", "")
         # A whole marker whose outer ] never came, as in "[[task:12]": the marker stays.
+        # An angled one whose > never came, as in "<matter:11": the marker it meant.
+        if ANGLED_PARTIAL.fullmatch(leftover) and ":" in leftover:
+            leftover = "[" + leftover.lstrip("< ") + "]"
         if DOUBLED_PARTIAL.fullmatch(leftover):
             leftover = leftover.lstrip("[ ")
             leftover = "[" + leftover if not leftover.startswith("[") else leftover

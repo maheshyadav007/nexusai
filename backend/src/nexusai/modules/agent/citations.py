@@ -43,9 +43,18 @@ REPEATED = re.compile(r"(\[(\d+)\]\(#cite-\2\))(?:\s*\[\2\]\(#cite-\2\))+")
 _TAGS = ("untrusted", "sup")
 TAG = re.compile(rf"</?(?:{'|'.join(_TAGS)})\s*>", re.IGNORECASE)
 DOUBLED = re.compile(rf"\[\s*({MARKER.pattern})\s*\]")
-# The start of such a tag, or a marker whose outer ] may still come, at the end of a chunk.
+# A marker written in angle brackets, <matter:11>, as the company model does (2026-12-02): our
+# prompts only ever show [matter:11], but data reaches it inside <untrusted> tags and it borrows
+# their shape. It's the same marker, so it's read as one; a made-up one then goes like any other.
+_ANGLE_KINDS = f"{_KINDS}|thread"
+ANGLED = re.compile(rf"<\s*((?:{_ANGLE_KINDS}):[^<>\s#]{{1,200}}(?:#[^<>\s]{{1,40}})?)\s*>")
+# The start of such a tag, or a marker whose outer ] or > may still come, at the end of a chunk.
 TAG_PARTIAL = re.compile(r"</?([a-zA-Z]{0,9})$")
 DOUBLED_PARTIAL = re.compile(rf"\[\s*{MARKER.pattern}\s*$")
+_ANGLE_STARTS = "|".join(
+    sorted({kind[:size] for kind in (*CITED, "thread") for size in range(1, len(kind) + 1)})
+)
+ANGLED_PARTIAL = re.compile(rf"<\s*(?:(?:{_ANGLE_KINDS}):[^<>\s]{{0,240}}|{_ANGLE_STARTS})$")
 
 
 def held_from(text: str) -> int | None:
@@ -53,13 +62,21 @@ def held_from(text: str) -> int | None:
     tag = TAG_PARTIAL.search(text)
     if tag and any(name.startswith(tag.group(1).lower()) for name in _TAGS):
         return tag.start()
+    angled = ANGLED_PARTIAL.search(text)
+    if angled:
+        return angled.start()
     doubled = DOUBLED_PARTIAL.search(text)
     return doubled.start() if doubled else None
 
 
 def tidy(text: str) -> str:
     """What a model copied by mistake, taken out of its reply."""
-    return DOUBLED.sub(r"\1", TAG.sub("", text))
+
+    def squared(match: re.Match[str]) -> str:
+        marker = match.group(1)
+        return "[" + ("mail" + marker[6:] if marker.startswith("thread:") else marker) + "]"
+
+    return DOUBLED.sub(r"\1", TAG.sub("", ANGLED.sub(squared, text)))
 
 
 __all__ = ["DOCUMENT", "MAIL", "MATTER", "REMINDER", "TASK", "Citations", "note"]
