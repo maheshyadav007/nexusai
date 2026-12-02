@@ -4,6 +4,12 @@ Problems found while testing on the real mailbox and model, and how we plan to s
 
 Last reviewed: 2026-11-18. See [implementation evidence and limits](EMAIL_AGENT_IMPLEMENTATION.md). Rows requiring real-account proof stay open.
 
+## Chat answers
+
+| Problem | What happens | How we'll solve it |
+|---|---|---|
+| Copied markup in answers on the company model (watching) | Some first answers showed `<untrusted>` and a stray `]` beside a source number: the smaller model copied the wrapper from its data and wrote markers as `[[task:12]]`. **Fixed 2026-12-02** (`citations.tidy`, tests in `test_chat_sources.py`); the person sees it fixed on the company machine, and will say if it comes back | If it does: Copy raw reply (developer options) on that answer, and the pasted text becomes a test. Remove this row after a while with no reports |
+
 ## Security
 
 | Problem | What happens | How we'll solve it |

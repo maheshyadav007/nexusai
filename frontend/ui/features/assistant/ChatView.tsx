@@ -45,7 +45,7 @@ import { factsOf, failureOf, followUpsOf, sourcesOf, isFinished, mergeResults, s
 import { ThinkingTrace } from "./ThinkingTrace";
 
 const COPIED_MS = 1500;
-// Near enough to the end to keep following what arrives.
+// Near enough to the end that the "to the latest" arrow isn't needed.
 const FOLLOW_WITHIN_PX = 96;
 const ANSWER_PREFIX = "They answered: ";
 // Written the way the person would say it, with a small line saying what really sent it.
@@ -409,7 +409,10 @@ export function ChatView({ id, initial, active, footer, full = false }: { id: st
   const approvals = useApprovals();
   const [text, setText] = useChatDraft(id, "");
   const log = useRef<HTMLDivElement>(null);
-  const following = useRef(true);
+  // The chat scrolls by itself once, to the end when it opens. After that it never moves on its
+  // own, so what's being read stays put while an answer arrives below (2026-12-02: being at the
+  // end used to turn following back on, so it chased the answer after all).
+  const opened = useRef(false);
   const [away, setAway] = useState(false);
   // What the person sends slides to the top of the chat, and the answer then grows below it with
   // nothing scrolling, so it can be read as it's written (2026-12-02). Set by a send; the next
@@ -419,7 +422,6 @@ export function ChatView({ id, initial, active, footer, full = false }: { id: st
 
   const say = (words: string) => {
     anchorNext.current = true;
-    following.current = false;
     void sendMessage({ text: words, metadata: { time: new Date().toISOString() } });
   };
   useEffect(() => {
@@ -428,7 +430,6 @@ export function ChatView({ id, initial, active, footer, full = false }: { id: st
       const first = takeFirstMessage(id);
       if (first) {
         anchorNext.current = true;
-        following.current = false;
         void sendMessage({ text: first, metadata: { time: new Date().toISOString() } });
       }
     }, 0);
@@ -481,6 +482,7 @@ export function ChatView({ id, initial, active, footer, full = false }: { id: st
 
   useEffect(() => {
     if (anchorNext.current) {
+      opened.current = true;
       const last = [...messages].reverse().find((message) => message.role === "user");
       if (last && last.id !== anchored) {
         anchorNext.current = false;
@@ -488,8 +490,15 @@ export function ChatView({ id, initial, active, footer, full = false }: { id: st
       }
       return;
     }
-    if (following.current) log.current?.scrollTo?.({ top: log.current.scrollHeight });
+    if (opened.current || !messages.length) return;
+    opened.current = true;
+    log.current?.scrollTo?.({ top: log.current.scrollHeight });
   }, [messages, anchored]);
+  // An answer growing below doesn't scroll anything, so the arrow says there's more to read.
+  useEffect(() => {
+    const box = log.current;
+    if (box) setAway(box.scrollHeight - box.scrollTop - box.clientHeight >= FOLLOW_WITHIN_PX);
+  }, [messages]);
   // Once its block is in place (it's at least as tall as the chat, so there's room), the sent
   // message is scrolled to the top, once. Nothing scrolls after that while the answer grows.
   useEffect(() => {
@@ -576,8 +585,7 @@ export function ChatView({ id, initial, active, footer, full = false }: { id: st
           aria-label={t("sessions.conversation")}
           onScroll={(event) => {
             const box = event.currentTarget;
-            following.current = box.scrollHeight - box.scrollTop - box.clientHeight < FOLLOW_WITHIN_PX;
-            setAway(!following.current);
+            setAway(box.scrollHeight - box.scrollTop - box.clientHeight >= FOLLOW_WITHIN_PX);
           }}
           className="flex h-full flex-col gap-3 overflow-y-auto p-4"
         >
@@ -598,7 +606,6 @@ export function ChatView({ id, initial, active, footer, full = false }: { id: st
             <RiseButton
               aria-label={t("chat.toLatest")}
               onClick={() => {
-                following.current = true;
                 setAway(false);
                 log.current?.scrollTo?.({ top: log.current.scrollHeight, behavior: "smooth" });
               }}

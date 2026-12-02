@@ -249,6 +249,11 @@ def create_fake() -> FastAPI:
                     "arguments": arguments,
                 }
                 yield event("response.output_item.done", item=item)
+            elif "long answer" in said:
+                # Taller than the chat, streamed, to check nothing scrolls while it arrives.
+                for number in range(60):
+                    yield event("response.output_text.delta", delta=f"Line {number}.\n\n")
+                    await asyncio.sleep(0.03)
             elif "slow" in said:
                 for number in range(30):
                     yield event("response.output_text.delta", delta=f"word{number} ")
