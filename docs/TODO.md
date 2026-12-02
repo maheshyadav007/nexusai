@@ -50,6 +50,7 @@ Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are
 | 35: exact dependency pins | Mechanical; nothing installed changes |
 | 9. Mail stays connected overnight | Confirm on the company machine |
 | **44. Double-tap Ctrl doesn't take typing on Windows** | The box shows a cursor but needs a click first. Still happens (2026-12-02). **Next** |
+| **46. Quick ask chat scrolls and reads like the app's** | Can't scroll now; same chat, only smaller. **Next, with 44** |
 
 **Phase 2. A sound tool base for the agents** (`docs/TOOLS_PLAN.md`, item 19; no mockups)
 
@@ -1050,6 +1051,18 @@ Added 2026-12-01. **What:** once the person's connectors bring more than a handf
 **Open questions:** the switch (above); whether the Mail row shows the account address or the sync state as its line.
 
 **Done when:** Integrations shows Mail first and its page sets up the account; the Connectors page and nav entry are gone; every old link lands on the right page; approved from a mockup first.
+
+## 46. Quick ask: the chat scrolls and reads like the app's chat (bug)
+
+**What:** The quick-ask window (the shortcut or double tap from another app) shows a chat that can't be scrolled, and it doesn't behave like the chat in the app. It should be the same chat, only smaller: the sent message slides to the top, the answer writes below with nothing scrolling by itself, the list scrolls, and the arrow goes to the latest.
+
+**Why:** Reported 2026-12-02 by the person, after the in-app chat got the reading behaviour (`ChatView.tsx`, merged `no-autoscroll`).
+
+**Today:** `QuickAsk.tsx` shows `SessionChat` inside `<div className="flex max-h-quick-height flex-col">`, and the desktop window resizes to fit what's inside (`quick("resize", wanted)`). Likely cause: the chat only gets a maximum height, never a definite one, so `ChatView`'s message list (`h-full overflow-y-auto` in a `min-h-0 flex-1` box) grows with its content instead of scrolling, and the window's `overflow-hidden` box cuts it off. The sent-message block (`min-h-full` of the list) needs a definite list height too, so the reading behaviour can't work there either.
+
+**Approach:** give the quick chat a definite height once a conversation starts (grow the window to its full quick height then, instead of to the content), so the same `ChatView` scrolls and anchors as in the app. One `ChatView`, no quick-ask copy of its scrolling. Check the window's own resize logic doesn't fight it.
+
+**Done when:** in the quick window a long answer scrolls, the sent message sits at the top while the answer writes below, nothing scrolls by itself, and the arrow goes to the latest; an e2e on `/quick` checks it as the chat test does in the app.
 
 ## To try
 
