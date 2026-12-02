@@ -25,8 +25,10 @@ export function TopBar({ jobs, waiting }: { jobs?: readonly Job[]; waiting?: Rea
   }, []);
   const content = <>
       <span aria-hidden />
-      {/* Centred on the window, whatever sits left of the bar (the sidebar, the app's name). */}
-      <div className="island-anchor pointer-events-none fixed left-1/2 top-0 z-float flex -translate-x-1/2 items-center"><div className="pointer-events-auto"><ActivityIsland jobs={shown} /></div></div>
+      {/* Centred on the window, whatever sits left of the bar (the sidebar, the app's name). A
+          full-width row centres it on whole pixels; moving it back by half its own width put its
+          text on a half pixel whenever that width was odd, and the text went soft (2026-12-03). */}
+      <div className="island-anchor pointer-events-none fixed inset-x-0 top-0 z-float flex items-center justify-center"><div className="pointer-events-auto"><ActivityIsland jobs={shown} /></div></div>
       <div className="col-start-3 flex items-center justify-end gap-1">{waiting ?? <ApprovalQueue />}<NotificationCenter /></div>
   </>;
   if (caption) return createPortal(content, caption);

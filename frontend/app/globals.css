@@ -500,6 +500,12 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
 .press-text {
   text-shadow: 0 1px 0 theme(colors.press.below / 0.85), 0 -0.5px 0 theme(colors.press.above / 0.06);
 }
+/* The island is a dark pill inside the top bar: pressed-in words are for the paper, and a light
+   line under light text on dark read as blurred, doubled text (2026-12-03). */
+.press-text .nx-island,
+.press-text .nx-island * {
+  text-shadow: none;
+}
 .ink-tone {
   background-image: linear-gradient(180deg, theme(colors.ink.tone), theme(colors.ink.primary) 55%);
   background-size: 100% 1lh;
