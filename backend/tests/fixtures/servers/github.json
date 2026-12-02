@@ -1,0 +1,45 @@
+{
+ "source": "NexusAI's own gh server (github_gh.py), listed from the running server",
+ "tools": {
+  "list": [
+   "kind",
+   "limit",
+   "repo",
+   "state"
+  ],
+  "list_repos": [
+   "limit",
+   "owner"
+  ],
+  "read_diff": [
+   "number",
+   "offset",
+   "repo"
+  ],
+  "read_file": [
+   "offset",
+   "path",
+   "ref",
+   "repo"
+  ],
+  "read_issue": [
+   "number",
+   "offset",
+   "repo"
+  ],
+  "read_pull_request": [
+   "number",
+   "offset",
+   "repo"
+  ],
+  "search": [
+   "kind",
+   "limit",
+   "owner",
+   "repo",
+   "state",
+   "words"
+  ],
+  "status": []
+ }
+}

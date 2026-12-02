@@ -4,6 +4,23 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-02
 
+**The browser, Windows apps and GitHub come with their know-how**
+- Each comes with a skill that tells the agents how to use it without seeing the screen: read the page or window as text, act on what's there, check, and only then go on. Filling in forms, moving around a site, scrolling, opening and using apps, and Windows settings such as the volume (no more Set-Volume, which is for disks) are all written down.
+- The rules come in by themselves whenever an agent has those tools, so they're never used without them.
+- A new Computer agent does the longer browser and desktop jobs, such as a web form or a portal, step by step; Posty hands those over.
+- Windows apps no longer includes the registry tool.
+
+**Clearer answers**
+- The agents answer first, keep short replies short, use lists only when there are several items, and write sources the one right way.
+
+**The quick-ask window reads like the chat**
+- It scrolls, your message goes to the top, and nothing moves by itself while the answer writes.
+- Its box has a second line like the chat's: attach files and choose the model.
+- The cursor is in the box every time: after your first question, and when you go back to the last chat.
+
+**Double-tap Ctrl on Windows**
+- The window it opens now gets the keyboard, so you can type at once. (To confirm on Windows.)
+
 **A slow integration puts itself right**
 - If Windows apps (or another integration NexusAI runs) takes too long to start the first time, it no longer turns red with "tools changed" and leaves an error on the island. Its tools are taken as its first list once it does start, and one left unfinished is set up again the next time NexusAI opens. Turning it off and on is no longer needed.
 

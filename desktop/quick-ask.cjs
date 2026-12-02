@@ -165,6 +165,30 @@ function copier(platform, log = () => {}) {
  * The box and its shortcut. `main()` is the app's window, `origin()` the app's address once it
  * runs, `allowed()` whether the app can open the box right now.
  */
+/**
+ * Puts a window in front with the keyboard in it, and says how it got there.
+ *
+ * On Windows only the app that had the last key press or click may take the keyboard. A hotkey
+ * (the chord) counts; the key hook behind the double tap doesn't. So the window showed and its
+ * page put the cursor in the box, but typing still went to the other app until a click
+ * (2026-12-02, TODO 44). The page is focused too, and if the window still isn't in front, it's
+ * minimized and restored, which Windows always lets a window do. `stayOnTop` is whether it's an
+ * always-on-top window anyway (the quick-ask box), so that isn't undone.
+ */
+function bringToFront(win, platform, { stayOnTop = false } = {}) {
+  win.show();
+  win.focus();
+  win.webContents?.focus?.();
+  if (platform !== 'win32' || win.isFocused()) return 'focused';
+  win.setAlwaysOnTop?.(true);
+  win.minimize?.();
+  win.restore?.();
+  win.focus();
+  win.webContents?.focus?.();
+  if (!stayOnTop) win.setAlwaysOnTop?.(false);
+  return win.isFocused() ? 'restored' : 'not in front';
+}
+
 function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, systemPreferences, platform, file, preload, origin, main, allowed = () => true, log = () => {}, copy = copier(platform, log), listenTaps = taps.listen }) {
   let settings = readSettings(file), win = null, registered = null, opening = false;
   // Stops the double-tap listener while it runs; null when it's off or can't run here.
@@ -208,7 +232,8 @@ function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, syst
       box.webContents.send('nexus:quick-open', pending);
       // A moment for the page to draw the start of its entrance, or the box it last showed flashes.
       await wait(SHOW_AFTER);
-      box.show(); box.focus();
+      const how = bringToFront(box, platform, { stayOnTop: true });
+      if (how !== 'focused') log(`Quick ask: brought to the front (${how})`);
     } finally { opening = false; }
   }
 
@@ -217,6 +242,10 @@ function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, syst
   function tapped() {
     const app = main();
     if (app && !app.isDestroyed() && app.isVisible() && !app.isMinimized() && app.isFocused()) {
+      // In front already, but its page may not have the keyboard: it's given it before the chat
+      // opens, so the cursor the page puts in the box takes typing.
+      const how = bringToFront(app, platform);
+      if (how !== 'focused') log(`Double tap: NexusAI brought to the front (${how})`);
       app.webContents.send('nexus:open-chat');
       return;
     }
@@ -284,4 +313,4 @@ function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, syst
   };
 }
 
-module.exports = { DEFAULTS, validShortcut, readSettings, writeSettings, placement, grow, captureSelection, copier, createQuickAsk, MAC_COPY };
+module.exports = { bringToFront, DEFAULTS, validShortcut, readSettings, writeSettings, placement, grow, captureSelection, copier, createQuickAsk, MAC_COPY };

@@ -10,6 +10,7 @@ description: Who's on the team, what each agent does, and how work is handed ove
 - **{{agent.mail.name}}** ({{agent.mail.handle}}) judges mail: what matters, what needs a reply, what to chase and which folder it goes in. It judges each new email the AI may read, learns from past mail, drafts replies for the person to check, and suggests tasks, reminders and folders. Give it work that means reading a lot of mail: re-sorting a folder or a month of mail.
 - **{{agent.daily-prep.name}}** ({{agent.daily-prep.handle}}) writes the morning brief on Today and learns from how the person reacts to it.
 - **{{agent.routines.name}}** ({{agent.routines.handle}}) sets up, changes and removes routines.
+- **{{agent.computer.name}}** ({{agent.computer.handle}}) does longer jobs in the browser and in Windows apps: filling in a web form, going through a portal, a task across several windows. It reads pages and windows as text (no vision), one careful step at a time, and reports what the page or app showed at the end. One quick step (opening a link, changing the volume) {{agent.session.name}} does itself.
 - **{{agent.interview.name}}** runs once after setup: it reads past mail and asks a few questions so the agents judge mail the way the person would.
 - The person's own routines each run as their own agent, built on {{agent.session.name}}'s prompt and tools.
 

@@ -21,7 +21,34 @@ Reviewed before that 2026-11-25 (order of work rewritten after that day's fixes 
 
 Added 2026-11-25 from a review list of nine points: reading in parts (already item 2), the Q&A card (already in 4d, widened), labels (8), the size bar beside folders (4d), the morning password (9, a bug: look at it first), the triage card (4d), the Routines number leaving out built-ins (1), Done and Dismiss on brief lines (4f) and which agent owns what, starting from reminders (10).
 
+## Now: everything raised on 2026-12-02, in one list
+
+Consolidated at the person's request, after many separate reports in one day. Work through it in this order and commit once the batch is solved. Older phases below still stand for what isn't here.
+
+**A. Solve here, no screen design needed**
+1. **Quick ask behaves like the app's chat (46).** **Done 2026-12-02:** the quick chat has a definite height (`h-quick-height`), so the same `ChatView` scrolls, puts the sent message at the top and never follows the answer; e2e `quick.spec.ts` (fails without the fix). Also, as the person asked the same day: the start box keeps its first line (Posty, the box, Last chat, Send) and gets the chat's second line (attach, model), and the conversation's own box takes the cursor after the first question and on Last chat.
+2. **Double-tap Ctrl takes typing on Windows (44).** **Built 2026-12-02, to try on Windows:** `bringToFront` in `desktop/quick-ask.cjs` focuses the window and its page, and on Windows minimizes and restores a window that still isn't in front; both the in-app chat and quick ask use it, and the log says how it got there. Desktop tests cover the steps.
+3. **How agents write a reply.** **Done 2026-12-02:** "Writing for the person" in the shared `system.md` (answer first, bullets for three or more, no headings in short replies, dates in words, ids only in markers), and "Cite what you say" now has an example line and the wrong forms. `system.md` isn't in the Mail agent's decision hash (`knowledge.decision_context_version` hashes only `mail.md`), so mail isn't judged again.
+4. **Built-in plugins with their skills (47).** **Built 2026-12-02 (plan steps 1–4, and the Computer agent):** see item 47.
+5. **Refresh this file's order of work.** **Done 2026-12-02:** the status at the top of "Order of work" below.
+
+**B. Needs the person (on the company machine, or a decision)**
+6. Windows tries: double tap (2), the settings recipes (4), and dumping Windows-MCP's real tool list (one command).
+7. ~~Decisions for the plugin plan~~ **Decided 2026-12-02:** forms follow YOLO; Windows-MCP without Registry; the Computer agent built now. Reply format goes in the shared `system.md` (it doesn't make the Mail agent judge mail again; that was a one-off on 11-28).
+8. Still from before: 9, 22, 26 on the company machine; real-model checks for 14, 16, 13 (they spend the allowance); decisions on 17 and 3; keep or drop `design-research`, `palette-themes`, `telegram-session-bridge`.
+
+**C. Screen changes, mockup first**
+9. GitHub step 2: its fields on the integration's page, and a sign-in line when gh is missing or signed out (30).
+10. The three built-ins as plugin rows on Integrations (47, step 6).
+11. Mail as a connector on Integrations, no Connectors page (45, later).
+
+**D. Watching**
+12. Copied markup in answers on the company model (`docs/KNOWN_PROBLEMS.md`): three forms fixed today; if another appears, Copy raw reply.
+13. `test_matter_objects::test_finishing_one_asks_about_the_rest_and_remembers_what_was_kept` failed once in a full run and passed every rerun.
+
 ## Order of work
+
+**Status, 2026-12-02 (checked against the code and today's merges):** Phases 1 to 4 and 7 are built. Phase 2's tools are all built (39, 19, 27, 28, 29). Phase 3 is built (33, 24, 36, 37, 31, 4d). Phase 4 is built (23, 35's meter and resource view), with 23's update-ready line, backups as a job and Pause for sync left. Phase 5: 15 and 10 built as far as decided; 7 built; 1 built except the brief on its own path (low priority) and approvals for routines (open on purpose). Phase 6: 18 renamed, 11 and 42 built, 30 step 1 built (GitHub through gh), 16 waits on a real-model check. Phase 7: 4b, 4f, 38 and 8 built; 6's old-Home clean-up and 8's several smart folders left. Today's: 14 (the guide), 44, 45 (later), 46 and 47, in the list above. What's left needs the person (company machine, real-model checks, decisions) or a mockup; see "Now" above.
 
 Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are. Phases run in order; within a phase, top to bottom. Why this order: mail is the product and it must work every day at work first; then the agents get a sound tool base, since they run on a weak model; then the screens, built on one set of components so nothing is done twice; then the larger agent and plugin work.
 
@@ -1068,6 +1095,14 @@ Added 2026-12-01. **What:** once the person's connectors bring more than a handf
 
 **Planned 2026-12-02:** `docs/BUILTIN_PLUGINS_SKILLS_PLAN.md`. Browser, Windows apps and GitHub become built-in plugins that bring their MCP server and a skill together (browser-use, windows-use, github-use), and the skill's rules are always in front of the agent whenever that server's tools are (a `nexusai: { with: [server] }` link), so a small model without vision knows how to fill forms, navigate, operate apps and scroll before it acts. Came from Posty using `Set-Volume` (disk volumes) to change the sound. Open questions in the plan: forms asking before submit with YOLO on, Windows-MCP's Registry tool, a Computer agent now or after the evals.
 
+
+**Built 2026-12-02** (plan steps 1–4, with the person's decisions: forms follow YOLO, Windows-MCP without Registry, the Computer agent now):
+- **The "with" link:** a skill's `nexusai: { with: [server] }` (`skills.Skill.with_servers`). When a run has any of that server's tools (connector tools carry their server in their metadata), `skills.companions` puts the skill's rules into the prompt as "How to use these tools (name)" and records it as loaded; those skills leave the skill list. A skill turned off stays out.
+- **Plugins:** `builtin_plugins/browser`, `windows`, `github` (each a `plugin.json`, a `mcp.json` pointing at its built-in server, and its skill) and `computer` (the agent). `mcp.json`, not `.mcp.json`: packaging can drop hidden files. A test checks every built-in server has one plugin and a skill with it.
+- **Skills:** browser-use (rules; forms, navigating, reading, when-it-fails), windows-use (rules; apps, scrolling, forms in apps, settings recipes with `volume.ps1` for an exact volume, when-it-fails), github-use. Written for no vision: look, act on what you saw, look again. Kept true by `tests/fixtures/servers/*.json`: Browser's and GitHub's dumped from the running servers; Windows-MCP's from its README until it's dumped on Windows.
+- **Computer agent** (`computer`, @computer): only the Browser and Windows tools (a limited set can name whole servers, `server:browser`), skills, files, team reports; Posty hands it longer browser and desktop jobs.
+- **Windows-MCP** starts with `--exclude-tools Registry`; a server that only loses tools is no longer flagged "tools changed".
+- **Left:** dump Windows-MCP's real tool list on Windows (one command) into `tests/fixtures/servers/windows.json`; try the settings recipes there; plan step 6 (Integrations rows, mockup) and step 7 (real-model evals, when the person says).
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).

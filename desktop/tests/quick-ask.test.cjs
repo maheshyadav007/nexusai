@@ -208,14 +208,17 @@ test('a double tap opens the box too, and turning it off stops listening', () =>
 test('a double tap with NexusAI in front opens its chat; anywhere else, the quick-ask box', async () => {
   // 2026-12-02: the same double tap, routed by where the person is.
   const electron = fakes();
-  const app = { visible: true, focused: true, minimized: false, sent: [],
+  const app = { visible: true, focused: true, minimized: false, sent: [], pageFocused: false,
     isDestroyed: () => false, isVisible() { return this.visible; }, isMinimized() { return this.minimized; }, isFocused() { return this.focused; },
-    webContents: { send(...args) { app.sent.push(args); } } };
+    show() {}, focus() {},
+    webContents: { send(...args) { app.sent.push(args); }, focus() { app.pageFocused = true; } } };
   const box = quick.createQuickAsk({ listenTaps: fakeTaps, ...electron, clipboard: fakeClipboard({}), platform: 'win32', file: tempFile(), preload: '',
     origin: () => 'http://127.0.0.1:4001', main: () => app, copy: async () => false });
   box.register();
   box.tapped();
   assert.deepEqual(app.sent, [['nexus:open-chat']]);
+  // Its page is given the keyboard before the chat opens (TODO 44).
+  assert.ok(app.pageFocused);
   assert.equal(electron.shown.length, 0);
   app.minimized = true;
   box.tapped();
@@ -223,4 +226,40 @@ test('a double tap with NexusAI in front opens its chat; anywhere else, the quic
   assert.equal(app.sent.length, 1);
   assert.equal(electron.shown.length, 1);
   box.dispose();
+});
+
+// 2026-12-02, TODO 44: on Windows a window a key hook asks for shows, but the keyboard stays with
+// the other app. The page is focused too, and a window still not in front is minimized and restored.
+function windowLike({ takesFocusAt = 'focus' } = {}) {
+  const steps = [];
+  const win = { focused: false, onTop: false, steps,
+    show() { steps.push('show'); }, focus() { steps.push('focus'); if (takesFocusAt === 'focus' || (takesFocusAt === 'restore' && steps.includes('restore'))) win.focused = true; },
+    minimize() { steps.push('minimize'); }, restore() { steps.push('restore'); },
+    setAlwaysOnTop(value) { steps.push(`onTop ${value}`); win.onTop = value; }, isFocused() { return win.focused; },
+    webContents: { focus() { steps.push('page'); } } };
+  return win;
+}
+
+test('a window is put in front with its page focused, and Windows gets the restore when needed', () => {
+  const easy = windowLike();
+  assert.equal(quick.bringToFront(easy, 'win32'), 'focused');
+  assert.deepEqual(easy.steps, ['show', 'focus', 'page']);
+
+  const refused = windowLike({ takesFocusAt: 'restore' });
+  assert.equal(quick.bringToFront(refused, 'win32'), 'restored');
+  assert.deepEqual(refused.steps, ['show', 'focus', 'page', 'onTop true', 'minimize', 'restore', 'focus', 'page', 'onTop false']);
+  assert.equal(refused.onTop, false);
+
+  // The quick-ask box stays on top, as it always is.
+  const box = windowLike({ takesFocusAt: 'restore' });
+  quick.bringToFront(box, 'win32', { stayOnTop: true });
+  assert.equal(box.onTop, true);
+
+  // Nothing of the kind on a Mac, where the window takes focus as asked.
+  const mac = windowLike({ takesFocusAt: 'never' });
+  assert.equal(quick.bringToFront(mac, 'darwin'), 'focused');
+  assert.ok(!mac.steps.includes('minimize'));
+
+  const stuck = windowLike({ takesFocusAt: 'never' });
+  assert.equal(quick.bringToFront(stuck, 'win32'), 'not in front');
 });

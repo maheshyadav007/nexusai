@@ -1,6 +1,6 @@
 # Built-in plugins: each integration with the skill that knows how to use it
 
-Status: plan, 2026-12-02. Nothing here is built yet.
+Status: plan, 2026-12-02. **Steps 1–4 built the same day, with the Computer agent** (see TODO 47); left: Windows-MCP's real tool list and the recipes tried on Windows, step 6 (mockup), step 7 (evals).
 
 ## Why
 
@@ -25,7 +25,7 @@ So each integration becomes a **built-in plugin** that brings **its MCP server a
 builtin_plugins/
   browser/
     plugin.json              name, displayName "Browser", description, author NexusAI
-    .mcp.json                mcpServers.browser: the built-in server (see below)
+    mcp.json                 mcpServers.browser: the built-in server (see below)
     skills/browser-use/
       SKILL.md               the rules (always in front of the agent with these tools)
       forms.md               filling and checking forms
@@ -33,7 +33,7 @@ builtin_plugins/
       reading.md             getting text and tables out of a page
       when-it-fails.md       stale refs, sign-in walls, captchas, dialogs, timeouts
   windows/
-    plugin.json, .mcp.json   mcpServers.windows
+    plugin.json, mcp.json    mcpServers.windows
     skills/windows-use/
       SKILL.md               the rules
       apps.md                open, switch, close; Office, Explorer, Save and Open dialogs
@@ -42,11 +42,11 @@ builtin_plugins/
       settings.md            tested recipes: volume, mute, speaker, brightness, Wi-Fi, ms-settings pages
       when-it-fails.md       consent dialog, USER_CONTROL, elements not found, slow apps
   github/
-    plugin.json, .mcp.json   mcpServers.github
+    plugin.json, mcp.json    mcpServers.github
     skills/github-use/SKILL.md
 ```
 
-- **One source of truth.** What `CATALOG` holds today (name, who makes it, description, platforms, ask-first tools, fields) moves into each plugin's files: `plugin.json` for the plugin, `.mcp.json` for the server. A built-in server is written as Anthropic's stdio entry with our key for "NexusAI starts this itself": `{"mcpServers": {"browser": {"type": "stdio", "nexusai": {"builtIn": "browser", "askFirst": [...], "fields": [...]}}}}`. `local.py` keeps only how each starts (`command`).
+- **One source of truth.** What `CATALOG` holds today (name, who makes it, description, platforms, ask-first tools, fields) moves into each plugin's files: `plugin.json` for the plugin, `mcp.json` for the server (not `.mcp.json`: packaging can drop hidden files, which is also why `plugin.json` sits at the root). A built-in server is written as Anthropic's stdio entry with our key for "NexusAI starts this itself": `{"mcpServers": {"browser": {"type": "stdio", "nexusai": {"builtIn": "browser", "askFirst": [...], "fields": [...]}}}}`. `local.py` keeps only how each starts (`command`).
 - **Off until added**, as now: the plugin is listed on Integrations under Built in; Add starts its server, and its skill comes on with it. Turning the plugin off turns both off.
 - **The Integrations page** already shows one row per plugin with what it brings ("MCP server & skills"). The three built-ins become plugin rows there; their pages show the server's tools and the skill, with its files readable. Mockup first, though it reuses the plugin row and page as they are.
 
@@ -109,8 +109,8 @@ This replaces nothing that exists: other skills are still listed and loaded as n
 7. **Evals, on the real model, only when you say** (they spend the allowance): a local test form site (served by the tests, nothing on the internet) for "fill this form", a long page for "find X", and on Windows "set the volume to 30" and "open Notepad and type…". Before and after the skills, to see what they change.
 8. **Decide on the Computer agent** from step 7's results.
 
-## Open questions
+## Decided (the person, 2026-12-02)
 
-1. **Submitting forms with YOLO on.** The rules say ask before submitting, paying, sending or deleting. Should that also hold when YOLO is on, as sending email does? Leaning: yes. A wrong form submission can't be undone.
-2. **Windows-MCP's risky tools.** `Registry`, `Process` and `FileSystem` are in it today (PowerShell, Registry, FileSystem and Process start as Ask with YOLO off). Leave them in, or start the server without `Registry` (`--exclude-tools Registry`)? Leaning: leave out Registry; nothing in the skills needs it.
-3. **The Computer agent**: now, or after the evals? Leaning: after.
+1. **Submitting forms follows YOLO.** With YOLO on, the agent submits what it was asked to submit without asking again; with YOLO off, the usual approvals apply. The skill still says to check the form before submitting and to ask when a field isn't clear.
+2. **Windows-MCP starts without its Registry tool** (`--exclude-tools Registry`).
+3. **The Computer agent is built now**, in the same plugins: a short prompt, only the browser and Windows tools and their skills; Posty hands longer browser and desktop jobs to it.

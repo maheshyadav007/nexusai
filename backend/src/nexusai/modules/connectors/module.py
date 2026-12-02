@@ -835,13 +835,23 @@ def _tools_checked(
         _first_tools(ctx, row["id"], tools, ask_first)
         return
     if _hash(tools) != row["tools_hash"]:
-        with ctx.bus.db.transaction() as tx:
-            tx.execute(
-                "UPDATE connectors SET state = 'changed', detail = ?, new_tools = ? WHERE id = ?",
-                (CHANGED_DETAIL, json.dumps(tools), row["id"]),
-            )
-        _announce(ctx, row["id"], "changed")
-        raise local.LocalUnavailable(CHANGED_DETAIL)
+        had = json.loads(row["tools"] or "[]")
+        if all(tool in had for tool in tools):
+            # Only tools gone, each one left as it was: nothing new reaches the model, so there's
+            # nothing to check (2026-12-02: Windows apps lost its Registry tool by choice).
+            with ctx.bus.db.transaction() as tx:
+                tx.execute(
+                    "UPDATE connectors SET tools = ?, tools_hash = ? WHERE id = ?",
+                    (json.dumps(tools), _hash(tools), row["id"]),
+                )
+        else:
+            with ctx.bus.db.transaction() as tx:
+                tx.execute(
+                    "UPDATE connectors SET state = 'changed', detail = ?, new_tools = ? WHERE id = ?",
+                    (CHANGED_DETAIL, json.dumps(tools), row["id"]),
+                )
+            _announce(ctx, row["id"], "changed")
+            raise local.LocalUnavailable(CHANGED_DETAIL)
     if row["state"] != "ok":
         with ctx.bus.db.transaction() as tx:
             tx.execute(

@@ -1394,6 +1394,29 @@ def owners_of_withheld(db: Any, agent: str) -> dict[str, str]:
     return owners
 
 
+# A whole server's tools, in an allowed set: "server:browser" gives every Browser tool.
+SERVER_MARK = "server:"
+# The Computer agent works the browser and the desktop for the team, with their skills' rules in
+# front of it (BUILTIN_PLUGINS_SKILLS_PLAN §4): those servers, and what it needs around them.
+COMPUTER_TOOLS = frozenset(
+    {
+        f"{SERVER_MARK}browser",
+        f"{SERVER_MARK}windows",
+        "read_skill_file",
+        "load_skill",
+        "tell",
+        "remember",
+        "list_memory",
+        "list_files",
+        "read_file",
+        "search_files",
+        "team_inbox",
+        "team_message",
+        "team_close",
+    }
+)
+
+
 def allowed_for(agent: str, origin: str, has_email: bool) -> frozenset[str] | None:
     """None means every tool. Only someone typing can answer a question straight away, and
     there's only a judgement to record when the run was started for an email."""
@@ -1403,6 +1426,8 @@ def allowed_for(agent: str, origin: str, has_email: bool) -> frozenset[str] | No
         return BRIEF_TOOLS | {"ask_user"} if origin == "person" else BRIEF_TOOLS
     if agent == "routines":
         return ROUTINES_TOOLS | {"ask_user"} if origin == "person" else ROUTINES_TOOLS
+    if agent == "computer":
+        return COMPUTER_TOOLS | {"ask_user"} if origin == "person" else COMPUTER_TOOLS
     if agent != "mail":
         return None
     if has_email:
@@ -1484,7 +1509,15 @@ def _connector_tool(ctx: Context, session: str, tool: connectors.AgentTool) -> S
         args_schema=_ConnectorArguments,
         # Its connector's name goes with it, so a run can list it by connector without reading
         # the connectors again (review 2026-12-02).
-        metadata={"parameters": tool.parameters, "connector_name": tool.connector_name},
+        metadata={
+            "parameters": tool.parameters,
+            "connector_name": tool.connector_name,
+            # Which server it's from: a built-in's own name (browser, windows, github), so the
+            # skill that goes with it comes in with it; else the connector's id.
+            "server": tool.url.removeprefix("local:")
+            if tool.transport == "local"
+            else tool.connector,
+        },
     )
 
 
@@ -3415,5 +3448,16 @@ def build_tools(
         if (allowed is None and func.__name__ not in MAIL_AGENT_ONLY | BRIEF_AGENT_ONLY | withheld)
         or (allowed is not None and func.__name__ in allowed)
     ]
-    catalog.extend(own if allowed is not None else [*own, *_connector_tools(ctx, session)])
+    if allowed is None:
+        catalog.extend([*own, *_connector_tools(ctx, session)])
+        return catalog
+    catalog.extend(own)
+    # A limited set may still name whole servers (the Computer agent's browser and desktop).
+    servers = {name.removeprefix(SERVER_MARK) for name in allowed if name.startswith(SERVER_MARK)}
+    if servers:
+        catalog.extend(
+            tool
+            for tool in _connector_tools(ctx, session)
+            if tool.metadata and tool.metadata.get("server") in servers
+        )
     return catalog

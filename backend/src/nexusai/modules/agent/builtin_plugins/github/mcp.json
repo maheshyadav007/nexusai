@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "github": {
+      "type": "stdio",
+      "nexusai": {
+        "builtIn": "github"
+      }
+    }
+  }
+}

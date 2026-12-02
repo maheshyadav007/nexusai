@@ -1,0 +1,12 @@
+{
+  "name": "windows",
+  "displayName": "Windows apps",
+  "version": "2026.12.02",
+  "description": "Lets the agents see and use the apps on a Windows PC, with the skill for operating apps, scrolling and changing Windows settings without seeing the screen.",
+  "author": {
+    "name": "NexusAI"
+  },
+  "nexusai": {
+    "required": false
+  }
+}

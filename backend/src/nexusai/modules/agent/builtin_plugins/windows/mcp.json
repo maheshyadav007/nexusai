@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "windows": {
+      "type": "stdio",
+      "nexusai": {
+        "builtIn": "windows"
+      }
+    }
+  }
+}
