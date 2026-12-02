@@ -3105,11 +3105,15 @@ def pst_stop(command: PstImportAction, ctx: Context) -> PstImports:
     Resume reads on from where it got to (2026-12-01: a paused import had no way to go)."""
     if not pst.runner.stop_one(command.id):
         with ctx.bus.unit_of_work() as work:
-            work.tx.execute(
+            changed = work.tx.execute(
                 "UPDATE pst_imports SET status = 'stopped' WHERE id = ?"
                 " AND status IN ('queued', 'paused')",
                 (command.id,),
-            )
+            ).rowcount
+            # Only when it really stopped: an import that had finished read as stopped in the
+            # island until the next refresh (review 2026-12-02).
+            if not changed:
+                return _pst_rows(ctx)
             work.emit(
                 "pst.progress",
                 {"id": command.id, "status": "stopped"},

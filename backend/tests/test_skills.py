@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from nexusai.api.app import create_app
 from nexusai.kernel.config import Config
-from nexusai.modules.agent import cards, gateway, skills
+from nexusai.modules.agent import gateway, skills
 from nexusai.modules.agent import module as agent
 from nexusai.modules.agent.providers import TextChunk, ToolCall
 from test_team import TeamScript, chat, lead, post, wait
@@ -208,17 +208,3 @@ def test_fetching_a_skill_file_a_zip_and_refusing_http(monkeypatch: pytest.Monke
     assert set(files) == {"SKILL.md", "examples.md"}
     with pytest.raises(Exception, match="https"):
         skills.fetch("http://example.com/SKILL.md")
-
-
-def test_skills_the_person_gave_that_still_wait_go_on_and_an_agents_keep_waiting(
-    client: TestClient, script: TeamScript
-) -> None:
-    # Left waiting by plugins installed before 2026-12-02, when they were reviewed one by one.
-    ctx = agent.current().ctx
-    mine = skills.propose(ctx, {skills.ENTRY: GOOD}, "a plugin", cards.PERSON)
-    theirs = skills.propose(
-        ctx, {skills.ENTRY: GOOD.replace("release-notes", "agent-notes")}, "chat", "posty"
-    )
-    assert skills.approve_waiting_from_person(ctx) == 1
-    assert skills.proposal(ctx.bus.db, mine.id).status == "approved"
-    assert skills.proposal(ctx.bus.db, theirs.id).status == "waiting"

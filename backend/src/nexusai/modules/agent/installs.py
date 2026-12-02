@@ -544,15 +544,14 @@ def _one_line(text: Any) -> str:
 def parts_of(
     files: dict[str, str],
     manifest: dict[str, Any],
-    found_skills: dict[str, dict[str, str]],
+    found_skills: list[skills.Skill],
     servers: list[PluginServer],
     skipped: list[str],
 ) -> list[PluginPart]:
     """What a plugin brings, for its page: skills and servers used; agents, commands, hooks and the
     rest listed with why they aren't."""
     parts: list[PluginPart] = []
-    for skill_files in found_skills.values():
-        parsed = skills.parse(skill_files, "yours")
+    for parsed in found_skills:
         parts.append(
             PluginPart(kind="skill", name=parsed.name, description=parsed.description, used=True)
         )
@@ -648,9 +647,7 @@ def set_enabled(ctx: Context, name: str, enabled: bool) -> PluginList:
         raise CommandError("plugin.not_found", f"No plugin called {name} is installed.", 404)
     plugin = _row(rows[0])
     installed = skills.all_skills(ctx)
-    for skill in plugin.skills:
-        if skill in installed:
-            skills.set_enabled(ctx, skill, enabled)
+    skills.set_many(ctx, [skill for skill in plugin.skills if skill in installed], enabled)
     for connector in plugin.connector_ids:
         try:
             connectors.set_enabled(SetConnectorEnabled(id=connector, enabled=enabled), ctx)
@@ -696,67 +693,93 @@ def propose(ctx: Context, source: str, by: str) -> InstalledPlugin:
 
 def _usable_skills(
     ctx: Context, plugin: str, found: dict[str, dict[str, str]]
-) -> tuple[dict[str, dict[str, str]], list[str]]:
-    """The plugin's skills that can be added, and why any can't. One sharing a name with a
-    skill already here is renamed with the plugin's name in front (glean-meeting-prep)."""
+) -> tuple[list[tuple[dict[str, str], skills.Skill]], list[str]]:
+    """The plugin's skills that can be added, each with its files and what it parsed to, and why
+    any can't. One sharing a name with a skill already here (or with another of the plugin's) is
+    renamed with the plugin's name in front (glean-meeting-prep). If that name is taken too, the
+    skill is listed as not used rather than failing the install half way (review 2026-12-02: the
+    renamed name wasn't checked). Each skill is parsed once here and that's what the install uses;
+    it was parsed three times."""
     taken = set(skills.all_skills(ctx))
-    usable: dict[str, dict[str, str]] = {}
+    usable: list[tuple[dict[str, str], skills.Skill]] = []
     unusable: list[str] = []
     for folder, skill_files in found.items():
         try:
             parsed = skills.parse(skill_files, "yours")
+            if parsed.name in taken:
+                name = f"{plugin}-{parsed.name}"[:64].strip("-")
+                if name in taken:
+                    unusable.append(
+                        f"Skill {folder}: skills called {parsed.name} and {name} are already here"
+                    )
+                    continue
+                skill_files = skills.renamed(skill_files, name)
+                parsed = skills.parse(skill_files, "yours")
         except ValueError as error:
             unusable.append(f"Skill {folder}: {error}")
             continue
-        name = parsed.name
-        if name in taken or name in {skills.parse(f, "yours").name for f in usable.values()}:
-            name = f"{plugin}-{name}"[:64].strip("-")
-            skill_files = skills.renamed(skill_files, name)
-        usable[folder] = skill_files
+        taken.add(parsed.name)
+        usable.append((skill_files, parsed))
     return usable, unusable
 
 
 def propose_files(ctx: Context, files: dict[str, str], source: str, by: str) -> InstalledPlugin:
-    """As propose, for files already fetched."""
+    """Installs a plugin from files already fetched, with all its skills on: whoever reaches
+    here, the person asked for it or approved it, and nothing the person adds waits for review
+    (2026-12-02). Each skill keeps its own switch.
+
+    All or nothing (review 2026-12-02): if any step fails, the skills already added are let go and
+    its kept files removed, so no install is ever left half done for a later step to clean up."""
     manifest, found_skills, servers, skipped = read(files, _name_of(source))
     name = str(manifest["name"])
     if ctx.bus.db.fetch_all("SELECT 1 FROM plugin_installs WHERE name = ?", (name,)):
         raise CommandError(
             "plugin.exists", f"The plugin {name} is already installed. Remove it first.", 409
         )
-    # Every skill is checked before any is proposed, so one that can't be used never leaves the
-    # install half done (2026-12-02: Glean's meeting-prep shares a built-in's name, and the
-    # install stopped after proposing the skills before it).
-    found_skills, unusable = _usable_skills(ctx, name, found_skills)
+    # Every skill is checked before any is added (Glean's meeting-prep shares a built-in's name).
+    usable, unusable = _usable_skills(ctx, name, found_skills)
     skipped = [*skipped, *unusable]
+    parts = parts_of(files, manifest, [parsed for _, parsed in usable], servers, skipped)
+    proposals: list[int] = []
     # Kept for its Files tab, and so a server it brings can run its own scripts.
     _keep_files(ctx, name, files)
-    parts = parts_of(files, manifest, found_skills, servers, skipped)
-    proposals = []
-    for skill_files in found_skills.values():
-        proposals.append(skills.propose(ctx, skill_files, f"{source} (plugin {name})", by).id)
-    skill_names = [skills.parse(f, "yours").name for f in found_skills.values()]
-    with ctx.bus.unit_of_work() as work:
-        work.tx.execute(
-            "INSERT INTO plugin_installs (name, display_name, version, description, source, skills,"
-            " proposals, servers, skipped, created, parts, homepage)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                name,
-                str(manifest.get("displayName") or name),
-                str(manifest.get("version", "")),
-                str(manifest.get("description", "")),
-                source.strip(),
-                json.dumps(skill_names),
-                json.dumps(proposals),
-                json.dumps([s.model_dump() for s in servers]),
-                json.dumps(skipped),
-                _now(),
-                json.dumps([part.model_dump() for part in parts]),
-                str(manifest.get("homepage") or manifest.get("repository") or ""),
-            ),
-        )
-        work.emit("plugins.changed", {"name": name}, source="agent", trace_id=ctx.trace_id)
+    try:
+        for skill_files, _ in usable:
+            proposals.append(skills.propose(ctx, skill_files, f"{source} (plugin {name})", by).id)
+        with ctx.bus.unit_of_work() as work:
+            work.tx.execute(
+                "INSERT INTO plugin_installs (name, display_name, version, description, source,"
+                " skills, proposals, servers, skipped, created, parts, homepage)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    name,
+                    str(manifest.get("displayName") or name),
+                    str(manifest.get("version", "")),
+                    str(manifest.get("description", "")),
+                    source.strip(),
+                    json.dumps([parsed.name for _, parsed in usable]),
+                    json.dumps(proposals),
+                    json.dumps([s.model_dump() for s in servers]),
+                    json.dumps(skipped),
+                    _now(),
+                    json.dumps([part.model_dump() for part in parts]),
+                    str(manifest.get("homepage") or manifest.get("repository") or ""),
+                ),
+            )
+            work.emit("plugins.changed", {"name": name}, source="agent", trace_id=ctx.trace_id)
+    except BaseException:
+        for identifier in proposals:
+            try:
+                skills.decide(ctx, identifier, False)
+            except CommandError:
+                continue
+        shutil.rmtree(plugin_files(ctx, name), ignore_errors=True)
+        raise
+    try:
+        _switch_on(ctx, proposals)
+    except BaseException:
+        remove(ctx, name)
+        raise
     return _row(ctx.bus.db.fetch_all("SELECT * FROM plugin_installs WHERE name = ?", (name,))[0])
 
 
@@ -765,20 +788,12 @@ def _connector_ids(ctx: Context) -> set[str]:
     return {connector.id for connector in found.connectors}
 
 
-def switch_on(ctx: Context, name: str) -> tuple[list[str], list[str]]:
-    """Turns on all the plugin's skills, for when the person installed it themselves: installing
-    is their yes, and each skill has its own switch after (2026-12-02; a review of each first left
-    Glean's 19 skills waiting, for the links they mention). Returns the skills now on, and those
-    still waiting (none)."""
-    rows = ctx.bus.db.fetch_all("SELECT proposals FROM plugin_installs WHERE name = ?", (name,))
-    on: list[str] = []
-    for identifier in json.loads(rows[0]["proposals"]) if rows else []:
-        found = skills.proposal(ctx.bus.db, identifier)
-        if found.status != "waiting":
-            continue
-        skills.decide(ctx, identifier, True)
-        on.append(found.name)
-    return on, []
+def _switch_on(ctx: Context, proposals: list[int]) -> None:
+    """Turns on a plugin's skills as it's installed: installing is the person's yes, and each skill
+    has its own switch after (2026-12-02; a review of each first left Glean's 19 skills waiting)."""
+    for identifier in proposals:
+        if skills.proposal(ctx.bus.db, identifier).status == "waiting":
+            skills.decide(ctx, identifier, True)
 
 
 def add_servers(ctx: Context, name: str, values: dict[str, str]) -> InstalledPlugin:
@@ -799,7 +814,9 @@ def add_servers(ctx: Context, name: str, values: dict[str, str]) -> InstalledPlu
     values = {
         **values,
         "CLAUDE_PLUGIN_ROOT": root,
-        "CLAUDE_PROJECT_DIR": root,
+        # Claude Code's project folder is where a plugin may write. Its own files must stay as
+        # reviewed (review 2026-12-02: this was the plugin's own folder), so it's the data folder.
+        "CLAUDE_PROJECT_DIR": str(data),
         "CLAUDE_PLUGIN_DATA": str(data),
     }
     added = list(plugin.connector_ids)
@@ -937,10 +954,11 @@ def export(ctx: Context, name: str) -> Path:
 def one_step(
     ctx: Context, found: InstalledPlugin, values: dict[str, str] | None = None
 ) -> InstallResult:
-    """A plugin the person asked for themselves: skills with no warnings on, servers that need
-    nothing more added (with the values given for them)."""
+    """A plugin the person asked for themselves, just installed: its skills are on; servers that
+    need nothing more are added (with the values given for them)."""
     given = values or {}
-    on, waiting = switch_on(ctx, found.name)
+    # Its skills went on as it was installed (propose_files).
+    on, waiting = list(found.skills), []
     needs = sorted({k for s in found.servers for k in s.needs if not given.get(k)})
     servers: list[str] = []
     if found.servers and not needs:
@@ -1063,16 +1081,3 @@ def preview(
         parsed = skills.parse(skill_files, "yours")
         items.append((parsed.name, parsed.description, skills.flags(skill_files)))
     return str(manifest["name"]), items, servers, skipped
-
-
-def approve_all(ctx: Context, name: str) -> list[str]:
-    """The person approved the plugin with what's flagged in view, so every waiting skill goes on.
-    Returns the skills turned on."""
-    rows = ctx.bus.db.fetch_all("SELECT proposals FROM plugin_installs WHERE name = ?", (name,))
-    on = []
-    for identifier in json.loads(rows[0]["proposals"]) if rows else []:
-        found = skills.proposal(ctx.bus.db, identifier)
-        if found.status == "waiting":
-            skills.decide(ctx, identifier, True)
-            on.append(found.name)
-    return on

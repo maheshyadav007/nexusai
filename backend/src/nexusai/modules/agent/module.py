@@ -461,7 +461,6 @@ def _startup(ctx: Context) -> None:
         if mail_agent.repair_failed_sends(ctx):
             _triggers.wake.set()
         memory.settle_proposals(ctx.bus.db, ctx.config.home)
-        skills.approve_waiting_from_person(ctx)
         # Mail may have finished coming down while this wasn't running, or before it existed.
         synced = cast(MailStatus, mail.get_status(GetMailStatus(), ctx))
         _triggers.consider_learning(history_finished=synced.history_finished)

@@ -4,8 +4,16 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-02
 
+**Fixes from reviewing yesterday's work** (details in `docs/REVIEW_2026-12-02.md`)
+- Web search is quick again: it asks the search engine that last worked first, so most searches are one request, and a search with no results says so without trying every engine twice.
+- If a Browser, Windows apps or program integration takes too long, it's stopped and starts fresh next time, instead of finishing the action later or holding up everything after it. Posty is told it may or may not have happened, so it checks before repeating it.
+- Integrations you run on this computer start when first used, not every time NexusAI opens. A plugin's server that takes a while to start no longer shows as failed after each launch.
+- A plugin that fails to install leaves nothing half done. A plugin skill whose name is already taken twice over is listed as not used instead of stopping the install.
+- Stopping an import that had already finished no longer shows it as stopped.
+- Double-tap Ctrl puts the cursor in the chat box every time, even when the chat is slow to appear.
+
 **Integrations, simpler**
-- A plugin or skill you add yourself is on at once, with no review step: each skill has its own switch if you want one off. Skills left waiting from earlier installs are switched on. Skills an agent proposes on its own still wait for you.
+- A plugin or skill you add yourself is on at once, with no review step, even if something in it looks unusual: each skill has its own switch if you want one off. Skills an agent proposes on its own still wait for you.
 - One list instead of tabs: every plugin, connector and skill is a row with its own switch and a ··· menu, under Active and Not active. Search, show All, Connectors or Skills, and Add a connector, a skill or a plugin from the button on the right.
 - Each one opens its own page. A plugin's page shows its MCP servers and skills (each skill with its switch), and its agents, commands and hooks with why they aren't used here, plus a Files tab to read anything in it.
 - Skills and whole plugins can be turned off and on without removing them.

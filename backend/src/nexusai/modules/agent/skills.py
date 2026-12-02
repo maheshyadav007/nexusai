@@ -13,6 +13,7 @@ import json
 import re
 import shutil
 import zipfile
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -183,14 +184,21 @@ def set_enabled(ctx: Context, name: str, enabled: bool) -> None:
     """Off, a skill stays installed but no agent is offered it."""
     if name not in all_skills(ctx):
         raise CommandError("skill.not_found", f"There's no skill called {name}.", 404)
+    set_many(ctx, [name], enabled)
+
+
+def set_many(ctx: Context, names: Sequence[str], enabled: bool) -> None:
+    """Several skills, known to be installed, off or on in one change: a plugin's switch. One
+    each re-read every skill from disk per skill (review 2026-12-02: twenty times for Glean)."""
     with ctx.bus.unit_of_work() as work:
-        if enabled:
-            work.tx.execute("DELETE FROM skill_off WHERE name = ?", (name,))
-        else:
-            work.tx.execute(
-                "INSERT OR IGNORE INTO skill_off (name, time) VALUES (?, ?)", (name, _now())
-            )
-        work.emit("skills.changed", {"name": name}, source="person", trace_id=ctx.trace_id)
+        for name in names:
+            if enabled:
+                work.tx.execute("DELETE FROM skill_off WHERE name = ?", (name,))
+            else:
+                work.tx.execute(
+                    "INSERT OR IGNORE INTO skill_off (name, time) VALUES (?, ?)", (name, _now())
+                )
+            work.emit("skills.changed", {"name": name}, source="person", trace_id=ctx.trace_id)
 
 
 def all_skills(ctx: Context) -> dict[str, Skill]:
@@ -442,30 +450,6 @@ def renamed(files: dict[str, str], name: str) -> dict[str, str]:
         return files
     header = re.sub(r"(?m)^name:.*$", f"name: {name}", match.group(1), count=1)
     return {**files, ENTRY: text.replace(match.group(1), header, 1)}
-
-
-PLUGIN_SOURCE = re.compile(r"\(plugin ([^)]+)\)$")
-
-
-def approve_waiting_from_person(ctx: Context) -> int:
-    """Skills the person gave that still wait from before they were turned on at once
-    (2026-12-02): on now. What an agent proposed keeps waiting for them. A plugin's skill whose
-    plugin never got installed (its install stopped part way) is let go instead."""
-    rows = ctx.bus.db.fetch_all(
-        "SELECT id, source FROM skill_proposals WHERE status = 'waiting' AND proposed_by = ?",
-        (cards.PERSON,),
-    )
-    installed = {row["name"] for row in ctx.bus.db.fetch_all("SELECT name FROM plugin_installs")}
-    approved = 0
-    for row in rows:
-        from_plugin = PLUGIN_SOURCE.search(row["source"] or "")
-        keep = from_plugin is None or from_plugin.group(1) in installed
-        try:
-            decide(ctx, row["id"], keep)
-        except CommandError:
-            continue
-        approved += keep
-    return approved
 
 
 def proposal(db: Database, identifier: int) -> SkillProposal:

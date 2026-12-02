@@ -61,7 +61,6 @@ from nexusai.modules.agent.context import PERSON, TurnRequest
 from nexusai.modules.agent.gateway import Layer
 from nexusai.modules.agent.model import GatewayChatModel
 from nexusai.modules.agent.prompt_data import untrusted
-from nexusai.modules.connectors import module as connectors
 from nexusai.modules.mail import accounts, store
 from nexusai.modules.mail.store import hidden_from_ai
 from nexusai.modules.semantic import module as semantic
@@ -928,7 +927,11 @@ class SessionRuntime:
         connector_names = [name for name in names if name.startswith(tools.CONNECTOR_PREFIX)]
         many = len(connector_names) > self.ctx.config.agent.connector_tools_shown
         connectors_by_tool = (
-            {tool.id: tool.connector_name for tool in connectors.agent_tools(self.ctx)}
+            {
+                tool.name: str(tool.metadata["connector_name"])
+                for tool in built
+                if tool.metadata and "connector_name" in tool.metadata
+            }
             if many
             else None
         )

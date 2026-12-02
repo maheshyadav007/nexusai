@@ -1133,10 +1133,15 @@ class PluginList(BaseModel):
     plugins: list[InstalledPlugin]
 
 
+PLUGIN_NAME = r"^[a-z0-9][a-z0-9-]{0,63}$"
+
+
 class GetPluginFiles(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(min_length=1, max_length=64)
+    # A plugin's name as installs.NAME has it, so it can't reach outside its own folder (review
+    # 2026-12-02: ".." listed and read the Home's system folder).
+    name: str = Field(min_length=1, max_length=64, pattern=PLUGIN_NAME)
 
 
 class PluginFiles(BaseModel):
@@ -1146,7 +1151,9 @@ class PluginFiles(BaseModel):
 class ReadPluginFile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(min_length=1, max_length=64)
+    # A plugin's name as installs.NAME has it, so it can't reach outside its own folder (review
+    # 2026-12-02: ".." listed and read the Home's system folder).
+    name: str = Field(min_length=1, max_length=64, pattern=PLUGIN_NAME)
     path: str = Field(min_length=1, max_length=500)
 
 
@@ -1210,7 +1217,9 @@ class AddPluginServers(BaseModel):
 class PluginName(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(min_length=1, max_length=64)
+    # A plugin's name as installs.NAME has it, so it can't reach outside its own folder (review
+    # 2026-12-02: ".." listed and read the Home's system folder).
+    name: str = Field(min_length=1, max_length=64, pattern=PLUGIN_NAME)
 
 
 class BuiltInRoutine(BaseModel):

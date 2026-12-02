@@ -62,7 +62,7 @@ def no_web(monkeypatch: pytest.MonkeyPatch) -> None:
     FakeDDGS.calls, FakeDDGS.fail, FakeDDGS.fail_times = [], None, None
     FakeDDGS.empty = frozenset()
     monkeypatch.setattr(web, "DDGS", FakeDDGS)
-    monkeypatch.setattr(web, "PAUSE_SECONDS", 0)
+    monkeypatch.setattr(web, "_worked", {})
 
 
 def test_web_search_uses_the_first_engine_and_pages(client: TestClient, script: Script) -> None:
@@ -129,8 +129,9 @@ def test_no_results_anywhere_is_said_as_nothing_found(client: TestClient, script
     FakeDDGS.empty = frozenset(web.TEXT_ENGINES)
     said = use_tool(client, script, ToolCall("w", "web_search", {"query": "kite"}))
     assert "Not done" not in said
-    # Asked twice over: an engine that turns a client away says "No results" too.
-    assert len(FakeDDGS.calls) == web.TRIES * len(web.TEXT_ENGINES)
+    # Nothing found is an answer: two engines saying so is enough, with no second round
+    # (review 2026-12-02: it made eight requests and paused).
+    assert len(FakeDDGS.calls) == web.ENOUGH_EMPTY
 
 
 def test_a_refusal_from_every_engine_names_the_cause(client: TestClient, script: Script) -> None:
@@ -138,11 +139,11 @@ def test_a_refusal_from_every_engine_names_the_cause(client: TestClient, script:
 
     FakeDDGS.fail = RatelimitException("202 Ratelimit")
     said = use_tool(client, script, ToolCall("w", "web_search", {"query": "kite"}))
-    # Every engine, twice, then the real reason (2026-11-28: a failure is its actual error).
+    # Every engine once, then the real reason (2026-11-28: a failure is its actual error).
     assert said.startswith(
         "Not done: web_search failed because The search engines said: 202 Ratelimit"
     )
-    assert len(FakeDDGS.calls) == web.TRIES * len(web.TEXT_ENGINES)
+    assert len(FakeDDGS.calls) == len(web.TEXT_ENGINES)
     assert results.cause_of_reply(said) == "limit"
 
 
@@ -153,3 +154,26 @@ def test_a_search_turned_away_at_first_is_tried_again(client: TestClient, script
     FakeDDGS.fail, FakeDDGS.fail_times = RatelimitException("202 Ratelimit"), 2
     said = use_tool(client, script, ToolCall("w", "web_search", {"query": "kite"}))
     assert "Result 0" in said and len(FakeDDGS.calls) == 3
+
+
+def test_the_engine_that_found_something_is_asked_first_next_time(
+    client: TestClient, script: Script
+) -> None:
+    # Review 2026-12-02: most searches should be one request, to the engine that works.
+    FakeDDGS.empty = frozenset(web.TEXT_ENGINES[:1])
+    assert "Result 0" in use_tool(client, script, ToolCall("a", "web_search", {"query": "kite"}))
+    FakeDDGS.calls = []
+    assert "Result 0" in use_tool(client, script, ToolCall("b", "web_search", {"query": "sail"}))
+    assert [call[2]["backend"] for call in FakeDDGS.calls] == [web.TEXT_ENGINES[1]]
+
+
+def test_an_engine_that_failed_while_others_found_nothing_is_nothing_found() -> None:
+    # Nothing found is fine; an error is only the agent's when every engine failed.
+    from ddgs.exceptions import DDGSException
+
+    def work(engine: str) -> list[Any]:
+        if engine == "a":
+            raise ConnectionError("reset")
+        raise DDGSException("No results found.")
+
+    assert web._chain("text", ("a", "b", "c"), work) == []

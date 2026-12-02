@@ -1453,6 +1453,9 @@ def _connector_tool(ctx: Context, session: str, tool: connectors.AgentTool) -> S
             return results.not_done(
                 f"{server}: {answer.text}",
                 cause,
+                # A call that ran out of time may have done its work: never "Nothing was changed"
+                # (review 2026-12-02); the server's message says to check before repeating it.
+                **({"changed": ""} if cause == "timed_out" else {}),
                 next_move=None
                 if cause != "unavailable"
                 else "Try again later, use a tool that works without it, or tell the person it's down.",
@@ -1479,7 +1482,9 @@ def _connector_tool(ctx: Context, session: str, tool: connectors.AgentTool) -> S
         name=tool.id,
         description=f"From the {tool.connector_name} connector. {tool.description}",
         args_schema=_ConnectorArguments,
-        metadata={"parameters": tool.parameters},
+        # Its connector's name goes with it, so a run can list it by connector without reading
+        # the connectors again (review 2026-12-02).
+        metadata={"parameters": tool.parameters, "connector_name": tool.connector_name},
     )
 
 
@@ -2097,7 +2102,9 @@ def build_tools(
         except ValueError as error:
             return results.not_done(str(error), "bad_input")
         checks = skills.flags(files)
-        if not asked or checks:
+        # What the person asked for goes in at once, whatever it mentions: nothing they add waits
+        # for review (2026-12-02). An agent's own find still asks, with what's worth checking.
+        if not asked:
             reason = "A skill changes how the agents work. Nothing in it is used until you approve."
             if checks:
                 reason += f" Worth checking: {'; '.join(checks)}."
@@ -2273,7 +2280,8 @@ def build_tools(
             except httpx.HTTPError as error:
                 return _fetch_failed(error)
             flagged = any(checks for _, _, checks in items)
-            if not asked or flagged:
+            # As for a skill: the person's own ask is the yes (2026-12-02).
+            if not asked:
                 # The same approval card as every other approval, asked before anything is saved.
                 lines = [
                     f"Skill {skill}: {about}"
@@ -2310,10 +2318,8 @@ def build_tools(
                 found = installs.propose_files(ctx, files, source, _speaker())
             except CommandError as error:
                 return results.refused(error)
-            # Approved with everything in view (or asked for, with nothing flagged): all of it on.
-            on = installs.approve_all(ctx, found.name)
-            done = installs.one_step(ctx, found)
-            return _said_installed(done.model_copy(update={"on": [*on, *done.on]}))
+            # Asked for, or approved with everything in view: all of it on.
+            return _said_installed(installs.one_step(ctx, found))
 
         return _guarded(
             ctx,
@@ -2323,8 +2329,8 @@ def build_tools(
             "send",
             None,
             f"Fetch a plugin from {source}",
-            f"{source}\n\nIts skills come back only as proposals you review. Its servers are added"
-            " only when you agree, and nothing in it runs on this computer.",
+            f"{source}\n\nNothing is installed from it yet: what it brings is shown first, unless"
+            " you asked for it.",
             False,
             work,
             asked_by_person=asked,
