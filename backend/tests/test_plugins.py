@@ -238,7 +238,8 @@ def test_every_card_is_as_it_was() -> None:
 
 def test_every_agent_prompt_is_byte_for_byte_the_same() -> None:
     """The record was refreshed on purpose for the Routines agent and a routine run's note, and
-    for the skill-creator skill, when routines took skills (SKILLS_AND_ROUTINES_PLAN, 2026-12-02)."""
+    for the skill-creator skill and the guide's routines page, when routines took skills
+    (SKILLS_AND_ROUTINES_PLAN, 2026-12-02)."""
     # The prompt text is hashed into decision_context_version: a changed byte re-queues only mail
     # being judged at that moment, so every change here is on purpose.
     for agent, text in GOLDEN["agent_prompts"].items():

@@ -166,3 +166,63 @@ def test_the_chat_offers_save_as_skill(client: TestClient) -> None:
     entries = client.post("/api/queries/chat.entries").json()
     names = {entry["name"] for entry in entries["slash"] if entry["kind"] == "action"}
     assert "save-as-skill" in names
+
+
+def ids_match(request: Any) -> list[str]:
+    """Tool results the model is sent whose call it never made (a server refuses these)."""
+    made = {call.id for m in request.messages for call in m.tool_calls}
+    return [
+        m.tool_call_id for m in request.messages if m.role == "tool" and m.tool_call_id not in made
+    ]
+
+
+def test_saving_a_skill_after_a_question_sends_the_model_only_its_own_call_ids(
+    client: TestClient, script: Script
+) -> None:
+    """Real run 2026-12-02: save_skill's approval stopped the chat with "No tool invocation found
+    for tool call ID …#skill": the approval was announced under its stored id, which the chat
+    can't match to a tool. The chat must hear the call itself."""
+    session = new_session(client)
+    script.replies = [
+        [ToolCall("q", "ask_user", {"question": "Which one?", "options": ["A", "B"]})],
+        [ToolCall("s", "save_skill", SKILL)],
+        [TextChunk("Saved.")],
+    ]
+    threading.Thread(target=chat, args=(client, session, "Save it"), daemon=True).start()
+    ask = wait(lambda: client.post("/api/queries/channel.list").json()["messages"], "ask")[0]
+    wait(
+        lambda: (
+            client.post("/api/queries/session.get", json={"id": session}).json()["session"][
+                "status"
+            ]
+            == "waiting"
+        ),
+        "waiting",
+    )
+    client.post("/api/commands/channel.respond", json={"id": ask["id"], "answer": "A"})
+    cards = wait(lambda: client.post("/api/queries/approvals.list").json()["approvals"], "a card")
+    client.post("/api/commands/approvals.decide", json={"id": cards[0]["id"], "choice": "once"})
+    wait(lambda: len(script.requests) >= 3, "the reply after saving")
+    assert [ids_match(request) for request in script.requests] == [[], [], []]
+    import json as json_lib
+
+    parts = [
+        json_lib.loads(row["part"])
+        for row in agent_module.current().db.fetch_all("SELECT part FROM agent_parts")
+    ]
+    approvals = [p for p in parts if str(p.get("type", "")).startswith("tool-approval")]
+    assert approvals and {p["toolCallId"] for p in approvals} == {"s"}
+
+
+def test_an_approval_saved_with_its_stored_id_is_sent_under_the_call() -> None:
+    """Parts saved before the fix still say "<call>#skill"; the chat gets the call itself."""
+    import json as json_lib
+
+    from nexusai.modules.agent.runtime import shown_part
+
+    stored = json_lib.dumps(
+        {"type": "tool-approval-request", "approvalId": "7", "toolCallId": "c1#skill"}
+    )
+    assert json_lib.loads(shown_part(stored))["toolCallId"] == "c1"
+    plain = json_lib.dumps({"type": "text-delta", "delta": "a #hash"})
+    assert shown_part(plain) == plain

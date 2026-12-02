@@ -332,7 +332,7 @@ class SessionRuntime:
                     "id": turn["id"],
                     "text": turn["text"],
                     "created": turn["created"],
-                    "parts": [json.loads(p["part"]) for p in parts],
+                    "parts": [json.loads(shown_part(p["part"])) for p in parts],
                     "feedback": turn["feedback"],
                     "origin": turn["origin"],
                     "thread": _thread_of(turn["target"]),
@@ -1343,7 +1343,7 @@ class SessionRuntime:
                     {
                         "type": "tool-approval-request",
                         "approvalId": str(value["approval"]),
-                        "toolCallId": value["tool_call_id"],
+                        "toolCallId": ui_call(str(value["tool_call_id"])),
                     }
                 )
         self._append(turn, parts)
@@ -1378,12 +1378,14 @@ class SessionRuntime:
                     "type": "tool-approval-response",
                     "approvalId": str(row["id"]),
                     "approved": approved,
-                    "toolCallId": row["tool_call_id"],
+                    "toolCallId": ui_call(row["tool_call_id"]),
                 }
             ],
         )
         if not approved:
-            self._append(turn, [{"type": "tool-output-denied", "toolCallId": row["tool_call_id"]}])
+            self._append(
+                turn, [{"type": "tool-output-denied", "toolCallId": ui_call(row["tool_call_id"])}]
+            )
 
     def _carry_on(self, session: str) -> None:
         turn = self.active_turn(session)
@@ -1610,7 +1612,7 @@ class SessionRuntime:
                 )
                 for row in rows:
                     last = row["id"]
-                    yield f"data: {row['part']}\n\n"
+                    yield f"data: {shown_part(row['part'])}\n\n"
                 closed = await asyncio.to_thread(
                     self.db.fetch_all, "SELECT closed FROM agent_turns WHERE id = ?", (turn,)
                 )
@@ -1621,7 +1623,7 @@ class SessionRuntime:
                         (turn, last),
                     )
                     for row in remaining:
-                        yield f"data: {row['part']}\n\n"
+                        yield f"data: {shown_part(row['part'])}\n\n"
                     yield "data: [DONE]\n\n"
                     return
                 try:
@@ -1734,6 +1736,26 @@ def context_label(ctx: Context, ref: str) -> str:
     return value[:60]
 
 
+def shown_part(text: str) -> str:
+    """A stored chat part as the chat reads it: an approval saved before 2026-12-02 still names
+    "<call>#skill", which stops the chat, so it's sent under the call itself."""
+    if "#" not in text or '"toolCallId"' not in text:
+        return text
+    part = json.loads(text)
+    call = part.get("toolCallId")
+    if isinstance(call, str) and "#" in call:
+        part["toolCallId"] = ui_call(call)
+        return json.dumps(part)
+    return text
+
+
+def ui_call(call: str) -> str:
+    """The tool call an approval belongs to. One tool can ask twice (save_skill, install), so its
+    second approval is kept as "<call>#skill"; the chat only knows the call itself (real run
+    2026-12-02: the chat stopped with "No tool invocation found for tool call ID …#skill")."""
+    return call.split("#", 1)[0]
+
+
 def approvals_view(db: Any) -> ApprovalList:
     rows = db.fetch_all(
         "SELECT a.*, s.title AS session_title, s.untrusted AS untrusted FROM tool_approvals a JOIN agent_sessions s ON s.id = a.session"
@@ -1745,7 +1767,7 @@ def approvals_view(db: Any) -> ApprovalList:
                 id=row["id"],
                 session=row["session"],
                 session_title=row["session_title"],
-                tool_call_id=row["tool_call_id"],
+                tool_call_id=ui_call(row["tool_call_id"]),
                 tool=row["tool"],
                 summary=row["summary"],
                 reason=row["reason"],

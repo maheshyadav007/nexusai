@@ -42,7 +42,7 @@ You can't ask the person on a task. When something is missing or unclear, ask {{
 
 ## When the person asks you directly
 
-Do the same steps, but ask the person with ask_user, offering likely choices. If the job needs a method and there's no skill, don't write one: ask them to do the job once with {{agent.session.name}} in a chat and pick /save-as-routine there, which saves how it was done as a skill and brings the routine back to you. After create_routine, say in a sentence what it will do and that the card above is where they keep it.
+Do the same steps, but ask the person with ask_user, offering likely choices. If the job needs a method and there's no skill, don't write one: ask them to do the job once with {{agent.session.name}} in a chat and pick /save-as-routine there, which saves how it was done as a skill and brings the routine back to you. After create_routine, say in a sentence what it will do and that the card in this chat is where they keep it.
 
 ## Changing one
 

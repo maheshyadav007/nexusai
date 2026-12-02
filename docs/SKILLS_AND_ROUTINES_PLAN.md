@@ -11,6 +11,7 @@ Final, 2026-11-30.
 - Step 5: `create_routine` proposes: the trigger is saved off, tried once changing nothing (tools answer what they would do), and the card in the person's chat has Keep it, Change and No thanks.
 - Step 6: the Routines page lists routines with their last result; a routine's page (`/agent/schedules/<id>`); a skill's page shows Inputs, Used by and Steps; Today lists routines that need you or failed until opened. One notification per problem.
 - Step 7: every change to a routine is a version, put back from ⋯ More. Each run records its skills' versions. Skill versions themselves are not kept yet.
+- **Real run, 2026-12-02 (real Gmail, real model):** a chat answered which mail needed a reply, took a correction, and `/save-as-routine` saved the skill `checking-personal-replies` (input `$period`, the correction as a rule), handed the Routine form to the Routines agent, which proposed "Daily personal reply check"; its try reported Nothing new on the real inbox; kept; its scheduled run fired on time in a fresh chat and was judged Nothing new. A second routine with no skill was proposed, tried and declined. Found and fixed: a second approval in one tool call (save_skill's `#skill`) stopped the chat ("No tool invocation found"), and a time changed from the routine's own form left no version.
 - Decisions 7 to 10 below; tests in `tests/test_routines.py` and the updated routine tests. Left: offering a routine when an ask repeats (step 8), skill versions with Restore.
 
 **Built 2026-11-30 (first step, chosen by the person: skills only):**

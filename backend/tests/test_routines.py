@@ -326,3 +326,27 @@ def test_a_skill_page_shows_its_inputs_and_what_uses_it(client: TestClient) -> N
         {"name": "period", "default": "since the last status"},
     ]
     assert [use["name"] for use in found["used_by"]] == ["Friday status to Ravi"]
+
+
+def test_changing_when_it_runs_from_its_page_is_a_version(client: TestClient) -> None:
+    """Real run 2026-12-02: a time changed from the routine's own form left no version to put back."""
+    routine = make_routine(client)
+    ctx = agent_module.current().ctx
+    found = routines.get(agent_module.current().db, routine)
+    assert found is not None
+    before = len(post(client, "routines.get", "queries", id=routine)["versions"])
+    row = next(
+        r
+        for r in post(client, "schedules.list", "queries")["schedules"]
+        if str(r["id"]) == found.ref
+    )
+    saved = {
+        k: v
+        for k, v in row.items()
+        if k not in {"next_run", "last_run", "last_session", "created", "updated", "routine"}
+    }
+    response = client.post("/api/commands/schedules.save", json={**saved, "time": "17:30"})
+    assert response.status_code == 200, response.text
+    versions = post(client, "routines.get", "queries", id=routine)["versions"]
+    assert len(versions) == before + 1 and versions[0]["summary"] == "Changed when it runs"
+    assert ctx is not None

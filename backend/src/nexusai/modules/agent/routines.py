@@ -771,6 +771,20 @@ def adopt(ctx: Context) -> None:
         )
 
 
+def trigger_changed(ctx: Context, kind: str, ref: str | int | None) -> None:
+    """A routine's trigger saved from its own form (Change when it runs) is a version too, so it
+    can be put back like any other change (real run 2026-12-02: it wasn't)."""
+    # An agent's update_routine keeps its own version, with what changed.
+    if ref is None or ctx.actor == "agent":
+        return
+    routine = of_ref(ctx.bus.db, kind, ref)
+    if routine is None or routine.status != "kept":
+        return
+    with ctx.bus.unit_of_work() as work:
+        save_version(work.tx, ctx.bus.db, routine.id, "Changed when it runs")
+        work.emit("routines.changed", {"id": routine.id}, source=ctx.actor, trace_id=ctx.trace_id)
+
+
 def register(
     tx: Any, kind: str, ref: str | int, fields: dict[str, Any], status: str, proposed_in: str | None
 ) -> int:

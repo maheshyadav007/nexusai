@@ -1548,6 +1548,7 @@ def list_checks(query: ListChecks, ctx: Context) -> CheckList:
 def save_check(command: SaveCheck, ctx: Context) -> CheckList:
     found = checks.save(ctx, command)
     routines.adopt(ctx)
+    routines.trigger_changed(ctx, "check", command.id)
     if _scheduler:
         _scheduler.poke()
     return found
@@ -1856,6 +1857,7 @@ def save_schedule(command: Schedule, ctx: Context) -> ScheduleList:
     if _scheduler:
         _scheduler.poke()
     routines.adopt(ctx)
+    routines.trigger_changed(ctx, "time", command.id)
     return _schedule_list(ctx)
 
 
@@ -2062,6 +2064,7 @@ def wake_triggers() -> None:
 def save_trigger(command: SaveTrigger, ctx: Context) -> TriggerList:
     result = triggers.save_trigger(ctx, command)
     routines.adopt(ctx)
+    routines.trigger_changed(ctx, "mail", command.id)
     if _triggers:
         _triggers.wake.set()
     return result
