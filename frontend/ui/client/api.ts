@@ -170,6 +170,9 @@ import type {
   DecideApproval,
   GetModelCall,
   GetRawReplies,
+  GetBuiltInPlugins,
+  BuiltInPlugins,
+  SetAgentEnabled,
   GetPermissions,
   ListApprovals,
   ListSessions,
@@ -382,6 +385,7 @@ interface Commands {
   "skills.remove": [SkillName, SkillList];
   "skills.setEnabled": [SetSkillEnabled, SkillList];
   "plugins.setEnabled": [SetPluginEnabled, PluginList];
+  "agents.setEnabled": [SetAgentEnabled, BuiltInPlugins];
   "plugins.install": [InstallSomething, InstallResult];
   "plugins.export": [PluginName, ExportedPlugin];
   "plugins.remove": [PluginName, PluginList];
@@ -546,6 +550,7 @@ interface Queries {
   "team.task": [GetTeamTask, TeamTaskView];
   "skills.list": [ListSkills, SkillList];
   "plugins.list": [ListPlugins, PluginList];
+  "plugins.builtIn": [GetBuiltInPlugins, BuiltInPlugins];
   "plugins.files": [GetPluginFiles, PluginFiles];
   "plugins.file": [ReadPluginFile, PluginFile];
   "agents.map": [GetAgentMap, AgentMap];

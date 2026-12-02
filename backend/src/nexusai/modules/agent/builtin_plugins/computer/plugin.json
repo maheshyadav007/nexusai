@@ -7,6 +7,7 @@
     "name": "NexusAI"
   },
   "nexusai": {
-    "required": false
+    "required": false,
+    "integration": true
   }
 }

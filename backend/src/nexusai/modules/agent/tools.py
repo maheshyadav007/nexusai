@@ -1476,7 +1476,9 @@ def file_tools(agent: str) -> FileTools | None:
         out: set[str] = set()
         for name in names:
             got = _ours_for(name)
-            if got is None:
+            # Nothing here for it, whether unknown or Claude Code's own (NotebookEdit, Agent):
+            # named on the agent's page, and it works without it.
+            if not got:
                 unknown.append(name)
             else:
                 out |= got

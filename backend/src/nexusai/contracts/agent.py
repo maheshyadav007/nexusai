@@ -1132,6 +1132,52 @@ class PluginPart(BaseModel):
     why: str = ""
 
 
+class PluginAgent(BaseModel):
+    """An agent a plugin brings, as its page shows it (PLUGIN_AGENTS_HOOKS_PLAN step 4)."""
+
+    id: str
+    name: str
+    handle: str
+    description: str = ""
+    # Its own switch. Off: it isn't offered work and @ doesn't reach it.
+    enabled: bool = True
+    # Why it can't work now, in words (a server it needs isn't added), or None.
+    waiting: str | None = None
+    # Tools its file asks for that NexusAI doesn't have; it works without them.
+    unknown_tools: list[str] = Field(default_factory=list)
+    # Whether the person may switch it (not an agent the app can't do without).
+    switchable: bool = True
+
+
+class BuiltInPlugin(BaseModel):
+    """A plugin that comes with the app and brings an integration (Browser, Windows apps, GitHub)
+    or an agent (Computer): one row on Integrations, its server, skills and agents together."""
+
+    name: str
+    display_name: str
+    description: str = ""
+    by: str = ""
+    # The built-in integration it brings (connectors' id), if any.
+    server: str | None = None
+    skills: list[str] = Field(default_factory=list)
+    agents: list[PluginAgent] = Field(default_factory=list)
+
+
+class BuiltInPlugins(BaseModel):
+    plugins: list[BuiltInPlugin] = Field(default_factory=list)
+
+
+class GetBuiltInPlugins(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SetAgentEnabled(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=200)
+    enabled: bool
+
+
 class InstalledPlugin(BaseModel):
     name: str
     display_name: str
@@ -1150,6 +1196,8 @@ class InstalledPlugin(BaseModel):
     # Off: its skills and servers are off together.
     enabled: bool = True
     created: str = ""
+    # Its agents, each with its own switch (2026-12-02).
+    agents: list[PluginAgent] = Field(default_factory=list)
 
 
 class PluginList(BaseModel):

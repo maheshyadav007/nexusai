@@ -135,3 +135,85 @@ def test_the_person_can_call_it_directly_with_an_at(client: TestClient, script: 
         session = post(client, "session.create")["id"]
         chat(client, session, f"{addressed} check this clause")
         assert script.requests[-1][0] == "Reviewer", addressed
+
+
+DRAFTER = """---
+name: drafter
+description: Drafts NDAs from a template.
+tools: Read, NotebookEdit
+---
+You draft NDAs.
+"""
+
+
+def test_its_plugin_page_lists_each_agent_with_its_state(
+    client: TestClient, script: TeamScript
+) -> None:
+    installs.propose_files(
+        agent.current().ctx,
+        {
+            ".claude-plugin/plugin.json": json.dumps({"name": "legal", "version": "1.0.0"}),
+            "agents/reviewer.md": REVIEWER,
+            "agents/drafter.md": DRAFTER,
+        },
+        "a folder",
+        "person",
+    )
+    wait(lambda: cards.card(agent.current().db, "legal:drafter"), "the agents' cards")
+    plugin = next(p for p in client.post("/api/queries/plugins.list").json()["plugins"])
+    listed = {a["id"]: a for a in plugin["agents"]}
+    assert (
+        listed["legal:reviewer"]["enabled"]
+        and listed["legal:reviewer"]["handle"] == "legal-reviewer"
+    )
+    # A Claude Code tool NexusAI doesn't have is named on the page; it works without it.
+    assert listed["legal:drafter"]["unknown_tools"] == ["NotebookEdit"]
+
+
+def test_an_agent_switched_off_is_not_offered_reached_or_handed_work(
+    client: TestClient, script: TeamScript
+) -> None:
+    db = agent.current().db
+    install(agent.current().ctx)
+    wait(lambda: cards.card(db, "legal:reviewer"), "the agent's card")
+    assert client.post(
+        "/api/commands/agents.setEnabled", json={"id": "legal:reviewer", "enabled": False}
+    ).is_success
+    found = cards.card(db, "legal:reviewer")
+    assert found is not None and not found.enabled
+    assert "@legal-reviewer" not in cards.handovers(db, "session")
+    assert cards.addressed(db, "@legal-reviewer hi")[0] is None
+    shown = next(
+        a
+        for p in client.post("/api/queries/plugins.list").json()["plugins"]
+        for a in p["agents"]
+        if a["id"] == "legal:reviewer"
+    )
+    assert shown["enabled"] is False
+    # On again: back on the team.
+    client.post("/api/commands/agents.setEnabled", json={"id": "legal:reviewer", "enabled": True})
+    assert "@legal-reviewer" in cards.handovers(db, "session")
+
+
+def test_agents_the_app_needs_cant_be_switched_off(client: TestClient) -> None:
+    for essential in ("session", "mail"):
+        refused = client.post(
+            "/api/commands/agents.setEnabled", json={"id": essential, "enabled": False}
+        )
+        assert refused.status_code == 422, essential
+
+
+def test_the_built_in_plugins_list_their_server_skills_and_agents(client: TestClient) -> None:
+    listed = {p["name"]: p for p in client.post("/api/queries/plugins.builtIn").json()["plugins"]}
+    assert set(listed) == {"browser", "windows", "github", "computer"}
+    assert listed["browser"]["server"] == "browser" and listed["browser"]["skills"] == [
+        "browser-use"
+    ]
+    assert "Microsoft" in listed["browser"]["by"]
+    computer = listed["computer"]
+    assert computer["server"] is None and [a["id"] for a in computer["agents"]] == ["computer"]
+    # Nothing added here, so it says why it can't work yet.
+    assert "Browser" in computer["agents"][0]["waiting"]
+    # Its files can be read on its page.
+    paths = client.post("/api/queries/plugins.files", json={"name": "browser"}).json()["paths"]
+    assert "skills/browser-use/SKILL.md" in paths

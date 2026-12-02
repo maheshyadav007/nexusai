@@ -67,6 +67,8 @@ class Card:
     # The model its definition names (Anthropic's `model` field), used when a chat names none.
     # Empty, or "inherit", is the model chosen in Settings.
     model: str = ""
+    # Its own switch on its plugin's page (2026-12-02). Off: not offered work, @ doesn't reach it.
+    enabled: bool = True
 
     @property
     def at(self) -> str:
@@ -131,10 +133,24 @@ def all_cards(db: Database, *, include_hidden: bool = False) -> dict[str, Card]:
     cards.update(yours)
     installed = _installed({card.handle for card in cards.values()})
     cards.update(installed)
+    off = {
+        row["agent"] for row in db.fetch_all("SELECT agent FROM agent_switches WHERE enabled = 0")
+    }
+    for agent in off & set(cards):
+        if not cards[agent].default:
+            cards[agent] = replace(cards[agent], enabled=False)
     lead = next(card for card in cards.values() if card.default)
     # The lead may give work to any agent the person made or installed, as well as those in its
-    # file. Whether one can work now is checked when it's offered (knowledge._waiting).
-    cards[lead.id] = replace(lead, may_assign_to=(*lead.may_assign_to, *yours, *installed))
+    # file, unless it's switched off. Whether one can work now is checked when it's offered
+    # (knowledge._waiting).
+    cards[lead.id] = replace(
+        lead,
+        may_assign_to=tuple(
+            agent
+            for agent in (*lead.may_assign_to, *yours, *installed)
+            if cards.get(agent) is None or cards[agent].enabled
+        ),
+    )
     for row in db.fetch_all("SELECT * FROM agent_card_overrides"):
         card = cards.get(row["id"])
         if card is None:
@@ -287,7 +303,8 @@ def addressed(db: Database, text: str) -> tuple[Card | None, str, str | None]:
     # A handle, or an installed agent's "plugin:name" (Anthropic's naming). Never another id: an
     # agent renamed away from its old handle isn't reached by it.
     found = by_handle(db, named) or (card(db, named.casefold()) if ":" in named else None)
-    if found is None:
+    # Switched off on its plugin's page: as if it weren't there.
+    if found is None or not found.enabled:
         return None, text, named
     return found, text[match.end() :] or text, None
 

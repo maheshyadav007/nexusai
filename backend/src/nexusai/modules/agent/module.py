@@ -28,6 +28,7 @@ from nexusai.contracts.agent import (
     BriefLine,
     BriefReacted,
     BriefSections,
+    BuiltInPlugins,
     BuiltInRoutine,
     CancelTeamTask,
     CardList,
@@ -63,6 +64,7 @@ from nexusai.contracts.agent import (
     GetAgentKnowledge,
     GetAgentMap,
     GetAgentQueue,
+    GetBuiltInPlugins,
     GetCockpit,
     GetCockpitEvents,
     GetContextSettings,
@@ -204,6 +206,7 @@ from nexusai.contracts.agent import (
     SessionQueue,
     SessionRow,
     SessionView,
+    SetAgentEnabled,
     SetBuiltInRoutine,
     SetDailyCap,
     SetDefaults,
@@ -420,6 +423,11 @@ agent_module = Module(
             "ALTER TABLE agent_turns ADD COLUMN resumes INTEGER NOT NULL DEFAULT 0;",
         ),
         gateway.RAW_REPLIES_MIGRATION,
+        Migration(
+            "agent_switches_001",
+            # An agent's own switch on its plugin's page (2026-12-02); no row means on.
+            "CREATE TABLE agent_switches (agent TEXT PRIMARY KEY, enabled INTEGER NOT NULL);",
+        ),
     ],
 )
 _runtime: runtime.SessionRuntime | None = None
@@ -663,6 +671,17 @@ def reapprove_skill(command: SkillName, ctx: Context) -> SkillList:
 def set_skill_enabled(command: SetSkillEnabled, ctx: Context) -> SkillList:
     skills.set_enabled(ctx, command.name, command.enabled)
     return skills.listing(ctx)
+
+
+@agent_module.query("plugins.builtIn")
+def list_built_in_plugins(query: GetBuiltInPlugins, ctx: Context) -> BuiltInPlugins:
+    return installs.built_in_plugins(ctx)
+
+
+@agent_module.command("agents.setEnabled")
+def set_agent_enabled(command: SetAgentEnabled, ctx: Context) -> BuiltInPlugins:
+    installs.set_agent_enabled(ctx, command.id, command.enabled)
+    return installs.built_in_plugins(ctx)
 
 
 @agent_module.command("plugins.setEnabled")
