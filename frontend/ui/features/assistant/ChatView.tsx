@@ -34,7 +34,7 @@ import { savedPreference } from "./preference";
 import { InstallCard } from "./InstallCard";
 import { HandoffCard, TeamWorkingLine } from "./Handoff";
 import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached } from "./ChatControls";
-import { useAssistantIfAny } from "./AssistantProvider";
+import { useNewChatIfAny } from "./newChat";
 import { Composer, type ScreenAction } from "./Composer";
 import { QueuedMessages } from "./QueuedMessages";
 import { Markdown } from "./Markdown";
@@ -343,7 +343,7 @@ export function FinalPrompt({ session, open, onOpenChange }: { session: string; 
 const OPEN_TASK: readonly string[] = ["queued", "working", "input_required"];
 
 /** The one conversation view: the dock, the session page and setup all use it. */
-export function ChatView({ id, initial, active, footer }: { id: string; initial: UIMessage[]; active: boolean; footer?: React.ReactNode }) {
+export function ChatView({ id, initial, active, footer, full = false }: { id: string; initial: UIMessage[]; active: boolean; footer?: React.ReactNode; full?: boolean }) {
   const [acknowledged, setAcknowledged] = useChatDraft(`managed-warning:${id}`, false);
   const openTasks = useTeamTasks(true).data?.tasks ?? [];
   const handedOut = openTasks.filter((task) => task.assigner_session === id && OPEN_TASK.includes(task.state));
@@ -383,13 +383,26 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
   const log = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const [away, setAway] = useState(false);
+  // What the person sends slides to the top of the chat, and the answer then grows below it with
+  // nothing scrolling, so it can be read as it's written (2026-12-02). Set by a send; the next
+  // message of theirs that appears is the one put at the top.
+  const anchorNext = useRef(false);
+  const [anchored, setAnchored] = useState<string | null>(null);
 
-  const say = (words: string) => void sendMessage({ text: words, metadata: { time: new Date().toISOString() } });
+  const say = (words: string) => {
+    anchorNext.current = true;
+    following.current = false;
+    void sendMessage({ text: words, metadata: { time: new Date().toISOString() } });
+  };
   useEffect(() => {
     // useChat stops the chat when an effect is cleaned up, which React's checks do once on mount.
     const timer = setTimeout(() => {
       const first = takeFirstMessage(id);
-      if (first) void sendMessage({ text: first, metadata: { time: new Date().toISOString() } });
+      if (first) {
+        anchorNext.current = true;
+        following.current = false;
+        void sendMessage({ text: first, metadata: { time: new Date().toISOString() } });
+      }
     }, 0);
     return () => clearTimeout(timer);
   }, [id, sendMessage]);
@@ -439,8 +452,25 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
   const waiting = working && (asking || deciding);
 
   useEffect(() => {
+    if (anchorNext.current) {
+      const last = [...messages].reverse().find((message) => message.role === "user");
+      if (last && last.id !== anchored) {
+        anchorNext.current = false;
+        setAnchored(last.id);
+      }
+      return;
+    }
     if (following.current) log.current?.scrollTo?.({ top: log.current.scrollHeight });
-  }, [messages]);
+  }, [messages, anchored]);
+  // Once its block is in place (it's at least as tall as the chat, so there's room), the sent
+  // message is scrolled to the top, once. Nothing scrolls after that while the answer grows.
+  useEffect(() => {
+    const box = log.current;
+    const row = anchored ? box?.querySelector<HTMLElement>(`[data-message="${CSS.escape(anchored)}"]`) : null;
+    if (!box || !row) return;
+    const top = box.scrollTop + row.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    box.scrollTo?.({ top: top - parseFloat(getComputedStyle(box).paddingTop || "0"), behavior: "smooth" });
+  }, [anchored]);
 
   const submit = () => {
     const words = text.trim();
@@ -458,7 +488,6 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
       return;
     }
     say(words);
-    following.current = true;
     setText("");
   };
   // Only fills the box. Sending it is a new message, and nothing earlier changes.
@@ -474,16 +503,41 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
     setContext.mutate({ id, context: [...refs, ...items.map((item) => item.ref).filter((ref) => !refs.includes(ref))] });
   };
   // What / does here by itself: a new chat, or room made in this one.
-  const assistant = useAssistantIfAny();
+  const startNew = useNewChatIfAny(full);
   const toast = useToast();
   const compact = useCompactSession();
   const [prompt, setPrompt] = useState(false);
   const screenAction = (action: ScreenAction) => {
-    if (action === "new") assistant?.newChat();
+    if (action === "new") startNew?.();
     else if (action === "prompt") setPrompt(true);
     else compact.mutate(id, { onSuccess: (result) => toast({ title: t(result.compacted ? "chat.compact.done" : "chat.compact.nothing") }), onError: (error) => toast({ title: error instanceof ApiRequestError ? error.detail.message : t("chat.compact.failed") }) });
   };
   const lastAssistant = messages.findLastIndex((message) => message.role === "assistant");
+
+  // Everything from the message just sent on is one block (see "chat-current" below).
+  const anchoredAt = anchored ? messages.findIndex((message) => message.id === anchored) : -1;
+  const anchorAt = anchoredAt >= 0 ? anchoredAt : messages.length;
+  const row = (message: UIMessage, index: number) =>
+    message.role === "user" ? (
+      <div key={message.id} data-message={message.id} className="flex flex-col">
+        <UserMessage message={message} {...(!managed ? { onEdit: edit } : {})} />
+      </div>
+    ) : (
+      <Fragment key={message.id}>
+        <AssistantMessage message={message} session={id} ownAgent={session.data?.session.agent} running={working && !waiting} isLast={index === messages.length - 1} followUpsDisabled={working || managed} onFollowUp={say} canRetry={!managed && index === lastAssistant && !working} onRetry={() => void regenerate()} onChooseVersion={(turn) => chooseVersion.mutate({ id, turn }, { onSuccess: (view) => setMessages(view.messages as unknown as UIMessage[]) })} />
+        {(session.data?.compactions ?? []).filter((entry) => entry.after_turn === factsOf(message).turn).map((entry) => (
+          <WavyDivider key={entry.time}>{t("chat.compacted", { when: format(entry.time), before: tokensOf(entry.before_tokens), after: tokensOf(entry.after_tokens) })}</WavyDivider>
+        ))}
+      </Fragment>
+    );
+  // No "closed" line: each hand-over's row already says where its task is (2026-11-29).
+  const thinking =
+    working && !waiting && !showsItsWork(messages[messages.length - 1]) ? (
+      <p data-testid="thinking-start" className="flex items-center gap-2 py-1 text-md text-ink-muted">
+        <Icon name="loading" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+        {t("generation.preparing")}
+      </p>
+    ) : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -499,25 +553,17 @@ export function ChatView({ id, initial, active, footer }: { id: string; initial:
           }}
           className="flex h-full flex-col gap-3 overflow-y-auto p-4"
         >
-          {messages.map((message, index) =>
-            message.role === "user" ? (
-              <UserMessage key={message.id} message={message} {...(!managed ? { onEdit: edit } : {})} />
-            ) : (
-              <Fragment key={message.id}>
-              <AssistantMessage message={message} session={id} ownAgent={session.data?.session.agent} running={working && !waiting} isLast={index === messages.length - 1} followUpsDisabled={working || managed} onFollowUp={say} canRetry={!managed && index === lastAssistant && !working} onRetry={() => void regenerate()} onChooseVersion={(turn) => chooseVersion.mutate({ id, turn }, { onSuccess: (view) => setMessages(view.messages as unknown as UIMessage[]) })} />
-                {(session.data?.compactions ?? []).filter((entry) => entry.after_turn === factsOf(message).turn).map((entry) => (
-                  <WavyDivider key={entry.time}>{t("chat.compacted", { when: format(entry.time), before: tokensOf(entry.before_tokens), after: tokensOf(entry.after_tokens) })}</WavyDivider>
-                ))}
-              </Fragment>
-            ),
+          {messages.slice(0, anchorAt).map(row)}
+          {anchorAt < messages.length ? (
+            // The exchange just sent is at least as tall as the chat, so its question can sit at
+            // the top while the answer grows below; past that height it simply grows.
+            <div data-testid="chat-current" className="flex min-h-full shrink-0 flex-col gap-3">
+              {messages.slice(anchorAt).map((message, at) => row(message, anchorAt + at))}
+              {thinking}
+            </div>
+          ) : (
+            thinking
           )}
-          {/* No "closed" line: each hand-over's row already says where its task is (2026-11-29). */}
-          {working && !waiting && !showsItsWork(messages[messages.length - 1]) ? (
-            <p data-testid="thinking-start" className="flex items-center gap-2 py-1 text-md text-ink-muted">
-              <Icon name="loading" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
-              {t("generation.preparing")}
-            </p>
-          ) : null}
         </div>
         <Presence>
           {away ? (

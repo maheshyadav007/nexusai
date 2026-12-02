@@ -115,7 +115,7 @@ export function SessionsScreen() {
       <PageHeader
         title={t("nav.sessions")}
         summary={sessions.data ? [tn("sessions.count", rows.length), groups.waiting.length ? tn("sessions.waitingCount", groups.waiting.length) : null, t("sessions.running", { running: sessions.data.running, limit: sessions.data.limit })].filter(Boolean).join(" · ") : undefined}
-        action={<Button variant="primary" onClick={assistant.newChat}><Icon name="newChat" className="h-4 w-4" />{t("sessions.new")}</Button>}
+        action={<Button variant="primary" onClick={() => assistant.newChat()}><Icon name="newChat" className="h-4 w-4" />{t("sessions.new")}</Button>}
       />
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">

@@ -4,6 +4,16 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-02
 
+**Reading while Posty writes**
+- When you send a message, it slides to the top of the chat and the answer writes itself below it. Nothing scrolls while it writes, so you can read along without the text jumping. The arrow at the bottom still takes you to the end.
+
+**Full-screen chat, like the panel**
+- The full-screen chat has the same chat picker at the top as the panel, in place of "Sessions › name", so an earlier chat or a new one is one click away, even from a new chat.
+- `/new`, New chat and picking a chat keep you in full screen. `/new` did nothing there before.
+
+**Cleaner answers from smaller models**
+- Some models copied internal wrapping into their answers, showing "<untrusted>" in the chat, or a stray "]" beside a source number. Neither shows any more.
+
 **Fixes from reviewing yesterday's work** (details in `docs/REVIEW_2026-12-02.md`)
 - Web search is quick again: it asks the search engine that last worked first, so most searches are one request, and a search with no results says so without trying every engine twice.
 - If a Browser, Windows apps or program integration takes too long, it's stopped and starts fresh next time, instead of finishing the action later or holding up everything after it. Posty is told it may or may not have happened, so it checks before repeating it.

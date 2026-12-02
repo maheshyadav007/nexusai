@@ -46,6 +46,42 @@ test.afterAll(async ({ request }) => {
   await request.post("/api/commands/models.disconnect", { data: {} });
 });
 
+// 2026-12-02: full screen has the panel's switcher, and /new and New chat stay full screen.
+test("full screen switches chats and starts a new one without leaving full screen", async ({ page }) => {
+  await newSession(page);
+  await say(page, "First of two");
+  await expect(page).toHaveURL(SESSION_PAGE);
+  const first = page.url();
+  await expect(page.getByTestId("conversation-switcher")).toContainText("First of two");
+
+  const box = page.getByRole("textbox", { name: "Message the agent" });
+  await expect(page.getByTestId("session-status")).toContainText("Done");
+  await box.fill("/new");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/agent\/sessions\/new\?view=full$/);
+  await expect(page.getByTestId("conversation-switcher")).toContainText("New chat");
+
+  await page.getByTestId("conversation-switcher").click();
+  await page.getByRole("button", { name: /First of two/ }).first().click();
+  await expect(page).toHaveURL(first);
+  await expect(page.getByTestId("user-message")).toContainText("First of two");
+});
+
+// 2026-12-02: what the person sends goes to the top, and nothing scrolls while the answer comes.
+test("a sent message slides to the top of the chat", async ({ page }) => {
+  await newSession(page);
+  await say(page, "Opening message");
+  await expect(page).toHaveURL(SESSION_PAGE);
+  await expect(page.getByTestId("session-status")).toContainText("Done");
+  await say(page, "Second message");
+  await expect(page.getByTestId("agent-message")).toHaveCount(2);
+  const log = page.getByRole("log");
+  const sent = page.getByTestId("user-message").filter({ hasText: "Second message" });
+  await expect
+    .poll(async () => ((await sent.boundingBox())?.y ?? 0) - ((await log.boundingBox())?.y ?? 0))
+    .toBeLessThan(40);
+});
+
 test("a reply streams in, and the session is kept", async ({ page }) => {
   await newSession(page);
   await noViolations(page);
