@@ -130,6 +130,28 @@ test("developer options copy a reply exactly as the model sent it", async ({ pag
   await expect(page.getByRole("button", { name: "Copy raw reply" })).toHaveCount(0);
 });
 
+// 2026-12-02: Settings opened from the full chat was taken as the page to dock back to, so Dock
+// opened Settings, and closing it went back to the full chat.
+test("docking the full chat after opening Settings goes back to the page, not Settings", async ({ page }) => {
+  await page.goto("/today");
+  await newSession(page);
+  await say(page, "Dock me");
+  await expect(page).toHaveURL(SESSION_PAGE);
+  await page.getByTestId("account-menu-trigger").click();
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await expect(settings).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+  await expect(page).toHaveURL(SESSION_PAGE);
+
+  await page.getByRole("button", { name: "Attach to right panel" }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(settings).toHaveCount(0);
+  await expect(page.getByTestId("assistant-dock")).toBeVisible();
+  await expect(page.getByTestId("assistant-dock").getByTestId("user-message")).toContainText("Dock me");
+});
+
 test("a reply streams in, and the session is kept", async ({ page }) => {
   await newSession(page);
   await noViolations(page);
