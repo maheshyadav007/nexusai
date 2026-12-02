@@ -35,7 +35,7 @@ Consolidated at the person's request, after many separate reports in one day. Wo
 **B. Needs the person (on the company machine, or a decision)**
 6. Windows tries: double tap (2), the settings recipes (4), and dumping Windows-MCP's real tool list (one command).
 7. ~~Decisions for the plugin plan~~ **Decided 2026-12-02:** forms follow YOLO; Windows-MCP without Registry; the Computer agent built now. Reply format goes in the shared `system.md` (it doesn't make the Mail agent judge mail again; that was a one-off on 11-28).
-8. Still from before: 9, 22, 26 on the company machine; real-model checks for 14, 16, 13 (they spend the allowance); decisions on 17 and 3; keep or drop `design-research`, `palette-themes`, `telegram-session-bridge`.
+8. Still from before: 9, 22, 26 on the company machine; real-model check for 16 (it spends the allowance); 14 (the guide) and 13 (the drink-water repeating reminder) confirmed by the person on 2026-12-03; decisions on 17 and 3; keep or drop `design-research`, `palette-themes`, `telegram-session-bridge`.
 
 **C. Screen changes, mockup first**
 9. ~~GitHub step 2~~ Dropped 2026-12-02: GitHub's settings stay in the env file (30).
