@@ -1103,6 +1103,10 @@ Added 2026-12-01. **What:** once the person's connectors bring more than a handf
 - **Computer agent** (`computer`, @computer): only the Browser and Windows tools (a limited set can name whole servers, `server:browser`), skills, files, team reports; Posty hands it longer browser and desktop jobs.
 - **Windows-MCP** starts with `--exclude-tools Registry`; a server that only loses tools is no longer flagged "tools changed".
 - **Left:** dump Windows-MCP's real tool list on Windows (one command) into `tests/fixtures/servers/windows.json`; try the settings recipes there; plan step 6 (Integrations rows, mockup) and step 7 (real-model evals, when the person says).
+## 48. Plugin agents and hooks, as Anthropic does them
+
+**Planned 2026-12-02:** `docs/PLUGIN_AGENTS_HOOKS_PLAN.md`. An agent is defined by its file as in Claude Code (`tools` mapped to ours, `mcp__server__*` for a server's tools, `disallowedTools`, `skills` preloaded, `model`, `effort`, `maxTurns`; `hooks`, `mcpServers`, `permissionMode` in a plugin's agent ignored, as Anthropic does). An agent is live when its plugin and switch are on and a server it needs is there; Posty's hand-over table lists only live agents, and `team_assign` refuses one that isn't (fixes the Computer agent being offered with no Browser or Windows added). Installed plugins' agents join the team. Hooks second: the events and handler types we can honour, never loosening an approval. Open questions in the plan.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
