@@ -482,14 +482,16 @@ def test_a_schedule_can_be_changed_paused_and_removed(client: TestClient, script
     assert row["created"]
     assert row["updated"]
     session = new_session(client)
-    change = {"schedule_id": row["id"], "enabled": False, "instructions": "Say bye"}
+    # The tools take a routine's id, the same for every kind (SKILLS_AND_ROUTINES_PLAN step 1).
+    routine = client.post("/api/queries/routines.list", json={}).json()["routines"][0]["id"]
+    change = {"routine_id": routine, "enabled": False, "instructions": "Say bye"}
     script.replies = [[ToolCall("u", "update_routine", change)], [TextChunk("Paused.")]]
     done = chat_in_background(client, session, "@routines Pause it")
     approve_one(client)
     wait(lambda: done, "finish")
     changed = client.post("/api/queries/schedules.list").json()["schedules"][0]
     assert (changed["enabled"], changed["prompt"], changed["title"]) == (False, "Say bye", "Note")
-    gone = {"schedule_ids": [row["id"]]}
+    gone = {"routine_ids": [routine]}
     script.replies = [[ToolCall("r", "remove_routines", gone)], [TextChunk("Gone.")]]
     done = chat_in_background(client, session, "@routines Remove it")
     approve_one(client)

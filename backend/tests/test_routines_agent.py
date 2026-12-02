@@ -15,7 +15,7 @@ from test_agent_work import (
     script,  # noqa: F401
     wait,
 )
-from test_chat_engine_tools import chat, chat_in_background, last_result, new_session
+from test_chat_engine_tools import chat, last_result, new_session
 
 FRIDAY = {
     "name": "Friday status",
@@ -39,24 +39,39 @@ def test_the_lead_is_pointed_to_the_routines_agent(client: TestClient, script: S
 
 
 def test_the_routines_agent_sets_one_up(client: TestClient, script: Script) -> None:
+    """It proposes: nothing asks first, the routine is tried once changing nothing, and it runs
+    only once the person keeps it on the card (SKILLS_AND_ROUTINES_PLAN §4.3)."""
     script.replies = [
         [ToolCall("l", "list_routines", {})],
         [ToolCall("c", "create_routine", FRIDAY)],
-        [TextChunk("Set up.")],
+        [TextChunk("It's tried and waiting for you to keep it.")],
+        [
+            ToolCall(
+                "r",
+                "report_run_result",
+                {"result": "done", "summary": "Read 4 sent emails; would write the status."},
+            )
+        ],
     ]
-    done = chat_in_background(
-        client, new_session(client), "@routines Every Friday at 5, write my team status"
-    )
-    approval = wait(
-        lambda: client.post("/api/queries/approvals.list").json()["approvals"], "approval"
-    )[0]
-    assert approval["tool"] == "create_routine"
-    client.post("/api/commands/approvals.decide", json={"id": approval["id"], "choice": "once"})
-    wait(lambda: done, "finish")
-    titles = [
-        row["title"] for row in client.post("/api/queries/schedules.list").json()["schedules"]
+    session = new_session(client)
+    chat(client, session, "@routines Every Friday at 5, write my team status")
+    assert client.post("/api/queries/approvals.list").json()["approvals"] == []
+
+    def proposal() -> object:
+        found = client.post("/api/queries/routines.list", json={"proposed_in": session}).json()[
+            "routines"
+        ]
+        return found if found and found[0]["trial"] and found[0]["trial"]["result"] else None
+
+    card = wait(proposal, "the try")[0]
+    assert card["status"] == "proposed" and not card["enabled"]
+    assert card["trial"]["result"] == "done" and "4 sent emails" in card["trial"]["summary"]
+    assert card["trigger"] == "Every Friday at 17:00"
+    client.post("/api/commands/routines.keep", json={"id": card["id"]})
+    kept = client.post("/api/queries/routines.list", json={}).json()["routines"]
+    assert [(r["name"], r["status"], r["enabled"]) for r in kept] == [
+        ("Friday status", "kept", True)
     ]
-    assert "Friday status" in titles
     offered = {tool.name for tool in script.requests[0].tools}
     assert {"create_routine", "update_routine", "remove_routines", "run_routine"} <= offered
     # It reads to write routines well, but changes nothing else.

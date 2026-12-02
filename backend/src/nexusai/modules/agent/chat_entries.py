@@ -24,7 +24,7 @@ ACTIONS: tuple[tuple[str, str, str], ...] = (
     ("new", "New chat", "Start a new chat"),
     ("compact", "Make room", "Summarize what's older so the chat has room"),
     ("save-as-skill", "Save as skill", "Keep how this chat did the job, as a skill"),
-    ("routine", "Make a routine", "Make this a routine that runs by itself"),
+    ("save-as-routine", "Save as routine", "Make this chat's job run by itself"),
     ("remember", "Remember", "Keep something for every chat"),
     ("prompt", "View final prompt", "See exactly what the model was sent"),
 )
@@ -182,16 +182,20 @@ def _thing(
 SLASH = re.compile(r"(?:^|\s)/([a-z0-9][a-z0-9-]*)")
 # The chat actions the agent carries out; new, compact and prompt are done by the chat screen.
 ASKED = {
-    # Routines are the Routines agent's job (jobs.py), so the lead hands it over with what
-    # this chat did; a call to create_routine from the lead would only be refused.
-    "routine": "The person asked to make this chat a routine. Hand it to {routines} with"
-    " team_assign: say what this chat did, step by step, and how often or when they want it, so"
-    " it can write the routine's instructions.",
+    # Routines are the Routines agent's job (jobs.py). The lead writes the skill first, from what
+    # the chat did, then hands over the Routine form (SKILLS_AND_ROUTINES_PLAN §4.2).
+    "save-as-routine": f"The person asked to make this chat's job a routine that runs by itself."
+    f" Load {skills.CREATOR} with load_skill and follow it for a routine, starting with"
+    " read_chat_steps.",
     "remember": "The person asked you to remember what their message says, with remember.",
     # Named in full, with the first tool, so a small model starts the right way every time.
     "save-as-skill": f"The person asked to save how this chat did the job as a skill. Load"
     f" {skills.CREATOR} with load_skill and follow it, starting with read_chat_steps.",
 }
+
+
+# The older words for it still work.
+ASKED["routine"] = ASKED["schedule"] = ASKED["save-as-routine"]
 
 
 def asked_for(ctx: Context, text: str) -> str:

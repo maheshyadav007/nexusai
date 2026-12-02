@@ -217,13 +217,15 @@ TOOL_ENTRIES = (
     ToolEntry("save_panel", DATA, "Write panels", "Create or change a panel.", "data"),
     ToolEntry("remove_panels", DATA, "Remove panels", "Delete panels.", "data"),
     ToolEntry("list_routines", AGENTS, "See schedules", "See what runs on a schedule.", "read"),
+    # It only proposes: the routine is tried changing nothing, and runs once the person keeps it
+    # on its card, which is the yes (2026-12-02).
     ToolEntry(
         "create_routine",
         AGENTS,
-        "Create schedules",
-        "Make something run by itself at set times.",
+        "Propose routines",
+        "Suggest something that runs by itself; it waits for you to keep it.",
         "data",
-        ASK,
+        "allow",
     ),
     ToolEntry(
         "update_routine",
@@ -279,6 +281,8 @@ TOOLS_BY_NAME = {entry.name: entry for entry in TOOL_ENTRIES}
 # neither, so "could this run have changed something?" never has to guess.
 UNLISTED_ACTIONS: dict[str, Action] = {
     # Reading and finding.
+    # A routine's run saying how it went: a record of its own, not a change to their data.
+    "report_run_result": "read",
     "list_open_work": "read",
     "read_feedback": "read",
     "find_tools": "read",
@@ -355,6 +359,7 @@ def can_remember(tool: str, untrusted: bool) -> bool:
 # runs later, or changes which mail the AI or the person sees (rules, senders) still asks there.
 UNDOABLE_AFTER_READING = frozenset(
     {
+        "create_routine",
         "create_tasks",
         "update_tasks",
         "create_reminders",

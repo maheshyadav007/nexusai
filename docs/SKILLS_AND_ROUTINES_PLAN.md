@@ -2,6 +2,17 @@
 
 Final, 2026-11-30.
 
+**Built 2026-12-02 (steps 1 to 7, end to end):**
+- One `routines` row over every kind (`modules/agent/routines.py`): the trigger stays in its own table (schedules, agent_triggers, routine_checks); the row adds skills, arguments, outcome, context, deliver_to, success_check, avoid, status (proposed or kept) and versions. `routines.adopt` gives a row to every routine however it was made.
+- Step 1: the routine tools take a routine id for every kind; the Routines agent asks Posty on a hand-over, and points a direct ask with no skill to `/save-as-routine`.
+- Step 2: each run starts a fresh chat with the run note (Appendix C) and a "Last run" line; it ends with `report_run_result`, judged by `routines.judge` (no report, or "done" with nothing delivered, is Failed). A run that handed work to the team waits for the report (`waiting`).
+- Step 3: the skill preloaded with its arguments filled; tools scoped to reading, the skill's tools, deliver_to's tools and reporting; nothing that deletes; no ask_user; everything pre-approved in the guard.
+- Step 4: skills take `arguments` with `nexusai: defaults`; `load_skill` takes values; `/save-as-routine` (and `/routine`, `/schedule`) loads skill-creator, which writes the skill then hands the Routine form over.
+- Step 5: `create_routine` proposes: the trigger is saved off, tried once changing nothing (tools answer what they would do), and the card in the person's chat has Keep it, Change and No thanks.
+- Step 6: the Routines page lists routines with their last result; a routine's page (`/agent/schedules/<id>`); a skill's page shows Inputs, Used by and Steps; Today lists routines that need you or failed until opened. One notification per problem.
+- Step 7: every change to a routine is a version, put back from ⋯ More. Each run records its skills' versions. Skill versions themselves are not kept yet.
+- Decisions 7 to 10 below; tests in `tests/test_routines.py` and the updated routine tests. Left: offering a routine when an ask repeats (step 8), skill versions with Restore.
+
 **Built 2026-11-30 (first step, chosen by the person: skills only):**
 - `/save-as-skill`;
 - the `skill-creator` built-in skill (always listed);
@@ -22,6 +33,12 @@ Tests are in `tests/test_save_as_skill.py`. Arguments are written as an `## Inpu
 4. **Only Posty asks the person.** The Routines agent asks Posty, and at most two rounds of questions are allowed per hand-over.
 5. **Routine runs are fully pre-approved**, and the run's prompt says so. **The one exception: a routine never deletes anything.**
 6. **Use Anthropic / Claude Code names and formats wherever one exists.** Our own fields go under `nexusai:`, as our plugin format already does.
+
+**Decided 2026-12-02, before the full build (the person):**
+7. **A routine runs as Posty and may hand work to a team agent** (the Computer agent, the Mail agent, an installed agent) with `team_assign`, then waits for the report before it reports its own result. No agent to pick on the routine.
+8. **Needs you and Failed:** one notification per problem (not one per failed run in a row) and a line on Today until the person looks. Done and Nothing new stay quiet, on the Routines page.
+9. **Mockups first** for the proposal card, the routine page and the skill page; then steps 1 to 7 are built end to end in one go.
+10. **Last, one real run** on the real Gmail account and the real model: two routines made from real chats (one with a skill), tried, and one left to run on its schedule. Nothing deleted on Google's server.
 
 ## 2. Names
 

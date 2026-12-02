@@ -1,3 +1,4 @@
+import type { ListRoutines, RestoreRoutine, RoutineDetail, RoutineId, RoutineList, SetRoutineEnabled, SetRoutineInputs } from "./contracts.generated";
 import type { AgentMap, CheckId, CheckList, GetAgentMap, GetRunTree, ListChecks, ListRoutineRuns, ListRuns, RoutineRuns, RunAgain, RunList, RunSpan, SaveCheck, SeeAlerts, SetBuiltInRoutine } from "./contracts.generated";
 import type { ExportData, ExportStarted, GetResources, Resources } from "./contracts.generated";
 import type { ChatEntries, ChatThings, FindChatThings, ListChatEntries } from "./contracts.generated";
@@ -404,6 +405,13 @@ interface Commands {
   "checks.remove": [CheckId, CheckList];
   "checks.run": [CheckId, CheckList];
   "routines.runAgain": [RunAgain, AgentDone];
+  "routines.keep": [RoutineId, RoutineList];
+  "routines.remove": [RoutineId, RoutineList];
+  "routines.setEnabled": [SetRoutineEnabled, RoutineList];
+  "routines.setInputs": [SetRoutineInputs, RoutineDetail];
+  "routines.restore": [RestoreRoutine, RoutineDetail];
+  "routines.seen": [RoutineId, AgentDone];
+  "routines.runNow": [RoutineId, AgentDone];
   "activity.undo": [UndoActivity, AgentDone];
   "prompts.save": [SavePrompt, AgentDone];
   "agentQueue.act": [QueueAction, AgentDone];
@@ -561,6 +569,9 @@ interface Queries {
   "schedules.list": [ListSchedules, ScheduleList];
   "checks.list": [ListChecks, CheckList];
   "routines.runs": [ListRoutineRuns, RoutineRuns];
+  "routines.list": [ListRoutines, RoutineList];
+  "routines.get": [RoutineId, RoutineDetail];
+  "routines.attention": [Record<string, never>, RoutineList];
   "jobs.list": [ListJobs, JobList];
   "activity.list": [ListActivity, ActivityList];
   "prompts.list": [ListPrompts, PromptList];

@@ -53,6 +53,7 @@ from nexusai.modules.agent import (
     policy,
     prompts_builder,
     providers,
+    routines,
     skills,
     team,
     tools,
@@ -921,6 +922,14 @@ class SessionRuntime:
             tools.withheld_for(engine),
         )
         shown = tools.shown_for(engine, has_email)
+        # A routine's run: only the tools its job needs, never one that deletes, all of them sent
+        # from the start, and its skills in full (SKILLS_AND_ROUTINES_PLAN §4.5).
+        routine_run = routines.run_of(self.db, session)
+        routine = routines.get(self.db, routine_run["routine"]) if routine_run else None
+        if routine is not None:
+            keep = routines.allowed_tools(self.ctx, routine, [tool.name for tool in built])
+            built = [tool for tool in built if tool.name in keep]
+            shown = None
         # The prompt speaks only of tools this run has, so a small model isn't sent looking.
         layers = knowledge.layers_for(
             self.ctx,
@@ -963,6 +972,10 @@ class SessionRuntime:
             (f"Skill ({name})", text)
             for name, text in skills.preloaded(self.ctx, session, agent, listed)
         ]
+        if routine is not None:
+            brought += [
+                (f"Skill ({name})", text) for name, text in routines.skill_layers(self.ctx, routine)
+            ]
         # ...and a server's tools come with the rules for using them.
         brought += [
             (f"How to use these tools ({name})", rules)

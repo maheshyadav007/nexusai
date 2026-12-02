@@ -15,4 +15,4 @@ nexusai:
     style: square
     seed: scheduled
 ---
-You're carrying out a task the person scheduled, and nobody is waiting in the chat. Earlier runs of this schedule are above when they matter, so build on them instead of repeating them, and say what changed since last time. Do the work with your tools, then report briefly: what you found, what you did, and anything that needs them. Nothing is sent without their approval. Your scratch folder is {scratch}.
+You're running a routine the person made and kept. Nobody is waiting in the chat, and the run's message says exactly what to do, how it's checked, and how to end. Follow it. Your scratch folder is {scratch}.

@@ -25,6 +25,7 @@ from nexusai.modules.agent import (
     memory,
     monitor,
     providers,
+    routines,
     scheduler,
     team,
 )
@@ -556,13 +557,16 @@ class Triggers:
 
     def _start_custom(self) -> None:
         db = self.ctx.bus.db
-        for trigger in db.fetch_all(
-            "SELECT * FROM agent_triggers WHERE kind = ? AND enabled = 1", (CUSTOM,)
-        ):
+        for trigger in db.fetch_all("SELECT * FROM agent_triggers WHERE kind = ?", (CUSTOM,)):
+            # A proposal's try runs before it's on; nothing else of a trigger that's off does.
             runs = db.fetch_all(
-                "SELECT id, thread FROM trigger_runs WHERE trigger = ? AND status = 'pending' ORDER BY id",
-                (trigger["id"],),
+                "SELECT id, thread, trial FROM trigger_runs WHERE trigger = ? AND status = 'pending'"
+                " AND (? = 1 OR trial = 1) ORDER BY trial DESC, id",
+                (trigger["id"], trigger["enabled"]),
             )
+            # A try runs alone, with the one email it was given.
+            if runs and runs[0]["trial"]:
+                runs = runs[:1]
             if not runs:
                 continue
             session = self._trigger_session(trigger)
@@ -588,16 +592,21 @@ class Triggers:
                 "account": account,
                 "threads": threads[:MOST_THREADS_PER_RUN],
             }
-            request = TurnRequest(session, trigger["prompt"], EVENT_ORIGIN, task=task, context=own)
-            self._dispatch(
-                request,
-                [
-                    r["id"]
-                    for r in runs
-                    if not r["thread"] or r["thread"] in threads[:MOST_THREADS_PER_RUN]
-                ],
-                trigger["token_limit"],
-            )
+            claimed = [
+                r["id"]
+                for r in runs
+                if not r["thread"] or r["thread"] in threads[:MOST_THREADS_PER_RUN]
+            ]
+            text = trigger["prompt"]
+            routine = routines.of_ref(db, "mail", trigger["id"])
+            if routine is not None:
+                if (why := routines.begin(self.ctx, routine, claimed)) is not None:
+                    routines.fail_now(self.ctx, claimed, why)
+                    continue
+                head = db.fetch_all("SELECT * FROM trigger_runs WHERE id = ?", (claimed[0],))[0]
+                text = routines.run_note(db, routine, head)
+            request = TurnRequest(session, text, EVENT_ORIGIN, task=task, context=own)
+            self._dispatch(request, claimed, trigger["token_limit"])
 
     # Tasks between agents
 
@@ -770,8 +779,11 @@ class Triggers:
                 self._set_task(row["id"], state="blocked", failure="due", wake=team.ASSIGNER)
 
     def _trigger_session(self, trigger: Any) -> str:
-        """One chat for each trigger, so its runs read as one conversation."""
+        """One chat for each trigger, so its runs read as one conversation. A routine's run starts
+        a fresh chat each time (SKILLS_AND_ROUTINES_PLAN §4.5): earlier runs are in its note."""
         last = trigger["session"]
+        if routines.of_ref(self.ctx.bus.db, "mail", trigger["id"]) is not None:
+            last = None
         if last and self.ctx.bus.db.fetch_all(
             "SELECT 1 FROM agent_sessions WHERE id = ? AND archived = 0", (last,)
         ):
@@ -993,6 +1005,13 @@ class Triggers:
                     (account,),
                 )
             ]
+        routine = routines.of_ref(self.ctx.bus.db, "time", schedule["id"])
+        if routine is not None:
+            if (why := routines.begin(self.ctx, routine, [run])) is not None:
+                routines.fail_now(self.ctx, [run], why)
+                return
+            row = self.ctx.bus.db.fetch_all("SELECT * FROM trigger_runs WHERE id = ?", (run,))[0]
+            prompt = routines.run_note(self.ctx.bus.db, routine, row)
         request = TurnRequest(session, prompt, SCHEDULE_ORIGIN, task=task, context=own)
         if not self._dispatch(request, [run], schedule["token_limit"]):
             return
@@ -1009,6 +1028,8 @@ class Triggers:
 
     def _schedule_session(self, schedule: Any) -> str:
         last = schedule["last_session"]
+        if routines.of_ref(self.ctx.bus.db, "time", schedule["id"]) is not None:
+            last = None
         if last and self.ctx.bus.db.fetch_all(
             "SELECT 1 FROM agent_sessions WHERE id = ? AND archived = 0", (last,)
         ):
@@ -1128,7 +1149,24 @@ class Triggers:
                         scheduler.set_default(self.ctx, completed["key"], str(completed["id"]))
                     else:
                         scheduler.set_default(self.ctx, self._digest_key(), str(completed))
-        others = [run["id"] for run in runs if run["trigger"] != mail_agent.MAIL_TRIGGER]
+        # A routine's runs are judged on what they reported and did, here or once the work they
+        # handed to the team comes back (SKILLS_AND_ROUTINES_PLAN §4.5).
+        sessions = db.fetch_all("SELECT session FROM agent_turns WHERE id = ?", (turn,))
+        waiting = (
+            db.fetch_all(
+                "SELECT * FROM trigger_runs WHERE session = ? AND status = ?",
+                (sessions[0]["session"], routines.WAITING),
+            )
+            if sessions
+            else []
+        )
+        for run in [r for r in runs if r["routine"] is not None] + waiting:
+            routines.finish(self.ctx, run, error)
+        others = [
+            run["id"]
+            for run in runs
+            if run["trigger"] != mail_agent.MAIL_TRIGGER and run["routine"] is None
+        ]
         mail_agent.settle(self.ctx, others, "failed" if error else "done", error)
         if not error and any(run["completed_through"] for run in runs):
             self._start_digest()

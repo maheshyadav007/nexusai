@@ -103,6 +103,17 @@ export const useRemoveSchedule = () => useCommand(["schedules"], (id: number) =>
 export const useRunSchedule = () => useCommand(["schedules"], (id: number) => command("schedules.runNow", { id }));
 export const useRoutineRuns = (input: ListRoutineRuns) => useReady(["routine-runs", input], () => query("routines.runs", input));
 export const useRunAgain = () => useCommand(["routine-runs", "schedules", "triggers"], (run: number) => command("routines.runAgain", { run }));
+export const useRoutines = () => useReady(["routines"], () => query("routines.list", {}));
+export const useRoutineProposals = (session: string) => useReady(["routines", "proposed", session], () => query("routines.list", { proposed_in: session }));
+export const useRoutine = (id: number) => useReady(["routine", id], () => query("routines.get", { id }));
+export const useRoutineAttention = () => useReady(["routine-attention"], () => query("routines.attention", {}));
+export const useKeepRoutine = () => useCommand(["routines", "schedules", "triggers", "checks"], (id: number) => command("routines.keep", { id }));
+export const useRemoveRoutine = () => useCommand(["routines", "schedules", "triggers", "checks"], (id: number) => command("routines.remove", { id }));
+export const useSetRoutineEnabled = () => useCommand(["routines", "routine", "schedules", "triggers", "checks"], (input: { id: number; enabled: boolean }) => command("routines.setEnabled", input));
+export const useSetRoutineInputs = () => useCommand(["routine", "routines"], (input: { id: number; arguments: Record<string, string> }) => command("routines.setInputs", input));
+export const useRestoreRoutine = () => useCommand(["routine", "routines", "schedules"], (input: { id: number; version: number }) => command("routines.restore", input));
+export const useRoutineSeen = () => useCommand(["routine-attention", "routine"], (id: number) => command("routines.seen", { id }));
+export const useRunRoutine = () => useCommand(["routine", "routines"], (id: number) => command("routines.runNow", { id }));
 export const useChecks = () => useReady(["checks"], () => query("checks.list", {}));
 export const useSaveCheck = () => useCommand(["checks"], (input: SaveCheck) => command("checks.save", input));
 export const useRemoveCheck = () => useCommand(["checks"], (id: number) => command("checks.remove", { id }));

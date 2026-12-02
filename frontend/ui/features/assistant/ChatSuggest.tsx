@@ -10,7 +10,7 @@ import { t, type StringKey } from "@/ui/strings";
 import type { Typing } from "./typing";
 
 const ICONS: Readonly<Record<ChatEntry["kind"], IconName>> = { skill: "memory", routine: "schedules", action: "chat", agent: "chat", mail: "allMail", matter: "folder", task: "tasks", document: "documents", person: "eye" };
-const ACTION_ICONS: Readonly<Record<string, IconName>> = { new: "add", compact: "compact", "save-as-skill": "memory", routine: "schedules", remember: "starred", prompt: "eye" };
+const ACTION_ICONS: Readonly<Record<string, IconName>> = { new: "add", compact: "compact", "save-as-skill": "memory", "save-as-routine": "schedules", routine: "schedules", remember: "starred", prompt: "eye" };
 // Done by the chat screen itself, so offered only where the screen can do them.
 export const SCREEN_ACTIONS = ["new", "compact", "prompt"] as const;
 // Shown only with developer options on (TODO 38).

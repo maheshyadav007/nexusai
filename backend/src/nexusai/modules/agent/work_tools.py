@@ -7,6 +7,7 @@ Settings. A session that has read mail always asks before changing anything.
 import re
 import sqlite3
 import time
+import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -17,7 +18,6 @@ from langchain_core.tools import InjectedToolCallId
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from nexusai.contracts.agent import (
-    RemoveSchedule,
     RunSchedule,
     SaveCheck,
     SaveTrigger,
@@ -57,7 +57,18 @@ from nexusai.contracts.mail import RemoveDraft as RemoveDraftCommand
 from nexusai.contracts.panels import GetPanelBoard, Panel, PanelBoard, PanelFilters
 from nexusai.kernel.database import connect_raw
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import cards, citations, memory, paging, results, scheduler, signals
+from nexusai.modules.agent import (
+    cards,
+    citations,
+    clock,
+    memory,
+    paging,
+    results,
+    routines,
+    scheduler,
+    signals,
+)
+from nexusai.modules.agent import skills as skills_module
 from nexusai.modules.agent.kinds import address
 from nexusai.modules.agent.matters import RECENTLY_DONE_DAYS
 from nexusai.modules.documents import module as documents_module
@@ -380,6 +391,10 @@ EVERY_HELP = (
 )
 
 
+def _now_iso() -> str:
+    return datetime.now(UTC).isoformat()
+
+
 def _today() -> str:
     return datetime.now().astimezone().strftime("%Y-%m-%d")
 
@@ -414,10 +429,42 @@ class _When(_Call):
         return self
 
 
-class _NewSchedule(_When):
+DELIVER_HELP = (
+    "Where each run's result goes: chat (its own chat), today (a line on Today), draft to <who>,"
+    " task, document, or email to <who>."
+)
+
+
+class _RoutineParts(BaseModel):
+    """What a run does, besides when: the method (a skill), and how the app checks the result."""
+
+    skills: list[str] | None = Field(
+        default=None,
+        description="Skills that hold the method, by name from list_skills. Never write the method"
+        " yourself: without one, ask for a skill.",
+    )
+    arguments: dict[str, str] | None = Field(
+        default=None, description='Values for the skill\'s arguments, like {"for": "Ravi"}.'
+    )
+    deliver_to: str | None = Field(default=None, max_length=200, description=DELIVER_HELP)
+    success_check: str | None = Field(
+        default=None,
+        max_length=500,
+        description="Something the app can check after a run, like: a draft to Ravi exists.",
+    )
+    avoid: str | None = Field(default=None, max_length=500, description="What not to do.")
+    context: str | None = Field(
+        default=None,
+        max_length=300,
+        description="What to read each run. Default: since the last run.",
+    )
+
+
+class _NewSchedule(_When, _RoutineParts):
     name: str = Field(min_length=1, max_length=200, description="Short, like Friday team status.")
     instructions: str = Field(
-        min_length=1, description="What to do on each run, written as you'd ask the agent."
+        min_length=1,
+        description="The outcome: what should be true after a run, complete on its own.",
     )
     every: Every = Field(default="day", description=EVERY_HELP)
     time: str = Field(
@@ -461,10 +508,15 @@ class _NewSchedule(_When):
         return self
 
 
-class _ChangeSchedule(_When):
-    schedule_id: int = Field(description="From list_routines.")
+class _ChangeSchedule(_When, _RoutineParts):
+    routine_id: int = Field(description="From list_routines.")
     name: str | None = Field(default=None, min_length=1, max_length=200)
-    instructions: str | None = Field(default=None, min_length=1)
+    instructions: str | None = Field(default=None, min_length=1, description="The new outcome.")
+    mail_from: str | None = Field(default=None, max_length=200)
+    mail_subject: str | None = Field(default=None, max_length=200)
+    mail_words: str | None = Field(default=None, max_length=500)
+    check_url: str | None = Field(default=None, max_length=2000)
+    check_every_minutes: int | None = Field(default=None, ge=5, le=1440)
     enabled: bool | None = Field(default=None, description="false pauses it, true resumes it.")
     token_limit: int | None = Field(default=None, ge=0)
 
@@ -487,11 +539,11 @@ def _only_a_reminder(instructions: str) -> bool:
 
 
 class _ScheduleId(_Call):
-    schedule_id: int = Field(description="From list_routines.")
+    routine_id: int = Field(description="From list_routines.")
 
 
 class _ScheduleIds(_Call):
-    schedule_ids: list[int] = Field(min_length=1, description="From list_routines. One or many.")
+    routine_ids: list[int] = Field(min_length=1, description="From list_routines. One or many.")
 
 
 class _SearchMemory(_Call):
@@ -1585,6 +1637,114 @@ def specs(
         )
         return rows[0] if rows else None
 
+    def _parts(given: dict[str, Any]) -> str | None:
+        """Why the skills named can't be used, if they can't."""
+        names = [str(name).strip() for name in given.get("skills") or [] if str(name).strip()]
+        have = {skill.name for skill in skills_module.available(ctx, "session")}
+        unknown = [name for name in names if name not in have]
+        if unknown:
+            return results.not_done(
+                f"there's no skill {', '.join(unknown)}",
+                "not_found",
+                next_move="See them with list_skills. Without one, ask for a skill to be made.",
+            )
+        return None
+
+    def _propose(kind: str, ref: str | int, title: str, outcome: str, parts: dict[str, Any]) -> str:
+        """A new routine waits for the person: it's tried once, changing nothing, and shown as a
+        card in their chat with Keep it, Change and No thanks (plan §4.3, decided 2026-12-02)."""
+        with ctx.bus.unit_of_work() as work:
+            identifier = routines.register(
+                work.tx,
+                kind,
+                ref,
+                {**parts, "outcome": outcome},
+                "proposed",
+                routines.proposal_session(db, session),
+            )
+            routines.save_version(work.tx, db, identifier, "Proposed")
+            work.emit("routines.changed", {"id": identifier}, source="agent", trace_id=ctx.trace_id)
+        tried = _try(identifier)
+        return (
+            f"Proposed routine {identifier}: {title}. {tried} The person sees it as a card in their"
+            " chat, with Keep it, Change and No thanks; nothing runs until they keep it. On a task,"
+            " report this with team_close; asked directly, say it in a sentence."
+        )
+
+    def _try(identifier: int) -> str:
+        from nexusai.modules.agent import checks
+        from nexusai.modules.agent.module import wake_triggers
+
+        routine = routines.get(db, identifier)
+        assert routine is not None
+        event = f"try-{uuid.uuid4().hex}"
+        if routine.kind == "check":
+            found = checks.run(ctx, int(routine.ref))
+            result = "failed" if found.state == "failing" else "done"
+            with ctx.bus.unit_of_work() as work:
+                work.tx.execute(
+                    "INSERT INTO trigger_runs (trigger, event, time, status, routine, trial, result,"
+                    " summary, started) VALUES ('check', ?, ?, 'done', ?, 1, ?, ?, ?)",
+                    (event, _now_iso(), identifier, result, found.last_result, _now_iso()),
+                )
+                work.emit(
+                    "routines.changed", {"id": identifier}, source="agent", trace_id=ctx.trace_id
+                )
+            return f"Tried it: {found.last_result}."
+        if routine.kind == "mail":
+            trigger = routines.underlying(db, routine)
+            from nexusai.modules.agent.triggers import mail_matches
+            from nexusai.modules.mail import mentions
+
+            me = mentions.load(ctx.config.home)
+            thread = next(
+                (
+                    row["id"]
+                    for row in db.fetch_all(
+                        "SELECT id FROM threads WHERE in_trash = 0 ORDER BY last_date DESC LIMIT 200"
+                    )
+                    if mail_matches(db, trigger, {"thread_id": row["id"]}, me)
+                ),
+                None,
+            )
+            if thread is None:
+                with ctx.bus.unit_of_work() as work:
+                    work.tx.execute(
+                        "INSERT INTO trigger_runs (trigger, event, time, status, routine, trial,"
+                        " result, summary, started) VALUES (?, ?, ?, 'done', ?, 1, 'nothing_new', ?, ?)",
+                        (
+                            routine.ref,
+                            event,
+                            _now_iso(),
+                            identifier,
+                            "No mail like this has come in yet, so there was nothing to try it on.",
+                            _now_iso(),
+                        ),
+                    )
+                    work.emit(
+                        "routines.changed",
+                        {"id": identifier},
+                        source="agent",
+                        trace_id=ctx.trace_id,
+                    )
+                return "No mail like this has come in yet, so it couldn't be tried."
+            with db.transaction() as tx:
+                tx.execute(
+                    "INSERT INTO trigger_runs (trigger, event, time, status, thread, routine, trial)"
+                    " VALUES (?, ?, ?, 'pending', ?, ?, 1)",
+                    (routine.ref, event, _now_iso(), thread, identifier),
+                )
+            wake_triggers()
+            return "It's being tried now on the latest mail like this, changing nothing."
+        with db.transaction() as tx:
+            tx.execute(
+                "INSERT INTO trigger_runs (trigger, event, time, status, schedule, manual, routine, trial)"
+                " VALUES ('schedule', ?, ?, 'pending', ?, 1, ?, 1)",
+                (event, _now_iso(), int(routine.ref), identifier),
+            )
+        wake_triggers()
+        return "It's being tried once now, changing nothing."
+
     def create_routine(
         name: str,
         instructions: str,
@@ -1605,13 +1765,36 @@ def specs(
         urgent_only: bool = False,
         check_url: str | None = None,
         check_every_minutes: int = 60,
+        skills: list[str] | None = None,
+        arguments: dict[str, str] | None = None,
+        deliver_to: str | None = None,
+        success_check: str | None = None,
+        avoid: str | None = None,
+        context: str | None = None,
     ) -> str:
         from nexusai.modules.agent.module import save_check, save_schedule, save_trigger
 
+        parts = {
+            "skills": skills or [],
+            "arguments": arguments or {},
+            "deliver_to": deliver_to or "chat",
+            "success_check": success_check or "",
+            "avoid": avoid or "",
+            "context": context or "since the last run",
+        }
+        if (refused := _parts(parts)) is not None:
+            return refused
+        title = name.strip()
+        if (clash := _routine_named(title)) is not None:
+            return results.not_done(
+                f"routine {clash.id} is already called {clash.name}",
+                "conflict",
+                next_move="Change it with update_routine, or pick another name.",
+            )
         # One tool for every kind of routine (docs/TOOLS_PLAN.md §2): on new mail, or a check.
         if starts == "mail":
             trigger = SaveTrigger(
-                title=name.strip(),
+                title=title,
                 event="mail.urgent" if urgent_only else "mail.received",
                 prompt=instructions,
                 token_limit=token_limit,
@@ -1619,54 +1802,36 @@ def specs(
                 match_subject=mail_subject,
                 match_words=mail_words,
                 match_me=mentions_me,
+                enabled=False,
             )
 
             def on_mail() -> str:
                 save_trigger(trigger, ctx)
-                return (
-                    f"Created the routine {trigger.title}: it runs on new mail"
-                    f"{' judged urgent' if urgent_only else ''} that matches. Each run has its own"
-                    " chat, on the Routines page."
+                made = db.fetch_all(
+                    "SELECT id FROM agent_triggers WHERE title = ? AND kind = 'custom'"
+                    " ORDER BY created DESC, rowid DESC LIMIT 1",
+                    (title,),
                 )
+                return _propose("mail", made[0]["id"], title, instructions, parts)
 
-            conditions = ", ".join(
-                part
-                for part in (
-                    f"from {mail_from}" if mail_from else "",
-                    f"subject has {mail_subject}" if mail_subject else "",
-                    f"mentions {mail_words}" if mail_words else "",
-                    "names the person" if mentions_me else "",
-                )
-                if part
-            )
-            detail = f"On new mail{': ' + conditions if conditions else ''}\n\n{instructions}"
             return guard(
-                tool_call_id,
-                "create_routine",
-                "data",
-                f"New routine: {trigger.title}",
-                detail,
-                on_mail,
+                tool_call_id, "create_routine", "data", f"Propose routine: {title}", "", on_mail
             )
         if starts == "check":
             check = SaveCheck(
-                title=name.strip(), url=check_url or "", every_minutes=check_every_minutes
+                title=title, url=check_url or "", every_minutes=check_every_minutes, enabled=False
             )
 
             def on_check() -> str:
                 save_check(check, ctx)
-                return (
-                    f"Created the check {check.title}: it looks at {check.url} every"
-                    f" {check.every_minutes} minutes, with no model, and says when it fails."
+                made = db.fetch_all(
+                    "SELECT id FROM routine_checks WHERE title = ? ORDER BY id DESC LIMIT 1",
+                    (title,),
                 )
+                return _propose("check", made[0]["id"], title, instructions, parts)
 
             return guard(
-                tool_call_id,
-                "create_routine",
-                "data",
-                f"New check: {check.title}",
-                f"{check.url}, every {check.every_minutes} minutes",
-                on_check,
+                tool_call_id, "create_routine", "data", f"Propose check: {title}", "", on_check
             )
 
         if _only_a_reminder(instructions):
@@ -1679,18 +1844,10 @@ def specs(
                     " minutes, between 10:00-20:00, days weekdays."
                 ),
             )
-        existing = _same_name(name)
-        if existing is not None:
-            return results.not_done(
-                f"schedule {existing['id']} is already called {existing['title']} and runs"
-                f" {scheduler.describe(_schedule_from(existing))}",
-                "conflict",
-                next_move="Change it with update_routine, or pick another name.",
-            )
         try:
             command = Schedule.model_validate(
                 {
-                    "title": name.strip(),
+                    "title": title,
                     "prompt": instructions,
                     "every": every,
                     "time": time,
@@ -1701,12 +1858,12 @@ def specs(
                     "until": until,
                     "token_limit": token_limit,
                     "timezone": scheduler.system_timezone(),
+                    "enabled": False,
                 }
             )
         except ValidationError as error:
             return _schedule_problem(error)
-        first = scheduler.next_scheduled_run(command, datetime.now(UTC))
-        if first is None:
+        if scheduler.next_scheduled_run(command, datetime.now(UTC)) is None:
             return results.not_done(
                 "with that end date it would never run",
                 "bad_input",
@@ -1716,19 +1873,36 @@ def specs(
         def work() -> str:
             save_schedule(command, ctx)
             row = _same_name(command.title)
-            return (
-                f"Created schedule {row['id'] if row else ''}: {command.title}. It runs"
-                f" {scheduler.describe(command)}; first run {scheduler.local_time(first, command.timezone)}."
-                " Each run happens in its own chat, which the person finds on the Schedules page."
-            )
+            assert row is not None
+            return _propose("time", row["id"], title, instructions, parts)
 
-        detail = f"{_when_lines(command, first)}\n\n{instructions}"
-        return guard(
-            tool_call_id, "create_routine", "data", f"New schedule: {command.title}", detail, work
-        )
+        return guard(tool_call_id, "create_routine", "data", f"Propose routine: {title}", "", work)
+
+    def _routine_named(name: str, other_than: int | None = None) -> Any:
+        for routine in routines.listing(ctx).routines + [
+            r for r in _proposed() if r.id != other_than
+        ]:
+            if routine.name.casefold() == name.casefold() and routine.id != other_than:
+                return routine
+        return None
+
+    def _proposed() -> list[Any]:
+        rows = db.fetch_all("SELECT * FROM routines WHERE status = 'proposed'")
+        found = [routines.row_of(db, routines._routine(row)) for row in rows]
+        return [row for row in found if row is not None]
+
+    def _routine_or_refusal(identifier: int) -> tuple[Any, str | None]:
+        routine = routines.get(db, identifier)
+        if routine is None or routines.underlying(db, routine) is None:
+            return None, results.not_done(
+                f"there's no routine {identifier}",
+                "not_found",
+                next_move="See them with list_routines.",
+            )
+        return routine, None
 
     def update_routine(
-        schedule_id: int,
+        routine_id: int,
         tool_call_id: str,
         name: str | None = None,
         instructions: str | None = None,
@@ -1741,154 +1915,256 @@ def specs(
         until: str | None = None,
         enabled: bool | None = None,
         token_limit: int | None = None,
+        mail_from: str | None = None,
+        mail_subject: str | None = None,
+        mail_words: str | None = None,
+        check_url: str | None = None,
+        check_every_minutes: int | None = None,
+        skills: list[str] | None = None,
+        arguments: dict[str, str] | None = None,
+        deliver_to: str | None = None,
+        success_check: str | None = None,
+        avoid: str | None = None,
+        context: str | None = None,
     ) -> str:
-        from nexusai.modules.agent.module import save_schedule
+        from nexusai.modules.agent.module import save_check, save_schedule, save_trigger
 
-        rows = _rows("schedules", [schedule_id])
-        if not rows:
-            return results.not_done(
-                f"there's no schedule {schedule_id}",
-                "not_found",
-                next_move="See them with list_routines.",
-            )
-        row = rows[0]
-        if (refused := _built_in(row)) is not None:
+        routine, refused = _routine_or_refusal(routine_id)
+        if refused is not None:
             return refused
-        if name is not None and (clash := _same_name(name, schedule_id)) is not None:
+        row = routines.underlying(db, routine)
+        if name is not None and (clash := _routine_named(name, routine_id)) is not None:
             return results.not_done(
-                f"schedule {clash['id']} is already called {clash['title']}",
+                f"routine {clash.id} is already called {clash.name}",
                 "conflict",
                 next_move="Pick another name, or change that one instead.",
             )
-        try:
-            before = _schedule_from(row)
-            command = _schedule_from(
-                row,
-                title=name.strip() if name else None,
-                prompt=instructions,
-                every=every,
-                time=time,
-                weekday=WEEKDAYS.index(cast("Weekday", weekday)) if weekday else None,
-                month_day=month_day,
-                month=month,
-                date=date,
-                until=until,
-                enabled=enabled,
-                token_limit=token_limit,
+        parts = {
+            "skills": skills,
+            "arguments": arguments,
+            "deliver_to": deliver_to,
+            "success_check": success_check,
+            "avoid": avoid,
+            "context": context,
+        }
+        if (refused := _parts(parts)) is not None:
+            return refused
+        changes: list[str] = []
+        apply: Callable[[], None]
+        if routine.kind == "time":
+            try:
+                before = routines.schedule_from(row)
+                command = routines.schedule_from(row).model_copy(
+                    update={
+                        k: v
+                        for k, v in {
+                            "title": name.strip() if name else None,
+                            "prompt": instructions,
+                            "every": every,
+                            "time": time,
+                            "weekday": WEEKDAYS.index(cast("Weekday", weekday))
+                            if weekday
+                            else None,
+                            "month_day": month_day,
+                            "month": month,
+                            "date": date,
+                            "until": until,
+                            "enabled": enabled,
+                            "token_limit": token_limit,
+                        }.items()
+                        if v is not None
+                    }
+                )
+                command = Schedule.model_validate(command.model_dump())
+            except ValidationError as error:
+                return _schedule_problem(error)
+            if command.every == "once" and not command.date:
+                return results.not_done(
+                    "every='once' needs date, such as date='2026-12-01'", "bad_input"
+                )
+            following = (
+                scheduler.next_scheduled_run(command, datetime.now(UTC))
+                if command.enabled
+                else None
             )
-        except ValidationError as error:
-            return _schedule_problem(error)
-        if command.every == "once" and not command.date:
-            return results.not_done(
-                "every='once' needs date, such as date='2026-12-01'", "bad_input"
+            if command.enabled and following is None:
+                return results.not_done(
+                    "with that end date it would never run again",
+                    "bad_input",
+                    next_move="Pick a later until, or pause it with enabled=false.",
+                )
+            if command.title != before.title:
+                changes.append(f"Name: {before.title} → {command.title}")
+            if scheduler.describe(command) != scheduler.describe(before):
+                changes.append(
+                    f"When: {scheduler.describe(before)} → {scheduler.describe(command)}"
+                )
+            if command.enabled != before.enabled:
+                changes.append("Paused" if not command.enabled else "Resumed")
+            if command.token_limit != before.token_limit:
+                changes.append(f"Token limit: {before.token_limit:,} → {command.token_limit:,}")
+
+            def apply() -> None:
+                save_schedule(command, ctx)
+
+        elif routine.kind == "mail":
+            given = {
+                "title": name.strip() if name else None,
+                "match_from": mail_from,
+                "match_subject": mail_subject,
+                "match_words": mail_words,
+                "enabled": enabled,
+                "token_limit": token_limit,
+            }
+            for key, value in given.items():
+                if value is not None and value != row[key]:
+                    changes.append(f"{key.replace('_', ' ').capitalize()}: {row[key]} → {value}")
+            trigger = SaveTrigger(
+                id=row["id"],
+                title=given["title"] or row["title"],
+                event=row["event"],
+                prompt=instructions or row["prompt"],
+                enabled=bool(row["enabled"]) if enabled is None else enabled,
+                token_limit=row["token_limit"] if token_limit is None else token_limit,
+                match_from=row["match_from"] if mail_from is None else mail_from,
+                match_subject=row["match_subject"] if mail_subject is None else mail_subject,
+                match_words=row["match_words"] if mail_words is None else mail_words,
+                match_me=bool(row["match_me"]),
             )
-        following = (
-            scheduler.next_scheduled_run(command, datetime.now(UTC)) if command.enabled else None
-        )
-        if command.enabled and following is None:
-            return results.not_done(
-                "with that end date it would never run again",
-                "bad_input",
-                next_move="Pick a later until, or pause it with enabled=false.",
+
+            def apply() -> None:
+                save_trigger(trigger, ctx)
+
+        else:
+            check = SaveCheck(
+                id=row["id"],
+                title=name.strip() if name else row["title"],
+                url=check_url or row["url"],
+                every_minutes=check_every_minutes or row["every_minutes"],
+                expect_status=row["expect_status"],
+                enabled=bool(row["enabled"]) if enabled is None else enabled,
             )
-        changes = []
-        if command.title != before.title:
-            changes.append(f"Name: {before.title} → {command.title}")
-        if scheduler.describe(command) != scheduler.describe(before):
-            changes.append(f"When: {scheduler.describe(before)} → {scheduler.describe(command)}")
-        if command.enabled != before.enabled:
-            changes.append("Paused" if not command.enabled else "Resumed")
-        if command.token_limit != before.token_limit:
-            changes.append(f"Token limit: {before.token_limit:,} → {command.token_limit:,}")
-        if command.prompt != before.prompt:
-            changes.append(f"Instructions:\n{command.prompt}")
+            if check.title != row["title"]:
+                changes.append(f"Name: {row['title']} → {check.title}")
+            if check.url != row["url"] or check.every_minutes != row["every_minutes"]:
+                changes.append(f"Checks {check.url} every {check.every_minutes} minutes")
+            if check.enabled != bool(row["enabled"]):
+                changes.append("Paused" if not check.enabled else "Resumed")
+
+            def apply() -> None:
+                save_check(check, ctx)
+
+        if instructions is not None and instructions != routine.outcome:
+            changes.append(f"Outcome:\n{instructions}")
+        for key, part in parts.items():
+            if (
+                part is not None
+                and part != getattr(routine, key)
+                and not (key == "skills" and list(part) == list(routine.skills))
+            ):
+                changes.append(f"{key.replace('_', ' ').capitalize()}: {part}")
         if not changes:
-            return f"Nothing to change: {before.title} already runs {scheduler.describe(before)}."
+            return f"Nothing to change in routine {routine_id}."
 
         def work() -> str:
-            save_schedule(command, ctx)
-            if not command.enabled:
-                return f"Paused schedule {schedule_id}: {command.title}. Nothing runs until it's resumed."
-            return (
-                f"Updated schedule {schedule_id}: {command.title}. It runs {scheduler.describe(command)};"
-                f" next run {scheduler.local_time(following, command.timezone)}."
+            apply()
+            routines.set_fields(
+                ctx,
+                routine_id,
+                "; ".join(line.splitlines()[0] for line in changes),
+                outcome=instructions,
+                **{k: v for k, v in parts.items() if v is not None},
             )
+            found = routines.row_of(db, routines.get(db, routine_id))  # type: ignore[arg-type]
+            state = (
+                f"next run {clock.local(found.next_run)}"
+                if found and found.next_run
+                else "paused"
+                if found and not found.enabled
+                else "runs on its trigger"
+            )
+            return f"Updated routine {routine_id}: {found.name if found else ''}, {state}."
 
-        detail = "\n".join(changes)
         return guard(
             tool_call_id,
             "update_routine",
             "data",
-            f"Change schedule: {before.title}",
-            detail,
+            f"Change routine: {row['title']}",
+            "\n".join(changes),
             work,
         )
 
-    def run_routine(schedule_id: int, tool_call_id: str) -> str:
+    def run_routine(routine_id: int, tool_call_id: str) -> str:
+        from nexusai.modules.agent import checks
         from nexusai.modules.agent.module import run_schedule_now
 
-        rows = _rows("schedules", [schedule_id])
-        if not rows:
+        routine, refused = _routine_or_refusal(routine_id)
+        if refused is not None:
+            return refused
+        title = routines.title_of(db, routine)
+        if routine.kind == "mail":
             return results.not_done(
-                f"there's no schedule {schedule_id}",
-                "not_found",
-                next_move="See them with list_routines.",
+                f"{title} runs when mail like it arrives",
+                "not_allowed",
+                next_move="Say so; it can't be run without an email.",
             )
-        title = rows[0]["title"]
 
         def work() -> str:
-            run_schedule_now(RunSchedule(id=schedule_id), ctx)
-            return f"Started {title} now, in its own chat. Its result shows on the Schedules page; its next regular run doesn't change."
+            if routine.kind == "check":
+                found = checks.run(ctx, int(routine.ref))
+                return f"Checked {title} now: {found.last_result}."
+            run_schedule_now(RunSchedule(id=int(routine.ref)), ctx)
+            return f"Started {title} now, in a chat of its own. Its result shows on its page; its next regular run doesn't change."
 
         return guard(tool_call_id, "run_routine", "data", f"Run now: {title}", "", work)
 
     def list_routines(tool_call_id: str) -> str:
         def work() -> str:
-            rows = db.fetch_all("SELECT * FROM schedules WHERE kind != 'mail-hourly' ORDER BY id")
             lines = []
-            for row in rows:
-                schedule = _schedule_from(row)
+            for found in routines.listing(ctx).routines + _proposed():
                 state = (
-                    f"next {scheduler.local_time(row['next_run'], schedule.timezone)}"
-                    if row["enabled"] and row["next_run"]
+                    "proposed, waiting for the person to keep it"
+                    if found.status == "proposed"
+                    else f"next {clock.local(found.next_run)}"
+                    if found.next_run
                     else "paused"
+                    if not found.enabled
+                    else "on"
                 )
-                owner = (
-                    ", comes with the app (changed in Settings)"
-                    if row["kind"] in scheduler.BUILT_IN_KINDS
+                uses = f" — skill {', '.join(found.skills)}" if found.skills else ""
+                last = (
+                    f" — last run {found.last_run.result.replace('_', ' ')}"
+                    if found.last_run and found.last_run.result
                     else ""
                 )
                 lines.append(
-                    f"{row['id']}: {row['title']} — {scheduler.describe(schedule)} — {state}{owner}"
+                    f"{found.id}: {found.name} ({found.kind}) — {found.trigger}{uses} — {state}{last}"
                 )
-            return wrap_untrusted("\n".join(lines) or "No schedules yet.")
+            for row in db.fetch_all(
+                "SELECT title, kind FROM schedules WHERE kind IN ('mail-brief', 'daily-prep')"
+            ):
+                lines.append(f"Built in: {row['title']} — comes with the app (changed in Settings)")
+            return wrap_untrusted("\n".join(lines) or "No routines yet.")
 
         return guard(
-            tool_call_id, "list_routines", "read", "Read your schedules", "", work, documents
+            tool_call_id, "list_routines", "read", "Read your routines", "", work, documents
         )
 
-    def remove_routines(schedule_ids: list[int], tool_call_id: str) -> str:
-        from nexusai.modules.agent.module import remove_schedule
-
-        rows = _rows("schedules", schedule_ids)
-        missing = sorted(set(schedule_ids) - {row["id"] for row in rows})
-        if missing:
-            return results.not_done(
-                f"there's no schedule {', '.join(map(str, missing))}",
-                "not_found",
-                next_move="See them with list_routines.",
-            )
-        for row in rows:
-            if (refused := _built_in(row)) is not None:
+    def remove_routines(routine_ids: list[int], tool_call_id: str) -> str:
+        found = []
+        for identifier in routine_ids:
+            routine, refused = _routine_or_refusal(identifier)
+            if refused is not None:
                 return refused
-        titles = [str(row["title"]) for row in rows]
+            found.append(routine)
+        titles = [routines.title_of(db, routine) for routine in found]
 
         def work() -> str:
-            for schedule in schedule_ids:
-                remove_schedule(RemoveSchedule(id=schedule), ctx)
+            for routine in found:
+                routines.remove(ctx, routine.id)
             return f"Removed {_brief(titles)}. They won't run again."
 
-        summary = f"Remove schedules: {_brief(titles)}"
+        summary = f"Remove routines: {_brief(titles)}"
         return guard(tool_call_id, "remove_routines", "data", summary, _lines(titles), work)
 
     # Memory
@@ -2174,19 +2450,23 @@ def specs(
         (
             create_routine,
             _NewSchedule,
-            "Make something run by itself: at set times (a Friday status, a morning check), when new"
-            " mail like this arrives (starts mail), or when a web address stops answering (starts"
-            " check). Only when the person wants it to repeat or happen later. It asks them first.",
+            "Propose something that runs by itself: at set times (a Friday status), when new mail"
+            " like this arrives (starts mail), or a check of a web address (starts check). It's"
+            " tried once, changing nothing, and runs only once the person keeps it.",
         ),
         (
             update_routine,
             _ChangeSchedule,
-            "Change a schedule's name, instructions or timing, or pause and resume it."
-            " Give only what changes.",
+            "Change a routine of any kind: name, outcome, timing, mail filters, skills, where the"
+            " result goes, or pause and resume it. Give only what changes.",
         ),
-        (run_routine, _ScheduleId, "Run a schedule now, in its own chat."),
-        (list_routines, _Nothing, "See the schedules with their IDs, timing and next run."),
-        (remove_routines, _ScheduleIds, "Remove schedules in one call."),
+        (run_routine, _ScheduleId, "Run a routine now, in a chat of its own."),
+        (
+            list_routines,
+            _Nothing,
+            "See every routine (on a time, on mail, checks) with its id, skill, state and last result.",
+        ),
+        (remove_routines, _ScheduleIds, "Remove routines in one call."),
         (list_memory, _SearchMemory, "See what's remembered about the person and their work."),
         (update_memory, _ChangeMemory, "Change something remembered, when it's out of date."),
         (forget, _MemoryPaths, "Forget remembered things in one call."),

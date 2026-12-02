@@ -17,7 +17,9 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   "data.exportRequested": ["jobs"],
   "data.exportProgress": ["jobs"],
   "data.exported": ["jobs"],
-  "triggers.changed": ["triggers", "schedules", "routine-runs"],
+  "triggers.changed": ["triggers", "schedules", "routine-runs", "routines"],
+  // A routine's row, a run judged, a proposal tried, a version kept (SKILLS_AND_ROUTINES_PLAN).
+  "routines.changed": ["routines", "routine", "routine-attention", "skills", "routine-runs"],
   // The health line on Today and in the island counts connectors that need a look.
   "connectors.changed": ["connectors", "cockpit", "built-ins", "builtin-plugins", "plugins"],
   "mail.accountsChanged": ["mail-accounts", "mail-status", "threads", "connectors", "pipelines"],
@@ -40,8 +42,8 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   "channel.posted": ["channel", "today"],
   "tasks.changed": ["tasks", "today", "matters"],
   "reminders.changed": ["reminders", "today", "matters"],
-  "schedule.changed": ["schedules", "routine-runs"],
-  "checks.changed": ["checks"],
+  "schedule.changed": ["schedules", "routine-runs", "routines", "routine"],
+  "checks.changed": ["checks", "routines", "routine"],
   "schedule.ran": ["schedules", "jobs"],
   "activity.added": ["activity"],
   "memory.changed": ["memory", "knowledge"],

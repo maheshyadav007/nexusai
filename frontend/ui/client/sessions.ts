@@ -121,6 +121,7 @@ export const isManagedSession = (row: Pick<SessionRow, "agent"> | undefined) => 
 const drafts = new Map<string, unknown>();
 export const clearChatDraft = (id: string) => void drafts.delete(id);
 export const setChatDraft = (id: string, value: unknown) => void drafts.set(id, value);
+export const getChatDraft = (id: string): unknown => drafts.get(id);
 export function useChatDraft<T>(id: string, initial: T): [T, (value: T | ((current: T) => T)) => void] {
   const [value, setValue] = useState<T>(() => (drafts.get(id) as T | undefined) ?? initial);
   // An update function builds on the latest draft, so two changes in one go both stay.

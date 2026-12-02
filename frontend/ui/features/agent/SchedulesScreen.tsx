@@ -1,10 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { Schedule, ScheduleList, ScheduleRow, Trigger } from "@/ui/client/contracts.generated";
+import type { RoutineRow, Schedule, ScheduleList, ScheduleRow, Trigger } from "@/ui/client/contracts.generated";
 import { useLeadName } from "@/ui/client/home";
 import { useDateOnly, useDateTime, useRelativeTime, useTimeOnly } from "@/ui/client/format";
-import { useAgentName, useChecks, usePausePipeline, usePipelines, useRemoveSchedule, useRunSchedule, useSaveSchedule, useSaveTrigger, useSchedules, useSetBuiltIn, useSetDefaults, useTriggers } from "@/ui/client/work";
+import { useAgentName, useChecks, usePausePipeline, usePipelines, useRemoveSchedule, useRunSchedule, useSaveSchedule, useSaveTrigger, useSchedules, useRoutines, useSetBuiltIn, useSetDefaults, useSetRoutineEnabled, useTriggers } from "@/ui/client/work";
 import { useUnreadAnswers } from "@/ui/client/sessions";
 import { SessionGeneration } from "@/ui/features/agent/SessionGeneration";
 import { AskAgent } from "@/ui/features/agent/AskAgent";
@@ -30,6 +31,7 @@ import { MoreOptions, runOptions, savedRunOptions } from "./RunOptions";
 import { TriggerForm, triggerSaved } from "./TriggerForm";
 import { CheckForm, CheckItem } from "./CheckForm";
 import { RoutineRuns } from "./RoutineRuns";
+import { LastResult } from "./RoutineParts";
 import { t, type StringKey } from "@/ui/strings";
 
 type Every = NonNullable<Schedule["every"]>;
@@ -102,7 +104,7 @@ function useCadence() {
     row.until && row.every !== "once" ? t("schedules.cadence.until", { when: when(row), date: day(row.until) }) : when(row);
 }
 
-function ScheduleForm({ initial, template, onSaved }: { initial?: ScheduleRow; template?: Template | null; onSaved: () => void }) {
+export function ScheduleForm({ initial, template, onSaved }: { initial?: ScheduleRow; template?: Template | null; onSaved: () => void }) {
   const save = useSaveSchedule();
   const remove = useRemoveSchedule();
   const [title, setTitle] = useState(initial?.title ?? (template ? t(template.title) : ""));
@@ -254,6 +256,30 @@ function ScheduleItem({ row, onOpen }: { row: ScheduleRow; onOpen: () => void })
   );
 }
 
+function RoutineItem({ routine }: { routine: RoutineRow }) {
+  const router = useRouter();
+  const enable = useSetRoutineEnabled();
+  const skills = routine.skills ?? [];
+  const helpers = routine.helpers ?? [];
+  const meta = [routine.trigger, skills.join(", "), helpers.length ? t("routine.withAgents", { agents: helpers.join(", ") }) : "", routine.enabled ? "" : t("schedules.paused")].filter(Boolean).join(" · ");
+  return (
+    <ListRow
+      testid="routine"
+      state={routine.enabled ? "on" : "paused"}
+      lead={<StatusDot tone={routine.enabled ? "done" : "idle"} />}
+      title={routine.name}
+      meta={meta}
+      onOpen={() => router.push(`/agent/schedules/${routine.id}`)}
+      trailing={
+        <>
+          <LastResult run={routine.last_run} />
+          <Switch label={t("rules.enabled")} hideLabel checked={routine.enabled} onChange={(enabled) => enable.mutate({ id: routine.id, enabled })} />
+        </>
+      }
+    />
+  );
+}
+
 function TriggerItem({ trigger, label, onOpen }: { trigger: Trigger; label: string; onOpen: () => void }) {
   const save = useSaveTrigger();
   const on = trigger.enabled ?? true;
@@ -351,6 +377,9 @@ export function SchedulesScreen() {
   const editing = open && "schedule" in open ? rows.find((row) => row.id === open.schedule) : undefined;
   const editingTrigger = open && "trigger" in open ? triggerRows.find((row) => row.id === open.trigger) : undefined;
   const editingCheck = open && "check" in open ? checkRows.find((row) => row.id === open.check) : undefined;
+  const routines = useRoutines();
+  const kept = routines.data?.routines ?? [];
+  const prep = rows.filter((row) => row.kind === "daily-prep");
   const close = () => setOpen(null);
   const title = editing?.title ?? editingTrigger?.title ?? editingCheck?.title ?? t("schedules.new");
   return (
@@ -372,11 +401,13 @@ export function SchedulesScreen() {
           </div>
         </div>
       ) : null}
-      {rows.length || yours.length || checkRows.length ? (
+      {kept.length || prep.length ? (
+        // One row per routine, whatever starts it: its trigger in words, its skill, its last
+        // checked result. A row opens the routine's own page (SKILLS_AND_ROUTINES_PLAN screens).
+        // A daily prep is the Brief writer's, not a routine, so it opens its form as before.
         <ListGroup title={t("routines.group.yours")}>
-          {rows.map((row) => <ScheduleItem key={row.id} row={row} onOpen={() => row.id != null && setOpen({ schedule: row.id })} />)}
-          {yours.map((trigger) => <TriggerItem key={trigger.id} trigger={trigger} label={labelOf(trigger)} onOpen={() => setOpen({ trigger: trigger.id })} />)}
-          {checkRows.map((check) => <CheckItem key={check.id} check={check} onOpen={() => setOpen({ check: check.id })} />)}
+          {kept.map((routine) => <RoutineItem key={routine.id} routine={routine} />)}
+          {prep.map((row) => <ScheduleItem key={row.id} row={row} onOpen={() => row.id != null && setOpen({ schedule: row.id })} />)}
         </ListGroup>
       ) : null}
       {schedules.data ? (

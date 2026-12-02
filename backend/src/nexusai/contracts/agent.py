@@ -1104,6 +1104,103 @@ class RunAgain(BaseModel):
     run: int
 
 
+# Routines: one shape for everything that runs by itself (SKILLS_AND_ROUTINES_PLAN §4).
+RoutineKind = Literal["time", "mail", "check"]
+RoutineResult = Literal["done", "nothing_new", "needs_you", "failed"]
+
+
+class RoutineRunRow(BaseModel):
+    """One run: when, its checked result (done, nothing_new, needs_you, failed) and its chat."""
+
+    id: int
+    time: str
+    status: str
+    result: RoutineResult | None = None
+    summary: str | None = None
+    session: str | None = None
+    # A try, before the person kept it: it changed nothing.
+    trial: bool = False
+    seen: bool = False
+
+
+class RoutineRow(BaseModel):
+    id: int
+    kind: RoutineKind
+    # Its trigger's own id: the schedule, mail trigger or check behind it.
+    ref: str
+    name: str
+    # When it runs, as a sentence: "Every Friday at 16:00", "When new mail arrives from acme.com".
+    trigger: str
+    enabled: bool
+    # proposed: tried, waiting for Keep it; kept: runs.
+    status: Literal["kept", "proposed"]
+    skills: list[str]
+    arguments: dict[str, str]
+    outcome: str
+    context: str
+    deliver_to: str
+    success_check: str
+    avoid: str
+    # Agents its latest run handed work to (the card's "Who helps").
+    helpers: list[str]
+    next_run: str | None = None
+    last_run: RoutineRunRow | None = None
+    trial: RoutineRunRow | None = None
+    version: int
+
+
+class RoutineList(BaseModel):
+    routines: list[RoutineRow]
+
+
+class ListRoutines(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # The proposals made from one chat, for its cards; empty lists every kept routine.
+    proposed_in: str | None = Field(default=None, max_length=64)
+
+
+class RoutineVersion(BaseModel):
+    version: int
+    time: str
+    summary: str
+
+
+class RoutineDetail(BaseModel):
+    routine: RoutineRow
+    runs: list[RoutineRunRow]
+    versions: list[RoutineVersion]
+
+
+class RoutineId(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+
+
+class SetRoutineEnabled(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    enabled: bool
+
+
+class SetRoutineInputs(BaseModel):
+    """The values a routine gives its skill's arguments, for this routine only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    arguments: dict[str, str] = Field(max_length=20)
+
+
+class RestoreRoutine(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    version: int
+
+
 class PluginServer(BaseModel):
     """An MCP server a plugin or pasted settings bring: at a web address, or a program NexusAI runs
     (stdio). From a plugin, secrets are only ${user_config.KEY} placeholders."""
@@ -1994,6 +2091,23 @@ class Skill(BaseModel):
     body: str
     loads: int = 0
     last_loaded: str | None = None
+    # What changes between uses ($for, $period), each with its usual value (plan §4.1).
+    arguments: list[SkillArgument] = Field(default_factory=list)
+    # The routines that use it (its page's Used by).
+    used_by: list[SkillUse] = Field(default_factory=list)
+
+
+class SkillArgument(BaseModel):
+    name: str
+    default: str = ""
+
+
+class SkillUse(BaseModel):
+    id: int
+    name: str
+    trigger: str
+    last_result: str | None = None
+    last_time: str | None = None
 
 
 class SkillProposal(BaseModel):
@@ -2488,3 +2602,6 @@ class ChatEntries(BaseModel):
 
     slash: list[ChatEntry]
     at: list[ChatEntry]
+
+
+Skill.model_rebuild()

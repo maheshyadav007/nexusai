@@ -451,7 +451,8 @@ test("a trigger can be added from the Schedules page, and runs in its own chat",
   await drawer.getByRole("textbox", { name: "Trigger name" }).fill(title);
   await drawer.getByRole("textbox", { name: "What should the agent do then?" }).fill("Hello from the trigger");
   await drawer.getByRole("button", { name: "Add trigger" }).click();
-  const row = page.getByTestId("trigger").filter({ hasText: title });
+  // The person's own trigger is a routine like any other (2026-12-02).
+  const row = page.getByTestId("routine").filter({ hasText: title });
   await expect(row).toBeVisible();
   // The Mail agent's own trigger comes with the app, so it's folded under Built in.
   await expect(page.getByTestId("trigger").filter({ hasText: "Mail agent, on new mail" })).toHaveCount(0);

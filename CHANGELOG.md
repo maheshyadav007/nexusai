@@ -4,6 +4,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-02
 
+**Routines that use skills**
+- Type /save-as-routine in a chat that did a job well: Posty saves how it was done as a skill, and the Routines agent turns it into a routine.
+- A new routine is tried once first, changing nothing, and shows as a card in your chat with Keep it, Change and No thanks. Nothing runs until you keep it.
+- A routine you keep runs without asking, and never deletes anything. It can hand part of the job to another agent, such as the Computer agent for a web form.
+- Every run ends with a result the app checks: Done, Nothing new, Needs you or Failed. When one needs you or fails, you get one notification and a line on Today until you open it.
+- Each routine has its own page: what it does, its inputs, its runs with Run again, and earlier versions you can put back. A skill's page shows its inputs and which routines use it.
+
 **Agents get what their instructions promise**
 - The Computer agent now starts with its browser and Windows tools, and an agent you install has the tools its file lists, so neither has to go looking for them.
 - The rules that come with Browser and Windows name each tool exactly as the agent has it.

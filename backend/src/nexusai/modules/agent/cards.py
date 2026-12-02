@@ -151,6 +151,15 @@ def all_cards(db: Database, *, include_hidden: bool = False) -> dict[str, Card]:
             if cards.get(agent) is None or cards[agent].enabled
         ),
     )
+    # A routine runs as the lead and may hand work to the same team (decided 2026-12-02), but not
+    # to another routine.
+    team = tuple(
+        agent
+        for agent in (*lead.may_assign_to, *installed)
+        if agent not in yours and (cards.get(agent) is None or cards[agent].enabled)
+    )
+    for agent in yours:
+        cards[agent] = replace(cards[agent], may_assign_to=team)
     for row in db.fetch_all("SELECT * FROM agent_card_overrides"):
         card = cards.get(row["id"])
         if card is None:

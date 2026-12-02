@@ -24,7 +24,7 @@ import httpx
 import yaml
 
 from nexusai.contracts.agent import Skill as SkillView
-from nexusai.contracts.agent import SkillFile, SkillList, SkillProposal
+from nexusai.contracts.agent import SkillArgument, SkillFile, SkillList, SkillProposal, SkillUse
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import cards, plugins
@@ -111,6 +111,10 @@ class Skill:
     # The servers this skill goes with (nexusai: {with: [browser]}): whenever an agent has any of
     # their tools, its rules are in the prompt, with no load_skill (BUILTIN_PLUGINS_SKILLS_PLAN).
     with_servers: tuple[str, ...] = ()
+    # What changes between uses, written $name in its text, and each one's usual value
+    # (Anthropic's arguments; defaults under nexusai:, SKILLS_AND_ROUTINES_PLAN §4.1).
+    arguments: tuple[str, ...] = ()
+    defaults: dict[str, str] = field(default_factory=dict)
 
 
 def _now() -> str:
@@ -148,6 +152,16 @@ def parse(files: dict[str, str], origin: str, source_hash: str | None = None) ->
     needs = tuple(str(item) for item in raw.get("needs_tools", ()) or ())
     ours: dict[str, Any] = raw["nexusai"] if isinstance(raw.get("nexusai"), dict) else {}
     with_servers = tuple(str(item) for item in ours.get("with", ()) or ())
+    given = raw.get("arguments", ()) or ()
+    if isinstance(given, str):
+        given = given.replace(",", " ").split()
+    arguments = tuple(str(item).strip().lstrip("$") for item in given if str(item).strip())
+    found = ours.get("defaults")
+    defaults = (
+        {str(k): str(v) for k, v in found.items() if str(k) in arguments}
+        if isinstance(found, dict)
+        else {}
+    )
     return Skill(
         name=name,
         description=description,
@@ -159,6 +173,8 @@ def parse(files: dict[str, str], origin: str, source_hash: str | None = None) ->
         hash=source_hash or digest(files),
         version=str(raw.get("version", "")),
         with_servers=with_servers,
+        arguments=arguments,
+        defaults=defaults,
     )
 
 
@@ -336,7 +352,9 @@ def index(ctx: Context, agent: str, text: str = "") -> list[str]:
     return lines
 
 
-def load(ctx: Context, session: str, agent: str, name: str) -> str:
+def load(
+    ctx: Context, session: str, agent: str, name: str, arguments: dict[str, str] | None = None
+) -> str:
     skill = all_skills(ctx).get(name.strip())
     if skill is None or not can_load(ctx.bus.db, skill, agent):
         names = ", ".join(s.name for s in available(ctx, agent)) or "none"
@@ -364,13 +382,36 @@ def load(ctx: Context, session: str, agent: str, name: str) -> str:
         if others
         else ""
     )
-    body = cards.fill(ctx.bus.db, skill.body, agent)
+    body = fill_arguments(cards.fill(ctx.bus.db, skill.body, agent), skill, arguments or {})
     tools = (
         f"\n\n{TOOLS_HEAD}\n" + "\n".join(f"- {name}: ready" for name in skill.needs_tools)
         if skill.needs_tools
         else ""
     )
-    return f"Skill {skill.name} loaded. Follow it where it applies.\n\n{body}{more}{tools}"
+    values = {**skill.defaults, **{k: v for k, v in (arguments or {}).items() if v}}
+    used = (
+        "\nWith: " + ", ".join(f"{k} = {values[k]}" for k in skill.arguments if k in values)
+        if skill.arguments and values
+        else ""
+    )
+    return f"Skill {skill.name} loaded. Follow it where it applies.{used}\n\n{body}{more}{tools}"
+
+
+ARGUMENT = re.compile(r"\$\{?([a-z][a-z0-9_]*)\}?", re.IGNORECASE)
+
+
+def fill_arguments(text: str, skill: Skill, given: dict[str, str]) -> str:
+    """$name in a skill's text, filled with what's given, else its usual value; a name with
+    neither stays, to be seen. Only the skill's own arguments are filled."""
+    values = {**skill.defaults, **{k: v for k, v in given.items() if v}}
+    return ARGUMENT.sub(
+        lambda m: (
+            values[m.group(1)]
+            if m.group(1) in skill.arguments and m.group(1) in values
+            else m.group(0)
+        ),
+        text,
+    )
 
 
 def companions(ctx: Context, session: str, agent: str, servers: set[str]) -> list[tuple[str, str]]:
@@ -428,15 +469,26 @@ def _brought_in(
     return rules
 
 
-def compose(name: str, description: str, body: str, needs_tools: list[str]) -> dict[str, str]:
-    """A skill's files from its parts, in the open SKILL.md format, for the person's own skills."""
+def compose(
+    name: str,
+    description: str,
+    body: str,
+    needs_tools: list[str],
+    arguments: dict[str, str] | None = None,
+) -> dict[str, str]:
+    """A skill's files from its parts, in the open SKILL.md format, for the person's own skills.
+    arguments: each name with its usual value, the chat's (Anthropic's arguments field)."""
     header: dict[str, Any] = {
         "name": name.strip(),
         "description": " ".join(description.split()),
         "agents": ["session"],
     }
+    if arguments:
+        header["arguments"] = list(arguments)
     if needs_tools:
         header["needs_tools"] = list(dict.fromkeys(needs_tools))
+    if arguments:
+        header["nexusai"] = {"defaults": {k: str(v) for k, v in arguments.items()}}
     front = yaml.safe_dump(header, sort_keys=False, allow_unicode=True, width=100).strip()
     return {ENTRY: f"---\n{front}\n---\n{body.strip()}\n"}
 
@@ -616,6 +668,9 @@ def listing(ctx: Context) -> SkillList:
         )
     }
     everyone = cards.all_cards(db)
+    from nexusai.modules.agent import routines
+
+    kept = routines.listing(ctx).routines
     shown = []
     for skill in all_skills(ctx).values():
         who = (
@@ -638,6 +693,21 @@ def listing(ctx: Context) -> SkillList:
                 body=skill.body,
                 loads=count,
                 last_loaded=last,
+                arguments=[
+                    SkillArgument(name=name, default=skill.defaults.get(name, ""))
+                    for name in skill.arguments
+                ],
+                used_by=[
+                    SkillUse(
+                        id=row.id,
+                        name=row.name,
+                        trigger=row.trigger,
+                        last_result=row.last_run.result if row.last_run else None,
+                        last_time=row.last_run.time if row.last_run else None,
+                    )
+                    for row in kept
+                    if skill.name in row.skills
+                ],
             )
         )
     proposals = [

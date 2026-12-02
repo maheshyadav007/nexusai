@@ -20,12 +20,14 @@ A routine is something that runs by itself: something starts it, an agent does t
   - a time: once, every hour, every day, weekdays, weekly, monthly or yearly, until an end date if wanted;
   - new mail like this: from a sender or domain, words in the subject, words in the email, mentioning the person by name, urgent only;
   - a check of a web address: it tells the person once when it stops answering and once when it's back, with no model involved.
-- The **{{agent.routines.name}}** sets them up. {{agent.session.name}} hands routine work to it, and `/routine` in the chat hands the conversation over. It asks the person before making one.
-- Tools: `create_routine`, `update_routine` (change, pause or resume), `remove_routines`, `list_routines`, `run_routine` (run one now, in its own chat).
-- A routine runs with {{agent.session.name}}'s prompt and tools, in its own chat. It can have a token limit (`token_limit`), off by default.
-- The Routines page lists the person's own routines first, and folds away the built-in ones: the morning brief, reading new mail, and the checks. Each shows its last ten runs, with Run again for one that failed, and "New" until its last result is read.
+- The **{{agent.routines.name}}** sets them up. `/save-as-routine` in a chat that did the job (or `/routine`) has {{agent.session.name}} save how it was done as a skill, then hand the routine over.
+- A routine is a trigger plus a skill (the method, with inputs such as `$for`), where its result goes, how the app checks it, and what to avoid.
+- A new routine is a proposal: it's tried once, changing nothing, and shown as a card in the chat with **Keep it**, **Change** and **No thanks**. Nothing runs until it's kept.
+- Tools: `create_routine` (proposes and tries), `update_routine`, `remove_routines`, `list_routines`, `run_routine`. They take a routine's id, the same for every kind: on a time, on mail, or a check.
+- Each run starts a fresh chat with the skill in full, a note of the last run, and only the tools the job needs. Everything it does is pre-approved, and it never deletes anything. It may hand part of the job to another agent, such as {{agent.computer.name}}, and waits for its report.
+- A run ends with a result the app checks: Done, Nothing new, Needs you or Failed. Needs you and Failed send one notification per problem and show on Today until the routine is opened.
+- Each routine has its own page: what it does, its inputs, its runs with Run again, and in ⋯ More: Change in the chat, Change when it runs, Versions (put an earlier one back) and Remove. A skill's page shows its inputs and which routines use it.
 - Turning a routine off, or removing it, also stops the run it has going.
-- While a routine runs, nobody may be there to say yes. With YOLO off, a step that asks waits until the person answers.
 
 ## Telling the difference
 

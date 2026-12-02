@@ -60,6 +60,7 @@ from nexusai.modules.agent import (
     policy,
     prompts_builder,
     results,
+    routines,
     signals,
     skills,
     sources,
@@ -324,54 +325,72 @@ def _guarded(
         reason = "This tool is turned off in Settings."
         _log_call(ctx, session, call_id, tool, detail or summary, reason, "refused", None, 0)
         return f"Not allowed: {reason}"
-    untrusted = _is_untrusted(ctx, session)
-    granted = policy.allowed_for_session(db, session, kind)
-    if permissions.yolo:
-        permissions = permissions.model_copy(update={"full_computer_access": True})
-    if (
-        (
-            tool.startswith(policy.CONNECTOR_PREFIX)
-            and policy.connector_level(permissions, tool) == "allow"
+    # A routine's run: nobody is there, and the person pre-approved it when they kept it. It never
+    # deletes, and a try changes nothing (SKILLS_AND_ROUTINES_PLAN §4.5, decided 2026-11-30).
+    routine_run = routines.run_of(db, session)
+    if routine_run is not None and routines.is_delete(tool):
+        reason = "A routine never deletes anything."
+        _log_call(ctx, session, call_id, tool, detail or summary, reason, "refused", None, 0)
+        return f"Not allowed: {reason}"
+    if routine_run is not None and routine_run["trial"] and action != "read":
+        said = f"Not done, because this is a try: nothing is changed. It would: {summary}."
+        _log_call(ctx, session, call_id, tool, detail or summary, said, "tried", None, 0)
+        return said
+    if routine_run is not None:
+        approved_by = "routine"
+    else:
+        untrusted = _is_untrusted(ctx, session)
+        granted = policy.allowed_for_session(db, session, kind)
+        if permissions.yolo:
+            permissions = permissions.model_copy(update={"full_computer_access": True})
+        if (
+            (
+                tool.startswith(policy.CONNECTOR_PREFIX)
+                and policy.connector_level(permissions, tool) == "allow"
+            )
+            or tool in policy.UNDOABLE_AFTER_READING
+            # The person set this tool (or its section) to Allow themselves: asking anyway after the
+            # chat read mail made the setting seem broken (2026-12-01). So did YOLO.
+            or permissions.tools.get(tool) == "allow"
+            or permissions.yolo
+        ):
+            # The person's own servers' tools, and small changes to their own data that are easy to
+            # put back, run without asking even after the chat read mail (decided 2026-11-26).
+            untrusted = False
+        decision = policy.decide(
+            action,
+            path=path,
+            home=ctx.config.home,
+            permissions=policy.for_tool(permissions, tool),
+            untrusted=untrusted,
+            session_allowed=granted and policy.can_remember(tool, untrusted),
         )
-        or tool in policy.UNDOABLE_AFTER_READING
-        # The person set this tool (or its section) to Allow themselves: asking anyway after the
-        # chat read mail made the setting seem broken (2026-12-01). So did YOLO.
-        or permissions.tools.get(tool) == "allow"
-        or permissions.yolo
-    ):
-        # The person's own servers' tools, and small changes to their own data that are easy to
-        # put back, run without asking even after the chat read mail (decided 2026-11-26).
-        untrusted = False
-    decision = policy.decide(
-        action,
-        path=path,
-        home=ctx.config.home,
-        permissions=policy.for_tool(permissions, tool),
-        untrusted=untrusted,
-        session_allowed=granted and policy.can_remember(tool, untrusted),
-    )
-    if decision.verdict == "ask" and granted and untrusted and action != "send":
-        # Allowed for the session before it read mail; say why it asks again rather than seem broken.
-        decision = policy.Decision(
-            "ask", "Asking again: this chat has read mail or documents since you allowed it."
-        )
-    approved_by = "settings"
-    if permissions.yolo and decision.verdict == "ask" and action != "send":
-        decision = policy.Decision("allow", "YOLO is on in Settings.")
-    if asked_by_person and decision.verdict == "ask":
-        # What it acts on is in the person's own message, so their asking is the approval.
-        decision = policy.Decision("allow", "You asked for this in your message.")
-        approved_by = "person"
-    if decision.verdict == "deny":
-        _log_call(
-            ctx, session, call_id, tool, detail or summary, decision.reason, "refused", None, 0
-        )
-        return f"Not allowed: {decision.reason}"
-    if decision.verdict == "ask":
-        if not _ask(ctx, session, call_id, tool, kind, summary, decision.reason, detail, undoable):
-            _log_call(ctx, session, call_id, tool, detail or summary, DENIED, "denied", "person", 0)
-            return DENIED
-        approved_by = "person"
+        if decision.verdict == "ask" and granted and untrusted and action != "send":
+            # Allowed for the session before it read mail; say why it asks again rather than seem broken.
+            decision = policy.Decision(
+                "ask", "Asking again: this chat has read mail or documents since you allowed it."
+            )
+        approved_by = "settings"
+        if permissions.yolo and decision.verdict == "ask" and action != "send":
+            decision = policy.Decision("allow", "YOLO is on in Settings.")
+        if asked_by_person and decision.verdict == "ask":
+            # What it acts on is in the person's own message, so their asking is the approval.
+            decision = policy.Decision("allow", "You asked for this in your message.")
+            approved_by = "person"
+        if decision.verdict == "deny":
+            _log_call(
+                ctx, session, call_id, tool, detail or summary, decision.reason, "refused", None, 0
+            )
+            return f"Not allowed: {decision.reason}"
+        if decision.verdict == "ask":
+            if not _ask(
+                ctx, session, call_id, tool, kind, summary, decision.reason, detail, undoable
+            ):
+                _log_call(
+                    ctx, session, call_id, tool, detail or summary, DENIED, "denied", "person", 0
+                )
+                return DENIED
+            approved_by = "person"
     started = time.monotonic()
     cause: str | None = None
     try:
@@ -786,6 +805,20 @@ class _Nothing(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
+class _ReportRun(BaseModel):
+    result: Literal["done", "nothing_new", "needs_you", "failed"] = Field(
+        description="done: the result is where it goes. nothing_new: nothing to do this time."
+        " needs_you: the person must do something first (say what). failed: it couldn't (say why)."
+    )
+    summary: str = Field(
+        min_length=1,
+        max_length=2000,
+        description="One or two sentences: what you read, what you did and where the result is,"
+        " with ids; or what they must do; or why it failed.",
+    )
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
 class _FindTools(BaseModel):
     query: str = Field(description='A few words for what you need to do, like "save a mail rule".')
     tool_call_id: Annotated[str, InjectedToolCallId]
@@ -832,6 +865,11 @@ class _TeamMessage(BaseModel):
 
 class _LoadSkill(BaseModel):
     name: str = Field(description="A skill named in your prompt, such as drafting-replies.")
+    arguments: dict[str, str] | None = Field(
+        default=None,
+        description='Values for its arguments when the person gave them, like {"for": "Meera"}.'
+        " Left out, it uses its usual ones.",
+    )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -871,6 +909,11 @@ class _SaveSkill(BaseModel):
     )
     uses_tools: list[str] = Field(
         default_factory=list, description="The tools its steps name, such as search_mail."
+    )
+    arguments: dict[str, str] = Field(
+        default_factory=dict,
+        description="What changes between uses, written $name in the steps, each with this"
+        ' chat\'s value: {"for": "Ravi", "period": "since the last status"}.',
     )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
@@ -1202,7 +1245,7 @@ TRIAGE_TOOLS = frozenset(
 # Search ranks at most this many, so pages go up to 25.
 SEARCH_MOST = 500
 # It ends a run, so judging simple mail takes one model call.
-ENDS_THE_RUN = frozenset({"record_triage"})
+ENDS_THE_RUN = frozenset({"record_triage", "report_run_result"})
 LEARNING_ORIGIN = "mail-learn"
 # Owned by the Mail agent (jobs.py). Kept as a name, since other modules read it.
 MAIL_AGENT_ONLY = jobs.JOBS["triage"].tools
@@ -1243,6 +1286,7 @@ ROUTINES_TOOLS = frozenset(
         "update_routine",
         "remove_routines",
         "run_routine",
+        "list_skills",
         "search_mail",
         "read_thread",
         "read_item",
@@ -2257,8 +2301,9 @@ def build_tools(
         return _untrusted(text) if flagged else text
 
     # A skill names a server's tools as the server does; the run has them by its own names.
-    def load_skill(name: str, tool_call_id: str) -> str:
-        return as_agent_names(skills.load(ctx, session, _speaker(), name), catalog)[0]
+    def load_skill(name: str, tool_call_id: str, arguments: dict[str, str] | None = None) -> str:
+        loaded = skills.load(ctx, session, _speaker(), name, arguments)
+        return as_agent_names(loaded, catalog)[0]
 
     def read_skill_file(name: str, path: str, tool_call_id: str) -> str:
         return as_agent_names(skills.read_file(ctx, _speaker(), name, path), catalog)[0]
@@ -2354,6 +2399,7 @@ def build_tools(
         instructions: str,
         tool_call_id: str,
         uses_tools: list[str] | None = None,
+        arguments: dict[str, str] | None = None,
     ) -> str:
         # The run's own tools: catalog is filled once the tools are built, before any call.
         known = {tool.name for tool in catalog}
@@ -2371,7 +2417,9 @@ def build_tools(
                 "conflict",
                 next_move="Pick another name for the job, such as writing-weekly-status.",
             )
-        files = skills.compose(name, description, instructions, list(uses_tools or ()))
+        files = skills.compose(
+            name, description, instructions, list(uses_tools or ()), arguments or None
+        )
         return skill_from(files, "saved from a chat", False, tool_call_id)
 
     def install(
@@ -2750,6 +2798,13 @@ def build_tools(
         budget_tokens: int | None = None,
         due_minutes: int | None = None,
     ) -> str:
+        trying = routines.run_of(ctx.bus.db, session)
+        if trying is not None and trying["trial"]:
+            # A try changes nothing, so the work isn't handed over: it says who would do what.
+            return (
+                f"Not handed over, because this is a try. It would ask {to}: {objective}"
+                " Carry on as if it reported, and say so in your report."
+            )
         given = team.assign(
             ctx,
             session=session,
@@ -3244,6 +3299,9 @@ def build_tools(
             f"team_assign; the result comes back to you.\n{found}"
         )
 
+    def report_run_result(result: str, summary: str, tool_call_id: str) -> str:
+        return routines.report(ctx, session, result, summary)
+
     specs: list[tuple[Callable[..., str], type[BaseModel], str]] = [
         (
             find_tools,
@@ -3565,6 +3623,16 @@ def build_tools(
         )
 
     specs += work_tools.specs(ctx, guarded, _untrusted, session)
+    # Only a routine's run reports a result; everywhere else the reply is the result.
+    if routines.run_of(ctx.bus.db, session) is not None:
+        specs.append(
+            (
+                report_run_result,
+                _ReportRun,
+                "End a routine's run with its result, the last thing you do. The app checks it"
+                " against what the run did.",
+            )
+        )
     # Search by meaning is a way of searching, not a tool of its own (docs/TOOLS_PLAN.md §2):
     # search_mail and search_documents use it when asked to search by meaning.
     for found in [spec for spec in specs if spec[0].__name__ == "semantic_search"]:

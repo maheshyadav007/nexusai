@@ -43,6 +43,8 @@ interface Assistant {
   newChat: (inPanel?: boolean) => void;
   /** A new chat with "@handle " already typed, so the message goes to that agent. */
   talkTo: (handle: string) => void;
+  /** Words typed into a chat's box for the person to finish, such as "Change the routine …: ". */
+  fill: (session: string, text: string) => void;
   openDraft: () => void;
   start: (input: Start) => void;
 }
@@ -192,6 +194,11 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         if (!inPanel) return;
         setSession(null);
         setOpen(true);
+      },
+      fill: (id, text) => {
+        // A new chat keeps its draft with its model and files; an open chat keeps only words.
+        setChatDraft(id, id === "new" ? { text, model: null, attached: [] } : text);
+        setDraftRevision((value) => value + 1);
       },
       talkTo: (handle) => {
         setChatDraft("new", { text: `@${handle} `, model: null, attached: [] });

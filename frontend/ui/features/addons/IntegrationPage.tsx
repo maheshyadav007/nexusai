@@ -7,6 +7,7 @@ import type { InstalledPlugin, PluginAgent, PluginPart } from "@/ui/client/contr
 import { useBuiltInPlugins, usePluginFile, usePluginFiles, usePlugins, useRemovePlugin, useSetAgentEnabled, useSetPluginEnabled, useSetSkillEnabled, useSkills } from "@/ui/client/work";
 import { sentence } from "@/ui/features/addons/AddOnsScreen";
 import { SkillRow } from "@/ui/features/agent/SkillsScreen";
+import { LastResult } from "@/ui/features/agent/RoutineParts";
 import { ServerRow } from "@/ui/features/connectors/ConnectorsScreen";
 import { Icon } from "@/ui/icons";
 import { Badge } from "@/ui/primitives/Badge";
@@ -291,10 +292,45 @@ function SkillPage({ name }: { name: string }) {
   if (skills.isPending) return <Skeleton className="h-40 w-full" />;
   const skill = (skills.data?.skills ?? []).find((item) => item.name === name);
   if (!skill) return <EmptyState icon="agent" title={t("addons.gone")} />;
+  const inputs = skill.arguments ?? [];
+  const uses = skill.used_by ?? [];
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <h1 className="font-serif text-title text-ink-primary">{skill.name}</h1>
       <ul><SkillRow skill={skill} /></ul>
+      {inputs.length ? (
+        <section aria-label={t("skill.inputs")} className="flex flex-col gap-2">
+          <h2 className="text-md font-medium text-ink-primary">{t("skill.inputs")}</h2>
+          <ul className="flex flex-col rounded-lg border border-line-subtle bg-surface-raised px-4">
+            {inputs.map((input) => (
+              <li key={input.name} className="flex items-center gap-4 border-b border-line-subtle py-2 last:border-b-0">
+                <code className="w-guide shrink-0 font-mono text-sm text-ink-secondary">{input.name}</code>
+                <span className="text-md text-ink-secondary">{input.default ? t("skill.input.usually", { value: input.default }) : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {uses.length ? (
+        <section aria-label={t("skill.usedBy")} className="flex flex-col gap-2">
+          <h2 className="text-md font-medium text-ink-primary">{t("skill.usedBy")}</h2>
+          <ul className="flex flex-col">
+            {uses.map((use) => (
+              <li key={use.id} data-testid="skill-used-by" className="flex items-center gap-4 border-b border-line-subtle py-2 last:border-b-0">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <TextLink href={`/agent/schedules/${use.id}`} className="text-md">{use.name}</TextLink>
+                  <span className="text-sm text-ink-secondary">{use.trigger}</span>
+                </span>
+                {use.last_result && use.last_time ? <LastResult run={{ id: 0, time: use.last_time, status: "done", result: use.last_result as never }} /> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      <section aria-label={t("skill.steps")} className="flex flex-col gap-2">
+        <h2 className="text-md font-medium text-ink-primary">{t("skill.steps")}</h2>
+        <TextView title={t("skill.steps")} text={skill.body} />
+      </section>
     </div>
   );
 }

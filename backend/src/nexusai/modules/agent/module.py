@@ -114,6 +114,7 @@ from nexusai.contracts.agent import (
     ListPlugins,
     ListPrompts,
     ListRoutineRuns,
+    ListRoutines,
     ListRuns,
     ListSchedules,
     ListSessions,
@@ -182,7 +183,11 @@ from nexusai.contracts.agent import (
     RespondChannel,
     RestorePreference,
     RestorePrompt,
+    RestoreRoutine,
     RetryTeamTask,
+    RoutineDetail,
+    RoutineId,
+    RoutineList,
     RoutineRun,
     RoutineRuns,
     RoutineUsage,
@@ -212,6 +217,8 @@ from nexusai.contracts.agent import (
     SetDefaults,
     SetMascot,
     SetPluginEnabled,
+    SetRoutineEnabled,
+    SetRoutineInputs,
     SetSessionContext,
     SetSessionModel,
     SetSkillEnabled,
@@ -281,6 +288,7 @@ from nexusai.modules.agent import (
     prompts_builder,
     providers,
     registry,
+    routines,
     runtime,
     scheduler,
     signals,
@@ -428,6 +436,7 @@ agent_module = Module(
             # An agent's own switch on its plugin's page (2026-12-02); no row means on.
             "CREATE TABLE agent_switches (agent TEXT PRIMARY KEY, enabled INTEGER NOT NULL);",
         ),
+        routines.MIGRATION,
     ],
 )
 _runtime: runtime.SessionRuntime | None = None
@@ -1538,6 +1547,7 @@ def list_checks(query: ListChecks, ctx: Context) -> CheckList:
 @agent_module.command("checks.save")
 def save_check(command: SaveCheck, ctx: Context) -> CheckList:
     found = checks.save(ctx, command)
+    routines.adopt(ctx)
     if _scheduler:
         _scheduler.poke()
     return found
@@ -1545,7 +1555,9 @@ def save_check(command: SaveCheck, ctx: Context) -> CheckList:
 
 @agent_module.command("checks.remove")
 def remove_check(command: CheckId, ctx: Context) -> CheckList:
-    return checks.remove(ctx, command.id)
+    found = checks.remove(ctx, command.id)
+    routines.adopt(ctx)
+    return found
 
 
 @agent_module.command("checks.run")
@@ -1586,6 +1598,80 @@ def routine_runs(query: ListRoutineRuns, ctx: Context) -> RoutineRuns:
     )
 
 
+@agent_module.query("routines.list")
+def list_routines(query: ListRoutines, ctx: Context) -> RoutineList:
+    """Kept routines, or the proposals made from one chat (its cards)."""
+    return routines.listing(ctx, query.proposed_in)
+
+
+@agent_module.query("routines.get")
+def get_routine(query: RoutineId, ctx: Context) -> RoutineDetail:
+    return routines.detail(ctx, query.id)
+
+
+@agent_module.query("routines.attention")
+def routines_attention(query: GetCockpit, ctx: Context) -> RoutineList:
+    """Routines whose last run needs the person or failed, until they look (Today)."""
+    return routines.attention(ctx)
+
+
+@agent_module.command("routines.keep")
+def keep_routine(command: RoutineId, ctx: Context) -> RoutineList:
+    routines.keep(ctx, command.id)
+    if _scheduler:
+        _scheduler.poke()
+    return routines.listing(ctx)
+
+
+@agent_module.command("routines.remove")
+def remove_routine(command: RoutineId, ctx: Context) -> RoutineList:
+    """No thanks on a proposal, or Remove on a routine's page."""
+    routines.remove(ctx, command.id)
+    return routines.listing(ctx)
+
+
+@agent_module.command("routines.setEnabled")
+def set_routine_enabled(command: SetRoutineEnabled, ctx: Context) -> RoutineList:
+    routines.set_enabled(ctx, command.id, command.enabled)
+    if _scheduler:
+        _scheduler.poke()
+    return routines.listing(ctx)
+
+
+@agent_module.command("routines.setInputs")
+def set_routine_inputs(command: SetRoutineInputs, ctx: Context) -> RoutineDetail:
+    routines.set_fields(ctx, command.id, "Inputs changed", arguments=command.arguments)
+    return routines.detail(ctx, command.id)
+
+
+@agent_module.command("routines.restore")
+def restore_routine(command: RestoreRoutine, ctx: Context) -> RoutineDetail:
+    routines.restore(ctx, command.id, command.version)
+    if _scheduler:
+        _scheduler.poke()
+    return routines.detail(ctx, command.id)
+
+
+@agent_module.command("routines.seen")
+def routine_seen(command: RoutineId, ctx: Context) -> AgentDone:
+    routines.mark_seen(ctx, command.id)
+    return AgentDone()
+
+
+@agent_module.command("routines.runNow")
+def run_routine_now(command: RoutineId, ctx: Context) -> AgentDone:
+    routine = routines.get(ctx.bus.db, command.id)
+    if routine is None:
+        raise CommandError("routine.not_found", "That routine no longer exists.", 404)
+    if routine.kind == "time":
+        run_schedule_now(RunSchedule(id=int(routine.ref)), ctx)
+        return AgentDone()
+    if routine.kind == "check":
+        checks.run(ctx, int(routine.ref))
+        return AgentDone()
+    raise CommandError("routine.on_mail", "A routine on mail runs when mail like it arrives.", 409)
+
+
 @agent_module.command("routines.runAgain")
 def run_again(command: RunAgain, ctx: Context) -> AgentDone:
     """A failed run, tried again: a schedule runs now; a trigger's run goes back in the queue with
@@ -1594,7 +1680,7 @@ def run_again(command: RunAgain, ctx: Context) -> AgentDone:
     if not rows:
         raise CommandError("run.not_found", "That run is no longer kept.", 404)
     row = rows[0]
-    if row["status"] != "failed":
+    if row["status"] != "failed" and row["result"] != "needs_you":
         raise CommandError("run.not_failed", "Only a run that failed can be tried again.", 409)
     if row["schedule"] is not None:
         run_schedule_now(RunSchedule(id=int(row["schedule"])), ctx)
@@ -1607,7 +1693,8 @@ def run_again(command: RunAgain, ctx: Context) -> AgentDone:
         )
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
-            "UPDATE trigger_runs SET status = 'pending', error = NULL WHERE id = ? AND status = 'failed'",
+            "UPDATE trigger_runs SET status = 'pending', error = NULL, claim = NULL, result = NULL,"
+            " summary = NULL, started = NULL WHERE id = ? AND status IN ('failed', 'done')",
             (command.run,),
         )
         work.emit("triggers.changed", {}, source="agent", trace_id=ctx.trace_id)
@@ -1768,6 +1855,7 @@ def save_schedule(command: Schedule, ctx: Context) -> ScheduleList:
         _stop_running(ctx, schedule=command.id)
     if _scheduler:
         _scheduler.poke()
+    routines.adopt(ctx)
     return _schedule_list(ctx)
 
 
@@ -1777,6 +1865,7 @@ def remove_schedule(command: RemoveSchedule, ctx: Context) -> ScheduleList:
     with ctx.bus.unit_of_work() as work:
         work.tx.execute("DELETE FROM schedules WHERE id = ?", (command.id,))
         work.emit("schedule.changed", {}, source="agent", trace_id=ctx.trace_id)
+    routines.adopt(ctx)
     return _schedule_list(ctx)
 
 
@@ -1963,9 +2052,16 @@ def list_triggers(query: GetTriggers, ctx: Context) -> TriggerList:
     return triggers.list_triggers(ctx)
 
 
+def wake_triggers() -> None:
+    """Something to start is waiting, such as a routine's try."""
+    if _triggers:
+        _triggers.wake.set()
+
+
 @agent_module.command("triggers.save")
 def save_trigger(command: SaveTrigger, ctx: Context) -> TriggerList:
     result = triggers.save_trigger(ctx, command)
+    routines.adopt(ctx)
     if _triggers:
         _triggers.wake.set()
     return result
@@ -1973,7 +2069,9 @@ def save_trigger(command: SaveTrigger, ctx: Context) -> TriggerList:
 
 @agent_module.command("triggers.remove")
 def remove_trigger(command: RemoveTrigger, ctx: Context) -> TriggerList:
-    return triggers.remove_trigger(ctx, command.id)
+    found = triggers.remove_trigger(ctx, command.id)
+    routines.adopt(ctx)
+    return found
 
 
 @agent_module.command("schedules.setDefaults")

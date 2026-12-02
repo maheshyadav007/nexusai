@@ -225,37 +225,47 @@ def test_hourly_next_run(after: str, expected: str) -> None:
 # Schedules
 
 
-def run_schedule(client: TestClient, identifier: int, messages: int) -> None:
-    """Runs it, and waits until its chat holds that many messages and has finished."""
+def last_session(client: TestClient) -> str | None:
+    found: str | None = client.post("/api/queries/schedules.list").json()["schedules"][0][
+        "last_session"
+    ]
+    return found
+
+
+def run_schedule(client: TestClient, identifier: int, messages: int = 2) -> str:
+    """Runs it, and waits for its run, in a chat of its own, to finish. Returns that chat."""
+    before = last_session(client)
     client.post("/api/commands/schedules.runNow", json={"id": identifier})
     session = wait(
-        lambda: client.post("/api/queries/schedules.list").json()["schedules"][0]["last_session"],
+        lambda: (lambda now: now if now and now != before else None)(last_session(client)),
         "the session",
     )
     wait(lambda: len(view(client, session)["messages"]) == messages, "the run")
     wait(lambda: status(client, session) == "done", "the run to end")
+    return session
 
 
-def test_a_schedules_runs_are_one_chat(client: TestClient, script: Script) -> None:
-    script.default = [TextChunk("Report.")]
+def test_each_run_of_a_routine_starts_a_fresh_chat_told_the_last_run(
+    client: TestClient, script: Script
+) -> None:
+    """SKILLS_AND_ROUTINES_PLAN §4.5 (2026-12-02): runs no longer pile up in one chat; each
+    starts fresh, with a short note of the last run instead."""
+    from nexusai.modules.agent.providers import ToolCall
+
+    script.default = [
+        ToolCall("r", "report_run_result", {"result": "done", "summary": "Wrote it."})
+    ]
     saved = client.post(
         "/api/commands/schedules.save", json={"title": "Weekly", "prompt": "Write the report"}
     ).json()
     identifier = saved["schedules"][0]["id"]
-    client.post("/api/commands/schedules.runNow", json={"id": identifier})
-    first = wait(
-        lambda: client.post("/api/queries/schedules.list").json()["schedules"][0]["last_session"],
-        "the session",
-    )
-    wait(lambda: status(client, first) == "done", "the run")
-    client.post("/api/commands/schedules.runNow", json={"id": identifier})
-    wait(lambda: len(view(client, first)["messages"]) == 4, "the second run")
-    wait(lambda: status(client, first) == "done", "the second run to end")
-    messages = view(client, first)["messages"]
-    assert said(messages) == ["Write the report", "Write the report"]
-    assert messages[0]["metadata"]["origin"] == "schedule"
-    names = client.post("/api/queries/sessions.list", json={}).json()["sessions"]
-    assert [row["title"] for row in names].count("Weekly") == 1
+    first = run_schedule(client, identifier, 1)
+    second = run_schedule(client, identifier, 1)
+    assert first != second
+    [opening] = said(view(client, second)["messages"])
+    assert opening.rstrip().endswith("Wrote it.") and "Last run:" in opening
+    assert "Outcome: Write the report" in opening
+    assert view(client, first)["messages"][0]["metadata"]["origin"] == "schedule"
 
 
 def test_a_token_limit_counts_each_run_on_its_own(
@@ -272,8 +282,8 @@ def test_a_token_limit_counts_each_run_on_its_own(
         json={"title": "Limited", "prompt": "Go", "token_limit": 100},
     ).json()
     identifier = saved["schedules"][0]["id"]
-    for runs in (2, 4):
-        run_schedule(client, identifier, runs)
+    for _ in range(2):
+        run_schedule(client, identifier)
 
 
 # Trimming
@@ -391,8 +401,8 @@ def test_long_triggered_chats_cost_the_same_as_short_ones(
     ).json()
     identifier = saved["schedules"][0]["id"]
     sizes = []
-    for runs in range(1, 9):
-        run_schedule(client, identifier, runs * 2)
+    for _ in range(1, 9):
+        run_schedule(client, identifier)
         sizes.append(len(script.requests[-1].messages))
     assert sizes[-1] == sizes[-3] <= 5
 
@@ -404,8 +414,8 @@ def test_a_schedule_can_keep_its_own_amount(client: TestClient, script: Script) 
         json={"title": "Own", "prompt": "Go", "keep_messages": 0},
     ).json()
     identifier = saved["schedules"][0]["id"]
-    for runs in (1, 2):
-        run_schedule(client, identifier, runs * 2)
+    for _ in (1, 2):
+        run_schedule(client, identifier)
     assert len(script.requests[-1].messages) == 1
 
 
@@ -616,15 +626,22 @@ def test_a_new_trigger_needs_no_code_and_runs_in_its_own_chat(
     wait(lambda: status(client, session) == "done", "the run to end")
     assert added["kind"] == "custom"
     user = view(client, session)["messages"][0]
-    assert user["parts"][0]["text"] == "Tell me what to do."
+    assert user["parts"][0]["text"].endswith("Outcome: Tell me what to do.")
     assert user["metadata"]["origin"] == "event"
     sent = script.requests[-1].messages[-1].text
     # What set it off is data, and having read it limits what the run can do unasked.
     assert sent.index("<untrusted>") < sent.index("Watch me") < sent.index("</untrusted>")
     assert view(client, session)["session"]["untrusted"] is True
     fake.state.deliver(make_mail(subject="Watch me too"))
-    wait(lambda: len(view(client, session)["messages"]) == 4, "the second run")
-    wait(lambda: status(client, session) == "done", "the second run to end")
+    # A routine's runs each start a chat of their own (plan §4.5).
+    later = wait(
+        lambda: (lambda now: now if now != session else None)(
+            triggers(client)["triggers"][1]["session"]
+        ),
+        "the second run's chat",
+    )
+    wait(lambda: len(view(client, later)["messages"]) == 2, "the second run")
+    wait(lambda: status(client, later) == "done", "the second run to end")
     assert len(script.requests[-1].messages) == 1
 
 

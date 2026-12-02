@@ -77,7 +77,14 @@ def test_five_thread_burst_claims_three_and_preserves_the_rest(
         subject = f"Coverage {index}"
         fake.state.deliver(make_mail(subject=subject))
         threads.append(thread_named(client, subject)["id"])
-    script.default = [TextChunk("Reviewed the supplied conversations.")]
+    # A routine's run ends by reporting its result, or it counts as failed (2026-12-02).
+    script.default = [
+        ToolCall(
+            "r",
+            "report_run_result",
+            {"result": "done", "summary": "Reviewed the supplied conversations."},
+        )
+    ]
     script.gate = threading.Event()
     trigger = post(
         client,

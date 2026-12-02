@@ -1,5 +1,7 @@
 "use client";
 
+import { useAssistantIfAny } from "@/ui/features/assistant/AssistantProvider";
+import { RoutineProposals } from "@/ui/features/agent/RoutineProposals";
 import { copyText } from "@/ui/client/browser";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
@@ -9,7 +11,7 @@ import { useDeveloperOptions } from "@/ui/client/settings";
 import { useEvents } from "@/ui/client/events";
 import { useTimeOnly } from "@/ui/client/format";
 import { useAgentName } from "@/ui/client/work";
-import { isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useMarkSeen, useQueueMessage } from "@/ui/client/sessions";
+import { getChatDraft, isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useMarkSeen, useQueueMessage } from "@/ui/client/sessions";
 import { useChannel, useCompactSession, useDismissChannel, useSessionContext, useSetContext, useTeamTasks } from "@/ui/client/work";
 import { Icon } from "@/ui/icons";
 import { useDateTime } from "@/ui/client/format";
@@ -408,6 +410,13 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   const answer = useAnswerSession();
   const approvals = useApprovals();
   const [text, setText] = useChatDraft(id, "");
+  // Words put in this chat's box from elsewhere, such as a routine card's Change.
+  const filled = useAssistantIfAny()?.draftRevision;
+  useEffect(() => {
+    const saved = getChatDraft(id);
+    if (filled && typeof saved === "string" && saved !== text) setText(saved);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filled]);
   const log = useRef<HTMLDivElement>(null);
   // The chat scrolls by itself once, to the end when it opens. After that it never moves on its
   // own, so what's being read stays put while an answer arrives below (2026-12-02: being at the
@@ -596,9 +605,13 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             <div data-testid="chat-current" className="flex min-h-full shrink-0 flex-col gap-3">
               {messages.slice(anchorAt).map((message, at) => row(message, anchorAt + at))}
               {thinking}
+              <RoutineProposals session={id} />
             </div>
           ) : (
-            thinking
+            <>
+              {thinking}
+              <RoutineProposals session={id} />
+            </>
           )}
         </div>
         <Presence>

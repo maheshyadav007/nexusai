@@ -1067,8 +1067,10 @@ def test_what_is_picked_with_slash_is_said_beside_the_message(
     # call was refused first. Now it hands the chat to the Routines agent, by its handle.
     from nexusai.modules.agent import jobs
 
+    # Since 2026-12-02 it saves the chat's method as a skill first, then hands the routine over
+    # (SKILLS_AND_ROUTINES_PLAN §4.2); /routine still works as /save-as-routine.
     told = asked_for(current().ctx, "/routine every Friday")
-    assert "create_routine" not in told and "@routines" in told and "team_assign" in told
+    assert "create_routine" not in told and "skill-creator" in told and "read_chat_steps" in told
     assert "create_routine" in jobs.withheld_for("session")
 
 
@@ -1077,7 +1079,7 @@ def test_slash_and_at_come_from_one_registry(client: TestClient) -> None:
     found = client.post("/api/queries/chat.entries", json={}).json()
     kinds = {entry["kind"] for entry in found["slash"]}
     assert {"skill", "routine", "action"} <= kinds
-    assert {"new", "compact", "routine", "remember"} <= {e["name"] for e in found["slash"]}
+    assert {"new", "compact", "save-as-routine", "remember"} <= {e["name"] for e in found["slash"]}
     assert all(" " not in entry["name"] for entry in found["slash"] + found["at"])
     # Picking a routine runs it, so each one that runs on a clock names its row.
     assert any(

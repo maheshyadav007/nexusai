@@ -466,9 +466,11 @@ def test_the_database_tool_reads_only_and_only_listed_tables(
     assert client.post("/api/queries/tasks.list", json={}).json()["tasks"]
 
 
-def test_creating_a_schedule_asks_first_then_schedules_it(
+def test_creating_a_routine_proposes_it_and_it_runs_once_kept(
     client: TestClient, script: Script
 ) -> None:
+    """Making one no longer asks first: it's proposed and tried, and Keep it on its card is the
+    yes (SKILLS_AND_ROUTINES_PLAN §4.3, decided 2026-12-02)."""
     session = new_session(client)
     arguments = {
         "name": "Friday note",
@@ -477,14 +479,15 @@ def test_creating_a_schedule_asks_first_then_schedules_it(
         "weekday": "Friday",
     }
     script.replies = [[ToolCall("c1", "create_routine", arguments)], [TextChunk("Made it.")]]
-    done = chat_in_background(client, session, "@routines Make one")
-    approval = approve_when_asked(client)
-    assert "Draft my status." in approval["detail"]
-    wait(lambda: done, "finish")
+    chat(client, session, "@routines Make one")
+    assert client.post("/api/queries/approvals.list").json()["approvals"] == []
     rows = client.post("/api/queries/schedules.list").json()["schedules"]
-    assert [(r["title"], r["every"], r["prompt"]) for r in rows] == [
-        ("Friday note", "week", "Draft my status.")
+    assert [(r["title"], r["every"], r["prompt"], r["enabled"]) for r in rows] == [
+        ("Friday note", "week", "Draft my status.", False)
     ]
+    card = client.post("/api/queries/routines.list", json={"proposed_in": session}).json()
+    client.post("/api/commands/routines.keep", json={"id": card["routines"][0]["id"]})
+    assert client.post("/api/queries/schedules.list").json()["schedules"][0]["enabled"] is True
 
 
 # Many approvals at once
@@ -588,10 +591,9 @@ def test_mail_cannot_earn_a_session_allowance_for_risky_tools(
     client: TestClient, script: Script, fake: FakeMail
 ) -> None:
     session, _ = mail_session(client, script, fake)
-    calls = {
-        "run_command": {"command": "echo hi"},
-        "create_routine": {"name": "Sneaky", "instructions": "Do things"},
-    }
+    # create_routine is no longer here: it only proposes, and nothing runs until the person keeps
+    # it on its card (2026-12-02), which mail can't do.
+    calls = {"run_command": {"command": "echo hi"}}
     for name, arguments in calls.items():
         script.replies = [[ToolCall(f"x-{name}", name, arguments)], [TextChunk("Ok.")]]
         to = "@routines " if name == "create_routine" else ""

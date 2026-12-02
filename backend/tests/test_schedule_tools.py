@@ -32,7 +32,24 @@ def call(client: TestClient, script: Script, name: str, arguments: dict[str, Any
     script.replies = [[ToolCall("c1", name, arguments)], [TextChunk("Ok.")]]
     # Routines are the Routines agent's job, so the work goes to it.
     chat(client, new_session(client), "@routines Do it")
-    return last_tool_result(script)
+    told = last_tool_result(script)
+    tries_done()
+    return told
+
+
+def tries_done() -> None:
+    """A proposal's try runs by itself; wait for it so it can't take the next step's replies."""
+    from nexusai.modules.agent.module import current
+
+    db = current().db
+    wait(
+        lambda: (
+            not db.fetch_all(
+                "SELECT 1 FROM trigger_runs WHERE trial = 1 AND status IN ('pending', 'running')"
+            )
+        ),
+        "the try",
+    )
 
 
 def approved(
@@ -75,27 +92,55 @@ def test_a_wrong_call_is_explained_and_never_reaches_the_person(
     assert schedules(client) == []
 
 
+def proposals(client: TestClient) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = client.post(
+        "/api/queries/routines.list", json={"proposed_in": None}
+    ).json()["routines"]
+    db = __import__("nexusai.modules.agent.module", fromlist=["current"]).current().db
+    from nexusai.modules.agent import routines
+
+    found = [
+        routines.row_of(db, routines._routine(r)) for r in db.fetch_all("SELECT * FROM routines")
+    ]
+    return [row.model_dump() for row in found if row is not None] or rows
+
+
+def kept(client: TestClient, script: Script, arguments: dict[str, Any]) -> dict[str, Any]:
+    """Proposed by the Routines agent, then kept on its card, as the person would."""
+    told = call(client, script, "create_routine", arguments)
+    assert told.startswith("Proposed routine"), told
+    made = next(r for r in proposals(client) if r["name"] == arguments["name"])
+    client.post("/api/commands/routines.keep", json={"id": made["id"]})
+    return made
+
+
 def test_the_card_says_when_in_plain_words_and_the_result_says_what_happens_next(
     client: TestClient, script: Script
 ) -> None:
-    card, told = approved(client, script, "create_routine", FRIDAY)
-    assert card["summary"] == "New schedule: Friday status"
-    assert "When: every Friday at 17:00" in card["detail"]
-    assert "Next run: Fri " in card["detail"]
-    assert "Write my team status." in card["detail"]
+    """A routine is proposed, not made: nothing asks first, and the card says when in words."""
+    script.default = [ToolCall("r", "report_run_result", {"result": "done", "summary": "Tried."})]
+    told = call(client, script, "create_routine", FRIDAY)
+    assert approvals(client) == []
+    [made] = proposals(client)
+    assert told.startswith(f"Proposed routine {made['id']}: Friday status.")
+    assert "nothing runs until they keep it" in told
+    assert (made["trigger"], made["status"], made["enabled"]) == (
+        "Every Friday at 17:00",
+        "proposed",
+        False,
+    )
     [row] = schedules(client)
-    assert (row["title"], row["every"], row["weekday"], row["time"]) == (
+    assert (row["title"], row["every"], row["weekday"], row["time"], row["enabled"]) == (
         "Friday status",
         "week",
         4,
         "17:00",
+        False,
     )
-    assert told.startswith(f"Created schedule {row['id']}: Friday status.")
-    assert "first run Fri " in told
 
 
 def test_the_same_name_points_to_the_one_that_exists(client: TestClient, script: Script) -> None:
-    approved(client, script, "create_routine", FRIDAY)
+    call(client, script, "create_routine", FRIDAY)
     told = call(
         client, script, "create_routine", {**FRIDAY, "name": "friday STATUS", "time": "18:00"}
     )
@@ -106,25 +151,24 @@ def test_the_same_name_points_to_the_one_that_exists(client: TestClient, script:
 def test_a_change_shows_before_and_after_and_only_what_changed(
     client: TestClient, script: Script
 ) -> None:
-    approved(client, script, "create_routine", FRIDAY)
-    [row] = schedules(client)
+    made = kept(client, script, FRIDAY)
     card, told = approved(
-        client, script, "update_routine", {"schedule_id": row["id"], "time": "18:00"}
+        client, script, "update_routine", {"routine_id": made["id"], "time": "18:00"}
     )
     assert card["detail"] == "When: every Friday at 17:00 → every Friday at 18:00"
-    assert "next run Fri " in told
-    told = call(client, script, "update_routine", {"schedule_id": row["id"], "time": "18:00"})
+    assert "next run Friday " in told
+    told = call(client, script, "update_routine", {"routine_id": made["id"], "time": "18:00"})
     assert told.startswith("Nothing to change")
     card, told = approved(
-        client, script, "update_routine", {"schedule_id": row["id"], "enabled": False}
+        client, script, "update_routine", {"routine_id": made["id"], "enabled": False}
     )
     assert card["detail"] == "Paused"
-    assert told.startswith("Paused schedule")
+    assert "paused" in told
     assert schedules(client)[0]["enabled"] is False
 
 
 def test_new_cadences_and_an_end_date(client: TestClient, script: Script) -> None:
-    card, _ = approved(
+    call(
         client,
         script,
         "create_routine",
@@ -137,8 +181,7 @@ def test_new_cadences_and_an_end_date(client: TestClient, script: Script) -> Non
             "until": "2099-12-31",
         },
     )
-    assert "When: on the last day of every month at 16:00, until 2099-12-31" in card["detail"]
-    card, _ = approved(
+    call(
         client,
         script,
         "create_routine",
@@ -149,27 +192,31 @@ def test_new_cadences_and_an_end_date(client: TestClient, script: Script) -> Non
             "time": "09:30",
         },
     )
-    assert "every weekday (Monday to Friday) at 09:30" in card["detail"]
+    said = {row["name"]: row["trigger"] for row in proposals(client)}
+    assert said["Month end"] == "On the last day of every month at 16:00, until 2099-12-31"
+    assert said["Standup notes"] == "Every weekday (Monday to Friday) at 09:30"
 
 
 def test_built_in_schedules_and_missing_ones_are_refused_with_the_way_forward(
     client: TestClient, script: Script
 ) -> None:
     listed = call(client, script, "list_routines", {})
-    assert "Your brief — every day at 08:30 — next " in listed and "comes with the app" in listed
-    brief = int(listed.split("\n")[1].split(":")[0])
-    told = call(client, script, "update_routine", {"schedule_id": brief, "time": "09:00"})
-    assert "comes with the app" in told and "Settings" in told
-    told = call(client, script, "update_routine", {"schedule_id": 1_000, "time": "09:00"})
-    assert "no schedule 1000" in told and "list_routines" in told
-    told = call(client, script, "remove_routines", {"schedule_ids": [1_000]})
-    assert "no schedule 1000" in told
+    assert "Built in: Your brief — comes with the app" in listed
+    told = call(client, script, "update_routine", {"routine_id": 1_000, "time": "09:00"})
+    assert "no routine 1000" in told and "list_routines" in told
+    told = call(client, script, "remove_routines", {"routine_ids": [1_000]})
+    assert "no routine 1000" in told
     assert approvals(client) == []
 
 
-def test_one_tool_makes_a_routine_on_mail_or_a_check(client: TestClient, script: Script) -> None:
-    """TOOLS_PLAN §2: create_routine sets up every kind the Routines page can."""
-    card, told = approved(
+def test_one_tool_makes_a_routine_on_mail_or_a_check(
+    client: TestClient, script: Script, monkeypatch: Any
+) -> None:
+    """TOOLS_PLAN §2: create_routine sets up every kind the Routines page can, as a proposal."""
+    from nexusai.modules.agent import checks
+
+    monkeypatch.setattr(checks, "look", lambda url, expect: (True, "Answered 200"))
+    told = call(
         client,
         script,
         "create_routine",
@@ -181,16 +228,18 @@ def test_one_tool_makes_a_routine_on_mail_or_a_check(client: TestClient, script:
             "mentions_me": True,
         },
     )
-    assert "from jira@acme.com" in card["detail"] and "names the person" in card["detail"]
-    assert told.startswith("Created the routine Jira digest")
+    assert told.startswith("Proposed routine") and "No mail like this has come in yet" in told
     triggers = client.post("/api/queries/triggers.list", json={}).json()["triggers"]
     made = next(t for t in triggers if t["title"] == "Jira digest")
-    assert (made["match_from"], made["match_me"], made["prompt"]) == (
+    assert (made["match_from"], made["match_me"], made["prompt"], made["enabled"]) == (
         "jira@acme.com",
         True,
         "Sum up what changed",
+        False,
     )
-    _, told = approved(
+    digest = next(r for r in proposals(client) if r["name"] == "Jira digest")
+    assert digest["trigger"] == "When new mail arrives from jira@acme.com that names you"
+    told = call(
         client,
         script,
         "create_routine",
@@ -202,9 +251,9 @@ def test_one_tool_makes_a_routine_on_mail_or_a_check(client: TestClient, script:
             "check_every_minutes": 15,
         },
     )
-    assert told.startswith("Created the check Wiki up")
-    checks = client.post("/api/queries/checks.list", json={}).json()["checks"]
-    assert [(c["url"], c["every_minutes"]) for c in checks if c["title"] == "Wiki up"] == [
+    assert told.startswith("Proposed routine") and "Tried it: Answered 200." in told
+    checks_list = client.post("/api/queries/checks.list", json={}).json()["checks"]
+    assert [(c["url"], c["every_minutes"]) for c in checks_list if c["title"] == "Wiki up"] == [
         ("https://wiki.acme.com", 15)
     ]
     # A check needs its address.

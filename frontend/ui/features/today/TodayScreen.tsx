@@ -1,5 +1,6 @@
 "use client";
 
+import { RoutineAttention } from "@/ui/features/agent/RoutineAttention";
 import { SortMailCard } from "./SortMailCard";
 import Link from "next/link";
 import appConfig from "@/app.config.json";
@@ -768,6 +769,7 @@ export function TodayScreen() {
   const brief = (
     <div className="flex flex-col gap-6">
       <MorningBrief />
+      <RoutineAttention />
       <FinishSetup />
       {today.isError ? <ErrorState title={t("today.error")} onRetry={() => void today.refetch()} /> : null}
       {today.isPending ? <Skeleton className="h-6 w-full" /> : null}
