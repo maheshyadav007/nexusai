@@ -15,6 +15,7 @@ import { Popover } from "@/ui/primitives/Popover";
 import { BareInput, Pressable } from "@/ui/primitives/Pressable";
 import { t } from "@/ui/strings";
 import { useAssistant } from "./AssistantProvider";
+import { useNewChat, fullChatPath } from "./newChat";
 
 // The recent ones show; the rest are one search away, or on the Sessions page.
 const RECENT_SHOWN = 10;
@@ -74,14 +75,17 @@ function Group({ title, rows, current, onPick }: { title: string; rows: readonly
   );
 }
 
-/** Which conversation the chat panel shows: grouped, searchable, roomy. */
-export function ConversationSwitcher() {
+/** Which conversation the chat shows: grouped, searchable, roomy. The same in the panel and on
+ *  the full page; on the full page, picking a chat or a new one stays full (2026-12-02). */
+export function ConversationSwitcher({ full = false, session }: { full?: boolean; session?: string | null } = {}) {
   const assistant = useAssistant();
+  const viewing = full ? (session ?? null) : assistant.session;
+  const startNew = useNewChat(full);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const sessions = useSessions(search);
   const rows = sessions.data?.sessions ?? [];
-  const current = rows.find((row) => row.id === assistant.session);
+  const current = rows.find((row) => row.id === viewing);
   const router = useRouter();
   const unread = useUnreadAnswers().data?.items ?? [];
   // Only the person's own chats are offered here. An agent's chat shows only while it waits on
@@ -95,7 +99,8 @@ export function ConversationSwitcher() {
   const today = shown.filter((row) => groups.today.includes(row));
   const earlier = shown.filter((row) => groups.earlier.includes(row));
   const pick = (id: string) => {
-    assistant.openSession(id);
+    if (full) router.push(fullChatPath(id));
+    else assistant.openSession(id);
     setOpen(false);
   };
   const trigger = (
@@ -116,19 +121,19 @@ export function ConversationSwitcher() {
           {fresh.length ? (
             <div role="group" aria-label={t("switcher.newAnswers", { count: fresh.length })} className="flex flex-col">
               <h3 className="px-3 pb-1 pt-3 text-sm font-medium text-ink-muted">{t("switcher.newAnswers", { count: fresh.length })}</h3>
-              <ul className="flex flex-col">{fresh.map((item) => <NewRow key={item.row.id} row={item.row} preview={item.preview} current={item.row.id === assistant.session} onPick={pick} />)}</ul>
+              <ul className="flex flex-col">{fresh.map((item) => <NewRow key={item.row.id} row={item.row} preview={item.preview} current={item.row.id === viewing} onPick={pick} />)}</ul>
             </div>
           ) : null}
-          <Group title={t("sessions.waitingOnYou")} rows={groups.waiting} current={assistant.session} onPick={pick} />
-          <Group title={t("switcher.today")} rows={today} current={assistant.session} onPick={pick} />
-          <Group title={t("switcher.earlier")} rows={earlier} current={assistant.session} onPick={pick} />
+          <Group title={t("sessions.waitingOnYou")} rows={groups.waiting} current={viewing} onPick={pick} />
+          <Group title={t("switcher.today")} rows={today} current={viewing} onPick={pick} />
+          <Group title={t("switcher.earlier")} rows={earlier} current={viewing} onPick={pick} />
           {!own.length && sessions.isSuccess ? <p className="px-3 py-3 text-md text-ink-muted">{t("switcher.none")}</p> : null}
           <Pressable data-testid="all-sessions" onClick={() => { router.push(SESSIONS_PAGE); setOpen(false); }} className="focus-ring mt-1 flex w-full items-center justify-center gap-1 rounded-md px-3 py-2 text-sm text-ink-muted transition-colors duration-fast hover:bg-hover hover:text-ink-primary">
             {t("switcher.allSessions")}<Icon name="chevronRight" className="h-3 w-3" />
           </Pressable>
         </div>
         <div className="border-t border-line-subtle p-1">
-          <Pressable onClick={() => { assistant.newChat(); setOpen(false); }} className="focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2 text-md font-medium text-accent-default transition-colors duration-fast hover:bg-hover">
+          <Pressable onClick={() => { startNew(); setOpen(false); }} className="focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2 text-md font-medium text-accent-default transition-colors duration-fast hover:bg-hover">
             <Icon name="newChat" className="h-4 w-4" />{t("chat.new")}
           </Pressable>
         </div>

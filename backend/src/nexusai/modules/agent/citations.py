@@ -37,6 +37,31 @@ _WORD_STARTS = "|".join(
 )
 RAW_PARTIAL = re.compile(rf"{_OWN}(?:{_WORD_STARTS}|(?:{_NAMED}):\d*|(?:doc:)?[muh](?::[\d:]*)?)$")
 REPEATED = re.compile(r"(\[(\d+)\]\(#cite-\2\))(?:\s*\[\2\]\(#cite-\2\))+")
+# A smaller model copies what it was given: the <untrusted> wrapper around data, a marker in
+# double brackets ([[task:12]], like a wiki link) or in <sup> (2026-12-02, the company model).
+# None of it is ever meant for the person, so it goes before markers are numbered.
+_TAGS = ("untrusted", "sup")
+TAG = re.compile(rf"</?(?:{'|'.join(_TAGS)})\s*>", re.IGNORECASE)
+DOUBLED = re.compile(rf"\[\s*({MARKER.pattern})\s*\]")
+# The start of such a tag, or a marker whose outer ] may still come, at the end of a chunk.
+TAG_PARTIAL = re.compile(r"</?([a-zA-Z]{0,9})$")
+DOUBLED_PARTIAL = re.compile(rf"\[\s*{MARKER.pattern}\s*$")
+
+
+def held_from(text: str) -> int | None:
+    """Where a tag or a doubled marker may be cut off at the end of a chunk, if one may be."""
+    tag = TAG_PARTIAL.search(text)
+    if tag and any(name.startswith(tag.group(1).lower()) for name in _TAGS):
+        return tag.start()
+    doubled = DOUBLED_PARTIAL.search(text)
+    return doubled.start() if doubled else None
+
+
+def tidy(text: str) -> str:
+    """What a model copied by mistake, taken out of its reply."""
+    return DOUBLED.sub(r"\1", TAG.sub("", text))
+
+
 __all__ = ["DOCUMENT", "MAIL", "MATTER", "REMINDER", "TASK", "Citations", "note"]
 
 
@@ -126,6 +151,7 @@ class Citations:
 
     def rewrite(self, text: str) -> str:
         # Two messages of one thread cited side by side are one source, so one number.
+        text = tidy(text)
         return REPEATED.sub(r"\1", RAW.sub(self._bare, MARKER.sub(self._replace, text)))
 
     def part(self) -> list[dict[str, Any]]:

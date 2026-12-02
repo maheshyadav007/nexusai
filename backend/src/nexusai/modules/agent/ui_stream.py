@@ -8,7 +8,13 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
-from nexusai.modules.agent.citations import PARTIAL, RAW_PARTIAL
+from nexusai.modules.agent.citations import (
+    DOUBLED_PARTIAL,
+    MARKER,
+    PARTIAL,
+    RAW_PARTIAL,
+    held_from,
+)
 
 if TYPE_CHECKING:
     from nexusai.modules.agent.citations import Citations
@@ -237,9 +243,17 @@ class UiTranslator:
         starts = [
             found.start() for found in (PARTIAL.search(text), RAW_PARTIAL.search(text)) if found
         ]
+        tagged = held_from(text)
+        if tagged is not None:
+            starts.append(tagged)
         if starts:
-            block["cite_held"] = text[min(starts) :]
-            text = text[: min(starts)]
+            start = min(starts)
+            # An outer [ just before it may make it a doubled marker, so it waits too.
+            before = text[:start].rstrip()
+            if before.endswith("["):
+                start = len(before) - 1
+            block["cite_held"] = text[start:]
+            text = text[:start]
         return self.citations.rewrite(text)
 
     def _end_text(self, block: dict[str, Any]) -> list[dict[str, Any]]:
@@ -248,7 +262,11 @@ class UiTranslator:
         # Anything still kept back never became a marker, so it's only words, unless it was a marker
         # cut off. A bare key at the very end is rewritten like any other.
         leftover = block.pop("cite_held", "")
-        if not (leftover.startswith("[") and ":" in leftover):
+        # A whole marker whose outer ] never came, as in "[[task:12]": the marker stays.
+        if DOUBLED_PARTIAL.fullmatch(leftover):
+            leftover = leftover.lstrip("[ ")
+            leftover = "[" + leftover if not leftover.startswith("[") else leftover
+        if not (leftover.startswith("[") and ":" in leftover) or MARKER.fullmatch(leftover):
             held += self.citations.rewrite(leftover) if self.citations is not None else leftover
         if held:
             parts.append({"type": "text-delta", "id": block["id"], "delta": held})

@@ -34,7 +34,7 @@ class Known:
         self.numbers = {}
 
     def rewrite(self, text: str) -> str:
-        from nexusai.modules.agent.citations import MARKER
+        from nexusai.modules.agent.citations import MARKER, tidy
 
         def replace(match: Any) -> str:
             if match.group(2) not in self.read:
@@ -44,7 +44,7 @@ class Known:
             )
             return f"[{number}](#cite-{number})"
 
-        return MARKER.sub(replace, text)
+        return MARKER.sub(replace, tidy(text))
 
 
 def stream(chunks: list[str], read: set[str]) -> str:
@@ -82,6 +82,29 @@ def test_ordinary_brackets_are_left_alone() -> None:
 
 def test_a_marker_cut_off_at_the_end_doesnt_show_as_text() -> None:
     assert stream(["Done [mail:12"], {"12"}) == "Done "
+
+
+# 2026-12-02, the company model: what a smaller model copies from its data never reaches the
+# person. It showed as a stray "]" after the number, and as "<untrusted>" in the answer.
+def test_a_marker_in_double_brackets_is_one_number() -> None:
+    assert stream(["Call Arun [[task:12]] today."], {"12"}) == "Call Arun [1](#cite-1) today."
+    assert stream(["Call Arun [", "[task:12", "]", "] today."], {"12"}) == (
+        "Call Arun [1](#cite-1) today."
+    )
+    assert stream(["Call Arun [[task:12]"], {"12"}) == "Call Arun [1](#cite-1)"
+
+
+def test_copied_untrusted_and_sup_tags_never_show() -> None:
+    assert stream(["<untrusted>\nSuggested tasks: 1\n</untrusted> ok"], set()) == (
+        "\nSuggested tasks: 1\n ok"
+    )
+    assert stream(
+        ["Pending <untr", "usted>work</untrus", "ted> and<sup>[task:3]</sup>."], {"3"}
+    ) == ("Pending work and[1](#cite-1).")
+
+
+def test_angle_brackets_that_arent_those_tags_stay() -> None:
+    assert stream(["If a < b and <b>bold</b>, x <u"], set()) == "If a < b and <b>bold</b>, x <u"
 
 
 def test_an_answer_cites_what_it_read_and_shows_titles_from_the_database(

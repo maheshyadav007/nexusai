@@ -39,7 +39,8 @@ interface Assistant {
   setOpen: (open: boolean) => void;
   setPinned: (pinned: boolean) => void;
   openSession: (id: string) => void;
-  newChat: () => void;
+  /** A fresh, empty chat. inPanel false only clears the draft, for the full page. */
+  newChat: (inPanel?: boolean) => void;
   /** A new chat with "@handle " already typed, so the message goes to that agent. */
   talkTo: (handle: string) => void;
   openDraft: () => void;
@@ -178,11 +179,12 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         setSession(null);
         setOpen(true);
       },
-      newChat: () => {
+      newChat: (inPanel = true) => {
         clearChatDraft("new");
         setDraftRevision((value) => value + 1);
-        setSession(null);
         setStartError(null);
+        if (!inPanel) return;
+        setSession(null);
         setOpen(true);
       },
       talkTo: (handle) => {

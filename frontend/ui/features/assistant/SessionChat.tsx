@@ -9,7 +9,7 @@ import { t } from "@/ui/strings";
 import { ChatView } from "./ChatView";
 
 /** Loads a session once. After that the live conversation belongs to useChat. */
-export function SessionChat({ id, footer }: { id: string; footer?: ReactNode }) {
+export function SessionChat({ id, footer, full = false }: { id: string; footer?: ReactNode; full?: boolean }) {
   const session = useSession(id);
   const [start, setStart] = useState<{ messages: UIMessage[]; active: boolean } | null>(null);
   // Reopening a minimized chat finds the copy cached before it closed, missing the steps and any
@@ -26,5 +26,5 @@ export function SessionChat({ id, footer }: { id: string; footer?: ReactNode }) 
   }, [session.data, fresh, start]);
   if (session.isError) return <div className="p-4"><ErrorState title={t("sessions.error")} description={session.error.message} /></div>;
   if (!session.data || !start) return <div aria-busy className="p-4"><Skeleton className="h-6 w-full" /></div>;
-  return <ChatView key={id} id={id} initial={start.messages} active={start.active} footer={footer} />;
+  return <ChatView key={id} id={id} initial={start.messages} active={start.active} footer={footer} full={full} />;
 }
