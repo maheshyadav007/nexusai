@@ -104,6 +104,12 @@ PREFERENCE_PROMPT_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
             " prompt and every default, and when they conflict, follow theirs.\n\n"
             + MAIL_CONFIDENCE,
         ),
+        # 2026-12-02 prompt audit (T3): suggest_category was never a tool. A prompt change only
+        # re-queues mail being judged at that moment (mail_agent._record_current).
+        (
+            " You may suggest a new folder using suggest_category; only the person can accept it.",
+            "",
+        ),
     ),
 }
 TRIGGER_PROMPT_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
@@ -231,7 +237,8 @@ def test_every_card_is_as_it_was() -> None:
 
 
 def test_every_agent_prompt_is_byte_for_byte_the_same() -> None:
-    # The prompt text is hashed into decision_context_version: one changed byte re-judges mail.
+    # The prompt text is hashed into decision_context_version: a changed byte re-queues only mail
+    # being judged at that moment, so every change here is on purpose.
     for agent, text in GOLDEN["agent_prompts"].items():
         if agent == FOLDED:
             continue

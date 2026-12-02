@@ -1137,8 +1137,8 @@ Added 2026-12-01. **What:** once the person's connectors bring more than a handf
 - BR2: the Brief writer's prompt saves wishes with `save_preference`, which it didn't have.
 - E1: an agent file's `effort` sent `reasoning_effort`; a server that refuses it (HTTP 400) now gets the request again without it, and later ones leave it out.
 Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the report and verify path, Routines' prompt and tools.
-**Open, needs the person (T3):** `mail.md` tells the Mail agent to use `suggest_category`, which no agent has. Its text is hashed into every judgement, so fixing it judges all mail again on the real model; `test_prompt_audit.py` holds it as known until decided.
-**Open, needs the person (A1):** tools of the built-in Browser and Windows servers run without asking even with YOLO off and after reading mail (connectors default to Allow, decided 2026-11-26), so Windows-MCP's PowerShell tool doesn't ask where `run_command` would.
+- T3: `mail.md` named `suggest_category`, a tool that doesn't exist. (A prompt change re-queues only mail being judged at that moment; judged mail keeps its judgement.)
+**Decided 2026-12-02 (A1):** tools of an integration that's on run as its settings say; the plugin's own switch on Integrations is the control. YOLO doesn't change that.
 
 ## To try
 

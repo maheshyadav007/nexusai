@@ -157,16 +157,11 @@ def test_an_agent_prompt_names_only_tools_its_runs_have(agent: str, has: frozens
     assert tool_words(prompt) - has - {"tool_calls"} == set()
 
 
-# The Mail agent's prompt is hashed into its judgements (knowledge.decision_context_version), so
-# editing it judges all mail again on the real model: left until the person decides (T3).
-NAMED_BUT_MISSING = {"mail": {"suggest_category"}}
-
-
 def test_no_agent_prompt_names_a_tool_that_doesnt_exist() -> None:
-    """T3: mail.md tells the agent to use suggest_category, which no agent has."""
+    """T3: mail.md told the agent to use suggest_category, which no agent has."""
     for agent, found in plugins.agent_files().items():
         made_up = {word for word in tool_words(found.body) if policy.action_of(word) is None}
-        assert made_up == NAMED_BUT_MISSING.get(agent, set()), (agent, made_up)
+        assert made_up == set(), (agent, made_up)
 
 
 def test_a_skill_names_server_tools_as_the_run_has_them() -> None:
