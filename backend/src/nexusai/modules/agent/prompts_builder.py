@@ -5,7 +5,7 @@ import platform
 import re
 import shutil
 import sys
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from importlib import resources
 from pathlib import Path
 
@@ -113,6 +113,7 @@ def build_layers(
     db: Database | None = None,
     skills: list[str] | None = None,
     tools: Collection[str] | None = None,
+    waiting: Mapping[str, str] | None = None,
     **values: str,
 ) -> list[Layer]:
     home = config.home
@@ -125,7 +126,7 @@ def build_layers(
         text = text.replace(f"{{{name}}}", value)
     if db is not None:
         # The lead's hand-over table comes from the other agents' descriptions (cards.handovers).
-        text = text.replace("{{handovers}}", cards.handovers(db, agent))
+        text = text.replace("{{handovers}}", cards.handovers(db, agent, waiting))
         text = cards.fill(db, text, agent)
     text = for_tools(text, tools)
     system = for_tools(packaged("system.md"), tools)

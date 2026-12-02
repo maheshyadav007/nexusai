@@ -1,6 +1,6 @@
 # Plugin agents and hooks, as Anthropic does them
 
-Status: plan, 2026-12-02. Nothing here is built yet. Follows `docs/PLUGIN_FORMAT_PLAN.md` (the format) and `docs/BUILTIN_PLUGINS_SKILLS_PLAN.md` (skills that come with their tools).
+Status: plan, 2026-12-02. **Steps 1–3 built the same day** (see TODO 48); step 4 needs a mockup, step 5 (hooks) later, step 6 when the person says. Follows `docs/PLUGIN_FORMAT_PLAN.md` (the format) and `docs/BUILTIN_PLUGINS_SKILLS_PLAN.md` (skills that come with their tools).
 
 ## Why
 
@@ -79,8 +79,8 @@ Hooks run code, so they come second, on the same review as anything that runs on
 5. **Hooks**: events and handler types above; mockup for turning them on.
 6. **Real-model check** (when the person says): Posty handing a form to the Computer agent; an installed agent picked by its description.
 
-## Open questions
+## Decided (the person, 2026-12-02)
 
-1. An agent whose file leaves out `tools`: every tool, as Anthropic does (leaning), or only reading tools?
-2. Hooks: build them now with the agents, or once installed agents are in use?
-3. May an installed plugin's agent talk to the person directly (ask questions in its own chat), or only through Posty? Leaning: only through Posty, as Anthropic's subagents do, unless its file says otherwise.
+1. **An agent file without `tools` gets every tool**, as in Anthropic; the person's permissions, approvals and YOLO still apply to each call.
+2. **Hooks later**: step 5 waits until installed agents are in use (TODO 48).
+3. **Plugin agents work through Posty, as subagents**: they don't talk to the person on their own. The person can still call one directly with `@` in the chat.

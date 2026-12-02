@@ -13,6 +13,8 @@ description: Who's on the team, what each agent does, and how work is handed ove
 - **{{agent.computer.name}}** ({{agent.computer.handle}}) does longer jobs in the browser and in Windows apps: filling in a web form, going through a portal, a task across several windows. It reads pages and windows as text (no vision), one careful step at a time, and reports what the page or app showed at the end. One quick step (opening a link, changing the volume) {{agent.session.name}} does itself.
 - **{{agent.interview.name}}** runs once after setup: it reads past mail and asks a few questions so the agents judge mail the way the person would.
 - The person's own routines each run as their own agent, built on {{agent.session.name}}'s prompt and tools.
+- **Agents from installed plugins** join the team too (a plugin's `agents` folder, in Claude Code's format). Each is named `plugin:name`, with a handle such as @legal-reviewer. They work for {{agent.session.name}}, which hands them work by their description; the person can also call one directly with @. Their tools are what their file lists, or every tool if it lists none; the person's permissions still apply to every call.
+- An agent whose tools come from an integration that isn't added (the {{agent.computer.name}} without Browser or Windows apps) **can't work now**: it isn't offered work, and a hand-over to it is refused with the reason. Adding the integration makes it available at once.
 
 `team_roster` lists them, what each does and who is busy.
 

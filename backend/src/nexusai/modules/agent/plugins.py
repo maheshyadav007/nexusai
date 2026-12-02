@@ -119,8 +119,27 @@ def _entries(plugin: Plugin, *parts: str) -> list[Traversable]:
     return sorted(folder.iterdir(), key=lambda item: item.name)
 
 
-@cache
+# The agents of plugins the person installed and has on, by id ("plugin:name", Anthropic's naming),
+# kept up to date by installs.load_agents when plugins change (PLUGIN_AGENTS_HOOKS_PLAN step 3).
+_installed: dict[str, AgentFile] = {}
+
+
 def agent_files() -> dict[str, AgentFile]:
+    """Every agent by id: the built-in ones, then those of installed plugins."""
+    return {**built_in_agent_files(), **_installed}
+
+
+def set_installed_agents(found: dict[str, AgentFile]) -> None:
+    _installed.clear()
+    _installed.update(found)
+
+
+def installed_agent_files() -> dict[str, AgentFile]:
+    return dict(_installed)
+
+
+@cache
+def built_in_agent_files() -> dict[str, AgentFile]:
     """Every built-in agent by name. A name in two plugins is refused: ids must be unique."""
     found: dict[str, AgentFile] = {}
     for plugin in built_in():

@@ -15,6 +15,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal, cast
@@ -1380,8 +1381,10 @@ def find(catalog: list[StructuredTool], query: str, shown: int = FOUND_SHOWN) ->
 
 
 def withheld_for(agent: str) -> frozenset[str]:
-    """Tools another agent owns (jobs.py), kept from one that would otherwise have them all."""
-    return jobs.withheld_for(agent)
+    """Tools another agent owns (jobs.py), kept from one that would otherwise have them all, and
+    what its file's disallowedTools names."""
+    spec = file_tools(agent)
+    return jobs.withheld_for(agent) | (spec.withheld if spec is not None else frozenset())
 
 
 def owners_of_withheld(db: Any, agent: str) -> dict[str, str]:
@@ -1394,27 +1397,122 @@ def owners_of_withheld(db: Any, agent: str) -> dict[str, str]:
     return owners
 
 
-# A whole server's tools, in an allowed set: "server:browser" gives every Browser tool.
+# A whole server's tools, in an allowed set: "server:browser" gives every Browser tool, and
+# "server:browser:browser_click" one of them.
 SERVER_MARK = "server:"
-# The Computer agent works the browser and the desktop for the team, with their skills' rules in
-# front of it (BUILTIN_PLUGINS_SKILLS_PLAN §4): those servers, and what it needs around them.
-COMPUTER_TOOLS = frozenset(
-    {
-        f"{SERVER_MARK}browser",
-        f"{SERVER_MARK}windows",
-        "read_skill_file",
-        "load_skill",
-        "tell",
-        "remember",
-        "list_memory",
-        "list_files",
-        "read_file",
-        "search_files",
-        "team_inbox",
-        "team_message",
-        "team_close",
-    }
-)
+# Claude Code's tool names, as an agent file written for it names them, and ours for each
+# (PLUGIN_AGENTS_HOOKS_PLAN §1). Its own machinery (subagents, to-do lists) has nothing here.
+CLAUDE_CODE_TOOLS: dict[str, frozenset[str]] = {
+    "Read": frozenset({"read_file"}),
+    "Write": frozenset({"write_file"}),
+    "Edit": frozenset({"edit_file"}),
+    "MultiEdit": frozenset({"edit_file"}),
+    "Glob": frozenset({"list_files", "search_files"}),
+    "Grep": frozenset({"search_files"}),
+    "LS": frozenset({"list_files"}),
+    "Bash": frozenset({"run_command"}),
+    "WebSearch": frozenset({"web_search", "news_search"}),
+    "WebFetch": frozenset({"web_fetch"}),
+    "Skill": frozenset({"load_skill", "read_skill_file"}),
+    "AskUserQuestion": frozenset({"ask_user"}),
+    "Agent": frozenset(),
+    "Task": frozenset(),
+    "TodoWrite": frozenset(),
+    "NotebookEdit": frozenset(),
+}
+MCP_TOOL = re.compile(r"^mcp__([A-Za-z0-9_.-]+?)(?:__(.+))?$")
+# What any agent that takes tasks needs whatever its file lists: reporting back, asking about a
+# task, and the files of the skills that come with its tools.
+TEAM_PLUMBING = frozenset({"team_inbox", "team_message", "team_close", "read_skill_file"})
+
+
+@dataclass(frozen=True)
+class FileTools:
+    """An agent's tools as its file gives them (Anthropic's tools and disallowedTools)."""
+
+    # None: every tool, as when a file leaves tools out (decided 2026-12-02).
+    allowed: frozenset[str] | None
+    withheld: frozenset[str]
+    # The servers its tools come from, for whether it can work now.
+    servers: frozenset[str]
+    # Names in the file with nothing here, to list on its page.
+    unknown: tuple[str, ...]
+
+
+def _listed(value: Any) -> list[str]:
+    if isinstance(value, str):
+        return [item.strip() for item in value.split(",") if item.strip()]
+    if isinstance(value, list):
+        return [str(item).strip() for item in value if str(item).strip()]
+    return []
+
+
+def _ours_for(name: str) -> frozenset[str] | None:
+    """Ours for one name from an agent file, or None when nothing here matches it."""
+    if name in CLAUDE_CODE_TOOLS:
+        return CLAUDE_CODE_TOOLS[name]
+    found = MCP_TOOL.match(name)
+    if found:
+        server, tool = found.group(1), found.group(2)
+        if tool in (None, "*"):
+            return frozenset({f"{SERVER_MARK}{server}"})
+        return frozenset({f"{SERVER_MARK}{server}:{tool}"})
+    if name in jobs.JOBS:
+        return jobs.JOBS[name].tools
+    return frozenset({name}) if policy.action_of(name) is not None else None
+
+
+def file_tools(agent: str) -> FileTools | None:
+    """What an agent's file says about its tools; None when it says nothing, as for an agent
+    whose tools are still set in code (the Mail agent's runs, the Brief writer, Routines)."""
+    from nexusai.modules.agent import plugins
+
+    found = plugins.agent_files().get(agent)
+    if found is None or ("tools" not in found.front and "disallowedTools" not in found.front):
+        return None
+    unknown: list[str] = []
+
+    def resolved(names: list[str]) -> set[str]:
+        out: set[str] = set()
+        for name in names:
+            got = _ours_for(name)
+            if got is None:
+                unknown.append(name)
+            else:
+                out |= got
+        return out
+
+    listed = _listed(found.front.get("tools")) if "tools" in found.front else None
+    allowed = frozenset(resolved(listed) | TEAM_PLUMBING) if listed is not None else None
+    withheld = frozenset(resolved(_listed(found.front.get("disallowedTools"))))
+    if allowed is not None:
+        allowed = allowed - withheld
+    servers = frozenset(
+        name.removeprefix(SERVER_MARK).split(":")[0]
+        for name in (allowed or ())
+        if name.startswith(SERVER_MARK)
+    )
+    return FileTools(allowed, withheld, servers, tuple(unknown))
+
+
+def server_of(tool: connectors.AgentTool) -> str:
+    """Which server a connector tool is from: a built-in's own name, else the connector's id."""
+    return tool.url.removeprefix("local:") if tool.transport == "local" else tool.connector
+
+
+def waiting_reason(ctx: Context, agent: str) -> str | None:
+    """Why an agent can't work now, in words, or None when it can: every server its tools come
+    from is missing (one is enough, as Anthropic fails only when nothing resolves)."""
+    spec = file_tools(agent)
+    if spec is None or not spec.servers:
+        return None
+    present = {server_of(tool) for tool in connectors.agent_tools(ctx)}
+    if spec.servers & present:
+        return None
+    from nexusai.modules.connectors import local
+
+    names = [local.BY_ID[s].name if s in local.BY_ID else s for s in sorted(spec.servers)]
+    return f"it needs {' or '.join(names)}, added on Integrations"
 
 
 def allowed_for(agent: str, origin: str, has_email: bool) -> frozenset[str] | None:
@@ -1426,10 +1524,12 @@ def allowed_for(agent: str, origin: str, has_email: bool) -> frozenset[str] | No
         return BRIEF_TOOLS | {"ask_user"} if origin == "person" else BRIEF_TOOLS
     if agent == "routines":
         return ROUTINES_TOOLS | {"ask_user"} if origin == "person" else ROUTINES_TOOLS
-    if agent == "computer":
-        return COMPUTER_TOOLS | {"ask_user"} if origin == "person" else COMPUTER_TOOLS
     if agent != "mail":
-        return None
+        # Everyone else: as its file says (Anthropic's tools), else every tool.
+        spec = file_tools(agent)
+        if spec is None or spec.allowed is None:
+            return None
+        return spec.allowed | {"ask_user"} if origin == "person" else spec.allowed
     if has_email:
         return TRIAGE_TOOLS
     allowed = MAIL_AGENT_TOOLS | {"ask_user"} if origin == "person" else MAIL_AGENT_TOOLS
@@ -1514,9 +1614,8 @@ def _connector_tool(ctx: Context, session: str, tool: connectors.AgentTool) -> S
             "connector_name": tool.connector_name,
             # Which server it's from: a built-in's own name (browser, windows, github), so the
             # skill that goes with it comes in with it; else the connector's id.
-            "server": tool.url.removeprefix("local:")
-            if tool.transport == "local"
-            else tool.connector,
+            "server": server_of(tool),
+            "tool_name": tool.name,
         },
     )
 
@@ -3448,16 +3547,22 @@ def build_tools(
         if (allowed is None and func.__name__ not in MAIL_AGENT_ONLY | BRIEF_AGENT_ONLY | withheld)
         or (allowed is not None and func.__name__ in allowed)
     ]
+    connected = _connector_tools(ctx, session)
+
+    def named_by(tool: StructuredTool, marks: frozenset[str]) -> bool:
+        """Whether marks name this connector tool: its whole server, or it on that server."""
+        named = {mark.removeprefix(SERVER_MARK) for mark in marks if mark.startswith(SERVER_MARK)}
+        meta = tool.metadata or {}
+        return (
+            meta.get("server") in named or f"{meta.get('server')}:{meta.get('tool_name')}" in named
+        )
+
     if allowed is None:
-        catalog.extend([*own, *_connector_tools(ctx, session)])
+        catalog.extend([*own, *(tool for tool in connected if not named_by(tool, withheld))])
         return catalog
     catalog.extend(own)
-    # A limited set may still name whole servers (the Computer agent's browser and desktop).
-    servers = {name.removeprefix(SERVER_MARK) for name in allowed if name.startswith(SERVER_MARK)}
-    if servers:
-        catalog.extend(
-            tool
-            for tool in _connector_tools(ctx, session)
-            if tool.metadata and tool.metadata.get("server") in servers
-        )
+    # A limited set may still name servers (the Computer agent's browser and desktop).
+    catalog.extend(
+        tool for tool in connected if named_by(tool, allowed) and not named_by(tool, withheld)
+    )
     return catalog
