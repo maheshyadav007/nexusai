@@ -436,6 +436,23 @@ def test_a_running_or_paused_import_can_be_stopped_and_resumed_later(
     assert imports(client)[0]["imported"] == 60
 
 
+def test_stopping_an_import_that_finished_changes_nothing_and_says_nothing(
+    client: TestClient, tmp_path: Path, fake_worker: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Review 2026-12-02: it announced "stopped" for a finished import, which the island showed.
+    from nexusai.modules.agent import module as agent
+
+    monkeypatch.setenv("FAKE_PST_TOTAL", "4")
+    job = add_pst(client, tmp_path)
+    wait(lambda: status_is(client, "done"), "finish")
+    client.post("/api/commands/pst.stop", json={"id": job["id"]})
+    assert imports(client)[0]["status"] == "done"
+    said = agent.current().ctx.bus.db.fetch_all(
+        "SELECT payload FROM events WHERE type = 'pst.progress' AND payload LIKE '%stopped%'"
+    )
+    assert said == []
+
+
 def test_pst_resumes_by_itself_after_a_restart(
     app_config: Config, tmp_path: Path, fake_worker: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
