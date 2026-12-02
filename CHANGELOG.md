@@ -10,6 +10,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - A routine you keep runs without asking, and never deletes anything. It can hand part of the job to another agent, such as the Computer agent for a web form.
 - Every run ends with a result the app checks: Done, Nothing new, Needs you or Failed. When one needs you or fails, you get one notification and a line on Today until you open it.
 - Each routine has its own page: what it does, its inputs, its runs with Run again, and earlier versions you can put back. A skill's page shows its inputs and which routines use it.
+- Your existing scheduled prompts and mail triggers are routines now: each run starts in a fresh chat and ends with a checked result.
+- Fixed: approving a skill save no longer stops the chat, and changing when a routine runs from its page can be put back from Versions.
+- The morning brief still runs as before, under Built in.
 
 **Agents get what their instructions promise**
 - The Computer agent now starts with its browser and Windows tools, and an agent you install has the tools its file lists, so neither has to go looking for them.
