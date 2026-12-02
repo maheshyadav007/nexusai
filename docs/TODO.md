@@ -49,6 +49,7 @@ Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are
 | **3. Nothing internal on screen** | `#cite-1`, `[mail:123]` and bare keys shown as text |
 | 35: exact dependency pins | Mechanical; nothing installed changes |
 | 9. Mail stays connected overnight | Confirm on the company machine |
+| **44. Double-tap Ctrl doesn't take typing on Windows** | The box shows a cursor but needs a click first. Seen on a build without `37bc64c`; try again on a new build first |
 
 **Phase 2. A sound tool base for the agents** (`docs/TOOLS_PLAN.md`, item 19; no mockups)
 
@@ -94,6 +95,7 @@ Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are
 | Item | What it is |
 |---|---|
 | 18. Rename Add-ons to Integrations | Small; can move earlier |
+| 45. Mail as a connector on Integrations | Later; removes the Connectors page. Mockup first |
 | 11. Plugins | Remaining steps |
 | 16. Installing a plugin shouldn't ask to write a file | Check on the real model (ask first), then steer if needed |
 | **30. GitHub through `gh`, as the first plugin in the app's list** | Not built in; Slack, Linear and others later |
@@ -1001,6 +1003,45 @@ Added 2026-12-01. **What:** once the person's connectors bring more than a handf
 **What it needs:** each CLI as a teammate in `team.py`, run headless in one folder (`claude -p`, `gemini -p`), read only by default, its answer coming back as a hand-over row. Their own tools run commands outside NexusAI's approvals, so decide first which folder they get, whether writing asks, and how YOLO applies.
 
 **Done when:** `@claude summarise this repo` on the work machine returns the answer as a hand-over, nothing outside the chosen folder is touched, and a test with a fake CLI covers it.
+
+## 44. Double-tap Ctrl on Windows: the chat box shows a cursor but doesn't take typing (bug)
+
+**What:** After a double tap of Ctrl on Windows, the chat (or quick-ask box) opens and the cursor blinks in the message box, but typing goes nowhere until the person clicks the box.
+
+**Why:** Reported 2026-12-02 from the company Windows machine, on a build from **before** `37bc64c` (the fix that focuses the box as soon as it appears instead of after a guessed 150 ms, `ui/features/assistant/focusWhenThere.ts`). That fix may already cover it. **First step: try again on a build that has `37bc64c`.** Only if it still happens is the rest of this item needed.
+
+**Today:**
+- `desktop/quick-ask.cjs` `tapped()`: with NexusAI in front, it sends `nexus:open-chat` to the main window and the page focuses the box. Anywhere else, `open()` calls `box.show(); box.focus()` on the quick-ask window.
+- The tap is heard by a low-level key hook (`desktop/double-tap.cjs`), not by a registered shortcut. Windows only lets the process that got the last input put a window in front (its foreground lock), and a hook doesn't count. So `focus()` can show the window and draw the caret without the window getting keyboard input. The chord goes through `globalShortcut`, which probably does count, so it may not have the problem. Worth checking.
+- `win.focus()` alone may also leave the web contents without focus on Windows (`webContents.focus()` isn't called).
+
+**Approach (if it still happens on a build with `37bc64c`):** First find out which case it is on the company machine: inside the app or from another app, the double tap or the chord too. Then fix it in the desktop app, not the page: call `webContents.focus()` after `focus()`. If the foreground lock is the cause, use the usual workaround for apps opened from a hook (briefly `setAlwaysOnTop(true)`, then `show`, `focus` and `moveTop`, then turn always-on-top off; or send a harmless key such as Alt first so Windows lets it take focus).
+
+**Open questions:** whether it happens inside the app as well, or only from other apps; whether the chord has it too.
+
+**Done when:** on the signed Windows build, a double tap from inside NexusAI and from another app both open the box ready to type, with no click, and a desktop test checks that both the window and its web contents are focused.
+
+## 45. Mail as a connector on Integrations; no Connectors page (later)
+
+**What:** Mail shows on Integrations as a built-in connector, "Mail · by NexusAI", and its page holds the email setup (sign-in, sync, PST archives). The separate Connectors page goes away.
+
+**Why:** Asked 2026-12-02. Now that Integrations lists every plugin, skill and MCP server, the Connectors page is redundant. It has two cards: Email, and "Other MCP connections", which Integrations already shows using the same `ServerRow`/`AddServer`. Its email half also sits in Settings › Mail › Connectors (the same `ConnectorsContent`). Moving mail onto Integrations, instead of folding everything into Settings, gives one place for everything NexusAI connects to, the way Claude shows Gmail. Company mail or Outlook later become more connector rows.
+
+**Today:**
+- The backend already treats the mailbox as a connector (`kind: "email"` in the connectors list), but Integrations filters it out (`ui/features/addons/AddOnsScreen.tsx`).
+- `/connectors` (`app/(app)/connectors/page.tsx`, `ui/features/connectors/ConnectorsScreen.tsx`) and Settings › Mail › Connectors (`SettingsLayout.tsx`) both show `ConnectorsContent`.
+- Links to `/connectors`: `FinishSetup.tsx`, `TodayScreen.tsx`, `MailList.tsx` (`?connector=email`), the health and cockpit lines in the backend (`modules/agent/module.py` 6, `cockpit.py` 4, `pipelines.py` 1), and notifications already saved in people's databases. Six e2e specs open the page.
+
+**Approach:**
+- A Mail row at the top of Integrations, not removable; its page renders the existing `EmailConnector`. A display change: mail stays a core module, not moved into `builtin_plugins/`.
+- No on/off switch (mail is the product); or, if one is wanted, it pauses sync. Leaning: none.
+- `/connectors` becomes a redirect (to the Mail page; `?connector=mcp` to Integrations), so saved notifications and old links keep working. Backend links and the three "Connect mail" links point to the Mail page. Settings › Mail loses its Connectors section.
+- Onboarding's mail step is unchanged.
+- About 10 files plus 6 e2e specs; no contracts, data, sync or agent changes.
+
+**Open questions:** the switch (above); whether the Mail row shows the account address or the sync state as its line.
+
+**Done when:** Integrations shows Mail first and its page sets up the account; the Connectors page and nav entry are gone; every old link lands on the right page; approved from a mockup first.
 
 ## To try
 
