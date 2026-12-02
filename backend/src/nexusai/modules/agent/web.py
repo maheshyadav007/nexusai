@@ -6,7 +6,6 @@ file. What comes back is from outside, so the tools mark it untrusted, like mail
 
 import os
 import threading
-import time
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -18,7 +17,7 @@ from nexusai.modules.agent import results
 
 log = structlog.get_logger()
 
-# Engines tried in turn until one has results. Chosen by test (2026-12-01, the person's rule: what
+# Engines tried in turn until one has results; the one that last worked goes first. Chosen by test (2026-12-01, the person's rule: what
 # always works is the default): DuckDuckGo found nothing in 16 tries and was dropped; no single
 # engine passed every query, but this chain found results for 20 of 20 web searches. News engines
 # differ, since some have no news search worth having.
@@ -58,64 +57,79 @@ def _client() -> DDGS:
     return DDGS(proxy=proxy, timeout=TIMEOUT_SECONDS)
 
 
-# An engine that turns a search away often answers it a moment later, and several searches at once
-# are what gets a client turned away. So searches go one at a time, and the whole chain is tried
-# this many times before the agent hears it failed.
-TRIES = 2
-PAUSE_SECONDS = 1.0
+# Searches go one at a time: several at once are what gets a client turned away. Reading a page
+# isn't a search and doesn't wait for one (review 2026-12-02: it queued behind them).
 _one_at_a_time = threading.Lock()
+# Engines that said they have nothing before the search counts as nothing found. Empty is an
+# answer, not a failure, so not every engine is asked, though one engine alone often misses what
+# another finds (2026-12-01 tests). Review 2026-12-02: a query with no results made eight requests
+# and a pause.
+ENOUGH_EMPTY = 3
+# The engine that last found something, per kind of search, asked first next time: most searches
+# are one request (review 2026-12-02: "search takes forever now").
+_worked: dict[str, str] = {}
+
+
+def _ordered(kind: str, engines: tuple[str, ...]) -> tuple[str, ...]:
+    first = _worked.get(kind)
+    if first not in engines:
+        return engines
+    return (first, *(engine for engine in engines if engine != first))
 
 
 def _call(work: Any) -> Any:
-    """For one request with no engine to choose (reading a page)."""
-    return _chain(("",), lambda _engine: work())
+    """One request with no engine to choose (reading a page): its error is the error."""
+    try:
+        return work()
+    except (RatelimitException, TimeoutException) as error:
+        cause: results.Cause = "limit" if isinstance(error, RatelimitException) else "timed_out"
+        raise WebUnavailable(cause, f"The page said: {error}") from error
+    except Exception as error:
+        log.warning("web_failed", error=f"{type(error).__name__}: {error}")
+        raise WebUnavailable("unavailable", f"{type(error).__name__}: {error}") from error
 
 
-def _chain(engines: tuple[str, ...], work: Any) -> Any:
-    """The first engine's results that aren't empty. No results anywhere is an empty list."""
+def _chain(kind: str, engines: tuple[str, ...], work: Any) -> Any:
+    """One pass over the engines, the one that last worked first, until one has results.
+
+    Nothing found is an answer: once ENOUGH_EMPTY engines say so, it's an empty list. An engine's
+    error hands over to the next; only if every engine failed is it the agent's error, and then
+    the real one (decided 2026-11-28)."""
     last: Exception | None = None
-    for attempt in range(1, TRIES + 1):
-        for engine in engines:
-            try:
-                with _one_at_a_time:
-                    found = work(engine)
-            except (RatelimitException, TimeoutException) as error:
+    empty = 0
+    for engine in _ordered(kind, engines):
+        try:
+            with _one_at_a_time:
+                found = work(engine)
+        except DDGSException as error:
+            # "No results found" is how an engine says it has nothing.
+            if "no results" in str(error).lower() and not isinstance(
+                error, (RatelimitException, TimeoutException)
+            ):
+                found = []
+            else:
                 log.info(
-                    "web_retry",
-                    engine=engine,
-                    attempt=attempt,
-                    error=f"{type(error).__name__}: {error}",
+                    "web_engine_failed", engine=engine, error=f"{type(error).__name__}: {error}"
                 )
                 last = error
+                if _worked.get(kind) == engine:
+                    del _worked[kind]
                 continue
-            except DDGSException as error:
-                # "No results found" is how an engine says it has nothing, or that it turned us away.
-                if "no results" not in str(error).lower():
-                    log.warning(
-                        "web_failed",
-                        engine=engine,
-                        attempt=attempt,
-                        error=f"{type(error).__name__}: {error}",
-                    )
-                    last = error
-                continue
-            except Exception as error:
-                # The real error, as decided 2026-11-28.
-                log.warning(
-                    "web_failed",
-                    engine=engine,
-                    attempt=attempt,
-                    error=f"{type(error).__name__}: {error}",
-                )
-                last = error
-                continue
-            if found:
-                return found
-        # Engines that turn a client away say "No results" too, so nothing anywhere gets one more
-        # round after a pause before it counts as nothing (seen 2026-12-01).
-        if attempt < TRIES:
-            time.sleep(PAUSE_SECONDS * attempt)
-    if last is None:
+        except Exception as error:
+            log.warning(
+                "web_engine_failed", engine=engine, error=f"{type(error).__name__}: {error}"
+            )
+            last = error
+            if _worked.get(kind) == engine:
+                del _worked[kind]
+            continue
+        if found:
+            _worked[kind] = engine
+            return found
+        empty += 1
+        if empty >= ENOUGH_EMPTY:
+            return []
+    if empty or last is None:
         return []
     if isinstance(last, (RatelimitException, TimeoutException)):
         cause: results.Cause = "limit" if isinstance(last, RatelimitException) else "timed_out"
@@ -124,11 +138,11 @@ def _chain(engines: tuple[str, ...], work: Any) -> Any:
 
 
 def search(query: str, page: int = 1) -> list[Found]:
+    client = _client()
     rows = _chain(
+        "text",
         TEXT_ENGINES,
-        lambda engine: _client().text(
-            query, backend=engine, max_results=PAGE_SIZE, page=max(page, 1)
-        ),
+        lambda engine: client.text(query, backend=engine, max_results=PAGE_SIZE, page=max(page, 1)),
     )
     return [
         Found(str(r.get("title", "")), str(r.get("href", "")), str(r.get("body", ""))) for r in rows
@@ -139,7 +153,10 @@ def news(query: str, page: int = 1, since: Since | None = None) -> list[Found]:
     options: dict[str, Any] = {"max_results": PAGE_SIZE, "page": max(page, 1)}
     if since:
         options["timelimit"] = _SINCE[since]
-    rows = _chain(NEWS_ENGINES, lambda engine: _client().news(query, backend=engine, **options))
+    client = _client()
+    rows = _chain(
+        "news", NEWS_ENGINES, lambda engine: client.news(query, backend=engine, **options)
+    )
     return [
         Found(
             str(r.get("title", "")),
