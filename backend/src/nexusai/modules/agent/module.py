@@ -436,6 +436,11 @@ def _startup(ctx: Context) -> None:
         personalization.move_prompt_files(ctx)
     except Exception:
         structlog.get_logger().exception("prompt_files_not_moved")
+    # Installed plugins' agents join the team (PLUGIN_AGENTS_HOOKS_PLAN step 3).
+    try:
+        installs.load_agents(ctx)
+    except Exception:
+        structlog.get_logger().exception("plugin_agents_not_loaded")
     # A name changed in a card file reaches the chats and schedules titled after it.
     cards.sync(ctx.bus.db)
     # A process that ended cannot still be generating; resumed sessions start a new call.
@@ -503,6 +508,12 @@ def export_agent(event: AppEvent, ctx: Context) -> None:
         shutil.copytree(memory_root, target / "memory", dirs_exist_ok=True)
     with ctx.bus.unit_of_work() as work:
         work.emit("data.exported", {"part": "agent"}, source="agent", trace_id=ctx.trace_id)
+
+
+@agent_module.on("plugins.changed", "agent.plugin_agents_follow")
+def plugin_agents_follow(event: AppEvent, ctx: Context) -> None:
+    """A plugin installed, switched or removed: the team's agents follow at once."""
+    installs.load_agents(ctx)
 
 
 @agent_module.on("connectors.added", "agent.ask_first_on_risky_tools")

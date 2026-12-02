@@ -67,6 +67,16 @@ from nexusai.modules.mail.store import hidden_from_ai
 from nexusai.modules.semantic import module as semantic
 
 log = structlog.get_logger()
+# The efforts an agent file may name (Anthropic's effort field) that the gateway passes on.
+EFFORTS = frozenset({"low", "medium", "high"})
+
+
+def _front(agent: str) -> dict[str, Any]:
+    """An agent's file's frontmatter, or nothing for one without a file."""
+    found = plugins.agent_files().get(agent)
+    return dict(found.front) if found is not None else {}
+
+
 # How long quitting waits for running turns before letting them go.
 CLOSE_SECONDS = 10.0
 # Times a run is picked up again after the app stopped while it ran, before it is given up.
@@ -947,8 +957,15 @@ class SessionRuntime:
             for tool in built
             if tool.metadata and "server" in tool.metadata
         }
+        front = _front(engine)
+        listed = [str(name) for name in (front.get("skills") or []) if str(name).strip()]
+        # The skills its file lists come in full from the start (Anthropic's skills field)...
+        for name, text in skills.preloaded(self.ctx, session, agent, listed):
+            layers.append(Layer(f"Skill ({name})", text))
+        # ...and a server's tools come with the rules for using them.
         for name, rules in skills.companions(self.ctx, session, agent, servers):
-            layers.append(Layer(f"How to use these tools ({name})", rules))
+            if name not in listed:
+                layers.append(Layer(f"How to use these tools ({name})", rules))
         stable = list(layers)
         if engine == "session":
             from nexusai.modules.agent import mail_agent
@@ -972,8 +989,14 @@ class SessionRuntime:
         chosen = row.model or cards.model_of(self.db, agent)
         if turn is not None:
             self._stamp(turn["id"], agent, stable, chosen)
+        effort = str(front.get("effort", "")).strip().lower()
         model = GatewayChatModel(
-            ctx=self.ctx, agent=agent, session=session, layers=layers, model_override=chosen
+            ctx=self.ctx,
+            agent=agent,
+            session=session,
+            layers=layers,
+            model_override=chosen,
+            effort=effort if effort in EFFORTS else None,
         )
         settings = context.load_settings(self.db, config)
         own = json.loads(turn["context"]) if turn and turn["context"] else None
@@ -1020,6 +1043,14 @@ class SessionRuntime:
                 "UPDATE agent_turns SET versions = ? WHERE id = ?", (json.dumps(versions), turn)
             )
 
+    def _steps_for(self, session: str) -> int:
+        """The most steps a run takes: the app's limit, or fewer if the agent's file says
+        (Anthropic's maxTurns)."""
+        most = self.ctx.config.agent.max_steps
+        row = self.row(session)
+        turns = _front(cards.engine(self.db, row.agent)).get("maxTurns") if row else None
+        return min(most, turns) if isinstance(turns, int) and turns > 0 else most
+
     def _run(self, session: str, turn: int, payload: Any, checkpoint: str | None = None) -> None:
         if self.closing:
             return
@@ -1047,7 +1078,7 @@ class SessionRuntime:
             configurable["checkpoint_id"] = checkpoint
         config = {
             "configurable": configurable,
-            "recursion_limit": self.ctx.config.agent.max_steps * 2,
+            "recursion_limit": self._steps_for(session) * 2,
         }
         try:
             agent = self._agent(session, self.row(session), live.control)

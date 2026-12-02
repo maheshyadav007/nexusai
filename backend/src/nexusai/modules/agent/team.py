@@ -228,6 +228,14 @@ def _assign(
         )
     if "assign" not in target.accepts:
         return f"Not done: {target.name} doesn't take tasks."
+    from nexusai.modules.agent import tools as agent_tools
+
+    # One that can't work now gets no task: it would have no tools to do it with.
+    waiting = agent_tools.waiting_reason(ctx, cards.engine(db, target.id))
+    if waiting:
+        return (
+            f"Not done: {target.at} can't work now: {waiting}. Do it yourself or tell the person."
+        )
     missing = [
         label
         for label, value in (

@@ -140,6 +140,7 @@ def layers_for(
         db=ctx.bus.db,
         skills=skills.index(ctx, agent, task_text),
         tools=tools,
+        waiting=_waiting(ctx, agent),
         **values,
     )
 
@@ -156,6 +157,19 @@ def layers_for(
     if instructions:
         layers.append(Layer("Approved preferences", instructions))
     return layers
+
+
+def _waiting(ctx: Context, agent: str) -> dict[str, str]:
+    """The agents this one may hand work to that can't work now, and why."""
+    from nexusai.modules.agent import cards
+    from nexusai.modules.agent import tools as agent_tools
+
+    me = cards.card(ctx.bus.db, agent)
+    found = {
+        other: agent_tools.waiting_reason(ctx, cards.engine(ctx.bus.db, other))
+        for other in (me.may_assign_to if me is not None else ())
+    }
+    return {other: reason for other, reason in found.items() if reason}
 
 
 def _notes(ctx: Context) -> list[LearnedNote]:

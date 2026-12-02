@@ -1028,15 +1028,45 @@ class Triggers:
 
     # When a run ends
 
+    def _answer(self, turn: int) -> str:
+        """What a run said in the end, as the person would read it."""
+        said = "".join(
+            part.get("delta", "")
+            for part in (
+                json.loads(row["part"])
+                for row in self.ctx.bus.db.fetch_all(
+                    "SELECT part FROM agent_parts WHERE turn = ? ORDER BY id", (turn,)
+                )
+            )
+            if part.get("type") == "text-delta"
+        )
+        return said.strip()
+
     def turn_ended(self, turn: int, error: str | None) -> None:
         db = self.ctx.bus.db
         self.waiting_for_model = None
         failed = db.fetch_all("SELECT failure FROM agent_turns WHERE id = ?", (turn,))
         kind = failed[0]["failure"] if failed else None
         for row in db.fetch_all(
-            "SELECT id FROM team_tasks WHERE owner_turn = ? AND state = 'working' AND wake IS NULL",
+            "SELECT id, owner, owner_session FROM team_tasks"
+            " WHERE owner_turn = ? AND state = 'working' AND wake IS NULL",
             (turn,),
         ):
+            # An installed plugin's agent was written for Claude Code, where a subagent's answer
+            # is its result: its final answer is its report, which its giver then checks.
+            said = self._answer(turn) if not error and kind is None else ""
+            owner = cards.card(db, row["owner"])
+            if said and owner is not None and owner.kind == "plugin":
+                team.close(
+                    self.ctx,
+                    session=row["owner_session"],
+                    sender=row["owner"],
+                    task=row["id"],
+                    action="report",
+                    outcome=said,
+                    evidence=[],
+                )
+                continue
             # Finishing a run is not finishing the task. Without a report, its giver decides.
             reason = (
                 "budget" if kind == "budget" else "run_failed" if error else "ended_without_report"

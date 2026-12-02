@@ -381,6 +381,20 @@ def companions(ctx: Context, session: str, agent: str, servers: set[str]) -> lis
         for skill in available(ctx, agent)
         if skill.with_servers and servers & set(skill.with_servers)
     ]
+    return _brought_in(ctx, session, agent, found)
+
+
+def preloaded(ctx: Context, session: str, agent: str, names: list[str]) -> list[tuple[str, str]]:
+    """The skills an agent's file lists (Anthropic's skills field): each one's text from the
+    start, recorded as loaded. A name that isn't there, or that this agent may not load, is left
+    out, as Anthropic skips a missing one."""
+    have = {skill.name: skill for skill in available(ctx, agent)}
+    return _brought_in(ctx, session, agent, [have[name] for name in names if name in have])
+
+
+def _brought_in(
+    ctx: Context, session: str, agent: str, found: list[Skill]
+) -> list[tuple[str, str]]:
     if not found:
         return []
     turns = ctx.bus.db.fetch_all(

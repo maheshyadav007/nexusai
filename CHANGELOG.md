@@ -4,6 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-02
 
+**Agents from plugins join the team**
+- A plugin's agents (in Claude Code's format) now work in NexusAI: Posty hands them work by what they say they do, and you can call one directly with @, such as @legal-reviewer.
+- Each agent uses the tools, skills, step limit and effort its file gives, as in Claude Code.
+- An agent that can't work yet, such as the Computer agent before Browser or Windows apps is added, isn't handed work; Posty is told why instead.
+
 **The browser, Windows apps and GitHub come with their know-how**
 - Each comes with a skill that tells the agents how to use it without seeing the screen: read the page or window as text, act on what's there, check, and only then go on. Filling in forms, moving around a site, scrolling, opening and using apps, and Windows settings such as the volume (no more Set-Volume, which is for disks) are all written down.
 - The rules come in by themselves whenever an agent has those tools, so they're never used without them.

@@ -10,6 +10,7 @@ out in it is refused, and `${user_config.KEY}` asks for the value when its serve
 See docs/PLUGINS_PLAN.md and docs/PLUGIN_FORMAT_PLAN.md.
 """
 
+import hashlib
 import io
 import json
 import re
@@ -43,7 +44,7 @@ from nexusai.contracts.connectors import (
 )
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import skills
+from nexusai.modules.agent import plugins, skills
 from nexusai.modules.connectors import module as connectors
 
 MIGRATION = Migration(
@@ -85,7 +86,6 @@ TRANSPORTS = {"http": "http", "streamable-http": "http", "streamablehttp": "http
 MOST_TIMEOUT_SECONDS = 600
 # Parts other tools' plugins carry that NexusAI doesn't run, by the folder or file they live in.
 NOT_USED = {
-    "agents": "Agents",
     "commands": "Commands",
     "hooks": "Hooks",
     "bin": "Programs",
@@ -512,14 +512,20 @@ def read(
             skipped.append(why)
     tops = {PurePosixPath(path).parts[0] for path in files}
     skipped += [label for part, label in NOT_USED.items() if part in tops]
-    if not found_skills and not servers:
-        raise CommandError("plugin.empty", "It has no skills or remote MCP servers to add.", 422)
+    agents = [
+        path
+        for path in files
+        if PurePosixPath(path).parts[:1] == ("agents",) and path.endswith(".md")
+    ]
+    if not found_skills and not servers and not agents:
+        raise CommandError("plugin.empty", "It has no skills, agents or MCP servers to add.", 422)
     return manifest, found_skills, servers, skipped
 
 
+# What Claude Code ignores in a plugin's agent, for security; so does NexusAI.
+AGENT_FIELDS_IGNORED = ("hooks", "mcpServers", "permissionMode")
 WHY = {
-    "agent": "NexusAI's agents don't take a plugin's agents yet: they're written for Claude Code's"
-    " tools.",
+    "agent": "An agent needs a name and a description in its file.",
     "command": "Commands aren't used here yet.",
     "hook": "Hooks run scripts on Claude Code's own events, which NexusAI doesn't have.",
     "other": "Not something NexusAI uses.",
@@ -568,16 +574,35 @@ def parts_of(
             parts.append(PluginPart(kind="server", name=name, used=False, why=reason))
     for path, text in sorted(files.items()):
         bits = PurePosixPath(path).parts
-        if len(bits) == 2 and bits[0] in {"agents", "commands"} and bits[1].endswith(".md"):
+        if bits[:1] == ("agents",) and path.endswith(".md"):
             front = _front(text)
-            kind = "agent" if bits[0] == "agents" else "command"
+            # Used since 2026-12-02 (PLUGIN_AGENTS_HOOKS_PLAN): a team member Posty can hand
+            # work to. What Claude Code ignores in a plugin's agent is ignored here too.
+            ignored = [field for field in AGENT_FIELDS_IGNORED if field in front]
             parts.append(
                 PluginPart(
-                    kind=kind,
+                    kind="agent",
+                    name=str(front.get("name") or PurePosixPath(bits[-1]).stem),
+                    description=_one_line(front.get("description")),
+                    used=bool(front.get("name") and front.get("description")),
+                    why=(
+                        f"Its {', '.join(ignored)} aren't used, as in Claude Code."
+                        if ignored and front.get("name") and front.get("description")
+                        else WHY["agent"]
+                        if not (front.get("name") and front.get("description"))
+                        else ""
+                    ),
+                )
+            )
+        elif len(bits) == 2 and bits[0] == "commands" and bits[1].endswith(".md"):
+            front = _front(text)
+            parts.append(
+                PluginPart(
+                    kind="command",
                     name=str(front.get("name") or PurePosixPath(bits[1]).stem),
                     description=_one_line(front.get("description")),
                     used=False,
-                    why=WHY[kind],
+                    why=WHY["command"],
                 )
             )
     hooks_text = files.get("hooks/hooks.json")
@@ -638,6 +663,37 @@ def _row(row: Any) -> InstalledPlugin:
         created=row["created"],
         enabled=bool(row["enabled"]),
     )
+
+
+def load_agents(ctx: Context) -> None:
+    """The agents of installed plugins that are on, from their kept files, as team members
+    (PLUGIN_AGENTS_HOOKS_PLAN step 3). Run at start and whenever plugins change. A file without a
+    name and a description, or whose name has a colon, is skipped, as Claude Code skips it."""
+    found: dict[str, plugins.AgentFile] = {}
+    for row in ctx.bus.db.fetch_all("SELECT name FROM plugin_installs WHERE enabled = 1"):
+        folder = plugin_files(ctx, row["name"]) / "agents"
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.rglob("*.md")):
+            text = path.read_text("utf-8", errors="replace")
+            try:
+                front, body = plugins.split(text)
+            except ValueError:
+                continue
+            name = str(front.get("name", "")).strip()
+            description = " ".join(str(front.get("description", "")).split())
+            if not name or not description or ":" in name or name.startswith("-"):
+                continue
+            identifier = f"{row['name']}:{name}"
+            found[identifier] = plugins.AgentFile(
+                plugin=row["name"],
+                name=identifier,
+                description=description,
+                front={k: v for k, v in front.items() if k not in AGENT_FIELDS_IGNORED},
+                body=body,
+                hash=hashlib.sha256(text.encode()).hexdigest()[:12],
+            )
+    plugins.set_installed_agents(found)
 
 
 def set_enabled(ctx: Context, name: str, enabled: bool) -> PluginList:

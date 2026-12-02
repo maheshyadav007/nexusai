@@ -727,7 +727,7 @@ def test_a_plugin_with_a_large_bundled_server_fits_but_a_huge_one_doesnt() -> No
 def test_a_plugins_page_lists_everything_it_brings_and_what_is_used(
     client: TestClient, tmp_path: Path
 ) -> None:
-    # 2026-12-02: agents, commands and hooks are shown, greyed, with why; skills and servers used.
+    # 2026-12-02: commands and hooks are shown, greyed, with why; skills, servers and agents used.
     folder = plugin(tmp_path / "tickets", {"t": {"type": "http", "url": URL}})
     (folder / "agents").mkdir()
     (folder / "agents" / "triager.md").write_text(
@@ -747,7 +747,8 @@ def test_a_plugins_page_lists_everything_it_brings_and_what_is_used(
     parts = {(p["kind"], p["name"]): p for p in made.json()["parts"]}
     assert parts[("skill", "triage-tickets")]["used"] and parts[("server", "t")]["used"]
     agent = parts[("agent", "triager")]
-    assert not agent["used"] and agent["description"] == "Sorts tickets by urgency" and agent["why"]
+    # Used since 2026-12-02: a plugin's agent joins the team (PLUGIN_AGENTS_HOOKS_PLAN).
+    assert agent["used"] and agent["description"] == "Sorts tickets by urgency"
     assert not parts[("command", "close")]["used"]
     hook = parts[("hook", "SessionStart")]
     assert not hook["used"] and hook["description"] == "echo hi"

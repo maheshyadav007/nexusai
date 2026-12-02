@@ -3,6 +3,16 @@ name: computer
 description: 'Give it longer jobs in the browser or on the Windows desktop: filling in a web form,
   going through a portal, a task across several apps or windows. Not for one quick step, such as
   opening one link or changing the volume; {{agent.session.name}} does those.'
+tools:
+- mcp__browser__*
+- mcp__windows__*
+- Read
+- Glob
+- Grep
+- Skill
+- tell
+- remember
+- list_memory
 nexusai:
   displayName: Computer agent
   handle: computer

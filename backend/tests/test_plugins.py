@@ -304,7 +304,18 @@ def test_built_in_plugins_follow_the_format() -> None:
     for agent in plugins.agent_files().values():
         # Anthropic's two required fields, and only our own fields under nexusai.
         assert agent.front["name"] == agent.name and agent.description
-        assert set(agent.front) <= {"name", "description", "nexusai"}
+        assert set(agent.front) <= {
+            "name",
+            "description",
+            "nexusai",
+            # 2026-12-02: an agent's own tools, as Anthropic's field (the Computer agent).
+            "tools",
+            "disallowedTools",
+            "skills",
+            "model",
+            "effort",
+            "maxTurns",
+        }
 
 
 def test_frontmatter_is_split_without_touching_the_body() -> None:

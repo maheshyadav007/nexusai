@@ -3,6 +3,7 @@ person's renames, and nowhere else, so changing a name is a change in one place.
 
 import hashlib
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import cache
@@ -35,7 +36,7 @@ UPDATE agent_sessions SET agent = 'trigger-' || (
 PERSON = "person"
 HANDLE = re.compile(HANDLE_PATTERN)
 # An @handle at the very start of a message: "@mail why is this in Finance?"
-ADDRESSED = re.compile(r"^\s*@([a-z][a-z0-9-]{1,23})\b[\s,:]*", re.IGNORECASE)
+ADDRESSED = re.compile(r"^\s*@([a-z][a-z0-9-]{1,40}(?::[a-z0-9-]{1,64})?)\b[\s,:]*", re.IGNORECASE)
 PLACEHOLDER = re.compile(r"\{\{\s*(self|agent\.([a-z0-9-]+))\.(name|handle)\s*\}\}")
 
 
@@ -87,7 +88,7 @@ def model_of(db: Database, agent: str) -> str | None:
 def _files() -> dict[str, Card]:
     found: dict[str, Card] = {}
     # Sorted by file name, as the card folder was, so the team is listed in the same order.
-    for file in sorted(plugins.agent_files().values(), key=lambda item: item.name):
+    for file in sorted(plugins.built_in_agent_files().values(), key=lambda item: item.name):
         raw: dict[str, Any] = file.ours
         mascot = raw.get("mascot", {}) if isinstance(raw.get("mascot"), dict) else {}
         for key in ("displayName", "handle", "role"):
@@ -128,9 +129,12 @@ def all_cards(db: Database, *, include_hidden: bool = False) -> dict[str, Card]:
     cards = {card.id: card for card in _files().values() if include_hidden or not card.hidden}
     yours = _yours(db, {card.handle for card in _files().values()})
     cards.update(yours)
+    installed = _installed({card.handle for card in cards.values()})
+    cards.update(installed)
     lead = next(card for card in cards.values() if card.default)
-    # The lead may give work to any agent the person made, as well as those in its file.
-    cards[lead.id] = replace(lead, may_assign_to=(*lead.may_assign_to, *yours))
+    # The lead may give work to any agent the person made or installed, as well as those in its
+    # file. Whether one can work now is checked when it's offered (knowledge._waiting).
+    cards[lead.id] = replace(lead, may_assign_to=(*lead.may_assign_to, *yours, *installed))
     for row in db.fetch_all("SELECT * FROM agent_card_overrides"):
         card = cards.get(row["id"])
         if card is None:
@@ -197,6 +201,45 @@ def _yours(db: Database, taken: set[str]) -> dict[str, Card]:
     return found
 
 
+def _installed(taken: set[str]) -> dict[str, Card]:
+    """The agents of installed plugins, as team members (PLUGIN_AGENTS_HOOKS_PLAN step 3). A file
+    written for Claude Code has only name and description; ours under nexusai are optional. They
+    work for the lead, as Anthropic's subagents do: they take tasks and the person may @ them,
+    but they don't start conversations with the person or hand work on."""
+    found: dict[str, Card] = {}
+    used = set(taken)
+    for identifier, file in sorted(plugins.installed_agent_files().items()):
+        raw: dict[str, Any] = file.ours
+        mascot = raw.get("mascot", {}) if isinstance(raw.get("mascot"), dict) else {}
+        short = identifier.split(":", 1)[-1]
+        wanted = str(raw.get("handle") or "") or _slug(identifier.replace(":", "-"))
+        handle = wanted if HANDLE.match(wanted) else _slug(short)
+        base, number = handle, 2
+        while handle in used:
+            handle, number = f"{base[:20]}-{number}", number + 1
+        used.add(handle)
+        description = " ".join(file.description.split())
+        first = re.split(r"(?<=[.!?])\s", description, maxsplit=1)[0]
+        found[identifier] = Card(
+            id=identifier,
+            name=str(raw.get("displayName") or short.replace("-", " ").capitalize()),
+            handle=handle,
+            role=str(raw.get("role") or first)[:200],
+            can_do=tuple(str(item) for item in raw.get("canDo", ())),
+            default=False,
+            may_assign_to=(),
+            talks_to_person=False,
+            accepts=("person", "assign", "ask", "note"),
+            mascot_style=str(mascot.get("style") or SHAPES[int(file.hash, 16) % 3]),
+            mascot_seed=str(mascot.get("seed") or identifier),
+            version=file.hash,
+            kind="plugin",
+            engine=identifier,
+            model=_model(file.front.get("model")),
+        )
+    return found
+
+
 def card(db: Database, agent: str) -> Card | None:
     return all_cards(db, include_hidden=True).get(agent)
 
@@ -230,7 +273,8 @@ def by_handle(db: Database, handle: str) -> Card | None:
 
 def resolve(db: Database, recipient: str) -> Card | None:
     """A recipient written by a model or the person: an @handle, a handle or an id."""
-    return by_handle(db, recipient) or card(db, recipient.strip())
+    # "@plugin:name" (Anthropic's naming) is an installed agent's id.
+    return by_handle(db, recipient) or card(db, recipient.strip().removeprefix("@"))
 
 
 def addressed(db: Database, text: str) -> tuple[Card | None, str, str | None]:
@@ -239,9 +283,12 @@ def addressed(db: Database, text: str) -> tuple[Card | None, str, str | None]:
     match = ADDRESSED.match(text)
     if not match:
         return None, text, None
-    found = by_handle(db, match.group(1))
+    named = match.group(1)
+    # A handle, or an installed agent's "plugin:name" (Anthropic's naming). Never another id: an
+    # agent renamed away from its old handle isn't reached by it.
+    found = by_handle(db, named) or (card(db, named.casefold()) if ":" in named else None)
     if found is None:
-        return None, text, match.group(1)
+        return None, text, named
     return found, text[match.end() :] or text, None
 
 
@@ -310,15 +357,18 @@ def _jobs_lines(cards: dict[str, Card], me: Card) -> list[str]:
     return lines
 
 
-def handovers(db: Database, agent: str) -> str:
+def handovers(db: Database, agent: str, waiting: Mapping[str, str] | None = None) -> str:
     """The lead's hand-over table, one row per agent it may give work to, from each agent's
-    description, so adding or changing an agent changes the table with it."""
+    description, so adding or changing an agent changes the table with it. An agent that can't
+    work now (waiting: why, by id) isn't offered, so no work goes to one without its tools."""
     cards = all_cards(db)
     me = cards.get(agent)
     if me is None:
         return ""
     rows = ["| Work | Who |", "|---|---|"]
     for other in me.may_assign_to:
+        if waiting and other in waiting:
+            continue
         found = cards.get(other)
         file = plugins.agent_files().get(found.engine or other) if found else None
         if found is None or file is None:
@@ -341,7 +391,7 @@ def to_contract(found: Card, tools: list[str] | None = None) -> AgentCard:
         mascot=AgentMascot(style=found.mascot_style, seed=found.mascot_seed),
         version=found.version,
         renamed=found.renamed,
-        kind="yours" if found.kind == "yours" else "built_in",
+        kind=found.kind if found.kind in {"yours", "plugin"} else "built_in",
         tools=tools or [],
     )
 

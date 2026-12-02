@@ -86,6 +86,8 @@ class GatewayChatModel(BaseChatModel):
     layers: list[Layer]
     specs: list[ToolSpec] = []
     model_override: str | None = None
+    # The agent file's effort (Anthropic's field), for a model that takes one.
+    effort: str | None = None
 
     @property
     def _llm_type(self) -> str:
@@ -117,6 +119,7 @@ class GatewayChatModel(BaseChatModel):
             messages=converted,
             tools=self.specs,
             model_override=self.model_override,
+            effort=self.effort,
         ):
             if isinstance(chunk, TextChunk):
                 yield AIMessageChunk(content=chunk.text)
