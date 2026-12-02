@@ -84,7 +84,7 @@ CATALOG = (
         description="A browser of NexusAI's own that stays signed in: portals, courses and web"
         " forms. You sign in yourself; the agents never see a password.",
         platforms=("Windows", "Darwin"),
-        note="Uses Edge or Chrome",
+        note="Uses Chrome or Edge, else another Chromium",
         # Running code in a page, or sending a file from the computer to a site.
         ask_first=("browser_evaluate", "browser_run_code_unsafe", "browser_file_upload"),
     ),
@@ -101,7 +101,8 @@ def url_of(identifier: str) -> str:
 
 
 def _browser() -> list[str]:
-    """Edge is on every Windows PC. On a Mac, Chrome or Edge, whichever is there."""
+    """Edge is on every Windows PC. On a Mac, Chrome or Edge, whichever is there, else another
+    plain Chromium."""
     if platform.system() == "Windows":
         return ["--browser", "msedge"]
     for channel, app in (
@@ -114,7 +115,34 @@ def _browser() -> list[str]:
     chosen = os.environ.get("NEXUSAI_BROWSER_PATH")
     if chosen:
         return ["--executable-path", chosen]
-    raise LocalUnavailable("The Browser integration needs Google Chrome or Microsoft Edge.")
+    # Without Chrome or Edge, another plain Chromium, or the one Playwright downloads (a Mac with
+    # only Arc, Dia and Comet, 2026-12-03). Arc and the like are Chromium too, but changed enough
+    # that driving them isn't dependable, so they aren't used.
+    found = _other_chromium()
+    if found is not None:
+        return ["--executable-path", str(found)]
+    raise LocalUnavailable(
+        "The Browser integration needs Google Chrome or Microsoft Edge. Install either, then"
+        " turn Browser off and on again."
+    )
+
+
+OTHER_CHROMIUM = (
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+)
+
+
+def _other_chromium() -> Path | None:
+    for app in OTHER_CHROMIUM:
+        if Path(app).exists():
+            return Path(app)
+    cache = Path.home() / "Library" / "Caches" / "ms-playwright"
+    builds = sorted(
+        cache.glob("chromium-*/chrome-mac*/Google Chrome for Testing.app/Contents/MacOS/*"),
+        key=lambda path: int(path.parts[len(cache.parts)].split("-")[-1] or 0),
+    )
+    return builds[-1] if builds else None
 
 
 def stop_leftovers(profile: Path) -> int:

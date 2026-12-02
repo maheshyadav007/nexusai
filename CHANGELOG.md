@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-03
+
+**Fixes**
+- Browser works on a Mac without Chrome or Edge: it uses another plain Chromium, such as Brave or Chromium. With none, it says what to install.
+- The text in the island at the top is sharp: it no longer gets the paper's pressed-in line meant for the desk.
+
 ## 2026-12-02
 
 **Routines that use skills**

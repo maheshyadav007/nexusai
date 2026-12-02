@@ -179,3 +179,33 @@ def test_posty_can_hand_the_computer_agent_longer_jobs(client: TestClient) -> No
     assert "computer" in cards.card(db, "session").may_assign_to  # type: ignore[union-attr]
     table = cards.handovers(db, "session")
     assert "@computer" in table and "web form" in table
+
+
+def test_without_chrome_or_edge_the_browser_uses_another_chromium(
+    monkeypatch: Any, tmp_path: Path
+) -> None:
+    """A Mac with only Arc, Dia and Comet couldn't start Browser at all (2026-12-03). It now uses
+    plain Chromium or Brave, else the Chromium Playwright downloads; else it says what to install."""
+    from nexusai.modules.connectors import local
+
+    monkeypatch.setattr(local.platform, "system", lambda: "Darwin")
+    monkeypatch.delenv("NEXUSAI_BROWSER_PATH", raising=False)
+    monkeypatch.setattr(local.Path, "home", lambda: tmp_path)
+    apps = {
+        "/Applications/Google Chrome.app",
+        "/Applications/Microsoft Edge.app",
+        *local.OTHER_CHROMIUM,
+    }
+    real_exists = local.Path.exists
+    monkeypatch.setattr(
+        local.Path, "exists", lambda self: False if str(self) in apps else real_exists(self)
+    )
+    with pytest.raises(local.LocalUnavailable, match="Install either"):
+        local._browser()
+    for build in ("chromium-1208", "chromium-1248"):
+        app = tmp_path / "Library/Caches/ms-playwright" / build / "chrome-mac-arm64"
+        binary = app / "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+        binary.parent.mkdir(parents=True)
+        binary.write_text("")
+    chosen = local._browser()
+    assert chosen[0] == "--executable-path" and "chromium-1248" in chosen[1]
