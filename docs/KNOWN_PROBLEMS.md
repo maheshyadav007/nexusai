@@ -8,7 +8,7 @@ Last reviewed: 2026-11-18. See [implementation evidence and limits](EMAIL_AGENT_
 
 | Problem | What happens | How we'll solve it |
 |---|---|---|
-| Copied markup in answers on the company model (watching) | Some first answers showed `<untrusted>` and a stray `]` beside a source number: the smaller model copied the wrapper from its data and wrote markers as `[[task:12]]`. **Fixed 2026-12-02** (`citations.tidy`, tests in `test_chat_sources.py`); the person sees it fixed on the company machine, and will say if it comes back | If it does: Copy raw reply (developer options) on that answer, and the pasted text becomes a test. Remove this row after a while with no reports |
+| Copied markup in answers on the company model (watching) | Some first answers showed `<untrusted>` and a stray `]` beside a source number: the smaller model copied the wrapper from its data and wrote markers as `[[task:12]]`. **Fixed 2026-12-02** (`citations.tidy`, tests in `test_chat_sources.py`). **Came back the same day** in a third form, `<matter:11>` in angle brackets (seen with Copy raw reply); our prompts never show it, so the model borrows the shape of the `<untrusted>` tags. Angle-bracket markers are now read as markers too. Watching for any other form | If it does: Copy raw reply (developer options) on that answer, and the pasted text becomes a test. Remove this row after a while with no reports |
 
 ## Security
 

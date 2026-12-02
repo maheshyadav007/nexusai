@@ -103,6 +103,21 @@ def test_copied_untrusted_and_sup_tags_never_show() -> None:
     ) == ("Pending work and[1](#cite-1).")
 
 
+# 2026-12-02, the company model again (seen in Copy raw reply): it wrote markers in angle brackets,
+# "<matter:11>", which our prompts never show. They're the same markers.
+def test_a_marker_in_angle_brackets_is_a_marker() -> None:
+    assert stream(["<matter:11> contract tasks are with [task:2]"], {"11", "2"}) == (
+        "[1](#cite-1) contract tasks are with [2](#cite-2)"
+    )
+    # Split across chunks, and one whose > never came.
+    assert stream(["See <mat", "ter:11", "> now"], {"11"}) == "See [1](#cite-1) now"
+    assert stream(["Last one <task:2"], {"2"}) == "Last one [1](#cite-1)"
+    # Made up ("k" was never read): it goes, as any marker for something unread does.
+    assert stream(["All matters are in <matter:k>."], {"11"}) == "All matters are in ."
+    # A conversation written as a thread is mail.
+    assert stream(["<thread:12>"], {"12"}) == "[1](#cite-1)"
+
+
 def test_angle_brackets_that_arent_those_tags_stay() -> None:
     assert stream(["If a < b and <b>bold</b>, x <u"], set()) == "If a < b and <b>bold</b>, x <u"
 

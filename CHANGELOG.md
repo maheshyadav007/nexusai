@@ -25,7 +25,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - `/new`, New chat and picking a chat keep you in full screen. `/new` did nothing there before.
 
 **Cleaner answers from smaller models**
-- Some models copied internal wrapping into their answers, showing "<untrusted>" in the chat, or a stray "]" beside a source number. Neither shows any more.
+- Some models copied internal wrapping into their answers, showing "<untrusted>" in the chat, or a stray "]" beside a source number. Neither shows any more. Sources written as "<matter:11>" now show as source numbers too, instead of as text.
 
 **Posty knows how NexusAI works**
 - Ask Posty "how do I make a routine?", "why is this in Priority?" or "what does the Mail agent do?" and it looks it up in NexusAI's own guide instead of guessing, then tells you where to find it in the app.
