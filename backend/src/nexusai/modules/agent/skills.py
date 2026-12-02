@@ -444,30 +444,6 @@ def renamed(files: dict[str, str], name: str) -> dict[str, str]:
     return {**files, ENTRY: text.replace(match.group(1), header, 1)}
 
 
-PLUGIN_SOURCE = re.compile(r"\(plugin ([^)]+)\)$")
-
-
-def approve_waiting_from_person(ctx: Context) -> int:
-    """Skills the person gave that still wait from before they were turned on at once
-    (2026-12-02): on now. What an agent proposed keeps waiting for them. A plugin's skill whose
-    plugin never got installed (its install stopped part way) is let go instead."""
-    rows = ctx.bus.db.fetch_all(
-        "SELECT id, source FROM skill_proposals WHERE status = 'waiting' AND proposed_by = ?",
-        (cards.PERSON,),
-    )
-    installed = {row["name"] for row in ctx.bus.db.fetch_all("SELECT name FROM plugin_installs")}
-    approved = 0
-    for row in rows:
-        from_plugin = PLUGIN_SOURCE.search(row["source"] or "")
-        keep = from_plugin is None or from_plugin.group(1) in installed
-        try:
-            decide(ctx, row["id"], keep)
-        except CommandError:
-            continue
-        approved += keep
-    return approved
-
-
 def proposal(db: Database, identifier: int) -> SkillProposal:
     rows = db.fetch_all("SELECT * FROM skill_proposals WHERE id = ?", (identifier,))
     if not rows:
