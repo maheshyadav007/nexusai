@@ -140,7 +140,10 @@ def build_layers(
         )
     ]
     # Second, and stable: it changes only when a card does, so the model server can cache it.
-    team = cards.who_you_are(db, agent, skills) if db is not None else ""
+    # Skills are offered only to a run that can load them (a triage run can't).
+    if tools is not None and "load_skill" not in tools:
+        skills = None
+    team = cards.who_you_are(db, agent, skills, waiting) if db is not None else ""
     if team:
         layers.append(Layer("Who you are", team))
     layers.append(Layer("Agent prompt", text))

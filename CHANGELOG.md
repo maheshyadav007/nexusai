@@ -4,6 +4,14 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-02
 
+**Agents get what their instructions promise**
+- The Computer agent now starts with its browser and Windows tools, and an agent you install has the tools its file lists, so neither has to go looking for them.
+- The rules that come with Browser and Windows name each tool exactly as the agent has it.
+- Due times and email times are shown to the agents in your local time, so "by Friday" isn't read a day off.
+- An agent that's switched off, or waiting for an integration, isn't offered work.
+- The Brief writer can save how you want your brief, as its instructions say.
+- An agent file that asks for more model effort no longer fails on a company model server that doesn't support it.
+
 **Integrations: each built-in is one plugin**
 - Browser, Windows apps, GitHub and the Computer agent are each one row under Plugins, marked Built in, saying what they bring. Their skills no longer show in the Included line.
 - Each has its own page, like any plugin's: its server, its skill with a switch, its agents, and its files.

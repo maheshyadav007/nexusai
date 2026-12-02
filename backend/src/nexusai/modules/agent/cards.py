@@ -322,18 +322,30 @@ def fill(db: Database, text: str, agent: str) -> str:
     return PLACEHOLDER.sub(value, text)
 
 
-def who_you_are(db: Database, agent: str, skills: list[str] | None = None) -> str:
-    """The stable part of the team block. It changes only when a card does, so it can be cached."""
+def who_you_are(
+    db: Database,
+    agent: str,
+    skills: list[str] | None = None,
+    waiting: Mapping[str, str] | None = None,
+) -> str:
+    """The stable part of the team block. It changes only when a card does, so it can be cached.
+
+    An agent switched off isn't on the team, and one that can't work now (waiting, by id) isn't
+    offered for tasks, the same as in the hand-over table, so the prompt never says both."""
     cards = all_cards(db)
     me = cards.get(agent)
     if me is None:
         return ""
-    others = [c for c in cards.values() if c.id != me.id]
+    others = [c for c in cards.values() if c.id != me.id and c.enabled]
     lines = [f"You are {me.name} ({me.at}). {me.role}"]
     if others:
         team = " ".join(f"{c.name} ({c.at}): {c.role}" for c in others)
         lines.append(f"Your team: {team}")
-    assignable = [cards[a].at for a in me.may_assign_to if a in cards]
+    assignable = [
+        cards[a].at
+        for a in me.may_assign_to
+        if a in cards and cards[a].enabled and not (waiting and a in waiting)
+    ]
     if assignable:
         lines.append(
             "You may give tasks to: "
@@ -364,8 +376,10 @@ def _jobs_lines(cards: dict[str, Card], me: Card) -> list[str]:
     mine = [job.label for job in jobs.jobs_of(engine)]
     if mine:
         lines.append(f"Yours alone: {'; '.join(mine)}.")
+    # A switched-off owner is named as off, so its job isn't handed to it, nor hunted for.
     theirs = [
         f"{job.label} is {cards[job.owner].at}'s"
+        + ("" if cards[job.owner].enabled else ", which the person switched off")
         for job in jobs.OWNED
         if job.owner != engine and job.handed_over and job.owner in cards
     ]

@@ -698,3 +698,29 @@ def test_closing_a_stream_ends_the_generation_glow(ctx: Context, provider: FakeP
     assert gateway.generation_state(ctx, GetGeneration(session="chat")).phase == "generating"
     stream.close()
     assert gateway.generation_state(ctx, GetGeneration(session="chat")).phase == "stopped"
+
+
+def test_a_server_that_refuses_reasoning_effort_gets_the_request_again_without_it() -> None:
+    """An installed agent's file can set effort; a company server that doesn't know the field
+    answers 400. The call goes again without it, and later calls leave it out (TODO 49 audit)."""
+    import json as json_lib
+
+    sent: list[dict[str, Any]] = []
+
+    def handler(request: Any) -> Any:
+        import httpx
+
+        body = json_lib.loads(request.content)
+        sent.append(body)
+        if "reasoning_effort" in body:
+            return httpx.Response(
+                400, json={"error": "Unrecognized request argument: reasoning_effort"}
+            )
+        return sse('{"choices":[{"delta":{"content":"ok"}}]}', "[DONE]")
+
+    made = provider_with(handler)
+    ask = ModelRequest("m-effort", "i", [Message("user", "hi")], [], effort="high")
+    chunks = list(made.stream(ask))
+    assert "".join(c.text for c in chunks if isinstance(c, TextChunk)) == "ok"
+    list(made.stream(ask))
+    assert ["reasoning_effort" in body for body in sent] == [True, False, False]

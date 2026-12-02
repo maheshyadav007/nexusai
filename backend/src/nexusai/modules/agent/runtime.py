@@ -920,6 +920,7 @@ class SessionRuntime:
             tools.allowed_for(engine, origin, has_email),
             tools.withheld_for(engine),
         )
+        shown = tools.shown_for(engine, has_email)
         # The prompt speaks only of tools this run has, so a small model isn't sent looking.
         layers = knowledge.layers_for(
             self.ctx,
@@ -928,10 +929,11 @@ class SessionRuntime:
             self._capabilities(),
             account=thread_account[0]["account"] if thread_account else own_context.get("account"),
             senders=source_senders,
-            tools=[tool.name for tool in built],
+            # A run that starts with every tool isn't sent find_tools (context.ToolSearch), so its
+            # prompt doesn't speak of finding tools (prompt audit, TODO 49).
+            tools=[t.name for t in built if shown is not None or t.name != "find_tools"],
             scratch=str(config.home / "scratch" / session),
         )
-        shown = tools.shown_for(engine, has_email)
         # The person's connectors are sent in full while they're few; past that, by name, found
         # with find_tools like any other tool (TODO item 42).
         names = [tool.name for tool in built]
@@ -946,10 +948,6 @@ class SessionRuntime:
             if many
             else None
         )
-        others = tools.other_tools(names, shown, connectors_by_tool)
-        if others:
-            # Stable for this agent and kind of run, so it sits with the cached layers.
-            layers.append(Layer("Your other tools", others))
         # A server's tools come with the rules for using them, whether shown or found later, so
         # an agent never uses them without (BUILTIN_PLUGINS_SKILLS_PLAN §2).
         servers = {
@@ -959,13 +957,33 @@ class SessionRuntime:
         }
         front = _front(engine)
         listed = [str(name) for name in (front.get("skills") or []) if str(name).strip()]
+        rules_layers: list[Layer] = []
         # The skills its file lists come in full from the start (Anthropic's skills field)...
-        for name, text in skills.preloaded(self.ctx, session, agent, listed):
-            layers.append(Layer(f"Skill ({name})", text))
+        brought = [
+            (f"Skill ({name})", text)
+            for name, text in skills.preloaded(self.ctx, session, agent, listed)
+        ]
         # ...and a server's tools come with the rules for using them.
-        for name, rules in skills.companions(self.ctx, session, agent, servers):
-            if name not in listed:
-                layers.append(Layer(f"How to use these tools ({name})", rules))
+        brought += [
+            (f"How to use these tools ({name})", rules)
+            for name, rules in skills.companions(self.ctx, session, agent, servers)
+            if name not in listed
+        ]
+        # Rules name a server's tools as the server does (browser_snapshot); the agent has them
+        # as mcp_browser_browser_snapshot. Named as it has them, and shown from the start, so a
+        # rule never sends it to a tool it can't see.
+        rules_name: set[str] = set()
+        for heading, text in brought:
+            text, named = tools.as_agent_names(text, built)
+            rules_name |= named
+            rules_layers.append(Layer(heading, text))
+        if shown is not None and rules_name:
+            shown = shown | rules_name
+        others = tools.other_tools(names, shown, connectors_by_tool)
+        if others:
+            # Stable for this agent and kind of run, so it sits with the cached layers.
+            layers.append(Layer("Your other tools", others))
+        layers += rules_layers
         stable = list(layers)
         if engine == "session":
             from nexusai.modules.agent import mail_agent

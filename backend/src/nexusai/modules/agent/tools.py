@@ -48,6 +48,7 @@ from nexusai.modules.agent import (
     channel,
     chat_steps,
     citations,
+    clock,
     file_search,
     installs,
     jobs,
@@ -1224,6 +1225,8 @@ BRIEF_TOOLS = frozenset(
         "read_feedback",
         "remember",
         "list_memory",
+        # Its prompt saves a lasting wish about the brief for brief (2026-12-02 audit).
+        "save_preference",
         "team_inbox",
         "team_message",
         "team_close",
@@ -1278,7 +1281,8 @@ INTERVIEW_TOOLS = frozenset(
 
 # Tool search. Each tool's description is sent with every model call, so an agent is shown the
 # ones it uses most and finds the rest with find_tools. Memory is always at hand for every agent.
-ALWAYS_SHOWN = frozenset({"ask_user", "remember", "list_memory", "load_skill"})
+# A loaded skill's files are read with read_skill_file, so it comes with load_skill.
+ALWAYS_SHOWN = frozenset({"ask_user", "remember", "list_memory", "load_skill", "read_skill_file"})
 # What session.md has it reach for first is shown, so a smaller model needn't search for its steps:
 # matters, documents, and every list it checks before making something.
 LEAD_SHOWN = ALWAYS_SHOWN | {
@@ -1305,7 +1309,36 @@ def shown_for(agent: str, has_email: bool) -> frozenset[str] | None:
     if agent == "mail":
         return None if has_email else MAIL_SHOWN
     # Their whole sets are small enough to show.
-    return None if agent in {"daily-prep", "routines"} else LEAD_SHOWN
+    if agent in {"daily-prep", "routines"}:
+        return None
+    # An agent whose file lists its tools starts with all of them, as in Claude Code: the list
+    # is its job (the Computer agent's browser), and the lead's set would hide every one.
+    spec = file_tools(agent)
+    return None if spec is not None and spec.allowed is not None else LEAD_SHOWN
+
+
+def as_agent_names(text: str, built: list[StructuredTool]) -> tuple[str, frozenset[str]]:
+    """A skill's text with each server tool it names written as the agent has it, and those
+    names. A name two servers share is left as written, since it can't be told which."""
+    by_name: dict[str, list[str]] = {}
+    for tool in built:
+        meta = tool.metadata or {}
+        if "server" in meta and "tool_name" in meta:
+            by_name.setdefault(str(meta["tool_name"]), []).append(tool.name)
+    named: set[str] = set()
+
+    def ours(match: re.Match[str]) -> str:
+        found = by_name.get(match.group(0), [])
+        if len(found) != 1:
+            return match.group(0)
+        named.add(found[0])
+        return found[0]
+
+    names = sorted((n for n, ids in by_name.items() if len(ids) == 1), key=len, reverse=True)
+    if not names:
+        return text, frozenset()
+    pattern = re.compile(r"(?<![\w])(?:" + "|".join(map(re.escape, names)) + r")(?![\w])")
+    return pattern.sub(ours, text), frozenset(named)
 
 
 def other_tools(
@@ -1322,7 +1355,7 @@ def other_tools(
         return ""
     by_connector: dict[str, list[str]] = {}
     for name, connector in sorted((connectors_by_tool or {}).items()):
-        if name in all_names:
+        if name in all_names and name not in shown:
             by_connector.setdefault(connector, []).append(name)
     hidden = sorted(
         name
@@ -1422,8 +1455,10 @@ CLAUDE_CODE_TOOLS: dict[str, frozenset[str]] = {
 }
 MCP_TOOL = re.compile(r"^mcp__([A-Za-z0-9_.-]+?)(?:__(.+))?$")
 # What any agent that takes tasks needs whatever its file lists: reporting back, asking about a
-# task, and the files of the skills that come with its tools.
-TEAM_PLUMBING = frozenset({"team_inbox", "team_message", "team_close", "read_skill_file"})
+# task, the skills its prompt lists (working-with-the-team) and their files, and finding a tool.
+TEAM_PLUMBING = frozenset(
+    {"team_inbox", "team_message", "team_close", "load_skill", "read_skill_file", "find_tools"}
+)
 
 
 @dataclass(frozen=True)
@@ -2074,7 +2109,7 @@ def build_tools(
             for message in reversed(recent):
                 # Each message has its own marker, so a statement can point to the one it came from.
                 cite = citations.mark(citations.MAIL, f"{thread_id}#m{message.id}")
-                text = f"{cite} From {message.from_name} <{message.from_addr}> on {message.date}\n{message.own_text}"
+                text = f"{cite} From {message.from_name} <{message.from_addr}> on {clock.local(message.date)}\n{message.own_text}"
                 if kept and len(text) > room:
                     break
                 kept.insert(0, text[: max(room, 0)])
@@ -2221,11 +2256,12 @@ def build_tools(
             _mark_untrusted(ctx, session)
         return _untrusted(text) if flagged else text
 
+    # A skill names a server's tools as the server does; the run has them by its own names.
     def load_skill(name: str, tool_call_id: str) -> str:
-        return skills.load(ctx, session, _speaker(), name)
+        return as_agent_names(skills.load(ctx, session, _speaker(), name), catalog)[0]
 
     def read_skill_file(name: str, path: str, tool_call_id: str) -> str:
-        return skills.read_file(ctx, _speaker(), name, path)
+        return as_agent_names(skills.read_file(ctx, _speaker(), name, path), catalog)[0]
 
     def skill_from(files: dict[str, str], source: str, asked: bool, call_id: str) -> str:
         """A skill goes in at once when the person asked for it and nothing in it looks wrong.

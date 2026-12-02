@@ -8,7 +8,7 @@ from typing import Any
 from nexusai.contracts.agent import ThreadSummary
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import gateway, guard, prompts_builder, providers
+from nexusai.modules.agent import clock, gateway, guard, prompts_builder, providers
 from nexusai.modules.agent.prompt_data import untrusted
 
 MIGRATION = Migration(
@@ -25,7 +25,7 @@ def _sources(ctx: Context, thread: int) -> list[dict[str, Any]]:
     sources = []
     for row in rows:
         body = "[Encrypted: content unavailable]" if row["encrypted"] else row["clean_text"]
-        text = f"[message {row['id']}] From {row['from_name']} <{row['from_addr']}> on {row['date']}\nSubject: {row['subject']}\n{body}"
+        text = f"[message {row['id']}] From {row['from_name']} <{row['from_addr']}> on {clock.local(row['date'])}\nSubject: {row['subject']}\n{body}"
         sources.append(
             dict(
                 id=str(row["id"]),

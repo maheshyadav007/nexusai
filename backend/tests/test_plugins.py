@@ -357,7 +357,11 @@ def test_every_agents_tools_are_as_they_were_but_for_the_organizer_fold() -> Non
             continue
         allowed = tools.allowed_for(agent, origin, has_email == "True")
         new_allowed = sorted(allowed) if allowed is not None else None
-        assert new_allowed == renamed_all(old["allowed"]), key
+        expected_allowed = renamed_all(old["allowed"])
+        # Added since (2026-12-02 prompt audit): the Brief writer's prompt saves wishes with it.
+        if agent == "daily-prep" and expected_allowed is not None:
+            expected_allowed = sorted({*expected_allowed, "save_preference"})
+        assert new_allowed == expected_allowed, key
         if allowed is None:
             kept_out = set(
                 tools.MAIL_AGENT_ONLY | tools.BRIEF_AGENT_ONLY | tools.withheld_for(agent)
@@ -374,6 +378,9 @@ def test_every_agents_tools_are_as_they_were_but_for_the_organizer_fold() -> Non
         expected_shown = renamed_all(old["shown"])
         if agent in {"session", "scheduled"} and expected_shown is not None:
             expected_shown = sorted({*expected_shown, "create_tasks", "create_reminders"})
+        # Added since (2026-12-02 prompt audit): a skill's files are readable from the first step.
+        if expected_shown is not None:
+            expected_shown = sorted({*expected_shown, "read_skill_file"})
         assert (sorted(shown) if shown is not None else None) == expected_shown, key
     assert team.TASK_ORIGIN in {key.split("|")[1] for key in TOOLS_GOLDEN}
 

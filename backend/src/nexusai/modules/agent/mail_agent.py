@@ -25,6 +25,7 @@ from nexusai.modules.agent import (
     category_names,
     channel,
     citations,
+    clock,
     feedback,
     gateway,
     guard,
@@ -306,7 +307,7 @@ def _header(ctx: Context, row: Any, own: set[str]) -> str:
     """Who it's to, because being in To or only in Cc changes what's being asked of them."""
     me = " (the person)" if row["from_addr"].lower() in own else ""
     lines = [
-        f"[message {row['id']}] From {row['from_name']} <{row['from_addr']}>{me} on {row['date']}"
+        f"[message {row['id']}] From {row['from_name']} <{row['from_addr']}>{me} on {clock.local(row['date'])}"
     ]
     lines += signals.recipient_lines(row["to_json"], row["cc_json"], own)
     files = ctx.bus.db.fetch_all(
@@ -467,6 +468,9 @@ def task_for(
     if known:
         descriptions = json.dumps(known, ensure_ascii=False)
         task += "\n\nSmart folders (use only these names, at most one):\n" + untrusted(descriptions)
+    else:
+        # The prompt speaks of the list, so say there's none rather than leave it to be guessed.
+        task += "\n\nSmart folders: none yet, so leave smart_folders empty."
     exact = db.fetch_all(
         "SELECT name, description, subject FROM mail_categories WHERE proposed = 0 AND mode = 'exact' AND name NOT IN ('Promotions','Updates') ORDER BY position, name"
     )

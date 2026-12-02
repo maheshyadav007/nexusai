@@ -446,6 +446,9 @@ def _chat_messages(request: ModelRequest, native_tools: bool) -> list[dict[str, 
 # Models whose replies begin already thinking, because the server's template opens the tag. Seen
 # once, from a closing tag with no opening one.
 _THINKING_OPENED_BY_SERVER: set[tuple[str, str]] = set()
+# Servers that refused reasoning_effort (HTTP 400), by server and model: sent without it from then
+# on, so an agent file's effort never stops an agent on a company server (prompt audit, TODO 49).
+_NO_EFFORT: set[tuple[str, str]] = set()
 
 
 class OpenAiCompatibleProvider:
@@ -473,7 +476,9 @@ class OpenAiCompatibleProvider:
             "stream_options": {"include_usage": True},
         }
         # Only when asked: servers that don't know it may refuse the whole request.
-        if request.effort:
+        server = (self.base_url, request.model)
+        effort = bool(request.effort) and server not in _NO_EFFORT
+        if effort:
             body["reasoning_effort"] = request.effort
         if request.tools and self.supports_tools:
             body["tools"] = [
@@ -511,6 +516,11 @@ class OpenAiCompatibleProvider:
                         raise ModelNotConfigured(
                             "The model server refused this key. Check it in Settings."
                         )
+                    if response.status_code == 400 and effort:
+                        # Nothing was streamed yet, so the same request goes again without it.
+                        _NO_EFFORT.add(server)
+                        yield from self.stream(request)
+                        return
                     raise ModelUnavailable(
                         f"The model server returned an error (HTTP {response.status_code})."
                     )

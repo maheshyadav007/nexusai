@@ -26,7 +26,7 @@ from nexusai.contracts.agent import (
 )
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import cards, channel
+from nexusai.modules.agent import cards, channel, clock
 from nexusai.modules.agent.prompt_data import untrusted
 
 MIGRATION = Migration(
@@ -745,7 +745,7 @@ def contract_text(db: Database, row: Any) -> str:
         f"Send back: {row['expected_output']}",
         f"Done when: {row['done_criteria']}",
         f"References: {', '.join(refs) if refs else 'none'}",
-        f"Budget: {row['budget_tokens']} tokens. Due: {row['due']}.",
+        f"Budget: {row['budget_tokens']} tokens. Due: {clock.local(row['due'])}.",
         "When it's done, call team_close with action report, an outcome and evidence (ids). If you "
         "can't finish, report what you found and what's missing. If you need something from "
         f"{giver}, use team_message with kind ask once; the run ends there and the answer starts a "

@@ -1124,6 +1124,22 @@ Added 2026-12-01. **What:** once the person's connectors bring more than a handf
 
 **Done when:** a suite in `backend/tests` covers each case above, every failure it finds is fixed with its own test, and a short report lists what was checked and what was fixed.
 
+**First pass done 2026-12-02.** Read in full what Posty (plain, with the Browser, after a report), the Computer agent, an installed agent, the Mail agent's triage, the Brief writer and the Routines agent were each sent. Tests: `test_prompt_audit.py`, `test_prompt_audit_team.py`, one in `test_agent_gateway.py`. Fixed, each with its test:
+- B1: "You may give tasks to" named an agent the hand-over table left out (waiting) and switched-off agents were still on the team.
+- B3: skills say to read their files with `read_skill_file`, which had to be found first; now shown with `load_skill`.
+- B4: server rules named `browser_snapshot`, the agent had `mcp_browser_browser_snapshot`, and with 25 browser tools none were sent. Rules and loaded skill files now name the tools as the run has them, and the tools they name are sent.
+- B5: the Computer agent started with the lead's tool set: 6 tools, none of the browser's. An agent whose file lists its tools now starts with all of them.
+- B6: a file's `tools` list dropped `find_tools` and `load_skill`, so an installed agent couldn't load the tools or the skill its prompt offered.
+- B8, T5: a task's due time and email times were UTC (with microseconds) beside a local "Now"; now local, as "Now" is.
+- B9: the system prompt's "Finding tools" stayed in runs that start with every tool and have no `find_tools`.
+- B10: a switched-off agent's job was still named as its, to be handed over; now said to be switched off.
+- T1: triage listed skills to load but can't load any. T2: with no Smart folders it spoke of "the list".
+- BR2: the Brief writer's prompt saves wishes with `save_preference`, which it didn't have.
+- E1: an agent file's `effort` sent `reasoning_effort`; a server that refuses it (HTTP 400) now gets the request again without it, and later ones leave it out.
+Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the report and verify path, Routines' prompt and tools.
+**Open, needs the person (T3):** `mail.md` tells the Mail agent to use `suggest_category`, which no agent has. Its text is hashed into every judgement, so fixing it judges all mail again on the real model; `test_prompt_audit.py` holds it as known until decided.
+**Open, needs the person (A1):** tools of the built-in Browser and Windows servers run without asking even with YOLO off and after reading mail (connectors default to Allow, decided 2026-11-26), so Windows-MCP's PowerShell tool doesn't ask where `run_command` would.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).

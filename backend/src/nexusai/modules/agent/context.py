@@ -212,6 +212,7 @@ class AutoCompact(SummarizationMiddleware):
 
 FIND_TOOLS = "find_tools"
 LOAD_SKILL = "load_skill"
+SKILL_TEXT = frozenset({LOAD_SKILL, "read_skill_file"})
 FOUND_LINE = re.compile(r"^- ([^\s:]+):", re.MULTILINE)
 
 
@@ -253,6 +254,10 @@ class ToolSearch(AgentMiddleware):
             # A loaded skill names its tools the same way, so they're shown with it.
             if isinstance(message, ToolMessage) and message.name in {FIND_TOOLS, LOAD_SKILL}:
                 found += FOUND_LINE.findall(str(message.content))
+            if isinstance(message, ToolMessage) and message.name in SKILL_TEXT:
+                # A skill's steps name the tools they use, so those are shown with it.
+                text = str(message.content)
+                found += [n for n in names if re.search(rf"(?<![\w]){re.escape(n)}(?![\w])", text)]
             elif isinstance(message, AIMessage):
                 found += [str(call["name"]) for call in message.tool_calls]
         later = [n for n in dict.fromkeys(found) if n in names and not self._starts_shown(n)]
