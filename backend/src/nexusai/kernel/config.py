@@ -61,6 +61,16 @@ class SystemMail:
 
 
 @dataclass(frozen=True)
+class SystemGitHub:
+    """The company's GitHub, for the GitHub integration (through the person's own gh). Set once in
+    the company .env, so nobody has to type it; the integration's fields can still change it."""
+
+    host: str = ""
+    org: str = ""
+    gh_path: str = ""
+
+
+@dataclass(frozen=True)
 class SystemModel:
     """The company's model server. People only choose among its models."""
 
@@ -151,6 +161,7 @@ class Config:
     secrets_test_file: Path | None = None
     system_mail: SystemMail | None = None
     system_model: SystemModel | None = None
+    system_github: SystemGitHub = field(default_factory=SystemGitHub)
     # Not printed if a config is ever logged.
     database_key: str | None = field(default=None, repr=False)
     require_install_token: bool = True
@@ -233,6 +244,17 @@ def _system_model(env: dict[str, str], raw: dict[str, Any]) -> SystemModel | Non
     )
 
 
+def _system_github(env: dict[str, str]) -> SystemGitHub:
+    host = env.get("NEXUSAI_GITHUB_HOST", "").strip()
+    # A pasted address works as well as a bare host name.
+    host = host.removeprefix("https://").removeprefix("http://").split("/")[0]
+    return SystemGitHub(
+        host="" if host == "github.com" else host,
+        org=env.get("NEXUSAI_GITHUB_ORG", "").strip(),
+        gh_path=env.get("NEXUSAI_GH_PATH", "").strip(),
+    )
+
+
 def load_config(home_dir: Path | None = None) -> Config:
     raw = tomllib.loads(resources.files(__package__).joinpath("defaults.toml").read_text("utf-8"))
     server, events, chatgpt = raw["server"], raw["events"], raw["chatgpt"]
@@ -295,4 +317,5 @@ def load_config(home_dir: Path | None = None) -> Config:
         secrets_test_file=Path(secrets_test_file) if secrets_test_file else None,
         system_mail=_system_mail(env, raw["system_mail"]),
         system_model=_system_model(env, raw["system_model"]),
+        system_github=_system_github(env),
     )

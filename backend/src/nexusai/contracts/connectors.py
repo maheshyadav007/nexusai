@@ -127,6 +127,19 @@ class GetBuiltIns(BaseModel):
     pass
 
 
+class IntegrationField(BaseModel):
+    """A setting of a built-in integration, such as GitHub's server. A company can fill it in its
+    .env, so the person doesn't have to (from_company); what the person types wins."""
+
+    name: str
+    label: str
+    hint: str
+    value: str
+    # What the company's .env gives, shown when the person hasn't typed their own.
+    company: str = ""
+    from_company: bool = False
+
+
 class BuiltInIntegration(BaseModel):
     """One of the integrations NexusAI sets up by itself, and whether it's added here."""
 
@@ -139,6 +152,7 @@ class BuiltInIntegration(BaseModel):
     available: bool
     # The connector it became, once added.
     connector: Connector | None = None
+    fields: list[IntegrationField] = Field(default_factory=list)
 
 
 class BuiltIns(BaseModel):
@@ -149,3 +163,13 @@ class AddBuiltIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(max_length=40)
+
+
+class SetBuiltInFields(BaseModel):
+    """The person's own values for an integration's fields. An empty one goes back to the
+    company's, if there is one."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(max_length=40)
+    values: dict[str, str] = Field(default_factory=dict)

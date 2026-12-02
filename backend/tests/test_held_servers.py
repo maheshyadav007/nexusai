@@ -34,7 +34,7 @@ FAKE = Path(__file__).with_name("fake_stdio_mcp.py")
 
 @pytest.fixture(autouse=True)
 def fake_servers(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    def start(identifier: str, home: Path) -> StdioServerParameters:
+    def start(identifier: str, home: Path, fields: Any = None) -> StdioServerParameters:
         # The environment is read when the program starts, so a test can change its tools.
         return StdioServerParameters(command=sys.executable, args=[str(FAKE)], env=dict(os.environ))
 

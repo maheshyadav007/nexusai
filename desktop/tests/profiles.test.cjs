@@ -15,6 +15,16 @@ test('deployment defaults exclude credential fields unless explicitly embedded',
   assert.equal(profiles.deploymentDefaults(input, true), input);
 });
 
+// 2026-12-02: the company GitHub is shipped, so nobody has to type it.
+test('deployment defaults carry the company GitHub settings', () => {
+  const input = 'NEXUSAI_GITHUB_HOST=github.example.test\nNEXUSAI_GITHUB_ORG=acme\nNEXUSAI_GH_PATH=C:\\Tools\\gh.exe\nGH_TOKEN=private\n';
+  const defaults = profiles.deploymentDefaults(input);
+  assert.match(defaults, /NEXUSAI_GITHUB_HOST=github.example.test/);
+  assert.match(defaults, /NEXUSAI_GITHUB_ORG=acme/);
+  assert.match(defaults, /NEXUSAI_GH_PATH=/);
+  assert.doesNotMatch(defaults, /private|GH_TOKEN/);
+});
+
 test('deployment profile round-trip relocates local settings', () => {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'nexusai-profile-'));
   try {

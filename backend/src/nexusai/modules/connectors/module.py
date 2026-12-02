@@ -27,6 +27,8 @@ from nexusai.contracts.connectors import (
     ConnectorTool,
     GetBuiltIns,
     GetConnectors,
+    IntegrationField,
+    SetBuiltInFields,
     SetConnectorEnabled,
     TestConnector,
 )
@@ -69,6 +71,14 @@ CREATE TABLE connectors (
             "ALTER TABLE connectors ADD COLUMN command TEXT;"
             "ALTER TABLE connectors ADD COLUMN args TEXT NOT NULL DEFAULT '[]';"
             "ALTER TABLE connectors ADD COLUMN env_names TEXT NOT NULL DEFAULT '[]';",
+        ),
+        Migration(
+            "integration_fields_001",
+            # The person's own values for a built-in integration's fields (GitHub's server and
+            # organisation). Addresses and names, never a secret.
+            "CREATE TABLE integration_fields ("
+            " integration TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL,"
+            " PRIMARY KEY (integration, name));",
         ),
     ],
 )
@@ -514,9 +524,108 @@ def list_built_ins(query: GetBuiltIns, ctx: Context) -> BuiltIns:
                 note=entry.note,
                 available=local.available(entry),
                 connector=_row(ctx, row) if row is not None else None,
+                fields=_fields(ctx, entry.id),
             )
         )
     return BuiltIns(integrations=found)
+
+
+# A built-in integration's fields: (name, label, hint), and what the company's .env gives.
+FIELDS: dict[str, tuple[tuple[str, str, str], ...]] = {
+    "github": (
+        (
+            "host",
+            "GitHub server",
+            "Your company's GitHub address, such as github.example.com. Empty for github.com.",
+        ),
+        ("org", "Organisation", "Searches and lists look here unless told otherwise."),
+        ("gh_path", "Where gh is", "Only if gh is installed somewhere unusual."),
+    ),
+}
+FIELD_VALUE = re.compile(r"^[^\x00-\x1f]{0,300}$")
+ORG_NAME = re.compile(r"^[A-Za-z0-9_.-]{0,100}$")
+
+
+def _company_value(ctx: Context, integration: str, name: str) -> str:
+    if integration != "github":
+        return ""
+    company = ctx.config.system_github
+    return str({"host": company.host, "org": company.org, "gh_path": company.gh_path}[name])
+
+
+def _fields(ctx: Context, integration: str) -> list[IntegrationField]:
+    saved = {
+        row["name"]: row["value"]
+        for row in ctx.bus.db.fetch_all(
+            "SELECT name, value FROM integration_fields WHERE integration = ?", (integration,)
+        )
+    }
+    fields = []
+    for name, label, hint in FIELDS.get(integration, ()):
+        company = _company_value(ctx, integration, name)
+        own = saved.get(name, "")
+        fields.append(
+            IntegrationField(
+                name=name,
+                label=label,
+                hint=hint,
+                value=own or company,
+                company=company,
+                from_company=bool(company) and not own,
+            )
+        )
+    return fields
+
+
+def _field_values(ctx: Context, integration: str) -> dict[str, str]:
+    return {field.name: field.value for field in _fields(ctx, integration)}
+
+
+def _clean_field(integration: str, name: str, value: str) -> str:
+    value = value.strip()
+    if not FIELD_VALUE.match(value):
+        raise CommandError("integration.field", "That value has characters it can't hold.", 422)
+    if integration == "github" and name == "host":
+        # A pasted address works as well as the bare host name; github.com is the default.
+        value = value.removeprefix("https://").removeprefix("http://").split("/")[0]
+        return "" if value.lower() == "github.com" else value
+    if integration == "github" and name == "org" and not ORG_NAME.match(value):
+        raise CommandError(
+            "integration.field", "An organisation is a name such as acme, with no spaces.", 422
+        )
+    return value
+
+
+@connectors_module.command("integrations.setFields")
+def set_fields(command: SetBuiltInFields, ctx: Context) -> BuiltIns:
+    """Saves the person's own values. The integration's program starts again with them when next
+    used, so a new server or organisation applies at once."""
+    known = {name for name, _, _ in FIELDS.get(command.id, ())}
+    unknown = sorted(set(command.values) - known)
+    if command.id not in local.BY_ID or unknown:
+        raise CommandError(
+            "integration.field", f"{command.id} has no field {', '.join(unknown) or ''}.", 422
+        )
+    cleaned = {
+        name: _clean_field(command.id, name, value) for name, value in command.values.items()
+    }
+    with ctx.bus.db.transaction() as tx:
+        for name, value in cleaned.items():
+            if value:
+                tx.execute(
+                    "INSERT INTO integration_fields (integration, name, value) VALUES (?, ?, ?)"
+                    " ON CONFLICT (integration, name) DO UPDATE SET value = excluded.value",
+                    (command.id, name, value),
+                )
+            else:
+                tx.execute(
+                    "DELETE FROM integration_fields WHERE integration = ? AND name = ?",
+                    (command.id, name),
+                )
+    held = local.key_of(local.url_of(command.id), "local")
+    if held is not None:
+        local.servers.stop(held)
+    return cast(BuiltIns, list_built_ins(GetBuiltIns(), ctx))
 
 
 def _set_up(
@@ -726,7 +835,7 @@ def _start(ctx: Context) -> None:
     def start(key: str) -> StdioServerParameters:
         """How a held server starts: a built-in from its entry, a program from what was saved."""
         if not key.startswith(local.STDIO):
-            return local.command(key, home)
+            return local.command(key, home, _field_values(ctx, key))
         rows = ctx.bus.db.fetch_all(
             "SELECT id, command, args FROM connectors WHERE url = ? AND transport = 'stdio'",
             (key,),

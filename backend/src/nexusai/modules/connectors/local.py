@@ -67,6 +67,15 @@ CATALOG = (
         ask_first=("PowerShell", "Registry", "FileSystem", "Process"),
     ),
     BuiltIn(
+        id="github",
+        name="GitHub",
+        by="Your GitHub CLI (gh) · NexusAI",
+        description="Lets the agents find and read issues, pull requests, diffs and files on your"
+        " GitHub, including a company server, through the gh you sign in to yourself. Read-only.",
+        platforms=("Windows", "Darwin", "Linux"),
+        note="Needs gh, signed in: gh auth login --web",
+    ),
+    BuiltIn(
         id="browser",
         name="Browser",
         by="Playwright MCP · Microsoft",
@@ -138,10 +147,36 @@ def stop_leftovers(profile: Path) -> int:
     return len(found)
 
 
-def command(identifier: str, home: Path) -> StdioServerParameters:
-    """How to start a built-in server: from the installer's copy, else fetched for a developer."""
+def command(
+    identifier: str, home: Path, fields: dict[str, str] | None = None
+) -> StdioServerParameters:
+    """How to start a built-in server: from the installer's copy, else fetched for a developer.
+    fields are the integration's own settings, such as GitHub's server."""
     bundled = os.environ.get(BUNDLED)
     env = passed_env({"ANONYMIZED_TELEMETRY": "false"})
+    if identifier == "github":
+        # Ours, in Python, so it ships with the app; gh itself is the person's own.
+        chosen = fields or {}
+        given = {
+            "GH_HOST": chosen.get("host", ""),
+            "NEXUSAI_GITHUB_ORG": chosen.get("org", ""),
+            "NEXUSAI_GH": chosen.get("gh_path", ""),
+        }
+        env.update(
+            {
+                # Only what's set: an empty GH_HOST isn't the same as none to gh.
+                **{name: value for name, value in given.items() if value},
+                # gh keeps its sign-in in the person's own folders and keyring.
+                **{
+                    name: os.environ[name]
+                    for name in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "GH_CONFIG_DIR")
+                    if name in os.environ
+                },
+            }
+        )
+        return StdioServerParameters(
+            command=sys.executable, args=["-m", "nexusai.modules.connectors.github_gh"], env=env
+        )
     if identifier == "browser":
         profile = home / "system" / "browser"
         profile.mkdir(parents=True, exist_ok=True)

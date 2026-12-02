@@ -3031,18 +3031,26 @@ export type Args3 = string[];
 export type Id114 = string;
 export type Id115 = string;
 export type Enabled15 = boolean;
-export type Id116 = string;
 export type Name63 = string;
+export type Label12 = string;
+export type Hint = string;
+export type Value7 = string;
+export type Company = string;
+export type FromCompany = boolean;
+export type Id116 = string;
+export type Name64 = string;
 export type By1 = string;
 export type Description12 = string;
 export type Note2 = string;
 export type Available1 = boolean;
+export type Fields = IntegrationField[];
 export type Integrations = BuiltInIntegration[];
 export type Id117 = string;
+export type Id118 = string;
 export type Code = string;
 export type Message6 = string;
 export type TraceId2 = string | null;
-export type Id118 = string;
+export type Id119 = string;
 export type Seq1 = number;
 export type Type2 = string;
 export type Version3 = number;
@@ -3087,8 +3095,8 @@ export type DeveloperOptions1 = boolean | null;
 export type IslandWords1 = boolean | null;
 export type SoundOff1 = string[] | null;
 export type PriorityShows1 = ("waiting_on_you" | "waiting_on_others" | "important" | "folders" | "unfiled")[] | null;
-export type Id119 = string;
-export type Name64 = string;
+export type Id120 = string;
+export type Name65 = string;
 export type Models1 = AvailableModel[];
 export type BaseUrl = string;
 export type ApiKey = string | null;
@@ -3133,7 +3141,7 @@ export type Problems1 = string[];
 export type Warnings = string[];
 export type FreeBytes1 = number | null;
 export type IsExistingHome = boolean;
-export type Name65 = string;
+export type Name66 = string;
 export type Reason8 = string;
 export type Time25 = string;
 export type Size8 = number;
@@ -3141,7 +3149,7 @@ export type Backups = BackupRow[];
 export type Pending1 = string | null;
 export type Confirm2 = string;
 export type KeepModels = boolean;
-export type Name66 = string;
+export type Name67 = string;
 export type RecoveryKey = string;
 export type State19 = "ready" | "unset" | "missing" | "locked" | "damaged";
 export type Path20 = string | null;
@@ -3155,17 +3163,17 @@ export type CurrentStep = string | null;
 export type ChecklistDismissed = boolean;
 export type Back = boolean;
 export type Step2 = string;
-export type Name67 = string;
+export type Name68 = string;
 export type Role4 = string;
 export type Signature = string;
 export type Tone = "formal" | "friendly" | "brief";
 export type Vips = string;
 export type About = string;
-export type Fields = string[];
+export type Fields1 = string[];
 export type Kind32 = string | null;
 export type Kind33 = string | null;
-export type Id120 = number | null;
-export type Id121 = number;
+export type Id121 = number | null;
+export type Id122 = number;
 export type Time26 = string;
 export type Kind34 = string;
 export type Title35 = string;
@@ -3217,7 +3225,7 @@ export type TraceId4 = string;
 export type Lines = {
   [k: string]: unknown;
 }[];
-export type Name68 = string;
+export type Name69 = string;
 export type Host1 = string;
 export type Ok8 = boolean;
 export type Detail10 = string;
@@ -3722,9 +3730,11 @@ export interface Contracts {
   ConnectorAction?: ConnectorAction;
   SetConnectorEnabled?: SetConnectorEnabled;
   GetBuiltIns?: GetBuiltIns;
+  IntegrationField?: IntegrationField;
   BuiltInIntegration?: BuiltInIntegration;
   BuiltIns?: BuiltIns;
   AddBuiltIn?: AddBuiltIn;
+  SetBuiltInFields?: SetBuiltInFields;
   ApiError?: ApiError;
   AppEvent?: AppEvent;
   EventLog?: EventLog;
@@ -8969,6 +8979,22 @@ export interface GetBuiltIns {
   [k: string]: unknown;
 }
 /**
+ * A setting of a built-in integration, such as GitHub's server. A company can fill it in its
+ * .env, so the person doesn't have to (from_company); what the person types wins.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "IntegrationField".
+ */
+export interface IntegrationField {
+  name: Name63;
+  label: Label12;
+  hint: Hint;
+  value: Value7;
+  company?: Company;
+  from_company?: FromCompany;
+  [k: string]: unknown;
+}
+/**
  * One of the integrations NexusAI sets up by itself, and whether it's added here.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -8976,12 +9002,13 @@ export interface GetBuiltIns {
  */
 export interface BuiltInIntegration {
   id: Id116;
-  name: Name63;
+  name: Name64;
   by: By1;
   description: Description12;
   note: Note2;
   available: Available1;
   connector?: Connector | null;
+  fields?: Fields;
   [k: string]: unknown;
 }
 /**
@@ -9000,6 +9027,20 @@ export interface AddBuiltIn {
   id: Id117;
 }
 /**
+ * The person's own values for an integration's fields. An empty one goes back to the
+ * company's, if there is one.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SetBuiltInFields".
+ */
+export interface SetBuiltInFields {
+  id: Id118;
+  values?: Values1;
+}
+export interface Values1 {
+  [k: string]: string;
+}
+/**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "ApiError".
  */
@@ -9016,7 +9057,7 @@ export interface ApiError {
  * via the `definition` "AppEvent".
  */
 export interface AppEvent {
-  id: Id118;
+  id: Id119;
   seq: Seq1;
   type: Type2;
   version: Version3;
@@ -9126,8 +9167,8 @@ export interface UpdateSettings {
  * via the `definition` "AvailableModel".
  */
 export interface AvailableModel {
-  id: Id119;
-  name: Name64;
+  id: Id120;
+  name: Name65;
   [k: string]: unknown;
 }
 /**
@@ -9338,7 +9379,7 @@ export interface BackupList {
  * via the `definition` "BackupRow".
  */
 export interface BackupRow {
-  name: Name65;
+  name: Name66;
   reason: Reason8;
   time: Time25;
   size: Size8;
@@ -9367,7 +9408,7 @@ export interface ResetHome {
  * via the `definition` "RestoreBackup".
  */
 export interface RestoreBackup {
-  name: Name66;
+  name: Name67;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -9449,7 +9490,7 @@ export interface GetProfile {
  * via the `definition` "Profile".
  */
 export interface Profile {
-  name?: Name67;
+  name?: Name68;
   role?: Role4;
   signature?: Signature;
   tone?: Tone;
@@ -9464,7 +9505,7 @@ export interface Profile {
  * via the `definition` "ProfileChanged".
  */
 export interface ProfileChanged {
-  fields: Fields;
+  fields: Fields1;
   [k: string]: unknown;
 }
 /**
@@ -9490,14 +9531,14 @@ export interface ListNotifications {
  * via the `definition` "MarkNotificationsRead".
  */
 export interface MarkNotificationsRead {
-  id?: Id120;
+  id?: Id121;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "Notification".
  */
 export interface Notification {
-  id: Id121;
+  id: Id122;
   time: Time26;
   kind: Kind34;
   title: Title35;
@@ -9687,7 +9728,7 @@ export interface LogLines {
  * via the `definition` "NetworkCheck".
  */
 export interface NetworkCheck {
-  name: Name68;
+  name: Name69;
   host: Host1;
   ok: Ok8;
   detail: Detail10;
