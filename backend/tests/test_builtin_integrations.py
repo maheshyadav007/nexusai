@@ -152,6 +152,54 @@ def test_a_server_that_cant_start_says_why(
     assert not any(tool.name.startswith("mcp_browser") for tool in script.requests[-1].tools)
 
 
+# 2026-12-02: Windows apps took too long on its first start, so setting it up failed with no tools
+# saved. Its later start was then read as its tools changing (red, "tools changed"), and the
+# island's error never cleared. A first list is a first list, and an unfinished set-up is retried.
+def test_a_slow_first_start_is_set_up_later_not_flagged_as_changed(
+    client: TestClient, script: Script, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nexusai.modules.agent import module as agent_module
+    from nexusai.modules.connectors import module as connectors
+
+    working = local.command
+
+    def slow(identifier: str, home: Path, fields: Any = None) -> StdioServerParameters:
+        raise local.LocalTimedOut("It didn't answer in time.")
+
+    monkeypatch.setattr(local, "command", slow)
+    connector = add(client, "windows")
+    assert connector["state"] == "failed" and connector["tools"] == []
+
+    # It starts fine later: its tools are taken as its first list, not as a change.
+    monkeypatch.setattr(local, "command", working)
+    connectors._check_all(agent_module.current().ctx)
+    fixed = built_ins(client)["windows"]["connector"]
+    assert fixed["state"] == "ok", fixed.get("detail")
+    assert "click" in {tool["name"] for tool in fixed["tools"]}
+    # Tools that can change anything still start as Ask.
+    permissions = client.post("/api/queries/permissions.get").json()
+    assert permissions["tools"].get(f"mcp_{fixed['id']}_PowerShell") == "ask"
+
+
+def test_a_server_marked_changed_with_no_tools_recovers_on_its_next_start(
+    client: TestClient, script: Script
+) -> None:
+    from nexusai.modules.agent import module as agent_module
+    from nexusai.modules.connectors import module as connectors
+
+    connector = add(client)
+    db = agent_module.current().db
+    # As a machine left by the old code: "changed", with nothing ever listed.
+    with db.transaction() as tx:
+        tx.execute(
+            "UPDATE connectors SET state = 'changed', tools = '[]', tools_hash = ? WHERE id = ?",
+            (connectors._hash([]), connector["id"]),
+        )
+    local.servers.stop_all()
+    connectors._check_all(agent_module.current().ctx)
+    assert built_ins(client)["browser"]["connector"]["state"] == "ok"
+
+
 def test_removing_or_turning_it_off_stops_the_program(client: TestClient, script: Script) -> None:
     connector = add(client)
     assert local.servers.running("browser")
