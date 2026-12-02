@@ -49,6 +49,9 @@ interface Assistant {
 
 const AssistantContext = createContext<Assistant | null>(null);
 
+// Pages that open over the page underneath, from app/(app)/@modal.
+const OVERLAYS = ["/settings"];
+
 export function useAssistant(): Assistant {
   const value = use(AssistantContext);
   if (!value) throw new Error("useAssistant needs an AssistantProvider above it");
@@ -83,6 +86,9 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   // Opening a page that needs the room closes the chat. Explicitly docking from full page wins once.
   useEffect(() => {
     if (pathname.startsWith("/agent/sessions/")) return;
+    // Settings opens over the page (app/(app)/@modal), so it's never the page to go back to: the
+    // full chat's Dock went to /settings, and closing it went back to the full chat (2026-12-02).
+    if (OVERLAYS.some((overlay) => pathname === overlay || pathname.startsWith(`${overlay}/`))) return;
     setReturnTo(pathname);
     if (pathname !== lastPath.current && needsRoom(pathname) && !keepOpen.current) setWanted(false);
     keepOpen.current = false;
