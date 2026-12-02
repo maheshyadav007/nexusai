@@ -1064,6 +1064,10 @@ Added 2026-12-01. **What:** once the person's connectors bring more than a handf
 
 **Done when:** in the quick window a long answer scrolls, the sent message sits at the top while the answer writes below, nothing scrolls by itself, and the arrow goes to the latest; an e2e on `/quick` checks it as the chat test does in the app.
 
+## 47. Built-in plugins: each integration with the skill that knows how to use it
+
+**Planned 2026-12-02:** `docs/BUILTIN_PLUGINS_SKILLS_PLAN.md`. Browser, Windows apps and GitHub become built-in plugins that bring their MCP server and a skill together (browser-use, windows-use, github-use), and the skill's rules are always in front of the agent whenever that server's tools are (a `nexusai: { with: [server] }` link), so a small model without vision knows how to fill forms, navigate, operate apps and scroll before it acts. Came from Posty using `Set-Volume` (disk volumes) to change the sound. Open questions in the plan: forms asking before submit with YOLO on, Windows-MCP's Registry tool, a Computer agent now or after the evals.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
