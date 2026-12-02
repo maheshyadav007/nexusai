@@ -643,7 +643,13 @@ def _set_up(
             )
         _announce(ctx, connector, "failed")
         return
-    tools = _tools_from(connector, listed)
+    _first_tools(ctx, connector, _tools_from(connector, listed), ask_first)
+
+
+def _first_tools(
+    ctx: Context, connector: str, tools: list[dict[str, Any]], ask_first: tuple[str, ...]
+) -> None:
+    """A server's tools as first listed: kept as the ones the person has, and it's ready."""
     risky = sorted(tool["id"] for tool in tools if tool["name"] in ask_first)
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
@@ -773,9 +779,11 @@ def _check_all(ctx: Context) -> None:
         try:
             held = row["transport"] in {"local", "stdio"}
             built_in = local.identifier_of(row["url"]) if row["transport"] == "local" else None
-            if row["state"] == "starting" and held:
-                # NexusAI quit while it was being set up: finish that, rather than flag its
-                # tools as changed from the empty list it started with.
+            never_listed = held and not json.loads(row["tools"] or "[]")
+            if never_listed and row["state"] in {"starting", "failed", "changed"}:
+                # NexusAI quit while it was being set up, or setting it up failed (often a first
+                # start that took too long): finish that. With no tools the agents never call it,
+                # so it would never start and never put itself right (2026-12-02, Windows apps).
                 ask_first = local.BY_ID[built_in].ask_first if built_in in local.BY_ID else ()
                 _set_up(ctx, row["url"], row["transport"], row["id"], ask_first)
             elif not held:
@@ -807,12 +815,25 @@ def _tools_checked(
     Their descriptions reach the model, so a change is stopped until the person checks it, as for
     any connector. Being set up, or already waiting on the person, it's left to that step."""
     row = _held_row(ctx, key)
-    if row is None or row["state"] in {"starting", "changed"}:
+    never_listed = row is not None and not json.loads(row["tools"] or "[]")
+    if (
+        row is None
+        or row["state"] == "starting"
+        or (row["state"] == "changed" and not never_listed)
+    ):
         return
     listed = [
         client.Listed(name, description, parameters) for name, description, parameters in described
     ]
     tools = _tools_from(row["id"], listed)
+    if not json.loads(row["tools"] or "[]"):
+        # Its tools were never listed: setting it up failed, often a first start that took too
+        # long. This is its first list, not a change, so it's kept and the server is ready
+        # (2026-12-02: Windows apps showed "tools changed" in red after a slow start).
+        built_in = local.identifier_of(row["url"]) if row["transport"] == "local" else None
+        ask_first = local.BY_ID[built_in].ask_first if built_in in local.BY_ID else ()
+        _first_tools(ctx, row["id"], tools, ask_first)
+        return
     if _hash(tools) != row["tools_hash"]:
         with ctx.bus.db.transaction() as tx:
             tx.execute(

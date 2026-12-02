@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-02
 
+**A slow integration puts itself right**
+- If Windows apps (or another integration NexusAI runs) takes too long to start the first time, it no longer turns red with "tools changed" and leaves an error on the island. Its tools are taken as its first list once it does start, and one left unfinished is set up again the next time NexusAI opens. Turning it off and on is no longer needed.
+
 **GitHub, through your own gh**
 - Integrations has GitHub under Built in. Add it, and Posty and the other agents can find and read issues, pull requests, their diffs and checks, and files, on github.com or your company's GitHub server. It only reads.
 - It works through the GitHub CLI (gh) on your computer, which you sign in to yourself with your company's SSO in the browser. NexusAI never sees a password or a token.
