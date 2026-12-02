@@ -1453,6 +1453,9 @@ def _connector_tool(ctx: Context, session: str, tool: connectors.AgentTool) -> S
             return results.not_done(
                 f"{server}: {answer.text}",
                 cause,
+                # A call that ran out of time may have done its work: never "Nothing was changed"
+                # (review 2026-12-02); the server's message says to check before repeating it.
+                **({"changed": ""} if cause == "timed_out" else {}),
                 next_move=None
                 if cause != "unavailable"
                 else "Try again later, use a tool that works without it, or tell the person it's down.",

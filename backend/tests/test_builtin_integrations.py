@@ -77,6 +77,7 @@ def test_one_click_starts_it_and_its_tools_reach_posty(client: TestClient, scrip
         "PowerShell",
         "env_of",
         "quit_now",
+        "slow_mark",
     }
     session = new_session(client)
     script.replies = [[TextChunk("ok")]]

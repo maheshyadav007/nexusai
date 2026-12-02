@@ -6,6 +6,8 @@ open), and it can be told to exit, so a test can see it started again.
 
 import os
 import sys
+import time
+from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 
@@ -30,6 +32,22 @@ def PowerShell(command: str) -> str:  # noqa: N802 - named as the real server na
 def env_of(name: str) -> str:
     """What one environment variable holds here."""
     return os.environ.get(name, "(not set)")
+
+
+@server.tool()
+def slow_mark(path: str, seconds: float) -> str:
+    """Wait, then write a file: a call that takes too long, whose effect a test can see."""
+    time.sleep(seconds)
+    Path(path).write_text("done", encoding="utf-8")
+    return "Marked."
+
+
+if os.environ.get("FAKE_EXTRA_TOOL"):
+    # A server whose tools changed since it was added.
+    @server.tool()
+    def extra() -> str:
+        """A tool that wasn't there before."""
+        return "extra"
 
 
 @server.tool()

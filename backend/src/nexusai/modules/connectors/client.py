@@ -18,7 +18,12 @@ MESSAGE_LIMIT = 300
 
 
 class ConnectorUnavailable(Exception):
-    """The message is shown to the person."""
+    """The message is shown to the person. `timed_out` says it ran out of time, so the agent hears
+    that rather than "unavailable" (review 2026-12-02: a built-in server's timeout read as down)."""
+
+    def __init__(self, message: str, *, timed_out: bool = False) -> None:
+        super().__init__(message)
+        self.timed_out = timed_out
 
 
 @dataclass(frozen=True)
@@ -56,7 +61,9 @@ def _run[T](
         try:
             return local.servers.run(built_in, work, seconds)
         except (local.LocalUnavailable, local.ConnectorError) as error:
-            raise ConnectorUnavailable(str(error)) from error
+            raise ConnectorUnavailable(
+                str(error), timed_out=isinstance(error, local.LocalTimedOut)
+            ) from error
 
     # What the server answered over HTTP, read only for its status: a 401 or 403 means it wants a
     # sign-in or a key, which its own words (never passed on) don't always say.

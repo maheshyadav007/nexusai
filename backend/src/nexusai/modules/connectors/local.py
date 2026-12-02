@@ -38,6 +38,8 @@ PLAYWRIGHT_MCP = "0.0.86"
 WINDOWS_MCP = "0.9.0"
 # The first start may fetch packages in a developer's copy, which takes a while.
 START_SECONDS = 300.0
+# How long a server is given to stop before it's cancelled.
+CLOSE_SECONDS = 20
 
 
 @dataclass(frozen=True)
@@ -198,6 +200,10 @@ class LocalUnavailable(Exception):
     """The message is shown to the person."""
 
 
+class LocalTimedOut(LocalUnavailable):
+    """It ran out of time: what it was doing may or may not have happened."""
+
+
 Work = Callable[[Client], Awaitable[Any]]
 
 
@@ -223,6 +229,10 @@ class Servers:
         self.starter: Callable[[str], StdioServerParameters] | None = None
         # Servers started from settings given now rather than saved ones: the Add form's test.
         self.given: dict[str, StdioServerParameters] = {}
+        # Checks a server's tools each time it starts, before it takes any call, and raises
+        # LocalUnavailable if they changed. Set by the module. Servers start when first used, not
+        # when NexusAI opens, so this is where their tools are checked (review 2026-12-02).
+        self.checker: Callable[[str, list[tuple[str, str, dict[str, Any]]]], None] | None = None
 
     def _ensure_loop(self) -> asyncio.AbstractEventLoop:
         with self._guard:
@@ -247,15 +257,22 @@ class Servers:
             return future.result(seconds)
         except FutureTimeout as error:
             future.cancel()
-            raise LocalUnavailable(f"It didn't answer within {int(seconds)} seconds.") from error
+            raise LocalTimedOut(f"It didn't answer within {int(seconds)} seconds.") from error
 
     async def _own(self, identifier: str, held: _Held, parameters: StdioServerParameters) -> None:
         try:
             async with Client(parameters) as client:
+                if self.checker is not None:
+                    found = await client.list_tools()
+                    await asyncio.to_thread(self.checker, identifier, describe_tools(found))
                 held.ready.set_result(None)
                 log.info("local_mcp_started", integration=identifier)
                 while (item := await held.queue.get()) is not None:
                     work, answer = item
+                    if answer.done():
+                        # Its caller gave up (timed out) before its turn came: never sent late,
+                        # after the agent was told it didn't happen (review 2026-12-02).
+                        continue
                     try:
                         answer.set_result(await work(client))
                     except BaseException as error:  # noqa: BLE001 - handed to whoever asked
@@ -293,28 +310,54 @@ class Servers:
         await asyncio.shield(found.ready)
         return found
 
-    async def _close(self, identifier: str) -> None:
+    async def _close(self, identifier: str, *, at_once: bool = False) -> None:
+        """Stops a server: after the call it's on, or, `at_once`, in the middle of it (a call that
+        ran out of time must not go on working after the agent was told it timed out)."""
         held = self._held.get(identifier)
         if held is not None:
             held.queue.put_nowait(None)
-            if held.task is not None:
+            if held.task is not None and at_once:
+                held.task.cancel()
                 try:
-                    await asyncio.wait_for(held.task, 20)
+                    await asyncio.wait_for(held.task, CLOSE_SECONDS)
+                except BaseException:  # noqa: BLE001 - cancelled, as asked
+                    pass
+            elif held.task is not None:
+                try:
+                    await asyncio.wait_for(held.task, CLOSE_SECONDS)
                 except BaseException:  # noqa: BLE001 - a server that won't stop is cancelled
                     held.task.cancel()
             self._held.pop(identifier, None)
 
-    async def _with[T](self, identifier: str, work: Callable[[Client], Awaitable[T]]) -> T:
+    async def _with[T](
+        self, identifier: str, work: Callable[[Client], Awaitable[T]], seconds: float
+    ) -> T:
         """One try. A call is never sent twice: if the program died mid-way through clicking
         Submit, sending it again could submit twice. A program that stopped is cleared away, so
-        the next call starts it fresh."""
+        the next call starts it fresh.
+
+        A call that runs out of time stops its program (review 2026-12-02). Before, only the
+        waiting was given up: the call still ran later, after the agent had been told it didn't
+        answer (so a retry could submit twice), and a call that hung kept every later one waiting
+        behind it until NexusAI restarted. Stopping is the only way to be sure it won't happen
+        late, and the next call starts the program fresh."""
         try:
-            held = await self._open(identifier)
-            answer: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
-            held.queue.put_nowait((work, answer))
-            return await answer  # type: ignore[no-any-return]
+            async with asyncio.timeout(seconds):
+                held = await self._open(identifier)
+                answer: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
+                held.queue.put_nowait((work, answer))
+                return await answer  # type: ignore[no-any-return]
         except LocalUnavailable:
             raise
+        except TimeoutError as error:
+            # Before the generic case below: TimeoutError is an OSError, which reads as "gone".
+            log.warning("local_mcp_timed_out", integration=identifier, seconds=seconds)
+            await self._close(identifier, at_once=True)
+            raise LocalTimedOut(
+                f"It didn't answer within {int(seconds)} seconds, so it was stopped; it starts"
+                " again on the next call. It may or may not have done this one: check before"
+                " repeating it."
+            ) from error
         except Exception as error:  # noqa: BLE001 - its own errors arrive grouped
             cause = _flatten(error)
             if not _gone(cause) and self.running(identifier):
@@ -331,7 +374,9 @@ class Servers:
             ) from error
 
     def run[T](self, identifier: str, work: Callable[[Client], Awaitable[T]], seconds: float) -> T:
-        return self._submit(self._with(identifier, work), seconds)
+        # The call keeps its own time on the loop; the wait here is only a backstop, with room
+        # for a program that won't stop (_close gives it 20 seconds).
+        return self._submit(self._with(identifier, work, seconds), seconds + CLOSE_SECONDS + 10)
 
     def running(self, identifier: str) -> bool:
         held = self._held.get(identifier)

@@ -92,6 +92,7 @@ PREFIX = "mcp_"
 NAME_LIMIT = 64
 NOT_NAME = re.compile(r"[^a-zA-Z0-9_-]+")
 DESCRIPTION_LIMIT = 1000
+CHANGED_DETAIL = "Its tools have changed, so they're stopped until you check them."
 LIST_SECONDS = 10.0
 CALL_SECONDS = 60.0
 # A built-in server's calls: a page load or a slow app can take a while.
@@ -402,7 +403,9 @@ def _found(ctx: Context, identifier: str) -> Any:
 def _refresh(ctx: Context, row: Any) -> str:
     identifier = row["id"]
     detail: str | None
-    local_server = (row["transport"] or "http") == "local"
+    # A server NexusAI runs itself may have to start first, which can take a while (a program
+    # fetched with npx too: review 2026-12-02, it was given 10 seconds and read as failed).
+    local_server = (row["transport"] or "http") in {"local", "stdio"}
     try:
         listed = client.list_tools(
             row["url"],
@@ -412,14 +415,17 @@ def _refresh(ctx: Context, row: Any) -> str:
             row["transport"] or "http",
         )
     except ConnectorUnavailable as error:
+        now = _found(ctx, identifier)
+        if now["state"] == "changed" and row["state"] != "changed":
+            # A held server's start found its tools changed (_tools_checked) and saved them for
+            # the person to check: that stands, rather than reading as failed.
+            return "changed"
         state, detail, new_tools = "failed", str(error), row["new_tools"]
     else:
         tools = _tools_from(identifier, listed)
         changed = _hash(tools) != row["tools_hash"]
         state = "changed" if changed else "ok"
-        detail = (
-            "Its tools have changed, so they're stopped until you check them." if changed else None
-        )
+        detail = CHANGED_DETAIL if changed else None
         new_tools = json.dumps(tools) if changed else None
     with ctx.bus.db.transaction() as tx:
         tx.execute(
@@ -644,7 +650,7 @@ def call(ctx: Context, tool: AgentTool, arguments: dict[str, Any]) -> Answer:
             "not_allowed"
             if "sign in" in said
             else "timed_out"
-            if "Timeout" in said
+            if error.timed_out or "Timeout" in said
             else "unavailable"
         )
         return Answer(said, kind)
@@ -656,16 +662,62 @@ def call(ctx: Context, tool: AgentTool, arguments: dict[str, Any]) -> Answer:
 def _check_all(ctx: Context) -> None:
     for row in ctx.bus.db.fetch_all("SELECT * FROM connectors WHERE enabled = 1"):
         try:
+            held = row["transport"] in {"local", "stdio"}
             built_in = local.identifier_of(row["url"]) if row["transport"] == "local" else None
-            if row["state"] == "starting" and row["transport"] in {"local", "stdio"}:
+            if row["state"] == "starting" and held:
                 # NexusAI quit while it was being set up: finish that, rather than flag its
                 # tools as changed from the empty list it started with.
                 ask_first = local.BY_ID[built_in].ask_first if built_in in local.BY_ID else ()
                 _set_up(ctx, row["url"], row["transport"], row["id"], ask_first)
-            else:
+            elif not held:
                 _refresh(ctx, row)
+            # A server NexusAI runs itself isn't started here: opening the app started every
+            # one, programs included, used or not (review 2026-12-02). It starts when first used,
+            # and its tools are checked then (_tools_checked).
         except Exception:
             log.exception("connector_check_failed", connector=row["id"])
+
+
+def _held_row(ctx: Context, key: str) -> Any:
+    """The saved connector a held server's key names, if any (the Add form's test has none)."""
+    if key.startswith(local.STDIO):
+        rows = ctx.bus.db.fetch_all(
+            "SELECT * FROM connectors WHERE url = ? AND transport = 'stdio'", (key,)
+        )
+    else:
+        rows = ctx.bus.db.fetch_all(
+            "SELECT * FROM connectors WHERE url = ? AND transport = 'local'", (local.url_of(key),)
+        )
+    return rows[0] if rows else None
+
+
+def _tools_checked(
+    ctx: Context, key: str, described: list[tuple[str, str, dict[str, Any]]]
+) -> None:
+    """A held server just started: its tools must be the ones the person has, or it takes no call.
+    Their descriptions reach the model, so a change is stopped until the person checks it, as for
+    any connector. Being set up, or already waiting on the person, it's left to that step."""
+    row = _held_row(ctx, key)
+    if row is None or row["state"] in {"starting", "changed"}:
+        return
+    listed = [
+        client.Listed(name, description, parameters) for name, description, parameters in described
+    ]
+    tools = _tools_from(row["id"], listed)
+    if _hash(tools) != row["tools_hash"]:
+        with ctx.bus.db.transaction() as tx:
+            tx.execute(
+                "UPDATE connectors SET state = 'changed', detail = ?, new_tools = ? WHERE id = ?",
+                (CHANGED_DETAIL, json.dumps(tools), row["id"]),
+            )
+        _announce(ctx, row["id"], "changed")
+        raise local.LocalUnavailable(CHANGED_DETAIL)
+    if row["state"] != "ok":
+        with ctx.bus.db.transaction() as tx:
+            tx.execute(
+                "UPDATE connectors SET state = 'ok', detail = NULL WHERE id = ?", (row["id"],)
+            )
+        _announce(ctx, row["id"], "ok")
 
 
 def _start(ctx: Context) -> None:
@@ -684,7 +736,11 @@ def _start(ctx: Context) -> None:
         row = rows[0]
         return _program(row["command"], json.loads(row["args"] or "[]"), _env(ctx, row["id"]))
 
+    def tools_checked(key: str, described: list[tuple[str, str, dict[str, Any]]]) -> None:
+        _tools_checked(ctx, key, described)
+
     local.servers.starter = start
+    local.servers.checker = tools_checked
     # In the background, because a slow server shouldn't hold up the app opening.
     threading.Thread(target=_check_all, args=(ctx,), daemon=True, name="connectors").start()
 
