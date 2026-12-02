@@ -128,3 +128,15 @@ def test_asked_how_to_make_a_routine_posty_reads_the_page(client: TestClient, sc
     assert "pages/tasks-reminders-routines.md" in results[0]
     # Agents' names are filled in from their cards, as in SKILL.md.
     assert "The **Routines agent** sets them up" in results[1] and "{{" not in results[1]
+
+
+def test_questions_about_the_app_are_pointed_at_the_guide_not_the_persons_documents(
+    client: TestClient,
+) -> None:
+    """2026-12-02: asked about the guide, Posty searched the person's documents first. Its prompt
+    and search_documents both say where questions about NexusAI go."""
+    from nexusai.modules.agent import prompts_builder
+
+    assert skills.GUIDE in prompts_builder.agent_base("session")
+    described = _every_tool()["search_documents"].description
+    assert "person's own" in described and skills.GUIDE in described
