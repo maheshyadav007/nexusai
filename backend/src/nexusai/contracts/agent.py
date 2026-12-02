@@ -89,6 +89,29 @@ class GetModelCall(BaseModel):
     session: str | None = Field(default=None, max_length=64)
 
 
+class GetRawReplies(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    session: str = Field(max_length=64)
+    turn: int
+
+
+class RawReply(BaseModel):
+    """One model call of a turn: what the server sent back, as it came, with masked values
+    still masked."""
+
+    call_id: int
+    time: str
+    model: str
+    status: str
+    error: str | None = None
+    text: str
+
+
+class RawReplies(BaseModel):
+    calls: list[RawReply] = Field(default_factory=list)
+
+
 class GetUsage(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

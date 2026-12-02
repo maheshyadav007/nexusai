@@ -1038,6 +1038,8 @@
   "chat.copy": "Copy",
   "chat.built.withPlugin": "{agent} · {plugin} plugin",
   "chat.built.version": "Its file's version: {version}",
+  "chat.copyRaw": "Copy raw reply",
+  "chat.copyRaw.none": "No raw reply was kept for this answer",
   "chat.copied": "Copied",
   "chat.image": "Image link",
   "chat.code": "Code",

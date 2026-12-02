@@ -5,6 +5,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiRequestError, query } from "@/ui/client/api";
+import { useDeveloperOptions } from "@/ui/client/settings";
 import { useEvents } from "@/ui/client/events";
 import { useTimeOnly } from "@/ui/client/format";
 import { useAgentName } from "@/ui/client/work";
@@ -83,6 +84,31 @@ function CopyAction({ text, label }: { text: string; label: string }) {
     >
       <Swap value={copied}>
         <Icon name={copied ? "check" : "copy"} className="h-3 w-3" />
+      </Swap>
+    </ActionButton>
+  );
+}
+
+/** Developer options: every model call of this answer as the server sent it, so a reply shown
+ *  wrong can be pasted exactly (2026-12-02). Masked values stay masked. */
+function CopyRawAction({ session, turn }: { session: string; turn: number }) {
+  const toast = useToast();
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    const calls = (await query("modelReplies.get", { session, turn })).calls ?? [];
+    if (!calls.length) {
+      toast({ title: t("chat.copyRaw.none") });
+      return;
+    }
+    const text = calls.map((call, index) => `--- model call ${index + 1} of ${calls.length} · ${call.model} · ${call.status}${call.error ? ` · ${call.error}` : ""} · ${call.time}\n${call.text}`).join("\n\n");
+    await copyText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), COPIED_MS);
+  };
+  return (
+    <ActionButton label={copied ? t("chat.copied") : t("chat.copyRaw")} onClick={() => void copy()}>
+      <Swap value={copied}>
+        <Icon name={copied ? "check" : "logs"} className="h-3 w-3" />
       </Swap>
     </ActionButton>
   );
@@ -245,6 +271,7 @@ function Byline({ agent }: { agent: string }) {
 
 function AssistantMessage({ message, session, ownAgent, running, isLast, onFollowUp, followUpsDisabled, canRetry, onRetry, onChooseVersion }: { message: UIMessage; session: string; ownAgent: string | undefined; running: boolean; isLast: boolean; onFollowUp: (text: string) => void; followUpsDisabled: boolean; canRetry: boolean; onRetry: () => void; onChooseVersion: (turn: number) => void }) {
   const approvals = useApprovals();
+  const developer = useDeveloperOptions();
   const pending = useMemo(() => new Map((approvals.data?.approvals ?? []).filter((item) => item.session === session).map((item) => [approvalCall(item.tool_call_id), item])), [approvals.data, session]);
   const blocks = toBlocks(message, new Set(pending.keys()));
   const merged = mergeResults(blocks, pending);
@@ -287,6 +314,7 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
         <MessageSources sources={sources} />
         <div className="flex items-center gap-1 opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100">
           {text ? <CopyAction text={text} label={t("chat.copy")} /> : null}
+          {developer && turn !== undefined ? <CopyRawAction session={session} turn={turn} /> : null}
           {turn !== undefined ? <Rating turn={turn} initial={feedback} /> : null}
           {canRetry ? (
             <ActionButton label={t("chat.retry")} hint={t("chat.retry.hint")} onClick={onRetry}>

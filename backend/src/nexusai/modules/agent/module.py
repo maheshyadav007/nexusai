@@ -79,6 +79,7 @@ from nexusai.contracts.agent import (
     GetPluginFiles,
     GetPreferences,
     GetQuietHours,
+    GetRawReplies,
     GetRunTree,
     GetSessionQueue,
     GetTeamTask,
@@ -162,6 +163,8 @@ from nexusai.contracts.agent import (
     QueueMessage,
     QuietHours,
     RateMessage,
+    RawReplies,
+    RawReply,
     ReactToBrief,
     ReadMoreMail,
     ReadPluginFile,
@@ -416,6 +419,7 @@ agent_module = Module(
             # brings the app down each time doesn't do it forever.
             "ALTER TABLE agent_turns ADD COLUMN resumes INTEGER NOT NULL DEFAULT 0;",
         ),
+        gateway.RAW_REPLIES_MIGRATION,
     ],
 )
 _runtime: runtime.SessionRuntime | None = None
@@ -1125,6 +1129,25 @@ def get_model_call(query: GetModelCall, ctx: Context) -> ModelCallView:
     if view is None:
         raise CommandError("model_call.not_found", "No model call has been made here yet.", 404)
     return view
+
+
+@agent_module.query("modelReplies.get")
+def get_raw_replies(query: GetRawReplies, ctx: Context) -> RawReplies:
+    """A chat turn's replies as the model sent them, for developer options' "Copy raw reply"."""
+    rows = gateway.raw_replies(ctx.bus.db, query.session, query.turn)
+    return RawReplies(
+        calls=[
+            RawReply(
+                call_id=int(row["call_id"]),
+                time=str(row["time"]),
+                model=str(row["model"]),
+                status=str(row["status"]),
+                error=row["error"],
+                text=str(row["text"]),
+            )
+            for row in rows
+        ]
+    )
 
 
 @agent_module.query("usage.get")
