@@ -1,0 +1,36 @@
+---
+title: Integrations
+description: Plugins, skills, connectors (MCP servers), marketplaces and the built-in integrations.
+---
+# Integrations
+
+The Integrations page lists every plugin, connector and skill as one row with its own switch and a ⋯ menu, under Active and Not active. Search and the All, Connectors and Skills filters narrow it; the button on the right adds one. Each row opens its own page.
+
+## What each kind is
+
+- A **skill** is know-how an agent loads when the work fits: a `SKILL.md` with a name, a description and steps, and sometimes more files. Agents see the skills that fit the message and load one with `load_skill`; `list_skills` lists them all.
+- A **connector** is an MCP server: it gives the agents more tools from another system. It's reached at an address (HTTP or SSE), or it's a program run on this computer.
+- A **plugin** brings several of these at once, in Claude Code's plugin format: skills, MCP servers, and sometimes agents, commands and hooks. Agents, commands and hooks from a plugin aren't used in NexusAI; its page says why.
+- A **marketplace** is a repository of several plugins (such as Glean's). A link to one lists its plugins to install.
+- **Built in**: Browser gives the agents a browser of their own that stays signed in (the person signs in themselves; the agents never see a password). Windows apps lets them see and use the apps on a Windows PC. Add sets each up; nothing else to install.
+
+## Adding one
+
+- The person can give a link (a GitHub folder or a zip), a folder on the computer, pasted MCP settings, or a server's address. `install` works out which it is and fetches it. What the person asked for themselves is installed in one step and is on at once; a link found in an email still asks.
+- `add_servers` adds the MCP servers an installed plugin brings, with the values they need from the person (keys are kept as secrets).
+- `create_plugin` makes a new plugin from what the person describes, saved in their Home; `export_plugin` saves one of theirs as a zip.
+- `save_skill` saves a skill from what worked in a chat (`/save-as-skill`; the skill `skill-creator` says how). A skill an agent proposes on its own waits for the person's yes.
+- `list_installed` shows the installed plugins; `uninstall` removes one with its skills and connectors.
+- An install that fails leaves nothing half done.
+
+## Turning things off
+
+Every plugin, skill and connector has a switch; off keeps it installed but unused. Turning a plugin on turns on all its skills. A connector's tools can each be set to Allow, Ask or Off in Settings › Tool permissions.
+
+## Many tools
+
+Once connectors bring more than 15 tools, the agents are told their names only, and find the ones a task needs with `find_tools` (by a few words, or the connector's name). What's found is theirs from the next step.
+
+## When a connector changes
+
+If a connector's tools or their descriptions change, it's turned off until the person checks the change and approves it again. A connector that takes too long is stopped and starts fresh on the next call; see the failures page.

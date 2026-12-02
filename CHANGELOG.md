@@ -4,6 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-02
 
+**Posty knows how NexusAI works**
+- Ask Posty "how do I make a routine?", "why is this in Priority?" or "what does the Mail agent do?" and it looks it up in NexusAI's own guide instead of guessing, then tells you where to find it in the app.
+- When something an agent tries doesn't work, it reads how that part of the app works and what to try instead, before giving up or asking you.
+- The guide comes with the app, as the skill "nexusai-guide" under Integrations › Included.
+
 **Fixes from reviewing yesterday's work** (details in `docs/REVIEW_2026-12-02.md`)
 - Web search is quick again: it asks the search engine that last worked first, so most searches are one request, and a search with no results says so without trying every engine twice.
 - If a Browser, Windows apps or program integration takes too long, it's stopped and starts fresh next time, instead of finishing the action later or holding up everything after it. Posty is told it may or may not have happened, so it checks before repeating it.

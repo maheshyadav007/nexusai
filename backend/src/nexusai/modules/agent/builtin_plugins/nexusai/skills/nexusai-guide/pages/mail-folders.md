@@ -1,0 +1,33 @@
+---
+title: Mail folders
+description: Priority, Read by AI and Hidden from AI, folders, labels, Archive, Spam and Trash.
+---
+# Mail folders
+
+## The sidebar, top to bottom
+
+- **Priority:** what needs the person: mail of open matters waiting on them or on others, what the {{agent.mail.name}} judged important, mail with an open task, and any folder set to "Show in Priority". Which of these show is the person's choice.
+- **Inbox**, in two halves:
+  - **Read by AI:** every email the agents may read and judge.
+  - **Hidden from AI:** every email kept away from the AI. The AI never reads it, it's never searched by meaning, and it's never learned from, whatever an email in it says. Words search still finds it for the person.
+- **Starred, Sent, Drafts, Archive**, and under More: All mail, Spam, Trash, and the labels from the mail account.
+
+## Folders
+
+- Folders form a tree. A folder sits in one place only, and takes its side (Read by AI or Hidden from AI) from where it sits. Opening a folder shows its own mail and everything in the folders inside it.
+- Folder names are unique across the whole tree, whatever the case.
+- Each folder can have a rule (from a sender, words in the subject, and so on), a plain-words description that tells the {{agent.mail.name}} what belongs there (Read by AI side only), and "Show in Priority".
+- **Automated** catches mail from machines that's kept from the AI; **Calendar** holds invitations. Both are on the Hidden from AI side.
+- The {{agent.mail.name}} files each email into one folder. When an email also belongs in a smart folder, the row shows it as a `#` tag, so mail can be marked by project or client without moving it.
+- Agents change folders with `create_mail_folders`, `update_mail_folders` (rename, show in Priority, description, rule, merge several into one, order) and `remove_mail_folders` (the mail stays, without a folder). Merging can't be undone.
+
+## Archive, Spam and Trash
+
+- Archiving takes mail out of its folder (`update_mail` with `move_to`). Archive and search still find it, and putting it back in the inbox puts it back in its folder.
+- Spam and Trash are never judged, searched by meaning or listed in Documents.
+- NexusAI never deletes on the mail server. Trash here stays on this computer. `trash_mail` asks first.
+- Mail imported from a PST archive is in Archive and search, not in folders.
+
+## Why is this here?
+
+Every email can say why it's where it is: the rule that filed it, or the {{agent.mail.name}}'s reason. `read_item` on a conversation says where it stands; `list_rules` shows the rules that file mail.
