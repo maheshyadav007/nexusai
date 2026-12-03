@@ -1,4 +1,29 @@
-/* The research book's fonts: Newsreader (printed text) and Caveat (handwriting), both under
-   the SIL Open Font License. Loaded from Google Fonts for now; to work fully offline, put the
-   .woff2 files in this folder and replace this line with @font-face rules that point at them. */
-@import url("https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap");
+/* The research book's fonts, bundled so the viewer works fully offline. Latin subset, variable
+   weight. Both are under the SIL Open Font License 1.1 (OFL-Caveat.txt, OFL-Newsreader.txt).
+   - Caveat: the handwriting (findings in green, failures in red).
+   - Newsreader: the printed text of the book.
+   The rest of the viewer uses the system's own sans and mono fonts. */
+
+@font-face {
+  font-family: "Caveat";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/caveat.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Newsreader";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/newsreader.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Newsreader";
+  font-style: italic;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/newsreader-italic.woff2") format("woff2");
+}

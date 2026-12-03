@@ -372,7 +372,15 @@ def _verdict(n: NodeView, st: BookState, bar: float) -> dict[str, Any]:
     elif n.state is S.merged:
         text, ink = f"weak so far · {(n.score or 0):.2f}", "blue"
     else:
-        text, ink = n.state.value, "blue"
+        text = {
+            S.stale: "checking again: something new came in",
+            S.waiting: "waiting for budget",
+            S.queued: "next in line",
+            S.proposed: "proposed",
+            S.reported: "being merged",
+            S.pruned: "set aside",
+        }.get(n.state, n.state.value)
+        ink = "blue"
     return {"text": text, "ink": ink, "colour": c}
 
 

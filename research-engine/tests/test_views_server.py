@@ -147,6 +147,12 @@ def test_server_serves_the_viewer_the_api_and_live_events() -> None:
         assert s["title"] == "Lower UE power in RedCap paging" and s["threads"]
         css = urllib.request.urlopen(base + "/fonts/fonts.css")
         assert css.headers["Content-Type"].startswith("text/css")
+        assert "http" not in css.read().decode(), (
+            "fonts are bundled; the viewer loads nothing from outside"
+        )
+        for name in ("caveat", "newsreader", "newsreader-italic"):
+            font = urllib.request.urlopen(f"{base}/fonts/{name}.woff2")
+            assert font.headers["Content-Type"] == "font/woff2" and font.read(4) == b"wOF2"
         for bad in ("/fonts/..%2Fserver.py", "/fonts/../server.py", "/fonts/x.py"):
             with pytest.raises(urllib.error.HTTPError) as err:
                 urllib.request.urlopen(base + bad)
