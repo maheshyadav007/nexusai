@@ -1,6 +1,7 @@
 """The read side over HTTP, plus live updates over SSE. Standard library only.
 
     GET  /                               the viewer
+    GET  /docs                           the docs
     GET  /api/books                      shelf cards
     GET  /api/books/{id}?at=SEQ          the canvas as it was after entry SEQ (default: now)
     GET  /api/books/{id}/pages           the book, page by page
@@ -79,8 +80,10 @@ def make_handler(engine: Engine, hub: Hub) -> type[BaseHTTPRequestHandler]:
             url = urlparse(self.path)
             parts = [p for p in url.path.split("/") if p]
             q = parse_qs(url.query)
-            if not parts or parts == ["index.html"]:
-                html = resources.files("research_engine").joinpath("viewer/index.html").read_bytes()
+            page = {(): "index.html", ("index.html",): "index.html", ("docs",): "docs.html"}
+            if tuple(parts) in page:
+                name = page[tuple(parts)]
+                html = resources.files("research_engine").joinpath(f"viewer/{name}").read_bytes()
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(html)))

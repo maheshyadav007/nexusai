@@ -216,7 +216,7 @@ def _now(st: BookState, entries: list[LedgerEntry], n: NodeView) -> str | None:
 
 
 def node_card(st: BookState, entries: list[LedgerEntry], n: NodeView, bar: float) -> dict[str, Any]:
-    kids = [st.nodes[c] for c in n.children]
+    kids = [st.nodes[c] for c in n.children if st.nodes[c].state is not S.rejected]
     return {
         "id": n.id,
         "kind": n.kind,
@@ -256,7 +256,12 @@ def canvas(entries: list[LedgerEntry], cfg: EngineConfig, at: int | None = None)
         "spent_ratio": min(
             1.0, st.spent_by_day.get(today, Cost()).usd_micros / max(1, cfg.daily_cap.usd_micros)
         ),
-        "nodes": [node_card(st, upto, n, cfg.score_bar) for n in st.nodes.values()],
+        # Rejected proposals stay in the book ("already tried"), not on the tree.
+        "nodes": [
+            node_card(st, upto, n, cfg.score_bar)
+            for n in st.nodes.values()
+            if n.state is not S.rejected
+        ],
     }
 
 

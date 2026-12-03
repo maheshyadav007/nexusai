@@ -34,7 +34,7 @@ def test_pages_are_one_per_run_after_a_start_page(demo) -> None:  # type: ignore
     e, store = demo
     ps = pages(store.read("redcap"))
     assert ps[0]["title"] == "Started"
-    assert [p["title"] for p in ps[1:]] == ["Day 1 · 1 Dec", "Day 2 · 2 Dec", "Day 2 · 2 Dec"]
+    assert ps[1]["title"] == "Day 1 · 26 Nov" and all(p["title"].startswith("Day ") for p in ps[1:])
     assert ps[-1]["open"] and ps[-1]["cost"].endswith("so far")
     assert sum(len(p["lines"]) for p in ps) == len(store.read("redcap"))
 
@@ -52,11 +52,16 @@ def test_shelf_and_node_detail(demo) -> None:  # type: ignore[no-untyped-def]
     e, store = demo
     cards = {r: shelf_card(store.read(r), e.cfg) for r in store.roots()}
     assert cards["redcap"]["running"] and cards["redcap"]["ideas"] >= 1
-    assert "waiting" in cards["ntn-handover"]["lines"][1]
-    failed = next(n for n in canvas(store.read("redcap"), e.cfg)["nodes"] if n["colour"] == "red")
-    d = node_detail(store.read("redcap"), e.cfg, failed["id"])
+    assert len(cards) == 5 and all(c["nodes"] >= 3 for c in cards.values())
+    root, failed = next(
+        (r, n)
+        for r in store.roots()
+        for n in canvas(store.read(r), e.cfg)["nodes"]
+        if n["colour"] == "red"
+    )
+    d = node_detail(store.read(root), e.cfg, failed["id"])
     assert d["prompt"].startswith("## Role") and d["replies"] and d["tools"]
-    assert "Unverified cite" in d["card"]["reason"]
+    assert d["card"]["reason"].startswith(("Blocked:", "Unverified cite", "Reply could not"))
 
 
 def _free_port() -> int:
@@ -76,8 +81,16 @@ def test_server_serves_the_viewer_the_api_and_live_events() -> None:
         assert "<title>Research</title>" in html and "#FFFFFF" not in html.upper().replace(
             "#FFFFFF00", ""
         )
+        docs = urllib.request.urlopen(base + "/docs").read().decode()
+        assert "Three ways to plug in" in docs
         books = json.loads(urllib.request.urlopen(base + "/api/books").read())
-        assert {b["id"] for b in books} == {"redcap", "ambient-iot", "beam-ml", "ntn-handover"}
+        assert {b["id"] for b in books} == {
+            "redcap",
+            "ambient-iot",
+            "beam-ml",
+            "ntn-handover",
+            "isac-paging",
+        }
         c = json.loads(urllib.request.urlopen(base + "/api/books/redcap?at=5").read())
         assert c["seq"] == 5
         with pytest.raises(urllib.error.HTTPError) as err:

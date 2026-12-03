@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>research-engine · Docs</title>
+<style>
+  :root {
+    --desk:#EFEFEC; --page:#F8F8F5; --lit:#F4F4F1; --sunken:#E4E4DF; --chip:#ECECE7;
+    --ink:#121212; --ink2:#34342F; --muted:#5A5A55; --faint:#8C8C86; --line:#DDDDD8;
+    --ok:#2F6B3F; --okwash:#DCEBDD; --warn:#8A5A00; --warnwash:#F6EBC9; --bad:#B0382F; --badwash:#F4DAD6;
+    --t0:#C9D1BD; --t1:#EBC7C3; --t2:#D3CDE6; --t3:#BCCDE1; --t4:#F4E2A1;
+    --sans:"Inter",-apple-system,"Segoe UI",sans-serif; --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; scroll-padding-top:84px; }
+  body { margin:0; background:var(--desk); color:var(--ink); font:15px/1.65 var(--sans); }
+  a { color:var(--ink); text-underline-offset:3px; }
+  .top { position:sticky; top:0; z-index:5; height:64px; display:flex; align-items:center; gap:18px; padding:0 24px;
+    background:var(--page); border-bottom:1px solid var(--line); }
+  .brand { font-weight:600; letter-spacing:-.02em; font-size:17px; display:flex; align-items:center; gap:10px; text-decoration:none; }
+  .brand .mark { width:22px; height:22px; border-radius:7px; background:var(--t0); display:grid; place-items:center; font-size:12px; }
+  .pill { font:500 11px/1 var(--mono); background:var(--ink); color:var(--page); border-radius:999px; padding:4px 8px; }
+  .top .grow { flex:1; }
+  .top a.btn { text-decoration:none; border:1px solid var(--line); background:var(--page); border-radius:999px; padding:7px 14px; font-size:13px; box-shadow:0 1px 0 var(--line); }
+  .wrap { display:grid; grid-template-columns:250px minmax(0, 1fr) 210px; gap:40px; max-width:1360px; margin:0 auto; padding:0 24px; }
+  nav.side { position:sticky; top:64px; align-self:start; height:calc(100vh - 64px); overflow:auto; padding:28px 0; }
+  nav.side h6 { font:600 12px/1 var(--sans); color:var(--faint); margin:22px 0 8px; }
+  nav.side a { display:block; text-decoration:none; color:var(--ink2); font-size:14px; padding:5px 10px; border-radius:8px; }
+  nav.side a:hover { background:var(--sunken); }
+  nav.side a.on { background:var(--chip); color:var(--ink); font-weight:500; }
+  main { padding:36px 0 120px; min-width:0; }
+  .hero { background:var(--t0); border-radius:24px; padding:34px 36px; margin-bottom:34px; }
+  .hero h1 { font-size:40px; line-height:1.1; letter-spacing:-.03em; margin:0 0 12px; font-weight:600; }
+  .hero p { font-size:17px; color:var(--ink2); max-width:720px; margin:0 0 18px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chips span { font:500 12px/1 var(--mono); background:rgba(248,248,245,.65); border-radius:999px; padding:7px 11px; }
+  h2 { font-size:27px; letter-spacing:-.02em; margin:56px 0 10px; font-weight:600; }
+  h3 { font-size:18px; margin:30px 0 8px; font-weight:600; }
+  p, li { color:var(--ink2); max-width:760px; }
+  code { font:13px/1.5 var(--mono); background:var(--chip); border-radius:6px; padding:1px 5px; }
+  pre { background:var(--ink); color:#E9E9E4; border-radius:14px; padding:18px 20px; overflow:auto; font:13px/1.6 var(--mono); margin:14px 0 20px; }
+  pre code { background:none; padding:0; color:inherit; }
+  .c { color:#9A9A92; } .k { color:#E3B58C; } .s { color:#B7D3A1; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:14px; margin:18px 0 8px; }
+  .card { border-radius:18px; padding:18px 20px; }
+  .card b { display:block; font-size:16px; margin-bottom:4px; }
+  .card span { font-size:14px; color:var(--ink2); }
+  .call { border-radius:14px; padding:14px 18px; margin:16px 0; font-size:14px; max-width:760px; }
+  .call.note { background:var(--t3); } .call.warn { background:var(--warnwash); } .call.ok { background:var(--okwash); }
+  .call b { display:block; margin-bottom:2px; }
+  table { border-collapse:collapse; width:100%; max-width:820px; margin:14px 0 22px; font-size:14px; }
+  th { text-align:left; font-weight:600; color:var(--muted); font-size:12px; padding:8px 10px; border-bottom:1px solid var(--line); }
+  td { padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; color:var(--ink2); }
+  td code { white-space:nowrap; }
+  .steps { counter-reset:s; list-style:none; padding:0; }
+  .steps li { counter-increment:s; position:relative; padding-left:42px; margin:14px 0; }
+  .steps li::before { content:counter(s); position:absolute; left:0; top:0; width:28px; height:28px; border-radius:999px;
+    background:var(--ink); color:var(--page); font:600 13px/28px var(--mono); text-align:center; }
+  .toc { position:sticky; top:64px; align-self:start; padding:36px 0; font-size:13px; }
+  .toc b { display:block; color:var(--faint); font-size:12px; margin-bottom:8px; }
+  .toc a { display:block; text-decoration:none; color:var(--muted); padding:3px 0; }
+  .diagram { background:var(--page); border:1px solid var(--line); border-radius:18px; padding:18px; margin:16px 0 22px; }
+  .diagram svg text { font:12px var(--sans); fill:var(--ink2); }
+  @media (max-width: 1100px) { .wrap { grid-template-columns:220px minmax(0,1fr); } .toc { display:none; } }
+  @media (max-width: 760px) { .wrap { grid-template-columns:1fr; } nav.side { display:none; } .hero h1 { font-size:30px; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="brand" href="#overview"><span class="mark">◇</span>research-engine</a><span class="pill">v0.1</span>
+  <div class="grow"></div>
+  <a class="btn" href="/">Open the viewer</a>
+</div>
+<div class="wrap">
+<nav class="side" id="side">
+  <h6>Start</h6>
+  <a href="#overview">Overview</a>
+  <a href="#quickstart">Quickstart</a>
+  <a href="#run-the-viewer">Run the viewer</a>
+  <h6>Concepts</h6>
+  <a href="#the-tree">The tree</a>
+  <a href="#node-states">Node states</a>
+  <a href="#the-book">The research book</a>
+  <a href="#checks">Checks the engine makes</a>
+  <a href="#budget">Budget</a>
+  <a href="#signals">Signals</a>
+  <a href="#scores">Scores and ideas</a>
+  <h6>Plug in</h6>
+  <a href="#plug-in">Three ways to plug in</a>
+  <a href="#pull">Pull: your agent thinks</a>
+  <a href="#push">Push: the engine runs alone</a>
+  <a href="#own-tools">Your own tools</a>
+  <a href="#storage">Storage</a>
+  <a href="#live">Live events</a>
+  <h6>Reference</h6>
+  <a href="#contracts">Contracts</a>
+  <a href="#config">Configuration</a>
+  <a href="#http">HTTP API</a>
+  <a href="#testing">Testing your integration</a>
+  <a href="#nexusai">Using it from NexusAI</a>
+  <a href="#roadmap">What's next</a>
+</nav>
+
+<main>
+<section id="overview">
+  <div class="hero">
+    <h1>A research engine any agent can drive.</h1>
+    <p>Give it an idea. It grows a small tree of research threads, keeps every step in one append-only research book, spends no more than a daily budget, and shows it all on a canvas you can replay. The model is just text in, text out. The engine does the rest.</p>
+    <div class="chips"><span>pure Python + Pydantic</span><span>typed contracts · JSON Schema</span><span>pull or push</span><span>MCP-shaped tools</span><span>no harness imports</span></div>
+  </div>
+  <p>It was built to find patentable ideas in 3GPP contributions, but nothing in the engine is 3GPP-specific except the wording of its default prompts. Your harness (NexusAI, Claude Code, a company agent, a CLI) plugs in through a handful of typed messages. If the structure is right, the integration is plug and play.</p>
+  <div class="grid">
+    <div class="card" style="background:var(--t0)"><b>Bounded tree</b><span>Root idea → threads → probes. Never deeper. Caps on children and open nodes.</span></div>
+    <div class="card" style="background:var(--t1)"><b>One research book</b><span>An append-only, hash-chained ledger. The tree, pages and scores are folded from it.</span></div>
+    <div class="card" style="background:var(--t2)"><b>Checks, not hopes</b><span>A cite the node never read fails the node. Tools are checked before they run.</span></div>
+    <div class="card" style="background:var(--t3)"><b>Daily budget</b><span>Work reserves before it starts. What doesn't fit waits and goes first tomorrow.</span></div>
+  </div>
+</section>
+
+<section id="quickstart">
+  <h2>Quickstart</h2>
+  <p>You need <code>uv</code> and Python 3.12 or newer.</p>
+  <pre><code>cd research-engine
+make setup        <span class="c"># uv sync</span>
+make demo         <span class="c"># viewer with demo books: http://127.0.0.1:4200/</span>
+make check        <span class="c"># format, lint, mypy --strict, all tests. No network, no model.</span></code></pre>
+  <p>Then drive one book yourself, from Python. This is the <a href="#pull">pull driver</a>: the engine hands out tasks, your agent does them.</p>
+  <pre><code><span class="k">from</span> research_engine <span class="k">import</span> MemoryStore
+<span class="k">from</span> research_engine.engine <span class="k">import</span> Engine
+<span class="k">from</span> research_engine.contracts <span class="k">import</span> TaskResult, Cost
+<span class="k">from</span> research_engine.testing <span class="k">import</span> FakeTools
+
+engine = Engine(MemoryStore(), tools=FakeTools())
+engine.start(<span class="s">"redcap"</span>, <span class="s">"Lower UE power in RedCap paging"</span>,
+             <span class="s">"Find patentable ways to cut RedCap UE power while waiting for paging."</span>,
+             watch_terms=[<span class="s">"LP-WUS"</span>])
+
+task = engine.next_task(<span class="s">"redcap"</span>)   <span class="c"># TaskAssignment, with the exact prompt in task.prompt</span>
+<span class="c"># ... your agent works on task.prompt with its own model ...</span>
+engine.submit_result(<span class="s">"redcap"</span>, TaskResult(
+    task_id=task.task_id, status=<span class="s">"done"</span>, summary=<span class="s">"Two directions."</span>, reason=<span class="s">"FFS items."</span>,
+    proposals=[{<span class="s">"title"</span>: <span class="s">"Wake-up signal sequence design"</span>,
+                <span class="s">"question"</span>: <span class="s">"Can the LP-WUS sequence carry a sub-group id?"</span>, <span class="s">"why"</span>: <span class="s">"FFS item."</span>}],
+), cost=Cost(tokens=1800, usd_micros=21_000))
+
+task = engine.next_task(<span class="s">"redcap"</span>)   <span class="c"># the next node, best first</span>
+engine.call_tool(<span class="s">"redcap"</span>, task.task_id, <span class="s">"doc_read"</span>, {<span class="s">"id"</span>: <span class="s">"R1-2409002"</span>})  <span class="c"># now citable</span></code></pre>
+  <div class="call ok"><b>Every sample on this page runs in the test suite.</b><code>tests/test_docs_examples.py</code> runs them, so if the API changes, the docs fail loudly.</div>
+</section>
+
+<section id="run-the-viewer">
+  <h2>Run the viewer</h2>
+  <p>The viewer and its read API ship with the package. It is one process: a small HTTP server on <code>127.0.0.1</code>, standard library only.</p>
+  <table>
+    <tr><th>Command</th><th>What you get</th></tr>
+    <tr><td><code>make demo</code></td><td>Five demo books grown over 3 to 8 days through the real engine, one of them mid-run. Port 4200.</td></tr>
+    <tr><td><code>uv run research-engine serve --demo --messy 3</code></td><td>The same, plus three books from a deliberately unreliable model, to see research going badly.</td></tr>
+    <tr><td><code>uv run research-engine serve --db books.db</code></td><td>Your own books, from a SQLite file written by any engine.</td></tr>
+    <tr><td><code>uv run research-engine serve --port 4300</code></td><td>Another port.</td></tr>
+  </table>
+  <p>Three screens:</p>
+  <ol class="steps">
+    <li><b>Shelf.</b> One card per book. The cover is the book's own tree in miniature, in its real colours: green promising, red failed or blocked, amber running, hollow waiting.</li>
+    <li><b>Canvas.</b> Pan, zoom, fit. Click a node for its Task, the exact Input prompt, the model's Output with every check, its Tools calls and its Score.</li>
+    <li><b>Book.</b> One page per run, written to be read. Every line comes from one ledger entry; the only free text is a run's summary. Step back with Prev, the slider or ← and the canvas replays the tree as it was.</li>
+  </ol>
+  <div class="call note"><b>Live, without polling.</b>Every write to a book is pushed over Server-Sent Events. The viewer reloads when something happens, never on a timer.</div>
+</section>
+
+<section id="the-tree">
+  <h2>The tree</h2>
+  <div class="diagram">
+    <svg viewBox="0 0 720 230" width="100%">
+      <rect x="290" y="10" width="140" height="40" rx="10" fill="#121212"/><text x="360" y="35" text-anchor="middle" style="fill:#F8F8F5">Root idea</text>
+      <g fill="none" stroke="#8C8C86"><path d="M360 50 C360 80 130 80 130 100"/><path d="M360 50 V100"/><path d="M360 50 C360 80 590 80 590 100"/>
+      <path d="M130 140 C130 160 70 160 70 180"/><path d="M130 140 C130 160 190 160 190 180"/><path d="M360 140 V180"/></g>
+      <rect x="60" y="100" width="140" height="40" rx="10" fill="#DCEBDD"/><text x="130" y="125" text-anchor="middle">Thread</text>
+      <rect x="290" y="100" width="140" height="40" rx="10" fill="#F4DAD6"/><text x="360" y="125" text-anchor="middle">Thread (blocked)</text>
+      <rect x="520" y="100" width="140" height="40" rx="10" fill="#F6EBC9"/><text x="590" y="125" text-anchor="middle">Thread (running)</text>
+      <rect x="15" y="180" width="110" height="36" rx="10" fill="#DCEBDD"/><text x="70" y="203" text-anchor="middle">Probe</text>
+      <rect x="135" y="180" width="110" height="36" rx="10" fill="#F8F8F5" stroke="#8C8C86" stroke-dasharray="4 3"/><text x="190" y="203" text-anchor="middle">Probe (waiting)</text>
+      <rect x="290" y="180" width="140" height="36" rx="10" fill="#DCEBDD"/><text x="360" y="203" text-anchor="middle">Probe: via radar</text>
+      <text x="450" y="200">← from the blocker, in another field</text>
+    </svg>
+  </div>
+  <ul>
+    <li><b>Root</b>: the idea a person (or an agent for them) starts. Its task is to plan directions.</li>
+    <li><b>Thread</b>: one direction. Its task is to explore it and report findings.</li>
+    <li><b>Probe</b>: one narrow question under a thread.</li>
+  </ul>
+  <p>The tree is never deeper than that. A probe can <i>propose</i> a new direction, but it goes up to the root as a sibling thread. So growth is bounded by fan-out, not by depth: at most <code>max_children</code> (3) live children per node and <code>max_open_nodes</code> (12) open nodes per book. A proposal too similar to anything already tried is rejected as a duplicate, and the rejection is kept in the book so the next prompt says "already tried".</p>
+</section>
+
+<section id="node-states">
+  <h2>Node states</h2>
+  <p>A node's state is an explicit state machine. The book refuses any other move.</p>
+  <table>
+    <tr><th>State</th><th>Means</th><th>Can move to</th></tr>
+    <tr><td><code>proposed</code></td><td>Suggested, not yet decided</td><td>queued, rejected</td></tr>
+    <tr><td><code>queued</code></td><td>Admitted, ready to run</td><td>running, waiting, pruned</td></tr>
+    <tr><td><code>running</code></td><td>Has a task out</td><td>reported, failed, blocked, waiting</td></tr>
+    <tr><td><code>reported</code></td><td>Result in, being merged</td><td>merged, failed, waiting</td></tr>
+    <tr><td><code>merged</code></td><td>Its findings are in the book</td><td>stale, pruned</td></tr>
+    <tr><td><code>blocked</code></td><td>Hit a hard limit; spawns cross-domain tries</td><td>stale, pruned</td></tr>
+    <tr><td><code>failed</code></td><td>Broke a check or gave up; nothing kept</td><td>queued, pruned</td></tr>
+    <tr><td><code>waiting</code></td><td>Out of budget today, or interrupted</td><td>queued, pruned</td></tr>
+    <tr><td><code>stale</code></td><td>A new signal touched it; it runs again first</td><td>queued, pruned</td></tr>
+    <tr><td><code>rejected</code>, <code>pruned</code></td><td>Final</td><td>nothing</td></tr>
+  </table>
+</section>
+
+<section id="the-book">
+  <h2>The research book</h2>
+  <p>Every change is one <code>LedgerEntry</code>: <code>seq</code>, time, node, run, actor, a typed event, and a hash chained to the entry before it. Nothing is ever edited. The current tree, the pages, spending and scores are all <i>folded</i> from the entries in order, which gives you:</p>
+  <ul>
+    <li><b>Replay</b>: <code>book.state_at(seq)</code> is the book as it was after any entry.</li>
+    <li><b>Integrity</b>: a changed or lost entry breaks the chain; <code>book.verify()</code> re-folds everything.</li>
+    <li><b>Crash safety</b>: a process that dies mid-run leaves a valid book. The next run closes it as interrupted, releases budget and runs the cut-short work again.</li>
+  </ul>
+  <p>Events: <code>root.started</code>, <code>run.started/ended</code>, <code>node.proposed/moved</code>, <code>task.assigned</code> (with the exact prompt and its hash), <code>model.replied</code>, <code>tool.called</code>, <code>finding.added</code>, <code>blocker.added</code>, <code>score.changed</code>, <code>signal.received</code>, <code>budget.reserved/settled/refused</code>, <code>artifact.drafted</code>.</p>
+</section>
+
+<section id="checks">
+  <h2>Checks the engine makes</h2>
+  <p>These live in code, not in prompts, so a weak model can't talk its way past them.</p>
+  <table>
+    <tr><th>When</th><th>Check</th><th>If it fails</th></tr>
+    <tr><td>Before a task</td><td>Budget reserved; prompt passes the lint (all sections, no placeholders, under the token cap)</td><td>Node waits / engine stops loudly (a bug, not the model's fault)</td></tr>
+    <tr><td>Each reply</td><td>Exactly one JSON object, known action, right fields</td><td>The actual error goes back to the model; after 2 retries the node fails</td></tr>
+    <tr><td>Each tool call</td><td>A tool this task was given; within its step limit and budget; no idea text to an <code>external</code> tool</td><td>Refused before the tool runs; the reason goes back to the model</td></tr>
+    <tr><td>Each result</td><td>Every cite is a source this node fetched, or a finding already in the book</td><td>Node fails; <b>nothing</b> from the result is kept</td></tr>
+    <tr><td>Each proposal</td><td>Right place in the tree, room under the parent, not a near-duplicate</td><td>Recorded as rejected, with the reason</td></tr>
+  </table>
+  <div class="call warn"><b>Disclosure.</b>Sending an unfiled idea to a public service can count as public disclosure. Mark any tool that leaves the company <code>external=True</code> and the engine refuses calls whose arguments contain the idea.</div>
+</section>
+
+<section id="budget">
+  <h2>Budget</h2>
+  <p>Money is counted in integer micro-dollars, plus tokens and tool calls. A node reserves <code>node_budget.max_cost</code> before it starts and settles what it actually spent when it ends. A task that reaches its own limit is told to report, then failed. If today's cap minus spending and reservations can't fit a node, it moves to <code>waiting</code> with the reason, and tomorrow's run takes it first.</p>
+</section>
+
+<section id="signals">
+  <h2>Signals</h2>
+  <p>A signal is something new outside the book: a tdoc, a meeting report, a patent publication. <code>engine.signal(root_id, Signal(...))</code> records it and marks every merged or blocked node it touches as <code>stale</code> (by similarity, or a shared watch term). Stale nodes run first next time, and their prompt says exactly what is new.</p>
+  <pre><code>engine.signal(<span class="s">"redcap"</span>, Signal(signal_id=<span class="s">"tdoc-R1-2412001"</span>, source=<span class="s">"tdoc"</span>,
+                               doc_id=<span class="s">"R1-2412001"</span>, title=<span class="s">"LP-WUS sub-grouping update"</span>,
+                               published=<span class="s">"2026-12-03"</span>, terms=[<span class="s">"LP-WUS"</span>]))
+engine.tick(<span class="s">"redcap"</span>, <span class="s">"new tdoc"</span>)   <span class="c"># push driver; or keep calling next_task</span></code></pre>
+</section>
+
+<section id="scores">
+  <h2>Scores and ideas</h2>
+  <p>A merged node's score is the mean of the model's ratings (novelty, fit, feasibility, patentability) and one the engine computes itself: <b>evidence</b>, the share of findings with verified sources. A node at or above <code>score_bar</code> (0.7) is promising and shows green. Every part is kept with the score, so any number can be explained.</p>
+</section>
+
+<section id="plug-in">
+  <h2>Three ways to plug in</h2>
+  <div class="grid">
+    <div class="card" style="background:var(--t0)"><b>Pull</b><span>Your agent asks for a task, thinks with its own model and tools, hands back a result. Best for agent harnesses.</span></div>
+    <div class="card" style="background:var(--t3)"><b>Push</b><span>The engine runs the loop and calls your <code>Model</code>. Best for schedules with no agent around.</span></div>
+    <div class="card" style="background:var(--t2)"><b>MCP</b><span>Planned: the same calls as MCP tools, for any MCP client. See <a href="#roadmap">What's next</a>.</span></div>
+  </div>
+  <p>All three go through the same checks and write the same book.</p>
+</section>
+
+<section id="pull">
+  <h2>Pull: your agent thinks</h2>
+  <ol class="steps">
+    <li><code>task = engine.next_task(root_id)</code>: a <code>TaskAssignment</code> with goal, why, a slice of the book, instructions, tools, budget, and the exact rendered <code>prompt</code>. <code>None</code> means nothing is ready or affordable.</li>
+    <li>For each tool call: <code>engine.call_tool(...)</code> to run the engine's tools, or <a href="#own-tools"><code>check_tool</code> + <code>record_tool</code></a> to run your own.</li>
+    <li><code>engine.submit_result(root_id, TaskResult(...), cost=...)</code>: checked and merged. Returns an <code>Outcome</code> (state, reason, new findings, admitted and rejected proposals, score).</li>
+    <li>Repeat. Call <code>engine.end_run(root_id)</code> when you stop for the day.</li>
+  </ol>
+  <p>Only one task per book is out at a time; asking for another first is an error that says so.</p>
+</section>
+
+<section id="push">
+  <h2>Push: the engine runs alone</h2>
+  <p>Give the engine anything with <code>complete(prompt) -> Completion</code>. It sends the rendered prompt plus "your steps so far", parses one <code>Decision</code> per turn (<code>call_tool</code>, <code>report</code> or <code>ask_parent</code>) and runs tools itself.</p>
+  <pre><code><span class="k">from</span> research_engine <span class="k">import</span> SqliteStore
+<span class="k">from</span> research_engine.engine <span class="k">import</span> Engine
+<span class="k">from</span> research_engine.ports <span class="k">import</span> Completion
+
+<span class="k">class</span> MyModel:
+    <span class="k">def</span> complete(self, prompt: str) -> Completion:
+        text = call_your_llm(prompt)                    <span class="c"># any provider</span>
+        <span class="k">return</span> Completion(text=text, cost=Cost(tokens=..., usd_micros=...))
+
+engine = Engine(SqliteStore(<span class="s">"books.db"</span>), tools=YourTools(), model=MyModel())
+engine.tick(<span class="s">"redcap"</span>, <span class="s">"daily run"</span>)   <span class="c"># call from your scheduler, once a day or on a signal</span></code></pre>
+</section>
+
+<section id="own-tools">
+  <h2>Your own tools</h2>
+  <p>Tools are MCP-shaped: <code>list() -> [ToolSpec]</code> and <code>call(name, args) -> ToolResult</code>. Each <code>ToolSpec</code> carries a <b>role</b> the engine understands, and an <code>external</code> flag.</p>
+  <table>
+    <tr><th>Role</th><th>For</th><th>Notes</th></tr>
+    <tr><td><code>doc_search</code></td><td>Finding contributions</td><td>Lists ids and titles; fetches nothing citable</td></tr>
+    <tr><td><code>doc_read</code></td><td>Reading one</td><td>Return its id in <code>source_ids</code>: that makes it citable</td></tr>
+    <tr><td><code>outcomes</code></td><td>Meeting agreements, conclusions, FFS</td><td>FFS items are the best idea seeds</td></tr>
+    <tr><td><code>prior_art</code>, <code>papers</code></td><td>Patents and papers</td><td>Mark <code>external=True</code> if it leaves the company</td></tr>
+  </table>
+  <p>If your harness already calls its own MCP tools, ask first and record after:</p>
+  <pre><code>refusal = engine.check_tool(<span class="s">"redcap"</span>, task.task_id, <span class="s">"internal-3gpp.get_tdoc"</span>, args)
+<span class="k">if</span> refusal <span class="k">is</span> None:
+    out = your_mcp_client.call(<span class="s">"internal-3gpp.get_tdoc"</span>, args)
+    engine.record_tool(<span class="s">"redcap"</span>, task.task_id, <span class="s">"internal-3gpp.get_tdoc"</span>, args,
+                       ToolResult(ok=True, content=out.text, source_ids=[args[<span class="s">"id"</span>]]))
+<span class="k">else</span>:
+    show_the_model(refusal)                         <span class="c"># e.g. "No tool calls left (8 used). Report now."</span></code></pre>
+</section>
+
+<section id="storage">
+  <h2>Storage</h2>
+  <p><code>MemoryStore</code> for tests and scripts, <code>SqliteStore(path)</code> for real use. Anything with <code>append</code>, <code>read</code> and <code>roots</code> works. A store must refuse a second entry with the same <code>seq</code>; two writers on one book then conflict (<code>LedgerConflict</code>) instead of forking it, and the loser re-reads and carries on.</p>
+</section>
+
+<section id="live">
+  <h2>Live events</h2>
+  <p>Append a callable to <code>engine.listeners</code> to hear every entry as it is written: mirror it onto your harness's event bus, notify someone, or update a view. A failing listener never blocks a write.</p>
+  <pre><code>engine.listeners.append(<span class="k">lambda</span> entry: bus.emit(<span class="s">"research."</span> + entry.event.kind, entry.model_dump()))</code></pre>
+</section>
+
+<section id="contracts">
+  <h2>Contracts</h2>
+  <p>Every message is a strict Pydantic model (unknown fields are an error) carrying its version in <code>contract</code>. JSON Schemas for other languages are in <code>schemas/</code>; <code>make schemas</code> rewrites them and a test fails if they are stale.</p>
+  <table>
+    <tr><th>Message</th><th>Direction</th><th>Holds</th></tr>
+    <tr><td><code>TaskAssignment@1</code></td><td>engine → agent</td><td>task id, node, kind (plan, explore, probe), goal, why, <code>ContextSlice</code>, instructions, skills, tools, budget, prompt</td></tr>
+    <tr><td><code>ContextSlice</code></td><td>inside the task</td><td>root goal, parent brief, top 8 findings with ids and cites, open blockers, already tried, sibling titles only, what's new</td></tr>
+    <tr><td><code>TaskResult@1</code></td><td>agent → engine</td><td>status (done, blocked, gave_up), summary, findings, blockers, ≤3 proposals, ratings, reason</td></tr>
+    <tr><td><code>Decision</code></td><td>model → engine (push)</td><td>one of <code>call_tool</code>, <code>report</code>, <code>ask_parent</code></td></tr>
+    <tr><td><code>ToolSpec</code> / <code>ToolResult</code></td><td>harness ↔ engine</td><td>MCP-shaped spec with role and external flag / ok, content, source ids, error, cost</td></tr>
+    <tr><td><code>Signal@1</code></td><td>harness → engine</td><td>id, source, document id, title, date, text, terms</td></tr>
+    <tr><td><code>LedgerEntry@1</code></td><td>the book</td><td>seq, time, node, run, actor, typed event, prev hash, hash</td></tr>
+  </table>
+</section>
+
+<section id="config">
+  <h2>Configuration</h2>
+  <p><code>EngineConfig</code>: every limit the engine enforces.</p>
+  <table>
+    <tr><th>Field</th><th>Default</th><th>Means</th></tr>
+    <tr><td><code>max_children</code></td><td>3</td><td>Live children per node</td></tr>
+    <tr><td><code>max_open_nodes</code></td><td>12</td><td>Open nodes per book</td></tr>
+    <tr><td><code>duplicate_similarity</code></td><td>0.8</td><td>A proposal this similar to anything tried is rejected</td></tr>
+    <tr><td><code>daily_cap</code></td><td>$5 · 2M tokens · 400 calls</td><td>Per book, per day</td></tr>
+    <tr><td><code>node_budget</code></td><td>$0.60 · 8 steps</td><td>Reserved for each task</td></tr>
+    <tr><td><code>score_bar</code></td><td>0.7</td><td>At or above is promising (green)</td></tr>
+    <tr><td><code>domains</code></td><td>radar, Wi-Fi 802.11, coding theory, NTN, ML, sensing, control theory</td><td>Fields a blocker may be retried in</td></tr>
+    <tr><td><code>max_parse_retries</code></td><td>2</td><td>Bad replies before a node fails</td></tr>
+    <tr><td><code>prompt_token_cap</code></td><td>6000</td><td>The book slice is trimmed to fit; instructions never are</td></tr>
+  </table>
+  <p>Similarity is pluggable: pass <code>sim=</code> anything with <code>score(a, b) -> float</code> (for example, your embeddings). The default is word overlap.</p>
+</section>
+
+<section id="http">
+  <h2>HTTP API</h2>
+  <p><code>research_engine.server.serve(engine, port)</code> starts it from your own process. It binds to <code>127.0.0.1</code> only.</p>
+  <table>
+    <tr><th>Route</th><th>Returns</th></tr>
+    <tr><td><code>GET /</code></td><td>The viewer</td></tr>
+    <tr><td><code>GET /docs</code></td><td>This page</td></tr>
+    <tr><td><code>GET /api/books</code></td><td>Shelf cards</td></tr>
+    <tr><td><code>GET /api/books/{id}?at=SEQ</code></td><td>The canvas as it was after entry SEQ (default: now)</td></tr>
+    <tr><td><code>GET /api/books/{id}/pages</code></td><td>The book, one page per run, one sentence per entry</td></tr>
+    <tr><td><code>GET /api/books/{id}/nodes/{node}</code></td><td>Task, exact prompt, replies, tool calls, findings, history</td></tr>
+    <tr><td><code>GET /api/events</code></td><td>Server-Sent Events: <code>{root_id, seq, kind}</code> per new entry</td></tr>
+    <tr><td><code>POST /api/books/{id}/run</code></td><td>Run now (409 if the engine has no model)</td></tr>
+  </table>
+</section>
+
+<section id="testing">
+  <h2>Testing your integration</h2>
+  <p><code>research_engine.testing</code> ships the fakes the engine's own suite uses, so you can prove your harness without a model or network:</p>
+  <ul>
+    <li><code>FakeTools</code>: four MCP-shaped tools over a small made-up 3GPP corpus.</li>
+    <li><code>ScriptedModel</code>: replies by goal; keeps every prompt it was sent, so you can assert what the model saw.</li>
+    <li><code>FixedClock</code>: time that moves only when told.</li>
+  </ul>
+  <p>What the engine's own suite proves, with no model at all:</p>
+  <table>
+    <tr><th>Layer</th><th>Proves</th></tr>
+    <tr><td>Contracts</td><td>Strict messages; published schemas up to date; no harness imported</td></tr>
+    <tr><td>Golden prompts + lint</td><td>The exact text each kind of node is sent</td></tr>
+    <tr><td>Parser table</td><td>The decision or the exact error for each of 49 replies</td></tr>
+    <tr><td>Scenarios</td><td>Whole runs: tree shape, ledger order, what each node saw, spending</td></tr>
+    <tr><td>Random replies</td><td>120 three-day books from a random model; every rule holds after every run</td></tr>
+    <tr><td>Crash anywhere</td><td>A crash at each of 82 writes, then a restart, ends in the same research</td></tr>
+  </table>
+</section>
+
+<section id="nexusai">
+  <h2>Using it from NexusAI</h2>
+  <p>NexusAI is one harness among others; the engine imports nothing from it. A thin adapter is all it needs:</p>
+  <ul>
+    <li><b>Model</b>: the agent gateway (masking, pacing, logging) behind <code>Model.complete</code>, or the pull driver from an agent.</li>
+    <li><b>Tools</b>: the connected MCP integrations, with a tool-role map.</li>
+    <li><b>Similarity</b>: the semantic module's local embeddings.</li>
+    <li><b>Schedule</b>: <code>schedule.due</code> calls <code>engine.tick</code>; mail or connector events become <code>Signal</code>s.</li>
+    <li><b>Events</b>: <code>engine.listeners</code> mirrored onto the event bus and SSE.</li>
+  </ul>
+</section>
+
+<section id="roadmap">
+  <h2>What's next</h2>
+  <ul>
+    <li>The MCP server: <code>research.start</code>, <code>research.next_task</code>, <code>research.call_tool</code>, <code>research.submit_result</code>, <code>research.book</code>.</li>
+    <li>Pairwise tournament ranking of the top ideas.</li>
+    <li>Invention-disclosure and paper-outline drafts when an idea stays above the bar.</li>
+    <li>The NexusAI adapter.</li>
+    <li>A time-travel backtest on a real model: freeze the corpus at meeting N and check the ideas against N+1 to N+3.</li>
+  </ul>
+</section>
+</main>
+
+<aside class="toc"><b>On this page</b><a href="#overview">Overview</a><a href="#quickstart">Quickstart</a><a href="#plug-in">Plug in</a><a href="#checks">Checks</a><a href="#contracts">Contracts</a><a href="#http">HTTP API</a><a href="#testing">Testing</a></aside>
+</div>
+<script>
+const links = [...document.querySelectorAll('nav.side a')];
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id));
+}), { rootMargin: '-80px 0px -70% 0px' });
+document.querySelectorAll('main section').forEach(s => io.observe(s));
+</script>
+</body>
+</html>

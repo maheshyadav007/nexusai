@@ -17,6 +17,9 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--db", help="SQLite file with the books (default: in memory)")
     s.add_argument("--port", type=int, default=4200)
     s.add_argument("--demo", action="store_true", help="fill the store with demo books first")
+    s.add_argument(
+        "--messy", type=int, default=0, help="with --demo: add N books from an unreliable model"
+    )
     sub.add_parser("schemas", help="write schemas/*.json")
     args = p.parse_args(argv)
 
@@ -29,7 +32,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.demo:
         from research_engine.demo import build
 
-        engine = build(store)
+        engine = build(store, messy_books=args.messy)
     else:
         engine = Engine(store, EngineConfig())
     httpd = serve(engine, args.port)
