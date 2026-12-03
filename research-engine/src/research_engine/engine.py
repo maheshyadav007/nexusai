@@ -793,6 +793,8 @@ class Engine:
                     transcript.append("- Your budget is used up: fix the report and send it now.")
                 continue
             bad_replies = 0
+            if p.note:
+                transcript.append(f"- Note: {p.note}")
             d = p.decision
             if isinstance(d, Report):
                 try:

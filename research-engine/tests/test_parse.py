@@ -93,12 +93,6 @@ BAD: list[tuple[str, str, str]] = [
         '{"action":"call_tool","tool":"doc_se',
         "The JSON object is not closed; the reply may have been cut off.",
     ),
-    ("two objects", REPORT + "\n" + REPORT, "Found 2 JSON objects. Reply with exactly one."),
-    (
-        "call then report",
-        '{"action":"call_tool","tool":"doc_search"} ' + REPORT,
-        "Found 2 JSON objects. Reply with exactly one.",
-    ),
     (
         "single quotes",
         "{'action':'call_tool','tool':'doc_search'}",
@@ -226,3 +220,31 @@ def test_a_filled_task_id_is_this_task() -> None:
         '{"action":"report","result":{"status":"done","summary":"s","reason":"r"}}', TOOLS, TASK
     )
     assert isinstance(p.decision, Report) and p.decision.result.task_id == TASK
+
+
+def test_two_objects_use_the_first_and_say_so() -> None:
+    """Seen on real models: the same call twice, and a call followed by a report guessed before
+    any result came back. Only the first was made on what the model knew."""
+    twice = parse(REPORT + "\n" + REPORT, TOOLS, "task-1")
+    guessed = parse(
+        '{"action":"call_tool","tool":"doc_search","args":{}} ' + REPORT, TOOLS, "task-1"
+    )
+    assert type(twice.decision).__name__ == "Report"
+    assert type(guessed.decision).__name__ == "CallTool"  # the guessed report is dropped
+    for p in (twice, guessed):
+        assert p.error is None
+        assert p.note == (
+            "You sent 2 JSON objects; only the first was used. "
+            "Send one per reply and wait for its result."
+        )
+
+
+def test_a_wrong_list_item_names_the_shape_it_needs() -> None:
+    bad = (
+        '{"action":"report","result":{"status":"done","summary":"s","reason":"r",'
+        '"blockers":[{"what_fails":"x"}]}}'
+    )
+    assert parse(bad, TOOLS, "task-1").error == (
+        "field result.blockers.0.because is missing. (each blocker is "
+        '{"what_fails": "...", "because": "..."}, optionally "cites" and "try_domains")'
+    )

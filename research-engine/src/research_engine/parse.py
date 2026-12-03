@@ -22,6 +22,8 @@ class Parsed:
     decision: Any | None
     error: str | None
     raw_json: dict[str, Any] | None = None
+    note: str | None = None
+    """Something the model should hear although the reply was used (it sent extra)."""
 
     @property
     def ok(self) -> bool:
@@ -90,18 +92,39 @@ def _where(loc: tuple[Any, ...]) -> str:
     return ".".join(parts) or "the object"
 
 
+SHAPES = {
+    "findings": 'each finding is {"claim": "...", "cites": ["<source id>"], "confidence": "med"}',
+    "blockers": 'each blocker is {"what_fails": "...", "because": "..."}, '
+    'optionally "cites" and "try_domains"',
+    "proposals": 'each proposal is {"title": "...", "question": "...", "why": "..."}',
+    "calls": 'each call is {"tool": "<name>", "args": {...}}',
+}
+
+
+def _shape(loc: tuple[Any, ...]) -> str:
+    """The shape of the list item an error is in, so the model can fix it in one go."""
+    for part in loc:
+        if part in SHAPES:
+            return f" ({SHAPES[part]})"
+    return ""
+
+
 def _explain(e: ValidationError) -> str:
     err = e.errors()[0]
     where, kind = _where(tuple(err["loc"])), err["type"]
+    if kind in ("missing", "extra_forbidden"):
+        return _explain_field(where, kind) + _shape(tuple(err["loc"]))
     if kind == "union_tag_invalid" or kind == "union_tag_not_found":
         return 'action must be "call_tool", "call_tools", "report" or "ask_parent".'
-    if kind == "missing":
-        return f"field {where} is missing."
-    if kind == "extra_forbidden":
-        return f"field {where} is not allowed; remove it."
     if kind == "literal_error":
         return f"{where} must be {err['ctx']['expected']}."
     return f"{where}: {err['msg']}."
+
+
+def _explain_field(where: str, kind: str) -> str:
+    if kind == "missing":
+        return f"field {where} is missing."
+    return f"field {where} is not allowed; remove it."
 
 
 def parse(text: str, tools: list[ToolSpec], task_id: str) -> Parsed:
@@ -112,8 +135,15 @@ def parse(text: str, tools: list[ToolSpec], task_id: str) -> Parsed:
         if unclosed:
             return Parsed(None, "The JSON object is not closed; the reply may have been cut off.")
         return Parsed(None, "No JSON object found. Reply with exactly one JSON object.")
+    note = None
     if len(objs) > 1:
-        return Parsed(None, f"Found {len(objs)} JSON objects. Reply with exactly one.")
+        # Seen on real models: the same call twice, or a call followed by a report written
+        # before any result came back. The first object is the only one made on what the
+        # model actually knew, so it is used and the rest are ignored, out loud.
+        note = (
+            f"You sent {len(objs)} JSON objects; only the first was used. "
+            "Send one per reply and wait for its result."
+        )
     try:
         data = json.loads(_drop_trailing_commas(objs[0]))
     except json.JSONDecodeError as e:
@@ -141,4 +171,4 @@ def parse(text: str, tools: list[ToolSpec], task_id: str) -> Parsed:
             return Parsed(None, f"Unknown tool {name!r}. Tools you can use: {known}.", data)
     if isinstance(decision, Report) and decision.result.task_id != task_id:
         return Parsed(None, f"result.task_id must be {task_id!r}.", data)
-    return Parsed(decision, None, data)
+    return Parsed(decision, None, data, note)
