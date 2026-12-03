@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Research</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
 <style>
 
   /* Theme: fanout-like. Cool light grey, bold sans display, pastel cards, mono chips, pill buttons. No pure white. */
@@ -160,30 +161,111 @@
   .line .rf { font:11px var(--mono); color:var(--faint); }
   .line .why { display:block; color:var(--muted); font-size:13px; }
 
+  /* ---------- v2: lines, not blocks ---------- */
+  :root {
+    --paper:#F5F4F0; --paper2:#ECEBE6; --rule:#DCDAD3;
+    --green-ink:#2E6B3A; --red-ink:#B23A2E; --blue-ink:#2F4E7A;
+    --serif:"Newsreader",Georgia,"Times New Roman",serif; --hand:"Caveat","Bradley Hand","Segoe Print",cursive;
+    --panel:400px;
+  }
+  header { top:0; left:0; right:0; height:64px; border:0; border-radius:0; background:var(--desk);
+    border-bottom:1.5px solid var(--ink); padding:0 28px; gap:22px; }
+  header .t { font-size:19px; font-weight:600; letter-spacing:-.02em; }
+  .live { background:none; border:0; padding:0; }
+  .meter { width:90px; height:3px; border-radius:0; background:var(--line); } .meter i { background:var(--ink); }
+  .link { background:none; border:0; border-bottom:1.5px solid var(--ink); padding:2px 0; cursor:pointer; font:500 13px var(--sans); color:var(--ink); text-decoration:none; white-space:nowrap; }
+  .link:disabled { color:var(--faint); border-color:transparent; cursor:default; }
+  .back { color:var(--muted); cursor:pointer; white-space:nowrap; }
+  .room { padding-top:96px; }
+
+  /* canvas: infinite, left of the node panel */
+  #viewport { top:64px; right:var(--panel); }
+  .legend { top:80px; left:28px; background:none; border:0; padding:0; }
+  .zoom { left:28px; bottom:76px; }
+  .zoom .icon { background:var(--desk); }
+
+  /* node panel: always there, full height, a rule on its left */
+  aside#sheet { display:flex; top:64px; right:0; bottom:0; width:var(--panel); border-radius:0; border:0;
+    border-left:1.5px solid var(--ink); background:var(--page); }
+  aside .hd { padding:20px 24px 0; border-bottom:0; }
+  aside .hd .name { font-size:22px; line-height:1.2; margin:2px 0 8px; padding-right:0; }
+  .tabs { gap:20px; margin-top:16px; border-bottom:1px solid var(--line); }
+  .tab { padding:8px 0; border-radius:0; border-bottom:2px solid transparent; margin-bottom:-1px; background:none !important; }
+  .tab.on { color:var(--ink); border-color:var(--ink); font-weight:500; }
+  aside .bd { padding:18px 24px 40px; }
+
+  /* bottom line: the bookmark and the replay, no blocks */
+  .foot { position:absolute; left:0; right:var(--panel); bottom:0; height:56px; z-index:4; display:flex; align-items:center; gap:18px;
+    padding:0 28px; border-top:1px solid var(--line); background:var(--desk); }
+  .bookmark { display:flex; align-items:baseline; gap:12px; cursor:pointer; white-space:nowrap; }
+  .bookmark b { font:500 17px var(--serif); }
+  .bookmark .hand { font:600 20px var(--hand); color:var(--green-ink); }
+  .foot input[type=range] { flex:1; }
+  .foot .pos { min-width:110px; }
+  #viewport { bottom:56px; }
+  .replay { background:none; border:0; padding:0; color:var(--warn); }
+
+  /* the book: two reMarkable pages (1404 x 1872, 3:4 each) on pale paper */
+  #book { position:absolute; top:64px; left:0; right:var(--panel); bottom:0; z-index:6; display:none; padding:22px 30px 18px; background:var(--desk); }
+  #book.open { display:flex; flex-direction:column; }
+  .btop { display:flex; align-items:center; gap:24px; margin-bottom:14px; }
+  .levels { display:flex; gap:22px; }
+  .lv { color:var(--muted); cursor:pointer; padding-bottom:3px; border-bottom:1.5px solid transparent; }
+  .lv.on { color:var(--ink); border-color:var(--ink); font-weight:500; }
+  .btop .grow { flex:1; }
+  .x { background:none; border:0; font-size:22px; cursor:pointer; color:var(--muted); }
+  .spread { display:grid; grid-template-columns:1fr 1fr; position:relative; aspect-ratio:3 / 2; margin:0 auto;
+    width:min(100%, calc((100vh - 64px - 130px) * 1.5));
+    background:var(--paper); border:1px solid var(--rule); border-radius:6px;
+    box-shadow:0 1px 0 var(--rule), 0 3px 0 -1px var(--paper2), 0 4px 0 -1px var(--rule), 0 7px 0 -2px var(--paper2), 0 8px 0 -2px var(--rule), 0 18px 34px -18px rgba(40,40,35,.22); }
+  .spread::after { content:""; position:absolute; top:0; bottom:0; left:50%; width:28px; transform:translateX(-50%); pointer-events:none;
+    box-shadow:inset 8px 0 10px -10px rgba(40,40,35,.22), inset -8px 0 10px -10px rgba(40,40,35,.22); }
+  .pg { position:relative; padding:40px 46px 48px 58px; overflow:hidden; min-height:0; }
+  #measure { position:absolute; visibility:hidden; left:-9999px; top:0; }
+  .folio { position:absolute; bottom:16px; font:italic 13px var(--serif); color:var(--faint); }
+  #pl .folio { left:58px; } #pr .folio { right:46px; }
+  .pg h1 { font:500 30px/1.15 var(--serif); margin:0 0 4px; letter-spacing:-.01em; }
+  .pg h3 { font:500 19px/30px var(--serif); margin:12px 0 0; }
+  .pg p, .pg li { font:17px/30px var(--serif); color:var(--ink2); margin:0; }
+  .pg .meta { font:italic 15px/30px var(--serif); color:var(--muted); }
+  .pg a { color:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+  .note { font:600 22px/30px var(--hand); }
+  .g { color:var(--green-ink); } .rd { color:var(--red-ink); } .bl { color:var(--blue-ink); }
+  .dir { position:relative; }
+  .dir .q { font-style:italic; color:var(--muted); }
+  .dir.dead .t { text-decoration:line-through; text-decoration-color:var(--red-ink); text-decoration-thickness:2px; }
+  .mk { position:absolute; left:-40px; font:600 24px/30px var(--hand); width:30px; text-align:center; }
+  .cite { font:12px var(--mono); color:var(--muted); vertical-align:2px; }
+  .circled { border:2px solid var(--green-ink); border-radius:50% 46% 52% 48% / 60% 50% 55% 45%; padding:0 8px; }
+  .chapter { font:italic 15px/30px var(--serif); color:var(--faint); margin:0; }
+  .entry { display:grid; grid-template-columns:44px 1fr; column-gap:10px; cursor:pointer; }
+  .entry .tm { font:12px/30px var(--mono); color:var(--faint); }
+  .entry.minor p { color:var(--muted); font-size:15px; }
+  .entry.cur p { background:var(--warnwash); }
+  .turn { display:flex; align-items:center; gap:16px; justify-content:center; margin-top:16px; }
+  .turn button { background:none; border:0; border-bottom:1.5px solid var(--ink); cursor:pointer; padding:2px 0; font:500 15px var(--serif); color:var(--ink); }
+  .turn button:disabled { color:var(--faint); border-color:transparent; cursor:default; }
+  .turn .meta { font:italic 14px var(--serif); color:var(--muted); }
+  body.reading .legend, body.reading .zoom { visibility:hidden; }
+
   .card[data-c="0"] { --tint:var(--t0); --face:var(--f0); --tab:var(--b0); }
   .card[data-c="1"] { --tint:var(--t1); --face:var(--f1); --tab:var(--b1); }
   .card[data-c="2"] { --tint:var(--t2); --face:var(--f2); --tab:var(--b2); }
   .card[data-c="3"] { --tint:var(--t3); --face:var(--f3); --tab:var(--b3); }
   .card[data-c="4"] { --tint:var(--t4); --face:var(--f4); --tab:var(--b4); }
-  .node.faded { opacity:.45; background:var(--page); border-style:dashed; }
-  .toggle { font-size:12px; color:var(--muted); cursor:pointer; white-space:nowrap; user-select:none; }
-  .toggle input { vertical-align:-2px; margin-right:4px; }
-  .line.minor .tx { color:var(--muted); }
-  .line .tx a, .why a { color:var(--ink); text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
-  .mk.ok { color:var(--ok); } .mk.bad { color:var(--bad); } .mk.wait, .mk.run, .mk.signal { color:var(--warn); }
   .empty { color:var(--muted); padding:40px 0; }
-  .reply { margin-bottom:12px; }
-  .reply .err { color:var(--bad); font-size:13px; margin-top:4px; }
-  .replay { font-size:12px; color:var(--warn); background:var(--warnwash); border:1px solid var(--warnline); border-radius:var(--r-ctl); padding:3px 9px; cursor:pointer; white-space:nowrap; }
+  .reply { margin-bottom:12px; } .reply .err { color:var(--bad); font-size:13px; margin-top:4px; }
+  .fi { padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .fi small { display:block; color:var(--muted); font:12px var(--mono); margin-top:2px; }
 </style>
 </head>
 <body>
 
 <section class="screen" id="shelf">
   <header>
-    <div><div class="t serif">Research</div><div class="sub" id="shelf-sub"></div></div>
+    <div><div class="t">Research</div><div class="sub" id="shelf-sub"></div></div>
     <div class="grow"></div>
-    <a class="btn" href="/docs" style="text-decoration:none">Docs</a>
+    <a class="link" href="/docs">Docs</a>
   </header>
   <div class="room">
     <h1 class="serif">Your research books</h1>
@@ -196,37 +278,47 @@
   <div id="viewport"><div id="world"><svg class="edges" id="edges" width="1" height="1"></svg></div></div>
   <header>
     <span class="back" onclick="location.hash='#/'">‹ Shelf</span>
-    <div><div class="t serif" id="c-title"></div><div class="sub" id="c-sub"></div></div>
+    <div style="min-width:0"><div class="t" id="c-title"></div><div class="sub" id="c-sub"></div></div>
     <div class="grow"></div>
-    <span class="replay" id="replay" style="display:none" title="Back to now">Replaying entry <b id="replay-n"></b> · back to now</span>
     <span class="live" id="hdr-live" style="display:none"></span>
-    <div class="stat">Today</div><div class="meter"><i id="c-meter"></i></div><div class="stat" id="c-spend"></div>
-    <button class="btn" id="run-now">Run now</button>
+    <span class="stat">Today</span><span class="meter"><i id="c-meter"></i></span><span class="stat" id="c-spend"></span>
+    <button class="link" id="run-now">Run now</button>
   </header>
-  <div class="legend"><span><i style="background:var(--ok)"></i>Promising</span><span><i style="background:var(--bad)"></i>Failed or blocked</span><span><i style="background:var(--warn)"></i>Running now</span><span><i style="background:var(--faint)"></i>Proposed or waiting</span></div>
+  <div class="legend"><span><i style="background:var(--ok)"></i>Promising</span><span><i style="background:var(--bad)"></i>Failed or blocked</span><span><i style="background:var(--warn)"></i>Running now</span><span><i style="background:var(--faint)"></i>Waiting</span></div>
   <div class="zoom" id="zoom"><div class="icon" data-tip="Zoom in" onclick="zoomBy(1.2)">+</div><div class="icon" data-tip="Zoom out" onclick="zoomBy(1/1.2)">−</div><div class="icon" data-tip="Fit" onclick="fit()">⤢</div></div>
+
+  <div class="foot">
+    <div class="bookmark" id="bookmark" title="Open the research book"><b>Research book</b><span class="hand" id="bm-note"></span><span class="link">Open</span></div>
+    <span class="replay" id="replay" style="display:none; cursor:pointer" title="Back to now">Replaying · back to now</span>
+    <button class="link" id="eprev">‹</button>
+    <input type="range" id="scrub" min="1" value="1" title="Step through every entry; the tree replays">
+    <button class="link" id="enext">›</button>
+    <span class="pos" id="epos"></span>
+  </div>
 
   <aside id="sheet">
     <div class="hd">
-      <div class="icon x" data-tip="Close" onclick="closeSheet()">×</div>
       <div style="font-size:12px;color:var(--faint)" id="s-lvl"></div>
-      <div class="name serif" id="s-name"></div>
-      <div style="display:flex;gap:8px;font-size:13px;color:var(--ink2);align-items:center" id="s-row"></div>
+      <div class="name" id="s-name" style="font-weight:600;letter-spacing:-.02em"></div>
+      <div style="display:flex;gap:10px;font-size:13px;color:var(--ink2);align-items:center" id="s-row"></div>
       <div class="tabs" id="tabs"></div>
     </div>
     <div class="bd" id="s-body"></div>
   </aside>
 
-  <div class="bookpanel" id="bookpanel">
-    <div class="top">
-      <div class="title serif">Research book</div>
-      <div class="nav"><button id="pprev">‹ Prev page</button><span class="pos" id="ppos"></span><button id="pnext">Next page ›</button></div>
-      <input type="range" id="scrub" min="1" value="1" title="Step through every entry">
-      <span class="pos" id="epos"></span>
-      <label class="toggle"><input type="checkbox" id="all-lines">Every entry</label>
-      <div class="icon" data-tip="Open the book" id="expand">⤢</div>
+  <div id="book">
+    <div class="btop">
+      <div class="levels" id="levels">
+        <span class="lv on" data-lv="story">The story</span>
+        <span class="lv" data-lv="days">Day by day</span>
+        <span class="lv" data-lv="all">Every entry</span>
+      </div>
+      <div class="grow"></div>
+      <button class="x" id="close" title="Close the book">×</button>
     </div>
-    <div class="pagewrap"><div class="leaf" id="leaf"></div></div>
+    <div class="pg" id="measure"></div>
+    <div class="spread"><div class="pg" id="pl"></div><div class="pg" id="pr"></div></div>
+    <div class="turn"><button id="prev">‹ Turn back</button><span id="pos" class="meta"></span><button id="next">Turn over ›</button></div>
   </div>
 </section>
 
@@ -235,14 +327,18 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const links = s => esc(s).replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, (_, id, t) => `<a data-node="${id}">${t}</a>`);
 const api = p => fetch(p).then(r => r.ok ? r.json() : r.json().then(e => Promise.reject(e.error || r.status)));
+const B = () => `/api/books/${encodeURIComponent(bookId)}`;
 
 /* ---------------- routing ---------------- */
 let bookId = null;
 function route() {
-  const m = location.hash.match(/^#\/book\/(.+)$/);
+  const m = location.hash.match(/^#\/book\/([^/]+)(?:\/(story|days|all))?$/);
   document.querySelectorAll('.screen').forEach(e => e.classList.remove('on'));
-  if (m) { bookId = decodeURIComponent(m[1]); $('canvas').classList.add('on'); openBook(); }
-  else { bookId = null; $('shelf').classList.add('on'); loadShelf(); }
+  if (m) {
+    const same = bookId === decodeURIComponent(m[1]);
+    bookId = decodeURIComponent(m[1]); $('canvas').classList.add('on');
+    (same ? Promise.resolve() : openBook()).then(() => { if (m[2]) openReader(m[2]); });
+  } else { bookId = null; $('shelf').classList.add('on'); loadShelf(); }
 }
 addEventListener('hashchange', route);
 
@@ -273,21 +369,19 @@ async function loadShelf() {
   $('grid').innerHTML = books.length ? books.map((b, i) => `
     <div class="card" data-c="${i % 5}" onclick="location.hash='#/book/${encodeURIComponent(b.id)}'">
       <div class="cover"><div class="tab"></div><div class="face">${cover(b.tree, i + 1)}
-        <div class="ct">${esc(b.title)}</div><div class="wg">${esc(b.label)}</div>${b.running ? '<span class="live">Running</span>' : ''}</div></div>
+        <div class="ct">${esc(b.title)}</div><div class="wg">${esc(b.label)}</div>${b.running ? '<span class="live" style="background:var(--warnwash);padding:1px 7px;border-radius:999px">Running</span>' : ''}</div></div>
       <h2>${esc(b.title)}</h2>
       <ul>${b.lines.map(l => `<li>${esc(l)}</li>`).join('')}${b.running ? `<li>Running: ${esc(b.running)}</li>` : ''}</ul>
       <div class="chips"><span class="chip2">${b.ideas} idea${b.ideas === 1 ? '' : 's'}</span><span class="chip2">${b.nodes} nodes</span></div>
       <div class="grow"></div>
       <div class="open"><span>Open</span><span>→</span></div>
-    </div>`).join('') : '<div class="empty">No books yet. A harness starts one with Engine.start or the MCP tool research.start.</div>';
+    </div>`).join('') : '<div class="empty">No books yet. A harness starts one with Engine.start.</div>';
 }
 
-/* ---------------- canvas ---------------- */
-let data = null, pagesData = [], at = null, sel = null, tab = 'Task', page = 0;
+/* ---------------- canvas: infinite pan and zoom ---------------- */
+let data = null, pagesData = [], storyData = null, at = null, sel = null, tab = 'Task', flash = null;
 const world = $('world'), edges = $('edges');
-
 function layout(nodes) {
-  const by = Object.fromEntries(nodes.map(n => [n.id, n]));
   const kids = id => nodes.filter(n => n.parent === id);
   const pos = {}; let slot = 0; const W = 260, Y = [40, 270, 500];
   const place = (n, depth) => {
@@ -300,7 +394,6 @@ function layout(nodes) {
   const root = nodes.find(n => !n.parent); if (root) place(root, 0);
   return { pos, width: Math.max(1, slot) * W };
 }
-
 const els = {};
 function paint() {
   if (!data) return;
@@ -329,128 +422,192 @@ function paint() {
     if (n.domain) h += `<text x="${(x1 + x2) / 2 + 6}" y="${my - 4}">${esc(n.domain)}</text>`;
   }
   edges.innerHTML = h;
-  $('c-title').textContent = data.title;
-  $('c-sub').textContent = data.goal;
+  $('c-title').textContent = data.title; $('c-sub').textContent = data.goal;
   $('hdr-live').style.display = data.running.length ? '' : 'none';
   $('hdr-live').textContent = 'Running: ' + data.running.join(', ');
   $('c-meter').style.width = (data.spent_ratio * 100) + '%';
   $('c-spend').textContent = `${data.spent_today} of ${data.cap_today}`;
-  $('replay').style.display = at ? '' : 'none'; $('replay-n').textContent = at;
+  $('replay').style.display = at ? '' : 'none';
+  $('scrub').max = data.total; $('scrub').value = at || data.total;
+  $('epos').textContent = `Entry ${at || data.total} of ${data.total}`;
 }
-
 let s = 1, tx = 0, ty = 0;
 const vp = $('viewport');
 function apply() { world.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; vp.style.backgroundPosition = `${tx}px ${ty}px`; vp.style.backgroundSize = `${22 * s}px ${22 * s}px`; }
-function zoomBy(k, cx = innerWidth / 2, cy = innerHeight / 2) { const ns = Math.min(2.5, Math.max(.2, s * k)); tx = cx - (cx - tx) * ns / s; ty = cy - (cy - ty) * ns / s; s = ns; apply(); }
+function zoomBy(k, cx = vp.clientWidth / 2, cy = vp.clientHeight / 2) { const ns = Math.min(2.5, Math.max(.2, s * k)); tx = cx - (cx - tx) * ns / s; ty = cy - (cy - ty) * ns / s; s = ns; apply(); }
 function fit() {
-  const side = $('sheet').classList.contains('open') ? 464 : 0, bh = $('bookpanel').offsetHeight;
-  const W = +world.dataset.w || 800, w = innerWidth - side - 80, h = innerHeight - bh - 150;
-  s = Math.max(.2, Math.min(w / W, h / 680, 1.1)); tx = 40 + (w - W * s) / 2; ty = 120 + (h - 680 * s) / 2; apply();
-  $('zoom').style.bottom = (bh + 24) + 'px'; $('sheet').style.bottom = (bh + 24) + 'px';
+  const W = +world.dataset.w || 800, w = vp.clientWidth - 80, h = vp.clientHeight - 90;
+  s = Math.max(.2, Math.min(w / W, h / 680, 1.1)); tx = 40 + (w - W * s) / 2; ty = 60 + (h - 680 * s) / 2; apply();
 }
-vp.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || e.metaKey) zoomBy(Math.exp(-e.deltaY / 200), e.clientX, e.clientY); else { tx -= e.deltaX; ty -= e.deltaY; apply(); } }, { passive: false });
-let drag = null, moved = false;
-vp.addEventListener('mousedown', e => { drag = [e.clientX - tx, e.clientY - ty]; moved = false; vp.classList.add('drag'); });
-addEventListener('mousemove', e => { if (drag) { moved = true; tx = e.clientX - drag[0]; ty = e.clientY - drag[1]; apply(); } });
+vp.addEventListener('wheel', e => { e.preventDefault(); const r = vp.getBoundingClientRect(); if (e.ctrlKey || e.metaKey) zoomBy(Math.exp(-e.deltaY / 200), e.clientX - r.left, e.clientY - r.top); else { tx -= e.deltaX; ty -= e.deltaY; apply(); } }, { passive: false });
+let drag = null;
+vp.addEventListener('mousedown', e => { e.preventDefault(); drag = [e.clientX - tx, e.clientY - ty]; vp.classList.add('drag'); });  // a drag pans; it never selects text
+addEventListener('mousemove', e => { if (drag) { tx = e.clientX - drag[0]; ty = e.clientY - drag[1]; apply(); } });
 addEventListener('mouseup', () => { drag = null; vp.classList.remove('drag'); });
-vp.addEventListener('click', () => { if (!moved) closeSheet(); });
-addEventListener('resize', () => { if (bookId) fit(); });
+addEventListener('resize', () => { if (bookId) { fit(); if ($('book').classList.contains('open')) renderBook(); } });
 
-/* ---------------- node sheet ---------------- */
+/* ---------------- node panel: always there, full height ---------------- */
 const TABS = ['Task', 'Input', 'Output', 'Tools', 'Score'];
 let detail = null;
 async function select(id) {
-  const wasOpen = $('sheet').classList.contains('open');
-  sel = id; $('sheet').classList.add('open'); paint();
-  detail = await api(`/api/books/${encodeURIComponent(bookId)}/nodes/${encodeURIComponent(id)}`);
-  renderSheet(); if (!wasOpen) fit();
+  sel = id; paint();
+  detail = await api(`${B()}/nodes/${encodeURIComponent(id)}`);
+  renderSheet();
 }
-function closeSheet() { const was = !!sel; sel = null; $('sheet').classList.remove('open'); paint(); if (was) fit(); }
 function renderSheet() {
   if (!detail) return;
   const c = detail.card, t = detail.task;
   $('s-lvl').textContent = { root: 'Root idea', thread: 'Thread', probe: 'Probe' }[c.kind];
   $('s-name').textContent = c.title;
-  const label = { green: 'Promising', red: c.state === 'blocked' ? 'Blocked' : 'Failed', amber: 'Running now', grey: c.state[0].toUpperCase() + c.state.slice(1), faded: c.state[0].toUpperCase() + c.state.slice(1) }[c.colour];
+  const label = { green: 'Promising', red: c.state === 'blocked' ? 'Blocked' : 'Failed', amber: 'Running now' }[c.colour] || c.state[0].toUpperCase() + c.state.slice(1);
   $('s-row').innerHTML = `<span class="score">${c.score == null ? '–' : c.score.toFixed(2)}</span>${c.colour === 'amber' ? `<span class="live">${label}</span>` : `<span>${esc(label)}</span>`}<span>${esc(c.spent)}</span>`;
   $('tabs').innerHTML = TABS.map(x => `<span class="tab ${x === tab ? 'on' : ''}" data-tab="${x}">${x}</span>`).join('');
   const b = $('s-body');
-  if (tab === 'Task') b.innerHTML = t ? `<div class="fields">
+  if (tab === 'Task') b.innerHTML = (t ? `<div class="fields">
       <span class="k">Goal</span><span>${esc(t.goal)}</span>
       <span class="k">Why</span><span>${esc(t.why)}</span>
       <span class="k">Instructions</span><span>${t.instructions.map(esc).join('<br>')}</span>
-      ${t.skills.length ? `<span class="k">Skills</span><span>${t.skills.map(k => `<span class="chip">${esc(k.name)}</span>`).join('')}</span>` : ''}
       <span class="k">Tools</span><span>${t.tools.map(k => `<span class="chip">${esc(k.name)}</span>`).join('') || 'none'}</span>
-      <span class="k">Budget</span><span>${t.budget.max_steps} tool calls · $${(t.budget.max_cost.usd_micros / 1e6).toFixed(2)}</span>
-      <span class="k">Returns</span><span>${esc(t.returns)}</span></div>
-      <h4>Where it stands</h4><div>${esc(c.reason || c.state)}</div>
-      ${detail.findings.length ? `<h4>Findings</h4>${detail.findings.map(f => `<div class="check"><b class="ok">✓</b> ${esc(f.claim)} <span class="chip">${f.cites.map(esc).join(', ')}</span></div>`).join('')}` : ''}
-      ${detail.blockers.length ? `<h4>Blockers</h4>${detail.blockers.map(x => `<div class="check"><b class="bad">✕</b> ${esc(x.what_fails)}: ${esc(x.because)}</div>`).join('')}` : ''}`
-    : `<div class="fields"><span class="k">Question</span><span>${esc(c.question)}</span><span class="k">Why</span><span>${esc(c.why)}</span></div><h4>Where it stands</h4><div>${esc(c.reason || 'Not started yet.')}</div>`;
-  if (tab === 'Input') b.innerHTML = detail.prompt ? `<pre>${esc(detail.prompt)}</pre><div style="margin-top:8px;font-size:12px;color:var(--muted)">About ${detail.prompt_tokens} tokens · the exact text the model was given${detail.tasks > 1 ? ` · task ${detail.tasks} of ${detail.tasks}` : ''}</div>` : '<div class="empty">No task yet.</div>';
+      <span class="k">Budget</span><span>${t.budget.max_steps} tool calls · $${(t.budget.max_cost.usd_micros / 1e6).toFixed(2)}</span></div>`
+    : `<div class="fields"><span class="k">Question</span><span>${esc(c.question)}</span><span class="k">Why</span><span>${esc(c.why)}</span></div>`)
+    + `<h4>Where it stands</h4><div>${esc(c.reason || 'Not started yet.')}</div>`
+    + (detail.findings.length ? `<h4>Findings</h4>${detail.findings.map(f => `<div class="fi">${esc(f.claim)}<small>${esc(f.kind)} · ${f.cites.map(esc).join(', ')}</small></div>`).join('')}` : '')
+    + (detail.blockers.length ? `<h4>Blockers</h4>${detail.blockers.map(x => `<div class="fi">${esc(x.what_fails)}: ${esc(x.because)}<small>try: ${x.try_domains.map(esc).join(', ') || '—'}</small></div>`).join('')}` : '');
+  if (tab === 'Input') b.innerHTML = detail.prompt ? `<pre>${esc(detail.prompt)}</pre><div style="margin-top:8px;font-size:12px;color:var(--muted)">About ${detail.prompt_tokens} tokens · the exact text the model was given</div>` : '<div class="empty">No task yet.</div>';
   if (tab === 'Output') b.innerHTML = detail.replies.length ? detail.replies.map((r, i) => `<div class="reply"><h4 style="margin-top:0">Reply ${i + 1}</h4><pre>${esc(r.raw || '(empty)')}</pre>${r.error ? `<div class="err">✕ ${esc(r.error)}</div>` : ''}</div>`).join('') : (c.state === 'running' ? '<div class="check wr">Still running. Replies appear here as they arrive.</div>' : '<div class="empty">No replies.</div>');
   if (tab === 'Tools') b.innerHTML = detail.tools.length ? detail.tools.map((x, i) => `<div class="check">${i + 1}. <b>${esc(x.tool)}</b> ${esc(JSON.stringify(x.args))} → ${x.ok ? (x.sources.length ? 'fetched ' + x.sources.map(esc).join(', ') : esc(x.summary.slice(0, 120))) : `<span class="bad">${esc(x.error)}</span>`}</div>`).join('') : '<div class="empty">No tool calls.</div>';
-  if (tab === 'Score') b.innerHTML = Object.keys(c.parts).length ? Object.entries(c.parts).map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><div class="meter"><i style="width:${v * 100}%"></i></div><span>${v.toFixed(2)}</span></div>`).join('') + `<h4>Score</h4><div>${c.score.toFixed(2)}: the mean of the parts. Evidence counts findings with verified sources.</div>` : '<div class="empty">Not scored yet.</div>';
+  if (tab === 'Score') b.innerHTML = Object.keys(c.parts).length ? Object.entries(c.parts).map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><div class="meter" style="width:auto;height:4px"><i style="width:${v * 100}%;background:var(--ok)"></i></div><span>${v.toFixed(2)}</span></div>`).join('') + `<h4>Score</h4><div>${c.score.toFixed(2)}: the mean of the parts. Evidence counts findings with verified sources.</div>` : '<div class="empty">Not scored yet.</div>';
 }
 $('tabs').addEventListener('click', e => { const x = e.target.dataset.tab; if (x) { tab = x; renderSheet(); } });
 
-/* ---------------- book ---------------- */
-let flash = null;
-function renderLeaf() {
-  const p = pagesData[page]; if (!p) { $('leaf').innerHTML = ''; return; }
-  const all = $('all-lines').checked;
-  const rows = p.lines.filter(l => all || !l.minor || l.seq === at).map(l => {
-    const mark = { ok: '✓', bad: '✕', wait: '‖', run: '›', signal: '!', skip: '–', plain: '·' }[l.mark];
-    return `<div class="line ${l.seq === at ? 'cur' : ''} ${l.minor ? 'minor' : ''}" data-seq="${l.seq}"><span class="mk ${l.mark}">${mark}</span><span class="tm">${esc(l.time)}</span>
-      <span class="tx">${links(l.text)}${l.why ? `<span class="why">${links(l.why)}</span>` : ''}</span><span class="rf">#${l.seq} · ${esc(l.kind)}</span></div>`;
-  }).join('');
-  $('leaf').innerHTML = `<div class="dayhd"><span class="day serif">${esc(p.title)}</span><span class="trig">${esc(p.trigger)}</span><span class="cost">${esc(p.cost)}</span></div>
-    ${p.summary ? `<div class="summary">${esc(p.summary)}</div><div class="by">Summary at the end of the run. Each line below comes from one ledger entry.</div>` : (p.open ? '<div class="by">This run is still going. Lines appear as it works.</div>' : '')}${rows}`;
-  $('ppos').textContent = `Page ${page + 1} of ${pagesData.length}`;
-  $('pprev').disabled = page === 0; $('pnext').disabled = page === pagesData.length - 1;
-}
-$('leaf').addEventListener('click', e => {
-  const a = e.target.closest('a[data-node]'); if (a) { select(a.dataset.node); return; }
-  const row = e.target.closest('.line'); if (row) setAt(+row.dataset.seq);
-});
+/* ---------------- replay along the bottom line ---------------- */
 async function setAt(seq) {
-  at = seq >= data.total ? null : seq;
-  $('scrub').value = seq; $('epos').textContent = `Entry ${seq} of ${data.total}`;
+  at = !seq || seq >= data.total ? null : seq;
   const line = pagesData.flatMap(p => p.lines).find(l => l.seq === seq);
   flash = line ? line.node_id : null;
-  page = pagesData.findIndex(p => p.lines.some(l => l.seq === seq));
   const total = data.total;
-  data = await api(`/api/books/${encodeURIComponent(bookId)}${at ? `?at=${at}` : ''}`);
-  data.total = total;
-  paint(); renderLeaf();
-  const cur = document.querySelector('.line.cur'); if (cur) cur.scrollIntoView({ block: 'nearest' });
+  data = await api(`${B()}${at ? `?at=${at}` : ''}`); data.total = total;
+  paint();
+  if ($('book').classList.contains('open') && lv === 'all') renderBook();
 }
-$('pprev').onclick = () => { if (page > 0) { const p = pagesData[page - 1]; setAt(p.lines[p.lines.length - 1].seq); } };
-$('pnext').onclick = () => { if (page < pagesData.length - 1) { const p = pagesData[page + 1]; setAt(p.lines[p.lines.length - 1].seq); } };
 $('scrub').oninput = () => setAt(+$('scrub').value);
-$('all-lines').onchange = renderLeaf;
+$('eprev').onclick = () => setAt(Math.max(1, (at || data.total) - 1));
+$('enext').onclick = () => setAt(Math.min(data.total, (at || data.total) + 1));
 $('replay').onclick = () => setAt(data.total);
-$('expand').onclick = () => { $('bookpanel').classList.toggle('full'); setTimeout(fit, 260); };
 addEventListener('keydown', e => { if (!bookId || e.target.tagName === 'INPUT') return;
-  const cur = at || data.total;
-  if (e.key === 'ArrowLeft') setAt(Math.max(1, cur - 1)); if (e.key === 'ArrowRight') setAt(Math.min(data.total, cur + 1)); if (e.key === 'Escape') closeSheet(); });
+  if ($('book').classList.contains('open')) { if (e.key === 'ArrowLeft') turn(-1); if (e.key === 'ArrowRight') turn(1); if (e.key === 'Escape') closeReader(); return; }
+  const cur = at || data.total; if (e.key === 'ArrowLeft') setAt(Math.max(1, cur - 1)); if (e.key === 'ArrowRight') setAt(Math.min(data.total, cur + 1)); });
 $('run-now').onclick = async () => {
-  const r = await fetch(`/api/books/${encodeURIComponent(bookId)}/run`, { method: 'POST' });
+  const r = await fetch(`${B()}/run`, { method: 'POST' });
   const b = $('run-now');
-  if (!r.ok) { const e = await r.json(); b.title = e.error; b.textContent = 'Can’t run'; setTimeout(() => { b.textContent = 'Run now'; }, 2500); }
+  if (!r.ok) { const e = await r.json(); b.title = e.error; b.textContent = 'Can’t run: no model'; setTimeout(() => { b.textContent = 'Run now'; }, 2500); }
 };
 
-async function openBook(keepView) {
-  const [d, p] = await Promise.all([api(`/api/books/${encodeURIComponent(bookId)}`), api(`/api/books/${encodeURIComponent(bookId)}/pages`)]);
-  data = d; pagesData = p; at = null; flash = null;
-  if (!keepView) { for (const id of Object.keys(els)) { els[id].remove(); delete els[id]; } sel = null; $('sheet').classList.remove('open'); }
-  $('scrub').max = data.total; $('scrub').value = data.total; $('epos').textContent = `Entry ${data.total} of ${data.total}`;
-  page = pagesData.length - 1; paint(); renderLeaf();
-  if (!keepView) fit();
-  if (sel) select(sel);
+/* ---------------- the book: paper pages, three reading levels ---------------- */
+let lv = 'story', spread = 0;
+const BREAK = '<!--page-->';
+const MK = { green: '<span class="mk g">✓</span>', red: '<span class="mk rd">✗</span>', blue: '<span class="mk bl">…</span>' };
+const ink = v => ({ green: 'g', red: 'rd', blue: 'bl' }[v.ink]);
+const nodeLink = n => `<a data-node="${n.id}">${esc(n.title)}</a>`;
+function storyBlocks() {
+  const S = storyData, out = [
+    `<h1>${esc(S.title)}</h1><p class="meta">Started ${S.started} · ${S.days} day${S.days === 1 ? '' : 's'} of runs · ${S.spent} spent</p>`,
+    `<h3>Thesis</h3><p>${esc(S.goal)}</p>`,
+    `<h3>Directions</h3>`,
+    ...S.threads.map(t => `<p class="dir ${t.verdict.colour === 'red' ? 'dead' : ''}">${MK[t.verdict.ink]}<span class="t">${nodeLink(t)}</span><br><span class="note ${ink(t.verdict)}">${esc(t.verdict.text)}</span></p>`),
+    BREAK,
+  ];
+  if (S.ideas.length) out.push(`<h3>Worth filing</h3>`, ...S.ideas.slice(0, 5).map(i => `<p><span class="note g circled">${esc(i.title)} · ${i.score.toFixed(2)}</span></p>`));
+  if (S.dead.length) out.push(`<h3>What didn't work</h3>`, ...S.dead.map(n => `<p class="dir"><span class="mk rd">✗</span><span class="note rd">${esc(n.title)}:</span> ${esc((n.blockers[0] || {}).because || n.verdict.text)}</p>`));
+  if (S.tried.length) out.push(`<h3>Turned away as already tried</h3>`, `<p class="meta">${S.tried.map(esc).join(' · ')}</p>`);
+  S.threads.forEach((t, i) => {
+    out.push(BREAK, `<p class="chapter">Direction ${i + 1}</p><h1 style="font-size:26px">${nodeLink(t)}</h1>`,
+      `<p class="dir"><span class="q">${esc(t.question)}</span></p>`, `<p><span class="note ${ink(t.verdict)}">${esc(t.verdict.text)}</span></p>`);
+    const fs = [t, ...t.probes].flatMap(n => n.findings);
+    if (fs.length) out.push(`<h3>Found</h3>`, ...fs.map(f => `<p class="dir"><span class="mk g">✓</span>${esc(f.claim)} <span class="cite">${f.cites.map(esc).join(', ')}</span></p>`));
+    if (t.blockers.length) out.push(`<h3>Stuck on</h3>`, ...t.blockers.map(b => `<p class="dir"><span class="mk rd">✗</span><span class="note rd">${esc(b.because)}${b.times > 1 ? ` (×${b.times})` : ''}</span>${b.tried.length ? ` <span class="meta">→ tried ${b.tried.map(esc).join(', ')} next</span>` : ''}</p>`));
+    if (t.probes.length) out.push(`<h3>Narrower questions</h3>`, ...t.probes.map(p => `<p class="dir">${MK[p.verdict.ink]}${nodeLink(p)}<br><span class="note ${ink(p.verdict)}">${esc(p.verdict.text)}</span></p>`));
+  });
+  return out;
 }
+function dayBlocks() {
+  const out = [];
+  pagesData.filter(p => p.run_id).forEach((p, i) => {
+    if (i) out.push(BREAK);
+    out.push(`<h1 style="font-size:26px">${esc(p.title)}</h1><p class="meta">${esc(p.trigger)} · ${esc(p.cost)}</p>`);
+    if (p.summary) out.push(`<p class="note bl">${esc(p.summary)}</p>`);
+    else if (p.open) out.push(`<p class="note bl">Still running. Lines appear as it works.</p>`);
+    for (const l of p.lines.filter(l => !l.minor && ['ok', 'bad', 'signal', 'wait'].includes(l.mark)))
+      out.push(`<p class="dir"><span class="mk ${l.mark === 'ok' ? 'g' : l.mark === 'bad' ? 'rd' : 'bl'}">${{ok: '✓', bad: '✗', signal: '!', wait: '‖'}[l.mark]}</span>${links(l.text)}${l.mark === 'bad' && l.why ? `<br><span class="note rd">${esc(l.why)}</span>` : ''}</p>`);
+  });
+  return out;
+}
+function allBlocks() {
+  const out = []; let day = '';
+  for (const p of pagesData) for (const l of p.lines) {
+    if (p.title !== day) { day = p.title; out.push(`<h3>${esc(day)}</h3>`); }
+    out.push(`<div class="entry ${l.minor ? 'minor' : ''} ${l.seq === at ? 'cur' : ''}" data-seq="${l.seq}"><span class="tm">${l.time}</span><p>${links(l.text)}</p></div>`);
+  }
+  return out;
+}
+function paginate(blocks) {
+  const m = $('measure'); m.style.width = $('pl').clientWidth + 'px'; m.style.height = $('pl').clientHeight + 'px';
+  const cs = getComputedStyle(m), room = m.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 10;
+  const fits = html => { m.innerHTML = `<div>${html}</div>`; return m.firstChild.offsetHeight <= room; };
+  // A heading never ends a page: it travels with the block after it.
+  blocks = blocks.reduce((o, b) => { const prev = o[o.length - 1];
+    if (prev && /^<h3>[^<]*<\/h3>$/.test(prev) && b !== BREAK) o[o.length - 1] = prev + b; else o.push(b); return o; }, []);
+  const pages = []; let cur = [];
+  for (const b of blocks) {
+    if (b === BREAK) { if (cur.length) { pages.push(cur.join('')); cur = []; } continue; }
+    if (cur.length && !fits(cur.join('') + b)) { pages.push(cur.join('')); cur = []; }
+    cur.push(b);
+  }
+  if (cur.length) pages.push(cur.join(''));
+  m.innerHTML = '';  // the measuring page is scratch; leave nothing behind it
+  return pages.map((p, i) => p + `<div class="folio">${i + 1}</div>`);
+}
+let pagesCache = [];
+function renderBook(keepSpread = true) {
+  pagesCache = paginate(lv === 'story' ? storyBlocks() : lv === 'days' ? dayBlocks() : allBlocks());
+  const n = Math.max(1, Math.ceil(pagesCache.length / 2));
+  if (!keepSpread) spread = lv === 'story' ? 0 : n - 1;  // the story opens at the start; logs open at today
+  if (lv === 'all' && at) { const i = pagesCache.findIndex(p => p.includes(`data-seq="${at}"`)); if (i >= 0) spread = Math.floor(i / 2); }
+  spread = Math.max(0, Math.min(spread, n - 1));
+  $('pl').innerHTML = pagesCache[spread * 2] || '';
+  $('pr').innerHTML = pagesCache[spread * 2 + 1] || '<p class="meta" style="margin-top:40px">The book continues as the research runs.</p>';
+  $('pos').textContent = `Spread ${spread + 1} of ${n}`;
+  $('prev').disabled = spread === 0; $('next').disabled = spread >= n - 1;
+  document.querySelectorAll('.lv').forEach(e => e.classList.toggle('on', e.dataset.lv === lv));
+}
+function turn(d) { spread += d; renderBook(); }
+function openReader(level) {
+  lv = level || lv; $('book').classList.add('open'); document.body.classList.add('reading');
+  document.fonts.ready.then(() => renderBook(false));
+}
+function closeReader() { $('book').classList.remove('open'); document.body.classList.remove('reading'); }
+$('levels').onclick = e => { if (e.target.dataset.lv) { lv = e.target.dataset.lv; renderBook(false); } };
+$('prev').onclick = () => turn(-1); $('next').onclick = () => turn(1);
+$('bookmark').onclick = () => openReader();
+$('close').onclick = closeReader;
+$('book').addEventListener('click', e => {
+  const a = e.target.closest('a[data-node]'); if (a) { select(a.dataset.node); return; }
+  const row = e.target.closest('.entry[data-seq]'); if (row) setAt(+row.dataset.seq);
+});
 
-/* ---------------- live: one SSE stream, no polling ---------------- */
+/* ---------------- loading, and live updates over one SSE stream ---------------- */
+async function openBook(keepView) {
+  const [d, p, st] = await Promise.all([api(B()), api(`${B()}/pages`), api(`${B()}/story`)]);
+  data = d; pagesData = p; storyData = st; at = null; flash = null;
+  if (!keepView) { for (const id of Object.keys(els)) { els[id].remove(); delete els[id]; } sel = null; closeReader(); }
+  const days = st.days, ideas = st.ideas.length;
+  $('bm-note').textContent = `${days} day${days === 1 ? '' : 's'} · ${ideas} idea${ideas === 1 ? '' : 's'}`;
+  paint();
+  if (!keepView) fit();
+  if (!sel) { const running = data.nodes.find(n => n.state === 'running'); sel = (running || data.nodes[0]).id; }
+  select(sel);
+  if ($('book').classList.contains('open')) renderBook();
+}
 let pending = null;
 const es = new EventSource('/api/events');
 es.onmessage = ev => {
@@ -461,7 +618,6 @@ es.onmessage = ev => {
     else if (m.root_id === bookId && at === null) openBook(true);
   }, 150);
 };
-
 route();
 </script>
 </body>

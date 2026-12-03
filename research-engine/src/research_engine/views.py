@@ -354,3 +354,101 @@ def node_detail(entries: list[LedgerEntry], cfg: EngineConfig, node_id: str) -> 
         ],
         "history": [line(e, st) for e in mine],
     }
+
+
+# ---- the story: the book read as research, not as a log -------------------------------------
+
+
+def _verdict(n: NodeView, st: BookState, bar: float) -> dict[str, Any]:
+    c = colour(n.state, n.score, bar)
+    first_block = next((st.blockers[b][1] for b in n.blocker_ids), None)
+    if c == "green":
+        text, ink = f"promising · {n.score or 0:.2f}", "green"
+    elif c == "red":
+        why = first_block.because if first_block else n.last_reason
+        text, ink = f"{'blocked' if n.state is S.blocked else 'failed'}: {why}", "red"
+    elif n.state is S.running:
+        text, ink = "running now", "blue"
+    elif n.state is S.merged:
+        text, ink = f"weak so far · {(n.score or 0):.2f}", "blue"
+    else:
+        text, ink = n.state.value, "blue"
+    return {"text": text, "ink": ink, "colour": c}
+
+
+def _story_node(st: BookState, n: NodeView, bar: float) -> dict[str, Any]:
+    blockers: dict[tuple[str, str], dict[str, Any]] = {}
+    for bid in n.blocker_ids:
+        b = st.blockers[bid][1]
+        key = (b.what_fails, b.because)
+        if key in blockers:  # the same blocker after a re-run: count it, don't repeat it
+            blockers[key]["times"] += 1
+            blockers[key]["tried"] = sorted({*blockers[key]["tried"], *b.try_domains})
+        else:
+            blockers[key] = {
+                "what": b.what_fails,
+                "because": b.because,
+                "tried": list(b.try_domains),
+                "times": 1,
+            }
+    return {
+        "id": n.id,
+        "kind": n.kind,
+        "title": n.title,
+        "question": n.question,
+        "why": n.why,
+        "state": n.state.value,
+        "score": n.score,
+        "verdict": _verdict(n, st, bar),
+        "findings": [
+            {
+                "id": fid,
+                "claim": st.findings[fid][1].claim,
+                "cites": st.findings[fid][1].cites,
+                "kind": st.findings[fid][1].kind,
+            }
+            for fid in n.finding_ids
+        ],
+        "blockers": list(blockers.values()),
+    }
+
+
+def story(entries: list[LedgerEntry], cfg: EngineConfig) -> dict[str, Any]:
+    """The book read as research: thesis, directions with verdicts, findings, what didn't work."""
+    st = fold(entries[0].root_id, entries)
+    bar = cfg.score_bar
+    live = [n for n in st.nodes.values() if n.state is not S.rejected]
+    live_titles = {n.title.lower() for n in live}
+    threads = []
+    for t in (n for n in live if n.kind == "thread"):
+        d = _story_node(st, t, bar)
+        d["probes"] = [
+            _story_node(st, st.nodes[c], bar)
+            for c in t.children
+            if st.nodes[c].state is not S.rejected
+        ]
+        threads.append(d)
+    ideas = sorted(
+        (n for n in live if n.kind != "root" and n.state is S.merged and (n.score or 0) >= bar),
+        key=lambda n: -(n.score or 0),
+    )
+    dead = [n for n in live if n.kind != "root" and n.state in (S.failed, S.blocked)]
+    # Only proposals turned away that never made it in some other way.
+    tried = sorted(
+        {
+            n.title
+            for n in st.nodes.values()
+            if n.state is S.rejected and n.title.lower() not in live_titles
+        }
+    )
+    return {
+        "title": st.title,
+        "goal": st.goal,
+        "started": entries[0].at[:10],
+        "days": len({r.started_at[:10] for r in st.runs}),
+        "spent": money(st.spent),
+        "threads": threads,
+        "ideas": [{"id": n.id, "title": n.title, "score": n.score} for n in ideas],
+        "dead": [_story_node(st, n, bar) for n in dead],
+        "tried": tried,
+    }

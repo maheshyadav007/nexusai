@@ -5,6 +5,7 @@
     GET  /api/books                      shelf cards
     GET  /api/books/{id}?at=SEQ          the canvas as it was after entry SEQ (default: now)
     GET  /api/books/{id}/pages           the book, page by page
+    GET  /api/books/{id}/story           the book as research: thesis, directions, findings
     GET  /api/books/{id}/nodes/{node}    one node: task, exact prompt, replies, tool calls
     GET  /api/events                     SSE: one message per new ledger entry
     POST /api/books/{id}/run             Run now (needs an engine with a model)
@@ -14,6 +15,7 @@ Binds to 127.0.0.1 only. Nothing polls: the viewer reloads data when an event ar
 
 import json
 import queue
+import re
 import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,7 +25,11 @@ from urllib.parse import parse_qs, urlparse
 
 from research_engine.contracts.events import LedgerEntry
 from research_engine.engine import Engine
-from research_engine.views import canvas, node_detail, pages, shelf_card
+from research_engine.views import canvas, node_detail, pages, shelf_card, story
+
+FONT_FILE = re.compile(r"[A-Za-z0-9_-]+\.(css|woff2)")
+"""Only plain names from the bundled fonts folder; no paths."""
+FONT_TYPES = {"css": "text/css; charset=utf-8", "woff2": "font/woff2"}
 
 
 class Hub:
@@ -90,6 +96,18 @@ def make_handler(engine: Engine, hub: Hub) -> type[BaseHTTPRequestHandler]:
                 self.end_headers()
                 self.wfile.write(html)
                 return
+            if len(parts) == 2 and parts[0] == "fonts" and FONT_FILE.fullmatch(parts[1]):
+                f = resources.files("research_engine").joinpath(f"viewer/fonts/{parts[1]}")
+                if not f.is_file():
+                    return self._error(HTTPStatus.NOT_FOUND, "not found")
+                body = f.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", FONT_TYPES[parts[1].rsplit(".", 1)[1]])
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "max-age=86400")
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if parts[:1] != ["api"]:
                 return self._error(HTTPStatus.NOT_FOUND, "not found")
             if parts == ["api", "events"]:
@@ -107,6 +125,8 @@ def make_handler(engine: Engine, hub: Hub) -> type[BaseHTTPRequestHandler]:
                         return self._json(canvas(entries, engine.cfg, at))
                     if parts[3:] == ["pages"]:
                         return self._json(pages(entries))
+                    if parts[3:] == ["story"]:
+                        return self._json(story(entries, engine.cfg))
                     if len(parts) == 5 and parts[3] == "nodes":
                         return self._json(node_detail(entries, engine.cfg, parts[4]))
                 except (ValueError, KeyError) as e:

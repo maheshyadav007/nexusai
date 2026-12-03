@@ -162,8 +162,8 @@ engine.call_tool(<span class="s">"redcap"</span>, task.task_id, <span class="s">
   <p>Three screens:</p>
   <ol class="steps">
     <li><b>Shelf.</b> One card per book. The cover is the book's own tree in miniature, in its real colours: green promising, red failed or blocked, amber running, hollow waiting.</li>
-    <li><b>Canvas.</b> Pan, zoom, fit. Click a node for its Task, the exact Input prompt, the model's Output with every check, its Tools calls and its Score.</li>
-    <li><b>Book.</b> One page per run, written to be read. Every line comes from one ledger entry; the only free text is a run's summary. Step back with Prev, the slider or ← and the canvas replays the tree as it was.</li>
+    <li><b>Canvas.</b> An infinite canvas: drag to pan, pinch or Ctrl-scroll to zoom, ⤢ to fit. The node panel on the right is always there, full height: the Task, the exact Input prompt, the model's Output with every check, its Tools calls and its Score. The line along the bottom replays the tree: step with ‹ ›, the slider or ← →.</li>
+    <li><b>Book.</b> Opens over the canvas as two pages the size of a reMarkable (3:4 each), on pale paper. Three ways to read it: <i>The story</i> (thesis, every direction with a handwritten verdict, what's worth filing, what didn't work, then a chapter per direction), <i>Day by day</i> (one page per run, the events that mattered) and <i>Every entry</i> (the whole ledger; click a line to replay the tree to that moment). Findings and promising ideas are written in green, failures in red. Every printed line comes from one ledger entry; the only free text is a run's summary.</li>
   </ol>
   <div class="call note"><b>Live, without polling.</b>Every write to a book is pushed over Server-Sent Events. The viewer reloads when something happens, never on a timer.</div>
 </section>

@@ -10,7 +10,7 @@ from research_engine.contracts import Signal
 from research_engine.demo import build
 from research_engine.server import serve
 from research_engine.store import MemoryStore
-from research_engine.views import canvas, line, node_detail, pages, shelf_card
+from research_engine.views import canvas, line, node_detail, pages, shelf_card, story
 
 
 @pytest.fixture(scope="module")
@@ -70,6 +70,53 @@ def _free_port() -> int:
         return int(s.getsockname()[1])
 
 
+def test_story_reads_as_research(demo) -> None:  # type: ignore[no-untyped-def]
+    e, store = demo
+    for root in store.roots():
+        s = story(store.read(root), e.cfg)
+        assert s["threads"], root
+        live = {t["title"].lower() for t in s["threads"]} | {
+            p["title"].lower() for t in s["threads"] for p in t["probes"]
+        }
+        # "Already tried" lists only proposals that never made it in some other way.
+        assert not live & {t.lower() for t in s["tried"]}
+        for t in [*s["threads"], *s["dead"]]:
+            assert t["verdict"]["ink"] in {"green", "red", "blue"}
+            keys = [(b["what"], b["because"]) for b in t["blockers"]]
+            assert len(keys) == len(set(keys)), "a repeated blocker is counted, not listed twice"
+        assert all(i["score"] >= e.cfg.score_bar for i in s["ideas"])
+
+
+def test_a_repeated_blocker_is_counted_once() -> None:
+    from helpers import new_book, propose
+    from research_engine.config import EngineConfig
+    from research_engine.contracts import Blocker, BlockerAdded
+
+    book = new_book()
+    propose(book, "t1", "redcap", title="NTN timing")
+    for i in range(3):
+        book.append(
+            BlockerAdded(
+                blocker_id=f"b{i}",
+                blocker=Blocker(
+                    what_fails="NTN timing",
+                    because="No ephemeris.",
+                    try_domains=[["radar", "sensing", "radar"][i]],
+                ),
+            ),
+            node_id="t1",
+        )
+    t = story(book.entries(), EngineConfig())["threads"][0]
+    assert t["blockers"] == [
+        {
+            "what": "NTN timing",
+            "because": "No ephemeris.",
+            "tried": ["radar", "sensing"],
+            "times": 3,
+        }
+    ]
+
+
 def test_server_serves_the_viewer_the_api_and_live_events() -> None:
     store = MemoryStore()
     e = build(store)
@@ -96,6 +143,14 @@ def test_server_serves_the_viewer_the_api_and_live_events() -> None:
         with pytest.raises(urllib.error.HTTPError) as err:
             urllib.request.urlopen(base + "/api/books/nope")
         assert err.value.code == 404
+        s = json.loads(urllib.request.urlopen(base + "/api/books/redcap/story").read())
+        assert s["title"] == "Lower UE power in RedCap paging" and s["threads"]
+        css = urllib.request.urlopen(base + "/fonts/fonts.css")
+        assert css.headers["Content-Type"].startswith("text/css")
+        for bad in ("/fonts/..%2Fserver.py", "/fonts/../server.py", "/fonts/x.py"):
+            with pytest.raises(urllib.error.HTTPError) as err:
+                urllib.request.urlopen(base + bad)
+            assert err.value.code == 404
         req = urllib.request.Request(base + "/api/books/redcap/run", method="POST")
         with pytest.raises(urllib.error.HTTPError) as err:
             urllib.request.urlopen(req)
