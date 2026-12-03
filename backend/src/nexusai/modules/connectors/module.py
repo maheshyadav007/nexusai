@@ -464,11 +464,23 @@ def approve_connector(command: ConnectorAction, ctx: Context) -> Connectors:
     row = _found(ctx, command.id)
     if row["new_tools"]:
         tools = json.loads(row["new_tools"])
-        with ctx.bus.db.transaction() as tx:
-            tx.execute(
+        built_in = local.identifier_of(row["url"]) if row["transport"] == "local" else None
+        ask_first = local.BY_ID[built_in].ask_first if built_in in local.BY_ID else ()
+        risky = sorted(tool["id"] for tool in tools if tool["name"] in ask_first)
+        with ctx.bus.unit_of_work() as work:
+            work.tx.execute(
                 "UPDATE connectors SET state = 'ok', detail = NULL, tools = ?, tools_hash = ?, new_tools = NULL WHERE id = ?",
                 (row["new_tools"], _hash(tools), command.id),
             )
+            if risky:
+                # A built-in's new tools that change anything start as Ask, as when it was first
+                # added (2026-12-03: GitHub gained its write tools after people had added it).
+                work.emit(
+                    "connectors.added",
+                    {"id": command.id, "ask_first": risky},
+                    source="connectors",
+                    trace_id=ctx.trace_id,
+                )
     _announce(ctx, command.id, "ok")
     return _everything(ctx)
 

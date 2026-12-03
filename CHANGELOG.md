@@ -4,6 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-03
 
+**GitHub does the daily work, not only reading**
+- Posty and the other agents can now open issues (bugs, feature requests) with labels, comment on and close them, open pull requests from a branch already on GitHub, comment on and review them (approve, ask for changes), and keep them up to date. They can also read a pull request's checks and a failed CI run's log, search code, and run a failed run again.
+- Anything that changes GitHub asks you first and shows exactly what it will post. You can set each tool to Allow on the Integrations page if you'd rather not be asked.
+- Nothing deletes, merges a pull request or touches secrets: do those on GitHub itself.
+
 **GitHub checks before it says it's connected**
 - GitHub's page now asks your gh first and says what it found: gh not installed (with the command to install it), not signed in, signed in as you on your company's server, or the server not answering (usually the VPN). It also says when no company server is set, so github.com would be used.
 - A Sign in with SSO button: it shows a one-time code and opens GitHub's page in your browser, where you enter it and sign in with your company account. The page turns to "Signed in as …" by itself. NexusAI still never sees a password or a token, and your git settings are left as they are.
