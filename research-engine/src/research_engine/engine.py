@@ -1,0 +1,551 @@
+"""The engine: runs nodes, checks what comes back, merges it into the book.
+
+Two drivers share one path:
+
+- **Pull** (a harness's own agent does the thinking): `next_task` → the agent works, calling
+  `record_tool` for each tool call (or `call_tool`, which runs the engine's tools) →
+  `submit_result`. The engine never calls a model.
+- **Push** (the engine runs alone, e.g. on a schedule): `tick` runs ready nodes through the
+  `Model` port, one `Decision` per turn, until the run's budget or work runs out.
+
+Either way the same checks hold: a node starts only with budget reserved; tools must be ones
+the task was given, within its step limit, and idea text never goes to an external tool;
+a result is merged only if every cite was fetched by that node.
+"""
+
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+from research_engine.book import Book, BookState, LedgerError, NodeView
+from research_engine.budget import reserve, settle
+from research_engine.config import EngineConfig
+from research_engine.context import build_assignment
+from research_engine.contracts.common import Cost, NodeState
+from research_engine.contracts.events import (
+    BlockerAdded,
+    FindingAdded,
+    ModelReplied,
+    NodeMoved,
+    NodeProposed,
+    RunEnded,
+    RunStarted,
+    ScoreChanged,
+    SignalReceived,
+    TaskAssigned,
+    ToolCalled,
+)
+from research_engine.contracts.messages import (
+    AskParent,
+    CallTool,
+    Report,
+    Rubric,
+    Signal,
+    SkillRef,
+    TaskAssignment,
+    TaskResult,
+    ThreadProposal,
+    ToolResult,
+    ToolSpec,
+)
+from research_engine.parse import parse
+from research_engine.policy import Similarity, WordOverlap, admit, next_to_run, place
+from research_engine.ports import Clock, Model, Store, SystemClock, Tools
+from research_engine.prompts import approx_tokens, lint, with_prompt
+
+S = NodeState
+
+
+class EngineError(Exception):
+    """The caller did something the engine can't do (no such task, no open run, ...)."""
+
+
+@dataclass
+class Outcome:
+    """What happened to one submitted result. Also written to the book, line by line."""
+
+    node_id: str
+    state: NodeState
+    reason: str
+    findings: list[str] = field(default_factory=list)
+    blockers: list[str] = field(default_factory=list)
+    admitted: list[str] = field(default_factory=list)
+    rejected: list[str] = field(default_factory=list)
+    score: float | None = None
+
+
+def _money(micros: int) -> str:
+    return f"${micros / 1_000_000:.2f}"
+
+
+class Engine:
+    def __init__(
+        self,
+        store: Store,
+        cfg: EngineConfig | None = None,
+        *,
+        tools: Tools | None = None,
+        model: Model | None = None,
+        sim: Similarity | None = None,
+        clock: Clock | None = None,
+        skills: list[SkillRef] | None = None,
+    ) -> None:
+        self.store = store
+        self.cfg = cfg or EngineConfig()
+        self.tools = tools
+        self.model = model
+        self.sim = sim or WordOverlap()
+        self.clock = clock or SystemClock()
+        self.skills = skills or []
+        self._books: dict[str, Book] = {}
+
+    # ---- books ------------------------------------------------------------------------------
+
+    def start(
+        self, root_id: str, title: str, goal: str, watch_terms: list[str] | None = None
+    ) -> Book:
+        book = Book.start(
+            self.store, root_id, title, goal, clock=self.clock, watch_terms=watch_terms
+        )
+        self._books[root_id] = book
+        return book
+
+    def book(self, root_id: str) -> Book:
+        if root_id not in self._books:
+            if not self.store.read(root_id, upto=1):
+                raise EngineError(f"no book {root_id!r}")
+            self._books[root_id] = Book(self.store, root_id, self.clock)
+        return self._books[root_id]
+
+    def _tool_specs(self) -> list[ToolSpec]:
+        return self.tools.list() if self.tools else []
+
+    # ---- runs -------------------------------------------------------------------------------
+
+    def open_run(self, root_id: str, reason: str) -> str:
+        book = self.book(root_id)
+        if book.state.open_run is not None:
+            return book.state.open_run.id
+        run_id = f"run-{len(book.state.runs) + 1}"
+        book.append(RunStarted(reason=reason[:300]), run_id=run_id)
+        return run_id
+
+    def end_run(self, root_id: str, summary: str = "") -> None:
+        book = self.book(root_id)
+        run = book.state.open_run
+        if run is None:
+            return
+        book.append(RunEnded(summary=summary or self._summary(book.state)), run_id=run.id)
+
+    def _summary(self, st: BookState) -> str:
+        run = st.open_run
+        assert run is not None
+        moved: dict[str, int] = {}
+        for e in self.store.read(st.root_id)[run.started_seq :]:
+            if isinstance(e.event, NodeMoved):
+                moved[e.event.to] = moved.get(e.event.to, 0) + 1
+        parts = [f"{n} {s}" for s, n in moved.items() if s in ("merged", "failed", "blocked")]
+        did = ", ".join(parts) if parts else "nothing finished"
+        return f"{run.reason}: {did}. Spent {_money(run.spent.usd_micros)}."
+
+    def _run_id(self, book: Book) -> str | None:
+        return book.state.open_run.id if book.state.open_run else None
+
+    # ---- one node: start ---------------------------------------------------------------------
+
+    def _move(self, book: Book, node_id: str, to: NodeState, reason: str) -> None:
+        book.append(
+            NodeMoved(to=to, reason=reason[:4000]), node_id=node_id, run_id=self._run_id(book)
+        )
+
+    def start_node(self, root_id: str, node_id: str) -> TaskAssignment | None:
+        """Reserve budget, mark running and assign the task. None when there is no budget."""
+        book = self.book(root_id)
+        n = book.state.node(node_id)
+        if n.state in (S.stale, S.waiting):
+            self._move(book, node_id, S.queued, "Ready to run again.")
+        elif n.state is not S.queued:
+            raise EngineError(f"{node_id} is {n.state}, not ready to run")
+        if not reserve(book, node_id, self.cfg, self._run_id(book)):
+            return None
+        self._move(book, node_id, S.running, "Started.")
+        task_id = f"task-{book.state.last_seq + 1}"
+        a = build_assignment(
+            book.state, node_id, task_id, self.cfg, self.sim, self._tool_specs(), self.skills
+        )
+        a, h = with_prompt(a, self.cfg.prompt_token_cap)
+        problems = lint(a.prompt, a, self.cfg.prompt_token_cap)
+        if problems:  # an engine bug, never the model's fault: stop loudly
+            raise EngineError(f"prompt for {node_id} failed the lint: {'; '.join(problems)}")
+        book.append(
+            TaskAssigned(assignment=a, prompt_hash=h), node_id=node_id, run_id=self._run_id(book)
+        )
+        return a
+
+    def _running_task(self, book: Book, task_id: str) -> tuple[TaskAssignment, NodeView]:
+        a = book.state.tasks.get(task_id)
+        if a is None:
+            raise EngineError(f"unknown task {task_id!r}")
+        n = book.state.nodes[a.node_id]
+        if n.state is not S.running:
+            raise EngineError(f"task {task_id} is over: {a.node_id} is {n.state}")
+        latest = [t for t in book.state.tasks.values() if t.node_id == a.node_id][-1]
+        if latest.task_id != task_id:
+            raise EngineError(f"task {task_id} was replaced by {latest.task_id}")
+        return a, n
+
+    # ---- one node: tools ---------------------------------------------------------------------
+
+    def _steps_used(self, book: Book, task_id: str) -> int:
+        return sum(
+            1
+            for e in self.store.read(book.root_id)
+            if isinstance(e.event, ToolCalled) and e.event.task_id == task_id
+        )
+
+    def _leaks_idea(self, book: Book, n: NodeView, args: dict[str, Any]) -> bool:
+        texts = [book.state.goal, book.state.title, n.question]
+        flat = json.dumps(args, ensure_ascii=False).lower()
+        for t in texts:
+            if t and t.lower()[:60] in flat:
+                return True
+        return any(self.sim.score(flat, t) >= 0.5 for t in texts if t)
+
+    def _refusal(
+        self, book: Book, a: TaskAssignment, n: NodeView, name: str, args: dict[str, Any]
+    ) -> str | None:
+        """Why this tool call may not run, or None. Checked before any tool is called."""
+        spec = next((t for t in a.tools if t.name == name), None)
+        if spec is None:
+            known = ", ".join(t.name for t in a.tools) or "none"
+            return f"Unknown tool {name!r}. Tools you can use: {known}."
+        if self._steps_used(book, a.task_id) >= a.budget.max_steps:
+            return f"No tool calls left ({a.budget.max_steps} used). Report now."
+        if spec.external and self._leaks_idea(book, n, args):
+            return (
+                f"{name} sends its arguments outside the company, and these contain the idea. "
+                "Search with general keywords only."
+            )
+        return None
+
+    def record_tool(
+        self, root_id: str, task_id: str, name: str, args: dict[str, Any], result: ToolResult
+    ) -> ToolResult:
+        """Record one tool call a harness made. Returns what to show the model (maybe an error).
+
+        A harness that calls its own tools should ask `check_tool` first: a call refused here
+        is recorded as refused even if the harness already ran it.
+        """
+        book = self.book(root_id)
+        a, n = self._running_task(book, task_id)
+        error = self._refusal(book, a, n, name, args)
+        if error is not None:
+            result = ToolResult(ok=False, error=error)
+        spec = next((t for t in a.tools if t.name == name), None)
+        book.append(
+            ToolCalled(
+                task_id=task_id,
+                tool=name,
+                role=spec.role if spec else "unknown",
+                args=args,
+                ok=result.ok,
+                summary=result.content[:500],
+                source_ids=result.source_ids if result.ok else [],
+                error=result.error,
+                cost=result.cost + Cost(tool_calls=1),
+            ),
+            node_id=n.id,
+            run_id=self._run_id(book),
+        )
+        return result
+
+    def check_tool(self, root_id: str, task_id: str, name: str, args: dict[str, Any]) -> str | None:
+        """For a harness with its own tools: why a call may not run, or None if it may."""
+        book = self.book(root_id)
+        a, n = self._running_task(book, task_id)
+        return self._refusal(book, a, n, name, args)
+
+    def call_tool(self, root_id: str, task_id: str, name: str, args: dict[str, Any]) -> ToolResult:
+        """Run one of the engine's tools for a task and record it."""
+        if self.tools is None:
+            raise EngineError("this engine has no tools; record the call with record_tool")
+        if self.check_tool(root_id, task_id, name, args) is not None:
+            # record_tool writes the reason; the real tool is never called
+            return self.record_tool(root_id, task_id, name, args, ToolResult(ok=False))
+        try:
+            result = self.tools.call(name, args)
+        except Exception as e:  # the tool's own failure, passed on as is
+            result = ToolResult(ok=False, error=f"{type(e).__name__}: {e}")
+        return self.record_tool(root_id, task_id, name, args, result)
+
+    # ---- one node: result --------------------------------------------------------------------
+
+    def submit_result(self, root_id: str, result: TaskResult, cost: Cost | None = None) -> Outcome:
+        """Check a result and merge it. Unverified cites fail the node and add nothing."""
+        book = self.book(root_id)
+        a, n = self._running_task(book, result.task_id)
+        rid = self._run_id(book)
+        reserved = self.cfg.node_budget.max_cost
+
+        def finish(state: NodeState, reason: str, outcome: Outcome) -> Outcome:
+            settle(book, n.id, reserved, book.state.nodes[n.id].spent, rid)
+            outcome.state, outcome.reason = state, reason
+            return outcome
+
+        if cost is not None:  # pull driver: the harness's own model spent this
+            book.append(
+                ModelReplied(
+                    task_id=a.task_id,
+                    raw="(reply from the harness's model)",
+                    parsed=result.model_dump(mode="json"),
+                    cost=cost,
+                ),
+                node_id=n.id,
+                run_id=rid,
+            )
+        out = Outcome(node_id=n.id, state=n.state, reason="")
+        known = book.state.nodes[n.id].sources | set(book.state.findings)
+        bad = sorted(
+            {c for f in result.findings for c in f.cites if c not in known}
+            | {c for b in result.blockers for c in b.cites if c not in known}
+        )
+        if bad:
+            reason = (
+                f"Unverified cite: {', '.join(bad)} "
+                f"{'was' if len(bad) == 1 else 'were'} never fetched by this node. "
+                "Nothing was kept."
+            )
+            self._move(book, n.id, S.failed, reason)
+            return finish(S.failed, reason, out)
+
+        if result.status == "gave_up":
+            reason = f"Gave up: {result.reason}"
+            self._move(book, n.id, S.failed, reason)
+            return finish(S.failed, reason, out)
+
+        if result.status == "done":
+            self._move(book, n.id, S.reported, result.summary)
+
+        for f in result.findings:
+            dup = next(
+                (
+                    fid
+                    for fid, (_, g) in book.state.findings.items()
+                    if self.sim.score(f.claim, g.claim) >= 0.85
+                ),
+                None,
+            )
+            if dup is not None:
+                continue
+            fid = f"f{len(book.state.findings) + 1}"
+            book.append(FindingAdded(finding_id=fid, finding=f), node_id=n.id, run_id=rid)
+            out.findings.append(fid)
+
+        cross: list[ThreadProposal] = []
+        for b in result.blockers:
+            bid = f"b{len(book.state.blockers) + 1}"
+            book.append(BlockerAdded(blocker_id=bid, blocker=b), node_id=n.id, run_id=rid)
+            out.blockers.append(bid)
+            wanted = {d.lower() for d in b.try_domains}
+            for d in self.cfg.domains:
+                if d.lower() in wanted:
+                    cross.append(
+                        ThreadProposal(
+                            title=f"{b.what_fails} via {d}"[:300],
+                            question=f"Can {d} solve this: {b.what_fails}? It fails because "
+                            f"{b.because}"[:4000],
+                            why=f"Cross-domain try from a blocker in {n.title}."[:4000],
+                            domain=d,
+                        )
+                    )
+
+        for p in [*result.proposals, *cross]:
+            self._propose(book, n.id, p, out)
+
+        if result.status == "blocked":
+            reason = f"Blocked: {result.reason}"
+            self._move(book, n.id, S.blocked, reason)
+            return finish(S.blocked, reason, out)
+
+        score = self._score(book.state, n.id, result.ratings)
+        if score is not None:
+            parts, value = score
+            book.append(
+                ScoreChanged(score=value, parts=parts, reason="ratings and verified evidence"),
+                node_id=n.id,
+                run_id=rid,
+            )
+            out.score = value
+        reason = f"Merged {len(out.findings)} findings" + (
+            f", score {out.score:.2f}." if out.score is not None else "."
+        )
+        self._move(book, n.id, S.merged, reason)
+        return finish(S.merged, reason, out)
+
+    def _propose(self, book: Book, from_id: str, p: ThreadProposal, out: Outcome) -> None:
+        pl = place(book.state, from_id)
+        verdict = admit(book.state, p, pl, self.cfg, self.sim)
+        nid = f"{pl.kind[0]}{len(book.state.nodes)}"
+        rid = self._run_id(book)
+        book.append(
+            NodeProposed(
+                node_kind=pl.kind,
+                parent_id=pl.parent_id,
+                title=p.title,
+                question=p.question,
+                why=p.why,
+                domain=p.domain,
+            ),
+            node_id=nid,
+            run_id=rid,
+        )
+        to = S.queued if verdict.ok else S.rejected
+        book.append(NodeMoved(to=to, reason=verdict.reason), node_id=nid, run_id=rid)
+        (out.admitted if verdict.ok else out.rejected).append(nid)
+
+    def _score(
+        self, st: BookState, node_id: str, r: Rubric | None
+    ) -> tuple[dict[str, float], float] | None:
+        n = st.nodes[node_id]
+        cited = [fid for fid in n.finding_ids if st.findings[fid][1].cites]
+        evidence = min(1.0, len(cited) / 3)
+        if r is None:
+            return None
+        parts = {
+            "novelty": r.novelty,
+            "fit": r.fit,
+            "feasibility": r.feasibility,
+            "patentability": r.patentability,
+            "evidence": round(evidence, 3),
+        }
+        return parts, round(sum(parts.values()) / len(parts), 3)
+
+    # ---- pull driver --------------------------------------------------------------------------
+
+    def next_task(self, root_id: str, reason: str = "asked by a harness") -> TaskAssignment | None:
+        """The next task for an outside agent, or None when nothing is ready or affordable."""
+        book = self.book(root_id)
+        self.open_run(root_id, reason)
+        if any(n.state is S.running for n in book.state.nodes.values()):
+            running = [n.id for n in book.state.nodes.values() if n.state is S.running]
+            raise EngineError(f"{', '.join(running)} is still running; submit its result first")
+        for node_id in next_to_run(book.state):
+            a = self.start_node(root_id, node_id)
+            if a is not None:
+                return a
+            break  # no budget today: the rest would be refused too
+        return None
+
+    # ---- push driver --------------------------------------------------------------------------
+
+    def run_node(self, root_id: str, node_id: str) -> Outcome | None:
+        if self.model is None:
+            raise EngineError("this engine has no model; use the pull driver")
+        a = self.start_node(root_id, node_id)
+        if a is None:
+            return None
+        book = self.book(root_id)
+        transcript: list[str] = []
+        bad_replies = 0
+        max_turns = a.budget.max_steps + self.cfg.max_parse_retries + 3
+        for _ in range(max_turns):
+            prompt = a.prompt + (
+                "\n## Your steps so far\n" + "\n".join(transcript) if transcript else ""
+            )
+            reply = self.model.complete(prompt)
+            cost = (
+                reply.cost
+                if reply.cost != Cost()
+                else Cost(tokens=approx_tokens(prompt + reply.text))
+            )
+            p = parse(reply.text, a.tools, a.task_id)
+            book.append(
+                ModelReplied(
+                    task_id=a.task_id, raw=reply.text, parsed=p.raw_json, error=p.error, cost=cost
+                ),
+                node_id=node_id,
+                run_id=self._run_id(book),
+            )
+            if p.error is not None:
+                bad_replies += 1
+                if bad_replies > self.cfg.max_parse_retries:
+                    return self._fail_running(book, node_id, f"Reply could not be used: {p.error}")
+                transcript.append(f"- Your last reply was not usable: {p.error}")
+                continue
+            bad_replies = 0
+            d = p.decision
+            if isinstance(d, Report):
+                try:
+                    return self.submit_result(root_id, d.result)
+                except LedgerError as e:  # should not happen; keep the book consistent
+                    return self._fail_running(book, node_id, f"Result could not be merged: {e}")
+            if isinstance(d, AskParent):
+                transcript.append(
+                    f"- You asked: {d.question}\n  Answer: decide yourself from the parent brief "
+                    "and the book above, then continue."
+                )
+                continue
+            assert isinstance(d, CallTool)
+            out_of_steps = self._steps_used(book, a.task_id) >= a.budget.max_steps
+            if out_of_steps and any("No tool calls left" in t for t in transcript):
+                return self._fail_running(book, node_id, "Used every tool call and did not report.")
+            r = self.call_tool(root_id, a.task_id, d.tool, d.args)
+            shown = r.content[:2000] if r.ok else f"ERROR: {r.error}"
+            ids = f" [sources: {', '.join(r.source_ids)}]" if r.ok and r.source_ids else ""
+            transcript.append(
+                f"- {d.tool}({json.dumps(d.args, ensure_ascii=False)}) → {shown}{ids}"
+            )
+        return self._fail_running(book, node_id, f"Did not report within {max_turns} turns.")
+
+    def _fail_running(self, book: Book, node_id: str, reason: str) -> Outcome:
+        self._move(book, node_id, S.failed, reason)
+        settle(
+            book,
+            node_id,
+            self.cfg.node_budget.max_cost,
+            book.state.nodes[node_id].spent,
+            self._run_id(book),
+        )
+        return Outcome(node_id=node_id, state=S.failed, reason=reason)
+
+    def tick(self, root_id: str, reason: str = "daily run", max_nodes: int = 20) -> list[Outcome]:
+        """One run: work through ready nodes until none is ready, affordable or allowed."""
+        book = self.book(root_id)
+        self.open_run(root_id, reason)
+        outcomes: list[Outcome] = []
+        for _ in range(max_nodes):
+            ready = next_to_run(book.state)
+            if not ready:
+                break
+            out = self.run_node(root_id, ready[0])
+            if out is None:  # out of budget for today
+                break
+            outcomes.append(out)
+        self.end_run(root_id)
+        return outcomes
+
+    # ---- signals ------------------------------------------------------------------------------
+
+    def signal(self, root_id: str, sig: Signal) -> list[str]:
+        """Record a new document and mark the nodes it touches stale. Returns their ids."""
+        book = self.book(root_id)
+        text = f"{sig.title} {sig.text} {' '.join(sig.terms)}".lower()
+        watched = any(w.lower() in text for w in book.state.watch_terms)
+        matched = []
+        for n in book.state.nodes.values():
+            if n.state not in (S.merged, S.blocked):
+                continue
+            close = self.sim.score(text, f"{n.title} {n.question}") >= 0.2
+            if close or (
+                watched and n.kind != "root" and _shares_term(n, book.state.watch_terms, text)
+            ):
+                matched.append(n.id)
+        book.append(SignalReceived(signal=sig, matched=matched), run_id=self._run_id(book))
+        for nid in matched:
+            self._move(book, nid, S.stale, f"New: {sig.doc_id} {sig.title}")
+        return matched
+
+
+def _shares_term(n: NodeView, terms: list[str], text: str) -> bool:
+    own = f"{n.title} {n.question}".lower()
+    return any(t.lower() in own and t.lower() in text for t in terms)

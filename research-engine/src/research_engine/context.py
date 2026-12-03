@@ -53,9 +53,7 @@ def _top_findings(state: BookState, n: NodeView, sim: Similarity, k: int = 8) ->
 
 
 def _signals_since(state: BookState, n: NodeView) -> list[str]:
-    if n.state is not NodeState.stale:
-        return []
-    return [f"{s.doc_id}: {s.title} ({s.published})"[:300] for s in state.signals[-5:]]
+    return n.new_signals[-5:]
 
 
 def build_slice(state: BookState, node_id: str, sim: Similarity) -> ContextSlice:

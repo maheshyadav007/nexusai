@@ -68,6 +68,8 @@ class NodeView:
     sources: set[str] = field(default_factory=set)
     spent: Cost = field(default_factory=Cost)
     last_reason: str = ""
+    new_signals: list[str] = field(default_factory=list)
+    """Signals that touched this node since its last task. Cleared when a task is assigned."""
 
 
 @dataclass
@@ -241,6 +243,7 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
             if hashlib.sha256(a.prompt.encode()).hexdigest() != ev.prompt_hash:
                 raise LedgerError("prompt_hash does not match the prompt")
             state.tasks[a.task_id] = a
+            node.new_signals = []
 
         case ModelReplied():
             _task_of(state, entry, ev.task_id)
@@ -278,6 +281,9 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
             if any(s.signal_id == ev.signal.signal_id for s in state.signals):
                 raise LedgerError(f"signal {ev.signal.signal_id} was already received")
             state.signals.append(ev.signal)
+            line = f"{ev.signal.doc_id}: {ev.signal.title} ({ev.signal.published})"[:300]
+            for m in ev.matched:
+                state.nodes[m].new_signals.append(line)
 
         case BudgetReserved():
             state.node(entry.node_id)
