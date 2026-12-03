@@ -20,23 +20,11 @@
       "port": 4000
     },
     {
-      "name": "nexusai-backend-direct",
-      "runtimeExecutable": "bash",
-      "runtimeArgs": ["-c", "cd backend && exec .venv/bin/nexusai-backend"],
-      "port": 4100
-    },
-    {
-      "name": "nexusai-main-frontend",
-      "runtimeExecutable": "bash",
-      "runtimeArgs": ["-c", "cd /Users/maheshyadav/Projects/nexusai && if node scripts/needs-build.mjs; then (cd frontend && npm run build); fi && cd frontend && npm start"],
-      "port": 4000
-    },
-    {
       "name": "nexusai-test-backend",
       "runtimeExecutable": "bash",
       "runtimeArgs": [
         "-c",
-        "T=$PWD/.test-instance && cd backend && NEXUSAI_APP_DATA=$T/app-data NEXUSAI_HOME=$T/home NEXUSAI_SECRETS_TEST_FILE=$T/secrets.json NEXUSAI_PORT=4101 exec .venv/bin/nexusai-backend"
+        "T=$PWD/.test-instance && cd backend && NEXUSAI_APP_DATA=$T/app-data NEXUSAI_HOME=$T/home NEXUSAI_SECRETS_TEST_FILE=$T/secrets.json NEXUSAI_PORT=4101 NEXUSAI_RESEARCH_VIEWER_PORT=4301 exec .venv/bin/nexusai-backend"
       ],
       "port": 4101
     },
@@ -61,7 +49,10 @@
     {
       "name": "research-engine-demo",
       "runtimeExecutable": "bash",
-      "runtimeArgs": ["-c", "cd research-engine && uv run research-engine serve --demo --port 4200"],
+      "runtimeArgs": [
+        "-c",
+        "cd research-engine && exec .venv/bin/research-engine serve --demo --port 4200"
+      ],
       "port": 4200
     }
   ]

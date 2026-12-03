@@ -106,7 +106,14 @@ def mcp() -> Iterator[FakeMcp]:
 
 
 @pytest.fixture
-def client(config: Config, model: Researcher) -> Iterator[TestClient]:
+def client(
+    config: Config, model: Researcher, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[TestClient]:
+    import socket
+
+    with socket.socket() as s:  # its own viewer port, beside any NexusAI already running
+        s.bind(("127.0.0.1", 0))
+        monkeypatch.setenv("NEXUSAI_RESEARCH_VIEWER_PORT", str(s.getsockname()[1]))
     with TestClient(create_app(config), base_url="http://127.0.0.1:4100") as test:
         yield test
 
@@ -272,7 +279,8 @@ def test_an_ml_book_reads_as_ml_and_shows_in_the_hosted_viewer(
     assert "research ideas worth a paper in machine learning research" in role
     assert '"impact": 0.5' in model.requests[0].messages[-1].text
     viewer = books["viewer"]
-    assert viewer == "http://127.0.0.1:4300/"
+    port = __import__("os").environ["NEXUSAI_RESEARCH_VIEWER_PORT"]
+    assert viewer == f"http://127.0.0.1:{port}/"
     shelf = json.loads(urllib.request.urlopen(viewer + "api/books").read())
     assert [b["id"] for b in shelf] == ["sparse"]
     assert "<html" in urllib.request.urlopen(viewer).read().decode().lower()

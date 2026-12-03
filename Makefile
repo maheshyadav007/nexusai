@@ -63,7 +63,7 @@ test-start:
 	$(MAKE) -j3 test-backend test-serve $(if $(COMPANY),test-company)
 
 test-backend:
-	cd backend && $(TEST_DATA) $(if $(COMPANY),$(COMPANY_MAIL)) NEXUSAI_HOME=$(TEST_DIR)/home NEXUSAI_SECRETS_TEST_FILE=$(TEST_DIR)/secrets.json NEXUSAI_PORT=4101 uv run nexusai-backend
+	cd backend && $(TEST_DATA) $(if $(COMPANY),$(COMPANY_MAIL)) NEXUSAI_HOME=$(TEST_DIR)/home NEXUSAI_SECRETS_TEST_FILE=$(TEST_DIR)/secrets.json NEXUSAI_PORT=4101 NEXUSAI_RESEARCH_VIEWER_PORT=4301 uv run nexusai-backend
 
 test-company:
 	cd backend && uv run python tests/company_server.py

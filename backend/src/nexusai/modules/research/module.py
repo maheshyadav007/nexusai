@@ -6,6 +6,7 @@ person's connector tools (only those set to run without asking), the Home folder
 """
 
 import hashlib
+import os
 import re
 import threading
 from datetime import UTC, datetime
@@ -51,6 +52,12 @@ _busy: set[str] = set()
 _lock = threading.Lock()
 _viewer: ThreadingHTTPServer | None = None
 VIEWER_PORT = 4300
+"""Where the research viewer is served; NEXUSAI_RESEARCH_VIEWER_PORT moves it, so a
+second instance (or a test) beside the first gets a viewer of its own."""
+
+
+def _viewer_port() -> int:
+    return int(os.environ.get("NEXUSAI_RESEARCH_VIEWER_PORT", VIEWER_PORT))
 
 
 # ---- the two ports: model and tools -----------------------------------------------------------
@@ -235,9 +242,9 @@ def _engine_for(ctx: Context) -> Engine:
                 _run_in_background(ctx, root, "run now, asked in the viewer")
 
             try:
-                _viewer = serve(_engine, VIEWER_PORT, on_run=run_now)
+                _viewer = serve(_engine, _viewer_port(), on_run=run_now)
             except OSError:
-                log.warning("research_viewer_not_started", port=VIEWER_PORT)
+                log.warning("research_viewer_not_started", port=_viewer_port())
         return _engine
 
 
@@ -291,7 +298,7 @@ def _books(ctx: Context) -> ResearchBooks:
                 note=_note(e, root),
             )
         )
-    viewer = f"http://127.0.0.1:{VIEWER_PORT}/" if _viewer is not None else None
+    viewer = f"http://127.0.0.1:{_viewer.server_address[1]}/" if _viewer is not None else None
     return ResearchBooks(books=out, viewer=viewer)
 
 
