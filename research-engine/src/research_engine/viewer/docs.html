@@ -19,7 +19,8 @@
   .top { position:sticky; top:0; z-index:5; height:64px; display:flex; align-items:center; gap:18px; padding:0 24px;
     background:var(--page); border-bottom:1px solid var(--line); }
   .brand { font-weight:600; letter-spacing:-.02em; font-size:17px; display:flex; align-items:center; gap:10px; text-decoration:none; }
-  .brand .mark { width:22px; height:22px; border-radius:7px; background:var(--t0); display:grid; place-items:center; font-size:12px; }
+  .brand .mark { width:24px; height:24px; border-radius:7px; background:var(--ink); color:var(--page); display:grid; place-items:center; }
+  .brand .mark svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
   .pill { font:500 11px/1 var(--mono); background:var(--ink); color:var(--page); border-radius:999px; padding:4px 8px; }
   .top .grow { flex:1; }
   .top a.btn { text-decoration:none; border:1px solid var(--line); background:var(--page); border-radius:999px; padding:7px 14px; font-size:13px; box-shadow:0 1px 0 var(--line); }
@@ -68,7 +69,7 @@
 </head>
 <body>
 <div class="top">
-  <a class="brand" href="#overview"><span class="mark">◇</span>research-engine</a><span class="pill">v0.1</span>
+  <a class="brand" href="#overview"><span class="mark"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v4M12 11l-7 6M12 11l7 6"/></svg></span>research-engine</a><span class="pill">v0.1</span>
   <div class="grow"></div>
   <a class="btn" href="/">Open the viewer</a>
 </div>
