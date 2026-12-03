@@ -47,5 +47,6 @@ At most 8 tool calls in this task. Report before you run out.
 Reply with exactly one JSON object and nothing else. Either call a tool:
 {"action": "call_tool", "tool": "doc_search", "args": {"query": "..."}}
 or, when you are done, report:
-{"action": "report", "result": {"task_id": "task-p1", "status": "done", "summary": "...", "findings": [{"claim": "...", "cites": ["<source id>"], "confidence": "med"}], "blockers": [], "proposals": [], "reason": "..."}}
+{"action": "report", "result": {"task_id": "task-p1", "status": "done", "summary": "...", "findings": [{"claim": "...", "cites": ["<source id>"], "confidence": "med"}], "blockers": [], "proposals": [], "reason": "...", "ratings": {"novelty": 0.5, "fit": 0.5, "feasibility": 0.5, "patentability": 0.5}}}
 status is "done", "blocked" or "gave_up". confidence is "low", "med" or "high".
+ratings: each from 0 to 1. novelty: how new it is against the book and prior art; fit: how well it fits the 3GPP work and its timeline; feasibility: how likely it works in a real system; patentability: how likely it is to be granted and used.

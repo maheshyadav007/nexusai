@@ -149,6 +149,7 @@ def connect(client: TestClient) -> dict[str, str]:
             {"tool": ids["doc_read"], "role": "doc_read", "source_pattern": r"R\d-\d{7}"},
         ],
         max_parallel=2,
+        builtin_tools=[],  # tests never reach the internet
     )
     return ids
 
@@ -250,3 +251,36 @@ def test_starting_a_book_twice_says_so(client: TestClient, model: Researcher) ->
         "/api/commands/research.start", json={"root_id": "redcap", "title": "x", "goal": "y"}
     )
     assert r.status_code == 409 and "already exists" in r.text
+
+
+def test_an_ml_book_reads_as_ml_and_shows_in_the_hosted_viewer(
+    client: TestClient, mcp: FakeMcp, model: Researcher
+) -> None:
+    import urllib.request
+
+    connect(client)
+    books = cmd(
+        client,
+        "research.start",
+        root_id="sparse",
+        title="Cheaper sparse attention",
+        goal="Find ways to make sparse attention cheaper for long context.",
+        profile="ml-research",
+    )
+    run_and_wait(client, "sparse")
+    role = model.requests[0].messages[-1].text.split("## Goal")[0]
+    assert "research ideas worth a paper in machine learning research" in role
+    assert '"impact": 0.5' in model.requests[0].messages[-1].text
+    viewer = books["viewer"]
+    assert viewer == "http://127.0.0.1:4300/"
+    shelf = json.loads(urllib.request.urlopen(viewer + "api/books").read())
+    assert [b["id"] for b in shelf] == ["sparse"]
+    assert "<html" in urllib.request.urlopen(viewer).read().decode().lower()
+
+
+def test_an_unknown_profile_says_which_exist(client: TestClient, model: Researcher) -> None:
+    r = client.post(
+        "/api/commands/research.start",
+        json={"root_id": "x", "title": "x", "goal": "y", "profile": "astrology"},
+    )
+    assert r.status_code == 409 and "ml-research" in r.text

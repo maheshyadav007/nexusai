@@ -19,6 +19,7 @@ from research_engine.contracts.common import (
 from research_engine.contracts.messages import (
     Blocker,
     Finding,
+    Profile,
     Signal,
     TaskAssignment,
 )
@@ -30,6 +31,8 @@ class RootStarted(Contract):
     goal: Text
     started_by: ShortText = "person"
     watch_terms: list[ShortText] = []
+    profile: Profile | None = None
+    """What kind of research this book does. None means the default (3GPP patents)."""
 
 
 class RunStarted(Contract):

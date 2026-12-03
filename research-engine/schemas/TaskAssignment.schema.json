@@ -102,6 +102,28 @@
       "title": "Cost",
       "type": "object"
     },
+    "Criterion": {
+      "additionalProperties": false,
+      "properties": {
+        "means": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Means",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[a-z][a-z_]{1,30}$",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "means"
+      ],
+      "title": "Criterion",
+      "type": "object"
+    },
     "FindingRef": {
       "additionalProperties": false,
       "description": "A finding as a child sees it: an id to cite, the claim, and where it came from.",
@@ -156,6 +178,59 @@
         "max_cost"
       ],
       "title": "NodeBudget",
+      "type": "object"
+    },
+    "Profile": {
+      "additionalProperties": false,
+      "description": "What kind of research a book does: the words the model reads and what it rates.",
+      "properties": {
+        "aim": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Aim",
+          "type": "string"
+        },
+        "confidential": {
+          "default": true,
+          "title": "Confidential",
+          "type": "boolean"
+        },
+        "contract": {
+          "const": "Profile@1",
+          "default": "Profile@1",
+          "title": "Contract",
+          "type": "string"
+        },
+        "criteria": {
+          "items": {
+            "$ref": "#/$defs/Criterion"
+          },
+          "maxItems": 6,
+          "minItems": 1,
+          "title": "Criteria",
+          "type": "array"
+        },
+        "domain": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Domain",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "domain",
+        "aim",
+        "criteria"
+      ],
+      "title": "Profile",
       "type": "object"
     },
     "SkillRef": {
@@ -295,6 +370,17 @@
       "minimum": 1,
       "title": "Parallel Tools",
       "type": "integer"
+    },
+    "profile": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Profile"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "prompt": {
       "default": "",

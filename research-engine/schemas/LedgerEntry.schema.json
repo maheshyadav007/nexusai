@@ -277,6 +277,28 @@
       "title": "Cost",
       "type": "object"
     },
+    "Criterion": {
+      "additionalProperties": false,
+      "properties": {
+        "means": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Means",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[a-z][a-z_]{1,30}$",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "means"
+      ],
+      "title": "Criterion",
+      "type": "object"
+    },
     "Finding": {
       "additionalProperties": false,
       "properties": {
@@ -590,6 +612,59 @@
       "title": "NodeState",
       "type": "string"
     },
+    "Profile": {
+      "additionalProperties": false,
+      "description": "What kind of research a book does: the words the model reads and what it rates.",
+      "properties": {
+        "aim": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Aim",
+          "type": "string"
+        },
+        "confidential": {
+          "default": true,
+          "title": "Confidential",
+          "type": "boolean"
+        },
+        "contract": {
+          "const": "Profile@1",
+          "default": "Profile@1",
+          "title": "Contract",
+          "type": "string"
+        },
+        "criteria": {
+          "items": {
+            "$ref": "#/$defs/Criterion"
+          },
+          "maxItems": 6,
+          "minItems": 1,
+          "title": "Criteria",
+          "type": "array"
+        },
+        "domain": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Domain",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "domain",
+        "aim",
+        "criteria"
+      ],
+      "title": "Profile",
+      "type": "object"
+    },
     "RootStarted": {
       "additionalProperties": false,
       "properties": {
@@ -604,6 +679,17 @@
           "default": "root.started",
           "title": "Kind",
           "type": "string"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Profile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "started_by": {
           "default": "person",
@@ -968,6 +1054,17 @@
           "minimum": 1,
           "title": "Parallel Tools",
           "type": "integer"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Profile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "prompt": {
           "default": "",

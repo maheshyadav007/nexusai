@@ -10,15 +10,27 @@ import json
 import re
 from typing import Any
 
-from research_engine.contracts.messages import ContextSlice, TaskAssignment, ToolSpec
+from research_engine.contracts.messages import ContextSlice, Profile, TaskAssignment, ToolSpec
+from research_engine.profiles import DEFAULT as DEFAULT_PROFILE
 
 ROLE = {
-    "plan": "You plan research directions for a search for patentable ideas in 3GPP work.",
-    "explore": "You research one direction in a search for patentable ideas in 3GPP work.",
-    "probe": "You answer one narrow question in a search for patentable ideas in 3GPP work.",
-    "rank": "You compare two candidate ideas from a search for patentable ideas in 3GPP work.",
-    "draft": "You draft a document from research findings in 3GPP work.",
+    "plan": "You plan research directions for a search for {aim} in {domain}.",
+    "explore": "You research one direction in a search for {aim} in {domain}.",
+    "probe": "You answer one narrow question in a search for {aim} in {domain}.",
+    "rank": "You compare two candidate ideas from a search for {aim} in {domain}.",
+    "draft": "You draft a document from research findings in {domain}.",
 }
+"""Filled from the book's profile. The default reads "patentable ideas in 3GPP work"."""
+
+
+def _profile(a: TaskAssignment) -> Profile:
+    return a.profile or DEFAULT_PROFILE
+
+
+def _role(a: TaskAssignment) -> str:
+    p = _profile(a)
+    return ROLE[a.kind].format(aim=p.aim, domain=p.domain)
+
 
 REQUIRED = ["## Role", "## Goal", "## Why this matters", "## Instructions", "## Reply format"]
 
@@ -51,6 +63,7 @@ def _reply_format(a: TaskAssignment) -> str:
             "blockers": [],
             "proposals": [],
             "reason": "...",
+            "ratings": {c.name: 0.5 for c in _profile(a).criteria},
         },
     }
     if a.kind == "plan":
@@ -71,13 +84,16 @@ def _reply_format(a: TaskAssignment) -> str:
         "or, when you are done, report:",
         json.dumps(report, ensure_ascii=False),
         'status is "done", "blocked" or "gave_up". confidence is "low", "med" or "high".',
+        "ratings: each from 0 to 1. "
+        + "; ".join(f"{c.name}: {c.means}" for c in _profile(a).criteria)
+        + ".",
     ]
     return "\n".join(lines)
 
 
 def _sections(a: TaskAssignment, c: ContextSlice) -> list[tuple[str, str]]:
     s: list[tuple[str, str]] = [
-        ("Role", ROLE[a.kind]),
+        ("Role", _role(a)),
         ("Goal", a.goal),
         ("Why this matters", a.why),
         ("Research idea", c.root_goal),

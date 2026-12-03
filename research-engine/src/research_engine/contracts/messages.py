@@ -67,6 +67,26 @@ class ContextSlice(Contract):
 TaskKind = Literal["plan", "explore", "probe", "rank", "draft"]
 
 
+class Criterion(Contract):
+    name: Annotated[str, Field(pattern=r"^[a-z][a-z_]{1,30}$")]
+    means: ShortText
+
+
+class Profile(Contract):
+    """What kind of research a book does: the words the model reads and what it rates."""
+
+    contract: Literal["Profile@1"] = "Profile@1"
+    id: Id
+    domain: ShortText
+    """Where the research happens, as in "a search for <aim> in <domain>"."""
+    aim: ShortText
+    """What the research looks for."""
+    criteria: Annotated[list[Criterion], Field(min_length=1, max_length=6)]
+    """What the model rates each result on, 0 to 1. The engine adds evidence itself."""
+    confidential: bool = True
+    """True: the idea must not leave the company, so external tools never get its text."""
+
+
 class TaskAssignment(Contract):
     contract: Literal["TaskAssignment@1"] = "TaskAssignment@1"
     task_id: Id
@@ -81,6 +101,8 @@ class TaskAssignment(Contract):
     skills: list[SkillRef] = []
     tools: list[ToolSpec] = []
     budget: NodeBudget
+    profile: Profile | None = None
+    """The book's profile. None means the default (3GPP patents)."""
     returns: Literal["TaskResult@1"] = "TaskResult@1"
     prompt: str = ""
     """The exact text the engine rendered for this task. A harness may send it as is."""
@@ -127,7 +149,8 @@ class TaskResult(Contract):
     findings: Annotated[list[Finding], Field(max_length=12)] = []
     blockers: Annotated[list[Blocker], Field(max_length=5)] = []
     proposals: Annotated[list[ThreadProposal], Field(max_length=3)] = []
-    ratings: Rubric | None = None
+    ratings: Annotated[dict[str, Score], Field(max_length=6)] | None = None
+    """Each of the book's profile criteria, 0 to 1. Others are ignored."""
     reason: Text
 
 

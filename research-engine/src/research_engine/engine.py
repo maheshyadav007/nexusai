@@ -49,8 +49,8 @@ from research_engine.contracts.messages import (
     AskParent,
     CallTool,
     CallTools,
+    Profile,
     Report,
-    Rubric,
     Signal,
     SkillRef,
     TaskAssignment,
@@ -72,6 +72,7 @@ from research_engine.policy import (
     place,
 )
 from research_engine.ports import Clock, Model, Store, SystemClock, Tools
+from research_engine.profiles import profile as pick_profile
 from research_engine.prompts import approx_tokens, lint, with_prompt
 
 S = NodeState
@@ -145,15 +146,26 @@ class Engine:
     # ---- books ------------------------------------------------------------------------------
 
     def start(
-        self, root_id: str, title: str, goal: str, watch_terms: list[str] | None = None
+        self,
+        root_id: str,
+        title: str,
+        goal: str,
+        watch_terms: list[str] | None = None,
+        profile: "str | Profile | None" = None,
     ) -> Book:
+        """Start a book. `profile`: what kind of research, by id (see `profiles.PROFILES`) or
+        your own `Profile`; the default is 3GPP patents."""
+        try:
+            chosen = pick_profile(profile)
+        except ValueError as e:
+            raise EngineError(str(e)) from e
         if self.store.read(root_id, upto=1):
             raise EngineError(f"book {root_id!r} already exists")
         with self._books_lock:
             book = Book(self.store, root_id, self.clock)
             book.listeners = self.listeners
             self._books[root_id] = book
-        book.start_here(title, goal, watch_terms=watch_terms)
+        book.start_here(title, goal, watch_terms=watch_terms, profile=chosen)
         return book
 
     def book(self, root_id: str) -> Book:
@@ -355,6 +367,8 @@ class Engine:
         )
 
     def _leaks_idea(self, book: Book, n: NodeView, args: dict[str, Any]) -> bool:
+        if not book.state.profile.confidential:
+            return False  # public research: its text may go to outside tools
         texts = [book.state.goal, book.state.title, n.question]
         flat = json.dumps(args, ensure_ascii=False).lower()
         for t in texts:
@@ -639,20 +653,16 @@ class Engine:
         (out.admitted if verdict.ok else out.rejected).append(nid)
 
     def _score(
-        self, st: BookState, node_id: str, r: Rubric | None
+        self, st: BookState, node_id: str, r: dict[str, float] | None
     ) -> tuple[dict[str, float], float] | None:
+        """The model's ratings on the profile's criteria (others ignored), plus evidence."""
         n = st.nodes[node_id]
         cited = [fid for fid in n.finding_ids if st.findings[fid][1].cites]
         evidence = min(1.0, len(cited) / 3)
-        if r is None:
+        given = {c.name: r[c.name] for c in st.profile.criteria if r and c.name in r}
+        if not given:
             return None
-        parts = {
-            "novelty": r.novelty,
-            "fit": r.fit,
-            "feasibility": r.feasibility,
-            "patentability": r.patentability,
-            "evidence": round(evidence, 3),
-        }
+        parts = {**given, "evidence": round(evidence, 3)}
         return parts, round(sum(parts.values()) / len(parts), 3)
 
     # ---- pull driver --------------------------------------------------------------------------

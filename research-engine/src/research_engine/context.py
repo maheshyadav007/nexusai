@@ -104,4 +104,5 @@ def build_assignment(
         skills=skills or [],
         tools=tools,
         budget=cfg.node_budget,
+        profile=state.profile,
     )

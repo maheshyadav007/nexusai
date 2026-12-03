@@ -41,9 +41,16 @@ from research_engine.contracts.events import (
     TaskAssigned,
     ToolCalled,
 )
-from research_engine.contracts.messages import Blocker, Finding, Signal, TaskAssignment
+from research_engine.contracts.messages import (
+    Blocker,
+    Finding,
+    Profile,
+    Signal,
+    TaskAssignment,
+)
 from research_engine.errors import LedgerConflict, LedgerError
 from research_engine.ports import Clock, Store, SystemClock
+from research_engine.profiles import DEFAULT as DEFAULT_PROFILE
 from research_engine.tree import CHILD_KIND, DEPTH, can_move
 
 GENESIS = "0" * 64
@@ -102,6 +109,7 @@ class BookState:
     title: str = ""
     goal: str = ""
     watch_terms: list[str] = field(default_factory=list)
+    profile: Profile = field(default_factory=lambda: DEFAULT_PROFILE)
     nodes: dict[str, NodeView] = field(default_factory=dict)
     findings: dict[str, tuple[str, Finding]] = field(default_factory=dict)
     blockers: dict[str, tuple[str, Blocker]] = field(default_factory=dict)
@@ -192,6 +200,7 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
             if entry.node_id != state.root_id:
                 raise LedgerError("root.started must name the root as its node")
             state.title, state.goal, state.watch_terms = ev.title, ev.goal, list(ev.watch_terms)
+            state.profile = ev.profile or DEFAULT_PROFILE
             state.nodes[state.root_id] = NodeView(
                 id=state.root_id,
                 kind="root",
@@ -425,13 +434,18 @@ class Book:
         *,
         started_by: str = "person",
         watch_terms: list[str] | None = None,
+        profile: Profile | None = None,
     ) -> None:
         """Write the first entry of this (empty) book."""
         if self.store.read(self.root_id, upto=1):
             raise LedgerError(f"book {self.root_id} already exists")
         self.append(
             RootStarted(
-                title=title, goal=goal, started_by=started_by, watch_terms=watch_terms or []
+                title=title,
+                goal=goal,
+                started_by=started_by,
+                watch_terms=watch_terms or [],
+                profile=profile,
             ),
             node_id=self.root_id,
             actor="person" if started_by == "person" else "harness",

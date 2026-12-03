@@ -17,6 +17,7 @@ import json
 import queue
 import re
 import threading
+from collections.abc import Callable
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
@@ -57,9 +58,21 @@ class Hub:
                 self._clients.remove(q)
 
 
-def make_handler(engine: Engine, hub: Hub) -> type[BaseHTTPRequestHandler]:
+def make_handler(
+    engine: Engine, hub: Hub, on_run: Callable[[str], None] | None = None
+) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         server_version = "research-engine"
+
+        def _local(self) -> bool:
+            """Only this machine's own pages: the Host must be this server (no DNS
+            rebinding), and a browser's Origin, when sent, must be too (no other site)."""
+            port = self.server.server_address[1]  # type: ignore[index]
+            mine = {f"127.0.0.1:{port}", f"localhost:{port}"}
+            origin = self.headers.get("Origin")
+            if self.headers.get("Host") not in mine:
+                return False
+            return origin is None or origin.split("://", 1)[-1] in mine
 
         def log_message(self, format: str, *args: Any) -> None:  # quiet
             return
@@ -83,6 +96,8 @@ def make_handler(engine: Engine, hub: Hub) -> type[BaseHTTPRequestHandler]:
             return entries
 
         def do_GET(self) -> None:  # noqa: N802
+            if not self._local():
+                return self._error(HTTPStatus.FORBIDDEN, "only this computer's own pages")
             url = urlparse(self.path)
             parts = [p for p in url.path.split("/") if p]
             q = parse_qs(url.query)
@@ -134,14 +149,21 @@ def make_handler(engine: Engine, hub: Hub) -> type[BaseHTTPRequestHandler]:
             return self._error(HTTPStatus.NOT_FOUND, "not found")
 
         def do_POST(self) -> None:  # noqa: N802
+            if not self._local():
+                return self._error(HTTPStatus.FORBIDDEN, "only this computer's own pages")
             parts = [p for p in urlparse(self.path).path.split("/") if p]
             if len(parts) == 4 and parts[:2] == ["api", "books"] and parts[3] == "run":
                 if engine.model is None:
                     return self._error(HTTPStatus.CONFLICT, "this engine has no model to run with")
                 root_id = parts[2]
-                threading.Thread(
-                    target=engine.tick, args=(root_id, "run now, asked in the viewer"), daemon=True
-                ).start()
+                if on_run is not None:
+                    on_run(root_id)
+                else:
+                    threading.Thread(
+                        target=engine.tick,
+                        args=(root_id, "run now, asked in the viewer"),
+                        daemon=True,
+                    ).start()
                 return self._json({"started": True}, HTTPStatus.ACCEPTED)
             return self._error(HTTPStatus.NOT_FOUND, "not found")
 
@@ -169,11 +191,15 @@ def make_handler(engine: Engine, hub: Hub) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def serve(engine: Engine, port: int = 4200) -> ThreadingHTTPServer:
-    """Start serving in a background thread and return the server (call .shutdown() to stop)."""
+def serve(
+    engine: Engine, port: int = 4200, on_run: Callable[[str], None] | None = None
+) -> ThreadingHTTPServer:
+    """Start serving in a background thread and return the server (call .shutdown() to stop).
+    `on_run`: what Run now does; by default a tick in a new thread. A harness passes its own
+    to keep one run per book or to run it its own way."""
     hub = Hub()
     engine.listeners.append(hub.publish)
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(engine, hub))
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(engine, hub, on_run))
     httpd.daemon_threads = True
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd

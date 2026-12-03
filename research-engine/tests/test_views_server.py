@@ -187,3 +187,33 @@ def test_server_serves_the_viewer_the_api_and_live_events() -> None:
         assert got and got[0]["root_id"] == "ambient-iot" and got[0]["kind"] == "signal.received"
     finally:
         httpd.shutdown()
+
+
+def test_server_answers_only_this_computers_own_pages_and_runs_through_the_harness() -> None:
+    import urllib.error
+
+    store = MemoryStore()
+    e = build(store)
+    e.model = object()  # type: ignore[assignment]  # any model: Run now is allowed
+    runs: list[str] = []
+    port = _free_port()
+    httpd = serve(e, port, on_run=runs.append)
+    base = f"http://127.0.0.1:{port}"
+
+    def status(path: str, method: str = "GET", **headers: str) -> int:
+        req = urllib.request.Request(base + path, method=method, headers=headers)
+        try:
+            return int(urllib.request.urlopen(req).status)
+        except urllib.error.HTTPError as err:
+            return int(err.code)
+
+    try:
+        assert status("/api/books") == 200
+        assert status("/api/books", Host="evil.example:80") == 403  # DNS rebinding
+        assert status("/api/books", Origin="https://evil.example") == 403  # another site
+        assert status("/api/books/redcap/run", "POST", Origin="https://evil.example") == 403
+        assert runs == []
+        assert status("/api/books/redcap/run", "POST", Origin=f"http://localhost:{port}") == 202
+        assert runs == ["redcap"]
+    finally:
+        httpd.shutdown()

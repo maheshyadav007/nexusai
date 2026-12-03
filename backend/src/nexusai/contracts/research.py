@@ -21,6 +21,8 @@ class ResearchTool(BaseModel):
 
 class ResearchSettings(BaseModel):
     tools: list[ResearchTool] = []
+    builtin_tools: list[Literal["arxiv", "web"]] = ["arxiv", "web"]
+    """Tools research has without any connector: arXiv papers and web search."""
     model: str | None = Field(default=None, description="A model for research, else Settings'.")
     max_parallel: int = Field(default=1, ge=1, le=16)
     max_parallel_tools: int = Field(default=1, ge=1, le=10)
@@ -38,6 +40,9 @@ class StartResearch(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     goal: str = Field(min_length=1, max_length=4000)
     watch_terms: list[str] = []
+    profile: str = Field(
+        default="3gpp-patents", description="3gpp-patents, ml-research or general."
+    )
 
 
 class RunResearch(BaseModel):
@@ -79,6 +84,8 @@ class ResearchBook(BaseModel):
 
 class ResearchBooks(BaseModel):
     books: list[ResearchBook]
+    viewer: str | None = None
+    """Where the research viewer (shelf, canvas, book) is open on this computer."""
 
 
 class ResearchStory(BaseModel):

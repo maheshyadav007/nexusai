@@ -95,44 +95,6 @@
       "title": "Finding",
       "type": "object"
     },
-    "Rubric": {
-      "additionalProperties": false,
-      "description": "The model's ratings. The engine turns them, plus checks it does itself, into a score.",
-      "properties": {
-        "feasibility": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Feasibility",
-          "type": "number"
-        },
-        "fit": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Fit",
-          "type": "number"
-        },
-        "novelty": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Novelty",
-          "type": "number"
-        },
-        "patentability": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Patentability",
-          "type": "number"
-        }
-      },
-      "required": [
-        "novelty",
-        "fit",
-        "feasibility",
-        "patentability"
-      ],
-      "title": "Rubric",
-      "type": "object"
-    },
     "ThreadProposal": {
       "additionalProperties": false,
       "properties": {
@@ -227,13 +189,20 @@
     "ratings": {
       "anyOf": [
         {
-          "$ref": "#/$defs/Rubric"
+          "additionalProperties": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "maxProperties": 6,
+          "type": "object"
         },
         {
           "type": "null"
         }
       ],
-      "default": null
+      "default": null,
+      "title": "Ratings"
     },
     "reason": {
       "maxLength": 4000,

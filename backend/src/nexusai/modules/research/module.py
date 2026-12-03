@@ -5,9 +5,11 @@ hands it NexusAI's doors: the model gateway (masking, pacing, logging, the daily
 person's connector tools (only those set to run without asking), the Home folder and the bus.
 """
 
+import hashlib
 import re
 import threading
 from datetime import UTC, datetime
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +19,9 @@ from research_engine.config import EngineConfig
 from research_engine.contracts import Cost, NodeState, Signal, ToolResult, ToolSpec
 from research_engine.contracts.events import NodeMoved
 from research_engine.engine import Engine
-from research_engine.ports import Completion
+from research_engine.ports import Completion, Tools
+from research_engine.server import serve
+from research_engine.tools import ArxivTools, Combined
 from research_engine.views import shelf_card, story
 
 from nexusai.contracts.research import (
@@ -35,7 +39,7 @@ from nexusai.contracts.research import (
     StartResearch,
 )
 from nexusai.kernel.module import CommandError, Context, Module
-from nexusai.modules.agent import gateway, policy
+from nexusai.modules.agent import gateway, policy, web
 from nexusai.modules.agent.providers import Message
 from nexusai.modules.connectors import module as connectors
 
@@ -45,6 +49,8 @@ _ctx: Context | None = None
 _engine: Engine | None = None
 _busy: set[str] = set()
 _lock = threading.Lock()
+_viewer: ThreadingHTTPServer | None = None
+VIEWER_PORT = 4300
 
 
 # ---- the two ports: model and tools -----------------------------------------------------------
@@ -109,6 +115,59 @@ class ConnectorTools:
         )
 
 
+def _web_id(url: str) -> str:
+    return "web:" + hashlib.sha1(url.encode()).hexdigest()[:10]  # noqa: S324 - an id, not security
+
+
+class WebTools:
+    """NexusAI's own web search. A search lists pages and fetches nothing; a read fetches one
+    page, which may then be cited by its id (web:…)."""
+
+    def list(self) -> list[ToolSpec]:
+        return [
+            ToolSpec(
+                name="web_search",
+                role="doc_search",
+                description="Search the web. Lists pages with a snippet; read one to cite it.",
+                input_schema={
+                    "type": "object",
+                    "properties": {"query": {"type": "string"}},
+                    "required": ["query"],
+                },
+                external=True,
+            ),
+            ToolSpec(
+                name="web_read",
+                role="doc_read",
+                description="Read one web page by its address. Cite it by the id shown.",
+                input_schema={
+                    "type": "object",
+                    "properties": {"url": {"type": "string"}},
+                    "required": ["url"],
+                },
+                external=True,
+            ),
+        ]
+
+    def call(self, name: str, args: dict[str, Any]) -> ToolResult:
+        try:
+            if name == "web_search":
+                found = web.search(str(args.get("query", "")))
+                lines = [f"[{_web_id(f.url)}] {f.title} — {f.url}\n{f.snippet}" for f in found]
+                return ToolResult(ok=True, content="\n\n".join(lines) or "No results.")
+            if name == "web_read":
+                url = str(args.get("url", ""))
+                text = web.read(url)
+                return ToolResult(
+                    ok=True,
+                    content=f"[{_web_id(url)}] {url}\n{text[:8000]}",
+                    source_ids=[_web_id(url)],
+                )
+        except Exception as e:
+            return ToolResult(ok=False, error=f"{type(e).__name__}: {e}"[:2000])
+        return ToolResult(ok=False, error=f"No tool {name!r}.")
+
+
 def _sources(r: ResearchTool, args: dict[str, Any], text: str) -> list[str]:
     """What a call fetched, so may be cited: a read's own id argument, or ids in an answer that
     carries whole documents (patents). A search lists ids but fetches nothing."""
@@ -139,9 +198,8 @@ def _settings(ctx: Context) -> ResearchSettings:
     )
 
 
-def _build(ctx: Context) -> Engine:
-    s = _settings(ctx)
-    cfg = EngineConfig(
+def _config(s: ResearchSettings) -> EngineConfig:
+    return EngineConfig(
         max_parallel=s.max_parallel,
         max_parallel_tools=s.max_parallel_tools,
         daily_cap=Cost(tokens=s.daily_tokens, usd_micros=0, tool_calls=400),
@@ -149,20 +207,37 @@ def _build(ctx: Context) -> Engine:
             update={"max_cost": Cost(tokens=max(1, s.daily_tokens // 10), tool_calls=8)}
         ),
     )
-    return Engine(
-        SqliteStore(_folder(ctx) / "books.db"),
-        cfg,
-        tools=ConnectorTools(ctx, s.tools),
-        model=GatewayModel(ctx, s.model),
-        name="nexusai",
-    )
+
+
+def _tools(ctx: Context, s: ResearchSettings) -> Tools:
+    parts: list[Tools] = [ConnectorTools(ctx, s.tools)]  # the person's own tools first
+    if "arxiv" in s.builtin_tools:
+        parts.append(ArxivTools())
+    if "web" in s.builtin_tools:
+        parts.append(WebTools())
+    return Combined(*parts)
+
+
+def _apply(ctx: Context, e: Engine) -> None:
+    """Settings take effect in place, so the running viewer keeps the same engine."""
+    s = _settings(ctx)
+    e.cfg, e.tools, e.model = _config(s), _tools(ctx, s), GatewayModel(ctx, s.model)
 
 
 def _engine_for(ctx: Context) -> Engine:
-    global _engine
+    global _engine, _viewer
     with _lock:
         if _engine is None:
-            _engine = _build(ctx)
+            _engine = Engine(SqliteStore(_folder(ctx) / "books.db"), name="nexusai")
+            _apply(ctx, _engine)
+
+            def run_now(root: str) -> None:  # the viewer's Run now keeps one run per book
+                _run_in_background(ctx, root, "run now, asked in the viewer")
+
+            try:
+                _viewer = serve(_engine, VIEWER_PORT, on_run=run_now)
+            except OSError:
+                log.warning("research_viewer_not_started", port=VIEWER_PORT)
         return _engine
 
 
@@ -216,7 +291,8 @@ def _books(ctx: Context) -> ResearchBooks:
                 note=_note(e, root),
             )
         )
-    return ResearchBooks(books=out)
+    viewer = f"http://127.0.0.1:{VIEWER_PORT}/" if _viewer is not None else None
+    return ResearchBooks(books=out, viewer=viewer)
 
 
 def _note(e: Engine, root: str) -> str | None:
@@ -243,8 +319,11 @@ def _startup(ctx: Context) -> None:
 
 
 def _shutdown() -> None:
-    global _engine
-    _engine = None
+    global _engine, _viewer
+    if _viewer is not None:
+        _viewer.shutdown()
+        _viewer.server_close()
+    _engine, _viewer = None, None
 
 
 research_module.on_start.append(_startup)
@@ -267,7 +346,8 @@ def save_settings(command: ResearchSettings, ctx: Context) -> ResearchSettings:
                 raise CommandError("research.bad_pattern", f"{t.tool}: {e}", 400) from e
     (_folder(ctx) / "settings.json").write_text(command.model_dump_json(indent=2), encoding="utf-8")
     with _lock:
-        _engine = None  # the next use builds it with the new settings
+        if _engine is not None:
+            _apply(ctx, _engine)
     return command
 
 
@@ -289,7 +369,13 @@ def get_story(query: GetResearchStory, ctx: Context) -> ResearchStory:
 @research_module.command("research.start")
 def start(command: StartResearch, ctx: Context) -> ResearchBooks:
     try:
-        _engine_for(ctx).start(command.root_id, command.title, command.goal, command.watch_terms)
+        _engine_for(ctx).start(
+            command.root_id,
+            command.title,
+            command.goal,
+            command.watch_terms,
+            profile=command.profile,
+        )
     except EngineError as e:
         raise _refused(e) from e
     _changed(ctx, command.root_id, "started")
