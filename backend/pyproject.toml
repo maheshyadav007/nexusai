@@ -37,7 +37,11 @@ dependencies = [
     "watchdog==7.0.0",
     "xlrd==2.0.2",
     "ddgs==9.16.1",
+    "research-engine==0.1.0",
 ]
+
+[tool.uv.sources]
+research-engine = { path = "../research-engine", editable = true }
 
 [project.scripts]
 nexusai-backend = "nexusai.api.main:run"

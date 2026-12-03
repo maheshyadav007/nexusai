@@ -61,6 +61,7 @@ from nexusai.modules.notifications.module import notifications_module
 from nexusai.modules.onboarding.module import onboarding_module
 from nexusai.modules.panels.module import panels_module
 from nexusai.modules.planner.module import planner_module
+from nexusai.modules.research.module import research_module
 from nexusai.modules.semantic.module import semantic_module
 from nexusai.modules.settings.module import settings_module
 from nexusai.modules.system.module import system_module
@@ -78,6 +79,7 @@ MODULES: list[Module] = [
     semantic_module,
     connectors_module,
     agent_module,
+    research_module,
 ]
 log = structlog.get_logger()
 # Present while the app runs, so one left behind means the last exit wasn't clean.

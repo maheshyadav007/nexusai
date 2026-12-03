@@ -418,14 +418,16 @@ engine.status(<span class="s">"redcap"</span>)   <span class="c"># running {node
 
 <section id="nexusai">
   <h2>Using it from NexusAI</h2>
-  <p>NexusAI is one harness among others; the engine imports nothing from it. A thin adapter is all it needs:</p>
-  <ul>
-    <li><b>Model</b>: the agent gateway (masking, pacing, logging) behind <code>Model.complete</code>, or the pull driver from an agent.</li>
-    <li><b>Tools</b>: the connected MCP integrations, with a tool-role map.</li>
-    <li><b>Similarity</b>: the semantic module's local embeddings.</li>
-    <li><b>Schedule</b>: <code>schedule.due</code> calls <code>engine.tick</code>; mail or connector events become <code>Signal</code>s.</li>
-    <li><b>Events</b>: <code>engine.listeners</code> mirrored onto the event bus and SSE.</li>
-  </ul>
+  <p>NexusAI is one harness among others; the engine imports nothing from it. The adapter is one NexusAI module, <code>modules/research/module.py</code>, plus its contracts. It writes no research logic: it only hands the engine NexusAI's doors.</p>
+  <table>
+    <tr><th>Engine port</th><th>NexusAI door</th></tr>
+    <tr><td><code>Model</code></td><td>The model gateway, as agent <code>research</code>: masking, pacing, logging and the daily cap all apply. A research model can be chosen apart from Settings'.</td></tr>
+    <tr><td><code>Tools</code></td><td>The person's connector (MCP) tools that research settings give a role, and only while set to run without asking. A server marked public is <code>external</code>, so the disclosure check applies.</td></tr>
+    <tr><td>Source ids</td><td>A read tool's own id argument (checked against <code>source_pattern</code>); ids in a patent tool's answer. A search fetches nothing citable.</td></tr>
+    <tr><td><code>Store</code></td><td><code>Home/research/books.db</code>, engine name <code>nexusai</code>.</td></tr>
+    <tr><td>Events</td><td><code>research.changed</code> on the bus (and so SSE) when a book starts, a run ends or a signal lands.</td></tr>
+  </table>
+  <p>Commands and queries: <code>research.settings</code> / <code>.save</code>, <code>research.start</code>, <code>research.run</code> (in the background, one run per book), <code>research.signal</code> (every book; matching ones run again), <code>research.list</code> (with a <code>note</code> saying why work waits) and <code>research.story</code>. Wiring it in took two lines in <code>api/app.py</code> and one dependency.</p>
 </section>
 
 <section id="roadmap">
