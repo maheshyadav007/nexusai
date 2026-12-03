@@ -1,6 +1,7 @@
 # Plan: research as a plug-and-play orchestrator for any agent harness
 
-Status: **plan only, nothing built yet.** Written 2026-12-04 for review. It replaces how
+Status: **plan only, nothing built yet.** Written 2026-12-04 for review. How to use it and how to
+build an adapter, with examples: [KIT_GUIDE.md](KIT_GUIDE.md). It replaces how
 NexusAI uses the engine today (the engine calling the model itself) with the shape below.
 
 ## The idea in one picture
