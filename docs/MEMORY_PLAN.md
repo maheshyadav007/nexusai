@@ -1,5 +1,7 @@
 # Memory: one structure, three kinds
 
+> **Superseded 2026-12-03 by `MEMORY_AND_RULES_PLAN.md`.** Kept for its analysis of what was wrong.
+
 Asked 2026-12-01 (review items 13 and 16): "this memory layer is a pain, handle it carefully and structurally". `/remember` still goes through Posty, so it words and chooses what to keep. This is the plan; nothing is built until the person approves it.
 
 ## What's wrong today
