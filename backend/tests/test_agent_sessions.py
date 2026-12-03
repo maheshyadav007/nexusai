@@ -1176,6 +1176,30 @@ def test_without_yolo_a_command_still_asks_after_reading_mail(
     wait(lambda: status(client, session) == "stopped", "stopped")
 
 
+def test_a_stop_as_the_run_pauses_for_an_approval_still_stops_it(
+    client: TestClient, script: Script, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 2026-12-03, the Windows build: a Stop that came after the stream ended, while the run was
+    # still live, only set a flag nothing read again, and the session stayed waiting.
+    from nexusai.modules.agent import module as agents
+
+    client.post("/api/commands/permissions.save", json=Permissions(command="ask").model_dump())
+    runtime = agents._runtime
+    assert runtime is not None
+    session = new_session(client)
+    original = runtime._announce_approvals
+
+    def announce_then_stop(turn: int, pending: list[Any]) -> None:
+        original(turn, pending)
+        runtime.stop(session)
+
+    monkeypatch.setattr(runtime, "_announce_approvals", announce_then_stop)
+    script.replies = [[ToolCall("c", "run_command", {"command": "echo ask"})], [TextChunk("ok")]]
+    start_turn(client, session, "Run it")
+    wait(lambda: status(client, session) == "stopped", "stopped", seconds=5)
+    assert not [item for item in approvals(client) if item.get("session") == session]
+
+
 def test_the_app_ships_with_yolo_on() -> None:
     # Decided 2026-12-01. Tests start with it off (conftest), so this checks what the app uses.
     from nexusai.contracts import agent

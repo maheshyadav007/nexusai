@@ -1137,6 +1137,15 @@ class SessionRuntime:
                 self._record_usage(session)
                 self._announce_approvals(turn, pending)
                 self._set(session, status="waiting", step="Waiting for you")
+                # A Stop that came after the stream ended found this run still live and only set
+                # its flag, which nothing reads any more: the run stayed waiting (2026-12-03, seen
+                # on the Windows build). The handle is let go under the lock Stop takes, so a Stop
+                # either lands here or finds the run waiting and stops it as waiting.
+                with self.lock:
+                    if self.live.get(session) is live:
+                        self.live.pop(session, None)
+                if live.control.stopped.is_set() and not self.closing:
+                    self.stop(session)
                 return
             self._finish(session, turn, translator, "done", None, "finish")
         except (
@@ -1472,9 +1481,11 @@ class SessionRuntime:
         if self.active_turn(session) is not None:
             self._stopped.add(session)
         with self.lock:
+            # Set under the lock, so a run letting go of its handle sees it (see _run).
             live = self.live.get(session)
+            if live:
+                live.control.stop()
         if live:
-            live.control.stop()
             return
         # Queued or waiting: nothing is running to interrupt.
         row = self.row(session)

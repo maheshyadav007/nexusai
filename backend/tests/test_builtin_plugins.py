@@ -182,7 +182,7 @@ def test_posty_can_hand_the_computer_agent_longer_jobs(client: TestClient) -> No
 
 
 def test_without_chrome_or_edge_the_browser_uses_another_chromium(
-    monkeypatch: Any, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A Mac with only Arc, Dia and Comet couldn't start Browser at all (2026-12-03). It now uses
     plain Chromium or Brave, else the Chromium Playwright downloads; else it says what to install."""
