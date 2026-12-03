@@ -9,6 +9,8 @@ from nexusai.api.app import create_app
 from nexusai.kernel.config import load_config
 
 KEEP_ALIVE_SECONDS = 75
+# How long a stop waits for open requests before it closes them and shuts down.
+GRACEFUL_SHUTDOWN_SECONDS = 3
 
 
 def _speak_utf8() -> None:
@@ -28,6 +30,10 @@ def run() -> None:
         log_config=None,
         # Longer than the frontend keeps an idle connection, so it never reuses one just closed.
         timeout_keep_alive=KEEP_ALIVE_SECONDS,
+        # An open page keeps a live-event stream that never ends by itself, and uvicorn waits
+        # for every connection before shutting down: without a limit, stopping the backend
+        # hung forever and left it running, ports and Home held (2026-12-04).
+        timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,
     )
     # The Home is closed by now. A worker thread still waiting on a model or mail server would
     # otherwise hold the process open at exit, unseen and still connected, so it's let go.

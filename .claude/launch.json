@@ -3,32 +3,47 @@
   "configurations": [
     {
       "name": "nexusai-backend",
-      "runtimeExecutable": "make",
-      "runtimeArgs": ["backend"],
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd backend && exec .venv/bin/nexusai-backend"
+      ],
       "port": 4100
     },
     {
       "name": "nexusai",
-      "runtimeExecutable": "make",
-      "runtimeArgs": ["serve"],
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd frontend && exec node_modules/.bin/next start -p 4000"
+      ],
       "port": 4000
     },
     {
       "name": "nexusai-test-backend",
-      "runtimeExecutable": "make",
-      "runtimeArgs": ["test-backend"],
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "T=$PWD/.test-instance && cd backend && NEXUSAI_APP_DATA=$T/app-data NEXUSAI_HOME=$T/home NEXUSAI_SECRETS_TEST_FILE=$T/secrets.json NEXUSAI_PORT=4101 exec .venv/bin/nexusai-backend"
+      ],
       "port": 4101
     },
     {
       "name": "nexusai-test",
-      "runtimeExecutable": "make",
-      "runtimeArgs": ["test-serve"],
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "T=$PWD/.test-instance && cd frontend && NEXUSAI_APP_DATA=$T/app-data NEXUSAI_DESKTOP_BACKEND_URL=http://127.0.0.1:4101 NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4001,http://localhost:4001 NEXUSAI_NEXT_DIR=.next-test exec node_modules/.bin/next start -p 4001"
+      ],
       "port": 4001
     },
     {
       "name": "nexusai-test-dev",
       "runtimeExecutable": "bash",
-      "runtimeArgs": ["-c", "cd frontend && NEXUSAI_APP_DATA=$(dirname $PWD)/.test-instance/app-data NEXUSAI_DESKTOP_BACKEND_URL=http://127.0.0.1:4101 NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4001,http://localhost:4001 npx next dev -p 4001"],
+      "runtimeArgs": [
+        "-c",
+        "cd frontend && NEXUSAI_APP_DATA=$(dirname $PWD)/.test-instance/app-data NEXUSAI_DESKTOP_BACKEND_URL=http://127.0.0.1:4101 NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4001,http://localhost:4001 exec node_modules/.bin/next dev -p 4001"
+      ],
       "port": 4001
     }
   ]

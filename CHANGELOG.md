@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-04
+
+**Fixes**
+- Stopping NexusAI stops it: with a page open, the backend could wait forever for the page's live updates to end, so it kept running in the background, holding its ports and your Home, and the next start ran beside it. It now gives open requests a few seconds and then shuts down cleanly.
+
 ## 2026-12-03
 
 **GitHub does the daily work, not only reading**
