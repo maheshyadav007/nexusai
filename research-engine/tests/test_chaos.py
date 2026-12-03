@@ -611,3 +611,29 @@ def test_random_replies_with_parallel_workers_keep_the_rules(seed: int) -> None:
         )
         clock.advance(days=1)
     Book(store, "redcap").verify()
+
+
+def test_a_nearly_right_report_after_the_budget_is_spent_gets_its_retries() -> None:
+    """Seen on a real model: every tool call used, then a report with one wrong field. The node
+    failed at once and the whole task was lost. Now the bad report is retried and merged."""
+    from research_engine.testing import ScriptedModel, call, finding, report
+
+    reads = [call("doc_read", id="R1-2411004")] * 8
+    bad = json.dumps(
+        {
+            "action": "report",
+            "result": {
+                "status": "done",
+                "summary": "s",
+                "reason": "r",
+                "findings": [{"id": "f1", "text": "x"}],
+            },
+        }
+    )
+    good = report(findings=[finding("LP-WUS sub-grouping is FFS", "R1-2411004")])
+    model = ScriptedModel({"": [*reads, bad, good]})
+    e = Engine(MemoryStore(), tools=FakeTools(), model=model, clock=FixedClock())
+    e.start("redcap", "Lower UE power in RedCap paging", GOAL)
+    out = e.run_node("redcap", "redcap")
+    assert out is not None and out.state is S.merged and out.findings == ["f1"], out
+    assert "fix the report and send it now" in model.prompts[-1]

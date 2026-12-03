@@ -39,9 +39,16 @@ from research_engine.tree import colour
 S = NodeState
 
 
-def money(c: Cost | int) -> str:
-    micros = c if isinstance(c, int) else c.usd_micros
-    return f"${micros / 1_000_000:.2f}"
+def money(c: Cost | int, tokens: bool | None = None) -> str:
+    """Dollars, or tokens for a harness that counts only tokens (its cost has no dollars).
+    `tokens` forces one or the other, so a day's spend and its cap read alike."""
+    if isinstance(c, int):
+        c = Cost(usd_micros=c)
+    if tokens is None:
+        tokens = c.usd_micros == 0 and c.tokens > 0
+    if tokens:
+        return f"{c.tokens / 1000:.1f}k tokens" if c.tokens >= 1000 else f"{c.tokens} tokens"
+    return f"${c.usd_micros / 1_000_000:.2f}"
 
 
 def _short(v: Any, n: int = 60) -> str:
@@ -255,8 +262,8 @@ def canvas(entries: list[LedgerEntry], cfg: EngineConfig, at: int | None = None)
         "seq": st.last_seq,
         "total": len(entries),
         "running": running,
-        "spent_today": money(st.spent_by_day.get(today, Cost())),
-        "cap_today": money(cfg.daily_cap),
+        "spent_today": money(st.spent_by_day.get(today, Cost()), cfg.daily_cap.usd_micros == 0),
+        "cap_today": money(cfg.daily_cap, cfg.daily_cap.usd_micros == 0),
         "spent_ratio": min(
             1.0, st.spent_by_day.get(today, Cost()).usd_micros / max(1, cfg.daily_cap.usd_micros)
         ),
@@ -302,7 +309,7 @@ def shelf_card(entries: list[LedgerEntry], cfg: EngineConfig) -> dict[str, Any]:
         "ideas": len(ideas),
         "nodes": len(nodes),
         "lines": lines,
-        "spent_today": money(st.spent_by_day.get(today, Cost())),
+        "spent_today": money(st.spent_by_day.get(today, Cost()), cfg.daily_cap.usd_micros == 0),
         "tree": [
             {
                 "id": n.id,

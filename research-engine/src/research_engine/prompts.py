@@ -67,7 +67,6 @@ def _reply_format(a: TaskAssignment) -> str:
         },
     }
     if a.kind == "plan":
-        report["result"]["findings"] = []
         report["result"]["proposals"] = [{"title": "...", "question": "...", "why": "..."}]
     lines = [
         "Reply with exactly one JSON object and nothing else. Either call a tool:",

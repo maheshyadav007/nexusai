@@ -108,6 +108,13 @@ class Status:
     max_parallel: int
 
 
+def amount(c: Cost) -> str:
+    """Dollars, or tokens when a harness counts only tokens."""
+    if c.usd_micros == 0 and c.tokens > 0:
+        return f"{c.tokens / 1000:.1f}k tokens"
+    return _money(c.usd_micros)
+
+
 def _money(micros: int) -> str:
     return f"${micros / 1_000_000:.2f}"
 
@@ -261,7 +268,7 @@ class Engine:
                 moved[e.event.to] = moved.get(e.event.to, 0) + 1
         parts = [f"{n} {s}" for s, n in moved.items() if s in ("merged", "failed", "blocked")]
         did = ", ".join(parts) if parts else "nothing finished"
-        return f"{run.reason}: {did}. Spent {_money(run.spent.usd_micros)}."
+        return f"{run.reason}: {did}. Spent {amount(run.spent)}."
 
     def _run_id(self, book: Book) -> str | None:
         return book.state.open_run.id if book.state.open_run else None
@@ -766,21 +773,21 @@ class Engine:
                     node_id=node_id,
                     run_id=self._run_id(book),
                 )
-                if over(book.state.task_spent(node_id), a.budget.max_cost) and not isinstance(
-                    p.decision, Report
-                ):
+                used_up = over(book.state.task_spent(node_id), a.budget.max_cost)
+                if used_up and p.error is None and not isinstance(p.decision, Report):
                     spent = book.state.task_spent(node_id)
                     return self._fail_running(
                         book,
                         node_id,
-                        f"Used its whole budget ({_money(spent.usd_micros)}, {spent.tokens} "
-                        "tokens) without reporting.",
+                        f"Used its whole budget ({amount(spent)}) without reporting.",
                     )
             if p.error is not None:
                 bad_replies += 1
                 if bad_replies > self.cfg.max_parse_retries:
                     return self._fail_running(book, node_id, f"Reply could not be used: {p.error}")
                 transcript.append(f"- Your last reply was not usable: {p.error}")
+                if used_up:  # a report that was nearly right gets its retries, nothing more
+                    transcript.append("- Your budget is used up: fix the report and send it now.")
                 continue
             bad_replies = 0
             d = p.decision
