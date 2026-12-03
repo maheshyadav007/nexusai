@@ -5,6 +5,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-03
 
 **Fixes**
+- Quick ask opens in one smooth step: the box comes up once, at its size, instead of the last chat's box showing and then shrinking into the new one. Its shadow fades out softly instead of ending in a hard line.
 - Browser works on a Mac without Chrome or Edge: it uses another plain Chromium, such as Brave or Chromium. With none, it says what to install.
 - The text in the island at the top is sharp: it no longer gets the paper's pressed-in line meant for the desk.
 

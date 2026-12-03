@@ -37,6 +37,8 @@ export interface QuickAskApi {
   (action: "status" | "allow-selection" | "open"): Promise<QuickAskStatus>;
   (action: "update", value: QuickAskChange): Promise<QuickAskStatus>;
   (action: "resize", value: number): Promise<null>;
+  /** The box a press asked for is drawn, this tall; the window shows only then. */
+  (action: "ready", value: number): Promise<null>;
   (action: "hide"): Promise<null>;
   /** The shortcut's last press, if the page hasn't had it yet. */
   (action: "take"): Promise<{ selection: string; shortcut: string } | null>;

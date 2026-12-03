@@ -86,7 +86,16 @@ test("a question from the shortcut starts a new chat that answers in the box", a
   expect(opened?.[1]).toMatch(/^\/agent\/sessions\/[0-9a-f]{32}\?view=full$/);
 
   // Pressing the shortcut again is a new question, and the last chat is a click away.
+  const before = (await calls(page)).length;
   await press(page, "");
+  // The new box takes its height at once and says so, and the window shows only then, at that
+  // height: before, the chat's tall box showed and shrank into the new one (2026-12-03).
+  await expect.poll(async () => (await calls(page)).slice(before).find(([action]) => action === "ready")?.[1]).toBeLessThan(300);
+  const section = box;
+  const { height } = (await section.boundingBox())!;
+  const padding = await page.evaluate(() => { const style = getComputedStyle(document.querySelector("section")!.parentElement!); return parseFloat(style.paddingTop) + parseFloat(style.paddingBottom); });
+  const ready = (await calls(page)).slice(before).find(([action]) => action === "ready")![1] as number;
+  expect(Math.abs(ready - padding - height)).toBeLessThanOrEqual(1);
   await expect(box.getByRole("textbox")).toHaveValue("");
   await box.getByRole("button", { name: "Last chat" }).click();
   await expect(page.getByTestId("user-message")).toContainText("Quick hello");

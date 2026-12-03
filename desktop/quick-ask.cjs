@@ -9,9 +9,13 @@ const { spawn } = require('node:child_process');
 
 const DEFAULTS = Object.freeze({ shortcut: 'Control+Alt+Space', enabled: true, selection: true, doubleTap: true, trayNoticeShown: false });
 // The box itself, and the room around it for its shadow. The page draws the box; this is the window.
-const WIDTH = 760, MARGIN = 24, MIN_HEIGHT = 96, MAX_HEIGHT = 640;
+// The page's padding holds the whole shadow (2026-12-03: with 12px it was cut off in a hard line),
+// so the window sits on the bottom of the usable area and the padding is the gap below the box.
+const WIDTH = 784, MARGIN = 0, MIN_HEIGHT = 96, MAX_HEIGHT = 640;
 const SELECTION_LIMIT = 8000;
 const SHOW_AFTER = 40;
+// How long a press waits for the page to say it has drawn the box at its height, before showing anyway.
+const READY_WAIT = 250;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const MODIFIERS = new Set(['Control', 'Alt', 'Shift', 'Super', 'Command']);
@@ -195,6 +199,9 @@ function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, syst
   let stopTaps = null;
   // The last press, until the page takes it: the first one can come before the page listens.
   let pending = null;
+  // The height the page last asked for, and the press waiting for the page to be drawn.
+  let height = MIN_HEIGHT;
+  let drawn = null;
 
   const canReadSelection = () => platform !== 'darwin' || Boolean(systemPreferences?.isTrustedAccessibilityClient(false));
   const status = () => ({ ...settings, doubleTapActive: Boolean(stopTaps), registered: registered === settings.shortcut, selectionAllowed: canReadSelection(), platform, visible: Boolean(win && !win.isDestroyed() && win.isVisible()) });
@@ -227,9 +234,14 @@ function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, syst
         selection = await captureSelection({ clipboard, copy }).catch((error) => { log(`Quick ask: ${error.message}`); return ''; });
       }
       const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-      box.setBounds(placement(area));
       pending = { selection, shortcut: settings.shortcut };
+      // Shown only once the page has the new box at its height, in a window of that height: shown
+      // first, the old box showed, then shrank or grew into the new one (2026-12-03).
+      const ready = new Promise((resolve) => { drawn = resolve; setTimeout(resolve, READY_WAIT); });
       box.webContents.send('nexus:quick-open', pending);
+      await ready;
+      drawn = null;
+      box.setBounds(placement(area, height));
       // A moment for the page to draw the start of its entrance, or the box it last showed flashes.
       await wait(SHOW_AFTER);
       const how = bringToFront(box, platform, { stayOnTop: true });
@@ -280,9 +292,16 @@ function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, syst
     return status();
   }
 
-  function resize(height) {
-    if (!win || win.isDestroyed() || !Number.isFinite(height)) return;
-    win.setBounds(grow(win.getBounds(), height, screen.getDisplayMatching(win.getBounds()).workArea));
+  function resize(wanted) {
+    if (!win || win.isDestroyed() || !Number.isFinite(wanted)) return;
+    height = wanted;
+    win.setBounds(grow(win.getBounds(), wanted, screen.getDisplayMatching(win.getBounds()).workArea));
+  }
+
+  /** The page has drawn the box a press asked for, this tall. */
+  function ready(wanted) {
+    if (Number.isFinite(wanted)) height = wanted;
+    drawn?.();
   }
 
   /** Shows a page of the app in its main window, and puts the box away. */
@@ -306,7 +325,7 @@ function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, syst
   return {
     isWindow: (contents) => Boolean(win && !win.isDestroyed() && contents === win.webContents),
     hide: () => win?.hide(), open,
-    take: () => { const detail = pending; pending = null; return detail; }, register, update, resize, openInApp, status, noticeHidden,
+    take: () => { const detail = pending; pending = null; return detail; }, register, update, resize, ready, openInApp, status, noticeHidden,
     requestSelectionAccess: () => { if (platform === 'darwin') systemPreferences?.isTrustedAccessibilityClient(true); return status(); },
     tapped,
     dispose: () => { if (registered) globalShortcut.unregister(registered); registered = null; stopTaps?.(); stopTaps = null; copy.stop?.(); },

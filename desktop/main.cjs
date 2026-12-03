@@ -114,6 +114,7 @@ ipcMain.handle('nexus:quick', (event, request) => {
   if (action === 'open') { void quickAsk.open({ fromApp: true }); return quickAsk.status(); }
   if (!fromBox) throw new Error('Unknown quick ask action');
   if (action === 'resize') quickAsk.resize(Number(value));
+  else if (action === 'ready') quickAsk.ready(Number(value));
   else if (action === 'take') return quickAsk.take();
   else if (action === 'hide') quickAsk.hide();
   else if (action === 'open-in-app') quickAsk.openInApp(value);

@@ -29,7 +29,7 @@ test('settings fall back to the defaults when missing or damaged', () => {
 
 test('the box sits at the bottom centre of the usable area and grows upward', () => {
   const start = quick.placement(area);
-  assert.deepEqual(start, { x: 340, y: 25 + 875 - 96 - 24, width: 760, height: 96 });
+  assert.deepEqual(start, { x: 328, y: 25 + 875 - 96, width: 784, height: 96 });
   const taller = quick.grow(start, 400, area);
   assert.equal(taller.y + taller.height, start.y + start.height);
   assert.equal(taller.height, 400);
@@ -51,7 +51,8 @@ function fakeClipboard(initial) {
   };
 }
 const wait = () => Promise.resolve();
-const press = async (run) => { run(); await new Promise((resolve) => setTimeout(resolve, 100)); };
+// Long enough for a press with no page to say it's drawn: it shows after READY_WAIT.
+const press = async (run) => { run(); await new Promise((resolve) => setTimeout(resolve, 400)); };
 
 test('the selection is read and the clipboard is given back as it was', async () => {
   const clipboard = fakeClipboard({ text: 'what the person copied', html: '<b>what the person copied</b>' });
@@ -131,6 +132,30 @@ test('the shortcut opens the box with the selection, and pressing it again puts 
   assert.equal(win.bounds.height, 300);
   await press(electron.held.get('Control+Alt+Space'));
   assert.ok(!win.visible);
+});
+
+test('a press shows the box only once the page has drawn it, in a window of its height', async () => {
+  const electron = fakes();
+  const box = quick.createQuickAsk({ listenTaps: fakeTaps, ...electron, clipboard: fakeClipboard({}), platform: 'darwin', file: tempFile(), preload: '', origin: () => '', main: () => null, copy: async () => false });
+  box.register();
+  const opening = box.open({ fromApp: true });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  // Asked for, not shown: the page is still drawing the new box.
+  assert.ok(!electron.shown.length);
+  box.ready(180);
+  await opening;
+  const win = electron.shown[0];
+  assert.ok(win.visible);
+  assert.equal(win.bounds.height, 180);
+  assert.equal(win.bounds.y + win.bounds.height, 25 + 875);
+});
+
+test('a page that never says it has drawn the box still gets it shown', async () => {
+  const electron = fakes();
+  const box = quick.createQuickAsk({ listenTaps: fakeTaps, ...electron, clipboard: fakeClipboard({}), platform: 'darwin', file: tempFile(), preload: '', origin: () => '', main: () => null, copy: async () => false });
+  box.register();
+  await box.open({ fromApp: true });
+  assert.ok(electron.shown[0].visible);
 });
 
 test('a shortcut another app holds is refused and the old one keeps working', () => {
@@ -222,7 +247,7 @@ test('a double tap with NexusAI in front opens its chat; anywhere else, the quic
   assert.equal(electron.shown.length, 0);
   app.minimized = true;
   box.tapped();
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await new Promise((resolve) => setTimeout(resolve, 400));
   assert.equal(app.sent.length, 1);
   assert.equal(electron.shown.length, 1);
   box.dispose();

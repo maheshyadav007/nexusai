@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { desktopApi } from "@/ui/client/desktop";
 import { useHomeReady, useHomeStatus, useLeadName } from "@/ui/client/home";
 import type { CreateSession } from "@/ui/client/contracts.generated";
@@ -71,6 +71,8 @@ export function QuickAsk() {
   const input = useRef<HTMLTextAreaElement>(null);
   // A close still fading out, which a quick press of the shortcut again must not finish.
   const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Counts presses of the shortcut, so the box is measured once each press has been drawn.
+  const [opens, setOpens] = useState(0);
   const desktop = desktopApi();
 
   const focus = useCallback(() => requestAnimationFrame(() => input.current?.focus()), []);
@@ -93,7 +95,7 @@ export function QuickAsk() {
       if (!detail) return;
       clearTimeout(closing.current);
       fresh(detail.selection);
-      play(box.current, "animate-dialog-in");
+      setOpens((count) => count + 1);
     };
     const stop = api?.onQuickOpen?.((detail) => {
       opened(detail);
@@ -103,30 +105,52 @@ export function QuickAsk() {
     return stop;
   }, [fresh]);
 
-  // The box glides to the height of what's in it. The window, see-through around the box, grows
-  // before the box does and shrinks after it, so the box is never cut off on the way.
+  // Sets the box to the height of what's in it, and says how tall the window must be for it.
+  const measure = useCallback(() => {
+    const content = inner.current, outer = root.current, section = box.current;
+    if (!content || !outer || !section) return null;
+    const next = Math.ceil(content.getBoundingClientRect().height) + section.offsetHeight - section.clientHeight;
+    // Measured, so it's set on the element as SafeMailFrame does, not written as a style.
+    section.style.height = `${next}px`;
+    const style = getComputedStyle(outer);
+    return next + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+  }, []);
+  const shown = useRef(0);
+
+  // While the box is open it glides to the height of what's in it. The window, see-through around
+  // the box, grows before the box does and shrinks after it, so the box is never cut off on the way.
   useEffect(() => {
-    const content = inner.current, outer = root.current;
-    if (!content || !outer) return;
+    const content = inner.current;
+    if (!content) return;
     let shrink: ReturnType<typeof setTimeout> | undefined;
-    let shown = 0;
     const observer = new ResizeObserver(() => {
-      const border = box.current ? box.current.offsetHeight - box.current.clientHeight : 0;
-      const next = Math.ceil(content.getBoundingClientRect().height) + border;
-      // Measured, so it's set on the element as SafeMailFrame does, not written as a style.
-      if (box.current) box.current.style.height = `${next}px`;
+      const wanted = measure();
       const quick = desktopApi()?.quick;
-      if (!quick) return;
-      const style = getComputedStyle(outer);
-      const wanted = next + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      if (wanted === null || !quick) return;
       clearTimeout(shrink);
-      if (wanted >= shown) void quick("resize", wanted);
+      if (wanted >= shown.current) void quick("resize", wanted);
       else shrink = setTimeout(() => void quick("resize", wanted), motion("normal"));
-      shown = wanted;
+      shown.current = wanted;
     });
     observer.observe(content);
     return () => { observer.disconnect(); clearTimeout(shrink); };
-  }, []);
+  }, [measure]);
+
+  // A press: the new box takes its height at once, not by gliding from the last one's, and the
+  // window shows only once it's drawn, so one box comes up, not the old one turning into the new.
+  useLayoutEffect(() => {
+    const section = box.current;
+    if (!opens || !section) return;
+    section.dataset.entering = "true";
+    const wanted = measure();
+    if (wanted !== null) {
+      shown.current = wanted;
+      void desktopApi()?.quick?.("ready", wanted);
+    }
+    play(section, "animate-dialog-in");
+    const settled = setTimeout(() => { delete section.dataset.entering; }, motion("normal"));
+    return () => clearTimeout(settled);
+  }, [opens, measure]);
 
   const close = useCallback(() => {
     const quick = desktopApi()?.quick;
@@ -258,8 +282,9 @@ export function QuickAsk() {
 
   return (
     <PreviewInApp open={inApp}>
-      {/* The window is see-through around the box; the padding is room for its shadow. */}
-      <div ref={root} className="flex min-h-screen flex-col justify-end p-3" onClickCapture={followLinks}>
+      {/* The window is see-through around the box. */}
+      {/* The padding is the room for the box's shadow, all of it, or the window's edge cuts it off. */}
+      <div ref={root} className="flex min-h-screen flex-col justify-end px-6 pb-7 pt-3" onClickCapture={followLinks}>
         <section
           ref={box}
           aria-label={t("quick.title", { agent: lead })}
