@@ -215,9 +215,13 @@
   .btop .grow { flex:1; }
   .x { background:none; border:0; font-size:22px; cursor:pointer; color:var(--muted); }
   /* Each spread is a snap point that can't be skipped: a scroll turns exactly one spread and stops. */
-  .spreads { flex:1; min-height:0; overflow-y:auto; scroll-snap-type:y mandatory; overscroll-behavior:contain; scrollbar-width:none; outline:0; }
-  .spreads::-webkit-scrollbar { display:none; }
-  .slot { height:100%; scroll-snap-align:center; scroll-snap-stop:always; display:grid; place-items:center; container-type:size; padding:4px 0 14px; }
+  /* One book that stays put; scrolling replaces what is on its pages. */
+  .spreads { flex:1; min-height:0; display:grid; place-items:center; container-type:size; padding:4px 0 14px; outline:0; }
+  .pc { transition:opacity .16s ease, transform .16s ease; }
+  .pc.out-up { opacity:0; transform:translateY(-14px); }
+  .pc.out-down { opacity:0; transform:translateY(14px); }
+  .pc.in-up { opacity:0; transform:translateY(14px); transition:none; }
+  .pc.in-down { opacity:0; transform:translateY(-14px); transition:none; }
   .spread { display:grid; grid-template-columns:1fr 1fr; position:relative; aspect-ratio:3 / 2;
     width:min(100cqw, calc((100cqh - 18px) * 1.5));
     background:var(--paper); border:1px solid var(--rule); border-radius:6px;
@@ -567,33 +571,49 @@ function paginate(blocks, size) {
   }
   if (cur.length) pages.push(cur.join(''));
   m.innerHTML = '';  // the measuring page is scratch; leave nothing behind it
-  return pages.map((p, i) => p + `<div class="folio">${i + 1}</div>`);
+  return pages;
 }
-const slot = (l, r) => `<div class="slot"><div class="spread"><div class="pg l">${l}</div><div class="pg r">${r}</div></div></div>`;
-let spreadCount = 1;
+let spreadCount = 1, bookPages = [];
+const END = '<p class="meta" style="margin-top:40px">The book continues as the research runs.</p>';
 function renderBook(keepSpread = true) {
   const box = $('spreads');
-  box.innerHTML = slot('', '');  // one empty spread, to learn the page size at this window size
+  if (!box.querySelector('.spread'))
+    box.innerHTML = '<div class="spread"><div class="pg l"><div class="pc"></div><div class="folio"></div></div><div class="pg r"><div class="pc"></div><div class="folio"></div></div></div>';
   const pg = box.querySelector('.pg'), size = { w: pg.clientWidth, h: pg.clientHeight };
-  const pages = paginate(lv === 'story' ? storyBlocks() : lv === 'days' ? dayBlocks() : allBlocks(), size);
-  spreadCount = Math.max(1, Math.ceil(pages.length / 2));
+  bookPages = paginate(lv === 'story' ? storyBlocks() : lv === 'days' ? dayBlocks() : allBlocks(), size);
+  spreadCount = Math.max(1, Math.ceil(bookPages.length / 2));
   if (!keepSpread) spread = lv === 'story' ? 0 : spreadCount - 1;  // the story opens at the start; logs open at today
-  if (lv === 'all' && at) { const i = pages.findIndex(p => p.includes(`data-seq="${at}"`)); if (i >= 0) spread = Math.floor(i / 2); }
+  if (lv === 'all' && at) { const i = bookPages.findIndex(p => p.includes(`data-seq="${at}"`)); if (i >= 0) spread = Math.floor(i / 2); }
   spread = Math.max(0, Math.min(spread, spreadCount - 1));
-  const end = '<p class="meta" style="margin-top:40px">The book continues as the research runs.</p>';
-  box.innerHTML = Array.from({ length: spreadCount }, (_, i) => slot(pages[i * 2] || '', pages[i * 2 + 1] || end)).join('');
-  box.scrollTop = spread * box.clientHeight;
-  showPos();
+  fill();
   document.querySelectorAll('.lv').forEach(e => e.classList.toggle('on', e.dataset.lv === lv));
 }
-function showPos() { $('pos').textContent = `Spread ${spread + 1} of ${spreadCount}${spreadCount > 1 ? ' · scroll to turn the page' : ''}`; }
-$('spreads').addEventListener('scroll', () => {
-  const box = $('spreads'), i = Math.round(box.scrollTop / box.clientHeight);
-  if (i !== spread) { spread = i; showPos(); }
-}, { passive: true });
+function fill() {
+  const [l, r] = $('spreads').querySelectorAll('.pc'), [fl, fr] = $('spreads').querySelectorAll('.spread > .pg > .folio');
+  l.innerHTML = bookPages[spread * 2] || '';
+  r.innerHTML = bookPages[spread * 2 + 1] || END;
+  // Page numbers sit still in the corners while the content turns.
+  fl.textContent = bookPages[spread * 2] ? spread * 2 + 1 : '';
+  fr.textContent = bookPages[spread * 2 + 1] ? spread * 2 + 2 : '';
+  $('pos').textContent = `Spread ${spread + 1} of ${spreadCount}${spreadCount > 1 ? ' · scroll to turn the page' : ''}`;
+}
+/* Turning a page: the book stays where it is; its content slides out and the next comes in. */
+let turning = false;
+function turn(d) {
+  const i = Math.max(0, Math.min(spreadCount - 1, spread + d));
+  if (i === spread || turning) return;
+  turning = true;
+  const pcs = [...$('spreads').querySelectorAll('.pc')];
+  pcs.forEach(c => c.classList.add(d > 0 ? 'out-up' : 'out-down'));
+  setTimeout(() => {
+    spread = i; fill();
+    pcs.forEach(c => { c.classList.remove('out-up', 'out-down'); c.classList.add(d > 0 ? 'in-up' : 'in-down'); });
+    requestAnimationFrame(() => requestAnimationFrame(() => { pcs.forEach(c => c.classList.remove('in-up', 'in-down')); turning = false; }));
+  }, 160);
+}
 /* Stop-and-go: one scroll gesture turns exactly one spread, then the book holds still until the
    gesture is over (no wheel for 180 ms, and at least 450 ms after the turn). Momentum from a
-   trackpad can't carry it further. Touch and the keyboard still use the snap points. */
+   trackpad can't carry it further; a tiny nudge turns nothing. */
 let wheelSum = 0, heldUntil = 0, quiet = null, holding = false;
 $('spreads').addEventListener('wheel', e => {
   if (e.ctrlKey) return;  // pinch-zoom stays the browser's
@@ -605,12 +625,19 @@ $('spreads').addEventListener('wheel', e => {
   if (Math.abs(wheelSum) < 40) return;
   const d = Math.sign(wheelSum);
   wheelSum = 0; holding = true; heldUntil = performance.now() + 450;
-  if ((d < 0 && spread > 0) || (d > 0 && spread < spreadCount - 1)) turn(d);
+  turn(d);
 }, { passive: false });
-function turn(d) {
-  const box = $('spreads'), i = Math.max(0, Math.min(spreadCount - 1, spread + d));
-  box.scrollTo({ top: i * box.clientHeight, behavior: 'smooth' });
-}
+let touchY = null;
+$('spreads').addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, { passive: true });
+$('spreads').addEventListener('touchend', e => {
+  if (touchY === null) return;
+  const dy = touchY - e.changedTouches[0].clientY; touchY = null;
+  if (Math.abs(dy) > 40) turn(Math.sign(dy));
+}, { passive: true });
+$('spreads').addEventListener('keydown', e => {
+  const d = { ArrowDown: 1, PageDown: 1, ' ': 1, ArrowUp: -1, PageUp: -1 }[e.key];
+  if (d) { e.preventDefault(); turn(d); }
+});
 function openReader(level) {
   lv = level || lv; $('book').classList.add('open'); document.body.classList.add('reading');
   document.fonts.ready.then(() => { renderBook(false); $('spreads').focus({ preventScroll: true }); });
