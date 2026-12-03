@@ -3,21 +3,62 @@
 
 Every call is written to the file named in FAKE_GH_LOG (its arguments and the GH_* settings it
 was run with), so a test sees exactly what was run. FAKE_GH_STATE=signed-out answers like a gh
-that isn't signed in.
+that isn't signed in, as does a file named signed-out beside the log (so a sign-in can end it).
+
+`gh auth login --web` acts out the device flow: it says a one-time code and the link, then waits
+until a file named approved appears beside the log (the person finishing in the browser), and is
+then signed in. A file named refused instead makes it fail as gh does.
 """
 
 import json
 import os
 import sys
+import time
+from pathlib import Path
 
 args = sys.argv[1:]
 log = os.environ.get("FAKE_GH_LOG")
+here = Path(log).parent if log else None
 if log:
     with open(log, "a", encoding="utf-8") as out:
         seen = {k: v for k, v in os.environ.items() if k.startswith("GH_")}
         out.write(json.dumps({"args": args, "env": seen}) + "\n")
 
-if os.environ.get("FAKE_GH_STATE") == "signed-out":
+
+def _flag(name: str) -> str | None:
+    return args[args.index(name) + 1] if name in args else None
+
+
+signed_out = os.environ.get("FAKE_GH_STATE") == "signed-out" or bool(
+    here and (here / "signed-out").exists()
+)
+
+if args[:2] == ["auth", "login"]:
+    host = _flag("--hostname") or "github.com"
+    sys.stderr.write(
+        f"! One-time code (ABCD-1234) copied to clipboard\n"
+        f"Open this URL to continue in your web browser: https://{host}/login/device\n"
+    )
+    sys.stderr.flush()
+    for _ in range(600):
+        if here and (here / "refused").exists():
+            sys.stderr.write("failed to authenticate via web browser: access_denied\n")
+            sys.exit(1)
+        if here and (here / "approved").exists():
+            (here / "signed-out").unlink(missing_ok=True)
+            sys.stderr.write("✓ Logged in as mahesh\n")
+            sys.exit(0)
+        time.sleep(0.05)
+    sys.exit(1)
+
+if args[:2] == ["auth", "status"] and "--json" in args:
+    # gh always ends well with --json; who is signed in is in the answer.
+    host = _flag("--hostname") or "github.com"
+    entry = {"state": "success", "active": True, "host": host, "login": "mahesh", "error": ""}
+    print(json.dumps({"hosts": {} if signed_out else {host: [entry]}}))
+    sys.exit(0)
+
+if signed_out:
     host = os.environ.get("GH_HOST", "github.com")
     sys.stderr.write("You are not logged into any GitHub hosts. To log in, run: gh auth login\n")
     sys.exit(4)

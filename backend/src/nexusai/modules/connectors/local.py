@@ -75,7 +75,7 @@ CATALOG = (
         description="Lets the agents find and read issues, pull requests, diffs and files on your"
         " GitHub, including a company server, through the gh you sign in to yourself. Read-only.",
         platforms=("Windows", "Darwin", "Linux"),
-        note="Needs gh, signed in: gh auth login --web",
+        note="Needs the GitHub CLI (gh), signed in",
     ),
     BuiltIn(
         id="browser",

@@ -2,10 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useAddBuiltIn, useBuiltIns, useConnectors, useSetConnectorEnabled } from "@/ui/client/connectors";
+import { useAddBuiltIn, useBuiltIns, useConnectors, useGitHubAccount, useSetConnectorEnabled } from "@/ui/client/connectors";
 import type { InstalledPlugin, PluginAgent, PluginPart } from "@/ui/client/contracts.generated";
 import { useBuiltInPlugins, usePluginFile, usePluginFiles, usePlugins, useRemovePlugin, useSetAgentEnabled, useSetPluginEnabled, useSetSkillEnabled, useSkills } from "@/ui/client/work";
 import { sentence } from "@/ui/features/addons/AddOnsScreen";
+import { GitHubAccountPanel } from "@/ui/features/addons/GitHubAccount";
 import { SkillRow } from "@/ui/features/agent/SkillsScreen";
 import { LastResult } from "@/ui/features/agent/RoutineParts";
 import { ServerRow } from "@/ui/features/connectors/ConnectorsScreen";
@@ -118,6 +119,8 @@ function BuiltInPage({ name }: { name: string }) {
   const setAgent = useSetAgentEnabled();
   const skills = useSkills();
   const setSkill = useSetSkillEnabled();
+  // GitHub's server starts without gh, so gh is asked first: Connect waits for a sign-in.
+  const github = useGitHubAccount(name === "github");
   if (list.isPending || builtIns.isPending) return <Skeleton className="h-40 w-full" />;
   const plugin = (list.data?.plugins ?? []).find((item) => item.name === name);
   if (!plugin) return <EmptyState icon="connectors" title={t("addons.gone")} />;
@@ -126,8 +129,12 @@ function BuiltInPage({ name }: { name: string }) {
   const agents = plugin.agents ?? [];
   const skillRows = (skills.data?.skills ?? []).filter((skill) => (plugin.skills ?? []).includes(skill.name));
   const host = (entry?.fields ?? []).find((field) => field.name === "host");
+  const isGitHub = plugin.server === "github";
+  const ready = !isGitHub || github.data?.state === "signed_in";
   const top = entry && !added
-    ? entry.available ? <Button variant="primary" loading={addBuiltIn.isPending} onClick={() => addBuiltIn.mutate(entry.id)}>{t("addons.connect")}</Button> : <span className="text-sm text-ink-muted">{entry.note}</span>
+    ? !entry.available ? <span className="text-sm text-ink-muted">{entry.note}</span>
+    : !ready ? <span className="text-sm text-ink-muted">{t("addons.github.signInFirst")}</span>
+    : <Button variant="primary" loading={addBuiltIn.isPending} onClick={() => addBuiltIn.mutate(entry.id)}>{t("addons.connect")}</Button>
     : added ? <Switch label={t("addons.switch", { name: plugin.display_name })} hideLabel checked={Boolean(added.enabled)} onChange={(enabled) => setConnector.mutate({ id: added.id, enabled })} />
     : agents.length ? <Switch label={t("addons.switch", { name: plugin.display_name })} hideLabel checked={agents.some((agent) => agent.enabled)} onChange={(enabled) => agents.forEach((agent) => setAgent.mutate({ id: agent.id, enabled }))} /> : null;
   return (
@@ -151,6 +158,7 @@ function BuiltInPage({ name }: { name: string }) {
                 content: (
                   <div className="flex flex-col gap-6 pt-4">
                     {plugin.description ? <p className="text-md text-ink-secondary">{plugin.description}</p> : null}
+                    {isGitHub ? <GitHubAccountPanel /> : null}
                     {plugin.server ? (
                       <section aria-label={t("addons.part.servers")} className="flex flex-col">
                         <h2 className="flex items-center gap-2 pb-1 text-md font-medium text-ink-primary">{t("addons.part.servers")}<span className="text-sm font-normal text-ink-muted tabular-nums">1</span></h2>

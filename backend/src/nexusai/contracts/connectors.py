@@ -173,3 +173,45 @@ class SetBuiltInFields(BaseModel):
 
     id: str = Field(max_length=40)
     values: dict[str, str] = Field(default_factory=dict)
+
+
+class GetGitHubAccount(BaseModel):
+    pass
+
+
+class GitHubSignIn(BaseModel):
+    """A sign-in going on: gh's one-time code and where to enter it. The code isn't a credential
+    by itself; it only works for the person who signs in at the link."""
+
+    state: Literal["idle", "waiting", "failed"] = "idle"
+    user_code: str | None = None
+    verification_url: str | None = None
+    error: str | None = None
+
+
+class GitHubAccount(BaseModel):
+    """Whether GitHub can work here: gh installed, signed in to the server it will use. Asked of
+    gh each time; it never carries a token."""
+
+    # no_gh, signed_out, signed_in, unreachable (the server didn't answer) or error.
+    state: Literal["no_gh", "signed_out", "signed_in", "unreachable", "error"]
+    # The server it uses, github.com when none is set.
+    host: str
+    # Whether a server is set (the company's .env or the person's own), not just github.com.
+    host_set: bool = False
+    host_from_company: bool = False
+    login: str | None = None
+    # What's wrong, in words for the person.
+    detail: str = ""
+    # What to run to install gh on this computer, and to sign in from a terminal instead.
+    install: str = ""
+    sign_in_command: str = ""
+    sign_in: GitHubSignIn = Field(default_factory=GitHubSignIn)
+
+
+class StartGitHubSignIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class CancelGitHubSignIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")

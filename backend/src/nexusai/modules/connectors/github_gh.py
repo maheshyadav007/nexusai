@@ -62,9 +62,9 @@ def _host_flag() -> list[str]:
     return ["--hostname", host()] if host() else []
 
 
-def find_gh() -> str:
+def find_gh(named: str | None = None) -> str:
     """The gh program: the one named in the settings, else on the PATH, else where it installs."""
-    named = os.environ.get(GH, "").strip()
+    named = (os.environ.get(GH, "") if named is None else named).strip()
     if named:
         if Path(named).is_file():
             return named
@@ -76,12 +76,20 @@ def find_gh() -> str:
         path = Path(os.path.expandvars(place))
         if path.is_file():
             return str(path)
-    how = INSTALL.get(platform.system(), "see cli.github.com")
     raise GhProblem(
-        f"The GitHub CLI (gh) isn't installed on this computer. Install it ({how}), then sign in"
-        f" with: gh auth login {' '.join(_host_flag())} --web. If it's installed somewhere"
-        " unusual, give its path in the GitHub integration's settings."
+        f"The GitHub CLI (gh) isn't installed on this computer. Install it ({install_command()}),"
+        " then sign in from the GitHub page in Integrations. If it's installed somewhere unusual,"
+        " give its path in the GitHub integration's settings."
     )
+
+
+def install_command() -> str:
+    return INSTALL.get(platform.system(), "see cli.github.com")
+
+
+def sign_in_command(server: str = "") -> str:
+    """What to run in a terminal to sign in, for when the page's button can't be used."""
+    return " ".join(["gh", "auth", "login", *(["--hostname", server] if server else []), "--web"])
 
 
 def run(args: list[str]) -> str:
@@ -114,8 +122,9 @@ def run(args: list[str]) -> str:
         said = (done.stderr or done.stdout).strip()
         if "auth login" in said or "not logged" in said.lower() or "authentication" in said.lower():
             raise GhProblem(
-                f"gh isn't signed in to {host() or 'github.com'}. Sign in with: gh auth login"
-                f" {' '.join(_host_flag())} --web. gh said: {said[:500]}"
+                f"gh isn't signed in to {host() or 'github.com'}. Sign in from the GitHub page in"
+                f" Integrations (Sign in with SSO), or run: {sign_in_command(host())}."
+                f" gh said: {said[:500]}"
             )
         raise GhProblem(f"gh said: {said[:1500] or f'it stopped with code {done.returncode}'}")
     return done.stdout
