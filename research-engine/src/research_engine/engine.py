@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from research_engine.book import Book, BookState, LedgerError, NodeView
-from research_engine.budget import reserve, settle
+from research_engine.budget import over, reserve, settle
 from research_engine.config import EngineConfig
 from research_engine.context import build_assignment
 from research_engine.contracts.common import Cost, NodeState
@@ -49,7 +49,14 @@ from research_engine.contracts.messages import (
     ToolSpec,
 )
 from research_engine.parse import parse
-from research_engine.policy import Similarity, WordOverlap, admit, next_to_run, place
+from research_engine.policy import (
+    Placement,
+    Similarity,
+    WordOverlap,
+    admit,
+    next_to_run,
+    place,
+)
 from research_engine.ports import Clock, Model, Store, SystemClock, Tools
 from research_engine.prompts import approx_tokens, lint, with_prompt
 
@@ -98,6 +105,7 @@ class Engine:
         self.clock = clock or SystemClock()
         self.skills = skills or []
         self._books: dict[str, Book] = {}
+        self._live_runs: set[tuple[str, str]] = set()
 
     # ---- books ------------------------------------------------------------------------------
 
@@ -124,11 +132,36 @@ class Engine:
 
     def open_run(self, root_id: str, reason: str) -> str:
         book = self.book(root_id)
-        if book.state.open_run is not None:
-            return book.state.open_run.id
+        run = book.state.open_run
+        if run is not None and (root_id, run.id) in self._live_runs:
+            return run.id
+        if run is not None:  # left open by a process that stopped: close it cleanly first
+            self.recover(root_id)
         run_id = f"run-{len(book.state.runs) + 1}"
         book.append(RunStarted(reason=reason[:300]), run_id=run_id)
+        self._live_runs.add((root_id, run_id))
         return run_id
+
+    def recover(self, root_id: str) -> list[str]:
+        """After a crash: running work goes back to waiting, reservations are released, and the
+        open run is closed as interrupted. Returns the nodes that will run again."""
+        book = self.book(root_id)
+        rid = self._run_id(book)
+        again = []
+        for n in list(book.state.nodes.values()):
+            if n.state in (S.running, S.reported):
+                self._move(book, n.id, S.waiting, "Interrupted; it runs again next time.")
+                again.append(n.id)
+            elif n.state is S.proposed:  # stopped between proposing and deciding: decide now
+                p = ThreadProposal(title=n.title, question=n.question, why=n.why, domain=n.domain)
+                pl = Placement(parent_id=n.parent_id or book.state.root_id, kind=n.kind)
+                v = admit(book.state, p, pl, self.cfg, self.sim, exclude=n.id)
+                self._move(book, n.id, S.queued if v.ok else S.rejected, v.reason)
+        for n in list(book.state.nodes.values()):
+            settle(book, n.id, rid)
+        if rid is not None:
+            book.append(RunEnded(summary=f"Interrupted. {len(again)} to run again."), run_id=rid)
+        return again
 
     def end_run(self, root_id: str, summary: str = "") -> None:
         book = self.book(root_id)
@@ -136,6 +169,7 @@ class Engine:
         if run is None:
             return
         book.append(RunEnded(summary=summary or self._summary(book.state)), run_id=run.id)
+        self._live_runs.discard((root_id, run.id))
 
     def _summary(self, st: BookState) -> str:
         run = st.open_run
@@ -221,6 +255,8 @@ class Engine:
             return f"Unknown tool {name!r}. Tools you can use: {known}."
         if self._steps_used(book, a.task_id) >= a.budget.max_steps:
             return f"No tool calls left ({a.budget.max_steps} used). Report now."
+        if over(book.state.task_spent(n.id), a.budget.max_cost):
+            return "This task's budget is used up. Report now with what you have."
         if spec.external and self._leaks_idea(book, n, args):
             return (
                 f"{name} sends its arguments outside the company, and these contain the idea. "
@@ -285,10 +321,9 @@ class Engine:
         book = self.book(root_id)
         a, n = self._running_task(book, result.task_id)
         rid = self._run_id(book)
-        reserved = self.cfg.node_budget.max_cost
 
         def finish(state: NodeState, reason: str, outcome: Outcome) -> Outcome:
-            settle(book, n.id, reserved, book.state.nodes[n.id].spent, rid)
+            settle(book, n.id, rid)
             outcome.state, outcome.reason = state, reason
             return outcome
 
@@ -466,6 +501,16 @@ class Engine:
                 node_id=node_id,
                 run_id=self._run_id(book),
             )
+            if over(book.state.task_spent(node_id), a.budget.max_cost) and not isinstance(
+                p.decision, Report
+            ):
+                spent = book.state.task_spent(node_id)
+                return self._fail_running(
+                    book,
+                    node_id,
+                    f"Used its whole budget ({_money(spent.usd_micros)}, {spent.tokens} tokens) "
+                    "without reporting.",
+                )
             if p.error is not None:
                 bad_replies += 1
                 if bad_replies > self.cfg.max_parse_retries:
@@ -499,13 +544,7 @@ class Engine:
 
     def _fail_running(self, book: Book, node_id: str, reason: str) -> Outcome:
         self._move(book, node_id, S.failed, reason)
-        settle(
-            book,
-            node_id,
-            self.cfg.node_budget.max_cost,
-            book.state.nodes[node_id].spent,
-            self._run_id(book),
-        )
+        settle(book, node_id, self._run_id(book))
         return Outcome(node_id=node_id, state=S.failed, reason=reason)
 
     def tick(self, root_id: str, reason: str = "daily run", max_nodes: int = 20) -> list[Outcome]:

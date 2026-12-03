@@ -229,7 +229,7 @@ def test_reservations_are_released_when_settled() -> None:
     assert book.state.reserved == c
     book.append(BudgetSettled(reserved=c, spent=Cost(usd_micros=120_000)), node_id="t1")
     assert book.state.reserved == Cost()
-    with pytest.raises(LedgerError, match="more than is reserved"):
+    with pytest.raises(LedgerError, match="but t1 holds"):
         book.append(BudgetSettled(reserved=c, spent=Cost()), node_id="t1")
 
 

@@ -49,7 +49,22 @@ def reserve(book: Book, node_id: str, cfg: EngineConfig, run_id: str | None = No
     return False
 
 
-def settle(
-    book: Book, node_id: str, reserved: Cost, spent: Cost, run_id: str | None = None
-) -> None:
-    book.append(BudgetSettled(reserved=reserved, spent=spent), node_id=node_id, run_id=run_id)
+def settle(book: Book, node_id: str, run_id: str | None = None) -> None:
+    """Release the node's reservation, recording what its task actually spent."""
+    held = book.state.nodes[node_id].reserved
+    if held == Cost():
+        return
+    spent = book.state.task_spent(node_id)
+    book.append(BudgetSettled(reserved=held, spent=spent), node_id=node_id, run_id=run_id)
+
+
+def over(spent: Cost, limit: Cost) -> bool:
+    """True when spending has reached any part of a limit (a zero limit part means no limit)."""
+    return any(
+        lim and val >= lim
+        for val, lim in (
+            (spent.tokens, limit.tokens),
+            (spent.usd_micros, limit.usd_micros),
+            (spent.tool_calls, limit.tool_calls),
+        )
+    )

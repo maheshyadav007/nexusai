@@ -175,7 +175,7 @@ def test_reserve_takes_from_today_and_settle_gives_back() -> None:
     assert book.state.reserved == cfg.node_budget.max_cost
     left = left_today(book.state, cfg, "2026-12-01")
     assert left.usd_micros == cfg.daily_cap.usd_micros - cfg.node_budget.max_cost.usd_micros
-    settle(book, "t1", cfg.node_budget.max_cost, Cost(usd_micros=1))
+    settle(book, "t1")
     assert book.state.reserved == Cost()
 
 

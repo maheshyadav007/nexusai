@@ -68,6 +68,9 @@ class NodeView:
     sources: set[str] = field(default_factory=set)
     spent: Cost = field(default_factory=Cost)
     last_reason: str = ""
+    spent_at_task_start: Cost = field(default_factory=Cost)
+    reserved: Cost = field(default_factory=Cost)
+    """Budget held for this node's current task, released when the task settles."""
     new_signals: list[str] = field(default_factory=list)
     """Signals that touched this node since its last task. Cleared when a task is assigned."""
 
@@ -101,6 +104,16 @@ class BookState:
     reserved: Cost = field(default_factory=Cost)
     last_seq: int = 0
     last_hash: str = GENESIS
+
+    def task_spent(self, node_id: str) -> Cost:
+        """What a node has spent on its current task so far."""
+        n = self.nodes[node_id]
+        a, b = n.spent, n.spent_at_task_start
+        return Cost(
+            tokens=a.tokens - b.tokens,
+            usd_micros=a.usd_micros - b.usd_micros,
+            tool_calls=a.tool_calls - b.tool_calls,
+        )
 
     @property
     def open_run(self) -> RunView | None:
@@ -244,6 +257,7 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
                 raise LedgerError("prompt_hash does not match the prompt")
             state.tasks[a.task_id] = a
             node.new_signals = []
+            node.spent_at_task_start = node.spent
 
         case ModelReplied():
             _task_of(state, entry, ev.task_id)
@@ -286,23 +300,25 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
                 state.nodes[m].new_signals.append(line)
 
         case BudgetReserved():
-            state.node(entry.node_id)
+            node = state.node(entry.node_id)
+            if node.reserved != Cost():
+                raise LedgerError(f"{node.id} already holds a reservation")
+            node.reserved = ev.cost
             state.reserved = state.reserved + ev.cost
 
         case BudgetSettled():
-            state.node(entry.node_id)
+            node = state.node(entry.node_id)
+            if ev.reserved != node.reserved:
+                raise LedgerError(
+                    f"budget.settled releases {ev.reserved}, but {node.id} holds {node.reserved}"
+                )
             r = state.reserved
-            if (
-                ev.reserved.tokens > r.tokens
-                or ev.reserved.usd_micros > r.usd_micros
-                or ev.reserved.tool_calls > r.tool_calls
-            ):
-                raise LedgerError("budget.settled releases more than is reserved")
             state.reserved = Cost(
                 tokens=r.tokens - ev.reserved.tokens,
                 usd_micros=r.usd_micros - ev.reserved.usd_micros,
                 tool_calls=r.tool_calls - ev.reserved.tool_calls,
             )
+            node.reserved = Cost()
 
         case BudgetRefused():
             state.node(entry.node_id)

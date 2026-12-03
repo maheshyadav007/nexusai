@@ -106,21 +106,25 @@ def admit(
     placement: Placement,
     cfg: EngineConfig,
     sim: Similarity,
+    exclude: str | None = None,
 ) -> Admission:
+    """`exclude` is a node already in the book being admitted late (after a crash)."""
     parent = state.nodes[placement.parent_id]
     if parent.state in (S.rejected, S.pruned):
         return Admission(False, f"Its parent {parent.id} is {parent.state}.", 0.0)
-    live_children = [c for c in parent.children if state.nodes[c].state not in (S.rejected,)]
+    live_children = [
+        c for c in parent.children if c != exclude and state.nodes[c].state is not S.rejected
+    ]
     if len(live_children) >= cfg.max_children:
         return Admission(False, f"{parent.id} already has {cfg.max_children} children.", 0.0)
-    open_nodes = [n for n in state.nodes.values() if n.state in OPEN]
+    open_nodes = [n for n in state.nodes.values() if n.state in OPEN and n.id != exclude]
     if len(open_nodes) >= cfg.max_open_nodes:
         return Admission(False, f"The tree already has {cfg.max_open_nodes} open nodes.", 0.0)
 
     text = f"{proposal.title}. {proposal.question}"
     best, closest = 0.0, None
     for n in state.nodes.values():
-        if n.kind == "root":
+        if n.kind == "root" or n.id == exclude:
             continue
         s = sim.score(text, _text(n))
         if s > best:
