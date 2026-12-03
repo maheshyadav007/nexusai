@@ -21,7 +21,7 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   // A routine's row, a run judged, a proposal tried, a version kept (SKILLS_AND_ROUTINES_PLAN).
   "routines.changed": ["routines", "routine", "routine-attention", "skills", "routine-runs"],
   // The health line on Today and in the island counts connectors that need a look.
-  "connectors.changed": ["connectors", "cockpit", "built-ins", "builtin-plugins", "plugins"],
+  "connectors.changed": ["connectors", "cockpit", "built-ins", "builtin-plugins", "plugins", "github-account"],
   "mail.accountsChanged": ["mail-accounts", "mail-status", "threads", "connectors", "pipelines"],
   "thread.updated": ["threads", "thread", "mail-folders"],
   "drafts.changed": ["drafts"],

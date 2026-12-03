@@ -4,6 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-03
 
+**GitHub checks before it says it's connected**
+- GitHub's page now asks your gh first and says what it found: gh not installed (with the command to install it), not signed in, signed in as you on your company's server, or the server not answering (usually the VPN). It also says when no company server is set, so github.com would be used.
+- A Sign in with SSO button: it shows a one-time code and opens GitHub's page in your browser, where you enter it and sign in with your company account. The page turns to "Signed in as …" by itself. NexusAI still never sees a password or a token, and your git settings are left as they are.
+- Connect is offered only once you're signed in, so GitHub no longer shows as connected when it can't work.
+
 **Fixes**
 - Stop always stops: pressing it just as an agent paused to ask for your approval could leave the chat waiting forever.
 - Quick ask opens in one smooth step: the box comes up once, at its size, instead of the last chat's box showing and then shrinking into the new one. Its shadow fades out softly instead of ending in a hard line.

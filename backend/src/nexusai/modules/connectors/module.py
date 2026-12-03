@@ -19,6 +19,7 @@ from nexusai.contracts.connectors import (
     AddConnector,
     BuiltInIntegration,
     BuiltIns,
+    CancelGitHubSignIn,
     Connector,
     ConnectorAction,
     Connectors,
@@ -27,16 +28,19 @@ from nexusai.contracts.connectors import (
     ConnectorTool,
     GetBuiltIns,
     GetConnectors,
+    GetGitHubAccount,
+    GitHubAccount,
     IntegrationField,
     SetBuiltInFields,
     SetConnectorEnabled,
+    StartGitHubSignIn,
     TestConnector,
 )
 from nexusai.contracts.mail import GetMailStatus, MailStatus
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context, Module
 from nexusai.kernel.secrets import secret_store
-from nexusai.modules.connectors import client, local
+from nexusai.modules.connectors import client, github_account, github_gh, local
 from nexusai.modules.connectors.client import ConnectorUnavailable
 from nexusai.modules.mail import module as mail
 
@@ -667,6 +671,48 @@ def _first_tools(
     _announce(ctx, connector, "ok")
 
 
+def _github_account(ctx: Context) -> GitHubAccount:
+    fields = {field.name: field for field in _fields(ctx, "github")}
+    host = fields["host"]
+    found = github_account.check(host.value, fields["gh_path"].value)
+    return GitHubAccount(
+        state=found.state,
+        host=host.value or github_account.DEFAULT_HOST,
+        host_set=bool(host.value),
+        host_from_company=host.from_company,
+        login=found.login,
+        detail=found.detail,
+        install=github_gh.install_command(),
+        sign_in_command=github_gh.sign_in_command(host.value),
+        sign_in=github_account.sign_ins.state(),
+    )
+
+
+@connectors_module.query("integrations.githubAccount")
+def github_account_status(query: GetGitHubAccount, ctx: Context) -> GitHubAccount:
+    """Asks the person's gh, each time, whether it's there and signed in to the server in use."""
+    return _github_account(ctx)
+
+
+@connectors_module.command("integrations.githubSignIn.start")
+def start_github_sign_in(command: StartGitHubSignIn, ctx: Context) -> GitHubAccount:
+    """Runs gh's web sign-in and answers with its one-time code; the page opens the link. When the
+    person has signed in, the page hears connectors.changed and asks again."""
+    values = _field_values(ctx, "github")
+
+    def finished(worked: bool) -> None:
+        _announce(ctx, "github", "signed_in" if worked else "sign_in_ended")
+
+    github_account.sign_ins.start(values["host"], values["gh_path"], finished)
+    return _github_account(ctx)
+
+
+@connectors_module.command("integrations.githubSignIn.cancel")
+def cancel_github_sign_in(command: CancelGitHubSignIn, ctx: Context) -> GitHubAccount:
+    github_account.sign_ins.cancel()
+    return _github_account(ctx)
+
+
 @connectors_module.command("integrations.addBuiltIn")
 def add_built_in(command: AddBuiltIn, ctx: Context) -> BuiltIns:
     entry = local.BY_ID.get(command.id)
@@ -676,6 +722,15 @@ def add_built_in(command: AddBuiltIn, ctx: Context) -> BuiltIns:
         raise CommandError(
             "integration.unavailable", f"{entry.name} isn't available on this computer.", 422
         )
+    if entry.id == "github":
+        # Its server starts without gh, so starting it proves nothing: gh is asked first.
+        account = _github_account(ctx)
+        if account.state != "signed_in":
+            raise CommandError(
+                "integration.github_not_ready",
+                account.detail or f"gh isn't signed in to {account.host}.",
+                422,
+            )
     row = _built_in_row(ctx, entry.id)
     if row is not None and row["enabled"] and row["state"] in {"ok", "starting"}:
         return cast(BuiltIns, list_built_ins(GetBuiltIns(), ctx))

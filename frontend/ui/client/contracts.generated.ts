@@ -3112,6 +3112,18 @@ export type Fields = IntegrationField[];
 export type Integrations = BuiltInIntegration[];
 export type Id126 = string;
 export type Id127 = string;
+export type State18 = "idle" | "waiting" | "failed";
+export type UserCode = string | null;
+export type VerificationUrl = string | null;
+export type Error10 = string | null;
+export type State19 = "no_gh" | "signed_out" | "signed_in" | "unreachable" | "error";
+export type Host1 = string;
+export type HostSet = boolean;
+export type HostFromCompany = boolean;
+export type Login = string | null;
+export type Detail8 = string;
+export type Install = string;
+export type SignInCommand = string;
 export type Code = string;
 export type Message6 = string;
 export type TraceId2 = string | null;
@@ -3128,7 +3140,7 @@ export type Events4 = AppEvent[];
 export type Listener = string;
 export type EventSeq = number;
 export type EventType = string;
-export type Error10 = string;
+export type Error11 = string;
 export type Time26 = string;
 export type Failed2 = FailedEvent[];
 export type Since2 = number;
@@ -3175,10 +3187,10 @@ export type BaseUrl2 = string | null;
 export type ApiKey1 = string | null;
 export type Model6 = string | null;
 export type SupportsTools1 = boolean;
-export type State18 = "idle" | "waiting" | "failed";
-export type UserCode = string | null;
-export type VerificationUrl = string | null;
-export type Error11 = string | null;
+export type State20 = "idle" | "waiting" | "failed";
+export type UserCode1 = string | null;
+export type VerificationUrl1 = string | null;
+export type Error12 = string | null;
 export type Model7 = string;
 export type Text25 = string;
 export type Change = "login_started" | "login_failed" | "login_cancelled" | "connected" | "disconnected" | "selected";
@@ -3216,7 +3228,7 @@ export type Confirm2 = string;
 export type KeepModels = boolean;
 export type Name72 = string;
 export type RecoveryKey = string;
-export type State19 = "ready" | "unset" | "missing" | "locked" | "damaged";
+export type State21 = "ready" | "unset" | "missing" | "locked" | "damaged";
 export type Path20 = string | null;
 export type DefaultPath = string;
 export type Message7 = string | null;
@@ -3242,7 +3254,7 @@ export type Id131 = number;
 export type Time28 = string;
 export type Kind35 = string;
 export type Title35 = string;
-export type Detail8 = string;
+export type Detail9 = string;
 export type Link5 = string | null;
 export type Read3 = boolean;
 export type Items8 = Notification[];
@@ -3250,7 +3262,7 @@ export type Unread3 = number;
 export type Kinds1 = string[];
 export type Kind36 = string;
 export type Title36 = string;
-export type Detail9 = string;
+export type Detail10 = string;
 export type Link6 = string | null;
 export type Unread4 = number;
 export type Ids1 = number[];
@@ -3291,9 +3303,9 @@ export type Lines = {
   [k: string]: unknown;
 }[];
 export type Name74 = string;
-export type Host1 = string;
+export type Host2 = string;
 export type Ok8 = boolean;
-export type Detail10 = string;
+export type Detail11 = string;
 export type Checks1 = NetworkCheck[];
 export type Level4 = string | null;
 export type Text26 = string | null;
@@ -3817,6 +3829,11 @@ export interface Contracts {
   BuiltIns?: BuiltIns;
   AddBuiltIn?: AddBuiltIn;
   SetBuiltInFields?: SetBuiltInFields;
+  GetGitHubAccount?: GetGitHubAccount;
+  GitHubSignIn?: GitHubSignIn;
+  GitHubAccount?: GitHubAccount;
+  StartGitHubSignIn?: StartGitHubSignIn;
+  CancelGitHubSignIn?: CancelGitHubSignIn;
   ApiError?: ApiError;
   AppEvent?: AppEvent;
   EventLog?: EventLog;
@@ -9320,6 +9337,56 @@ export interface Values1 {
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "GetGitHubAccount".
+ */
+export interface GetGitHubAccount {
+  [k: string]: unknown;
+}
+/**
+ * A sign-in going on: gh's one-time code and where to enter it. The code isn't a credential
+ * by itself; it only works for the person who signs in at the link.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "GitHubSignIn".
+ */
+export interface GitHubSignIn {
+  state?: State18;
+  user_code?: UserCode;
+  verification_url?: VerificationUrl;
+  error?: Error10;
+  [k: string]: unknown;
+}
+/**
+ * Whether GitHub can work here: gh installed, signed in to the server it will use. Asked of
+ * gh each time; it never carries a token.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "GitHubAccount".
+ */
+export interface GitHubAccount {
+  state: State19;
+  host: Host1;
+  host_set?: HostSet;
+  host_from_company?: HostFromCompany;
+  login?: Login;
+  detail?: Detail8;
+  install?: Install;
+  sign_in_command?: SignInCommand;
+  sign_in?: GitHubSignIn;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "StartGitHubSignIn".
+ */
+export interface StartGitHubSignIn {}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CancelGitHubSignIn".
+ */
+export interface CancelGitHubSignIn {}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "ApiError".
  */
 export interface ApiError {
@@ -9367,7 +9434,7 @@ export interface FailedEvent {
   listener: Listener;
   event_seq: EventSeq;
   event_type: EventType;
-  error: Error10;
+  error: Error11;
   time: Time26;
   [k: string]: unknown;
 }
@@ -9532,10 +9599,10 @@ export interface ListModels {
  * via the `definition` "ModelLogin".
  */
 export interface ModelLogin {
-  state: State18;
-  user_code?: UserCode;
-  verification_url?: VerificationUrl;
-  error?: Error11;
+  state: State20;
+  user_code?: UserCode1;
+  verification_url?: VerificationUrl1;
+  error?: Error12;
   [k: string]: unknown;
 }
 /**
@@ -9700,7 +9767,7 @@ export interface UnlockHome {
  * via the `definition` "HomeStatus".
  */
 export interface HomeStatus {
-  state: State19;
+  state: State21;
   path?: Path20;
   default_path: DefaultPath;
   message?: Message7;
@@ -9820,7 +9887,7 @@ export interface Notification {
   time: Time28;
   kind: Kind35;
   title: Title35;
-  detail: Detail8;
+  detail: Detail9;
   link: Link5;
   read: Read3;
   [k: string]: unknown;
@@ -9844,7 +9911,7 @@ export interface NotificationList {
 export interface NotificationRequested {
   kind: Kind36;
   title: Title36;
-  detail?: Detail9;
+  detail?: Detail10;
   link?: Link6;
   [k: string]: unknown;
 }
@@ -10007,9 +10074,9 @@ export interface LogLines {
  */
 export interface NetworkCheck {
   name: Name74;
-  host: Host1;
+  host: Host2;
   ok: Ok8;
-  detail: Detail10;
+  detail: Detail11;
   [k: string]: unknown;
 }
 /**

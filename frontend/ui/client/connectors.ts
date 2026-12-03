@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { command, query } from "./api";
-import type { AddConnector, BuiltIns, Connectors, SetConnectorEnabled, TestConnector } from "./contracts.generated";
+import type { AddConnector, BuiltIns, Connectors, GitHubAccount, SetConnectorEnabled, TestConnector } from "./contracts.generated";
 import { useHomeReady } from "./home";
 
 export function useConnectors() {
@@ -39,3 +39,23 @@ export function useAddBuiltIn() {
     },
   });
 }
+
+/** Whether GitHub can work here: gh there, and signed in to the server it will use. Asked of gh
+ *  each time; while a sign-in waits, asked again every few seconds until it ends. */
+export function useGitHubAccount(enabled = true) {
+  const ready = useHomeReady();
+  return useQuery({
+    queryKey: ["github-account"],
+    queryFn: () => query("integrations.githubAccount", {}),
+    enabled: ready && enabled,
+    refetchInterval: (state) => (state.state.data?.sign_in?.state === "waiting" ? 3000 : false),
+  });
+}
+
+function useGitHubCommand(run: () => Promise<GitHubAccount>) {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: run, onSuccess: (account) => client.setQueryData(["github-account"], account) });
+}
+
+export const useStartGitHubSignIn = () => useGitHubCommand(() => command("integrations.githubSignIn.start", {}));
+export const useCancelGitHubSignIn = () => useGitHubCommand(() => command("integrations.githubSignIn.cancel", {}));

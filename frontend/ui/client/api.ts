@@ -5,7 +5,7 @@ import type { ChatEntries, ChatThings, FindChatThings, ListChatEntries } from ".
 import type { EditQueued, GetSessionQueue, ListUnreadAnswers, QueueMessage, RemoveQueued, SessionQueue, UnreadAnswers } from "./contracts.generated";
 import type { HiddenFromAi, HideFromAi, HideFromAiPreview, HidePreview, UndoHide } from "./contracts.generated";
 import type { AddSkill, DecideSkill, ListSkills, SkillList, SkillName } from "./contracts.generated";
-import type { AddBuiltIn, BuiltIns, GetBuiltIns } from "./contracts.generated";
+import type { AddBuiltIn, BuiltIns, CancelGitHubSignIn, GetBuiltIns, GetGitHubAccount, GitHubAccount, StartGitHubSignIn } from "./contracts.generated";
 import type { ExportedPlugin, InstallResult, InstallSomething, ListPlugins, PluginList, PluginName } from "./contracts.generated";
 import type { GetPluginFiles, PluginFile, PluginFiles, ReadPluginFile, SetPluginEnabled, SetSkillEnabled } from "./contracts.generated";
 import type { CancelTeamTask, CardList, GetTeamTask, ListCards, ListTeamTasks, NoteOnTeamTask, RenameAgent, ResetAgentName, RetryTeamTask, SetMascot, TeamTaskList, TeamTaskView } from "./contracts.generated";
@@ -449,6 +449,8 @@ interface Commands {
   "connectors.test": [TestConnector, ConnectorTest];
   "connectors.add": [AddConnector, Connectors];
   "integrations.addBuiltIn": [AddBuiltIn, BuiltIns];
+  "integrations.githubSignIn.start": [StartGitHubSignIn, GitHubAccount];
+  "integrations.githubSignIn.cancel": [CancelGitHubSignIn, GitHubAccount];
   "connectors.refresh": [ConnectorAction, Connectors];
   "connectors.approve": [ConnectorAction, Connectors];
   "connectors.remove": [ConnectorAction, Connectors];
@@ -519,6 +521,7 @@ interface Queries {
   "triggers.list": [GetTriggers, TriggerList];
   "connectors.list": [GetConnectors, Connectors];
   "integrations.builtIns": [GetBuiltIns, BuiltIns];
+  "integrations.githubAccount": [GetGitHubAccount, GitHubAccount];
   "mail.presets": [GetMailPresets, MailPresets];
   "pst.search": [GetPstSearch, PstSearchStatus];
   "cockpit.view": [GetCockpit, Cockpit];
