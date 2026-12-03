@@ -82,7 +82,8 @@ def _reply_format(a: TaskAssignment) -> str:
         json.dumps(report, ensure_ascii=False),
         'status is "done", "blocked" or "gave_up". confidence is "low", "med" or "high".',
         "cites: source ids you read, or the book's finding ids (f1, ...). Proposals are new "
-        "directions, each exactly title, question and why; they cite nothing. Leave a list "
+        "directions, each exactly title, question and why; they cite nothing. Blockers are what "
+        "fails, each what_fails and because, with optional cites and try_domains. Leave a list "
         "empty when you have nothing for it.",
         "ratings: each from 0 to 1. "
         + "; ".join(f"{c.name}: {c.means}" for c in _profile(a).criteria)

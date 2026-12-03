@@ -20,6 +20,18 @@
       "port": 4000
     },
     {
+      "name": "nexusai-backend-direct",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd backend && exec .venv/bin/nexusai-backend"],
+      "port": 4100
+    },
+    {
+      "name": "nexusai-main-frontend",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd /Users/maheshyadav/Projects/nexusai && if node scripts/needs-build.mjs; then (cd frontend && npm run build); fi && cd frontend && npm start"],
+      "port": 4000
+    },
+    {
       "name": "nexusai-test-backend",
       "runtimeExecutable": "bash",
       "runtimeArgs": [
