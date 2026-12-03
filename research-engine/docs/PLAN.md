@@ -2,6 +2,8 @@
 
 Asked 2026-12-03. The goal is to find ideas in **3GPP contributions** that can become **patents and papers**. The engine runs on its own every day or when a new signal arrives. It spends no more than a daily budget, and every step it takes can be seen on one infinite canvas. This is a plan: nothing gets built until the person says go.
 
+**Next (2026-12-04):** [ORCHESTRATION_PLAN.md](ORCHESTRATION_PLAN.md): the engine as a plug-and-play orchestrator for any agent harness: a kit (orchestrator, research MCP, conformance tests), adapters (NexusAI, an agent behind an HTTP API, plugin packaging), and docs with examples.
+
 **The idea in one line:** the engine handles everything (the tree, the book, the budget, tools, prompts, parsing and checks), and the model is a single function that takes text and returns text. If the text going in is right and the parsing of what comes back is strict, the harness can be proven correct with **no model at all**, using scripted replies. After that we plug a model in.
 
 ---
