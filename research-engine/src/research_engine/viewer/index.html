@@ -214,8 +214,12 @@
   .lv.on { color:var(--ink); border-color:var(--ink); font-weight:500; }
   .btop .grow { flex:1; }
   .x { background:none; border:0; font-size:22px; cursor:pointer; color:var(--muted); }
-  .spread { display:grid; grid-template-columns:1fr 1fr; position:relative; aspect-ratio:3 / 2; margin:0 auto;
-    width:min(100%, calc((100vh - 64px - 130px) * 1.5));
+  /* Each spread is a snap point that can't be skipped: a scroll turns exactly one spread and stops. */
+  .spreads { flex:1; min-height:0; overflow-y:auto; scroll-snap-type:y mandatory; overscroll-behavior:contain; scrollbar-width:none; outline:0; }
+  .spreads::-webkit-scrollbar { display:none; }
+  .slot { height:100%; scroll-snap-align:center; scroll-snap-stop:always; display:grid; place-items:center; container-type:size; padding:4px 0 14px; }
+  .spread { display:grid; grid-template-columns:1fr 1fr; position:relative; aspect-ratio:3 / 2;
+    width:min(100cqw, calc((100cqh - 18px) * 1.5));
     background:var(--paper); border:1px solid var(--rule); border-radius:6px;
     box-shadow:0 1px 0 var(--rule), 0 3px 0 -1px var(--paper2), 0 4px 0 -1px var(--rule), 0 7px 0 -2px var(--paper2), 0 8px 0 -2px var(--rule), 0 18px 34px -18px rgba(40,40,35,.22); }
   .spread::after { content:""; position:absolute; top:0; bottom:0; left:50%; width:28px; transform:translateX(-50%); pointer-events:none;
@@ -223,7 +227,7 @@
   .pg { position:relative; padding:40px 46px 48px 58px; overflow:hidden; min-height:0; }
   #measure { position:absolute; visibility:hidden; left:-9999px; top:0; }
   .folio { position:absolute; bottom:16px; font:italic 13px var(--serif); color:var(--faint); }
-  #pl .folio { left:58px; } #pr .folio { right:46px; }
+  .pg.l .folio { left:58px; } .pg.r .folio { right:46px; }
   .pg h1 { font:500 30px/1.15 var(--serif); margin:0 0 4px; letter-spacing:-.01em; }
   .pg h3 { font:500 19px/30px var(--serif); margin:12px 0 0; }
   .pg p, .pg li { font:17px/30px var(--serif); color:var(--ink2); margin:0; }
@@ -243,8 +247,6 @@
   .entry.minor p { color:var(--muted); font-size:15px; }
   .entry.cur p { background:var(--warnwash); }
   .turn { display:flex; align-items:center; gap:16px; justify-content:center; margin-top:16px; }
-  .turn button { background:none; border:0; border-bottom:1.5px solid var(--ink); cursor:pointer; padding:2px 0; font:500 15px var(--serif); color:var(--ink); }
-  .turn button:disabled { color:var(--faint); border-color:transparent; cursor:default; }
   .turn .meta { font:italic 14px var(--serif); color:var(--muted); }
   body.reading .legend, body.reading .zoom { visibility:hidden; }
 
@@ -317,8 +319,8 @@
       <button class="x" id="close" title="Close the book">×</button>
     </div>
     <div class="pg" id="measure"></div>
-    <div class="spread"><div class="pg" id="pl"></div><div class="pg" id="pr"></div></div>
-    <div class="turn"><button id="prev">‹ Turn back</button><span id="pos" class="meta"></span><button id="next">Turn over ›</button></div>
+    <div class="spreads" id="spreads" tabindex="0"></div>
+    <div class="turn"><span id="pos" class="meta"></span></div>
   </div>
 </section>
 
@@ -372,7 +374,7 @@ async function loadShelf() {
         <div class="ct">${esc(b.title)}</div><div class="wg">${esc(b.label)}</div>${b.running ? '<span class="live" style="background:var(--warnwash);padding:1px 7px;border-radius:999px">Running</span>' : ''}</div></div>
       <h2>${esc(b.title)}</h2>
       <ul>${b.lines.map(l => `<li>${esc(l)}</li>`).join('')}${b.running ? `<li>Running: ${esc(b.running)}</li>` : ''}</ul>
-      <div class="chips"><span class="chip2">${b.ideas} idea${b.ideas === 1 ? '' : 's'}</span><span class="chip2">${b.nodes} nodes</span></div>
+      <div class="chips"><span class="chip2">${b.ideas} idea${b.ideas === 1 ? '' : 's'} · ${b.nodes} node${b.nodes === 1 ? '' : 's'}</span></div>
       <div class="grow"></div>
       <div class="open"><span>Open</span><span>→</span></div>
     </div>`).join('') : '<div class="empty">No books yet. A harness starts one with Engine.start.</div>';
@@ -550,8 +552,8 @@ function allBlocks() {
   }
   return out;
 }
-function paginate(blocks) {
-  const m = $('measure'); m.style.width = $('pl').clientWidth + 'px'; m.style.height = $('pl').clientHeight + 'px';
+function paginate(blocks, size) {
+  const m = $('measure'); m.style.width = size.w + 'px'; m.style.height = size.h + 'px';
   const cs = getComputedStyle(m), room = m.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 10;
   const fits = html => { m.innerHTML = `<div>${html}</div>`; return m.firstChild.offsetHeight <= room; };
   // A heading never ends a page: it travels with the block after it.
@@ -567,27 +569,54 @@ function paginate(blocks) {
   m.innerHTML = '';  // the measuring page is scratch; leave nothing behind it
   return pages.map((p, i) => p + `<div class="folio">${i + 1}</div>`);
 }
-let pagesCache = [];
+const slot = (l, r) => `<div class="slot"><div class="spread"><div class="pg l">${l}</div><div class="pg r">${r}</div></div></div>`;
+let spreadCount = 1;
 function renderBook(keepSpread = true) {
-  pagesCache = paginate(lv === 'story' ? storyBlocks() : lv === 'days' ? dayBlocks() : allBlocks());
-  const n = Math.max(1, Math.ceil(pagesCache.length / 2));
-  if (!keepSpread) spread = lv === 'story' ? 0 : n - 1;  // the story opens at the start; logs open at today
-  if (lv === 'all' && at) { const i = pagesCache.findIndex(p => p.includes(`data-seq="${at}"`)); if (i >= 0) spread = Math.floor(i / 2); }
-  spread = Math.max(0, Math.min(spread, n - 1));
-  $('pl').innerHTML = pagesCache[spread * 2] || '';
-  $('pr').innerHTML = pagesCache[spread * 2 + 1] || '<p class="meta" style="margin-top:40px">The book continues as the research runs.</p>';
-  $('pos').textContent = `Spread ${spread + 1} of ${n}`;
-  $('prev').disabled = spread === 0; $('next').disabled = spread >= n - 1;
+  const box = $('spreads');
+  box.innerHTML = slot('', '');  // one empty spread, to learn the page size at this window size
+  const pg = box.querySelector('.pg'), size = { w: pg.clientWidth, h: pg.clientHeight };
+  const pages = paginate(lv === 'story' ? storyBlocks() : lv === 'days' ? dayBlocks() : allBlocks(), size);
+  spreadCount = Math.max(1, Math.ceil(pages.length / 2));
+  if (!keepSpread) spread = lv === 'story' ? 0 : spreadCount - 1;  // the story opens at the start; logs open at today
+  if (lv === 'all' && at) { const i = pages.findIndex(p => p.includes(`data-seq="${at}"`)); if (i >= 0) spread = Math.floor(i / 2); }
+  spread = Math.max(0, Math.min(spread, spreadCount - 1));
+  const end = '<p class="meta" style="margin-top:40px">The book continues as the research runs.</p>';
+  box.innerHTML = Array.from({ length: spreadCount }, (_, i) => slot(pages[i * 2] || '', pages[i * 2 + 1] || end)).join('');
+  box.scrollTop = spread * box.clientHeight;
+  showPos();
   document.querySelectorAll('.lv').forEach(e => e.classList.toggle('on', e.dataset.lv === lv));
 }
-function turn(d) { spread += d; renderBook(); }
+function showPos() { $('pos').textContent = `Spread ${spread + 1} of ${spreadCount}${spreadCount > 1 ? ' · scroll to turn the page' : ''}`; }
+$('spreads').addEventListener('scroll', () => {
+  const box = $('spreads'), i = Math.round(box.scrollTop / box.clientHeight);
+  if (i !== spread) { spread = i; showPos(); }
+}, { passive: true });
+/* Stop-and-go: one scroll gesture turns exactly one spread, then the book holds still until the
+   gesture is over (no wheel for 180 ms, and at least 450 ms after the turn). Momentum from a
+   trackpad can't carry it further. Touch and the keyboard still use the snap points. */
+let wheelSum = 0, heldUntil = 0, quiet = null, holding = false;
+$('spreads').addEventListener('wheel', e => {
+  if (e.ctrlKey) return;  // pinch-zoom stays the browser's
+  e.preventDefault();
+  clearTimeout(quiet);
+  quiet = setTimeout(() => { holding = false; wheelSum = 0; }, Math.max(180, heldUntil - performance.now()));
+  if (holding) return;
+  wheelSum += Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+  if (Math.abs(wheelSum) < 40) return;
+  const d = Math.sign(wheelSum);
+  wheelSum = 0; holding = true; heldUntil = performance.now() + 450;
+  if ((d < 0 && spread > 0) || (d > 0 && spread < spreadCount - 1)) turn(d);
+}, { passive: false });
+function turn(d) {
+  const box = $('spreads'), i = Math.max(0, Math.min(spreadCount - 1, spread + d));
+  box.scrollTo({ top: i * box.clientHeight, behavior: 'smooth' });
+}
 function openReader(level) {
   lv = level || lv; $('book').classList.add('open'); document.body.classList.add('reading');
-  document.fonts.ready.then(() => renderBook(false));
+  document.fonts.ready.then(() => { renderBook(false); $('spreads').focus({ preventScroll: true }); });
 }
 function closeReader() { $('book').classList.remove('open'); document.body.classList.remove('reading'); }
 $('levels').onclick = e => { if (e.target.dataset.lv) { lv = e.target.dataset.lv; renderBook(false); } };
-$('prev').onclick = () => turn(-1); $('next').onclick = () => turn(1);
 $('bookmark').onclick = () => openReader();
 $('close').onclick = closeReader;
 $('book').addEventListener('click', e => {
