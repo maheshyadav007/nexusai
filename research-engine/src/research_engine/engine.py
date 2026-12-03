@@ -559,7 +559,10 @@ class Engine:
                 run_id=rid,
             )
         out = Outcome(node_id=n.id, state=n.state, reason="")
-        known = book.state.nodes[n.id].sources | set(book.state.findings)
+        # Citable: what this node fetched, the book's findings, and the sources behind
+        # them (fetched and verified by the node that found them).
+        backed = {c for _, f in book.state.findings.values() for c in f.cites}
+        known = book.state.nodes[n.id].sources | set(book.state.findings) | backed
         bad = sorted(
             {c for f in result.findings for c in f.cites if c not in known}
             | {c for b in result.blockers for c in b.cites if c not in known}

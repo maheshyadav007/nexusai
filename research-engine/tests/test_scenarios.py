@@ -235,7 +235,7 @@ def test_an_unverified_cite_fails_the_node_and_keeps_nothing() -> None:
     script = fresh_happy()
     script["closest to grouped"] = [
         call("doc_search", query="wake-up power"),  # lists ids, fetches nothing
-        report(findings=[finding("WUS saves 30%.", "R1-2409003")], ratings=ratings()),
+        report(findings=[finding("WUS saves 30%.", "R1-2408001")], ratings=ratings()),
     ]
     e, _, _ = engine(script)
     e.tick("redcap")
@@ -244,7 +244,7 @@ def test_an_unverified_cite_fails_the_node_and_keeps_nothing() -> None:
     assert sweep.state is S.failed
     assert (
         sweep.last_reason
-        == "Unverified cite: R1-2409003 was never fetched by this node. Nothing was kept."
+        == "Unverified cite: R1-2408001 was never fetched by this node. Nothing was kept."
     )
     assert sweep.finding_ids == []
 

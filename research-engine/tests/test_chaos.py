@@ -57,8 +57,11 @@ def rules(st: BookState, cfg: EngineConfig, store: Any, *, settled: bool = False
     assert held == st.reserved, f"book holds {st.reserved}, nodes hold {held}"
     for fid, (nid, f) in st.findings.items():
         earlier = list(st.findings)[: list(st.findings).index(fid)]
+        backed = {c for e in earlier for c in st.findings[e][1].cites}
         for c in f.cites:
-            assert c in st.nodes[nid].sources or c in earlier, f"{fid} cites {c}, never fetched"
+            assert c in st.nodes[nid].sources or c in earlier or c in backed, (
+                f"{fid} cites {c}, never fetched"
+            )
     steps: dict[str, int] = {}
     for e in store.read(st.root_id):
         if isinstance(e.event, ToolCalled) and e.event.ok:
@@ -637,3 +640,37 @@ def test_a_nearly_right_report_after_the_budget_is_spent_gets_its_retries() -> N
     out = e.run_node("redcap", "redcap")
     assert out is not None and out.state is S.merged and out.findings == ["f1"], out
     assert "fix the report and send it now" in model.prompts[-1]
+
+
+def test_a_thread_may_cite_the_sources_behind_the_books_findings() -> None:
+    """Seen on a real model: a thread cited the paper behind its parent's finding by its id.
+    That paper was fetched and verified by the book, so it may be cited; one never verified
+    still may not."""
+    e = Engine(MemoryStore(), tools=FakeTools(), clock=FixedClock())
+    e.start("redcap", "Lower UE power in RedCap paging", GOAL)
+    a = e.next_task("redcap")
+    assert a is not None
+    e.call_tool("redcap", a.task_id, "doc_read", {"id": "R1-2411004"})
+
+    def result(task: str, cite: str, proposals: int = 0) -> TaskResult:
+        return TaskResult.model_validate(
+            {
+                "task_id": task,
+                "status": "done",
+                "summary": "s",
+                "reason": "r",
+                "findings": [{"claim": f"claim {cite}", "cites": [cite], "confidence": "med"}],
+                "proposals": [
+                    {"title": f"paging idea {k}", "question": f"q{k}?", "why": "w"}
+                    for k in range(proposals)
+                ],
+            }
+        )
+
+    e.submit_result("redcap", result(a.task_id, "R1-2411004", proposals=2))
+    t = e.next_task("redcap")
+    assert t is not None
+    assert e.submit_result("redcap", result(t.task_id, "R1-2411004")).state is S.merged
+    u = e.next_task("redcap")
+    assert u is not None
+    assert e.submit_result("redcap", result(u.task_id, "R1-2408001")).state is S.failed

@@ -118,8 +118,11 @@ def check(st: BookState, cfg: EngineConfig, store: MemoryStore) -> None:
     for fid, (nid, f) in st.findings.items():
         node = st.nodes[nid]
         earlier = list(st.findings)[: list(st.findings).index(fid)]
+        backed = {c for e in earlier for c in st.findings[e][1].cites}
         for c in f.cites:
-            assert c in node.sources or c in earlier, f"{fid} cites {c} unseen by {nid}"
+            assert c in node.sources or c in earlier or c in backed, (
+                f"{fid} cites {c} unseen by {nid}"
+            )
     for day, spent in st.spent_by_day.items():
         slack = REPLY_COST + TOOL_COST  # the step that crosses a task's limit is the last one
         cap = cfg.daily_cap + slack

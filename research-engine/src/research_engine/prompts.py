@@ -61,13 +61,11 @@ def _reply_format(a: TaskAssignment) -> str:
             "summary": "...",
             "findings": [{"claim": "...", "cites": ["<source id>"], "confidence": "med"}],
             "blockers": [],
-            "proposals": [],
+            "proposals": [{"title": "...", "question": "...", "why": "..."}],
             "reason": "...",
             "ratings": {c.name: 0.5 for c in _profile(a).criteria},
         },
     }
-    if a.kind == "plan":
-        report["result"]["proposals"] = [{"title": "...", "question": "...", "why": "..."}]
     lines = [
         "Reply with exactly one JSON object and nothing else. Either call a tool:",
         json.dumps(call, ensure_ascii=False),
@@ -83,6 +81,9 @@ def _reply_format(a: TaskAssignment) -> str:
         "or, when you are done, report:",
         json.dumps(report, ensure_ascii=False),
         'status is "done", "blocked" or "gave_up". confidence is "low", "med" or "high".',
+        "cites: source ids you read, or the book's finding ids (f1, ...). Proposals are new "
+        "directions, each exactly title, question and why; they cite nothing. Leave a list "
+        "empty when you have nothing for it.",
         "ratings: each from 0 to 1. "
         + "; ".join(f"{c.name}: {c.means}" for c in _profile(a).criteria)
         + ".",

@@ -5,7 +5,8 @@ it is stored. So the rules below hold for every book, whoever drives the engine:
 
 - a node's state only moves along `tree.TRANSITIONS`;
 - the tree has the shape root → thread → probe, and nothing deeper;
-- a finding or blocker cites only sources its own node fetched, or findings already in the book;
+- a finding or blocker cites only sources its own node fetched, findings already in the book,
+  or the sources those findings cite;
 - a run is opened before it is used and closed once;
 - the hash chain is unbroken, so a changed or lost entry shows.
 """
@@ -163,7 +164,10 @@ def _spend(state: BookState, entry: LedgerEntry, cost: Cost) -> None:
 
 
 def _check_cites(state: BookState, node: NodeView, cites: list[str], what: str) -> None:
-    unknown = [c for c in cites if c not in node.sources and c not in state.findings]
+    backed = {c for _, f in state.findings.values() for c in f.cites}
+    unknown = [
+        c for c in cites if c not in node.sources and c not in state.findings and c not in backed
+    ]
     if unknown:
         raise LedgerError(
             f"{what} on {node.id} cites {', '.join(unknown)}, which this node never fetched"
