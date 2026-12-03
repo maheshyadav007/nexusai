@@ -11,7 +11,7 @@
     --desk:#EFEFEC; --page:#F8F8F5; --lit:#F4F4F1; --sunken:#E4E4DF;
     --ink:#121212; --ink2:#34342F; --muted:#5A5A55; --faint:#8C8C86; --line:#DDDDD8;
     --ok:#2F6B3F; --okwash:#DCEBDD; --warn:#8A5A00; --warnwash:#F6EBC9; --bad:#B0382F; --badwash:#F4DAD6;
-    --paper:#F7F2E7; --paper2:#F3EDDF; --rule:#E2D9C6; --margin:#E7B9AE;
+    --paper:#F5F4F0; --paper2:#ECEBE6; --rule:#DCDAD3; --margin:transparent;
     --green-ink:#2E6B3A; --red-ink:#B23A2E; --blue-ink:#2F4E7A;
     --sans:"Inter",-apple-system,sans-serif; --serif:"Newsreader",Georgia,serif; --hand:"Caveat",cursive; --mono:"JetBrains Mono",ui-monospace,monospace;
   }
@@ -35,7 +35,7 @@
   .legend i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
 
   /* ---- canvas ---- */
-  #canvas { position:absolute; top:64px; left:0; right:460px; bottom:0; overflow:hidden;
+  #canvas { position:absolute; top:64px; left:0; right:400px; bottom:0; overflow:hidden;
     background-image:radial-gradient(#D3D3CE 1px, transparent 1px); background-size:22px 22px; }
   #world { position:absolute; left:0; top:0; transform-origin:0 0; }
   svg.edges { position:absolute; overflow:visible; }
@@ -50,7 +50,7 @@
   .score { font:600 12px/1 var(--mono); padding:2px 5px; border-radius:5px; border:1px solid var(--line); background:var(--page); margin-right:6px; }
 
   /* ---- node panel: full height, a rule on its left ---- */
-  aside { position:absolute; top:64px; right:0; bottom:0; width:460px; z-index:5; background:var(--page); border-left:1.5px solid var(--ink);
+  aside { position:absolute; top:64px; right:0; bottom:0; width:400px; z-index:5; background:var(--page); border-left:1.5px solid var(--ink);
     display:flex; flex-direction:column; }
   aside .hd { padding:20px 24px 0; }
   aside .kind { font-size:12px; color:var(--faint); }
@@ -76,23 +76,21 @@
   .bookmark .hand { font-family:var(--hand); font-size:20px; color:var(--green-ink); }
 
   /* ---- the book, open: a two-page spread on paper ---- */
-  #book { position:absolute; top:64px; left:0; right:460px; bottom:0; z-index:4; display:none; padding:26px 30px 22px;
+  #book { position:absolute; top:64px; left:0; right:400px; bottom:0; z-index:4; display:none; padding:26px 30px 22px;
     background:var(--desk); }
-  #book.open { display:flex; flex-direction:column; }
+  #book.open { display:flex; flex-direction:column; align-items:stretch; }
   .btop { display:flex; align-items:center; gap:24px; margin-bottom:14px; }
   .btop .levels { display:flex; gap:22px; }
   .lv { color:var(--muted); cursor:pointer; padding-bottom:3px; border-bottom:1.5px solid transparent; }
   .lv.on { color:var(--ink); border-color:var(--ink); font-weight:500; }
   .btop .grow { flex:1; }
-  .spread { flex:1; display:grid; grid-template-columns:1fr 1fr; min-height:0; position:relative;
+  .spread { display:grid; grid-template-columns:1fr 1fr; position:relative; aspect-ratio:3 / 2; margin:0 auto;
+    width:min(100%, calc((100vh - 64px - 140px) * 1.5));
     background:var(--paper); border:1px solid var(--rule); border-radius:6px 6px 6px 6px;
-    box-shadow:0 1px 0 var(--rule), 0 3px 0 -1px var(--paper2), 0 4px 0 -1px var(--rule), 0 7px 0 -2px var(--paper2), 0 8px 0 -2px var(--rule), 0 18px 34px -18px rgba(60,50,30,.28); }
+    box-shadow:0 1px 0 var(--rule), 0 3px 0 -1px var(--paper2), 0 4px 0 -1px var(--rule), 0 7px 0 -2px var(--paper2), 0 8px 0 -2px var(--rule), 0 18px 34px -18px rgba(40,40,35,.22); }
   .spread::after { content:""; position:absolute; top:0; bottom:0; left:50%; width:28px; transform:translateX(-50%); pointer-events:none;
-    box-shadow:inset 9px 0 12px -10px rgba(80,60,30,.28), inset -9px 0 12px -10px rgba(80,60,30,.28); }
-  .pg { position:relative; padding:34px 44px 46px 62px; overflow:hidden; min-height:0;
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='30'%3E%3Cline x1='0' y1='29.5' x2='8' y2='29.5' stroke='%23E6DECD' stroke-width='1'/%3E%3C/svg%3E");
-    background-position:0 18px; }
-  .pg::before { content:""; position:absolute; top:0; bottom:0; left:46px; width:1px; background:var(--margin); opacity:.7; }
+    box-shadow:inset 8px 0 10px -10px rgba(40,40,35,.22), inset -8px 0 10px -10px rgba(40,40,35,.22); }
+  .pg { position:relative; padding:40px 46px 48px 58px; overflow:hidden; min-height:0; }
   .pg.r { padding-left:58px; }
   .folio { position:absolute; bottom:16px; font:italic 13px var(--serif); color:var(--faint); }
   .pg.l .folio { left:62px; } .pg.r .folio { right:44px; }
@@ -255,6 +253,9 @@ function allBlocks() {
 }
 function paginate(blocks) {
   const m = $('measure'); m.style.width = $('pl').clientWidth + 'px'; m.style.height = $('pl').clientHeight + 'px';
+  // A heading never ends a page: it travels with the block after it.
+  blocks = blocks.reduce((out, b) => { const prev = out[out.length - 1];
+    if (prev && /^<h3>[^<]*<\/h3>$/.test(prev) && b !== BREAK) out[out.length - 1] = prev + b; else out.push(b); return out; }, []);
   const pages = []; let cur = [];
   const cs = getComputedStyle(m), room = m.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 10;
   const fits = html => { m.innerHTML = `<div>${html}</div>`; return m.firstChild.offsetHeight <= room; };
