@@ -42,14 +42,14 @@ from research_engine.contracts.events import (
     ToolCalled,
 )
 from research_engine.contracts.messages import Blocker, Finding, Signal, TaskAssignment
+from research_engine.errors import LedgerConflict, LedgerError
 from research_engine.ports import Clock, Store, SystemClock
 from research_engine.tree import CHILD_KIND, DEPTH, can_move
 
 GENESIS = "0" * 64
 
 
-class LedgerError(ValueError):
-    """An entry breaks a rule of the book. The message says which rule and why."""
+__all__ = ["Book", "BookState", "LedgerError", "NodeView", "apply", "fold"]
 
 
 @dataclass
@@ -76,6 +76,8 @@ class NodeView:
     """Budget held for this node's current task, released when the task settles."""
     session: str | None = None
     """The worker session holding the current task."""
+    engine: str | None = None
+    """The engine that handed out the current task."""
     lease_until: str | None = None
     """When the current task is handed back if its worker stays silent (ISO time, UTC)."""
     lease_seconds: int | None = None
@@ -267,6 +269,7 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
             node.new_signals = []
             node.spent_at_task_start = node.spent
             node.session, node.lease_seconds = ev.session, ev.lease_seconds
+            node.engine = ev.engine
             node.lease_until = _later(entry.at, ev.lease_seconds)
 
         case ModelReplied():
@@ -373,9 +376,31 @@ class Book:
         self._state = fold(root_id, store.read(root_id))
         self.listeners: list[Callable[[LedgerEntry], None]] = []
         """Called after each entry is stored. This is how live views hear of changes."""
-        self.lock = threading.RLock()
+        self.lock = _CatchUpLock(self)
         """Held for each write, and by the engine around steps that read and then write, so
-        several workers on one book queue for a moment instead of colliding."""
+        several workers on one book queue for a moment instead of colliding. Taking it first
+        catches the book up with entries another process wrote to the same store."""
+
+    def sync(self) -> int:
+        """Fold in entries written to the store by anyone else. Returns how many."""
+        with self.lock:
+            return self._sync()
+
+    def _sync(self) -> int:
+        after = getattr(self.store, "read_after", None)
+        seq = self._state.last_seq
+        new = after(self.root_id, seq) if callable(after) else self.store.read(self.root_id)[seq:]
+        if not new:
+            return 0
+        trial = copy.deepcopy(self._state)
+        for entry in new:
+            apply(trial, entry)
+        self._state = trial
+        for entry in new:
+            for listen in list(self.listeners):
+                with contextlib.suppress(Exception):
+                    listen(entry)
+        return len(new)
 
     @classmethod
     def start(
@@ -448,7 +473,14 @@ class Book:
         # Check on a copy first, so a refused entry leaves the state untouched.
         trial = copy.deepcopy(self._state)
         apply(trial, entry)
-        self.store.append(entry)
+        try:
+            self.store.append(entry)
+        except LedgerConflict as e:
+            self._sync()
+            raise LedgerConflict(
+                f"The book changed in another process ({e}); this step stopped before entry "
+                f"{entry.seq}. Try it again."
+            ) from e
         self._state = trial
         for listen in list(self.listeners):
             with contextlib.suppress(Exception):  # a broken listener never blocks a write
@@ -465,6 +497,32 @@ class Book:
     def verify(self) -> None:
         """Re-fold every entry from the store. Raises `LedgerError` on any break."""
         fold(self.root_id, self.store.read(self.root_id))
+
+
+class _CatchUpLock:
+    """A re-entrant lock that catches the book up with the store when first taken, so every
+    step reads the latest book even when another process writes to the same store."""
+
+    def __init__(self, book: "Book") -> None:
+        self._lock = threading.RLock()
+        self._book = book
+        self._depth = 0  # only the owning thread touches this
+
+    def __enter__(self) -> "_CatchUpLock":
+        self._lock.acquire()
+        self._depth += 1
+        if self._depth == 1:
+            try:
+                self._book._sync()
+            except BaseException:
+                self._depth -= 1
+                self._lock.release()
+                raise
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self._depth -= 1
+        self._lock.release()
 
 
 def _iso(t: datetime) -> str:

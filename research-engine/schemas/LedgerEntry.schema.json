@@ -843,6 +843,21 @@
         "assignment": {
           "$ref": "#/$defs/TaskAssignment"
         },
+        "engine": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Engine"
+        },
         "kind": {
           "const": "task.assigned",
           "default": "task.assigned",

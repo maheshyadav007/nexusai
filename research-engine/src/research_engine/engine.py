@@ -61,6 +61,7 @@ from research_engine.contracts.messages import (
     ToolResult,
     ToolSpec,
 )
+from research_engine.errors import EngineError
 from research_engine.parse import parse
 from research_engine.policy import (
     Placement,
@@ -76,8 +77,8 @@ from research_engine.prompts import approx_tokens, lint, with_prompt
 S = NodeState
 
 
-class EngineError(Exception):
-    """The caller did something the engine can't do (no such task, no open run, ...)."""
+MODEL_DOWN = "The model kept failing"
+"""How the reason starts when a task is handed back because its model calls raised."""
 
 
 @dataclass
@@ -121,7 +122,11 @@ class Engine:
         sim: Similarity | None = None,
         clock: Clock | None = None,
         skills: list[SkillRef] | None = None,
+        name: str = "engine",
     ) -> None:
+        self.name = name
+        """Who this engine is. Give each process that writes to one store its own name; a
+        restarted process keeps its name, so it knows which unfinished tasks were its own."""
         self.store = store
         self.cfg = cfg or EngineConfig()
         self.tools = tools
@@ -132,6 +137,8 @@ class Engine:
         self._books: dict[str, Book] = {}
         self._books_lock = threading.Lock()
         self._live_runs: set[tuple[str, str]] = set()
+        self._inflight: dict[str, int] = {}
+        """Tool calls of a task that passed the check and are running now, not yet recorded."""
         self.listeners: list[Callable[[LedgerEntry], None]] = []
         """Hear every entry written through this engine (for live views and harness buses)."""
 
@@ -140,6 +147,8 @@ class Engine:
     def start(
         self, root_id: str, title: str, goal: str, watch_terms: list[str] | None = None
     ) -> Book:
+        if self.store.read(root_id, upto=1):
+            raise EngineError(f"book {root_id!r} already exists")
         with self._books_lock:
             book = Book(self.store, root_id, self.clock)
             book.listeners = self.listeners
@@ -155,7 +164,9 @@ class Engine:
                 book = Book(self.store, root_id, self.clock)
                 book.listeners = self.listeners
                 self._books[root_id] = book
-            return self._books[root_id]
+            book = self._books[root_id]
+        book.sync()  # another process may have written since we last looked
+        return book
 
     def _tool_specs(self) -> list[ToolSpec]:
         return self.tools.list() if self.tools else []
@@ -168,8 +179,24 @@ class Engine:
             run = book.state.open_run
             if run is not None and (root_id, run.id) in self._live_runs:
                 return run.id
-            if run is not None:  # left open by a process that stopped: close it cleanly first
-                self.recover(root_id)
+            if run is not None:
+                self._expire(book)
+                others = [
+                    n
+                    for n in book.state.nodes.values()
+                    if n.state is S.running and n.engine not in (None, self.name)
+                ]
+                if others:
+                    # Another engine is working in this run now: join it. Our own unfinished
+                    # tasks died with our last process, so they go back at once; the other
+                    # engine's go back only if its leases run out.
+                    for n in list(book.state.nodes.values()):
+                        if n.state is S.running and n.engine in (None, self.name):
+                            self._move(book, n.id, S.waiting, "Interrupted; it runs again.")
+                            settle(book, n.id, run.id)
+                    self._live_runs.add((root_id, run.id))
+                    return run.id
+                self.recover(root_id)  # left open by a process that stopped: close it cleanly
             run_id = f"run-{len(book.state.runs) + 1}"
             book.append(RunStarted(reason=reason[:300]), run_id=run_id)
             self._live_runs.add((root_id, run_id))
@@ -297,6 +324,7 @@ class Engine:
                     assignment=a,
                     prompt_hash=h,
                     session=session,
+                    engine=self.name,
                     lease_seconds=self.cfg.lease_seconds,
                 ),
                 node_id=node_id,
@@ -398,10 +426,11 @@ class Engine:
         A harness that calls its own tools should ask `check_tool` (or `check_tools`) first:
         a call refused here is recorded as refused even if the harness already ran it.
         """
+        _json_args(args)
         book = self.book(root_id)
         with book.lock:
             a, n = self._running_task(book, task_id)
-            why = self._refusal(book, a, n, name, args)
+            why = self._refusal(book, a, n, name, args, self._inflight.get(task_id, 0))
             return self._record(book, a, n, name, args, result, why)
 
     def check_tool(self, root_id: str, task_id: str, name: str, args: dict[str, Any]) -> str | None:
@@ -413,11 +442,20 @@ class Engine:
     ) -> list[str | None]:
         """Why each call of a batch may not run (None where it may), counting the batch itself
         against the step limit and refusing calls beyond `max_parallel_tools`."""
+        return self._check(root_id, task_id, calls, hold=False)
+
+    def _check(
+        self, root_id: str, task_id: str, calls: Sequence[ToolCallSpec], hold: bool
+    ) -> list[str | None]:
+        """`hold`: count the allowed calls as in flight until they are recorded, so two batches
+        of one task running at once cannot both pass the step limit."""
+        for c in calls:
+            _json_args(c.args)
         book = self.book(root_id)
         with book.lock:
             a, n = self._running_task(book, task_id)
             out: list[str | None] = []
-            allowed = 0
+            allowed = self._inflight.get(task_id, 0)
             for i, c in enumerate(calls):
                 if i >= a.parallel_tools:
                     out.append(
@@ -429,6 +467,8 @@ class Engine:
                 out.append(why)
                 if why is None:
                     allowed += 1
+            if hold:
+                self._inflight[task_id] = allowed
             return out
 
     def call_tool(self, root_id: str, task_id: str, name: str, args: dict[str, Any]) -> ToolResult:
@@ -444,27 +484,28 @@ class Engine:
             raise EngineError("this engine has no tools; record the calls with record_tool")
         tools = self.tools
         book = self.book(root_id)
-        refusals = self.check_tools(root_id, task_id, calls)
-
-        def run(c: ToolCallSpec) -> ToolResult:
-            try:
-                return tools.call(c.tool, c.args)
-            except Exception as e:  # the tool's own failure, passed on as is
-                return ToolResult(ok=False, error=f"{type(e).__name__}: {e}")
-
+        refusals = self._check(root_id, task_id, calls, hold=True)
         to_run = [c for c, why in zip(calls, refusals, strict=True) if why is None]
-        if len(to_run) > 1:
-            with ThreadPoolExecutor(max_workers=len(to_run)) as pool:
-                ran = iter(list(pool.map(run, to_run)))
-        else:
-            ran = iter([run(c) for c in to_run])
-        results = []
-        with book.lock:
-            a, n = self._running_task(book, task_id)
-            for c, why in zip(calls, refusals, strict=True):
-                r = next(ran) if why is None else ToolResult(ok=False)
-                results.append(self._record(book, a, n, c.tool, c.args, r, why))
-        return results
+        try:
+            if len(to_run) > 1:
+                with ThreadPoolExecutor(max_workers=len(to_run)) as pool:
+                    ran = iter(list(pool.map(lambda c: _run_tool(tools, c), to_run)))
+            else:
+                ran = iter([_run_tool(tools, c) for c in to_run])
+            results = []
+            with book.lock:
+                a, n = self._running_task(book, task_id)
+                for c, why in zip(calls, refusals, strict=True):
+                    r = next(ran) if why is None else ToolResult(ok=False)
+                    results.append(self._record(book, a, n, c.tool, c.args, r, why))
+            return results
+        finally:
+            with book.lock:
+                left = self._inflight.get(task_id, 0) - len(to_run)
+                if left > 0:
+                    self._inflight[task_id] = left
+                else:
+                    self._inflight.pop(task_id, None)
 
     # ---- one node: result --------------------------------------------------------------------
 
@@ -662,7 +703,33 @@ class Engine:
             prompt = a.prompt + (
                 "\n## Your steps so far\n" + "\n".join(transcript) if transcript else ""
             )
-            reply = self.model.complete(prompt)
+            try:
+                reply = self.model.complete(prompt)
+            except (
+                Exception
+            ) as e:  # the model's own failure (timeout, 500, quota): retry, then park
+                bad_replies += 1
+                err = f"{type(e).__name__}: {e}"[:2000]
+                with book.lock:
+                    try:
+                        self._running_task(book, a.task_id)
+                    except EngineError:
+                        return Outcome(
+                            node_id=node_id,
+                            state=book.state.nodes[node_id].state,
+                            reason="The task was handed back before it finished.",
+                        )
+                    book.append(
+                        ModelReplied(task_id=a.task_id, raw="", error=f"Model call failed: {err}"),
+                        node_id=node_id,
+                        run_id=self._run_id(book),
+                    )
+                    if bad_replies > self.cfg.max_parse_retries:
+                        reason = f"{MODEL_DOWN} ({err}); it runs again next run."
+                        self._move(book, node_id, S.waiting, reason)
+                        settle(book, node_id, self._run_id(book))
+                        return Outcome(node_id=node_id, state=S.waiting, reason=reason)
+                continue
             cost = (
                 reply.cost
                 if reply.cost != Cost()
@@ -760,26 +827,30 @@ class Engine:
                 if out is None:  # out of budget for today
                     break
                 outcomes.append(out)
+                if out.reason.startswith(MODEL_DOWN):  # don't burn the day on a dead model
+                    break
         else:
-            started, no_budget = 0, False
+            started, stop = 0, False
             with ThreadPoolExecutor(max_workers=width) as pool:
                 busy: set[Future[Outcome]] = set()
                 while True:
-                    while not no_budget and len(busy) < width and started < max_nodes:
+                    while not stop and len(busy) < width and started < max_nodes:
                         with book.lock:
                             ready = next_to_run(book.state)
                             if not ready:
                                 break
                             a = self.start_node(root_id, ready[0], f"worker-{started % width + 1}")
-                        if a is None:
-                            no_budget = True
+                        if a is None:  # out of budget for today
+                            stop = True
                             break
                         started += 1
                         busy.add(pool.submit(self._work, root_id, a))
                     if not busy:
                         break
                     done, busy = wait(busy, return_when=FIRST_COMPLETED)
-                    outcomes.extend(f.result() for f in done)
+                    for f in done:
+                        outcomes.append(f.result())
+                        stop = stop or f.result().reason.startswith(MODEL_DOWN)
         self.end_run(root_id)
         return outcomes
 
@@ -804,6 +875,30 @@ class Engine:
             for nid in matched:
                 self._move(book, nid, S.stale, f"New: {sig.doc_id} {sig.title}")
             return matched
+
+
+def _json_args(args: dict[str, Any]) -> None:
+    try:
+        json.dumps(args)
+    except (TypeError, ValueError) as e:
+        raise EngineError(f"Tool arguments must be JSON: {e}") from e
+
+
+def _run_tool(tools: Tools, c: ToolCallSpec) -> ToolResult:
+    """Call one tool. Its own failure, or an answer that is not a ToolResult, becomes an error
+    result the model can read, never an exception."""
+    try:
+        r: object = tools.call(c.tool, c.args)
+    except Exception as e:
+        return ToolResult(ok=False, error=f"{type(e).__name__}: {e}"[:2000])
+    if isinstance(r, ToolResult):
+        return r
+    try:
+        return ToolResult.model_validate(r)
+    except Exception:
+        return ToolResult(
+            ok=False, error=f"The tool returned {type(r).__name__}, not a ToolResult."
+        )
 
 
 def _shares_term(n: NodeView, terms: list[str], text: str) -> bool:

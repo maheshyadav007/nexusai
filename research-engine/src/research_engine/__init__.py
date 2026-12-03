@@ -3,11 +3,13 @@ daily budget. The model is a function from text to text; everything else is the 
 """
 
 from research_engine.book import Book, BookState, LedgerError, NodeView
-from research_engine.store import LedgerConflict, MemoryStore, SqliteStore
+from research_engine.errors import EngineError, LedgerConflict
+from research_engine.store import MemoryStore, SqliteStore
 
 __all__ = [
     "Book",
     "BookState",
+    "EngineError",
     "LedgerConflict",
     "LedgerError",
     "MemoryStore",

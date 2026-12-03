@@ -5,10 +5,9 @@ import threading
 from pathlib import Path
 
 from research_engine.contracts.events import LedgerEntry
+from research_engine.errors import LedgerConflict
 
-
-class LedgerConflict(Exception):
-    """Another writer already wrote this `seq`. Re-read the book and try again."""
+__all__ = ["LedgerConflict", "MemoryStore", "SqliteStore"]
 
 
 class MemoryStore:
@@ -29,6 +28,11 @@ class MemoryStore:
         with self._lock:
             rows = self._entries.get(root_id, [])
             return list(rows if upto is None else rows[:upto])
+
+    def read_after(self, root_id: str, seq: int) -> list[LedgerEntry]:
+        """Entries after `seq`, so a book can catch up without reading everything."""
+        with self._lock:
+            return list(self._entries.get(root_id, [])[seq:])
 
     def roots(self) -> list[str]:
         return list(self._entries)
@@ -67,10 +71,20 @@ class SqliteStore:
                 raise LedgerConflict(str(e)) from e
 
     def read(self, root_id: str, upto: int | None = None) -> list[LedgerEntry]:
-        rows = self._db.execute(
-            "SELECT entry FROM entries WHERE root_id = ? AND seq <= ? ORDER BY seq",
-            (root_id, upto if upto is not None else 2**62),
-        ).fetchall()
+        with self._lock:  # one connection, shared by threads: one statement at a time
+            rows = self._db.execute(
+                "SELECT entry FROM entries WHERE root_id = ? AND seq <= ? ORDER BY seq",
+                (root_id, upto if upto is not None else 2**62),
+            ).fetchall()
+        return [LedgerEntry.model_validate_json(r[0]) for r in rows]
+
+    def read_after(self, root_id: str, seq: int) -> list[LedgerEntry]:
+        """Entries after `seq`, so a book can catch up without reading everything."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT entry FROM entries WHERE root_id = ? AND seq > ? ORDER BY seq",
+                (root_id, seq),
+            ).fetchall()
         return [LedgerEntry.model_validate_json(r[0]) for r in rows]
 
     def roots(self) -> list[str]:

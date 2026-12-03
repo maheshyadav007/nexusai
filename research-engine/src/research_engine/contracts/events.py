@@ -69,6 +69,9 @@ class TaskAssigned(Contract):
     prompt_hash: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     session: Id | None = None
     """The worker session that took the task, so the book shows who did what."""
+    engine: Id | None = None
+    """The engine (process) that handed the task out. After a restart, an engine hands back
+    only its own tasks; another engine's run until their lease ends."""
     lease_seconds: Annotated[int, Field(ge=1)] | None = None
     """The task is handed back if its worker is silent this long. Every tool call or reply
     for the task renews it."""
