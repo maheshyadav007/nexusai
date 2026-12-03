@@ -84,6 +84,8 @@ class TaskAssignment(Contract):
     returns: Literal["TaskResult@1"] = "TaskResult@1"
     prompt: str = ""
     """The exact text the engine rendered for this task. A harness may send it as is."""
+    parallel_tools: Annotated[int, Field(ge=1, le=10)] = 1
+    """How many tool calls the worker may make at once (one `call_tools` turn)."""
 
 
 class Finding(Contract):
@@ -140,12 +142,25 @@ class Report(Contract):
     result: TaskResult
 
 
+class ToolCallSpec(Contract):
+    tool: Id
+    args: dict[str, Any] = Field(default_factory=dict)
+
+
+class CallTools(Contract):
+    """Several tool calls at once, for models that can make them. They run in parallel and each
+    is checked and recorded on its own, exactly like a single call."""
+
+    action: Literal["call_tools"] = "call_tools"
+    calls: Annotated[list[ToolCallSpec], Field(min_length=1, max_length=10)]
+
+
 class AskParent(Contract):
     action: Literal["ask_parent"] = "ask_parent"
     question: Text
 
 
-Decision = Annotated[CallTool | Report | AskParent, Field(discriminator="action")]
+Decision = Annotated[CallTool | CallTools | Report | AskParent, Field(discriminator="action")]
 """What the model may answer in one turn of the push driver. Exactly one action."""
 
 

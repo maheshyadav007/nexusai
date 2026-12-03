@@ -849,10 +849,38 @@
           "title": "Kind",
           "type": "string"
         },
+        "lease_seconds": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lease Seconds"
+        },
         "prompt_hash": {
           "pattern": "^[0-9a-f]{64}$",
           "title": "Prompt Hash",
           "type": "string"
+        },
+        "session": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session"
         }
       },
       "required": [
@@ -918,6 +946,13 @@
           ],
           "title": "Node Kind",
           "type": "string"
+        },
+        "parallel_tools": {
+          "default": 1,
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Parallel Tools",
+          "type": "integer"
         },
         "prompt": {
           "default": "",

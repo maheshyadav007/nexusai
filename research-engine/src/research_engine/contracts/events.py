@@ -67,6 +67,11 @@ class TaskAssigned(Contract):
     kind: Literal["task.assigned"] = "task.assigned"
     assignment: TaskAssignment
     prompt_hash: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    session: Id | None = None
+    """The worker session that took the task, so the book shows who did what."""
+    lease_seconds: Annotated[int, Field(ge=1)] | None = None
+    """The task is handed back if its worker is silent this long. Every tool call or reply
+    for the task renews it."""
 
 
 class ModelReplied(Contract):

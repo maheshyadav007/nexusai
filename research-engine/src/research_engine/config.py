@@ -31,4 +31,10 @@ class EngineConfig(Contract):
     )
     """Fields a blocker may be retried in, as cross-domain threads."""
     max_parse_retries: Annotated[int, Field(ge=0, le=5)] = 2
+    max_parallel: Annotated[int, Field(ge=1, le=16)] = 1
+    """How many tasks of one book may run at once, each with its own worker session."""
+    max_parallel_tools: Annotated[int, Field(ge=1, le=10)] = 1
+    """How many tool calls a worker may make in one turn. Raise it for models that can."""
+    lease_seconds: Annotated[int, Field(ge=10, le=86_400)] = 900
+    """A task whose worker says nothing for this long is handed back to run again."""
     prompt_token_cap: Annotated[int, Field(ge=500, le=100_000)] = 6000

@@ -94,6 +94,8 @@ def line(e: LedgerEntry, st: BookState) -> dict[str, Any]:
             text = f"Asked {me}: {a.goal}"
             size = approx_tokens(a.prompt)
             why = f"{a.kind} task · prompt about {size} tokens · {len(a.tools)} tools"
+            if ev.session:
+                why = f"Taken by {ev.session} · {why}"
             mark = "run"
         case ModelReplied():
             if ev.error:
@@ -209,10 +211,11 @@ def _now(st: BookState, entries: list[LedgerEntry], n: NodeView) -> str | None:
         if isinstance(e.event, ToolCalled) and e.event.task_id == task.task_id
     ]
     step = f"step {len(calls) + 1} of {task.budget.max_steps}"
+    who = f"{n.session} · " if n.session else ""
     if calls:
         last = calls[-1]
-        return f"{last.tool}({_short(last.args, 40)}) · {step}"
-    return f"Thinking · {step}"
+        return f"{who}{last.tool}({_short(last.args, 40)}) · {step}"
+    return f"{who}Thinking · {step}"
 
 
 def node_card(st: BookState, entries: list[LedgerEntry], n: NodeView, bar: float) -> dict[str, Any]:
@@ -235,6 +238,7 @@ def node_card(st: BookState, entries: list[LedgerEntry], n: NodeView, bar: float
         "reason": n.last_reason,
         "now": _now(st, entries, n),
         "running_below": any(k.state is S.running for k in kids),
+        "session": n.session if n.state is S.running else None,
     }
 
 

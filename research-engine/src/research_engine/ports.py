@@ -10,6 +10,9 @@ from research_engine.contracts.messages import ToolResult, ToolSpec
 
 
 class Clock(Protocol):
+    """`now()` stamps entries. A clock may also have `peek()`, read for checks that should not
+    move a test clock forward (lease expiry); without it, `now()` is used."""
+
     def now(self) -> datetime: ...
 
 

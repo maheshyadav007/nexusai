@@ -289,6 +289,13 @@
       "title": "Node Kind",
       "type": "string"
     },
+    "parallel_tools": {
+      "default": 1,
+      "maximum": 10,
+      "minimum": 1,
+      "title": "Parallel Tools",
+      "type": "integer"
+    },
     "prompt": {
       "default": "",
       "title": "Prompt",

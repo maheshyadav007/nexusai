@@ -74,7 +74,9 @@ engine.submit_result("redcap", result)  # TaskResult: checked, then merged into 
 
 That is the **pull** driver: your agent does the thinking. In **push** mode the engine runs alone,
 calling any `Model` with `complete(prompt) -> Completion`, through `engine.tick(root_id)` from your
-scheduler. Every message is a strict, versioned Pydantic model, and [`schemas/`](schemas/) holds
+scheduler. Several agents can work one book at once, each in a fresh session
+(`max_parallel`, `next_task(root, session=...)`), and a stronger model can fire several tools in
+one turn (`max_parallel_tools`, `call_tools`). Every message is a strict, versioned Pydantic model, and [`schemas/`](schemas/) holds
 JSON Schema for harnesses in other languages. The docs cover tool roles, the `external` flag,
 signals, live listeners, configuration and the HTTP API.
 

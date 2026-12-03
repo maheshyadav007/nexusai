@@ -29,6 +29,10 @@ class FixedClock:
         self.t = self.t + self.step
         return t
 
+    def peek(self) -> datetime:
+        """The time now, without moving the clock (for checks that only read it)."""
+        return self.t
+
     def advance(self, **kwargs: float) -> None:
         self.t = self.t + timedelta(**kwargs)
 

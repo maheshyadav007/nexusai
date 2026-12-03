@@ -262,7 +262,7 @@ def test_bad_replies_are_explained_then_the_node_fails() -> None:
     assert sweep.state is S.failed
     assert (
         sweep.last_reason
-        == 'Reply could not be used: action must be "call_tool", "report" or "ask_parent".'
+        == 'Reply could not be used: action must be "call_tool", "call_tools", "report" or "ask_parent".'
     )
     shown = [p for p in model.prompts if "closest to grouped" in p][-1]
     assert "- Your last reply was not usable: No JSON object found." in shown
@@ -452,8 +452,9 @@ def test_pull_driver_refuses_out_of_order_calls() -> None:
     e.start("redcap", "Lower UE power in RedCap paging", GOAL)
     task = e.next_task("redcap")
     assert task is not None and task.kind == "plan" and task.prompt
-    with pytest.raises(EngineError, match="still running; submit its result first"):
-        e.next_task("redcap")
+    # One slot (max_parallel=1) and it is taken: no second task, and the reason is in status.
+    assert e.next_task("redcap") is None
+    assert e.status("redcap").free_slots == 0
     with pytest.raises(EngineError, match="unknown task"):
         e.submit_result(
             "redcap", TaskResult(task_id="task-999", status="done", summary="s", reason="r")

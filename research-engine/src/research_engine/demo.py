@@ -16,9 +16,8 @@ from typing import Any
 
 from research_engine.config import EngineConfig
 from research_engine.contracts.common import Cost
-from research_engine.contracts.messages import Signal, ToolResult
+from research_engine.contracts.messages import Signal, ToolCallSpec, ToolResult
 from research_engine.engine import Engine
-from research_engine.policy import next_to_run
 from research_engine.ports import Completion, Store
 from research_engine.testing import CORPUS, Doc, FakeTools, FixedClock
 
@@ -464,11 +463,19 @@ def build(store: Store, messy_books: int = 0) -> Engine:
             terms=["LP-WUS"],
         ),
     )
-    ready = next_to_run(e.book("redcap").state)
-    if ready:
-        task = e.start_node("redcap", ready[0])
-        if task is not None:
-            e.call_tool("redcap", task.task_id, "doc_search", {"query": "paging wake-up group"})
-            e.call_tool("redcap", task.task_id, "doc_read", {"id": "R1-2411004"})
+    # Three workers in parallel, each in its own fresh session, mid-task.
+    e.cfg = e.cfg.model_copy(
+        update={"max_parallel": 3, "max_parallel_tools": 3, "lease_seconds": 86400}
+    )
+    reads = [["R1-2411004", "R1-2409002"], ["R1-2408001"], ["R1-2409003"]]
+    for w in range(3):
+        task = e.next_task("redcap", session=f"worker-{w + 1}")
+        if task is None:
+            break
+        e.call_tools(
+            "redcap",
+            task.task_id,
+            [ToolCallSpec(tool="doc_read", args={"id": i}) for i in reads[w]],
+        )
     e.model = None  # the demo serves without a model: Run now says so
     return e

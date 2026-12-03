@@ -2,26 +2,34 @@
 
 Two drivers share one path:
 
-- **Pull** (a harness's own agent does the thinking): `next_task` → the agent works, calling
-  `record_tool` for each tool call (or `call_tool`, which runs the engine's tools) →
-  `submit_result`. The engine never calls a model.
+- **Pull** (a harness's own agents do the thinking): `next_task` → a worker works, calling
+  `record_tool` for each tool call (or `call_tool` / `call_tools`, which run the engine's
+  tools) → `submit_result`. The engine never calls a model.
 - **Push** (the engine runs alone, e.g. on a schedule): `tick` runs ready nodes through the
   `Model` port, one `Decision` per turn, until the run's budget or work runs out.
 
 Either way the same checks hold: a node starts only with budget reserved; tools must be ones
 the task was given, within its step limit, and idea text never goes to an external tool;
 a result is merged only if every cite was fetched by that node.
+
+Parallel work: up to `max_parallel` tasks of one book run at once, each leased to one worker
+session. A worker silent for `lease_seconds` loses its task, which runs again. A worker may
+make up to `max_parallel_tools` tool calls in one turn; they run at once and each is checked
+and recorded on its own. Every step that reads the book and then writes holds the book's lock;
+model and tool calls never do.
 """
 
 import json
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Sequence
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from typing import Any
 
 from research_engine.book import Book, BookState, LedgerError, NodeView
 from research_engine.budget import over, reserve, settle
 from research_engine.config import EngineConfig
-from research_engine.context import build_assignment
+from research_engine.context import NODE_TASK, build_assignment
 from research_engine.contracts.common import Cost, NodeState
 from research_engine.contracts.events import (
     BlockerAdded,
@@ -40,13 +48,16 @@ from research_engine.contracts.events import (
 from research_engine.contracts.messages import (
     AskParent,
     CallTool,
+    CallTools,
     Report,
     Rubric,
     Signal,
     SkillRef,
     TaskAssignment,
+    TaskKind,
     TaskResult,
     ThreadProposal,
+    ToolCallSpec,
     ToolResult,
     ToolSpec,
 )
@@ -81,6 +92,18 @@ class Outcome:
     admitted: list[str] = field(default_factory=list)
     rejected: list[str] = field(default_factory=list)
     score: float | None = None
+    ready: int = 0
+    """Tasks ready to claim right after this result, so an orchestrator refills its free slot
+    on this reply instead of polling."""
+
+
+@dataclass(frozen=True)
+class Status:
+    running: dict[str, str | None]
+    """Node id → the session working on it."""
+    ready: int
+    free_slots: int
+    max_parallel: int
 
 
 def _money(micros: int) -> str:
@@ -107,6 +130,7 @@ class Engine:
         self.clock = clock or SystemClock()
         self.skills = skills or []
         self._books: dict[str, Book] = {}
+        self._books_lock = threading.Lock()
         self._live_runs: set[tuple[str, str]] = set()
         self.listeners: list[Callable[[LedgerEntry], None]] = []
         """Hear every entry written through this engine (for live views and harness buses)."""
@@ -116,20 +140,22 @@ class Engine:
     def start(
         self, root_id: str, title: str, goal: str, watch_terms: list[str] | None = None
     ) -> Book:
-        book = Book(self.store, root_id, self.clock)
-        book.listeners = self.listeners
-        self._books[root_id] = book
+        with self._books_lock:
+            book = Book(self.store, root_id, self.clock)
+            book.listeners = self.listeners
+            self._books[root_id] = book
         book.start_here(title, goal, watch_terms=watch_terms)
         return book
 
     def book(self, root_id: str) -> Book:
-        if root_id not in self._books:
-            if not self.store.read(root_id, upto=1):
-                raise EngineError(f"no book {root_id!r}")
-            book = Book(self.store, root_id, self.clock)
-            book.listeners = self.listeners
-            self._books[root_id] = book
-        return self._books[root_id]
+        with self._books_lock:
+            if root_id not in self._books:
+                if not self.store.read(root_id, upto=1):
+                    raise EngineError(f"no book {root_id!r}")
+                book = Book(self.store, root_id, self.clock)
+                book.listeners = self.listeners
+                self._books[root_id] = book
+            return self._books[root_id]
 
     def _tool_specs(self) -> list[ToolSpec]:
         return self.tools.list() if self.tools else []
@@ -138,44 +164,54 @@ class Engine:
 
     def open_run(self, root_id: str, reason: str) -> str:
         book = self.book(root_id)
-        run = book.state.open_run
-        if run is not None and (root_id, run.id) in self._live_runs:
-            return run.id
-        if run is not None:  # left open by a process that stopped: close it cleanly first
-            self.recover(root_id)
-        run_id = f"run-{len(book.state.runs) + 1}"
-        book.append(RunStarted(reason=reason[:300]), run_id=run_id)
-        self._live_runs.add((root_id, run_id))
-        return run_id
+        with book.lock:
+            run = book.state.open_run
+            if run is not None and (root_id, run.id) in self._live_runs:
+                return run.id
+            if run is not None:  # left open by a process that stopped: close it cleanly first
+                self.recover(root_id)
+            run_id = f"run-{len(book.state.runs) + 1}"
+            book.append(RunStarted(reason=reason[:300]), run_id=run_id)
+            self._live_runs.add((root_id, run_id))
+            return run_id
 
     def recover(self, root_id: str) -> list[str]:
         """After a crash: running work goes back to waiting, reservations are released, and the
         open run is closed as interrupted. Returns the nodes that will run again."""
         book = self.book(root_id)
-        rid = self._run_id(book)
-        again = []
-        for n in list(book.state.nodes.values()):
-            if n.state in (S.running, S.reported):
-                self._move(book, n.id, S.waiting, "Interrupted; it runs again next time.")
-                again.append(n.id)
-            elif n.state is S.proposed:  # stopped between proposing and deciding: decide now
-                p = ThreadProposal(title=n.title, question=n.question, why=n.why, domain=n.domain)
-                pl = Placement(parent_id=n.parent_id or book.state.root_id, kind=n.kind)
-                v = admit(book.state, p, pl, self.cfg, self.sim, exclude=n.id)
-                self._move(book, n.id, S.queued if v.ok else S.rejected, v.reason)
-        for n in list(book.state.nodes.values()):
-            settle(book, n.id, rid)
-        if rid is not None:
-            book.append(RunEnded(summary=f"Interrupted. {len(again)} to run again."), run_id=rid)
-        return again
+        with book.lock:
+            rid = self._run_id(book)
+            again = []
+            for n in list(book.state.nodes.values()):
+                if n.state in (S.running, S.reported):
+                    self._move(book, n.id, S.waiting, "Interrupted; it runs again next time.")
+                    again.append(n.id)
+                elif n.state is S.proposed:  # stopped between proposing and deciding: decide now
+                    p = ThreadProposal(
+                        title=n.title, question=n.question, why=n.why, domain=n.domain
+                    )
+                    pl = Placement(parent_id=n.parent_id or book.state.root_id, kind=n.kind)
+                    v = admit(book.state, p, pl, self.cfg, self.sim, exclude=n.id)
+                    self._move(book, n.id, S.queued if v.ok else S.rejected, v.reason)
+            for n in list(book.state.nodes.values()):
+                settle(book, n.id, rid)
+            if rid is not None:
+                book.append(
+                    RunEnded(summary=f"Interrupted. {len(again)} to run again."), run_id=rid
+                )
+            return again
 
     def end_run(self, root_id: str, summary: str = "") -> None:
         book = self.book(root_id)
-        run = book.state.open_run
-        if run is None:
-            return
-        book.append(RunEnded(summary=summary or self._summary(book.state)), run_id=run.id)
-        self._live_runs.discard((root_id, run.id))
+        with book.lock:
+            self._expire(book)
+            run = book.state.open_run
+            if run is None:
+                return
+            if any(n.state is S.running for n in book.state.nodes.values()):
+                return  # workers are still on it; the run ends when the last one is done
+            book.append(RunEnded(summary=summary or self._summary(book.state)), run_id=run.id)
+            self._live_runs.discard((root_id, run.id))
 
     def _summary(self, st: BookState) -> str:
         run = st.open_run
@@ -191,6 +227,41 @@ class Engine:
     def _run_id(self, book: Book) -> str | None:
         return book.state.open_run.id if book.state.open_run else None
 
+    # ---- leases -----------------------------------------------------------------------------
+
+    def _expire(self, book: Book) -> list[str]:
+        """Hand back tasks whose worker went silent. Checked whenever the book is touched, so
+        nothing polls; an abandoned task never blocks the book for longer than its lease."""
+        peek = getattr(self.clock, "peek", None)  # read the time without moving a test clock
+        now = (peek() if callable(peek) else self.clock.now()).isoformat(timespec="seconds")
+        gone = []
+        with book.lock:
+            for n in list(book.state.nodes.values()):
+                if n.state is S.running and n.lease_until is not None and n.lease_until < now:
+                    who = f" ({n.session})" if n.session else ""
+                    self._move(
+                        book,
+                        n.id,
+                        S.waiting,
+                        f"Its worker{who} went silent; the task was handed back and runs again.",
+                    )
+                    settle(book, n.id, self._run_id(book))
+                    gone.append(n.id)
+        return gone
+
+    def status(self, root_id: str) -> Status:
+        book = self.book(root_id)
+        with book.lock:
+            self._expire(book)
+            st = book.state
+            running = {n.id: n.session for n in st.nodes.values() if n.state is S.running}
+            return Status(
+                running=running,
+                ready=len(next_to_run(st)),
+                free_slots=max(0, self.cfg.max_parallel - len(running)),
+                max_parallel=self.cfg.max_parallel,
+            )
+
     # ---- one node: start ---------------------------------------------------------------------
 
     def _move(self, book: Book, node_id: str, to: NodeState, reason: str) -> None:
@@ -198,31 +269,43 @@ class Engine:
             NodeMoved(to=to, reason=reason[:4000]), node_id=node_id, run_id=self._run_id(book)
         )
 
-    def start_node(self, root_id: str, node_id: str) -> TaskAssignment | None:
+    def start_node(
+        self, root_id: str, node_id: str, session: str | None = None
+    ) -> TaskAssignment | None:
         """Reserve budget, mark running and assign the task. None when there is no budget."""
         book = self.book(root_id)
-        n = book.state.node(node_id)
-        if n.state in (S.stale, S.waiting):
-            self._move(book, node_id, S.queued, "Ready to run again.")
-        elif n.state is not S.queued:
-            raise EngineError(f"{node_id} is {n.state}, not ready to run")
-        if not reserve(book, node_id, self.cfg, self._run_id(book)):
-            return None
-        self._move(book, node_id, S.running, "Started.")
-        task_id = f"task-{book.state.last_seq + 1}"
-        a = build_assignment(
-            book.state, node_id, task_id, self.cfg, self.sim, self._tool_specs(), self.skills
-        )
-        a, h = with_prompt(a, self.cfg.prompt_token_cap)
-        problems = lint(a.prompt, a, self.cfg.prompt_token_cap)
-        if problems:  # an engine bug, never the model's fault: stop loudly
-            raise EngineError(f"prompt for {node_id} failed the lint: {'; '.join(problems)}")
-        book.append(
-            TaskAssigned(assignment=a, prompt_hash=h), node_id=node_id, run_id=self._run_id(book)
-        )
-        return a
+        with book.lock:
+            n = book.state.node(node_id)
+            if n.state in (S.stale, S.waiting):
+                self._move(book, node_id, S.queued, "Ready to run again.")
+            elif n.state is not S.queued:
+                raise EngineError(f"{node_id} is {n.state}, not ready to run")
+            if not reserve(book, node_id, self.cfg, self._run_id(book)):
+                return None
+            self._move(book, node_id, S.running, f"Started{f' by {session}' if session else ''}.")
+            task_id = f"task-{book.state.last_seq + 1}"
+            a = build_assignment(
+                book.state, node_id, task_id, self.cfg, self.sim, self._tool_specs(), self.skills
+            )
+            a = a.model_copy(update={"parallel_tools": self.cfg.max_parallel_tools})
+            a, h = with_prompt(a, self.cfg.prompt_token_cap)
+            problems = lint(a.prompt, a, self.cfg.prompt_token_cap)
+            if problems:  # an engine bug, never the model's fault: stop loudly
+                raise EngineError(f"prompt for {node_id} failed the lint: {'; '.join(problems)}")
+            book.append(
+                TaskAssigned(
+                    assignment=a,
+                    prompt_hash=h,
+                    session=session,
+                    lease_seconds=self.cfg.lease_seconds,
+                ),
+                node_id=node_id,
+                run_id=self._run_id(book),
+            )
+            return a
 
     def _running_task(self, book: Book, task_id: str) -> tuple[TaskAssignment, NodeView]:
+        self._expire(book)
         a = book.state.tasks.get(task_id)
         if a is None:
             raise EngineError(f"unknown task {task_id!r}")
@@ -252,14 +335,21 @@ class Engine:
         return any(self.sim.score(flat, t) >= 0.5 for t in texts if t)
 
     def _refusal(
-        self, book: Book, a: TaskAssignment, n: NodeView, name: str, args: dict[str, Any]
+        self,
+        book: Book,
+        a: TaskAssignment,
+        n: NodeView,
+        name: str,
+        args: dict[str, Any],
+        already: int = 0,
     ) -> str | None:
-        """Why this tool call may not run, or None. Checked before any tool is called."""
+        """Why this tool call may not run, or None. Checked before any tool is called.
+        `already`: calls of the same batch let through before this one."""
         spec = next((t for t in a.tools if t.name == name), None)
         if spec is None:
             known = ", ".join(t.name for t in a.tools) or "none"
             return f"Unknown tool {name!r}. Tools you can use: {known}."
-        if self._steps_used(book, a.task_id) >= a.budget.max_steps:
+        if self._steps_used(book, a.task_id) + already >= a.budget.max_steps:
             return f"No tool calls left ({a.budget.max_steps} used). Report now."
         if over(book.state.task_spent(n.id), a.budget.max_cost):
             return "This task's budget is used up. Report now with what you have."
@@ -270,23 +360,22 @@ class Engine:
             )
         return None
 
-    def record_tool(
-        self, root_id: str, task_id: str, name: str, args: dict[str, Any], result: ToolResult
+    def _record(
+        self,
+        book: Book,
+        a: TaskAssignment,
+        n: NodeView,
+        name: str,
+        args: dict[str, Any],
+        result: ToolResult,
+        error: str | None,
     ) -> ToolResult:
-        """Record one tool call a harness made. Returns what to show the model (maybe an error).
-
-        A harness that calls its own tools should ask `check_tool` first: a call refused here
-        is recorded as refused even if the harness already ran it.
-        """
-        book = self.book(root_id)
-        a, n = self._running_task(book, task_id)
-        error = self._refusal(book, a, n, name, args)
         if error is not None:
             result = ToolResult(ok=False, error=error)
         spec = next((t for t in a.tools if t.name == name), None)
         book.append(
             ToolCalled(
-                task_id=task_id,
+                task_id=a.task_id,
                 tool=name,
                 role=spec.role if spec else "unknown",
                 args=args,
@@ -301,30 +390,93 @@ class Engine:
         )
         return result
 
+    def record_tool(
+        self, root_id: str, task_id: str, name: str, args: dict[str, Any], result: ToolResult
+    ) -> ToolResult:
+        """Record one tool call a harness made. Returns what to show the model (maybe an error).
+
+        A harness that calls its own tools should ask `check_tool` (or `check_tools`) first:
+        a call refused here is recorded as refused even if the harness already ran it.
+        """
+        book = self.book(root_id)
+        with book.lock:
+            a, n = self._running_task(book, task_id)
+            why = self._refusal(book, a, n, name, args)
+            return self._record(book, a, n, name, args, result, why)
+
     def check_tool(self, root_id: str, task_id: str, name: str, args: dict[str, Any]) -> str | None:
         """For a harness with its own tools: why a call may not run, or None if it may."""
+        return self.check_tools(root_id, task_id, [ToolCallSpec(tool=name, args=args)])[0]
+
+    def check_tools(
+        self, root_id: str, task_id: str, calls: Sequence[ToolCallSpec]
+    ) -> list[str | None]:
+        """Why each call of a batch may not run (None where it may), counting the batch itself
+        against the step limit and refusing calls beyond `max_parallel_tools`."""
         book = self.book(root_id)
-        a, n = self._running_task(book, task_id)
-        return self._refusal(book, a, n, name, args)
+        with book.lock:
+            a, n = self._running_task(book, task_id)
+            out: list[str | None] = []
+            allowed = 0
+            for i, c in enumerate(calls):
+                if i >= a.parallel_tools:
+                    out.append(
+                        f"At most {a.parallel_tools} tool call{'s' if a.parallel_tools > 1 else ''}"
+                        " at once. Make this one in your next turn."
+                    )
+                    continue
+                why = self._refusal(book, a, n, c.tool, c.args, already=allowed)
+                out.append(why)
+                if why is None:
+                    allowed += 1
+            return out
 
     def call_tool(self, root_id: str, task_id: str, name: str, args: dict[str, Any]) -> ToolResult:
         """Run one of the engine's tools for a task and record it."""
+        return self.call_tools(root_id, task_id, [ToolCallSpec(tool=name, args=args)])[0]
+
+    def call_tools(
+        self, root_id: str, task_id: str, calls: Sequence[ToolCallSpec]
+    ) -> list[ToolResult]:
+        """Run several of the engine's tools at once for a task. Each call is checked before it
+        runs and recorded on its own, in the order given; refused calls never reach a tool."""
         if self.tools is None:
-            raise EngineError("this engine has no tools; record the call with record_tool")
-        if self.check_tool(root_id, task_id, name, args) is not None:
-            # record_tool writes the reason; the real tool is never called
-            return self.record_tool(root_id, task_id, name, args, ToolResult(ok=False))
-        try:
-            result = self.tools.call(name, args)
-        except Exception as e:  # the tool's own failure, passed on as is
-            result = ToolResult(ok=False, error=f"{type(e).__name__}: {e}")
-        return self.record_tool(root_id, task_id, name, args, result)
+            raise EngineError("this engine has no tools; record the calls with record_tool")
+        tools = self.tools
+        book = self.book(root_id)
+        refusals = self.check_tools(root_id, task_id, calls)
+
+        def run(c: ToolCallSpec) -> ToolResult:
+            try:
+                return tools.call(c.tool, c.args)
+            except Exception as e:  # the tool's own failure, passed on as is
+                return ToolResult(ok=False, error=f"{type(e).__name__}: {e}")
+
+        to_run = [c for c, why in zip(calls, refusals, strict=True) if why is None]
+        if len(to_run) > 1:
+            with ThreadPoolExecutor(max_workers=len(to_run)) as pool:
+                ran = iter(list(pool.map(run, to_run)))
+        else:
+            ran = iter([run(c) for c in to_run])
+        results = []
+        with book.lock:
+            a, n = self._running_task(book, task_id)
+            for c, why in zip(calls, refusals, strict=True):
+                r = next(ran) if why is None else ToolResult(ok=False)
+                results.append(self._record(book, a, n, c.tool, c.args, r, why))
+        return results
 
     # ---- one node: result --------------------------------------------------------------------
 
     def submit_result(self, root_id: str, result: TaskResult, cost: Cost | None = None) -> Outcome:
         """Check a result and merge it. Unverified cites fail the node and add nothing."""
         book = self.book(root_id)
+        with book.lock:
+            out = self._submit(book, result, cost)
+            out.ready = len(next_to_run(book.state))
+            return out
+
+    def _submit(self, book: Book, result: TaskResult, cost: Cost | None) -> Outcome:
         a, n = self._running_task(book, result.task_id)
         rid = self._run_id(book)
 
@@ -464,29 +616,45 @@ class Engine:
 
     # ---- pull driver --------------------------------------------------------------------------
 
-    def next_task(self, root_id: str, reason: str = "asked by a harness") -> TaskAssignment | None:
-        """The next task for an outside agent, or None when nothing is ready or affordable."""
+    def next_task(
+        self,
+        root_id: str,
+        reason: str = "asked by a harness",
+        session: str | None = None,
+        kinds: Sequence[TaskKind] | None = None,
+    ) -> TaskAssignment | None:
+        """Claim the next task for a worker session, or None when every slot is taken (see
+        `max_parallel`) or nothing is ready, of the asked kinds, or affordable today."""
         book = self.book(root_id)
-        self.open_run(root_id, reason)
-        if any(n.state is S.running for n in book.state.nodes.values()):
-            running = [n.id for n in book.state.nodes.values() if n.state is S.running]
-            raise EngineError(f"{', '.join(running)} is still running; submit its result first")
-        for node_id in next_to_run(book.state):
-            a = self.start_node(root_id, node_id)
-            if a is not None:
-                return a
-            break  # no budget today: the rest would be refused too
-        return None
+        with book.lock:
+            self._expire(book)
+            self.open_run(root_id, reason)
+            running = sum(1 for n in book.state.nodes.values() if n.state is S.running)
+            if running >= self.cfg.max_parallel:
+                return None
+            for node_id in next_to_run(book.state):
+                if kinds is not None and NODE_TASK[book.state.nodes[node_id].kind] not in kinds:
+                    continue
+                a = self.start_node(root_id, node_id, session)
+                if a is not None:
+                    return a
+                break  # no budget today: the rest would be refused too
+            return None
 
     # ---- push driver --------------------------------------------------------------------------
 
-    def run_node(self, root_id: str, node_id: str) -> Outcome | None:
+    def run_node(self, root_id: str, node_id: str, session: str | None = None) -> Outcome | None:
         if self.model is None:
             raise EngineError("this engine has no model; use the pull driver")
-        a = self.start_node(root_id, node_id)
+        a = self.start_node(root_id, node_id, session)
         if a is None:
             return None
-        book = self.book(root_id)
+        return self._work(root_id, a)
+
+    def _work(self, root_id: str, a: TaskAssignment) -> Outcome:
+        """One task through the model, turn by turn. Model and tool calls hold no lock."""
+        assert self.model is not None
+        book, node_id = self.book(root_id), a.node_id
         transcript: list[str] = []
         bad_replies = 0
         max_turns = a.budget.max_steps + self.cfg.max_parse_retries + 3
@@ -501,23 +669,36 @@ class Engine:
                 else Cost(tokens=approx_tokens(prompt + reply.text))
             )
             p = parse(reply.text, a.tools, a.task_id)
-            book.append(
-                ModelReplied(
-                    task_id=a.task_id, raw=reply.text, parsed=p.raw_json, error=p.error, cost=cost
-                ),
-                node_id=node_id,
-                run_id=self._run_id(book),
-            )
-            if over(book.state.task_spent(node_id), a.budget.max_cost) and not isinstance(
-                p.decision, Report
-            ):
-                spent = book.state.task_spent(node_id)
-                return self._fail_running(
-                    book,
-                    node_id,
-                    f"Used its whole budget ({_money(spent.usd_micros)}, {spent.tokens} tokens) "
-                    "without reporting.",
+            with book.lock:
+                try:
+                    self._running_task(book, a.task_id)
+                except EngineError:  # handed back meanwhile (lease expired): stop quietly
+                    return Outcome(
+                        node_id=node_id,
+                        state=book.state.nodes[node_id].state,
+                        reason="The task was handed back before it finished.",
+                    )
+                book.append(
+                    ModelReplied(
+                        task_id=a.task_id,
+                        raw=reply.text,
+                        parsed=p.raw_json,
+                        error=p.error,
+                        cost=cost,
+                    ),
+                    node_id=node_id,
+                    run_id=self._run_id(book),
                 )
+                if over(book.state.task_spent(node_id), a.budget.max_cost) and not isinstance(
+                    p.decision, Report
+                ):
+                    spent = book.state.task_spent(node_id)
+                    return self._fail_running(
+                        book,
+                        node_id,
+                        f"Used its whole budget ({_money(spent.usd_micros)}, {spent.tokens} "
+                        "tokens) without reporting.",
+                    )
             if p.error is not None:
                 bad_replies += 1
                 if bad_replies > self.cfg.max_parse_retries:
@@ -537,36 +718,68 @@ class Engine:
                     "and the book above, then continue."
                 )
                 continue
-            assert isinstance(d, CallTool)
+            calls = [ToolCallSpec(tool=d.tool, args=d.args)] if isinstance(d, CallTool) else []
+            if isinstance(d, CallTools):
+                calls = list(d.calls)
             out_of_steps = self._steps_used(book, a.task_id) >= a.budget.max_steps
             if out_of_steps and any("No tool calls left" in t for t in transcript):
                 return self._fail_running(book, node_id, "Used every tool call and did not report.")
-            r = self.call_tool(root_id, a.task_id, d.tool, d.args)
-            shown = r.content[:2000] if r.ok else f"ERROR: {r.error}"
-            ids = f" [sources: {', '.join(r.source_ids)}]" if r.ok and r.source_ids else ""
-            transcript.append(
-                f"- {d.tool}({json.dumps(d.args, ensure_ascii=False)}) → {shown}{ids}"
-            )
+            for c, r in zip(calls, self.call_tools(root_id, a.task_id, calls), strict=True):
+                shown = r.content[:2000] if r.ok else f"ERROR: {r.error}"
+                ids = f" [sources: {', '.join(r.source_ids)}]" if r.ok and r.source_ids else ""
+                transcript.append(
+                    f"- {c.tool}({json.dumps(c.args, ensure_ascii=False)}) → {shown}{ids}"
+                )
         return self._fail_running(book, node_id, f"Did not report within {max_turns} turns.")
 
     def _fail_running(self, book: Book, node_id: str, reason: str) -> Outcome:
-        self._move(book, node_id, S.failed, reason)
-        settle(book, node_id, self._run_id(book))
+        with book.lock:
+            self._move(book, node_id, S.failed, reason)
+            settle(book, node_id, self._run_id(book))
         return Outcome(node_id=node_id, state=S.failed, reason=reason)
 
-    def tick(self, root_id: str, reason: str = "daily run", max_nodes: int = 20) -> list[Outcome]:
-        """One run: work through ready nodes until none is ready, affordable or allowed."""
+    def tick(
+        self,
+        root_id: str,
+        reason: str = "daily run",
+        max_nodes: int = 20,
+        parallel: int | None = None,
+    ) -> list[Outcome]:
+        """One run: work through ready nodes until none is ready, affordable or allowed.
+        With `parallel` > 1 (default: `max_parallel`), that many nodes run at once."""
         book = self.book(root_id)
         self.open_run(root_id, reason)
+        width = max(1, parallel or self.cfg.max_parallel)
         outcomes: list[Outcome] = []
-        for _ in range(max_nodes):
-            ready = next_to_run(book.state)
-            if not ready:
-                break
-            out = self.run_node(root_id, ready[0])
-            if out is None:  # out of budget for today
-                break
-            outcomes.append(out)
+        if width == 1:
+            for _ in range(max_nodes):
+                ready = next_to_run(book.state)
+                if not ready:
+                    break
+                out = self.run_node(root_id, ready[0])
+                if out is None:  # out of budget for today
+                    break
+                outcomes.append(out)
+        else:
+            started, no_budget = 0, False
+            with ThreadPoolExecutor(max_workers=width) as pool:
+                busy: set[Future[Outcome]] = set()
+                while True:
+                    while not no_budget and len(busy) < width and started < max_nodes:
+                        with book.lock:
+                            ready = next_to_run(book.state)
+                            if not ready:
+                                break
+                            a = self.start_node(root_id, ready[0], f"worker-{started % width + 1}")
+                        if a is None:
+                            no_budget = True
+                            break
+                        started += 1
+                        busy.add(pool.submit(self._work, root_id, a))
+                    if not busy:
+                        break
+                    done, busy = wait(busy, return_when=FIRST_COMPLETED)
+                    outcomes.extend(f.result() for f in done)
         self.end_run(root_id)
         return outcomes
 
@@ -575,21 +788,22 @@ class Engine:
     def signal(self, root_id: str, sig: Signal) -> list[str]:
         """Record a new document and mark the nodes it touches stale. Returns their ids."""
         book = self.book(root_id)
-        text = f"{sig.title} {sig.text} {' '.join(sig.terms)}".lower()
-        watched = any(w.lower() in text for w in book.state.watch_terms)
-        matched = []
-        for n in book.state.nodes.values():
-            if n.state not in (S.merged, S.blocked):
-                continue
-            close = self.sim.score(text, f"{n.title} {n.question}") >= 0.2
-            if close or (
-                watched and n.kind != "root" and _shares_term(n, book.state.watch_terms, text)
-            ):
-                matched.append(n.id)
-        book.append(SignalReceived(signal=sig, matched=matched), run_id=self._run_id(book))
-        for nid in matched:
-            self._move(book, nid, S.stale, f"New: {sig.doc_id} {sig.title}")
-        return matched
+        with book.lock:
+            text = f"{sig.title} {sig.text} {' '.join(sig.terms)}".lower()
+            watched = any(w.lower() in text for w in book.state.watch_terms)
+            matched = []
+            for n in book.state.nodes.values():
+                if n.state not in (S.merged, S.blocked):
+                    continue
+                close = self.sim.score(text, f"{n.title} {n.question}") >= 0.2
+                if close or (
+                    watched and n.kind != "root" and _shares_term(n, book.state.watch_terms, text)
+                ):
+                    matched.append(n.id)
+            book.append(SignalReceived(signal=sig, matched=matched), run_id=self._run_id(book))
+            for nid in matched:
+                self._move(book, nid, S.stale, f"New: {sig.doc_id} {sig.title}")
+            return matched
 
 
 def _shares_term(n: NodeView, terms: list[str], text: str) -> bool:

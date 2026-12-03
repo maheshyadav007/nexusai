@@ -59,6 +59,15 @@ def _reply_format(a: TaskAssignment) -> str:
     lines = [
         "Reply with exactly one JSON object and nothing else. Either call a tool:",
         json.dumps(call, ensure_ascii=False),
+    ]
+    if a.parallel_tools > 1:  # only shown to workers allowed to batch
+        q = {"query": "..."}
+        many = {"action": "call_tools", "calls": [{"tool": tool, "args": q}] * 2}
+        lines += [
+            f"or call up to {a.parallel_tools} tools at once; they run in parallel:",
+            json.dumps(many, ensure_ascii=False),
+        ]
+    lines += [
         "or, when you are done, report:",
         json.dumps(report, ensure_ascii=False),
         'status is "done", "blocked" or "gave_up". confidence is "low", "med" or "high".',

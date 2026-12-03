@@ -14,9 +14,10 @@ import contextlib
 import copy
 import hashlib
 import json
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from research_engine.contracts.common import Cost, NodeKind, NodeState
 from research_engine.contracts.events import (
@@ -73,6 +74,11 @@ class NodeView:
     spent_at_task_start: Cost = field(default_factory=Cost)
     reserved: Cost = field(default_factory=Cost)
     """Budget held for this node's current task, released when the task settles."""
+    session: str | None = None
+    """The worker session holding the current task."""
+    lease_until: str | None = None
+    """When the current task is handed back if its worker stays silent (ISO time, UTC)."""
+    lease_seconds: int | None = None
     new_signals: list[str] = field(default_factory=list)
     """Signals that touched this node since its last task. Cleared when a task is assigned."""
 
@@ -260,15 +266,19 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
             state.tasks[a.task_id] = a
             node.new_signals = []
             node.spent_at_task_start = node.spent
+            node.session, node.lease_seconds = ev.session, ev.lease_seconds
+            node.lease_until = _later(entry.at, ev.lease_seconds)
 
         case ModelReplied():
-            _task_of(state, entry, ev.task_id)
+            node = _task_of(state, entry, ev.task_id)
             _spend(state, entry, ev.cost)
+            node.lease_until = _later(entry.at, node.lease_seconds)  # the worker is alive
 
         case ToolCalled():
             node = _task_of(state, entry, ev.task_id)
             node.sources.update(ev.source_ids)
             _spend(state, entry, ev.cost)
+            node.lease_until = _later(entry.at, node.lease_seconds)  # the worker is alive
 
         case FindingAdded():
             node = state.node(entry.node_id)
@@ -330,6 +340,13 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
             state.artifacts.append(ev)
 
 
+def _later(at: str, seconds: int | None) -> str | None:
+    if seconds is None:
+        return None
+    t = datetime.fromisoformat(at) + timedelta(seconds=seconds)
+    return t.isoformat(timespec="seconds")
+
+
 def _task_of(state: BookState, entry: LedgerEntry, task_id: str) -> NodeView:
     task = state.tasks.get(task_id)
     if task is None:
@@ -356,6 +373,9 @@ class Book:
         self._state = fold(root_id, store.read(root_id))
         self.listeners: list[Callable[[LedgerEntry], None]] = []
         """Called after each entry is stored. This is how live views hear of changes."""
+        self.lock = threading.RLock()
+        """Held for each write, and by the engine around steps that read and then write, so
+        several workers on one book queue for a moment instead of colliding."""
 
     @classmethod
     def start(
@@ -403,6 +423,12 @@ class Book:
         node_id: str | None = None,
         run_id: str | None = None,
         actor: Actor = "engine",
+    ) -> LedgerEntry:
+        with self.lock:
+            return self._append(event, node_id=node_id, run_id=run_id, actor=actor)
+
+    def _append(
+        self, event: Event, *, node_id: str | None, run_id: str | None, actor: Actor
     ) -> LedgerEntry:
         draft = LedgerEntry.model_construct(
             root_id=self.root_id,

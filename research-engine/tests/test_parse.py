@@ -114,11 +114,15 @@ BAD: list[tuple[str, str, str]] = [
         '{"action":"call_tool" "tool":"doc_search"}',
         "The JSON is not valid: Expecting ',' delimiter (line 1, column 23).",
     ),
-    ("no action", '{"tool":"doc_search"}', 'action must be "call_tool", "report" or "ask_parent".'),
+    (
+        "no action",
+        '{"tool":"doc_search"}',
+        'action must be "call_tool", "call_tools", "report" or "ask_parent".',
+    ),
     (
         "unknown action",
         '{"action":"search","tool":"doc_search"}',
-        'action must be "call_tool", "report" or "ask_parent".',
+        'action must be "call_tool", "call_tools", "report" or "ask_parent".',
     ),
     (
         "unknown tool",
@@ -194,7 +198,7 @@ BAD: list[tuple[str, str, str]] = [
         '"call doc_search"',
         "No JSON object found. Reply with exactly one JSON object.",
     ),
-    ("empty object", "{}", 'action must be "call_tool", "report" or "ask_parent".'),
+    ("empty object", "{}", 'action must be "call_tool", "call_tools", "report" or "ask_parent".'),
     (
         "question empty",
         '{"action":"ask_parent","question":""}',

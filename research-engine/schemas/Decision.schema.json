@@ -96,6 +96,32 @@
       "title": "CallTool",
       "type": "object"
     },
+    "CallTools": {
+      "additionalProperties": false,
+      "description": "Several tool calls at once, for models that can make them. They run in parallel and each\nis checked and recorded on its own, exactly like a single call.",
+      "properties": {
+        "action": {
+          "const": "call_tools",
+          "default": "call_tools",
+          "title": "Action",
+          "type": "string"
+        },
+        "calls": {
+          "items": {
+            "$ref": "#/$defs/ToolCallSpec"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "title": "Calls",
+          "type": "array"
+        }
+      },
+      "required": [
+        "calls"
+      ],
+      "title": "CallTools",
+      "type": "object"
+    },
     "Finding": {
       "additionalProperties": false,
       "properties": {
@@ -340,6 +366,28 @@
       ],
       "title": "ThreadProposal",
       "type": "object"
+    },
+    "ToolCallSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "additionalProperties": true,
+          "title": "Args",
+          "type": "object"
+        },
+        "tool": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Tool",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool"
+      ],
+      "title": "ToolCallSpec",
+      "type": "object"
     }
   },
   "$id": "research-engine/Decision@1",
@@ -347,6 +395,7 @@
     "mapping": {
       "ask_parent": "#/$defs/AskParent",
       "call_tool": "#/$defs/CallTool",
+      "call_tools": "#/$defs/CallTools",
       "report": "#/$defs/Report"
     },
     "propertyName": "action"
@@ -354,6 +403,9 @@
   "oneOf": [
     {
       "$ref": "#/$defs/CallTool"
+    },
+    {
+      "$ref": "#/$defs/CallTools"
     },
     {
       "$ref": "#/$defs/Report"

@@ -14,16 +14,21 @@ class LedgerConflict(Exception):
 class MemoryStore:
     def __init__(self) -> None:
         self._entries: dict[str, list[LedgerEntry]] = {}
+        self._lock = threading.Lock()
 
     def append(self, entry: LedgerEntry) -> None:
-        rows = self._entries.setdefault(entry.root_id, [])
-        if entry.seq != len(rows) + 1:
-            raise LedgerConflict(f"{entry.root_id}: expected seq {len(rows) + 1}, got {entry.seq}")
-        rows.append(entry)
+        with self._lock:
+            rows = self._entries.setdefault(entry.root_id, [])
+            if entry.seq != len(rows) + 1:
+                raise LedgerConflict(
+                    f"{entry.root_id}: expected seq {len(rows) + 1}, got {entry.seq}"
+                )
+            rows.append(entry)
 
     def read(self, root_id: str, upto: int | None = None) -> list[LedgerEntry]:
-        rows = self._entries.get(root_id, [])
-        return list(rows if upto is None else rows[:upto])
+        with self._lock:
+            rows = self._entries.get(root_id, [])
+            return list(rows if upto is None else rows[:upto])
 
     def roots(self) -> list[str]:
         return list(self._entries)

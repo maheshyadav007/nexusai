@@ -91,6 +91,7 @@
   <a href="#plug-in">Three ways to plug in</a>
   <a href="#pull">Pull: your agent thinks</a>
   <a href="#push">Push: the engine runs alone</a>
+  <a href="#parallel">Parallel workers</a>
   <a href="#own-tools">Your own tools</a>
   <a href="#storage">Storage</a>
   <a href="#live">Live events</a>
@@ -273,7 +274,7 @@ engine.tick(<span class="s">"redcap"</span>, <span class="s">"new tdoc"</span>) 
     <li><code>engine.submit_result(root_id, TaskResult(...), cost=...)</code>: checked and merged. Returns an <code>Outcome</code> (state, reason, new findings, admitted and rejected proposals, score).</li>
     <li>Repeat. Call <code>engine.end_run(root_id)</code> when you stop for the day.</li>
   </ol>
-  <p>Only one task per book is out at a time; asking for another first is an error that says so.</p>
+  <p>By default one task per book is out at a time; then <code>next_task</code> returns <code>None</code> until it comes back. Set <code>max_parallel</code> to hand out more, one per worker: see <a href="#parallel">Parallel workers</a>.</p>
 </section>
 
 <section id="push">
@@ -290,6 +291,25 @@ engine.tick(<span class="s">"redcap"</span>, <span class="s">"new tdoc"</span>) 
 
 engine = Engine(SqliteStore(<span class="s">"books.db"</span>), tools=YourTools(), model=MyModel())
 engine.tick(<span class="s">"redcap"</span>, <span class="s">"daily run"</span>)   <span class="c"># call from your scheduler, once a day or on a signal</span></code></pre>
+</section>
+
+<section id="parallel">
+  <h2>Parallel workers</h2>
+  <p>Run several research agents on one book at once, each in a <b>fresh session</b>. A fresh session sees only its own task's prompt, so one thread's dead ends never bloat or poison another's context. The book is the only thing they share, and every write to it goes through one lock.</p>
+  <pre><code>engine.cfg = engine.cfg.model_copy(update={<span class="s">"max_parallel"</span>: 3, <span class="s">"max_parallel_tools"</span>: 3})
+
+<span class="c"># each worker, in its own thread, process or chat session:</span>
+task = engine.next_task(<span class="s">"redcap"</span>, session=<span class="s">"worker-2"</span>)            <span class="c"># None: nothing ready, or all slots taken</span>
+task = engine.next_task(<span class="s">"redcap"</span>, session=<span class="s">"w-probes"</span>, kinds=[<span class="s">"probe"</span>])  <span class="c"># only probes</span>
+engine.status(<span class="s">"redcap"</span>)   <span class="c"># running {node: session}, ready, free_slots, max_parallel</span></code></pre>
+  <ul>
+    <li><b>Different tasks.</b> Each claim takes the best ready node no one holds. Budget is reserved per claim, so parallel claims never overspend the daily cap.</li>
+    <li><b>Leases.</b> A claim holds for <code>lease_seconds</code>, renewed by every tool call and model reply. A worker that goes silent past it has its task handed back ("Its worker (w1) went silent…"), its spend settled, and the node runs again. Checked when anyone next asks, with no polling. A late reply from the old worker is refused.</li>
+    <li><b>After submit.</b> <code>Outcome.ready</code> says how many nodes are now ready, so an orchestrator knows how many fresh workers to start.</li>
+    <li><b>Batched tools.</b> With <code>max_parallel_tools</code> above 1, a task may fire several tools in one turn: <code>engine.call_tools(root, task_id, [ToolCallSpec(...), ...])</code>, or in push mode the reply <code>{"action": "call_tools", "calls": [...]}</code>. They run concurrently and are written to the book in order. Each counts as a step; calls past the limit are refused with a reason. The prompt shows the batch form only when it is allowed.</li>
+    <li><b>Push mode.</b> <code>engine.tick(root, reason, parallel=3)</code> runs three workers (<code>worker-1</code>…) and gives the same result as running one after another.</li>
+  </ul>
+  <p>The canvas shows every running node in amber with the session that holds it.</p>
 </section>
 
 <section id="own-tools">
@@ -352,6 +372,9 @@ engine.tick(<span class="s">"redcap"</span>, <span class="s">"daily run"</span>)
     <tr><td><code>domains</code></td><td>radar, Wi-Fi 802.11, coding theory, NTN, ML, sensing, control theory</td><td>Fields a blocker may be retried in</td></tr>
     <tr><td><code>max_parse_retries</code></td><td>2</td><td>Bad replies before a node fails</td></tr>
     <tr><td><code>prompt_token_cap</code></td><td>6000</td><td>The book slice is trimmed to fit; instructions never are</td></tr>
+    <tr><td><code>max_parallel</code></td><td>1</td><td>Tasks out at once per book (1–16), one per worker session</td></tr>
+    <tr><td><code>max_parallel_tools</code></td><td>1</td><td>Tool calls a task may fire in one turn (1–10)</td></tr>
+    <tr><td><code>lease_seconds</code></td><td>900</td><td>Silence after which a worker's task is handed back</td></tr>
   </table>
   <p>Similarity is pluggable: pass <code>sim=</code> anything with <code>score(a, b) -> float</code> (for example, your embeddings). The default is word overlap.</p>
 </section>
@@ -388,6 +411,7 @@ engine.tick(<span class="s">"redcap"</span>, <span class="s">"daily run"</span>)
     <tr><td>Parser table</td><td>The decision or the exact error for each of 49 replies</td></tr>
     <tr><td>Scenarios</td><td>Whole runs: tree shape, ledger order, what each node saw, spending</td></tr>
     <tr><td>Random replies</td><td>120 three-day books from a random model; every rule holds after every run</td></tr>
+    <tr><td>Parallel</td><td>Workers on one book lose no writes, never share a task, respect the budget, hand back silent tasks; parallel tick equals sequential</td></tr>
     <tr><td>Crash anywhere</td><td>A crash at each of 82 writes, then a restart, ends in the same research</td></tr>
   </table>
 </section>

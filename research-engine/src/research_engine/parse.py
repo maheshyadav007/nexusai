@@ -12,7 +12,7 @@ from typing import Any
 
 from pydantic import TypeAdapter, ValidationError
 
-from research_engine.contracts.messages import CallTool, Decision, Report, ToolSpec
+from research_engine.contracts.messages import CallTool, CallTools, Decision, Report, ToolSpec
 
 _DECISION: TypeAdapter[Any] = TypeAdapter(Decision)
 
@@ -86,7 +86,7 @@ def _drop_trailing_commas(s: str) -> str:
 
 
 def _where(loc: tuple[Any, ...]) -> str:
-    parts = [str(p) for p in loc if p not in ("call_tool", "report", "ask_parent")]
+    parts = [str(p) for p in loc if p not in ("call_tool", "call_tools", "report", "ask_parent")]
     return ".".join(parts) or "the object"
 
 
@@ -94,7 +94,7 @@ def _explain(e: ValidationError) -> str:
     err = e.errors()[0]
     where, kind = _where(tuple(err["loc"])), err["type"]
     if kind == "union_tag_invalid" or kind == "union_tag_not_found":
-        return 'action must be "call_tool", "report" or "ask_parent".'
+        return 'action must be "call_tool", "call_tools", "report" or "ask_parent".'
     if kind == "missing":
         return f"field {where} is missing."
     if kind == "extra_forbidden":
@@ -131,13 +131,14 @@ def parse(text: str, tools: list[ToolSpec], task_id: str) -> Parsed:
     except ValidationError as e:
         return Parsed(None, _explain(e), data)
 
-    if isinstance(decision, CallTool):
-        names = [t.name for t in tools]
-        if decision.tool not in names:
+    names = [t.name for t in tools]
+    asked = [decision.tool] if isinstance(decision, CallTool) else []
+    if isinstance(decision, CallTools):  # every tool of a batch is checked, like a single call
+        asked = [c.tool for c in decision.calls]
+    for name in asked:
+        if name not in names:
             known = ", ".join(names) or "none"
-            return Parsed(
-                None, f"Unknown tool {decision.tool!r}. Tools you can use: {known}.", data
-            )
+            return Parsed(None, f"Unknown tool {name!r}. Tools you can use: {known}.", data)
     if isinstance(decision, Report) and decision.result.task_id != task_id:
         return Parsed(None, f"result.task_id must be {task_id!r}.", data)
     return Parsed(decision, None, data)
