@@ -7,6 +7,9 @@ dependencies = [
     "pydantic==2.14.2",
 ]
 
+[project.scripts]
+research-engine = "research_engine.cli:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

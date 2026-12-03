@@ -45,6 +45,12 @@
         "cd frontend && NEXUSAI_APP_DATA=$(dirname $PWD)/.test-instance/app-data NEXUSAI_DESKTOP_BACKEND_URL=http://127.0.0.1:4101 NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4001,http://localhost:4001 exec node_modules/.bin/next dev -p 4001"
       ],
       "port": 4001
+    },
+    {
+      "name": "research-engine-demo",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd research-engine && uv run research-engine serve --demo --port 4200"],
+      "port": 4200
     }
   ]
 }

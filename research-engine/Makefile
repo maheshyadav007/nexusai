@@ -1,4 +1,8 @@
-.PHONY: setup check test schemas
+.PHONY: setup check test schemas demo
+
+# The viewer with demo books, at http://127.0.0.1:4200/ (fake tools, scripted replies, no model).
+demo:
+	uv run research-engine serve --demo --port 4200
 
 setup:
 	uv sync

@@ -10,9 +10,11 @@ it is stored. So the rules below hold for every book, whoever drives the engine:
 - the hash chain is unbroken, so a changed or lost entry shows.
 """
 
+import contextlib
 import copy
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -352,6 +354,8 @@ class Book:
         self.root_id = root_id
         self.clock = clock or SystemClock()
         self._state = fold(root_id, store.read(root_id))
+        self.listeners: list[Callable[[LedgerEntry], None]] = []
+        """Called after each entry is stored. This is how live views hear of changes."""
 
     @classmethod
     def start(
@@ -365,17 +369,28 @@ class Book:
         started_by: str = "person",
         watch_terms: list[str] | None = None,
     ) -> "Book":
-        if store.read(root_id, upto=1):
-            raise LedgerError(f"book {root_id} already exists")
         book = cls(store, root_id, clock)
-        book.append(
+        book.start_here(title, goal, started_by=started_by, watch_terms=watch_terms)
+        return book
+
+    def start_here(
+        self,
+        title: str,
+        goal: str,
+        *,
+        started_by: str = "person",
+        watch_terms: list[str] | None = None,
+    ) -> None:
+        """Write the first entry of this (empty) book."""
+        if self.store.read(self.root_id, upto=1):
+            raise LedgerError(f"book {self.root_id} already exists")
+        self.append(
             RootStarted(
                 title=title, goal=goal, started_by=started_by, watch_terms=watch_terms or []
             ),
-            node_id=root_id,
+            node_id=self.root_id,
             actor="person" if started_by == "person" else "harness",
         )
-        return book
 
     @property
     def state(self) -> BookState:
@@ -409,6 +424,9 @@ class Book:
         apply(trial, entry)
         self.store.append(entry)
         self._state = trial
+        for listen in list(self.listeners):
+            with contextlib.suppress(Exception):  # a broken listener never blocks a write
+                listen(entry)
         return entry
 
     def entries(self, upto: int | None = None) -> list[LedgerEntry]:

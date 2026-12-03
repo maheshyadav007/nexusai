@@ -16,6 +16,9 @@ replies before any real model is plugged in.
 make setup     # uv sync
 make check     # ruff format + lint, mypy --strict, pytest (no network, no model)
 make schemas   # regenerate schemas/ after changing a contract
+make demo      # the viewer with demo books at http://127.0.0.1:4200/ (no model needed)
 ```
+
+Screens from the live viewer are in [docs/screens/](docs/screens/).
 
 The package imports no harness. A test fails if it ever does.

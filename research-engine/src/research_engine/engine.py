@@ -14,6 +14,7 @@ a result is merged only if every cite was fetched by that node.
 """
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -25,6 +26,7 @@ from research_engine.contracts.common import Cost, NodeState
 from research_engine.contracts.events import (
     BlockerAdded,
     FindingAdded,
+    LedgerEntry,
     ModelReplied,
     NodeMoved,
     NodeProposed,
@@ -106,23 +108,27 @@ class Engine:
         self.skills = skills or []
         self._books: dict[str, Book] = {}
         self._live_runs: set[tuple[str, str]] = set()
+        self.listeners: list[Callable[[LedgerEntry], None]] = []
+        """Hear every entry written through this engine (for live views and harness buses)."""
 
     # ---- books ------------------------------------------------------------------------------
 
     def start(
         self, root_id: str, title: str, goal: str, watch_terms: list[str] | None = None
     ) -> Book:
-        book = Book.start(
-            self.store, root_id, title, goal, clock=self.clock, watch_terms=watch_terms
-        )
+        book = Book(self.store, root_id, self.clock)
+        book.listeners = self.listeners
         self._books[root_id] = book
+        book.start_here(title, goal, watch_terms=watch_terms)
         return book
 
     def book(self, root_id: str) -> Book:
         if root_id not in self._books:
             if not self.store.read(root_id, upto=1):
                 raise EngineError(f"no book {root_id!r}")
-            self._books[root_id] = Book(self.store, root_id, self.clock)
+            book = Book(self.store, root_id, self.clock)
+            book.listeners = self.listeners
+            self._books[root_id] = book
         return self._books[root_id]
 
     def _tool_specs(self) -> list[ToolSpec]:
@@ -411,7 +417,8 @@ class Engine:
                 run_id=rid,
             )
             out.score = value
-        reason = f"Merged {len(out.findings)} findings" + (
+        k = len(out.findings)
+        reason = f"Merged {k} finding{'' if k == 1 else 's'}" + (
             f", score {out.score:.2f}." if out.score is not None else "."
         )
         self._move(book, n.id, S.merged, reason)

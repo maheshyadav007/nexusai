@@ -1,0 +1,115 @@
+import json
+import socket
+import threading
+import urllib.request
+
+import pytest
+
+from research_engine.book import fold
+from research_engine.contracts import Signal
+from research_engine.demo import build
+from research_engine.server import serve
+from research_engine.store import MemoryStore
+from research_engine.views import canvas, line, node_detail, pages, shelf_card
+
+
+@pytest.fixture(scope="module")
+def demo():  # type: ignore[no-untyped-def]
+    store = MemoryStore()
+    return build(store), store
+
+
+def test_every_entry_reads_as_a_sentence(demo) -> None:  # type: ignore[no-untyped-def]
+    e, store = demo
+    for root in store.roots():
+        entries = store.read(root)
+        st = fold(root, entries)
+        for x in entries:
+            ln = line(x, st)
+            assert ln["text"] and ln["text"][0].isupper() or ln["text"].startswith("[["), ln
+            assert ln["mark"] in {"ok", "bad", "wait", "run", "signal", "skip", "plain"}
+
+
+def test_pages_are_one_per_run_after_a_start_page(demo) -> None:  # type: ignore[no-untyped-def]
+    e, store = demo
+    ps = pages(store.read("redcap"))
+    assert ps[0]["title"] == "Started"
+    assert [p["title"] for p in ps[1:]] == ["Day 1 · 1 Dec", "Day 2 · 2 Dec", "Day 2 · 2 Dec"]
+    assert ps[-1]["open"] and ps[-1]["cost"].endswith("so far")
+    assert sum(len(p["lines"]) for p in ps) == len(store.read("redcap"))
+
+
+def test_canvas_replays_any_entry(demo) -> None:  # type: ignore[no-untyped-def]
+    e, store = demo
+    entries = store.read("redcap")
+    now = canvas(entries, e.cfg)
+    assert now["running"] and any(n["now"] for n in now["nodes"])
+    early = canvas(entries, e.cfg, at=1)
+    assert [n["kind"] for n in early["nodes"]] == ["root"] and early["running"] == []
+
+
+def test_shelf_and_node_detail(demo) -> None:  # type: ignore[no-untyped-def]
+    e, store = demo
+    cards = {r: shelf_card(store.read(r), e.cfg) for r in store.roots()}
+    assert cards["redcap"]["running"] and cards["redcap"]["ideas"] >= 1
+    assert "waiting" in cards["ntn-handover"]["lines"][1]
+    failed = next(n for n in canvas(store.read("redcap"), e.cfg)["nodes"] if n["colour"] == "red")
+    d = node_detail(store.read("redcap"), e.cfg, failed["id"])
+    assert d["prompt"].startswith("## Role") and d["replies"] and d["tools"]
+    assert "Unverified cite" in d["card"]["reason"]
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def test_server_serves_the_viewer_the_api_and_live_events() -> None:
+    store = MemoryStore()
+    e = build(store)
+    port = _free_port()
+    httpd = serve(e, port)
+    base = f"http://127.0.0.1:{port}"
+    try:
+        html = urllib.request.urlopen(base + "/").read().decode()
+        assert "<title>Research</title>" in html and "#FFFFFF" not in html.upper().replace(
+            "#FFFFFF00", ""
+        )
+        books = json.loads(urllib.request.urlopen(base + "/api/books").read())
+        assert {b["id"] for b in books} == {"redcap", "ambient-iot", "beam-ml", "ntn-handover"}
+        c = json.loads(urllib.request.urlopen(base + "/api/books/redcap?at=5").read())
+        assert c["seq"] == 5
+        with pytest.raises(urllib.error.HTTPError) as err:
+            urllib.request.urlopen(base + "/api/books/nope")
+        assert err.value.code == 404
+        req = urllib.request.Request(base + "/api/books/redcap/run", method="POST")
+        with pytest.raises(urllib.error.HTTPError) as err:
+            urllib.request.urlopen(req)
+        assert err.value.code == 409  # the demo has no model
+
+        got: list[dict] = []  # type: ignore[type-arg]
+
+        def listen() -> None:
+            with urllib.request.urlopen(base + "/api/events", timeout=5) as r:
+                for raw in r:
+                    s = raw.decode().strip()
+                    if s.startswith("data:"):
+                        got.append(json.loads(s[5:]))
+                        return
+
+        t = threading.Thread(target=listen, daemon=True)
+        t.start()
+        import time
+
+        time.sleep(0.3)
+        e.signal(
+            "ambient-iot",
+            Signal(
+                signal_id="s9", source="tdoc", doc_id="R1-9", title="news", published="2026-12-03"
+            ),
+        )
+        t.join(timeout=5)
+        assert got and got[0]["root_id"] == "ambient-iot" and got[0]["kind"] == "signal.received"
+    finally:
+        httpd.shutdown()
