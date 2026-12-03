@@ -15,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from nexusai.kernel.config import Config, SystemGitHub, load_config
-from nexusai.modules.connectors import github_gh, local
+from nexusai.modules.connectors import github_commands, github_gh, local
 from test_agent_work import (  # noqa: F401
     Script,
     app_config,
@@ -195,7 +195,7 @@ def test_its_program_is_given_the_fields(tmp_path: Path) -> None:
     assert "GH_HOST" not in (local.command("github", tmp_path, {"host": ""}).env or {})
 
 
-def test_added_its_read_only_tools_reach_the_agents_and_run_gh(
+def test_added_its_tools_reach_the_agents_and_run_gh(
     github_client: TestClient, gh: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The real server program, talking to the fake gh named in the integration's own field.
@@ -214,20 +214,12 @@ def test_added_its_read_only_tools_reach_the_agents_and_run_gh(
     connector = github_row(github_client)["connector"]
     assert connector["state"] == "ok", connector.get("detail")
     names = {tool["name"] for tool in connector["tools"]}
-    assert names == {
-        "status",
-        "list_repos",
-        "search",
-        "list",
-        "read_issue",
-        "read_pull_request",
-        "read_diff",
-        "read_file",
-    }
+    # The first reading tools and the daily work from the table (2026-12-03).
+    assert names == set(github_commands.FIRST_TOOLS) | {c.tool for c in github_commands.COMMANDS}
     # As the agents see them: one prefix, the connector's.
     assert "mcp_github_read_pull_request" in {tool["id"] for tool in connector["tools"]}
-    # Nothing that writes, merges or runs anything else.
-    assert not any(word in name for name in names for word in ("merge", "create", "comment", "api"))
+    # Nothing that deletes, merges or runs anything else.
+    assert not any(word in name for name in names for word in ("merge", "delete", "api"))
 
     from nexusai.modules.connectors import client as mcp_client
 

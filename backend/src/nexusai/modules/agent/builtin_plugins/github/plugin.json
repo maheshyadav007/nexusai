@@ -2,7 +2,7 @@
   "name": "github",
   "displayName": "GitHub",
   "version": "2026.12.02",
-  "description": "Read issues, pull requests, diffs and files through your own gh sign-in, with the skill for using it.",
+  "description": "Issues, pull requests, reviews, labels and CI runs through your own gh sign-in: read them, and open, comment and review with your yes. With the skill for using it.",
   "author": {
     "name": "NexusAI"
   },

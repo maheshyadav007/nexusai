@@ -29,6 +29,8 @@ import psutil
 import structlog
 from mcp import Client, StdioServerParameters
 
+from nexusai.modules.connectors import github_commands
+
 log = structlog.get_logger()
 
 PREFIX = "local:"
@@ -72,10 +74,13 @@ CATALOG = (
         id="github",
         name="GitHub",
         by="Your GitHub CLI (gh) · NexusAI",
-        description="Lets the agents find and read issues, pull requests, diffs and files on your"
-        " GitHub, including a company server, through the gh you sign in to yourself. Read-only.",
+        description="Lets the agents work on your GitHub, including a company server, through the"
+        " gh you sign in to yourself: read issues, pull requests, diffs, checks and files; open"
+        " issues and pull requests, comment, review, label. Anything that changes GitHub asks"
+        " first; nothing deletes or merges.",
         platforms=("Windows", "Darwin", "Linux"),
         note="Needs the GitHub CLI (gh), signed in",
+        ask_first=github_commands.WRITES,
     ),
     BuiltIn(
         id="browser",
