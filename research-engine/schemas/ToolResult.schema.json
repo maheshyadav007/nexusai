@@ -1,0 +1,78 @@
+{
+  "$defs": {
+    "Cost": {
+      "additionalProperties": false,
+      "properties": {
+        "tokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tokens",
+          "type": "integer"
+        },
+        "tool_calls": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tool Calls",
+          "type": "integer"
+        },
+        "usd_micros": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Usd Micros",
+          "type": "integer"
+        }
+      },
+      "title": "Cost",
+      "type": "object"
+    }
+  },
+  "$id": "research-engine/ToolResult@1",
+  "additionalProperties": false,
+  "properties": {
+    "content": {
+      "default": "",
+      "title": "Content",
+      "type": "string"
+    },
+    "cost": {
+      "$ref": "#/$defs/Cost",
+      "default": {
+        "tokens": 0,
+        "tool_calls": 0,
+        "usd_micros": 0
+      }
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error"
+    },
+    "ok": {
+      "title": "Ok",
+      "type": "boolean"
+    },
+    "source_ids": {
+      "default": [],
+      "items": {
+        "maxLength": 120,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_.:\\-]+$",
+        "type": "string"
+      },
+      "title": "Source Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "ok"
+  ],
+  "title": "ToolResult",
+  "type": "object"
+}

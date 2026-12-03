@@ -1,0 +1,50 @@
+{
+  "$id": "research-engine/ToolSpec@1",
+  "additionalProperties": false,
+  "description": "One tool as the harness offers it (MCP-shaped), plus the role the engine uses it for.",
+  "properties": {
+    "description": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+    },
+    "external": {
+      "default": false,
+      "title": "External",
+      "type": "boolean"
+    },
+    "input_schema": {
+      "additionalProperties": true,
+      "title": "Input Schema",
+      "type": "object"
+    },
+    "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_.:\\-]+$",
+      "title": "Name",
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "doc_search",
+        "doc_read",
+        "outcomes",
+        "prior_art",
+        "papers",
+        "book",
+        "other"
+      ],
+      "title": "Role",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "role",
+    "description"
+  ],
+  "title": "ToolSpec",
+  "type": "object"
+}

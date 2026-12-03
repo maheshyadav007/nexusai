@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Research engine viewer (mockup)</title>
+<style>
+  /* Theme: fanout-like. Cool light grey, bold sans display, pastel cards, mono chips, pill buttons. No pure white. */
+  :root {
+    --desk:#EFEFEC; --page:#F8F8F5; --lit:#F4F4F1; --shade:#E9E9E5; --sunken:#E4E4DF;
+    --ink:#121212; --ink2:#34342F; --muted:#5A5A55; --faint:#8C8C86;
+    --line:#DDDDD8; --accent:#121212; --on:#F8F8F5; --ok:#2F6B3F; --okwash:#DCEBDD;
+    --warn:#8A5A00; --warnwash:#F6EBC9; --warnline:#E5D29A; --bad:#B0382F; --badwash:#F4DAD6; --wash:rgba(18,18,18,.05);
+    --display:"Inter Display","Inter",-apple-system,"Segoe UI",sans-serif; --display-w:600; --display-ls:-.02em;
+    --read:"Inter",-apple-system,"Segoe UI",sans-serif;
+    --sans:"Inter",-apple-system,"Segoe UI",sans-serif; --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+    --r-card:22px; --r-ctl:999px; --chip:#F1F1EC; --chip-r:999px; --btn-bg:var(--page); --btn-ink:var(--ink); --btn-line:var(--line);
+    --dots:#D3D3CE;
+    --t0:#C9D1BD; --f0:#AEB99D; --b0:#9DA98B;  --t1:#EBC7C3; --f1:#DCA29C; --b1:#CF8D86;
+    --t2:#D3CDE6; --f2:#B4AAD3; --b2:#A196C8;  --t3:#BCCDE1; --f3:#97B1D0; --b3:#86A3C6;  --t4:#F4E2A1; --f4:#E8CC6A; --b4:#DDBE52;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:var(--desk); color:var(--ink);
+    font:14px/1.45 var(--sans); }
+  .serif { font-family:var(--display); font-weight:var(--display-w); letter-spacing:var(--display-ls); }
+  .screen { position:absolute; inset:0; display:none; }
+  .screen.on { display:block; }
+  header { position:absolute; top:12px; left:12px; right:12px; height:56px; z-index:5;
+    background:var(--page); border:1px solid var(--line); border-radius:14px;
+    display:flex; align-items:center; gap:16px; padding:0 16px; }
+  header .t { font-size:19px; line-height:1.2; }
+  header .sub { color:var(--muted); font-size:13px; }
+  header .grow { flex:1; }
+  .meter { width:110px; height:6px; border-radius:6px; background:var(--sunken); overflow:hidden; }
+  .meter i { display:block; height:100%; background:var(--ink2); }
+  .stat { font-size:13px; color:var(--ink2); white-space:nowrap; }
+  .live { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--warn); background:var(--warnwash); border:1px solid var(--warnline); border-radius:8px; padding:3px 9px; white-space:nowrap; }
+  .live::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--warn); }
+  .icon { width:30px; height:30px; border-radius:8px; border:1px solid var(--line); background:var(--lit);
+    display:grid; place-items:center; color:var(--ink2); cursor:pointer; position:relative; font-size:14px; flex:none; }
+  .icon[data-tip]:hover::after { content:attr(data-tip); position:absolute; top:36px; right:0; background:var(--ink);
+    color:var(--page); font-size:12px; padding:3px 7px; border-radius:6px; white-space:nowrap; z-index:9; }
+  .btn { border:1px solid var(--btn-line); background:var(--btn-bg); color:var(--btn-ink); border-radius:var(--r-ctl); box-shadow:0 1px 0 var(--line); padding:6px 13px; font-size:13px; cursor:pointer; white-space:nowrap; }
+  .btn.quiet { background:var(--lit); color:var(--ink); border-color:var(--line); }
+
+  /* ---------- Shelf ---------- */
+  #shelf { overflow:auto; }
+  .room { max-width:1320px; margin:0 auto; padding:100px 40px 60px; }
+  .room h1 { font-size:34px; margin:0 0 4px; }
+  .room .lede { color:var(--muted); margin:0 0 28px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:22px; }
+  .card { background:var(--tint); border-radius:var(--r-card); padding:22px 22px 18px; display:flex; flex-direction:column; cursor:pointer;
+    transition:transform .18s, box-shadow .18s; }
+  .card:hover { transform:translateY(-3px); box-shadow:0 10px 22px rgba(36,32,27,.08); }
+  .cover { position:relative; width:200px; height:236px; margin-bottom:20px; }
+  .cover .tab { position:absolute; right:-18px; top:14px; width:30px; height:96px; border-radius:0 10px 10px 0; background:var(--tab); }
+  .cover .face { position:absolute; inset:0; border-radius:8px 14px 14px 8px; background:var(--face); border:1px solid rgba(36,32,27,.14); overflow:hidden; }
+  .cover .face::before { content:""; position:absolute; left:10px; top:0; bottom:0; width:1px; background:rgba(36,32,27,.14); }
+  .cover svg { position:absolute; inset:0; }
+  .cover .ct { position:absolute; left:22px; right:14px; top:16px; font-family:var(--display); font-weight:var(--display-w); letter-spacing:var(--display-ls); font-size:19px; line-height:1.12; color:var(--ink); }
+  .cover .wg { position:absolute; left:22px; bottom:12px; font-size:11px; color:var(--ink2); }
+  .cover .live { position:absolute; right:10px; bottom:9px; font-size:11px; padding:1px 7px; }
+  .card h2 { font-size:21px; font-weight:600; margin:0 0 10px; letter-spacing:-.01em; }
+  .card ul { list-style:none; margin:0 0 16px; padding:0; }
+  .card li { font-size:14px; color:var(--ink2); padding:3px 0 3px 20px; position:relative; }
+  .card li::before { content:"+"; position:absolute; left:2px; color:var(--muted); }
+  .card .chips { display:flex; gap:8px; margin-bottom:18px; flex-wrap:wrap; }
+  .card .chip2 { background:var(--chip); opacity:.92; border-radius:var(--chip-r); padding:6px 13px; font:500 13px/1 var(--mono); color:var(--ink); }
+  .card .grow { flex:1; }
+  .card .open { display:flex; justify-content:space-between; font-weight:600; font-size:15px; padding-top:12px; border-top:1px solid rgba(36,32,27,.10); }
+  .card.new { background:transparent; border:1.5px dashed var(--line); align-items:center; justify-content:center; color:var(--muted); min-height:420px; }
+  .card.new .plus { font:500 34px var(--display); }
+  /* ---------- Canvas ---------- */
+  #viewport { position:absolute; inset:0; cursor:grab; background-image:radial-gradient(var(--dots) 1px, transparent 1px); background-size:22px 22px; }
+  #viewport.drag { cursor:grabbing; }
+  #world { position:absolute; left:0; top:0; transform-origin:0 0; }
+  svg.edges { position:absolute; left:0; top:0; overflow:visible; pointer-events:none; }
+  svg.edges path { fill:none; stroke:color-mix(in srgb, var(--ink) 28%, var(--desk)); stroke-width:1.5; }
+  svg.edges path.run { stroke:var(--warn); stroke-width:2; }
+  svg.edges path.dim { stroke:color-mix(in srgb, var(--ink) 18%, var(--desk)); stroke-dasharray:4 4; }
+  svg.edges text { font-size:11px; fill:var(--faint); }
+  .node { position:absolute; width:230px; background:var(--lit); border:1px solid var(--line); border-radius:12px;
+    padding:10px 12px 10px 14px; cursor:pointer; transition:box-shadow .15s, opacity .2s, background .2s; }
+  .node::before { content:""; position:absolute; left:0; top:10px; bottom:10px; width:4px; border-radius:0 4px 4px 0; background:var(--faint); }
+  .node.green::before { background:var(--ok); } .node.green { background:var(--okwash); border-color:color-mix(in srgb, var(--ok) 22%, var(--okwash)); }
+  .node.red::before { background:var(--bad); }   .node.red { background:var(--badwash); border-color:color-mix(in srgb, var(--bad) 22%, var(--badwash)); }
+  .node.amber::before { background:var(--warn); } .node.amber { background:var(--warnwash); border-color:var(--warnline); border-width:1.5px; }
+  .node.grey { background:var(--page); border-style:dashed; }
+  .node.future { opacity:.14; pointer-events:none; }
+  .node.sel { box-shadow:0 0 0 2px var(--ink); }
+  .node.flash { box-shadow:0 0 0 3px var(--accent); }
+  .node .lvl { font-size:11px; color:var(--faint); display:flex; justify-content:space-between; }
+  .node .name { font-weight:500; margin:2px 0 6px; line-height:1.3; }
+  .node .row { display:flex; gap:8px; align-items:center; font-size:12px; color:var(--ink2); }
+  .node .now { font-size:12px; color:var(--warn); margin-top:6px; padding-top:6px; border-top:1px solid var(--warnline); }
+  .node .below { font-size:11px; color:var(--warn); }
+  .score { font:600 12px/1 var(--mono); padding:3px 6px; border-radius:6px; background:var(--page); border:1px solid var(--line); }
+  .node .meta { font-size:12px; color:var(--muted); margin-top:4px; }
+  .root { width:280px; }
+  .root .name { font-family:var(--display); font-weight:var(--display-w); letter-spacing:var(--display-ls); font-size:17px; }
+  .legend { position:absolute; left:24px; top:82px; z-index:3; display:flex; gap:12px; font-size:12px; color:var(--muted); background:var(--page); border:1px solid var(--line); border-radius:10px; padding:6px 10px; }
+  .legend i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
+  .zoom { position:absolute; left:24px; z-index:4; display:flex; flex-direction:column; gap:6px; }
+  .back { font-size:13px; color:var(--muted); cursor:pointer; white-space:nowrap; }
+  .back:hover { color:var(--ink); }
+
+  aside { position:absolute; top:80px; right:12px; width:440px; z-index:4; background:var(--page);
+    border:1px solid var(--line); border-radius:14px; display:none; flex-direction:column; overflow:hidden; }
+  aside.open { display:flex; }
+  aside .hd { padding:14px 16px 8px; border-bottom:1px solid var(--line); position:relative; }
+  aside .x { position:absolute; right:12px; top:12px; }
+  aside .hd .name { font-size:18px; margin:2px 0 6px; padding-right:36px; }
+  .tabs { display:flex; gap:4px; margin-top:8px; }
+  .tab { padding:5px 10px; border-radius:8px; font-size:13px; color:var(--muted); cursor:pointer; }
+  .tab.on { background:var(--wash); color:var(--ink); }
+  aside .bd { padding:14px 16px; overflow:auto; flex:1; }
+  .fields { display:grid; grid-template-columns:96px 1fr; gap:8px 12px; }
+  .fields .k { color:var(--muted); font-size:13px; }
+  pre { background:var(--lit); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:0;
+    font:12px/1.5 var(--mono); white-space:pre-wrap; color:var(--ink2); }
+  .chip { display:inline-block; border:1px solid var(--line); background:var(--lit); border-radius:7px; padding:1px 7px; font-size:12px; color:var(--ink2); margin:0 4px 4px 0; }
+  .check { font-size:13px; margin:5px 0; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .wr { color:var(--warn); }
+  .bar { display:flex; align-items:center; gap:10px; margin:6px 0; font-size:13px; }
+  .bar span:first-child { width:110px; color:var(--muted); }
+  .bar .meter { flex:1; } .bar .meter i { background:var(--ok); }
+  h4 { margin:14px 0 6px; font-size:13px; font-weight:600; }
+
+  /* ---------- Book (ledger, readable) ---------- */
+  .bookpanel { position:absolute; left:12px; right:12px; bottom:12px; height:268px; z-index:6; background:var(--page);
+    border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; transition:height .25s; }
+  .bookpanel.full { height:calc(100% - 92px); }
+  .bookpanel .top { display:flex; align-items:center; gap:12px; padding:10px 14px; border-bottom:1px solid var(--line); }
+  .bookpanel .title { font-size:16px; }
+  .nav { display:flex; gap:6px; align-items:center; }
+  .nav button { border:1px solid var(--line); background:var(--lit); border-radius:8px; padding:4px 10px; font-size:13px; cursor:pointer; color:var(--ink); white-space:nowrap; }
+  .nav button:disabled { color:var(--faint); cursor:default; }
+  .pos { font:12px var(--mono); color:var(--muted); min-width:96px; text-align:center; }
+  input[type=range] { flex:1; -webkit-appearance:none; appearance:none; background:transparent; height:18px; }
+  input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:4px; background:var(--sunken); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:14px; height:14px; margin-top:-5px; border-radius:50%; background:var(--ink2); border:2px solid var(--page); }
+  input[type=range]::-moz-range-track { height:4px; border-radius:4px; background:var(--sunken); }
+  input[type=range]::-moz-range-thumb { width:12px; height:12px; border-radius:50%; background:var(--ink2); border:2px solid var(--page); }
+  .pagewrap { flex:1; overflow:auto; padding:16px 22px 18px; }
+  .leaf { max-width:860px; margin:0 auto; }
+  .leaf .dayhd { display:flex; align-items:baseline; gap:12px; }
+  .leaf .day { font-size:21px; }
+  .leaf .trig { font-size:13px; color:var(--muted); }
+  .leaf .cost { margin-left:auto; font-size:13px; color:var(--muted); }
+  .summary { font-family:var(--read); font-size:16px; line-height:1.55; color:var(--ink2); margin:8px 0 4px; }
+  .by { font-size:12px; color:var(--faint); margin-bottom:12px; }
+  .line { display:grid; grid-template-columns:22px 64px 1fr auto; gap:10px; align-items:baseline; padding:6px 8px; border-radius:8px; cursor:pointer; }
+  .line:hover { background:var(--wash); }
+  .line.cur { background:var(--wash); box-shadow:inset 3px 0 0 var(--accent); }
+  .line .mk { font-weight:600; text-align:center; }
+  .line .tm { font-size:12px; color:var(--faint); }
+  .line .tx { color:var(--ink); }
+  .line .tx a { color:var(--accent); text-decoration:underline; text-underline-offset:2px; }
+  .line .rf { font:11px var(--mono); color:var(--faint); }
+  .line .why { display:block; color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+
+<!-- ================= SHELF ================= -->
+<section class="screen on" id="shelf">
+  <header>
+    <div><div class="t serif">Research</div><div class="sub">5 books · 1 running now · $3.10 of $8 spent today</div></div>
+    <div class="grow"></div>
+    <div class="icon" data-tip="Tools and roles">⚙</div>
+    <button class="btn">New research</button>
+  </header>
+  <div class="room">
+    <h1 class="serif">Your research books</h1>
+    <p class="lede">Each book is one research idea. Open it to see its tree and read what happened.</p>
+    <div class="grid" id="grid"></div>
+  </div>
+</section>
+
+<!-- ================= CANVAS ================= -->
+<section class="screen" id="canvas">
+  <div id="viewport"><div id="world"><svg class="edges" id="edges" width="1" height="1"></svg></div></div>
+  <header>
+    <span class="back" onclick="go('shelf')">‹ Shelf</span>
+    <div><div class="t serif">Lower UE power in RedCap paging</div><div class="sub">RAN1 · RAN2 · Rel-20 · internal tools only</div></div>
+    <div class="grow"></div>
+    <span class="live" id="hdr-live">Running: Overhead vs. PEI bits</span>
+    <div class="stat">Today</div><div class="meter"><i style="width:62%"></i></div><div class="stat">$3.10 of $5</div>
+    <div class="stat">Next run 06:40</div>
+    <div class="icon" data-tip="Watch terms and signals">◎</div>
+    <div class="icon" data-tip="More">⋯</div>
+    <button class="btn">Run now</button>
+  </header>
+  <div class="legend"><span><i style="background:var(--ok)"></i>Promising</span><span><i style="background:var(--bad)"></i>Failed or blocked</span><span><i style="background:var(--warn)"></i>Running now</span><span><i style="background:var(--faint)"></i>Proposed or waiting</span></div>
+  <div class="zoom" id="zoom"><div class="icon" data-tip="Zoom in" onclick="zoomBy(1.2)">+</div><div class="icon" data-tip="Zoom out" onclick="zoomBy(1/1.2)">−</div><div class="icon" data-tip="Fit" onclick="fit()">⤢</div></div>
+
+  <aside id="sheet">
+    <div class="hd">
+      <div class="icon x" data-tip="Close" onclick="closeSheet()">×</div>
+      <div style="font-size:12px;color:var(--faint)" id="s-lvl"></div>
+      <div class="name serif" id="s-name"></div>
+      <div style="display:flex;gap:8px;font-size:13px;color:var(--ink2);align-items:center" id="s-row"></div>
+      <div class="tabs" id="tabs"></div>
+    </div>
+    <div class="bd" id="s-body"></div>
+  </aside>
+
+  <div class="bookpanel" id="bookpanel">
+    <div class="top">
+      <div class="title serif">Research book</div>
+      <div class="nav"><button id="pprev">‹ Prev page</button><span class="pos" id="ppos"></span><button id="pnext">Next page ›</button></div>
+      <input type="range" id="scrub" min="0" value="0" title="Step through every entry">
+      <span class="pos" id="epos"></span>
+      <div class="icon" data-tip="Open the book" id="expand">⤢</div>
+    </div>
+    <div class="pagewrap"><div class="leaf" id="leaf"></div></div>
+  </div>
+</section>
+
+<script>
+/* ---------------- data ---------------- */
+const BOOKS = [
+  {id:'redcap', t:'Lower UE power in RedCap paging', short:'RedCap paging power', wg:'RAN1 · RAN2', tint:'#E3E8DA', face:'#C9D3BB', tab:'#B7C3A6', seed:1,
+   tree:[['g',['g','a']],['r',['w']],['g',['r']]], ideas:3, nodes:8, live:true,
+   lines:['Top idea: cyclic-shift sub-group id · 0.82','8 nodes · 2 failed · 1 waiting','Last signal: R1-2411xxx, today']},
+  {id:'x', t:'Ambient IoT backscatter scheduling', short:'Ambient IoT backscatter', wg:'RAN1', tint:'#F2DDD6', face:'#E3B9AB', tab:'#D7A493', seed:2,
+   tree:[['g',['g']],['g',[]],['r',['r','w']]], ideas:1, nodes:7,
+   lines:['Top idea: carrier-less wake-up slots · 0.69','7 nodes · 2 failed','Last run 06:40, $1.20 today']},
+  {id:'x', t:'AI/ML beam prediction without CSI', short:'Beam prediction without CSI', wg:'RAN1', tint:'#E4E1EE', face:'#C6C0DA', tab:'#B3ABCC', seed:3,
+   tree:[['g',['g','g']],['g',['g']],['w',[]]], ideas:4, nodes:8,
+   lines:['Top idea: side-link assisted beam hints · 0.79','8 nodes · 0 failed','Last run yesterday']},
+  {id:'x', t:'NTN handover with ephemeris drift', short:'NTN handover drift', wg:'RAN2 · RAN3', tint:'#DCE6EA', face:'#B6CAD2', tab:'#A1BAC4', seed:4,
+   tree:[['r',[]],['w',[]]], ideas:0, nodes:3,
+   lines:['No promising idea yet','3 nodes · 1 failed','Waiting: tomorrow’s budget']},
+  {id:'x', t:'ISAC: sensing with paging occasions', short:'Sensing with paging', wg:'SA2 · RAN1', tint:'#F1E8CF', face:'#E2D09F', tab:'#D6C084', seed:5,
+   tree:[['g',['g']],['g',['r']],['r',[]]], ideas:2, nodes:7,
+   lines:['Top idea: paging-occasion radar echo · 0.74','7 nodes · 2 failed','Last run 2 Dec']},
+];
+const N = {
+  root:{lvl:"Root idea", name:"Lower UE power in RedCap paging", x:560, y:60, score:"0.71", cost:"$0.40", f:6, b:1, root:true,
+    goal:"Find patentable ways to cut RedCap UE power while waiting for paging, in line with Rel-20 work.", why:"Your idea, started 1 Dec.",
+    out:"Planned 3 threads. Prior-art sweep found 2 close patents; wake-up signal thread strongest so far."},
+  t1:{lvl:"Thread", name:"Wake-up signal sequence design", x:160, y:260, score:"0.78", cost:"$0.92", f:4, b:0, parent:"root", edge:"FFS in RAN1#118",
+    goal:"Can the LP-WUS sequence carry a sub-group id without extra overhead?", why:"RAN1#118 left LP-WUS sub-grouping as FFS; an open problem with active proposals.",
+    out:"Two companies propose OOK sequences; none reuse the paging-early-indication bits. Gap found: sub-group id via cyclic shift."},
+  t2:{lvl:"Thread", name:"Reuse NTN timing tricks", x:560, y:260, score:"0.32", cost:"$0.61", f:1, b:1, parent:"root", edge:"cross-domain",
+    goal:"Can NTN’s long DRX timing alignment reduce paging wake-ups on the ground?", why:"Proposed by the root plan as a cross-domain direction.",
+    out:"Blocked: NTN timing relies on satellite ephemeris, with no ground equivalent. Suggests radar duty-cycling instead."},
+  t3:{lvl:"Thread", name:"Prior-art sweep", x:960, y:260, score:"0.64", cost:"$0.48", f:5, b:0, parent:"root", edge:"always first",
+    goal:"List patents and tdocs closest to the root idea.", why:"Every root starts with prior art.",
+    out:"12 tdocs and 4 patents read. Closest: a WUS grouping patent (2024) using frequency offsets, not cyclic shifts."},
+  p1:{lvl:"Probe", name:"Cyclic-shift sub-group id", x:0, y:480, score:"0.82", cost:"$0.35", f:3, b:0, parent:"t1", edge:"gap",
+    goal:"Is a cyclic-shift sub-group id detectable by a low-power receiver at −6 dB?", why:"Gap found by the parent: no proposal uses cyclic shifts for sub-grouping.",
+    out:"Yes per 2 cited simulations; detection loss under 0.5 dB. Strong candidate for an invention disclosure."},
+  p2:{lvl:"Probe", name:"Overhead vs. PEI bits", x:320, y:480, score:"–", cost:"$0.12", f:0, b:0, parent:"t1", edge:"check cost",
+    goal:"Compare the overhead with paging early indication bits.", why:"Needed before the idea can be scored for 3GPP fit.", out:"Running now.",
+    now:"Reading R1-2409xxx §3", step:3},
+  p3:{lvl:"Probe", name:"Radar duty-cycling for paging", x:560, y:480, score:"–", cost:"–", f:0, b:0, parent:"t2", edge:"from blocker", dim:true,
+    goal:"Can radar-style duty cycling replace NTN timing?", why:"Cross-domain proposal from the blocker in ‘Reuse NTN timing tricks’.", out:"Waiting: today’s budget left is reserved for running work."},
+  p4:{lvl:"Probe", name:"Check WUS power claim", x:960, y:480, score:"–", cost:"$0.20", f:0, b:0, parent:"t3", edge:"check claim",
+    goal:"Confirm the 30% power saving claim in R1-2409xxx.", why:"The prior-art sweep needs the number checked.",
+    out:"Failed the cite check: the reply cited R1-2410xxx, which this node never read."},
+};
+// ledger: [time, kind, node, plain sentence, why (optional), hash, page, newState]
+const L = [
+  ["09:02","node.admitted","root","You started this book.","", "a91f",0,"grey"],
+  ["09:02","task.assigned","root","Asked the planner to propose up to 3 directions.","Prompt 1,140 tokens, lint passed.","3c02",0,"amber"],
+  ["09:03","node.admitted","t1","Opened the thread <a>Wake-up signal sequence design</a>.","Novelty 0.81 against everything tried so far.","77be",0,"grey"],
+  ["09:03","node.admitted","t2","Opened the thread <a>Reuse NTN timing tricks</a>.","A cross-domain direction; novelty 0.88.","0d4a",0,"grey"],
+  ["09:03","node.admitted","t3","Opened the thread <a>Prior-art sweep</a>.","Every book starts with prior art.","e2c9",0,"grey"],
+  ["09:04","node.merged","root","The plan was accepted.","3 proposals, all within depth and budget.","1b0e",0,"green"],
+  ["09:11","tool.called","t3","<a>Prior-art sweep</a> searched patents for “wake-up signal group paging” and found 4.","Internal tool internal-ip.patent_search.","5b71",0,"amber"],
+  ["09:19","node.merged","t3","<a>Prior-art sweep</a> added 5 findings; every source was checked.","Score 0.64.","c3d8",0,"green"],
+  ["09:31","finding.added","t1","<a>Wake-up signal sequence design</a> found a gap: no proposal uses cyclic shifts for LP-WUS sub-grouping.","Cites R1-2408xxx and R1-2409xxx, both read by this thread.","9a10",0,"amber"],
+  ["09:33","node.merged","t1","<a>Wake-up signal sequence design</a> added 4 findings.","Score 0.78, the best so far.","41fe",0,"green"],
+  ["09:40","node.blocked","t2","<a>Reuse NTN timing tricks</a> is blocked: NTN timing needs satellite ephemeris, and there is nothing like it on the ground.","It suggests trying radar or Wi-Fi 802.11ba instead.","b882",0,"red"],
+  ["09:41","node.proposed","p3","From that blocker, proposed <a>Radar duty-cycling for paging</a>.","Cross-domain probe, waiting for budget.","f031",0,"grey"],
+  ["06:40","signal.received","t1","A new tdoc on LP-WUS arrived (R1-2411xxx), so <a>Wake-up signal sequence design</a> is checked again first.","Matched the watch term “LP-WUS”.","2de4",1,null],
+  ["06:41","node.started","p1","Started the probe <a>Cyclic-shift sub-group id</a>.","","88a3",1,"amber"],
+  ["06:52","node.merged","p1","<a>Cyclic-shift sub-group id</a> added 3 findings: detection loss is under 0.5 dB.","Score 0.82. Crossed the bar for the first time; one more run makes it a disclosure draft.","19c7",1,"green"],
+  ["06:53","node.started","p4","Started the probe <a>Check WUS power claim</a>.","","70d1",1,"amber"],
+  ["06:58","node.failed","p4","<a>Check WUS power claim</a> failed: it cited R1-2410xxx but never read it.","Its findings were not added. The book is unchanged.","e6b0",1,"red"],
+  ["07:05","budget.refused","p3","<a>Radar duty-cycling for paging</a> has to wait: it needs $0.40 and $0.12 is left today.","It goes first in tomorrow’s run.","07aa",1,null],
+  ["07:06","node.started","p2","Started the probe <a>Overhead vs. PEI bits</a>. It is running now.","Step 3 of 8: reading R1-2409xxx §3.","ad52",1,"amber"],
+];
+const PAGES = [
+  {day:"Day 1 · 1 Dec", trig:"Started by you", cost:"$2.41", sum:"The plan opened three directions. The prior-art sweep found two close patents, both using frequency offsets. The wake-up signal thread found the clearest gap: nobody uses cyclic shifts to carry a sub-group id. The NTN direction is blocked and has been turned into a radar probe."},
+  {day:"Day 2 · 2 Dec", trig:"Daily run 06:40 + 1 new tdoc", cost:"$0.69 so far", sum:"A new LP-WUS contribution put the wake-up thread first. The cyclic-shift probe holds up in simulation and crossed the idea bar. One probe failed because it cited a document it never read, so nothing from it was kept. The overhead check is running now."},
+];
+const MARK = {"node.merged":["✓","ok"],"finding.added":["✓","ok"],"node.failed":["✕","bad"],"node.blocked":["✕","bad"],"budget.refused":["‖","wr"],"node.started":["›","wr"],"task.assigned":["›","wr"],"signal.received":["!","wr"]};
+
+/* ---------------- shelf ---------------- */
+function rnd(seed){ let x = seed*9301+49297; return () => (x = (x*9301+49297) % 233280) / 233280; }
+const DOT = {g:'var(--ok)', r:'var(--bad)', a:'var(--warn)', w:'var(--faint)'};
+function coverArt(b){
+  const r = rnd(b.seed); let h = '';
+  // topographic contour texture
+  for (let k=0;k<7;k++){ const y = 92 + k*16 + r()*6; let d = `M0,${y}`;
+    for (let x=0;x<=200;x+=25) d += ` Q${x+12},${y+(r()-.5)*22} ${x+25},${y+(r()-.5)*8}`;
+    h += `<path d="${d}" fill="none" stroke="rgba(36,32,27,.10)" stroke-width="1"/>`; }
+  // the book's own tree, in miniature
+  const rx = 110, ry = 96, n = b.tree.length;
+  b.tree.forEach((t,i) => { const tx = 40 + (n==1?70:i*(140/(n-1))), ty = 142;
+    h += `<path d="M${rx},${ry} C${rx},${(ry+ty)/2} ${tx},${(ry+ty)/2} ${tx},${ty}" fill="none" stroke="rgba(36,32,27,.35)" stroke-width="1.2" ${t[0]==='w'?'stroke-dasharray="3 3"':''}/>`;
+    t[1].forEach((c,j) => { const m=t[1].length, px = tx + (m==1?0:(j-(m-1)/2)*22), py = 182;
+      h += `<path d="M${tx},${ty} L${px},${py}" stroke="rgba(36,32,27,.3)" stroke-width="1" ${c==='w'?'stroke-dasharray="3 3"':''}/>`;
+      h += `<circle cx="${px}" cy="${py}" r="5" fill="${c==='w'?'none':DOT[c]}" stroke="${DOT[c]}" stroke-width="1.4"/>`; });
+    h += `<circle cx="${tx}" cy="${ty}" r="7" fill="${t[0]==='w'?'none':DOT[t[0]]}" stroke="${DOT[t[0]]}" stroke-width="1.5"/>`; });
+  h += `<circle cx="${rx}" cy="${ry}" r="9" fill="var(--ink)"/>`;
+  return `<svg viewBox="0 0 200 236" width="200" height="236">${h}</svg>`;
+}
+function renderShelf(){
+  const mk = (b) => `<div class="card" style="--tint:var(--t${b.seed-1});--face:var(--f${b.seed-1});--tab:var(--b${b.seed-1})" onclick="${b.id==='redcap'?"go('canvas')":''}">
+    <div class="cover"><div class="tab"></div><div class="face">${coverArt(b)}<div class="ct">${b.short}</div><div class="wg">${b.wg}</div>${b.live?'<span class="live">Running</span>':''}</div></div>
+    <h2>${b.t}</h2>
+    <ul>${b.lines.map(l=>`<li>${l}</li>`).join('')}</ul>
+    <div class="chips"><span class="chip2">${b.ideas} idea${b.ideas==1?'':'s'}</span><span class="chip2">${b.nodes} nodes</span></div>
+    <div class="grow"></div>
+    <div class="open"><span>Open</span><span>→</span></div></div>`;
+  document.getElementById('grid').innerHTML = BOOKS.map(mk).join('') + `<div class="card new"><div class="plus">+</div><div>New research</div></div>`;
+}
+renderShelf();
+function go(s){ document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on', e.id===s)); if (s==='canvas') { layout(); fit(); } location.hash = s; }
+
+/* ---------------- canvas ---------------- */
+const world = document.getElementById('world'), edges = document.getElementById('edges');
+const els = {};
+function stateAt(upto){ const st = {}; for (let j=0;j<=upto;j++){ const e=L[j]; if (e[7]) st[e[2]] = e[7]; } return st; }
+const firstSeen = {}; L.forEach((e,i)=>{ if(!(e[2] in firstSeen)) firstSeen[e[2]] = i; });
+for (const id of Object.keys(N)) { const d = document.createElement('div'); d.onclick = e => { e.stopPropagation(); select(id); }; world.appendChild(d); els[id]=d; }
+let t0 = Date.now() - 134000;
+function nodeHTML(id, st, live){
+  const n = N[id]; const running = st==='amber';
+  const kids = Object.entries(N).filter(([k,v])=>v.parent===id).map(([k])=>k);
+  const runBelow = kids.some(k=>curStates[k]==='amber');
+  let h = `<div class="lvl"><span>${n.lvl}</span>${runBelow&&!running?'<span class="below">running below</span>':''}</div><div class="name">${n.name}</div>
+    <div class="row"><span class="score">${n.score}</span><span>${n.cost}</span></div>
+    <div class="meta">${n.f} finding${n.f==1?'':'s'} · ${n.b} blocker${n.b==1?'':'s'}</div>`;
+  if (running && live && n.now) { const s=Math.floor((Date.now()-t0)/1000); h += `<div class="now">${n.now} · step ${n.step} of 8 · ${Math.floor(s/60)}m ${String(s%60).padStart(2,'0')}s</div>`; }
+  else if (running) h += `<div class="now">Running</div>`;
+  return h;
+}
+let curStates = {}, curIdx = L.length-1;
+function paint(){
+  const live = curIdx === L.length-1;
+  curStates = stateAt(curIdx);
+  for (const [id,n] of Object.entries(N)) {
+    const d = els[id], st = curStates[id] || 'grey';
+    d.className = 'node ' + st + (n.root?' root':'') + (firstSeen[id] > curIdx ? ' future':'') + (L[curIdx][2]===id?' flash':'') + (sel===id?' sel':'');
+    d.style.left = n.x+'px'; d.style.top = n.y+'px';
+    d.innerHTML = nodeHTML(id, st, live);
+  }
+  let h = '';
+  for (const [id,n] of Object.entries(N)) if (n.parent && firstSeen[id] <= curIdx) {
+    const p = N[n.parent], pw = p.root?280:230, pe = els[n.parent];
+    const x1 = p.x+pw/2, y1 = p.y+pe.offsetHeight, x2 = n.x+115, y2 = n.y, my = (y1+y2)/2;
+    const cls = curStates[id]==='amber' ? 'run' : (n.dim?'dim':'');
+    h += `<path class="${cls}" d="M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}"/><text x="${(x1+x2)/2+6}" y="${my-4}">${n.edge}</text>`;
+  }
+  edges.innerHTML = h;
+  const hl = document.getElementById('hdr-live'); hl.style.display = live ? '' : 'none';
+}
+function layout(){ paint(); }
+setInterval(()=>{ if (curIdx===L.length-1 && document.getElementById('canvas').classList.contains('on')) { const d=els.p2; const now=d.querySelector('.now'); if (now) { const s=Math.floor((Date.now()-t0)/1000); now.textContent = `${N.p2.now} · step 3 of 8 · ${Math.floor(s/60)}m ${String(s%60).padStart(2,'0')}s`; } } }, 1000); // stands in for SSE updates
+
+let s = 1, tx = 0, ty = 0;
+const vp = document.getElementById('viewport');
+function apply(){ world.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; vp.style.backgroundPosition = `${tx}px ${ty}px`; vp.style.backgroundSize = `${22*s}px ${22*s}px`; }
+function zoomBy(k, cx=innerWidth/2, cy=innerHeight/2){ const ns=Math.min(2.5,Math.max(.3,s*k)); tx=cx-(cx-tx)*ns/s; ty=cy-(cy-ty)*ns/s; s=ns; apply(); }
+function fit(){ const side = document.getElementById('sheet').classList.contains('open') ? 464 : 0;
+  const bh = document.getElementById('bookpanel').offsetHeight;
+  const w = innerWidth - side - 80, h = innerHeight - bh - 150;
+  s = Math.max(.3, Math.min(w/1190, h/660, 1.1)); tx = 40 + (w - 1190*s)/2; ty = 120 + (h - 660*s)/2; apply();
+  document.getElementById('zoom').style.bottom = (bh + 24) + 'px';
+  document.getElementById('sheet').style.bottom = (bh + 24) + 'px'; }
+vp.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey||e.metaKey) zoomBy(Math.exp(-e.deltaY/200), e.clientX, e.clientY); else { tx -= e.deltaX; ty -= e.deltaY; apply(); } }, {passive:false});
+let drag=null, moved=false;
+vp.addEventListener('mousedown', e => { drag=[e.clientX-tx, e.clientY-ty]; moved=false; vp.classList.add('drag'); });
+addEventListener('mousemove', e => { if(drag){ moved=true; tx=e.clientX-drag[0]; ty=e.clientY-drag[1]; apply(); } });
+addEventListener('mouseup', () => { drag=null; vp.classList.remove('drag'); });
+vp.addEventListener('click', () => { if (!moved) closeSheet(); });
+
+let sel = null, tab = 'Task';
+const TABS = ['Task','Input','Output','Tools','Score'];
+function select(id){ const wasOpen = document.getElementById('sheet').classList.contains('open'); sel=id; document.getElementById('sheet').classList.add('open'); renderSheet(); paint(); if (!wasOpen) fit(); }
+function closeSheet(){ const wasOpen = !!sel; sel=null; document.getElementById('sheet').classList.remove('open'); paint(); if (wasOpen) fit(); }
+function renderSheet(){
+  const n = N[sel], st = curStates[sel] || 'grey';
+  document.getElementById('s-lvl').textContent = n.lvl;
+  document.getElementById('s-name').textContent = n.name;
+  const label = {green:'Promising', red:'Failed or blocked', amber:'Running now', grey:'Waiting'}[st];
+  document.getElementById('s-row').innerHTML = `<span class="score">${n.score}</span>${st==='amber'?`<span class="live">${label}</span>`:`<span>${label}</span>`}<span>${n.cost}</span>`;
+  document.getElementById('tabs').innerHTML = TABS.map(t=>`<span class="tab ${t===tab?'on':''}" onclick="tab='${t}';renderSheet()">${t}</span>`).join('');
+  const b = document.getElementById('s-body');
+  const fake = sel==='p4';
+  if (tab==='Task') b.innerHTML = `<div class="fields">
+      <span class="k">Goal</span><span>${n.goal}</span>
+      <span class="k">Why</span><span>${n.why}</span>
+      <span class="k">Instructions</span><span>Cite only sources you fetched. Report blockers with domains to try. At most 3 proposals.</span>
+      <span class="k">Skills</span><span><span class="chip">3gpp-reading</span><span class="chip">prior-art</span></span>
+      <span class="k">Tools</span><span><span class="chip">doc_search</span><span class="chip">doc_read</span><span class="chip">outcomes</span><span class="chip">prior_art</span></span>
+      <span class="k">Budget</span><span>$0.60 · 8 tool calls</span>
+      <span class="k">Returns</span><span>TaskResult@1</span></div>
+      <h4>Result</h4><div>${n.out}</div>`;
+  if (tab==='Input') b.innerHTML = `<pre>## Role
+You research one question for a 3GPP patent search.
+
+## Goal
+${n.goal}
+
+## Why this matters
+${n.why}
+
+## What the book already knows (5 of 14)
+[f:12] LP-WUS uses OOK sequences [R1-2408xxx]
+[f:15] Sub-grouping is FFS after RAN1#118 [RAN1#118 report]
+…
+
+## Already tried (don’t repeat)
+- Frequency-offset grouping (patent 2024)
+
+## Tools
+doc_search · doc_read · outcomes · prior_art
+
+## Reply with one JSON object
+{"action": "call_tool" | "report", …}</pre>
+      <div style="margin-top:8px;font-size:12px;color:var(--muted)">1,182 tokens · prompt hash 3c02 · lint passed</div>`;
+  if (tab==='Output') b.innerHTML = st==='amber' ? `<div class="check wr">Still running. The reply appears here when it arrives.</div>` : `<h4 style="margin-top:0">Raw reply</h4><pre>{"action":"report","status":"done",
+ "summary":"${fake?'R1-2409xxx reports a 30% power saving for WUS in idle mode.':n.out.slice(0,90)+'…'}",
+ "findings":[{"claim":"…","cites":["${fake?'R1-2410xxx':'R1-2409xxx'}"],"confidence":"med"}],
+ "blockers":[], "proposals":[], "reason":"…"}</pre>
+      <h4>Checks</h4>
+      <div class="check"><b class="ok">✓</b> Parsed as TaskResult@1</div>
+      <div class="check">${fake?'<b class="bad">✕</b> Cite R1-2410xxx was never fetched by this node':'<b class="ok">✓</b> Every cite was fetched by this node'}</div>
+      <div class="check"><b class="ok">✓</b> Proposals pass depth and novelty</div>
+      <div class="check"><b class="ok">✓</b> Spend within node budget</div>`;
+  if (tab==='Tools') b.innerHTML = `<div class="check">1. <b>doc_search</b> → internal-3gpp.search_tdocs “LP-WUS sub-group” → 6 hits</div>
+      <div class="check">2. <b>doc_read</b> → internal-3gpp.get_tdoc R1-2409xxx §2 → source R1-2409xxx</div>
+      <div class="check">3. <b>outcomes</b> → internal-3gpp.meeting_report RAN1#118 → 2 FFS items</div>
+      ${st==='amber'?'<div class="check wr">4. <b>doc_read</b> R1-2409xxx §3 … running</div>':''}`;
+  if (tab==='Score') b.innerHTML = ['Novelty .86','3GPP fit .80','Evidence .74','Feasibility .70','Patentability .88'].map(x=>{const [k,v]=x.split(' ');return `<div class="bar"><span>${k}</span><div class="meter"><i style="width:${v*100}%"></i></div><span>${v}</span></div>`}).join('') +
+      `<h4>Tournament</h4><div class="check">Beat “Prior-art sweep” idea · lost to none · Elo 1,284</div>`;
+}
+
+/* ---------------- book ---------------- */
+let page = 1;
+const scrub = document.getElementById('scrub'); scrub.max = L.length-1;
+function renderLeaf(){
+  const p = PAGES[page];
+  const rows = L.map((e,j)=>[e,j]).filter(([e])=>e[6]===page).map(([e,j])=>{
+    const m = MARK[e[1]] || ['·',''];
+    return `<div class="line ${j===curIdx?'cur':''}" onclick="setIdx(${j}, true)"><span class="mk ${m[1]}">${m[0]}</span><span class="tm">${e[0]}</span>
+      <span class="tx">${e[3]}${e[4]?`<span class="why">${e[4]}</span>`:''}</span><span class="rf">#${j+1} · ${e[1]}</span></div>`; }).join('');
+  document.getElementById('leaf').innerHTML = `<div class="dayhd"><span class="day serif">${p.day}</span><span class="trig">${p.trig}</span><span class="cost">${p.cost}</span></div>
+    <div class="summary">${p.sum}</div><div class="by">Summary written by the model. Each line below comes from the ledger.</div>${rows}`;
+  document.getElementById('ppos').textContent = `Page ${page+1} of ${PAGES.length}`;
+  document.getElementById('pprev').disabled = page===0; document.getElementById('pnext').disabled = page===PAGES.length-1;
+}
+function setIdx(j, fromLine){
+  curIdx = j; scrub.value = j; page = L[j][6];
+  document.getElementById('epos').textContent = `Entry ${j+1} of ${L.length}`;
+  renderLeaf(); paint(); if (sel) renderSheet();
+  if (fromLine) select(L[j][2]);
+  const cur = document.querySelector('.line.cur'); if (cur && !fromLine) cur.scrollIntoView({block:'nearest'});
+}
+function lastOf(pg){ let k=0; L.forEach((e,j)=>{ if(e[6]===pg) k=j; }); return k; }
+document.getElementById('pprev').onclick = () => { if (page>0) setIdx(lastOf(page-1)); };
+document.getElementById('pnext').onclick = () => { if (page<PAGES.length-1) setIdx(lastOf(page+1)); };
+scrub.oninput = () => setIdx(+scrub.value);
+document.getElementById('expand').onclick = () => { document.getElementById('bookpanel').classList.toggle('full'); setTimeout(fit, 260); };
+addEventListener('keydown', e => { if (!document.getElementById('canvas').classList.contains('on')) return;
+  if (e.key==='ArrowLeft') setIdx(Math.max(0,curIdx-1)); if (e.key==='ArrowRight') setIdx(Math.min(L.length-1,curIdx+1)); if (e.key==='Escape') closeSheet(); });
+addEventListener('resize', () => { if (document.getElementById('canvas').classList.contains('on')) fit(); });
+
+setIdx(L.length-1);
+if (location.hash==='#canvas') { go('canvas'); select('p2'); }
+</script>
+</body>
+</html>

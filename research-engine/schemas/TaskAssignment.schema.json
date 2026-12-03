@@ -1,0 +1,354 @@
+{
+  "$defs": {
+    "ContextSlice": {
+      "additionalProperties": false,
+      "description": "The part of the book a child is shown. Never the whole book.",
+      "properties": {
+        "already_tried": {
+          "default": [],
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Already Tried",
+          "type": "array"
+        },
+        "open_blockers": {
+          "default": [],
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Open Blockers",
+          "type": "array"
+        },
+        "parent_brief": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Parent Brief",
+          "type": "string"
+        },
+        "root_goal": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Root Goal",
+          "type": "string"
+        },
+        "sibling_titles": {
+          "default": [],
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Sibling Titles",
+          "type": "array"
+        },
+        "signals_since_last_run": {
+          "default": [],
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Signals Since Last Run",
+          "type": "array"
+        },
+        "top_findings": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FindingRef"
+          },
+          "maxItems": 8,
+          "title": "Top Findings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "root_goal",
+        "parent_brief"
+      ],
+      "title": "ContextSlice",
+      "type": "object"
+    },
+    "Cost": {
+      "additionalProperties": false,
+      "properties": {
+        "tokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tokens",
+          "type": "integer"
+        },
+        "tool_calls": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tool Calls",
+          "type": "integer"
+        },
+        "usd_micros": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Usd Micros",
+          "type": "integer"
+        }
+      },
+      "title": "Cost",
+      "type": "object"
+    },
+    "FindingRef": {
+      "additionalProperties": false,
+      "description": "A finding as a child sees it: an id to cite, the claim, and where it came from.",
+      "properties": {
+        "cites": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:\\-]+$",
+            "type": "string"
+          },
+          "title": "Cites",
+          "type": "array"
+        },
+        "claim": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Claim",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "claim",
+        "cites"
+      ],
+      "title": "FindingRef",
+      "type": "object"
+    },
+    "NodeBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "max_cost": {
+          "$ref": "#/$defs/Cost"
+        },
+        "max_steps": {
+          "default": 8,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Max Steps",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_cost"
+      ],
+      "title": "NodeBudget",
+      "type": "object"
+    },
+    "SkillRef": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "text"
+      ],
+      "title": "SkillRef",
+      "type": "object"
+    },
+    "ToolSpec": {
+      "additionalProperties": false,
+      "description": "One tool as the harness offers it (MCP-shaped), plus the role the engine uses it for.",
+      "properties": {
+        "description": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "external": {
+          "default": false,
+          "title": "External",
+          "type": "boolean"
+        },
+        "input_schema": {
+          "additionalProperties": true,
+          "title": "Input Schema",
+          "type": "object"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "doc_search",
+            "doc_read",
+            "outcomes",
+            "prior_art",
+            "papers",
+            "book",
+            "other"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "role",
+        "description"
+      ],
+      "title": "ToolSpec",
+      "type": "object"
+    }
+  },
+  "$id": "research-engine/TaskAssignment@1",
+  "additionalProperties": false,
+  "properties": {
+    "budget": {
+      "$ref": "#/$defs/NodeBudget"
+    },
+    "context": {
+      "$ref": "#/$defs/ContextSlice"
+    },
+    "contract": {
+      "const": "TaskAssignment@1",
+      "default": "TaskAssignment@1",
+      "title": "Contract",
+      "type": "string"
+    },
+    "goal": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Goal",
+      "type": "string"
+    },
+    "instructions": {
+      "items": {
+        "maxLength": 300,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Instructions",
+      "type": "array"
+    },
+    "kind": {
+      "enum": [
+        "plan",
+        "explore",
+        "probe",
+        "rank",
+        "draft"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "node_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_.:\\-]+$",
+      "title": "Node Id",
+      "type": "string"
+    },
+    "node_kind": {
+      "enum": [
+        "root",
+        "thread",
+        "probe"
+      ],
+      "title": "Node Kind",
+      "type": "string"
+    },
+    "prompt": {
+      "default": "",
+      "title": "Prompt",
+      "type": "string"
+    },
+    "returns": {
+      "const": "TaskResult@1",
+      "default": "TaskResult@1",
+      "title": "Returns",
+      "type": "string"
+    },
+    "root_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_.:\\-]+$",
+      "title": "Root Id",
+      "type": "string"
+    },
+    "skills": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SkillRef"
+      },
+      "title": "Skills",
+      "type": "array"
+    },
+    "task_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_.:\\-]+$",
+      "title": "Task Id",
+      "type": "string"
+    },
+    "tools": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ToolSpec"
+      },
+      "title": "Tools",
+      "type": "array"
+    },
+    "why": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Why",
+      "type": "string"
+    }
+  },
+  "required": [
+    "task_id",
+    "root_id",
+    "node_id",
+    "node_kind",
+    "kind",
+    "goal",
+    "why",
+    "context",
+    "instructions",
+    "budget"
+  ],
+  "title": "TaskAssignment",
+  "type": "object"
+}

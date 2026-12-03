@@ -1,0 +1,405 @@
+"""The research book: an append-only, hash-chained ledger and the state folded from it.
+
+Every write goes through `Book.append`, which checks the entry against the current state before
+it is stored. So the rules below hold for every book, whoever drives the engine:
+
+- a node's state only moves along `tree.TRANSITIONS`;
+- the tree has the shape root → thread → probe, and nothing deeper;
+- a finding or blocker cites only sources its own node fetched, or findings already in the book;
+- a run is opened before it is used and closed once;
+- the hash chain is unbroken, so a changed or lost entry shows.
+"""
+
+import copy
+import hashlib
+import json
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from research_engine.contracts.common import Cost, NodeKind, NodeState
+from research_engine.contracts.events import (
+    Actor,
+    ArtifactDrafted,
+    BlockerAdded,
+    BudgetRefused,
+    BudgetReserved,
+    BudgetSettled,
+    Event,
+    FindingAdded,
+    LedgerEntry,
+    ModelReplied,
+    NodeMoved,
+    NodeProposed,
+    RootStarted,
+    RunEnded,
+    RunStarted,
+    ScoreChanged,
+    SignalReceived,
+    TaskAssigned,
+    ToolCalled,
+)
+from research_engine.contracts.messages import Blocker, Finding, Signal, TaskAssignment
+from research_engine.ports import Clock, Store, SystemClock
+from research_engine.tree import CHILD_KIND, DEPTH, can_move
+
+GENESIS = "0" * 64
+
+
+class LedgerError(ValueError):
+    """An entry breaks a rule of the book. The message says which rule and why."""
+
+
+@dataclass
+class NodeView:
+    id: str
+    kind: NodeKind
+    parent_id: str | None
+    title: str
+    question: str
+    why: str
+    domain: str | None
+    state: NodeState
+    depth: int
+    score: float | None = None
+    score_parts: dict[str, float] = field(default_factory=dict)
+    children: list[str] = field(default_factory=list)
+    finding_ids: list[str] = field(default_factory=list)
+    blocker_ids: list[str] = field(default_factory=list)
+    sources: set[str] = field(default_factory=set)
+    spent: Cost = field(default_factory=Cost)
+    last_reason: str = ""
+
+
+@dataclass
+class RunView:
+    id: str
+    reason: str
+    started_seq: int
+    started_at: str
+    ended_seq: int | None = None
+    summary: str = ""
+    spent: Cost = field(default_factory=Cost)
+
+
+@dataclass
+class BookState:
+    root_id: str
+    title: str = ""
+    goal: str = ""
+    watch_terms: list[str] = field(default_factory=list)
+    nodes: dict[str, NodeView] = field(default_factory=dict)
+    findings: dict[str, tuple[str, Finding]] = field(default_factory=dict)
+    blockers: dict[str, tuple[str, Blocker]] = field(default_factory=dict)
+    tasks: dict[str, TaskAssignment] = field(default_factory=dict)
+    runs: list[RunView] = field(default_factory=list)
+    signals: list[Signal] = field(default_factory=list)
+    artifacts: list[ArtifactDrafted] = field(default_factory=list)
+    spent: Cost = field(default_factory=Cost)
+    spent_by_day: dict[str, Cost] = field(default_factory=dict)
+    reserved: Cost = field(default_factory=Cost)
+    last_seq: int = 0
+    last_hash: str = GENESIS
+
+    @property
+    def open_run(self) -> RunView | None:
+        if self.runs and self.runs[-1].ended_seq is None:
+            return self.runs[-1]
+        return None
+
+    def node(self, node_id: str | None) -> NodeView:
+        if node_id is None or node_id not in self.nodes:
+            raise LedgerError(f"unknown node {node_id!r}")
+        return self.nodes[node_id]
+
+
+def entry_hash(entry: LedgerEntry) -> str:
+    body = entry.model_dump(mode="json", exclude={"hash"})
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def _spend(state: BookState, entry: LedgerEntry, cost: Cost) -> None:
+    state.spent = state.spent + cost
+    day = entry.at[:10]
+    state.spent_by_day[day] = state.spent_by_day.get(day, Cost()) + cost
+    if entry.node_id is not None and entry.node_id in state.nodes:
+        n = state.nodes[entry.node_id]
+        n.spent = n.spent + cost
+    if state.open_run is not None:
+        state.open_run.spent = state.open_run.spent + cost
+
+
+def _check_cites(state: BookState, node: NodeView, cites: list[str], what: str) -> None:
+    unknown = [c for c in cites if c not in node.sources and c not in state.findings]
+    if unknown:
+        raise LedgerError(
+            f"{what} on {node.id} cites {', '.join(unknown)}, which this node never fetched"
+        )
+
+
+def apply(state: BookState, entry: LedgerEntry) -> None:
+    """Fold one entry into the state. Checks everything first and changes nothing on failure."""
+    if entry.root_id != state.root_id:
+        raise LedgerError(f"entry for {entry.root_id} given to book {state.root_id}")
+    if entry.seq != state.last_seq + 1:
+        raise LedgerError(f"expected seq {state.last_seq + 1}, got {entry.seq}")
+    if entry.prev_hash != state.last_hash:
+        raise LedgerError(f"entry {entry.seq} does not follow entry {state.last_seq}")
+    if entry.hash != entry_hash(entry):
+        raise LedgerError(f"entry {entry.seq} has a wrong hash")
+    if entry.seq == 1 and not isinstance(entry.event, RootStarted):
+        raise LedgerError("a book starts with root.started")
+    if entry.run_id is not None:
+        run = state.open_run
+        if (run is None or run.id != entry.run_id) and not isinstance(entry.event, RunStarted):
+            raise LedgerError(f"run {entry.run_id} is not open")
+
+    _apply_event(state, entry, entry.event)
+    state.last_seq = entry.seq
+    state.last_hash = entry.hash
+
+
+def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # noqa: C901
+    match ev:
+        case RootStarted():
+            if entry.seq != 1:
+                raise LedgerError("root.started can only be the first entry")
+            if entry.node_id != state.root_id:
+                raise LedgerError("root.started must name the root as its node")
+            state.title, state.goal, state.watch_terms = ev.title, ev.goal, list(ev.watch_terms)
+            state.nodes[state.root_id] = NodeView(
+                id=state.root_id,
+                kind="root",
+                parent_id=None,
+                title=ev.title,
+                question=ev.goal,
+                why=f"Started by {ev.started_by}",
+                domain=None,
+                state=NodeState.queued,
+                depth=0,
+            )
+
+        case RunStarted():
+            if entry.run_id is None:
+                raise LedgerError("run.started needs a run_id")
+            if state.open_run is not None:
+                raise LedgerError(f"run {state.open_run.id} is still open")
+            if any(r.id == entry.run_id for r in state.runs):
+                raise LedgerError(f"run {entry.run_id} already exists")
+            state.runs.append(RunView(entry.run_id, ev.reason, entry.seq, entry.at))
+
+        case RunEnded():
+            run = state.open_run
+            if run is None or entry.run_id != run.id:
+                raise LedgerError("run.ended needs the open run's id")
+            running = [n.id for n in state.nodes.values() if n.state is NodeState.running]
+            if running:
+                raise LedgerError(f"run can't end while {', '.join(running)} is running")
+            run.ended_seq, run.summary = entry.seq, ev.summary
+
+        case NodeProposed():
+            nid = entry.node_id
+            if nid is None or nid in state.nodes:
+                raise LedgerError(f"node.proposed needs a new node id, got {nid!r}")
+            parent = state.node(ev.parent_id)
+            allowed = CHILD_KIND[parent.kind]
+            if allowed != ev.node_kind:
+                raise LedgerError(
+                    f"a {parent.kind} can't have a {ev.node_kind} child"
+                    + (
+                        "; propose a sibling thread under the root instead"
+                        if allowed is None
+                        else ""
+                    )
+                )
+            state.nodes[nid] = NodeView(
+                id=nid,
+                kind=ev.node_kind,
+                parent_id=parent.id,
+                title=ev.title,
+                question=ev.question,
+                why=ev.why,
+                domain=ev.domain,
+                state=NodeState.proposed,
+                depth=DEPTH[ev.node_kind],
+            )
+            parent.children.append(nid)
+
+        case NodeMoved():
+            node = state.node(entry.node_id)
+            if not can_move(node.state, ev.to):
+                raise LedgerError(f"{node.id} can't move from {node.state} to {ev.to}")
+            node.state, node.last_reason = ev.to, ev.reason
+
+        case TaskAssigned():
+            node = state.node(entry.node_id)
+            a = ev.assignment
+            if a.node_id != node.id or a.root_id != state.root_id or a.node_kind != node.kind:
+                raise LedgerError("task.assigned must match its node and root")
+            if a.task_id in state.tasks:
+                raise LedgerError(f"task {a.task_id} already exists")
+            if hashlib.sha256(a.prompt.encode()).hexdigest() != ev.prompt_hash:
+                raise LedgerError("prompt_hash does not match the prompt")
+            state.tasks[a.task_id] = a
+
+        case ModelReplied():
+            _task_of(state, entry, ev.task_id)
+            _spend(state, entry, ev.cost)
+
+        case ToolCalled():
+            node = _task_of(state, entry, ev.task_id)
+            node.sources.update(ev.source_ids)
+            _spend(state, entry, ev.cost)
+
+        case FindingAdded():
+            node = state.node(entry.node_id)
+            if ev.finding_id in state.findings:
+                raise LedgerError(f"finding {ev.finding_id} already exists")
+            _check_cites(state, node, ev.finding.cites, "finding")
+            state.findings[ev.finding_id] = (node.id, ev.finding)
+            node.finding_ids.append(ev.finding_id)
+
+        case BlockerAdded():
+            node = state.node(entry.node_id)
+            if ev.blocker_id in state.blockers:
+                raise LedgerError(f"blocker {ev.blocker_id} already exists")
+            _check_cites(state, node, ev.blocker.cites, "blocker")
+            state.blockers[ev.blocker_id] = (node.id, ev.blocker)
+            node.blocker_ids.append(ev.blocker_id)
+
+        case ScoreChanged():
+            node = state.node(entry.node_id)
+            node.score, node.score_parts = ev.score, dict(ev.parts)
+
+        case SignalReceived():
+            missing = [m for m in ev.matched if m not in state.nodes]
+            if missing:
+                raise LedgerError(f"signal matched unknown nodes {', '.join(missing)}")
+            if any(s.signal_id == ev.signal.signal_id for s in state.signals):
+                raise LedgerError(f"signal {ev.signal.signal_id} was already received")
+            state.signals.append(ev.signal)
+
+        case BudgetReserved():
+            state.node(entry.node_id)
+            state.reserved = state.reserved + ev.cost
+
+        case BudgetSettled():
+            state.node(entry.node_id)
+            r = state.reserved
+            if (
+                ev.reserved.tokens > r.tokens
+                or ev.reserved.usd_micros > r.usd_micros
+                or ev.reserved.tool_calls > r.tool_calls
+            ):
+                raise LedgerError("budget.settled releases more than is reserved")
+            state.reserved = Cost(
+                tokens=r.tokens - ev.reserved.tokens,
+                usd_micros=r.usd_micros - ev.reserved.usd_micros,
+                tool_calls=r.tool_calls - ev.reserved.tool_calls,
+            )
+
+        case BudgetRefused():
+            state.node(entry.node_id)
+
+        case ArtifactDrafted():
+            state.node(entry.node_id)
+            state.artifacts.append(ev)
+
+
+def _task_of(state: BookState, entry: LedgerEntry, task_id: str) -> NodeView:
+    task = state.tasks.get(task_id)
+    if task is None:
+        raise LedgerError(f"unknown task {task_id}")
+    if task.node_id != entry.node_id:
+        raise LedgerError(f"task {task_id} belongs to {task.node_id}, not {entry.node_id}")
+    return state.node(task.node_id)
+
+
+def fold(root_id: str, entries: list[LedgerEntry]) -> BookState:
+    state = BookState(root_id=root_id)
+    for e in entries:
+        apply(state, e)
+    return state
+
+
+class Book:
+    """One research book. Reads its entries from a store and writes only through `append`."""
+
+    def __init__(self, store: Store, root_id: str, clock: Clock | None = None) -> None:
+        self.store = store
+        self.root_id = root_id
+        self.clock = clock or SystemClock()
+        self._state = fold(root_id, store.read(root_id))
+
+    @classmethod
+    def start(
+        cls,
+        store: Store,
+        root_id: str,
+        title: str,
+        goal: str,
+        *,
+        clock: Clock | None = None,
+        started_by: str = "person",
+        watch_terms: list[str] | None = None,
+    ) -> "Book":
+        if store.read(root_id, upto=1):
+            raise LedgerError(f"book {root_id} already exists")
+        book = cls(store, root_id, clock)
+        book.append(
+            RootStarted(
+                title=title, goal=goal, started_by=started_by, watch_terms=watch_terms or []
+            ),
+            node_id=root_id,
+            actor="person" if started_by == "person" else "harness",
+        )
+        return book
+
+    @property
+    def state(self) -> BookState:
+        return self._state
+
+    def append(
+        self,
+        event: Event,
+        *,
+        node_id: str | None = None,
+        run_id: str | None = None,
+        actor: Actor = "engine",
+    ) -> LedgerEntry:
+        draft = LedgerEntry.model_construct(
+            root_id=self.root_id,
+            seq=self._state.last_seq + 1,
+            at=_iso(self.clock.now()),
+            node_id=node_id,
+            run_id=run_id,
+            actor=actor,
+            event=event,
+            prev_hash=self._state.last_hash,
+            hash=GENESIS,
+            contract="LedgerEntry@1",
+        )
+        entry = LedgerEntry.model_validate(
+            {**draft.model_dump(mode="json"), "hash": entry_hash(draft)}
+        )
+        # Check on a copy first, so a refused entry leaves the state untouched.
+        trial = copy.deepcopy(self._state)
+        apply(trial, entry)
+        self.store.append(entry)
+        self._state = trial
+        return entry
+
+    def entries(self, upto: int | None = None) -> list[LedgerEntry]:
+        return self.store.read(self.root_id, upto)
+
+    def state_at(self, seq: int) -> BookState:
+        """The book as it was right after entry `seq`. Used to replay the canvas."""
+        return fold(self.root_id, self.store.read(self.root_id, upto=seq))
+
+    def verify(self) -> None:
+        """Re-fold every entry from the store. Raises `LedgerError` on any break."""
+        fold(self.root_id, self.store.read(self.root_id))
+
+
+def _iso(t: datetime) -> str:
+    return t.isoformat(timespec="seconds")

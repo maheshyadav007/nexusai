@@ -1,0 +1,179 @@
+"""The research book is a list of these. Everything else (the tree, the pages, the scores) is
+computed by folding them in order, so the book can be replayed, stepped through and checked.
+"""
+
+from typing import Annotated, Any, Literal
+
+from pydantic import Field
+
+from research_engine.contracts.common import (
+    Contract,
+    Cost,
+    Id,
+    NodeKind,
+    NodeState,
+    Score,
+    ShortText,
+    Text,
+)
+from research_engine.contracts.messages import (
+    Blocker,
+    Finding,
+    Signal,
+    TaskAssignment,
+)
+
+
+class RootStarted(Contract):
+    kind: Literal["root.started"] = "root.started"
+    title: ShortText
+    goal: Text
+    started_by: ShortText = "person"
+    watch_terms: list[ShortText] = []
+
+
+class RunStarted(Contract):
+    """A run is one page of the book: one tick, from a schedule, a signal or a person."""
+
+    kind: Literal["run.started"] = "run.started"
+    reason: ShortText
+
+
+class RunEnded(Contract):
+    kind: Literal["run.ended"] = "run.ended"
+    summary: str = ""
+    """Written by the model; the only free text on a page. Every other line comes from entries."""
+
+
+class NodeProposed(Contract):
+    kind: Literal["node.proposed"] = "node.proposed"
+    node_kind: NodeKind
+    parent_id: Id | None
+    title: ShortText
+    question: Text
+    why: Text
+    domain: ShortText | None = None
+
+
+class NodeMoved(Contract):
+    """A node changed state. The fold refuses any move not in `tree.TRANSITIONS`."""
+
+    kind: Literal["node.moved"] = "node.moved"
+    to: NodeState
+    reason: Text
+
+
+class TaskAssigned(Contract):
+    kind: Literal["task.assigned"] = "task.assigned"
+    assignment: TaskAssignment
+    prompt_hash: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class ModelReplied(Contract):
+    kind: Literal["model.replied"] = "model.replied"
+    task_id: Id
+    raw: str
+    parsed: dict[str, Any] | None = None
+    error: str | None = None
+    cost: Cost = Cost()
+
+
+class ToolCalled(Contract):
+    kind: Literal["tool.called"] = "tool.called"
+    task_id: Id
+    tool: Id
+    role: ShortText
+    args: dict[str, Any]
+    ok: bool
+    summary: str = ""
+    source_ids: list[Id] = []
+    error: str | None = None
+    cost: Cost = Cost()
+
+
+class FindingAdded(Contract):
+    kind: Literal["finding.added"] = "finding.added"
+    finding_id: Id
+    finding: Finding
+
+
+class BlockerAdded(Contract):
+    kind: Literal["blocker.added"] = "blocker.added"
+    blocker_id: Id
+    blocker: Blocker
+
+
+class ScoreChanged(Contract):
+    kind: Literal["score.changed"] = "score.changed"
+    score: Score
+    parts: dict[str, Score]
+    reason: ShortText
+
+
+class SignalReceived(Contract):
+    kind: Literal["signal.received"] = "signal.received"
+    signal: Signal
+    matched: list[Id] = []
+
+
+class BudgetReserved(Contract):
+    kind: Literal["budget.reserved"] = "budget.reserved"
+    cost: Cost
+
+
+class BudgetSettled(Contract):
+    """What a node actually spent. Its reservation is released at the same time."""
+
+    kind: Literal["budget.settled"] = "budget.settled"
+    reserved: Cost
+    spent: Cost
+
+
+class BudgetRefused(Contract):
+    kind: Literal["budget.refused"] = "budget.refused"
+    needed: Cost
+    left: Cost
+
+
+class ArtifactDrafted(Contract):
+    kind: Literal["artifact.drafted"] = "artifact.drafted"
+    artifact: Literal["invention_disclosure", "paper_outline"]
+    title: ShortText
+    markdown: str
+
+
+Event = Annotated[
+    RootStarted
+    | RunStarted
+    | RunEnded
+    | NodeProposed
+    | NodeMoved
+    | TaskAssigned
+    | ModelReplied
+    | ToolCalled
+    | FindingAdded
+    | BlockerAdded
+    | ScoreChanged
+    | SignalReceived
+    | BudgetReserved
+    | BudgetSettled
+    | BudgetRefused
+    | ArtifactDrafted,
+    Field(discriminator="kind"),
+]
+
+
+Actor = Literal["engine", "model", "person", "harness"]
+
+
+class LedgerEntry(Contract):
+    contract: Literal["LedgerEntry@1"] = "LedgerEntry@1"
+    root_id: Id
+    seq: Annotated[int, Field(ge=1)]
+    at: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")]
+    node_id: Id | None = None
+    run_id: Id | None = None
+    actor: Actor = "engine"
+    event: Event
+    prev_hash: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    hash: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]

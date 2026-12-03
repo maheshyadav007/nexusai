@@ -1,0 +1,1282 @@
+{
+  "$defs": {
+    "ArtifactDrafted": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "enum": [
+            "invention_disclosure",
+            "paper_outline"
+          ],
+          "title": "Artifact",
+          "type": "string"
+        },
+        "kind": {
+          "const": "artifact.drafted",
+          "default": "artifact.drafted",
+          "title": "Kind",
+          "type": "string"
+        },
+        "markdown": {
+          "title": "Markdown",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact",
+        "title",
+        "markdown"
+      ],
+      "title": "ArtifactDrafted",
+      "type": "object"
+    },
+    "Blocker": {
+      "additionalProperties": false,
+      "properties": {
+        "because": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Because",
+          "type": "string"
+        },
+        "cites": {
+          "default": [],
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:\\-]+$",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Cites",
+          "type": "array"
+        },
+        "try_domains": {
+          "default": [],
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Try Domains",
+          "type": "array"
+        },
+        "what_fails": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "What Fails",
+          "type": "string"
+        }
+      },
+      "required": [
+        "what_fails",
+        "because"
+      ],
+      "title": "Blocker",
+      "type": "object"
+    },
+    "BlockerAdded": {
+      "additionalProperties": false,
+      "properties": {
+        "blocker": {
+          "$ref": "#/$defs/Blocker"
+        },
+        "blocker_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Blocker Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "blocker.added",
+          "default": "blocker.added",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "blocker_id",
+        "blocker"
+      ],
+      "title": "BlockerAdded",
+      "type": "object"
+    },
+    "BudgetRefused": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "budget.refused",
+          "default": "budget.refused",
+          "title": "Kind",
+          "type": "string"
+        },
+        "left": {
+          "$ref": "#/$defs/Cost"
+        },
+        "needed": {
+          "$ref": "#/$defs/Cost"
+        }
+      },
+      "required": [
+        "needed",
+        "left"
+      ],
+      "title": "BudgetRefused",
+      "type": "object"
+    },
+    "BudgetReserved": {
+      "additionalProperties": false,
+      "properties": {
+        "cost": {
+          "$ref": "#/$defs/Cost"
+        },
+        "kind": {
+          "const": "budget.reserved",
+          "default": "budget.reserved",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cost"
+      ],
+      "title": "BudgetReserved",
+      "type": "object"
+    },
+    "BudgetSettled": {
+      "additionalProperties": false,
+      "description": "What a node actually spent. Its reservation is released at the same time.",
+      "properties": {
+        "kind": {
+          "const": "budget.settled",
+          "default": "budget.settled",
+          "title": "Kind",
+          "type": "string"
+        },
+        "reserved": {
+          "$ref": "#/$defs/Cost"
+        },
+        "spent": {
+          "$ref": "#/$defs/Cost"
+        }
+      },
+      "required": [
+        "reserved",
+        "spent"
+      ],
+      "title": "BudgetSettled",
+      "type": "object"
+    },
+    "ContextSlice": {
+      "additionalProperties": false,
+      "description": "The part of the book a child is shown. Never the whole book.",
+      "properties": {
+        "already_tried": {
+          "default": [],
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Already Tried",
+          "type": "array"
+        },
+        "open_blockers": {
+          "default": [],
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Open Blockers",
+          "type": "array"
+        },
+        "parent_brief": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Parent Brief",
+          "type": "string"
+        },
+        "root_goal": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Root Goal",
+          "type": "string"
+        },
+        "sibling_titles": {
+          "default": [],
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Sibling Titles",
+          "type": "array"
+        },
+        "signals_since_last_run": {
+          "default": [],
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Signals Since Last Run",
+          "type": "array"
+        },
+        "top_findings": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FindingRef"
+          },
+          "maxItems": 8,
+          "title": "Top Findings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "root_goal",
+        "parent_brief"
+      ],
+      "title": "ContextSlice",
+      "type": "object"
+    },
+    "Cost": {
+      "additionalProperties": false,
+      "properties": {
+        "tokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tokens",
+          "type": "integer"
+        },
+        "tool_calls": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tool Calls",
+          "type": "integer"
+        },
+        "usd_micros": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Usd Micros",
+          "type": "integer"
+        }
+      },
+      "title": "Cost",
+      "type": "object"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "properties": {
+        "cites": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:\\-]+$",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "title": "Cites",
+          "type": "array"
+        },
+        "claim": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Claim",
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "low",
+            "med",
+            "high"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "kind": {
+          "default": "fact",
+          "enum": [
+            "fact",
+            "gap",
+            "idea"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim",
+        "cites",
+        "confidence"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "FindingAdded": {
+      "additionalProperties": false,
+      "properties": {
+        "finding": {
+          "$ref": "#/$defs/Finding"
+        },
+        "finding_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Finding Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "finding.added",
+          "default": "finding.added",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding_id",
+        "finding"
+      ],
+      "title": "FindingAdded",
+      "type": "object"
+    },
+    "FindingRef": {
+      "additionalProperties": false,
+      "description": "A finding as a child sees it: an id to cite, the claim, and where it came from.",
+      "properties": {
+        "cites": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:\\-]+$",
+            "type": "string"
+          },
+          "title": "Cites",
+          "type": "array"
+        },
+        "claim": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Claim",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "claim",
+        "cites"
+      ],
+      "title": "FindingRef",
+      "type": "object"
+    },
+    "ModelReplied": {
+      "additionalProperties": false,
+      "properties": {
+        "cost": {
+          "$ref": "#/$defs/Cost",
+          "default": {
+            "tokens": 0,
+            "tool_calls": 0,
+            "usd_micros": 0
+          }
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "kind": {
+          "const": "model.replied",
+          "default": "model.replied",
+          "title": "Kind",
+          "type": "string"
+        },
+        "parsed": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parsed"
+        },
+        "raw": {
+          "title": "Raw",
+          "type": "string"
+        },
+        "task_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Task Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "raw"
+      ],
+      "title": "ModelReplied",
+      "type": "object"
+    },
+    "NodeBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "max_cost": {
+          "$ref": "#/$defs/Cost"
+        },
+        "max_steps": {
+          "default": 8,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Max Steps",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_cost"
+      ],
+      "title": "NodeBudget",
+      "type": "object"
+    },
+    "NodeMoved": {
+      "additionalProperties": false,
+      "description": "A node changed state. The fold refuses any move not in `tree.TRANSITIONS`.",
+      "properties": {
+        "kind": {
+          "const": "node.moved",
+          "default": "node.moved",
+          "title": "Kind",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "to": {
+          "$ref": "#/$defs/NodeState"
+        }
+      },
+      "required": [
+        "to",
+        "reason"
+      ],
+      "title": "NodeMoved",
+      "type": "object"
+    },
+    "NodeProposed": {
+      "additionalProperties": false,
+      "properties": {
+        "domain": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Domain"
+        },
+        "kind": {
+          "const": "node.proposed",
+          "default": "node.proposed",
+          "title": "Kind",
+          "type": "string"
+        },
+        "node_kind": {
+          "enum": [
+            "root",
+            "thread",
+            "probe"
+          ],
+          "title": "Node Kind",
+          "type": "string"
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Parent Id"
+        },
+        "question": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "why": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_kind",
+        "parent_id",
+        "title",
+        "question",
+        "why"
+      ],
+      "title": "NodeProposed",
+      "type": "object"
+    },
+    "NodeState": {
+      "description": "Where a node is in its life. Moves between states are fixed in `tree.TRANSITIONS`.",
+      "enum": [
+        "proposed",
+        "rejected",
+        "queued",
+        "waiting",
+        "running",
+        "reported",
+        "merged",
+        "blocked",
+        "failed",
+        "stale",
+        "pruned"
+      ],
+      "title": "NodeState",
+      "type": "string"
+    },
+    "RootStarted": {
+      "additionalProperties": false,
+      "properties": {
+        "goal": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Goal",
+          "type": "string"
+        },
+        "kind": {
+          "const": "root.started",
+          "default": "root.started",
+          "title": "Kind",
+          "type": "string"
+        },
+        "started_by": {
+          "default": "person",
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Started By",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "watch_terms": {
+          "default": [],
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Watch Terms",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "goal"
+      ],
+      "title": "RootStarted",
+      "type": "object"
+    },
+    "RunEnded": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "run.ended",
+          "default": "run.ended",
+          "title": "Kind",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "title": "RunEnded",
+      "type": "object"
+    },
+    "RunStarted": {
+      "additionalProperties": false,
+      "description": "A run is one page of the book: one tick, from a schedule, a signal or a person.",
+      "properties": {
+        "kind": {
+          "const": "run.started",
+          "default": "run.started",
+          "title": "Kind",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "title": "RunStarted",
+      "type": "object"
+    },
+    "ScoreChanged": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "score.changed",
+          "default": "score.changed",
+          "title": "Kind",
+          "type": "string"
+        },
+        "parts": {
+          "additionalProperties": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "title": "Parts",
+          "type": "object"
+        },
+        "reason": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "score": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Score",
+          "type": "number"
+        }
+      },
+      "required": [
+        "score",
+        "parts",
+        "reason"
+      ],
+      "title": "ScoreChanged",
+      "type": "object"
+    },
+    "Signal": {
+      "additionalProperties": false,
+      "description": "Something new outside the book: a tdoc, a meeting report, a patent publication.",
+      "properties": {
+        "contract": {
+          "const": "Signal@1",
+          "default": "Signal@1",
+          "title": "Contract",
+          "type": "string"
+        },
+        "doc_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Doc Id",
+          "type": "string"
+        },
+        "published": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+          "title": "Published",
+          "type": "string"
+        },
+        "signal_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Signal Id",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "terms": {
+          "default": [],
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Terms",
+          "type": "array"
+        },
+        "text": {
+          "default": "",
+          "title": "Text",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "signal_id",
+        "source",
+        "doc_id",
+        "title",
+        "published"
+      ],
+      "title": "Signal",
+      "type": "object"
+    },
+    "SignalReceived": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "signal.received",
+          "default": "signal.received",
+          "title": "Kind",
+          "type": "string"
+        },
+        "matched": {
+          "default": [],
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:\\-]+$",
+            "type": "string"
+          },
+          "title": "Matched",
+          "type": "array"
+        },
+        "signal": {
+          "$ref": "#/$defs/Signal"
+        }
+      },
+      "required": [
+        "signal"
+      ],
+      "title": "SignalReceived",
+      "type": "object"
+    },
+    "SkillRef": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "text"
+      ],
+      "title": "SkillRef",
+      "type": "object"
+    },
+    "TaskAssigned": {
+      "additionalProperties": false,
+      "properties": {
+        "assignment": {
+          "$ref": "#/$defs/TaskAssignment"
+        },
+        "kind": {
+          "const": "task.assigned",
+          "default": "task.assigned",
+          "title": "Kind",
+          "type": "string"
+        },
+        "prompt_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Prompt Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "assignment",
+        "prompt_hash"
+      ],
+      "title": "TaskAssigned",
+      "type": "object"
+    },
+    "TaskAssignment": {
+      "additionalProperties": false,
+      "properties": {
+        "budget": {
+          "$ref": "#/$defs/NodeBudget"
+        },
+        "context": {
+          "$ref": "#/$defs/ContextSlice"
+        },
+        "contract": {
+          "const": "TaskAssignment@1",
+          "default": "TaskAssignment@1",
+          "title": "Contract",
+          "type": "string"
+        },
+        "goal": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Goal",
+          "type": "string"
+        },
+        "instructions": {
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Instructions",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "plan",
+            "explore",
+            "probe",
+            "rank",
+            "draft"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "node_kind": {
+          "enum": [
+            "root",
+            "thread",
+            "probe"
+          ],
+          "title": "Node Kind",
+          "type": "string"
+        },
+        "prompt": {
+          "default": "",
+          "title": "Prompt",
+          "type": "string"
+        },
+        "returns": {
+          "const": "TaskResult@1",
+          "default": "TaskResult@1",
+          "title": "Returns",
+          "type": "string"
+        },
+        "root_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Root Id",
+          "type": "string"
+        },
+        "skills": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SkillRef"
+          },
+          "title": "Skills",
+          "type": "array"
+        },
+        "task_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Task Id",
+          "type": "string"
+        },
+        "tools": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ToolSpec"
+          },
+          "title": "Tools",
+          "type": "array"
+        },
+        "why": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "root_id",
+        "node_id",
+        "node_kind",
+        "kind",
+        "goal",
+        "why",
+        "context",
+        "instructions",
+        "budget"
+      ],
+      "title": "TaskAssignment",
+      "type": "object"
+    },
+    "ToolCalled": {
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "additionalProperties": true,
+          "title": "Args",
+          "type": "object"
+        },
+        "cost": {
+          "$ref": "#/$defs/Cost",
+          "default": {
+            "tokens": 0,
+            "tool_calls": 0,
+            "usd_micros": 0
+          }
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "kind": {
+          "const": "tool.called",
+          "default": "tool.called",
+          "title": "Kind",
+          "type": "string"
+        },
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "role": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Role",
+          "type": "string"
+        },
+        "source_ids": {
+          "default": [],
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:\\-]+$",
+            "type": "string"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "task_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Task Id",
+          "type": "string"
+        },
+        "tool": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Tool",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "tool",
+        "role",
+        "args",
+        "ok"
+      ],
+      "title": "ToolCalled",
+      "type": "object"
+    },
+    "ToolSpec": {
+      "additionalProperties": false,
+      "description": "One tool as the harness offers it (MCP-shaped), plus the role the engine uses it for.",
+      "properties": {
+        "description": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "external": {
+          "default": false,
+          "title": "External",
+          "type": "boolean"
+        },
+        "input_schema": {
+          "additionalProperties": true,
+          "title": "Input Schema",
+          "type": "object"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "doc_search",
+            "doc_read",
+            "outcomes",
+            "prior_art",
+            "papers",
+            "book",
+            "other"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "role",
+        "description"
+      ],
+      "title": "ToolSpec",
+      "type": "object"
+    }
+  },
+  "$id": "research-engine/LedgerEntry@1",
+  "additionalProperties": false,
+  "properties": {
+    "actor": {
+      "default": "engine",
+      "enum": [
+        "engine",
+        "model",
+        "person",
+        "harness"
+      ],
+      "title": "Actor",
+      "type": "string"
+    },
+    "at": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}",
+      "title": "At",
+      "type": "string"
+    },
+    "contract": {
+      "const": "LedgerEntry@1",
+      "default": "LedgerEntry@1",
+      "title": "Contract",
+      "type": "string"
+    },
+    "event": {
+      "discriminator": {
+        "mapping": {
+          "artifact.drafted": "#/$defs/ArtifactDrafted",
+          "blocker.added": "#/$defs/BlockerAdded",
+          "budget.refused": "#/$defs/BudgetRefused",
+          "budget.reserved": "#/$defs/BudgetReserved",
+          "budget.settled": "#/$defs/BudgetSettled",
+          "finding.added": "#/$defs/FindingAdded",
+          "model.replied": "#/$defs/ModelReplied",
+          "node.moved": "#/$defs/NodeMoved",
+          "node.proposed": "#/$defs/NodeProposed",
+          "root.started": "#/$defs/RootStarted",
+          "run.ended": "#/$defs/RunEnded",
+          "run.started": "#/$defs/RunStarted",
+          "score.changed": "#/$defs/ScoreChanged",
+          "signal.received": "#/$defs/SignalReceived",
+          "task.assigned": "#/$defs/TaskAssigned",
+          "tool.called": "#/$defs/ToolCalled"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/RootStarted"
+        },
+        {
+          "$ref": "#/$defs/RunStarted"
+        },
+        {
+          "$ref": "#/$defs/RunEnded"
+        },
+        {
+          "$ref": "#/$defs/NodeProposed"
+        },
+        {
+          "$ref": "#/$defs/NodeMoved"
+        },
+        {
+          "$ref": "#/$defs/TaskAssigned"
+        },
+        {
+          "$ref": "#/$defs/ModelReplied"
+        },
+        {
+          "$ref": "#/$defs/ToolCalled"
+        },
+        {
+          "$ref": "#/$defs/FindingAdded"
+        },
+        {
+          "$ref": "#/$defs/BlockerAdded"
+        },
+        {
+          "$ref": "#/$defs/ScoreChanged"
+        },
+        {
+          "$ref": "#/$defs/SignalReceived"
+        },
+        {
+          "$ref": "#/$defs/BudgetReserved"
+        },
+        {
+          "$ref": "#/$defs/BudgetSettled"
+        },
+        {
+          "$ref": "#/$defs/BudgetRefused"
+        },
+        {
+          "$ref": "#/$defs/ArtifactDrafted"
+        }
+      ],
+      "title": "Event"
+    },
+    "hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Hash",
+      "type": "string"
+    },
+    "node_id": {
+      "anyOf": [
+        {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Node Id"
+    },
+    "prev_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Prev Hash",
+      "type": "string"
+    },
+    "root_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_.:\\-]+$",
+      "title": "Root Id",
+      "type": "string"
+    },
+    "run_id": {
+      "anyOf": [
+        {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Run Id"
+    },
+    "seq": {
+      "minimum": 1,
+      "title": "Seq",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "root_id",
+    "seq",
+    "at",
+    "event",
+    "prev_hash",
+    "hash"
+  ],
+  "title": "LedgerEntry",
+  "type": "object"
+}

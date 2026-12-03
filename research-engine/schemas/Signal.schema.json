@@ -1,0 +1,68 @@
+{
+  "$id": "research-engine/Signal@1",
+  "additionalProperties": false,
+  "description": "Something new outside the book: a tdoc, a meeting report, a patent publication.",
+  "properties": {
+    "contract": {
+      "const": "Signal@1",
+      "default": "Signal@1",
+      "title": "Contract",
+      "type": "string"
+    },
+    "doc_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_.:\\-]+$",
+      "title": "Doc Id",
+      "type": "string"
+    },
+    "published": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+      "title": "Published",
+      "type": "string"
+    },
+    "signal_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_.:\\-]+$",
+      "title": "Signal Id",
+      "type": "string"
+    },
+    "source": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Source",
+      "type": "string"
+    },
+    "terms": {
+      "default": [],
+      "items": {
+        "maxLength": 300,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Terms",
+      "type": "array"
+    },
+    "text": {
+      "default": "",
+      "title": "Text",
+      "type": "string"
+    },
+    "title": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "signal_id",
+    "source",
+    "doc_id",
+    "title",
+    "published"
+  ],
+  "title": "Signal",
+  "type": "object"
+}
