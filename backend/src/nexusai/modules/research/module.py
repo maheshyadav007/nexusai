@@ -133,7 +133,7 @@ def _folder(ctx: Context) -> Path:
 def _settings(ctx: Context) -> ResearchSettings:
     path = _folder(ctx) / "settings.json"
     return (
-        ResearchSettings.model_validate_json(path.read_text())
+        ResearchSettings.model_validate_json(path.read_text(encoding="utf-8"))
         if path.exists()
         else ResearchSettings()
     )
@@ -265,7 +265,7 @@ def save_settings(command: ResearchSettings, ctx: Context) -> ResearchSettings:
                 re.compile(t.source_pattern)
             except re.error as e:
                 raise CommandError("research.bad_pattern", f"{t.tool}: {e}", 400) from e
-    (_folder(ctx) / "settings.json").write_text(command.model_dump_json(indent=2))
+    (_folder(ctx) / "settings.json").write_text(command.model_dump_json(indent=2), encoding="utf-8")
     with _lock:
         _engine = None  # the next use builds it with the new settings
     return command
