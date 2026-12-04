@@ -10,12 +10,12 @@ import {
 import type { Glyph, IconSet } from "../names";
 
 /** Posty's own mark: a postmark, two rings and a cancel line. Stands for what Posty reads and for talking to Posty,
- *  since the app uses no chat bubbles (2026-12 look). Drawn on Phosphor's 256 grid at its regular stroke. */
+ *  since the app uses no chat bubbles (2026-12 look). On a 24 grid, so the theme's icon stroke fits it. */
 const PostyMark: Glyph = ({ className, weight, ...rest }) => (
-  <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" strokeWidth={16} strokeLinecap="round" className={className} {...rest}>
-    <circle cx="128" cy="116" r="80" />
-    <circle cx="128" cy="116" r="34" fill={weight === "fill" ? "currentColor" : "none"} />
-    <path d="M32 208c17-11 34-11 51 0s34 11 51 0 34-11 51 0 34 11 51 0" />
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" className={className} {...rest}>
+    <circle cx="12" cy="10.5" r="7" />
+    <circle cx="12" cy="10.5" r="3" fill={weight === "fill" ? "currentColor" : "none"} />
+    <path d="M3 19.5c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0 3 1 4.5 0" />
   </svg>
 );
 

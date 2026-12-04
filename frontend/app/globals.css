@@ -363,7 +363,8 @@ body[data-scroll-locked] .assistant-pill {
 .ai-brief-attention::before { opacity: 0.16; }
 
 /* Headings take the chosen pair's serif; everything else its sans (body). */
-h1, h2, .font-serif { font-family: var(--type-family-serif); font-variation-settings: "SOFT" var(--type-serif-soft, 0); }
+/* The serif is for a page's own title only (2026-12 look: one serif title per screen). */
+h1, .font-serif { font-family: var(--type-family-serif); font-variation-settings: "SOFT" var(--type-serif-soft, 0); }
 
 
 /* Native Windows caption buttons occupy the right side of this single app header. */

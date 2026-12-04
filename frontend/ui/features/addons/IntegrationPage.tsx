@@ -140,7 +140,7 @@ function BuiltInPage({ name }: { name: string }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-4">
-        <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-sunken font-serif text-xl text-ink-secondary">{plugin.display_name.slice(0, 1).toUpperCase()}</span>
+        <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-sunken font-medium text-xl text-ink-secondary">{plugin.display_name.slice(0, 1).toUpperCase()}</span>
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <h1 className="truncate font-serif text-title text-ink-primary">{plugin.display_name}</h1>
           <Badge>{t("addons.builtIn")}</Badge>
@@ -239,7 +239,7 @@ function PluginPage({ name }: { name: string }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-4">
-        <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-sunken font-serif text-xl text-ink-secondary">{(plugin.display_name || plugin.name).slice(0, 1).toUpperCase()}</span>
+        <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-sunken font-medium text-xl text-ink-secondary">{(plugin.display_name || plugin.name).slice(0, 1).toUpperCase()}</span>
         <div className="flex min-w-0 flex-1 flex-col">
           <h1 className="truncate font-serif text-title text-ink-primary">{plugin.display_name || plugin.name}</h1>
           <span className="truncate text-sm text-ink-muted">{plugin.source.replace(/^https:\/\/github\.com\//, "")}{plugin.description ? ` · ${plugin.description}` : ""}</span>

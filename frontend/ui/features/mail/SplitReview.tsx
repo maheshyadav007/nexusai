@@ -1,5 +1,6 @@
 "use client";
 
+import { useLeadName } from "@/ui/client/home";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { MixedFolder } from "@/ui/client/contracts.generated";
@@ -20,6 +21,7 @@ const keyOf = (name: string) => name.trim().replace(/\s+/g, " ").toLocaleLowerCa
  *  the AI reads keeps the name, and the kept half becomes a folder of its own in Kept from the
  *  AI, with a suggested name to change. Mail and rules move with each half. */
 export function SplitReview() {
+  const lead = useLeadName();
   const mixed = useMixedFolders();
   const categories = useCategories();
   const split = useSplitFolders();
@@ -36,7 +38,7 @@ export function SplitReview() {
     const name = (names[row.name] ?? row.suggested).trim();
     if (!name) return t("folder.new.nameNeeded");
     const clash = taken.get(keyOf(name));
-    if (clash) return t("folder.new.taken", { name: clash.name, where: clash.parent ? t("folder.new.under", { name: clash.parent }) : t(clash.ai_reads === false ? "folder.new.inKept" : "folder.new.inInbox") });
+    if (clash) return t("folder.new.taken", { name: clash.name, where: clash.parent ? t("folder.new.under", { name: clash.parent }) : t(clash.ai_reads === false ? "folder.new.inKept" : "folder.new.inInbox", { agent: lead }) });
     if (chosen.indexOf(keyOf(name)) !== index) return t("folder.new.taken", { name, where: t("folder.new.inKept") });
     return null;
   };
@@ -65,7 +67,7 @@ export function SplitReview() {
           <div key={row.name} data-testid="sort-split-folder" className="flex flex-col gap-2">
             <p className="flex items-center gap-2 text-md font-medium text-ink-primary"><Icon name="folder" className="h-4 w-4 text-accent-default" />{row.name}</p>
             <div className="grid gap-3 md:grid-cols-2">
-              <Half icon="inbox" reads title={t("mail.sort.split.reads", { senders: tn("mail.sort.senderCount", row.read_senders.length), emails: fmt(row.read_emails) })} senders={row.read_senders}>
+              <Half icon="inbox" reads title={t("mail.sort.split.reads", { agent: lead, senders: tn("mail.sort.senderCount", row.read_senders.length), emails: fmt(row.read_emails) })} senders={row.read_senders}>
                 <p className="py-2 text-md font-medium text-ink-primary">{row.name}</p>
                 <p className="text-sm text-ink-muted">{t("mail.sort.split.keeps")}</p>
               </Half>

@@ -289,7 +289,7 @@ def decision_for(
         who = parsed.from_name or parsed.from_addr
         why = f"Kept from the AI by “{match.name}”, but {who} named you"
         return Decision(True, why, match, named)
-    return Decision(False, f"Hidden from AI by “{match.name}”", match)
+    return Decision(False, f"Kept private by “{match.name}”", match)
 
 
 FIELD_WORDS = {

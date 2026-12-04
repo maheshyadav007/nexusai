@@ -11,7 +11,6 @@ import { IconButton } from "@/ui/primitives/IconButton";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Popover } from "@/ui/primitives/Popover";
-import { AttentionCount } from "@/ui/primitives/AttentionCount";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Select } from "@/ui/primitives/Select";
 import { Skeleton } from "@/ui/primitives/Skeleton";
@@ -40,9 +39,10 @@ export function NotificationCenter() {
     <Popover
       label={t("notifications.title")}
       trigger={
-        <Pressable aria-label={label} className="inline-flex items-center gap-1 rounded-md p-2 text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary">
+        <Pressable aria-label={label} className="relative inline-flex items-center rounded-md p-2 text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary">
           <Icon name="notifications" />
-          {unread ? <AttentionCount value={unread} /> : null}
+          {/* Something new is a dot on the bell; the number is inside (2026-12 look). */}
+          {unread ? <span aria-hidden data-testid="notifications-dot" className="absolute right-2 top-2 h-1 w-1 rounded-full bg-status-danger" /> : null}
         </Pressable>
       }
     >

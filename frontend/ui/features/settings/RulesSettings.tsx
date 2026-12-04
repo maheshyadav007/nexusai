@@ -1,5 +1,6 @@
 "use client";
 
+import { useLeadName } from "@/ui/client/home";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
@@ -239,6 +240,7 @@ function WrittenGroup({ title, meta, rules, onRemove }: { title: string; meta: s
 
 export function RulesSettings() {
   const router = useRouter();
+  const lead = useLeadName();
   const toast = useToast();
   const saved = useRules();
   const save = useSaveRules();
@@ -265,7 +267,7 @@ export function RulesSettings() {
               <Button variant="quiet" onClick={() => router.push("/mail/sort")}>{t("rules.sortAgain")}</Button>
             </div>
             <p className="text-sm text-ink-muted">{t("rules.written.hint")}</p>
-            {reads.length ? <WrittenGroup title={t("rules.reads")} meta={tn("rules.reads.meta", reads.length)} rules={reads} onRemove={remove} /> : null}
+            {reads.length ? <WrittenGroup title={t("rules.reads")} meta={tn("rules.reads.meta", reads.length, { agent: lead })} rules={reads} onRemove={remove} /> : null}
             {[...folders.entries()].map(([folder, items]) => <WrittenGroup key={folder} title={folder} meta={tn("rules.folder.meta", items.filter(({ rule }) => rule.conditions.some((c) => c.field === "sender_exact")).length)} rules={items} onRemove={remove} />)}
           </section>
         ) : null}

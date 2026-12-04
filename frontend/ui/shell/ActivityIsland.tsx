@@ -200,7 +200,7 @@ function Chilling() {
   return (
     <>
       <Icon name="chilling" className="h-4 w-4 shrink-0 text-ink-muted" />
-      <span data-testid="island-chilling" className="min-w-0 flex-1 truncate text-left font-serif italic text-ink-muted">
+      <span data-testid="island-chilling" className="min-w-0 flex-1 truncate text-left text-ink-muted">
         {words ? t("island.chill", { name: lead, word: typed.text }) : t("island.quiet")}
         {words && typed.typing ? <span aria-hidden className="ml-px inline-block h-4 w-px translate-y-1 bg-ink-muted" /> : null}
       </span>
@@ -257,7 +257,7 @@ export function ActivityIsland({ jobs = [] }: { jobs?: readonly Job[] }) {
       <Popover label={t("activity.title")} trigger={trigger} align="center" size="panel" tone="island" open={open} onOpenChange={(next) => { setOpen(next); setHover(false); }}>
         <div className="flex flex-col px-2">
           <div className="flex items-baseline justify-between gap-3 pb-1">
-            <h2 className="font-serif text-lg text-ink-primary">{t("activity.title")}</h2>
+            <h2 className="text-lg font-medium text-ink-primary">{t("activity.title")}</h2>
             {jobs.length ? <span className="text-sm tabular-nums text-ink-muted">{t("activity.now", { count: jobs.length })}</span> : null}
           </div>
           {jobs.length ? (

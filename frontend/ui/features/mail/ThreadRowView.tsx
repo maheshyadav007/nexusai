@@ -1,5 +1,6 @@
 "use client";
 
+import { useLeadName } from "@/ui/client/home";
 import Link from "next/link";
 import type { ThreadRow } from "@/ui/client/contracts.generated";
 import { useShortDate } from "@/ui/client/format";
@@ -57,6 +58,7 @@ function useOtherPeople(thread: ThreadRow): string {
 
 export function ThreadRowView({ thread, excerpt, href, active = false, highlight, reason }: { thread: ThreadRow; excerpt?: string; href?: string; highlight?: string; active?: boolean; reason?: string }) {
   const others = useOtherPeople(thread);
+  const lead = useLeadName();
   const people = thread.sender_name || others;
   const format = useShortDate();
   const unread = thread.unread_count > 0;
@@ -89,7 +91,7 @@ export function ThreadRowView({ thread, excerpt, href, active = false, highlight
               </span>
             ) : null}
             {/* The eye says whether the AI reads it; the chip why it's here, its full reason on hover. */}
-            <span role="img" aria-label={t(why.hidden ? "mail.why.side.hidden" : "mail.why.side.reads")} className={why.hidden ? "text-ink-faint" : "text-accent-default"}>
+            <span role="img" aria-label={t(why.hidden ? "mail.why.side.hidden" : "mail.why.side.reads", { agent: lead })} className={why.hidden ? "text-ink-faint" : "text-accent-default"}>
               <Icon name={why.hidden ? "keptFromAi" : "readByAi"} className="h-3 w-3" />
             </span>
             {why.chip ? (

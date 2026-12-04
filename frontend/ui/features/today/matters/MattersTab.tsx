@@ -294,7 +294,7 @@ function Detail({ detail, position, onNext }: { detail: MatterDetail; position: 
       <header data-testid="matter-header" className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <StateText state={matter.state} />
-          <h2 className="font-serif text-xl text-ink-primary">{matter.title}</h2>
+          <h2 className="text-xl font-medium text-ink-primary">{matter.title}</h2>
           {matter.next || when ? (
             <p className="text-md text-ink-secondary">
               {matter.next ? t("matters.next", { next: matter.next }) : null}

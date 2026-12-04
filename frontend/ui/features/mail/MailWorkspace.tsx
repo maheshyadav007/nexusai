@@ -1,5 +1,6 @@
 "use client";
 
+import { useLeadName } from "@/ui/client/home";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useParams, usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -158,9 +159,10 @@ function FolderProgress({ name }: { name: string }) {
 
 export function MailWorkspace({ folder, category = null, location = null, children }: { folder: string; category?: string | null; location?: string | null; children: ReactNode }) {
   const accounts = useMailAccounts();
+  const lead = useLeadName();
   const params = useParams();
   const shown = FOLDERS[folder] ?? (FOLDERS.all as NonNullable<(typeof FOLDERS)[string]>);
-  const title = category ?? location?.split("/").pop() ?? t(shown.title);
+  const title = category ?? location?.split("/").pop() ?? t(shown.title, { agent: lead });
   const base = location ? `/mail/folder/${encodeURIComponent(location)}` : category ? `/mail/category/${encodeURIComponent(category)}` : `/mail/${folder}`;
   const reading = Boolean(params.thread);
   const [filter, setFilter] = useState("");

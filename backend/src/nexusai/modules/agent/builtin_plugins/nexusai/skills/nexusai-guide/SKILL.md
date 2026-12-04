@@ -19,7 +19,7 @@ Short pages on how the app works, written for you to answer the person and to so
 ## Pages
 
 - `pages/basics.md`: what NexusAI is, where everything is kept, what leaves the computer, undo.
-- `pages/mail-folders.md`: Priority, Read by AI and Hidden from AI, folders, labels, Archive, Spam and Trash.
+- `pages/mail-folders.md`: Priority, Read by Posty and Kept private, folders, labels, Archive, Spam and Trash.
 - `pages/sorting-and-rules.md`: the Sort page, what still reaches the person, rules, and why an email is where it is.
 - `pages/mail-accounts.md`: connecting mail, how sync works, getting older mail, PST archives.
 - `pages/search.md`: searching mail, documents, files and the web, and the search words that work.

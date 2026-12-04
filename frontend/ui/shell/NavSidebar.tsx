@@ -1,7 +1,8 @@
 "use client";
 
+import { useLeadName } from "@/ui/client/home";
 import { useSessions, useUnreadAnswers } from "@/ui/client/sessions";
-import { useCockpit, useMatterList, usePlannerCounts } from "@/ui/client/work";
+import { useMatterList, usePlannerCounts } from "@/ui/client/work";
 import { MailNavMenu } from "./MailNavMenu";
 import type { MailCategory, MarkFolderRead } from "@/ui/client/contracts.generated";
 import { FolderNav, SpamNav } from "./FolderNav";
@@ -14,7 +15,7 @@ import { createContext, useContext, useEffect, useId, useState, type ReactNode }
 import { useCategories, useDrafts, useMailFolders } from "@/ui/client/mail";
 import appConfig from "@/app.config.json";
 import { Icon } from "@/ui/icons";
-import { useDeveloperOptions, useSidebar } from "@/ui/client/settings";
+import { useSidebar } from "@/ui/client/settings";
 import { AttentionCount } from "@/ui/primitives/AttentionCount";
 import { Button } from "@/ui/primitives/Button";
 import { IconButton } from "@/ui/primitives/IconButton";
@@ -22,8 +23,8 @@ import { ActiveMark, CountPop } from "@/ui/primitives/Motion";
 import { NewMark } from "@/ui/primitives/NewMark";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { t, tn } from "@/ui/strings";
-import { NAV_BOTTOM, NAV_SECTIONS, NAV_TOP, type NavItem } from "./nav";
-import { NAV_ROW, navRowState } from "@/ui/primitives/navRow";
+import { NAV_INTEGRATIONS, NAV_SECTIONS, NAV_TOP, type NavItem } from "./nav";
+import { NAV_ACTIVE, NAV_ROW, navRowState } from "@/ui/primitives/navRow";
 import { AppMenu } from "./AppMenu";
 import { SidebarEditor } from "./SidebarEditor";
 import { arrange } from "./sidebarLayout";
@@ -48,9 +49,9 @@ function NavRow({ item, active, collapsed, count, attention, fresh }: { item: Na
       {...(describedBy ? { "aria-describedby": describedBy } : {})}
       className={`${NAV_ROW} ${navRowState(active)} ${collapsed ? "justify-center" : ""}`}
     >
-      {active ? <ActiveMark group={ACTIVE_ROW} /> : null}
+      {active ? <ActiveMark group={ACTIVE_ROW} className={NAV_ACTIVE} /> : null}
       <span className="relative flex min-w-0 flex-1 items-center gap-2">
-        <Icon name={item.icon} />
+        <Icon name={item.icon} filled={active} />
         {collapsed ? null : <span className="min-w-0 flex-1 truncate">{label}</span>}
         {counted && count ? (
           <>
@@ -136,6 +137,8 @@ export const useSidebarCollapsed = () => useContext(Collapsed);
 
 export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record<string, number>>; setup?: ReactNode; search?: ReactNode }) {
   const pathname = usePathname();
+  // A section can be named for the lead agent, as Posty's is.
+  const lead = useLeadName();
   const waiting = useWaitingCounts();
   const unread = useUnreadCounts();
   const fresh = useNewAnswerCounts();
@@ -144,10 +147,6 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
   const layout = useSidebar();
   const sections = arrange(NAV_SECTIONS, layout.data).filter((section) => !section.hidden);
   const [collapsed, setCollapsed] = useState(false);
-  const developer = useDeveloperOptions();
-  const tools = NAV_BOTTOM.filter((item) => item.id !== "settings" && (developer || !item.developer));
-  // Something of the app's own needs fixing: Tools says so, as Today does.
-  const problem = (useCockpit().data?.health ?? []).some((item) => item.state === "problem");
 
   useEffect(() => {
     try {
@@ -179,7 +178,7 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
   return (
     <nav aria-label={t("nav.label")} className={`flex h-full shrink-0 flex-col ${collapsed ? "w-rail" : "w-sidebar"}`}>
       <div className={`flex h-7 shrink-0 items-center px-3 ${collapsed ? "justify-center" : "justify-between"}`}>
-        {collapsed ? null : <span className="press-text font-serif text-xl text-ink-primary">{t("app.name")}</span>}
+        {collapsed ? null : <span className="press-text font-sans text-lg font-semibold text-ink-primary">{t("app.name")}</span>}
         <div className="flex items-center">
           {collapsed ? null : <SidebarEditor />}
           <IconButton icon={collapsed ? "expand" : "collapse"} label={t(collapsed ? "nav.expand" : "nav.collapse")} aria-expanded={!collapsed} onClick={toggle} />
@@ -196,21 +195,20 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
             // the rarely needed ones wait under More, except in the narrow rail.
             const daily = mail ? items.filter((item) => (collapsed || !item.more) && (item.id !== "drafts" || draftCount > 0 || isCurrentMail(pathname, item.href))) : items;
             return (
-              <section key={section.id} aria-label={t(section.label)} className={mail ? "flex shrink-0 flex-col gap-1" : "shrink-0 pt-3"}>
-                {collapsed || !section.heading ? null : <h2 className="press-text mb-1 px-2 font-sans text-sm text-ink-muted">{t(section.label)}</h2>}
+              <section key={section.id} aria-label={t(section.label, { agent: lead })} className={mail ? "flex shrink-0 flex-col gap-1" : "shrink-0 pt-3"}>
+                {/* A heading sits closer to its own rows than to the group above. */}
+                {collapsed || !section.heading ? null : <h2 className="press-text mb-1 mt-2 px-2 font-sans text-sm text-ink-muted">{t(section.label, { agent: lead })}</h2>}
                 <ul className="flex flex-col gap-px">{mail ? withHomes(daily, row, collapsed) : daily.map(row)}</ul>
                 {mail && !collapsed ? <div className="mt-2 flex flex-col gap-3"><MoreNav items={items.filter((item) => item.more)} row={row} /></div> : null}
               </section>
             );
           })}
-          {/* Little used, so they have a section of their own that stays folded; the narrow rail
-              still shows each icon. */}
-          <section aria-label={t("nav.tools")} className="shrink-0 pt-3">
-            {collapsed ? <ul className="flex flex-col gap-px">{tools.map(row)}</ul> : <SidebarFold id="tools" label={t("nav.tools")} actions={problem ? <span role="img" aria-label={t("nav.tools.problem")} data-testid="tools-problem" className="mr-2 h-2 w-2 rounded-full bg-status-danger" /> : null} holdsActive={tools.some((item) => isCurrentMail(pathname, item.href))}><ul className="flex flex-col gap-px">{tools.map(row)}</ul></SidebarFold>}
-          </section>
         </div>
       </div>
-      <div className="shrink-0 p-2">
+      <div className="flex shrink-0 flex-col gap-1 p-2">
+        {/* Integrations, then the account: what the app connects to, and who it's for. The tools for
+            building and checking the app live in Back office, from the account menu (2026-12 look). */}
+        <ul className="flex flex-col gap-px">{row(NAV_INTEGRATIONS)}</ul>
         <AppMenu collapsed={collapsed} />
       </div>
     </nav>

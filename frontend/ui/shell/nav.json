@@ -11,6 +11,12 @@
       "labelKey": "nav.matters",
       "icon": "categories",
       "href": "/matters"
+    },
+    {
+      "id": "documents",
+      "labelKey": "nav.documents",
+      "icon": "documents",
+      "href": "/documents"
     }
   ],
   "sections": [
@@ -74,19 +80,6 @@
       ]
     },
     {
-      "id": "library",
-      "labelKey": "nav.documents",
-      "heading": false,
-      "items": [
-        {
-          "id": "documents",
-          "labelKey": "nav.documents",
-          "icon": "documents",
-          "href": "/documents"
-        }
-      ]
-    },
-    {
       "id": "agent",
       "labelKey": "nav.agent",
       "heading": true,
@@ -98,22 +91,10 @@
           "href": "/agent/sessions"
         },
         {
-          "id": "channel",
-          "labelKey": "nav.channel",
-          "icon": "channel",
-          "href": "/agent/channel"
-        },
-        {
           "id": "memory",
           "labelKey": "nav.memory",
           "icon": "memory",
           "href": "/agent/memory"
-        },
-        {
-          "id": "activity",
-          "labelKey": "nav.activity",
-          "icon": "activity",
-          "href": "/agent/activity"
         }
       ]
     },
@@ -139,12 +120,6 @@
           "labelKey": "nav.schedules",
           "icon": "schedules",
           "href": "/agent/schedules"
-        },
-        {
-          "id": "addons",
-          "labelKey": "nav.addons",
-          "icon": "connectors",
-          "href": "/addons"
         }
       ]
     }
@@ -181,5 +156,11 @@
       "icon": "settings",
       "href": "/settings"
     }
-  ]
+  ],
+  "integrations": {
+    "id": "addons",
+    "labelKey": "nav.addons",
+    "icon": "connectors",
+    "href": "/addons"
+  }
 }

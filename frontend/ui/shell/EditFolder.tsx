@@ -1,5 +1,6 @@
 "use client";
 
+import { useLeadName } from "@/ui/client/home";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -20,6 +21,7 @@ const SENDERS_SHOWN = 6;
  *  it to the other home moves every sender in it, each keeping its one rule. */
 export function EditFolder({ category, open, onOpenChange, onRenamed }: { category: MailCategory; open: boolean; onOpenChange: (open: boolean) => void; onRenamed: (name: string) => void }) {
   const client = useQueryClient();
+  const lead = useLeadName();
   const update = useUpdateCategory();
   const rules = useRules();
   const categories = useCategories();
@@ -46,7 +48,7 @@ export function EditFolder({ category, open, onOpenChange, onRenamed }: { catego
   // Not inside itself, nor inside anything under it.
   const inside = new Set([category.name, ...all.filter((item) => ancestors(all, item.name).includes(category.name)).map((item) => item.name)]);
   const options = [
-    { value: "home:reads", label: t("nav.home.inbox") },
+    { value: "home:reads", label: t("nav.home.inbox", { agent: lead }) },
     ...folderTree(all, false).filter((row) => !inside.has(row.item.name)).map((row) => ({ value: `folder:${row.item.name}`, label: `${"\u2003".repeat(row.depth + 1)}${row.item.name}` })),
     { value: "home:kept", label: t("nav.home.kept") },
     ...folderTree(all, true).filter((row) => !inside.has(row.item.name)).map((row) => ({ value: `folder:${row.item.name}`, label: `${"\u2003".repeat(row.depth + 1)}${row.item.name}` })),

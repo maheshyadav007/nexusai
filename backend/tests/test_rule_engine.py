@@ -46,7 +46,7 @@ def test_a_batch_gets_one_decision_each_with_what_matched() -> None:
     assert not reply.reaches_ai and reply.rule == plm.name
     assert not named.reaches_ai and named.rule == plm.name
     assert person.reaches_ai and person.rule is None
-    assert quiet.as_dict()["why"] == f"Hidden from AI by “{plm.name}”"
+    assert quiet.as_dict()["why"] == f"Kept private by “{plm.name}”"
     # One email is a batch of one.
     assert engine.decide([batch[0]]) == [quiet]
 

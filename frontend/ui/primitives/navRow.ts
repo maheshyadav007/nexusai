@@ -6,6 +6,9 @@ export function navRowState(active: boolean): string {
   return active ? "font-medium" : "hover:bg-hover";
 }
 
+/** The chosen row lifts a little off the desk: a light raised surface, never the pastel (2026-12 look). */
+export const NAV_ACTIVE = "absolute inset-0 rounded-md bg-surface-raised shadow-raised";
+
 /** A folder holding others is one row. Clicking it while elsewhere opens it and unfolds it (if
  *  folded); clicking it again while it's open folds or unfolds it. */
 export function clickTogglesFold(active: boolean, open: boolean): boolean {

@@ -4,14 +4,15 @@ import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import { Icon, type IconName } from "@/ui/icons";
 import { ActiveMark } from "@/ui/primitives/Motion";
-import { clickTogglesFold, NAV_ROW, navRowState } from "@/ui/primitives/navRow";
+import { clickTogglesFold, NAV_ACTIVE, NAV_ROW, navRowState } from "@/ui/primitives/navRow";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { t } from "@/ui/strings";
 
 /** Whether the AI reads what's in a folder. Its icon wears the accent when it does. */
 export type FolderTone = "ai" | "partly" | "kept" | "label";
 
-const TONE_ICON: Record<FolderTone, string> = { ai: "text-accent-default", partly: "text-accent-default", kept: "text-ink-faint", label: "text-ink-faint" };
+// Quiet icons, as every row's (2026-12 look); the word beside it says the rest.
+const TONE_ICON: Record<FolderTone, string> = { ai: "text-ink-secondary", partly: "text-ink-secondary", kept: "text-ink-secondary", label: "text-ink-faint" };
 const TONE_TEXT = { ai: "nav.folder.tone.ai", partly: "nav.folder.tone.partly", kept: "nav.folder.tone.kept", label: "nav.folder.tone.label" } as const;
 
 // Each level sets its icon under the label above it (row padding, icon and gap). Deeper ones stay at the last step.
@@ -19,7 +20,7 @@ const INDENT = ["", "pl-6", "pl-7", "pl-7"] as const;
 
 /** One folder in the sidebar: every kind looks the same, and only its icon's color says whether
  *  the AI reads it. A folder holding others folds them with the arrow at its end. */
-export function FolderLink({ href, icon, tone, label, unread, active, depth = 0, fold, detail, menu = (link) => link }: {
+export function FolderLink({ href, icon, tone, label, unread, active, depth = 0, fold, detail, menu = (link) => link, opens = false }: {
   href: string;
   icon: IconName;
   tone: FolderTone;
@@ -32,6 +33,8 @@ export function FolderLink({ href, icon, tone, label, unread, active, depth = 0,
   detail?: string;
   /** Wraps the link, such as in its right-click menu. */
   menu?: (link: ReactNode) => ReactNode;
+  /** Its folders open in a menu beside it: a small arrow says so. */
+  opens?: boolean;
 }) {
   const id = useId();
   const about = t(TONE_TEXT[tone]);
@@ -50,13 +53,14 @@ export function FolderLink({ href, icon, tone, label, unread, active, depth = 0,
         {...(fold ? { "aria-expanded": fold.open, onClick } : {})}
         className={`${NAV_ROW} ${navRowState(active)} min-w-0 flex-1 ${INDENT[Math.min(depth, INDENT.length - 1)]}`}
       >
-        {active ? <ActiveMark group="nav-active" /> : null}
+        {active ? <ActiveMark group="nav-active" className={NAV_ACTIVE} /> : null}
         <Tooltip content={about} side="right">
-          <span aria-hidden className={`relative flex shrink-0 ${TONE_ICON[tone]}`}><Icon name={icon} /></span>
+          <span aria-hidden className={`relative flex shrink-0 ${TONE_ICON[tone]}`}><Icon name={icon} filled={active} /></span>
         </Tooltip>
         <span className="relative min-w-0 flex-1 truncate">{label}</span>
         {unread ? <span aria-hidden className="relative text-sm tabular-nums text-ink-muted">{unread.toLocaleString()}</span> : null}
         {fold ? <Icon name="chevronDown" aria-hidden className={`relative h-3 w-3 shrink-0 text-ink-muted transition-transform duration-fast ${fold.open ? "" : "-rotate-90"}`} /> : null}
+        {opens ? <Icon name="chevronRight" className="relative h-3 w-3 shrink-0 text-ink-muted" /> : null}
       </Link>)}
     </div>
   );

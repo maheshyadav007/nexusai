@@ -40,7 +40,9 @@ export const NAV_SECTIONS: NavSection[] = nav.sections.map((section) => ({
   items: section.items.map((raw) => item(raw)),
 }));
 export const NAV_BOTTOM: NavItem[] = nav.bottom.map((raw) => item(raw));
+/** Integrations: one row of its own at the foot of the sidebar, above the account. */
+export const NAV_INTEGRATIONS: NavItem = item(nav.integrations);
 
-const ALL = [...NAV_TOP, ...NAV_SECTIONS.flatMap((section) => section.items), ...NAV_BOTTOM];
+const ALL = [...NAV_TOP, ...NAV_SECTIONS.flatMap((section) => section.items), NAV_INTEGRATIONS, ...NAV_BOTTOM];
 
 export const findNavItem = (pathname: string): NavItem | undefined => ALL.find((entry) => pathname === entry.href || pathname.startsWith(`${entry.href}/`));

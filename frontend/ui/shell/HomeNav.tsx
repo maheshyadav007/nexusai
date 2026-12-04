@@ -1,42 +1,45 @@
 "use client";
 
+import { useLeadName } from "@/ui/client/home";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { useCategories, useMailFolders } from "@/ui/client/mail";
-import { Button } from "@/ui/primitives/Button";
+import { Icon } from "@/ui/icons";
+import { HoverMenu } from "@/ui/primitives/HoverMenu";
+import { Pressable } from "@/ui/primitives/Pressable";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { t } from "@/ui/strings";
-import { ancestors, CALENDAR, categoryHref, folderTree, HOME_PREVIEW, isCurrentMail, partlyKept, type TreeRow } from "./customMail";
+import { ancestors, CALENDAR, categoryHref, folderTree, isCurrentMail, partlyKept } from "./customMail";
 import { FolderLink } from "./FolderLink";
-import { useHiddenFolders, useShownFolders } from "./hiddenFolders";
+import { useHiddenFolders } from "./hiddenFolders";
 import { MailNavMenu } from "./MailNavMenu";
-import { useRememberedFold } from "./SidebarFold";
+import { NewFolder } from "./NewFolder";
 
 export const HOME_HREF = { reads: "/mail/inbox", kept: "/mail/kept" } as const;
 type Side = keyof typeof HOME_HREF;
 
-/** One of the two homes: Read by AI, everything the AI reads, or Hidden from AI, everything it
- *  never sees. An open eye or a closed one says which, on the home and on every folder in it.
- *  It shows the folders ticked on the Sort page (or its biggest few), the rest wait under Show
- *  all. Either home folds; Hidden from AI starts folded. A folder opens with its own mail and
- *  everything under it, and counts it all. */
+const MANAGE_FOLDERS = "/settings?section=categories";
+const MENU_ROW = "focus-ring flex h-8 items-center gap-2 rounded-md px-2 text-md text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary";
+
+/** One of the two homes: Read by Posty, everything Posty reads, or Kept private, everything it never
+ *  sees. The home is one row; its folders open in a menu beside it on hover, so the sidebar keeps one
+ *  length (2026-12 look). A folder opens with its own mail and everything under it, and counts it all. */
 export function HomeNav({ side, collapsed }: { side: Side; collapsed: boolean }) {
   const categories = useCategories();
   const folders = useMailFolders();
   const pathname = usePathname();
   const { hidden } = useHiddenFolders();
-  const { chosen } = useShownFolders();
-  const [all, setAll] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [making, setMaking] = useState(false);
   const items = categories.data?.categories ?? [];
   const kept = side === "kept";
   const href = HOME_HREF[side];
-  const label = t(kept ? "nav.home.kept" : "nav.home.inbox");
+  const lead = useLeadName();
+  const label = t(kept ? "nav.home.kept" : "nav.home.inbox", { agent: lead });
   const unread = folders.data?.counts?.[side] ?? 0;
-  // The open folder is never folded away, or hidden under Show all, or inside a folded home.
   const current = items.find((item) => isCurrentMail(pathname, categoryHref(item.name)));
-  const insideHome = Boolean(current && (current.ai_reads === false) === kept && !isCurrentMail(pathname, href));
-  const home = useRememberedFold(`home-${side}`, !kept, insideHome);
+  const inThisHome = Boolean(current && (current.ai_reads === false) === kept);
   const link = (
     <FolderLink
       href={href}
@@ -44,26 +47,17 @@ export function HomeNav({ side, collapsed }: { side: Side; collapsed: boolean })
       tone={kept ? "kept" : "ai"}
       label={collapsed ? "" : label}
       unread={collapsed ? 0 : unread}
-      active={isCurrentMail(pathname, href)}
+      // A folder of this home is open: the home is where you are.
+      active={isCurrentMail(pathname, href) || inThisHome}
       detail={t(kept ? "nav.home.kept.about" : "nav.home.inbox.about")}
-      {...(collapsed ? {} : { fold: home })}
+      opens={!collapsed}
       menu={(row) => <MailNavMenu href={href} scope={{ folder: side }} home={side}>{row}</MailNavMenu>}
     />
   );
-  if (collapsed) return <Tooltip content={label} side="right"><div data-testid={`nav-home-${side}`}>{link}</div></Tooltip>;
   const holding = current ? ancestors(items, current.name) : [];
   const unfolded = new Set([...open, ...holding]);
-  // Calendar has a place of its own in Hidden from AI, never ranked with the rest.
-  const rows = folderTree(items, kept, unfolded).filter((row) => row.item.name !== CALENDAR);
-  const top = rows.filter((row) => row.depth === 0);
-  const rootOf = (row: TreeRow) => [row.item.name, ...ancestors(items, row.item.name)].at(-1) as string;
-  const preview = (chosen ? top : top.slice(0, HOME_PREVIEW))
-    .filter((row) => !hidden.has(row.item.name))
-    .map((row) => row.item.name);
-  const opened = current ? rootOf({ item: current, depth: 0, children: 0, unread: 0, count: 0 }) : null;
-  const folded = new Set([...preview, ...(opened ? [opened] : [])]);
-  const shownTop = all ? new Set(top.map((row) => row.item.name)) : folded;
-  const shown = rows.filter((row) => shownTop.has(rootOf(row)));
+  // Calendar has a place of its own in Kept private, never ranked with the rest.
+  const rows = folderTree(items, kept, unfolded).filter((row) => row.item.name !== CALENDAR && !hidden.has(row.item.name));
   const calendar = items.find((item) => item.name === CALENDAR);
   const toggle = (name: string) => setOpen(() => {
     const next = new Set(unfolded);
@@ -71,12 +65,14 @@ export function HomeNav({ side, collapsed }: { side: Side; collapsed: boolean })
     else next.add(name);
     return next;
   });
-  return (
-    <section aria-label={t("nav.home.section", { name: label })} data-testid={`nav-home-${side}`} className="flex flex-col gap-px">
-      {link}
-      {home.open ? <>
-        <ul className="flex flex-col gap-px">
-          {shown.map(({ item, depth, children, unread: within }) => {
+  const menu = (close: () => void) => {
+    // Choosing a folder puts the menu away; unfolding one keeps it open.
+    const chose = (event: MouseEvent) => { if ((event.target as HTMLElement).closest("a") && !(event.target as HTMLElement).closest("[aria-expanded]")) close(); };
+    return (
+      <>
+        <p className="px-2 pb-1 pt-2 text-sm text-ink-muted">{t(kept ? "nav.home.kept.folders" : "nav.home.inbox.folders", { agent: lead })}</p>
+        <ul className="flex flex-col gap-px" onClick={chose}>
+          {rows.map(({ item, depth, children, unread: within }) => {
             const to = categoryHref(item.name);
             return (
               <li key={item.name} data-testid="nav-category">
@@ -87,7 +83,7 @@ export function HomeNav({ side, collapsed }: { side: Side; collapsed: boolean })
                   label={item.name}
                   unread={within}
                   active={isCurrentMail(pathname, to)}
-                  depth={depth + 1}
+                  depth={depth}
                   detail={[t(item.mode === "exact" ? "categories.kind.exact" : "categories.kind.smart"), ...(partlyKept(item) ? [t("nav.folder.mixed")] : [])].join(". ")}
                   {...(children ? { fold: { open: unfolded.has(item.name), toggle: () => toggle(item.name) } } : {})}
                   menu={(row) => <MailNavMenu href={to} scope={{ folder: "all", category: item.name }} category={item}>{row}</MailNavMenu>}
@@ -104,20 +100,23 @@ export function HomeNav({ side, collapsed }: { side: Side; collapsed: boolean })
                 label={t("nav.calendar")}
                 unread={calendar?.unread ?? 0}
                 active={isCurrentMail(pathname, categoryHref(CALENDAR))}
-                depth={1}
                 detail={t("nav.calendar.about")}
                 {...(calendar ? { menu: (row: ReactNode) => <MailNavMenu href={categoryHref(CALENDAR)} scope={{ folder: "all", category: CALENDAR }} category={calendar}>{row}</MailNavMenu> } : {})}
               />
             </li>
           ) : null}
         </ul>
-        {/* Only when Show all would show more than the home shows anyway. */}
-        {top.some((row) => !folded.has(row.item.name)) ? (
-          <Button variant="quiet" aria-expanded={all} className="ml-5 self-start px-2 py-1 text-sm" onClick={() => setAll(!all)}>
-            {t(all ? "nav.folders.showLess" : "nav.folders.showAll", { count: top.length })}
-          </Button>
-        ) : null}
-      </> : null}
+        <div className="mx-1 my-1 h-px bg-line-subtle" />
+        <Pressable className={MENU_ROW} onClick={() => { close(); setMaking(true); }}><Icon name="add" />{t("nav.folders.new")}</Pressable>
+        <Link href={MANAGE_FOLDERS} className={MENU_ROW} onClick={close}><Icon name="customize" />{t("nav.folders.manage")}</Link>
+      </>
+    );
+  };
+  const row = <HoverMenu row={link} label={t("nav.home.section", { name: label })}>{menu}</HoverMenu>;
+  return (
+    <section aria-label={t("nav.home.section", { name: label })} data-testid={`nav-home-${side}`}>
+      {collapsed ? <Tooltip content={label} side="right"><div>{row}</div></Tooltip> : row}
+      <NewFolder open={making} onOpenChange={setMaking} inside={kept ? "home:kept" : "home:reads"} />
     </section>
   );
 }

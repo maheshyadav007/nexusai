@@ -300,10 +300,10 @@ function Sorter({ senders, owner, total, calendar, alreadySorted, lead, onDone, 
   const clash = (card: Card, name: string) => {
     const clean = name.trim().replace(/\s+/g, " ");
     const own = keyOf(card.place);
-    const saved = clashOf(clean, (categories.data?.categories ?? []).filter((item) => keyOf(item.name) !== own && !renamed[keyOf(item.name)]));
+    const saved = clashOf(clean, (categories.data?.categories ?? []).filter((item) => keyOf(item.name) !== own && !renamed[keyOf(item.name)]), lead);
     if (saved) return saved;
     const taken = cards.find((c) => c !== card && !c.group && !noFolder(c.place) && keyOf(shown(c.place)) === keyOf(clean));
-    return taken ? t("folder.new.taken", { name: shown(taken.place), where: t(taken.side === "reads" ? "folder.new.inInbox" : "folder.new.inKept") }) : null;
+    return taken ? t("folder.new.taken", { name: shown(taken.place), where: t(taken.side === "reads" ? "folder.new.inInbox" : "folder.new.inKept", { agent: lead }) }) : null;
   };
   // Saved folders keep their senders and change their name on Save; one this page made moves them.
   const renameCard = (card: Card, name: string) => {
@@ -316,7 +316,7 @@ function Sorter({ senders, owner, total, calendar, alreadySorted, lead, onDone, 
   // Where a whole card can go: the other side as a folder of its own, or into any other folder.
   const movesFor = (card: Card): MenuItem[] => {
     const other = card.side === "reads" ? "ignores" : "reads";
-    const sideName = (side: Choice["side"]) => t(side === "reads" ? "mail.sort.reads" : "mail.sort.ignores");
+    const sideName = (side: Choice["side"]) => t(side === "reads" ? "mail.sort.reads" : "mail.sort.ignores", { agent: lead });
     const own: MenuItem = { id: "flip", label: noFolder(card.place) ? `${sideName(other)} · ${t("mail.sort.noFolder")}` : t("mail.sort.move.own", { side: sideName(other) }), onSelect: () => flip(card) };
     const into = cards.filter((c) => !c.group && c.key !== cardKey(other, card.place)).sort((a, b) => (a.side === b.side ? 0 : a.side === card.side ? 1 : -1));
     // Where it is now is listed too, marked and not to be chosen, so the menu shows every place.
@@ -328,7 +328,7 @@ function Sorter({ senders, owner, total, calendar, alreadySorted, lead, onDone, 
     const clean = base.trim().replace(/\s+/g, " ").replaceAll("/", " ").slice(0, 56) || t("mail.sort.noFolder");
     const used = new Set([...(categories.data?.categories ?? []).map((item) => keyOf(item.name)), ...cards.filter((c) => !c.group).map((c) => keyOf(shown(c.place)))]);
     let name = clean;
-    for (let n = 2; used.has(keyOf(name)) || clashOf(name, []); n += 1) name = `${clean} ${n}`;
+    for (let n = 2; used.has(keyOf(name)) || clashOf(name, [], lead); n += 1) name = `${clean} ${n}`;
     move(members, { side, place: name });
     setTicks((current) => ({ ...current, [cardKey(side, name)]: true }));
   };
@@ -359,7 +359,7 @@ function Sorter({ senders, owner, total, calendar, alreadySorted, lead, onDone, 
       <Cards.Provider value={{ all: cards, move, flip, open: openCard, nameOf: shown, makeFolder }}>
       <Choosing.Provider value={choiceOf}>
       <div className="grid items-start gap-5 lg:grid-cols-2 lg:gap-7">
-        <Column title={t("mail.sort.reads")} reads count={counted(total - kept, reads)}>
+        <Column title={t("mail.sort.reads", { agent: lead })} reads count={counted(total - kept, reads)}>
           {movedNote("reads")}
           {suggested.length ? <Suggested items={suggested} declined={declined} onChange={(name, on) => setDeclined((current) => { const next = new Set(current); if (on) next.delete(name); else next.add(name); return next; })} /> : null}
           <TickedCards cards={listed.reads} ticked={ticked} render={show} />
@@ -442,6 +442,7 @@ function TickedCards({ cards, ticked, render }: { cards: readonly Card[]; ticked
  *  and Move to. Its emails, senders and rule open in a window over the page.
  *  Senders can be dropped on it from any other card. */
 function FolderCard({ card, name, also, moves, tick, rename }: { card: Card; name: string; also: number; moves: readonly MenuItem[]; tick?: { on: boolean; set: (on: boolean) => void }; rename?: { clash: (name: string) => string | null; save: (name: string) => void } }) {
+  const lead = useLeadName();
   const { all, move, open } = useContext(Cards);
   const flashing = useContext(Flash);
   const [over, setOver] = useState(false);
@@ -503,7 +504,7 @@ function FolderCard({ card, name, also, moves, tick, rename }: { card: Card; nam
     {card.place === AUTOMATED ? <p className="text-sm text-ink-muted">{t("mail.sort.automated.sub")}</p> : card.place === "" ? <p className="text-sm text-ink-muted">{t("mail.sort.noFolder.reads")}</p> : null}
     {/* The count only when it isn't every sender, which the line above already says. */}
     {card.real && card.members.some((s) => s.folder) ? <p className="text-sm text-ink-muted">{card.members.every((s) => s.folder) ? t("mail.sort.filed.all") : t("mail.sort.filed", { senders: tn("mail.sort.senderCount", card.members.filter((s) => s.folder).length) })}</p> : null}
-    {also ? <p className="text-sm text-ink-muted">{t("mail.sort.also", { senders: tn("mail.sort.senderCount", also), side: t(card.side === "reads" ? "mail.sort.ignores" : "mail.sort.reads") })}</p> : null}
+    {also ? <p className="text-sm text-ink-muted">{t("mail.sort.also", { senders: tn("mail.sort.senderCount", also), side: t(card.side === "reads" ? "mail.sort.ignores" : "mail.sort.reads", { agent: lead }) })}</p> : null}
     {!card.members.length ? <p className="rounded-md border border-dashed border-line-subtle p-3 text-sm text-ink-muted">{t("mail.sort.empty")}</p> : null}
   </div>;
 }
@@ -513,6 +514,7 @@ function FolderCard({ card, name, also, moves, tick, rename }: { card: Card; nam
  *  whichever tab is chosen staying chosen from one pick to the next. The list is the one the card
  *  had when it opened, so a group moved away stays here, marked. */
 function FolderModal({ card, existing, onClose }: { card: Card; existing: MailCategory | undefined; onClose: () => void }) {
+  const lead = useLeadName();
   const now = useContext(Choosing);
   const { nameOf } = useContext(Cards);
   const name = nameOf(card.place);
@@ -522,7 +524,7 @@ function FolderModal({ card, existing, onClose }: { card: Card; existing: MailCa
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set(groups.slice(0, 1).filter((group) => group.members.length > 1).map((group) => group.key)));
   const [editing, setEditing] = useState(false);
   const read = card.members.filter((s) => now(s).side === "reads");
-  const side = read.length === card.members.length ? t("mail.sort.reads") : read.length === 0 ? t("mail.sort.ignores") : t("mail.sort.modal.mixed", { read: fmt(read.length), hidden: fmt(card.members.length - read.length) });
+  const side = read.length === card.members.length ? t("mail.sort.reads", { agent: lead }) : read.length === 0 ? t("mail.sort.ignores") : t("mail.sort.modal.mixed", { read: fmt(read.length), hidden: fmt(card.members.length - read.length) });
   const real = Boolean(existing) && !noFolder(card.place);
   const toggle = (key: string) => setOpened((current) => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next; });
   const members = picked && "group" in picked ? picked.group.members : picked ? [picked.sender] : card.members;
@@ -553,11 +555,12 @@ type Picked = { group: SenderGroup } | { sender: SortSender } | null;
 /** Where senders can go: a folder of their own on either side, or any folder or No folder,
  *  the other side first. Where all of them are now is listed, marked, and can't be chosen. */
 function useMoves(members: readonly SortSender[], name: string): MenuItem[] {
+  const lead = useLeadName();
   const { all, move, nameOf, makeFolder } = useContext(Cards);
   const now = useContext(Choosing);
   const here = new Set(members.map((s) => cardKey(now(s).side, now(s).place)));
   const side = members[0] ? now(members[0]).side : "reads";
-  const sideName = (of: Choice["side"]) => t(of === "reads" ? "mail.sort.reads" : "mail.sort.ignores");
+  const sideName = (of: Choice["side"]) => t(of === "reads" ? "mail.sort.reads" : "mail.sort.ignores", { agent: lead });
   const sides: Choice["side"][] = side === "reads" ? ["ignores", "reads"] : ["reads", "ignores"];
   const own = sides.map((to): MenuItem => ({ id: `own-${to}`, label: t("mail.sort.move.ownNamed", { side: sideName(to), name }), onSelect: () => makeFolder(members, to, name) }));
   const into = all

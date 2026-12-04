@@ -44,7 +44,7 @@ input[type=text], input[type=password] { font: 14px var(--sans); color: var(--in
 .bar { height: 6px; background: var(--sunken); border-radius: 99px; overflow: hidden; }
 .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
 
-/* The sorter: one header, then two columns, Read by AI and Hidden from AI, that stack on a phone. */
+/* The sorter: one header, then two columns, Read by Posty and Kept private, that stack on a phone. */
 .sorter { max-width: 1180px; margin: 0 auto; padding: 28px 16px 48px; display: flex; flex-direction: column; gap: 18px; }
 .rule { background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; font-size: 13px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .rule b { color: var(--ink); }
@@ -127,16 +127,16 @@ input[type=text], input[type=password] { font: 14px var(--sans); color: var(--in
   </div>
   <div class="rule">
     <span>Each sender is scored by how <b>automated</b> it looks: repeated subjects, bulk-mail headers, many emails nobody answers, or a no-reply address.</span>
-    <span><b>50% or more</b> → Hidden from AI. Below that, and every new sender → Read by AI.</span>
+    <span><b>50% or more</b> → Kept private. Below that, and every new sender → Read by Posty.</span>
     <span>What's hidden from the AI, the AI <b>never sees</b>, whatever it says.</span>
   </div>
   <div class="columns">
     <section class="col reads" aria-labelledby="reads-h">
-      <div class="col-head"><h2 id="reads-h">Read by AI</h2><span class="muted" id="reads-n"></span></div>
+      <div class="col-head"><h2 id="reads-h">Read by Posty</h2><span class="muted" id="reads-n"></span></div>
       <div class="list" id="reads"></div>
     </section>
     <section class="col ignores" aria-labelledby="ignores-h">
-      <div class="col-head"><h2 id="ignores-h">Hidden from AI</h2><span class="muted" id="ignores-n"></span></div>
+      <div class="col-head"><h2 id="ignores-h">Kept private</h2><span class="muted" id="ignores-n"></span></div>
       <div class="sub k">A folder of their own for the biggest
         <span class="stepper"><button type="button" id="k-less" aria-label="One fewer">−</button><output id="k-own" aria-live="polite"></output><button type="button" id="k-more" aria-label="One more">+</button></span>
         · tick or untick any</div>
@@ -383,7 +383,7 @@ function ruleBox(entry) {
 function card(cat, reads) {
   const count = cat.members.reduce((n, s) => n + s.count, 0);
   const senders = cat.members.length === 1 ? "1 sender" : `${fmt(cat.members.length)} senders`;
-  const where = (name) => `In Hidden from AI · ${senders}`;
+  const where = (name) => `In Kept private · ${senders}`;
   const path = h("span", { class: "line" }, where(cat.name));
   // Typing renames it everywhere at once; leaving the box merges it with a folder of that name.
   const rename = (value) => { for (const s of cat.members) state[s.sender].name = value; path.textContent = where(value); };
@@ -442,11 +442,11 @@ function render(ask = true) {
   document.getElementById("ignores-n").textContent = `${fmt(ignores.length)} senders · ${fmt(ignores.reduce((n, s) => n + s.count, 0))} emails`;
   document.getElementById("cal").textContent = `Calendar · ${fmt(report.calendar)} invitations and replies, hidden from AI`;
   document.getElementById("summary").textContent = `${report.owner_name} · ${fmt(report.total)} emails · ${fmt(quiet)} hidden from AI · ${fmt(report.total - quiet)} read by it`;
-  document.getElementById("flow").textContent = `Mail in ${fmt(report.total)} → your rules → Read by AI ${fmt(report.total - quiet)} · Hidden from AI ${fmt(quiet)}`;
+  document.getElementById("flow").textContent = `Mail in ${fmt(report.total)} → your rules → Read by Posty ${fmt(report.total - quiet)} · Kept private ${fmt(quiet)}`;
   const own = categories(ignores).length;
   document.getElementById("k-own").textContent = fmt(own);
   const straight = ignores.filter((s) => !state[s.sender].own).length;
-  document.getElementById("foot").textContent = `${fmt(own)} folders of their own in Hidden from AI, and ${fmt(straight)} more senders hidden with no folder. Each gets a rule per sender, and one for its own [tag] when it has one.`;
+  document.getElementById("foot").textContent = `${fmt(own)} folders of their own in Kept private, and ${fmt(straight)} more senders hidden with no folder. Each gets a rule per sender, and one for its own [tag] when it has one.`;
 }
 
 const LABELS = { finish: "Finish", discard: "Discard" };

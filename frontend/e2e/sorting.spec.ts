@@ -21,7 +21,7 @@ test.beforeAll(async ({ request }) => {
   await post(request, "/api/commands/onboarding.finish");
 });
 
-test("sorting files tool mail in a folder of its own in Hidden from AI, renamed, before the AI reads it", async ({ page, request }) => {
+test("sorting files tool mail in a folder of its own in Kept private, renamed, before the AI reads it", async ({ page, request }) => {
   await post(request, "/api/commands/mail.accounts.save", { name: "sorting", profile: { label: "Test mail", imap: { host: "127.0.0.1", port: 8143, secure: false }, smtp: { host: "127.0.0.1", port: 8025, secure: false }, auth: { user: USER } }, password: "test-password" });
   await expect.poll(async () => (await post(request, "/api/queries/mail.status")).state).toBe("live");
   const stamp = Date.now() % 100000;
@@ -50,9 +50,9 @@ test("sorting files tool mail in a folder of its own in Hidden from AI, renamed,
   await expect(group.getByRole("checkbox")).not.toBeChecked();
   await group.getByRole("checkbox").click();
   await expect(page.locator(`[data-testid="sort-folder"][data-side="reads"][data-folder="${label}"]:not([data-group])`).getByRole("checkbox")).toBeChecked();
-  // Move to takes the whole folder across, to Read by AI, where it shows marked.
+  // Move to takes the whole folder across, to Read by Posty, where it shows marked.
   await card.getByRole("button", { name: /^Move .* to$/ }).click();
-  await page.getByRole("menuitem", { name: "Read by AI, as its own folder" }).click();
+  await page.getByRole("menuitem", { name: "Read by Posty, as its own folder" }).click();
   await expect(card).toHaveAttribute("data-side", "reads");
   await expect(page.getByTestId("sort-moved-note")).toContainText("moved to");
   await page.getByTestId("sort-moved-note").getByRole("button", { name: "Undo" }).click();
@@ -82,8 +82,8 @@ test("sorting files tool mail in a folder of its own in Hidden from AI, renamed,
   await page.keyboard.press("Escape");
   await expect(window).toHaveCount(0);
   // Each side ends with its "No folder" card, and the columns are named like the two homes.
-  await expect(page.getByRole("region", { name: "Read by AI", exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Hidden from AI", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Read by Posty", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Kept private", exact: true })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/sort.png`, fullPage: true });
   await page.getByRole("button", { name: "Sort my mail", exact: true }).click();
   await page.waitForURL("**/today");
@@ -127,14 +127,14 @@ test("the Sort page opens again as things are now, and moving a sender saves its
   // A move can be undone: from the note where it was, or from the list of changes beside Save.
   const moveBot = async () => {
     await bot.getByRole("button", { name: /^Move .* to$/ }).click();
-    await page.getByRole("menuitem", { name: "Read by AI, as its own folder" }).click();
+    await page.getByRole("menuitem", { name: "Read by Posty, as its own folder" }).click();
   };
   await moveBot();
   await expect(page.getByTestId("sort-moved-note")).toContainText("moved to Build bot");
   await page.getByTestId("sort-moved-note").getByRole("button", { name: "Undo" }).click();
   await expect(bot).toHaveAttribute("data-side", "ignores");
   await expect(page.getByTestId("sort-changes")).toHaveCount(0);
-  // The whole folder moves to Read by AI: the bot in it is read by the AI, with one rule.
+  // The whole folder moves to Read by Posty: the bot in it is read by the AI, with one rule.
   await moveBot();
   await expect(page.getByTestId("sort-changes")).toHaveText("1 change · Review");
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
@@ -154,7 +154,7 @@ test("the Sort page opens again as things are now, and moving a sender saves its
   // Kim goes the other way: hidden from the AI, with one rule.
   open = await sendersOf(page, inbox);
   await open.locator('[data-testid="sort-sender"][data-sort-key="kim@people.example"]').getByRole("button", { name: "Move kim@people.example to" }).click();
-  await page.getByRole("menuitem", { name: "Hidden from AI · No folder" }).click();
+  await page.getByRole("menuitem", { name: "Kept private · No folder" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await page.waitForURL("**/today");
@@ -169,7 +169,7 @@ test("the Sort page opens again as things are now, and moving a sender saves its
   open = await sendersOf(page, automated);
   const kim = open.locator('[data-testid="sort-sender"][data-sort-key="kim@people.example"]');
   await kim.getByRole("button", { name: "Move kim@people.example to" }).click();
-  await page.getByRole("menuitem", { name: "Read by AI · Build bot" }).click();
+  await page.getByRole("menuitem", { name: "Read by Posty · Build bot" }).click();
   // Kim stays listed in the window, now read by the AI, until it closes.
   await expect(kim).toHaveAttribute("data-side", "reads");
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();

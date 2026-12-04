@@ -1,5 +1,6 @@
 "use client";
 
+import { useLeadName } from "@/ui/client/home";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
@@ -36,21 +37,21 @@ const COUNT_AFTER_MS = 400;
 const blank = (field: RuleCondition["field"] = "body"): RuleCondition => ({ field, value: "" });
 
 /** Whether a name is free anywhere in the tree, whatever its case, and if not, where it's used. */
-export function clashOf(name: string, categories: readonly MailCategory[]): string | null {
+export function clashOf(name: string, categories: readonly MailCategory[], agent: string): string | null {
   const clean = name.trim().replace(/\s+/g, " ").toLocaleLowerCase();
   if (!clean) return null;
-  if (RESERVED.some((key) => t(key).toLocaleLowerCase() === clean)) return t("folder.new.reserved", { name: name.trim() });
+  if (RESERVED.some((key) => t(key, { agent }).toLocaleLowerCase() === clean)) return t("folder.new.reserved", { name: name.trim() });
   if (clean.includes("/")) return t("folder.new.slash");
   const taken = categories.find((item) => !item.proposed && item.name.toLocaleLowerCase() === clean);
   if (!taken) return null;
-  const where = taken.parent ? t("folder.new.under", { name: taken.parent }) : t(keptFromAi(taken) ? "folder.new.inKept" : "folder.new.inInbox");
+  const where = taken.parent ? t("folder.new.under", { name: taken.parent }) : t(keptFromAi(taken) ? "folder.new.inKept" : "folder.new.inInbox", { agent });
   return t("folder.new.taken", { name: taken.name, where });
 }
 
 /** Every place a folder can go: each home, then the folders in it, set in by depth. */
-function places(categories: readonly MailCategory[]) {
+function places(categories: readonly MailCategory[], agent: string) {
   const nested = (kept: boolean) => folderTree(categories, kept).map((row) => ({ value: `folder:${row.item.name}`, label: `${" ".repeat(row.depth + 1)}${row.item.name}` }));
-  return [{ value: "home:reads", label: t("nav.home.inbox") }, ...nested(false), { value: "home:kept", label: t("nav.home.kept") }, ...nested(true)];
+  return [{ value: "home:reads", label: t("nav.home.inbox", { agent }) }, ...nested(false), { value: "home:kept", label: t("nav.home.kept") }, ...nested(true)];
 }
 
 /** One dialog for every new folder, on either side: its name, where it goes (which decides
@@ -58,6 +59,7 @@ function places(categories: readonly MailCategory[]) {
 export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade }: { open: boolean; onOpenChange: (open: boolean) => void; inside?: Inside; onMade?: (name: string) => void }) {
   const router = useRouter();
   const toast = useToast();
+  const lead = useLeadName();
   const categories = useCategories();
   const save = useSaveCategory();
   const all = categories.data?.categories ?? [];
@@ -89,7 +91,7 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade }:
     return () => window.clearTimeout(timer);
   }, [conditions]);
   const preview = useRulePreview(chosen === "exact" ? counted : []);
-  const clash = clashOf(name, all);
+  const clash = clashOf(name, all, lead);
   const usable = conditions.filter((condition) => condition.field === "has_attachment" || (condition.value ?? "").trim());
   const failed = save.error instanceof ApiRequestError ? save.error.detail.message : save.error?.message;
   const ready = Boolean(name.trim()) && !clash && (chosen === "smart" ? Boolean(description.trim()) : usable.length > 0);
@@ -121,8 +123,8 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade }:
         <Field label={t("categories.name")} {...(clash ? { error: clash } : name.trim() ? { hint: t("folder.new.free") } : {})}>
           {({ invalid, ...control }) => <Input invalid={invalid} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} {...control} />}
         </Field>
-        <Field label={t("folder.new.inside")} hint={t("folder.new.inside.hint")}>
-          {({ id, ...control }) => <Select id={id} {...(control["aria-describedby"] ? { describedBy: control["aria-describedby"] } : {})} value={place} options={places(all)} onChange={setPlace} />}
+        <Field label={t("folder.new.inside")} hint={t("folder.new.inside.hint", { agent: lead })}>
+          {({ id, ...control }) => <Select id={id} {...(control["aria-describedby"] ? { describedBy: control["aria-describedby"] } : {})} value={place} options={places(all, lead)} onChange={setPlace} />}
         </Field>
         <div className="flex flex-col gap-2">
           <Segmented label={t("folder.new.what")} value={chosen} options={[{ value: "smart", label: t("folder.new.ai"), disabled: kept }, { value: "exact", label: t("folder.new.rule") }]} onChange={setMode} />

@@ -29,7 +29,7 @@ description: What a failed tool means, what to try next, and where the person ca
 - **Sync is paused or stopped.** Pause and Stop last until the person resumes on the Cockpit or the Routines page.
 - **A PST import is "Not moving".** Usually the file is still downloading from OneDrive, or it's open in Outlook. Try again carries on from where it stopped (`run_app_command` `pst.restart`).
 - **An email isn't where the person expects.** Its "Why is this here?" says which rule or reason filed it. A rule always runs before the AI; mail hidden from the AI is never judged.
-- **The AI never saw an email.** It's in Hidden from AI, or a rule skipped the AI. The Sort page or `set_sender_reading` changes which side a sender is on.
+- **The AI never saw an email.** It's in Kept private, or a rule skipped the AI. The Sort page or `set_sender_reading` changes which side a sender is on.
 
 ## The model
 

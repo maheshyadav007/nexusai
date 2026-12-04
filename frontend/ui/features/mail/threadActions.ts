@@ -1,5 +1,6 @@
 "use client";
 
+import { useLeadName } from "@/ui/client/home";
 import { useRouter } from "next/navigation";
 import type { ThreadRow } from "@/ui/client/contracts.generated";
 import { useMoveThread, useNotAboutMe, useSetFlag, useSetRead, useToInbox } from "@/ui/client/mail";
@@ -10,7 +11,7 @@ import { useToast } from "@/ui/primitives/Toast";
 import { t } from "@/ui/strings";
 
 /** What can be done to a conversation. The right-click menu and any toolbar read this one list.
- *  Hidden from AI, it can be let back; otherwise hidden, from here or with its sender. */
+ *  Kept private, it can be let back; otherwise hidden, from here or with its sender. */
 export function useThreadActions(thread: ThreadRow, href?: string, hidden = false): MenuItem[] {
   const router = useRouter();
   const setRead = useSetRead();
@@ -18,6 +19,7 @@ export function useThreadActions(thread: ThreadRow, href?: string, hidden = fals
   const move = useMoveThread();
   const toInbox = useToInbox();
   const toast = useToast();
+  const lead = useLeadName();
   const assistant = useAssistant();
   const hide = useHideFromAi();
   const notAboutMe = useNotAboutMe();
@@ -25,7 +27,7 @@ export function useThreadActions(thread: ThreadRow, href?: string, hidden = fals
   // Back where the person reads, and the AI with it. Always is offered after, for the sender.
   const backToInbox = () => toInbox.mutate({ id: thread.id }, {
     onError: failed,
-    onSuccess: ({ sender }) => toast({ title: t("mail.toInbox.done"), ...(sender ? { action: { label: t("mail.toInbox.always", { sender }), run: () => toInbox.mutate({ id: thread.id, always: true }, { onError: failed, onSuccess: () => toast({ title: t("mail.toInbox.alwaysDone", { sender }) }) }) } } : {}) }),
+    onSuccess: ({ sender }) => toast({ title: t("mail.toInbox.done", { agent: lead }), ...(sender ? { action: { label: t("mail.toInbox.always", { sender }), run: () => toInbox.mutate({ id: thread.id, always: true }, { onError: failed, onSuccess: () => toast({ title: t("mail.toInbox.alwaysDone", { sender, agent: lead }) }) }) } } : {}) }),
   });
   const unread = thread.unread_count > 0;
   // Let through only because a reply named the person: if it wasn't about them, it goes back

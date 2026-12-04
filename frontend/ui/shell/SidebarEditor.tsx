@@ -1,5 +1,6 @@
 "use client";
 
+import { useLeadName } from "@/ui/client/home";
 import { useState } from "react";
 import { useCategories, useReorderCategories } from "@/ui/client/mail";
 import { useResetSidebar, useSidebar, useUpdateSidebar } from "@/ui/client/settings";
@@ -66,6 +67,7 @@ export function SidebarEditor() {
 /** Which of the person's folders the sidebar shows, and in what order, for each of its two
  *  groups. A hidden one keeps its mail and rules, and shows under "Show all". */
 function FolderChoices() {
+  const lead = useLeadName();
   const categories = useCategories();
   const reorder = useReorderCategories();
   const { hidden, setHidden } = useHiddenFolders();
@@ -92,7 +94,7 @@ function FolderChoices() {
   return (
     <section aria-label={t("sidebar.editor.folders")} data-testid="sidebar-folders" className="mt-4 flex flex-col gap-1 border-t border-line-subtle pt-4">
       <p className="text-sm text-ink-muted">{t("sidebar.editor.folders.note")}</p>
-      {group(t("nav.home.inbox"), all.filter((item) => !keptFromAi(item)))}
+      {group(t("nav.home.inbox", { agent: lead }), all.filter((item) => !keptFromAi(item)))}
       {group(t("nav.home.kept"), all.filter(keptFromAi))}
     </section>
   );

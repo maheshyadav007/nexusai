@@ -25,7 +25,7 @@ function ProposalCard({ routine, session }: { routine: RoutineRow; session: stri
   return (
     <section data-testid="routine-proposal" aria-label={routine.name} className="flex flex-col gap-3 rounded-lg border border-line-subtle bg-surface-raised p-5">
       <div className="flex flex-col gap-1">
-        <p className="font-serif text-lg text-ink-primary">{kept ? <TextLink href={`/agent/schedules/${routine.id}`}>{routine.name}</TextLink> : routine.name}</p>
+        <p className="text-lg font-medium text-ink-primary">{kept ? <TextLink href={`/agent/schedules/${routine.id}`}>{routine.name}</TextLink> : routine.name}</p>
         <p className="text-md text-ink-secondary">{routine.trigger}</p>
       </div>
       <RoutineFacts routine={routine} />
