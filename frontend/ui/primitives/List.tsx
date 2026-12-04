@@ -3,17 +3,18 @@
 import type { ReactNode } from "react";
 import { Pressable } from "./Pressable";
 
-/** A titled group of rows on one soft panel. Sessions, tasks and reminders all use it, so a list
- * reads the same everywhere: the heading above, rows spaced on the panel, no rule lines between. */
+/** A titled group of rows. Every page's lists use it, so a list reads the same everywhere: a small
+ * heading with its count, then rows on the page with a hairline between them. */
 export function ListGroup({ title, detail, tone = "default", label, children }: { title: string; detail?: string | undefined; tone?: "default" | "waiting" | "danger"; label?: string; children: ReactNode }) {
   const color = tone === "waiting" ? "text-agent-waiting" : tone === "danger" ? "text-status-danger" : "text-ink-primary";
   return (
-    <section aria-label={label ?? title} className="flex flex-col gap-2">
-      <h2 className={`mx-1 flex items-baseline gap-2 text-md font-medium ${color}`}>
+    <section aria-label={label ?? title} className="flex flex-col gap-1">
+      <h2 className={`mx-3 flex items-baseline gap-2 text-sm font-medium ${color}`}>
         {title}
         {detail ? <span className="font-normal text-ink-muted">{detail}</span> : null}
       </h2>
-      <ul className="flex flex-col rounded-lg bg-surface-sunken p-1">{children}</ul>
+      {/* No panel: rows on the page, a hairline between them (2026-12 look). */}
+      <ul className="flex flex-col">{children}</ul>
     </section>
   );
 }
@@ -27,7 +28,7 @@ const LEAD = {
 
 /** One row: what leads it (a tick box, a time, an avatar), its title, one small grey line about
  * it, and what can be done with it. Pass onOpen and the body becomes the button that opens it. */
-export function ListRow({ lead, leadWidth = "icon", title, meta, trailing, onOpen, testid, state }: { lead?: ReactNode; leadWidth?: keyof typeof LEAD; title: ReactNode; meta?: ReactNode; trailing?: ReactNode; onOpen?: () => void; testid?: string; state?: string }) {
+export function ListRow({ lead, leadWidth = "icon", title, meta, trailing, actions, onOpen, testid, state }: { lead?: ReactNode; leadWidth?: keyof typeof LEAD; title: ReactNode; meta?: ReactNode; trailing?: ReactNode; actions?: ReactNode; onOpen?: () => void; testid?: string; state?: string }) {
   const body = (
     <span className="flex min-w-0 flex-1 flex-col gap-1">
       <span className="min-w-0 truncate text-md text-ink-primary">{title}</span>
@@ -35,14 +36,16 @@ export function ListRow({ lead, leadWidth = "icon", title, meta, trailing, onOpe
     </span>
   );
   return (
-    <li data-testid={testid} data-state={state} className="group flex items-center gap-3 rounded-md px-3 transition-colors duration-fast hover:bg-hover">
+    <li data-testid={testid} data-state={state} className="group flex items-center gap-3 rounded-lg border-t border-line-subtle px-3 transition-colors duration-fast first:border-t-0 hover:border-transparent hover:bg-surface-raised hover:shadow-raised focus-within:bg-surface-raised">
       {lead !== undefined ? <span className={`flex shrink-0 items-center justify-center ${LEAD[leadWidth]}`}>{lead}</span> : null}
       {onOpen ? (
         <Pressable onClick={onOpen} className="focus-ring flex min-w-0 flex-1 rounded-md py-3 text-left">{body}</Pressable>
       ) : (
         <div className="flex min-w-0 flex-1 py-3">{body}</div>
       )}
-      {trailing ? <span className="flex shrink-0 items-center gap-1">{trailing}</span> : null}
+      {/* What's always shown (a date, a count, a switch), and what shows while the row is pointed at. */}
+      {trailing ? <span className={`flex shrink-0 items-center gap-1 ${actions ? "group-hover:hidden group-focus-within:hidden" : ""}`}>{trailing}</span> : null}
+      {actions ? <span className="hidden shrink-0 items-center gap-1 group-hover:flex group-focus-within:flex">{actions}</span> : null}
     </li>
   );
 }

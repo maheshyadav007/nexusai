@@ -1,0 +1,45 @@
+import type { ReactNode } from "react";
+import { Icon } from "@/ui/icons";
+
+/** Every page's column: one width, centred, the same space around it (2026-12 look: one template). */
+export function Page({ children, wide = false, label }: { children: ReactNode; wide?: boolean; label?: string }) {
+  return (
+    <div aria-label={label} className={`mx-auto flex w-full flex-col gap-6 px-7 pb-7 pt-7 ${wide ? "max-w-page" : "max-w-content"}`}>
+      {children}
+    </div>
+  );
+}
+
+/** Search on the left, one filter switcher on the right, at most one quiet extra beside it. */
+export function PageToolbar({ search, filters, extra }: { search?: ReactNode; filters?: ReactNode; extra?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {search ? <div className="min-w-0 flex-1">{search}</div> : null}
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        {extra}
+        {filters}
+      </div>
+    </div>
+  );
+}
+
+/** The toolbar's search box: a field with its icon, as every page has it. */
+export function SearchField({ value, onChange, label, placeholder }: { value: string; onChange: (value: string) => void; label: string; placeholder?: string }) {
+  return (
+    <label className="flex max-w-popover items-center gap-2 rounded-md bg-surface-raised px-3 py-2 text-md text-ink-muted shadow-raised focus-within:text-ink-primary">
+      <Icon name="search" />
+      <span className="sr-only">{label}</span>
+      <input type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder ?? label} className="min-w-0 flex-1 bg-transparent text-ink-primary outline-none placeholder:text-ink-muted" />
+    </label>
+  );
+}
+
+/** A list beside the detail of what's chosen in it, split by one line. */
+export function ListDetail({ list, detail }: { list: ReactNode; detail: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-wrap gap-6">
+      <div className="w-mail-list max-w-full shrink-0">{list}</div>
+      <div className="min-w-0 flex-1 border-l border-line-subtle pl-6">{detail}</div>
+    </div>
+  );
+}
