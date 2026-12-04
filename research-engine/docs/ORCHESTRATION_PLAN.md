@@ -43,23 +43,18 @@ So it is **prompt passing** plus **one MCP server for the way back**:
 
 Nothing in the harness changes except: connect one MCP server and write one small `AgentPort`.
 
-## Version 1: one task, one session, results noted
+## How a session works: read, research, finish
 
-A session can't stop mid-task to ask the orchestrator something and wait for the answer: the
-harness runs it on its own and only the session decides when it ends. So version 1 is one-shot:
+A session never asks the orchestrator anything. Everything it needs is in its prompt and in the
+notebook, so it simply:
 
-1. The orchestrator gives **one task** to **one fresh session** (a branch of the research tree).
-2. The session does the task with the research tools, start to finish, without asking anyone.
-3. It ends with `research_submit`, and the engine **notes the result** in the book: findings,
-   ratings, proposals for next tasks, and any open questions.
+1. **Reads the notebook** (`research_read_book`): what is known, what was tried, what failed.
+2. **Researches** (`research_search`, `research_read`).
+3. **Finishes** (`research_submit`). The engine notes the result in the book: findings,
+   ratings, proposals for next tasks, and blockers (obstacles it found, with cites).
 
-A question the session can't answer itself is **not asked; it is noted**. It goes in the report
-as a blocker (`{"question": ..., "why": ...}`), the book keeps it, and later tasks see it through
-`research_read_book`. The engine already works this way today, so nothing new is needed for it.
-
-**Later (not in version 1):** `research_ask_parent`, where a session asks and waits for an
-answer. It needs either a harness that can pause a session, or the orchestrator answering
-inside the tool call (a second model call). See "Later" at the end.
+What one session doesn't cover becomes a proposal, and the orchestrator gives it to a new
+session. That is how the tree grows; no session waits on another.
 
 ## Three kinds of tools in every session
 
@@ -123,7 +118,7 @@ touch its own task and a late session can't write anything.
 | `research_read_book` | What the book knows: findings, open blockers, what was tried | context slice |
 | `research_search` | Search sources (arXiv, web, your tools by role). Lists; fetches nothing citable | `call_tool` (search role) |
 | `research_read` | Read one source by id. **Fetched, so citable** | `call_tool` (read role) |
-| `research_submit` | Findings, open questions (blockers), proposals, ratings, as structured arguments | `submit_result` |
+| `research_submit` | Findings, blockers, proposals, ratings, as structured arguments | `submit_result` |
 | `research_record_source` | Only in mode (b), see Decision D1 | `record_tool` |
 
 Step limits, budget, keeping a confidential idea out of outside tools, and the citation check
@@ -237,7 +232,6 @@ module with notes), `claude_code_plugin/` (2.3).
 | Cost: one session per task re-sends context | More tokens | The prompt is the slice the engine already caps (`prompt_token_cap`); no chat history |
 | The harness's session limits | Fewer parallel threads | `max_parallel` per book |
 | Too many tools per session (every configured MCP server) | Slower, costlier turns; worse tool choice | D5: a researcher agent with only `/mcp/research` |
-| A session needs an answer mid-task | It can't ask in version 1 | It notes the question as a blocker and finishes with what it has; later tasks see it |
 | Latency of the extra MCP hop | Thought to slow things down | Not an issue: ~5–50 ms per call against 2–20 s per model turn; sources are called in-process |
 
 ## Effort
@@ -250,13 +244,6 @@ module with notes), `claude_code_plugin/` (2.3).
 | 2.2 | HTTP agent example | Small |
 | 2.3 | Plugin packaging | Small, optional |
 | 3 | Docs and examples | Small to medium |
-
-## Later
-
-- `research_ask_parent`: a session asks the task above it a question and waits. Two ways, both
-  after version 1: the orchestrator answers inside the tool call with a short model call, or a
-  harness that can pause a session gets the answer as its next message.
-- Questions noted in the book become their own tasks automatically (today they are only shown).
 
 ## What stays, what changes
 

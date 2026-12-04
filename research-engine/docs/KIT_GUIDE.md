@@ -133,8 +133,7 @@ From here on, it's event-driven:
 3. On each submit, the engine merges the result, and the orchestrator opens the next sessions.
 4. When nothing is running and nothing is ready (or the cap is reached), the run ends.
 
-Each session gets one task and works it alone: it never asks the orchestrator anything. Open
-questions are noted in its report, and the book keeps them.
+Each session reads the notebook, researches and finishes. It never asks the orchestrator anything.
 
 ### 2c. Hear what happens
 
@@ -476,10 +475,9 @@ research_submit(... findings=[{"claim": "...", "cites": ["arxiv:9999.00001"]}])
 
 ## 6. FAQ
 
-**Can a session ask the orchestrator a question?** Not in version 1. A session runs one task
-start to finish on its own, because the harness can't pause it to wait for an answer. If it
-gets stuck, it notes the question in its report (`blockers`), finishes with what it has, and
-the book keeps the question for later tasks. Asking and waiting comes later.
+**Does a session ever ask the orchestrator something?** No. It reads the notebook, researches
+and finishes with `research_submit`. Anything it leaves open goes in as a proposal, and the
+orchestrator gives that to a new session.
 
 **Do I need the plugin?** Only for harnesses that install plugins (Claude Code). For an agent
 behind an API, or NexusAI, you use `AgentPort` (§3) and don't need a plugin.
