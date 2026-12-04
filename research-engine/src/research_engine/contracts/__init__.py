@@ -4,6 +4,8 @@ from research_engine.contracts.common import Contract, Cost, NodeKind, NodeState
 from research_engine.contracts.events import (
     ArtifactDrafted,
     BlockerAdded,
+    BookPaused,
+    BookResumed,
     BudgetRefused,
     BudgetReserved,
     BudgetSettled,
@@ -16,6 +18,7 @@ from research_engine.contracts.events import (
     ModelReplied,
     NodeMoved,
     NodeProposed,
+    PlanUpdated,
     ResultSubmitted,
     RootStarted,
     RunEnded,
@@ -39,6 +42,7 @@ from research_engine.contracts.messages import (
     Finding,
     FindingRef,
     NodeBudget,
+    PlanStep,
     PriorArt,
     RankedIdea,
     Report,
@@ -56,6 +60,10 @@ from research_engine.contracts.messages import (
 )
 
 __all__ = [
+    "BookResumed",
+    "BookPaused",
+    "PlanUpdated",
+    "PlanStep",
     "ArtifactDrafted",
     "AskParent",
     "Blocker",

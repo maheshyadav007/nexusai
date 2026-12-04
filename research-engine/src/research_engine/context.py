@@ -9,13 +9,14 @@ from research_engine.contracts.events import ToolCalled
 from research_engine.contracts.messages import (
     ContextSlice,
     FindingRef,
+    PlanStep,
     SkillRef,
     TaskAssignment,
     TaskKind,
     ToolSpec,
 )
 from research_engine.policy import OPEN, Similarity, already_tried
-from research_engine.task_profiles import instructions
+from research_engine.task_profiles import TASK_PROFILES, instructions
 from research_engine.tree import RESEARCH
 
 NODE_TASK: dict[str, TaskKind] = {
@@ -160,6 +161,20 @@ def build_assignment(
     n = state.nodes[node_id]
     k = kind or NODE_TASK[n.kind]
     run = state.open_run
+    tp = TASK_PROFILES[k]
+    earlier = [t for t in state.tasks.values() if t.node_id == node_id]
+    left = state.plans.get(earlier[-1].task_id) if earlier else None
+    if left and any(s.status != "completed" for s in left):
+        plan = [
+            s.model_copy(update={"status": "pending"}) if s.status == "in_progress" else s
+            for s in left
+        ]
+    else:
+        plan = [PlanStep(content=s) for s in tp.steps]
+    if k == "consolidate":
+        title = f"{tp.label} · Cycle {max(1, len(state.runs))}"
+    else:
+        title = f"{tp.label} · {n.title}"
     return TaskAssignment(
         task_id=task_id,
         root_id=state.root_id,
@@ -176,4 +191,6 @@ def build_assignment(
         profile=state.profile,
         cycle=len(state.runs) if run is not None else None,
         reply_via=reply_via,
+        plan=plan if reply_via == "mcp" else [],
+        title=title[:300],
     )

@@ -98,6 +98,10 @@ SHAPES = {
     'optionally "cites" and "try_domains"',
     "proposals": 'each proposal is {"title": "...", "question": "...", "why": "..."}',
     "calls": 'each call is {"tool": "<name>", "args": {...}}',
+    "prior_art": 'each prior_art item is {"source": "<source id>", "how_differs": "..."}',
+    "ranking": 'each ranking item is {"node_id": "<direction id>", "why": "..."}',
+    "duplicates": 'each duplicates item is {"keep": "<finding id>", "drop": ["<finding id>"], '
+    '"why": "..."}',
 }
 
 
@@ -107,6 +111,11 @@ def _shape(loc: tuple[Any, ...]) -> str:
         if part in SHAPES:
             return f" ({SHAPES[part]})"
     return ""
+
+
+def explain(e: ValidationError) -> str:
+    """The first problem of a validation error, as one sentence a model can act on."""
+    return _explain(e)
 
 
 def _explain(e: ValidationError) -> str:

@@ -1,4 +1,4 @@
-"""research-engine serve | schemas"""
+"""research-engine serve | schemas | trace | mcp"""
 
 import argparse
 import time
@@ -21,7 +21,69 @@ def main(argv: list[str] | None = None) -> None:
         "--messy", type=int, default=0, help="with --demo: add N books from an unreliable model"
     )
     sub.add_parser("schemas", help="write schemas/*.json")
+    t = sub.add_parser("trace", help="print every step of a book, a task, a node or a session")
+    t.add_argument("book")
+    t.add_argument("--db", required=True, help="SQLite file with the books")
+    t.add_argument("--task")
+    t.add_argument("--node")
+    t.add_argument("--session")
+    t.add_argument("--run")
+    t.add_argument("--json", action="store_true", help="one JSON object a line")
+    m = sub.add_parser(
+        "mcp", help="the research MCP server in pull mode: sessions take tasks themselves"
+    )
+    m.add_argument("--db", required=True, help="SQLite file with the books (shared)")
+    m.add_argument("--port", type=int, help="serve HTTP on 127.0.0.1 (default: stdio)")
+    m.add_argument("--tools", choices=["none", "arxiv"], default="none")
+    m.add_argument("--name", default="mcp", help="this process's engine name")
     args = p.parse_args(argv)
+
+    if args.cmd == "mcp":
+        import os
+
+        from research_engine.kit import ResearchMcp
+
+        tools = None
+        if args.tools == "arxiv":
+            from research_engine.tools import ArxivTools
+
+            tools = ArxivTools()
+        eng = Engine(
+            SqliteStore(args.db),
+            EngineConfig(consolidate=True, max_halts=3),
+            tools=tools,
+            name=args.name,
+        )
+        eng.reply_via = "mcp"
+        if not os.environ.get("RESEARCH_KIT_SECRET"):
+            print(
+                "set RESEARCH_KIT_SECRET so several server processes accept each other's tokens",
+                file=__import__("sys").stderr,
+            )
+        mcp = ResearchMcp(eng, pull=True)
+        if args.port:
+            mcp.serve_http(args.port)
+            print(f"research MCP: http://127.0.0.1:{args.port}/mcp")
+            try:
+                while True:
+                    time.sleep(3600)
+            except KeyboardInterrupt:
+                return
+        mcp.serve_stdio()
+        return
+
+    if args.cmd == "trace":
+        from research_engine.trace import render, trace
+
+        lines = trace(
+            SqliteStore(args.db).read(args.book),
+            task_id=args.task,
+            node_id=args.node,
+            session=args.session,
+            run_id=args.run,
+        )
+        print(render(lines, as_json=args.json))
+        return
 
     if args.cmd == "schemas":
         for path in write_all():

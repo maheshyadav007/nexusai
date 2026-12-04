@@ -11,6 +11,7 @@ from research_engine.book import Book, fold
 from research_engine.config import CycleLimits, EngineConfig
 from research_engine.contracts import (
     CheckpointWritten,
+    Cost,
     LedgerEntry,
     NodeState,
     ResultSubmitted,
@@ -702,3 +703,20 @@ def test_a_book_with_every_new_entry_survives_sqlite_and_a_reload(tmp_path: Any)
         [x.event for x in again.read("redcap") if x.event.kind == "checkpoint.written"][0],
         CheckpointWritten,
     )
+
+
+def test_a_consolidate_task_refused_budget_runs_first_next_cycle() -> None:
+    cfg = EngineConfig(
+        consolidate=True,
+        max_open_nodes=20,
+        daily_cap=Cost(tokens=10**9, usd_micros=10**9, tool_calls=10),
+    )
+    e, _ = engine(script(), cfg)
+    e.tick("redcap")  # the cap runs out before the consolidate task can start
+    st = e.book("redcap").state
+    c = next(n for n in st.nodes.values() if n.kind == "consolidate")
+    assert c.state is S.waiting and not st.checkpoints
+    e.clock.advance(days=1)  # type: ignore[attr-defined]
+    e.continue_("redcap", "schedule")
+    a = e.next_task("redcap")
+    assert a is not None and a.node_id == c.id

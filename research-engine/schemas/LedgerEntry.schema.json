@@ -109,6 +109,63 @@
       "title": "BlockerAdded",
       "type": "object"
     },
+    "BookPaused": {
+      "additionalProperties": false,
+      "description": "No new task starts until the book is resumed: out of budget, a quota error, or the\nperson. `until` is when it resumes by itself (ISO time), if known.",
+      "properties": {
+        "kind": {
+          "const": "book.paused",
+          "default": "book.paused",
+          "title": "Kind",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Until"
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "title": "BookPaused",
+      "type": "object"
+    },
+    "BookResumed": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "book.resumed",
+          "default": "book.resumed",
+          "title": "Kind",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "title": "BookResumed",
+      "type": "object"
+    },
     "BudgetRefused": {
       "additionalProperties": false,
       "properties": {
@@ -944,6 +1001,97 @@
       "title": "NodeState",
       "type": "string"
     },
+    "PlanStep": {
+      "additionalProperties": false,
+      "description": "One step of a task's checklist. The shape of an Agent Client Protocol plan entry.",
+      "properties": {
+        "content": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Content",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 300,
+          "title": "Note",
+          "type": "string"
+        },
+        "priority": {
+          "default": "medium",
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Priority",
+          "type": "string"
+        },
+        "status": {
+          "default": "pending",
+          "enum": [
+            "pending",
+            "in_progress",
+            "completed"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "content"
+      ],
+      "title": "PlanStep",
+      "type": "object"
+    },
+    "PlanUpdated": {
+      "additionalProperties": false,
+      "description": "A session's checklist, whole (each update replaces the last). Also a sign of life.",
+      "properties": {
+        "kind": {
+          "const": "plan.updated",
+          "default": "plan.updated",
+          "title": "Kind",
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/PlanStep"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Steps",
+          "type": "array"
+        },
+        "task_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Task Id",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        }
+      },
+      "required": [
+        "task_id",
+        "steps"
+      ],
+      "title": "PlanUpdated",
+      "type": "object"
+    },
     "PriorArt": {
       "additionalProperties": false,
       "description": "The closest thing already out there, and how the idea differs from it.",
@@ -1622,6 +1770,15 @@
           "title": "Parallel Tools",
           "type": "integer"
         },
+        "plan": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PlanStep"
+          },
+          "maxItems": 12,
+          "title": "Plan",
+          "type": "array"
+        },
         "profile": {
           "anyOf": [
             {
@@ -1681,6 +1838,20 @@
           "pattern": "^[A-Za-z0-9_.:\\-]+$",
           "title": "Task Id",
           "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
         },
         "tools": {
           "default": [],
@@ -2077,6 +2248,8 @@
         "mapping": {
           "artifact.drafted": "#/$defs/ArtifactDrafted",
           "blocker.added": "#/$defs/BlockerAdded",
+          "book.paused": "#/$defs/BookPaused",
+          "book.resumed": "#/$defs/BookResumed",
           "budget.refused": "#/$defs/BudgetRefused",
           "budget.reserved": "#/$defs/BudgetReserved",
           "budget.settled": "#/$defs/BudgetSettled",
@@ -2086,6 +2259,7 @@
           "model.replied": "#/$defs/ModelReplied",
           "node.moved": "#/$defs/NodeMoved",
           "node.proposed": "#/$defs/NodeProposed",
+          "plan.updated": "#/$defs/PlanUpdated",
           "result.submitted": "#/$defs/ResultSubmitted",
           "root.started": "#/$defs/RootStarted",
           "run.ended": "#/$defs/RunEnded",
@@ -2156,6 +2330,15 @@
         },
         {
           "$ref": "#/$defs/SteerGiven"
+        },
+        {
+          "$ref": "#/$defs/PlanUpdated"
+        },
+        {
+          "$ref": "#/$defs/BookPaused"
+        },
+        {
+          "$ref": "#/$defs/BookResumed"
         },
         {
           "$ref": "#/$defs/FindingsMerged"

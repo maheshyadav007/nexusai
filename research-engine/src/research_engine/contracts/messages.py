@@ -79,6 +79,16 @@ class ContextSlice(Contract):
 TaskKind = Literal["plan", "explore", "probe", "rank", "draft", "consolidate"]
 
 
+class PlanStep(Contract):
+    """One step of a task's checklist. The shape of an Agent Client Protocol plan entry."""
+
+    content: ShortText
+    status: Literal["pending", "in_progress", "completed"] = "pending"
+    priority: Literal["high", "medium", "low"] = "medium"
+    note: Annotated[str, Field(max_length=300)] = ""
+    """What the step found or why it changed, in a few words."""
+
+
 class Criterion(Contract):
     name: Annotated[str, Field(pattern=r"^[a-z][a-z_]{1,30}$")]
     means: ShortText
@@ -124,6 +134,11 @@ class TaskAssignment(Contract):
     """The cycle (run) this task belongs to."""
     reply_via: Literal["json", "mcp"] | None = None
     """How the worker reports: one JSON reply (default), or the research_submit tool (kit)."""
+    plan: Annotated[list[PlanStep], Field(max_length=12)] = []
+    """The task's checklist to start from: the task profile's steps, or, when the task runs
+    again after a halt, the steps as the last session left them."""
+    title: ShortText | None = None
+    """A short name for the session, e.g. "Explore · Page-aware wake-up"."""
 
 
 class Finding(Contract):

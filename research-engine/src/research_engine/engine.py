@@ -34,6 +34,8 @@ from research_engine.context import NODE_TASK, build_assignment
 from research_engine.contracts.common import Cost, NodeState
 from research_engine.contracts.events import (
     BlockerAdded,
+    BookPaused,
+    BookResumed,
     CheckpointIdea,
     CheckpointWritten,
     FindingAdded,
@@ -42,6 +44,7 @@ from research_engine.contracts.events import (
     ModelReplied,
     NodeMoved,
     NodeProposed,
+    PlanUpdated,
     ResultSubmitted,
     RunEnded,
     RunStarted,
@@ -56,6 +59,7 @@ from research_engine.contracts.messages import (
     AskParent,
     CallTool,
     CallTools,
+    PlanStep,
     Profile,
     Report,
     Signal,
@@ -122,6 +126,8 @@ class Status:
     phase: Literal["idle", "exploring", "consolidating"] = "idle"
     cycle_over: str | None = None
     """Why the cycle stopped exploring (a limit reached), or None."""
+    consolidated: bool = False
+    """This cycle's consolidate task is finished: nothing more starts in this cycle."""
 
 
 @dataclass
@@ -321,6 +327,7 @@ class Engine:
                         f"Its worker{who} went silent; the task was handed back and runs again.",
                     )
                     settle(book, n.id, self._run_id(book))
+                    self._halted(book, n.id, "its worker went silent")
                     gone.append(n.id)
         return gone
 
@@ -346,6 +353,7 @@ class Engine:
                 cycle=len(st.runs),
                 phase=phase,
                 cycle_over=self._cycle_over(st),
+                consolidated=c is not None and c.state in (S.merged, S.failed),
             )
 
     # ---- cycles -------------------------------------------------------------------------------
@@ -373,14 +381,17 @@ class Engine:
         return None
 
     def _cycle_consolidate(self, st: BookState) -> NodeView | None:
-        """This cycle's consolidate node, if it has one."""
+        """This cycle's consolidate node, if it has one, or an earlier cycle's that never
+        ran (it waited for budget when its cycle closed): that one runs first."""
         run = st.open_run
         if run is None:
             return None
-        return next(
-            (n for n in st.nodes.values() if n.kind == "consolidate" and n.run_id == run.id),
-            None,
-        )
+        cons = [n for n in st.nodes.values() if n.kind == "consolidate"]
+        own = next((n for n in cons if n.run_id == run.id), None)
+        if own is not None:
+            return own
+        unfinished = (S.queued, S.waiting, S.stale, S.running, S.reported)
+        return next((n for n in cons if n.state in unfinished), None)
 
     def _pick(self, book: Book, kinds: Sequence[TaskKind] | None = None) -> str | None:
         """The node to start next in this cycle, or None. Holds the book's lock.
@@ -388,6 +399,12 @@ class Engine:
         Exploring runs until a cycle limit is reached or nothing is ready. Then, with
         `consolidate` on and once every running task is done, one consolidate task runs."""
         st = book.state
+        if st.paused is not None:
+            until = st.paused.until
+            if until is None or until > self._now().isoformat(timespec="seconds"):
+                return None
+            book.append(BookResumed(reason="The pause ended."), run_id=self._run_id(book))
+            st = book.state
         running = [n for n in st.nodes.values() if n.state is S.running]
         if len(running) >= self.cfg.max_parallel:
             return None
@@ -572,6 +589,124 @@ class Engine:
             }[t.kind]
         )
         return self.open_run(root_id, reason, trigger=t)
+
+    def hand_back(self, root_id: str, task_id: str, reason: str) -> NodeState | None:
+        """Give a running task back: it waits and runs again, picking up its checklist where
+        the session left it. Its budget is released. After `max_halts` such stops the node
+        fails instead. Returns the node's new state; None if the task was already over."""
+        book = self.book(root_id)
+        with book.lock:
+            try:
+                _, n = self._running_task(book, task_id)
+            except EngineError:
+                return None
+            self._move(book, n.id, S.waiting, reason)
+            settle(book, n.id, self._run_id(book))
+            return self._halted(book, n.id, reason)
+
+    def _halted(self, book: Book, node_id: str, reason: str) -> NodeState:
+        """After a task went back to waiting: fail the node if it stopped too often."""
+        n = book.state.nodes[node_id]
+        if self.cfg.max_halts is not None and n.halts >= self.cfg.max_halts:
+            self._move(book, node_id, S.failed, f"It stopped unfinished {n.halts} times: {reason}")
+            return S.failed
+        return S.waiting
+
+    def update_plan(
+        self,
+        root_id: str,
+        task_id: str,
+        steps: Sequence[PlanStep],
+        title: str | None = None,
+    ) -> list[PlanStep]:
+        """Record a task's checklist (whole, replacing the last). The last step is always a
+        Submit step; one is added if missing. Sending the same plan again changes nothing.
+        Returns the checklist as kept."""
+        if not steps:
+            raise EngineError("Send at least one step.")
+        if len(steps) > 12:
+            raise EngineError("At most 12 steps; merge some.")
+        if sum(1 for s in steps if s.status == "in_progress") > 1:
+            raise EngineError("Only one step may be in_progress at a time.")
+        kept = list(steps)
+        if not kept[-1].content.lower().startswith("submit"):
+            if len(kept) == 12:
+                raise EngineError("The last step must be Submit; there is no room to add it.")
+            kept.append(PlanStep(content="Submit"))
+        book = self.book(root_id)
+        with book.lock:
+            a, n = self._running_task(book, task_id)
+            st = book.state
+            if st.plans.get(task_id) == kept and (title is None or st.titles.get(task_id) == title):
+                return kept  # a resend: nothing new
+            book.append(
+                PlanUpdated(task_id=task_id, steps=kept, title=title),
+                node_id=n.id,
+                run_id=self._run_id(book),
+                actor="model",
+            )
+            return kept
+
+    def pause(self, root_id: str, reason: str, until: str | None = None) -> None:
+        """Start no new task until `until` (ISO time; it then resumes by itself) or `resume`.
+        Tasks already running may finish."""
+        book = self.book(root_id)
+        with book.lock:
+            if book.state.paused is not None and book.state.paused.until == until:
+                return
+            book.append(BookPaused(reason=reason[:300], until=until), run_id=self._run_id(book))
+
+    def resume(self, root_id: str, reason: str = "Resumed by the person.") -> None:
+        book = self.book(root_id)
+        with book.lock:
+            if book.state.paused is None:
+                return
+            book.append(BookResumed(reason=reason[:300]), run_id=self._run_id(book))
+
+    def read_book(self, root_id: str, task_id: str) -> str:
+        """What a running task should know now, read live: the book's best findings for it,
+        what others are working on this minute, what was searched and read, the person's
+        direction and the steps it has left."""
+        from research_engine.context import build_slice
+
+        book = self.book(root_id)
+        with book.lock:
+            a, n = self._running_task(book, task_id)
+            st = book.state
+            c = build_slice(st, n.id, self.sim, self._calls(book))
+            left = a.budget.max_steps - self._steps_used(book, task_id)
+            parts = [
+                f"## Your task ({a.kind}, {task_id})\n{a.goal}",
+                f"## Direction from the person\n{c.steer}" if c.steer else "",
+                "## What the book knows\n"
+                + "\n".join(f"[{f.id}] {f.claim} [{', '.join(f.cites)}]" for f in c.top_findings)
+                if c.top_findings
+                else "",
+                "## Being explored now (don't duplicate)\n"
+                + "\n".join(f"- {x}" for x in c.in_progress)
+                if c.in_progress
+                else "",
+                "## Already tried\n" + "\n".join(f"- {x}" for x in c.already_tried)
+                if c.already_tried
+                else "",
+                "## Open blockers\n" + "\n".join(f"- {x}" for x in c.open_blockers)
+                if c.open_blockers
+                else "",
+                "## Searches already run\n" + "\n".join(f"- {q}" for q in c.queries_run)
+                if c.queries_run
+                else "",
+                "## Sources already read\n" + ", ".join(c.sources_read) if c.sources_read else "",
+                "## Finished directions\n" + "\n".join(f"- {x}" for x in c.ideas)
+                if c.ideas
+                else "",
+                "## All findings\n"
+                + "\n".join(f"[{f.id}] {f.claim} [{', '.join(f.cites)}]" for f in c.all_findings)
+                if c.all_findings
+                else "",
+                f"## Steps left\n{left} of {a.budget.max_steps} tool calls. Submit before they run "
+                "out.",
+            ]
+            return "\n\n".join(p for p in parts if p)
 
     def link_session(self, root_id: str, task_id: str, session: str) -> None:
         """Record which harness session works on a task, so its logs and the book line up."""
@@ -1109,13 +1244,17 @@ class Engine:
         reason: str = "asked by a harness",
         session: str | None = None,
         kinds: Sequence[TaskKind] | None = None,
+        open_run: bool = True,
     ) -> TaskAssignment | None:
         """Claim the next task for a worker session, or None when every slot is taken (see
         `max_parallel`) or nothing is ready, of the asked kinds, or affordable today."""
         book = self.book(root_id)
         with book.lock:
             self._expire(book)
-            self.open_run(root_id, reason)
+            if open_run:
+                self.open_run(root_id, reason)
+            elif book.state.open_run is None:
+                return None  # no cycle running: only a trigger starts one
             node_id = self._pick(book, kinds)
             if node_id is None:
                 return None

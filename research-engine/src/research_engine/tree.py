@@ -11,7 +11,7 @@ S = NodeState
 TRANSITIONS: dict[NodeState, frozenset[NodeState]] = {
     S.proposed: frozenset({S.queued, S.rejected}),
     S.queued: frozenset({S.running, S.waiting, S.pruned}),
-    S.waiting: frozenset({S.queued, S.pruned}),
+    S.waiting: frozenset({S.queued, S.pruned, S.failed}),
     S.running: frozenset({S.reported, S.failed, S.blocked, S.waiting}),
     S.reported: frozenset({S.merged, S.failed, S.waiting}),
     S.merged: frozenset({S.stale, S.pruned}),
@@ -22,7 +22,8 @@ TRANSITIONS: dict[NodeState, frozenset[NodeState]] = {
     S.pruned: frozenset(),
 }
 """Allowed moves. `running → waiting` and `reported → waiting` are work cut short (by the
-budget or a crash); it runs again next time."""
+budget or a crash); it runs again next time. `waiting → failed`: it stopped unfinished too
+often (`max_halts`)."""
 
 TERMINAL = frozenset(s for s, nxt in TRANSITIONS.items() if not nxt)
 

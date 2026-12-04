@@ -248,6 +248,49 @@
       "title": "NodeBudget",
       "type": "object"
     },
+    "PlanStep": {
+      "additionalProperties": false,
+      "description": "One step of a task's checklist. The shape of an Agent Client Protocol plan entry.",
+      "properties": {
+        "content": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Content",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 300,
+          "title": "Note",
+          "type": "string"
+        },
+        "priority": {
+          "default": "medium",
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Priority",
+          "type": "string"
+        },
+        "status": {
+          "default": "pending",
+          "enum": [
+            "pending",
+            "in_progress",
+            "completed"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "content"
+      ],
+      "title": "PlanStep",
+      "type": "object"
+    },
     "Profile": {
       "additionalProperties": false,
       "description": "What kind of research a book does: the words the model reads and what it rates.",
@@ -454,6 +497,15 @@
       "title": "Parallel Tools",
       "type": "integer"
     },
+    "plan": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/PlanStep"
+      },
+      "maxItems": 12,
+      "title": "Plan",
+      "type": "array"
+    },
     "profile": {
       "anyOf": [
         {
@@ -513,6 +565,20 @@
       "pattern": "^[A-Za-z0-9_.:\\-]+$",
       "title": "Task Id",
       "type": "string"
+    },
+    "title": {
+      "anyOf": [
+        {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Title"
     },
     "tools": {
       "default": [],

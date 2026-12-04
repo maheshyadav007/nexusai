@@ -25,6 +25,8 @@ from research_engine.contracts.events import (
     Actor,
     ArtifactDrafted,
     BlockerAdded,
+    BookPaused,
+    BookResumed,
     BudgetRefused,
     BudgetReserved,
     BudgetSettled,
@@ -36,6 +38,7 @@ from research_engine.contracts.events import (
     ModelReplied,
     NodeMoved,
     NodeProposed,
+    PlanUpdated,
     ResultSubmitted,
     RootStarted,
     RunEnded,
@@ -50,6 +53,7 @@ from research_engine.contracts.events import (
 from research_engine.contracts.messages import (
     Blocker,
     Finding,
+    PlanStep,
     Profile,
     Signal,
     Steer,
@@ -100,6 +104,8 @@ class NodeView:
     """Signals that touched this node since its last task. Cleared when a task is assigned."""
     run_id: str | None = None
     """The run (cycle) the node was proposed in."""
+    halts: int = 0
+    """Times a task of this node stopped before it finished (went silent, crashed, halted)."""
 
 
 @dataclass
@@ -142,6 +148,12 @@ class BookState:
     """Task id → the result exactly as the worker sent it."""
     sessions: dict[str, str] = field(default_factory=dict)
     """Task id → the harness session that worked on it."""
+    plans: dict[str, list[PlanStep]] = field(default_factory=dict)
+    """Task id → its checklist as last sent."""
+    titles: dict[str, str] = field(default_factory=dict)
+    """Task id → the session's latest name."""
+    paused: BookPaused | None = None
+    """Set while the book is paused."""
     last_seq: int = 0
     last_hash: str = GENESIS
 
@@ -192,6 +204,8 @@ LATER_FIELDS = frozenset(
         "builds_on",
         "prior_art",
         "consolidation",
+        "plan",
+        "title",
     }
 )
 """Fields added after books were first written. Left out of the hash while empty, so a book
@@ -345,6 +359,12 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
             node = state.node(entry.node_id)
             if not can_move(node.state, ev.to):
                 raise LedgerError(f"{node.id} can't move from {node.state} to {ev.to}")
+            if (
+                node.state is NodeState.running
+                and ev.to is NodeState.waiting
+                and not ev.reason.startswith("Not started:")  # the session never opened
+            ):
+                node.halts += 1
             node.state, node.last_reason = ev.to, ev.reason
 
         case TaskAssigned():
@@ -364,6 +384,10 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
             node.lease_until = _later(entry.at, ev.lease_seconds)
             if state.open_run is not None:
                 state.open_run.tasks += 1
+            if a.title:
+                state.titles[a.task_id] = a.title
+            if a.plan:
+                state.plans[a.task_id] = list(a.plan)
 
         case ModelReplied():
             node = _task_of(state, entry, ev.task_id)
@@ -434,6 +458,23 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
         case ArtifactDrafted():
             state.node(entry.node_id)
             state.artifacts.append(ev)
+
+        case PlanUpdated():
+            node = _task_of(state, entry, ev.task_id)
+            if sum(1 for s in ev.steps if s.status == "in_progress") > 1:
+                raise LedgerError("a plan has at most one step in progress")
+            state.plans[ev.task_id] = list(ev.steps)
+            if ev.title:
+                state.titles[ev.task_id] = ev.title
+            node.lease_until = _later(entry.at, node.lease_seconds)  # the worker is alive
+
+        case BookPaused():
+            state.paused = ev
+
+        case BookResumed():
+            if state.paused is None:
+                raise LedgerError("book.resumed, but the book is not paused")
+            state.paused = None
 
         case SessionLinked():
             node = _task_of(state, entry, ev.task_id)

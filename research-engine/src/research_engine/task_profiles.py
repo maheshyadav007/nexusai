@@ -25,6 +25,10 @@ class TaskProfile:
     instructions: tuple[str, ...]
     common: bool = True
     """Also give the instructions every research task gets (`COMMON_INSTRUCTIONS`)."""
+    steps: tuple[str, ...] = ("Read what the book knows", "Do the task", "Submit")
+    """The checklist a session starts from. It may split or add steps; the last is Submit."""
+    label: str = ""
+    """How a session for this task is named: "<label> · <direction title>"."""
 
 
 COMMON_INSTRUCTIONS: tuple[str, ...] = (
@@ -41,6 +45,12 @@ TASK_PROFILES: dict[TaskKind, TaskProfile] = {
         "plan",
         "You plan research directions for a search for {aim} in {domain}.",
         ("Propose 1 to 3 research directions as proposals. Don't research them yourself.",),
+        steps=(
+            "Read what the book knows",
+            "Split the problem into 1 to 3 distinct directions",
+            "Submit the directions",
+        ),
+        label="Plan",
     ),
     "explore": TaskProfile(
         "explore",
@@ -49,21 +59,37 @@ TASK_PROFILES: dict[TaskKind, TaskProfile] = {
             "Research this direction and report findings with their sources.",
             "For an idea, name in prior_art the closest sources you read and how it differs.",
         ),
+        steps=(
+            "Read what the book knows",
+            "Search for sources on this direction",
+            "Read the most relevant sources",
+            "Find the closest prior art and how this differs",
+            "Submit findings, the idea and next directions",
+        ),
+        label="Explore",
     ),
     "probe": TaskProfile(
         "probe",
         "You answer one narrow question in a search for {aim} in {domain}.",
         ("Answer only this narrow question. Report findings with their sources.",),
+        steps=(
+            "Read what the book knows",
+            "Find the source that answers the question",
+            "Submit the answer with its source",
+        ),
+        label="Probe",
     ),
     "rank": TaskProfile(
         "rank",
         "You compare two candidate ideas from a search for {aim} in {domain}.",
         ("Compare the two ideas and report which is stronger, with ratings.",),
+        label="Rank",
     ),
     "draft": TaskProfile(
         "draft",
         "You draft a document from research findings in {domain}.",
         ("Write the draft from the findings listed; cite every claim.",),
+        label="Draft",
     ),
     "consolidate": TaskProfile(
         "consolidate",
@@ -82,6 +108,14 @@ TASK_PROFILES: dict[TaskKind, TaskProfile] = {
             "Keep the summary under 120 words: what this cycle found and what comes next.",
         ),
         common=False,
+        steps=(
+            "Read the finished directions and findings",
+            "Rank the directions",
+            "Name duplicate findings",
+            "Choose the next directions",
+            "Submit the checkpoint",
+        ),
+        label="Checkpoint",
     ),
 }
 

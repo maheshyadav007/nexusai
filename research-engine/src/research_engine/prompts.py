@@ -109,6 +109,9 @@ def _submit_format(a: TaskAssignment) -> str:
         "token with every call.",
         f"First call {MCP_PREFIX}read_book to see what the book holds and what others are "
         "working on right now.",
+        f"Keep Your steps current with {MCP_PREFIX}update_plan: send the whole list each time, "
+        "one step in_progress, a short note on what each step found. Steps already ticked were "
+        "done by an earlier session: don't redo them.",
         f"When you are done, call {MCP_PREFIX}submit with your report as result:",
         json.dumps(example_result(a), ensure_ascii=False),
         *_field_notes(a),
@@ -167,6 +170,14 @@ def _sections(a: TaskAssignment, c: ContextSlice) -> list[tuple[str, str]]:
             "\n".join(f"[{f.id}] {f.claim} [{', '.join(f.cites)}]" for f in c.all_findings),
         ),
         ("Instructions", "\n".join(f"{i}. {t}" for i, t in enumerate(a.instructions, 1))),
+        (
+            "Your steps",
+            "\n".join(
+                f"- [{'x' if s.status == 'completed' else ' '}] {s.content}"
+                + (f" ({s.note})" if s.note else "")
+                for s in a.plan
+            ),
+        ),
         ("Skills", "\n\n".join(f"### {k.name}\n{k.text}" for k in a.skills)),
         (
             "Tools",

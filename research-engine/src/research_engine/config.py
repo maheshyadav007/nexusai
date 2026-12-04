@@ -40,6 +40,9 @@ class EngineConfig(Contract):
     prompt_token_cap: Annotated[int, Field(ge=500, le=100_000)] = 6000
     cycle: "CycleLimits" = Field(default_factory=lambda: CycleLimits())
     """When a cycle's exploring stops. Any limit reached ends it; None means no limit."""
+    max_halts: Annotated[int, Field(ge=1, le=20)] | None = None
+    """A node whose tasks stop unfinished this many times fails, with the reason. None: no
+    limit (the push driver's default). The kit's orchestrator sets 3."""
     consolidate: bool = False
     """End each cycle with a consolidate task that merges duplicates, reranks the ideas and
     writes a checkpoint. The kit's orchestrator turns this on."""

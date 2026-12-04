@@ -19,6 +19,7 @@ from research_engine.contracts.common import (
 from research_engine.contracts.messages import (
     Blocker,
     Finding,
+    PlanStep,
     Profile,
     Signal,
     Steer,
@@ -176,6 +177,30 @@ class ResultSubmitted(Contract):
     result: TaskResult
 
 
+class PlanUpdated(Contract):
+    """A session's checklist, whole (each update replaces the last). Also a sign of life."""
+
+    kind: Literal["plan.updated"] = "plan.updated"
+    task_id: Id
+    steps: Annotated[list[PlanStep], Field(min_length=1, max_length=12)]
+    title: ShortText | None = None
+    """A better name for the session, once it knows what the task is really about."""
+
+
+class BookPaused(Contract):
+    """No new task starts until the book is resumed: out of budget, a quota error, or the
+    person. `until` is when it resumes by itself (ISO time), if known."""
+
+    kind: Literal["book.paused"] = "book.paused"
+    reason: ShortText
+    until: str | None = None
+
+
+class BookResumed(Contract):
+    kind: Literal["book.resumed"] = "book.resumed"
+    reason: ShortText
+
+
 class SteerGiven(Contract):
     kind: Literal["steer.given"] = "steer.given"
     steer: Steer
@@ -236,6 +261,9 @@ Event = Annotated[
     | SessionLinked
     | ResultSubmitted
     | SteerGiven
+    | PlanUpdated
+    | BookPaused
+    | BookResumed
     | FindingsMerged
     | CheckpointWritten,
     Field(discriminator="kind"),
