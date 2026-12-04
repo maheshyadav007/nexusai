@@ -13,7 +13,7 @@ import { NotificationCenter } from "./NotificationCenter";
 /** The desk's top edge: what's running in the middle of the window, approvals and notices at the
  *  right edge. Search
  *  lives at the top of the sidebar. */
-export function TopBar({ jobs, waiting }: { jobs?: readonly Job[]; waiting?: ReactNode }) {
+export function TopBar({ jobs, waiting, notifications }: { jobs?: readonly Job[]; waiting?: ReactNode; notifications?: ReactNode }) {
   const live = useJobs();
   const shown = jobs ?? live.data?.jobs ?? [];
   const [caption, setCaption] = useState<HTMLElement | null>(null);
@@ -29,7 +29,7 @@ export function TopBar({ jobs, waiting }: { jobs?: readonly Job[]; waiting?: Rea
           full-width row centres it on whole pixels; moving it back by half its own width put its
           text on a half pixel whenever that width was odd, and the text went soft (2026-12-03). */}
       <div className="island-anchor pointer-events-none fixed inset-x-0 top-0 z-float flex items-center justify-center"><div className="pointer-events-auto"><ActivityIsland jobs={shown} /></div></div>
-      <div className="col-start-3 flex items-center justify-end gap-1">{waiting ?? <ApprovalQueue />}<NotificationCenter /></div>
+      <div className="col-start-3 flex items-center justify-end gap-1">{waiting ?? <ApprovalQueue />}{notifications ?? <NotificationCenter />}</div>
   </>;
   if (caption) return createPortal(content, caption);
   return (

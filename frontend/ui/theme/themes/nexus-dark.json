@@ -64,6 +64,10 @@
       "waiting": "#E8BC62",
       "done": "#9CCB8D",
       "failed": "#F0958A"
+    },
+    "stamp": {
+      "ink": "#D8B6AB",
+      "paper": "#2B2826"
     }
   },
   "state": {

@@ -32,6 +32,8 @@ export const themeSchema = z
       // The island at the top: pure black in every theme, like a phone's, with its own ink and the
       // bright status colors that read on black. edge rings it where black meets a dark desk.
       island: z.strictObject({ bg: hex, ink: hex, muted: hex, edge: hex, running: hex, waiting: hex, done: hex, failed: hex }),
+      // The one crafted thing on Today: the envelope's paper and the postmark's ink.
+      stamp: z.strictObject({ ink: hex, paper: hex }),
     }),
     // How much ink washes over a surface: hovered, and selected. Never white, never the accent.
     // selectedWith: what a chosen row is washed with, the ink (at `selected`) or the accent's fill.
