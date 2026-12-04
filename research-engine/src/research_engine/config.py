@@ -38,3 +38,19 @@ class EngineConfig(Contract):
     lease_seconds: Annotated[int, Field(ge=10, le=86_400)] = 900
     """A task whose worker says nothing for this long is handed back to run again."""
     prompt_token_cap: Annotated[int, Field(ge=500, le=100_000)] = 6000
+    cycle: "CycleLimits" = Field(default_factory=lambda: CycleLimits())
+    """When a cycle's exploring stops. Any limit reached ends it; None means no limit."""
+    consolidate: bool = False
+    """End each cycle with a consolidate task that merges duplicates, reranks the ideas and
+    writes a checkpoint. The kit's orchestrator turns this on."""
+
+
+class CycleLimits(Contract):
+    tokens: Annotated[int, Field(ge=1)] | None = None
+    usd_micros: Annotated[int, Field(ge=1)] | None = None
+    hours: Annotated[float, Field(gt=0, le=24 * 30)] | None = None
+    tasks: Annotated[int, Field(ge=1, le=1000)] | None = None
+    """Research tasks handed out in the cycle (the consolidate task not counted)."""
+
+
+EngineConfig.model_rebuild()

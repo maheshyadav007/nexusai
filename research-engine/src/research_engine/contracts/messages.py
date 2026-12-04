@@ -62,9 +62,21 @@ class ContextSlice(Contract):
     already_tried: Annotated[list[ShortText], Field(max_length=10)] = []
     sibling_titles: Annotated[list[ShortText], Field(max_length=10)] = []
     signals_since_last_run: Annotated[list[ShortText], Field(max_length=5)] = []
+    in_progress: Annotated[list[ShortText], Field(max_length=12)] = []
+    """Directions open or running anywhere in the tree right now, so a task doesn't repeat one."""
+    queries_run: Annotated[list[ShortText], Field(max_length=20)] = []
+    """Searches already run in this book, newest first."""
+    sources_read: Annotated[list[Id], Field(max_length=40)] = []
+    """Sources already read in this book, newest first."""
+    steer: Text | None = None
+    """The person's direction for the book (focus, avoid, a note), as the model reads it."""
+    ideas: Annotated[list[ShortText], Field(max_length=30)] = []
+    """Consolidate tasks only: every finished direction, as "id: title (score): summary"."""
+    all_findings: Annotated[list[FindingRef], Field(max_length=40)] = []
+    """Consolidate tasks only: the book's findings, so duplicates can be named."""
 
 
-TaskKind = Literal["plan", "explore", "probe", "rank", "draft"]
+TaskKind = Literal["plan", "explore", "probe", "rank", "draft", "consolidate"]
 
 
 class Criterion(Contract):
@@ -108,6 +120,10 @@ class TaskAssignment(Contract):
     """The exact text the engine rendered for this task. A harness may send it as is."""
     parallel_tools: Annotated[int, Field(ge=1, le=10)] = 1
     """How many tool calls the worker may make at once (one `call_tools` turn)."""
+    cycle: Annotated[int, Field(ge=1)] | None = None
+    """The cycle (run) this task belongs to."""
+    reply_via: Literal["json", "mcp"] | None = None
+    """How the worker reports: one JSON reply (default), or the research_submit tool (kit)."""
 
 
 class Finding(Contract):
@@ -115,6 +131,38 @@ class Finding(Contract):
     cites: Annotated[list[Id], Field(min_length=1, max_length=10)]
     confidence: Confidence
     kind: Literal["fact", "gap", "idea"] = "fact"
+    builds_on: Annotated[list[Id], Field(max_length=10)] = []
+    """Finding ids in the book this one extends. Unknown ids are dropped, with a note."""
+
+
+class PriorArt(Contract):
+    """The closest thing already out there, and how the idea differs from it."""
+
+    source: Id
+    how_differs: ShortText
+
+
+class RankedIdea(Contract):
+    node_id: Id
+    why: ShortText
+
+
+class Duplicates(Contract):
+    """Findings that say the same thing: keep one, the others point to it."""
+
+    keep: Id
+    drop: Annotated[list[Id], Field(min_length=1, max_length=10)]
+    why: ShortText
+
+
+class Consolidation(Contract):
+    """What a consolidate task returns, besides its summary."""
+
+    ranking: Annotated[list[RankedIdea], Field(max_length=30)] = []
+    """Finished directions, best first. Ones left out are added after, by the engine's score."""
+    duplicates: Annotated[list[Duplicates], Field(max_length=20)] = []
+    key_findings: Annotated[list[Id], Field(max_length=12)] = []
+    """The findings that matter most, best first."""
 
 
 class Blocker(Contract):
@@ -152,6 +200,10 @@ class TaskResult(Contract):
     ratings: Annotated[dict[str, Score], Field(max_length=6)] | None = None
     """Each of the book's profile criteria, 0 to 1. Others are ignored."""
     reason: Text
+    prior_art: Annotated[list[PriorArt], Field(max_length=5)] = []
+    """For an idea: the closest sources read, and how it differs from each."""
+    consolidation: Consolidation | None = None
+    """Consolidate tasks only. Its proposals are the directions for the next cycle."""
 
 
 class CallTool(Contract):
@@ -207,3 +259,35 @@ class Signal(Contract):
     published: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}")]
     text: str = ""
     terms: list[ShortText] = []
+
+
+class Steer(Contract):
+    """The person's direction for a book. Kept in the book, so every later task and the
+    ranking follow it until the next steer replaces it."""
+
+    contract: Literal["Steer@1"] = "Steer@1"
+    focus: Annotated[list[ShortText], Field(max_length=8)] = []
+    """Topics to favour: matching directions run first."""
+    avoid: Annotated[list[ShortText], Field(max_length=8)] = []
+    """Topics to stay away from: matching proposals are refused."""
+    add_directions: Annotated[list[ThreadProposal], Field(max_length=5)] = []
+    """New directions to open now, as threads under the root."""
+    drop: Annotated[list[Id], Field(max_length=20)] = []
+    """Nodes to prune, with what grew under them."""
+    weights: Annotated[dict[str, Annotated[float, Field(ge=0.0, le=3.0)]], Field(max_length=6)] = (
+        Field(default_factory=dict)
+    )
+    """How much each profile criterion counts in the score (1 = normal)."""
+    note: Text | None = None
+    """Anything else, in the person's words. Every task reads it."""
+
+
+TriggerKind = Literal["user", "auto", "signal", "suggested", "schedule"]
+
+
+class Trigger(Contract):
+    """What started a cycle."""
+
+    contract: Literal["Trigger@1"] = "Trigger@1"
+    kind: TriggerKind
+    note: Annotated[str, Field(max_length=300)] = ""

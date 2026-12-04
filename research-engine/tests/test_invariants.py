@@ -14,6 +14,7 @@ from research_engine.budget import over
 from research_engine.config import EngineConfig
 from research_engine.contracts import Cost, NodeState, Signal
 from research_engine.engine import Engine
+from research_engine.policy import OPEN
 from research_engine.ports import Completion
 from research_engine.store import MemoryStore
 from research_engine.testing import CORPUS, FakeTools, FixedClock
@@ -110,8 +111,15 @@ def check(st: BookState, cfg: EngineConfig, store: MemoryStore) -> None:
     for n in st.nodes.values():
         assert n.depth == DEPTH[n.kind] <= 2
         if n.parent_id is not None:
-            assert CHILD_KIND[st.nodes[n.parent_id].kind] == n.kind
-        live = [c for c in n.children if st.nodes[c].state is not S.rejected]
+            parent = st.nodes[n.parent_id].kind
+            assert CHILD_KIND[parent] == n.kind or (n.kind == "consolidate" and parent == "root")
+        live = [
+            c
+            for c in n.children
+            if st.nodes[c].state is not S.rejected
+            and st.nodes[c].kind != "consolidate"
+            and (n.kind != "root" or st.nodes[c].state in OPEN)
+        ]
         assert len(live) <= cfg.max_children, f"{n.id} has {len(live)} live children"
         assert n.state is not S.running, f"{n.id} still running after the run"
         assert n.reserved == Cost(), f"{n.id} still holds budget"

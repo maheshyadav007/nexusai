@@ -12,15 +12,11 @@ from typing import Any
 
 from research_engine.contracts.messages import ContextSlice, Profile, TaskAssignment, ToolSpec
 from research_engine.profiles import DEFAULT as DEFAULT_PROFILE
+from research_engine.task_profiles import TASK_PROFILES
 
-ROLE = {
-    "plan": "You plan research directions for a search for {aim} in {domain}.",
-    "explore": "You research one direction in a search for {aim} in {domain}.",
-    "probe": "You answer one narrow question in a search for {aim} in {domain}.",
-    "rank": "You compare two candidate ideas from a search for {aim} in {domain}.",
-    "draft": "You draft a document from research findings in {domain}.",
-}
-"""Filled from the book's profile. The default reads "patentable ideas in 3GPP work"."""
+MCP_PREFIX = "research_"
+"""In the kit, a session reaches the engine's tools through the research MCP server, each
+named with this prefix, plus `research_read_book` and `research_submit`."""
 
 
 def _profile(a: TaskAssignment) -> Profile:
@@ -29,7 +25,12 @@ def _profile(a: TaskAssignment) -> Profile:
 
 def _role(a: TaskAssignment) -> str:
     p = _profile(a)
-    return ROLE[a.kind].format(aim=p.aim, domain=p.domain)
+    return TASK_PROFILES[a.kind].role.format(aim=p.aim, domain=p.domain)
+
+
+def tool_name(a: TaskAssignment, name: str) -> str:
+    """A tool's name as the worker sees it."""
+    return f"{MCP_PREFIX}{name}" if a.reply_via == "mcp" else name
 
 
 REQUIRED = ["## Role", "## Goal", "## Why this matters", "## Instructions", "## Reply format"]
@@ -50,22 +51,78 @@ def _args(tool: ToolSpec) -> str:
     return ", ".join(parts)
 
 
+def example_result(a: TaskAssignment) -> dict[str, Any]:
+    """The report a task of this kind sends, as an example with every field it should fill."""
+    result: dict[str, Any] = {
+        "task_id": a.task_id,
+        "status": "done",
+        "summary": "...",
+        "findings": [{"claim": "...", "cites": ["<source id>"], "confidence": "med"}],
+        "blockers": [],
+        "proposals": [{"title": "...", "question": "...", "why": "..."}],
+        "reason": "...",
+        "ratings": {c.name: 0.5 for c in _profile(a).criteria},
+    }
+    if a.kind == "explore":
+        result["findings"][0]["builds_on"] = []
+        result["prior_art"] = [{"source": "<source id>", "how_differs": "..."}]
+    if a.kind == "consolidate":
+        result["findings"] = []
+        result["consolidation"] = {
+            "ranking": [{"node_id": "<direction id>", "why": "..."}],
+            "duplicates": [{"keep": "<finding id>", "drop": ["<finding id>"], "why": "..."}],
+            "key_findings": ["<finding id>"],
+        }
+    return result
+
+
+def _field_notes(a: TaskAssignment) -> list[str]:
+    notes = [
+        'status is "done", "blocked" or "gave_up". confidence is "low", "med" or "high".',
+        "cites: source ids you read, or the book's finding ids (f1, ...). Proposals are new "
+        "directions, each exactly title, question and why; they cite nothing. Blockers are what "
+        "fails, each what_fails and because, with optional cites and try_domains. Leave a list "
+        "empty when you have nothing for it.",
+    ]
+    if a.kind == "explore":
+        notes.append(
+            "builds_on: finding ids from the book this finding extends. prior_art: the closest "
+            "sources you read, each with how the idea differs."
+        )
+    if a.kind == "consolidate":
+        notes.append(
+            "ranking: direction ids from Finished directions, best first. duplicates and "
+            "key_findings: finding ids from All findings."
+        )
+    notes.append(
+        "ratings: each from 0 to 1. "
+        + "; ".join(f"{c.name}: {c.means}" for c in _profile(a).criteria)
+        + "."
+    )
+    return notes
+
+
+def _submit_format(a: TaskAssignment) -> str:
+    """The kit's way: tools through the research MCP, and research_submit to finish."""
+    lines = [
+        f"Work only through the {MCP_PREFIX} tools listed above. Give this task's task_id and "
+        "token with every call.",
+        f"First call {MCP_PREFIX}read_book to see what the book holds and what others are "
+        "working on right now.",
+        f"When you are done, call {MCP_PREFIX}submit with your report as result:",
+        json.dumps(example_result(a), ensure_ascii=False),
+        *_field_notes(a),
+        f"If {MCP_PREFIX}submit answers with an error, fix what it names and submit again.",
+    ]
+    return "\n".join(lines)
+
+
 def _reply_format(a: TaskAssignment) -> str:
+    if a.reply_via == "mcp":
+        return _submit_format(a)
     tool = a.tools[0].name if a.tools else "doc_search"
     call = {"action": "call_tool", "tool": tool, "args": {"query": "..."}}
-    report: dict[str, Any] = {
-        "action": "report",
-        "result": {
-            "task_id": a.task_id,
-            "status": "done",
-            "summary": "...",
-            "findings": [{"claim": "...", "cites": ["<source id>"], "confidence": "med"}],
-            "blockers": [],
-            "proposals": [{"title": "...", "question": "...", "why": "..."}],
-            "reason": "...",
-            "ratings": {c.name: 0.5 for c in _profile(a).criteria},
-        },
-    }
+    report: dict[str, Any] = {"action": "report", "result": example_result(a)}
     lines = [
         "Reply with exactly one JSON object and nothing else. Either call a tool:",
         json.dumps(call, ensure_ascii=False),
@@ -80,14 +137,7 @@ def _reply_format(a: TaskAssignment) -> str:
     lines += [
         "or, when you are done, report:",
         json.dumps(report, ensure_ascii=False),
-        'status is "done", "blocked" or "gave_up". confidence is "low", "med" or "high".',
-        "cites: source ids you read, or the book's finding ids (f1, ...). Proposals are new "
-        "directions, each exactly title, question and why; they cite nothing. Blockers are what "
-        "fails, each what_fails and because, with optional cites and try_domains. Leave a list "
-        "empty when you have nothing for it.",
-        "ratings: each from 0 to 1. "
-        + "; ".join(f"{c.name}: {c.means}" for c in _profile(a).criteria)
-        + ".",
+        *_field_notes(a),
     ]
     return "\n".join(lines)
 
@@ -98,6 +148,7 @@ def _sections(a: TaskAssignment, c: ContextSlice) -> list[tuple[str, str]]:
         ("Goal", a.goal),
         ("Why this matters", a.why),
         ("Research idea", c.root_goal),
+        ("Direction from the person", c.steer or ""),
         ("Parent", c.parent_brief),
         (
             "What the book already knows",
@@ -106,12 +157,20 @@ def _sections(a: TaskAssignment, c: ContextSlice) -> list[tuple[str, str]]:
         ("Open blockers", "\n".join(f"- {b}" for b in c.open_blockers)),
         ("Already tried (don't repeat)", "\n".join(f"- {t}" for t in c.already_tried)),
         ("Other threads here (don't duplicate)", "\n".join(f"- {t}" for t in c.sibling_titles)),
+        ("Being explored now (don't duplicate)", "\n".join(f"- {t}" for t in c.in_progress)),
+        ("Searches already run", "\n".join(f"- {q}" for q in c.queries_run)),
+        ("Sources already read", ", ".join(c.sources_read)),
         ("New since the last run", "\n".join(f"- {t}" for t in c.signals_since_last_run)),
+        ("Finished directions", "\n".join(f"- {t}" for t in c.ideas)),
+        (
+            "All findings",
+            "\n".join(f"[{f.id}] {f.claim} [{', '.join(f.cites)}]" for f in c.all_findings),
+        ),
         ("Instructions", "\n".join(f"{i}. {t}" for i, t in enumerate(a.instructions, 1))),
         ("Skills", "\n\n".join(f"### {k.name}\n{k.text}" for k in a.skills)),
         (
             "Tools",
-            "\n".join(f"- {t.name}({_args(t)}): {t.description}" for t in a.tools),
+            "\n".join(f"- {tool_name(a, t.name)}({_args(t)}): {t.description}" for t in a.tools),
         ),
         (
             "Budget",
@@ -130,7 +189,17 @@ def render(a: TaskAssignment, token_cap: int = 6000) -> str:
     c = a.context
     text = _join(_sections(a, c))
     # Trim the slice, least important first, until it fits.
-    for field in ("top_findings", "already_tried", "signals_since_last_run", "sibling_titles"):
+    for field in (
+        "all_findings",
+        "sources_read",
+        "queries_run",
+        "top_findings",
+        "already_tried",
+        "signals_since_last_run",
+        "in_progress",
+        "sibling_titles",
+        "ideas",
+    ):
         while approx_tokens(text) > token_cap and getattr(c, field):
             c = c.model_copy(update={field: getattr(c, field)[:-1]})
             text = _join(_sections(a, c))
@@ -161,7 +230,7 @@ def lint(text: str, a: TaskAssignment, token_cap: int = 6000) -> list[str]:
     if a.goal not in text:
         problems.append("the goal is not in the prompt")
     for t in a.tools:
-        if f"- {t.name}(" not in text:
+        if f"- {tool_name(a, t.name)}(" not in text:
             problems.append(f"tool {t.name} is not listed")
     for i, ins in enumerate(a.instructions, 1):
         if f"{i}. {ins}" not in text:

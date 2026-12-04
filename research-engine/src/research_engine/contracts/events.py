@@ -21,7 +21,10 @@ from research_engine.contracts.messages import (
     Finding,
     Profile,
     Signal,
+    Steer,
     TaskAssignment,
+    TaskResult,
+    Trigger,
 )
 
 
@@ -40,6 +43,8 @@ class RunStarted(Contract):
 
     kind: Literal["run.started"] = "run.started"
     reason: ShortText
+    trigger: Trigger | None = None
+    """What started this cycle. None in books written before cycles existed."""
 
 
 class RunEnded(Contract):
@@ -153,6 +158,64 @@ class ArtifactDrafted(Contract):
     markdown: str
 
 
+class SessionLinked(Contract):
+    """The harness opened a chat session for a task: the link between the book and the
+    harness's own logs."""
+
+    kind: Literal["session.linked"] = "session.linked"
+    task_id: Id
+    session: Id
+
+
+class ResultSubmitted(Contract):
+    """A worker's result exactly as it came in, before any check. What the engine did with it
+    follows in the next entries."""
+
+    kind: Literal["result.submitted"] = "result.submitted"
+    task_id: Id
+    result: TaskResult
+
+
+class SteerGiven(Contract):
+    kind: Literal["steer.given"] = "steer.given"
+    steer: Steer
+
+
+class FindingsMerged(Contract):
+    """Findings that say the same thing. The dropped ones point to the kept one from now on."""
+
+    kind: Literal["findings.merged"] = "findings.merged"
+    keep: Id
+    dropped: Annotated[list[Id], Field(min_length=1)]
+    why: ShortText
+
+
+class CheckpointIdea(Contract):
+    node_id: Id
+    title: ShortText
+    rank: Annotated[int, Field(ge=1)]
+    score: Score | None = None
+    why: Annotated[str, Field(max_length=300)] = ""
+    """The consolidator's reason, or the engine's when it ranked the idea itself."""
+
+
+class CheckpointWritten(Contract):
+    """Where a cycle left the book: what to read, and what the next cycle starts from."""
+
+    kind: Literal["checkpoint.written"] = "checkpoint.written"
+    cycle: Annotated[int, Field(ge=1)]
+    summary: Annotated[str, Field(max_length=1200)]
+    ideas: list[CheckpointIdea] = []
+    key_findings: list[Id] = []
+    directions: list[Id] = []
+    """Nodes queued for the next cycle, best first."""
+    coverage: dict[str, int] = Field(default_factory=dict)
+    """Counts: directions tried, merged, sources read, searches run."""
+    spent: Cost = Cost()
+    by: Literal["consolidator", "engine"] = "consolidator"
+    """`engine` when the consolidate task failed and the engine ranked by score alone."""
+
+
 Event = Annotated[
     RootStarted
     | RunStarted
@@ -169,7 +232,12 @@ Event = Annotated[
     | BudgetReserved
     | BudgetSettled
     | BudgetRefused
-    | ArtifactDrafted,
+    | ArtifactDrafted
+    | SessionLinked
+    | ResultSubmitted
+    | SteerGiven
+    | FindingsMerged
+    | CheckpointWritten,
     Field(discriminator="kind"),
 ]
 

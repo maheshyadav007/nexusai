@@ -20,11 +20,12 @@ import pytest
 
 from research_engine.book import Book, BookState, fold
 from research_engine.budget import over
-from research_engine.config import EngineConfig
+from research_engine.config import CycleLimits, EngineConfig
 from research_engine.contracts import (
     Cost,
     NodeState,
     Signal,
+    Steer,
     TaskAssignment,
     TaskResult,
     ToolCallSpec,
@@ -77,6 +78,23 @@ def rules(st: BookState, cfg: EngineConfig, store: Any, *, settled: bool = False
         assert not over(spent, cap + Cost(tokens=1, usd_micros=1, tool_calls=1)), f"{day} {spent}"
     again = fold(st.root_id, store.read(st.root_id))
     assert again.last_hash == st.last_hash
+    per_run: dict[str | None, int] = {}
+    for n in st.nodes.values():
+        if n.kind == "consolidate":
+            per_run[n.run_id] = per_run.get(n.run_id, 0) + 1
+            assert n.run_id is not None, f"{n.id} made outside a run"
+            if n.state is S.running:
+                others = [m.id for m in running if m.id != n.id]
+                assert not others, f"{n.id} consolidates while {others} still run"
+    assert all(k == 1 for k in per_run.values()), f"more than one consolidate in a run: {per_run}"
+    for cp in st.checkpoints:
+        for i in cp.ideas:
+            assert st.nodes[i.node_id].kind in ("thread", "probe"), f"checkpoint ranks {i.node_id}"
+        assert [i.rank for i in cp.ideas] == list(range(1, len(cp.ideas) + 1))
+    done = [n for n in st.nodes.values() if n.kind == "consolidate" and n.state is S.merged]
+    assert len(st.checkpoints) >= len(done), "a consolidate merged without a checkpoint"
+    for fid, keep in st.merged_into.items():
+        assert keep not in st.merged_into, f"{fid} → {keep} is a chain"
     if settled:
         assert not running and st.reserved == Cost() and st.open_run is None
 
@@ -93,6 +111,8 @@ class Harness:
             max_parallel=r.randint(1, 5),
             max_parallel_tools=r.randint(1, 4),
             lease_seconds=r.choice([60, 900]),
+            consolidate=r.random() < 0.5,
+            cycle=CycleLimits(tasks=r.choice([None, 2, 4]), tokens=r.choice([None, 6000])),
             daily_cap=Cost(
                 tokens=10**8,
                 usd_micros=r.choice([700_000, 1_500_000, 5_000_000]),
@@ -162,8 +182,33 @@ class Harness:
                     k: round(r.random(), 2)
                     for k in ("novelty", "fit", "feasibility", "patentability")
                 },
+                **self._consolidation(a),
             }
         )
+
+    def _consolidation(self, a: TaskAssignment) -> dict[str, Any]:
+        r = self.r
+        if a.kind != "consolidate" and r.random() > 0.05:
+            return {}
+        st = self.e.book("redcap").state
+        nodes = [*sorted(st.nodes), "t99"]
+        fids = [*sorted(st.findings), "f99"]
+        return {
+            "consolidation": {
+                "ranking": [
+                    {"node_id": r.choice(nodes), "why": "w"} for _ in range(r.randint(0, 4))
+                ],
+                "duplicates": [
+                    {
+                        "keep": r.choice(fids),
+                        "drop": r.sample(fids, min(len(fids), 2)),
+                        "why": "same",
+                    }
+                    for _ in range(r.randint(0, 2))
+                ],
+                "key_findings": r.sample(fids, min(len(fids), r.randint(0, 3))),
+            }
+        }
 
     def step(self) -> str:
         r = self.r
@@ -179,8 +224,11 @@ class Harness:
                 "end_run",
                 "status",
                 "restart",
+                "steer",
+                "continue",
+                "check",
             ],
-            [24, 22, 10, 18, 4, 2, 4, 4, 6, 3],
+            [24, 22, 10, 18, 4, 2, 4, 4, 6, 3, 3, 4, 4],
         )[0]
         try:
             self._do(op)
@@ -245,6 +293,32 @@ class Harness:
         elif op == "status":
             s = e.status("redcap")
             assert s.free_slots == max(0, self.cfg.max_parallel - len(s.running))
+        elif op == "steer":
+            st = e.book("redcap").state
+            nodes = sorted(n for n in st.nodes if n != "redcap")
+            steer = Steer(
+                focus=r.sample(WORDS, r.randint(0, 2)),
+                avoid=r.sample(WORDS, r.randint(0, 1)),
+                add_directions=[
+                    {"title": self._title(), "question": self._title() + "?", "why": "w"}  # type: ignore[list-item]
+                    for _ in range(r.randint(0, 2))
+                ],
+                drop=r.sample(nodes, min(len(nodes), r.randint(0, 1))),
+                weights={"novelty": r.choice([0.0, 1.0, 2.5])} if r.random() < 0.5 else {},
+                note=r.choice([None, "Stay within Rel-18."]),
+            )
+            out = e.steer("redcap", steer)
+            st = e.book("redcap").state
+            for d in out.dropped:
+                assert st.nodes[d].state in (S.pruned, S.rejected)
+            self._forget_over()
+        elif op == "continue":
+            e.continue_("redcap", r.choice(["user", "auto", "signal", "suggested", "schedule"]))
+        elif op == "check":
+            a = self._task()
+            if a is not None:
+                problems = e.check_result("redcap", self._result(a))
+                assert all(isinstance(p, str) and p for p in problems)
         elif op == "restart":
             self.e = self._engine()
             self.e.open_run("redcap", "restarted")  # a fresh process recovers what was running
@@ -320,6 +394,10 @@ def test_the_random_harness_exercises_every_path() -> None:
         "signal.received",
         "finding.added",
         "run.ended",
+        "result.submitted",
+        "steer.given",
+        "checkpoint.written",
+        "moved:pruned",
     ):
         assert seen.get(want, 0) > 0, f"never saw {want}: {sorted(seen)}"
     assert refused > 50

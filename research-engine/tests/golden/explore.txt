@@ -25,12 +25,16 @@ Lower UE power in RedCap paging: Find patentable ways to cut RedCap UE power whi
 ## Other threads here (don't duplicate)
 - Reuse NTN timing tricks
 
+## Being explored now (don't duplicate)
+- Cyclic-shift sub-group id: Question for p1?
+
 ## Instructions
 1. Research this direction and report findings with their sources.
-2. Cite only source ids returned by your own tool calls in this task, or finding ids listed above.
-3. If the question can't be answered, report status "blocked" with a blocker that says what fails, why, and up to 3 other fields to try.
-4. Propose at most 3 new threads, and only ones clearly different from those listed.
-5. Keep the summary under 120 words.
+2. For an idea, name in prior_art the closest sources you read and how it differs.
+3. Cite only source ids returned by your own tool calls in this task, or finding ids listed above.
+4. If the question can't be answered, report status "blocked" with a blocker that says what fails, why, and up to 3 other fields to try.
+5. Propose at most 3 new threads, and only ones clearly different from those listed.
+6. Keep the summary under 120 words.
 
 ## Skills
 ### 3gpp-reading
@@ -47,7 +51,8 @@ At most 8 tool calls in this task. Report before you run out.
 Reply with exactly one JSON object and nothing else. Either call a tool:
 {"action": "call_tool", "tool": "doc_search", "args": {"query": "..."}}
 or, when you are done, report:
-{"action": "report", "result": {"task_id": "task-t1", "status": "done", "summary": "...", "findings": [{"claim": "...", "cites": ["<source id>"], "confidence": "med"}], "blockers": [], "proposals": [{"title": "...", "question": "...", "why": "..."}], "reason": "...", "ratings": {"novelty": 0.5, "fit": 0.5, "feasibility": 0.5, "patentability": 0.5}}}
+{"action": "report", "result": {"task_id": "task-t1", "status": "done", "summary": "...", "findings": [{"claim": "...", "cites": ["<source id>"], "confidence": "med", "builds_on": []}], "blockers": [], "proposals": [{"title": "...", "question": "...", "why": "..."}], "reason": "...", "ratings": {"novelty": 0.5, "fit": 0.5, "feasibility": 0.5, "patentability": 0.5}, "prior_art": [{"source": "<source id>", "how_differs": "..."}]}}
 status is "done", "blocked" or "gave_up". confidence is "low", "med" or "high".
 cites: source ids you read, or the book's finding ids (f1, ...). Proposals are new directions, each exactly title, question and why; they cite nothing. Blockers are what fails, each what_fails and because, with optional cites and try_domains. Leave a list empty when you have nothing for it.
+builds_on: finding ids from the book this finding extends. prior_art: the closest sources you read, each with how the idea differs.
 ratings: each from 0 to 1. novelty: how new it is against the book and prior art; fit: how well it fits the 3GPP work and its timeline; feasibility: how likely it works in a real system; patentability: how likely it is to be granted and used.

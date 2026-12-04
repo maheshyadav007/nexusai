@@ -46,6 +46,11 @@ def engine(
     return e, model, tools
 
 
+def goal_of(prompt: str) -> str:
+    """The goal line of a prompt: other sections now name other directions too."""
+    return prompt.split("## Goal\n", 1)[1].split("\n", 1)[0] if "## Goal\n" in prompt else ""
+
+
 def kinds(e: Engine) -> list[str]:
     return [x.event.kind for x in e.store.read("redcap")]
 
@@ -264,7 +269,7 @@ def test_bad_replies_are_explained_then_the_node_fails() -> None:
         sweep.last_reason
         == 'Reply could not be used: action must be "call_tool", "call_tools", "report" or "ask_parent".'
     )
-    shown = [p for p in model.prompts if "closest to grouped" in p][-1]
+    shown = [p for p in model.prompts if "closest to grouped" in goal_of(p)][-1]
     assert "- Your last reply was not usable: No JSON object found." in shown
     assert "- Your last reply was not usable: The JSON is not valid:" in shown
 
@@ -281,7 +286,7 @@ def test_a_tool_error_is_passed_back_as_is_and_the_node_recovers() -> None:
     ]
     e, model, _ = engine(script)
     e.tick("redcap")
-    shown = [p for p in model.prompts if "closest to grouped" in p][1]
+    shown = [p for p in model.prompts if "closest to grouped" in goal_of(p)][1]
     assert "→ ERROR: No document 'R1-9999999'." in shown
     assert e.book("redcap").state.nodes[node_by_title(e, "Prior-art sweep")].state is S.merged
 
@@ -295,7 +300,7 @@ def test_an_unknown_tool_is_refused_with_the_list() -> None:
     ]
     e, model, tools = engine(script)
     e.tick("redcap")
-    shown = [p for p in model.prompts if "closest to grouped" in p][1]
+    shown = [p for p in model.prompts if "closest to grouped" in goal_of(p)][1]
     assert (
         "Unknown tool 'google'. Tools you can use: doc_search, doc_read, outcomes, prior_art."
         in shown
@@ -329,7 +334,7 @@ def test_asking_the_parent_gets_an_answer_and_the_task_goes_on() -> None:
     e.tick("redcap")
     assert (
         "- You asked: Which release?\n  Answer: decide yourself"
-        in [p for p in model.prompts if "closest to grouped" in p][1]
+        in [p for p in model.prompts if "closest to grouped" in goal_of(p)][1]
     )
     assert e.book("redcap").state.nodes[node_by_title(e, "Prior-art sweep")].state is S.merged
 
@@ -345,7 +350,7 @@ def test_idea_text_never_goes_to_an_external_tool() -> None:
     e.tick("redcap")
     assert ("prior_art", {"query": GOAL}) not in tools.calls
     assert ("prior_art", {"query": "wake-up signal grouping"}) in tools.calls
-    shown = [p for p in model.prompts if "closest to grouped" in p][1]
+    shown = [p for p in model.prompts if "closest to grouped" in goal_of(p)][1]
     assert "sends its arguments outside the company, and these contain the idea" in shown
 
 
@@ -393,7 +398,7 @@ def test_a_signal_marks_matching_work_stale_and_it_reruns_first_knowing_why() ->
     ]
     outs = e.tick("redcap", "signal")
     assert outs[0].node_id in matched
-    rerun = [p for p in model.prompts if "LP-WUS sequence carry" in p][-1]
+    rerun = [p for p in model.prompts if "LP-WUS sequence carry" in goal_of(p)][-1]
     assert (
         "## New since the last run\n- R1-2411777: LP-WUS sub-group id by cyclic shift (2026-12-02)"
         in rerun

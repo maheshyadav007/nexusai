@@ -22,7 +22,8 @@ Micros = Annotated[int, Field(ge=0)]
 """Money in millionths of a US dollar, so sums never drift."""
 
 Confidence = Literal["low", "med", "high"]
-NodeKind = Literal["root", "thread", "probe"]
+NodeKind = Literal["root", "thread", "probe", "consolidate"]
+"""`consolidate`: one per cycle, under the root, made by the engine to rank and checkpoint."""
 
 
 class NodeState(StrEnum):

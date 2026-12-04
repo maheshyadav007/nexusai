@@ -24,7 +24,8 @@ import threading
 from collections.abc import Callable, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
-from typing import Any
+from datetime import datetime
+from typing import Any, Literal
 
 from research_engine.book import Book, BookState, LedgerError, NodeView
 from research_engine.budget import over, reserve, settle
@@ -33,15 +34,21 @@ from research_engine.context import NODE_TASK, build_assignment
 from research_engine.contracts.common import Cost, NodeState
 from research_engine.contracts.events import (
     BlockerAdded,
+    CheckpointIdea,
+    CheckpointWritten,
     FindingAdded,
+    FindingsMerged,
     LedgerEntry,
     ModelReplied,
     NodeMoved,
     NodeProposed,
+    ResultSubmitted,
     RunEnded,
     RunStarted,
     ScoreChanged,
+    SessionLinked,
     SignalReceived,
+    SteerGiven,
     TaskAssigned,
     ToolCalled,
 )
@@ -53,6 +60,7 @@ from research_engine.contracts.messages import (
     Report,
     Signal,
     SkillRef,
+    Steer,
     TaskAssignment,
     TaskKind,
     TaskResult,
@@ -60,6 +68,8 @@ from research_engine.contracts.messages import (
     ToolCallSpec,
     ToolResult,
     ToolSpec,
+    Trigger,
+    TriggerKind,
 )
 from research_engine.errors import EngineError
 from research_engine.parse import parse
@@ -74,6 +84,7 @@ from research_engine.policy import (
 from research_engine.ports import Clock, Model, Store, SystemClock, Tools
 from research_engine.profiles import profile as pick_profile
 from research_engine.prompts import approx_tokens, lint, with_prompt
+from research_engine.tree import RESEARCH, can_move
 
 S = NodeState
 
@@ -106,6 +117,20 @@ class Status:
     ready: int
     free_slots: int
     max_parallel: int
+    cycle: int = 0
+    """The current cycle (run) number; 0 before the first."""
+    phase: Literal["idle", "exploring", "consolidating"] = "idle"
+    cycle_over: str | None = None
+    """Why the cycle stopped exploring (a limit reached), or None."""
+
+
+@dataclass
+class SteerOutcome:
+    dropped: list[str] = field(default_factory=list)
+    admitted: list[str] = field(default_factory=list)
+    rejected: list[str] = field(default_factory=list)
+    reasons: dict[str, str] = field(default_factory=dict)
+    """Node id → why it was admitted or rejected."""
 
 
 def amount(c: Cost) -> str:
@@ -147,6 +172,8 @@ class Engine:
         self._live_runs: set[tuple[str, str]] = set()
         self._inflight: dict[str, int] = {}
         """Tool calls of a task that passed the check and are running now, not yet recorded."""
+        self.reply_via: Literal["json", "mcp"] | None = None
+        """How workers report. The kit sets "mcp": prompts then name the research_ tools."""
         self.listeners: list[Callable[[LedgerEntry], None]] = []
         """Hear every entry written through this engine (for live views and harness buses)."""
 
@@ -192,7 +219,7 @@ class Engine:
 
     # ---- runs -------------------------------------------------------------------------------
 
-    def open_run(self, root_id: str, reason: str) -> str:
+    def open_run(self, root_id: str, reason: str, trigger: Trigger | None = None) -> str:
         book = self.book(root_id)
         with book.lock:
             run = book.state.open_run
@@ -217,7 +244,7 @@ class Engine:
                     return run.id
                 self.recover(root_id)  # left open by a process that stopped: close it cleanly
             run_id = f"run-{len(book.state.runs) + 1}"
-            book.append(RunStarted(reason=reason[:300]), run_id=run_id)
+            book.append(RunStarted(reason=reason[:300], trigger=trigger), run_id=run_id)
             self._live_runs.add((root_id, run_id))
             return run_id
 
@@ -232,6 +259,8 @@ class Engine:
                 if n.state in (S.running, S.reported):
                     self._move(book, n.id, S.waiting, "Interrupted; it runs again next time.")
                     again.append(n.id)
+                elif n.state is S.proposed and n.kind == "consolidate":
+                    self._move(book, n.id, S.queued, "Ready to consolidate.")
                 elif n.state is S.proposed:  # stopped between proposing and deciding: decide now
                     p = ThreadProposal(
                         title=n.title, question=n.question, why=n.why, domain=n.domain
@@ -301,11 +330,259 @@ class Engine:
             self._expire(book)
             st = book.state
             running = {n.id: n.session for n in st.nodes.values() if n.state is S.running}
+            c = self._cycle_consolidate(st)
+            phase: Literal["idle", "exploring", "consolidating"] = (
+                "idle"
+                if st.open_run is None
+                else "consolidating"
+                if c is not None and c.state not in (S.merged, S.failed)
+                else "exploring"
+            )
             return Status(
                 running=running,
                 ready=len(next_to_run(st)),
                 free_slots=max(0, self.cfg.max_parallel - len(running)),
                 max_parallel=self.cfg.max_parallel,
+                cycle=len(st.runs),
+                phase=phase,
+                cycle_over=self._cycle_over(st),
+            )
+
+    # ---- cycles -------------------------------------------------------------------------------
+
+    def _now(self) -> datetime:
+        peek = getattr(self.clock, "peek", None)
+        return peek() if callable(peek) else self.clock.now()
+
+    def _cycle_over(self, st: BookState) -> str | None:
+        """Why this cycle may start no more research tasks, or None."""
+        run, lim = st.open_run, self.cfg.cycle
+        if run is None:
+            return None
+        if lim.tokens is not None and run.spent.tokens >= lim.tokens:
+            return f"the cycle used its {lim.tokens} tokens"
+        if lim.usd_micros is not None and run.spent.usd_micros >= lim.usd_micros:
+            return f"the cycle used its {_money(lim.usd_micros)}"
+        research = run.tasks - (1 if self._cycle_consolidate(st) else 0)
+        if lim.tasks is not None and research >= lim.tasks:
+            return f"the cycle handed out its {lim.tasks} tasks"
+        if lim.hours is not None:
+            started = datetime.fromisoformat(run.started_at)
+            if (self._now() - started).total_seconds() >= lim.hours * 3600:
+                return f"the cycle's {lim.hours:g} hours are over"
+        return None
+
+    def _cycle_consolidate(self, st: BookState) -> NodeView | None:
+        """This cycle's consolidate node, if it has one."""
+        run = st.open_run
+        if run is None:
+            return None
+        return next(
+            (n for n in st.nodes.values() if n.kind == "consolidate" and n.run_id == run.id),
+            None,
+        )
+
+    def _pick(self, book: Book, kinds: Sequence[TaskKind] | None = None) -> str | None:
+        """The node to start next in this cycle, or None. Holds the book's lock.
+
+        Exploring runs until a cycle limit is reached or nothing is ready. Then, with
+        `consolidate` on and once every running task is done, one consolidate task runs."""
+        st = book.state
+        running = [n for n in st.nodes.values() if n.state is S.running]
+        if len(running) >= self.cfg.max_parallel:
+            return None
+        if self.cfg.consolidate:
+            c = self._cycle_consolidate(st)
+            if c is not None:
+                startable = c.state in (S.queued, S.waiting, S.stale) and not running
+                ok = kinds is None or "consolidate" in kinds
+                return c.id if startable and ok else None
+        over = self._cycle_over(st)
+        ready = [] if over else next_to_run(st)
+        if kinds is not None:
+            ready = [r for r in ready if NODE_TASK[st.nodes[r].kind] in kinds]
+        if ready:
+            return ready[0]
+        if (
+            not self.cfg.consolidate
+            or running
+            or (kinds is not None and "consolidate" not in kinds)
+        ):
+            return None
+        run = st.open_run
+        if run is None or run.tasks == 0:
+            return None  # nothing was researched this cycle: nothing to consolidate
+        return self._new_consolidate(book, over or "every ready direction was explored")
+
+    def _new_consolidate(self, book: Book, why: str) -> str:
+        st = book.state
+        nid = f"c{len(st.nodes)}"
+        cycle = len(st.runs)
+        rid = self._run_id(book)
+        book.append(
+            NodeProposed(
+                node_kind="consolidate",
+                parent_id=st.root_id,
+                title=f"Cycle {cycle} checkpoint",
+                question="Rank this cycle's directions, merge duplicate findings and choose the "
+                "next directions.",
+                why=f"The cycle stopped exploring: {why}."[:4000],
+            ),
+            node_id=nid,
+            run_id=rid,
+        )
+        book.append(NodeMoved(to=S.queued, reason="Ready to consolidate."), node_id=nid, run_id=rid)
+        return nid
+
+    def _checkpoint(
+        self,
+        book: Book,
+        by: Literal["consolidator", "engine"],
+        summary: str,
+        ranking: Sequence[tuple[str, str]] = (),
+        key_findings: Sequence[str] = (),
+        directions: Sequence[str] | None = None,
+        node_id: str | None = None,
+    ) -> CheckpointWritten:
+        """Write where this cycle left the book. Ideas the ranking leaves out follow it, by
+        score; directions default to what is queued to run next."""
+        st = book.state
+        done = [n for n in st.research_nodes() if n.state is S.merged]
+        ids = {n.id for n in done}
+        ordered: list[tuple[str, str]] = []
+        for nid, why in ranking:
+            if nid in ids and nid not in {o for o, _ in ordered}:
+                ordered.append((nid, why))
+        rest = sorted(
+            (n for n in done if n.id not in {o for o, _ in ordered}),
+            key=lambda n: -(n.score or 0.0),
+        )
+        ordered += [(n.id, "Ranked by the engine's score.") for n in rest]
+        ideas = [
+            CheckpointIdea(
+                node_id=nid,
+                title=st.nodes[nid].title,
+                rank=i,
+                score=st.nodes[nid].score,
+                why=why[:300],
+            )
+            for i, (nid, why) in enumerate(ordered[:30], 1)
+        ]
+        if directions is None:
+            directions = [d for d in next_to_run(st) if st.nodes[d].kind in RESEARCH][:10]
+        calls = self._calls(book)
+        run = st.open_run
+        cp = CheckpointWritten(
+            cycle=max(1, len(st.runs)),
+            summary=(summary or "No summary.")[:1200],
+            ideas=ideas,
+            key_findings=[f for f in key_findings if f in st.findings][:12],
+            directions=list(directions),
+            coverage={
+                "directions_tried": sum(
+                    1 for n in st.research_nodes() if n.state not in (S.proposed, S.queued)
+                ),
+                "merged": len(done),
+                "findings": len(st.live_findings()),
+                "sources_read": len({s for c in calls for s in c.source_ids}),
+                "searches_run": sum(1 for c in calls if "query" in c.args),
+            },
+            spent=run.spent if run is not None else Cost(),
+            by=by,
+        )
+        book.append(cp, node_id=node_id or st.root_id, run_id=self._run_id(book))
+        return cp
+
+    def _calls(self, book: Book) -> list[ToolCalled]:
+        return [e.event for e in self.store.read(book.root_id) if isinstance(e.event, ToolCalled)]
+
+    # ---- steering and continuing --------------------------------------------------------------
+
+    def steer(
+        self, root_id: str, steer: Steer, actor: Literal["person", "harness"] = "person"
+    ) -> SteerOutcome:
+        """Record the person's direction, prune what it drops and open what it adds. Later
+        tasks read it, proposals that match `avoid` are refused, `focus` runs first and
+        `weights` change the score."""
+        book = self.book(root_id)
+        with book.lock:
+            st = book.state
+            out = SteerOutcome()
+            prune: list[str] = []
+            for d in steer.drop:
+                if d not in st.nodes:
+                    raise EngineError(f"no node {d!r} to drop")
+                if st.nodes[d].kind not in RESEARCH:
+                    raise EngineError(
+                        f"{d} is the {st.nodes[d].kind}; only directions can be dropped"
+                    )
+                stack = [d]
+                while stack:
+                    x = stack.pop()
+                    if x not in prune:
+                        prune.append(x)
+                        stack.extend(st.nodes[x].children)
+            busy = [x for x in prune if st.nodes[x].state in (S.running, S.reported)]
+            if busy:
+                raise EngineError(
+                    f"{', '.join(busy)} {'is' if len(busy) == 1 else 'are'} running now; "
+                    "drop it once its task is done"
+                )
+            book.append(SteerGiven(steer=steer), actor=actor, run_id=self._run_id(book))
+            for x in prune:
+                n = book.state.nodes[x]
+                if n.state is S.proposed:
+                    self._move(book, x, S.rejected, "Dropped by the person.")
+                elif can_move(n.state, S.pruned):
+                    self._move(book, x, S.pruned, "Dropped by the person.")
+                else:
+                    continue
+                settle(book, x, self._run_id(book))
+                out.dropped.append(x)
+            o = Outcome(node_id=st.root_id, state=book.state.nodes[st.root_id].state, reason="")
+            for p in steer.add_directions:
+                self._propose(book, st.root_id, p, o)
+            out.admitted, out.rejected = o.admitted, o.rejected
+            for nid in [*o.admitted, *o.rejected]:
+                out.reasons[nid] = book.state.nodes[nid].last_reason
+            return out
+
+    def continue_(
+        self,
+        root_id: str,
+        trigger: "Trigger | TriggerKind" = "user",
+        steer: Steer | None = None,
+        note: str = "",
+    ) -> str:
+        """Start the next cycle: by the person, automatically, on a signal, from a suggested
+        direction or on a schedule. A steer, if given, is recorded first. Returns the run id;
+        an open cycle is returned as is (it continues)."""
+        t = trigger if isinstance(trigger, Trigger) else Trigger(kind=trigger, note=note)
+        if steer is not None:
+            self.steer(root_id, steer)
+        reason = (
+            f"{t.kind}: {t.note}"
+            if t.note
+            else {
+                "user": "continued by the person",
+                "auto": "continued automatically",
+                "signal": "something new arrived",
+                "suggested": "a suggested direction was accepted",
+                "schedule": "scheduled",
+            }[t.kind]
+        )
+        return self.open_run(root_id, reason, trigger=t)
+
+    def link_session(self, root_id: str, task_id: str, session: str) -> None:
+        """Record which harness session works on a task, so its logs and the book line up."""
+        book = self.book(root_id)
+        with book.lock:
+            a, n = self._running_task(book, task_id)
+            book.append(
+                SessionLinked(task_id=task_id, session=session),
+                node_id=n.id,
+                run_id=self._run_id(book),
+                actor="harness",
             )
 
     # ---- one node: start ---------------------------------------------------------------------
@@ -314,6 +591,15 @@ class Engine:
         book.append(
             NodeMoved(to=to, reason=reason[:4000]), node_id=node_id, run_id=self._run_id(book)
         )
+        if to is S.failed and book.state.nodes[node_id].kind == "consolidate":
+            # The cycle still ends with a checkpoint: the engine ranks by score alone.
+            self._checkpoint(
+                book,
+                "engine",
+                f"The consolidate task failed ({reason[:200]}), so the engine ranked the "
+                "ideas by score.",
+                node_id=node_id,
+            )
 
     def start_node(
         self, root_id: str, node_id: str, session: str | None = None
@@ -331,7 +617,15 @@ class Engine:
             self._move(book, node_id, S.running, f"Started{f' by {session}' if session else ''}.")
             task_id = f"task-{book.state.last_seq + 1}"
             a = build_assignment(
-                book.state, node_id, task_id, self.cfg, self.sim, self._tool_specs(), self.skills
+                book.state,
+                node_id,
+                task_id,
+                self.cfg,
+                self.sim,
+                self._tool_specs(),
+                self.skills,
+                calls=self._calls(book),
+                reply_via=self.reply_via,
             )
             a = a.model_copy(update={"parallel_tools": self.cfg.max_parallel_tools})
             a, h = with_prompt(a, self.cfg.prompt_token_cap)
@@ -547,6 +841,13 @@ class Engine:
             outcome.state, outcome.reason = state, reason
             return outcome
 
+        book.append(
+            ResultSubmitted(task_id=a.task_id, result=result),
+            node_id=n.id,
+            run_id=rid,
+            actor="model",
+        )
+        result = self._tidy(book, result)
         if cost is not None:  # pull driver: the harness's own model spent this
             book.append(
                 ModelReplied(
@@ -580,6 +881,10 @@ class Engine:
             reason = f"Gave up: {result.reason}"
             self._move(book, n.id, S.failed, reason)
             return finish(S.failed, reason, out)
+
+        if n.kind == "consolidate":
+            self._move(book, n.id, S.reported, result.summary)
+            return finish(S.merged, self._consolidate(book, n, result, out), out)
 
         if result.status == "done":
             self._move(book, n.id, S.reported, result.summary)
@@ -641,6 +946,122 @@ class Engine:
         self._move(book, n.id, S.merged, reason)
         return finish(S.merged, reason, out)
 
+    def _tidy(self, book: Book, result: TaskResult) -> TaskResult:
+        """Drop what can't be kept but isn't worth failing a task for: `builds_on` ids that
+        aren't findings (a merged one points to the finding it was merged into)."""
+        st = book.state
+        findings = []
+        for f in result.findings:
+            keep = []
+            for b in f.builds_on:
+                b = st.merged_into.get(b, b)
+                if b in st.findings and b not in keep:
+                    keep.append(b)
+            findings.append(f.model_copy(update={"builds_on": keep}))
+        return result.model_copy(update={"findings": findings})
+
+    def check_result(self, root_id: str, result: TaskResult) -> list[str]:
+        """What is wrong with a result before it is submitted, each as a sentence a model can
+        act on. Empty when it would be kept. The kit answers research_submit with these, so a
+        session fixes its report instead of losing it."""
+        book = self.book(root_id)
+        with book.lock:
+            a, n = self._running_task(book, result.task_id)
+            st = book.state
+            problems: list[str] = []
+            backed = {c for _, f in st.findings.values() for c in f.cites}
+            known = n.sources | set(st.findings) | backed
+            bad = sorted(
+                {c for f in result.findings for c in f.cites if c not in known}
+                | {c for b in result.blockers for c in b.cites if c not in known}
+            )
+            if bad:
+                problems.append(
+                    f"Unverified cite: {', '.join(bad)} {'was' if len(bad) == 1 else 'were'} "
+                    "never read in this task or the book. Read it first, or drop it."
+                )
+            art = [p.source for p in result.prior_art if p.source not in known]
+            if art:
+                problems.append(
+                    f"prior_art names {', '.join(art)}, which you never read. Name sources you "
+                    "read."
+                )
+            if n.kind == "consolidate":
+                c = result.consolidation
+                if c is None:
+                    problems.append("A consolidate task must fill consolidation.")
+                else:
+                    merged = {x.id for x in st.research_nodes() if x.state is S.merged}
+                    wrong = [r.node_id for r in c.ranking if r.node_id not in merged]
+                    if wrong:
+                        problems.append(
+                            f"ranking names {', '.join(wrong)}, which are not finished "
+                            "directions. Use ids from Finished directions."
+                        )
+                    live = set(st.live_findings())
+                    ids = [d.keep for d in c.duplicates] + [x for d in c.duplicates for x in d.drop]
+                    ids += list(c.key_findings)
+                    unknown = sorted({x for x in ids if x not in live})
+                    if unknown:
+                        problems.append(
+                            f"{', '.join(unknown)} {'is' if len(unknown) == 1 else 'are'} not in "
+                            "All findings."
+                        )
+            elif result.consolidation is not None:
+                problems.append("Only a consolidate task fills consolidation; leave it out.")
+            if result.status == "done" and n.kind in RESEARCH:
+                missing = [
+                    c.name
+                    for c in st.profile.criteria
+                    if not result.ratings or c.name not in result.ratings
+                ]
+                if missing:
+                    problems.append(f"ratings is missing {', '.join(missing)} (each 0 to 1).")
+            if a.kind == "plan" and not result.proposals:
+                problems.append("A plan task must propose 1 to 3 directions.")
+            return problems
+
+    def _consolidate(self, book: Book, n: NodeView, result: TaskResult, out: Outcome) -> str:
+        """Apply a consolidate task's result: merge duplicates, queue the next directions,
+        and write the checkpoint. Ids it gets wrong are skipped, never fatal."""
+        # book.state is replaced on every write: read it fresh after each one.
+        rid = self._run_id(book)
+        c = result.consolidation
+        ranking: list[tuple[str, str]] = []
+        key: list[str] = []
+        if c is not None:
+            for d in c.duplicates:
+                live = book.state.live_findings()
+                drop = [x for x in d.drop if x in live and x != d.keep]
+                if d.keep in live and drop:
+                    book.append(
+                        FindingsMerged(keep=d.keep, dropped=drop, why=d.why),
+                        node_id=n.id,
+                        run_id=rid,
+                    )
+            ranking = [(r.node_id, r.why) for r in c.ranking]
+            st = book.state
+            key = [st.merged_into.get(f, f) for f in c.key_findings]
+            key = [f for i, f in enumerate(key) if f in st.findings and f not in key[:i]]
+        for p in result.proposals:
+            self._propose(book, n.id, p, out)
+        st = book.state
+        directions = out.admitted + [
+            d for d in next_to_run(st) if st.nodes[d].kind in RESEARCH and d not in out.admitted
+        ]
+        cp = self._checkpoint(
+            book,
+            "consolidator",
+            result.summary,
+            ranking,
+            key,
+            directions[:10],
+            node_id=n.id,
+        )
+        reason = f"Checkpoint for cycle {cp.cycle}: {len(cp.ideas)} ideas ranked."
+        self._move(book, n.id, S.merged, reason)
+        return reason
+
     def _propose(self, book: Book, from_id: str, p: ThreadProposal, out: Outcome) -> None:
         pl = place(book.state, from_id)
         verdict = admit(book.state, p, pl, self.cfg, self.sim)
@@ -673,7 +1094,12 @@ class Engine:
         if not given:
             return None
         parts = {**given, "evidence": round(evidence, 3)}
-        return parts, round(sum(parts.values()) / len(parts), 3)
+        w = st.steer.weights if st.steer else {}
+        weights = {k: w.get(k, 1.0) for k in parts}
+        total = sum(weights.values())
+        if total == 0:
+            return parts, 0.0
+        return parts, round(sum(v * weights[k] for k, v in parts.items()) / total, 3)
 
     # ---- pull driver --------------------------------------------------------------------------
 
@@ -690,17 +1116,10 @@ class Engine:
         with book.lock:
             self._expire(book)
             self.open_run(root_id, reason)
-            running = sum(1 for n in book.state.nodes.values() if n.state is S.running)
-            if running >= self.cfg.max_parallel:
+            node_id = self._pick(book, kinds)
+            if node_id is None:
                 return None
-            for node_id in next_to_run(book.state):
-                if kinds is not None and NODE_TASK[book.state.nodes[node_id].kind] not in kinds:
-                    continue
-                a = self.start_node(root_id, node_id, session)
-                if a is not None:
-                    return a
-                break  # no budget today: the rest would be refused too
-            return None
+            return self.start_node(root_id, node_id, session)  # None: no budget today
 
     # ---- push driver --------------------------------------------------------------------------
 
@@ -842,10 +1261,11 @@ class Engine:
         outcomes: list[Outcome] = []
         if width == 1:
             for _ in range(max_nodes):
-                ready = next_to_run(book.state)
-                if not ready:
+                with book.lock:
+                    pick = self._pick(book)
+                if pick is None:
                     break
-                out = self.run_node(root_id, ready[0])
+                out = self.run_node(root_id, pick)
                 if out is None:  # out of budget for today
                     break
                 outcomes.append(out)
@@ -858,10 +1278,10 @@ class Engine:
                 while True:
                     while not stop and len(busy) < width and started < max_nodes:
                         with book.lock:
-                            ready = next_to_run(book.state)
-                            if not ready:
+                            pick = self._pick(book)
+                            if pick is None:
                                 break
-                            a = self.start_node(root_id, ready[0], f"worker-{started % width + 1}")
+                            a = self.start_node(root_id, pick, f"worker-{started % width + 1}")
                         if a is None:  # out of budget for today
                             stop = True
                             break

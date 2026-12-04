@@ -26,10 +26,19 @@ budget or a crash); it runs again next time."""
 
 TERMINAL = frozenset(s for s, nxt in TRANSITIONS.items() if not nxt)
 
-CHILD_KIND: dict[NodeKind, NodeKind | None] = {"root": "thread", "thread": "probe", "probe": None}
-"""The only kind a node of each kind may have as a child."""
+CHILD_KIND: dict[NodeKind, NodeKind | None] = {
+    "root": "thread",
+    "thread": "probe",
+    "probe": None,
+    "consolidate": None,
+}
+"""The only kind a node of each kind may have as a child. A `consolidate` node also sits
+under the root, but only the engine makes one (one per cycle)."""
 
-DEPTH: dict[NodeKind, int] = {"root": 0, "thread": 1, "probe": 2}
+DEPTH: dict[NodeKind, int] = {"root": 0, "thread": 1, "probe": 2, "consolidate": 1}
+
+RESEARCH = frozenset({"thread", "probe"})
+"""Kinds that do research: these count as directions, ideas and room in the tree."""
 
 
 def can_move(frm: NodeState, to: NodeState) -> bool:

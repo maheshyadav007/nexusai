@@ -20,16 +20,21 @@ from research_engine.contracts.events import (
     BudgetRefused,
     BudgetReserved,
     BudgetSettled,
+    CheckpointWritten,
     FindingAdded,
+    FindingsMerged,
     LedgerEntry,
     ModelReplied,
     NodeMoved,
     NodeProposed,
+    ResultSubmitted,
     RootStarted,
     RunEnded,
     RunStarted,
     ScoreChanged,
+    SessionLinked,
     SignalReceived,
+    SteerGiven,
     TaskAssigned,
     ToolCalled,
 )
@@ -149,6 +154,36 @@ def line(e: LedgerEntry, st: BookState) -> dict[str, Any]:
             why, mark = f"It needs {money(ev.needed)}; {money(ev.left)} is left today.", "wait"
         case ArtifactDrafted():
             text, mark = f"Drafted a {ev.artifact.replace('_', ' ')}: {ev.title}.", "ok"
+        case SessionLinked():
+            text, minor = f"Session {ev.session} took {me} ({ev.task_id}).", True
+        case ResultSubmitted():
+            r = ev.result
+            text = f"{me} sent its report ({r.status})."
+            why, minor = r.summary, True
+        case SteerGiven():
+            sg = ev.steer
+            parts = []
+            if sg.focus:
+                parts.append("focus on " + "; ".join(sg.focus))
+            if sg.avoid:
+                parts.append("avoid " + "; ".join(sg.avoid))
+            if sg.add_directions:
+                parts.append(f"add {len(sg.add_directions)} directions")
+            if sg.drop:
+                parts.append("drop " + ", ".join(t(d) for d in sg.drop))
+            if sg.weights:
+                parts.append("weights " + ", ".join(f"{k} ×{v:g}" for k, v in sg.weights.items()))
+            text, mark = "You changed the direction.", "signal"
+            why = "; ".join(parts) + (f". {sg.note}" if sg.note else "")
+        case FindingsMerged():
+            text = f"Merged {', '.join(ev.dropped)} into {ev.keep}: same finding."
+            why, minor = ev.why, True
+        case CheckpointWritten():
+            best = ev.ideas[0] if ev.ideas else None
+            text, mark = f"Checkpoint for cycle {ev.cycle}: {len(ev.ideas)} ideas ranked.", "ok"
+            why = (f"Best: {t(best.node_id)}. " if best else "") + ev.summary
+            if ev.by == "engine":
+                why = "Ranked by the engine's score. " + why
     return {
         "seq": e.seq,
         "at": e.at,

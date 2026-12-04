@@ -28,17 +28,22 @@ from research_engine.contracts.events import (
     BudgetRefused,
     BudgetReserved,
     BudgetSettled,
+    CheckpointWritten,
     Event,
     FindingAdded,
+    FindingsMerged,
     LedgerEntry,
     ModelReplied,
     NodeMoved,
     NodeProposed,
+    ResultSubmitted,
     RootStarted,
     RunEnded,
     RunStarted,
     ScoreChanged,
+    SessionLinked,
     SignalReceived,
+    SteerGiven,
     TaskAssigned,
     ToolCalled,
 )
@@ -47,12 +52,14 @@ from research_engine.contracts.messages import (
     Finding,
     Profile,
     Signal,
+    Steer,
     TaskAssignment,
+    TaskResult,
 )
 from research_engine.errors import LedgerConflict, LedgerError
 from research_engine.ports import Clock, Store, SystemClock
 from research_engine.profiles import DEFAULT as DEFAULT_PROFILE
-from research_engine.tree import CHILD_KIND, DEPTH, can_move
+from research_engine.tree import CHILD_KIND, DEPTH, RESEARCH, can_move
 
 GENESIS = "0" * 64
 
@@ -91,6 +98,8 @@ class NodeView:
     lease_seconds: int | None = None
     new_signals: list[str] = field(default_factory=list)
     """Signals that touched this node since its last task. Cleared when a task is assigned."""
+    run_id: str | None = None
+    """The run (cycle) the node was proposed in."""
 
 
 @dataclass
@@ -102,6 +111,9 @@ class RunView:
     ended_seq: int | None = None
     summary: str = ""
     spent: Cost = field(default_factory=Cost)
+    trigger: str | None = None
+    tasks: int = 0
+    """Tasks handed out in this run."""
 
 
 @dataclass
@@ -121,6 +133,15 @@ class BookState:
     spent: Cost = field(default_factory=Cost)
     spent_by_day: dict[str, Cost] = field(default_factory=dict)
     reserved: Cost = field(default_factory=Cost)
+    steers: list[Steer] = field(default_factory=list)
+    """Every steer the person gave, oldest first. `steer` is the one in force."""
+    merged_into: dict[str, str] = field(default_factory=dict)
+    """Finding id → the finding it was merged into (a duplicate)."""
+    checkpoints: list[CheckpointWritten] = field(default_factory=list)
+    results: dict[str, TaskResult] = field(default_factory=dict)
+    """Task id → the result exactly as the worker sent it."""
+    sessions: dict[str, str] = field(default_factory=dict)
+    """Task id → the harness session that worked on it."""
     last_seq: int = 0
     last_hash: str = GENESIS
 
@@ -135,6 +156,17 @@ class BookState:
         )
 
     @property
+    def steer(self) -> Steer | None:
+        return self.steers[-1] if self.steers else None
+
+    def live_findings(self) -> dict[str, tuple[str, Finding]]:
+        """Findings not merged into another."""
+        return {k: v for k, v in self.findings.items() if k not in self.merged_into}
+
+    def research_nodes(self) -> list[NodeView]:
+        return [n for n in self.nodes.values() if n.kind in RESEARCH]
+
+    @property
     def open_run(self) -> RunView | None:
         if self.runs and self.runs[-1].ended_seq is None:
             return self.runs[-1]
@@ -146,8 +178,40 @@ class BookState:
         return self.nodes[node_id]
 
 
+LATER_FIELDS = frozenset(
+    {
+        "in_progress",
+        "queries_run",
+        "sources_read",
+        "steer",
+        "ideas",
+        "all_findings",
+        "cycle",
+        "reply_via",
+        "trigger",
+        "builds_on",
+        "prior_art",
+        "consolidation",
+    }
+)
+"""Fields added after books were first written. Left out of the hash while empty, so a book
+written before they existed still verifies. Add every new optional field here."""
+
+
+def _strip_later(v: object) -> object:
+    if isinstance(v, dict):
+        return {
+            k: _strip_later(x)
+            for k, x in v.items()
+            if not (k in LATER_FIELDS and x in (None, [], {}))
+        }
+    if isinstance(v, list):
+        return [_strip_later(x) for x in v]
+    return v
+
+
 def entry_hash(entry: LedgerEntry) -> str:
-    body = entry.model_dump(mode="json", exclude={"hash"})
+    body = _strip_later(entry.model_dump(mode="json", exclude={"hash"}))
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode()).hexdigest()
 
@@ -224,7 +288,15 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
                 raise LedgerError(f"run {state.open_run.id} is still open")
             if any(r.id == entry.run_id for r in state.runs):
                 raise LedgerError(f"run {entry.run_id} already exists")
-            state.runs.append(RunView(entry.run_id, ev.reason, entry.seq, entry.at))
+            state.runs.append(
+                RunView(
+                    entry.run_id,
+                    ev.reason,
+                    entry.seq,
+                    entry.at,
+                    trigger=ev.trigger.kind if ev.trigger else None,
+                )
+            )
 
         case RunEnded():
             run = state.open_run
@@ -241,7 +313,12 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
                 raise LedgerError(f"node.proposed needs a new node id, got {nid!r}")
             parent = state.node(ev.parent_id)
             allowed = CHILD_KIND[parent.kind]
-            if allowed != ev.node_kind:
+            if ev.node_kind == "consolidate":
+                if parent.kind != "root":
+                    raise LedgerError("a consolidate node sits under the root")
+                if entry.actor != "engine":
+                    raise LedgerError("only the engine makes a consolidate node")
+            elif allowed != ev.node_kind:
                 raise LedgerError(
                     f"a {parent.kind} can't have a {ev.node_kind} child"
                     + (
@@ -260,6 +337,7 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
                 domain=ev.domain,
                 state=NodeState.proposed,
                 depth=DEPTH[ev.node_kind],
+                run_id=entry.run_id,
             )
             parent.children.append(nid)
 
@@ -284,6 +362,8 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
             node.session, node.lease_seconds = ev.session, ev.lease_seconds
             node.engine = ev.engine
             node.lease_until = _later(entry.at, ev.lease_seconds)
+            if state.open_run is not None:
+                state.open_run.tasks += 1
 
         case ModelReplied():
             node = _task_of(state, entry, ev.task_id)
@@ -354,6 +434,47 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
         case ArtifactDrafted():
             state.node(entry.node_id)
             state.artifacts.append(ev)
+
+        case SessionLinked():
+            node = _task_of(state, entry, ev.task_id)
+            state.sessions[ev.task_id] = ev.session
+            node.session = ev.session
+
+        case ResultSubmitted():
+            _task_of(state, entry, ev.task_id)
+            if ev.result.task_id != ev.task_id:
+                raise LedgerError("result.submitted must carry its own task's result")
+            state.results[ev.task_id] = ev.result
+
+        case SteerGiven():
+            if entry.actor not in ("person", "harness"):
+                raise LedgerError("a steer comes from a person or the harness")
+            unknown = [d for d in ev.steer.drop if d not in state.nodes]
+            if unknown:
+                raise LedgerError(f"steer drops unknown nodes {', '.join(unknown)}")
+            state.steers.append(ev.steer)
+
+        case FindingsMerged():
+            for fid in [ev.keep, *ev.dropped]:
+                if fid not in state.findings:
+                    raise LedgerError(f"findings.merged names unknown finding {fid}")
+            if ev.keep in ev.dropped:
+                raise LedgerError("a finding can't be merged into itself")
+            if ev.keep in state.merged_into:
+                raise LedgerError(f"{ev.keep} was already merged into another finding")
+            for fid in ev.dropped:
+                state.merged_into[fid] = ev.keep
+                for k, v in list(state.merged_into.items()):  # chains stay one step long
+                    if v == fid:
+                        state.merged_into[k] = ev.keep
+
+        case CheckpointWritten():
+            unknown = [i.node_id for i in ev.ideas if i.node_id not in state.nodes]
+            unknown += [d for d in ev.directions if d not in state.nodes]
+            unknown += [f for f in ev.key_findings if f not in state.findings]
+            if unknown:
+                raise LedgerError(f"checkpoint names unknown ids {', '.join(unknown)}")
+            state.checkpoints.append(ev)
 
 
 def _later(at: str, seconds: int | None) -> str | None:

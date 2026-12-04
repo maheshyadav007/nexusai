@@ -4,6 +4,15 @@
       "additionalProperties": false,
       "description": "The part of the book a child is shown. Never the whole book.",
       "properties": {
+        "all_findings": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FindingRef"
+          },
+          "maxItems": 40,
+          "title": "All Findings",
+          "type": "array"
+        },
         "already_tried": {
           "default": [],
           "items": {
@@ -13,6 +22,28 @@
           },
           "maxItems": 10,
           "title": "Already Tried",
+          "type": "array"
+        },
+        "ideas": {
+          "default": [],
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Ideas",
+          "type": "array"
+        },
+        "in_progress": {
+          "default": [],
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "In Progress",
           "type": "array"
         },
         "open_blockers": {
@@ -31,6 +62,17 @@
           "minLength": 1,
           "title": "Parent Brief",
           "type": "string"
+        },
+        "queries_run": {
+          "default": [],
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Queries Run",
+          "type": "array"
         },
         "root_goal": {
           "maxLength": 4000,
@@ -59,6 +101,32 @@
           "maxItems": 5,
           "title": "Signals Since Last Run",
           "type": "array"
+        },
+        "sources_read": {
+          "default": [],
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:\\-]+$",
+            "type": "string"
+          },
+          "maxItems": 40,
+          "title": "Sources Read",
+          "type": "array"
+        },
+        "steer": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Steer"
         },
         "top_findings": {
           "default": [],
@@ -322,6 +390,19 @@
       "title": "Contract",
       "type": "string"
     },
+    "cycle": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cycle"
+    },
     "goal": {
       "maxLength": 4000,
       "minLength": 1,
@@ -343,7 +424,8 @@
         "explore",
         "probe",
         "rank",
-        "draft"
+        "draft",
+        "consolidate"
       ],
       "title": "Kind",
       "type": "string"
@@ -359,7 +441,8 @@
       "enum": [
         "root",
         "thread",
-        "probe"
+        "probe",
+        "consolidate"
       ],
       "title": "Node Kind",
       "type": "string"
@@ -386,6 +469,22 @@
       "default": "",
       "title": "Prompt",
       "type": "string"
+    },
+    "reply_via": {
+      "anyOf": [
+        {
+          "enum": [
+            "json",
+            "mcp"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reply Via"
     },
     "returns": {
       "const": "TaskResult@1",

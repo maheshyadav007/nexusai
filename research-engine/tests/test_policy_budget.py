@@ -86,7 +86,7 @@ def test_caps_children_per_parent() -> None:
     for i, t in enumerate(["alpha beam", "gamma paging", "delta timing"]):
         propose(book, f"t{i}", "redcap", title=t)
     a = admit(book.state, prop("zeta sensing"), place(book.state, "redcap"), EngineConfig(), SIM)
-    assert not a.ok and "already has 3 children" in a.reason
+    assert not a.ok and "already has 3 open directions" in a.reason
 
 
 def test_rejected_children_free_their_slot() -> None:

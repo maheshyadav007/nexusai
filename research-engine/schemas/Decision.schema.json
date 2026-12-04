@@ -122,9 +122,97 @@
       "title": "CallTools",
       "type": "object"
     },
+    "Consolidation": {
+      "additionalProperties": false,
+      "description": "What a consolidate task returns, besides its summary.",
+      "properties": {
+        "duplicates": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Duplicates"
+          },
+          "maxItems": 20,
+          "title": "Duplicates",
+          "type": "array"
+        },
+        "key_findings": {
+          "default": [],
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:\\-]+$",
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Key Findings",
+          "type": "array"
+        },
+        "ranking": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/RankedIdea"
+          },
+          "maxItems": 30,
+          "title": "Ranking",
+          "type": "array"
+        }
+      },
+      "title": "Consolidation",
+      "type": "object"
+    },
+    "Duplicates": {
+      "additionalProperties": false,
+      "description": "Findings that say the same thing: keep one, the others point to it.",
+      "properties": {
+        "drop": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:\\-]+$",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "title": "Drop",
+          "type": "array"
+        },
+        "keep": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Keep",
+          "type": "string"
+        },
+        "why": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "keep",
+        "drop",
+        "why"
+      ],
+      "title": "Duplicates",
+      "type": "object"
+    },
     "Finding": {
       "additionalProperties": false,
       "properties": {
+        "builds_on": {
+          "default": [],
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:\\-]+$",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Builds On",
+          "type": "array"
+        },
         "cites": {
           "items": {
             "maxLength": 120,
@@ -171,6 +259,55 @@
       "title": "Finding",
       "type": "object"
     },
+    "PriorArt": {
+      "additionalProperties": false,
+      "description": "The closest thing already out there, and how the idea differs from it.",
+      "properties": {
+        "how_differs": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "How Differs",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "how_differs"
+      ],
+      "title": "PriorArt",
+      "type": "object"
+    },
+    "RankedIdea": {
+      "additionalProperties": false,
+      "properties": {
+        "node_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "why": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "why"
+      ],
+      "title": "RankedIdea",
+      "type": "object"
+    },
     "Report": {
       "additionalProperties": false,
       "properties": {
@@ -202,6 +339,17 @@
           "title": "Blockers",
           "type": "array"
         },
+        "consolidation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Consolidation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "contract": {
           "const": "TaskResult@1",
           "default": "TaskResult@1",
@@ -215,6 +363,15 @@
           },
           "maxItems": 12,
           "title": "Findings",
+          "type": "array"
+        },
+        "prior_art": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PriorArt"
+          },
+          "maxItems": 5,
+          "title": "Prior Art",
           "type": "array"
         },
         "proposals": {

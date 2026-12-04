@@ -224,8 +224,10 @@ def report(
     proposals: list[dict[str, Any]] | None = None,
     ratings: dict[str, float] | None = None,
     reason: str = "Checked the sources.",
+    **extra: Any,
 ) -> str:
-    result: dict[str, Any] = {"status": status, "summary": summary, "reason": reason}
+    """A report reply. `extra`: more result fields, such as `consolidation` or `prior_art`."""
+    result: dict[str, Any] = {"status": status, "summary": summary, "reason": reason, **extra}
     if findings:
         result["findings"] = findings
     if blockers:

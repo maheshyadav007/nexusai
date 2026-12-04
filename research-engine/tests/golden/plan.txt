@@ -22,6 +22,9 @@ This is the root idea; there is no parent.
 ## Already tried (don't repeat)
 - Reuse NTN timing tricks (blocked: test moves to blocked)
 
+## Being explored now (don't duplicate)
+- Cyclic-shift sub-group id: Question for p1?
+
 ## Instructions
 1. Propose 1 to 3 research directions as proposals. Don't research them yourself.
 2. Cite only source ids returned by your own tool calls in this task, or finding ids listed above.
