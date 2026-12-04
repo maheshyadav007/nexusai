@@ -229,9 +229,13 @@ def test_every_card_is_as_it_was() -> None:
     newer = loaded.pop(NEWER_AGENT)
     assert newer["default"] is False and newer["may_assign_to"] == []
     assert newer["talks_to_person"] is False
+    # Added 2026-12-04: the research agent, which only the research orchestrator starts.
+    researcher = loaded.pop("researcher")
+    assert researcher["default"] is False and researcher["may_assign_to"] == []
+    assert researcher["talks_to_person"] is False and researcher["hidden"] is True
     assert loaded == _golden_cards()
     # The team is listed in the same order as before.
-    assert [c for c in cards._files() if c not in {NEW_AGENT, NEWER_AGENT}] == sorted(
+    assert [c for c in cards._files() if c not in {NEW_AGENT, NEWER_AGENT, "researcher"}] == sorted(
         _golden_cards()
     )
 

@@ -180,6 +180,8 @@ class Engine:
         """Tool calls of a task that passed the check and are running now, not yet recorded."""
         self.reply_via: Literal["json", "mcp"] | None = None
         """How workers report. The kit sets "mcp": prompts then name the research_ tools."""
+        self.tool_prefix: str | None = None
+        """The research tools' prefix as sessions see them, when not "research_"."""
         self.listeners: list[Callable[[LedgerEntry], None]] = []
         """Hear every entry written through this engine (for live views and harness buses)."""
 
@@ -761,6 +763,7 @@ class Engine:
                 self.skills,
                 calls=self._calls(book),
                 reply_via=self.reply_via,
+                tool_prefix=self.tool_prefix,
             )
             a = a.model_copy(update={"parallel_tools": self.cfg.max_parallel_tools})
             a, h = with_prompt(a, self.cfg.prompt_token_cap)

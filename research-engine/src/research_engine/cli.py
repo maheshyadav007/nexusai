@@ -36,6 +36,12 @@ def main(argv: list[str] | None = None) -> None:
     m.add_argument("--port", type=int, help="serve HTTP on 127.0.0.1 (default: stdio)")
     m.add_argument("--tools", choices=["none", "arxiv"], default="none")
     m.add_argument("--name", default="mcp", help="this process's engine name")
+    m.add_argument("--prefix", default="research_", help="tool name prefix")
+    m.add_argument(
+        "--push",
+        action="store_true",
+        help="no research_next_task (an orchestrator hands tasks out)",
+    )
     args = p.parse_args(argv)
 
     if args.cmd == "mcp":
@@ -60,7 +66,7 @@ def main(argv: list[str] | None = None) -> None:
                 "set RESEARCH_KIT_SECRET so several server processes accept each other's tokens",
                 file=__import__("sys").stderr,
             )
-        mcp = ResearchMcp(eng, pull=True)
+        mcp = ResearchMcp(eng, pull=not args.push, prefix=args.prefix)
         if args.port:
             mcp.serve_http(args.port)
             print(f"research MCP: http://127.0.0.1:{args.port}/mcp")

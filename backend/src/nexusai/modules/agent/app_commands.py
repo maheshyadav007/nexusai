@@ -42,6 +42,11 @@ ALLOWED: dict[str, str] = {
     "pst.resume": "Resume a paused or stopped PST import.",
     "pst.restart": "Start a PST import that isn't moving again.",
     "documents.readAgain": "Read a document's text again.",
+    "research.start": "Start a research book: an id, a title, the goal, and a profile"
+    " (3gpp-patents, ml-research, general). It doesn't run yet.",
+    "research.run": "Run a research book's next cycle: research agent sessions take its tasks.",
+    "research.continue": "Run a research book's next cycle in a new direction: a note, topics"
+    " to focus on, topics to avoid.",
     "channel.dismiss": "Dismiss a message on the team channel.",
     "session.rename": "Rename a chat.",
     "session.archive": "Archive a chat.",

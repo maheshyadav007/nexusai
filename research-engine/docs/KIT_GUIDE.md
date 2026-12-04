@@ -1,516 +1,326 @@
-# Guide: the engine, the kit, and how to build an adapter
+# Guide: the research engine, the kit, and how to plug it into any agent
 
-Written 2026-12-04, with [ORCHESTRATION_PLAN.md](ORCHESTRATION_PLAN.md). Every example is tagged:
-
-- **Exists:** works today on this branch.
-- **Planned:** the API the plan proposes. Not built yet; names may still change in review.
+Updated 2026-12-04. Everything below is built and tested on the `research-engine` branch
+(727 tests, including fuzzed harness behaviour). The design and its decisions:
+[ORCHESTRATION_PLAN.md](ORCHESTRATION_PLAN.md).
 
 ---
 
-## 0. The words
+## 0. In one minute
+
+The research engine runs long research as a **book**: a tree of tasks (plan → explore →
+probe), every step written to an append-only, hash-chained ledger. The **kit** plugs it into
+any agent harness that speaks MCP, in one of two ways:
+
+| | **Push**: the orchestrator opens sessions | **Pull**: sessions take tasks |
+|---|---|---|
+| You write | One small `AgentPort` (open a session with a message) | **Nothing** |
+| Harness needs | An API to start a chat session | Only an MCP connection |
+| Fits | NexusAI, your agent API, any A2A or HTTP agent | Claude Code, Cursor, any MCP client |
+| Run | `Orchestrator(engine, port, mcp).run(book)` | `research-engine mcp --db books.db` |
+
+Either way each **task goes to one session**. The session reads the notebook, keeps its
+checklist up to date, researches through the `research_` tools, and finishes with
+`research_submit`. The engine checks every result before it keeps it.
+
+```
+            ┌────────────── research-engine ───────────────┐
+ trigger ──►│ ORCHESTRATOR (push)       ENGINE + BOOK      │
+ (person,   │   opens a session  ──►    plan, cycles,      │
+  schedule, │   per task               checks, budget,     │
+  signal)   │                          checkpoints, trace  │
+            │ RESEARCH MCP SERVER  ◄── every research_ call │
+            └───────┬─────────────────────────▲────────────┘
+     AgentPort      │ first message           │ research_read_book · research_<source>
+     (push only)    ▼                         │ research_update_plan · research_submit
+            ┌──────── your harness: one fresh chat session per task ────────┐
+            └────────────────────────────────────────────────────────────────┘
+```
+
+## 1. Words
 
 | Word | Means |
 |---|---|
-| **Engine** | The core: the research tree, the book, the budget, every rule. Exists. |
-| **Book** | Everything one piece of research found, tried and spent, append-only. One book per research idea. |
-| **Task** | One unit of work for one node of the tree: plan the root, explore a thread, answer a probe. |
-| **Harness** | Whatever runs agents in chat sessions with tools: NexusAI, your product, Claude Code. |
-| **Kit** | What we ship so any harness can run research: the orchestrator, the research MCP server, the conformance tests. Planned. |
-| **Adapter** | The small piece one harness writes: "open a fresh session with this prompt". Planned. |
-| **Session** | One chat in the harness. **One task = one fresh session**, so no context is carried over. |
+| **Book** | One piece of research: its goal, tree, findings, sources, spend and every step. |
+| **Task** | One step a session does: `plan` (kickoff), `explore`, `probe`, `consolidate`. |
+| **Task profile** | The role, instructions and starting checklist of a task kind. Travels in the first message, so one agent with one fixed system prompt can do every kind. |
+| **Research profile** | What the book looks for: `3gpp-patents`, `ml-research`, `general`, or your own. Sets the words and the rating criteria. |
+| **Cycle** | Explore until a limit (tasks, tokens, money, hours) or nothing is left; then one **consolidate** task ranks the ideas, merges duplicate findings, picks next directions and writes a **checkpoint**. |
+| **Steer** | The person's direction: focus, avoid, add directions, drop directions, criteria weights, a note. Every later task and the ranking follow it. |
+| **Trigger** | What starts a cycle: `user`, `auto`, `signal` (a new 3GPP meeting, a paper), `suggested`, `schedule`. |
 
-```
-  your harness                         research-engine
- ┌──────────────┐  open_session(brief) ┌───────────────────────────────┐
- │  adapter     │◄─────────────────────│ orchestrator  ── engine, book │
- │  (AgentPort) │                      │                                │
- │      │       │                      │                                │
- │   session ───┼── research_* tools ─►│ research MCP server            │
- └──────────────┘                      └───────────────────────────────┘
-```
-
----
-
-## 1. Using the engine on its own (Exists)
-
-You can use the engine with no kit at all. This is what the kit is built on.
-
-### 1a. The engine runs the model itself (push)
-
-Good for scripts and batch jobs: you give it a model function, and it does the rest.
+## 2. The engine on its own
 
 ```python
-from research_engine import SqliteStore
-from research_engine.config import EngineConfig
-from research_engine.contracts import Cost
 from research_engine.engine import Engine
-from research_engine.ports import Completion
+from research_engine.config import EngineConfig, CycleLimits
+from research_engine.store import SqliteStore
 from research_engine.tools import ArxivTools
 
-class MyModel:
-    def complete(self, prompt: str) -> Completion:
-        text = call_your_llm(prompt)                      # any provider
-        return Completion(text=text, cost=Cost(tokens=count_tokens(prompt, text)))
-
-engine = Engine(
-    SqliteStore("books.db"),
-    EngineConfig(max_parallel=2, daily_cap=Cost(tokens=300_000)),
-    tools=ArxivTools(),
-    model=MyModel(),
-)
-engine.start("sparse", "Cheaper sparse attention",
-             "Find research ideas that make sparse attention cheaper for long context.",
-             profile="ml-research")
-engine.tick("sparse", "first run")       # runs until nothing is ready, or the cap is hit
-```
-
-### 1b. Your code drives each task (pull)
-
-Good when your own agent should do the thinking. The kit's orchestrator is this, automated.
-
-```python
-task = engine.next_task("sparse", session="worker-1")   # None: nothing ready, or slots full
-print(task.prompt)                                       # the exact prompt to send
-
-# Your agent calls tools. Ours run through the engine and are checked and recorded:
-result = engine.call_tool("sparse", task.task_id, "arxiv_search", {"query": "sparse attention"})
-
-# Or run your own tool, but ask first and record after:
-why_not = engine.check_tool("sparse", task.task_id, "my_search", {"q": "..."})
-if why_not is None:
-    engine.record_tool("sparse", task.task_id, "my_search", {"q": "..."}, my_result)
-
-# Finish: the engine checks the cites, merges, scores, and says what is ready next.
-outcome = engine.submit_result("sparse", TaskResult(task_id=task.task_id, status="done", ...))
-print(outcome.state, outcome.findings, outcome.ready)
-```
-
-### 1c. Watching it (Exists)
-
-```bash
-research-engine serve --db books.db --port 4200    # shelf, canvas, node panel, readable book
-```
-
----
-
-## 2. Using the kit (Planned)
-
-The kit does the pull loop of 1b for you, with a real chat session per task.
-
-### 2a. Start it
-
-```python
-from research_engine import SqliteStore
-from research_engine.engine import Engine
-from research_engine.config import EngineConfig
-from research_engine.contracts import Cost
-from research_engine.kit import Orchestrator, ResearchMcpServer      # planned
-from research_engine.tools import ArxivTools, Combined
-
 engine = Engine(SqliteStore("books.db"),
-                EngineConfig(max_parallel=3, lease_seconds=900, daily_cap=Cost(tokens=500_000)))
-
-mcp = ResearchMcpServer(engine, sources=Combined(ArxivTools(), MyWebTools()),
-                        host="127.0.0.1", port=4310)
-mcp.start()                                   # streamable HTTP; stdio also offered
-
-orch = Orchestrator(engine, agents=MyAgentPort(), mcp=mcp)   # MyAgentPort: your adapter (§3)
+                EngineConfig(max_parallel=3, consolidate=True, cycle=CycleLimits(hours=24)),
+                tools=ArxivTools(), model=my_model)       # push driver: the engine calls a model
+engine.start("sparse", "Cheaper sparse attention", goal, profile="ml-research")
+engine.tick("sparse")                                    # one cycle, then a checkpoint
+engine.continue_("sparse", "user", steer=Steer(focus=["KV cache"]))
+engine.tick("sparse")
 ```
 
-### 2b. Run research
+Or drive each task yourself: `next_task` → `call_tool` / `record_tool` → `check_result` →
+`submit_result`. `research-engine serve --db books.db` shows the books in a browser.
+
+## 3. Push: the orchestrator and your `AgentPort`
+
+### 3a. The port: one method required, two optional
 
 ```python
-orch.start("sparse", "Cheaper sparse attention",
-           "Find research ideas that make sparse attention cheaper for long context.",
-           profile="ml-research", watch_terms=["sparse attention"])
-orch.run("sparse")             # opens up to 3 sessions now, returns at once
-```
+from research_engine.kit import QuotaError, SessionBrief
 
-From here on, it's event-driven:
-
-1. The orchestrator opens a session for each ready task, up to `max_parallel`.
-2. Each session works and finishes with `research_submit`.
-3. On each submit, the engine merges the result, and the orchestrator opens the next sessions.
-4. When nothing is running and nothing is ready (or the cap is reached), the run ends.
-
-Each session reads the notebook, researches and finishes. It never asks the orchestrator anything.
-
-### 2c. Hear what happens
-
-```python
-def on_event(e):                                   # ProjectEvent
-    if e.kind == "thread_started":  ui.add_thread(e.root_id, e.session_id, e.title)
-    if e.kind == "thread_done":     ui.post(e.root_id, f"{e.title}: {e.summary}")
-    if e.kind == "run_done":        ui.notify(e.root_id, e.summary)   # "11 ideas, best 0.92"
-    if e.kind == "checkpoint":      ui.show_checkpoint(e.root_id, e.checkpoint)  # ranked ideas
-    if e.kind == "stuck":           ui.notify(e.root_id, e.reason)    # "model unavailable", "cap reached"
-orch.listeners.append(on_event)
-
-orch.status("sparse")    # running sessions, ready tasks, spent today
-orch.stop("sparse")      # open no more sessions; running ones may finish
-```
-
-### 2e. Cycles, checkpoints and steering (Planned)
-
-A run is a cycle: explore until the day or budget is over, then consolidate, rerank and write a
-checkpoint. Then it waits for a trigger. Details and the full contracts:
-[ORCHESTRATION_PLAN.md, "The research cycle"](ORCHESTRATION_PLAN.md).
-
-```python
-orch.start("redcap", "Cut RedCap paging power", goal, profile="3gpp-patents",
-           cycle=CycleLimits(deadline="24h", tokens=500_000))
-orch.run("redcap")                                   # cycle 1: explore → consolidate → checkpoint
-
-cp = orch.checkpoint("redcap")                       # ranked ideas, open directions, coverage
-cp.ideas[0].title, cp.ideas[0].score                 # "Per-PO wake-up signal", 0.86
-
-orch.continue_("redcap", trigger="user")             # next cycle from the top open directions
-orch.continue_("redcap", trigger="user", steer=Steer( # or change direction first
-    focus=["eDRX interplay"], avoid=["UE-side ML"], note="Stay within Rel-18 signalling."))
-orch.continue_("redcap", trigger="signal", signal=new_meeting)  # a new 3GPP meeting's tdocs
-```
-
-### 2d. Choose what kind of research (Exists)
-
-| Profile | For | Rated on | Idea may go to outside tools? |
-|---|---|---|---|
-| `3gpp-patents` (default) | Patentable ideas in 3GPP work | novelty, fit, feasibility, patentability | No |
-| `ml-research` | Ideas worth a paper | novelty, fit, feasibility, impact | Yes |
-| `general` | Well-supported answers | relevance, support, usefulness | Yes |
-| your own `Profile(...)` | Anything | your criteria | your choice |
-
----
-
-## 3. Building an adapter (Planned)
-
-An adapter connects the kit to one harness. Five steps.
-
-### Step 1: implement `AgentPort`
-
-```python
-from research_engine.kit import AgentPort, SessionBrief      # planned
-
-class MyAgentPort(AgentPort):
+class MyAgentPort:
     def open_session(self, brief: SessionBrief) -> str:
-        """Start a fresh session with brief.prompt as its first message, with the research MCP
-        (brief.mcp.url) connected. Return the session id at once; don't wait for the work."""
-        ...
-
-    def stop_session(self, session_id: str) -> None:
-        """Optional. Called when a session's task was handed back or the run stopped."""
-        ...
-```
-
-That is the whole contract. Everything else (what runs next, retries, the book, the checks)
-is the kit's.
-
-### Step 2: give sessions the research MCP
-
-Either per session (pass `brief.mcp.url` when you open it) or once for the agent. Both work:
-the task id and its one-time token are in the prompt, and every research tool needs them.
-
-### Step 3: choose where sources come from (Decision D1)
-
-- **(a) Through our MCP (recommended):** hand the kit your source tools (`sources=`). Sessions
-  call `research_search` and `research_read`; the engine sees every fetch, so citations are checked.
-- **(b) The session's own tools:** the session reports what it read with `research_record_source`.
-  This works with any tool, but the engine takes the agent's word for it.
-
-### Step 4: show it (optional, recommended)
-
-Use `ProjectEvent`s (§2c) to list the sessions under the research, post progress and notify.
-Point people to the viewer for the canvas and the book.
-
-### Step 5: prove it with the conformance kit
-
-```python
-# tests/test_research_adapter.py in YOUR project
-from research_engine.conformance import run_conformance    # planned
-
-def test_my_adapter_is_correct():
-    run_conformance(lambda mcp_url: MyAgentPort(base_url=TEST_HARNESS_URL))
-```
-
-It checks, against your adapter with scripted sessions:
-- 3 sessions in parallel, each with its own task;
-- a session that never submits is handed back and runs again;
-- late submits, wrong tokens and double submits are refused;
-- an unverified citation fails the node and keeps nothing;
-- no session opens beyond the daily cap.
-
-If it passes, the adapter is correct.
-
----
-
-## 4. Examples
-
-### 4a. Minimal: an in-process fake agent (Planned, for learning and tests)
-
-```python
-class EchoAgent(AgentPort):
-    """Each 'session' is a thread that reads one paper and submits. No model."""
-    def open_session(self, brief):
-        def work():
-            mcp = McpClient(brief.mcp.url)                    # any MCP client
-            hits = mcp.call("research_search", task_id=brief.task_id, token=brief.token,
-                            query="sparse attention")
-            paper = hits["items"][0]["id"]
-            mcp.call("research_read", task_id=brief.task_id, token=brief.token, id=paper)
-            mcp.call("research_submit", task_id=brief.task_id, token=brief.token,
-                     status="done", summary="Read one paper.",
-                     findings=[{"claim": "It exists.", "cites": [paper], "confidence": "low"}])
-        threading.Thread(target=work, daemon=True).start()
-        return f"echo-{brief.task_id}"
-```
-
-### 4b. Your product: a Python backend beside an agent API (Planned)
-
-This is the stack the kit is planned around. What you have today:
-
-- **An agent API.** You start a session with a message; it streams back (Vercel AI SDK SSE)
-  and **keeps running if the stream is dropped**. Every session gets **every MCP server the
-  agent is configured with**; a session can't choose.
-- **A Python backend** that owns project data and exposes two MCP servers:
-  `/mcp/system` (manage projects, create artifacts) and `/mcp/3gpp` (your 3GPP knowledge graph).
-- **A frontend** that reads everything from the backend.
-
-What the kit adds, all inside the same backend:
-
-```
-Python backend
- ├─ /mcp/system     unchanged: normal chats use it
- ├─ /mcp/3gpp       unchanged
- ├─ /mcp/research   NEW, 4 tools: research_read_book · research_search · research_read ·
- │                  research_submit
- │                    └─ search and read call your 3GPP knowledge-graph code IN-PROCESS
- │                       (no extra hop; the engine sees every fetch, so cites are checked)
- ├─ orchestrator    engine + AgentPort → your agent API (fire and forget)
- ├─ store           the books, in your database (or SQLite)
- └─ events          thread started/done, idea found, run done → the frontend over SSE
-```
-
-**Sources** (`examples/backend/sources.py`): your knowledge graph, as research tools.
-
-```python
-from research_engine.contracts import ToolResult, ToolSpec
-from myapp import kg                                  # your own 3GPP knowledge-graph code
-
-class KgSources:
-    def list(self) -> list[ToolSpec]:
-        return [
-            ToolSpec(name="search_tdocs", role="doc_search", description="Search 3GPP tdocs.",
-                     input_schema={"type": "object", "properties": {"query": {"type": "string"}},
-                                   "required": ["query"]}),
-            ToolSpec(name="read_tdoc", role="doc_read", description="Read one tdoc by id.",
-                     input_schema={"type": "object", "properties": {"id": {"type": "string"}},
-                                   "required": ["id"]}),
-        ]
-
-    def call(self, name, args) -> ToolResult:
-        if name == "search_tdocs":                     # lists ids: nothing citable yet
-            hits = kg.search(args["query"], limit=10)
-            return ToolResult(ok=True, content="\n".join(f"{h.id} | {h.title}" for h in hits))
-        doc = kg.get(args["id"])                       # a read: citable by its id
-        if doc is None:
-            return ToolResult(ok=False, error=f"No tdoc {args['id']!r}.")
-        return ToolResult(ok=True, content=doc.text[:8000], source_ids=[doc.id])
-```
-
-**The adapter** (`examples/backend/agent_port.py`): start a session, return at once.
-
-```python
-import httpx
-from research_engine.kit import AgentPort, SessionBrief
-
-class AgentApiPort(AgentPort):
-    def __init__(self, base_url: str, api_key: str, agent: str) -> None:
-        self.http = httpx.Client(base_url=base_url, timeout=30,
-                                 headers={"Authorization": f"Bearer {api_key}"})
-        self.agent = agent
-
-    def open_session(self, brief: SessionBrief) -> str:
-        # The session keeps running without its stream, so we only start it. It reports back
-        # through /mcp/research (research_submit); we don't read the stream at all.
-        r = self.http.post("/sessions", json={
-            "agent": self.agent, "title": brief.title, "message": brief.prompt})
+        """Start a fresh chat session with brief.prompt as its first message, named
+        brief.title. Return the session id AT ONCE; don't wait for the work."""
+        r = http.post("/sessions", json={"agent": "researcher", "title": brief.title,
+                                         "message": brief.prompt})
+        if r.status_code == 429:
+            raise QuotaError("rate limited", retry_after=float(r.headers.get("Retry-After", 60)))
         r.raise_for_status()
         return r.json()["id"]
 
     def stop_session(self, session_id: str) -> None:
-        self.http.post(f"/sessions/{session_id}/stop")
+        http.post(f"/sessions/{session_id}/stop")
+
+    # Optional. With it, a halted session is asked to continue in place.
+    def send(self, session_id: str, message: str) -> None:
+        http.post(f"/sessions/{session_id}/messages", json={"message": message})
+
+    # Optional. With it, the chat list shows the task's state.
+    def rename_session(self, session_id: str, title: str) -> None:
+        http.patch(f"/sessions/{session_id}", json={"title": title})
 ```
 
-**Wiring it in** (`examples/backend/research.py`): one module in the backend.
+### 3b. Wire it
 
 ```python
-engine = Engine(MyDbStore(db), EngineConfig(max_parallel=3, daily_cap=Cost(tokens=500_000)))
-research_mcp = ResearchMcpServer(engine, sources=KgSources())
-app.mount("/mcp/research", research_mcp.asgi_app())      # beside /mcp/system and /mcp/3gpp
+from research_engine.kit import Orchestrator, ResearchMcp
 
-orch = Orchestrator(engine, agents=AgentApiPort(AGENT_URL, AGENT_KEY, agent="researcher"),
-                    mcp=research_mcp)
+engine = Engine(SqliteStore("books.db"), EngineConfig(max_parallel=3), tools=my_sources)
+mcp = ResearchMcp(engine)                            # secret: env RESEARCH_KIT_SECRET
+app.mount("/mcp/research", mcp.asgi_app())           # or mcp.serve_http(4310) / serve_stdio()
+orch = Orchestrator(engine, MyAgentPort(), mcp)
+orch.listeners.append(on_event)                      # ProjectEvent → your UI / database
 
-def on_event(e):                                         # results into your project data
-    if e.kind == "thread_done":
-        projects.add_activity(e.root_id, e.title, e.summary)
-    if e.kind == "idea":
-        projects.save_artifact(e.root_id, kind="idea", title=e.title, body=e.text, score=e.score)
-    frontend_events.publish(e)                           # your SSE to the frontend
-orch.listeners.append(on_event)
-
-@app.post("/projects/{pid}/discoveries")                # the frontend's "Start discovery"
-def start_discovery(pid: str, body: StartDiscovery):
-    orch.start(body.id, body.title, body.goal, profile=body.profile)
-    orch.run(body.id)                                    # returns at once; runs in background
-    return {"id": body.id}
+orch.start("redcap", "Cut RedCap paging power", goal, profile="3gpp-patents")
+orch.run("redcap")                                   # returns at once
+orch.run("redcap", steer=Steer(focus=["eDRX"], note="Stay within Rel-18."))   # next cycle
+orch.pause("redcap", "the person asked"); orch.resume("redcap")
+orch.session_ended(session_id)                       # when your harness says a turn ended
 ```
 
-**The tool-scoping problem, and its fix.** Because every session gets every configured MCP
-server, a research session would see `/mcp/system` + `/mcp/3gpp` + `/mcp/research`. More tools
-make every turn slower and costlier (all schemas are sent each turn) and make weaker models
-choose worse. Three ways out (Decision D5):
+Configure your agent once with the research MCP server, like any other MCP server. Every
+session gets it; the task and token in the first message tie a session to its task.
 
-| | How | Notes |
-|---|---|---|
-| **A** | A separate **"researcher" agent** in the agent API, configured with **only** `/mcp/research` | Best. Needs agents with different MCP configs. |
-| **B** | One agent, but `/mcp/system` and `/mcp/3gpp` **hide their tools** from research sessions | Needs something in the MCP request that tells research sessions apart (a header, a client name) |
-| **C** | One agent, every tool visible; the prompt says to use only `research_*` | Still correct: a tdoc read through `/mcp/3gpp` can't be cited (the cite check refuses it and says to use `research_read`). `/mcp/system` could still be called; harmless but untidy. |
+### 3c. What the orchestrator does for you
 
-**Latency.** The kit adds almost nothing. A model turn is 2–20 s and a task is 20 s to 3 min.
-An MCP call between the agent API and your backend is ~5–50 ms plus the query itself, and the
-orchestrator's work on a submit is milliseconds. What matters is the number of tools a session
-sees (see above) and running sessions in parallel (`max_parallel`, up to your API's limits).
-
-### 4c. NexusAI: the full reference adapter (Planned)
-
-```python
-# backend/src/nexusai/modules/research/port.py
-class NexusAgentPort(AgentPort):
-    def __init__(self, ctx: Context) -> None:
-        self.ctx = ctx
-
-    def open_session(self, brief: SessionBrief) -> str:
-        # The same machinery Posty uses to hand work to an agent: a new session for the
-        # "researcher" agent, the brief as its first message, research MCP allowed for it.
-        session = team.open_session(self.ctx, agent="researcher", title=brief.title,
-                                    first_message=brief.prompt, connectors=["research"])
-        return session.id
-
-    def stop_session(self, session_id: str) -> None:
-        runtime.current().stop(session_id)
-```
-
-Wiring in NexusAI:
-
-| Piece | How |
+| When | It does |
 |---|---|
-| Research MCP | Registered as a built-in connector, allowed for the researcher agent only |
-| Model calls | Ordinary sessions, so they go through the gateway (masking, pacing, cap) |
-| Posty | New tools: `start_research`, `research_status`, `research_story`. Posty talks; the orchestrator decides. |
-| Events | `thread_started` → the thread shows in the chat list; `thread_done` → a message in the project chat; `run_done` → a notification that opens the viewer |
-| UI | Threads grouped under the project: **mockup first** |
+| A cycle starts | Opens a session per ready task, up to `max_parallel`, named `Plan · …`, `Explore · …`, `Checkpoint · Cycle 2` |
+| A session updates its plan with a `title` | Renames the session |
+| A session submits | Renames it `Done · … · 0.84`, emits `thread_done` (and `idea` above the score bar), fills the free slot |
+| Every direction is done, or a cycle limit is hit | Opens the one consolidate session; then closes the cycle and emits `checkpoint` and `run_done` |
+| A session ends without submitting | Asks it once to continue from its checklist (`send`); else hands the task back and opens a fresh session that starts from the checklist as it was left. After 3 stops the task fails with the reason |
+| A session goes silent past its lease | Stops it and does the same |
+| `open_session` raises `QuotaError`, or the daily budget runs out | Pauses the book and resumes by itself at `retry_after` or the next UTC midnight |
+| `open_session` raises anything else | Leaves the task waiting, emits `stuck`, tries again in a minute |
+| `auto_continue=True` and a checkpoint left directions | Starts the next cycle by itself, within the daily cap |
 
-Using it, in chat:
+Events (`ProjectEvent.kind`): `thread_started`, `plan_updated`, `thread_done`, `idea`,
+`checkpoint`, `run_done`, `paused`, `resumed`, `halted`, `stuck`.
 
-> **You:** Posty, research this thread. Patent angle.
-> **Posty:** *[approval card: "LP-WUS sub-grouping for RedCap", profile 3GPP patents, cap 300k tokens/day]*
-> **You:** Approve.
-> **Posty:** Started. 3 threads are running; you'll see them in the list. Watch it live: viewer.
-> *(later, as a notification)* Research finished: 11 ideas, best 0.92 "Page-stable sub-group selector".
-> **You:** What did it find?
-> **Posty:** *[the top ideas, each with its findings and sources]*
+## 4. Pull: no adapter at all
 
-### 4d. Claude Code, or any harness with plugins (Planned)
-
-Here the harness's own coordinator opens the threads, so there is **no `AgentPort`**. The
-coordinator pulls work with `research_next_task` instead.
-
-`.mcp.json`:
-
-```json
-{ "mcpServers": { "research": { "type": "http", "url": "http://127.0.0.1:4310/mcp" } } }
+```sh
+export RESEARCH_KIT_SECRET=$(openssl rand -hex 16)   # shared by every server process
+research-engine mcp --db books.db                    # stdio
+research-engine mcp --db books.db --port 4310 --tools arxiv   # HTTP on 127.0.0.1
 ```
 
-`skills/research/SKILL.md` (shortened):
+Add it to any MCP client. A session then loops: `research_next_task` → work →
+`research_submit` → next. Cycles start only from a trigger (`engine.continue_`). Several
+server processes can share one book: tokens are an HMAC with the shared secret, and the
+store catches each process up with the others.
 
-```markdown
----
-name: research
-description: Run a research book with the research MCP. Use when asked to research a topic in depth.
----
-1. research_start(title, goal, profile) once.
-2. Loop: research_next_task() → give the returned prompt to a NEW subagent (fresh context).
-   Run up to N subagents at once. Each one finishes by calling research_submit itself.
-3. Stop when research_next_task returns nothing and research_status shows nothing running.
-4. Tell the person: research_story().
-```
+## 5. What a session sees and calls
 
----
-
-## 5. What a session actually sees (Planned)
-
-The first message of a session (shortened; the engine renders and lints the real one):
+**The first message** (rendered and linted by the engine; shortened):
 
 ```
 ## Role
-You research one direction in a search for research ideas worth a paper in machine learning research.
-
+You research one direction in a search for patentable ideas in 3GPP work.
 ## Goal
-Can a selector keep sparse-attention choices stable across decoding steps?
-
+Can PEI timing skip empty paging occasions?
+## Direction from the person
+Focus on: eDRX. Stay within Rel-18.
 ## What the book already knows
-[f1] Native Sparse Attention combines coarse compression with fine selection. [arxiv:2502.11089]
-...
-
+[f3] RAN1#118 left sub-grouping for further study. [RAN1-118-report]
+## Being explored now (don't duplicate)
+- Wake-up signal sequence design: Can the LP-WUS sequence carry a sub-group id?
+## Searches already run
+- LP-WUS sub-grouping
 ## Instructions
-1. Read what the book knows first: research_read_book.
-2. Search with research_search; read what matters with research_read. Only what you read may be cited.
-3. At most 8 research tool calls. Then finish with research_submit.
-
-## Your task
-task_id: task-12   token: 7f3c…   (give both with every research_* call)
+1. Research this direction and report findings with their sources. ...
+## Your steps
+- [x] Read what the book knows (done by an earlier session)
+- [ ] Search for sources on this direction
+- [ ] Read the most relevant sources
+- [ ] Find the closest prior art and how this differs
+- [ ] Submit findings, the idea and next directions
+## Tools
+- research_search_tdocs(query: string): ...
+## Reply format
+Work only through the research_ tools ... Keep Your steps current with research_update_plan ...
+When you are done, call research_submit with your report as result: {...}
+## Your task handle
+task: redcap/task-41
+token: 3f9c…
 ```
 
-A good session, as tool calls:
+**The tools** (`research_` prefix; every call carries `task` and `token`):
 
+| Tool | Does | Sent twice |
+|---|---|---|
+| `next_task` | Pull mode: take the next task's whole brief | Gives the next task |
+| `read_book` | Live: findings for this task, work in progress, searches run, sources read, steps left | Reads only |
+| `<source>` | One per source (`search_tdocs`, `arxiv_search`, …). Checked, run, recorded; what it fetches may be cited | Repeats nothing with a `request_key` |
+| `update_plan` | The whole checklist, optional new title. One step `in_progress`; a Submit step is always last | The same plan changes nothing |
+| `submit` | The result. Checked first: each problem is named and nothing is kept, so the session fixes and resends (3 tries) | Answers "Already received" |
+
+**The result**, richest for `explore`:
+
+```json
+{"status": "done", "summary": "Per-PO WUS cuts wake-ups; one tdoc comes close.",
+ "findings": [{"claim": "...", "cites": ["R1-2409876"], "confidence": "med", "builds_on": ["f3"]}],
+ "prior_art": [{"source": "R1-2409876", "how_differs": "keyed per paging occasion, not per group"}],
+ "blockers": [], "proposals": [{"title": "...", "question": "...", "why": "..."}],
+ "ratings": {"novelty": 0.8, "fit": 0.9, "feasibility": 0.7, "patentability": 0.8},
+ "reason": "..."}
 ```
-research_read_book(task_id="task-12", token="7f3c…")
-research_search(task_id="task-12", token="7f3c…", query="stateful sparse attention decoding")
-research_read(task_id="task-12", token="7f3c…", id="arxiv:2506.08889")
-research_submit(task_id="task-12", token="7f3c…", status="done",
-                summary="Selections drift slowly; refresh on query change.",
-                findings=[{"claim": "...", "cites": ["arxiv:2506.08889"], "confidence": "med"}],
-                proposals=[{"title": "Event-triggered refresh", "question": "...", "why": "..."}],
-                ratings={"novelty": 0.8, "fit": 0.9, "feasibility": 0.7, "impact": 0.8})
-→ "Merged 1 finding, score 0.84. 2 tasks are ready."
+
+A consolidate task adds `"consolidation": {"ranking": [{"node_id": "t3", "why": "..."}],
+"duplicates": [{"keep": "f2", "drop": ["f7"], "why": "..."}], "key_findings": ["f2"]}`.
+
+## 6. Cycles, steering and triggers
+
+```python
+EngineConfig(consolidate=True, cycle=CycleLimits(hours=24, tokens=500_000, tasks=30))
+engine.steer(book, Steer(focus=[...], avoid=[...], add_directions=[...], drop=["t4"],
+                         weights={"novelty": 2.0}, note="..."))
+engine.continue_(book, Trigger(kind="signal", note="RAN1#119 tdocs are out"))
+engine.signal(book, Signal(...))      # marks touched directions stale; they run again first
 ```
 
-And when it goes wrong, the tool answers with the exact reason, for example:
+- `avoid`: matching proposals are refused with the reason. `focus`: matching directions run
+  first. `drop`: prunes a direction and what grew under it (refused while it runs).
+  `weights`: change the score. The steer reaches every later prompt.
+- The checkpoint keeps the consolidator's order; ideas it left out follow by score. If the
+  consolidate task fails, the engine ranks by score and says so (`by: "engine"`). A
+  consolidate task that waited for budget runs first in the next cycle.
+- The root's open directions are capped (`max_children`); finished ones don't count, so
+  later cycles can always open new directions.
 
+## 7. The trace: every step, findable
+
+```sh
+research-engine trace redcap --db books.db                    # the whole book
+research-engine trace redcap --db books.db --task task-41     # one task, start to finish
+research-engine trace redcap --db books.db --session chat-9   # what one harness session did
+research-engine trace redcap --db books.db --node t3 --json   # for scripts
 ```
-research_submit(... findings=[{"claim": "...", "cites": ["arxiv:9999.00001"]}])
-→ ERROR: Unverified cite: arxiv:9999.00001 was never read in this task or the book.
+
+Each line: entry number, time, who (engine, model, person, harness), run, node, task,
+session, and what happened. The harness's session ids are in the book (`session.linked`), and
+the kit logs every MCP call to the `research_engine.kit` logger with the task, tool, outcome
+and time taken.
+
+## 8. Building an adapter, step by step
+
+1. **Implement `AgentPort`** (§3a). `open_session` must return at once.
+2. **Configure your agent with the research MCP server** (`asgi_app()`, `serve_http`, or a
+   stdio command). An agent with only the research tools is best: fewer tools, better
+   choices, cheaper turns.
+3. **Call `orch.session_ended(session_id)`** when your harness reports a session's turn
+   ended. Optional (the lease catches silent sessions), but it resumes halted work at once.
+4. **Listen to `ProjectEvent`s** and store or show them.
+5. **Test with the fake harness**, then once on your real agent:
+
+```python
+from research_engine.kit.testing import FakeHarness, good_agent
+h = FakeHarness(mcp, agent_for=lambda brief: good_agent)
+orch = Orchestrator(engine, h, mcp, spawn=lambda fn: fn())
+orch.run("book"); h.play()                       # a whole cycle, no model, no threads
 ```
 
----
+## 9. Worked examples
 
-## 6. FAQ
+### 9a. Your product: a Python backend beside an agent API
+
+```python
+# backend/research.py
+engine = Engine(SqliteStore(DATA / "research.db"), EngineConfig(max_parallel=3),
+                tools=KgSources())                   # your 3GPP knowledge graph, in-process
+mcp = ResearchMcp(engine)
+app.mount("/mcp/research", mcp.asgi_app())           # beside /mcp/system and /mcp/3gpp
+orch = Orchestrator(engine, AgentApiPort(AGENT_URL, KEY, agent="researcher"), mcp)
+
+def on_event(e):
+    if e.kind == "thread_done":  projects.add_activity(e.root_id, e.title, e.text)
+    if e.kind == "idea":         projects.save_artifact(e.root_id, kind="idea", score=e.score)
+    if e.kind == "checkpoint":   projects.save_artifact(e.root_id, kind="checkpoint", body=e.data)
+    frontend_events.publish(e)
+orch.listeners.append(on_event)
+```
+
+`KgSources` lists two tools: `search_tdocs` (role `doc_search`, lists ids, nothing citable)
+and `read_tdoc` (role `doc_read`, returns `source_ids=[doc.id]`). Give the agent API a
+"researcher" agent with only `/mcp/research`. Sessions keep running when their stream is
+dropped, so `open_session` only starts one.
+
+### 9b. NexusAI: Posty starts research
+
+See `backend/src/nexusai/modules/research/`: a NexusAI port opens an agent session per task,
+and Posty starts, continues and checks research.
+
+### 9c. Claude Code (pull)
+
+```sh
+claude mcp add research -- research-engine mcp --db ~/books.db --tools arxiv
+```
+
+Then in any session: "Take research tasks with research_next_task until there are none."
+
+## 10. Standards it follows
+
+| Piece | Follows |
+|---|---|
+| Checklist entries (`content`, `status`, `priority`), whole list on each update | Agent Client Protocol agent plan; Codex `update_plan`; Claude Code todos |
+| Session names, renamed as the task moves | ACP `session_info_update` (`title`) |
+| Task states | A2A v1.0 task states; MCP Tasks extension |
+| No protocol sessions; version per request; `server/discover`; `resultType` | MCP 2026-07-28 (2025-11-25 `initialize` still answered) |
+| Every write safe to resend | MCP 2026-07-28 removed stream resumption: a dropped request is sent again |
+| No sampling | Deprecated in MCP 2026-07-28; the kit passes prompts and takes tool calls instead |
+
+## 11. FAQ
 
 **Does a session ever ask the orchestrator something?** No. It reads the notebook, researches
-and finishes with `research_submit`. Anything it leaves open goes in as a proposal, and the
-orchestrator gives that to a new session.
+and submits. What it leaves open becomes a proposal for a new session.
 
-**Do I need the plugin?** Only for harnesses that install plugins (Claude Code). For an agent
-behind an API, or NexusAI, you use `AgentPort` (§3) and don't need a plugin.
+**What stops two sessions doing the same thing?** Every prompt lists what is being explored
+now, searches run and sources read; proposals too close to any direction are refused with the
+name of the one they match.
 
-**Does the engine call a model in the kit?** No. In the kit, the harness's sessions do the
-thinking. The engine only checks, records and decides what runs next. (Push mode, §1a, is still
-there for scripts.)
+**What if the model makes up a source?** A cite must be something read in this task or behind
+a finding already in the book. `research_submit` names the bad cite and keeps nothing; the
+session fixes it.
 
-**What if a session never submits?** Its lease runs out, the kit stops it (if your port can),
-and the task runs again in a new session. After repeated failures, the node fails with the reason.
-
-**Can I run several books at once?** Yes. `max_parallel` is per book.
-
-**Where does the data live?** In the store you give the engine (SQLite by default). The MCP
-server listens on `127.0.0.1` only, and every call needs its task's token.
+**Where is the data?** In the store you give the engine (SQLite by default). The HTTP server
+answers only `127.0.0.1` with a local `Origin`.

@@ -1,8 +1,22 @@
 # Plan: research as a plug-and-play orchestrator for any agent harness
 
-Status: **plan only, nothing built yet.** Written 2026-12-04 for review. How to use it and how to
-build an adapter, with examples: [KIT_GUIDE.md](KIT_GUIDE.md). It replaces how
-NexusAI uses the engine today (the engine calling the model itself) with the shape below.
+Status: **built** (2026-12-04), on the `research-engine` branch. How to use it and how to build
+an adapter, with examples: [KIT_GUIDE.md](KIT_GUIDE.md). The plan below is kept as written;
+this table says where it landed.
+
+| Planned | Built as |
+|---|---|
+| 1.1 `AgentPort` | `research_engine.kit.port`: `open_session`, `stop_session`; optional `send`, `rename_session`; `QuotaError` |
+| 1.2 Orchestrator | `research_engine.kit.Orchestrator`: event-driven, timers for leases and pauses, halts continue in place or in a fresh session (`max_halts` 3), pause on quota or budget |
+| 1.3 Research MCP server | `research_engine.kit.ResearchMcp`: stdio, HTTP, ASGI; MCP 2025-11-25 and 2026-07-28; stateless HMAC tokens; writes safe to resend; `research_update_plan` added; `research_ask_parent` dropped (sessions never ask) |
+| 1.4 Session prompt | Task profiles (`task_profiles.py`) with a starting checklist and a session name per kind; tool names and how to finish in the prompt |
+| 1.5 Conformance kit | `research_engine.kit.testing.FakeHarness` with scripted agents; `tests/test_kit.py` |
+| The research cycle (R1–R4) | Rich contracts, `check_result`, coverage in every prompt, consolidate task, checkpoints, steer, `continue_`, triggers |
+| Pull mode (added) | `research_next_task`; `research-engine mcp` |
+| Trace (added) | `research-engine trace`; `session.linked`, `result.submitted`, `plan.updated` entries |
+| 2.1 NexusAI | `backend/src/nexusai/modules/research/port.py` (Researcher sessions), `mcp_research_*` tools for Researcher sessions only, `research.run` and `research.continue` (Posty can call both) |
+| 2.2 Your agent API | Worked example in KIT_GUIDE §9a; not built (it lives in your product) |
+| D5 tool scoping | NexusAI: option A (a Researcher agent that sees only the research tools) |
 
 ## The idea in one picture
 

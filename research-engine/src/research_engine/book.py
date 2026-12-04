@@ -206,6 +206,7 @@ LATER_FIELDS = frozenset(
         "consolidation",
         "plan",
         "title",
+        "tool_prefix",
     }
 )
 """Fields added after books were first written. Left out of the hash while empty, so a book

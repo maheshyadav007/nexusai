@@ -580,6 +580,19 @@
       "default": null,
       "title": "Title"
     },
+    "tool_prefix": {
+      "anyOf": [
+        {
+          "maxLength": 40,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tool Prefix"
+    },
     "tools": {
       "default": [],
       "items": {

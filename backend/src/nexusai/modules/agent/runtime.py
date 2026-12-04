@@ -154,6 +154,7 @@ ORIGIN_NOTES = {
     "event": "Something happened that the person asked to hear about, and this run started by itself. Nobody is waiting in the chat.",
     "setup": "An interview to get to know the person started by itself. They'll answer in the chat when they open it.",
     "task": "Another agent gave you this task, and this run started by itself. Nobody is waiting in the chat. Work only on the task, then report it.",
+    "research": "The research orchestrator gave you one task of a research book, and this run started by itself. Nobody is waiting in the chat. Work only on the task, then submit it.",
     "task-report": "Work you handed out, or a question about it, needs you now. The person may not be looking, so check it and say what matters in your reply.",
 }
 RESUMABLE = {"queued", "running"}

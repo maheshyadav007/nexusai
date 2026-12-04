@@ -157,6 +157,7 @@ def build_assignment(
     kind: TaskKind | None = None,
     calls: list[ToolCalled] | None = None,
     reply_via: Literal["json", "mcp"] | None = None,
+    tool_prefix: str | None = None,
 ) -> TaskAssignment:
     n = state.nodes[node_id]
     k = kind or NODE_TASK[n.kind]
@@ -193,4 +194,5 @@ def build_assignment(
         reply_via=reply_via,
         plan=plan if reply_via == "mcp" else [],
         title=title[:300],
+        tool_prefix=tool_prefix if reply_via == "mcp" else None,
     )

@@ -17,15 +17,18 @@ from typing import Any
 import structlog
 from research_engine import EngineError, SqliteStore
 from research_engine.config import EngineConfig
-from research_engine.contracts import Cost, NodeState, Signal, ToolResult, ToolSpec
+from research_engine.contracts import Cost, NodeState, Signal, Steer, ToolResult, ToolSpec
 from research_engine.contracts.events import NodeMoved
 from research_engine.engine import Engine
+from research_engine.kit import Orchestrator, ProjectEvent, ResearchMcp
 from research_engine.ports import Completion, Tools
 from research_engine.server import serve
 from research_engine.tools import ArxivTools, Combined
 from research_engine.views import shelf_card, story
 
+from nexusai.contracts.events import AppEvent
 from nexusai.contracts.research import (
+    ContinueResearch,
     GetResearchSettings,
     GetResearchStory,
     ListResearch,
@@ -42,7 +45,9 @@ from nexusai.contracts.research import (
 from nexusai.kernel.module import CommandError, Context, Module
 from nexusai.modules.agent import gateway, policy, web
 from nexusai.modules.agent.providers import Message
+from nexusai.modules.agent.tools import SESSION_TOOLS, ModuleTool
 from nexusai.modules.connectors import module as connectors
+from nexusai.modules.research.port import PREFIX, RESEARCHER, NexusAgentPort
 
 research_module = Module(name="research")
 log = structlog.get_logger()
@@ -50,6 +55,8 @@ _ctx: Context | None = None
 _engine: Engine | None = None
 _busy: set[str] = set()
 _lock = threading.Lock()
+_mcp: ResearchMcp | None = None
+_orch: Orchestrator | None = None
 _viewer: ThreadingHTTPServer | None = None
 VIEWER_PORT = 4300
 """Where the research viewer is served; NEXUSAI_RESEARCH_VIEWER_PORT moves it, so a
@@ -206,7 +213,10 @@ def _settings(ctx: Context) -> ResearchSettings:
 
 
 def _config(s: ResearchSettings) -> EngineConfig:
+    sessions = s.runner == "sessions"
     return EngineConfig(
+        consolidate=sessions,
+        max_halts=3 if sessions else None,
         max_parallel=s.max_parallel,
         max_parallel_tools=s.max_parallel_tools,
         daily_cap=Cost(tokens=s.daily_tokens, usd_micros=0, tool_calls=400),
@@ -229,6 +239,7 @@ def _apply(ctx: Context, e: Engine) -> None:
     """Settings take effect in place, so the running viewer keeps the same engine."""
     s = _settings(ctx)
     e.cfg, e.tools, e.model = _config(s), _tools(ctx, s), GatewayModel(ctx, s.model)
+    e.reply_via = "mcp" if s.runner == "sessions" else None
 
 
 def _engine_for(ctx: Context) -> Engine:
@@ -237,6 +248,7 @@ def _engine_for(ctx: Context) -> Engine:
         if _engine is None:
             _engine = Engine(SqliteStore(_folder(ctx) / "books.db"), name="nexusai")
             _apply(ctx, _engine)
+            _orchestrate(ctx, _engine)
 
             def run_now(root: str) -> None:  # the viewer's Run now keeps one run per book
                 _run_in_background(ctx, root, "run now, asked in the viewer")
@@ -246,6 +258,54 @@ def _engine_for(ctx: Context) -> Engine:
             except OSError:
                 log.warning("research_viewer_not_started", port=_viewer_port())
         return _engine
+
+
+def _orchestrate(ctx: Context, e: Engine) -> None:
+    """The kit: each task a Researcher session, its tools the kit's MCP tools (in-process)."""
+    global _mcp, _orch
+    _mcp = ResearchMcp(e, prefix=PREFIX)
+    _orch = Orchestrator(e, NexusAgentPort(), _mcp)
+    _apply(ctx, e)  # the orchestrator's own settings, then the person's
+
+    def tell(event: ProjectEvent) -> None:
+        _changed(ctx, event.root_id, event.kind)
+
+    _orch.listeners.append(tell)
+
+
+def _sessions(ctx: Context) -> bool:
+    return _settings(ctx).runner == "sessions"
+
+
+def _session_tools(ctx: Context, session: str) -> list[ModuleTool]:
+    """The kit's research tools, for Researcher sessions only."""
+    rows = ctx.bus.db.fetch_all("SELECT agent FROM agent_sessions WHERE id = ?", (session,))
+    if not rows or rows[0]["agent"] != RESEARCHER:
+        return []
+    mcp = _mcp
+    if mcp is None:
+        _engine_for(ctx)
+        mcp = _mcp
+    if mcp is None:
+        return []
+    found = mcp
+
+    def runner(name: str) -> Any:
+        return lambda arguments: found.call(name, arguments)
+
+    return [
+        ModuleTool(
+            name=str(spec["name"]),
+            description=str(spec["description"]),
+            parameters=dict(spec["inputSchema"]),
+            source="Research",
+            run=runner(str(spec["name"])),
+        )
+        for spec in found.tools()
+    ]
+
+
+SESSION_TOOLS.append(_session_tools)
 
 
 def _changed(ctx: Context, root_id: str, what: str) -> None:
@@ -326,11 +386,11 @@ def _startup(ctx: Context) -> None:
 
 
 def _shutdown() -> None:
-    global _engine, _viewer
+    global _engine, _viewer, _mcp, _orch
     if _viewer is not None:
         _viewer.shutdown()
         _viewer.server_close()
-    _engine, _viewer = None, None
+    _engine, _viewer, _mcp, _orch = None, None, None, None
 
 
 research_module.on_start.append(_startup)
@@ -395,8 +455,52 @@ def run(command: RunResearch, ctx: Context) -> ResearchBooks:
         _engine_for(ctx).book(command.root_id)
     except EngineError as e:
         raise CommandError("research.no_book", str(e), 404) from e
-    _run_in_background(ctx, command.root_id, command.reason)
+    if _sessions(ctx) and _orch is not None:
+        try:
+            _orch.run(command.root_id, "user", note=command.reason)
+        except EngineError as e:
+            raise _refused(e) from e
+    else:
+        _run_in_background(ctx, command.root_id, command.reason)
     return _books(ctx)
+
+
+@research_module.command("research.continue")
+def continue_research(command: ContinueResearch, ctx: Context) -> ResearchBooks:
+    """The next cycle, with the person's direction if they gave one."""
+    e = _engine_for(ctx)
+    try:
+        e.book(command.root_id)
+    except EngineError as err:
+        raise CommandError("research.no_book", str(err), 404) from err
+    steer = (
+        Steer(focus=command.focus, avoid=command.avoid, note=command.note)
+        if command.note or command.focus or command.avoid
+        else None
+    )
+    try:
+        if _sessions(ctx) and _orch is not None:
+            _orch.run(command.root_id, "user", steer=steer)
+        else:
+            e.continue_(command.root_id, "user", steer=steer)
+            _run_in_background(ctx, command.root_id, "continued by the person")
+    except EngineError as err:
+        raise _refused(err) from err
+    _changed(ctx, command.root_id, "continued")
+    return _books(ctx)
+
+
+@research_module.on("session.changed", "research.session_ended")
+def session_ended(event: AppEvent, ctx: Context) -> None:
+    """A Researcher session's run ended: if its task wasn't submitted, it continues."""
+    status = event.payload.get("status")
+    orch = _orch
+    sid = str(event.payload.get("id", ""))
+    if orch is None or status not in ("done", "failed", "stopped") or sid not in orch.sessions:
+        return
+    threading.Thread(
+        target=orch.session_ended, args=(sid, f"its run {status}"), daemon=True
+    ).start()
 
 
 @research_module.command("research.signal")

@@ -1634,6 +1634,73 @@ def _untrusted(text: str) -> str:
     return untrusted(text)
 
 
+@dataclass(frozen=True)
+class ModuleTool:
+    """A tool another module offers to some sessions, run through the same door as every tool.
+    `run(arguments)` returns (text, failed)."""
+
+    name: str
+    description: str
+    parameters: dict[str, Any]
+    source: str
+    run: Callable[[dict[str, Any]], tuple[str, bool]]
+
+
+SESSION_TOOLS: list[Callable[[Context, str], list[ModuleTool]]] = []
+"""Makers of module tools, asked for each session's tools. The research module offers the kit's
+tools to research agent sessions this way; a maker returns [] for sessions it doesn't serve."""
+
+
+def _module_tools(ctx: Context, session: str) -> list[StructuredTool]:
+    settings = policy.load_permissions(ctx.bus.db).tools
+    out = []
+    for make in SESSION_TOOLS:
+        for tool in make(ctx, session):
+            if settings.get(tool.name) == "off":
+                continue
+
+            def use(tool_call_id: str, _tool: ModuleTool = tool, **arguments: Any) -> str:
+                def work() -> str:
+                    text, failed = _tool.run(arguments)
+                    if not failed:
+                        return text
+                    return results.not_done(
+                        f"{_tool.source} refused this call: {text}",
+                        "failed_there",
+                        changed="",
+                        next_move="Do what it says, then call it again.",
+                    )
+
+                return _guarded(
+                    ctx,
+                    session,
+                    tool_call_id,
+                    _tool.name,
+                    "data",
+                    None,
+                    f"Use {_tool.name} from {_tool.source}",
+                    json.dumps(arguments, indent=1)[:MAX_DETAIL_CHARS],
+                    False,
+                    work,
+                )
+
+            out.append(
+                StructuredTool.from_function(
+                    func=use,
+                    name=tool.name,
+                    description=tool.description,
+                    args_schema=_ConnectorArguments,
+                    metadata={
+                        "parameters": tool.parameters,
+                        "connector_name": tool.source,
+                        "server": tool.source.lower(),
+                        "tool_name": tool.name,
+                    },
+                )
+            )
+    return out
+
+
 def _connector_tool(ctx: Context, session: str, tool: connectors.AgentTool) -> StructuredTool:
     def use(tool_call_id: str, **arguments: Any) -> str:
         def work() -> str:
@@ -3654,6 +3721,7 @@ def build_tools(
         or (allowed is not None and func.__name__ in allowed)
     ]
     connected = _connector_tools(ctx, session)
+    offered = _module_tools(ctx, session)
 
     def named_by(tool: StructuredTool, marks: frozenset[str]) -> bool:
         """Whether marks name this connector tool: its whole server, or it on that server."""
@@ -3665,8 +3733,10 @@ def build_tools(
 
     if allowed is None:
         catalog.extend([*own, *(tool for tool in connected if not named_by(tool, withheld))])
+        catalog.extend(offered)
         return catalog
     catalog.extend(own)
+    catalog.extend(offered)
     # A limited set may still name servers (the Computer agent's browser and desktop).
     catalog.extend(
         tool for tool in connected if named_by(tool, allowed) and not named_by(tool, withheld)

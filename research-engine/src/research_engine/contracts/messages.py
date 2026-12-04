@@ -139,6 +139,9 @@ class TaskAssignment(Contract):
     again after a halt, the steps as the last session left them."""
     title: ShortText | None = None
     """A short name for the session, e.g. "Explore · Page-aware wake-up"."""
+    tool_prefix: Annotated[str, Field(max_length=40)] | None = None
+    """How the session's research tools are named, when not "research_" (a harness may add
+    its own prefix to MCP tools, as NexusAI's "mcp_research_")."""
 
 
 class Finding(Contract):

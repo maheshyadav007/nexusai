@@ -87,6 +87,7 @@ class ResearchMcp:
         pull: bool = False,
         books: Iterable[str] | None = None,
         submit_attempts: int = 3,
+        prefix: str = PREFIX,
     ) -> None:
         """`secret`: shared by every server process of one deployment (env
         RESEARCH_KIT_SECRET); random if not given, which suits one process.
@@ -94,6 +95,10 @@ class ResearchMcp:
         `books`: the books `next_task` takes work from (default: all in the store).
         `submit_attempts`: results refused before one is kept as it is."""
         self.engine = engine
+        self.prefix = prefix
+        """Tool names start with this. Set it to what sessions will see (NexusAI adds its own
+        "mcp_research_" to a server's tools, so its server uses "")."""
+        engine.tool_prefix = None if prefix == PREFIX else prefix
         env = os.environ.get("RESEARCH_KIT_SECRET")
         self.secret = secret or (env.encode() if env else secrets.token_bytes(32))
         self.pull = pull
@@ -128,7 +133,7 @@ class ResearchMcp:
         if self.pull:
             out.append(
                 {
-                    "name": f"{PREFIX}next_task",
+                    "name": f"{self.prefix}next_task",
                     "description": "Take the next research task. Returns its whole brief, with "
                     "the task and token to give on every research_ call. Do it, submit it, then "
                     "take the next. Nothing to do: it says when to come back.",
@@ -146,13 +151,13 @@ class ResearchMcp:
             )
         out += [
             {
-                "name": f"{PREFIX}read_book",
+                "name": f"{self.prefix}read_book",
                 "description": "What the book knows now, for your task: findings, what others "
                 "are working on, what was searched and read, and your steps left.",
                 "inputSchema": _schema({}, []),
             },
             {
-                "name": f"{PREFIX}update_plan",
+                "name": f"{self.prefix}update_plan",
                 "description": "Send your whole checklist (it replaces the last): one step "
                 "in_progress, a short note on what each finished step found. Optionally a "
                 "better title for this session.",
@@ -170,7 +175,7 @@ class ResearchMcp:
                 ),
             },
             {
-                "name": f"{PREFIX}submit",
+                "name": f"{self.prefix}submit",
                 "description": "Send your result. If it has problems, each is named and nothing "
                 "is kept: fix them and submit again.",
                 "inputSchema": _schema(
@@ -186,7 +191,7 @@ class ResearchMcp:
             props = dict(t.input_schema.get("properties", {}))
             out.append(
                 {
-                    "name": f"{PREFIX}{t.name}",
+                    "name": f"{self.prefix}{t.name}",
                     "description": t.description,
                     "inputSchema": _schema(
                         {**props, "request_key": _KEY}, list(t.input_schema.get("required", []))
@@ -225,9 +230,9 @@ class ResearchMcp:
         return text, not ok
 
     def _call(self, name: str, args: dict[str, Any]) -> str:
-        if not name.startswith(PREFIX):
+        if not name.startswith(self.prefix):
             raise ToolError(f"Unknown tool {name!r}.")
-        short = name[len(PREFIX) :]
+        short = name[len(self.prefix) :]
         if short == "next_task":
             if not self.pull:
                 raise ToolError("Tasks are handed out by the orchestrator here, not taken.")

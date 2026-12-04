@@ -352,7 +352,7 @@ class Orchestrator:
             )
             msg = (
                 "You stopped before finishing this task. Continue from your steps; don't redo "
-                f"ticked ones. Finish with research_submit.\n{left}"
+                f"ticked ones. Finish with {self.mcp.prefix}submit.\n{left}"
             )
             try:
                 port.send(sid, msg)

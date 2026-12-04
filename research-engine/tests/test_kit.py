@@ -365,6 +365,22 @@ def test_protocol_handshakes_old_and_new() -> None:
     assert bad and bad["error"]["code"] == -32601
 
 
+def test_a_harness_prefix_names_the_tools_and_the_prompt_alike() -> None:
+    e = Engine(
+        MemoryStore(), EngineConfig(max_open_nodes=20), tools=FakeTools(), clock=FixedClock()
+    )
+    mcp = ResearchMcp(e, secret=b"s", prefix="mcp_research_")
+    h = FakeHarness(mcp)
+    o = Orchestrator(e, h, mcp, timer=Timers(), spawn=lambda fn: fn())
+    o.start("redcap", "Lower UE power in RedCap paging", GOAL)
+    o.run("redcap")
+    p = h.sessions["s1"].brief.prompt
+    names = {t["name"] for t in mcp.tools()}
+    assert {"mcp_research_submit", "mcp_research_doc_read"} <= names
+    assert "mcp_research_submit" in p and "- mcp_research_doc_read(" in p
+    assert "research_submit" not in p.replace("mcp_research_submit", "")
+
+
 def test_stdio_transport_answers_line_by_line() -> None:
     o, *_ = kit()
     inp = io.StringIO(

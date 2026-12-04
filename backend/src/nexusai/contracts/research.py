@@ -24,6 +24,11 @@ class ResearchSettings(BaseModel):
     builtin_tools: list[Literal["arxiv", "web"]] = ["arxiv", "web"]
     """Tools research has without any connector: arXiv papers and web search."""
     model: str | None = Field(default=None, description="A model for research, else Settings'.")
+    runner: Literal["sessions", "model"] = Field(
+        default="sessions",
+        description="sessions: each task is a chat session of the research agent (the kit);"
+        " model: the engine calls the model itself.",
+    )
     max_parallel: int = Field(default=1, ge=1, le=16)
     max_parallel_tools: int = Field(default=1, ge=1, le=10)
     daily_tokens: int = Field(
@@ -48,6 +53,15 @@ class StartResearch(BaseModel):
 class RunResearch(BaseModel):
     root_id: str
     reason: str = "run now"
+
+
+class ContinueResearch(BaseModel):
+    """Start the book's next cycle, maybe in a new direction."""
+
+    root_id: str
+    note: str | None = Field(default=None, max_length=4000, description="Direction, in words.")
+    focus: list[str] = Field(default=[], max_length=8)
+    avoid: list[str] = Field(default=[], max_length=8)
 
 
 class SignalResearch(BaseModel):

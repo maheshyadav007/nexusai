@@ -28,9 +28,13 @@ def _role(a: TaskAssignment) -> str:
     return TASK_PROFILES[a.kind].role.format(aim=p.aim, domain=p.domain)
 
 
+def prefix(a: TaskAssignment) -> str:
+    return a.tool_prefix or MCP_PREFIX
+
+
 def tool_name(a: TaskAssignment, name: str) -> str:
     """A tool's name as the worker sees it."""
-    return f"{MCP_PREFIX}{name}" if a.reply_via == "mcp" else name
+    return f"{prefix(a)}{name}" if a.reply_via == "mcp" else name
 
 
 REQUIRED = ["## Role", "## Goal", "## Why this matters", "## Instructions", "## Reply format"]
@@ -104,18 +108,19 @@ def _field_notes(a: TaskAssignment) -> list[str]:
 
 def _submit_format(a: TaskAssignment) -> str:
     """The kit's way: tools through the research MCP, and research_submit to finish."""
+    pfx = prefix(a)
     lines = [
-        f"Work only through the {MCP_PREFIX} tools listed above. Give this task's task_id and "
+        f"Work only through the {pfx} tools listed above. Give this task's task_id and "
         "token with every call.",
-        f"First call {MCP_PREFIX}read_book to see what the book holds and what others are "
+        f"First call {pfx}read_book to see what the book holds and what others are "
         "working on right now.",
-        f"Keep Your steps current with {MCP_PREFIX}update_plan: send the whole list each time, "
+        f"Keep Your steps current with {pfx}update_plan: send the whole list each time, "
         "one step in_progress, a short note on what each step found. Steps already ticked were "
         "done by an earlier session: don't redo them.",
-        f"When you are done, call {MCP_PREFIX}submit with your report as result:",
+        f"When you are done, call {pfx}submit with your report as result:",
         json.dumps(example_result(a), ensure_ascii=False),
         *_field_notes(a),
-        f"If {MCP_PREFIX}submit answers with an error, fix what it names and submit again.",
+        f"If {pfx}submit answers with an error, fix what it names and submit again.",
     ]
     return "\n".join(lines)
 

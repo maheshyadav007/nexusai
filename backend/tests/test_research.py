@@ -115,6 +115,7 @@ def client(
         s.bind(("127.0.0.1", 0))
         monkeypatch.setenv("NEXUSAI_RESEARCH_VIEWER_PORT", str(s.getsockname()[1]))
     with TestClient(create_app(config), base_url="http://127.0.0.1:4100") as test:
+        cmd(test, "research.settings.save", runner="model", builtin_tools=[])
         yield test
 
 
@@ -139,8 +140,9 @@ def wait(check: Callable[[], Any], what: str, seconds: float = 20) -> Any:
     raise AssertionError(f"timed out waiting for {what}")
 
 
-def connect(client: TestClient) -> dict[str, str]:
-    """Add the tdoc server and give its tools research roles. Returns role → tool id."""
+def connect(client: TestClient, runner: str = "model") -> dict[str, str]:
+    """Add the tdoc server and give its tools research roles. Returns role → tool id.
+    `runner`: "model" (the engine calls the model) or "sessions" (the kit)."""
     cmd(client, "connectors.add", name="Tdocs", url=URL, audience="internal")
     rows = query(client, "connectors.list")["connectors"]
     tools = {t["name"]: t["id"] for row in rows for t in row.get("tools", [])}
@@ -157,6 +159,7 @@ def connect(client: TestClient) -> dict[str, str]:
         ],
         max_parallel=2,
         builtin_tools=[],  # tests never reach the internet
+        runner=runner,
     )
     return ids
 
