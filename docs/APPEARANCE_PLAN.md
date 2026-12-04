@@ -32,13 +32,13 @@ Tick a task only when it's built, tested, and checked on a screenshot of the rea
 - [x] Accent split into text (`default`) and fill (`fill`, `fillHover`, `fillOn`); buttons use the fill (WIP on `appearance-pastel`, not committed).
 - [x] `state.selectedWith`: a theme can wash selected rows with the ink or the fill.
 - [x] Pastel Light and Pastel Dark themes; Instrument Sans as a font choice ("One family").
-- [ ] Final colours from the approved look: desk `#E7E4E0`, page `#F8F7F5`, raised `#FFFEFD`, ink `#000`, second `#4F4A45`, quiet `#6E6863`, red `#A33328`; dark versions to match.
-- [ ] Pastels as an open-ended list in the theme file (not four fixed names), each with fill, hover, text-on and a dark version. Settings lists whatever the file holds.
-- [ ] Instrument Serif for the one title per screen; Instrument Sans for everything else. Both in `font-catalog.ts` and loaded in `fonts.ts`.
+- [x] Final colours from the approved look: desk `#E7E4E0`, page `#F8F7F5`, raised `#FFFEFD`, ink `#000`, second `#4F4A45`, quiet `#6E6863`, red `#A33328`; dark versions to match.
+- [x] Pastels as an open-ended list in the theme file (not four fixed names), each with fill, hover, text-on and a dark version. Settings lists whatever the file holds.
+- [x] Instrument Serif for the one title per screen; Instrument Sans for everything else. Both in `font-catalog.ts` and loaded in `fonts.ts`.
 - [ ] Sidebar selection: a light raised row and a filled icon, never the pastel.
-- [ ] AI colours (`color.ai.*`) quiet enough that no rainbow rim remains; remove the `ai-glow` look from buttons and the brief.
-- [ ] Icon set: add Phosphor under `ui/icons/sets`, regular and fill weights, and switch `ui/icons/index.tsx` to it. Only icons that say what a row is.
-- [ ] Motion tokens: one easing, 160 ms feedback, 320 ms movement, 560 ms tip roll; all off with reduced motion.
+- [x] AI colours (`color.ai.*`) quiet enough that no rainbow rim remains; remove the `ai-glow` look from buttons and the brief.
+- [x] Icon set: add Phosphor under `ui/icons/sets`, regular and fill weights, and switch `ui/icons/index.tsx` to it. Only icons that say what a row is.
+- [x] Motion tokens: one easing, 160 ms feedback, 320 ms movement, 560 ms tip roll; all off with reduced motion.
 
 ## Phase 2: the shell
 

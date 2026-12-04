@@ -21,12 +21,13 @@ import { ChatViewActions } from "./ChatViewActions";
 import { ConversationSwitcher } from "./ConversationSwitcher";
 import { Composer } from "./Composer";
 import { SessionChat } from "./SessionChat";
+import { TipLine } from "./TipLine";
 
-const STARTERS = ["chat.starter.today", "chat.starter.mail", "chat.starter.reminder"] as const;
 const MAIL_AGENT = "mail-agent";
 
 export function NewChat() {
   const assistant = useAssistant();
+  const lead = useLeadName();
   const [draft, setDraft] = useChatDraft<{ text: string; model: string | null; attached: readonly Attached[] }>("new", { text: assistant.startError ? assistant.startingText ?? "" : "", model: null, attached: [] });
   const { text, model, attached } = draft;
   const setText = (text: string) => setDraft((current) => ({ ...current, text }));
@@ -39,25 +40,14 @@ export function NewChat() {
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 p-3">
-      <div className="flex flex-col px-1">
-        <p className="mb-2 text-lg font-medium text-ink-primary">{t("chat.new.title")}</p>
-        <ul className="flex flex-col">
-          {STARTERS.map((key) => (
-            <li key={key}>
-              <Pressable onClick={() => send(t(key))} className="focus-ring flex w-full items-center gap-2 py-2 text-left text-md text-ink-secondary transition-colors duration-fast hover:text-ink-primary">
-                <Icon name="followUp" className="h-3 w-3 shrink-0 text-ink-muted" />
-                {t(key)}
-              </Pressable>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {/* No heading of its own: the page has one. What to ask rolls by in the tip line (2026-12 look). */}
+      <TipLine onAsk={send} />
       <AttachedChips items={attached} reading={reading} onRemove={(ref) => setAttached(attached.filter((item) => item.ref !== ref))} />
       <Composer
         value={text}
         onChange={setText}
         onSubmit={() => send(text)}
-        placeholder={t("sessions.prompt.placeholder")}
+        placeholder={t("sessions.prompt.placeholder", { agent: lead })}
         label={t("sessions.prompt")}
         busy={assistant.starting}
         holdSend={reading.size > 0}
@@ -126,9 +116,11 @@ function Panel() {
       data-testid="assistant-dock"
       data-pinned={assistant.pinned && attached}
       data-sheet-joined={joined}
-      className={`!fixed z-dock flex w-dock max-w-full flex-col overflow-hidden ${attached ? `sheet${joined ? " sheet-joined" : ""}` : "border border-line-subtle bg-surface-page shadow-overlay"}`}
+      className={`assistant-panel !fixed z-dock flex w-dock max-w-full flex-col overflow-hidden ${attached ? `sheet${joined ? " sheet-joined" : ""}` : "border border-line-subtle bg-surface-page shadow-overlay"}`}
+      // Esc puts the chat away, unless something inside used it first (the / list, a menu).
+      onKeyDown={(event: React.KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) assistant.setOpen(false); }}
     >
-      <header className="flex h-topbar shrink-0 items-center gap-1 border-b border-line-subtle px-2">
+      <header className="flex h-topbar shrink-0 items-center gap-1 px-2">
         <div className="min-w-0 flex-1">
           <ConversationSwitcher />
         </div>
@@ -176,24 +168,31 @@ export function AssistantDock() {
       {assistant.open ? (
         <Panel key="panel" />
       ) : (
-        <RiseButton key="pill" onClick={() => (opens ? assistant.openSession(opens) : assistant.setOpen(true))} data-testid="assistant-pill" className="assistant-pill ai-glow focus-ring fixed bottom-4 right-4 z-dock flex items-center gap-2 rounded-full px-4 py-2 text-md font-medium text-ink-primary shadow-overlay">
-          <Icon name="chat" />
-          {t("chat.pill", { agent: lead })}
-          {fresh.length ? (
-            <>
-              <NewMark count={fresh.length} chip />
-              <span className="sr-only">{t("chat.newCount", { count: fresh.length })}</span>
-            </>
-          ) : null}
-          {waiting ? (
-            <>
-              <Swap value={waiting}><AttentionCount value={waiting} /></Swap>
-              <span className="sr-only">{tn("chat.waitingCount", waiting)}</span>
-            </>
-          ) : running && !fresh.length ? (
-            <StatusDot tone="running" />
-          ) : null}
-        </RiseButton>
+        // Put away, the chat is a slim bar under the page with the tip line above it, never a pill in
+        // the corner (2026-12 look). It opens the panel, at the chat that waits on the person if any.
+        <div key="bar" data-chat-bar className="pointer-events-none fixed bottom-4 left-sidebar right-0 z-dock flex justify-center px-7">
+          <div className="pointer-events-auto flex w-full max-w-content flex-col gap-2 rounded-t-lg bg-surface-page px-2 pt-2">
+            <TipLine />
+            <RiseButton onClick={() => (opens ? assistant.openSession(opens) : assistant.setOpen(true))} data-testid="assistant-pill" aria-label={t("chat.bar.open")} className="assistant-pill focus-ring flex w-full items-center gap-3 rounded-lg border border-line-subtle bg-surface-raised py-2 pl-4 pr-2 text-left text-md text-ink-muted shadow-overlay transition-colors duration-fast hover:text-ink-secondary">
+              <span className="min-w-0 flex-1 truncate">{t("chat.bar", { agent: lead })}</span>
+              {fresh.length ? (
+                <>
+                  <NewMark count={fresh.length} chip />
+                  <span className="sr-only">{t("chat.newCount", { count: fresh.length })}</span>
+                </>
+              ) : null}
+              {waiting ? (
+                <>
+                  <Swap value={waiting}><AttentionCount value={waiting} /></Swap>
+                  <span className="sr-only">{tn("chat.waitingCount", waiting)}</span>
+                </>
+              ) : running && !fresh.length ? (
+                <StatusDot tone="running" />
+              ) : null}
+              <span aria-hidden className="flex h-6 w-6 items-center justify-center rounded-md bg-accent-fill text-accent-fillOn"><Icon name="moveUp" /></span>
+            </RiseButton>
+          </div>
+        </div>
       )}
     </Presence>
   );

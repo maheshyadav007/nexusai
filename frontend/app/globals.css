@@ -493,3 +493,27 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* While the chat is put away its bar sits under the page: the page keeps room for it at the bottom,
+   so the bar never covers the last rows (2026-12 look). */
+:root:has([data-chat-bar]) #main {
+  padding-bottom: calc(var(--space-7) * 2);
+}
+/* The chat panel steps back from the page: a tint of its own. */
+.assistant-panel.sheet {
+  background-image: none;
+  background-color: theme(colors.surface.shade);
+}
+
+/* The tip line rolls up one line per tip: each position is a rule, so the page needs no inline style. */
+.tip-roll[data-at="1"] { transform: translateY(calc(var(--space-5) * -1)); }
+.tip-roll[data-at="2"] { transform: translateY(calc(var(--space-5) * -2)); }
+.tip-roll[data-at="3"] { transform: translateY(calc(var(--space-5) * -3)); }
+.tip-roll[data-at="4"] { transform: translateY(calc(var(--space-5) * -4)); }
+.tip-roll[data-at="5"] { transform: translateY(calc(var(--space-5) * -5)); }
+.tip-roll[data-at="6"] { transform: translateY(calc(var(--space-5) * -6)); }
+.tip-roll[data-at="7"] { transform: translateY(calc(var(--space-5) * -7)); }
+.tip-roll[data-at="8"] { transform: translateY(calc(var(--space-5) * -8)); }
+.tip-roll[data-at="9"] { transform: translateY(calc(var(--space-5) * -9)); }
+.tip-roll[data-at="10"] { transform: translateY(calc(var(--space-5) * -10)); }
+.tip-roll[data-at="11"] { transform: translateY(calc(var(--space-5) * -11)); }

@@ -38,6 +38,7 @@ import { InstallCard } from "./InstallCard";
 import { HandoffCard, TeamWorkingLine } from "./Handoff";
 import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached } from "./ChatControls";
 import { useNewChatIfAny } from "./newChat";
+import { TipLine } from "./TipLine";
 import { Composer, type ScreenAction } from "./Composer";
 import { QueuedMessages } from "./QueuedMessages";
 import { Markdown } from "./Markdown";
@@ -634,6 +635,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
         {chat.error ? <ErrorState title={t("sessions.failed")} description={chat.error.message} /> : null}
           <TeamWorkingLine tasks={handedOut} />
           {!managed ? <QueuedMessages session={id} agent={agentName} /> : null}
+          {!managed ? <TipLine /> : null}
           <Composer
             value={text}
             onChange={setText}
@@ -643,7 +645,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             stopping={stop.isPending}
             disabled={(managed && !acknowledged && !asking) || (deciding && !asking)}
             holdSend={reading.size > 0}
-            placeholder={t(asking ? "chat.placeholder.answer" : managed && !acknowledged ? "chat.managed.placeholder" : deciding ? "chat.placeholder.decide" : "sessions.prompt.placeholder")}
+            placeholder={t(asking ? "chat.placeholder.answer" : managed && !acknowledged ? "chat.managed.placeholder" : deciding ? "chat.placeholder.decide" : "sessions.prompt.placeholder", { agent: agentName })}
             label={t("sessions.prompt")}
             inputRef={editor}
             // Where the chat is all there is (quick ask), the cursor is in its box at once.
