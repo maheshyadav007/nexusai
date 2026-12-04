@@ -3,6 +3,7 @@ name: researcher
 description: Works one task of a research book that the research orchestrator hands it. Not given other work.
 tools:
 - load_skill
+- mcp__research
 nexusai:
   displayName: Researcher
   handle: researcher

@@ -352,6 +352,9 @@ def test_protocol_handshakes_old_and_new() -> None:
     meta = {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"}}
     listed = m.handle({"jsonrpc": "2.0", "id": 3, "method": "tools/list", "params": meta})
     assert listed and listed["result"]["resultType"] == "complete"
+    # 2026-07-28 requires these on list and discover results (found against the MCP SDK).
+    assert listed["result"]["ttlMs"] > 0 and listed["result"]["cacheScope"] == "private"
+    assert new["result"]["ttlMs"] > 0 and new["result"]["cacheScope"] == "private"
     names = {t["name"] for t in listed["result"]["tools"]}
     assert {
         "research_read_book",
@@ -620,3 +623,28 @@ def test_random_harness_behaviour_never_breaks_the_book(seed: int) -> None:
     assert all(
         isinstance(x, PlanStep) for p in o.engine.book("redcap").state.plans.values() for x in p
     )
+
+
+def test_submits_through_another_server_process_still_move_the_cycle_on() -> None:
+    """Sessions reach the book through their own server (a stdio process each); the
+    orchestrator hears only that their session ended, and reads the book."""
+    e = Engine(
+        MemoryStore(),
+        EngineConfig(max_parallel=2, max_open_nodes=20),
+        tools=FakeTools(),
+        clock=FixedClock(),
+    )
+    own = ResearchMcp(e, secret=b"shared")
+    other = ResearchMcp(e, secret=b"shared")  # no listeners: like a separate process
+    h = FakeHarness(other)
+    o = Orchestrator(e, h, own, timer=Timers(), spawn=lambda fn: fn())
+    h.ended = o.session_ended
+    events: list[ProjectEvent] = []
+    o.listeners.append(events.append)
+    o.start("redcap", "Lower UE power in RedCap paging", GOAL)
+    o.run("redcap")
+    h.play()
+    st = e.book("redcap").state
+    assert st.checkpoints and st.open_run is None
+    assert kinds(events).count("thread_done") == len(h.sessions)
+    assert all(s.title.startswith(("Done · ", "Failed · ")) for s in h.sessions.values())

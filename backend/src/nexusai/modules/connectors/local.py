@@ -93,6 +93,15 @@ CATALOG = (
         # Running code in a page, or sending a file from the computer to a site.
         ask_first=("browser_evaluate", "browser_run_code_unsafe", "browser_file_upload"),
     ),
+    BuiltIn(
+        id="research",
+        name="Research",
+        by="NexusAI research engine · local",
+        description="Long research as a book of tasks: the research agent reads the book, searches"
+        " arXiv and the web, and reports what it found, with sources.",
+        platforms=("Windows", "Darwin", "Linux"),
+        note="Runs on this computer; reads arXiv and the web",
+    ),
 )
 BY_ID = {entry.id: entry for entry in CATALOG}
 
@@ -249,6 +258,13 @@ def command(
         return StdioServerParameters(
             command=_which("uvx"),
             args=[f"windows-mcp=={WINDOWS_MCP}", "serve", *WINDOWS_LEFT_OUT],
+            env=env,
+        )
+    if identifier == "research":
+        # Ours: the research kit's MCP server on the book in this Home (research/stdio.py).
+        return StdioServerParameters(
+            command=sys.executable,
+            args=["-m", "nexusai.modules.research.stdio", "--home", str(home)],
             env=env,
         )
     raise LocalUnavailable(f"There's no built-in integration called {identifier}.")

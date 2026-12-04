@@ -278,3 +278,40 @@ def test_the_kit_tools_answer_wrong_tokens_clearly(app: TestClient, tdocs: Any) 
     )  # type: ignore[union-attr]
     assert failed and "don't match" in text
     assert json.dumps(query(app, "research.list"))
+
+
+def test_a_cycle_through_the_research_integration_over_stdio(
+    app: TestClient, agent_model: ResearcherModel
+) -> None:
+    """The kit as any MCP harness uses it: NexusAI starts the stdio server as a built-in
+    integration, and research agent sessions call it through NexusAI's own MCP client."""
+    from nexusai.modules.connectors import module as connectors
+
+    cmd(app, "research.settings.save", runner="sessions", builtin_tools=[])
+    cmd(app, "integrations.addBuiltIn", id="research")
+    ctx = research._ctx
+    wait(
+        lambda: any(t.url == "local:research" for t in connectors.agent_tools(ctx)),  # type: ignore[arg-type]
+        "the research server's tools",
+        seconds=60,
+    )
+    names = {t.id for t in connectors.agent_tools(ctx)}  # type: ignore[arg-type]
+    assert {"mcp_research_read_book", "mcp_research_submit", "mcp_research_arxiv_search"} <= names
+    start(app, "stdio")
+    cmd(app, "research.run", root_id="stdio")
+    try:
+        wait(lambda: book_state("stdio").checkpoints, "a checkpoint over stdio", seconds=40)
+    except AssertionError:
+        from research_engine.trace import render, trace
+
+        e = research._engine_for(ctx)  # type: ignore[arg-type]
+        print("TRACE\n" + render(trace(e.store.read("stdio")))[-3000:])
+        for r in agent_model.requests[-3:]:
+            print("REQ", [(m.role, m.text[:300]) for m in r.messages if m.role == "tool"])
+        print("SESS", sessions(app)[-4:])
+        raise
+    rt = __import__("nexusai.modules.agent.module", fromlist=["current"]).current()
+    one = rt.create("Explore · y", [], "researcher")
+    assert research._session_tools(ctx, one.id) == []  # type: ignore[arg-type]
+    st = book_state("stdio")
+    assert st.results and all(r.status == "done" for r in st.results.values())

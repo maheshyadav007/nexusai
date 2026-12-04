@@ -54,6 +54,8 @@ VERSIONS = ("2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26")
 """Protocol versions this server answers, newest first."""
 PREFIX = "research_"
 SERVER = {"name": "research-engine", "version": "0.2.0"}
+CACHE_MS = 300_000
+"""How long a client may keep the tool list (it changes only when the engine's tools do)."""
 
 _TASK = {"type": "string", "description": 'The task you were given, as "<book>/<task id>".'}
 _TOKEN = {"type": "string", "description": "The token you were given with the task."}
@@ -359,11 +361,17 @@ class ResearchMcp:
         if mid is None:
             return None
         meta = params.get("_meta") or {}
-        stateless = meta.get("io.modelcontextprotocol/protocolVersion") == VERSIONS[0]
+        # server/discover exists only from 2026-07-28 on, so it is always answered that way.
+        stateless = (
+            meta.get("io.modelcontextprotocol/protocolVersion") == VERSIONS[0]
+            or method == "server/discover"
+        )
 
-        def ok(result: dict[str, Any]) -> dict[str, Any]:
+        def ok(result: dict[str, Any], cacheable: bool = False) -> dict[str, Any]:
             if stateless:
                 result = {"resultType": "complete", **result}
+                if cacheable:  # 2026-07-28: list and discover results say how long they keep
+                    result = {"ttlMs": CACHE_MS, "cacheScope": "private", **result}
             return {"jsonrpc": "2.0", "id": mid, "result": result}
 
         if method == "initialize":
@@ -383,12 +391,13 @@ class ResearchMcp:
                     "supportedVersions": list(VERSIONS),
                     "capabilities": {"tools": {"listChanged": False}},
                     "serverInfo": SERVER,
-                }
+                },
+                cacheable=True,
             )
         if method == "ping":
             return ok({})
         if method == "tools/list":
-            return ok({"tools": self.tools()})
+            return ok({"tools": self.tools()}, cacheable=True)
         if method == "tools/call":
             text, is_error = self.call(str(params.get("name", "")), params.get("arguments") or {})
             return ok({"content": [{"type": "text", "text": text}], "isError": is_error})

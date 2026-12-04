@@ -47,6 +47,15 @@
       "port": 4001
     },
     {
+      "name": "research-real-run",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "R=$PWD/.research-run && mkdir -p $R && cd backend && NEXUSAI_APP_DATA=$R/app-data NEXUSAI_HOME=$R/home NEXUSAI_PORT=4111 NEXUSAI_RESEARCH_VIEWER_PORT=4310 exec .venv/bin/nexusai-backend"
+      ],
+      "port": 4111
+    },
+    {
       "name": "research-engine-demo",
       "runtimeExecutable": "bash",
       "runtimeArgs": [

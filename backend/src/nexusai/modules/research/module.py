@@ -263,8 +263,10 @@ def _engine_for(ctx: Context) -> Engine:
 def _orchestrate(ctx: Context, e: Engine) -> None:
     """The kit: each task a Researcher session, its tools the kit's MCP tools (in-process)."""
     global _mcp, _orch
-    _mcp = ResearchMcp(e, prefix=PREFIX)
-    _orch = Orchestrator(e, NexusAgentPort(), _mcp)
+    from nexusai.modules.research.stdio import secret
+
+    _mcp = ResearchMcp(e, prefix=PREFIX, secret=secret(_folder(ctx)))
+    _orch = Orchestrator(e, NexusAgentPort(lambda: _settings(ctx).model), _mcp)
     _apply(ctx, e)  # the orchestrator's own settings, then the person's
 
     def tell(event: ProjectEvent) -> None:
@@ -282,6 +284,8 @@ def _session_tools(ctx: Context, session: str) -> list[ModuleTool]:
     rows = ctx.bus.db.fetch_all("SELECT agent FROM agent_sessions WHERE id = ?", (session,))
     if not rows or rows[0]["agent"] != RESEARCHER:
         return []
+    if any(t.url == "local:research" for t in connectors.agent_tools(ctx)):
+        return []  # the Research integration (stdio MCP) serves them
     mcp = _mcp
     if mcp is None:
         _engine_for(ctx)

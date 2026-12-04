@@ -7,6 +7,8 @@ tools (`mcp_research_*`) are the kit's MCP tools, offered in-process to Research
 only (`module._session_tools`), so they go through NexusAI's one door for tool calls.
 """
 
+from collections.abc import Callable
+
 from research_engine.kit import SessionBrief
 
 from nexusai.kernel.module import CommandError
@@ -21,12 +23,16 @@ same names, so the prompts, the permissions and the run views treat them alike."
 
 
 class NexusAgentPort:
-    """Opens a Researcher session per task, renames it as the task moves, continues it when
-    it halts, and stops it when its task is handed back."""
+    """Opens a research agent session per task, renames it as the task moves, continues it
+    when it halts, and stops it when its task is handed back. `model`: the research setting's
+    model for these sessions, else Settings'."""
+
+    def __init__(self, model: Callable[[], str | None] = lambda: None) -> None:
+        self.model = model
 
     def open_session(self, brief: SessionBrief) -> str:
         rt = agent.current()
-        row = rt.create(brief.title, [], RESEARCHER)
+        row = rt.create(brief.title, [], RESEARCHER, model=self.model())
         rt.dispatch(TurnRequest(row.id, brief.prompt, origin=ORIGIN))
         return str(row.id)
 

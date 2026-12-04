@@ -112,6 +112,7 @@ class Orchestrator:
         self._locks: dict[str, threading.RLock] = {}
         self._guard = threading.Lock()
         self._checkpoints_told: dict[str, int] = {}
+        self._told: set[tuple[str, str]] = set()
         engine.reply_via = "mcp"
         if engine.cfg.max_halts is None:
             engine.cfg = engine.cfg.model_copy(update={"max_halts": 3})
@@ -177,6 +178,9 @@ class Orchestrator:
         if s is None:
             return
         if not self._running(s):
+            # Its task is over. The submit may have reached the book through another server
+            # process (a stdio server per session), which this orchestrator doesn't hear.
+            self._finished(s.root_id, s.task_id)
             return
         self._halted(session_id, s, reason)
 
@@ -306,12 +310,26 @@ class Orchestrator:
             )
             return
         if e.kind == "submitted":
-            state, score = e.detail.get("state"), e.detail.get("score")
+            self._finished(e.root_id, e.task_id)
+
+    def _finished(self, root_id: str, task_id: str) -> None:
+        """A task's result is in the book: say so once, rename its session, fill the slot.
+        Reads the book, so it works whichever server process took the result."""
+        with self._guard:
+            if (root_id, task_id) in self._told:
+                return
+            self._told.add((root_id, task_id))
+        st = self.engine.book(root_id).state
+        a = st.tasks.get(task_id)
+        sid = self._by_task.get((root_id, task_id))
+        if a is not None:
+            n = st.nodes[a.node_id]
+            state, score, reason = n.state.value, n.score, n.last_reason
             if sid is not None:
                 s = self.sessions[sid]
                 name = s.title.split(" · ", 1)[-1]
                 word = {"merged": "Done", "failed": "Failed", "blocked": "Blocked"}.get(
-                    str(state), "Done"
+                    state, "Done"
                 )
                 self._rename(
                     sid, f"{word} · {name}" + (f" · {score:.2f}" if score is not None else "")
@@ -319,27 +337,20 @@ class Orchestrator:
             self._emit(
                 ProjectEvent(
                     "thread_done",
-                    e.root_id,
-                    str(e.detail.get("reason", "")),
-                    e.task_id,
+                    root_id,
+                    reason,
+                    task_id,
                     sid,
+                    a.node_id,
                     score=score,
-                    data=dict(e.detail),
+                    data={"state": state},
                 )
             )
-            bar = self.engine.cfg.score_bar
-            if score is not None and score >= bar:
+            if score is not None and score >= self.engine.cfg.score_bar and state == "merged":
                 self._emit(
-                    ProjectEvent(
-                        "idea",
-                        e.root_id,
-                        str(e.detail.get("reason", "")),
-                        e.task_id,
-                        sid,
-                        score=score,
-                    )
+                    ProjectEvent("idea", root_id, reason, task_id, sid, a.node_id, score=score)
                 )
-            self.spawn(lambda: self.fill(e.root_id))
+        self.spawn(lambda: self.fill(root_id))
 
     def _halted(self, sid: str, s: _Session, reason: str) -> None:
         port: Any = self.agents
