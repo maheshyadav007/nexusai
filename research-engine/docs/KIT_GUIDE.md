@@ -133,6 +133,9 @@ From here on, it's event-driven:
 3. On each submit, the engine merges the result, and the orchestrator opens the next sessions.
 4. When nothing is running and nothing is ready (or the cap is reached), the run ends.
 
+Each session gets one task and works it alone: it never asks the orchestrator anything. Open
+questions are noted in its report, and the book keeps them.
+
 ### 2c. Hear what happens
 
 ```python
@@ -257,8 +260,8 @@ What the kit adds, all inside the same backend:
 Python backend
  ├─ /mcp/system     unchanged: normal chats use it
  ├─ /mcp/3gpp       unchanged
- ├─ /mcp/research   NEW, ~5 tools: research_read_book · research_search · research_read ·
- │                  research_submit · research_ask_parent
+ ├─ /mcp/research   NEW, 4 tools: research_read_book · research_search · research_read ·
+ │                  research_submit
  │                    └─ search and read call your 3GPP knowledge-graph code IN-PROCESS
  │                       (no extra hop; the engine sees every fetch, so cites are checked)
  ├─ orchestrator    engine + AgentPort → your agent API (fire and forget)
@@ -472,6 +475,11 @@ research_submit(... findings=[{"claim": "...", "cites": ["arxiv:9999.00001"]}])
 ---
 
 ## 6. FAQ
+
+**Can a session ask the orchestrator a question?** Not in version 1. A session runs one task
+start to finish on its own, because the harness can't pause it to wait for an answer. If it
+gets stuck, it notes the question in its report (`blockers`), finishes with what it has, and
+the book keeps the question for later tasks. Asking and waiting comes later.
 
 **Do I need the plugin?** Only for harnesses that install plugins (Claude Code). For an agent
 behind an API, or NexusAI, you use `AgentPort` (§3) and don't need a plugin.
