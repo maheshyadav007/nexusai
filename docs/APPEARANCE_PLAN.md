@@ -83,12 +83,12 @@ Tick a task only when it's built, tested, and checked on a screenshot of the rea
 
 ## Phase 7: Settings
 
-- [ ] Sections: General, You, Mail, Privacy, Models, This computer, About and updates; then What's new, greyed with "Soon".
-- [ ] Search box at the top (opened with "/"): results across sections, each with where it lives.
-- [ ] Rows: name, a short grey line, the control on the right; no line under every row (layout B or C, open decision).
-- [ ] General: theme, pastel (from the theme file, with previews), font (from the font catalog), island words, notifications, Ask Posty shortcut, keyboard shortcuts.
-- [ ] About and updates: the about text, version, team; update state with Check for updates (and Check again while one waits); "What's new: soon".
-- [ ] Internals move out to Back office: Your agents, the Mail agent, Conversation memory, Search by meaning, Model use, Resource use, Developer options.
+- [x] Sections: General, You, Mail, Privacy, Models, This computer, About and updates; then What's new, greyed with "Soon".
+- [x] Search box at the top (opened with "/"): results across sections, each with where it lives.
+- [x] Rows: name, a short grey line, the control on the right; no line under every row (layout B by default; C by setting template.groups to "aside" in a theme file).
+- [x] General: theme, pastel (from the theme file, with previews), font (from the font catalog), island words, notifications, Ask Posty shortcut, keyboard shortcuts.
+- [x] About and updates: the about text, version, team; update state with Check for updates (and Check again while one waits); "What's new: soon".
+- [x] Internals move out to Back office: Your agents, the Mail agent, Conversation memory, Search by meaning, Model use, Resource use, Developer options.
 
 ## Phase 8: Back office
 

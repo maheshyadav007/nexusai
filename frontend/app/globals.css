@@ -203,6 +203,41 @@ svg.icon {
 }
 
 /* transitions.dev: Toggle. The thumb overshoots, swings back and settles. */
+/* A titled group of settings or facts. Its layout comes from the theme (template.groups): a soft
+   panel with the name on top, or the name on the left with one line between groups. */
+.group-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--group-between);
+}
+.group-box {
+  display: grid;
+  grid-template-columns: var(--group-columns);
+  column-gap: var(--space-6);
+  row-gap: var(--space-4);
+  align-items: start;
+  padding: var(--group-padding);
+  border-radius: var(--group-radius);
+  background: var(--group-bg);
+  border-top: var(--group-rule) solid theme(colors.line.subtle);
+}
+/* One part of a page (a section's titled part) may hold several groups. */
+.group-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--group-between);
+}
+/* Only the page's first group has no line above it. */
+.group-stack > .group-box:first-child,
+.group-stack > :first-child > .group-box:first-child,
+.group-stack > :first-child > :first-child > .group-box:first-child {
+  border-top-width: 0;
+}
+.group-box-whole { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 720px) {
+  .group-box { grid-template-columns: minmax(0, 1fr); }
+}
+
 .t-toggle {
   --toggle-dur: 350ms;
   --toggle-width: calc(var(--toggle-thumb) * 2 + var(--toggle-gap) * 2);

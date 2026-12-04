@@ -58,6 +58,9 @@ export const themeSchema = z
     layer: z.strictObject({ raised: layer, dock: layer, dialog: layer, float: layer }),
     glass: z.strictObject({ opacity: z.string(), blur: size }),
     icon: z.strictObject({ stroke: z.string() }),
+    // How a page's titled groups sit, for Settings and Back office alike. panel: each group on its
+    // own soft panel with its name on top. aside: the name on the left, one line between groups.
+    template: z.strictObject({ groups: z.enum(["panel", "aside"]) }),
     scale: z.strictObject({
       density: z.strictObject({ compact: scale, comfortable: scale, spacious: scale }),
       text: z.strictObject({ small: scale, medium: scale, large: scale }),

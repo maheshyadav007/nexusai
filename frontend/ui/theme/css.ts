@@ -11,6 +11,26 @@ export function grainImage(strength: number): string {
   return `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${alpha} 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")`;
 }
 
+// What each group layout sets; the .group-box rule in globals.css reads these and nothing else.
+const GROUPS: Readonly<Record<"panel" | "aside", readonly string[]>> = {
+  panel: [
+    "--group-columns: minmax(0, 1fr);",
+    "--group-bg: rgb(var(--color-surface-sunken));",
+    "--group-padding: var(--space-5);",
+    "--group-radius: var(--radius-lg);",
+    "--group-rule: 0px;",
+    "--group-between: var(--space-4);",
+  ],
+  aside: [
+    "--group-columns: var(--layout-railWide) minmax(0, 1fr);",
+    "--group-bg: transparent;",
+    "--group-padding: var(--space-5) 0;",
+    "--group-radius: 0px;",
+    "--group-rule: 1px;",
+    "--group-between: 0px;",
+  ],
+};
+
 export function themeToCss(theme: Theme, isDefault: boolean): string {
   const lines: string[] = [`color-scheme: ${theme.mode};`];
   for (const [group, values] of Object.entries(theme.color)) {
@@ -38,6 +58,7 @@ export function themeToCss(theme: Theme, isDefault: boolean): string {
   lines.push(`--glass-opacity: ${theme.glass.opacity};`);
   lines.push(`--glass-blur: ${theme.glass.blur};`);
   lines.push(`--icon-stroke: ${theme.icon.stroke};`);
+  lines.push(...GROUPS[theme.template.groups]);
   // :where() has no specificity, so the default never overrides a selected theme.
   const selector = `${isDefault ? ":where(:root), " : ""}[data-theme="${theme.id}"]`;
   const body = lines.map((line) => `  ${line}`).join("\n");

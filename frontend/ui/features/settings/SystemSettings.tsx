@@ -226,6 +226,11 @@ export function AboutSettings() {
         <h3 className="text-md font-medium text-ink-primary">{t("settings.about.team")}</h3>
         <p data-testid="team-member" className="text-md text-ink-secondary">{t("settings.about.member")}</p>
       </section>
+      {/* What changed in each update will be told here; not yet (2026-12 look). */}
+      <p data-testid="whats-new-soon" className="mt-4 flex items-center justify-between gap-4 text-md text-ink-muted">
+        {t("settings.nav.whatsNew")}
+        <span className="text-sm">{t("settings.soon")}</span>
+      </p>
     <DesktopUpdates />
     </Card>
   );

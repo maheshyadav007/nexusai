@@ -185,6 +185,9 @@
       "large": 1.15
     }
   },
+  "template": {
+    "groups": "panel"
+  },
   "icon": {
     "stroke": "1.75"
   },
