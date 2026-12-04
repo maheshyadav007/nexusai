@@ -1,8 +1,11 @@
 """arXiv as research tools, through its public API (export.arxiv.org). Standard library only.
 
-Two tools: `arxiv_search` lists papers with their abstracts, and `arxiv_read` fetches one paper's
-abstract by id. Both return abstracts, so the papers they return were fetched and may be cited
-by their arXiv id (for example `arxiv:2401.12345`).
+Two tools: `arxiv_search` lists papers with their abstracts, and `arxiv_read` reads one paper by
+id. A search only lists (its papers may be named as search results); a read makes a paper
+citable by its arXiv id (for example `arxiv:2401.12345`).
+
+arXiv rate-limits busy callers (HTTP 429). Calls are spaced three seconds apart, and a rate
+limit, a busy server or a timeout is tried again with exponential backoff (`backoff.py`).
 
 Both are external: a confidential book (see `Profile.confidential`) never sends them its idea.
 """
@@ -17,6 +20,7 @@ from collections.abc import Callable
 from typing import Any
 
 from research_engine.contracts import Cost, ToolResult, ToolSpec
+from research_engine.tools.backoff import DEFAULT, Backoff, GaveUp, call_with_backoff
 
 API = "https://export.arxiv.org/api/query"
 ATOM = "{http://www.w3.org/2005/Atom}"
@@ -58,9 +62,17 @@ def show(papers: list[dict[str, str]]) -> str:
 class ArxivTools:
     """`Tools` over arXiv. `fetch` is swappable for tests: it takes a URL and returns the body."""
 
-    def __init__(self, fetch: Callable[[str], str] | None = None, max_results: int = 6) -> None:
+    def __init__(
+        self,
+        fetch: Callable[[str], str] | None = None,
+        max_results: int = 6,
+        backoff: Backoff = DEFAULT,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
         self.fetch = fetch or self._get
         self.max_results = max_results
+        self.backoff = backoff
+        self.sleep = sleep
         self._lock = threading.Lock()
         self._last = 0.0
 
@@ -117,8 +129,17 @@ class ArxivTools:
             params = {"id_list": pid}
         else:
             return ToolResult(ok=False, error=f"No tool {name!r}.")
+        url = f"{API}?{urllib.parse.urlencode(params)}"
         try:
-            papers = parse(self.fetch(f"{API}?{urllib.parse.urlencode(params)}"))
+            papers = parse(
+                call_with_backoff(lambda: self.fetch(url), self.backoff, sleep=self.sleep)
+            )
+        except GaveUp as e:
+            return ToolResult(
+                ok=False,
+                error=f"arXiv is busy or rate-limiting ({e}). Try again later, or use another "
+                "source tool.",
+            )
         except Exception as e:
             return ToolResult(ok=False, error=f"arXiv did not answer: {type(e).__name__}: {e}")
         if not papers:

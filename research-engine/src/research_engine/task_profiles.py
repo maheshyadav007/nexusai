@@ -57,8 +57,10 @@ TASK_PROFILES: dict[TaskKind, TaskProfile] = {
         "You research one direction in a search for {aim} in {domain}.",
         (
             "Research this direction and report findings with their sources.",
-            "Use every kind of source tool listed where it helps: papers for methods and results, "
-            "the web for code, benchmarks, products and the newest work.",
+            "Papers first, for methods and results; then the web where it helps, for code, "
+            "benchmarks, products and the newest work.",
+            "If only an experiment could settle the question, don't report it blocked: report "
+            "what the sources show, and in the summary say what to test and how.",
             "Read a source before you cite it; what you only saw in a search listing goes in "
             "search_results.",
             "For an idea, name in prior_art the closest sources you read and how it differs.",
@@ -77,6 +79,8 @@ TASK_PROFILES: dict[TaskKind, TaskProfile] = {
         "You answer one narrow question in a search for {aim} in {domain}.",
         (
             "Answer only this narrow question. Report findings with their sources.",
+            "If only an experiment could settle it, report what the sources show and say what "
+            "to test and how; that is not a blocker.",
             "Read a source before you cite it; what you only saw in a search listing goes in "
             "search_results.",
         ),

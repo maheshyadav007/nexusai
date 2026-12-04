@@ -27,11 +27,12 @@ Wake-up signal sequence design: Question for t1? Latest: test moves to merged
 
 ## Instructions
 1. Answer only this narrow question. Report findings with their sources.
-2. Read a source before you cite it; what you only saw in a search listing goes in search_results.
-3. Cite only source ids returned by your own tool calls in this task, or finding ids listed above.
-4. If the question can't be answered, report status "blocked" with a blocker that says what fails, why, and up to 3 other fields to try.
-5. Propose at most 3 new threads, and only ones clearly different from those listed.
-6. Keep the summary under 120 words.
+2. If only an experiment could settle it, report what the sources show and say what to test and how; that is not a blocker.
+3. Read a source before you cite it; what you only saw in a search listing goes in search_results.
+4. Cite only source ids returned by your own tool calls in this task, or finding ids listed above.
+5. If the question can't be answered, report status "blocked" with a blocker that says what fails, why, and up to 3 other fields to try.
+6. Propose at most 3 new threads, and only ones clearly different from those listed.
+7. Keep the summary under 120 words.
 
 ## Skills
 ### 3gpp-reading

@@ -5,6 +5,7 @@ from research_engine.engine import Engine
 from research_engine.store import MemoryStore
 from research_engine.testing import FakeTools, FixedClock
 from research_engine.tools import ArxivTools, Combined
+from research_engine.tools.backoff import Backoff
 
 FEED = """<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
@@ -55,8 +56,10 @@ def test_arxiv_down_is_an_error_result_not_an_exception() -> None:
     def down(url: str) -> str:
         raise TimeoutError("timed out")
 
-    r = ArxivTools(down).call("arxiv_search", {"query": "x"})
+    waits: list[float] = []
+    r = ArxivTools(down, sleep=waits.append).call("arxiv_search", {"query": "x"})
     assert not r.ok and "TimeoutError" in (r.error or "")
+    assert len(waits) == 4  # tried again with backoff before giving up
     assert not ArxivTools(down).call("arxiv_search", {"query": " "}).ok
 
 
@@ -148,3 +151,77 @@ def test_search_results_must_have_been_seen() -> None:
     e.call_tool("ml", a.task_id, "arxiv_read", {"id": "arxiv:2401.12345"})
     problems = e.check_result("ml", _with(a, ["arxiv:2401.12345"], ["arxiv:9999.99999"]))
     assert any("search_results names arxiv:9999.99999" in p for p in problems)
+
+
+# ---- backoff --------------------------------------------------------------------------------------
+
+
+def _http(code: int, after: str | None = None) -> Exception:
+    import email.message
+    import urllib.error
+
+    h = email.message.Message()
+    if after:
+        h["Retry-After"] = after
+    return urllib.error.HTTPError("https://export.arxiv.org", code, "x", h, None)
+
+
+class Flaky:
+    """Fails with the given errors first, then answers."""
+
+    def __init__(self, *errors: Exception) -> None:
+        self.errors = list(errors)
+        self.calls = 0
+
+    def __call__(self, url: str) -> str:
+        self.calls += 1
+        if self.errors:
+            raise self.errors.pop(0)
+        return Canned()(url)
+
+
+def test_a_rate_limit_is_retried_with_waits_that_double() -> None:
+    waits: list[float] = []
+    fetch = Flaky(_http(429), _http(429), TimeoutError("slow"))
+    tools = ArxivTools(fetch, backoff=Backoff(jitter=0.0), sleep=waits.append)
+    r = tools.call("arxiv_search", {"query": "kv cache"})
+    assert r.ok and fetch.calls == 4
+    assert waits == [3.0, 6.0, 12.0]
+
+
+def test_retry_after_wins_when_it_is_longer() -> None:
+    waits: list[float] = []
+    tools = ArxivTools(Flaky(_http(503, "40")), backoff=Backoff(jitter=0.0), sleep=waits.append)
+    assert tools.call("arxiv_read", {"id": "arxiv:2401.12345"}).ok
+    assert waits == [40.0]
+
+
+def test_a_bad_request_is_not_retried() -> None:
+    waits: list[float] = []
+    fetch = Flaky(_http(400))
+    r = ArxivTools(fetch, sleep=waits.append).call("arxiv_search", {"query": "x"})
+    assert not r.ok and fetch.calls == 1 and waits == []
+    assert r.error and "HTTP Error 400" in r.error
+
+
+def test_giving_up_says_how_often_and_suggests_another_source() -> None:
+    waits: list[float] = []
+    fetch = Flaky(*[_http(429)] * 10)
+    tools = ArxivTools(fetch, backoff=Backoff(tries=3, jitter=0.0), sleep=waits.append)
+    r = tools.call("arxiv_search", {"query": "x"})
+    assert not r.ok and fetch.calls == 3 and waits == [3.0, 6.0]
+    assert r.error and "tried 3 times over 9 s" in r.error and "another source tool" in r.error
+
+
+def test_waits_are_capped_and_jittered() -> None:
+    from research_engine.tools.backoff import call_with_backoff
+
+    waits: list[float] = []
+    fetch = Flaky(*[_http(429)] * 5)
+    call_with_backoff(
+        lambda: fetch("u"),
+        Backoff(tries=6, cap=10.0, jitter=0.5),
+        sleep=waits.append,
+        rand=lambda: 1.0,
+    )
+    assert waits == [4.5, 9.0, 15.0, 15.0, 15.0]  # 3, 6, then the 10 s cap, each stretched 50%

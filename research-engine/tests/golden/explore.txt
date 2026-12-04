@@ -30,13 +30,14 @@ Lower UE power in RedCap paging: Find patentable ways to cut RedCap UE power whi
 
 ## Instructions
 1. Research this direction and report findings with their sources.
-2. Use every kind of source tool listed where it helps: papers for methods and results, the web for code, benchmarks, products and the newest work.
-3. Read a source before you cite it; what you only saw in a search listing goes in search_results.
-4. For an idea, name in prior_art the closest sources you read and how it differs.
-5. Cite only source ids returned by your own tool calls in this task, or finding ids listed above.
-6. If the question can't be answered, report status "blocked" with a blocker that says what fails, why, and up to 3 other fields to try.
-7. Propose at most 3 new threads, and only ones clearly different from those listed.
-8. Keep the summary under 120 words.
+2. Papers first, for methods and results; then the web where it helps, for code, benchmarks, products and the newest work.
+3. If only an experiment could settle the question, don't report it blocked: report what the sources show, and in the summary say what to test and how.
+4. Read a source before you cite it; what you only saw in a search listing goes in search_results.
+5. For an idea, name in prior_art the closest sources you read and how it differs.
+6. Cite only source ids returned by your own tool calls in this task, or finding ids listed above.
+7. If the question can't be answered, report status "blocked" with a blocker that says what fails, why, and up to 3 other fields to try.
+8. Propose at most 3 new threads, and only ones clearly different from those listed.
+9. Keep the summary under 120 words.
 
 ## Skills
 ### 3gpp-reading
