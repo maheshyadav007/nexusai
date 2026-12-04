@@ -720,3 +720,49 @@ def test_a_consolidate_task_refused_budget_runs_first_next_cycle() -> None:
     e.continue_("redcap", "schedule")
     a = e.next_task("redcap")
     assert a is not None and a.node_id == c.id
+
+
+NEWER_KEYS = {
+    "score": "ranking",
+    "listed_ids": None,
+    "search_results": None,
+    "consolidator_score": None,
+}
+
+
+def _as_older_writer(d: Any, parent: str | None = None) -> Any:
+    """What an older engine wrote: the same entry without the fields added since."""
+    if isinstance(d, dict):
+        out = {}
+        for k, v in d.items():
+            if k in NEWER_KEYS and (NEWER_KEYS[k] is None or NEWER_KEYS[k] == parent):
+                continue
+            out[k] = _as_older_writer(v, k if isinstance(v, list) else parent)
+        return out
+    if isinstance(d, list):
+        return [_as_older_writer(x, parent) for x in d]
+    return d
+
+
+def test_a_book_written_before_any_optional_field_existed_still_verifies() -> None:
+    """Found on a real run: adding RankedIdea.score broke the hash of an older consolidate
+    result. Any optional field added later must leave old entries' hashes alone."""
+    import hashlib
+
+    from research_engine.book import _strip_later
+
+    e, _ = engine(script(**{CONSOLIDATE: [consolidator()]}))
+    e.tick("redcap")
+    old: list[dict[str, Any]] = []
+    prev = "0" * 64
+    for x in e.store.read("redcap"):
+        d = _as_older_writer(x.model_dump(mode="json"))
+        d["prev_hash"] = prev
+        body = _strip_later({k: v for k, v in d.items() if k != "hash"})
+        canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        d["hash"] = prev = hashlib.sha256(canonical.encode()).hexdigest()
+        old.append(d)
+    assert any("ranking" in json.dumps(d) for d in old)
+    entries = [LedgerEntry.model_validate_json(json.dumps(d)) for d in old]
+    st = fold("redcap", entries)
+    assert st.checkpoints and st.last_hash == prev

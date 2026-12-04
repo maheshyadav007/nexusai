@@ -237,7 +237,11 @@ def _strip_later(v: object) -> object:
 
 
 def entry_hash(entry: LedgerEntry) -> str:
-    body = _strip_later(entry.model_dump(mode="json", exclude={"hash"}))
+    """The hash of what was written: only fields the entry actually carries count. An entry
+    read back from a store carries the fields its writer knew, so any optional field added
+    later (anywhere, however deep) never changes an old entry's hash. A new entry carries all
+    its fields (`Book._append` makes it so)."""
+    body = _strip_later(entry.model_dump(mode="json", exclude={"hash"}, exclude_unset=True))
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode()).hexdigest()
 
@@ -683,8 +687,10 @@ class Book:
             hash=GENESIS,
             contract="LedgerEntry@1",
         )
+        # Every field set, as it will be stored, before hashing (see entry_hash).
+        full = LedgerEntry.model_validate(draft.model_dump(mode="json"))
         entry = LedgerEntry.model_validate(
-            {**draft.model_dump(mode="json"), "hash": entry_hash(draft)}
+            {**full.model_dump(mode="json"), "hash": entry_hash(full)}
         )
         # Check on a copy first, so a refused entry leaves the state untouched.
         trial = copy.deepcopy(self._state)
