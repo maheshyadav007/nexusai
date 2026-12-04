@@ -129,25 +129,25 @@
       "id": "cockpit",
       "labelKey": "nav.cockpit",
       "icon": "cockpit",
-      "href": "/cockpit"
+      "href": "/backoffice?section=overview"
     },
     {
       "id": "connectors",
       "labelKey": "nav.connectors",
       "icon": "connectors",
-      "href": "/connectors"
+      "href": "/settings?section=connectors"
     },
     {
       "id": "panels",
       "labelKey": "nav.panels",
       "icon": "panels",
-      "href": "/panels"
+      "href": "/backoffice?section=panels"
     },
     {
       "id": "logs",
       "labelKey": "nav.logs",
       "icon": "logs",
-      "href": "/logs",
+      "href": "/backoffice?section=logs",
       "developer": true
     },
     {

@@ -15,6 +15,8 @@ export interface MenuItem {
   checked?: boolean;
   /** A small title over the lines that follow, not something to choose. */
   heading?: boolean;
+  /** Quiet words at the end of the line: its shortcut, or a version. */
+  hint?: string;
   onSelect?: () => void;
 }
 

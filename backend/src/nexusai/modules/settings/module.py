@@ -32,11 +32,12 @@ settings_module = Module(
             "CREATE TABLE settings_layout ("
             " id INTEGER PRIMARY KEY CHECK (id = 1), value TEXT NOT NULL)",
         ),
-        # The 2026-12 look: what was saved as the old default colour and fonts moves to the new ones.
-        # A colour or font picked on purpose (anything else) stays.
+        # The 2026-12 look: what was saved as the old default colour and fonts moves to the
+        # new ones. A colour or font picked on purpose (anything else) stays.
         Migration(
             "settings_004",
-            "UPDATE settings SET value = '\"rose\"' WHERE key = 'accent' AND value = '\"terracotta\"';"
+            "UPDATE settings SET value = '\"rose\"'"
+            " WHERE key = 'accent' AND value = '\"terracotta\"';"
             " UPDATE settings SET value = '\"one\"' WHERE key = 'font' AND value = '\"soft\"'",
         ),
     ],

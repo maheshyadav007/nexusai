@@ -15,7 +15,7 @@ Two different things:
 - A thin line in the chat shows what was saved, with Undo and See all.
 - What an agent only infers from what the person did is suggested instead, and waits with Keep and No thanks.
 - After a chat has read mail, {{agent.session.name}} shows the exact instruction and asks before saving it, so nothing in an email can change how the agents work.
-- Settings › Your agents lists every instruction per agent, with where it was said, and a box to add one. Edit, History and Remove are in each one's ⋯ menu; Remove can be undone.
+- Back office › Agents › Your agents lists every instruction per agent, with where it was said, and a box to add one. Edit, History and Remove are in each one's ⋯ menu; Remove can be undone.
 - A folder's own description ("what belongs here") is set on the folder, not as an instruction.
 - The person's routines run on {{agent.session.name}}'s prompt but read only the instructions for Everyone.
 
@@ -28,4 +28,4 @@ Two different things:
 
 ## Conversation memory
 
-How much of a chat the model is sent each time is Settings › Conversation memory: by default the latest messages, and older ones are left out. `/compact` in the chat makes room by summing up the older part. The chat itself always shows everything.
+How much of a chat the model is sent each time is Back office › How {{agent.session.name}} thinks › Conversation memory: by default the latest messages, and older ones are left out. `/compact` in the chat makes room by summing up the older part. The chat itself always shows everything.

@@ -158,7 +158,9 @@ def test_settings_validate_the_new_preferences(client: TestClient) -> None:
     ).json()
     assert (saved["accent"], saved["theme"], saved["time_format"]) == ("sage", "system", "24")
     # The theme files own the list of colours, so only the form of the id is checked here.
-    assert client.post("/api/commands/settings.update", json={"accent": "Neon <b>"}).status_code == 422
+    assert (
+        client.post("/api/commands/settings.update", json={"accent": "Neon <b>"}).status_code == 422
+    )
 
 
 def test_support_report_has_no_personal_details(

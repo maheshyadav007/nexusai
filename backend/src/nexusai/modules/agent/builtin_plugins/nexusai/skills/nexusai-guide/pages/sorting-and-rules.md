@@ -14,16 +14,16 @@ Before the AI reads any mail, the person sorts it once, sender by sender. Every 
 
 ## What should still reach the person
 
-Right after sorting, setup asks for the names that should still reach the person: their full name, first name and the part of their address before the @, and team names. A reply in hidden mail that names one of them still reaches the AI. Settings › This is you changes the list.
+Right after sorting, setup asks for the names that should still reach the person: their full name, first name and the part of their address before the @, and team names. A reply in hidden mail that names one of them still reaches the AI. Settings › You › This is you changes the list.
 
 ## Rules
 
 - A rule files matching mail with no model involved: a sender, words in the subject or body; then a folder, mark read, skip the AI, or notify.
 - The person's rules run before any agent sees the mail. Order: rules that keep mail from the AI, then other rules, then the {{agent.mail.name}}.
 - Built-in header rules sort machine mail (no-reply, mailing lists) and the kinds Promotions, Updates, Forums and Social. Mail from the person's own company is never Promotions.
-- Agents use `list_rules`, `save_rule` (makes or replaces one) and `remove_rules`. A folder's own rule is set with `update_mail_folders`. Settings › Rules shows them all.
+- Agents use `list_rules`, `save_rule` (makes or replaces one) and `remove_rules`. A folder's own rule is set with `update_mail_folders`. Settings › Mail › Rules shows them all.
 - "File older mail here…" in a folder's menu has the AI look through older mail for what belongs in that folder. It first says how many conversations that is and about how many tokens it will use.
 
 ## Older Homes
 
-A Home set up before sorting existed may never have been sorted, so nothing is in Kept private. "Organize by sender…" sorts it now. If the person would rather start clean, Settings › Reset NexusAI starts setup again (it removes everything NexusAI made, after typing a word to confirm).
+A Home set up before sorting existed may never have been sorted, so nothing is in Kept private. "Organize by sender…" sorts it now. If the person would rather start clean, Settings › This computer › Reset NexusAI starts setup again (it removes everything NexusAI made, after typing a word to confirm).

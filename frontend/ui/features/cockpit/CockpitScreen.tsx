@@ -18,6 +18,7 @@ import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { ExpandRow } from "@/ui/primitives/ExpandRow";
 import { Presence, Rise } from "@/ui/primitives/Motion";
+import { Page } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Progress } from "@/ui/primitives/Progress";
 import { Segmented } from "@/ui/primitives/Segmented";
@@ -49,7 +50,7 @@ function JobRow({ job }: { job: Job }) {
   return (
     <Rise as="li" settle="position" data-testid="job" className="flex flex-col gap-2 border-b border-line-subtle py-3">
       <div className="flex items-center justify-between gap-3 text-md">
-        <Link href={job.link ?? "/cockpit"} className="focus-ring min-w-0 truncate rounded-sm text-ink-primary underline-offset-2 hover:underline">
+        <Link href={job.link ?? "/backoffice?section=overview"} className="focus-ring min-w-0 truncate rounded-sm text-ink-primary underline-offset-2 hover:underline">
           {job.title}
         </Link>
         <span className="flex shrink-0 items-center gap-2 text-sm text-ink-secondary">
@@ -113,7 +114,7 @@ function Health() {
       <ul data-testid="health" className="flex flex-col">
         {items.map((item) => (
           <li key={item.id} data-testid={`health-${item.id}`}>
-            <Link href={item.link ?? "/cockpit"} className="focus-ring flex items-start gap-2 rounded-md p-2 transition-colors duration-fast hover:bg-hover">
+            <Link href={item.link ?? "/backoffice?section=overview"} className="focus-ring flex items-start gap-2 rounded-md p-2 transition-colors duration-fast hover:bg-hover">
               <span className="pt-1"><StatusDot tone={HEALTH_TONES[item.state]} /></span>
               <span className="flex min-w-0 flex-col">
                 <span className="text-md text-ink-primary">{item.label}</span>
@@ -178,7 +179,7 @@ function Feed() {
       </ul>
       {all.length > FEED_PREVIEW ? <div><Button variant="quiet" onClick={() => setExpanded((value) => !value)}>{t(expanded ? "cockpit.less" : "cockpit.more")}</Button></div> : null}
       <p className="text-sm">
-        <TextLink href="/logs">{t("cockpit.events.everything")}</TextLink>
+        <TextLink href="/backoffice?section=logs">{t("cockpit.events.everything")}</TextLink>
       </p>
     </section>
   );
@@ -209,14 +210,14 @@ export function CockpitScreen() {
     };
   }, [client, subscribe]);
   return (
-    <div className="cockpit-container mx-auto flex max-w-page flex-col gap-5 p-6">
+    <Page wide label={t("nav.cockpit")} className="cockpit-container">
       <PageHeader title={t("nav.cockpit")} summary={t("cockpit.overview")} />
       {cockpit.data ? <div data-testid="cockpit-overview" className="flex flex-wrap items-center gap-5 border-y border-line-subtle py-4">
         <span className="flex items-center gap-2 text-md text-ink-primary"><StatusDot tone={attention ? "failed" : "done"} />{attention ? tn("cockpit.attentionCount", attention) : t("cockpit.healthy")}</span>
         <span className="text-sm tabular-nums text-ink-muted">{t("cockpit.runningCount", { count: running })}</span>
         <span className="text-sm tabular-nums text-ink-muted">{t("cockpit.upcomingCount", { count: cockpit.data.upcoming.length })}</span>
       </div> : null}
-      {problems.length ? <Rise className="flex flex-col gap-2 border-l border-status-warning pl-4"><h2 className="text-md font-medium text-ink-primary">{t("cockpit.attention")}</h2>{problems.map((item) => <TextLink key={item.id} href={item.link ?? "/logs"}>{item.label}: {item.detail}</TextLink>)}</Rise> : null}
+      {problems.length ? <Rise className="flex flex-col gap-2 border-l border-status-warning pl-4"><h2 className="text-md font-medium text-ink-primary">{t("cockpit.attention")}</h2>{problems.map((item) => <TextLink key={item.id} href={item.link ?? "/backoffice?section=logs"}>{item.label}: {item.detail}</TextLink>)}</Rise> : null}
       <div className="cockpit-columns grid items-start gap-6">
         <div className="flex min-w-0 flex-col gap-6">
           <Rise className="flex flex-col gap-4"><RunningNow /><AgentQueue /><Maintenance /></Rise>
@@ -227,6 +228,6 @@ export function CockpitScreen() {
           <ExpandRow variant="plain" label={t("cockpit.health")} title={t("cockpit.health")} meta={t("cockpit.health.hint")} defaultOpen={problems.length > 0}><Health /></ExpandRow>
         </aside>
       </div>
-    </div>
+    </Page>
   );
 }

@@ -30,6 +30,6 @@ Short pages on how the app works, written for you to answer the person and to so
 - `pages/integrations.md`: plugins, skills, connectors (MCP servers) and the built-in integrations.
 - `pages/permissions-and-safety.md`: YOLO, what asks first, untrusted content, folders outside Home, sensitive data.
 - `pages/chat.md`: the chat, `/` and `@`, waiting messages, quick ask and shortcuts.
-- `pages/settings.md`: every Settings section and what it holds.
+- `pages/settings.md`: every Settings and Back office section and what it holds.
 - `pages/tools.md`: every tool the agents have, by area, with its limits.
 - `pages/when-something-fails.md`: what to do when a tool, the mail or the model doesn't work.

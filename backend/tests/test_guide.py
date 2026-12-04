@@ -30,7 +30,7 @@ PAGES = sorted((GUIDE / "pages").glob("*.md"))
 TICKED = re.compile(r"`([^`\n]+)`")
 TOOL_LIKE = re.compile(r"^[a-z]+(?:_[a-z]+)+$")
 COMMAND_LIKE = re.compile(r"^[a-z]+\.[a-zA-Z]+(?:\.[a-zA-Z]+)?$")
-SETTINGS_PLACE = re.compile(r"Settings › (.{1,60})")
+SETTINGS_PLACE = re.compile(r"(?:Settings|Back office) › (.{1,60})")
 
 
 def _every_tool() -> dict[str, Any]:
@@ -81,6 +81,8 @@ def test_every_name_the_guide_gives_exists(client: TestClient) -> None:
     strings = json.loads((ROOT / "frontend/ui/strings/en.json").read_text("utf-8")).values()
     # Labels the app shows, short enough to be a section's name.
     labels = {s for s in strings if s[:1].isupper() and len(s.split()) <= 4 and "{" not in s}
+    # A section named after the lead agent ("How {agent} thinks") is written with its name.
+    labels |= {s.replace("{agent}", "{{agent.session.name}}") for s in strings if "{agent}" in s}
     wrong: list[str] = []
     for path in [GUIDE / "SKILL.md", *PAGES]:
         text = _text(path)
@@ -89,7 +91,8 @@ def test_every_name_the_guide_gives_exists(client: TestClient) -> None:
                 wrong.append(f"{path.name}: tool or argument {name}")
             if COMMAND_LIKE.match(name) and name not in app_commands.ALLOWED:
                 wrong.append(f"{path.name}: app command {name}")
-        # "Settings › Tool permissions › Folders outside Home": the section's label starts it.
+        # "Settings › Privacy › Tool permissions": the section's label starts it. Back office's
+        # places are checked the same way (2026-12 look).
         for rest in SETTINGS_PLACE.findall(text):
             if not any(re.match(re.escape(label) + r"(?![\w&])", rest) for label in labels):
                 wrong.append(f"{path.name}: Settings section in {rest!r}")

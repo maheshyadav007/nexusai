@@ -1,5 +1,6 @@
-import { CockpitScreen } from "@/ui/features/cockpit/CockpitScreen";
+import { redirect } from "next/navigation";
 
+// Moved in the 2026-12 look; old links still get there.
 export default function Page() {
-  return <CockpitScreen />;
+  redirect("/backoffice?section=overview");
 }

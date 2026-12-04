@@ -1,5 +1,7 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
+
 import type { AgentEntry } from "@/ui/client/contracts.generated";
 import { useDateTime, useRelativeTime } from "@/ui/client/format";
 import { useDeveloperOptions } from "@/ui/client/settings";
@@ -8,6 +10,7 @@ import { Badge } from "@/ui/primitives/Badge";
 import { Button } from "@/ui/primitives/Button";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
+import { Page } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { StatusDot } from "@/ui/primitives/StatusDot";
@@ -25,7 +28,7 @@ export function ActivityScreen() {
   const format = useDateTime();
   const rows = activity.data?.items ?? [];
   return (
-    <div className="mx-auto flex max-w-reading flex-col gap-5 p-6">
+    <Page label={t("nav.activity")}>
       <PageHeader title={t("nav.activity")} />
       {activity.isPending ? <Skeleton className="h-6 w-full" /> : null}
       {activity.isError ? <ErrorState title={t("activity.error")} onRetry={() => void activity.refetch()} /> : null}
@@ -41,7 +44,7 @@ export function ActivityScreen() {
           </li>
         ))}
       </ul>
-    </div>
+    </Page>
   );
 }
 
@@ -92,11 +95,14 @@ function AgentList() {
 
 export function AgentChannelScreen() {
   const developer = useDeveloperOptions();
+  // Links name a tab (?tab=tasks), as the agents' own notices do.
+  const tab = useSearchParams().get("tab") ?? undefined;
   // Page width, not reading width: the team's cards and details sit side by side, and the map needs room.
   return (
-    <div className="mx-auto flex max-w-page flex-col gap-5 p-6">
+    <Page wide label={t("nav.channel")}>
       <PageHeader title={t("nav.channel")} />
       <Tabs
+        {...(tab ? { defaultValue: tab } : {})}
         label={t("nav.channel")}
         tabs={[
           { value: "team", label: t("team.title"), content: <TeamCards /> },
@@ -113,7 +119,7 @@ export function AgentChannelScreen() {
             : []),
         ]}
       />
-    </div>
+    </Page>
   );
 }
 

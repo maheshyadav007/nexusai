@@ -171,6 +171,8 @@ export const useSetSkillEnabled = () => useCommand(["skills", "plugins"], (input
 export const useSetAgentEnabled = () => useCommand(["builtin-plugins", "plugins", "agent-cards"], (input: { id: string; enabled: boolean }) => command("agents.setEnabled", input));
 export const useSetPluginEnabled = () => useCommand(["plugins", "skills", "connectors", "built-ins"], (input: { name: string; enabled: boolean }) => command("plugins.setEnabled", input));
 /** A plugin's kept files, for its Files tab, and one file's text. */
+/** The NexusAI guide, for Help and guide: the pages the agents read, names filled in. */
+export const useGuide = () => useReady(["guide"], () => query("guide.pages", {}));
 export const usePluginFiles = (name: string) => useReady(["plugin-files", name], () => query("plugins.files", { name }));
 export function usePluginFile(name: string, path: string | null) {
   const ready = useHomeReady();

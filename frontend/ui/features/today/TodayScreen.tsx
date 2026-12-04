@@ -615,7 +615,7 @@ function ProblemLine() {
         <p key={item.id} role="alert" data-testid="today-problem" className="flex flex-wrap items-center gap-3 rounded-lg border border-status-danger/30 bg-status-danger/10 px-4 py-3 text-md text-status-danger">
           <Icon name="error" className="h-4 w-4 shrink-0" />
           <span className="min-w-0 flex-1">{t("today.problem", { what: item.label, detail: item.detail })}</span>
-          <Link href={item.link ?? "/cockpit"} className="focus-ring rounded-sm font-medium text-status-danger underline underline-offset-2">{t("today.problem.fix")}</Link>
+          <Link href={item.link ?? "/backoffice?section=overview"} className="focus-ring rounded-sm font-medium text-status-danger underline underline-offset-2">{t("today.problem.fix")}</Link>
         </p>
       ))}
     </div>

@@ -1,45 +1,63 @@
 ---
-title: Settings
-description: Every Settings section, in order, and what it holds.
+title: Settings and Back office
+description: Every Settings section and every Back office section, in order, and what each holds.
 ---
-# Settings
+# Settings and Back office
 
-Settings is at the bottom of the sidebar. Agents can't change settings, permissions or sign-ins; when one needs changing, tell the person where it is.
+Both open from the account menu at the bottom of the sidebar (Settings also with ⌘, or Ctrl+,). Settings has a search box at the top of its list; "/" jumps to it. Agents can't change settings, permissions or sign-ins; when one needs changing, tell the person where it is.
 
-## You
+## Settings
 
-- **Appearance:** light, dark or follow the system; accent colour, density, text size, fonts; and whether the island types what {{agent.session.name}} is up to while nothing runs.
+### General
+
+- **Look:** light, dark or follow the system; the accent colour; and whether the island types what {{agent.session.name}} is up to while nothing runs.
+- **Fonts, density and text size.**
+- **Preferences:** default screen, date and time format.
+- **Notifications:** what interrupts the person, and quiet hours.
+- **Quick ask:** the shortcut, double tap, reading the selection.
+- **Keyboard:** every shortcut.
+
+### You
+
 - **Profile:** name, role, signature, and About you.
-- **Preferences:** default screen, date and time format, Keyboard (every shortcut) and Quick ask (the shortcut, double tap, reading the selection).
+- **This is you:** the names that let a reply through from mail hidden from the AI.
 
-## Mail
+### Mail
 
-- **Connectors:** the email account (sign-in, sync, mail archives) and MCP servers.
+- **Email:** the email account (sign-in, sync, mail archives) and MCP servers.
 - **Your folders:** folders, and which show in Priority.
 - **Rules:** rules that file mail before any model sees it.
-- **This is you:** the names that let a reply through from mail hidden from the AI.
 - **Send checks:** what's checked before anything is sent, by the person or an agent.
 
-## Agents
+### Privacy
 
-- **Your agents:** every instruction given to each agent, with a box to add one.
-- **Models:** the model the agents run on (the person signs in with ChatGPT; no API key).
-- **Search by meaning:** the small model on this computer that finds things by what they're about.
-- **{{agent.mail.name}}:** when it looks at new mail.
-- **Conversation memory:** how much of a chat the model is sent.
 - **Tool permissions:** YOLO, what each tool may do, and folders outside Home.
 - **Sensitive data rules:** text swapped for a token before it reaches a model.
-- **Model use:** how much the model was used, by agent and routine, and the daily limit (off by default).
-- **Notifications:** what interrupts the person, and quiet hours.
-
-## This computer
-
-- **Home folder:** where the data lives, Export everything, and This computer (open when the computer starts).
-- **Resource use:** the memory and processor the app uses now.
 - **Network:** NexusAI uses the system's proxy settings.
+
+### Models
+
+The model the agents run on (the person signs in with ChatGPT; no API key).
+
+### This computer
+
+- **Home folder:** where the data lives, and Export everything.
+- **This computer:** open when the computer starts.
 - **Reset NexusAI:** removes everything and starts setup again, after typing a word to confirm. It can't be undone.
-- **About & Updates:** the version and updates. Tapping the version seven times turns on Developer options.
 
-## Developer options
+### About and updates
 
-Hidden until turned on. It shows what's for building and checking the app: Logs, the agents' map and runs on the Agent channel page, what each agent is told, and `/prompt` in the chat.
+The version and updates. Tapping the version seven times turns on Developer options. What's new is coming and shows as Soon.
+
+## Back office
+
+How the agents work inside, for when the person wants to look.
+
+- **Agents:** the team and what each is doing (the Agent channel), Your agents (every instruction given to each agent, with a box to add one), and when {{agent.mail.name}} looks at new mail.
+- **Overview:** mail sync, imports, indexing and connectors, each with its state; what's running and what's next.
+- **Activity:** what the agents changed, with Undo where it can be undone.
+- **Logs:** the app's log and its events.
+- **Panels:** saved views of mail, documents, tasks or reminders.
+- **Usage:** Model use (how much the model was used, by agent and routine, and the daily limit, off by default) and Resource use (the memory and processor the app uses now).
+- **How {{agent.session.name}} thinks:** Conversation memory (how much of a chat the model is sent) and Search by meaning (the small model on this computer that finds things by what they're about).
+- **For developers:** shown once Developer options are on: the agents' map and runs, what each agent is told, and `/prompt` in the chat.

@@ -1,5 +1,8 @@
 "use client";
 
+import { Page } from "@/ui/primitives/Page";
+import { PageHeader } from "@/ui/primitives/PageHeader";
+
 import { newId } from "@/ui/client/browser";
 import { useState } from "react";
 import type { Panel, PanelBoard as Board } from "@/ui/client/contracts.generated";
@@ -109,17 +112,17 @@ export function PanelBoard() {
   const panels = board.data?.panels ?? [];
   const store = (next: Board["panels"]) => save.mutate({ panels: next });
   return (
-    <div className="mx-auto flex max-w-page flex-col gap-4 p-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-serif text-display text-ink-primary">{t("nav.panels")}</h1>
-          <p className="mt-1 text-md text-ink-muted">{t("panels.description")}</p>
-        </div>
-        <div className="flex gap-2">
-          <Button loading={reset.isPending} onClick={() => reset.mutate()}>{t("panels.reset")}</Button>
-          <PanelBuilder onAdd={(panel) => store([...panels, panel])} />
-        </div>
-      </header>
+    <Page wide label={t("nav.panels")}>
+      <PageHeader
+        title={t("nav.panels")}
+        summary={t("panels.description")}
+        action={
+          <div className="flex gap-2">
+            <Button loading={reset.isPending} onClick={() => reset.mutate()}>{t("panels.reset")}</Button>
+            <PanelBuilder onAdd={(panel) => store([...panels, panel])} />
+          </div>
+        }
+      />
       {board.isPending ? <Skeleton className="h-6 w-full" /> : null}
       {board.isError ? <ErrorState title={t("panels.error")} onRetry={() => void board.refetch()} /> : null}
       {board.isSuccess && panels.length === 0 ? <EmptyState icon="panels" title={t("panels.none")} /> : null}
@@ -145,6 +148,6 @@ export function PanelBoard() {
         }))}
         onReorder={(ids) => store(ids.flatMap((id) => panels.find((panel) => panel.id === id) ?? []))}
       />
-    </div>
+    </Page>
   );
 }

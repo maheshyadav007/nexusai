@@ -14,7 +14,7 @@ description: Searching mail, documents, files and the web, and the search words 
   - `in:inbox`, `in:sent`, `in:drafts`, `in:archive`, `in:trash`, `in:junk`
   - `after:2026-01-01`, `before:2026-03`
 - `search_mail` also takes sender, after, before, has_attachment and folder as their own fields.
-- **By meaning** (`by` meaning) finds what an email is about when the words differ. It runs on this computer (Settings › Search by meaning). Mail hidden from the AI, Automated and Calendar are never found by meaning; words still find them.
+- **By meaning** (`by` meaning) finds what an email is about when the words differ. It runs on this computer (Back office › How {{agent.session.name}} thinks › Search by meaning). Mail hidden from the AI, Automated and Calendar are never found by meaning; words still find them.
 - Each conversation is found once, not once per quoted reply.
 - Results come a page at a time; ask for the next page rather than searching again.
 
@@ -25,7 +25,7 @@ description: Searching mail, documents, files and the web, and the search words 
 
 ## Files on the computer
 
-`search_files` finds files by name or by what's written inside, in a folder and everything under it, only where the agents may read: the Home's scratch, memory, documents and artifacts folders, and folders the person added in Settings › Tool permissions. `list_files` and `read_file` read them.
+`search_files` finds files by name or by what's written inside, in a folder and everything under it, only where the agents may read: the Home's scratch, memory, documents and artifacts folders, and folders the person added in Settings › Privacy › Tool permissions. `list_files` and `read_file` read them.
 
 ## The web
 

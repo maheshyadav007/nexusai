@@ -70,6 +70,7 @@ from nexusai.contracts.agent import (
     GetContextSettings,
     GetGeneration,
     GetGuardRules,
+    GetGuide,
     GetMailAgentSettings,
     GetMatter,
     GetMatterEvents,
@@ -92,6 +93,7 @@ from nexusai.contracts.agent import (
     GetUsage,
     GuardRules,
     GuardTestResult,
+    Guide,
     HealthItem,
     InstalledPlugin,
     InstallResult,
@@ -274,6 +276,7 @@ from nexusai.modules.agent import (
     feedback,
     gateway,
     guard,
+    guide,
     installs,
     knowledge,
     links,
@@ -1714,6 +1717,12 @@ def plugin_files(query: GetPluginFiles, ctx: Context) -> PluginFiles:
     return installs.files_of(ctx, query.name)
 
 
+@agent_module.query("guide.pages")
+def guide_pages(query: GetGuide, ctx: Context) -> Guide:
+    """The NexusAI guide's pages for Help and guide: what the agents read, for the person."""
+    return guide.pages(ctx)
+
+
 @agent_module.query("plugins.file")
 def plugin_file(query: ReadPluginFile, ctx: Context) -> PluginFile:
     return installs.file_of(ctx, query.name, query.path)
@@ -2141,7 +2150,7 @@ def _health(ctx: Context, status: MailStatus) -> list[HealthItem]:
             f"index-{info.kind}",
             f"{INDEX_NAMES[info.kind]} index",
             _index_health(info),
-            "/settings?section=local-models",
+            "/backoffice?section=local-models",
         )
         for info in (meaning.indexes if meaning else [])
     ]
@@ -2159,12 +2168,12 @@ def _health(ctx: Context, status: MailStatus) -> list[HealthItem]:
     failed = len(ctx.bus.failed_events())
     listeners = ("problem", f"{failed} failed") if failed else ("ok", "None failed")
     rows = [
-        ("mail", "Mail", (mail_state, mail_detail), "/connectors"),
-        ("connectors", "Other connectors", outside, "/connectors"),
+        ("mail", "Mail", (mail_state, mail_detail), "/settings?section=connectors"),
+        ("connectors", "Other connectors", outside, "/settings?section=connectors"),
         ("model", "Model", model, "/settings?section=models"),
         *indexes,
         ("backup", "Last backup", backup, "/settings?section=home"),
-        ("events", "Background handlers", listeners, "/logs"),
+        ("events", "Background handlers", listeners, "/backoffice?section=logs"),
     ]
     return [
         HealthItem(
@@ -2266,7 +2275,7 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
                 status=syncing.state,
                 progress=syncing.done if syncing.total else None,
                 total=syncing.total or None,
-                link="/connectors",
+                link="/settings?section=connectors",
             )
         )
     exporting = mail_export.progress
@@ -2290,7 +2299,7 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
                 kind="pst-search",
                 title="Looking for PST files",
                 status=looking.place or "running",
-                link="/connectors",
+                link="/settings?section=connectors",
             )
         )
     for identifier, upload in pst_upload.in_progress():
@@ -2302,7 +2311,7 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
                 status="running",
                 progress=upload.received,
                 total=upload.size,
-                link="/connectors",
+                link="/settings?section=connectors",
             )
         )
     reading = db.fetch_all("SELECT COUNT(*) AS n FROM documents WHERE status = 'pending'")[0]["n"]
@@ -2328,7 +2337,7 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
                 status=row["status"],
                 progress=row["position"],
                 total=row["total"],
-                link="/connectors",
+                link="/settings?section=connectors",
             )
         )
     engine = semantic.engine()
@@ -2342,7 +2351,7 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
                 status="downloading",
                 progress=model.downloaded_bytes,
                 total=model.size_bytes,
-                link="/settings?section=local-models",
+                link="/backoffice?section=local-models",
             )
             for model in semantic_status.models
             if model.state == "downloading"
@@ -2356,7 +2365,7 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
                     status="running",
                     progress=semantic_status.indexed,
                     total=semantic_status.total,
-                    link="/settings?section=local-models",
+                    link="/backoffice?section=local-models",
                 )
             )
     # Reading past mail is one job, shown above with its progress, not again as the queue.

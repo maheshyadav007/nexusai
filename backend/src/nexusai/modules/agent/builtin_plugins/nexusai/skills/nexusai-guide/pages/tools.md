@@ -56,7 +56,7 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 
 ## Panels
 
-`list_panels`, `save_panel`, `remove_panels`: the saved views on the Panels page.
+`list_panels`, `save_panel`, `remove_panels`: the saved views on Back office › Panels.
 
 ## Talking to the person
 

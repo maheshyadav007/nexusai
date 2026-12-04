@@ -1,10 +1,26 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { createContext, useContext, type ReactNode } from "react";
 import { Icon } from "@/ui/icons";
 
+// A page shown inside another (a Back office section) drops its own frame and title: the outer
+// page and its section list already say where you are.
+const Embedded = createContext(false);
+
+export function EmbeddedPage({ children }: { children: ReactNode }) {
+  return <Embedded.Provider value>{children}</Embedded.Provider>;
+}
+
+export function useEmbedded(): boolean {
+  return useContext(Embedded);
+}
+
 /** Every page's column: one width, centred, the same space around it (2026-12 look: one template). */
-export function Page({ children, wide = false, label }: { children: ReactNode; wide?: boolean; label?: string }) {
+export function Page({ children, wide = false, label, className = "" }: { children: ReactNode; wide?: boolean; label?: string; className?: string }) {
+  const embedded = useEmbedded();
+  if (embedded) return <div aria-label={label} className={`flex min-w-0 flex-col gap-6 ${className}`}>{children}</div>;
   return (
-    <div aria-label={label} className={`mx-auto flex w-full flex-col gap-6 px-7 pb-7 pt-7 ${wide ? "max-w-page" : "max-w-content"}`}>
+    <div aria-label={label} className={`mx-auto flex w-full flex-col gap-6 px-7 pb-7 pt-7 ${wide ? "max-w-page" : "max-w-content"} ${className}`}>
       {children}
     </div>
   );

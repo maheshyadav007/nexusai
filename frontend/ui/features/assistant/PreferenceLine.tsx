@@ -35,7 +35,7 @@ export function PreferenceLine({ part }: { part: ToolPart }) {
   const instruction = item?.instruction ?? String(input.instruction ?? "");
   const busy = save.isPending || restore.isPending;
   const who = forWhom(input.applies_to);
-  const seeAll = <TextLink href="/settings?section=agents">{t("saved.seeAll")}</TextLink>;
+  const seeAll = <TextLink href="/backoffice?section=agents">{t("saved.seeAll")}</TextLink>;
   const dot = <span aria-hidden className="text-ink-muted">·</span>;
   // An edit of an earlier instruction goes back to its last version; a new one stops applying.
   const undo = () => {

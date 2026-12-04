@@ -7,7 +7,7 @@ description: The chat, slash and @ in the box, waiting messages, quick ask and s
 ## Opening it
 
 - Ask {{agent.session.name}} opens the chat beside the page; its header has New chat, Full screen and Minimize. ⌘N (Ctrl+N on Windows) starts a new chat from anywhere.
-- In the desktop app, double-tapping Ctrl (Option on a Mac) opens the chat when NexusAI is in front, and quick ask from any other app. Ctrl+Alt+Space always opens quick ask. Settings › Preferences › Quick ask turns either off. On a Mac, double tap needs the Accessibility permission.
+- In the desktop app, double-tapping Ctrl (Option on a Mac) opens the chat when NexusAI is in front, and quick ask from any other app. Ctrl+Alt+Space always opens quick ask. Settings › General › Preferences › Quick ask turns either off. On a Mac, double tap needs the Accessibility permission.
 - Quick ask is a small box over whatever app is in front; it can include the text selected there.
 - The list at the top of the chat ("New chat ▾") switches to an earlier chat. Sessions lists all of them, the agents' own chats included, and renames or archives them.
 
@@ -25,4 +25,4 @@ description: The chat, slash and @ in the box, waiting messages, quick ask and s
 
 ## Shortcuts
 
-`?` anywhere outside a text box lists every shortcut; Settings › Preferences › Keyboard has the same list.
+`?` anywhere outside a text box lists every shortcut; Settings › General › Preferences › Keyboard has the same list.

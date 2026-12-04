@@ -38,7 +38,7 @@ The Integrations page lists every plugin, connector and skill as one row with it
 
 ## Turning things off
 
-Every plugin, skill and connector has a switch; off keeps it installed but unused. Turning a plugin on turns on all its skills. A connector's tools can each be set to Allow, Ask or Off in Settings › Tool permissions.
+Every plugin, skill and connector has a switch; off keeps it installed but unused. Turning a plugin on turns on all its skills. A connector's tools can each be set to Allow, Ask or Off in Settings › Privacy › Tool permissions.
 
 ## Many tools
 

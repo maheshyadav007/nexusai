@@ -92,14 +92,14 @@ Tick a task only when it's built, tested, and checked on a screenshot of the rea
 
 ## Phase 8: Back office
 
-- [ ] Opened from the account menu; Settings' layout and template.
-- [ ] Sections: Agents (list with detail), Activity, Logs, Usage (Model use, Resource use), How Posty thinks (Conversation memory, Search by meaning), For developers (Developer options).
-- [ ] Old routes (`/agent/channel`, `/agent/activity`, `/logs`, Settings sections) redirect to their new place.
+- [x] Opened from the account menu; Settings' layout and template.
+- [x] Sections: Agents (list with detail), Activity, Logs, Usage (Model use, Resource use), How Posty thinks (Conversation memory, Search by meaning), For developers (Developer options).
+- [x] Old routes (`/agent/channel`, `/agent/activity`, `/logs`, Settings sections) redirect to their new place.
 
 ## Phase 9: Help and guide
 
-- [ ] The NexusAI guide (TODO 14) on the template: search, topics as rows, "Ask Posty about this".
-- [ ] What's new (TODO 20) stays a placeholder until the person asks for it; when it comes, it reads `CHANGELOG.md`.
+- [x] The NexusAI guide (TODO 14) on the template: search, topics as rows, "Ask Posty about this".
+- [x] What's new (TODO 20) stays a placeholder until the person asks for it; when it comes, it reads `CHANGELOG.md`.
 
 ## Phase 10: motion and finish
 

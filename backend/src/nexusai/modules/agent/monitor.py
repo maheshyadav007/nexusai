@@ -36,9 +36,9 @@ DAY_QUESTION = re.compile(
 )
 MAIL_SEARCHES = frozenset({"search_mail"})
 LINKS = {
-    "spike": "/agent/channel?tab=team",
-    "silence": "/agent/channel?tab=tasks",
-    "cap": "/agent/channel?tab=team",
+    "spike": "/backoffice?section=channel&tab=team",
+    "silence": "/backoffice?section=channel&tab=tasks",
+    "cap": "/backoffice?section=channel&tab=team",
 }
 
 
@@ -67,7 +67,15 @@ def raise_alert(
         if not cursor.rowcount:
             return False
         if tell:
-            channel.notify(ctx, work, detail, "", LINKS.get(kind, "/agent/channel"), "agent", False)
+            channel.notify(
+                ctx,
+                work,
+                detail,
+                "",
+                LINKS.get(kind, "/backoffice?section=channel"),
+                "agent",
+                False,
+            )
         work.emit("monitor.alerted", {"kind": kind}, source="agent", trace_id=ctx.trace_id)
     return True
 

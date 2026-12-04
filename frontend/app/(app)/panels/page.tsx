@@ -1,5 +1,6 @@
-import { PanelBoard } from "@/ui/features/panels/PanelBoard";
+import { redirect } from "next/navigation";
 
+// Moved in the 2026-12 look; old links still get there.
 export default function Page() {
-  return <PanelBoard />;
+  redirect("/backoffice?section=panels");
 }

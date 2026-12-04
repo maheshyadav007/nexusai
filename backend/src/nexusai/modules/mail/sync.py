@@ -902,7 +902,7 @@ class MailSync:
                                     "Your local change is saved. Open Cockpit, then Pipelines. "
                                     "Run Mail sync to retry after fixing the server problem."
                                 ),
-                                link="/cockpit",
+                                link="/backoffice?section=overview",
                             ).model_dump(),
                             source="mail",
                             trace_id=self.ctx.trace_id,

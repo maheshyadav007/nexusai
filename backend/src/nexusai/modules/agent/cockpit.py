@@ -74,12 +74,14 @@ def _sync(ctx: Context, event: AppEvent) -> Line | None:
         "syncing": ("Mail is downloading", False),
         "paused": ("Mail sync paused", False),
     }.get(state or "")
-    return Line(words[0], link="/connectors", problem=words[1]) if words else None
+    return Line(words[0], link="/settings?section=connectors", problem=words[1]) if words else None
 
 
 def _history(ctx: Context, event: AppEvent) -> Line:
     pulled, total = event.payload["pulled"], event.payload["total"]
-    return Line(f"Older mail finished: {pulled:,} of {total:,} here", link="/connectors")
+    return Line(
+        f"Older mail finished: {pulled:,} of {total:,} here", link="/settings?section=connectors"
+    )
 
 
 def _pst(ctx: Context, event: AppEvent) -> Line | None:
@@ -89,7 +91,7 @@ def _pst(ctx: Context, event: AppEvent) -> Line | None:
         "failed": ("Archive import failed", True),
         "paused": ("Archive import paused", False),
     }.get(event.payload.get("status") or "")
-    return Line(words[0], link="/connectors", problem=words[1]) if words else None
+    return Line(words[0], link="/settings?section=connectors", problem=words[1]) if words else None
 
 
 def _approval(ctx: Context, event: AppEvent) -> Line | None:
@@ -117,7 +119,7 @@ def _connector(ctx: Context, event: AppEvent) -> Line | None:
         "failed": f"Can't reach the connector {identifier}",
         "changed": f"The connector {identifier} changed its tools, so they're stopped",
     }.get(event.payload.get("state") or "")
-    return Line(words, link="/connectors", problem=True) if words else None
+    return Line(words, link="/settings?section=connectors", problem=True) if words else None
 
 
 Describe = Callable[[Context, AppEvent], Line | None]

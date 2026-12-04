@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLeadName } from "@/ui/client/home";
 import { useDeveloperOptions } from "@/ui/client/settings";
 import { Icon } from "@/ui/icons";
 import { ErrorBoundary } from "@/ui/primitives/ErrorBoundary";
@@ -34,6 +35,8 @@ export function SectionedBody({ sections, base, label, soon = [], moved = {}, ov
   const router = useRouter();
   const requested = useSearchParams().get("section");
   const developer = useDeveloperOptions();
+  // Names may say the lead agent's name, as "How Posty thinks" does.
+  const agent = useLeadName();
   const shown = sections.filter((section) => developer || !section.developer);
   const owner = shown.find((section) => section.id === requested || section.parts.some((part) => part.id === requested));
   const current = owner ?? (shown[0] as Section);
@@ -56,7 +59,7 @@ export function SectionedBody({ sections, base, label, soon = [], moved = {}, ov
   return (
     <div className={`flex items-stretch gap-0 ${overPage ? "min-h-0 flex-1" : ""}`}>
       <nav aria-label={label} className={`flex w-rail-wide shrink-0 flex-col gap-4 p-3 ${overPage ? "h-full overflow-y-auto" : "sticky top-0 self-start"}`}>
-        <SectionSearch sections={shown} onPick={go} />
+        <SectionSearch sections={shown} agent={agent} onPick={go} />
         <ul className="flex flex-col gap-px">
           {shown.map((section) => (
             <li key={section.id}>
@@ -72,7 +75,7 @@ export function SectionedBody({ sections, base, label, soon = [], moved = {}, ov
                 className={`focus-ring relative block rounded-md px-3 py-1 text-md transition-colors duration-fast ${section.id === current.id ? "font-medium text-ink-primary" : "text-ink-secondary hover:bg-hover hover:text-ink-primary"}`}
               >
                 {section.id === current.id ? <ActiveMark group={`${base}-active`} /> : null}
-                <span className="relative">{t(section.label)}</span>
+                <span className="relative">{t(section.label, { agent })}</span>
               </Link>
             </li>
           ))}
@@ -102,7 +105,7 @@ export function SectionedBody({ sections, base, label, soon = [], moved = {}, ov
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
 /** Finds a part by its name or the names of its rows, and says which section it's in. "/" opens it. */
-function SectionSearch({ sections, onPick }: { sections: readonly Section[]; onPick: (id: string) => void }) {
+function SectionSearch({ sections, agent, onPick }: { sections: readonly Section[]; agent: string; onPick: (id: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   useEffect(() => {
@@ -115,8 +118,8 @@ function SectionSearch({ sections, onPick }: { sections: readonly Section[]; onP
     return () => window.removeEventListener("keydown", open);
   }, []);
   const index = useMemo(
-    () => sections.flatMap((section) => section.parts.map((part) => ({ id: part.id, title: t(part.title), where: t(section.label), words: [part.title, ...(part.find ?? [])].map((key) => t(key)).join(" ").toLowerCase() }))),
-    [sections],
+    () => sections.flatMap((section) => section.parts.map((part) => ({ id: part.id, title: t(part.title, { agent }), where: t(section.label, { agent }), words: [part.title, ...(part.find ?? [])].map((key) => t(key, { agent })).join(" ").toLowerCase() }))),
+    [sections, agent],
   );
   const words = query.trim().toLowerCase();
   const found = words ? index.filter((entry) => entry.words.includes(words)) : [];

@@ -4,7 +4,7 @@ description: YOLO, what asks first, mail as untrusted content, folders outside H
 ---
 # Permissions and safety
 
-Everything here is in Settings › Tool permissions, apart from sensitive data.
+Everything here is in Settings › Privacy › Tool permissions, apart from sensitive data.
 
 ## YOLO
 
@@ -31,9 +31,9 @@ Everything here is in Settings › Tool permissions, apart from sensitive data.
 ## Files and commands
 
 - File tools reach the Home's scratch, memory, documents and artifacts folders. The app's own system folder is never reachable; prompts can be read but not written.
-- Settings › Tool permissions › Folders outside Home: Add folder shares another folder, as Read or Read and write. A read-only folder is never written to.
+- Settings › Privacy › Tool permissions › Folders outside Home: Add folder shares another folder, as Read or Read and write. A read-only folder is never written to.
 - `run_command` runs a shell command in the agent's scratch folder, with the person's own rights. `remove_file` asks first, since it can't be undone.
 
 ## Sensitive data
 
-Settings › Sensitive data rules: text matching a rule (an address, a link, a phone number, a pattern the person adds) is swapped for a token before it reaches a model and swapped back in the reply. The person's own data keeps its real values. It doesn't apply to what connectors receive.
+Settings › Privacy › Sensitive data rules: text matching a rule (an address, a link, a phone number, a pattern the person adds) is swapped for a token before it reaches a model and swapped back in the reply. The person's own data keeps its real values. It doesn't apply to what connectors receive.

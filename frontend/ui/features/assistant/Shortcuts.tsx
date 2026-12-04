@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Dialog } from "@/ui/primitives/Dialog";
 import { Kbd } from "@/ui/primitives/Kbd";
@@ -14,6 +15,8 @@ const SHORTCUTS: readonly [StringKey, readonly string[]][] = [
   ["shortcuts.openChat", ["tapTwice"]],
   ["shortcuts.newChat", ["mod", "N"]],
   ["shortcuts.search", ["mod", "K"]],
+  ["shortcuts.settings", ["mod", ","]],
+  ["shortcuts.settingsSearch", ["/"]],
   ["shortcuts.send", ["Enter"]],
   ["shortcuts.newLine", ["Shift", "Enter"]],
   ["shortcuts.list", ["↑", "↓"]],
@@ -42,6 +45,7 @@ export const typing = (target: EventTarget | null) =>
 /** ? shows every shortcut and ⌘/Ctrl+N starts a new chat, from anywhere that isn't a text field. */
 export function Shortcuts() {
   const assistant = useAssistant();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [mac, setMac] = useState(false);
   useEffect(() => setMac(/Mac/i.test(navigator.platform)), []);
@@ -69,6 +73,11 @@ export function Shortcuts() {
   }, [assistant.setOpen]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key === ",") {
+        event.preventDefault();
+        router.push("/settings");
+        return;
+      }
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "n") {
         event.preventDefault();
         assistant.newChat();
@@ -81,7 +90,7 @@ export function Shortcuts() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [assistant]);
+  }, [assistant, router]);
   return (
     <Dialog title={t("shortcuts.title")} open={open} onOpenChange={setOpen}>
       <ul data-testid="shortcuts" className="flex flex-col">

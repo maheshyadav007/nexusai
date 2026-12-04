@@ -53,7 +53,7 @@ function PromptView({ prompt, startsOpen }: { prompt: PromptFile; startsOpen: bo
     <ExpandRow label={t("prompts.open", { title: prompt.title })} defaultOpen={startsOpen} title={prompt.title} meta={t("prompts.agent.description")}>
       <div className="flex flex-col gap-3">
         <p className="text-sm text-ink-secondary">
-          {t("prompts.moved")} <TextLink href="/settings?section=agents">{t("settings.section.agents")}</TextLink>
+          {t("prompts.moved")} <TextLink href="/backoffice?section=agents">{t("settings.section.agents")}</TextLink>
         </p>
         {prompt.layers?.length ? <PromptParts prompt={prompt} /> : null}
       </div>

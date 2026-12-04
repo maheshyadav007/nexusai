@@ -6,7 +6,7 @@ description: Connecting mail, how new and older mail come down, catching up, and
 
 ## Connecting
 
-- Mail is connected in setup, or later under Settings › Connectors › Email. It needs only the server's name (or the email address), the username and the password; the rest is worked out, with details to change it.
+- Mail is connected in setup, or later under Settings › Mail › Email › Email. It needs only the server's name (or the email address), the username and the password; the rest is worked out, with details to change it.
 - Gmail needs a Google App Password, not the normal password.
 - A company install has its mail server set already, so the person gives only their username and password. Company mail may be POP3: read marks, flags, filing and sent mail are then kept on this computer.
 - Connecting tries the sign-in first and says how many emails are on the server, then asks how many of the newest to bring down.
@@ -15,15 +15,15 @@ description: Connecting mail, how new and older mail come down, catching up, and
 
 - New mail always comes down. It's checked at least every minute, and at once when the server says new mail arrived.
 - Older mail comes down in the background, newest first, up to the number chosen. More can be brought down any time ("Get more", or `run_app_command` with `mail.history.more`).
-- **Pause** holds everything, new mail included. **Stop** ends the older mail while new mail keeps coming. Both are on the Cockpit and the Routines page, and last across restarts.
+- **Pause** holds everything, new mail included. **Stop** ends the older mail while new mail keeps coming. Both are in Back office › Overview and the Routines page, and last across restarts.
 - Every server folder syncs, Gmail labels included. An email in several folders is kept once.
 - Mail that came while NexusAI was closed is handled like mail arriving live: the rules first, then the {{agent.mail.name}} judges each email on its own.
-- The desktop app opens when the computer starts, minimized, so mail is caught up before the person looks. Settings › Home folder › This computer turns that off.
+- The desktop app opens when the computer starts, minimized, so mail is caught up before the person looks. Settings › This computer turns that off.
 
 ## When it doesn't connect
 
 - After a refused sign-in, mail tries to sign in again by itself.
-- When it needs the person (a changed password, an expired app password), the island in the top bar turns red with Fix, and the Cockpit says what's wrong. Fix opens the place to put it right.
+- When it needs the person (a changed password, an expired app password), the island in the top bar turns red with Fix, and Back office › Overview says what's wrong. Fix opens the place to put it right.
 - Don't ask the person for their password in the chat. They type it in the account's own form.
 
 ## PST archives

@@ -534,7 +534,7 @@ def _pause_for_loop(ctx: Context, row: Any) -> None:
             f"Task {row['id']} was paused: {cards.name(ctx.bus.db, row['owner'])} and "
             f"{cards.name(ctx.bus.db, row['assigner'])} kept passing messages back and forth.",
             "",
-            "/agent/channel?tab=tasks",
+            "/backoffice?section=channel&tab=tasks",
             "agent",
             False,
         )

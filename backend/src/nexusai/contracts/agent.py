@@ -1330,6 +1330,23 @@ class PluginFile(BaseModel):
     text: str
 
 
+class GetGuide(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class GuidePage(BaseModel):
+    """One page of the NexusAI guide, names filled in, for Help and guide."""
+
+    path: str
+    title: str
+    description: str
+    text: str
+
+
+class Guide(BaseModel):
+    pages: list[GuidePage]
+
+
 class InstallSomething(BaseModel):
     """A link, a folder path or pasted MCP settings, from the Integrations page's one box."""
 

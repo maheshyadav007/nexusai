@@ -78,7 +78,7 @@ function UsageLine() {
   return (
     <p className="mt-3 flex items-center justify-between gap-3 rounded-md bg-surface-sunken px-3 py-2 text-sm tabular-nums text-ink-secondary">
       {t("activity.usage", { tokens: usage.total_today.toLocaleString(), calls: (usage.calls ?? 0).toLocaleString() })}
-      <TextLink href="/settings?section=usage">{t("activity.usage.open")}</TextLink>
+      <TextLink href="/backoffice?section=usage">{t("activity.usage.open")}</TextLink>
     </p>
   );
 }
@@ -152,7 +152,7 @@ function useMoment(): Moment | null {
   const broken = (useCockpit().data?.health ?? []).find((item) => item.state === "problem");
   const asking = (useApprovals().data?.approvals ?? []).find((item) => item.status === "pending");
   const finished = useJustFinished();
-  if (broken) return { key: `broken-${broken.id}`, tone: "failed", text: `${broken.label}: ${broken.detail}`, action: t("island.fix"), href: broken.link ?? "/cockpit" };
+  if (broken) return { key: `broken-${broken.id}`, tone: "failed", text: `${broken.label}: ${broken.detail}`, action: t("island.fix"), href: broken.link ?? "/backoffice?section=overview" };
   if (asking) return { key: `asking-${asking.id}`, tone: "waiting", text: asking.summary, action: t("island.review"), href: `${SESSION}${asking.session}` };
   return finished;
 }
@@ -268,7 +268,7 @@ export function ActivityIsland({ jobs = [] }: { jobs?: readonly Job[] }) {
           ) : <p className="py-2 text-md text-ink-secondary">{t("activity.quiet")}</p>}
           <DoneRecently />
           <UsageLine />
-          <p className="pt-3 text-sm"><TextLink href="/cockpit">{t("activity.open")}</TextLink></p>
+          <p className="pt-3 text-sm"><TextLink href="/backoffice?section=overview">{t("activity.open")}</TextLink></p>
         </div>
       </Popover>
       {hover && !open && jobs.length > 1 ? <Peek jobs={jobs} /> : null}

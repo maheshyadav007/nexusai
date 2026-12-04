@@ -65,7 +65,7 @@ def _mail_view(ctx: Context) -> Pipeline:
         available=status.account is not None,
         history_open=status.state != "off" and not status.history_finished,
         left=max(0, status.server_total - status.pulled),
-        link="/connectors",
+        link="/settings?section=connectors",
     )
 
 

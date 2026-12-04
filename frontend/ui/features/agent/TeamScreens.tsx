@@ -238,7 +238,7 @@ function AgentDetail({ card }: { card: AgentCard }) {
         </section>
       </div>
       <RecentWork agent={card.id} />
-      <TextLink href="/agent/channel?tab=runs">{t("team.seeRuns")}</TextLink>
+      <TextLink href="/backoffice?section=channel&tab=runs">{t("team.seeRuns")}</TextLink>
     </aside>
   );
 }

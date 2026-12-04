@@ -1,5 +1,6 @@
-import { ActivityScreen } from "@/ui/features/agent/BackgroundScreens";
+import { redirect } from "next/navigation";
 
+// Moved in the 2026-12 look; old links still get there.
 export default function Page() {
-  return <ActivityScreen />;
+  redirect("/backoffice?section=activity");
 }

@@ -5,7 +5,7 @@ import {
   Envelope, EnvelopeOpen, EnvelopeSimple, Eye, EyeSlash, File, Flag, Folder, FolderOpen, Folders, Gauge, Globe, House, Info, Lightbulb,
   ListBullets, LockSimple, MagnifyingGlass, Minus, Notebook, NotePencil, PaperPlaneRight, Paperclip, Pause, PencilSimple, Plug, Plus,
   Pulse, PuzzlePiece, ShieldCheck, SidebarSimple, SlidersHorizontal, SpeakerHigh, SpeakerSlash, Stack, Stop, Tag, TerminalWindow,
-  Star, ThumbsDown, ThumbsUp, Trash, Tray, UploadSimple, UserCircle, UsersThree, WarningCircle, WifiSlash, X, FileText, FileImage, FileXls, FileCode, FileZip
+  Star, ThumbsDown, ThumbsUp, Trash, Tray, UploadSimple, UserCircle, UsersThree, WarningCircle, WifiSlash, X, FileText, FileImage, FileXls, FileCode, FileZip, Question, Moon
 } from "@phosphor-icons/react";
 import type { Glyph, IconSet } from "../names";
 
@@ -57,6 +57,8 @@ export const PHOSPHOR = {
   fileTable: FileXls,
   fileCode: FileCode,
   fileArchive: FileZip,
+  help: Question,
+  darkMode: Moon,
   priority: Flag,
   priorityView: Flag,
   important: BookmarkSimple,

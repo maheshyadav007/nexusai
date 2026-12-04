@@ -1,5 +1,6 @@
-import { ConnectorsScreen } from "@/ui/features/connectors/ConnectorsScreen";
+import { redirect } from "next/navigation";
 
+// Moved in the 2026-12 look; old links still get there.
 export default function Page() {
-  return <ConnectorsScreen />;
+  redirect("/settings?section=connectors");
 }

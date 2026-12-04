@@ -27,6 +27,8 @@ export const ICON_NAMES = [
   "chilling",
   // A file by what's in it: text (PDFs, letters), a picture, a table, code or a web page, an archive.
   "fileText", "fileImage", "fileTable", "fileCode", "fileArchive",
+  // Help and guide, and the dark theme's switch in the account menu.
+  "help", "darkMode",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
