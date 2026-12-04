@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes, ComponentProps, ReactNode, Ref } from "react
 import { Icon } from "@/ui/icons";
 
 const VARIANTS = {
-  primary: "bg-accent-default text-accent-on hover:bg-accent-hover",
+  primary: "bg-accent-fill text-accent-fillOn hover:bg-accent-fillHover",
   secondary: "border border-line-subtle bg-surface-raised text-ink-primary hover:bg-hover",
   quiet: "text-ink-secondary hover:bg-hover hover:text-ink-primary",
   danger: "border border-status-danger text-status-danger hover:bg-hover",

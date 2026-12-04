@@ -38,7 +38,7 @@ const config: Config = {
       // Ink washed over whatever is behind: hovered and selected. Never white, never the accent.
       backgroundColor: {
         hover: "rgb(var(--color-ink-primary) / var(--state-hover))",
-        selected: "rgb(var(--color-ink-primary) / var(--state-selected))",
+        selected: "var(--selected-bg)",
       },
       gridTemplateColumns: {
         change: "var(--layout-guide) var(--space-4) minmax(0, 1fr)",

@@ -7,7 +7,7 @@ TextSize = Literal["small", "medium", "large"]
 Tone = Literal["formal", "friendly", "brief"]
 Accent = Literal["terracotta", "cobalt", "moss", "plum"]
 # A heading and reading font pair; the fonts themselves are in the frontend's font catalog.
-Font = Literal["soft", "bookish", "crisp", "plain", "reading", "warm"]
+Font = Literal["soft", "bookish", "crisp", "plain", "reading", "warm", "one"]
 DefaultScreen = Literal["today", "inbox"]
 DateFormat = Literal["system", "day-month", "month-day", "iso"]
 RemoteImages = Literal["load", "block"]

@@ -20,7 +20,7 @@ export function SortMailCard() {
   return <Card title={t("mail.sort.card.title")}>
     <div className="flex flex-col gap-3">
       <p className="text-md text-ink-secondary">{data.state !== "ready" ? t("mail.sort.card.preparing", { name: lead }) : automated ? t("mail.sort.card.ready", { name: lead, count: automated.toLocaleString() }) : t("mail.sort.card.none", { name: lead })}</p>
-      <div><Link href="/mail/sort" className="focus-ring press inline-flex items-center justify-center gap-2 rounded-md bg-accent-default px-3 py-2 text-md font-medium text-accent-on hover:bg-accent-hover">{t("mail.sort.card.open")}</Link></div>
+      <div><Link href="/mail/sort" className="focus-ring press inline-flex items-center justify-center gap-2 rounded-md bg-accent-fill px-3 py-2 text-md font-medium text-accent-fillOn hover:bg-accent-fillHover">{t("mail.sort.card.open")}</Link></div>
     </div>
   </Card>;
 }

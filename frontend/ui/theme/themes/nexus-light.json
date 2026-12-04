@@ -25,7 +25,10 @@
       "default": "#A8441F",
       "hover": "#8E3717",
       "bright": "#C0532E",
-      "on": "#FCF3EE"
+      "on": "#FCF3EE",
+      "fill": "#A8441F",
+      "fillHover": "#8E3717",
+      "fillOn": "#FCF3EE"
     },
     "status": {
       "success": "#3B5C33",
@@ -181,25 +184,37 @@
       "default": "#A8441F",
       "hover": "#8E3717",
       "bright": "#C0532E",
-      "on": "#FCF3EE"
+      "on": "#FCF3EE",
+      "fill": "#A8441F",
+      "fillHover": "#8E3717",
+      "fillOn": "#FCF3EE"
     },
     "cobalt": {
       "default": "#2B5C8A",
       "hover": "#224A70",
       "bright": "#3A74AB",
-      "on": "#FFFFFF"
+      "on": "#FFFFFF",
+      "fill": "#2B5C8A",
+      "fillHover": "#224A70",
+      "fillOn": "#FFFFFF"
     },
     "moss": {
       "default": "#4A6B35",
       "hover": "#3B5629",
       "bright": "#5D8343",
-      "on": "#FFFFFF"
+      "on": "#FFFFFF",
+      "fill": "#4A6B35",
+      "fillHover": "#3B5629",
+      "fillOn": "#FFFFFF"
     },
     "plum": {
       "default": "#7A3F6B",
       "hover": "#633256",
       "bright": "#935081",
-      "on": "#FFFFFF"
+      "on": "#FFFFFF",
+      "fill": "#7A3F6B",
+      "fillHover": "#633256",
+      "fillOn": "#FFFFFF"
     }
   }
 }

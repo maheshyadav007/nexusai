@@ -28,7 +28,8 @@ export function themeToCss(theme: Theme, isDefault: boolean): string {
   for (const [name, value] of Object.entries(theme.motion)) lines.push(`--motion-${name}: ${value};`);
   for (const [name, value] of Object.entries(theme.layout)) lines.push(`--layout-${name}: ${value};`);
   for (const [name, value] of Object.entries(theme.layer)) lines.push(`--layer-${name}: ${value};`);
-  for (const [name, value] of Object.entries(theme.state)) lines.push(`--state-${name}: ${value};`);
+  lines.push(`--state-hover: ${theme.state.hover};`, `--state-selected: ${theme.state.selected};`);
+  lines.push(`--selected-bg: ${theme.state.selectedWith === "fill" ? "rgb(var(--color-accent-fill))" : "rgb(var(--color-ink-primary) / var(--state-selected))"};`);
   lines.push(`--texture-grain: ${theme.texture.grain};`);
   // The same grain as an image with its strength inside, so the sheet can paint it as a background
   // layer that scrolls with the page (a ::before on a scrolling box covers only the first screen).

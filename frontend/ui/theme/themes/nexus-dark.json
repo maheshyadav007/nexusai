@@ -25,7 +25,10 @@
       "default": "#E0784F",
       "hover": "#EE9270",
       "bright": "#F0A080",
-      "on": "#191714"
+      "on": "#191714",
+      "fill": "#E0784F",
+      "fillHover": "#EE9270",
+      "fillOn": "#191714"
     },
     "status": {
       "success": "#8FBF80",
@@ -181,25 +184,37 @@
       "default": "#E0784F",
       "hover": "#EE9270",
       "bright": "#F0A080",
-      "on": "#191714"
+      "on": "#191714",
+      "fill": "#E0784F",
+      "fillHover": "#EE9270",
+      "fillOn": "#191714"
     },
     "cobalt": {
       "default": "#6FA8DC",
       "hover": "#8ABBE6",
       "bright": "#A3CBED",
-      "on": "#121010"
+      "on": "#121010",
+      "fill": "#6FA8DC",
+      "fillHover": "#8ABBE6",
+      "fillOn": "#121010"
     },
     "moss": {
       "default": "#93BE72",
       "hover": "#A8CE8B",
       "bright": "#BDDBA6",
-      "on": "#121010"
+      "on": "#121010",
+      "fill": "#93BE72",
+      "fillHover": "#A8CE8B",
+      "fillOn": "#121010"
     },
     "plum": {
       "default": "#CF93BF",
       "hover": "#DCABD0",
       "bright": "#E5C0DC",
-      "on": "#121010"
+      "on": "#121010",
+      "fill": "#CF93BF",
+      "fillHover": "#DCABD0",
+      "fillOn": "#121010"
     }
   }
 }

@@ -4,7 +4,7 @@
  */
 export const FONT_CATALOG = {
   sans: ["inter", "instrument-sans", "space-grotesk", "figtree", "source-sans", "onest"],
-  serif: ["instrument-serif", "space-grotesk", "newsreader", "fraunces", "source-serif", "literata", "young-serif"],
+  serif: ["instrument-sans", "instrument-serif", "space-grotesk", "newsreader", "fraunces", "source-serif", "literata", "young-serif"],
   mono: ["jetbrains-mono"],
 } as const;
 
@@ -24,6 +24,7 @@ export const FONT_PAIRS = {
   plain: { serif: "source-serif", sans: "source-sans", soft: false },
   reading: { serif: "literata", sans: "figtree", soft: false },
   warm: { serif: "young-serif", sans: "onest", soft: false },
+  one: { serif: "instrument-sans", sans: "instrument-sans", soft: false },
 } as const satisfies Record<string, { serif: Serif; sans: Sans; soft: boolean }>;
 
 export type FontPair = keyof typeof FONT_PAIRS;

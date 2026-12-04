@@ -262,7 +262,7 @@ export function QuickAsk() {
             type="submit"
             aria-label={t("sessions.send")}
             disabled={create.isPending || !quickMessage(text, selection)}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-default text-accent-on transition-colors duration-fast hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-fill text-accent-fillOn transition-colors duration-fast hover:bg-accent-fillHover disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Icon name={create.isPending ? "loading" : "moveUp"} className={`h-4 w-4 ${create.isPending ? "animate-spin motion-reduce:animate-none" : ""}`} />
           </Pressable>

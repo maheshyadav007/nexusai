@@ -5,7 +5,8 @@ const hex = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
 const size = z.string().regex(/^\d+(\.\d+)?(px|rem)$/);
 const scale = z.number().positive();
 const layer = z.string().regex(/^\d+$/);
-const accent = z.strictObject({ default: hex, hover: hex, bright: hex, on: hex });
+// default: accent as text and marks. fill: buttons and other things you press, with fillOn on them.
+const accent = z.strictObject({ default: hex, hover: hex, bright: hex, on: hex, fill: hex, fillHover: hex, fillOn: hex });
 
 export const themeSchema = z
   .object({
@@ -18,7 +19,7 @@ export const themeSchema = z
       surface: z.strictObject({ desk: hex, page: hex, lit: hex, shade: hex, raised: hex, sunken: hex, inverse: hex, scrim: hex }),
       // tone: the top of large headings' ink, which deepens to primary at the bottom of each line.
       ink: z.strictObject({ primary: hex, secondary: hex, muted: hex, faint: hex, tone: hex, inverse: hex }),
-      accent: z.strictObject({ default: hex, hover: hex, bright: hex, on: hex }),
+      accent,
       status: z.strictObject({ success: hex, warning: hex, danger: hex }),
       agent: z.strictObject({ running: hex, waiting: hex, done: hex, failed: hex }),
       line: z.strictObject({ subtle: hex, strong: hex }),
@@ -31,7 +32,8 @@ export const themeSchema = z
       island: z.strictObject({ bg: hex, ink: hex, muted: hex, edge: hex, running: hex, waiting: hex, done: hex, failed: hex }),
     }),
     // How much ink washes over a surface: hovered, and selected. Never white, never the accent.
-    state: z.strictObject({ hover: z.string(), selected: z.string() }),
+    // selectedWith: what a chosen row is washed with, the ink (at `selected`) or the accent's fill.
+    state: z.strictObject({ hover: z.string(), selected: z.string(), selectedWith: z.enum(["ink", "fill"]).default("ink") }),
     // Paper grain over the desk and the sheet, and how it mixes with them.
     texture: z.strictObject({ grain: z.string(), blend: z.enum(["multiply", "soft-light", "overlay"]) }),
     accents: z.strictObject({ terracotta: accent, cobalt: accent, moss: accent, plum: accent }),
@@ -76,6 +78,7 @@ export const CONTRAST_PAIRS = [
   ["ink.secondary", "surface.sunken"],
   ["accent.default", "surface.page"],
   ["accent.on", "accent.default"],
+  ["accent.fillOn", "accent.fill"],
   ["status.success", "surface.page"],
   ["status.warning", "surface.page"],
   ["status.danger", "surface.page"],
@@ -119,6 +122,7 @@ export function contrastFailures(theme: Theme): string[] {
       ...failure(`accents.${name}.default`, "surface.page", values.default, theme.color.surface.page),
       ...failure(`accents.${name}.default`, "surface.sunken", values.default, theme.color.surface.sunken),
       ...failure(`accents.${name}.on`, `accents.${name}.default`, values.on, values.default),
+      ...failure(`accents.${name}.fillOn`, `accents.${name}.fill`, values.fillOn, values.fill),
     ]),
   ];
 }

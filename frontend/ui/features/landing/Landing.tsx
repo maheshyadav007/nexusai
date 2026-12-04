@@ -23,7 +23,7 @@ function ProductPreview() {
         <p className="text-sm text-ink-muted">{t("landing.preview.approval.label")}</p>
         <p className="mt-1 text-md text-ink-primary">{t("landing.preview.approval.text")}</p>
         <div aria-hidden className="mt-3 flex gap-2">
-          <span className="rounded-md bg-accent-default px-3 py-1 text-sm text-accent-on">{t("landing.preview.approval.send")}</span>
+          <span className="rounded-md bg-accent-fill px-3 py-1 text-sm text-accent-fillOn">{t("landing.preview.approval.send")}</span>
           <span className="rounded-md border border-line-strong px-3 py-1 text-sm text-ink-secondary">{t("landing.preview.approval.edit")}</span>
         </div>
       </Rise>
