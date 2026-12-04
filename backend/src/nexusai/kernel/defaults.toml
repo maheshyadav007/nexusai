@@ -211,8 +211,8 @@ check_timeout_seconds = 8
 theme = "nexus-light"
 density = "comfortable"
 text_size = "medium"
-accent = "terracotta"
-font = "soft"
+accent = "rose"
+font = "one"
 developer_options = false
 # The island types what Posty is up to while nothing runs; false says "All quiet".
 island_words = true

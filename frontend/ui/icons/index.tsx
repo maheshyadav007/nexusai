@@ -1,12 +1,15 @@
+"use client";
+
 import type { IconName, IconSet } from "./names";
-import { ICONOIR } from "./sets/iconoir";
+import { PHOSPHOR } from "./sets/phosphor";
 
 export type { IconName } from "./names";
 
 // The one icon set the app draws with. To try another, add it under ./sets and change this line.
-export const ICONS: IconSet = ICONOIR;
+export const ICONS: IconSet = PHOSPHOR;
 
-export function Icon({ name, className = "h-4 w-4 shrink-0" }: { name: IconName; className?: string }) {
+/** `filled`: the chosen row's icon, drawn solid in sets that have a fill weight. */
+export function Icon({ name, className = "h-4 w-4 shrink-0", filled = false }: { name: IconName; className?: string; filled?: boolean }) {
   const Glyph = ICONS[name];
-  return <Glyph aria-hidden className={`icon ${className}`} />;
+  return <Glyph aria-hidden className={`icon ${className}`} {...(filled ? { weight: "fill" as const } : {})} />;
 }

@@ -1,11 +1,12 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 Density = Literal["compact", "comfortable", "spacious"]
 TextSize = Literal["small", "medium", "large"]
 Tone = Literal["formal", "friendly", "brief"]
-Accent = Literal["terracotta", "cobalt", "moss", "plum"]
+# A colour from the theme files' accent list; the frontend owns the list, so any id is accepted here.
+Accent = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]+$", max_length=32)]
 # A heading and reading font pair; the fonts themselves are in the frontend's font catalog.
 Font = Literal["soft", "bookish", "crisp", "plain", "reading", "warm", "one"]
 DefaultScreen = Literal["today", "inbox"]

@@ -47,7 +47,7 @@ export function themeToCss(theme: Theme, isDefault: boolean): string {
   ];
   const accents = Object.entries(theme.accents).map(([name, values]) => {
     const scoped = selector.split(", ").map((s) => `${s}[data-accent="${name}"]`).join(", ");
-    const body = Object.entries(values).map(([key, value]) => `  --color-accent-${key}: ${channels(value)};`).join("\n");
+    const body = Object.entries(values).filter(([key]) => key !== "name").map(([key, value]) => `  --color-accent-${key}: ${channels(value)};`).join("\n");
     // What's running shows in the accent, so it follows the person's choice.
     return `${scoped} {\n${body}\n  --color-agent-running: ${channels(values.default)};\n}`;
   });

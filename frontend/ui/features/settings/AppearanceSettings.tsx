@@ -11,14 +11,10 @@ import { Switch } from "@/ui/primitives/Switch";
 import { TileGroup } from "@/ui/primitives/TileGroup";
 import { t } from "@/ui/strings";
 import { FONT_PAIRS, type FontPair } from "@/ui/theme/font-catalog";
-import { THEMES } from "@/ui/theme/generated/theme-list";
+import { ACCENTS as THEME_ACCENTS, THEMES } from "@/ui/theme/generated/theme-list";
 
-const ACCENTS = [
-  { value: "terracotta", label: t("settings.accent.terracotta") },
-  { value: "cobalt", label: t("settings.accent.cobalt") },
-  { value: "moss", label: t("settings.accent.moss") },
-  { value: "plum", label: t("settings.accent.plum") },
-] as const;
+// The colours come from the theme files, so adding one there is all it takes to offer it here.
+const ACCENTS = THEME_ACCENTS.map((accent) => ({ value: accent.id as string, label: accent.name as string }));
 
 // Each option shows itself: lines drawn tight to loose, and the letters at each size.
 const DENSITY_GAP = { compact: "gap-px", comfortable: "gap-1", spacious: "gap-2" } as const;
@@ -52,7 +48,7 @@ function ThemePreview({ theme, accent }: { theme: string; accent: string }) {
     <span data-theme={theme} data-accent={accent} className="flex h-7 w-rail flex-col justify-end gap-1 overflow-hidden rounded-sm border border-line-subtle bg-surface-page p-1">
       <span className="h-1 w-3/4 rounded-full bg-ink-primary" />
       <span className="h-1 w-1/2 rounded-full bg-ink-muted" />
-      <span className="h-1 w-1/4 rounded-full bg-accent-default" />
+      <span className="h-1 w-1/4 rounded-full bg-accent-fill" />
     </span>
   );
 }
@@ -63,7 +59,7 @@ function SystemPreview({ accent }: { accent: string }) {
       {THEMES.slice(0, 2).map((theme) => (
         <span key={theme.id} data-theme={theme.id} data-accent={accent} className="flex flex-1 flex-col justify-end gap-1 bg-surface-page p-1">
           <span className="h-1 w-full rounded-full bg-ink-primary" />
-          <span className="h-1 w-1/2 rounded-full bg-accent-default" />
+          <span className="h-1 w-1/2 rounded-full bg-accent-fill" />
         </span>
       ))}
     </span>
@@ -71,7 +67,7 @@ function SystemPreview({ accent }: { accent: string }) {
 }
 
 function AccentPreview({ accent, theme }: { accent: string; theme: string }) {
-  return <span data-theme={theme} data-accent={accent} className="block h-5 w-5 rounded-full bg-accent-default" />;
+  return <span data-theme={theme} data-accent={accent} className="block h-5 w-5 rounded-full bg-accent-fill" />;
 }
 
 const PAIRS = Object.keys(FONT_PAIRS) as FontPair[];
@@ -80,11 +76,11 @@ export function AppearanceSettings({ brief = false }: { brief?: boolean }) {
   const settings = useSettings();
   const update = useUpdateSettings();
   const lead = useLeadName();
-  const accent = settings.data?.accent ?? ACCENTS[0].value;
+  const accent = settings.data?.accent ?? ACCENTS[0]?.value ?? "";
   const current = settings.data?.theme && settings.data.theme !== "system" ? settings.data.theme : THEMES[0]?.id ?? "";
   if (brief) return <div className="grid gap-3 border-y border-line-subtle py-3 md:grid-cols-2" aria-busy={settings.isPending}>
     <Field label={t("settings.theme")}>{({ id }) => <Select id={id} value={settings.data?.theme ?? "system"} options={[...THEMES.map(theme => ({ value: theme.id as string, label: theme.name })), { value: "system", label: t("settings.theme.system") }]} onChange={theme => update.mutate({ theme })} />}</Field>
-    <Field label={t("settings.accent")}>{({ id }) => <Select id={id} value={accent} options={ACCENTS} onChange={accent => update.mutate({ accent: accent as typeof ACCENTS[number]["value"] })} />}</Field>
+    <Field label={t("settings.accent")}>{({ id }) => <Select id={id} value={accent} options={ACCENTS} onChange={accent => update.mutate({ accent })} />}</Field>
     {update.isError || settings.isError ? <p role="alert" className="text-sm text-status-danger">{t("settings.error")}</p> : null}
   </div>;
   return (

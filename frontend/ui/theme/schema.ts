@@ -7,6 +7,8 @@ const scale = z.number().positive();
 const layer = z.string().regex(/^\d+$/);
 // default: accent as text and marks. fill: buttons and other things you press, with fillOn on them.
 const accent = z.strictObject({ default: hex, hover: hex, bright: hex, on: hex, fill: hex, fillHover: hex, fillOn: hex });
+// A colour a person can pick in Settings: the same jobs, plus the name shown beside its swatch.
+const namedAccent = accent.extend({ name: z.string().min(1).max(40) });
 
 export const themeSchema = z
   .object({
@@ -36,7 +38,8 @@ export const themeSchema = z
     state: z.strictObject({ hover: z.string(), selected: z.string(), selectedWith: z.enum(["ink", "fill"]).default("ink") }),
     // Paper grain over the desk and the sheet, and how it mixes with them.
     texture: z.strictObject({ grain: z.string(), blend: z.enum(["multiply", "soft-light", "overlay"]) }),
-    accents: z.strictObject({ terracotta: accent, cobalt: accent, moss: accent, plum: accent }),
+    // The colours offered in Settings, in order. Every theme lists the same ids; the first is the default.
+    accents: z.record(z.string().regex(/^[a-z0-9-]+$/), namedAccent).refine((all) => Object.keys(all).length > 0, "A theme needs at least one accent"),
     type: z.strictObject({
       minSize: size,
       size: z.strictObject({ xs: size, sm: size, md: size, lg: size, xl: size, title: size, display: size, hero: size }),

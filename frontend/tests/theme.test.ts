@@ -42,21 +42,21 @@ describe("themes", () => {
 
   it("changing one value in a theme file changes the CSS", () => {
     const changed = { ...light, color: { ...light.color, surface: { ...light.color.surface, page: "#102030" } } };
-    expect(themeToCss(light, true)).toContain("--color-surface-page: 245 240 231;");
+    expect(themeToCss(light, true)).toContain("--color-surface-page: 248 247 245;");
     expect(themeToCss(changed, true)).toContain("--color-surface-page: 16 32 48;");
   });
 });
 
 describe("accents", () => {
   it("each one overrides the accent, in every theme", () => {
-    expect(themeToCss(light, true)).toContain('[data-theme="nexus-light"][data-accent="cobalt"]');
-    expect(themeToCss(light, true)).toContain(":where(:root)[data-accent=\"cobalt\"]");
+    expect(themeToCss(light, true)).toContain('[data-theme="nexus-light"][data-accent="sage"]');
+    expect(themeToCss(light, true)).toContain(":where(:root)[data-accent=\"sage\"]");
   });
 
   it("an unreadable accent fails the check", () => {
-    const pale = { ...light.accents.moss, default: "#EFE9DF" };
-    const bad = { ...light, accents: { ...light.accents, moss: pale } };
-    expect(contrastFailures(bad).join()).toContain("accents.moss.default on surface.page");
+    const pale = { ...light.accents.sage!, default: "#EFE9DF" };
+    const bad = { ...light, accents: { ...light.accents, sage: pale } };
+    expect(contrastFailures(bad).join()).toContain("accents.sage.default on surface.page");
   });
 });
 
@@ -79,7 +79,7 @@ describe("sidebar layout", () => {
 describe("fonts", () => {
   it("a theme chooses its font by name, and the CSS follows", () => {
     const swapped = { ...light, type: { ...light.type, family: { ...light.type.family, sans: "space-grotesk" as const } } };
-    expect(themeToCss(light, true)).toContain("--type-family-sans: var(--font-figtree);");
+    expect(themeToCss(light, true)).toContain("--type-family-sans: var(--font-instrument-sans);");
     expect(themeToCss(swapped, true)).toContain("--type-family-sans: var(--font-space-grotesk);");
   });
 

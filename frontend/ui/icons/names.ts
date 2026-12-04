@@ -29,6 +29,7 @@ export const ICON_NAMES = [
 
 export type IconName = (typeof ICON_NAMES)[number];
 
-export type Glyph = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+// weight "fill" is a chosen row's icon; a set without weights draws it as usual.
+export type Glyph = ComponentType<{ className?: string; "aria-hidden"?: boolean; weight?: "regular" | "fill" }>;
 
 export type IconSet = Readonly<Record<IconName, Glyph>>;
