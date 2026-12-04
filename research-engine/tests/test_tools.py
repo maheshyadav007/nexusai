@@ -1,6 +1,6 @@
 """Ready-made tools: arXiv (with a canned answer, no network) and combining tool sets."""
 
-from research_engine.contracts import TaskResult
+from research_engine.contracts import TaskAssignment, TaskResult, ToolResult
 from research_engine.engine import Engine
 from research_engine.store import MemoryStore
 from research_engine.testing import FakeTools, FixedClock
@@ -34,10 +34,11 @@ class Canned:
         return FEED
 
 
-def test_search_returns_abstracts_that_may_be_cited() -> None:
+def test_search_lists_papers_without_making_them_citable() -> None:
     fetch = Canned()
     r = ArxivTools(fetch).call("arxiv_search", {"query": "sparse attention"})
-    assert r.ok and r.source_ids == ["arxiv:2401.12345", "arxiv:hep-th:9901001"]
+    assert r.ok and r.source_ids == []
+    assert r.listed_ids == ["arxiv:2401.12345", "arxiv:hep-th:9901001"]
     assert "[arxiv:2401.12345] Sparse Attention at Scale (2024-01-22; A. One, B. Two)" in r.content
     assert "search_query=all%3Asparse+attention" in fetch.urls[0]
 
@@ -59,7 +60,7 @@ def test_arxiv_down_is_an_error_result_not_an_exception() -> None:
     assert not ArxivTools(down).call("arxiv_search", {"query": " "}).ok
 
 
-def test_combined_tools_reach_each_part_and_a_cited_paper_passes_the_check() -> None:
+def test_combined_tools_reach_each_part_and_a_read_paper_passes_the_check() -> None:
     tools = Combined(ArxivTools(Canned()), FakeTools())
     names = [t.name for t in tools.list()]
     assert names[:2] == ["arxiv_search", "arxiv_read"] and "doc_read" in names
@@ -68,6 +69,7 @@ def test_combined_tools_reach_each_part_and_a_cited_paper_passes_the_check() -> 
     a = e.next_task("ml")
     assert a is not None
     e.call_tool("ml", a.task_id, "arxiv_search", {"query": "Cheaper sparse attention."})
+    e.call_tool("ml", a.task_id, "arxiv_read", {"id": "arxiv:2401.12345"})
     out = e.submit_result(
         "ml",
         TaskResult.model_validate(
@@ -87,3 +89,62 @@ def test_combined_tools_reach_each_part_and_a_cited_paper_passes_the_check() -> 
         ),
     )
     assert out.state.value == "merged" and out.findings == ["f1"]
+
+
+def _searched_only() -> tuple[Engine, TaskAssignment]:
+    e = Engine(MemoryStore(), tools=Combined(ArxivTools(Canned())), clock=FixedClock())
+    e.start("ml", "Sparse attention", "Cheaper sparse attention.", profile="ml-research")
+    a = e.next_task("ml")
+    assert a is not None
+    e.call_tool("ml", a.task_id, "arxiv_search", {"query": "Cheaper sparse attention."})
+    return e, a
+
+
+def _with(a: TaskAssignment, cites: list[str], search_results: list[str]) -> TaskResult:
+    return TaskResult.model_validate(
+        {
+            "task_id": a.task_id,
+            "status": "done",
+            "summary": "s",
+            "reason": "r",
+            "proposals": [{"title": "A one", "question": "a?", "why": "w"}],
+            "findings": [
+                {
+                    "claim": "Sparse attention can be cheap.",
+                    "cites": cites,
+                    "confidence": "med",
+                    "search_results": search_results,
+                }
+            ],
+        }
+    )
+
+
+def test_a_paper_only_listed_is_named_as_such_by_the_check() -> None:
+    e, a = _searched_only()
+    problems = e.check_result("ml", _with(a, ["arxiv:2401.12345"], []))
+    assert any("only seen in a search listing" in p and "search_results" in p for p in problems)
+    assert not any("Unverified cite" in p for p in problems)
+
+
+def test_a_listed_paper_is_kept_as_a_search_result_beside_a_read_one() -> None:
+    e, a = _searched_only()
+    read = ToolResult(ok=True, content="the paper", source_ids=["arxiv:hep-th:9901001"])
+    e.record_tool("ml", a.task_id, "arxiv_read", {"id": "arxiv:hep-th:9901001"}, read)
+    out = e.submit_result("ml", _with(a, ["arxiv:hep-th:9901001", "arxiv:2401.12345"], []))
+    (fid,) = out.findings
+    f = e.book("ml").state.findings[fid][1]
+    assert f.cites == ["arxiv:hep-th:9901001"] and f.search_results == ["arxiv:2401.12345"]
+
+
+def test_a_finding_backed_only_by_search_listings_is_not_kept() -> None:
+    e, a = _searched_only()
+    out = e.submit_result("ml", _with(a, ["arxiv:2401.12345"], []))
+    assert out.findings == []
+
+
+def test_search_results_must_have_been_seen() -> None:
+    e, a = _searched_only()
+    e.call_tool("ml", a.task_id, "arxiv_read", {"id": "arxiv:2401.12345"})
+    problems = e.check_result("ml", _with(a, ["arxiv:2401.12345"], ["arxiv:9999.99999"]))
+    assert any("search_results names arxiv:9999.99999" in p for p in problems)

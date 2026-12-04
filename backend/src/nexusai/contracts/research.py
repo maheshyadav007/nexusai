@@ -30,6 +30,19 @@ class ResearchSettings(BaseModel):
         " model: the engine calls the model itself.",
     )
     max_parallel: int = Field(default=1, ge=1, le=16)
+    cycle_tasks: int | None = Field(
+        default=25,
+        ge=1,
+        le=1000,
+        description="A cycle stops exploring after this many tasks, then consolidates. None: no"
+        " limit.",
+    )
+    cycle_hours: float | None = Field(
+        default=None, gt=0, le=720, description="A cycle stops exploring after this many hours."
+    )
+    cycle_tokens: int | None = Field(
+        default=None, ge=1, description="A cycle stops exploring after spending this many tokens."
+    )
     max_parallel_tools: int = Field(default=1, ge=1, le=10)
     daily_tokens: int = Field(
         default=2_000_000, ge=1, description="Model tokens per book, per day."
@@ -62,6 +75,24 @@ class ContinueResearch(BaseModel):
     note: str | None = Field(default=None, max_length=4000, description="Direction, in words.")
     focus: list[str] = Field(default=[], max_length=8)
     avoid: list[str] = Field(default=[], max_length=8)
+
+
+class PauseResearch(BaseModel):
+    """Start no new research tasks in a book until it is resumed; running ones finish."""
+
+    root_id: str
+    reason: str = Field(default="Paused by the person.", max_length=300)
+
+
+class ResumeResearch(BaseModel):
+    root_id: str
+
+
+class WrapUpResearch(BaseModel):
+    """End this cycle's exploring: running tasks finish, then the findings are consolidated."""
+
+    root_id: str
+    reason: str = Field(default="asked by the person", max_length=300)
 
 
 class SignalResearch(BaseModel):

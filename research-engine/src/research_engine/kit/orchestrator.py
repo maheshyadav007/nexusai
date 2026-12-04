@@ -113,6 +113,7 @@ class Orchestrator:
         self._guard = threading.Lock()
         self._checkpoints_told: dict[str, int] = {}
         self._told: set[tuple[str, str]] = set()
+        self._billed: set[str] = set()
         engine.reply_via = "mcp"
         if engine.cfg.max_halts is None:
             engine.cfg = engine.cfg.model_copy(update={"max_halts": 3})
@@ -164,6 +165,15 @@ class Orchestrator:
         self.engine.resume(root_id)
         self._emit(ProjectEvent("resumed", root_id, "Resumed by the person."))
         self.fill(root_id)
+
+    def wrap_up(self, root_id: str, reason: str = "asked by the person") -> bool:
+        """End this cycle's exploring: running sessions finish, nothing new opens, then the
+        consolidate session runs and the cycle closes with a checkpoint."""
+        if not self.engine.wrap_up(root_id, reason):
+            return False
+        self._emit(ProjectEvent("paused", root_id, f"Wrapping up: {reason}"))
+        self.fill(root_id)
+        return True
 
     def stop(self, root_id: str) -> None:
         """Open no more sessions in this book; running ones may finish."""
@@ -319,9 +329,11 @@ class Orchestrator:
             if (root_id, task_id) in self._told:
                 return
             self._told.add((root_id, task_id))
+        sid = self._by_task.get((root_id, task_id))
+        if sid is not None:
+            self._bill(sid, root_id, task_id)
         st = self.engine.book(root_id).state
         a = st.tasks.get(task_id)
-        sid = self._by_task.get((root_id, task_id))
         if a is not None:
             n = st.nodes[a.node_id]
             state, score, reason = n.state.value, n.score, n.last_reason
@@ -380,6 +392,7 @@ class Orchestrator:
                 return
             except Exception:
                 log.exception("could not send to session %s", sid)
+        self._bill(sid, s.root_id, s.task_id)
         new = self.engine.hand_back(s.root_id, s.task_id, f"Halted: {reason}")
         self._emit(
             ProjectEvent(
@@ -415,6 +428,20 @@ class Orchestrator:
             self._emit(ProjectEvent("resumed", root_id, "The pause ended."))
 
     # ---- helpers ------------------------------------------------------------------------------
+
+    def _bill(self, sid: str, root_id: str, task_id: str) -> None:
+        """Record what a session spent, once, when it is done with its task for good. Needs a
+        port with `usage(session_id) -> Cost | None`; without one, spend stays unknown."""
+        port: Any = self.agents
+        if sid in self._billed or not callable(getattr(port, "usage", None)):
+            return
+        self._billed.add(sid)
+        try:
+            cost = port.usage(sid)
+            if cost is not None:
+                self.engine.record_usage(root_id, task_id, cost, sid)
+        except Exception:
+            log.exception("could not record the usage of session %s", sid)
 
     def _budget_refused(self, root_id: str) -> bool:
         """Was a task refused budget since the last one started?"""

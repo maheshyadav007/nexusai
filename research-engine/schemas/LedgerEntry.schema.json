@@ -235,6 +235,20 @@
     "CheckpointIdea": {
       "additionalProperties": false,
       "properties": {
+        "consolidator_score": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Consolidator Score"
+        },
         "node_id": {
           "maxLength": 120,
           "minLength": 1,
@@ -683,6 +697,18 @@
           ],
           "title": "Kind",
           "type": "string"
+        },
+        "search_results": {
+          "default": [],
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:\\-]+$",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Search Results",
+          "type": "array"
         }
       },
       "required": [
@@ -1180,6 +1206,20 @@
           "title": "Node Id",
           "type": "string"
         },
+        "score": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Score"
+        },
         "why": {
           "maxLength": 300,
           "minLength": 1,
@@ -1192,6 +1232,39 @@
         "why"
       ],
       "title": "RankedIdea",
+      "type": "object"
+    },
+    "ResultRefused": {
+      "additionalProperties": false,
+      "description": "A result the checks sent back: what was wrong. The session fixes it and sends again.",
+      "properties": {
+        "kind": {
+          "const": "result.refused",
+          "default": "result.refused",
+          "title": "Kind",
+          "type": "string"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Problems",
+          "type": "array"
+        },
+        "task_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Task Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "problems"
+      ],
+      "title": "ResultRefused",
       "type": "object"
     },
     "ResultSubmitted": {
@@ -2096,6 +2169,17 @@
           "title": "Kind",
           "type": "string"
         },
+        "listed_ids": {
+          "default": [],
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:\\-]+$",
+            "type": "string"
+          },
+          "title": "Listed Ids",
+          "type": "array"
+        },
         "ok": {
           "title": "Ok",
           "type": "boolean"
@@ -2229,6 +2313,72 @@
       ],
       "title": "Trigger",
       "type": "object"
+    },
+    "UsageRecorded": {
+      "additionalProperties": false,
+      "description": "What a harness session spent on a task, as the harness counted it.",
+      "properties": {
+        "cost": {
+          "$ref": "#/$defs/Cost"
+        },
+        "kind": {
+          "const": "usage.recorded",
+          "default": "usage.recorded",
+          "title": "Kind",
+          "type": "string"
+        },
+        "session": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session"
+        },
+        "task_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:\\-]+$",
+          "title": "Task Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "cost"
+      ],
+      "title": "UsageRecorded",
+      "type": "object"
+    },
+    "WrapUpAsked": {
+      "additionalProperties": false,
+      "description": "The person asked to end this cycle's exploring: running tasks finish, nothing new\nstarts, then the consolidate task runs.",
+      "properties": {
+        "kind": {
+          "const": "wrapup.asked",
+          "default": "wrapup.asked",
+          "title": "Kind",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "title": "WrapUpAsked",
+      "type": "object"
     }
   },
   "$id": "research-engine/LedgerEntry@1",
@@ -2273,6 +2423,7 @@
           "node.moved": "#/$defs/NodeMoved",
           "node.proposed": "#/$defs/NodeProposed",
           "plan.updated": "#/$defs/PlanUpdated",
+          "result.refused": "#/$defs/ResultRefused",
           "result.submitted": "#/$defs/ResultSubmitted",
           "root.started": "#/$defs/RootStarted",
           "run.ended": "#/$defs/RunEnded",
@@ -2282,7 +2433,9 @@
           "signal.received": "#/$defs/SignalReceived",
           "steer.given": "#/$defs/SteerGiven",
           "task.assigned": "#/$defs/TaskAssigned",
-          "tool.called": "#/$defs/ToolCalled"
+          "tool.called": "#/$defs/ToolCalled",
+          "usage.recorded": "#/$defs/UsageRecorded",
+          "wrapup.asked": "#/$defs/WrapUpAsked"
         },
         "propertyName": "kind"
       },
@@ -2346,6 +2499,15 @@
         },
         {
           "$ref": "#/$defs/PlanUpdated"
+        },
+        {
+          "$ref": "#/$defs/ResultRefused"
+        },
+        {
+          "$ref": "#/$defs/UsageRecorded"
+        },
+        {
+          "$ref": "#/$defs/WrapUpAsked"
         },
         {
           "$ref": "#/$defs/BookPaused"

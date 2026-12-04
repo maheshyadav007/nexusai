@@ -69,11 +69,12 @@ def example_result(a: TaskAssignment) -> dict[str, Any]:
     }
     if a.kind == "explore":
         result["findings"][0]["builds_on"] = []
+        result["findings"][0]["search_results"] = []
         result["prior_art"] = [{"source": "<source id>", "how_differs": "..."}]
     if a.kind == "consolidate":
         result["findings"] = []
         result["consolidation"] = {
-            "ranking": [{"node_id": "<direction id>", "why": "..."}],
+            "ranking": [{"node_id": "<direction id>", "why": "...", "score": 0.5}],
             "duplicates": [{"keep": "<finding id>", "drop": ["<finding id>"], "why": "..."}],
             "key_findings": ["<finding id>"],
         }
@@ -83,7 +84,9 @@ def example_result(a: TaskAssignment) -> dict[str, Any]:
 def _field_notes(a: TaskAssignment) -> list[str]:
     notes = [
         'status is "done", "blocked" or "gave_up". confidence is "low", "med" or "high".',
-        "cites: source ids you read, or the book's finding ids (f1, ...). Proposals are new "
+        "cites: only source ids you read (a read tool), or the book's finding ids (f1, ...). "
+        "A source you only saw in a search listing goes in that finding's search_results, not "
+        "in cites. Proposals are new "
         "directions, each exactly title, question and why; they cite nothing. Blockers are what "
         "fails, each what_fails and because, with optional cites and try_domains. Leave a list "
         "empty when you have nothing for it.",
@@ -95,8 +98,8 @@ def _field_notes(a: TaskAssignment) -> list[str]:
         )
     if a.kind == "consolidate":
         notes.append(
-            "ranking: direction ids from Finished directions, best first. duplicates and "
-            "key_findings: finding ids from All findings."
+            "ranking: direction ids from Finished directions, best first, each with your own "
+            "score from 0 to 1. duplicates and key_findings: finding ids from All findings."
         )
     notes.append(
         "ratings: each from 0 to 1. "

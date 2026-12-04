@@ -648,3 +648,83 @@ def test_submits_through_another_server_process_still_move_the_cycle_on() -> Non
     assert st.checkpoints and st.open_run is None
     assert kinds(events).count("thread_done") == len(h.sessions)
     assert all(s.title.startswith(("Done · ", "Failed · ")) for s in h.sessions.values())
+
+
+def test_usage_is_recorded_once_per_session_and_counts_toward_limits() -> None:
+    o, h, *_ = kit()
+    o.run("redcap")
+    h.play()
+    st = o.engine.book("redcap").state
+    from research_engine.contracts import UsageRecorded
+
+    used = [x.event for x in o.engine.store.read("redcap") if isinstance(x.event, UsageRecorded)]
+    assert len(used) == len(h.sessions) and len({u.session for u in used}) == len(used)
+    assert st.spent.tokens == 1000 * len(h.sessions)
+
+
+def test_a_token_limit_ends_a_cycle_once_usage_is_known() -> None:
+    o, h, *_ = kit(EngineConfig(max_parallel=1, max_open_nodes=20, cycle=CycleLimits(tokens=2500)))
+    o.run("redcap")
+    h.play()
+    st = o.engine.book("redcap").state
+    research = [a for a in st.tasks.values() if a.kind != "consolidate"]
+    assert len(research) == 3  # plan, then two directions reach 3000 tokens
+    assert st.checkpoints
+
+
+def test_the_checkpoint_keeps_both_scores() -> None:
+    o, h, *_ = kit()
+    o.run("redcap")
+    h.play()
+    cp = o.engine.book("redcap").state.checkpoints[-1]
+    assert cp.ideas and all(i.consolidator_score == 0.6 and i.score is not None for i in cp.ideas)
+
+
+def test_a_refused_submit_is_in_the_book() -> None:
+    o, _, c, task, token = _taken()
+    c.call(
+        "research_submit",
+        task=task,
+        token=token,
+        result={"status": "done", "summary": "s", "reason": "r"},
+    )
+    from research_engine.contracts import ResultRefused
+
+    refused = [x.event for x in o.engine.store.read("redcap") if isinstance(x.event, ResultRefused)]
+    assert refused and "A plan task must propose" in refused[0].problems[0]
+
+
+def test_wrap_up_ends_exploring_and_consolidates_what_was_found() -> None:
+    o, h, *_ = kit()
+    o.run("redcap")
+    h.play(limit=1)  # the plan: two directions are now queued and opened
+    assert o.wrap_up("redcap", "enough for today")
+    h.play()
+    st = o.engine.book("redcap").state
+    assert st.checkpoints and st.open_run is None
+    c = next(n for n in st.nodes.values() if n.kind == "consolidate")
+    assert "wrap up (enough for today)" in c.why
+    assert not o.wrap_up("redcap")  # no cycle open
+
+
+def test_search_listings_are_marked_not_citable_in_the_tool_answer() -> None:
+    from research_engine.tools import Combined
+
+    class Lister(FakeTools):
+        def call(self, name: str, args: dict[str, Any]) -> Any:
+            r = super().call(name, args)
+            if name == "doc_search":
+                return r.model_copy(update={"listed_ids": ["R1-2409002"], "source_ids": []})
+            return r
+
+    e = Engine(
+        MemoryStore(), EngineConfig(max_open_nodes=20), tools=Combined(Lister()), clock=FixedClock()
+    )
+    mcp = ResearchMcp(e, secret=b"s")
+    h = FakeHarness(mcp)
+    o = Orchestrator(e, h, mcp, timer=Timers(), spawn=lambda fn: fn())
+    o.start("redcap", "Lower UE power in RedCap paging", GOAL)
+    o.run("redcap")
+    task, token = handle(h.sessions["s1"].brief.prompt)
+    text, err = h.client.call("research_doc_search", task=task, token=token, query="paging")
+    assert not err and "[listed only, not citable until read: R1-2409002]" in text

@@ -16,7 +16,7 @@ from typing import Any
 
 import structlog
 from research_engine import EngineError, SqliteStore
-from research_engine.config import EngineConfig
+from research_engine.config import CycleLimits, EngineConfig
 from research_engine.contracts import Cost, NodeState, Signal, Steer, ToolResult, ToolSpec
 from research_engine.contracts.events import NodeMoved
 from research_engine.engine import Engine
@@ -32,15 +32,18 @@ from nexusai.contracts.research import (
     GetResearchSettings,
     GetResearchStory,
     ListResearch,
+    PauseResearch,
     ResearchBook,
     ResearchBooks,
     ResearchChanged,
     ResearchSettings,
     ResearchStory,
     ResearchTool,
+    ResumeResearch,
     RunResearch,
     SignalResearch,
     StartResearch,
+    WrapUpResearch,
 )
 from nexusai.kernel.module import CommandError, Context, Module
 from nexusai.modules.agent import gateway, policy, web
@@ -168,7 +171,11 @@ class WebTools:
             if name == "web_search":
                 found = web.search(str(args.get("query", "")))
                 lines = [f"[{_web_id(f.url)}] {f.title} — {f.url}\n{f.snippet}" for f in found]
-                return ToolResult(ok=True, content="\n\n".join(lines) or "No results.")
+                return ToolResult(
+                    ok=True,
+                    content="\n\n".join(lines) or "No results.",
+                    listed_ids=[_web_id(f.url) for f in found],  # read one to cite it
+                )
             if name == "web_read":
                 url = str(args.get("url", ""))
                 text = web.read(url)
@@ -217,6 +224,7 @@ def _config(s: ResearchSettings) -> EngineConfig:
     return EngineConfig(
         consolidate=sessions,
         max_halts=3 if sessions else None,
+        cycle=CycleLimits(tasks=s.cycle_tasks, hours=s.cycle_hours, tokens=s.cycle_tokens),
         max_parallel=s.max_parallel,
         max_parallel_tools=s.max_parallel_tools,
         daily_cap=Cost(tokens=s.daily_tokens, usd_micros=0, tool_calls=400),
@@ -266,7 +274,7 @@ def _orchestrate(ctx: Context, e: Engine) -> None:
     from nexusai.modules.research.stdio import secret
 
     _mcp = ResearchMcp(e, prefix=PREFIX, secret=secret(_folder(ctx)))
-    _orch = Orchestrator(e, NexusAgentPort(lambda: _settings(ctx).model), _mcp)
+    _orch = Orchestrator(e, NexusAgentPort(lambda: _settings(ctx).model, lambda: ctx.bus.db), _mcp)
     _apply(ctx, e)  # the orchestrator's own settings, then the person's
 
     def tell(event: ProjectEvent) -> None:
@@ -491,6 +499,53 @@ def continue_research(command: ContinueResearch, ctx: Context) -> ResearchBooks:
     except EngineError as err:
         raise _refused(err) from err
     _changed(ctx, command.root_id, "continued")
+    return _books(ctx)
+
+
+def _book_or_404(ctx: Context, root_id: str) -> Engine:
+    e = _engine_for(ctx)
+    try:
+        e.book(root_id)
+    except EngineError as err:
+        raise CommandError("research.no_book", str(err), 404) from err
+    return e
+
+
+@research_module.command("research.pause")
+def pause(command: PauseResearch, ctx: Context) -> ResearchBooks:
+    """No new tasks start in this book; running ones finish."""
+    e = _book_or_404(ctx, command.root_id)
+    if _orch is not None:
+        _orch.pause(command.root_id, command.reason)
+    else:
+        e.pause(command.root_id, command.reason)
+    _changed(ctx, command.root_id, "paused")
+    return _books(ctx)
+
+
+@research_module.command("research.resume")
+def resume(command: ResumeResearch, ctx: Context) -> ResearchBooks:
+    e = _book_or_404(ctx, command.root_id)
+    if _orch is not None:
+        _orch.resume(command.root_id)
+    else:
+        e.resume(command.root_id)
+    _changed(ctx, command.root_id, "resumed")
+    return _books(ctx)
+
+
+@research_module.command("research.wrapUp")
+def wrap_up(command: WrapUpResearch, ctx: Context) -> ResearchBooks:
+    """End this cycle's exploring: running tasks finish, then the consolidate task runs."""
+    e = _book_or_404(ctx, command.root_id)
+    done = (
+        _orch.wrap_up(command.root_id, command.reason)
+        if _orch
+        else e.wrap_up(command.root_id, command.reason)
+    )
+    if not done:
+        raise CommandError("research.no_cycle", "No cycle is running in this book.", 409)
+    _changed(ctx, command.root_id, "wrapping up")
     return _books(ctx)
 
 

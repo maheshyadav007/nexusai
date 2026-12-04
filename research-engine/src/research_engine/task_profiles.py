@@ -57,6 +57,10 @@ TASK_PROFILES: dict[TaskKind, TaskProfile] = {
         "You research one direction in a search for {aim} in {domain}.",
         (
             "Research this direction and report findings with their sources.",
+            "Use every kind of source tool listed where it helps: papers for methods and results, "
+            "the web for code, benchmarks, products and the newest work.",
+            "Read a source before you cite it; what you only saw in a search listing goes in "
+            "search_results.",
             "For an idea, name in prior_art the closest sources you read and how it differs.",
         ),
         steps=(
@@ -71,7 +75,11 @@ TASK_PROFILES: dict[TaskKind, TaskProfile] = {
     "probe": TaskProfile(
         "probe",
         "You answer one narrow question in a search for {aim} in {domain}.",
-        ("Answer only this narrow question. Report findings with their sources.",),
+        (
+            "Answer only this narrow question. Report findings with their sources.",
+            "Read a source before you cite it; what you only saw in a search listing goes in "
+            "search_results.",
+        ),
         steps=(
             "Read what the book knows",
             "Find the source that answers the question",
@@ -98,8 +106,8 @@ TASK_PROFILES: dict[TaskKind, TaskProfile] = {
         (
             "Judge only what the book holds. Don't search for new material.",
             "Rank the finished directions in consolidation.ranking, best first, each with a "
-            "one-line reason: the criteria in the reply format, the evidence, and the closest "
-            "prior art.",
+            "one-line reason and your own score from 0 to 1: the criteria in the reply format, "
+            "the evidence, and the closest prior art. Don't copy their own scores.",
             "Name findings that say the same thing in consolidation.duplicates; keep the "
             "best-supported one.",
             "List up to 12 key findings in consolidation.key_findings, best first.",

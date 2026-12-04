@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from research_engine.contracts.common import Cost
 from research_engine.kit.mcp import ResearchMcp
 from research_engine.kit.port import QuotaError, SessionBrief
 from research_engine.testing import CORPUS
@@ -21,6 +22,7 @@ class Session:
     messages: list[str] = field(default_factory=list)
     stopped: bool = False
     ended: bool = False
+    turns: int = 0
 
 
 class McpClient:
@@ -87,7 +89,9 @@ def good_agent(c: McpClient, s: Session) -> None:
         result["ratings"] = ratings
     elif kind == "consolidate":
         ids = re.findall(r"^- (\S+): ", book.split("## Finished directions", 1)[-1], re.M)
-        result["consolidation"] = {"ranking": [{"node_id": i, "why": "good"} for i in ids]}
+        result["consolidation"] = {
+            "ranking": [{"node_id": i, "why": "good", "score": 0.6} for i in ids]
+        }
         result["proposals"] = [
             {
                 "title": "Network-side paging prediction",
@@ -168,6 +172,11 @@ class FakeHarness:
     def rename_session(self, session_id: str, title: str) -> None:
         self.sessions[session_id].title = title
 
+    def usage(self, session_id: str) -> Cost | None:
+        """Each turn a session played costs 1000 tokens."""
+        s = self.sessions.get(session_id)
+        return Cost(tokens=1000 * max(1, s.turns)) if s else None
+
     def play(self, limit: int = 200) -> int:
         """Run queued sessions until none is left. Returns how many turns ran."""
         n = 0
@@ -177,6 +186,7 @@ class FakeHarness:
             if s.stopped:
                 continue
             self.agent_for(s.brief)(self.client, s)
+            s.turns += 1
             s.ended = True
             n += 1
             if self.ended is not None:

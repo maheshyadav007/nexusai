@@ -97,6 +97,12 @@ class MyAgentPort:
     # Optional. With it, the chat list shows the task's state.
     def rename_session(self, session_id: str, title: str) -> None:
         http.patch(f"/sessions/{session_id}", json={"title": title})
+
+    # Optional. With it, the book knows what sessions spent: the daily cap and a cycle's
+    # token limit then work. Tokens are enough; usd_micros only if your harness knows prices.
+    def usage(self, session_id: str) -> Cost | None:
+        u = http.get(f"/sessions/{session_id}/usage").json()
+        return Cost(tokens=u["input_tokens"] + u["output_tokens"])
 ```
 
 ### 3b. Wire it
@@ -114,6 +120,7 @@ orch.start("redcap", "Cut RedCap paging power", goal, profile="3gpp-patents")
 orch.run("redcap")                                   # returns at once
 orch.run("redcap", steer=Steer(focus=["eDRX"], note="Stay within Rel-18."))   # next cycle
 orch.pause("redcap", "the person asked"); orch.resume("redcap")
+orch.wrap_up("redcap")                               # stop exploring; consolidate what was found
 orch.session_ended(session_id)                       # when your harness says a turn ended
 ```
 
@@ -193,7 +200,7 @@ token: 3f9c…
 | `read_book` | Live: findings for this task, work in progress, searches run, sources read, steps left | Reads only |
 | `<source>` | One per source (`search_tdocs`, `arxiv_search`, …). Checked, run, recorded; what it fetches may be cited | Repeats nothing with a `request_key` |
 | `update_plan` | The whole checklist, optional new title. One step `in_progress`; a Submit step is always last | The same plan changes nothing |
-| `submit` | The result. Checked first: each problem is named and nothing is kept, so the session fixes and resends (3 tries) | Answers "Already received" |
+| `submit` | The result. Checked first: each problem is named and nothing is kept, so the session fixes and resends (3 tries). Each refusal is in the book (`result.refused`) | Answers "Already received" |
 
 **The result**, richest for `explore`:
 
@@ -206,13 +213,23 @@ token: 3f9c…
  "reason": "..."}
 ```
 
-A consolidate task adds `"consolidation": {"ranking": [{"node_id": "t3", "why": "..."}],
-"duplicates": [{"keep": "f2", "drop": ["f7"], "why": "..."}], "key_findings": ["f2"]}`.
+A consolidate task adds `"consolidation": {"ranking": [{"node_id": "t3", "why": "...",
+"score": 0.7}], "duplicates": [{"keep": "f2", "drop": ["f7"], "why": "..."}],
+"key_findings": ["f2"]}`. The checkpoint keeps both numbers for each idea: `score` (its own
+self-ratings plus its evidence) and `consolidator_score`.
+
+**Read versus listed.** A search tool returns `listed_ids` (titles and snippets), a read tool
+`source_ids`. Only what a task read may go in `cites`; what it only saw in a listing goes in
+the finding's `search_results`. The tool answer says which is which (`[read, you may cite:
+…]`, `[listed only, not citable until read: …]`), the check says so if a session mixes them
+up, and in the push driver a listed-only cite is moved to `search_results` (a finding with
+nothing read behind it is not kept).
 
 ## 6. Cycles, steering and triggers
 
 ```python
 EngineConfig(consolidate=True, cycle=CycleLimits(hours=24, tokens=500_000, tasks=30))
+engine.wrap_up(book, "enough for today")   # end exploring now; the consolidate task runs next
 engine.steer(book, Steer(focus=[...], avoid=[...], add_directions=[...], drop=["t4"],
                          weights={"novelty": 2.0}, note="..."))
 engine.continue_(book, Trigger(kind="signal", note="RAN1#119 tdocs are out"))
@@ -287,8 +304,14 @@ dropped, so `open_session` only starts one.
 
 ### 9b. NexusAI: Posty starts research
 
-See `backend/src/nexusai/modules/research/`: a NexusAI port opens an agent session per task,
-and Posty starts, continues and checks research.
+`backend/src/nexusai/modules/research/`: each task is a session of the research agent
+(`researcher.md`, hidden, tools: only the research server's). The **Research** built-in
+integration starts the kit's MCP server over stdio (`research/stdio.py`, arXiv and web), so
+NexusAI uses the kit exactly as any MCP harness would. Research settings: the model, how
+many sessions at once, and how long a cycle explores (`cycle_tasks`, default 25;
+`cycle_hours`; `cycle_tokens`). Commands, also open to Posty: `research.start`, `research.run`,
+`research.continue` (with a direction), `research.pause`, `research.resume`,
+`research.wrapUp`. Token use comes from NexusAI's own log of model calls.
 
 ### 9c. Claude Code (pull)
 

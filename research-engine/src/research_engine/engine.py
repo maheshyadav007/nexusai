@@ -45,6 +45,7 @@ from research_engine.contracts.events import (
     NodeMoved,
     NodeProposed,
     PlanUpdated,
+    ResultRefused,
     ResultSubmitted,
     RunEnded,
     RunStarted,
@@ -54,6 +55,8 @@ from research_engine.contracts.events import (
     SteerGiven,
     TaskAssigned,
     ToolCalled,
+    UsageRecorded,
+    WrapUpAsked,
 )
 from research_engine.contracts.messages import (
     AskParent,
@@ -369,6 +372,8 @@ class Engine:
         run, lim = st.open_run, self.cfg.cycle
         if run is None:
             return None
+        if run.wrap_up:
+            return f"the person asked to wrap up ({run.wrap_up})"
         if lim.tokens is not None and run.spent.tokens >= lim.tokens:
             return f"the cycle used its {lim.tokens} tokens"
         if lim.usd_micros is not None and run.spent.usd_micros >= lim.usd_micros:
@@ -462,6 +467,7 @@ class Engine:
         key_findings: Sequence[str] = (),
         directions: Sequence[str] | None = None,
         node_id: str | None = None,
+        scores: dict[str, float] | None = None,
     ) -> CheckpointWritten:
         """Write where this cycle left the book. Ideas the ranking leaves out follow it, by
         score; directions default to what is queued to run next."""
@@ -484,6 +490,7 @@ class Engine:
                 rank=i,
                 score=st.nodes[nid].score,
                 why=why[:300],
+                consolidator_score=(scores or {}).get(nid),
             )
             for i, (nid, why) in enumerate(ordered[:30], 1)
         ]
@@ -863,6 +870,7 @@ class Engine:
                 ok=result.ok,
                 summary=result.content[:500],
                 source_ids=result.source_ids if result.ok else [],
+                listed_ids=result.listed_ids if result.ok else [],
                 error=result.error,
                 cost=result.cost + Cost(tool_calls=1),
             ),
@@ -1088,6 +1096,11 @@ class Engine:
         """Drop what can't be kept but isn't worth failing a task for: `builds_on` ids that
         aren't findings (a merged one points to the finding it was merged into)."""
         st = book.state
+        a = st.tasks.get(result.task_id)
+        n = st.nodes[a.node_id] if a is not None else None
+        backed = {c for _, f in st.findings.values() for c in f.cites}
+        read = (n.sources if n else set()) | set(st.findings) | backed
+        listed = n.listed if n else set()
         findings = []
         for f in result.findings:
             keep = []
@@ -1095,7 +1108,21 @@ class Engine:
                 b = st.merged_into.get(b, b)
                 if b in st.findings and b not in keep:
                     keep.append(b)
-            findings.append(f.model_copy(update={"builds_on": keep}))
+            # A cite only listed by a search is kept as a search result, not a cite.
+            moved = [c for c in f.cites if c not in read and c in listed]
+            cites = [c for c in f.cites if c not in moved]
+            seen = [s for s in [*f.search_results, *moved] if s in listed | read]
+            if not cites:
+                continue  # nothing it read backs it: not a finding
+            findings.append(
+                f.model_copy(
+                    update={
+                        "builds_on": keep,
+                        "cites": cites,
+                        "search_results": list(dict.fromkeys(seen))[:10],
+                    }
+                )
+            )
         return result.model_copy(update={"findings": findings})
 
     def check_result(self, root_id: str, result: TaskResult) -> list[str]:
@@ -1113,10 +1140,25 @@ class Engine:
                 {c for f in result.findings for c in f.cites if c not in known}
                 | {c for b in result.blockers for c in b.cites if c not in known}
             )
-            if bad:
+            only_listed = [c for c in bad if c in n.listed]
+            never = [c for c in bad if c not in n.listed]
+            if only_listed:
                 problems.append(
-                    f"Unverified cite: {', '.join(bad)} {'was' if len(bad) == 1 else 'were'} "
+                    f"{', '.join(only_listed)} {'was' if len(only_listed) == 1 else 'were'} only "
+                    "seen in a search listing. Read it to cite it, or move it to that finding's "
+                    "search_results."
+                )
+            if never:
+                problems.append(
+                    f"Unverified cite: {', '.join(never)} {'was' if len(never) == 1 else 'were'} "
                     "never read in this task or the book. Read it first, or drop it."
+                )
+            unseen = sorted(
+                {s for f in result.findings for s in f.search_results} - (known | n.listed)
+            )
+            if unseen:
+                problems.append(
+                    f"search_results names {', '.join(unseen)}, which no search showed you."
                 )
             art = [p.source for p in result.prior_art if p.source not in known]
             if art:
@@ -1159,6 +1201,49 @@ class Engine:
                 problems.append("A plan task must propose 1 to 3 directions.")
             return problems
 
+    def record_refusal(self, root_id: str, task_id: str, problems: Sequence[str]) -> None:
+        """Keep a result the checks sent back in the book, with what was wrong."""
+        book = self.book(root_id)
+        with book.lock:
+            _, n = self._running_task(book, task_id)
+            book.append(
+                ResultRefused(task_id=task_id, problems=[p[:1000] for p in problems]),
+                node_id=n.id,
+                run_id=self._run_id(book),
+                actor="engine",
+            )
+
+    def record_usage(
+        self, root_id: str, task_id: str, cost: Cost, session: str | None = None
+    ) -> None:
+        """What a harness session spent on a task (the task may be over by now). It counts
+        toward the daily cap and the cycle's token limit like any spend."""
+        if cost == Cost():
+            return
+        book = self.book(root_id)
+        with book.lock:
+            a = book.state.tasks.get(task_id)
+            if a is None:
+                raise EngineError(f"unknown task {task_id!r}")
+            book.append(
+                UsageRecorded(task_id=task_id, session=session, cost=cost),
+                node_id=a.node_id,
+                run_id=self._run_id(book),
+                actor="harness",
+            )
+
+    def wrap_up(self, root_id: str, reason: str = "asked by the person") -> bool:
+        """End this cycle's exploring: running tasks finish, nothing new starts, then the
+        consolidate task runs. False when no cycle is open."""
+        book = self.book(root_id)
+        with book.lock:
+            run = book.state.open_run
+            if run is None:
+                return False
+            if not run.wrap_up:
+                book.append(WrapUpAsked(reason=reason[:300]), run_id=run.id, actor="person")
+            return True
+
     def _consolidate(self, book: Book, n: NodeView, result: TaskResult, out: Outcome) -> str:
         """Apply a consolidate task's result: merge duplicates, queue the next directions,
         and write the checkpoint. Ids it gets wrong are skipped, never fatal."""
@@ -1166,6 +1251,7 @@ class Engine:
         rid = self._run_id(book)
         c = result.consolidation
         ranking: list[tuple[str, str]] = []
+        scores: dict[str, float] = {}
         key: list[str] = []
         if c is not None:
             for d in c.duplicates:
@@ -1178,6 +1264,7 @@ class Engine:
                         run_id=rid,
                     )
             ranking = [(r.node_id, r.why) for r in c.ranking]
+            scores = {r.node_id: r.score for r in c.ranking if r.score is not None}
             st = book.state
             key = [st.merged_into.get(f, f) for f in c.key_findings]
             key = [f for i, f in enumerate(key) if f in st.findings and f not in key[:i]]
@@ -1195,6 +1282,7 @@ class Engine:
             key,
             directions[:10],
             node_id=n.id,
+            scores=scores,
         )
         reason = f"Checkpoint for cycle {cp.cycle}: {len(cp.ideas)} ideas ranked."
         self._move(book, n.id, S.merged, reason)

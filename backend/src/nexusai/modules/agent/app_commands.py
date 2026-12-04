@@ -47,6 +47,10 @@ ALLOWED: dict[str, str] = {
     "research.run": "Run a research book's next cycle: research agent sessions take its tasks.",
     "research.continue": "Run a research book's next cycle in a new direction: a note, topics"
     " to focus on, topics to avoid.",
+    "research.pause": "Pause a research book: no new tasks start; running ones finish.",
+    "research.resume": "Resume a paused research book.",
+    "research.wrapUp": "End a research book's current cycle: running tasks finish, then what was"
+    " found is consolidated and ranked.",
     "channel.dismiss": "Dismiss a message on the team channel.",
     "session.rename": "Rename a chat.",
     "session.archive": "Archive a chat.",

@@ -249,6 +249,18 @@
           ],
           "title": "Kind",
           "type": "string"
+        },
+        "search_results": {
+          "default": [],
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:\\-]+$",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Search Results",
+          "type": "array"
         }
       },
       "required": [
@@ -293,6 +305,20 @@
           "pattern": "^[A-Za-z0-9_.:\\-]+$",
           "title": "Node Id",
           "type": "string"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Score"
         },
         "why": {
           "maxLength": 300,

@@ -265,7 +265,12 @@ def test_prompts_that_arent_an_agents_still_load_from_prompts() -> None:
 
 
 def test_every_shipped_skill_is_as_it_was() -> None:
-    folders = plugins.skill_folders()
+    # Added 2026-12-04: the Research integration's skill, which goes with its server.
+    added = [folder for folder in plugins.skill_folders() if folder.name == "research-use"]
+    assert len(added) == 1
+    research = skills.parse(skills._read_folder(added[0]), "built_in")
+    assert list(research.with_servers) == ["research"]
+    folders = [folder for folder in plugins.skill_folders() if folder.name != "research-use"]
     assert [folder.name for folder in folders] == [s["folder"] for s in GOLDEN["skills"].values()]
     for folder in folders:
         skill = skills.parse(skills._read_folder(folder), "built_in")
@@ -309,6 +314,8 @@ def test_built_in_plugins_follow_the_format() -> None:
         "windows",
         "github",
         "computer",
+        # 2026-12-04: the Research integration (the research kit's MCP server) and its skill.
+        "research",
     }
     assert {p.name for p in plugins.built_in() if p.required} == {"nexusai", "mail"}
     for folder in SOURCE.iterdir():

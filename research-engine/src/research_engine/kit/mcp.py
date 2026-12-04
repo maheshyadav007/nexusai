@@ -256,7 +256,9 @@ class ResearchMcp:
             r = self.engine.call_tool(root_id, task_id, short, tool_args)
             if not r.ok:
                 raise ToolError(f"{r.error}")
-            ids = f"\n[sources you may cite: {', '.join(r.source_ids)}]" if r.source_ids else ""
+            ids = f"\n[read, you may cite: {', '.join(r.source_ids)}]" if r.source_ids else ""
+            if r.listed_ids:
+                ids += f"\n[listed only, not citable until read: {', '.join(r.listed_ids)}]"
             text = r.content + ids
         else:
             known = ", ".join(t["name"] for t in self.tools())
@@ -310,6 +312,7 @@ class ResearchMcp:
             with self._lock:
                 tries = self._refusals[task_id] = self._refusals.get(task_id, 0) + 1
             if tries < self.submit_attempts:
+                self.engine.record_refusal(root_id, task_id, problems)
                 self._emit("refused", root_id, task_id, problems=problems)
                 raise ToolError(
                     "Not kept yet. Fix these and submit again:\n- " + "\n- ".join(problems)

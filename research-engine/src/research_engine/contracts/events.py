@@ -106,6 +106,8 @@ class ToolCalled(Contract):
     source_ids: list[Id] = []
     error: str | None = None
     cost: Cost = Cost()
+    listed_ids: list[Id] = []
+    """Ids the call only listed (search results): nameable, not citable."""
 
 
 class FindingAdded(Contract):
@@ -201,6 +203,31 @@ class BookResumed(Contract):
     reason: ShortText
 
 
+class ResultRefused(Contract):
+    """A result the checks sent back: what was wrong. The session fixes it and sends again."""
+
+    kind: Literal["result.refused"] = "result.refused"
+    task_id: Id
+    problems: Annotated[list[str], Field(min_length=1)]
+
+
+class UsageRecorded(Contract):
+    """What a harness session spent on a task, as the harness counted it."""
+
+    kind: Literal["usage.recorded"] = "usage.recorded"
+    task_id: Id
+    session: Id | None = None
+    cost: Cost
+
+
+class WrapUpAsked(Contract):
+    """The person asked to end this cycle's exploring: running tasks finish, nothing new
+    starts, then the consolidate task runs."""
+
+    kind: Literal["wrapup.asked"] = "wrapup.asked"
+    reason: ShortText
+
+
 class SteerGiven(Contract):
     kind: Literal["steer.given"] = "steer.given"
     steer: Steer
@@ -220,8 +247,11 @@ class CheckpointIdea(Contract):
     title: ShortText
     rank: Annotated[int, Field(ge=1)]
     score: Score | None = None
+    """The direction's own score: its self-ratings plus its evidence."""
     why: Annotated[str, Field(max_length=300)] = ""
     """The consolidator's reason, or the engine's when it ranked the idea itself."""
+    consolidator_score: Score | None = None
+    """The consolidator's score, when it gave one."""
 
 
 class CheckpointWritten(Contract):
@@ -262,6 +292,9 @@ Event = Annotated[
     | ResultSubmitted
     | SteerGiven
     | PlanUpdated
+    | ResultRefused
+    | UsageRecorded
+    | WrapUpAsked
     | BookPaused
     | BookResumed
     | FindingsMerged

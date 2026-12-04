@@ -1,0 +1,13 @@
+{
+  "name": "research",
+  "displayName": "Research",
+  "version": "2026.12.04",
+  "description": "Long research as a book of tasks, and the skill for working one task: read the book, search and read arXiv and the web, keep your steps current, submit with sources.",
+  "author": {
+    "name": "NexusAI"
+  },
+  "nexusai": {
+    "required": false,
+    "integration": true
+  }
+}

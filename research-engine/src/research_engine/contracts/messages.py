@@ -151,6 +151,8 @@ class Finding(Contract):
     kind: Literal["fact", "gap", "idea"] = "fact"
     builds_on: Annotated[list[Id], Field(max_length=10)] = []
     """Finding ids in the book this one extends. Unknown ids are dropped, with a note."""
+    search_results: Annotated[list[Id], Field(max_length=10)] = []
+    """Sources this finding draws on that were only seen in a search listing, not read."""
 
 
 class PriorArt(Contract):
@@ -163,6 +165,8 @@ class PriorArt(Contract):
 class RankedIdea(Contract):
     node_id: Id
     why: ShortText
+    score: Score | None = None
+    """The consolidator's own score, 0 to 1, beside the direction's self-rated one."""
 
 
 class Duplicates(Contract):
@@ -261,7 +265,10 @@ class ToolResult(Contract):
     ok: bool
     content: str = ""
     source_ids: list[Id] = []
-    """Ids of documents this call fetched. Only these may be cited by the node that called it."""
+    """Ids of documents this call read. Only these may be cited by the node that called it."""
+    listed_ids: list[Id] = []
+    """Ids a search only listed (a title and a snippet). They may be named in a finding's
+    search_results, not cited, until the node reads them."""
     error: str | None = None
     cost: Cost = Cost()
 

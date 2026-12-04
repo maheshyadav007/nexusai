@@ -19,6 +19,7 @@ from research_engine.contracts.events import (
     NodeMoved,
     NodeProposed,
     PlanUpdated,
+    ResultRefused,
     ResultSubmitted,
     RootStarted,
     RunEnded,
@@ -29,6 +30,8 @@ from research_engine.contracts.events import (
     SteerGiven,
     TaskAssigned,
     ToolCalled,
+    UsageRecorded,
+    WrapUpAsked,
 )
 from research_engine.contracts.messages import (
     AskParent,
@@ -60,6 +63,9 @@ from research_engine.contracts.messages import (
 )
 
 __all__ = [
+    "WrapUpAsked",
+    "UsageRecorded",
+    "ResultRefused",
     "BookResumed",
     "BookPaused",
     "PlanUpdated",

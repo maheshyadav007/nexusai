@@ -65,7 +65,7 @@ def said(script: Script, index: int) -> str:
 
 def test_both_built_ins_are_listed_with_who_makes_them(client: TestClient, script: Script) -> None:
     listed = built_ins(client)
-    assert set(listed) == {"windows", "github", "browser"}
+    assert set(listed) == {"windows", "github", "browser", "research"}
     assert "CursorTouch" in listed["windows"]["by"] and "Microsoft" in listed["browser"]["by"]
     assert listed["browser"]["connector"] is None
 

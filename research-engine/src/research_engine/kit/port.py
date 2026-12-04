@@ -8,6 +8,8 @@ agent once, like any other MCP server. So the kit only asks for this:
 from dataclasses import dataclass
 from typing import Protocol
 
+from research_engine.contracts.common import Cost
+
 
 @dataclass(frozen=True)
 class SessionBrief:
@@ -66,3 +68,10 @@ class QuotaError(Exception):
     def __init__(self, message: str, retry_after: float | None = None) -> None:
         super().__init__(message)
         self.retry_after = retry_after
+
+
+class CanReportUsage(Protocol):
+    """Optional: what a session spent (tokens, and dollars if the harness knows them). With
+    it, the daily cap and the cycle's token limit see the real spend."""
+
+    def usage(self, session_id: str) -> Cost | None: ...

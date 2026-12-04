@@ -123,4 +123,7 @@ class ArxivTools:
             return ToolResult(ok=False, error=f"arXiv did not answer: {type(e).__name__}: {e}")
         if not papers:
             return ToolResult(ok=True, content="No papers found.", cost=Cost())
-        return ToolResult(ok=True, content=show(papers), source_ids=[p["id"] for p in papers])
+        ids = [p["id"] for p in papers]
+        if name == "arxiv_search":  # a listing: nameable as search results, not citable
+            return ToolResult(ok=True, content=show(papers), listed_ids=ids)
+        return ToolResult(ok=True, content=show(papers), source_ids=ids)

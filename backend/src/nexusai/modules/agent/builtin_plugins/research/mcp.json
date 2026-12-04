@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "research": {
+      "type": "stdio",
+      "nexusai": {
+        "builtIn": "research"
+      }
+    }
+  }
+}

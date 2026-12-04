@@ -27,7 +27,12 @@ from test_agent_work import (
 )
 
 SERVERS = Path(__file__).parent / "fixtures" / "servers"
-COMPANIONS = {"browser": "browser-use", "windows": "windows-use", "github": "github-use"}
+COMPANIONS = {
+    "browser": "browser-use",
+    "windows": "windows-use",
+    "github": "github-use",
+    "research": "research-use",
+}
 
 
 def server_tools(name: str) -> set[str]:

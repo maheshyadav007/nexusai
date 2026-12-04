@@ -54,6 +54,17 @@
       "default": null,
       "title": "Error"
     },
+    "listed_ids": {
+      "default": [],
+      "items": {
+        "maxLength": 120,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_.:\\-]+$",
+        "type": "string"
+      },
+      "title": "Listed Ids",
+      "type": "array"
+    },
     "ok": {
       "title": "Ok",
       "type": "boolean"

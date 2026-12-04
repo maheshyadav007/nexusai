@@ -17,6 +17,8 @@ from research_engine.contracts.common import Cost, NodeState
 from research_engine.contracts.events import (
     ArtifactDrafted,
     BlockerAdded,
+    BookPaused,
+    BookResumed,
     BudgetRefused,
     BudgetReserved,
     BudgetSettled,
@@ -27,6 +29,8 @@ from research_engine.contracts.events import (
     ModelReplied,
     NodeMoved,
     NodeProposed,
+    PlanUpdated,
+    ResultRefused,
     ResultSubmitted,
     RootStarted,
     RunEnded,
@@ -37,6 +41,8 @@ from research_engine.contracts.events import (
     SteerGiven,
     TaskAssigned,
     ToolCalled,
+    UsageRecorded,
+    WrapUpAsked,
 )
 from research_engine.prompts import approx_tokens
 from research_engine.tree import colour
@@ -119,8 +125,10 @@ def line(e: LedgerEntry, st: BookState) -> dict[str, Any]:
             text = f"{me} called {ev.tool}({_short(ev.args)})."
             if ev.ok:
                 why = (
-                    f"Fetched {', '.join(ev.source_ids)}."
+                    f"Read {', '.join(ev.source_ids)}."
                     if ev.source_ids
+                    else f"Listed {', '.join(ev.listed_ids)}."
+                    if ev.listed_ids
                     else _short(ev.summary, 120)
                 )
                 minor = not ev.source_ids
@@ -154,6 +162,24 @@ def line(e: LedgerEntry, st: BookState) -> dict[str, Any]:
             why, mark = f"It needs {money(ev.needed)}; {money(ev.left)} is left today.", "wait"
         case ArtifactDrafted():
             text, mark = f"Drafted a {ev.artifact.replace('_', ' ')}: {ev.title}.", "ok"
+        case ResultRefused():
+            text, mark = f"{me} sent a report that was sent back.", "wait"
+            why = " ".join(ev.problems)[:600]
+        case UsageRecorded():
+            text, minor = f"{me} spent {money(ev.cost)} in its session.", True
+        case WrapUpAsked():
+            text, mark = "You asked to wrap up this cycle.", "signal"
+            why = ev.reason
+        case PlanUpdated():
+            done = sum(1 for x in ev.steps if x.status == "completed")
+            text, minor = f"{me} is at step {done + 1} of {len(ev.steps)}.", True
+            why = "; ".join(x.content for x in ev.steps if x.status == "in_progress")
+        case BookPaused():
+            text, mark = "The book is paused.", "wait"
+            why = ev.reason + (f" Until {ev.until}." if ev.until else "")
+        case BookResumed():
+            text, mark = "The book is running again.", "run"
+            why = ev.reason
         case SessionLinked():
             text, minor = f"Session {ev.session} took {me} ({ev.task_id}).", True
         case ResultSubmitted():

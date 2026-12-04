@@ -315,3 +315,37 @@ def test_a_cycle_through_the_research_integration_over_stdio(
     assert research._session_tools(ctx, one.id) == []  # type: ignore[arg-type]
     st = book_state("stdio")
     assert st.results and all(r.status == "done" for r in st.results.values())
+
+
+def test_a_cycle_stops_at_the_persons_task_limit_and_usage_is_recorded(
+    app: TestClient, tdocs: Any
+) -> None:
+    connect(app, runner="sessions")
+    cmd(app, "research.settings.save", **{**query(app, "research.settings"), "cycle_tasks": 2})
+    start(app, "limited")
+    cmd(app, "research.run", root_id="limited")
+    wait(lambda: book_state("limited").checkpoints, "a checkpoint", seconds=60)
+    st = book_state("limited")
+    assert sum(1 for a in st.tasks.values() if a.kind != "consolidate") == 2
+    assert "handed out its 2 tasks" in next(
+        n.why for n in st.nodes.values() if n.kind == "consolidate"
+    )
+    wait(lambda: book_state("limited").spent.tokens > 0, "usage in the book", seconds=20)
+
+
+def test_pause_resume_and_wrap_up_through_commands(app: TestClient, tdocs: Any) -> None:
+    connect(app, runner="sessions")
+    start(app, "controls")
+    cmd(app, "research.pause", root_id="controls")
+    assert book_state("controls").paused is not None
+    cmd(app, "research.resume", root_id="controls")
+    assert book_state("controls").paused is None
+    cmd(app, "research.run", root_id="controls")
+    cmd(app, "research.wrapUp", root_id="controls", reason="enough")
+    wait(lambda: book_state("controls").checkpoints, "a checkpoint after wrapping up", seconds=60)
+    r = app.post("/api/commands/research.wrapUp", json={"root_id": "controls"})
+    assert r.status_code == 409  # no cycle open now
+    from nexusai.modules.agent import app_commands
+
+    for name in ("research.pause", "research.resume", "research.wrapUp"):
+        assert name in app_commands.ALLOWED

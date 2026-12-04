@@ -12,11 +12,19 @@ See docs/KIT_GUIDE.md.
 
 from research_engine.kit.mcp import KitEvent, ResearchMcp, brief
 from research_engine.kit.orchestrator import Orchestrator, ProjectEvent
-from research_engine.kit.port import AgentPort, CanRename, CanSend, QuotaError, SessionBrief
+from research_engine.kit.port import (
+    AgentPort,
+    CanRename,
+    CanReportUsage,
+    CanSend,
+    QuotaError,
+    SessionBrief,
+)
 
 __all__ = [
     "AgentPort",
     "CanRename",
+    "CanReportUsage",
     "CanSend",
     "KitEvent",
     "Orchestrator",

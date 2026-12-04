@@ -39,6 +39,7 @@ from research_engine.contracts.events import (
     NodeMoved,
     NodeProposed,
     PlanUpdated,
+    ResultRefused,
     ResultSubmitted,
     RootStarted,
     RunEnded,
@@ -49,6 +50,8 @@ from research_engine.contracts.events import (
     SteerGiven,
     TaskAssigned,
     ToolCalled,
+    UsageRecorded,
+    WrapUpAsked,
 )
 from research_engine.contracts.messages import (
     Blocker,
@@ -88,6 +91,9 @@ class NodeView:
     finding_ids: list[str] = field(default_factory=list)
     blocker_ids: list[str] = field(default_factory=list)
     sources: set[str] = field(default_factory=set)
+    """What this node read: citable."""
+    listed: set[str] = field(default_factory=set)
+    """What a search showed this node without it reading it: nameable as search_results."""
     spent: Cost = field(default_factory=Cost)
     last_reason: str = ""
     spent_at_task_start: Cost = field(default_factory=Cost)
@@ -118,6 +124,8 @@ class RunView:
     summary: str = ""
     spent: Cost = field(default_factory=Cost)
     trigger: str | None = None
+    wrap_up: str | None = None
+    """Set when the person asked to end this cycle's exploring."""
     tasks: int = 0
     """Tasks handed out in this run."""
 
@@ -207,6 +215,9 @@ LATER_FIELDS = frozenset(
         "plan",
         "title",
         "tool_prefix",
+        "listed_ids",
+        "search_results",
+        "consolidator_score",
     }
 )
 """Fields added after books were first written. Left out of the hash while empty, so a book
@@ -398,6 +409,7 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
         case ToolCalled():
             node = _task_of(state, entry, ev.task_id)
             node.sources.update(ev.source_ids)
+            node.listed.update(ev.listed_ids)
             _spend(state, entry, ev.cost)
             node.lease_until = _later(entry.at, node.lease_seconds)  # the worker is alive
 
@@ -406,6 +418,16 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
             if ev.finding_id in state.findings:
                 raise LedgerError(f"finding {ev.finding_id} already exists")
             _check_cites(state, node, ev.finding.cites, "finding")
+            seen = (
+                node.listed
+                | node.sources
+                | {c for _, f in state.findings.values() for c in f.cites}
+            )
+            unseen = [s for s in ev.finding.search_results if s not in seen]
+            if unseen:
+                raise LedgerError(
+                    f"finding on {node.id} names search results {', '.join(unseen)} it never saw"
+                )
             state.findings[ev.finding_id] = (node.id, ev.finding)
             node.finding_ids.append(ev.finding_id)
 
@@ -468,6 +490,19 @@ def _apply_event(state: BookState, entry: LedgerEntry, ev: Event) -> None:  # no
             if ev.title:
                 state.titles[ev.task_id] = ev.title
             node.lease_until = _later(entry.at, node.lease_seconds)  # the worker is alive
+
+        case ResultRefused():
+            node = _task_of(state, entry, ev.task_id)
+            node.lease_until = _later(entry.at, node.lease_seconds)  # the worker is alive
+
+        case UsageRecorded():
+            _task_of(state, entry, ev.task_id)
+            _spend(state, entry, ev.cost)
+
+        case WrapUpAsked():
+            if state.open_run is None:
+                raise LedgerError("wrapup.asked needs an open cycle")
+            state.open_run.wrap_up = ev.reason
 
         case BookPaused():
             state.paused = ev

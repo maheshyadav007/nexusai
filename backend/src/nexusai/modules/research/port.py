@@ -8,7 +8,9 @@ only (`module._session_tools`), so they go through NexusAI's one door for tool c
 """
 
 from collections.abc import Callable
+from typing import Any
 
+from research_engine.contracts import Cost
 from research_engine.kit import SessionBrief
 
 from nexusai.kernel.module import CommandError
@@ -27,8 +29,13 @@ class NexusAgentPort:
     when it halts, and stops it when its task is handed back. `model`: the research setting's
     model for these sessions, else Settings'."""
 
-    def __init__(self, model: Callable[[], str | None] = lambda: None) -> None:
+    def __init__(
+        self,
+        model: Callable[[], str | None] = lambda: None,
+        db: Callable[[], Any] | None = None,
+    ) -> None:
         self.model = model
+        self.db = db
 
     def open_session(self, brief: SessionBrief) -> str:
         rt = agent.current()
@@ -47,6 +54,18 @@ class NexusAgentPort:
             if e.code != "session.busy":
                 raise
             rt.queue(session_id, message)  # sent when the current turn ends
+
+    def usage(self, session_id: str) -> Cost | None:
+        """Tokens the session's model calls used, as NexusAI's gateway logged them. NexusAI
+        has no dollar price for a ChatGPT plan, so only tokens."""
+        if self.db is None:
+            return None
+        rows = self.db().fetch_all(
+            "SELECT COALESCE(SUM(input_tokens + output_tokens), 0) AS n FROM model_calls"
+            " WHERE session = ?",
+            (session_id,),
+        )
+        return Cost(tokens=int(rows[0]["n"])) if rows else None
 
     def rename_session(self, session_id: str, title: str) -> None:
         agent.current()._set(session_id, title=title[:200])

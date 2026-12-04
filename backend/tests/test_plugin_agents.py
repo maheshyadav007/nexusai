@@ -205,7 +205,9 @@ def test_agents_the_app_needs_cant_be_switched_off(client: TestClient) -> None:
 
 def test_the_built_in_plugins_list_their_server_skills_and_agents(client: TestClient) -> None:
     listed = {p["name"]: p for p in client.post("/api/queries/plugins.builtIn").json()["plugins"]}
-    assert set(listed) == {"browser", "windows", "github", "computer"}
+    assert set(listed) == {"browser", "windows", "github", "computer", "research"}
+    assert listed["research"]["server"] == "research"
+    assert listed["research"]["skills"] == ["research-use"]
     assert listed["browser"]["server"] == "browser" and listed["browser"]["skills"] == [
         "browser-use"
     ]
