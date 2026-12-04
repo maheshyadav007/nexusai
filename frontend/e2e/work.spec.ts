@@ -745,10 +745,14 @@ test("Integrations installs a plugin from a folder in one step, lists it, opens 
   await page.goto("/addons");
   await expect(page.getByRole("heading", { level: 1, name: "Integrations" })).toBeVisible();
   await noViolations(page);
+  // Installing is one of the ways under Add (2026-12 look).
+  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("menuitem", { name: "From a link or folder" }).click();
   await page.getByRole("textbox", { name: /Install from a link/ }).fill(folder);
   await page.getByRole("button", { name: "Install", exact: true }).click();
   await expect(page.getByTestId("install-result")).toContainText("Installed e2e-notes.");
   await expect(page.getByTestId("install-result")).toContainText("On now: release-notes.");
+  await page.keyboard.press("Escape");
   // One list (2026-12-02): the plugin is a row, its skill a row of its own, from the plugin.
   // Grouped by plugin, as Claude does (2026-12-02): the plugin says what it brings, and its
   // skill lives on its page rather than as a row of its own.

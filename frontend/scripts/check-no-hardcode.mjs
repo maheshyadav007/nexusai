@@ -19,7 +19,7 @@ const BANNED = [
 // Spacing comes only from the theme's scale; a step it doesn't have makes no space at all, silently
 // (gap-8 on Integrations' rows, 2026-12-02).
 const SPACE = new Set(Object.keys(JSON.parse(readFileSync("ui/theme/themes/nexus-light.json", "utf8")).space));
-const SPACING = /(?:^|[\s"'`:])-?(?:gap|gap-x|gap-y|p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|space-x|space-y|inset|inset-x|inset-y|top|bottom|left|right)-(\d+(?:\.\d+)?)(?=[\s"'`]|$)/g;
+const SPACING = /(?:^|[\s"'`:])-?(?:gap|gap-x|gap-y|p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|space-x|space-y|inset|inset-x|inset-y|top|bottom|left|right|h|w|size|min-h|min-w|max-h)-(\d+(?:\.\d+)?)(?=[\s"'`]|$)/g;
 const TEXT_ATTRIBUTES = new Set(["title", "placeholder", "alt", "aria-label", "label", "description"]);
 
 function* files(path) {

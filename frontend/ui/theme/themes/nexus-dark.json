@@ -167,7 +167,11 @@
     "timeline": "480px",
     "stamp": "72px",
     "island": "32px",
-    "islandWidth": "320px"
+    "islandWidth": "320px",
+    "field": "192px",
+    "fieldNarrow": "128px",
+    "fieldWide": "240px",
+    "menuMin": "224px"
   },
   "scale": {
     "density": {

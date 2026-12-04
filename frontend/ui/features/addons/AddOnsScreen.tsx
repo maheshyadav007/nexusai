@@ -19,6 +19,7 @@ import { EmptyState } from "@/ui/primitives/EmptyState";
 import { Input, Textarea } from "@/ui/primitives/Input";
 import { Menu } from "@/ui/primitives/Menu";
 import type { MenuItem } from "@/ui/primitives/menuItems";
+import { Page, PageToolbar, SearchField } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Pressable } from "@/ui/primitives/Pressable";
@@ -90,7 +91,7 @@ function InstallBox() {
 /** A plugin's first letter, in place of a logo it doesn't ship. */
 function Mark({ name, icon }: { name: string; icon?: IconName }) {
   return (
-    <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-sunken text-md font-medium text-ink-secondary">
+    <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-sunken text-md font-medium text-ink-secondary">
       {icon ? <Icon name={icon} className="h-4 w-4" /> : name.slice(0, 1).toUpperCase()}
     </span>
   );
@@ -180,7 +181,6 @@ function useItems(): { items: Item[]; loading: boolean } {
         sub: [t(`connectors.state.${state}` as Parameters<typeof t>[0]), tn("connectors.tools", connector.tools?.length ?? 0), from ? t("addons.fromPlugin", { name: from }) : what].filter(Boolean).join(" · "),
         badges: [],
         active: Boolean(connector.enabled) && state !== "failed" && state !== "off",
-        icon: "connectors",
         dot: state === "ok" ? "done" : state === "failed" ? "failed" : state === "changed" || state === "starting" ? "waiting" : undefined,
         on: { checked: Boolean(connector.enabled), change: (enabled) => setConnector.mutate({ id: connector.id, enabled }) },
         href: `/addons/connector/${encodeURIComponent(connector.id)}`,
@@ -251,7 +251,6 @@ function useItems(): { items: Item[]; loading: boolean } {
         included: skill.origin !== "yours",
         badges: skill.problem && !skill.off ? [t("skills.off")] : [],
         active: skill.active,
-        icon: "agent",
         on: { checked: !skill.off, change: (enabled) => setSkill.mutate({ name: skill.name, enabled }) },
         href: `/addons/skill/${encodeURIComponent(skill.name)}`,
       });
@@ -293,7 +292,7 @@ function Row({ item }: { item: Item }) {
   );
   return (
     // The words, then room, then the switch: nothing else on the row (2026-12-02).
-    <li data-testid={`integration-${item.kind}`} className="flex items-center gap-7 border-b border-line-subtle py-3 last:border-b-0">
+    <li data-testid={`integration-${item.kind}`} className="flex items-center gap-7 border-t border-line-subtle py-3 first:border-t-0">
       {item.href ? <Link href={item.href} className="focus-ring flex min-w-0 flex-1 rounded-md">{body}</Link> : body}
       {item.action}
       {item.on ? <Switch label={t("addons.switch", { name: item.title })} hideLabel checked={item.on.checked} onChange={item.on.change} /> : null}
@@ -354,7 +353,7 @@ export function AddOnsScreen() {
   const assistant = useAssistant();
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
-  const [adding, setAdding] = useState<"connector" | "skill" | "upload" | null>(null);
+  const [adding, setAdding] = useState<"link" | "connector" | "skill" | "upload" | null>(null);
   const [uploaded, setUploaded] = useState<InstallResult | null>(null);
   const words = search.trim().toLowerCase();
   // Connectors: connectors and plugins that bring servers. Skills: your skills and plugins that
@@ -373,38 +372,38 @@ export function AddOnsScreen() {
     if (folder) install.mutate({ source: folder }, { onSuccess: setUploaded });
     else if (!desktopApi()?.pickFolder) setAdding("upload");
   };
+  // Installing from a link is one of the ways to add, not a box of its own on the page (2026-12 look).
   const addItems: MenuItem[] = [
+    { id: "link", label: t("addons.add.link"), onSelect: () => setAdding("link") },
     { id: "connector", label: t("addons.add.connector"), onSelect: () => setAdding("connector") },
     { id: "skill", label: t("addons.add.skill"), onSelect: () => setAdding("skill") },
     { id: "upload", label: t("addons.add.upload"), onSelect: () => void upload() },
     { id: "make", label: t("addons.install.make", { name: lead }), divider: true, onSelect: () => assistant.start({ text: t("addons.install.makePrompt"), title: t("addons.install.makePrompt") }) },
   ];
   return (
-    <div className="mx-auto flex max-w-reading flex-col gap-5 p-6">
-      <PageHeader title={t("nav.addons")} summary={t("addons.summary")} />
-      <InstallBox />
+    <Page label={t("nav.addons")}>
+      <PageHeader title={t("nav.addons")} summary={t("addons.summary")} action={<Menu label={t("addons.add")} trigger={<Button variant="primary"><Icon name="add" className="h-4 w-4" />{t("addons.add")}</Button>} items={addItems} />} />
       {uploaded ? <div role="status" className="flex flex-col gap-1 text-md text-ink-secondary">{installSummary(uploaded, lead).map((line) => <p key={line}>{line}</p>)}</div> : null}
-      {/* Search, the filter and Add stand on one line at one height. */}
-      <div className="flex flex-wrap items-stretch gap-3">
-        <div className="flex min-w-0 flex-1"><Input type="search" aria-label={t("addons.search")} placeholder={t("addons.search")} value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-        <Segmented label={t("addons.filter")} hideLabel value={filter} options={[{ value: "all", label: t("addons.filter.all") }, { value: "connectors", label: t("addons.filter.connectors") }, { value: "skills", label: t("addons.filter.skills") }]} onChange={setFilter} fill />
-        <Menu label={t("addons.add")} trigger={<Button variant="primary">{t("addons.add")}<Icon name="chevronDown" className="h-4 w-4" /></Button>} items={addItems} />
-      </div>
+      <PageToolbar
+        search={<SearchField label={t("addons.search")} value={search} onChange={setSearch} />}
+        filters={<Segmented label={t("addons.filter")} hideLabel value={filter} options={[{ value: "all", label: t("addons.filter.all") }, { value: "connectors", label: t("addons.filter.connectors") }, { value: "skills", label: t("addons.filter.skills") }]} onChange={setFilter} />}
+      />
       {proposals.length ? (
         <section aria-label={t("skills.waiting")} className="flex flex-col gap-3">
           <h2 className="text-md font-medium text-ink-primary">{t("skills.waiting")}</h2>
           <ul className="flex flex-col gap-3">{proposals.map((item) => <Proposal key={item.id} proposal={item} />)}</ul>
         </section>
       ) : null}
-      {loading ? <Skeleton className="h-24 w-full" /> : shown.length || included.length ? (
+      {loading ? <Skeleton className="h-7 w-full" /> : shown.length || included.length ? (
         <div className="flex flex-col gap-6">
           <Group title={t("addons.active")} items={shown.filter((item) => item.active)} after={included.length ? <Included items={included} /> : undefined} />
           <Group title={t("addons.notActive")} items={shown.filter((item) => !item.active)} />
         </div>
       ) : <EmptyState icon="connectors" title={t(words ? "addons.noMatch" : "addons.empty")} />}
+      <Dialog title={t("addons.add.link")} description={t("addons.install.label")} open={adding === "link"} onOpenChange={(open) => setAdding(open ? "link" : null)}><InstallBox /></Dialog>
       <AddServer open={adding === "connector"} onOpenChange={(open) => setAdding(open ? "connector" : null)} />
       <Dialog title={t("skills.add")} open={adding === "skill"} onOpenChange={(open) => setAdding(open ? "skill" : null)}><AddSkill /></Dialog>
       <Dialog title={t("addons.add.upload")} description={t("addons.upload.hint")} open={adding === "upload"} onOpenChange={(open) => setAdding(open ? "upload" : null)}><InstallBox /></Dialog>
-    </div>
+    </Page>
   );
 }

@@ -6,7 +6,7 @@ import {
   MailIn, MailOpen, Minus, MoreHoriz, MoreVert, MultiplePages, NavArrowDown, NavArrowLeft, NavArrowRight, Page, Plus, Puzzle,
   Refresh, RefreshDouble, Repeat, Reply, ReplyToMessage, Search, Send, Settings, ShieldCheck, SidebarCollapse, SidebarExpand,
   SoundHigh, SoundOff, Square, Star, SunLight, Terminal, ThumbsDown, ThumbsUp, Trash, TriangleFlag, Upload, ViewColumns3,
-  ViewGrid, WarningCircle, WifiOff, Xmark,
+  ViewGrid, WarningCircle, WifiOff, Xmark, MediaImage, Table, Code
 } from "iconoir-react";
 import type { IconSet } from "../names";
 
@@ -43,6 +43,11 @@ export const ICONOIR = {
   chat: ChatBubble,
   followUp: ArrowDownRight,
   file: Page,
+  fileText: Page,
+  fileImage: MediaImage,
+  fileTable: Table,
+  fileCode: Code,
+  fileArchive: Archive,
   priority: Flash,
   priorityView: FolderSettings,
   important: Bookmark,

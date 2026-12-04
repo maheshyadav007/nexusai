@@ -72,16 +72,20 @@ function Note({ note }: { note: LearnedNote }) {
   const expire = useExpireNote();
   const [expiry,setExpiry] = useState(note.expires_at?.slice(0,10) ?? "");
   return (
-    <li data-testid="learned-note" className="group flex items-start justify-between gap-3 border-b border-line-subtle py-2">
+    <li data-testid="learned-note" className="group flex items-start justify-between gap-3 border-t border-line-subtle py-3 first:border-t-0">
       <div className="min-w-0 flex-1"><p className="break-words text-md text-ink-primary">{note.text}</p>
         {note.account ? <p className="text-sm text-ink-muted">{note.account}</p> : null}
         {note.seen_at ? <details className="mt-2 text-sm text-ink-secondary"><summary className="focus-ring cursor-pointer">{t("knows.note.expiry")}</summary><Field label={t("knows.note.expiry")}>{({invalid,...control}) => <Input {...control} invalid={invalid} type="date" value={expiry} onChange={event => setExpiry(event.target.value)} />}</Field><Button loading={expire.isPending} onClick={() => expire.mutate({line:note.line,revision:note.revision ?? 1,expires_at:expiry ? `${expiry}T23:59:59Z` : null})}>{t("knows.note.setExpiry")}</Button></details> : null}
         {expire.isError || confirm.isError || remove.isError ? <ErrorState title={t("knows.error")} /> : null}
       </div>
+      {/* What a note is (confirmed, expired) always shows; what can be done with it shows on hover or focus (2026-12 look). */}
       <span className="flex shrink-0 items-center gap-1">
-        {note.thread ? <SourceChip source={mailSource(note.thread)} label={t("knows.note.source")} /> : null}
-        {note.expires_at && new Date(note.expires_at).getTime() <= Date.now() ? <Badge>{t("knows.note.expired")}</Badge> : note.confirmed ? <Badge>{t("knows.note.confirmed")}</Badge> : <Button variant="quiet" loading={confirm.isPending} onClick={() => confirm.mutate(note.line)}>{t("knows.note.confirm")}</Button>}
-        <Button variant="quiet" loading={remove.isPending} onClick={() => remove.mutate(note.line)}>{t("knows.note.remove")}</Button>
+        {note.expires_at && new Date(note.expires_at).getTime() <= Date.now() ? <Badge>{t("knows.note.expired")}</Badge> : note.confirmed ? <Badge>{t("knows.note.confirmed")}</Badge> : null}
+        <span className="flex items-center gap-1 opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-within:opacity-100">
+          {note.thread ? <SourceChip source={mailSource(note.thread)} label={t("knows.note.source")} /> : null}
+          {!note.confirmed && !(note.expires_at && new Date(note.expires_at).getTime() <= Date.now()) ? <Button variant="quiet" loading={confirm.isPending} onClick={() => confirm.mutate(note.line)}>{t("knows.note.confirm")}</Button> : null}
+          <Button variant="quiet" loading={remove.isPending} onClick={() => remove.mutate(note.line)}>{t("knows.note.remove")}</Button>
+        </span>
       </span>
     </li>
   );
@@ -110,7 +114,7 @@ function OnItsOwn() {
   if (!settings.data) return null;
   const change = (part: { morning_brief?: boolean }) => save.mutate({ mode: settings.data.mode, ...part });
   return (
-    <Card title={t("knows.own.title")} description={t("knows.own.description")}>
+    <Card bare title={t("knows.own.title")} description={t("knows.own.description")}>
       <SettingRow label={t("knows.own.brief")} description={t("knows.own.brief.description")}>
         <Switch hideLabel label={t("knows.own.brief")} checked={settings.data.morning_brief ?? false} onChange={(checked) => change({ morning_brief: checked })} />
       </SettingRow>
@@ -129,8 +133,8 @@ export function AgentKnows() {
   const data = knowledge.data;
   const reading = data.learning_state === "reading" || data.learning_state === "wrapping";
   return (
-    <div className="flex flex-col gap-4">
-      <Card title={t("knows.notes")} description={t("knows.notes.description")}>
+    <div className="flex flex-col gap-7">
+      <Card bare title={t("knows.notes")} description={t("knows.notes.description")}>
         <div className="flex flex-col gap-3">
           <p data-testid="knows-reading" className="text-sm tabular-nums text-ink-muted">
             {reading ? t("knows.reading", { done: data.learning_done, total: data.learning_total }) : t("knows.read", { judged: data.judged, left: data.conversations_unread })}
@@ -143,7 +147,7 @@ export function AgentKnows() {
           ) : null}
         </div>
       </Card>
-      <Card title={t("knows.corrections")} description={t("knows.corrections.description")}>
+      <Card bare title={t("knows.corrections")} description={t("knows.corrections.description")}>
         {data.corrections.length ? (
           <ul className="flex flex-col">
             {data.corrections.map((item) => (
@@ -155,7 +159,7 @@ export function AgentKnows() {
           </ul>
         ) : <p className="text-md text-ink-muted">{t("knows.corrections.empty")}</p>}
       </Card>
-      <Card title={t("knows.contacts")} description={t("knows.contacts.description")}>
+      <Card bare title={t("knows.contacts")} description={t("knows.contacts.description")}>
         {data.contacts.length ? (
           <ul className="flex flex-col">
             {data.contacts.map((item) => (
@@ -168,7 +172,7 @@ export function AgentKnows() {
         ) : <p className="text-md text-ink-muted">{t("knows.contacts.empty")}</p>}
       </Card>
       <OnItsOwn />
-      <Card title={t("knows.brief")} description={t("knows.brief.description")}>
+      <Card bare title={t("knows.brief")} description={t("knows.brief.description")}>
         {data.brief_reactions?.length ? (
           <ul className="flex flex-col">
             {data.brief_reactions.map((item) => (
@@ -181,7 +185,7 @@ export function AgentKnows() {
           </ul>
         ) : <p className="text-md text-ink-muted">{t("knows.brief.empty")}</p>}
       </Card>
-      <Card title={t("knows.layers")} description={t("knows.layers.description")}>
+      <Card bare title={t("knows.layers")} description={t("knows.layers.description")}>
         <Layers layers={data.layers} />
       </Card>
     </div>
@@ -204,7 +208,7 @@ export function AgentSees() {
         <div className="flex flex-col gap-3">
           <p data-testid="knows-tokens" className="text-sm tabular-nums text-ink-muted">{t("knows.sees.tokens", { count: preview.data.approx_tokens })}</p>
           <Layers layers={preview.data.layers} />
-          <Card title={t("knows.sees.task")}>
+          <Card bare title={t("knows.sees.task")}>
             <CodeView label={t("knows.sees.task")} text={`${preview.data.given}\n\n${preview.data.instruction}`} />
           </Card>
         </div>

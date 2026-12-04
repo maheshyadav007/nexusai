@@ -49,7 +49,7 @@ function Headline({ account }: { account: Account }) {
 export function GitHubAccountPanel() {
   const account = useGitHubAccount();
   const start = useStartGitHubSignIn();
-  if (account.isPending) return <Skeleton className="h-24 w-full" />;
+  if (account.isPending) return <Skeleton className="h-7 w-full" />;
   if (!account.data) return <ErrorState title={t("addons.github.error")} onRetry={() => void account.refetch()} />;
   const data = account.data;
   const signIn = data.sign_in ?? { state: "idle" as const };

@@ -215,7 +215,7 @@ export function WeekTab() {
               })}
             </div>
           </div>
-          {week.isPending ? <Skeleton className="mx-4 mb-3 h-12" /> : null}
+          {week.isPending ? <Skeleton className="mx-4 mb-3 h-7" /> : null}
           <ul>
             {STATE_ORDER.map((state) => {
               const rows = lanes.filter((lane) => lane.matter.state === state);

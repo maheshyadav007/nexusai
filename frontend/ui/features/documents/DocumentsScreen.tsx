@@ -7,7 +7,7 @@ import { documentSource, type PreviewSource } from "@/ui/features/sources/kinds"
 import { useDocumentActions } from "./DocumentPreview";
 import { sizeOf } from "./sizes";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type DragEvent, useMemo } from "react";
+import { useRef, useState, type DragEvent, type ReactNode, useMemo } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import { useDocuments, useSaveFolders, useUpdateDocument, useUpload } from "@/ui/client/documents";
 import { useDateTime } from "@/ui/client/format";
@@ -33,6 +33,10 @@ import { TextLink } from "@/ui/primitives/TextLink";
 import { useToast } from "@/ui/primitives/Toast";
 import { t, tn, type StringKey } from "@/ui/strings";
 import { HomeFolderView } from "./HomeFolderView";
+import { fileIcon } from "./fileKind";
+import { ListGroup, ListRow, MetaDot } from "@/ui/primitives/List";
+import { Page, PageToolbar, SearchField } from "@/ui/primitives/Page";
+import { PageHeader } from "@/ui/primitives/PageHeader";
 
 export type DocumentView = "all" | "uploaded" | "from-email" | "home";
 
@@ -53,12 +57,10 @@ interface Adding {
 }
 
 /** Many files at once: each shows how it went, and one failing doesn't affect the others. */
-function UploadZone() {
+function useAddFiles() {
   const toast = useToast();
   const upload = useUpload();
-  const input = useRef<HTMLInputElement>(null);
   const counter = useRef(0);
-  const [over, setOver] = useState(false);
   const [adding, setAdding] = useState<readonly Adding[]>([]);
   const finish = (id: number) => setAdding((rows) => rows.filter((row) => row.id !== id));
   const add = (files: FileList | null) => {
@@ -74,43 +76,86 @@ function UploadZone() {
         (error: unknown) => setAdding((rows) => rows.map((item) => (item.id === id ? { ...item, error: messageOf(error) } : item))),
       );
     }
-    if (input.current) input.current.value = "";
   };
-  const drop = (event: DragEvent) => {
-    event.preventDefault();
-    setOver(false);
-    add(event.dataTransfer.files);
-  };
+  return { add, adding, finish };
+}
+
+/** The page's one action: picks files from this computer. */
+function AddFiles({ onAdd }: { onAdd: (files: FileList | null) => void }) {
+  const input = useRef<HTMLInputElement>(null);
   return (
-    <div className="flex flex-col gap-2">
-      <div
-        onDragOver={(event) => {
-          event.preventDefault();
-          setOver(true);
+    <>
+      <Button variant="primary" onClick={() => input.current?.click()}><Icon name="add" className="h-4 w-4" />{t("documents.choose")}</Button>
+      <BareInput
+        ref={input}
+        data-testid="file-input"
+        type="file"
+        multiple
+        aria-label={t("documents.choose")}
+        className="sr-only"
+        onChange={(event) => {
+          onAdd(event.target.files);
+          event.target.value = "";
         }}
-        onDragLeave={() => setOver(false)}
-        onDrop={drop}
-        className={`flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed p-4 transition-colors duration-fast ${over ? "border-accent-default bg-surface-sunken" : "border-line-strong"}`}
-      >
-        <p className="text-md text-ink-secondary">{t("documents.drop")}</p>
-        <Button onClick={() => input.current?.click()}>{t("documents.choose")}</Button>
-        <BareInput ref={input} data-testid="file-input" type="file" multiple aria-label={t("documents.choose")} className="sr-only" onChange={(event) => add(event.target.files)} />
-      </div>
-      {adding.length ? (
-        <ul aria-label={t("documents.adding")} className="flex flex-col gap-1">
-          <Presence>
-            {adding.map((row) => (
-              <Rise as="li" key={row.id} settle="position" data-testid="upload-row" className="flex items-center gap-2 rounded-md bg-surface-sunken px-3 py-1 text-sm">
-                <Icon name={row.error ? "error" : "loading"} className={`h-3 w-3 shrink-0 ${row.error ? "text-status-danger" : "animate-spin text-ink-muted"}`} />
-                <span className="min-w-0 flex-1 truncate text-ink-primary">{row.name}</span>
-                {row.error ? <span role="alert" className="min-w-0 truncate text-status-danger">{row.error}</span> : <span className="text-ink-muted">{t("documents.addingOne")}</span>}
-                {row.error ? <IconButton icon="close" label={t("documents.dismissFailed", { name: row.name })} onClick={() => finish(row.id)} /> : null}
-              </Rise>
-            ))}
-          </Presence>
-        </ul>
+      />
+    </>
+  );
+}
+
+/** Files dropped anywhere on the page are added; while they're held over it, the page says so. */
+function DropAnywhere({ onDrop, children }: { onDrop: (files: FileList) => void; children: ReactNode }) {
+  // Counted, since moving over a row inside fires leave on the page before enter on the row.
+  const depth = useRef(0);
+  const [over, setOver] = useState(false);
+  const files = (event: DragEvent) => event.dataTransfer.types.includes("Files");
+  return (
+    <div
+      className="relative"
+      onDragEnter={(event) => {
+        if (!files(event)) return;
+        depth.current += 1;
+        setOver(true);
+      }}
+      onDragOver={(event) => {
+        if (files(event)) event.preventDefault();
+      }}
+      onDragLeave={() => {
+        depth.current = Math.max(0, depth.current - 1);
+        if (!depth.current) setOver(false);
+      }}
+      onDrop={(event) => {
+        if (!files(event)) return;
+        event.preventDefault();
+        depth.current = 0;
+        setOver(false);
+        onDrop(event.dataTransfer.files);
+      }}
+    >
+      {children}
+      {over ? (
+        <div data-testid="drop-here" className="pointer-events-none absolute inset-3 flex items-center justify-center rounded-lg border border-dashed border-accent-default bg-surface-sunken text-lg text-ink-primary">
+          {t("documents.drop")}
+        </div>
       ) : null}
     </div>
+  );
+}
+
+function AddingList({ adding, onDismiss }: { adding: readonly Adding[]; onDismiss: (id: number) => void }) {
+  if (!adding.length) return null;
+  return (
+    <ul aria-label={t("documents.adding")} className="flex flex-col gap-1">
+      <Presence>
+        {adding.map((row) => (
+          <Rise as="li" key={row.id} settle="position" data-testid="upload-row" className="flex items-center gap-2 rounded-md bg-surface-sunken px-3 py-1 text-sm">
+            <Icon name={row.error ? "error" : "loading"} className={`h-3 w-3 shrink-0 ${row.error ? "text-status-danger" : "animate-spin text-ink-muted"}`} />
+            <span className="min-w-0 flex-1 truncate text-ink-primary">{row.name}</span>
+            {row.error ? <span role="alert" className="min-w-0 truncate text-status-danger">{row.error}</span> : <span className="text-ink-muted">{t("documents.addingOne")}</span>}
+            {row.error ? <IconButton icon="close" label={t("documents.dismissFailed", { name: row.name })} onClick={() => onDismiss(row.id)} /> : null}
+          </Rise>
+        ))}
+      </Presence>
+    </ul>
   );
 }
 
@@ -181,13 +226,11 @@ function ViewFilter({ view }: { view: DocumentView }) {
 export function DocumentsScreen({ view }: { view: DocumentView }) {
   if (view === "home") {
     return (
-      <div className="mx-auto flex max-w-page flex-col gap-4 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-serif text-display text-ink-primary">{t("nav.documents")}</h1>
-          <ViewFilter view={view} />
-        </div>
+      <Page wide label={t("nav.documents")}>
+        <PageHeader title={t("nav.documents")} />
+        <PageToolbar filters={<ViewFilter view={view} />} />
         <HomeFolderView />
-      </div>
+      </Page>
     );
   }
   return <Library view={view} />;
@@ -195,27 +238,30 @@ export function DocumentsScreen({ view }: { view: DocumentView }) {
 
 function LibraryRow({ document, list, onOpen, format }: { document: DocumentRow; list: readonly PreviewSource[]; onOpen: () => void; format: (value: string) => string }) {
   const actions = useDocumentActions(document, [], list);
+  const status = document.risky ? <Badge tone="danger">{t("documents.riskyBadge")}</Badge> : <StatusBadge status={document.status} />;
   return (
-    <li>
-      <ContextMenu items={actions}>
-        <Pressable data-testid="document-row" onClick={onOpen} className="focus-ring flex w-full items-center gap-3 border-b border-line-subtle px-2 py-3 text-left transition-colors duration-fast hover:bg-hover">
-          <Icon name={document.source === "email" ? "fromEmail" : document.source === "home" ? "agent" : "documents"} className="h-4 w-4 shrink-0 text-ink-muted" />
-          <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="truncate text-md text-ink-primary">{document.name}</span>
-            <span className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-              <span>{sizeOf(document.size)}</span>
-              {document.place ? <span data-testid="document-place">{document.place}</span> : null}
-              {document.folder ? <span className="flex items-center gap-1"><Icon name="folder" className="h-3 w-3" />{document.folder}</span> : null}
-              {(document.tags ?? []).map((tag) => <span key={tag}>{tag}</span>)}
-            </span>
+    <ContextMenu items={actions}>
+      <ListRow
+        testid="document-row"
+        lead={<Icon name={fileIcon(document.name)} className="h-4 w-4 text-ink-muted" />}
+        title={document.name}
+        meta={
+          <span className="flex items-center gap-2">
+            <span>{sizeOf(document.size)}</span>
+            {document.place ? <><MetaDot /><span data-testid="document-place">{document.place}</span></> : null}
+            {document.folder ? <><MetaDot /><span>{document.folder}</span></> : null}
+            {(document.tags ?? []).map((tag) => <span key={tag} className="flex items-center gap-2"><MetaDot />{tag}</span>)}
           </span>
-          <span className="flex shrink-0 flex-col items-end gap-1">
-            {document.risky ? <Badge tone="danger">{t("documents.riskyBadge")}</Badge> : <StatusBadge status={document.status} />}
+        }
+        onOpen={onOpen}
+        trailing={
+          <>
+            {status}
             <span className="text-sm tabular-nums text-ink-muted">{format(document.date)}</span>
-          </span>
-        </Pressable>
-      </ContextMenu>
-    </li>
+          </>
+        }
+      />
+    </ContextMenu>
   );
 }
 
@@ -229,30 +275,34 @@ function Library({ view }: { view: Exclude<DocumentView, "home"> }) {
   const documents = library.data?.documents ?? [];
   const folders = library.data?.folders ?? [];
   const list = useMemo(() => documents.map((row) => documentSource(row.key)), [documents]);
-  return (
-    <div className="mx-auto flex max-w-page flex-col gap-4 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-serif text-display text-ink-primary">{t(config.title)}</h1>
-        <ViewFilter view={view} />
-      </div>
-      {view !== "from-email" ? <UploadZone /> : null}
-      <section aria-label={t(config.title)} className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3 border-b border-line-subtle pb-4">
-          <div className="min-w-0 flex-1"><Input aria-label={t("documents.search")} placeholder={t("documents.search")} value={query} onChange={(event) => setQuery(event.target.value)} /></div>
-          <Select quiet label={t("documents.folders")} value={folder} options={[{ value: ALL_FOLDERS, label: t("documents.allFolders") }, ...folders.map((name) => ({ value: name, label: name }))]} onChange={setFolder} />
-          <Dialog title={t("documents.manageFolders")} trigger={<Button variant="quiet"><Icon name="folder" className="h-3 w-3" />{t("documents.manageFolders")}</Button>}>
-            <Folders folders={folders} current={folder} onChoose={setFolder} />
-          </Dialog>
-        </div>
-        <div className="flex items-baseline justify-between gap-3"><h2 className="text-md font-medium text-ink-primary">{folder === ALL_FOLDERS ? t("documents.allFiles") : folder}</h2>{library.isSuccess ? <p className="text-sm tabular-nums text-ink-muted">{tn("documents.fileCount", documents.length)}</p> : null}</div>
-        {query.trim() ? <MeaningNotice /> : null}
-          {library.isPending ? <Skeleton className="h-6 w-full" /> : null}
-          {library.isError ? <ErrorState title={t("documents.error")} onRetry={() => void library.refetch()} /> : null}
-          {library.isSuccess && documents.length === 0 ? <EmptyState icon="documents" title={t(query ? "documents.none" : "documents.empty")} /> : null}
-          <ul aria-label={t(config.title)} className="flex flex-col gap-px">
-            {documents.map((document) => <LibraryRow key={document.key} document={document} list={list} onOpen={() => sources.open(documentSource(document.key), list)} format={format} />)}
-          </ul>
-      </section>
-    </div>
+  const files = useAddFiles();
+  const canAdd = view !== "from-email";
+  const body = (
+    <Page wide label={t(config.title)}>
+      <PageHeader title={t("nav.documents")} action={canAdd ? <AddFiles onAdd={files.add} /> : undefined} />
+      <PageToolbar
+        search={<SearchField label={t("documents.search")} value={query} onChange={setQuery} />}
+        extra={
+          <>
+            <Select quiet label={t("documents.folders")} value={folder} options={[{ value: ALL_FOLDERS, label: t("documents.allFolders") }, ...folders.map((name) => ({ value: name, label: name }))]} onChange={setFolder} />
+            <Dialog title={t("documents.manageFolders")} trigger={<IconButton icon="settings" label={t("documents.manageFolders")} />}>
+              <Folders folders={folders} current={folder} onChoose={setFolder} />
+            </Dialog>
+          </>
+        }
+        filters={<ViewFilter view={view} />}
+      />
+      <AddingList adding={files.adding} onDismiss={files.finish} />
+      {query.trim() ? <MeaningNotice /> : null}
+      {library.isPending ? <Skeleton className="h-6 w-full" /> : null}
+      {library.isError ? <ErrorState title={t("documents.error")} onRetry={() => void library.refetch()} /> : null}
+      {library.isSuccess && documents.length === 0 ? <EmptyState icon="documents" title={t(query ? "documents.none" : "documents.empty")} /> : null}
+      {documents.length ? (
+        <ListGroup label={t(config.title)} title={folder === ALL_FOLDERS ? t("documents.allFiles") : folder} detail={tn("documents.fileCount", documents.length)}>
+          {documents.map((document) => <LibraryRow key={document.key} document={document} list={list} onOpen={() => sources.open(documentSource(document.key), list)} format={format} />)}
+        </ListGroup>
+      ) : null}
+    </Page>
   );
+  return canAdd ? <DropAnywhere onDrop={files.add}>{body}</DropAnywhere> : body;
 }

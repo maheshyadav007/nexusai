@@ -92,7 +92,7 @@ export function YourAgents() {
   const preferences = usePreferences();
   const lead = useLeadName();
   const name = useAgentName();
-  if (preferences.isPending) return <Skeleton className="h-24 w-full" />;
+  if (preferences.isPending) return <Skeleton className="h-7 w-full" />;
   if (preferences.isError) return <ErrorState title={t("agents.failed")} onRetry={() => void preferences.refetch()} />;
   const listed = preferences.data.preferences.filter(isListed);
   const mail = name("mail");

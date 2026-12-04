@@ -28,7 +28,7 @@ export function NotAboutMe({ thread, quote }: { thread: number; quote: string })
       onOpenChange={setOpen}
       trigger={<Button variant="quiet" data-testid="not-about-me">{t("me.notAboutMe")}</Button>}
     >
-      <div className="flex w-72 flex-col gap-3 p-3">
+      <div className="flex w-popover flex-col gap-3 p-3">
         <p className="text-md font-medium text-ink-primary">{t("me.notAboutMe.title", { quote })}</p>
         <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); if (other.trim()) send({ not_you: other.trim() }); }}>
           <label className="text-sm text-ink-secondary" htmlFor={`not-you-${thread}`}>{t("me.notAboutMe.someoneElse")}</label>

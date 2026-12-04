@@ -20,6 +20,7 @@ import { IconButton } from "@/ui/primitives/IconButton";
 import { Input, Textarea } from "@/ui/primitives/Input";
 import { Presence, Rise } from "@/ui/primitives/Motion";
 import { ListGroup, MetaDot } from "@/ui/primitives/List";
+import { Page } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Select } from "@/ui/primitives/Select";
@@ -150,7 +151,7 @@ export function TasksScreen() {
   const add = () => save.mutate({ title: title.trim(), ...(due ? { due } : {}) }, { onSuccess: () => { setTitle(""); setDue(null); } });
   const groups = view === "open" ? ORDER.map((key) => ({ key, rows: shown.filter((task) => bucket(task) === key) })).filter((group) => group.rows.length) : [{ key: null, rows: shown }];
   return (
-    <div className="mx-auto flex max-w-reading flex-col gap-5 p-6">
+    <Page label={t("nav.tasks")}>
       <PageHeader
         title={t("nav.tasks")}
         summary={tasks.data ? [tn("tasks.summary", open.length), overdue ? t("tasks.overdueCount", { count: overdue }) : null].filter(Boolean).join(" · ") : undefined}
@@ -182,6 +183,6 @@ export function TasksScreen() {
           {done.map((task) => <DoneRow key={task.id} testid="task-done" title={task.title} meta={[task.completed ? day(task.completed) : null, task.looks_done || null].filter(Boolean).join(" · ")} action={<Button variant="quiet" onClick={() => save.mutate({ ...fields(task), status: "todo" })}>{t("menu.markOpen")}</Button>} />)}
         </DoneGroup>
       ) : null}
-    </div>
+    </Page>
   );
 }

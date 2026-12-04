@@ -111,10 +111,10 @@ function ConditionRow({ condition, label, onChange, onRemove }: { condition: Rul
   const part = partOf(condition.field);
   return (
     <div data-testid="rule-condition" className="flex flex-wrap items-center gap-2">
-      <div className="w-36"><Select label={t("rules.part")} value={part.value} options={PARTS} compact onChange={(value) => onChange({ field: (PARTS.find((item) => item.value === value) ?? part).ways[0]?.value ?? "subject" })} /></div>
-      {part.ways.length > 1 ? <div className="w-40"><Select label={t("rules.way")} value={condition.field} options={part.ways} compact onChange={(field) => onChange({ field: field as Field })} /></div> : <span className="text-sm text-ink-muted">{part.ways[0]?.label}</span>}
-      {condition.field === "header" ? <div className="w-32"><Input aria-label={t("rules.header")} placeholder={t("rules.header")} value={condition.header ?? ""} onChange={(event) => onChange({ header: event.target.value })} /></div> : null}
-      {condition.field === "has_attachment" ? <span className="flex-1" /> : <div className="min-w-40 flex-1"><Input aria-label={label} value={condition.value ?? ""} onChange={(event) => onChange({ value: event.target.value })} /></div>}
+      <div className="w-field-narrow"><Select label={t("rules.part")} value={part.value} options={PARTS} compact onChange={(value) => onChange({ field: (PARTS.find((item) => item.value === value) ?? part).ways[0]?.value ?? "subject" })} /></div>
+      {part.ways.length > 1 ? <div className="w-field"><Select label={t("rules.way")} value={condition.field} options={part.ways} compact onChange={(field) => onChange({ field: field as Field })} /></div> : <span className="text-sm text-ink-muted">{part.ways[0]?.label}</span>}
+      {condition.field === "header" ? <div className="w-field-narrow"><Input aria-label={t("rules.header")} placeholder={t("rules.header")} value={condition.header ?? ""} onChange={(event) => onChange({ header: event.target.value })} /></div> : null}
+      {condition.field === "has_attachment" ? <span className="flex-1" /> : <div className="min-w-field-narrow flex-1"><Input aria-label={label} value={condition.value ?? ""} onChange={(event) => onChange({ value: event.target.value })} /></div>}
       <IconButton icon="close" label={t("rules.removeCondition")} onClick={onRemove} />
     </div>
   );
@@ -188,7 +188,7 @@ function RuleEditor({ rule, onChange, onRemove, startsOpen }: { rule: MailRule; 
       <RuleSentence rule={rule} />
       <div className="flex flex-wrap items-center gap-2 text-md font-medium text-ink-primary">
         <span>{t("rules.when.lead")}</span>
-        <div className="w-24"><Select label={t("rules.match")} value={rule.match ?? "all"} options={[{ value: "all", label: t("rules.match.all") }, { value: "any", label: t("rules.match.any") }]} compact onChange={(match) => onChange({ ...rule, match: match as MailRule["match"] })} /></div>
+        <div className="w-field-narrow"><Select label={t("rules.match")} value={rule.match ?? "all"} options={[{ value: "all", label: t("rules.match.all") }, { value: "any", label: t("rules.match.any") }]} compact onChange={(match) => onChange({ ...rule, match: match as MailRule["match"] })} /></div>
         <span>{t("rules.when.tail")}</span>
       </div>
       <Conditions items={rule.conditions} label={t("rules.contains")} add={t("rules.addCondition")} onChange={(conditions) => onChange({ ...rule, conditions: (conditions.length ? conditions : [emptyCondition()]) as MailRule["conditions"] })} />
@@ -196,7 +196,7 @@ function RuleEditor({ rule, onChange, onRemove, startsOpen }: { rule: MailRule; 
       <Conditions items={rule.exceptions ?? []} label={t("rules.contains")} add={t("rules.addException")} onChange={(exceptions) => onChange({ ...rule, exceptions: exceptions as MailRule["exceptions"] })} />
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-md font-medium text-ink-primary">{t("rules.then.put")}</span>
-        <div className="w-60">
+        <div className="w-field-wide">
           <Input aria-label={t("rules.category")} list={suggestions} placeholder={t("rules.noFolder")} value={actions.category ?? ""} onChange={(event) => setFolder(event.target.value)} />
           <datalist id={suggestions}>{folders.map((folder) => <option key={folder.name} value={folder.name} />)}</datalist>
         </div>

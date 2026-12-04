@@ -25,6 +25,8 @@ export const ICON_NAMES = [
   "computer", "globe",
   // The island while nothing runs: Posty off duty.
   "chilling",
+  // A file by what's in it: text (PDFs, letters), a picture, a table, code or a web page, an archive.
+  "fileText", "fileImage", "fileTable", "fileCode", "fileArchive",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

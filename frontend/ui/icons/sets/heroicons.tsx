@@ -11,7 +11,7 @@ import {
   MagnifyingGlassIcon, MinusIcon, PaperAirplaneIcon, PaperClipIcon, PencilIcon, PencilSquareIcon, PlusIcon,
   PresentationChartLineIcon, PuzzlePieceIcon, QueueListIcon, RectangleGroupIcon, RectangleStackIcon, ShieldCheckIcon,
   SignalIcon, SignalSlashIcon, SpeakerWaveIcon, SpeakerXMarkIcon, StarIcon, StopIcon, SunIcon, TagIcon, TrashIcon,
-  UsersIcon, ViewColumnsIcon, WindowIcon, XMarkIcon,
+  UsersIcon, ViewColumnsIcon, WindowIcon, XMarkIcon, PhotoIcon, TableCellsIcon, CodeBracketIcon
 } from "@heroicons/react/24/outline";
 import type { Glyph, IconSet } from "../names";
 
@@ -52,6 +52,11 @@ export const HEROICONS = {
   chat: ChatBubbleLeftIcon,
   followUp: ArrowTurnDownRightIcon,
   file: DocumentIcon,
+  fileText: DocumentTextIcon,
+  fileImage: PhotoIcon,
+  fileTable: TableCellsIcon,
+  fileCode: CodeBracketIcon,
+  fileArchive: ArchiveBoxIcon,
   priority: BoltIcon,
   priorityView: AdjustmentsHorizontalIcon,
   important: TagIcon,

@@ -9,7 +9,7 @@ import { menuHasIcons, type MenuItem } from "./menuItems";
 export { menuHasIcons, type MenuItem } from "./menuItems";
 
 // One look for every menu, dropdown or right-click: the same panel, rows, spacing and highlight.
-export const MENU_PANEL = "surface-glass from-trigger z-float animate-pop-in min-w-56 rounded-md border border-line-subtle p-1 shadow-overlay data-[state=closed]:animate-pop-out";
+export const MENU_PANEL = "surface-glass from-trigger z-float animate-pop-in min-w-menu-min rounded-md border border-line-subtle p-1 shadow-overlay data-[state=closed]:animate-pop-out";
 const ROW = "flex cursor-default items-center gap-3 rounded-sm px-3 py-2 text-md outline-none transition-colors duration-fast data-[disabled]:opacity-50 data-[highlighted]:bg-selected data-[state=open]:bg-selected";
 
 // Dropdown and right-click menus are the same Radix parts under two names.

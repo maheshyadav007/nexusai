@@ -720,7 +720,7 @@ test("Documents filters by where things came from, and shows the Home folder", a
   await expect(folders.filter({ hasText: "scratch" })).toBeVisible();
   await expect(folders.filter({ hasText: "system" })).toHaveCount(0);
   await noViolations(page);
-  await page.getByRole("radio", { name: "Email attachments" }).click();
+  await page.getByRole("radio", { name: "From mail" }).click();
   await expect(page).toHaveURL(/\/documents\/from-email$/);
 });
 

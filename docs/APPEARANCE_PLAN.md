@@ -67,19 +67,19 @@ Tick a task only when it's built, tested, and checked on a screenshot of the rea
 
 ## Phase 5: the chat in its three states
 
-- [ ] Right panel (the usual state): steps back (its own tint, quiet header, no divider); no starter headline or suggestion list; one chat box with the model picker; send button in the pastel.
-- [ ] Minimised: a slim bar at the bottom of the page ("Ask Posty about your mail", new answers), not a pill in the corner.
-- [ ] Full page: same header and box; Sessions selected in the sidebar.
-- [ ] Tip line above the chat box in every state: rolls up to the next tip, pauses on hover, shows which tip; "Try asking …" suggestions are tips you can click. Tips only for features that exist.
-- [ ] Double-tap Ctrl in the browser tab opens or restores the panel with the cursor in the box (focuses it if already open); Esc minimises. The tip says "while NexusAI is open" in the browser.
+- [x] Right panel (the usual state): steps back (its own tint, quiet header, no divider); no starter headline or suggestion list; one chat box with the model picker; send button in the pastel.
+- [x] Minimised: a slim bar at the bottom of the page ("Ask Posty about your mail", new answers), not a pill in the corner.
+- [x] Full page: same header and box; Sessions selected in the sidebar.
+- [x] Tip line above the chat box in every state: rolls up to the next tip, pauses on hover, shows which tip; "Try asking …" suggestions are tips you can click. Tips only for features that exist.
+- [x] Double-tap Ctrl in the browser tab opens or restores the panel with the cursor in the box (focuses it if already open); Esc minimises. The tip says "while NexusAI is open" in the browser.
 
 ## Phase 6: pages on the template
 
-- [ ] Documents: drop anywhere on the page plus Add files; filters All, From mail, Uploaded, Home folder; file-type icons.
-- [ ] Sessions: Agents' chats as one row that opens; filters All, Waiting.
-- [ ] Memory: groups with no row icons; Source, It's true, Remove on hover.
-- [ ] Integrations: install folded into Add; connectors with initials, plugins with their icons; one toggle style.
-- [ ] Tasks, Reminders, Routines: checked against the template and moved onto it.
+- [x] Documents: drop anywhere on the page plus Add files; filters All, From mail, Uploaded, Home folder; file-type icons.
+- [x] Sessions: Agents' chats as one row that opens; filters All, Waiting.
+- [x] Memory: groups with no row icons; Source, It's true, Remove on hover.
+- [x] Integrations: install folded into Add; connectors with initials, plugins with their icons; one toggle style.
+- [x] Tasks, Reminders, Routines: checked against the template and moved onto it.
 
 ## Phase 7: Settings
 

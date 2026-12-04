@@ -20,7 +20,7 @@ export const HOME_HREF = { reads: "/mail/inbox", kept: "/mail/kept" } as const;
 type Side = keyof typeof HOME_HREF;
 
 const MANAGE_FOLDERS = "/settings?section=categories";
-const MENU_ROW = "focus-ring flex h-8 items-center gap-2 rounded-md px-2 text-md text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary";
+const MENU_ROW = "focus-ring flex h-6 items-center gap-2 rounded-md px-2 text-md text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary";
 
 /** One of the two homes: Read by Posty, everything Posty reads, or Kept private, everything it never
  *  sees. The home is one row; its folders open in a menu beside it on hover, so the sidebar keeps one

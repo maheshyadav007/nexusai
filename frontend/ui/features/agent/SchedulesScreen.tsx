@@ -19,6 +19,9 @@ import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Field } from "@/ui/primitives/Field";
 import { Input, Textarea } from "@/ui/primitives/Input";
 import { ListGroup, ListRow } from "@/ui/primitives/List";
+import { Icon } from "@/ui/icons";
+import { Turn } from "@/ui/primitives/Motion";
+import { Page } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { NewMark } from "@/ui/primitives/NewMark";
 import { Pressable } from "@/ui/primitives/Pressable";
@@ -242,7 +245,6 @@ function ScheduleItem({ row, onOpen }: { row: ScheduleRow; onOpen: () => void })
     <ListRow
       testid="schedule"
       state={on ? "on" : "paused"}
-      lead={<StatusDot tone={on ? "done" : "idle"} />}
       title={row.title}
       meta={`${cadence(row)} · ${t("routines.doneBy", { agent: lead })} · ${on && row.next_run ? t("schedules.nextIn", { when: relative(row.next_run) }) : t(on ? "schedules.noNext" : "schedules.paused")}`}
       onOpen={onOpen}
@@ -266,7 +268,6 @@ function RoutineItem({ routine }: { routine: RoutineRow }) {
     <ListRow
       testid="routine"
       state={routine.enabled ? "on" : "paused"}
-      lead={<StatusDot tone={routine.enabled ? "done" : "idle"} />}
       title={routine.name}
       meta={meta}
       onOpen={() => router.push(`/agent/schedules/${routine.id}`)}
@@ -287,7 +288,6 @@ function TriggerItem({ trigger, label, onOpen }: { trigger: Trigger; label: stri
     <ListRow
       testid="trigger"
       state={on ? "on" : "paused"}
-      lead={<StatusDot tone={on ? "done" : "idle"} />}
       title={trigger.title}
       meta={on ? label : `${label} · ${t("schedules.paused")}`}
       onOpen={onOpen}
@@ -313,14 +313,16 @@ function BuiltIn({ list, triggers }: { list: ScheduleList; triggers: React.React
   const fresh = unread.some((item) => (list.built_in ?? []).some((routine) => routine.routine != null && routine.routine === item.routine));
   return (
     <div className="flex flex-col gap-3">
-      <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 items-center justify-between gap-4 rounded-lg border border-dashed border-line-subtle px-4 py-3 text-left transition-colors duration-fast hover:border-line-strong">
+      {/* One row like any other that opens the built-in routines, as Agents' chats does on Sessions. */}
+      <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="focus-ring flex items-center justify-between gap-4 border-t border-line-subtle px-3 py-3 hover:rounded-lg text-left transition-colors duration-fast hover:border-transparent hover:bg-surface-raised hover:shadow-raised">
         <span className="flex min-w-0 flex-col gap-1">
-          <span className="text-md font-medium text-ink-secondary">{t("routines.builtIn.title", { count })}</span>
-          <span className="text-sm text-ink-muted">{t("routines.builtIn.line")}</span>
+          <span className="text-md text-ink-primary">{t("routines.builtIn.title", { count })}</span>
+          <span className="truncate text-sm text-ink-muted">{t("routines.builtIn.line")}</span>
         </span>
-        <span className="flex shrink-0 items-center gap-3">
+        <span className="flex shrink-0 items-center gap-3 text-ink-muted">
           {fresh && !open ? <NewMark /> : null}
-          <span className="text-md text-accent-default">{t(open ? "routines.builtIn.hide" : "routines.builtIn.show")}</span>
+          <span className="sr-only">{t(open ? "routines.builtIn.hide" : "routines.builtIn.show")}</span>
+          <Turn open={open}><Icon name="chevronRight" className="h-3 w-3" /></Turn>
         </span>
       </Pressable>
       {open ? (
@@ -329,7 +331,6 @@ function BuiltIn({ list, triggers }: { list: ScheduleList; triggers: React.React
         <ListRow
           key={routine.name}
           testid="built-in-routine"
-          lead={<StatusDot tone={routine.enabled ? "done" : "idle"} />}
           title={routine.title}
           meta={[routine.time ? t("routines.brief.when", { time: routine.time }) : routine.description, t("routines.doneBy", { agent: name(routine.agent) }), routine.enabled ? (routine.next_run ? t("schedules.nextIn", { when: relative(routine.next_run) }) : null) : t("schedules.paused")].filter(Boolean).join(" · ")}
           trailing={
@@ -353,7 +354,7 @@ function BuiltIn({ list, triggers }: { list: ScheduleList; triggers: React.React
           />
         );
       })}
-      <ListRow lead={<StatusDot tone={timeCheck ? "done" : "idle"} />} title={t("schedules.timeCheck")} trailing={<Switch label={t("schedules.timeCheck")} hideLabel checked={timeCheck} onChange={(time_check_enabled) => defaults.mutate({ time_check_enabled })} />} />
+      <ListRow title={t("schedules.timeCheck")} trailing={<Switch label={t("schedules.timeCheck")} hideLabel checked={timeCheck} onChange={(time_check_enabled) => defaults.mutate({ time_check_enabled })} />} />
       {triggers}
     </ListGroup>
       ) : null}
@@ -383,7 +384,7 @@ export function SchedulesScreen() {
   const close = () => setOpen(null);
   const title = editing?.title ?? editingTrigger?.title ?? editingCheck?.title ?? t("schedules.new");
   return (
-    <div className="mx-auto flex max-w-reading flex-col gap-6 p-6">
+    <Page label={t("nav.schedules")}>
       <PageHeader
         title={t("nav.schedules")}
         summary={next?.next_run ? t("schedules.summary.next", { title: next.title, when: relative(next.next_run) }) : t("schedules.summary")}
@@ -424,6 +425,6 @@ export function SchedulesScreen() {
           {open && "create" in open ? <NewSchedule template={open.create} onTemplate={(template) => setOpen({ create: template })} onDone={close} /> : null}
         </div>
       </Dialog>
-    </div>
+    </Page>
   );
 }

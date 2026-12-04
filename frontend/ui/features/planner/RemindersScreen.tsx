@@ -18,6 +18,7 @@ import { Input } from "@/ui/primitives/Input";
 import { Menu } from "@/ui/primitives/Menu";
 import { Presence, Rise } from "@/ui/primitives/Motion";
 import { ListGroup, MetaDot } from "@/ui/primitives/List";
+import { Page } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Select } from "@/ui/primitives/Select";
 import { Skeleton } from "@/ui/primitives/Skeleton";
@@ -138,7 +139,7 @@ export function RemindersScreen() {
   const next = rows.find((row) => new Date(row.when).getTime() >= Date.now());
   const add = () => save.mutate({ title: title.trim(), when, repeat }, { onSuccess: () => { setTitle(""); setRepeat("none"); } });
   return (
-    <div className="mx-auto flex max-w-reading flex-col gap-5 p-6">
+    <Page label={t("nav.reminders")}>
       <PageHeader title={t("nav.reminders")} summary={reminders.data ? [tn("reminders.summary", rows.length), next ? t("reminders.next", { when: clock(next.when) }) : null].filter(Boolean).join(" · ") : undefined} />
       <AddBar label={t("reminders.what")} placeholder={t("reminders.what.placeholder")} icon="reminders" value={title} onChange={setTitle} onSubmit={add} pending={save.isPending} ready={Boolean(title.trim() && when)} picker={<WhenPicker value={when} repeat={repeat} onChange={setWhen} onRepeat={setRepeat} />} />
       {save.isError ? <ErrorState title={t("planner.saveFailed")} description={save.error.message} /> : null}
@@ -161,6 +162,6 @@ export function RemindersScreen() {
       <DoneGroup label={t("done.label")} count={done.length} testid="reminders-done">
         {done.map((reminder) => <DoneRow key={reminder.id} testid="reminder-done" title={reminder.title} meta={t("reminders.wentOff", { when: day(reminder.when) })} action={<IconButton icon="trash" label={t("tasks.remove", { title: reminder.title })} onClick={() => remove.mutate(reminder.id)} />} />)}
       </DoneGroup>
-    </div>
+    </Page>
   );
 }

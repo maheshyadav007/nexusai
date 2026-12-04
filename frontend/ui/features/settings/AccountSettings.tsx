@@ -274,7 +274,7 @@ export function AccountSettings({ brief = false }: { brief?: boolean }) {
                   <p className="text-sm tabular-nums text-ink-muted">{t("accounts.onServer.folders", { count: counts.length, folders: biggest.map((row) => `${row.role === "inbox" ? t("nav.inbox") : (row.name.split("/").pop() ?? row.name)} ${row.messages.toLocaleString()}`).join(", ") })}</p>
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
-                  <div className="w-48">
+                  <div className="w-field">
                     <Field label={t("accounts.pull")} hint={t("accounts.pull.hint")}>{({ invalid, ...control }) => <Input type="number" min={1} max={onServer} invalid={invalid} value={pull} onChange={(event) => setPull(event.target.value)} {...control} />}</Field>
                   </div>
                   <Button variant="quiet" onClick={() => setPull(String(onServer))}>{t("accounts.pull.all", { total: onServer.toLocaleString() })}</Button>

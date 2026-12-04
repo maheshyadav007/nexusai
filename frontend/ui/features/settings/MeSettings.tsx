@@ -43,7 +43,7 @@ function Chips({ part, me, title, hint }: { part: Part; me: MailMe; title: strin
           </span>
         ))}
         <form className="flex items-center gap-1" onSubmit={(event) => { event.preventDefault(); add(); }}>
-          <div className="w-48"><Input aria-label={t(`me.addPlaceholder.${part}`)} placeholder={t(`me.addPlaceholder.${part}`)} value={adding} onChange={(event) => setAdding(event.target.value)} /></div>
+          <div className="w-field"><Input aria-label={t(`me.addPlaceholder.${part}`)} placeholder={t(`me.addPlaceholder.${part}`)} value={adding} onChange={(event) => setAdding(event.target.value)} /></div>
           <Button type="submit" variant="quiet" disabled={!adding.trim()}>{t("me.add")}</Button>
         </form>
       </div>

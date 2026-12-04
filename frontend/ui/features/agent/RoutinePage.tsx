@@ -117,7 +117,7 @@ export function RoutinePage({ id }: { id: number }) {
     if (opened != null) seen.mutate(opened);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened]);
-  if (detail.isPending) return <div className="mx-auto max-w-reading p-6"><Skeleton className="h-40 w-full" /></div>;
+  if (detail.isPending) return <div className="mx-auto max-w-reading p-6"><Skeleton className="h-7 w-full" /></div>;
   if (!detail.data) return <div className="mx-auto max-w-reading p-6"><Back /><EmptyState icon="schedules" title={t("routine.gone")} /></div>;
   const routine = detail.data.routine;
   const versions = detail.data.versions ?? [];

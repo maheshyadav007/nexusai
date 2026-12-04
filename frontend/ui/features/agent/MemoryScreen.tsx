@@ -13,6 +13,7 @@ import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Field } from "@/ui/primitives/Field";
 import { Input } from "@/ui/primitives/Input";
 import { TextEditor, TextView } from "@/ui/primitives/TextView";
+import { Page } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { Tabs } from "@/ui/primitives/Tabs";
@@ -126,7 +127,7 @@ function MemoryRow({ file }: { file: MemoryFile }) {
   const [content, setContent] = useState(file.content);
   useEffect(() => setContent(file.content), [file.content]);
   return (
-    <li data-testid="memory-file" className="flex flex-col gap-2 rounded-md border border-line-subtle p-3">
+    <li data-testid="memory-file" className="flex flex-col gap-2 border-t border-line-subtle py-4 first:border-t-0">
       <p className="text-sm text-ink-muted">{file.agent ? t("memory.agentLevel", { agent: file.agent }) : t("memory.userLevel")} · {file.name}</p>
       <TextEditor label={file.name} value={content} onChange={setContent} />
       <div className="flex gap-2">
@@ -148,10 +149,10 @@ function MemoryBrowser() {
   return (
     <div className="flex flex-col gap-4">
       {proposals.length ? (
-        <Card title={t("memory.review")} description={t("memory.review.description")}>
+        <Card bare title={t("memory.review")} description={t("memory.review.description")}>
           <ul className="flex flex-col gap-3">
             {proposals.map((proposal) => (
-              <li key={proposal.id} data-testid="memory-proposal" className="flex flex-col gap-2 rounded-md border border-line-subtle p-3">
+              <li key={proposal.id} data-testid="memory-proposal" className="flex flex-col gap-2 border-t border-line-subtle py-3 first:border-t-0">
                 <p className="break-words text-md text-ink-primary">{proposal.text}</p>
                 <p className="text-sm text-ink-muted">{proposal.agent}</p>
                 <div className="flex gap-2">
@@ -189,9 +190,9 @@ export function MemoryScreen() {
   const developer = useDeveloperOptions();
   const prompts = developer ? [{ value: "prompts", label: t("prompts.title"), content: <PromptsEditor /> }] : [];
   return (
-    <div className="mx-auto flex max-w-reading flex-col gap-5 p-6">
+    <Page label={t("nav.memory")}>
       <PageHeader title={t("nav.memory")} />
       <Tabs defaultValue="knows" label={t("nav.memory")} tabs={[{ value: "knows", label: t("knows.title"), content: <AgentKnows /> }, ...prompts, { value: "memory", label: t("memory.title"), content: <MemoryBrowser /> }, { value: "sees", label: t("knows.sees.title"), content: <AgentSees /> }]} />
-    </div>
+    </Page>
   );
 }

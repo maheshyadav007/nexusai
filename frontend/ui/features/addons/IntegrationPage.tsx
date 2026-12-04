@@ -121,7 +121,7 @@ function BuiltInPage({ name }: { name: string }) {
   const setSkill = useSetSkillEnabled();
   // GitHub's server starts without gh, so gh is asked first: Connect waits for a sign-in.
   const github = useGitHubAccount(name === "github");
-  if (list.isPending || builtIns.isPending) return <Skeleton className="h-40 w-full" />;
+  if (list.isPending || builtIns.isPending) return <Skeleton className="h-7 w-full" />;
   const plugin = (list.data?.plugins ?? []).find((item) => item.name === name);
   if (!plugin) return <EmptyState icon="connectors" title={t("addons.gone")} />;
   const entry = (builtIns.data?.integrations ?? []).find((item) => item.id === plugin.server);
@@ -140,7 +140,7 @@ function BuiltInPage({ name }: { name: string }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-4">
-        <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-sunken font-medium text-xl text-ink-secondary">{plugin.display_name.slice(0, 1).toUpperCase()}</span>
+        <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-sunken font-medium text-xl text-ink-secondary">{plugin.display_name.slice(0, 1).toUpperCase()}</span>
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <h1 className="truncate font-serif text-title text-ink-primary">{plugin.display_name}</h1>
           <Badge>{t("addons.builtIn")}</Badge>
@@ -200,7 +200,7 @@ function PluginFiles({ name }: { name: string }) {
   const files = usePluginFiles(name);
   const [open, setOpen] = useState<string | null>(null);
   const file = usePluginFile(name, open);
-  if (files.isPending) return <Skeleton className="h-24 w-full" />;
+  if (files.isPending) return <Skeleton className="h-7 w-full" />;
   const paths = files.data?.paths ?? [];
   if (!paths.length) return <EmptyState icon="file" title={t("addons.files.none")} />;
   return (
@@ -224,7 +224,7 @@ function PluginPage({ name }: { name: string }) {
   const plugins = usePlugins();
   const setPlugin = useSetPluginEnabled();
   const remove = useRemovePlugin();
-  if (plugins.isPending) return <Skeleton className="h-40 w-full" />;
+  if (plugins.isPending) return <Skeleton className="h-7 w-full" />;
   const plugin = (plugins.data?.plugins ?? []).find((item) => item.name === name);
   if (!plugin) return <EmptyState icon="connectors" title={t("addons.gone")} />;
   // Installed before the inventory was kept: what was saved then.
@@ -239,7 +239,7 @@ function PluginPage({ name }: { name: string }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-4">
-        <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-sunken font-medium text-xl text-ink-secondary">{(plugin.display_name || plugin.name).slice(0, 1).toUpperCase()}</span>
+        <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-sunken font-medium text-xl text-ink-secondary">{(plugin.display_name || plugin.name).slice(0, 1).toUpperCase()}</span>
         <div className="flex min-w-0 flex-1 flex-col">
           <h1 className="truncate font-serif text-title text-ink-primary">{plugin.display_name || plugin.name}</h1>
           <span className="truncate text-sm text-ink-muted">{plugin.source.replace(/^https:\/\/github\.com\//, "")}{plugin.description ? ` · ${plugin.description}` : ""}</span>
@@ -284,7 +284,7 @@ function PluginPage({ name }: { name: string }) {
 
 function ConnectorPage({ id }: { id: string }) {
   const connectors = useConnectors();
-  if (connectors.isPending) return <Skeleton className="h-40 w-full" />;
+  if (connectors.isPending) return <Skeleton className="h-7 w-full" />;
   const connector = (connectors.data?.connectors ?? []).find((item) => item.id === id);
   if (!connector) return <EmptyState icon="connectors" title={t("addons.gone")} />;
   return (
@@ -297,7 +297,7 @@ function ConnectorPage({ id }: { id: string }) {
 
 function SkillPage({ name }: { name: string }) {
   const skills = useSkills();
-  if (skills.isPending) return <Skeleton className="h-40 w-full" />;
+  if (skills.isPending) return <Skeleton className="h-7 w-full" />;
   const skill = (skills.data?.skills ?? []).find((item) => item.name === name);
   if (!skill) return <EmptyState icon="agent" title={t("addons.gone")} />;
   const inputs = skill.arguments ?? [];
