@@ -142,11 +142,32 @@ def on_event(e):                                   # ProjectEvent
     if e.kind == "thread_started":  ui.add_thread(e.root_id, e.session_id, e.title)
     if e.kind == "thread_done":     ui.post(e.root_id, f"{e.title}: {e.summary}")
     if e.kind == "run_done":        ui.notify(e.root_id, e.summary)   # "11 ideas, best 0.92"
+    if e.kind == "checkpoint":      ui.show_checkpoint(e.root_id, e.checkpoint)  # ranked ideas
     if e.kind == "stuck":           ui.notify(e.root_id, e.reason)    # "model unavailable", "cap reached"
 orch.listeners.append(on_event)
 
 orch.status("sparse")    # running sessions, ready tasks, spent today
 orch.stop("sparse")      # open no more sessions; running ones may finish
+```
+
+### 2e. Cycles, checkpoints and steering (Planned)
+
+A run is a cycle: explore until the day or budget is over, then consolidate, rerank and write a
+checkpoint. Then it waits for a trigger. Details and the full contracts:
+[ORCHESTRATION_PLAN.md, "The research cycle"](ORCHESTRATION_PLAN.md).
+
+```python
+orch.start("redcap", "Cut RedCap paging power", goal, profile="3gpp-patents",
+           cycle=CycleLimits(deadline="24h", tokens=500_000))
+orch.run("redcap")                                   # cycle 1: explore → consolidate → checkpoint
+
+cp = orch.checkpoint("redcap")                       # ranked ideas, open directions, coverage
+cp.ideas[0].title, cp.ideas[0].score                 # "Per-PO wake-up signal", 0.86
+
+orch.continue_("redcap", trigger="user")             # next cycle from the top open directions
+orch.continue_("redcap", trigger="user", steer=Steer( # or change direction first
+    focus=["eDRX interplay"], avoid=["UE-side ML"], note="Stay within Rel-18 signalling."))
+orch.continue_("redcap", trigger="signal", signal=new_meeting)  # a new 3GPP meeting's tdocs
 ```
 
 ### 2d. Choose what kind of research (Exists)

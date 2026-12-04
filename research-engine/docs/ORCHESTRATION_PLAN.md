@@ -56,6 +56,132 @@ notebook, so it simply:
 What one session doesn't cover becomes a proposal, and the orchestrator gives it to a new
 session. That is how the tree grows; no session waits on another.
 
+## The research cycle: what the kit must keep
+
+Four things, each one a rule the kit enforces, not a hope in a prompt.
+
+```
+ problem ──► EXPLORE ──────────────► CONSOLIDATE ──► CHECKPOINT ──► wait for a trigger
+ statement   tasks to sessions,      merge, dedupe,   ranked ideas,       │
+             in parallel, until      rerank            open directions,    │
+             the day or budget                         coverage, spend     │
+             is over                                                       │
+    ▲                                                                      │
+    └──── continue: auto · by the user · with a new direction ◄────────────┘
+          triggers: new 3GPP meeting or paper · the user · a suggested direction
+```
+
+### R1. Rich task and submission contracts, so nothing is repeated or lost
+
+**What a session gets** (`TaskBrief`, in its prompt and from `research_read_book`, read live):
+
+```json
+{
+  "task_id": "task-12", "cycle": 3, "kind": "explore",
+  "problem": "Cut RedCap paging power without missing pages.",
+  "direction": {"title": "Page-aware wake-up signal", "question": "...", "why": "...",
+                "from": "task-4", "builds_on": ["f7", "f9"]},
+  "steer": {"focus": ["eDRX interplay"], "avoid": ["UE-side ML"],
+            "note": "From the user, cycle 3: stay within Rel-18 signalling."},
+  "criteria": [{"name": "novelty", "means": "Not in any tdoc or patent read so far."}, "..."],
+  "known": {"top_findings": ["f7: ...", "f9: ..."], "blockers": ["b2: ..."]},
+  "coverage": {
+    "tried":       [{"task": "task-3", "title": "Group paging", "outcome": "merged, 0.71"}],
+    "in_progress": [{"task": "task-11", "title": "PEI timing", "question": "..."}],
+    "queries_run": ["RedCap paging early indication", "eDRX PTW"],
+    "sources_read": ["R1-2401234", "R2-2405678"]
+  },
+  "limits": {"max_steps": 8, "tokens": 40000, "deadline": "2026-12-05T18:00"}
+}
+```
+
+**What a session sends back** (`Submission`, the argument of `research_submit`):
+
+```json
+{
+  "task_id": "task-12", "status": "done",
+  "summary": "WUS keyed to paging occasion cuts wake-ups; one prior tdoc comes close.",
+  "searched": [{"query": "wake-up signal paging occasion RedCap", "tool": "search_tdocs", "hits": 9}],
+  "read": [{"id": "R1-2409876", "useful": true, "note": "Closest prior art: WUS per group, not per PO."}],
+  "findings": [
+    {"claim": "...", "cites": ["R1-2409876"], "confidence": "med", "kind": "prior_art",
+     "builds_on": ["f7"]},
+    {"claim": "...", "cites": ["R1-2409876", "f9"], "confidence": "med", "kind": "gap"}
+  ],
+  "idea": {"title": "Per-PO wake-up signal", "claim": "...",
+           "differs_from": [{"source": "R1-2409876", "how": "keyed per PO, not per group"}]},
+  "blockers": [{"what_fails": "...", "because": "...", "cites": ["..."]}],
+  "proposals": [{"title": "...", "question": "...", "why": "...",
+                 "not_same_as": ["task-11"], "expected_value": "high"}],
+  "ratings": {"novelty": 0.8, "fit": 0.9, "feasibility": 0.7, "impact": 0.6}
+}
+```
+
+**What the engine checks, so a weak model can't falter:**
+
+| Check | On a miss, the tool answers |
+|---|---|
+| Every cite was read in this task, or is a book finding | "R1-x was never read. Read it with research_read, or drop it." (exists) |
+| `read` matches the engine's own fetch log | Unlisted reads are added from the log; false ones refused |
+| A proposal is not like anything tried, in progress or already proposed (similarity) | "Too close to task-11 'PEI timing'. Say how it differs in not_same_as, or drop it." |
+| `idea.differs_from` names the closest prior art read | "Name the closest source you read and how this differs." |
+| A query already run in this book | The search answers from the book's cache, marked "already run in task-3" |
+| A source already read in this book | The read answers with a short note and the findings that cite it |
+| Ratings cover every criterion; the shape is right | The exact error and the expected shape (exists) |
+
+### R2. A cycle: explore, then consolidate, rerank and checkpoint
+
+- **Explore** runs until the cycle's limit: a budget (tokens or money), a deadline ("a day"),
+  or nothing left ready. Each limit is a setting per book.
+- **Consolidate** runs once, when the last session of the cycle finishes. It is one more
+  session with a `consolidate` task (same port, same MCP), plus checks in the engine:
+  - merge duplicate findings (same claim, same sources) and keep the links;
+  - **rerank** the ideas by the profile's criteria, the strength of their evidence and the
+    closest prior art; drop or park the weak ones;
+  - list the open directions worth a next cycle, ranked.
+- **Checkpoint**: a `CheckpointWritten` event in the book with the ranked ideas, open
+  directions, coverage (queries, sources, branches) and spend. A checkpoint is what the user
+  reads, what the next cycle starts from, and what can be compared cycle to cycle.
+
+### R3. Continue: three ways, the user's direction baked in
+
+| How | What happens |
+|---|---|
+| **Auto** | The next cycle starts by itself when its trigger fires (below), within the daily cap |
+| **The user: "continue"** | The next cycle starts from the last checkpoint's top open directions |
+| **The user: a change of direction** | A `Steer` is recorded first, then the cycle starts |
+
+A **`Steer`** is a durable event, not a chat message, so every later task and the rerank obey it:
+
+```json
+{"focus": ["eDRX interplay"], "avoid": ["UE-side ML"],
+ "add_directions": [{"title": "Network-side paging prediction", "question": "...", "why": "..."}],
+ "drop": ["task-7"], "weights": {"novelty": 1.5},
+ "note": "Stay within Rel-18 signalling."}
+```
+
+It shows in each `TaskBrief.steer`, changes which proposals are opened, and changes the rerank.
+
+### R4. Triggers: what starts a cycle
+
+| Trigger | Source | Today |
+|---|---|---|
+| **Event** | A new 3GPP meeting's tdocs, a new arXiv paper, a patent publication | `Signal` exists: it marks touched branches stale. Feeds are decided later |
+| **The user** | "Continue", or a steer | `open_run` exists; `Steer` is new |
+| **Suggested direction** | The checkpoint's top open directions, offered to the user (or auto-accepted) | New |
+| **Schedule** | "Every night", within the daily cap | The harness's own schedules (NexusAI has `schedule.due`) |
+
+Every trigger becomes the same call: `orch.continue_(root_id, trigger, steer=None)`.
+
+### What is new for R1 to R4
+
+| Piece | Exists | New |
+|---|---|---|
+| Contracts | `TaskResult`, `Finding`, `Blocker`, `ThreadProposal`, ratings | `TaskBrief` with coverage and steer; `Submission` with `searched`, `read`, `idea.differs_from`, `not_same_as`, `builds_on`; `Steer`; `Checkpoint` |
+| Anti-repeat | `already_tried`, sibling titles, cite check | Live coverage across the whole tree, proposal dedupe, query and source caches |
+| Cycle | Runs, daily cap, leases | Cycle limits (deadline, budget), the `consolidate` task, rerank, `CheckpointWritten` |
+| Continue and triggers | `Signal` → stale, `open_run` | `Steer`, `continue_`, suggested directions |
+
 ## Three kinds of tools in every session
 
 | Kind | Who provides it | Examples | The engine sees it? |
@@ -97,7 +223,7 @@ orch.start("redcap", "Cut RedCap paging power", goal, profile="3gpp-patents")  #
 orch.run("redcap")            # opens sessions up to max_parallel, returns at once
 orch.status("redcap")         # running sessions, ready tasks, spend
 orch.stop("redcap")           # stops opening sessions; running ones may finish
-orch.listeners.append(fn)     # ProjectEvent: thread_started, thread_done, idea, run_done, stuck
+orch.listeners.append(fn)     # ProjectEvent: thread_started, thread_done, idea, checkpoint, run_done, stuck
 ```
 
 - **Event-driven, no polling.** It fills free slots when a run starts, when a session submits,
@@ -239,6 +365,7 @@ module with notes), `claude_code_plugin/` (2.3).
 | Phase | Work | Size |
 |---|---|---|
 | 1 | AgentPort, orchestrator, MCP server, prompt change, conformance kit | Medium |
+| 1 (R1–R4) | Rich contracts and checks, cycle with consolidate and checkpoint, steer, continue and triggers | Medium to large |
 | 2.1 | NexusAI adapter (backend), Posty tools, events | Medium |
 | 2.1 UI | Threads under the project in the chat list | Medium, mockup first |
 | 2.2 | HTTP agent example | Small |
