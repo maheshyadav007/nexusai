@@ -71,7 +71,12 @@ ipcMain.handle('nexus:action', async (event, action) => {
     updateState = { ...updateState, state: 'checking', error: null };
     try { await autoUpdater.checkForUpdates(); } catch (error) { updateState = { ...updateState, state: 'error', error: error.message }; }
   } else if (action === 'download') {
-    if (updateState.state === 'available') { updateState = { ...updateState, state: 'downloading' }; await autoUpdater.downloadUpdate(); }
+    if (updateState.state === 'available') {
+      // A newer version may have come out since the last check: look again, so the newest one is downloaded.
+      updateState = { ...updateState, state: 'checking', error: null };
+      try { await autoUpdater.checkForUpdates(); } catch (error) { updateState = { ...updateState, state: 'error', error: error.message }; return updateState; }
+      if (updateState.state === 'available') { updateState = { ...updateState, state: 'downloading' }; await autoUpdater.downloadUpdate(); }
+    }
   } else if (action === 'install') { if (updateReady) void shutdown(true); }
   else if (action === 'restart') { restartRequested = true; void shutdown(); }
   else if (action === 'quit') void shutdown();
@@ -87,7 +92,7 @@ ipcMain.handle('nexus:notify', (event, notice) => {
   alert.show(); return true;
 });
 const quickAsk = createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, systemPreferences, platform: process.platform,
-  file: path.join(dataDir, 'quick-ask.json'), preload: path.join(__dirname, 'preload.cjs'), origin: () => origin, main: () => window, log,
+  file: path.join(dataDir, 'quick-ask.json'), preload: path.join(__dirname, 'preload.cjs'), origin: () => origin, main: () => window, openExternal: (url) => void shell.openExternal(url), log,
   allowed: () => startupComplete && !lifecycleMode && !shuttingDown });
 const openAtStartup = startupItem.create({ app, fs, file: path.join(dataDir, 'open-at-startup.json'), platform: process.platform, log,
   launcher: installHome ? path.join(installHome, exeName) : process.execPath });

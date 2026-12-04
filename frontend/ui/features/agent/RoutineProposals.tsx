@@ -3,7 +3,9 @@
 import type { RoutineRow } from "@/ui/client/contracts.generated";
 import { useRelativeTime } from "@/ui/client/format";
 import { useKeepRoutine, useRemoveRoutine, useRoutineProposals } from "@/ui/client/work";
-import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
+import { desktopApi } from "@/ui/client/desktop";
+import { useAssistantIfAny } from "@/ui/features/assistant/AssistantProvider";
+import { fullChatPath } from "@/ui/features/assistant/newChat";
 import { Button } from "@/ui/primitives/Button";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { TextLink } from "@/ui/primitives/TextLink";
@@ -15,7 +17,8 @@ import { RoutineFacts, runTone } from "./RoutineParts";
 function ProposalCard({ routine, session }: { routine: RoutineRow; session: string }) {
   const keep = useKeepRoutine();
   const remove = useRemoveRoutine();
-  const assistant = useAssistant();
+  // Quick ask has no chat panel to fill (2026-12-05: needing one there crashed the box), so Change opens the chat in the app.
+  const assistant = useAssistantIfAny();
   const relative = useRelativeTime();
   const trial = routine.trial;
   const kept = routine.status === "kept";
@@ -43,7 +46,7 @@ function ProposalCard({ routine, session }: { routine: RoutineRow; session: stri
           <p className="text-sm text-ink-muted">{t("routine.card.safe")}</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" loading={keep.isPending} onClick={() => keep.mutate(routine.id)}>{t("routine.card.keep")}</Button>
-            <Button onClick={() => assistant.fill(session, t("routine.change.prompt", { name: routine.name }))}>{t("routine.card.change")}</Button>
+            <Button onClick={() => { if (assistant) assistant.fill(session, t("routine.change.prompt", { name: routine.name })); else void desktopApi()?.quick?.("open-in-app", fullChatPath(session)); }}>{t("routine.card.change")}</Button>
             <Button variant="quiet" loading={remove.isPending} onClick={() => remove.mutate(routine.id)}>{t("routine.card.decline")}</Button>
           </div>
         </>

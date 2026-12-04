@@ -96,7 +96,7 @@ function fakes({ taken = [] } = {}) {
   const shown = [];
   class Win {
     constructor(options) { this.bounds = { x: options.x, y: options.y, width: options.width, height: options.height }; this.visible = false; this.focused = false; this.events = {};
-      this.webContents = { sent: [], send: (channel, data) => this.webContents.sent.push([channel, data]), setWindowOpenHandler() {}, on() {}, isDevToolsOpened: () => false }; }
+      this.webContents = { sent: [], handlers: {}, send: (channel, data) => this.webContents.sent.push([channel, data]), setWindowOpenHandler(handler) { this.handlers.open = handler; }, on(name, handler) { this.handlers[name] = handler; }, isDevToolsOpened: () => false }; }
     setAlwaysOnTop() {} setVisibleOnAllWorkspaces() {} loadURL(url) { this.url = url; return Promise.resolve(); }
     on(name, handler) { this.events[name] = handler; } isDestroyed() { return false; } isVisible() { return this.visible; } isFocused() { return this.focused; }
     show() { this.visible = true; shown.push(this); } focus() { this.focused = true; } hide() { this.visible = false; this.focused = false; }
@@ -287,4 +287,22 @@ test('a window is put in front with its page focused, and Windows gets the resto
 
   const stuck = windowLike({ takesFocusAt: 'never' });
   assert.equal(quick.bringToFront(stuck, 'win32'), 'not in front');
+});
+
+test('a link clicked in the box opens in the app or the browser, never inside the box', async () => {
+  const electron = fakes();
+  const opened = [];
+  const app = { loaded: null, loadURL(url) { this.loaded = url; return Promise.resolve(); }, show() {}, focus() {} };
+  const box = quick.createQuickAsk({ listenTaps: fakeTaps, ...electron, clipboard: fakeClipboard({}), platform: 'win32', file: tempFile(), preload: '', origin: () => 'http://127.0.0.1:4001', main: () => app, openExternal: (url) => opened.push(url), copy: async () => false });
+  box.register();
+  await press(electron.held.get('Control+Alt+Space'));
+  const contents = electron.shown[0].webContents;
+  let stayed = false;
+  contents.handlers['will-navigate']({ preventDefault: () => { stayed = true; } }, 'http://127.0.0.1:4001/documents/view?path=%2Fa.html');
+  assert.ok(stayed);
+  assert.equal(app.loaded, 'http://127.0.0.1:4001/documents/view?path=%2Fa.html');
+  assert.deepEqual(contents.handlers.open({ url: 'https://example.com/page' }), { action: 'deny' });
+  assert.deepEqual(opened, ['https://example.com/page']);
+  contents.handlers['will-navigate']({ preventDefault() {} }, 'file:///etc/hosts');
+  assert.deepEqual(opened, ['https://example.com/page']);
 });

@@ -1986,6 +1986,7 @@
   "desktop.unconfigured": "This Beta has no update server configured. Install newer Beta releases manually until an internal update feed is configured.",
   "desktop.available": "Version {version} is available.",
   "desktop.check": "Check for updates",
+  "desktop.checkAgain": "Check again",
   "desktop.download": "Download update",
   "desktop.install": "Restart to update",
   "desktop.downloading": "Downloading update",

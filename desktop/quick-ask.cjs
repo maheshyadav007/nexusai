@@ -193,7 +193,7 @@ function bringToFront(win, platform, { stayOnTop = false } = {}) {
   return win.isFocused() ? 'restored' : 'not in front';
 }
 
-function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, systemPreferences, platform, file, preload, origin, main, allowed = () => true, log = () => {}, copy = copier(platform, log), listenTaps = taps.listen }) {
+function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, systemPreferences, platform, file, preload, origin, main, openExternal = () => {}, allowed = () => true, log = () => {}, copy = copier(platform, log), listenTaps = taps.listen }) {
   let settings = readSettings(file), win = null, registered = null, opening = false;
   // Stops the double-tap listener while it runs; null when it's off or can't run here.
   let stopTaps = null;
@@ -215,8 +215,9 @@ function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, syst
     win.setAlwaysOnTop(true, 'floating');
     if (platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     win.on('blur', () => { if (!opening && !win.webContents.isDevToolsOpened()) win.hide(); });
-    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    win.webContents.on('will-navigate', (event) => event.preventDefault());
+    // The box never leaves its page: a page of the app opens in the main window, a web address in the browser.
+    win.webContents.setWindowOpenHandler(({ url }) => { follow(url); return { action: 'deny' }; });
+    win.webContents.on('will-navigate', (event, url) => { event.preventDefault(); follow(url); });
     void win.loadURL(`${origin()}/quick`);
     return win;
   }
@@ -302,6 +303,14 @@ function createQuickAsk({ BrowserWindow, globalShortcut, screen, clipboard, syst
   function ready(wanted) {
     if (Number.isFinite(wanted)) height = wanted;
     drawn?.();
+  }
+
+  /** Where a link clicked in the box goes. Anything that isn't the app or a web address is dropped. */
+  function follow(url) {
+    let target;
+    try { target = new URL(url); } catch { return; }
+    if (target.origin === origin()) openInApp(target.pathname + target.search + target.hash);
+    else if (target.protocol === 'https:' || target.protocol === 'http:') { win?.hide(); openExternal(target.href); }
   }
 
   /** Shows a page of the app in its main window, and puts the box away. */

@@ -2,6 +2,13 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-05
+
+**Fixes**
+- A link to a file in a chat answer opens it in NexusAI's reader, instead of doing nothing. Pages of the app open in the same window, and from quick ask in the main window; web links open in your browser.
+- When an update is waiting to download, Check again looks for a newer one, and Download always fetches the newest.
+- Quick ask's box no longer breaks when a routine is waiting for your yes in the last chat. If anything else goes wrong there, the box says so and offers Try again.
+
 ## 2026-12-04
 
 **Fixes**

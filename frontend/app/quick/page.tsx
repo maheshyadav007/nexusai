@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { QuickAsk } from "@/ui/features/assistant/QuickAsk";
 import { QuickWindow } from "@/ui/shell/QuickWindow";
+import { ErrorBoundary } from "@/ui/primitives/ErrorBoundary";
 import { t } from "@/ui/strings";
 
 export const metadata: Metadata = { title: t("quick.window") };
@@ -9,7 +10,10 @@ export const metadata: Metadata = { title: t("quick.window") };
 export default function QuickPage() {
   return (
     <QuickWindow>
-      <QuickAsk />
+      {/* Anything that breaks stays inside the box, with Try again, instead of blanking the window. */}
+      <ErrorBoundary>
+        <QuickAsk />
+      </ErrorBoundary>
     </QuickWindow>
   );
 }

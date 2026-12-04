@@ -1,7 +1,9 @@
 "use client";
 
 import { copyText } from "@/ui/client/browser";
-import { createContext, use, useState, type ReactNode } from "react";
+import { desktopApi } from "@/ui/client/desktop";
+import { useRouter } from "next/navigation";
+import { createContext, use, useState, type MouseEvent, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Icon } from "@/ui/icons";
@@ -10,6 +12,7 @@ import { CitationMark } from "@/ui/primitives/Citation";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { useOpenSource } from "@/ui/features/sources/context";
 import { fullHref } from "@/ui/features/sources/kinds";
+import { chatUrl } from "./links";
 import type { MessageSource } from "./parts";
 
 function CodeBlock({ language, children }: { language: string; children: string }) {
@@ -49,6 +52,24 @@ function Cited({ number }: { number: string }) {
   return <CitationMark number={number} title={source.title} label={t("chat.citation", { number })} href={fullHref(source)} onOpen={() => preview.open(source, cited)} onOpenFull={() => preview.openFull(source)} />;
 }
 
+const LINK = "focus-ring rounded-sm text-accent-default underline underline-offset-2";
+
+/** A page of the app opens in the same window; from quick ask it opens in the main window. Other links open outside. */
+function ChatLink({ href, children }: { href?: string; children: ReactNode }) {
+  const router = useRouter();
+  if (!href || !/^\/(?!\/)/.test(href)) {
+    return <a href={href} target="_blank" rel="noreferrer noopener" className={LINK}>{children}</a>;
+  }
+  const open = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const quick = desktopApi()?.quick;
+    if (quick && window.location.pathname.startsWith("/quick")) void quick("open-in-app", href);
+    else router.push(href);
+  };
+  return <a href={href} onClick={open} className={LINK}>{children}</a>;
+}
+
 const COMPONENTS: Components = {
   p: ({ children }) => <p className="my-2 first:mt-0 last:mb-0">{children}</p>,
   h1: ({ children }) => <h3 className="mb-2 mt-4 text-lg font-medium first:mt-0">{children}</h3>,
@@ -61,11 +82,7 @@ const COMPONENTS: Components = {
   strong: ({ children }) => <strong className="font-medium">{children}</strong>,
   blockquote: ({ children }) => <blockquote className="my-2 border-l-2 border-line-strong pl-3 text-ink-secondary">{children}</blockquote>,
   hr: () => <hr className="my-4 border-line-subtle" />,
-  a: ({ href, children }) => (href?.startsWith(CITE) ? <Cited number={href.slice(CITE.length)} /> : (
-    <a href={href} target="_blank" rel="noreferrer noopener" className="focus-ring rounded-sm text-accent-default underline underline-offset-2">
-      {children}
-    </a>
-  )),
+  a: ({ href, children }) => (href?.startsWith(CITE) ? <Cited number={href.slice(CITE.length)} /> : <ChatLink href={href}>{children}</ChatLink>),
   // A picture would load from wherever the model points, which could carry data out. It stays a link.
   img: ({ src, alt }) => (
     <a href={typeof src === "string" ? src : undefined} target="_blank" rel="noreferrer noopener" className="focus-ring rounded-sm text-accent-default underline underline-offset-2">
@@ -94,7 +111,7 @@ export function Markdown({ text, sources = [], size = "body" }: { text: string; 
   return (
     <CitedSources value={sources}>
       <div className={`break-words text-ink-primary ${size === "lead" ? "text-xl" : "text-md"}`}>
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>
+        <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS} urlTransform={chatUrl}>
           {text}
         </ReactMarkdown>
       </div>

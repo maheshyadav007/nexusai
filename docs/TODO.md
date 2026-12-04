@@ -21,6 +21,13 @@ Reviewed before that 2026-11-25 (order of work rewritten after that day's fixes 
 
 Added 2026-11-25 from a review list of nine points: reading in parts (already item 2), the Q&A card (already in 4d, widened), labels (8), the size bar beside folders (4d), the morning password (9, a bug: look at it first), the triage card (4d), the Routines number leaving out built-ins (1), Done and Dismiss on brief lines (4f) and which agent owns what, starting from reminders (10).
 
+## Now: raised on 2026-12-05, fixed on branch `fixes-2026-12-05`
+
+1. **A file link in a chat answer doesn't open (50).** **Fixed:** links to a file on the computer open in NexusAI's reader; quick ask opens app pages in the main window and web links in the browser.
+2. **Once an update shows Download, a newer version is never found (51).** **Fixed:** Download checks again first, and Check again sits beside it.
+3. **Quick ask's box crashed with an error while an approval was waiting (52).** **Fixed:** the routine card no longer needs the chat panel, and the box catches any other error with Try again.
+Still to do on the company machine: try all three in the desktop app (the Windows build), since the quick ask and update paths only run there.
+
 ## Now: everything raised on 2026-12-02, in one list
 
 Consolidated at the person's request, after many separate reports in one day. Work through it in this order and commit once the batch is solved. Older phases below still stand for what isn't here.
@@ -1147,6 +1154,27 @@ Added 2026-12-01. **What:** once the person's connectors bring more than a handf
 Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the report and verify path, Routines' prompt and tools.
 - T3: `mail.md` named `suggest_category`, a tool that doesn't exist. (A prompt change re-queues only mail being judged at that moment; judged mail keeps its judgement.)
 **Decided 2026-12-02 (A1):** tools of an integration that's on run as its settings say; the plugin's own switch on Integrations is the control. YOLO doesn't change that.
+
+## 50. A file link in a chat answer doesn't open (bug)
+
+**What:** clicking a link to a file Posty made, such as `incoming-mail-last-30-days.html` in `artifacts`, did nothing.
+**Why:** raised 2026-12-05. react-markdown's default URL filter turns a `file://` link into an empty one, and a bare path like `/Users/…/x.html` opened as a page of the app (404) in a new tab. In the desktop app, only `http(s)` links were passed on; quick ask's window refused every link.
+**Done (2026-12-05):** `ui/features/assistant/links.ts` sends a file on the computer to `/documents/view?path=…` (the reader already shows HTML safely, and only what's under Home); app pages open in the same window, or from quick ask in the main window; quick ask passes web links to the browser (`desktop/quick-ask.cjs`). Tests: `frontend/tests/chatLinks.test.ts`, `desktop/tests/quick-ask.test.cjs`.
+**Done when:** tried in the desktop app with a real answer that links a file.
+
+## 51. Once an update shows Download, a newer version is never found (bug)
+
+**What:** with an update found, the one button became Download, so there was no way to check again, and Download fetched the version found at that check.
+**Why:** raised 2026-12-05. `DesktopUpdates.tsx` offered only Download in the `available` state; only the four-hourly check could notice a newer release.
+**Done (2026-12-05):** Download checks again first, so the newest version is downloaded (`desktop/main.cjs`), and Check again sits beside Download.
+**Done when:** tried on the pilot channel with two releases published in a row.
+
+## 52. Quick ask's box crashed while an approval was waiting (bug)
+
+**What:** double-tapping Ctrl showed an error in quick ask's box while the app kept running.
+**Why:** raised 2026-12-05. Quick ask has no `AssistantProvider`. A routine waiting for Keep it (an approval) shows its card in the chat, and the card called `useAssistant`, which throws without one.
+**Done (2026-12-05):** the card uses `useAssistantIfAny`; in quick ask, Change opens the chat in the app. Quick ask's page has an `ErrorBoundary`, so anything else that breaks stays in the box with Try again. `frontend/tests/quickAskProviders.test.ts` fails if anything quick ask can draw asks for the panel's provider.
+**Done when:** tried in the desktop app with a routine waiting in the last chat.
 
 ## To try
 
