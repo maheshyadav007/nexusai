@@ -84,7 +84,7 @@ orch.start("redcap", "Cut RedCap paging power", goal, profile="3gpp-patents")  #
 orch.run("redcap")            # opens sessions up to max_parallel, returns at once
 orch.status("redcap")         # running sessions, ready tasks, spend
 orch.stop("redcap")           # stops opening sessions; running ones may finish
-orch.listeners.append(fn)     # ProjectEvent: thread_started, thread_done, run_done, stuck
+orch.listeners.append(fn)     # ProjectEvent: thread_started, thread_done, idea, run_done, stuck
 ```
 
 - **Event-driven, no polling.** It fills free slots when a run starts, when a session submits,
@@ -160,22 +160,19 @@ Each adapter is the `AgentPort` plus wiring. Each must pass the conformance kit.
 - **UI** (threads grouped under the project in the chat list) needs a **mockup first**; the
   backend works with the existing chat list before that.
 
-### 2.2 An agent behind an HTTP API (your other product)
+### 2.2 Your product: a Python backend beside an agent API
 
-A complete example, about 60 lines, in `examples/http_agent/`:
+The worked example in [KIT_GUIDE.md §4b](KIT_GUIDE.md). Facts it rests on (confirmed 2026-12-04):
 
-```python
-class HttpAgentPort:
-    def open_session(self, brief):
-        r = httpx.post(f"{BASE}/sessions", json={
-            "agent": "researcher",
-            "message": brief.prompt,
-            "mcp_servers": [{"url": brief.mcp.url}],   # if the API attaches MCP per session;
-        }, headers=AUTH)                               # else configure it once on the agent
-        return r.json()["id"]
-```
-
-Plus a `run.py` that starts the orchestrator and its MCP server beside your product.
+- The agent API starts a session from a message and **keeps it running if its stream (Vercel
+  AI SDK SSE) is dropped**. So `open_session` only starts it; completion arrives as
+  `research_submit`, never by reading the stream.
+- Every session gets **every MCP server the agent is configured with**. So tool scoping is
+  Decision D5.
+- The backend already serves `/mcp/system` and `/mcp/3gpp`. The kit adds `/mcp/research`, the
+  orchestrator and the books **in the same backend**. `research_search` and `research_read` call
+  the 3GPP knowledge-graph code in-process, and results become project artifacts through the
+  backend's own code, not through MCP.
 
 ### 2.3 Claude Code / plugin packaging (optional)
 
@@ -209,8 +206,9 @@ module with notes), `claude_code_plugin/` (2.3).
 |---|---|---|
 | D1 | Citations: (a) sources come through our MCP, so fetches are seen; or (b) sessions use their own tools and report sources with `research_record_source` | **(a) by default**, with (b) available per tool for sources only the harness can reach. (b) trusts the agent. |
 | D2 | Where the MCP server runs | In the orchestrator's process, on `127.0.0.1` |
-| D3 | Can your product's API attach an MCP server per session, or only per agent? | Either works: per agent is fine, as the task id and token are in the prompt |
+| D3 | Can your product's API attach an MCP server per session, or only per agent? | **Answered: per agent only**, every session gets every configured server. Works, as the task id and token are in the prompt; see D5. |
 | D4 | In NexusAI: does starting research ask first? | Ask first (it spends allowance); can be set to Allow |
+| D5 | Your product: research sessions would see `/mcp/system` + `/mcp/3gpp` + `/mcp/research` | **A:** a separate researcher agent with only `/mcp/research` (best, if the API allows); **B:** the backend hides system/3GPP tools from research sessions; **C:** all visible, still correct because only `research_read` fetches can be cited |
 
 ## Is it feasible? Risks
 
@@ -221,6 +219,8 @@ module with notes), `claude_code_plugin/` (2.3).
 | Weak models misuse tools | Lost work | Tool calls are schema-checked; errors name the expected shape (done for JSON already) |
 | Cost: one session per task re-sends context | More tokens | The prompt is the slice the engine already caps (`prompt_token_cap`); no chat history |
 | The harness's session limits | Fewer parallel threads | `max_parallel` per book |
+| Too many tools per session (every configured MCP server) | Slower, costlier turns; worse tool choice | D5: a researcher agent with only `/mcp/research` |
+| Latency of the extra MCP hop | Thought to slow things down | Not an issue: ~5–50 ms per call against 2–20 s per model turn; sources are called in-process |
 
 ## Effort
 

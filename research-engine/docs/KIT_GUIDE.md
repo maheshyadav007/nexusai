@@ -240,27 +240,76 @@ class EchoAgent(AgentPort):
         return f"echo-{brief.task_id}"
 ```
 
-### 4b. Your product: an agent behind an HTTP API (Planned)
+### 4b. Your product: a Python backend beside an agent API (Planned)
 
-`examples/http_agent/adapter.py`:
+This is the stack the kit is planned around. What you have today:
+
+- **An agent API.** You start a session with a message; it streams back (Vercel AI SDK SSE)
+  and **keeps running if the stream is dropped**. Every session gets **every MCP server the
+  agent is configured with**; a session can't choose.
+- **A Python backend** that owns project data and exposes two MCP servers:
+  `/mcp/system` (manage projects, create artifacts) and `/mcp/3gpp` (your 3GPP knowledge graph).
+- **A frontend** that reads everything from the backend.
+
+What the kit adds, all inside the same backend:
+
+```
+Python backend
+ ├─ /mcp/system     unchanged: normal chats use it
+ ├─ /mcp/3gpp       unchanged
+ ├─ /mcp/research   NEW, ~5 tools: research_read_book · research_search · research_read ·
+ │                  research_submit · research_ask_parent
+ │                    └─ search and read call your 3GPP knowledge-graph code IN-PROCESS
+ │                       (no extra hop; the engine sees every fetch, so cites are checked)
+ ├─ orchestrator    engine + AgentPort → your agent API (fire and forget)
+ ├─ store           the books, in your database (or SQLite)
+ └─ events          thread started/done, idea found, run done → the frontend over SSE
+```
+
+**Sources** (`examples/backend/sources.py`): your knowledge graph, as research tools.
+
+```python
+from research_engine.contracts import ToolResult, ToolSpec
+from myapp import kg                                  # your own 3GPP knowledge-graph code
+
+class KgSources:
+    def list(self) -> list[ToolSpec]:
+        return [
+            ToolSpec(name="search_tdocs", role="doc_search", description="Search 3GPP tdocs.",
+                     input_schema={"type": "object", "properties": {"query": {"type": "string"}},
+                                   "required": ["query"]}),
+            ToolSpec(name="read_tdoc", role="doc_read", description="Read one tdoc by id.",
+                     input_schema={"type": "object", "properties": {"id": {"type": "string"}},
+                                   "required": ["id"]}),
+        ]
+
+    def call(self, name, args) -> ToolResult:
+        if name == "search_tdocs":                     # lists ids: nothing citable yet
+            hits = kg.search(args["query"], limit=10)
+            return ToolResult(ok=True, content="\n".join(f"{h.id} | {h.title}" for h in hits))
+        doc = kg.get(args["id"])                       # a read: citable by its id
+        if doc is None:
+            return ToolResult(ok=False, error=f"No tdoc {args['id']!r}.")
+        return ToolResult(ok=True, content=doc.text[:8000], source_ids=[doc.id])
+```
+
+**The adapter** (`examples/backend/agent_port.py`): start a session, return at once.
 
 ```python
 import httpx
 from research_engine.kit import AgentPort, SessionBrief
 
-class HttpAgentPort(AgentPort):
-    def __init__(self, base_url: str, api_key: str, agent: str = "researcher") -> None:
-        self.http = httpx.Client(base_url=base_url, headers={"Authorization": f"Bearer {api_key}"})
+class AgentApiPort(AgentPort):
+    def __init__(self, base_url: str, api_key: str, agent: str) -> None:
+        self.http = httpx.Client(base_url=base_url, timeout=30,
+                                 headers={"Authorization": f"Bearer {api_key}"})
         self.agent = agent
 
     def open_session(self, brief: SessionBrief) -> str:
+        # The session keeps running without its stream, so we only start it. It reports back
+        # through /mcp/research (research_submit); we don't read the stream at all.
         r = self.http.post("/sessions", json={
-            "agent": self.agent,
-            "title": brief.title,
-            "message": brief.prompt,
-            # If your API attaches MCP per session; if not, connect it once to the agent.
-            "mcp_servers": [{"name": "research", "url": brief.mcp.url}],
-        })
+            "agent": self.agent, "title": brief.title, "message": brief.prompt})
         r.raise_for_status()
         return r.json()["id"]
 
@@ -268,21 +317,46 @@ class HttpAgentPort(AgentPort):
         self.http.post(f"/sessions/{session_id}/stop")
 ```
 
-`examples/http_agent/run.py`:
+**Wiring it in** (`examples/backend/research.py`): one module in the backend.
 
 ```python
-engine = Engine(SqliteStore("books.db"), EngineConfig(max_parallel=3))
-mcp = ResearchMcpServer(engine, sources=Combined(ArxivTools(), Your3gppTools()), port=4310)
-mcp.start()
-orch = Orchestrator(engine, agents=HttpAgentPort(os.environ["AGENT_URL"], os.environ["AGENT_KEY"]),
-                    mcp=mcp)
-orch.start("redcap", "RedCap paging power", "Find patentable ways to cut UE power while paging.",
-           profile="3gpp-patents", watch_terms=["LP-WUS"])
-orch.run("redcap")
-serve(engine, port=4200)          # the viewer, to watch it
+engine = Engine(MyDbStore(db), EngineConfig(max_parallel=3, daily_cap=Cost(tokens=500_000)))
+research_mcp = ResearchMcpServer(engine, sources=KgSources())
+app.mount("/mcp/research", research_mcp.asgi_app())      # beside /mcp/system and /mcp/3gpp
+
+orch = Orchestrator(engine, agents=AgentApiPort(AGENT_URL, AGENT_KEY, agent="researcher"),
+                    mcp=research_mcp)
+
+def on_event(e):                                         # results into your project data
+    if e.kind == "thread_done":
+        projects.add_activity(e.root_id, e.title, e.summary)
+    if e.kind == "idea":
+        projects.save_artifact(e.root_id, kind="idea", title=e.title, body=e.text, score=e.score)
+    frontend_events.publish(e)                           # your SSE to the frontend
+orch.listeners.append(on_event)
+
+@app.post("/projects/{pid}/discoveries")                # the frontend's "Start discovery"
+def start_discovery(pid: str, body: StartDiscovery):
+    orch.start(body.id, body.title, body.goal, profile=body.profile)
+    orch.run(body.id)                                    # returns at once; runs in background
+    return {"id": body.id}
 ```
 
-That's the whole integration for your product: about 60 lines, and nothing changes inside the product.
+**The tool-scoping problem, and its fix.** Because every session gets every configured MCP
+server, a research session would see `/mcp/system` + `/mcp/3gpp` + `/mcp/research`. More tools
+make every turn slower and costlier (all schemas are sent each turn) and make weaker models
+choose worse. Three ways out (Decision D5):
+
+| | How | Notes |
+|---|---|---|
+| **A** | A separate **"researcher" agent** in the agent API, configured with **only** `/mcp/research` | Best. Needs agents with different MCP configs. |
+| **B** | One agent, but `/mcp/system` and `/mcp/3gpp` **hide their tools** from research sessions | Needs something in the MCP request that tells research sessions apart (a header, a client name) |
+| **C** | One agent, every tool visible; the prompt says to use only `research_*` | Still correct: a tdoc read through `/mcp/3gpp` can't be cited (the cite check refuses it and says to use `research_read`). `/mcp/system` could still be called; harmless but untidy. |
+
+**Latency.** The kit adds almost nothing. A model turn is 2–20 s and a task is 20 s to 3 min.
+An MCP call between the agent API and your backend is ~5–50 ms plus the query itself, and the
+orchestrator's work on a submit is milliseconds. What matters is the number of tools a session
+sees (see above) and running sessions in parallel (`max_parallel`, up to your API's limits).
 
 ### 4c. NexusAI: the full reference adapter (Planned)
 
