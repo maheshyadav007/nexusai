@@ -4,10 +4,12 @@ import { t } from "@/ui/strings";
 import type { Job } from "@/ui/client/contracts.generated";
 import { BrowserAlerts } from "./BrowserAlerts";
 import { NavSidebar } from "./NavSidebar";
+import { SidebarProvider } from "./sidebarState";
 import { TopBar } from "./TopBar";
 
 export function AppShell({ jobs, counts, room, search, waiting, notifications, setup, children }: { room?: ReactNode; search?: ReactNode; waiting?: ReactNode; notifications?: ReactNode; setup?: ReactNode; jobs?: readonly Job[]; counts?: Readonly<Record<string, number>>; children: ReactNode }) {
   return (
+    <SidebarProvider>
     <div className="app-shell desk flex overflow-hidden">
       <a href="#main" className="focus-ring sr-only rounded-md bg-surface-raised p-2 text-md text-ink-primary focus:not-sr-only focus:absolute focus:z-float">
         {t("nav.skip")}
@@ -26,5 +28,6 @@ export function AppShell({ jobs, counts, room, search, waiting, notifications, s
         </div>
       </div>
     </div>
+    </SidebarProvider>
   );
 }

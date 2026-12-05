@@ -9,12 +9,15 @@ import type { Job } from "@/ui/client/contracts.generated";
 import { ActivityIsland } from "./ActivityIsland";
 import { ApprovalQueue } from "./ApprovalQueue";
 import { NotificationCenter } from "./NotificationCenter";
+import { IconButton } from "@/ui/primitives/IconButton";
+import { useSidebarState } from "./sidebarState";
 
 /** The desk's top edge: what's running in the middle of the window, approvals and notices at the
  *  right edge. Search
  *  lives at the top of the sidebar. */
 export function TopBar({ jobs, waiting, notifications }: { jobs?: readonly Job[]; waiting?: ReactNode; notifications?: ReactNode }) {
   const live = useJobs();
+  const sidebar = useSidebarState();
   const shown = jobs ?? live.data?.jobs ?? [];
   const [caption, setCaption] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -24,7 +27,8 @@ export function TopBar({ jobs, waiting, notifications }: { jobs?: readonly Job[]
     find(); return () => clearTimeout(timer);
   }, []);
   const content = <>
-      <span aria-hidden />
+      {/* With the sidebar put away, its button waits here, where it was. */}
+      {sidebar.pinned ? <span aria-hidden /> : <div className="flex items-center"><IconButton icon="sidebar" label={t("nav.expand")} aria-expanded={false} onClick={sidebar.toggle} /></div>}
       {/* Centred on the window, whatever sits left of the bar (the sidebar, the app's name). A
           full-width row centres it on whole pixels; moving it back by half its own width put its
           text on a half pixel whenever that width was odd, and the text went soft (2026-12-03). */}

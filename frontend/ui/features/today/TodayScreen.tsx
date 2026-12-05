@@ -744,7 +744,7 @@ export function TodayScreen() {
       {/* Side by side always: the greeting wraps to a second line before the envelope moves under it. */}
       <header className="flex items-center justify-between gap-6 pb-heading">
         <h1 className="min-w-0 font-serif text-display leading-tight text-ink-primary">{greeting}</h1>
-        {lead ? <Envelope seal={<WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(localDay(new Date().toISOString()))} weekday={new Date().toLocaleDateString(undefined, { weekday: "long" })} updated={sealedAt ? t("today.brief.seal.updated", { when: time(sealedAt) }) : ""} />} /> : null}
+        {lead ? <Envelope seal={<WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(localDay(new Date().toISOString()))} time={sealedAt ? time(sealedAt) : ""} note={sealedAt ? t("today.brief.seal.updated") : ""} />} /> : null}
       </header>
       <ProblemLine />
       {/* Until it's sorted the AI reads nothing, so this comes before everything else. */}

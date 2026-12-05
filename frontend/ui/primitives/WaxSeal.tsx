@@ -6,7 +6,7 @@ const WAX = "M60 4 C70 4 76 8 84 9 C94 11 100 20 106 27 C113 35 116 44 115 54 C1
 /** A red wax seal pressed with who wrote it, today's date and when the brief was last updated, like
  *  an old letter's (2026-12-05): the page's one date. Its colours are the theme's `seal`, light or
  *  dark. Each line is drawn twice, a dark edge under bright letters, so the date reads on the wax. */
-export function WaxSeal({ from, day, weekday, updated }: { from: string; day: string; weekday: string; updated: string }) {
+export function WaxSeal({ from, day, time, note }: { from: string; day: string; time: string; note: string }) {
   const id = useId();
   const [body, press, top, bottom] = ["body", "press", "top", "bottom"].map((part) => `${id}-${part}`);
   const pressed = (key: string, lit: boolean, children: ReactNode) => (
@@ -15,10 +15,11 @@ export function WaxSeal({ from, day, weekday, updated }: { from: string; day: st
   const words = (lit: boolean) => (
     <>
       <text className="font-sans" fontSize="7.4" letterSpacing="1.6"><textPath href={`#${top}`} startOffset="50%" textAnchor="middle">{from}</textPath></text>
-      {/* Round the bottom there's room for "updated 4:47 PM"; under the date, for the weekday. */}
-      <text className="font-sans" fontSize="6.4" letterSpacing="1"><textPath href={`#${bottom}`} startOffset="50%" textAnchor="middle">{updated}</textPath></text>
-      <text x="60" y="62" className="font-serif" fontSize="20" textAnchor="middle">{day}</text>
-      <text x="60" y="74" className="font-sans" fontSize="8" fontWeight="600" textAnchor="middle">{weekday}</text>
+      {/* The date and the time it was updated in the middle, large enough to read; what the time
+          is, round the bottom edge (2026-12-05: no weekday). */}
+      {note ? <text className="font-sans" fontSize="6.8" letterSpacing="1.6"><textPath href={`#${bottom}`} startOffset="50%" textAnchor="middle">{note}</textPath></text> : null}
+      <text x="60" y={time ? 60 : 66} className="font-serif" fontSize="20" textAnchor="middle">{day}</text>
+      {time ? <text x="60" y="76" className="font-sans" fontSize="11" fontWeight="600" textAnchor="middle">{time}</text> : null}
     </>
   );
   return (

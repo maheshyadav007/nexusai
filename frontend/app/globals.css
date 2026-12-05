@@ -411,6 +411,12 @@ h1, .font-serif { font-family: var(--type-family-serif); font-variation-settings
    page like everything else (no sheet of its own). The numerals and the signature are Cormorant italic. */
 .font-letter { font-weight: 300; font-family: var(--type-family-letter); font-style: var(--type-letter-style, normal); font-variation-settings: "SOFT" var(--type-letter-soft, 0); }
 .letter-flourish { font-family: var(--font-cormorant); font-style: italic; }
+/* The sidebar's room beside the page opens and closes smoothly; put away, the sidebar itself waits
+   off the left edge and slides in over the page, under the desktop caption where there is one. */
+.sidebar-room { transition: width var(--motion-normal) var(--motion-easing); }
+.sidebar-peek, .sidebar-edge { top: 0; }
+html[data-desktop] .sidebar-peek, html[data-desktop] .sidebar-edge { top: 44px; }
+@media (prefers-reduced-motion: reduce) { .sidebar-room { transition: none; } }
 /* A column that takes the room left in its parent column and lets a part inside scroll. */
 .fill-column { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 /* A scroll that keeps out of the way: no bar until the pointer is on it, then a thin, light one. */
