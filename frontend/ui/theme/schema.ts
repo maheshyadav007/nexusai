@@ -34,12 +34,16 @@ export const themeSchema = z
       island: z.strictObject({ bg: hex, ink: hex, muted: hex, edge: hex, running: hex, waiting: hex, done: hex, failed: hex }),
       // The one crafted thing on Today: the envelope's paper and the postmark's ink.
       stamp: z.strictObject({ ink: hex, paper: hex }),
+      // The red wax seal on the brief's envelope: the wax, its lit lip, its shadowed edge and the
+      // letters pressed into it (2026-12-05).
+      seal: z.strictObject({ wax: hex, light: hex, shade: hex, cut: hex }),
     }),
     // How much ink washes over a surface: hovered, and selected. Never white, never the accent.
     // selectedWith: what a chosen row is washed with, the ink (at `selected`) or the accent's fill.
     state: z.strictObject({ hover: z.string(), selected: z.string(), selectedWith: z.enum(["ink", "fill"]).default("ink") }),
     // Paper grain over the desk and the sheet, and how it mixes with them.
-    texture: z.strictObject({ grain: z.string(), blend: z.enum(["multiply", "soft-light", "overlay"]) }),
+    // paper: the grain of the brief's own sheet.
+    texture: z.strictObject({ grain: z.string(), paper: z.string(), blend: z.enum(["multiply", "soft-light", "overlay"]) }),
     // The colours offered in Settings, in order. Every theme lists the same ids; the first is the default.
     accents: z.record(z.string().regex(/^[a-z0-9-]+$/), namedAccent).refine((all) => Object.keys(all).length > 0, "A theme needs at least one accent"),
     type: z.strictObject({

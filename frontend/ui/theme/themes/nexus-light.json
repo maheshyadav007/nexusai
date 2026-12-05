@@ -68,6 +68,12 @@
     "stamp": {
       "ink": "#8A5244",
       "paper": "#FBF8F5"
+    },
+    "seal": {
+      "wax": "#A42D24",
+      "light": "#D9675B",
+      "shade": "#6E1A14",
+      "cut": "#3D0B08"
     }
   },
   "state": {
@@ -77,6 +83,7 @@
   },
   "texture": {
     "grain": "0",
+    "paper": "0.08",
     "blend": "multiply"
   },
   "type": {

@@ -407,6 +407,12 @@ body[data-scroll-locked] [data-hover-menu] {
 /* The serif is for a page's own title only (2026-12 look: one serif title per screen). */
 h1, .font-serif { font-family: var(--type-family-serif); font-variation-settings: "SOFT" var(--type-serif-soft, 0); }
 
+/* Posty's brief, written like a letter (2026-12-05): the font picked in Appearance, on a sheet of
+   the theme's paper with its own fine grain. The numerals and the signature are Cormorant italic. */
+.font-letter { font-family: var(--type-family-letter); font-style: var(--type-letter-style, normal); font-variation-settings: "SOFT" var(--type-letter-soft, 0); }
+.letter-paper { background-color: theme(colors.stamp.paper); background-image: var(--texture-paper-image); border-radius: var(--radius-lg); box-shadow: var(--shadow-raised); }
+.letter-flourish { font-family: var(--font-cormorant); font-style: italic; }
+
 
 /* Native Windows caption buttons occupy the right side of this single app header. */
 .desktop-caption { @apply fixed inset-x-0 top-0 z-float flex items-center gap-2 bg-surface-desk text-sm text-ink-primary; height: 44px; padding: 0 150px 0 12px; app-region: drag; }

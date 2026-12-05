@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import appConfig from "../../app.config.json" with { type: "json" };
-import { fontPairsCss, themeToCss } from "./css";
+import { fontPairsCss, letterFontsCss, themeToCss } from "./css";
 import { contrastFailures, themeSchema, type Theme } from "./schema";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -31,7 +31,7 @@ function main(): void {
     process.exit(1);
   }
   mkdirSync(outDir, { recursive: true });
-  const css = [...themes.map((t) => themeToCss(t, t.id === appConfig.defaultTheme)), fontPairsCss()].join("\n");
+  const css = [...themes.map((t) => themeToCss(t, t.id === appConfig.defaultTheme)), fontPairsCss(), letterFontsCss()].join("\n");
   writeFileSync(join(outDir, "themes.css"), css);
   const list = themes.map(({ id, name, mode }) => ({ id, name, mode }));
   const base = themes.find((t) => t.id === appConfig.defaultTheme) ?? themes[0];

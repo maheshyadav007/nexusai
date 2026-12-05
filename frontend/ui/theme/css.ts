@@ -1,14 +1,14 @@
-import { FONT_PAIRS } from "./font-catalog";
+import { FONT_PAIRS, LETTER_FONTS } from "./font-catalog";
 import type { Theme } from "./schema";
 
 function channels(color: string): string {
   return [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)).join(" ");
 }
 
-/** Paper grain, its strength baked in, for a background layer. */
-export function grainImage(strength: number): string {
+/** Paper grain, its strength baked in, for a background layer. A finer tooth is a smoother paper. */
+export function grainImage(strength: number, tooth = 0.72): string {
   const alpha = Math.round(0.9 * strength * 1000) / 1000;
-  return `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${alpha} 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")`;
+  return `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='${tooth}' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${alpha} 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")`;
 }
 
 // What each group layout sets; the .group-box rule in globals.css reads these and nothing else.
@@ -54,6 +54,8 @@ export function themeToCss(theme: Theme, isDefault: boolean): string {
   // The same grain as an image with its strength inside, so the sheet can paint it as a background
   // layer that scrolls with the page (a ::before on a scrolling box covers only the first screen).
   lines.push(`--texture-grain-image: ${grainImage(Number(theme.texture.grain))};`);
+  // The brief's sheet of cotton paper: its own finer grain, whatever the desk does (2026-12-05).
+  lines.push(`--texture-paper-image: ${grainImage(Number(theme.texture.paper), 0.85)};`);
   lines.push(`--texture-blend: ${theme.texture.blend};`);
   lines.push(`--glass-opacity: ${theme.glass.opacity};`);
   lines.push(`--glass-blur: ${theme.glass.blur};`);
@@ -81,4 +83,15 @@ export function fontPairsCss(): string {
   return Object.entries(FONT_PAIRS)
     .map(([id, pair]) => `:root[data-font="${id}"], [data-font-preview="${id}"] {\n  --type-family-serif: var(--font-${pair.serif});\n  --type-family-sans: var(--font-${pair.sans});\n  --type-serif-soft: ${pair.soft ? 100 : 0};\n}`)
     .join("\n");
+}
+
+/** The brief's letter font a person picked, over the page (:root raises it above the theme), and
+ *  on any element that previews one, such as its option in Appearance. Playpen until settings load. */
+export function letterFontsCss(): string {
+  const first = LETTER_FONTS.playpen;
+  const fallback = `:root {\n  --type-family-letter: var(--font-${first.font});\n  --type-letter-style: normal;\n  --type-letter-soft: 0;\n}`;
+  const picks = Object.entries(LETTER_FONTS).map(
+    ([id, letter]) => `:root[data-letter-font="${id}"], [data-letter-font-preview="${id}"] {\n  --type-family-letter: var(--font-${letter.font});\n  --type-letter-style: ${letter.italic ? "italic" : "normal"};\n  --type-letter-soft: ${letter.soft ? 100 : 0};\n}`,
+  );
+  return [fallback, ...picks].join("\n");
 }

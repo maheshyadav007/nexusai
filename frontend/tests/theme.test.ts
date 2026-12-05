@@ -6,8 +6,8 @@ import en from "../ui/strings/en.json";
 import { describe, expect, it } from "vitest";
 import { menuHasIcons } from "../ui/primitives/menuItems";
 import { clickTogglesFold } from "../ui/primitives/navRow";
-import { fontPairsCss, themeToCss } from "../ui/theme/css";
-import { FONT_PAIRS } from "../ui/theme/font-catalog";
+import { fontPairsCss, letterFontsCss, themeToCss } from "../ui/theme/css";
+import { FONT_CATALOG, FONT_PAIRS, LETTER_FONTS } from "../ui/theme/font-catalog";
 import { loadThemes } from "../ui/theme/generate";
 import { contrastFailures, themeSchema } from "../ui/theme/schema";
 
@@ -89,6 +89,27 @@ describe("fonts", () => {
       expect(css).toContain(`:root[data-font="${id}"], [data-font-preview="${id}"]`);
       expect(css).toContain(`--type-family-serif: var(--font-${pair.serif});`);
       expect(css).toContain(`--type-family-sans: var(--font-${pair.sans});`);
+    }
+  });
+
+  it("every brief font a person can pick sets the letter font, on the page and on its preview", () => {
+    // The brief is written like a letter, in a font picked in Appearance (2026-12-05).
+    const css = letterFontsCss();
+    expect(Object.keys(LETTER_FONTS)).toEqual(["playpen", "kalam", "book", "shantell", "merienda", "cormorant", "fraunces"]);
+    for (const [id, letter] of Object.entries(LETTER_FONTS)) {
+      expect(FONT_CATALOG.letter).toContain(letter.font);
+      expect(css).toContain(`:root[data-letter-font="${id}"], [data-letter-font-preview="${id}"]`);
+      expect(css).toContain(`--type-family-letter: var(--font-${letter.font});`);
+    }
+    // Before settings load, the page still has a letter font: Playpen.
+    expect(css).toContain(":root {\n  --type-family-letter: var(--font-playpen-sans);");
+  });
+
+  it("every theme draws the wax seal and the letter's paper from its own values", () => {
+    for (const theme of themes) {
+      const css = themeToCss(theme, false);
+      for (const name of ["wax", "light", "shade", "cut"]) expect(css).toContain(`--color-seal-${name}:`);
+      expect(css).toContain("--texture-paper-image: url(");
     }
   });
 
