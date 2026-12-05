@@ -604,12 +604,12 @@ function MorningBrief({ after }: { after: ReactNode }) {
         {lead ? <p className="letter-flourish self-end text-xl">{t("today.brief.sign", { agent: lead })}</p> : null}
         {/* How the next one gets better, and what it was written from: part of the letter, quietly. */}
         <div data-testid="brief-feedback" className="flex flex-col gap-2 font-sans">
-          <div className="flex flex-wrap items-center gap-1">
+          {/* Under the signature, at the right: what it drew on, then how it was, then what to change. */}
+          <div className="flex flex-wrap items-center justify-end gap-1">
+            {data.prep_sources?.length ? <MessageSources sources={data.prep_sources} /> : null}
             <IconButton icon="like" label={t("today.brief.like")} aria-pressed={rating === "up"} data-testid="brief-like" className={rating === "up" ? "bg-selected text-ink-primary" : ""} disabled={react.isPending} onClick={() => rate("up")} />
             <IconButton icon="dislike" label={t("today.brief.dislike")} aria-pressed={rating === "down"} data-testid="brief-dislike" className={rating === "down" ? "bg-selected text-ink-primary" : ""} disabled={react.isPending} onClick={() => rate("down")} />
             <Button variant="quiet" aria-expanded={telling} data-testid="brief-tell" onClick={() => setTelling(!telling)}>{t("today.brief.tell", { agent: lead })}</Button>
-            <span className="flex-1" />
-            {data.prep_sources?.length ? <MessageSources sources={data.prep_sources} /> : null}
           </div>
           {telling ? (
         <form
