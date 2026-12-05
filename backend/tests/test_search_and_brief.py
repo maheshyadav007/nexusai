@@ -342,13 +342,14 @@ def test_a_brief_without_markers_is_saved_with_a_note_naming_them(
 
 def test_a_brief_line_keeps_its_citation_on_its_line_and_no_space_before_a_full_stop() -> None:
     """On Today, "role 4." broke with the 4 alone on the next line, and a citation the brief
-    hadn't read left "fraud ." behind (2026-12-05)."""
+    hadn't read left "fraud ." behind (2026-12-05). A citation sits against its word, as a
+    footnote does: "role⁴"."""
     from nexusai.modules.agent.briefs import lines_of
 
     lines = lines_of(
         ["Complete the form for the role [4](#cite-4).", "Treat it as identity fraud ."]
     )
     assert [line["text"] for line in lines] == [
-        "Complete the form for the role [4](#cite-4).",
+        "Complete the form for the role[4](#cite-4).",
         "Treat it as identity fraud.",
     ]

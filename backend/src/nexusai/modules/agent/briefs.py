@@ -287,14 +287,15 @@ def _lead_text(sections: dict[str, Any]) -> str:
     return " ".join(line["text"] for line in lines_of(lead))
 
 
-# A citation keeps to the word before it, and a space a dropped citation left before a full stop
-# goes (2026-12-05: "role" and its "4" were split across lines; "fraud ." showed).
+# A citation sits against the word before it, as a footnote does, and a space a dropped citation
+# left before a full stop goes (2026-12-05: "role" and its "4" were split across lines; "fraud ."
+# showed).
 BEFORE_CITE = re.compile(r"[ \t]+(?=\[\d+\]\(#cite-\d+\))")
 BEFORE_STOP = re.compile(r"[ \t]+(?=[.,;:!?](?:\s|$))")
 
 
 def tight(text: str) -> str:
-    return BEFORE_STOP.sub("", BEFORE_CITE.sub("\u00a0", text))
+    return BEFORE_STOP.sub("", BEFORE_CITE.sub("", text))
 
 
 def lines_of(raw: Any) -> list[dict[str, Any]]:

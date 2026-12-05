@@ -596,7 +596,9 @@ function MorningBrief({ after }: { after: ReactNode }) {
           ) : null}
           <div className="flex flex-col gap-6 pt-closing font-sans">{after}</div>
         </div>
-        <footer className="flex shrink-0 flex-col gap-3 pb-5 pl-7 pt-closing">
+        <footer className="flex shrink-0 flex-col pb-5 pl-7 pt-closing">
+        {/* Inset like a line's words (each line has its highlight's padding), so the edges match. */}
+        <div className="flex flex-col gap-3 px-2">
         <BriefPostscript count={data.prep_done?.length ?? 0} open={doneOpen} onToggle={toggleDone} />
         {lead ? <p className="letter-flourish self-end text-xl">{t("today.brief.sign", { agent: lead })}</p> : null}
         {/* The letter ends here; what's under the line is about it, not part of it. */}
@@ -605,7 +607,7 @@ function MorningBrief({ after }: { after: ReactNode }) {
         <div data-testid="brief-feedback" className="flex flex-col gap-2 font-sans">
           {/* At the left, in reading order: what it drew on, then how it was, then what to change. */}
           <div className="flex flex-wrap items-center gap-1">
-            {data.prep_sources?.length ? <MessageSources sources={data.prep_sources} /> : null}
+            {data.prep_sources?.length ? <MessageSources sources={data.prep_sources} quiet /> : null}
             <IconButton icon="like" label={t("today.brief.like")} aria-pressed={rating === "up"} data-testid="brief-like" className={rating === "up" ? "bg-selected text-ink-primary" : ""} disabled={react.isPending} onClick={() => rate("up")} />
             <IconButton icon="dislike" label={t("today.brief.dislike")} aria-pressed={rating === "down"} data-testid="brief-dislike" className={rating === "down" ? "bg-selected text-ink-primary" : ""} disabled={react.isPending} onClick={() => rate("down")} />
             <Button variant="quiet" aria-expanded={telling} data-testid="brief-tell" onClick={() => setTelling(!telling)}>{t("today.brief.tell", { agent: lead })}</Button>
@@ -622,6 +624,7 @@ function MorningBrief({ after }: { after: ReactNode }) {
           <div><Button type="submit" thinking loading={react.isPending} disabled={!comment.trim() || comment.trim() === said}>{t("today.brief.send")}</Button></div>
         </form>
         ) : said ? <p data-testid="brief-said" className="text-sm text-ink-secondary">{said}</p> : null}
+        </div>
         </div>
         </footer>
       </article>

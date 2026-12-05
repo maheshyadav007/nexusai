@@ -15,9 +15,10 @@ export function WaxSeal({ from, day, weekday, updated }: { from: string; day: st
   const words = (lit: boolean) => (
     <>
       <text className="font-sans" fontSize="7.4" letterSpacing="1.6"><textPath href={`#${top}`} startOffset="50%" textAnchor="middle">{from}</textPath></text>
-      <text className="font-sans" fontSize="6.8" letterSpacing="1.6"><textPath href={`#${bottom}`} startOffset="50%" textAnchor="middle">{weekday}</textPath></text>
-      <text x="60" y="63" className="font-serif" fontSize="20" textAnchor="middle">{day}</text>
-      <text x="60" y="76" className="font-sans" fontSize="8.5" fontWeight="600" textAnchor="middle">{updated}</text>
+      {/* Round the bottom there's room for "updated 4:47 PM"; under the date, for the weekday. */}
+      <text className="font-sans" fontSize="6.4" letterSpacing="1"><textPath href={`#${bottom}`} startOffset="50%" textAnchor="middle">{updated}</textPath></text>
+      <text x="60" y="62" className="font-serif" fontSize="20" textAnchor="middle">{day}</text>
+      <text x="60" y="74" className="font-sans" fontSize="8" fontWeight="600" textAnchor="middle">{weekday}</text>
     </>
   );
   return (

@@ -7,7 +7,8 @@ import { SourcesPill, type SourceRow } from "@/ui/primitives/Citation";
 import { t, tn } from "@/ui/strings";
 import type { MessageSource } from "./parts";
 
-export function MessageSources({ sources }: { sources: readonly MessageSource[] }) {
+/** `quiet` draws it like the quiet buttons beside it, without its border (the brief's foot). */
+export function MessageSources({ sources, quiet = false }: { sources: readonly MessageSource[]; quiet?: boolean }) {
   const preview = useOpenSource();
   const format = useDateTime();
   if (!sources.length) return null;
@@ -19,5 +20,5 @@ export function MessageSources({ sources }: { sources: readonly MessageSource[] 
     number: source.n,
     onOpen: () => preview.open(source, sources),
   }));
-  return <SourcesPill label={tn("chat.sources", sources.length)} sources={rows} heading={{ cited: t("chat.sources.cited"), read: t("chat.sources.read") }} />;
+  return <SourcesPill label={tn("chat.sources", sources.length)} sources={rows} heading={{ cited: t("chat.sources.cited"), read: t("chat.sources.read") }} quiet={quiet} />;
 }

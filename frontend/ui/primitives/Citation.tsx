@@ -46,14 +46,15 @@ function Row({ source }: { source: SourceRow }) {
 const TILES_SHOWN = 3;
 
 /** How many sources an answer drew on. It stays in view when the rest of the action bar hides. */
-export function SourcesPill({ label, sources, heading, children }: { label: string; sources: readonly SourceRow[]; heading?: { cited: string; read: string }; children?: ReactNode }) {
+/** `quiet` drops the border and matches a quiet button's size, to sit in a row of them. */
+export function SourcesPill({ label, sources, heading, children, quiet = false }: { label: string; sources: readonly SourceRow[]; heading?: { cited: string; read: string }; children?: ReactNode; quiet?: boolean }) {
   const cited = sources.filter((source) => source.number);
   const read = sources.filter((source) => !source.number);
   return (
     <Popover
       label={label}
       trigger={
-        <Pressable data-testid="sources-pill" aria-label={label} className="inline-flex items-center gap-1 rounded-full border border-line-subtle py-px pl-1 pr-2 text-sm tabular-nums text-ink-secondary transition-colors duration-fast hover:bg-hover">
+        <Pressable data-testid="sources-pill" aria-label={label} className={`inline-flex items-center gap-1 tabular-nums text-ink-secondary transition-colors duration-fast hover:bg-hover ${quiet ? "rounded-md px-3 py-2 text-md" : "rounded-full border border-line-subtle py-px pl-1 pr-2 text-sm"}`}>
           <span className="flex -space-x-1">
             {sources.slice(0, TILES_SHOWN).map((source) => (
               <span key={source.id} className="flex h-4 w-4 items-center justify-center rounded-sm border border-surface-page bg-surface-sunken text-ink-muted">
