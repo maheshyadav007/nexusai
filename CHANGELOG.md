@@ -2,6 +2,26 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-06
+
+**Posty can split work into subagents**
+- Ask Posty for something with parts that can run side by side ("4 in parallel") and it gives each part to a subagent: another run of Posty in a chat of its own, with its own context. Up to 4 run at once, in a pool of their own, so your chats and the Mail agent are never held up. Each reports back, Posty checks it, and you get one answer.
+- On the Sessions page, subagents' chats fold under the chat that started them.
+
+**Long-running tasks**
+- A job that takes hours or days becomes a long-running task. It keeps a plan (a checklist) and a checkpoint (what's done and what's next), and every time it wakes it starts fresh from those rather than from the whole chat, so it stays sharp on a small model and survives a restart.
+- Pause, Resume, Continue with a note, and Stop are on the task in Back office › Team › Tasks and on its row in the activity island; you can also just tell Posty ("pause the research", "continue it, focus on eviction").
+- Budgets are in tokens and cover the task's subagents too. With a daily budget it waits once that's used, tells you once, and carries on by itself the next day. The task shows what it used today and in all.
+
+**An @agent stays with you**
+- Start a message with `@computer` (or any agent) and the rest of that chat goes to it too, until you write `@posty` or start a new chat.
+
+**Messages from your messengers (first build)**
+- Rooms from messengers come in through each messenger's own plugin (Knox, Telegram and others later) and show under Messages on the Sessions page, pinned first, with unread counts and a marker when someone names you, your team or an agent.
+- A room's page shows its messages in order, numbered, with edits and deletes, and Posty's answers in place, marked as only in NexusAI.
+- Each room has an AI level: Off (the default; agents can't read it), When I ask (write `@posty` in the room, or ask from its page), and Works for me (a mention of you or your team is assigned to Posty to prepare; the preparing comes later). A chat with Posty's own bot starts at When I ask.
+- You're notified when someone mentions you or your team. Posty answers in NexusAI; in a messenger that can send, it can reply into the room, and always asks you first.
+
 ## 2026-12-05
 
 **Your brief reads like a letter**

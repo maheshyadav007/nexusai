@@ -263,7 +263,21 @@ def test_at_handle_goes_to_that_agent_in_the_same_chat(
     view = post(client, "session.get", {"id": session})
     reply = view["messages"][-1]
     assert reply["metadata"]["agent"] == "mail"
+    # It stays with that agent (A5): the next message without an @ goes to it too, and it sees
+    # the whole chat.
     chat(client, session, "and in general?")
+    assert script.requests[-1][0] == mail()
+    assert "why is this in Finance?" in script.requests_text(mail(), 2)
+    assert post(client, "session.get", {"id": session})["session"]["talking_to"] == "mail"
+    # Naming the chat's own agent comes back to it, and it stays.
+    chat(client, session, "@posty thanks, what else?")
+    assert script.requests[-1][0] == lead()
+    chat(client, session, "and then?")
+    assert script.requests[-1][0] == lead()
+    assert post(client, "session.get", {"id": session})["session"]["talking_to"] is None
+    # A new chat starts with its own agent.
+    other = post(client, "session.create")["id"]
+    chat(client, other, "hello")
     assert script.requests[-1][0] == lead()
 
 
@@ -326,7 +340,8 @@ def test_an_objective_is_enough_and_the_recipient_must_be_allowed(
         lead(), [ToolCall("c", "team_assign", {**ASSIGN, "to": "@posty"})], [TextChunk("ok")]
     )
     chat(client, session, "Go")
-    assert "do this yourself" in script.told(lead())[-1]
+    # The lead's card allows subagents, so giving work to itself starts one (A1).
+    assert "as a subagent" in script.told(lead())[-1]
 
 
 def test_a_run_can_only_give_out_so_many_tasks(config: Config, script: TeamScript) -> None:

@@ -45,6 +45,7 @@ from nexusai.contracts.agent import (
     CompactResult,
     ContextItem,
     ContextSettings,
+    ContinueTeamTask,
     CreateSession,
     DecideApproval,
     DecideApprovals,
@@ -141,6 +142,7 @@ from nexusai.contracts.agent import (
     ModelCallView,
     NoteOnTeamTask,
     PausePipeline,
+    PauseTeamTask,
     Permissions,
     PipelineList,
     PipelineMore,
@@ -186,6 +188,7 @@ from nexusai.contracts.agent import (
     RestorePreference,
     RestorePrompt,
     RestoreRoutine,
+    ResumeTeamTask,
     RetryTeamTask,
     RoutineDetail,
     RoutineId,
@@ -259,6 +262,7 @@ from nexusai.contracts.mail import (
     MailSent,
     MailStatus,
 )
+from nexusai.contracts.messages import OpenRoomSession, RoomSession
 from nexusai.contracts.semantic import IndexInfo
 from nexusai.kernel import backups
 from nexusai.kernel.database import Database, Migration
@@ -292,6 +296,7 @@ from nexusai.modules.agent import (
     prompts_builder,
     providers,
     registry,
+    rooms,
     routines,
     runtime,
     scheduler,
@@ -442,6 +447,8 @@ agent_module = Module(
             "CREATE TABLE agent_switches (agent TEXT PRIMARY KEY, enabled INTEGER NOT NULL);",
         ),
         routines.MIGRATION,
+        team.LONG_MIGRATION,
+        rooms.MIGRATION,
     ],
 )
 _runtime: runtime.SessionRuntime | None = None
@@ -574,6 +581,17 @@ def brief_follows_task(event: AppEvent, ctx: Context) -> None:
     matter = matters.matter_of(ctx.bus.db, int(thread)) if thread else None
     if matter is not None:
         briefs.follow(ctx, matter)
+
+
+@agent_module.on("message.tagged", "agent.posty_tag")
+def posty_tag(event: AppEvent, ctx: Context) -> None:
+    """A tag decided at ingest: Posty answers in the room's chat when the room allows it."""
+    rooms.on_tagged(ctx, current(), event.payload)
+
+
+@agent_module.command("messages.roomSession")
+def room_session(command: OpenRoomSession, ctx: Context) -> RoomSession:
+    return rooms.open_session(ctx, current(), command.id)
 
 
 @agent_module.on("team.changed", "agent.team_changed")
@@ -735,11 +753,40 @@ def note_team_task(command: NoteOnTeamTask, ctx: Context) -> TeamTaskView:
 
 @agent_module.command("team.cancel")
 def cancel_team_task(command: CancelTeamTask, ctx: Context) -> TeamTaskView:
-    row = team.get(ctx.bus.db, command.id)
-    team.cancel(ctx, command.id, team.PERSON, "Canceled by the person.")
-    owner = row["owner_session"] if row is not None else None
-    if owner and current().active_turn(owner) is not None:
-        current().stop(owner)
+    """Stop: the task and everything it handed out, with any run doing them."""
+    if team.get(ctx.bus.db, command.id) is None:
+        raise CommandError("task.not_found", "That task no longer exists.", 404)
+    for owner in team.stop_tree(ctx, command.id, team.PERSON, "Canceled by the person."):
+        if current().active_turn(owner) is not None:
+            current().stop(owner)
+    return team.view(ctx.bus.db, command.id)
+
+
+@agent_module.command("team.pause")
+def pause_team_task(command: PauseTeamTask, ctx: Context) -> TeamTaskView:
+    team.pause(ctx, command.id, team.PERSON)
+    return team.view(ctx.bus.db, command.id)
+
+
+@agent_module.command("team.resume")
+def resume_team_task(command: ResumeTeamTask, ctx: Context) -> TeamTaskView:
+    said = team.resume(ctx, command.id, team.PERSON)
+    if said.startswith("Not resumed"):
+        raise CommandError("task.over_budget", said.removeprefix("Not resumed: "), 409)
+    if _triggers:
+        _triggers.wake.set()
+    return team.view(ctx.bus.db, command.id)
+
+
+@agent_module.command("team.continue")
+def continue_team_task(command: ContinueTeamTask, ctx: Context) -> TeamTaskView:
+    said = team.continue_task(ctx, command.id, team.PERSON, command.note, command.budget_tokens)
+    if said.startswith("Not continued"):
+        raise CommandError("task.over_budget", said.removeprefix("Not continued: "), 409)
+    if said.startswith("Task") and "can't be continued" in said:
+        raise CommandError("task.closed", said, 409)
+    if _triggers:
+        _triggers.wake.set()
     return team.view(ctx.bus.db, command.id)
 
 
@@ -998,7 +1045,10 @@ def create_session(command: CreateSession, ctx: Context) -> SessionRow:
 @agent_module.query("sessions.list")
 def list_sessions(query: ListSessions, ctx: Context) -> SessionList:
     rows = ctx.bus.db.fetch_all(
-        "SELECT * FROM agent_sessions WHERE archived = ? AND title LIKE ? ORDER BY updated DESC LIMIT 200",
+        # A room's chat is listed with its room, not here.
+        "SELECT * FROM agent_sessions WHERE archived = ? AND title LIKE ?"
+        " AND id NOT IN (SELECT session FROM agent_room_sessions)"
+        " ORDER BY updated DESC LIMIT 200",
         (int(query.archived), f"%{query.query}%"),
     )
     running = ctx.bus.db.fetch_all(
@@ -2391,6 +2441,24 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
                 progress=None,
                 total=waiting,
                 link=f"/agent/sessions/{mail_agent.SESSION_ID}",
+            )
+        )
+    # Long-running tasks, held or working, with their state (A6). Their chats aren't listed again.
+    for row in db.fetch_all(
+        "SELECT * FROM team_tasks WHERE long_running = 1 AND state NOT IN"
+        " ('verified','rejected','failed','canceled') ORDER BY id DESC LIMIT 20"
+    ):
+        done = sum(1 for step in json.loads(row["plan"] or "[]") if step.get("state") == "done")
+        steps = len(json.loads(row["plan"] or "[]"))
+        jobs.append(
+            Job(
+                id=f"task-{row['id']}",
+                kind="task",
+                title=row["objective"][:120],
+                status=row["state"],
+                progress=done if steps else None,
+                total=steps or None,
+                link=f"/agent/sessions/{row['owner_session'] or row['assigner_session']}",
             )
         )
     # A chat already shown as one of the jobs above isn't listed a second time as itself.

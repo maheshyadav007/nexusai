@@ -568,6 +568,18 @@ def test_every_powerful_tool_has_a_row_in_settings(client: TestClient) -> None:
         "propose_reminder",
         "draft_reply",
         "draft_forward",
+        # A task's own plan and checkpoint, and the controls of tasks the agent gave (2026-12-06).
+        "update_plan",
+        "save_checkpoint",
+        "pause_work",
+        "resume_work",
+        "continue_work",
+        "stop_work",
+        # Reading message rooms: switched per room, by its AI level (2026-12-06).
+        "messages_rooms",
+        "messages_recent",
+        "messages_thread",
+        "messages_search",
     }
     assert built - catalog == talking
     # Merging is part of update_mail_folders, with a row of its own since it can't be undone.

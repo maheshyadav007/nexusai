@@ -19,6 +19,9 @@ nexusai:
   - routines
   - computer
   talksToPerson: true
+  # Gives work to itself as subagents (parallel child sessions), up to 4 open at once.
+  subagents: true
+  maxParallel: 4
   accepts:
   - person
   - ask

@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import type { SessionRow } from "@/ui/client/contracts.generated";
+import { useRouter } from "next/navigation";
+import type { RoomRow, SessionRow } from "@/ui/client/contracts.generated";
+import { useRooms } from "@/ui/client/messages";
+import { Badge } from "@/ui/primitives/Badge";
 import { useShortDate, useTimeOnly } from "@/ui/client/format";
 import { isManagedSession, useArchiveSession, useSessions } from "@/ui/client/sessions";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
@@ -20,7 +23,7 @@ import { Pressable } from "@/ui/primitives/Pressable";
 import { Turn } from "@/ui/primitives/Motion";
 import { useRememberedFold } from "@/ui/shell/SidebarFold";
 import { t, tn, type StringKey } from "@/ui/strings";
-import { groupSessions } from "./sessionGroups";
+import { allChildren, groupSessions, type SessionGroups } from "./sessionGroups";
 
 export const SESSION_STATES: Readonly<Record<string, { label: StringKey; tone: "running" | "waiting" | "done" | "failed" | "idle" }>> = {
   queued: { label: "sessions.status.queued", tone: "waiting" },
@@ -48,11 +51,14 @@ function When({ row }: { row: SessionRow }) {
   return <span className="w-guide text-right text-sm tabular-nums text-ink-muted">{today ? time(row.updated) : day(row.updated)}</span>;
 }
 
-function Session({ row }: { row: SessionRow }) {
+function Session({ row, groups }: { row: SessionRow; groups?: SessionGroups }) {
   const assistant = useAssistant();
   const archive = useArchiveSession();
   const state = SESSION_STATES[row.status];
-  return (
+  const under = groups?.children[row.id] ?? [];
+  const working = groups ? allChildren(groups, row.id).filter((child) => child.status === "running" || child.status === "queued").length : 0;
+  const fold = useRememberedFold(`session-children-${row.id}`, false, false);
+  const line = (
     <ContextMenu items={[{ id: "open", label: t("menu.open"), onSelect: () => assistant.openSession(row.id) }, ...(!isManagedSession(row) ? [{ id: "archive", label: t("menu.archive"), icon: "archive" as const, onSelect: () => archive.mutate(row.id) }] : [])]}>
       <ListRow
         testid="session-row"
@@ -70,6 +76,62 @@ function Session({ row }: { row: SessionRow }) {
         }
       />
     </ContextMenu>
+  );
+  if (!under.length || !groups) return line;
+  // Its subagents (and a long task's own chat) fold under it, as one line that opens them.
+  return (
+    <>
+      {line}
+      <li className="flex flex-col pl-6" data-testid="session-children">
+        <Pressable aria-expanded={fold.open} aria-label={t("sessions.subagents.label", { title: row.title })} onClick={fold.toggle} className="focus-ring flex w-full items-center gap-2 rounded-lg px-3 py-1 text-left text-sm text-ink-muted transition-colors duration-fast hover:bg-surface-raised">
+          <Turn open={fold.open}><Icon name="chevronRight" className="h-3 w-3" /></Turn>
+          <span>{under.length === 1 ? t("sessions.subagents.one") : t("sessions.subagents", { count: under.length })}</span>
+          {working ? <LiveDot /> : null}
+        </Pressable>
+        {fold.open ? <ul className="flex flex-col">{under.map((child) => <Session key={child.id} row={child} groups={groups} />)}</ul> : null}
+      </li>
+    </>
+  );
+}
+
+/** Rooms from the person's messengers, as one folded group at the top (Part C): pinned rooms and
+ *  the most active, each with its source, unread count and a marker when it names them or an agent. */
+function Rooms() {
+  const rooms = useRooms();
+  const router = useRouter();
+  const rows: readonly RoomRow[] = rooms.data?.rooms ?? [];
+  const unread = rows.reduce((sum, room) => sum + room.unread, 0);
+  const fold = useRememberedFold("sessions-rooms", true, false);
+  if (!rows.length) return null;
+  return (
+    <section aria-label={t("sessions.rooms")} data-testid="message-rooms" className="flex flex-col border-b border-line-subtle pb-1">
+      <Pressable aria-expanded={fold.open} onClick={fold.toggle} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition-colors duration-fast hover:bg-surface-raised hover:shadow-raised">
+        <span className="min-w-0 flex-1 text-md text-ink-primary">{t("sessions.rooms")}</span>
+        <span className="truncate text-sm text-ink-muted">{t("sessions.rooms.detail", { count: rows.length, unread })}</span>
+        <span className="shrink-0 text-ink-muted"><Turn open={fold.open}><Icon name="chevronRight" className="h-3 w-3" /></Turn></span>
+      </Pressable>
+      {fold.open ? (
+        <ul className="flex flex-col">
+          {rows.map((room) => (
+            <ListRow
+              key={room.id}
+              testid="room-row"
+              title={room.name}
+              meta={room.last_text ?? t("rooms.source", { source: room.source_name })}
+              onOpen={() => router.push(`/messages/rooms/${room.id}`)}
+              lead={<Icon name={room.pinned ? "pin" : "chat"} className="h-4 w-4 text-ink-muted" />}
+              trailing={
+                <>
+                  <span className="text-sm text-ink-muted">{room.source_name}</span>
+                  {room.tagged ? <span title={t("rooms.tagged")} data-testid="room-tagged"><LiveDot tone="waiting" /></span> : null}
+                  {room.unread ? <Badge tone="accent">{t("rooms.unread", { count: room.unread })}</Badge> : null}
+                </>
+              }
+            />
+          ))}
+        </ul>
+      ) : null}
+    </section>
   );
 }
 
@@ -101,7 +163,7 @@ export function SessionsScreen() {
   const groups = groupSessions(rows);
   const show = (group: keyof typeof groups) => filter === "all" || (filter === "waiting" && group === "waiting");
   // The agents' chats are one folded row above these, not a section of their own.
-  const sections: { key: Exclude<keyof typeof groups, "agents">; title: StringKey; tone?: "waiting" }[] = [
+  const sections: { key: Exclude<keyof typeof groups, "agents" | "children">; title: StringKey; tone?: "waiting" }[] = [
     { key: "waiting", title: "sessions.waitingOnYou", tone: "waiting" },
     { key: "today", title: "switcher.today" },
     { key: "earlier", title: "switcher.earlier" },
@@ -123,9 +185,10 @@ export function SessionsScreen() {
       {sessions.isError ? <ErrorState title={t("sessions.error")} onRetry={() => void sessions.refetch()} /> : null}
       {sessions.isSuccess && (rows.length === 0 || (shown.length === 0 && agents.length === 0)) ? <EmptyState icon="sessions" title={t("sessions.empty.title")} description={t("sessions.empty.description")} /> : null}
       <AgentChats rows={agents} found={Boolean(search.trim())} />
+      {filter === "all" && !search.trim() ? <Rooms /> : null}
       {shown.map((section) => (
         <ListGroup key={section.key} title={t(section.title)} {...(section.tone ? { tone: section.tone } : {})}>
-          {groups[section.key].map((row) => <Session key={row.id} row={row} />)}
+          {groups[section.key].map((row) => <Session key={row.id} row={row} groups={groups} />)}
         </ListGroup>
       ))}
     </Page>

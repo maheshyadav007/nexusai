@@ -25,7 +25,7 @@ Short pages on how the app works, written for you to answer the person and to so
 - `pages/search.md`: searching mail, documents, files and the web, and the search words that work.
 - `pages/today-and-matters.md`: the brief, matters, Done and Dismiss, Approvals.
 - `pages/tasks-reminders-routines.md`: tasks, reminders, and routines that run by themselves.
-- `pages/agents.md`: who's on the team, what each agent does, and hand-overs.
+- `pages/agents.md`: who's on the team, what each agent does, hand-overs, subagents and long-running tasks, and rooms from messengers.
 - `pages/instructions-and-memory.md`: "from now on" instructions, what the agents remember, and how to change either.
 - `pages/integrations.md`: plugins, skills, connectors (MCP servers) and the built-in integrations.
 - `pages/permissions-and-safety.md`: YOLO, what asks first, untrusted content, folders outside Home, sensitive data.

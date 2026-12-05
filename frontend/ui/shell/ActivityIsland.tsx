@@ -8,7 +8,7 @@ import { useTimeOnly } from "@/ui/client/format";
 import { useLeadName } from "@/ui/client/home";
 import { useApprovals, useStopSession, useUnreadAnswers } from "@/ui/client/sessions";
 import { useSettings } from "@/ui/client/settings";
-import { useCockpit, useUsage } from "@/ui/client/work";
+import { useCancelTask, useCockpit, usePauseTask, useResumeTask, useUsage } from "@/ui/client/work";
 import { Icon, type IconName } from "@/ui/icons";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Popover } from "@/ui/primitives/Popover";
@@ -20,10 +20,13 @@ import { TextLink } from "@/ui/primitives/TextLink";
 import { t, type StringKey } from "@/ui/strings";
 import { useTypedWord } from "./typedWords";
 
-const ICONS: Readonly<Record<Job["kind"], IconName>> = { sync: "allMail", pst: "file", "pst-search": "search", "pst-upload": "uploaded", triage: "chat", session: "chat", schedule: "schedules", trigger: "chat", model: "background", index: "search", reading: "documents", export: "archive" };
+const ICONS: Readonly<Record<Job["kind"], IconName>> = { sync: "allMail", pst: "file", "pst-search": "search", "pst-upload": "uploaded", triage: "chat", session: "chat", schedule: "schedules", trigger: "chat", model: "background", index: "search", reading: "documents", export: "archive", task: "agent" };
 const SESSION = "/agent/sessions/";
 // The words the backend uses for a job's state, said the person's way; anything else shows as is.
-const STATUS: Readonly<Record<string, StringKey>> = { running: "job.status.running", queued: "job.status.queued", paused: "job.status.paused", waiting: "job.status.waiting", syncing: "job.status.syncing", backfilling: "job.status.backfilling", downloading: "job.status.downloading", "waiting for the model": "job.status.noModel" };
+const STATUS: Readonly<Record<string, StringKey>> = { running: "job.status.running", queued: "job.status.queued", paused: "job.status.paused", waiting: "job.status.waiting", syncing: "job.status.syncing", backfilling: "job.status.backfilling", downloading: "job.status.downloading", "waiting for the model": "job.status.noModel", working: "job.status.working", blocked: "job.status.blocked", input_required: "job.status.inputRequired", reported: "job.status.reported", waiting_budget: "job.status.waitingBudget", waiting_event: "job.status.waitingEvent" };
+// A long task's states, for its Pause and Resume.
+const TASK_PAUSES = new Set(["queued", "working", "waiting_event", "blocked", "input_required"]);
+const TASK_RESUMES = new Set(["paused", "waiting_budget"]);
 
 const status = (job: Job) => (STATUS[job.status] ? t(STATUS[job.status] as StringKey) : job.status);
 const counted = (job: Job) => (job.total ? (job.progress != null ? t("job.count", { done: job.progress.toLocaleString(), total: job.total.toLocaleString() }) : t("job.left", { count: job.total.toLocaleString() })) : null);
@@ -37,6 +40,10 @@ function Controls({ job }: { job: Job }) {
   const stopFind = useStopFindPst();
   const stopPst = useStopPst();
   const stop = useStopSession();
+  const pauseTask = usePauseTask();
+  const resumeTask = useResumeTask();
+  const stopTask = useCancelTask();
+  const task = job.kind === "task" ? Number(job.id.slice("task-".length)) : null;
   const pst = job.kind === "pst" ? Number(job.id.slice("pst-".length)) : null;
   const session = job.link?.startsWith(SESSION) && (job.kind === "session" || job.kind === "schedule") ? job.link.slice(SESSION.length) : null;
   return (
@@ -46,6 +53,9 @@ function Controls({ job }: { job: Job }) {
       {pst !== null ? <IconButton icon="stop" label={t("job.stop", { title: job.title })} disabled={stopPst.isPending} onClick={() => stopPst.mutate(pst)} /> : null}
       {job.kind === "pst-search" ? <IconButton icon="stop" label={t("job.stop", { title: job.title })} disabled={stopFind.isPending} onClick={() => stopFind.mutate()} /> : null}
       {session ? <IconButton icon="stop" label={t("job.stop", { title: job.title })} disabled={stop.isPending} onClick={() => stop.mutate(session)} /> : null}
+      {task !== null && TASK_PAUSES.has(job.status) ? <IconButton icon="pause" label={t("job.pause", { title: job.title })} disabled={pauseTask.isPending} onClick={() => pauseTask.mutate({ id: task })} /> : null}
+      {task !== null && TASK_RESUMES.has(job.status) ? <IconButton icon="retry" label={t("job.resume", { title: job.title })} disabled={resumeTask.isPending} onClick={() => resumeTask.mutate({ id: task })} /> : null}
+      {task !== null ? <IconButton icon="stop" label={t("job.stop", { title: job.title })} disabled={stopTask.isPending} onClick={() => stopTask.mutate({ id: task })} /> : null}
     </span>
   );
 }

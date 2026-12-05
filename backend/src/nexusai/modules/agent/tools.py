@@ -850,6 +850,93 @@ class _TeamAssign(BaseModel):
     due_minutes: int | None = Field(
         default=None, ge=1, le=10080, description="Minutes until it counts as late."
     )
+    long_running: bool = Field(
+        default=False,
+        description="True for a job that will take many runs (hours or days): it keeps a plan and"
+        " checkpoints, and can be paused, continued and stopped. To yourself, this starts the"
+        " job's own chat; its parts then go to subagents.",
+    )
+    daily_budget_tokens: int | None = Field(
+        default=None,
+        ge=1000,
+        description="Only for a long-running task: the most it may use in a day, its subagents"
+        " included. It waits for the next day past it.",
+    )
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+class _PlanStep(BaseModel):
+    text: str = Field(min_length=1, max_length=300, description="What this step does.")
+    state: Literal["pending", "in_progress", "done"] = "pending"
+    note: str | None = Field(
+        default=None, max_length=300, description="For a done step: what came of it, briefly."
+    )
+
+
+class _UpdatePlan(BaseModel):
+    steps: list[_PlanStep] = Field(
+        min_length=1,
+        max_length=20,
+        description="The whole plan, in order. One step in_progress at a time.",
+    )
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+class _SaveCheckpoint(BaseModel):
+    summary: str = Field(
+        min_length=1, max_length=4000, description="What's done so far and what you learned."
+    )
+    next_steps: list[str] = Field(
+        default_factory=list, max_length=20, description="What the next run should do first."
+    )
+    artifacts: list[str] = Field(
+        default_factory=list,
+        max_length=20,
+        description="Ids of what you saved: documents, notes, mail.",
+    )
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+class _TaskControl(BaseModel):
+    task: int = Field(description="The task id, from your open tasks.")
+    why: str = Field(default="", max_length=2000, description="Why, in a few words.")
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+class _TaskContinue(BaseModel):
+    task: int = Field(description="The task id, from your open tasks.")
+    note: str = Field(
+        default="", max_length=2000, description="What to focus on or change from here."
+    )
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+class _RoomRecent(BaseModel):
+    room: int = Field(description="The room id, from messages_rooms.")
+    limit: int = Field(default=30, ge=1, le=200, description="How many of its latest messages.")
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+class _RoomThread(BaseModel):
+    room: int = Field(description="The room id, from messages_rooms.")
+    around: int = Field(description="The message number (#) to read around.")
+    before: int = Field(default=10, ge=0, le=100)
+    after: int = Field(default=10, ge=0, le=100)
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+class _RoomSearch(BaseModel):
+    query: str = Field(min_length=1, max_length=200, description="Words to find.")
+    room: int | None = Field(default=None, description="Only this room.")
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+class _RoomReply(BaseModel):
+    room: int = Field(description="The room id.")
+    text: str = Field(min_length=1, max_length=4000, description="The message to send there.")
+    reply_to: str | None = Field(
+        default=None, max_length=300, description="The source id of the message answered."
+    )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -1501,8 +1588,19 @@ MCP_TOOL = re.compile(r"^mcp__([A-Za-z0-9_.-]+?)(?:__(.+))?$")
 # What any agent that takes tasks needs whatever its file lists: reporting back, asking about a
 # task, the skills its prompt lists (working-with-the-team) and their files, and finding a tool.
 TEAM_PLUMBING = frozenset(
-    {"team_inbox", "team_message", "team_close", "load_skill", "read_skill_file", "find_tools"}
+    {
+        "team_inbox",
+        "team_message",
+        "team_close",
+        "load_skill",
+        "read_skill_file",
+        "find_tools",
+        "update_plan",
+        "save_checkpoint",
+    }
 )
+# Shown to a run doing a task, so it keeps its plan and checkpoint without looking for them.
+TASK_TOOLS = frozenset({"update_plan", "save_checkpoint"})
 
 
 @dataclass(frozen=True)
@@ -2797,6 +2895,8 @@ def build_tools(
         references: list[str] | None = None,
         budget_tokens: int | None = None,
         due_minutes: int | None = None,
+        long_running: bool = False,
+        daily_budget_tokens: int | None = None,
     ) -> str:
         trying = routines.run_of(ctx.bus.db, session)
         if trying is not None and trying["trial"]:
@@ -2818,8 +2918,144 @@ def build_tools(
             budget_tokens=budget_tokens,
             due_minutes=due_minutes,
             tool_call=tool_call_id,
+            long_running=long_running,
+            daily_budget_tokens=daily_budget_tokens,
         )
+        if long_running:
+            # It runs for hours: nothing comes back in this turn.
+            return given
         return team.await_result(ctx, given, ctx.config.team.assign_wait_seconds, control.stopped)
+
+    def update_plan(steps: list[Any], tool_call_id: str) -> str:
+        return team.update_plan(
+            ctx,
+            session,
+            [step.model_dump() if isinstance(step, BaseModel) else dict(step) for step in steps],
+        )
+
+    def save_checkpoint(
+        summary: str,
+        tool_call_id: str,
+        next_steps: list[str] | None = None,
+        artifacts: list[str] | None = None,
+    ) -> str:
+        return team.save_checkpoint(ctx, session, summary, next_steps or [], artifacts or [])
+
+    def messages_rooms(tool_call_id: str) -> str:
+        from nexusai.modules.agent import rooms
+
+        return rooms.rooms_text(ctx.bus.db)
+
+    def messages_recent(room: int, tool_call_id: str, limit: int = 30) -> str:
+        from nexusai.modules.agent import rooms
+        from nexusai.modules.messages import store as messages_store
+
+        refused = rooms.readable(ctx.bus.db, room)
+        if refused:
+            return refused
+        _mark_untrusted(ctx, session)
+        text = messages_store.recent_text(ctx.bus.db, room, limit)
+        return _untrusted(text) if text else "No messages in this room yet."
+
+    def messages_thread(
+        room: int, around: int, tool_call_id: str, before: int = 10, after: int = 10
+    ) -> str:
+        from nexusai.modules.agent import rooms
+        from nexusai.modules.messages import store as messages_store
+
+        refused = rooms.readable(ctx.bus.db, room)
+        if refused:
+            return refused
+        _mark_untrusted(ctx, session)
+        found = messages_store.around(ctx.bus.db, room, around, before, after)
+        if not found:
+            return f"No message #{around} in room {room}."
+        return _untrusted("\n".join(messages_store.line(message) for message in found))
+
+    def messages_search(query: str, tool_call_id: str, room: int | None = None) -> str:
+        from nexusai.modules.agent import rooms
+        from nexusai.modules.messages import store as messages_store
+
+        if room is not None and (refused := rooms.readable(ctx.bus.db, room)):
+            return refused
+        found = messages_store.search(ctx.bus.db, query, room, 30, agents_only=True)
+        if not found:
+            return f"Nothing in the rooms you can read says {query!r}."
+        _mark_untrusted(ctx, session)
+        return _untrusted(
+            "\n".join(
+                f"room {item.room} ({item.room_name}) {messages_store.line(item.message)}"
+                for item in found
+            )
+        )
+
+    def messages_reply(room: int, text: str, tool_call_id: str, reply_to: str | None = None) -> str:
+        from nexusai.modules.agent import rooms
+        from nexusai.modules.messages import store as messages_store
+
+        refused = rooms.readable(ctx.bus.db, room)
+        if refused:
+            return refused
+        found = messages_store.get_room(ctx.bus.db, room)
+        manifest = messages_store.source_of(ctx.bus.db, found["source"])
+        if manifest is None or "send" not in manifest.capabilities:
+            return (
+                f"Not done: {manifest.name if manifest else found['source']} can't send from"
+                " NexusAI. Give the person the text in your answer to copy."
+            )
+
+        def work() -> str:
+            sent = messages_store.queue_send(ctx, room, text, reply_to)
+            return f"Sent to {found['name']} ({manifest.name}); it shows there once delivered ({sent.id})."
+
+        return _guarded(
+            ctx,
+            session,
+            tool_call_id,
+            "messages_reply",
+            "send",
+            None,
+            f"Send a message in {found['name']} ({manifest.name})",
+            text[:MAX_DETAIL_CHARS],
+            False,
+            work,
+        )
+
+    def _may_control(task: int) -> str | None:
+        """The lead may pause, continue or stop any task; another agent only the ones it gave."""
+        row = team.get(ctx.bus.db, task)
+        if row is None:
+            return f"No task {task}."
+        speaker = _speaker()
+        lead = cards.default(ctx.bus.db).id
+        if speaker != lead and row["assigner"] != speaker:
+            return f"Not done: only {cards.name(ctx.bus.db, lead)} or whoever gave task {task} can do that."
+        return None
+
+    def pause_work(task: int, tool_call_id: str, why: str = "") -> str:
+        refused = _may_control(task)
+        return refused or team.pause(ctx, task, _speaker(), why)
+
+    def resume_work(task: int, tool_call_id: str, why: str = "") -> str:
+        refused = _may_control(task)
+        return refused or team.resume(ctx, task, _speaker())
+
+    def continue_work(task: int, tool_call_id: str, note: str = "") -> str:
+        refused = _may_control(task)
+        return refused or team.continue_task(ctx, task, _speaker(), note)
+
+    def stop_work(task: int, tool_call_id: str, why: str = "") -> str:
+        refused = _may_control(task)
+        if refused:
+            return refused
+        from nexusai.modules.agent import module as agent_module
+
+        stopping = team.stop_tree(ctx, task, _speaker(), why)
+        runtime = agent_module.current()
+        for chat in stopping:
+            if chat != session and runtime.active_turn(chat) is not None:
+                runtime.stop(chat)
+        return f"Task {task} stopped, with everything it handed out."
 
     def team_message(task: int, kind: str, text: str, tool_call_id: str) -> str:
         said = team.message(
@@ -3448,12 +3684,72 @@ def build_tools(
             _TeamAssign,
             "Give a task to another agent that owns the work. The objective is enough; point to "
             "ids rather than copying text. It waits for the result, so a quick job comes back "
-            "here; a longer one wakes you when it reports.",
+            "here; a longer one wakes you when it reports. If your role allows subagents, give "
+            "parts of your own work to yourself (your own @handle), one call per part: they run "
+            "in parallel in chats of their own.",
         ),
         (
             team_message,
             _TeamMessage,
             "Ask, answer or add a note on a task you're part of.",
+        ),
+        (
+            update_plan,
+            _UpdatePlan,
+            "Keep the plan of the task you're doing: the whole checklist each time, one step in"
+            " progress. The person sees it, and the next run starts from it.",
+        ),
+        (
+            save_checkpoint,
+            _SaveCheckpoint,
+            "Save where the task you're doing stands: what's done, what you learned, what's next."
+            " The next run starts from it, not from this chat.",
+        ),
+        (
+            messages_rooms,
+            _Nothing,
+            "List the message rooms (Knox, Telegram and others) you may read, with their ids.",
+        ),
+        (
+            messages_recent,
+            _RoomRecent,
+            "Read a message room's latest messages, numbered, oldest first.",
+        ),
+        (
+            messages_thread,
+            _RoomThread,
+            "Read the messages around one message (#number) in a room.",
+        ),
+        (
+            messages_search,
+            _RoomSearch,
+            "Find messages by their words, in every room you may read or in one.",
+        ),
+        (
+            messages_reply,
+            _RoomReply,
+            "Send a message into a room, for a messenger that can send. The person approves it first.",
+        ),
+        (
+            pause_work,
+            _TaskControl,
+            "Pause work you handed out with team_assign (by its id), with everything it handed"
+            " on: its runs stop before their next step and nothing new starts.",
+        ),
+        (
+            resume_work,
+            _TaskControl,
+            "Resume paused or waiting work you handed out, from its last checkpoint.",
+        ),
+        (
+            continue_work,
+            _TaskContinue,
+            "Carry on work you handed out, with a steering note: what to focus on or change.",
+        ),
+        (
+            stop_work,
+            _TaskControl,
+            "Stop work you handed out for good, with everything it handed on.",
         ),
         (
             team_close,

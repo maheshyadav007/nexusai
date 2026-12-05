@@ -14,7 +14,17 @@ from nexusai.contracts.home import FolderListing, HomeCheck
 from nexusai.kernel.files import remove_tree, replace_file
 
 FORMAT_VERSION = 1
-SUBFOLDERS = ("system", "prompts", "memory", "documents", "artifacts", "scratch", "skills")
+# messages: what messenger plugins hand in (inbox/) and what goes out to them (outbox/).
+SUBFOLDERS = (
+    "system",
+    "prompts",
+    "memory",
+    "documents",
+    "artifacts",
+    "scratch",
+    "skills",
+    "messages",
+)
 NETWORK_FILESYSTEMS = {"nfs", "nfs4", "smbfs", "smb", "cifs", "afpfs", "webdav", "fuse.sshfs"}
 CLOUD_MARKERS = (
     "Mobile Documents",

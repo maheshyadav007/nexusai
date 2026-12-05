@@ -21,6 +21,14 @@ Reviewed before that 2026-11-25 (order of work rewritten after that day's fixes 
 
 Added 2026-11-25 from a review list of nine points: reading in parts (already item 2), the Q&A card (already in 4d, widened), labels (8), the size bar beside folders (4d), the morning password (9, a bug: look at it first), the triage card (4d), the Routines number leaving out built-ins (1), Done and Dismiss on brief lines (4f) and which agent owns what, starting from reminders (10).
 
+## Next: a better harness, then research and messages on it (agreed 2026-12-06)
+
+Order changed by the person 2026-12-06: **68** a better harness and **70** messages core were this iteration, **69** research as an MCP add-on and **71** the Knox source plugin come later. Plan: `docs/SUBAGENTS_RESEARCH_MESSAGES_PLAN.md`. No mockups for these (existing components, the person's call 2026-12-06).
+
+- **68 built 2026-12-06:** subagents (self-assign, own pool, child chats, depth and parallel limits in code), long-running tasks (plan, checkpoints, fresh runs, pause/resume/continue/stop, token budgets incl. daily with next-day resume, survives restarts), sticky `@agent`, task view and island controls. Checked live on the test instance with the real model (4 subagents in parallel; a long task with plan and checkpoint). Left: A4 (MCP notifications as events) moved to 69, its only user.
+- **70 built 2026-12-06 (first build):** `messages.ingest` (push) and inbox folder transports, store with duplicates/edits/deletes, deterministic tags, notifications, rooms group and room page, AI level per room, Posty Tag with recorded decisions, room tools, replies through the outbox after approval. Checked live with two fake sources and the real model. A plugin brings its source through its manifest's `nexusai.messageSource` (or `messages.sources.save`). Left for later: C7 "works for me" preparing (only the assignment is recorded now) and a real messenger plugin (71).
+- **69 next**, then **71** once the person shares a sample of the official Knox skill's output.
+
 ## Now: the person's list, consolidated 2026-12-05
 
 The person's running notes (about 75, gathered since 2026-11-25), checked one by one against this file and the code. **Most are built**; they're listed at the end of this section so nothing is asked twice. What's left:
@@ -1298,6 +1306,42 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 ## 67. Notifications: Mark all read and Clear all wrap onto two lines
 
 **Raised by the person.** In the notifications panel the header holds the title, the sound switch, Mark all read and Clear all in one row, and the two buttons wrap. **Approach:** icon buttons with tooltips, or a ⋯ menu, to the 2026-12 look; mockup first. **Done when:** the header fits on one line at the panel's width.
+
+## 68. A better harness: subagents and long-running tasks (A of `docs/SUBAGENTS_RESEARCH_MESSAGES_PLAN.md`)
+
+**What:** general harness capabilities, like Claude Code's, for every agent: subagents (an agent gives work to itself as parallel child sessions); long-running tasks that keep a plan and checkpoints, can be paused, stopped, continued with a steering note and run on a schedule, continue in fresh runs from their saved state, and survive restarts; budgets in tokens (per task tree, per task per day, per agent, daily cap); MCP notifications as events; `@agent` staying with that agent. **This iteration's focus.**
+**Why:** agreed 2026-12-06. Research and other long jobs need it; managing NexusAI from the research kit's outside orchestrator was fighting the harness. With this, research is only an MCP and a skill. Sticky `@agent`: a message after `@computer` going back to Posty confused the person.
+**Today:** `team_assign` refuses assigning to yourself; task states have no paused, no plan, no checkpoint; `max_running_sessions = 3` app wide; the MCP client ignores notifications; `route()` addresses one message only.
+**Approach:** plan Part A (A1–A8). No mockup needed (existing components, decided 2026-12-06).
+**Open questions:** plan "Open questions" 1–3.
+**Done when:** the plan's A8 scenario passes on the fake model.
+
+## 69. Research on the harness (B of `docs/SUBAGENTS_RESEARCH_MESSAGES_PLAN.md`, after 68)
+
+**What:** research as an add-on: the research engine runs as its own service with its own viewer (driven by its MCP backend); its MCP gains lead tools; a plugin brings the `@research` agent and its skills; everything else (long task, subagents, budgets, pause/continue) is item 68.
+**Why:** agreed 2026-12-06: research should be just adding an MCP and tools.
+**Today:** the `research-engine` branch (41 commits ahead of `main`, 3 real runs reported) has the engine, viewer and a worker-only MCP, plus an in-process NexusAI module to be removed.
+**Approach:** plan Part B.
+**Open questions:** none blocking; one real run needs the person's go (spends the allowance).
+**Done when:** as the plan's Part B says, and the branch merged into `main` (fix the `.claude/launch.json` conflict).
+
+## 70. Messages core, room sessions and Posty Tag, for any messenger (C of `docs/SUBAGENTS_RESEARCH_MESSAGES_PLAN.md`)
+
+**What:** a general messages core: source plugins (Knox, Telegram, WhatsApp, Teams, …) declare their transport, capabilities, identity and mention style, and meet the core only at `messages.ingest` (and optional `messages.send`); the store handles duplicates, edits and deletes; tags are detected at ingest (durable `message.tagged`); rooms are `room` sessions on the Sessions page (pinned + 10 most active, under the agent sessions, unread count, tag marker, source icon); AI off per room by default; typing in a room goes to Posty; Posty Tag runs Posty when the person tags it and records a task when someone tags the person.
+**Why:** agreed 2026-12-06: Claude Tag-like help on Knox first, and the same design must carry Telegram, WhatsApp and others.
+**Today:** nothing; `watchdog` is already a dependency (documents); mail's ingest, search and "Kept from the AI" are the pattern to follow.
+**Approach:** plan Part C, tested on a fake source that can act like any messenger (C8). First build is engineering only (no "kept ready" results, C7 later). Plain-text search, no index during beta. No mockup needed.
+**Open questions:** plan "Open questions" 4–5.
+**Done when:** the plan's C9 checklist passes.
+
+## 71. Knox source plugin (D of `docs/SUBAGENTS_RESEARCH_MESSAGES_PLAN.md`, later)
+
+**What:** the official, company-published Knox skill (unchanged) as the collector, plus our mapper into `messages.ingest` JSONL (`transport: inbox`, no `send`, company installs).
+**Why:** to bring real Knox rooms into item 70.
+**Today:** the person exports Knox data with that skill; no sample in the repo.
+**Approach:** plan Part D, after item 70.
+**Open questions:** **needs from the person:** a sample of the skill's output (fake names and text, real field names) and how it's run.
+**Done when:** real Knox rooms show and tag correctly on the company machine.
 
 ## To try
 

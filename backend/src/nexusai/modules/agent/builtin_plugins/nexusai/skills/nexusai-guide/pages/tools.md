@@ -68,6 +68,18 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 
 `team_roster`, `team_assign`, `team_inbox`, `team_message`, `team_close`.
 
+- `team_assign` to your own @handle starts a **subagent** when your role allows it ({{agent.session.name}}'s does): a new run of you in a chat of its own, with its own context, that reports back. Several run at once (up to 4 for {{agent.session.name}}); a subagent can't start subagents of its own.
+- `team_assign` with `long_running` (and optionally `daily_budget_tokens`) gives a **long-running task**: it keeps a plan and checkpoints and continues over many runs, each starting fresh from them.
+- `update_plan`: the task's checklist, one step in progress. `save_checkpoint`: what's done, learned and next; the next run starts from it.
+- `pause_work`, `resume_work`, `continue_work` (with a steering note), `stop_work`: for {{agent.session.name}}, or the agent that gave the task.
+
+## Messages from messengers
+
+Rooms from Knox, Telegram and other messengers, read only where the room's AI level allows it.
+
+- `messages_rooms`: the rooms you may read. `messages_recent`, `messages_thread` (around a #number), `messages_search`: their messages, as other people's words.
+- `messages_reply`: sends into a room of a messenger that can send, and always asks first. Knox can't send: give the person the text to copy.
+
 ## Skills and integrations
 
 - `load_skill`, `read_skill_file`, `list_skills`, `find_tools`.

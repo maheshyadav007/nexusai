@@ -93,6 +93,10 @@ class TurnRequest:
     # What started it, and the run that led to it, so every run has a place in the tree.
     cause: str | None = None
     parent_turn: int | None = None
+    # A fresh run: the model gets none of the chat's earlier messages, only this run's message
+    # and task (a long task continuing from its plan and checkpoint, decision 5). The chat still
+    # shows every run.
+    fresh: bool = False
 
 
 def load_settings(db: Database, config: Config) -> ContextSettings:

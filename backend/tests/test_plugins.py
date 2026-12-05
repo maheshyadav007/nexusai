@@ -226,6 +226,11 @@ def test_every_card_is_as_it_was() -> None:
         assert data.pop("model_chosen") is False
         # Added since (2026-12-02): its own switch on its plugin's page. On unless switched off.
         assert data.pop("enabled") is True
+        # Added since (2026-12-06): subagents. Only the lead gives work to itself, 4 at once.
+        lead_card = card.id == "session"
+        assert data.pop("subagents") is lead_card
+        assert data.pop("max_parallel") == (4 if lead_card else 0)
+        assert (data.pop("task_budget"), data.pop("subagent_context")) == (0, ())
         loaded[card.id] = json.loads(json.dumps(data))
     assert loaded.pop(NEW_AGENT)["default"] is False
     newer = loaded.pop(NEWER_AGENT)

@@ -19,6 +19,8 @@ from nexusai.contracts.agent import (
     AgentNow,
     AgentStart,
     AgentUsage,
+    TaskCheckpoint,
+    TaskPlanStep,
     TaskStep,
     TeamMessage,
     TeamTask,
@@ -53,8 +55,42 @@ ALTER TABLE agent_channel ADD COLUMN recipient_agent TEXT;
 CREATE INDEX agent_channel_task ON agent_channel (task, id);
 """,
 )
+# Subagents and long-running tasks (SUBAGENTS_RESEARCH_MESSAGES_PLAN A1-A3).
+LONG_MIGRATION = Migration(
+    "agent_team_002",
+    """
+ALTER TABLE team_tasks ADD COLUMN subagent INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE team_tasks ADD COLUMN long_running INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE team_tasks ADD COLUMN plan TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE team_tasks ADD COLUMN checkpoint TEXT;
+ALTER TABLE team_tasks ADD COLUMN daily_budget_tokens INTEGER;
+ALTER TABLE team_tasks ADD COLUMN held TEXT;
+ALTER TABLE team_tasks ADD COLUMN held_day TEXT;
+ALTER TABLE team_tasks ADD COLUMN paused_from TEXT;
+ALTER TABLE team_tasks ADD COLUMN told TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE team_tasks ADD COLUMN news_seen INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE agent_sessions ADD COLUMN parent_session TEXT;
+ALTER TABLE agent_sessions ADD COLUMN talking_to TEXT;
+CREATE INDEX team_tasks_parent ON team_tasks (parent, state);
+CREATE INDEX agent_sessions_parent ON agent_sessions (parent_session);
+""",
+)
 PERSON = cards.PERSON
 TASK_ORIGIN = "task"
+# Held, not closed: nothing runs until something wakes it (A2).
+HELD = frozenset({"paused", "waiting_budget", "waiting_event"})
+# Why a task is held, in words the person reads.
+HELD_BECAUSE = {
+    "person": "Paused by you.",
+    "lead": "Paused by the agent that gave it.",
+    "ancestor": "Paused with the task it's part of.",
+    "budget_day": "It used today's budget. It carries on tomorrow by itself.",
+    "budget_tree": "It used its whole budget. Raise it to carry on, or stop it.",
+    "subagents": "Waiting for its subagents to report.",
+}
+PLAN_STEPS_MAX = 20
+# Where the harness adds what a run did to a checkpoint the agent didn't renew.
+LAST_RUN = "\n\nLast run: "
 # Used when the assigner gives only an objective.
 DEFAULT_OUTPUT = "What you did and found, with the ids of everything you changed or looked at."
 DEFAULT_DONE = "What the report says changed can be seen with your own tools."
@@ -102,6 +138,14 @@ def _task(row: Any) -> TeamTask:
         assigner_session=row["assigner_session"],
         created=row["created"],
         updated=row["updated"],
+        subagent=bool(row["subagent"]),
+        long_running=bool(row["long_running"]),
+        plan=[TaskPlanStep.model_validate(step) for step in json.loads(row["plan"] or "[]")],
+        checkpoint=TaskCheckpoint.model_validate_json(row["checkpoint"])
+        if row["checkpoint"]
+        else None,
+        daily_budget_tokens=row["daily_budget_tokens"],
+        held_because=HELD_BECAUSE.get(row["held"] or "") if row["state"] in HELD else None,
     )
 
 
@@ -118,12 +162,22 @@ def session_task(db: Database, session: str) -> Any | None:
     return rows[0] if rows else None
 
 
-def run_should_end(db: Database, session: str) -> bool:
+def run_should_end(ctx: Context, session: str) -> bool:
     """True when the run doing a task should stop before its next step: it asked and waits for
-    the answer, reported, or the task was paused or closed. A small model told to end its run often
-    carries on, asking again or acting on a task nobody wants any more."""
+    the answer, reported, or the task was paused or closed, or its long task used its budget. A
+    small model told to end its run often carries on, asking again or acting on a task nobody
+    wants any more."""
+    db = ctx.bus.db
     row = session_task(db, session)
-    return row is not None and row["state"] not in {"queued", "working"}
+    if row is not None and row["state"] not in {"queued", "working"}:
+        return True
+    # A long task's own run (woken by a report, so not its owner run) or a subagent of one.
+    root = long_root(db, row) if row is not None else long_task_of_session(db, session)
+    if root is None:
+        return False
+    if root["state"] in HELD or root["state"] in CLOSED:
+        return True
+    return hold_if_over_budget(ctx, root)
 
 
 def _tokens_used(db: Database, session: str | None) -> int:
@@ -136,19 +190,86 @@ def _tokens_used(db: Database, session: str | None) -> int:
     return int(rows[0]["n"])
 
 
+# Trees: a task, its subagents and whatever they handed on
+
+
+def tree(db: Database, task: int) -> list[Any]:
+    """The task and every task below it."""
+    return db.fetch_all(
+        "WITH RECURSIVE below(id) AS (SELECT ? UNION ALL"
+        " SELECT t.id FROM team_tasks t JOIN below b ON t.parent = b.id)"
+        " SELECT * FROM team_tasks WHERE id IN (SELECT id FROM below) ORDER BY id",
+        (task,),
+    )
+
+
+def _today() -> str:
+    # The day model_calls are counted by (gateway._today), from the same clock as tasks.
+    return _now().strftime("%Y-%m-%d")
+
+
+def tree_tokens(db: Database, task: int, today_only: bool = False) -> int:
+    """Tokens used by a task and everything below it: its subagents' runs count towards it."""
+    sessions = sorted({r["owner_session"] for r in tree(db, task) if r["owner_session"]})
+    if not sessions:
+        return 0
+    marks = ",".join("?" for _ in sessions)
+    day = " AND day = ?" if today_only else ""
+    rows = db.fetch_all(
+        "SELECT COALESCE(SUM(input_tokens + output_tokens), 0) AS n FROM model_calls"
+        f" WHERE session IN ({marks}){day}",  # noqa: S608
+        (*sessions, *([_today()] if today_only else [])),
+    )
+    return int(rows[0]["n"])
+
+
+def long_root(db: Database, row: Any) -> Any | None:
+    """The nearest long-running task at or above this one, whose budgets and pause cover it."""
+    seen = 0
+    while row is not None and seen < 20:
+        if row["long_running"]:
+            return row
+        row = get(db, row["parent"]) if row["parent"] else None
+        seen += 1
+    return None
+
+
+def long_task_of_session(db: Database, session: str) -> Any | None:
+    """The long task whose owner works in this chat, when the chat isn't doing a task of its
+    own: a subagent's report wakes it here."""
+    rows = db.fetch_all(
+        "SELECT * FROM team_tasks WHERE owner_session = ? AND long_running = 1"
+        " ORDER BY id DESC LIMIT 1",
+        (session,),
+    )
+    return rows[0] if rows else None
+
+
+def is_subagent_session(db: Database, session: str) -> bool:
+    return bool(
+        db.fetch_all(
+            "SELECT 1 FROM team_tasks WHERE owner_session = ? AND subagent = 1 LIMIT 1", (session,)
+        )
+    )
+
+
 # Who waits on whom
 
 
 def waiting_edges(db: Database) -> list[tuple[str, str, int]]:
     """An edge from A to B means A is waiting on B: B owns A's open task, or B was asked by A."""
     edges = []
+    # An agent's own subagents are new instances of it, not a wait between two agents.
     for row in db.fetch_all(
-        "SELECT id, assigner, owner, state FROM team_tasks WHERE state IN ('queued','working','blocked')"
+        "SELECT id, assigner, owner, state FROM team_tasks WHERE state IN"
+        " ('queued','working','blocked','paused','waiting_budget','waiting_event')"
+        " AND assigner != owner"
     ):
         if row["assigner"] != PERSON:
             edges.append((row["assigner"], row["owner"], row["id"]))
     for row in db.fetch_all(
         "SELECT id, assigner, owner FROM team_tasks WHERE state = 'input_required'"
+        " AND assigner != owner"
     ):
         # The owner asked its assigner, so the owner waits on the assigner now.
         if row["assigner"] != PERSON:
@@ -200,6 +321,8 @@ def _assign(
     budget_tokens: int | None,
     due_minutes: int | None,
     tool_call: str,
+    long_running: bool = False,
+    daily_budget_tokens: int | None = None,
 ) -> str:
     db = ctx.bus.db
     team = ctx.config.team
@@ -217,8 +340,24 @@ def _assign(
             if known
             else f"Not done: no agent is called {to}, and you give no tasks. Do it yourself."
         )
-    if target.id == me.id:
+    mine = target.id == me.id
+    if mine and not me.subagents:
         return "Not done: do this yourself, it's your own work."
+    if mine:
+        return _assign_self(
+            ctx,
+            me=me,
+            session=session,
+            objective=objective,
+            expected_output=expected_output,
+            done_criteria=done_criteria,
+            references=references,
+            budget_tokens=budget_tokens,
+            due_minutes=due_minutes,
+            tool_call=tool_call,
+            long_running=long_running,
+            daily_budget_tokens=daily_budget_tokens,
+        )
     if not target.enabled:
         return f"Not done: {target.at} is switched off. Do it yourself or tell the person."
     if target.id not in me.may_assign_to:
@@ -253,11 +392,9 @@ def _assign(
             + ", ".join(missing)
             + ". Say what to achieve, what to send back, and how you'll check it's done."
         )
-    budget = budget_tokens or team.task_token_budget
-    from nexusai.modules.agent import gateway
-
-    if gateway.run_limits_on(ctx) and budget > team.task_token_budget_max:
-        return f"Not done: the most a task may use is {team.task_token_budget_max} tokens."
+    budget, refused = _budget_for(ctx, target, budget_tokens, long_running)
+    if refused:
+        return refused
     turns = db.fetch_all(
         "SELECT id FROM agent_turns WHERE session = ? AND closed = 0 ORDER BY id DESC LIMIT 1",
         (session,),
@@ -291,7 +428,7 @@ def _assign(
         )[0]["n"]
         if open_children >= team.fan_out:
             return f"Not done: this task already has {team.fan_out} open tasks of its own."
-    if len(chain) - 1 > team.delegation_depth:
+    if _hops(chain) > team.delegation_depth:
         return (
             f"Not done: tasks can be handed on {team.delegation_depth} times at most. "
             "Do this part yourself."
@@ -307,8 +444,104 @@ def _assign(
             f"Not done: {target.name} is already waiting on you, so you would wait on each "
             f"other. {_who_waits(db, edges)}."
         )
+    task = _insert(
+        ctx,
+        session=session,
+        run=run,
+        me=me,
+        target=target,
+        parent=parent,
+        chain=chain,
+        objective=objective,
+        expected_output=expected_output,
+        done_criteria=done_criteria,
+        references=references,
+        budget=budget,
+        due_minutes=due_minutes,
+        tool_call=tool_call,
+        subagent=False,
+        long_running=long_running,
+        daily_budget_tokens=daily_budget_tokens,
+    )
+    return (
+        f"Task {task} given to {target.name} ({target.at}). They start on their own. You'll get a "
+        "new message when they report or ask something, so don't wait for it in this run."
+    )
+
+
+TITLE_MOST = 80
+
+
+def short_title(objective: str) -> str:
+    """A subagent's chat title: the objective's first line, cut at a word."""
+    line = objective.strip().splitlines()[0] if objective.strip() else "Subagent"
+    if len(line) <= TITLE_MOST:
+        return line
+    cut = line[:TITLE_MOST].rsplit(" ", 1)[0].rstrip(",;:")
+    return f"{cut}…"
+
+
+def _hops(chain: list[str]) -> int:
+    """How many times a task was handed to another agent. A subagent is the same agent again,
+    so it isn't a hand-over (it has its own limit, subagent_depth)."""
+    return sum(1 for before, after in zip(chain, chain[1:], strict=False) if before != after)
+
+
+def _budget_for(
+    ctx: Context, target: cards.Card, asked: int | None, long_running: bool
+) -> tuple[int, str | None]:
+    """The task's token budget, or why the one asked for is refused. A long task's budget is set
+    on purpose, so its limit always holds; an ordinary task's only when per-run limits are on."""
+    from nexusai.modules.agent import gateway
+
+    team = ctx.config.team
+    if long_running:
+        budget = asked or target.task_budget or team.long_task_token_budget_max
+        if budget > team.long_task_token_budget_max:
+            return 0, (
+                f"Not done: the most a long task may use is {team.long_task_token_budget_max}"
+                " tokens, its subagents included."
+            )
+        return budget, None
+    budget = asked or target.task_budget or team.task_token_budget
+    if gateway.run_limits_on(ctx) and budget > team.task_token_budget_max:
+        return 0, f"Not done: the most a task may use is {team.task_token_budget_max} tokens."
+    return budget, None
+
+
+def _open_run(db: Database, session: str) -> int | None:
+    turns = db.fetch_all(
+        "SELECT id FROM agent_turns WHERE session = ? AND closed = 0 ORDER BY id DESC LIMIT 1",
+        (session,),
+    )
+    return int(turns[0]["id"]) if turns else None
+
+
+def _insert(
+    ctx: Context,
+    *,
+    session: str,
+    run: int,
+    me: cards.Card,
+    target: cards.Card,
+    parent: Any | None,
+    chain: list[str],
+    objective: str,
+    expected_output: str,
+    done_criteria: str,
+    references: list[str],
+    budget: int,
+    due_minutes: int | None,
+    tool_call: str,
+    subagent: bool,
+    long_running: bool,
+    daily_budget_tokens: int | None,
+) -> int:
+    db = ctx.bus.db
     now = _now()
-    due = _iso(now + timedelta(minutes=due_minutes or team.task_due_minutes))
+    # A long task runs for as long as it takes; it has no due time unless one is given.
+    minutes = due_minutes or (None if long_running else ctx.config.team.task_due_minutes)
+    due = _iso(now + timedelta(minutes=minutes)) if minutes else None
     is_untrusted = bool(
         db.fetch_all("SELECT 1 FROM agent_sessions WHERE id = ? AND untrusted = 1", (session,))
     )
@@ -316,8 +549,9 @@ def _assign(
         cursor = work.tx.execute(
             "INSERT INTO team_tasks (objective, expected_output, done_criteria, refs, assigner,"
             " assigner_session, assigner_turn, owner, parent, chain, state, untrusted, due,"
-            " budget_tokens, wake, tool_call, created, updated)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?)",
+            " budget_tokens, wake, tool_call, created, updated, subagent, long_running,"
+            " daily_budget_tokens)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 objective.strip(),
                 expected_output.strip(),
@@ -336,14 +570,144 @@ def _assign(
                 tool_call,
                 _iso(now),
                 _iso(now),
+                int(subagent),
+                int(long_running),
+                daily_budget_tokens if daily_budget_tokens and daily_budget_tokens > 0 else None,
             ),
         )
         task = int(cursor.lastrowid or 0)
         _message(work.tx, task, "assign", me.id, target.id, objective, is_untrusted)
         work.emit("team.changed", {"task": task}, source="agent", trace_id=ctx.trace_id)
+    return task
+
+
+def _subagent_level(db: Database, row: Any | None) -> int:
+    """How many subagent levels this task is below its first giver."""
+    level, seen = 0, 0
+    while row is not None and row["subagent"] and seen < 20:
+        level += 1
+        row = get(db, row["parent"]) if row["parent"] else None
+        seen += 1
+    return level
+
+
+def _assign_self(
+    ctx: Context,
+    *,
+    me: cards.Card,
+    session: str,
+    objective: str,
+    expected_output: str,
+    done_criteria: str,
+    references: list[str],
+    budget_tokens: int | None,
+    due_minutes: int | None,
+    tool_call: str,
+    long_running: bool,
+    daily_budget_tokens: int | None,
+) -> str:
+    """Work an agent gives itself: a subagent, a new instance of it in a child session with its own
+    context, whose report comes back to the giver (Claude Code's subagents). A long task given to
+    oneself is the job's own instance, so it isn't a subagent level: its subagents are."""
+    db = ctx.bus.db
+    team = ctx.config.team
+    missing = [
+        label
+        for label, value in (
+            ("objective", objective),
+            ("expected_output", expected_output),
+            ("done_criteria", done_criteria),
+        )
+        if not value.strip()
+    ]
+    if missing:
+        return (
+            "Not done: a task needs "
+            + ", ".join(missing)
+            + ". Say what to achieve, what to send back, and how you'll check it's done."
+        )
+    run = _open_run(db, session)
+    if run is None:
+        return "Not done: there's no active run."
+    duplicate = db.fetch_all(
+        "SELECT id FROM team_tasks WHERE assigner_session = ? AND assigner_turn = ? AND tool_call = ?",
+        (session, run, tool_call),
+    )
+    if duplicate:
+        return f"Already assigned: task {duplicate[0]['id']}."
+    given = db.fetch_all(
+        "SELECT COUNT(*) AS n FROM team_tasks WHERE assigner_session = ? AND assigner_turn = ?",
+        (session, run),
+    )[0]["n"]
+    most = min(max(me.max_parallel or team.fan_out, 1), team.fan_out_max)
+    if given >= max(team.assignments_per_run, most):
+        return f"Not done: a run may give out {max(team.assignments_per_run, most)} tasks at most."
+    parent = session_task(db, session)
+    if parent is not None and parent["state"] in CLOSED:
+        parent = None
+    if long_running and parent is not None:
+        return "Not done: you're doing a task already. Split it into subagents instead."
+    level = _subagent_level(db, parent) + (0 if long_running else 1)
+    if level > team.subagent_depth:
+        return (
+            f"Not done: a subagent can't start subagents of its own ({team.subagent_depth} level"
+            f"{'' if team.subagent_depth == 1 else 's'} at most). Do this part yourself."
+        )
+    if not long_running:
+        # Open subagents at once: of this task, or given from this chat when it has no task.
+        if parent is not None:
+            open_now = db.fetch_all(
+                "SELECT COUNT(*) AS n FROM team_tasks WHERE parent = ? AND subagent = 1 AND state"
+                " IN ('queued','working','input_required','blocked','paused','waiting_budget','waiting_event')",
+                (parent["id"],),
+            )[0]["n"]
+        else:
+            open_now = db.fetch_all(
+                "SELECT COUNT(*) AS n FROM team_tasks WHERE assigner_session = ? AND subagent = 1"
+                " AND parent IS NULL AND state IN"
+                " ('queued','working','input_required','blocked','paused','waiting_budget','waiting_event')",
+                (session,),
+            )[0]["n"]
+        if open_now >= most:
+            return (
+                f"Not done: {open_now} subagents are already working, the most at once. Wait for"
+                " their reports, then give out the rest."
+            )
+    root = long_root(db, parent) if parent is not None else None
+    if root is not None and (why := over_budget(ctx, root)):
+        return f"Not done: {why}"
+    budget, refused = _budget_for(ctx, me, budget_tokens, long_running)
+    if refused:
+        return refused
+    chain = [*json.loads(parent["chain"]), me.id] if parent else [me.id, me.id]
+    task = _insert(
+        ctx,
+        session=session,
+        run=run,
+        me=me,
+        target=me,
+        parent=parent,
+        chain=chain,
+        objective=objective,
+        expected_output=expected_output,
+        done_criteria=done_criteria,
+        references=references,
+        budget=budget,
+        due_minutes=due_minutes,
+        tool_call=tool_call,
+        subagent=not long_running,
+        long_running=long_running,
+        daily_budget_tokens=daily_budget_tokens,
+    )
+    if long_running:
+        return (
+            f"Task {task} given to {me.name} ({me.at}) as a long-running task. It runs in its own "
+            "chat, keeps a plan and checkpoints, and can be paused, continued and stopped. Tell the "
+            "person it has started; you'll get a new message when it reports."
+        )
     return (
-        f"Task {task} given to {target.name} ({target.at}). They start on their own. You'll get a "
-        "new message when they report or ask something, so don't wait for it in this run."
+        f"Task {task} given to {me.name} ({me.at}) as a subagent. It starts on its own in its own "
+        "chat. You'll get a new message when it reports, so don't wait for it in this run."
     )
 
 
@@ -375,6 +739,409 @@ def _ping_pong(db: Database, task: int, limit: int) -> bool:
         (task,),
     )
     return int(rows[0]["n"]) >= limit
+
+
+# Budgets of long tasks (A3): tokens only, rolled up over the task's subagents
+
+
+def over_budget(ctx: Context, root: Any) -> str | None:
+    """Why a long task can't spend more now, or None."""
+    db = ctx.bus.db
+    if tree_tokens(db, root["id"]) >= root["budget_tokens"]:
+        return f"task {root['id']} used its whole budget of {root['budget_tokens']} tokens."
+    daily = root["daily_budget_tokens"]
+    if daily and tree_tokens(db, root["id"], today_only=True) >= daily:
+        return f"task {root['id']} used today's budget of {daily} tokens. It carries on tomorrow."
+    return None
+
+
+def hold_if_over_budget(ctx: Context, root: Any) -> bool:
+    """Holds a long task (and everything below it) that reached a budget, telling the person once
+    per limit. True when it's held."""
+    db = ctx.bus.db
+    if tree_tokens(db, root["id"]) >= root["budget_tokens"]:
+        reason = "budget_tree"
+    elif root["daily_budget_tokens"] and (
+        tree_tokens(db, root["id"], today_only=True) >= root["daily_budget_tokens"]
+    ):
+        reason = "budget_day"
+    else:
+        return False
+    with db.serialized():
+        fresh = get(db, root["id"])
+        if fresh is None or fresh["state"] in CLOSED or fresh["state"] == "waiting_budget":
+            return True
+        _hold(ctx, fresh, "waiting_budget", reason, by="budget")
+    return True
+
+
+def _hold(ctx: Context, row: Any, state: str, reason: str, by: str) -> None:
+    """Holds a task and every open task below it. Running runs stop before their next step
+    (run_should_end); nothing new starts until it's resumed."""
+    db = ctx.bus.db
+    now = _iso(_now())
+    below = [r for r in tree(db, row["id"]) if r["id"] != row["id"]]
+    key = f"{reason}:{_today()}" if reason == "budget_day" else reason
+    told = json.loads(row["told"] or "[]")
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "UPDATE team_tasks SET state = ?, held = ?, held_day = ?, wake = NULL,"
+            " paused_from = CASE WHEN state IN ('paused','waiting_budget','waiting_event')"
+            " THEN paused_from ELSE state END, updated = ? WHERE id = ?",
+            (state, reason, _today(), now, row["id"]),
+        )
+        for child in below:
+            if child["state"] in CLOSED or child["state"] in HELD or child["state"] == "reported":
+                continue
+            work.tx.execute(
+                "UPDATE team_tasks SET state = 'paused', held = 'ancestor', paused_from = state,"
+                " wake = NULL, updated = ? WHERE id = ?",
+                (now, child["id"]),
+            )
+        if by == "budget" and key not in told:
+            work.tx.execute(
+                "UPDATE team_tasks SET told = ? WHERE id = ?",
+                (json.dumps([*told, key][-20:]), row["id"]),
+            )
+            channel.notify(
+                ctx,
+                work,
+                f"Task {row['id']} is waiting: {HELD_BECAUSE[reason]}",
+                row["objective"][:200],
+                f"/agent/sessions/{row['owner_session']}" if row["owner_session"] else None,
+                "agent",
+                False,
+            )
+        work.emit("team.changed", {"task": row["id"]}, source="agent", trace_id=ctx.trace_id)
+
+
+def _open_children(db: Database, task: int) -> int:
+    return int(
+        db.fetch_all(
+            "SELECT COUNT(*) AS n FROM team_tasks WHERE parent = ? AND state IN"
+            " ('queued','working','input_required','blocked','paused','waiting_budget','waiting_event')",
+            (task,),
+        )[0]["n"]
+    )
+
+
+def _release(ctx: Context, row: Any, work: Any) -> None:
+    """Puts a held task back to where it was, so the trigger loop picks it up."""
+    db = ctx.bus.db
+    was = row["paused_from"] or "working"
+    if was == "waiting_event" and not _open_children(db, row["id"]):
+        was = "working"
+    if was in HELD:
+        was = "working"
+    # A task that was working (or waiting to start) needs a run; one waiting for an answer or
+    # its subagents waits on.
+    wake = OWNER if was in {"queued", "working"} else None
+    work.tx.execute(
+        "UPDATE team_tasks SET state = ?, held = CASE WHEN ? = 'waiting_event' THEN 'subagents'"
+        " ELSE NULL END, paused_from = NULL, wake = COALESCE(?, wake), lease_until = NULL,"
+        " updated = ? WHERE id = ?",
+        (was, was, wake, _iso(_now()), row["id"]),
+    )
+
+
+def pause(ctx: Context, task: int, by: str, why: str = "") -> str:
+    with ctx.bus.db.serialized():
+        row = get(ctx.bus.db, task)
+        if row is None:
+            raise CommandError("task.not_found", "That task no longer exists.", 404)
+        if row["state"] in CLOSED or row["state"] == "reported":
+            return f"Task {task} is {row['state']}, so there's nothing to pause."
+        if row["state"] == "paused":
+            return f"Task {task} is already paused."
+        _hold(ctx, row, "paused", "person" if by == PERSON else "lead", by=by)
+        if why.strip():
+            with ctx.bus.unit_of_work() as work:
+                _message(work.tx, task, "note", by, row["owner"], why.strip()[:2000], False)
+    return (
+        f"Task {task} paused. Its runs stop before their next step and nothing new starts until "
+        "it's resumed or continued."
+    )
+
+
+def resume(ctx: Context, task: int, by: str, said: str = "Resumed.") -> str:
+    db = ctx.bus.db
+    with db.serialized():
+        row = get(db, task)
+        if row is None:
+            raise CommandError("task.not_found", "That task no longer exists.", 404)
+        if row["state"] not in HELD:
+            return f"Task {task} isn't paused or waiting; it's {row['state']}."
+        root = long_root(db, row)
+        if root is not None and (why := over_budget(ctx, root)):
+            return f"Not resumed: {why}"
+        with ctx.bus.unit_of_work() as work:
+            _release(ctx, row, work)
+            for child in tree(db, task):
+                if (
+                    child["id"] != task
+                    and child["state"] == "paused"
+                    and child["held"] == "ancestor"
+                ):
+                    _release(ctx, child, work)
+            _message(work.tx, task, "note", by, row["owner"], said, False)
+            work.emit("team.changed", {"task": task}, source="agent", trace_id=ctx.trace_id)
+    return f"Task {task} resumed. It carries on from its last checkpoint."
+
+
+def stop_tree(ctx: Context, task: int, by: str, why: str = "") -> list[str]:
+    """Cancels the task and everything below it. The chats whose runs must stop now come back."""
+    db = ctx.bus.db
+    with db.serialized():
+        rows = tree(db, task)
+        if not rows:
+            raise CommandError("task.not_found", "That task no longer exists.", 404)
+        stopping = []
+        for row in rows:
+            if row["state"] in CLOSED:
+                continue
+            cancel(ctx, row["id"], by, why if row["id"] == task else "Its task was stopped.")
+            if row["owner_session"]:
+                stopping.append(str(row["owner_session"]))
+    return stopping
+
+
+def continue_task(
+    ctx: Context, task: int, by: str, note: str = "", budget_tokens: int | None = None
+) -> str:
+    """Carries on a task with a steering note: delivered at its running run's next step, or
+    starting a fresh run from its checkpoint when nothing runs."""
+    db = ctx.bus.db
+    with db.serialized():
+        row = get(db, task)
+        if row is None:
+            raise CommandError("task.not_found", "That task no longer exists.", 404)
+        if row["state"] in CLOSED:
+            return f"Task {task} is {row['state']}, so it can't be continued."
+        if budget_tokens:
+            if by != PERSON:
+                return "Not done: only the person can raise a task's budget."
+            with ctx.bus.unit_of_work() as work:
+                work.tx.execute(
+                    "UPDATE team_tasks SET budget_tokens = ?, told = '[]' WHERE id = ?",
+                    (budget_tokens, task),
+                )
+            row = get(db, task) or row
+        root = long_root(db, row)
+        if root is not None and (why := over_budget(ctx, root)):
+            if note.strip():
+                with ctx.bus.unit_of_work() as work:
+                    _message(work.tx, task, "note", by, row["owner"], note.strip()[:2000], False)
+            return f"Not continued: {why} The note is kept for when it carries on."
+        with ctx.bus.unit_of_work() as work:
+            if note.strip():
+                _message(work.tx, task, "note", by, row["owner"], note.strip()[:2000], False)
+            if row["state"] == "reported" and row["long_running"]:
+                # Continuing a reported long task sends it back to work, with the note.
+                work.tx.execute(
+                    "UPDATE team_tasks SET state = 'working', wake = ?, held = NULL,"
+                    " updated = ? WHERE id = ?",
+                    (OWNER, _iso(_now()), task),
+                )
+            if row["state"] in HELD:
+                _release(ctx, row, work)
+                for child in tree(db, task):
+                    if (
+                        child["id"] != task
+                        and child["state"] == "paused"
+                        and child["held"] == "ancestor"
+                    ):
+                        _release(ctx, child, work)
+            if row["state"] in HELD | {"blocked"} or row["state"] == "working":
+                # Woken with the note; a live run takes it at its next step instead.
+                work.tx.execute(
+                    "UPDATE team_tasks SET wake = ?, failure = CASE WHEN state = 'blocked'"
+                    " THEN NULL ELSE failure END, state = CASE WHEN state IN"
+                    " ('blocked','waiting_event') THEN 'working' ELSE state END, held ="
+                    " CASE WHEN state = 'waiting_event' THEN NULL ELSE held END,"
+                    " updated = ? WHERE id = ?",
+                    (OWNER, _iso(_now()), task),
+                )
+            work.emit("team.changed", {"task": task}, source="agent", trace_id=ctx.trace_id)
+    return f"Task {task} continues" + (" with your note." if note.strip() else ".")
+
+
+def resume_new_day(ctx: Context) -> None:
+    """Long tasks waiting for today's budget carry on once it's a new day (checked by the trigger
+    loop's regular look at open tasks)."""
+    db = ctx.bus.db
+    for row in db.fetch_all(
+        "SELECT * FROM team_tasks WHERE state = 'waiting_budget' AND held = 'budget_day'"
+        " AND (held_day IS NULL OR held_day < ?)",
+        (_today(),),
+    ):
+        resume(ctx, row["id"], PERSON, "A new day: today's budget is fresh, so carry on.")
+
+
+# Plan and checkpoint (A2): what a fresh run of a long task starts from
+
+
+def update_plan(ctx: Context, session: str, steps: list[dict[str, Any]]) -> str:
+    db = ctx.bus.db
+    row = session_task(db, session) or long_task_of_session(db, session)
+    if row is None or row["state"] in CLOSED:
+        return "Not done: this chat isn't doing a task, so there's no plan to keep."
+    if not steps:
+        return "Not done: give the steps, each with text and a state (pending, in_progress, done)."
+    try:
+        plan = [TaskPlanStep.model_validate(step) for step in steps[:PLAN_STEPS_MAX]]
+    except ValueError as error:
+        return f"Not done: {error}. Each step needs text and a state: pending, in_progress or done."
+    if sum(step.state == "in_progress" for step in plan) > 1:
+        return "Not done: only one step can be in progress at a time."
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "UPDATE team_tasks SET plan = ?, updated = ? WHERE id = ?",
+            (json.dumps([step.model_dump() for step in plan]), _iso(_now()), row["id"]),
+        )
+        work.emit("team.changed", {"task": row["id"]}, source="agent", trace_id=ctx.trace_id)
+    done = sum(step.state == "done" for step in plan)
+    return f"Plan saved: {done} of {len(plan)} steps done."
+
+
+def save_checkpoint(
+    ctx: Context,
+    session: str,
+    summary: str,
+    next_steps: list[str],
+    artifacts: list[str],
+    automatic: bool = False,
+) -> str:
+    db = ctx.bus.db
+    row = session_task(db, session) or long_task_of_session(db, session)
+    if row is None or row["state"] in CLOSED:
+        return "Not done: this chat isn't doing a task, so there's nothing to checkpoint."
+    if not summary.strip():
+        return "Not done: say what's done and what you learned in the summary."
+    point = TaskCheckpoint(
+        summary=summary.strip()[:4000],
+        next_steps=[str(step)[:300] for step in next_steps][:20],
+        artifacts=[str(item)[:300] for item in artifacts][:20],
+        time=_iso(_now()),
+        automatic=automatic,
+    )
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "UPDATE team_tasks SET checkpoint = ?, updated = ? WHERE id = ?",
+            (point.model_dump_json(), _iso(_now()), row["id"]),
+        )
+        work.emit("team.changed", {"task": row["id"]}, source="agent", trace_id=ctx.trace_id)
+    return "Checkpoint saved. The next run starts from it."
+
+
+def plan_text(row: Any) -> str:
+    steps = [TaskPlanStep.model_validate(step) for step in json.loads(row["plan"] or "[]")]
+    if not steps:
+        return "Plan: none yet. Make one with update_plan before you start."
+    mark = {"pending": "[ ]", "in_progress": "[>]", "done": "[x]"}
+    return "Plan:\n" + "\n".join(
+        f"{mark[step.state]} {step.text}" + (f" ({step.note})" if step.note else "")
+        for step in steps
+    )
+
+
+def checkpoint_text(row: Any) -> str:
+    if not row["checkpoint"]:
+        return "Last checkpoint: none yet. This is the first run."
+    point = TaskCheckpoint.model_validate_json(row["checkpoint"])
+    lines = [f"Last checkpoint ({clock.local(point.time)}): {point.summary}"]
+    if point.next_steps:
+        lines.append("Next: " + "; ".join(point.next_steps))
+    if point.artifacts:
+        lines.append("Saved: " + ", ".join(point.artifacts))
+    return "\n".join(lines)
+
+
+def fresh_text(db: Database, row: Any) -> tuple[str, int]:
+    """What a fresh run of a long task is sent (decision 5): the contract, the plan, the last
+    checkpoint, and only what's new since the last run: reports of its subagents and notes. Not
+    the earlier runs' messages. Also the newest message id it covers."""
+    news = db.fetch_all(
+        "SELECT c.id, c.kind, c.sender_agent, c.text, c.task, c.untrusted FROM agent_channel c"
+        " WHERE c.id > ? AND ((c.task = ? AND c.kind IN ('note','answer'))"
+        " OR (c.task IN (SELECT id FROM team_tasks WHERE parent = ?) AND c.kind = 'report'))"
+        " ORDER BY c.id",
+        (row["news_seen"], row["id"], row["id"]),
+    )
+    lines = [contract_text(db, row, with_thread=False), plan_text(row), checkpoint_text(row)]
+    children = db.fetch_all(
+        "SELECT id, state, objective FROM team_tasks WHERE parent = ? ORDER BY id", (row["id"],)
+    )
+    if children:
+        lines.append(
+            "Its subagents and tasks:\n"
+            + "\n".join(f"- {c['id']} ({c['state']}): {c['objective'][:120]}" for c in children)
+        )
+    if news:
+        said = "\n".join(
+            f"- {n['kind']} on task {n['task']} from "
+            f"{'the person' if n['sender_agent'] == PERSON else cards.name(db, n['sender_agent'])}:"
+            f" {n['text']}"
+            for n in news
+        )
+        lines.append("New since the last run:\n" + said)
+    lines.append(
+        "Work from this, not from memory. Keep the plan current with update_plan. Before this run"
+        " ends, save a checkpoint with save_checkpoint: what's done, what you learned, what's"
+        " next. When subagents are working, end the run: their reports start the next one."
+    )
+    text = "\n\n".join(lines)
+    flagged = row["untrusted"] or any(n["untrusted"] for n in news)
+    newest = max([row["news_seen"], *(int(n["id"]) for n in news)])
+    return (untrusted(text) if flagged else text), newest
+
+
+def after_run(ctx: Context, session: str, turn: int, said: str, error: str | None) -> None:
+    """After a run of a long task: a checkpoint if the run didn't save one, and the task waits for
+    its subagents rather than counting as ended without a report."""
+    db = ctx.bus.db
+    doing = session_task(db, session)
+    root = long_root(db, doing) if doing is not None else None
+    # Its last step may have used the rest of the budget: held now, not at the next wake.
+    if root is not None and root["state"] not in CLOSED:
+        hold_if_over_budget(ctx, root)
+    row = long_task_of_session(db, session)
+    if row is None or row["state"] in CLOSED:
+        return
+    started = db.fetch_all("SELECT created FROM agent_turns WHERE id = ?", (turn,))
+    since = started[0]["created"] if started else ""
+    point = json.loads(row["checkpoint"]) if row["checkpoint"] else None
+    if point is None or point.get("time", "") < since:
+        calls = db.fetch_all(
+            "SELECT tool, status FROM tool_calls WHERE session = ? AND started >= ? ORDER BY id",
+            (session, since),
+        )
+        steps = ", ".join(f"{c['tool']} ({c['status']})" for c in calls[-15:]) or "no tools"
+        last = (said.strip()[:1200] + " " if said.strip() else "") + f"Steps: {steps}."
+        if error:
+            last += f" The run ended early: {error[:300]}"
+        # The agent's own summary stays; only what the last run did is added (or replaced).
+        before = str(point.get("summary", "")).split(LAST_RUN)[0].strip() if point else ""
+        save_checkpoint(
+            ctx,
+            session,
+            f"{before}{LAST_RUN}{last}" if before else last,
+            list(point.get("next_steps", [])) if point else [],
+            list(point.get("artifacts", [])) if point else [],
+            automatic=True,
+        )
+    row = get(db, row["id"]) or row
+    if row["state"] == "working" and not row["wake"] and _open_children(db, row["id"]):
+        with ctx.bus.unit_of_work() as work:
+            work.tx.execute(
+                "UPDATE team_tasks SET state = 'waiting_event', held = 'subagents',"
+                " lease_until = NULL, updated = ? WHERE id = ?",
+                (_iso(_now()), row["id"]),
+            )
+            work.emit("team.changed", {"task": row["id"]}, source="agent", trace_id=ctx.trace_id)
+
+
+def mark_news_seen(tx: Any, task: int, newest: int) -> None:
+    tx.execute("UPDATE team_tasks SET news_seen = MAX(news_seen, ?) WHERE id = ?", (newest, task))
 
 
 # Messages on a task
@@ -735,17 +1502,23 @@ def take_notes(ctx: Context, session: str) -> str:
 # What a run is told
 
 
-def contract_text(db: Database, row: Any) -> str:
+def contract_text(db: Database, row: Any, with_thread: bool = True) -> str:
     """The task as the owner sees it: the contract, then everything said on it so far."""
     giver = cards.name(db, row["assigner"]) if row["assigner"] != PERSON else "the person"
+    if row["subagent"]:
+        giver = "your lead (another run of you)"
     refs = json.loads(row["refs"])
+    due = f" Due: {clock.local(row['due'])}." if row["due"] else ""
+    daily = (
+        f" At most {row['daily_budget_tokens']} tokens a day." if row["daily_budget_tokens"] else ""
+    )
     lines = [
-        f"Task {row['id']} from {giver}.",
+        f"Task {row['id']} from {giver}" + (", long-running." if row["long_running"] else "."),
         f"Objective: {row['objective']}",
         f"Send back: {row['expected_output']}",
         f"Done when: {row['done_criteria']}",
         f"References: {', '.join(refs) if refs else 'none'}",
-        f"Budget: {row['budget_tokens']} tokens. Due: {clock.local(row['due'])}.",
+        f"Budget: {row['budget_tokens']} tokens, its subagents included.{daily}{due}",
         "When it's done, call team_close with action report, an outcome and evidence (ids). If you "
         "can't finish, report what you found and what's missing. If you need something from "
         f"{giver}, use team_message with kind ask once; the run ends there and the answer starts a "
@@ -760,7 +1533,14 @@ def contract_text(db: Database, row: Any) -> str:
         lines.append(
             f"Your report was sent back: {sent_back[0]['text']}. Fix that, then report again."
         )
-    said = _thread(db, row["id"])
+    if row["long_running"]:
+        me = cards.card(db, row["owner"])
+        lines.append(
+            "This task is long-running: it continues over several runs. Parts that can run in"
+            f" parallel go to subagents: team_assign to yourself ({me.at if me else 'your own @handle'}),"
+            " one call per part. Give a part to another agent only when it's that agent's own work."
+        )
+    said = _thread(db, row["id"]) if with_thread else ""
     if said:
         lines.append("On this task so far:")
         lines.append(said)
@@ -792,7 +1572,10 @@ def report_text(db: Database, row: Any) -> str:
             f"Outcome: {row['outcome'] or 'none yet'}",
             f"Evidence: {', '.join(_as_markers(json.loads(row['evidence']))) or 'none'}",
             _done_before_stopping(db, row) if row["state"] in {"blocked", "failed"} else "",
-            _changed_nothing(db, row) if row["state"] == "reported" else "",
+            _changed_nothing(db, row)
+            if row["state"] == "reported" and not row["long_running"]
+            else "",
+            _long_task_record(db, row) if row["long_running"] else "",
             _thread(db, row["id"]),
         ]
     ).strip()
@@ -810,8 +1593,27 @@ NOT_THE_WORK = frozenset(
         "tell",
         "suggest",
         "notify_person",
+        "update_plan",
+        "save_checkpoint",
     }
 )
+
+
+def _long_task_record(db: Database, row: Any) -> str:
+    """What a long task kept, so whoever checks its report sees its plan and the work it handed
+    out, not only its own words."""
+    children = db.fetch_all(
+        "SELECT id, owner, subagent, state, objective FROM team_tasks WHERE parent = ? ORDER BY id",
+        (row["id"],),
+    )
+    handed = "\n".join(
+        f"- task {c['id']} to {'a subagent' if c['subagent'] else cards.name(db, c['owner'])}"
+        f" ({c['state']}): {c['objective'][:120]}"
+        for c in children
+    )
+    return "\n".join(
+        part for part in (plan_text(row), "Handed out:\n" + handed if handed else "") if part
+    )
 
 
 def _changed_nothing(db: Database, row: Any) -> str:
@@ -900,7 +1702,7 @@ def inbox(db: Database, agent: str) -> str:
             f"- {r['id']} {'reported, to verify or reject' if r['state'] == 'reported' else 'asked a question'} by {cards.name(db, r['owner'])}: {r['objective']}"
             for r in for_me
         ]
-    waiting = [r for r in given if r["state"] in {"queued", "working", "blocked"}]
+    waiting = [r for r in given if r["state"] in {"queued", "working", "blocked"} | HELD]
     if waiting:
         lines.append("You're waiting on:")
         lines += [
@@ -913,7 +1715,8 @@ def inbox(db: Database, agent: str) -> str:
 def live_block(db: Database, agent: str) -> str:
     """The changing part of the team block, sent last so it doesn't break the prompt cache."""
     rows = db.fetch_all(
-        "SELECT * FROM team_tasks WHERE (owner = ? OR assigner = ?) AND state IN ('queued','working','input_required','blocked','reported')"
+        "SELECT * FROM team_tasks WHERE (owner = ? OR assigner = ?) AND state IN ('queued','working',"
+        "'input_required','blocked','reported','paused','waiting_budget','waiting_event')"
         " ORDER BY id LIMIT 10",
         (agent, agent),
     )
@@ -1040,18 +1843,23 @@ def task_list(db: Database, open_only: bool) -> list[TeamTask]:
     rows = db.fetch_all(f"SELECT * FROM team_tasks {where} ORDER BY id DESC LIMIT 200")  # noqa: S608
     found = []
     for row in rows:
-        task = _task(row)
-        task.tokens_used = _tokens_used(db, row["owner_session"])
-        found.append(task)
+        found.append(_with_spend(db, row))
     return found
+
+
+def _with_spend(db: Database, row: Any) -> TeamTask:
+    """The task with its spend rolled up over its subagents, in total and today."""
+    task = _task(row)
+    task.tokens_used = tree_tokens(db, row["id"])
+    task.tokens_today = tree_tokens(db, row["id"], today_only=True)
+    return task
 
 
 def view(db: Database, task: int) -> TeamTaskView:
     row = get(db, task)
     if row is None:
         raise CommandError("task.not_found", "That task no longer exists.", 404)
-    found = _task(row)
-    found.tokens_used = _tokens_used(db, row["owner_session"])
+    found = _with_spend(db, row)
     messages = [
         TeamMessage(
             id=m["id"],

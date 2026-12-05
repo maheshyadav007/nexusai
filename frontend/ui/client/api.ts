@@ -10,6 +10,8 @@ import type { ExportedPlugin, InstallResult, InstallSomething, ListPlugins, Plug
 import type { GetGuide, GetPluginFiles, Guide, PluginFile, PluginFiles, ReadPluginFile, SetPluginEnabled, SetSkillEnabled } from "./contracts.generated";
 import type { CancelCliSignIn, GetProviders, OpenCliTerminal, ProviderList, SaveDefaultModel, SendCliCode, SetAgentModel, StartCliSignIn } from "./contracts.generated";
 import type { CancelTeamTask, CardList, GetTeamTask, ListCards, ListTeamTasks, NoteOnTeamTask, RenameAgent, ResetAgentName, RetryTeamTask, SetMascot, TeamTaskList, TeamTaskView } from "./contracts.generated";
+import type { ContinueTeamTask, PauseTeamTask, ResumeTeamTask } from "./contracts.generated";
+import type { FoundMessages, GetRoom, ListRooms, MarkRoomRead, OpenRoomSession, RoomList, RoomSession, RoomView, SearchMessages, SetRoom } from "./contracts.generated";
 import type { MarkFolderRead } from "./contracts.generated";
 import type { GetMailMe, GetNamedYou, MailMe, MePreview, NamedYouList, NotAboutMe, PreviewMe, PreviewRule, RulePreview } from "./contracts.generated";
 import type { CategoryRulePreview, ListMixedFolders, MixedFolders, PreviewCategoryRule, SplitFolders } from "./contracts.generated";
@@ -387,6 +389,12 @@ interface Commands {
   "team.note": [NoteOnTeamTask, TeamTaskView];
   "team.cancel": [CancelTeamTask, TeamTaskView];
   "team.retry": [RetryTeamTask, TeamTaskView];
+  "team.pause": [PauseTeamTask, TeamTaskView];
+  "team.resume": [ResumeTeamTask, TeamTaskView];
+  "team.continue": [ContinueTeamTask, TeamTaskView];
+  "messages.read": [MarkRoomRead, RoomView];
+  "messages.room.set": [SetRoom, RoomView];
+  "messages.roomSession": [OpenRoomSession, RoomSession];
   "skills.add": [AddSkill, SkillList];
   "skills.decide": [DecideSkill, SkillList];
   "skills.reapprove": [SkillName, SkillList];
@@ -566,6 +574,9 @@ interface Queries {
   "agents.cards": [ListCards, CardList];
   "team.tasks": [ListTeamTasks, TeamTaskList];
   "team.task": [GetTeamTask, TeamTaskView];
+  "messages.rooms": [ListRooms, RoomList];
+  "messages.room": [GetRoom, RoomView];
+  "messages.search": [SearchMessages, FoundMessages];
   "skills.list": [ListSkills, SkillList];
   "plugins.list": [ListPlugins, PluginList];
   "plugins.builtIn": [GetBuiltInPlugins, BuiltInPlugins];

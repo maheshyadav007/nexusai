@@ -23,6 +23,7 @@ from typing import Any, cast
 from urllib.parse import urlparse
 
 import httpx
+import structlog
 import yaml
 
 from nexusai.contracts.agent import (
@@ -70,6 +71,7 @@ PARTS_MIGRATION = Migration(
     "ALTER TABLE plugin_installs ADD COLUMN parts TEXT NOT NULL DEFAULT '[]';"
     "ALTER TABLE plugin_installs ADD COLUMN homepage TEXT NOT NULL DEFAULT '';",
 )
+log = structlog.get_logger()
 MANIFESTS = ("plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json")
 MCP_FILES = (".mcp.json", "mcp.json")
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
@@ -520,7 +522,10 @@ def read(
         for path in files
         if PurePosixPath(path).parts[:1] == ("agents",) and path.endswith(".md")
     ]
-    if not found_skills and not servers and not agents:
+    ours = manifest.get("nexusai")
+    # A messenger's plugin may bring only its message source (C1).
+    brings_source = isinstance(ours, dict) and isinstance(ours.get("messageSource"), dict)
+    if not found_skills and not servers and not agents and not brings_source:
         raise CommandError("plugin.empty", "It has no skills, agents or MCP servers to add.", 422)
     return manifest, found_skills, servers, skipped
 
@@ -697,6 +702,37 @@ def load_agents(ctx: Context) -> None:
                 hash=hashlib.sha256(text.encode()).hexdigest()[:12],
             )
     plugins.set_installed_agents(found)
+    load_message_sources(ctx)
+
+
+def load_message_sources(ctx: Context) -> None:
+    """A plugin that brings a messenger (Knox, Telegram, …) says so in its manifest's
+    `nexusai.messageSource` (SUBAGENTS_RESEARCH_MESSAGES_PLAN C1); it's registered with the
+    messages core whenever plugins load. One that doesn't validate is logged and skipped."""
+    from pydantic import ValidationError
+
+    from nexusai.contracts.messages import MessageSource
+    from nexusai.modules.messages import store as messages_store
+
+    for row in ctx.bus.db.fetch_all("SELECT name FROM plugin_installs WHERE enabled = 1"):
+        folder = plugin_files(ctx, row["name"])
+        for manifest in MANIFESTS:
+            path = folder / manifest
+            if not path.is_file():
+                continue
+            try:
+                raw = json.loads(path.read_text("utf-8"))
+                ours = raw.get("nexusai") if isinstance(raw, dict) else None
+                declared = ours.get("messageSource") if isinstance(ours, dict) else None
+                if not isinstance(declared, dict):
+                    break
+                source = MessageSource.model_validate({"id": row["name"], **declared})
+            except ValueError, ValidationError:
+                log.warning("message_source_invalid", plugin=row["name"])
+                break
+            if messages_store.source_of(ctx.bus.db, source.id) != source:
+                messages_store.save_source(ctx, source)
+            break
 
 
 def set_enabled(ctx: Context, name: str, enabled: bool) -> PluginList:

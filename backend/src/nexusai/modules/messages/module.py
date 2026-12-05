@@ -1,0 +1,201 @@
+"""Messages from any messenger (SUBAGENTS_RESEARCH_MESSAGES_PLAN Part C): the source-agnostic
+core. Plugins bring messages in through `messages.ingest` (a push call with the install token) or
+as files in Home/messages/inbox/<source>/, watched without polling; replies go out through the
+outbox, only for sources that can send and only after the person's approval."""
+
+import json
+import shutil
+import threading
+from pathlib import Path
+from typing import Any
+
+import structlog
+from pydantic import ValidationError
+from watchdog.events import FileSystemEvent, FileSystemEventHandler
+from watchdog.observers import Observer
+
+from nexusai.contracts.messages import (
+    FoundMessages,
+    GetRoom,
+    IngestBatch,
+    IngestResult,
+    ListMessageSources,
+    ListOutbox,
+    ListRooms,
+    MarkRoomRead,
+    MessageSourceList,
+    OutboxList,
+    RoomList,
+    RoomView,
+    SaveMessageSource,
+    SearchMessages,
+    SetRoom,
+)
+from nexusai.kernel.module import CommandError, Context, Module
+from nexusai.modules.messages import store
+
+log = structlog.get_logger()
+messages_module = Module(name="messages", migrations=[store.MIGRATION])
+INBOX_SUFFIXES = {".json", ".jsonl"}
+_watcher: InboxWatcher | None = None
+
+
+@messages_module.command("messages.sources.save")
+def save_source(command: SaveMessageSource, ctx: Context) -> MessageSourceList:
+    store.save_source(ctx, command.source)
+    if command.source.transport == "inbox":
+        inbox_folder(ctx, command.source.id).mkdir(parents=True, exist_ok=True)
+    return MessageSourceList(sources=store.sources(ctx.bus.db))
+
+
+@messages_module.query("messages.sources")
+def list_sources(query: ListMessageSources, ctx: Context) -> MessageSourceList:
+    return MessageSourceList(sources=store.sources(ctx.bus.db))
+
+
+@messages_module.command("messages.ingest")
+def ingest(command: IngestBatch, ctx: Context) -> IngestResult:
+    """The push transport: a plugin's own process calls this on the local API."""
+    return store.ingest(ctx, command, "push")
+
+
+@messages_module.query("messages.rooms")
+def list_rooms(query: ListRooms, ctx: Context) -> RoomList:
+    return RoomList(rooms=store.rooms(ctx.bus.db, query.active))
+
+
+@messages_module.query("messages.room")
+def get_room(query: GetRoom, ctx: Context) -> RoomView:
+    return store.view(ctx.bus.db, query.id, query.before, query.limit)
+
+
+@messages_module.command("messages.read")
+def mark_read(command: MarkRoomRead, ctx: Context) -> RoomView:
+    store.mark_read(ctx, command.id)
+    return store.view(ctx.bus.db, command.id, None, 200)
+
+
+@messages_module.command("messages.room.set")
+def set_room(command: SetRoom, ctx: Context) -> RoomView:
+    store.set_room(ctx, command.id, command.pinned, command.ai_level, command.reply_where)
+    return store.view(ctx.bus.db, command.id, None, 200)
+
+
+@messages_module.query("messages.search")
+def search(query: SearchMessages, ctx: Context) -> FoundMessages:
+    return FoundMessages(items=store.search(ctx.bus.db, query.query, query.room, query.limit))
+
+
+@messages_module.query("messages.outbox")
+def list_outbox(query: ListOutbox, ctx: Context) -> OutboxList:
+    return OutboxList(items=store.outbox(ctx.bus.db, query.source))
+
+
+# The inbox transport
+
+
+def inbox_root(ctx: Context) -> Path:
+    return ctx.config.home / "messages" / "inbox"
+
+
+def inbox_folder(ctx: Context, source: str) -> Path:
+    return inbox_root(ctx) / source
+
+
+def read_file(ctx: Context, path: Path) -> None:
+    """One file from a source's inbox folder: a JSON batch, or JSON Lines of batches. Each file is
+    checked whole first, then moved to done/ or, with the reason beside it, failed/ and the person
+    told. Plugins write `<name>.tmp` and rename it, so a file is never read half written."""
+    source = path.parent.name
+    if path.suffix not in INBOX_SUFFIXES or not path.is_file():
+        return
+    origin = f"inbox/{source}/{path.name}"
+    try:
+        text = path.read_text(encoding="utf-8")
+        raw = (
+            [json.loads(line) for line in text.splitlines() if line.strip()]
+            if path.suffix == ".jsonl"
+            else [json.loads(text)]
+        )
+        batches = [IngestBatch.model_validate(item) for item in raw]
+        wrong = [batch.source for batch in batches if batch.source != source]
+        if wrong:
+            raise ValueError(f"it's in the {source} folder but says it's from {wrong[0]}")
+        for batch in batches:
+            store.ingest(ctx, batch, origin)
+    except (ValueError, ValidationError, CommandError, OSError) as error:
+        reason = error.message if isinstance(error, CommandError) else str(error)
+        log.warning("messages_inbox_failed", source=source, file=path.name)
+        _move(path, "failed", reason)
+        store.record_failure(ctx, source, origin, reason)
+        return
+    _move(path, "done", None)
+
+
+def _move(path: Path, where: str, reason: str | None) -> None:
+    folder = path.parent / where
+    folder.mkdir(exist_ok=True)
+    target = folder / path.name
+    shutil.move(str(path), target)
+    if reason:
+        target.with_name(f"{target.name}.reason.txt").write_text(reason, encoding="utf-8")
+
+
+class InboxWatcher(FileSystemEventHandler):
+    """Reads files as they arrive (watchdog, no polling), one at a time."""
+
+    def __init__(self, ctx: Context) -> None:
+        self.ctx = ctx
+        self.lock = threading.Lock()
+        self.observer: Any = Observer()
+
+    def start(self) -> None:
+        root = inbox_root(self.ctx)
+        root.mkdir(parents=True, exist_ok=True)
+        self.observer.schedule(self, str(root), recursive=True)
+        self.observer.start()
+        # What arrived while the app was closed.
+        self.catch_up()
+
+    def catch_up(self) -> None:
+        root = inbox_root(self.ctx)
+        for folder in sorted(p for p in root.iterdir() if p.is_dir()):
+            for path in sorted(folder.iterdir()):
+                self.read(path)
+
+    def read(self, path: Path) -> None:
+        # Only a source's own folder: done/ and failed/ are below it.
+        if path.parent.parent != inbox_root(self.ctx):
+            return
+        with self.lock:
+            if path.exists():
+                read_file(self.ctx, path)
+
+    def on_created(self, event: FileSystemEvent) -> None:
+        if not event.is_directory:
+            self.read(Path(str(event.src_path)))
+
+    def on_moved(self, event: FileSystemEvent) -> None:
+        if not event.is_directory:
+            self.read(Path(str(event.dest_path)))
+
+    def stop(self) -> None:
+        self.observer.stop()
+        self.observer.join(timeout=5)
+
+
+def start(ctx: Context) -> None:
+    global _watcher
+    _watcher = InboxWatcher(ctx)
+    _watcher.start()
+
+
+def stop() -> None:
+    global _watcher
+    if _watcher is not None:
+        _watcher.stop()
+        _watcher = None
+
+
+messages_module.on_start.append(start)
+messages_module.on_stop.append(stop)

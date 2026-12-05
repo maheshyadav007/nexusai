@@ -56,6 +56,7 @@ from nexusai.modules.documents.module import documents_module
 from nexusai.modules.mail import outgoing, pst_upload
 from nexusai.modules.mail import store as mail_store
 from nexusai.modules.mail.module import FOLDER_TREE_UPGRADE, KINDS_SORTED, mail_module
+from nexusai.modules.messages.module import messages_module
 from nexusai.modules.models.module import models_module, reset_login
 from nexusai.modules.notifications.module import notifications_module
 from nexusai.modules.onboarding.module import onboarding_module
@@ -77,6 +78,7 @@ MODULES: list[Module] = [
     planner_module,
     semantic_module,
     connectors_module,
+    messages_module,
     agent_module,
 ]
 log = structlog.get_logger()

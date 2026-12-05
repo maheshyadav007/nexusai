@@ -338,7 +338,8 @@ def _open_tasks(db: Database, session: str) -> bool:
     return bool(
         db.fetch_all(
             "SELECT 1 FROM team_tasks WHERE assigner_session = ?"
-            " AND state IN ('queued','working','input_required','blocked','reported') LIMIT 1",
+            " AND state IN ('queued','working','input_required','blocked','reported','paused',"
+            "'waiting_budget','waiting_event') LIMIT 1",
             (session,),
         )
     )

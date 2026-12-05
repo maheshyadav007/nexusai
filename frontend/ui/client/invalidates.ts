@@ -57,7 +57,11 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   // An agent's switch or a plugin's change also changes the team and who can work (2026-12-02).
   "plugins.changed": ["plugins", "skills", "connectors", "cockpit", "built-ins", "builtin-plugins", "agent-cards"],
   "monitor.alerted": ["agent-map", "notifications"],
-  "team.changed": ["team-tasks", "team-task", "agent-cards", "agent-channel", "agent-map", "runs", "run-tree"],
+  "team.changed": ["team-tasks", "team-task", "agent-cards", "agent-channel", "agent-map", "runs", "run-tree", "jobs"],
+  // Messages from any messenger (SUBAGENTS_RESEARCH_MESSAGES_PLAN Part C).
+  "messages.changed": ["message-rooms", "message-room", "message-sources", "message-search"],
+  "message.received": ["message-rooms", "message-room", "message-search"],
+  "message.outgoing": ["message-rooms", "message-room"],
   "agents.changed": ["agent-cards", "sessions", "session", "agents", "schedules", "triggers", "prompts", "home"],
   "summary.ready": ["summary"],
   "mail.triaged": ["threads", "thread", "today", "matters", "runs", "jobs", "triage-estimate"],

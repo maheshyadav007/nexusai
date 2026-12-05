@@ -18,8 +18,8 @@ def agent_map(ctx: Context, running: Any) -> AgentMap:
     db = ctx.bus.db
     edges = []
     for row in db.fetch_all(
-        "SELECT * FROM team_tasks WHERE state IN ('queued','working','input_required','blocked','reported')"
-        " ORDER BY id"
+        "SELECT * FROM team_tasks WHERE state IN ('queued','working','input_required','blocked',"
+        "'reported','paused','waiting_budget','waiting_event') ORDER BY id"
     ):
         messages = db.fetch_all(
             "SELECT COUNT(*) AS n FROM agent_channel WHERE task = ?", (row["id"],)
@@ -30,6 +30,10 @@ def agent_map(ctx: Context, running: Any) -> AgentMap:
             "blocked": "source",
             "input_required": "target",
             "reported": "target",
+            # Held long tasks: the work is still with the one doing it.
+            "paused": "source",
+            "waiting_budget": "source",
+            "waiting_event": "source",
         }[row["state"]]
         trouble = None
         if row["state"] == "blocked":

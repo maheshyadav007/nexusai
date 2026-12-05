@@ -155,3 +155,19 @@ def named_in(clean: str, sender: str, me: MailMe) -> str | None:
     text = _said(clean or "", me)
     match = _hit(text, me)
     return _quote(text, match) if match else None
+
+
+def words_named(text: str, words: list[str], me: MailMe | None) -> list[str]:
+    """Which of these words a message's own text names, judged as mail is: not inside another word
+    or address, not someone named like them (Not you), and a single name followed by a different
+    surname is someone else. Used for messages from any messenger too."""
+    if not text:
+        return []
+    others = me or MailMe()
+    surnames = _surnames(others) | {part.casefold() for word in words for part in word.split()[1:]}
+    said = _said(text, others)
+    return [
+        word
+        for word in sorted({w.strip() for w in words if w.strip()}, key=len, reverse=True)
+        if _match(said, word, surnames)
+    ]

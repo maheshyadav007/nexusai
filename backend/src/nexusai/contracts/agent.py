@@ -191,6 +191,10 @@ class SessionRow(BaseModel):
     model: str | None = None
     # The start of the last reply, for lists. Only the session list fills it.
     preview: str | None = None
+    # A subagent's chat: the chat of the agent that gave it the task.
+    parent_session: str | None = None
+    # The agent an "@handle" addressed; later messages go to it until the chat's own is named.
+    talking_to: str | None = None
 
 
 class ListSessions(BaseModel):
@@ -693,6 +697,7 @@ class Job(BaseModel):
         "index",
         "reading",
         "export",
+        "task",
     ]
     title: str
     status: str
@@ -1552,8 +1557,43 @@ TaskState = Literal[
     "rejected",
     "failed",
     "canceled",
+    # Long-running tasks (SUBAGENTS_RESEARCH_MESSAGES_PLAN A2): held, not closed.
+    "paused",
+    "waiting_budget",
+    "waiting_event",
 ]
-OPEN_TASK_STATES = ("queued", "working", "input_required", "blocked", "reported")
+OPEN_TASK_STATES = (
+    "queued",
+    "working",
+    "input_required",
+    "blocked",
+    "reported",
+    "paused",
+    "waiting_budget",
+    "waiting_event",
+)
+PlanStepState = Literal["pending", "in_progress", "done"]
+
+
+class TaskPlanStep(BaseModel):
+    """One step of a long task's plan, kept by its agent with update_plan."""
+
+    text: str
+    state: PlanStepState = "pending"
+    note: str | None = None
+
+
+class TaskCheckpoint(BaseModel):
+    """What a long task's last run left for the next: a fresh run starts from this."""
+
+    summary: str
+    next_steps: list[str] = Field(default_factory=list)
+    artifacts: list[str] = Field(default_factory=list)
+    time: str
+    # Written by the harness when the run ended without saving one.
+    automatic: bool = False
+
+
 HANDLE_PATTERN = r"^[a-z][a-z0-9-]{1,23}$"
 
 
@@ -1691,6 +1731,17 @@ class TeamTask(BaseModel):
     assigner_session: str | None = None
     created: str
     updated: str
+    # A subagent: the agent gave this to itself, run as a new instance in a child session.
+    subagent: bool = False
+    # Long-running: continues in fresh runs from its plan and checkpoint, within its budgets.
+    long_running: bool = False
+    plan: list[TaskPlanStep] = Field(default_factory=list)
+    checkpoint: TaskCheckpoint | None = None
+    daily_budget_tokens: int | None = None
+    # Rolled up over its subagents.
+    tokens_today: int = 0
+    # Why it's held (paused, waiting_budget, waiting_event), in words.
+    held_because: str | None = None
 
 
 class TeamMessage(BaseModel):
@@ -1754,6 +1805,29 @@ class RetryTeamTask(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: int
+
+
+class PauseTeamTask(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+
+
+class ResumeTeamTask(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+
+
+class ContinueTeamTask(BaseModel):
+    """Continue a held or working task, with a steering note for its next run."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    note: str = Field(default="", max_length=2000)
+    # Only the person raises a budget: no agent can raise its own.
+    budget_tokens: int | None = Field(default=None, ge=1000, le=100_000_000)
 
 
 class BriefLine(BaseModel):

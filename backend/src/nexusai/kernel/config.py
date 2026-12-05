@@ -107,6 +107,8 @@ class AgentConfig:
     # Connector tools sent in full with every model call while there are this many or fewer; past
     # it they're listed by name and found with find_tools (TODO item 42, 2026-12-01).
     connector_tools_shown: int = 15
+    # Subagents run in a pool of their own, so they never take a chat's or the Mail agent's slot.
+    max_running_subagents: int = 4
 
 
 @dataclass(frozen=True)
@@ -130,6 +132,12 @@ class TeamConfig:
     spike_min_tokens: int
     silence_minutes: int
     assign_wait_seconds: int
+    # Subagents (an agent giving work to itself): levels below the first giver, and how many open
+    # at once a card may ask for (nexusai.maxParallel), past fan_out.
+    subagent_depth: int = 1
+    fan_out_max: int = 8
+    # The most a long-running task may ask for, its subagents included.
+    long_task_token_budget_max: int = 1000000
 
 
 @dataclass(frozen=True)

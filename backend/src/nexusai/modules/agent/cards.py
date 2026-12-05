@@ -78,6 +78,13 @@ class Card:
     model_chosen: bool = False
     # Its own switch on its plugin's page (2026-12-02). Off: not offered work, @ doesn't reach it.
     enabled: bool = True
+    # It may give work to itself, run as subagents: new instances in child sessions
+    # (SUBAGENTS_RESEARCH_MESSAGES_PLAN A1). How many open at once, its tasks' default budget, and
+    # which of the person's layers a subagent of it still gets (memory, about).
+    subagents: bool = False
+    max_parallel: int = 0
+    task_budget: int = 0
+    subagent_context: tuple[str, ...] = ()
 
     @property
     def at(self) -> str:
@@ -93,6 +100,24 @@ def model_of(db: Database, agent: str) -> str | None:
     """The model an agent's definition names, or None for the one chosen in Settings."""
     found = card(db, agent)
     return found.model if found is not None and found.model not in ("", "inherit") else None
+
+
+def _subagent_fields(raw: dict[str, Any]) -> dict[str, Any]:
+    """The subagent settings an agent file's nexusai section may give."""
+
+    def number(key: str) -> int:
+        value = raw.get(key, 0)
+        return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+
+    context = raw.get("subagentContext", ())
+    return {
+        "subagents": raw.get("subagents") is True,
+        "max_parallel": number("maxParallel"),
+        "task_budget": number("taskBudget"),
+        "subagent_context": tuple(
+            str(item) for item in (context if isinstance(context, list) else ())
+        ),
+    }
 
 
 @cache
@@ -122,6 +147,7 @@ def _files() -> dict[str, Card]:
             hidden=bool(raw.get("hidden", False)),
             untrusted_mail=bool(raw.get("readsUntrustedMail", False)),
             model=_model(file.front.get("model")),
+            **_subagent_fields(raw),
         )
         if not HANDLE.match(card.handle):
             raise ValueError(f"Card {card.id} has a handle that isn't allowed: {card.handle}")
@@ -289,6 +315,7 @@ def _installed(taken: set[str]) -> dict[str, Card]:
             kind="plugin",
             engine=identifier,
             model=_model(file.front.get("model")),
+            **_subagent_fields(raw),
         )
     return found
 

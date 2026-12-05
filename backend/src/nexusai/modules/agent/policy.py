@@ -167,6 +167,13 @@ TOOL_ENTRIES = (
     ToolEntry("remove_drafts", MAIL, "Delete drafts", "Remove saved drafts.", "data"),
     ToolEntry("send_mail", MAIL, "Send mail", "Sending always shows you the mail first.", "send"),
     ToolEntry(
+        "messages_reply",
+        DATA,
+        "Send messages",
+        "Reply in a messenger's room. Sending always shows you the message first.",
+        "send",
+    ),
+    ToolEntry(
         "list_mail_folders", CATEGORIES, "See categories", "See your mail categories.", "read"
     ),
     ToolEntry("create_mail_folders", CATEGORIES, "Create categories", "Add categories.", "data"),
@@ -292,6 +299,10 @@ UNLISTED_ACTIONS: dict[str, Action] = {
     "list_skills": "read",
     "team_inbox": "read",
     "team_roster": "read",
+    "messages_rooms": "read",
+    "messages_recent": "read",
+    "messages_thread": "read",
+    "messages_search": "read",
     # The agents' own jobs, and suggestions that wait for the person's yes.
     "update_brief": "data",
     "record_triage": "data",
@@ -313,6 +324,13 @@ UNLISTED_ACTIONS: dict[str, Action] = {
     "team_assign": "data",
     "team_message": "data",
     "team_close": "data",
+    # A task's own plan and checkpoint, and the controls of tasks the agent gave.
+    "update_plan": "data",
+    "save_checkpoint": "data",
+    "pause_work": "data",
+    "resume_work": "data",
+    "continue_work": "data",
+    "stop_work": "data",
 }
 
 
@@ -397,7 +415,7 @@ SECTIONS: tuple[tuple[str, str], ...] = (
 def section_of(entry: ToolEntry) -> str:
     """Where a tool is set on the permissions page: by what it does to the person, so reading is
     one switch and sending stands alone."""
-    if entry.name == "send_mail":
+    if entry.name in {"send_mail", "messages_reply"}:
         return "Sending"
     if entry.action == "read":
         return "Reading"

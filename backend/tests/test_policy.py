@@ -5,7 +5,11 @@ def test_every_tool_has_a_permission_section_and_sending_stands_alone() -> None:
     names = {name for name, _ in policy.SECTIONS}
     sections = {entry.name: policy.section_of(entry) for entry in policy.TOOL_ENTRIES}
     assert set(sections.values()) <= names
-    assert [tool for tool, section in sections.items() if section == "Sending"] == ["send_mail"]
+    # Sending mail, and sending into a messenger's room (2026-12-06).
+    assert [tool for tool, section in sections.items() if section == "Sending"] == [
+        "send_mail",
+        "messages_reply",
+    ]
     assert sections["search_mail"] == sections["read_document"] == "Reading"
     assert sections["create_routine"] == "Routines" and sections["install"] == "Integrations"
     assert sections["run_command"] == sections["write_file"] == "Your computer"

@@ -470,11 +470,26 @@ class Triggers:
         self.wake.set()
         return found
 
-    def _model_ready(self) -> bool:
-        running = self.ctx.bus.db.fetch_all(
-            "SELECT COUNT(*) n FROM agent_sessions WHERE status IN ('queued','running')"
-        )[0]["n"]
-        if running >= self.config.max_running_sessions:
+    _RUNNING_SUBAGENTS = (
+        "SELECT COUNT(*) n FROM agent_sessions WHERE status IN ('queued','running')"
+        " AND id IN (SELECT owner_session FROM team_tasks WHERE subagent = 1)"
+    )
+
+    def _model_ready(self, subagent: bool = False) -> bool:
+        """Whether background work may start now. Subagents have their own pool and count, so
+        they never take a chat's or the Mail agent's slot, and those don't take theirs."""
+        if subagent:
+            running = self.ctx.bus.db.fetch_all(self._RUNNING_SUBAGENTS)[0]["n"]
+            most = self.config.max_running_subagents
+        else:
+            running = (
+                self.ctx.bus.db.fetch_all(
+                    "SELECT COUNT(*) n FROM agent_sessions WHERE status IN ('queued','running')"
+                )[0]["n"]
+                - self.ctx.bus.db.fetch_all(self._RUNNING_SUBAGENTS)[0]["n"]
+            )
+            most = self.config.max_running_sessions
+        if running >= most:
             return False
         if self.waiting_for_model and time.monotonic() < self.retry_at:
             return False
@@ -623,8 +638,10 @@ class Triggers:
         for row in self.ctx.bus.db.fetch_all(
             "SELECT * FROM team_tasks WHERE wake IS NOT NULL ORDER BY id"
         ):
-            if not self._model_ready():
-                return
+            # A subagent's own run takes a subagent slot; a report to its giver doesn't.
+            subagent = bool(row["subagent"]) and row["wake"] == team.OWNER
+            if not self._model_ready(subagent):
+                continue
             if row["wake"] == team.OWNER:
                 self._wake_owner(row)
             else:
@@ -646,36 +663,80 @@ class Triggers:
             # Reported or closed while the note waited: the giver decides from here.
             self._set_task(row["id"], wake=None)
             return
+        root = team.long_root(db, row)
+        if root is not None and team.hold_if_over_budget(self.ctx, root):
+            return  # Held with its long task; the person was told once.
         if row["state"] == "queued" or not session:
-            # A fresh session for each task: only the card, the task and its references.
-            title = f"Task {row['id']}: {row['objective'][:50]}"
-            session = str(self.runtime.create(title, [], row["owner"]).id)
+            # A fresh session for each task: only the card, the task and its references. A
+            # subagent's, or a long task an agent gave itself, sits under the chat that gave it.
+            mine = row["owner"] == row["assigner"]
+            title = (
+                team.short_title(row["objective"])
+                if row["subagent"]
+                else f"Task {row['id']}: {row['objective'][:50]}"
+            )
+            session = str(
+                self.runtime.create(
+                    title,
+                    [],
+                    row["owner"],
+                    parent_session=row["assigner_session"] if mine else None,
+                ).id
+            )
+            if row["subagent"]:
+                # Marked before its first run, so the run goes to the subagents' pool.
+                with db.transaction() as tx:
+                    tx.execute(
+                        "UPDATE team_tasks SET owner_session = ? WHERE id = ?", (session, row["id"])
+                    )
         elif self.runtime.active_turn(session) is not None:
             return  # Delivered when this run ends.
         left = row["budget_tokens"] - team._tokens_used(db, row["owner_session"])
-        if gateway.run_limits_on(self.ctx) and left <= 0:
+        if gateway.run_limits_on(self.ctx) and left <= 0 and not row["long_running"]:
             self._set_task(row["id"], state="blocked", failure="budget", wake=team.ASSIGNER)
             return
-        gateway.set_run_limit(db, session, left)
+        if not row["long_running"]:
+            gateway.set_run_limit(db, session, left)
         giver = cards.name(db, row["assigner"]) if row["assigner"] != team.PERSON else "the person"
-        request = TurnRequest(
-            session,
-            f"Task {row['id']} from {giver}: {row['objective']}",
-            team.TASK_ORIGIN,
-            team.contract_text(db, row),
-            cause=f"task:{row['id']}",
-            parent_turn=row["assigner_turn"],
-        )
+        newest = 0
+        if row["long_running"] and row["owner_session"]:
+            # Each wake of a long task is a fresh run from its plan and checkpoint (decision 5).
+            told, newest = team.fresh_text(db, row)
+            request = TurnRequest(
+                session,
+                f"Continue task {row['id']}: {row['objective'][:120]}",
+                team.TASK_ORIGIN,
+                f"Continue task {row['id']} from where it stands.",
+                told,
+                cause=f"task:{row['id']}",
+                parent_turn=row["assigner_turn"],
+                fresh=True,
+            )
+        else:
+            if row["long_running"]:
+                told, newest = team.fresh_text(db, row)
+            else:
+                told = team.contract_text(db, row)
+            request = TurnRequest(
+                session,
+                f"Task {row['id']} from {giver}: {row['objective']}",
+                team.TASK_ORIGIN,
+                told,
+                cause=f"task:{row['id']}",
+                parent_turn=row["assigner_turn"],
+            )
         lease = team._iso(team._now() + timedelta(seconds=self.ctx.config.team.lease_seconds))
 
         def prepare(tx: Any, turn: int, task: Any = row, owner: str = session) -> None:
             tx.execute(
-                "UPDATE team_tasks SET state = CASE WHEN state IN ('queued','blocked') THEN 'working' ELSE state END,"
-                " owner_session = ?, owner_turn = ?, lease_until = ?,"
+                "UPDATE team_tasks SET state = CASE WHEN state IN ('queued','blocked','waiting_event') THEN 'working' ELSE state END,"
+                " held = NULL, owner_session = ?, owner_turn = ?, lease_until = ?,"
                 " wake = CASE WHEN wake = 'owner' THEN NULL ELSE wake END,"
                 " attempts = attempts + CASE WHEN state = 'queued' THEN 1 ELSE 0 END WHERE id = ?",
                 (owner, turn, lease, task["id"]),
             )
+            if newest:
+                team.mark_news_seen(tx, task["id"], newest)
             if task["untrusted"]:
                 tx.execute("UPDATE agent_sessions SET untrusted = 1 WHERE id = ?", (owner,))
 
@@ -718,26 +779,72 @@ class Triggers:
             row = team.get(self.ctx.bus.db, row["id"]) or row
         if self.runtime.active_turn(session) is not None:
             return
-        owner = cards.name(self.ctx.bus.db, row["owner"])
+        db = self.ctx.bus.db
+        owner = cards.name(db, row["owner"])
         shown = {
             "reported": f"{owner} reported task {row['id']}",
             "input_required": f"{owner} asked about task {row['id']}",
         }.get(row["state"], f"Task {row['id']} for {owner} is {row['state']}")
-        request = TurnRequest(
-            session,
-            shown,
-            "task-report",
-            team.report_text(self.ctx.bus.db, row),
-            cause=f"task:{row['id']}",
-            parent_turn=row["owner_turn"],
+        if row["subagent"]:
+            shown = shown.replace(f"{owner} reported", "A subagent reported").replace(
+                f"{owner} asked", "A subagent asked"
+            )
+        # The giver is a long task's own chat: it wakes as that task, in a fresh run.
+        parent = team.get(db, row["parent"]) if row["parent"] else None
+        long_parent = (
+            parent
+            if parent is not None
+            and parent["long_running"]
+            and parent["owner_session"] == session
+            and parent["state"] not in team.CLOSED
+            else None
         )
+        if long_parent is not None and long_parent["state"] in {"paused", "waiting_budget"}:
+            return  # The report waits until the long task carries on.
+        newest = 0
+        if long_parent is not None:
+            root = team.long_root(db, long_parent)
+            if root is not None and team.hold_if_over_budget(self.ctx, root):
+                return
+            told, newest = team.fresh_text(db, long_parent)
+            request = TurnRequest(
+                session,
+                shown,
+                "task-report",
+                f"{shown}. Continue task {long_parent['id']}.",
+                f"{team.report_text(db, row)}\n\n{told}",
+                cause=f"task:{row['id']}",
+                parent_turn=row["owner_turn"],
+                fresh=True,
+            )
+        else:
+            request = TurnRequest(
+                session,
+                shown,
+                "task-report",
+                team.report_text(db, row),
+                cause=f"task:{row['id']}",
+                parent_turn=row["owner_turn"],
+            )
+        lease = team._iso(team._now() + timedelta(seconds=self.ctx.config.team.lease_seconds))
 
-        def prepare(tx: Any, turn: int, task: Any = row, giver: str = session) -> None:
+        def prepare(
+            tx: Any, turn: int, task: Any = row, giver: str = session, own: Any = long_parent
+        ) -> None:
             # Only the wake this run answers. A note can ask for the owner in the meantime.
             tx.execute(
                 "UPDATE team_tasks SET wake = NULL WHERE id = ? AND wake = ?",
                 (task["id"], team.ASSIGNER),
             )
+            if own is not None:
+                # The long task works again, in this run.
+                tx.execute(
+                    "UPDATE team_tasks SET state = 'working', held = NULL, owner_turn = ?,"
+                    " lease_until = ? WHERE id = ?",
+                    (turn, lease, own["id"]),
+                )
+                if newest:
+                    team.mark_news_seen(tx, own["id"], newest)
             # What came back is no more trusted than what it was built from.
             if task["untrusted"]:
                 tx.execute("UPDATE agent_sessions SET untrusted = 1 WHERE id = ?", (giver,))
@@ -748,7 +855,9 @@ class Triggers:
             return
 
     def _check_tasks(self) -> None:
-        """Renews leases on live runs, puts lost ones back in line, and blocks what's overdue."""
+        """Renews leases on live runs, puts lost ones back in line, blocks what's overdue, and
+        lets long tasks waiting for today's budget carry on once it's a new day."""
+        team.resume_new_day(self.ctx)
         db = self.ctx.bus.db
         settings = self.ctx.config.team
         now = team._now()
@@ -764,7 +873,10 @@ class Triggers:
                 continue
             if row["wake"] or not row["lease_until"] or row["lease_until"] > stamp:
                 continue
-            if row["attempts"] < settings.max_attempts:
+            if row["long_running"] and row["owner_session"]:
+                # Its plan and checkpoint are in its own chat: it carries on there.
+                self._set_task(row["id"], lease_until=None, wake=team.OWNER)
+            elif row["attempts"] < settings.max_attempts:
                 self._set_task(row["id"], state="queued", owner_session=None, wake=team.OWNER)
             else:
                 self._set_task(
@@ -1068,6 +1180,11 @@ class Triggers:
         self.waiting_for_model = None
         failed = db.fetch_all("SELECT failure FROM agent_turns WHERE id = ?", (turn,))
         kind = failed[0]["failure"] if failed else None
+        ran = db.fetch_all("SELECT session FROM agent_turns WHERE id = ?", (turn,))
+        if ran:
+            # A long task's run: a checkpoint if it saved none, and waiting for its subagents
+            # rather than counting as ended without a report.
+            team.after_run(self.ctx, ran[0]["session"], turn, self._answer(turn), error)
         for row in db.fetch_all(
             "SELECT id, owner, owner_session FROM team_tasks"
             " WHERE owner_turn = ? AND state = 'working' AND wake IS NULL",

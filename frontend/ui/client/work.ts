@@ -143,6 +143,9 @@ export const useTeamTask = (id: number | null) => {
 };
 export const useNoteOnTask = () => useCommand(["team-task", "team-tasks"], (input: { id: number; text: string }) => command("team.note", input));
 export const useCancelTask = () => useCommand(["team-task", "team-tasks", "agent-cards"], (input: { id: number }) => command("team.cancel", input));
+export const usePauseTask = () => useCommand(["team-task", "team-tasks", "agent-cards", "jobs"], (input: { id: number }) => command("team.pause", input));
+export const useResumeTask = () => useCommand(["team-task", "team-tasks", "agent-cards", "jobs"], (input: { id: number }) => command("team.resume", input));
+export const useContinueTask = () => useCommand(["team-task", "team-tasks", "agent-cards", "jobs"], (input: { id: number; note: string }) => command("team.continue", input));
 export const useRetryTask = () => useCommand(["team-task", "team-tasks", "agent-cards"], (input: { id: number }) => command("team.retry", input));
 
 export const useAgentMap = () => useReady(["agent-map"], () => query("agents.map", {}));

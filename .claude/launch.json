@@ -24,7 +24,7 @@
       "runtimeExecutable": "bash",
       "runtimeArgs": [
         "-c",
-        "T=$PWD/.test-instance && cd backend && NEXUSAI_APP_DATA=$T/app-data NEXUSAI_HOME=$T/home NEXUSAI_SECRETS_TEST_FILE=$T/secrets.json NEXUSAI_PORT=4101 exec .venv/bin/nexusai-backend"
+        "T=$PWD/.test-instance && cd backend && NEXUSAI_APP_DATA=$T/app-data NEXUSAI_HOME=$T/home NEXUSAI_SECRETS_TEST_FILE=$T/secrets.json NEXUSAI_PORT=4101 NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4001,http://localhost:4001 exec .venv/bin/nexusai-backend"
       ],
       "port": 4101
     },
