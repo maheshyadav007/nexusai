@@ -59,12 +59,13 @@ test("desktop header integrates actions and exposes staged update controls", asy
 test("the minimised chat stays fixed at the bottom and the document does not scroll", async ({ page }) => {
   await page.setViewportSize({ width: 1080, height: 720 });
   await page.goto("/today");
-  // Minimised, the chat is a bar along the bottom of the page, not a corner pill (2026-12 look).
+  // Minimised, the chat is a small pill in the bottom-right corner (2026-12-05: the bar went).
   const pill = page.getByTestId("assistant-pill");
   await expect(pill).toBeInViewport({ ratio: 1 });
-  await expect(page.locator("[data-chat-bar]")).toHaveCSS("position", "fixed");
+  await expect(pill).toHaveCSS("position", "fixed");
   const box = await pill.boundingBox();
-  expect(box!.width).toBeGreaterThan(400);
+  expect(box!.width).toBeLessThan(400);
+  expect(box!.x + box!.width).toBeGreaterThan(1080 - 100);
   expect(box!.y + box!.height).toBeLessThanOrEqual(720);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(720);
   await expect(page.locator("html")).toHaveCSS("overscroll-behavior", "none");

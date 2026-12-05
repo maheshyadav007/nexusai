@@ -168,31 +168,26 @@ export function AssistantDock() {
       {assistant.open ? (
         <Panel key="panel" />
       ) : (
-        // Put away, the chat is a slim bar under the page with the tip line above it, never a pill in
-        // the corner (2026-12 look). It opens the panel, at the chat that waits on the person if any.
-        <section key="bar" aria-label={t("chat.bar.open")} data-chat-bar className="pointer-events-none fixed bottom-4 left-sidebar right-0 z-dock flex justify-center px-7">
-          <div className="pointer-events-auto flex w-full max-w-content flex-col gap-2 rounded-t-lg bg-surface-page px-2 pt-2">
-            <TipLine />
-            <RiseButton onClick={() => (opens ? assistant.openSession(opens) : assistant.setOpen(true))} data-testid="assistant-pill" className="assistant-pill focus-ring flex w-full items-center gap-3 rounded-lg border border-line-subtle bg-surface-raised py-2 pl-4 pr-2 text-left text-md text-ink-muted shadow-overlay transition-colors duration-fast hover:text-ink-secondary">
-              <span className="min-w-0 flex-1 truncate">{t("chat.bar", { agent: lead })}</span>
-              {fresh.length ? (
-                <>
-                  <NewMark count={fresh.length} chip />
-                  <span className="sr-only">{t("chat.newCount", { count: fresh.length })}</span>
-                </>
-              ) : null}
-              {waiting ? (
-                <>
-                  <Swap value={waiting}><AttentionCount value={waiting} /></Swap>
-                  <span className="sr-only">{tn("chat.waitingCount", waiting)}</span>
-                </>
-              ) : running && !fresh.length ? (
-                <StatusDot tone="running" />
-              ) : null}
-              <span aria-hidden className="flex h-6 w-6 items-center justify-center rounded-md bg-accent-fill text-accent-fillOn"><Icon name="moveUp" /></span>
-            </RiseButton>
-          </div>
-        </section>
+        // Put away, the chat is a small pill in the corner again (2026-12-05: the bar under every page
+        // was too much). It opens the panel, at the chat that waits on the person if any.
+        <RiseButton key="pill" onClick={() => (opens ? assistant.openSession(opens) : assistant.setOpen(true))} data-testid="assistant-pill" className="assistant-pill ai-glow focus-ring fixed bottom-4 right-4 z-dock flex items-center gap-2 rounded-full px-4 py-2 text-md font-medium text-ink-primary shadow-overlay">
+          <Icon name="chat" />
+          {t("chat.pill", { agent: lead })}
+          {fresh.length ? (
+            <>
+              <NewMark count={fresh.length} chip />
+              <span className="sr-only">{t("chat.newCount", { count: fresh.length })}</span>
+            </>
+          ) : null}
+          {waiting ? (
+            <>
+              <Swap value={waiting}><AttentionCount value={waiting} /></Swap>
+              <span className="sr-only">{tn("chat.waitingCount", waiting)}</span>
+            </>
+          ) : running && !fresh.length ? (
+            <StatusDot tone="running" />
+          ) : null}
+        </RiseButton>
       )}
     </Presence>
   );

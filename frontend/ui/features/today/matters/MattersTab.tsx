@@ -405,10 +405,7 @@ function useFillHeight(box: { current: HTMLElement | null }): number | undefined
       for (let up: HTMLElement | null = el.parentElement; up && up !== page; up = up.parentElement) below += parseFloat(getComputedStyle(up).paddingBottom) || 0;
       const box = el.getBoundingClientRect();
       const sheet = page.getBoundingClientRect();
-      let bottom = sheet.bottom - below;
-      // The minimised chat is a bar along the bottom, its tips above it (2026-12 look): stop above all of it.
-      const bar = document.querySelector<HTMLElement>("[data-chat-bar] > div")?.getBoundingClientRect();
-      if (bar && bar.left < box.right && bar.top < bottom) bottom = Math.min(bottom, bar.top - (sheet.bottom - bar.bottom));
+      const bottom = sheet.bottom - below;
       const top = box.top - sheet.top + page.scrollTop;
       setHeight(Math.max(Math.floor(bottom - sheet.top - top), Math.floor(page.clientHeight / 2)));
     };

@@ -1,13 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { Dialog } from "@/ui/primitives/Dialog";
 import { Kbd } from "@/ui/primitives/Kbd";
 import { desktopApi } from "@/ui/client/desktop";
 import { t, type StringKey } from "@/ui/strings";
 import { useAssistant } from "./AssistantProvider";
 import { focusWhenThere } from "./focusWhenThere";
+import { nextChatStep, type Shown } from "./chatToggle";
 
 // The one list of what the keyboard does in the app, shown on ? (TODO 4c). The search box handles
 // its own ⌘/Ctrl+K and lists, the message box and dialogs their own keys; this names them all.
@@ -46,14 +47,35 @@ export const typing = (target: EventTarget | null) =>
 export function Shortcuts() {
   const assistant = useAssistant();
   const router = useRouter();
+  const pathname = usePathname();
+  const shown = useRef<Shown | null>(null);
+  // Read when the key is pressed, so the listeners below don't restart on every page.
+  const latest = useRef({ open: assistant.open, pathname, returnTo: assistant.returnTo });
+  latest.current = { open: assistant.open, pathname, returnTo: assistant.returnTo };
   const [open, setOpen] = useState(false);
   const [mac, setMac] = useState(false);
   useEffect(() => setMac(/Mac/i.test(navigator.platform)), []);
-  // Double-tapping Ctrl (Option on a Mac) with NexusAI in front opens its chat (2026-12-02). The
-  // desktop app hears the key everywhere and says so; in a browser the page listens itself.
+  // Double-tapping Ctrl (Option on a Mac) with NexusAI in front opens its chat (2026-12-02), and
+  // again puts it away; the next double tap brings it back as it was, panel or full page
+  // (2026-12-05). The desktop app hears the key everywhere and says so; in a browser the page
+  // listens itself.
   useEffect(() => {
+    const toggle = () => {
+      const { open, pathname: path, returnTo } = latest.current;
+      const fullPage = path.startsWith("/agent/sessions/") ? `${path}${window.location.search}` : null;
+      const step = nextChatStep({ open, fullPage, shown: shown.current });
+      if ("minimise" in step) {
+        shown.current = step.minimise;
+        assistant.setOpen(false);
+        if ("page" in step.minimise) router.push(returnTo);
+        return;
+      }
+      if ("page" in step.restore) router.push(step.restore.page);
+      else openChat(assistant.setOpen);
+    };
     const desktop = desktopApi();
-    if (desktop?.onOpenChat) return desktop.onOpenChat(() => openChat(assistant.setOpen));
+    // The desktop sends this only with NexusAI in front (anywhere else it opens quick ask).
+    if (desktop?.onOpenChat) return desktop.onOpenChat(toggle);
     if (desktop) return;
     const key = /Mac/i.test(navigator.platform) ? "Alt" : "Control";
     let last = 0;
@@ -65,12 +87,12 @@ export function Shortcuts() {
       const now = event.timeStamp;
       if (last && now - last < TAP_MS) {
         last = 0;
-        openChat(assistant.setOpen);
+        toggle();
       } else last = now;
     };
     window.addEventListener("keydown", onDown);
     return () => window.removeEventListener("keydown", onDown);
-  }, [assistant.setOpen]);
+  }, [assistant.setOpen, router]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key === ",") {
