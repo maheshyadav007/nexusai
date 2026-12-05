@@ -15,7 +15,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Today opens with just "Good afternoon" and your name, and the envelope beside it. Its wax seal is the page's one date: today's, with when the brief was last updated, in bright letters you can read.
 - The brief is in a lighter weight with tighter lines, so seven points fit on one screen with the chat open.
 - The rolling tips above the chat box are gone, and a new chat starts empty.
-- Sidebar rows are the same size as menu rows: a little taller, with more room between icon and name.
+- Sidebar rows, the list on the left of Settings and menu rows are now one size: a little taller, with more room between icon and name. The chosen section in Settings looks like the chosen page in the sidebar.
 - The sidebar's header has one button: show or hide the sidebar, drawn as a window with its side pane. The customise button there is gone.
 - The line under the brief ("Covers mail up to…", overdue tasks) is gone: the seal says when it was updated, and the sidebar counts your tasks.
 

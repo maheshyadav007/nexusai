@@ -9,6 +9,8 @@ import { Icon } from "@/ui/icons";
 import { ErrorBoundary } from "@/ui/primitives/ErrorBoundary";
 import { Kbd } from "@/ui/primitives/Kbd";
 import { ActiveMark, Rise } from "@/ui/primitives/Motion";
+import { NAV_ACTIVE, NAV_ROW, navRowState } from "@/ui/primitives/navRow";
+import { ROW_SIZE } from "@/ui/primitives/rowSize";
 import { BareInput, Pressable } from "@/ui/primitives/Pressable";
 import { t, type StringKey } from "@/ui/strings";
 
@@ -73,15 +75,16 @@ export function SectionedBody({ sections, base, label, soon = [], moved = {}, ov
                   go(section.id);
                 }}
                 aria-current={section.id === current.id ? "page" : undefined}
-                className={`focus-ring relative block rounded-md px-3 py-1 text-md transition-colors duration-fast ${section.id === current.id ? "font-medium text-ink-primary" : "text-ink-secondary hover:bg-hover hover:text-ink-primary"}`}
+                // The sidebar's own row: one size and look for every list you pick from (2026-12-05).
+                className={`${NAV_ROW} ${navRowState(section.id === current.id)}`}
               >
-                {section.id === current.id ? <ActiveMark group={`${base}-active`} /> : null}
+                {section.id === current.id ? <ActiveMark group={`${base}-active`} className={NAV_ACTIVE} /> : null}
                 <span className="relative">{t(section.label, { agent })}</span>
               </Link>
             </li>
           ))}
           {soon.map((key) => (
-            <li key={key} aria-disabled="true" data-testid="section-soon" className="flex items-center justify-between gap-2 px-3 py-1 text-md text-ink-faint">
+            <li key={key} aria-disabled="true" data-testid="section-soon" className={`flex items-center justify-between ${ROW_SIZE} text-ink-faint`}>
               {t(key)}
               <span className="text-sm">{t("settings.soon")}</span>
             </li>
