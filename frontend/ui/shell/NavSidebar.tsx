@@ -12,7 +12,7 @@ import { SidebarFold } from "./SidebarFold";
 import { customFolders, folderHref, isCurrentMail, spamFolders } from "./customMail";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
 import { useCategories, useDrafts, useMailFolders } from "@/ui/client/mail";
 import { Icon } from "@/ui/icons";
 import { useSidebar } from "@/ui/client/settings";
@@ -31,10 +31,6 @@ import { arrange } from "./sidebarLayout";
 // One highlight that glides to the row you chose.
 const ACTIVE_ROW = "nav-active";
 const MAIL_SECTION = "mail";
-// Put away, the sidebar slides in after the pointer rests on the left edge this long, and slides
-// away this long after it leaves (2026-12-05).
-const PEEK_OPEN_MS = 150;
-const PEEK_CLOSE_MS = 300;
 const PRIORITY = "priority";
 
 function NavRow({ item, active, collapsed, count, attention, fresh }: { item: NavItem; active: boolean; collapsed: boolean; count: number | undefined; attention: boolean; fresh: number | undefined }) {
@@ -151,27 +147,7 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
   const sections = arrange(NAV_SECTIONS, layout.data).filter((section) => !section.hidden);
   // No icon strip any more: pinned beside the page, or put away and peeked at (2026-12-05).
   const collapsed = false;
-  const { pinned, peek, setPeek, toggle } = useSidebarState();
-  const opening = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  // A pause before it slides in, so passing the edge on the way somewhere doesn't open it.
-  const startPeek = () => {
-    clearTimeout(closing.current);
-    opening.current = setTimeout(() => setPeek(true), PEEK_OPEN_MS);
-  };
-  const stayOpen = () => {
-    clearTimeout(closing.current);
-  };
-  // It slides away once the pointer leaves, unless one of its menus is open over the page.
-  const endPeek = () => {
-    clearTimeout(opening.current);
-    const close = () => {
-      if (document.querySelector("[data-radix-popper-content-wrapper]")) closing.current = setTimeout(close, PEEK_CLOSE_MS);
-      else setPeek(false);
-    };
-    closing.current = setTimeout(close, PEEK_CLOSE_MS);
-  };
-  useEffect(() => () => { clearTimeout(opening.current); clearTimeout(closing.current); }, []);
+  const { pinned, ready, peek, setPeek, toggle, startPeek, cancelPeek, stayOpen, endPeek } = useSidebarState();
   useEffect(() => {
     if (!peek) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setPeek(false); };
@@ -192,22 +168,22 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
   return (
     // Pinned, it has its room beside the page; put away, the room closes and the sidebar waits off
     // the left edge, sliding in over the page while the pointer is on it.
-    <div className={`sidebar-room relative h-full shrink-0 overflow-hidden ${pinned ? "w-sidebar" : "w-0"}`}>
-    {pinned ? null : <div aria-hidden data-testid="sidebar-edge" className="sidebar-edge fixed bottom-0 left-0 z-dialog w-4" onPointerEnter={startPeek} onPointerLeave={() => clearTimeout(opening.current)} />}
+    <div data-ready={ready || undefined} className={`sidebar-room relative h-full shrink-0 overflow-hidden ${pinned ? "w-sidebar" : "w-0"}`}>
+    {pinned ? null : <div aria-hidden data-testid="sidebar-edge" className="sidebar-edge fixed bottom-0 left-0 z-dialog w-4" onPointerEnter={startPeek} onPointerLeave={cancelPeek} />}
     <nav
       aria-label={t("nav.label")}
       data-peek={peek && !pinned ? "true" : undefined}
       inert={away}
       onPointerEnter={pinned ? undefined : stayOpen}
       onPointerLeave={pinned ? undefined : endPeek}
-      className={`flex h-full w-sidebar shrink-0 flex-col ${pinned ? "" : `sidebar-peek fixed bottom-0 left-0 z-dialog bg-surface-desk transition-transform duration-normal ${peek ? "shadow-overlay" : "-translate-x-full"}`}`}
+      className={`flex h-full w-sidebar shrink-0 flex-col ${pinned ? "" : `sidebar-peek fixed bottom-0 left-0 z-dialog bg-surface-desk ${ready ? "transition-transform duration-normal" : ""} ${peek ? "shadow-overlay" : "-translate-x-full"}`}`}
     >
-      <div className="flex h-7 shrink-0 items-center justify-between px-3">
+      {/* The button first, at the top bar's height, so it's where the top bar's button is while the
+          sidebar is put away: pointing there slides it in, and a click pins it in place. */}
+      <div className="flex h-topbar shrink-0 items-center gap-2 px-3">
+        {/* Pinned: put it away. Peeking: pin it, so it stays. */}
+        <IconButton icon="sidebar" label={t(pinned ? "nav.collapse" : "nav.pin")} aria-expanded={pinned} onClick={toggle} />
         <span className="press-text font-sans text-lg font-semibold text-ink-primary">{t("app.name")}</span>
-        <div className="flex items-center">
-          {/* Pinned: put it away. Peeking: pin it, so it stays. */}
-          <IconButton icon="sidebar" label={t(pinned ? "nav.collapse" : "nav.pin")} aria-expanded={pinned} onClick={toggle} />
-        </div>
       </div>
       {search ? <div className="shrink-0 px-2 pt-2"><Collapsed.Provider value={collapsed}>{search}</Collapsed.Provider></div> : null}
       <ul className="flex shrink-0 flex-col gap-px px-2 pb-4 pt-2">{NAV_TOP.map(row)}<Collapsed.Provider value={collapsed}>{setup}</Collapsed.Provider></ul>

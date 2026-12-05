@@ -16,7 +16,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The brief is in a lighter weight with tighter lines, so seven points fit on one screen with the chat open.
 - The rolling tips above the chat box are gone, and a new chat starts empty.
 - On Today the greeting stays at the top and the P.S., signature and 👍 / 👎 / Tell Posty stay at the bottom; only the brief's lines scroll between them. See them opens what got done at the end of the letter, and Hide them takes you back.
-- The sidebar puts itself away completely: no strip of icons. Rest the pointer on the window's left edge and it slides in over the page, and away again when you move off; its button keeps it open. With it put away, the button waits at the top left.
+- The sidebar puts itself away completely: no strip of icons. Rest the pointer on the window's left edge, or on the sidebar button at the top left, and it slides in over the page, and away again when you move off. Click the button without moving and it stays open.
 - The wax seal shows just today's date and when the brief was updated, large enough to read.
 - Sidebar rows, the list on the left of Settings and menu rows are now one size: a little taller, with more room between icon and name. The chosen section in Settings looks like the chosen page in the sidebar.
 - The sidebar's header has one button: show or hide the sidebar, drawn as a window with its side pane. The customise button there is gone.

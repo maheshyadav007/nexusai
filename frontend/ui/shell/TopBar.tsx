@@ -28,7 +28,7 @@ export function TopBar({ jobs, waiting, notifications }: { jobs?: readonly Job[]
   }, []);
   const content = <>
       {/* With the sidebar put away, its button waits here, where it was. */}
-      {sidebar.pinned ? <span aria-hidden /> : <div className="flex items-center"><IconButton icon="sidebar" label={t("nav.expand")} aria-expanded={false} onClick={sidebar.toggle} /></div>}
+      {sidebar.pinned ? <span aria-hidden /> : <div className="-ml-3 flex items-center"><IconButton icon="sidebar" label={t("nav.expand")} aria-expanded={false} onClick={sidebar.toggle} onPointerEnter={sidebar.startPeek} onPointerLeave={sidebar.endPeek} /></div>}
       {/* Centred on the window, whatever sits left of the bar (the sidebar, the app's name). A
           full-width row centres it on whole pixels; moving it back by half its own width put its
           text on a half pixel whenever that width was odd, and the text went soft (2026-12-03). */}
