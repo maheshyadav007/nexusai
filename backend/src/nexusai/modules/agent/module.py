@@ -2470,6 +2470,9 @@ def today_view(query: GetToday, ctx: Context) -> TodayView:
         saved = json.loads(artifact["sections"])
         prep_sections = BriefSections(
             lead=saved["lead"],
+            lead_matter=briefs.cited_matter(
+                ctx, saved["lead"], json.loads(artifact["sources"] or "[]")
+            ),
             new=[BriefLine(**line) for line in briefs.lines_of(saved.get("new"))],
             open=[BriefLine(**line) for line in briefs.lines_of(saved.get("open"))],
         )

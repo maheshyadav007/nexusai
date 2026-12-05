@@ -243,6 +243,29 @@ def _matter_in(ctx: Context, line: str) -> int | None:
     return None
 
 
+CITE = re.compile(r"\(#cite-(\d+)\)")
+
+
+def cited_matter(ctx: Context, text: str, sources: list[dict[str, Any]]) -> int | None:
+    """The matter of the first thing a saved line cites. Saved lines cite by number into the
+    brief's sources, so the lead finds its matter when read, briefs saved before included."""
+    from nexusai.modules.agent import matters
+
+    numbered = {source.get("n"): source for source in sources}
+    for found in CITE.finditer(text):
+        source = numbered.get(int(found.group(1)))
+        if not source or not str(source.get("ref", "")).isdigit():
+            continue
+        if source["kind"] == "matter":
+            return int(source["ref"])
+        if source["kind"] in ("mail", "task", "reminder"):
+            kind = "thread" if source["kind"] == "mail" else source["kind"]
+            matter = matters.home(ctx.bus.db, kind, int(source["ref"]))[0]
+            if matter is not None:
+                return int(matter)
+    return None
+
+
 def lines_of(raw: Any) -> list[dict[str, Any]]:
     """A section's lines, whether saved as plain text or with their matter."""
     return [item if isinstance(item, dict) else {"text": str(item)} for item in raw or []]

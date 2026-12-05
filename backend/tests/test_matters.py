@@ -420,6 +420,30 @@ def test_a_matter_lists_its_finished_work_apart_from_its_open_work(
     assert [w["title"] for w in detail["done"]] == ["Book a slot"] and detail["done"][0]["when"]
 
 
+def test_the_brief_lead_line_carries_its_matter(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    """The first line had no matter, so right-click on it showed no menu (2026-12-05)."""
+    from nexusai.modules.agent.module import current
+    from nexusai.modules.agent.providers import TextChunk, ToolCall
+    from nexusai.modules.agent.runtime import TurnRequest
+
+    connect(client, fake)
+    script.replies = [triage_reply(summary="Karthik wants the RCA.")]
+    fake.state.deliver(make_mail(subject="RCA please", sender=KARTHIK, message_id="<rca@x>"))
+    rca = triaged(client, "RCA please")["id"]
+    matter = wait(lambda: matters(client), "matter")[0]["id"]
+    session = str(current().create("Your brief", [], "daily-prep").id)
+    script.replies = [
+        [ToolCall("p", "list_open_work", {})],
+        [ToolCall("b", "update_brief", {"lead": f"Send Karthik the RCA first. [mail:{rca}]"})],
+        [TextChunk("Updated.")],
+    ]
+    current().dispatch(TurnRequest(session, "Brief me", "schedule"))
+    sections = wait(lambda: query(client, "today.view")["prep_sections"], "brief")
+    assert sections["lead_matter"] == matter
+
+
 def test_the_brief_follows_its_matters_through_the_day_without_a_model(
     client: TestClient, script: Script, fake: FakeMail
 ) -> None:

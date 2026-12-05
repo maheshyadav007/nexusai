@@ -475,7 +475,7 @@ function useBriefLineMatter(matter: number | null | undefined) {
 function BriefSections({ sections, sources }: { sections: Sections; sources: SourceRef[] }) {
   // A line done or dismissed from here stays while Undo is offered, then leaves the brief.
   const [now, setNow] = useState(() => Date.now());
-  const lead: BriefLine[] = sections.lead ? [{ text: sections.lead }] : [];
+  const lead: BriefLine[] = sections.lead ? [{ text: sections.lead, matter: sections.lead_matter ?? null }] : [];
   const lines = [...lead, ...(sections.new ?? []), ...(sections.open ?? [])];
   const pending = lines.filter((line) => CLOSED.has(line.mark ?? "") && !settled(line, now));
   useEffect(() => {

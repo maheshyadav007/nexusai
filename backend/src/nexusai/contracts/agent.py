@@ -1771,6 +1771,8 @@ class BriefSections(BaseModel):
     what's still open, one line per matter."""
 
     lead: str
+    # The matter the lead line is about, from what it cites, so it has the matter's menu too.
+    lead_matter: int | None = None
     new: list[BriefLine] = Field(default_factory=list)
     open: list[BriefLine] = Field(default_factory=list)
 
