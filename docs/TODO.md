@@ -26,13 +26,10 @@ Added 2026-11-25 from a review list of nine points: reading in parts (already it
 The person's running notes (about 75, gathered since 2026-11-25), checked one by one against this file and the code. **Most are built**; they're listed at the end of this section so nothing is asked twice. What's left:
 
 **A. Bugs to find and fix (no screen design needed)**
-1. `/remember` asked for approval, then ran the same tool again without asking (60).
-2. Full screen: `+` or `/new` opens Settings instead of a new chat; Minimize stops working after it (61).
-3. `read_file` says "Permission denied (errno 13)" with full computer access on (62).
-4. A paused job on the island has no Clear or Stop, so it keeps coming round (57).
-5. Approving "Run commands" and "Your computer" still asks again (54).
-6. Making a routine can stop on an approval nobody sees (56).
-7. Documents › Home › scratch lists chat folders that open empty, and saved notes can't be found there (58).
+1. Documents › Home › scratch lists a folder for every chat, nearly all empty (58). Still true 2026-12-05: 39 of 40 sampled on the person's Mac are empty.
+2. Try `/remember` once more: the double save without asking was most likely the replayed approval fixed 2026-11-29 (`2ab4df0`) (60).
+
+Checked against the history 2026-12-05 and already fixed, though still in the person's notes: full screen `+` and `/new` (61, `75889e7`, 12-02); "Permission denied (errno 13)", a folder read as a file (62, `c84b341`, 12-01); Stop for a paused job on the island (57, `c177e6d`, 12-01); approved tools asking again (54, `cbd2859`, 12-01: YOLO, and Allow no longer asks after reading mail); a routine stopping on its second approval (56, `a336194`, 12-03).
 
 **B. Checks on the company machine (built, waiting to be tried there)**
 8. Mail stays connected overnight, for a week (9).
@@ -1230,6 +1227,9 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 
 ## 54. Approved commands and full computer access still ask (bug)
 
+**Fixed 2026-12-01** (`cbd2859`): the YOLO switch (everything runs without asking, sending mail aside), and a tool or section set to Allow no longer asks after the chat read mail. Kept for the history.
+
+
 **Raised by the person.** With "Run commands" and "Your computer" approved, Posty still asked. **Likely causes, to check in `policy.decide`:** a chat that read mail or a web page asks before any command (the untrusted rule, item 17); or the approval was for the session and a new chat started. **Approach:** find which rule asked from the approval's own "why" line, then either say that reason on the card in plain words or loosen it, as the person decides. With 56 and item 1, this is the rest of "fewer approvals". **Done when:** the case is reproduced in a test and either no longer asks or says exactly why.
 
 ## 55. DOCX and HTML read poorly in the document reader
@@ -1238,9 +1238,15 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 
 ## 56. Making a routine can stop on an approval nobody sees (bug)
 
+**Fixed 2026-12-03** (`a336194`, from the real run of routines): a tool's second approval (`save_skill`'s) was announced under an id the chat couldn't match, so the chat stopped with "No tool invocation found"; approvals now name the call itself. Also `ed4b99b`: Stop always stops, even as a run pauses for an approval. Kept for the history.
+
+
 **Raised by the person.** While a routine was being made, it asked for approval and stopped silently. **Approach:** every waiting approval shows on the island (Review), in the notifications and on the Approvals tab, whoever's chat it's in, including the Routines agent's hand-over; check the hand-over path reaches them. **Done when:** a routine waiting on an approval shows in all three places, in a test.
 
 ## 57. A paused job on the island can't be cleared (bug)
+
+**Fixed 2026-12-01** (`c177e6d`): a paused or running import and a waiting chat can be stopped from the island (`pst.stop`: what was read stays, Resume reads on). Kept for the history.
+
 
 **Raised by the person.** The island offers Pause for a task but no Clear or Stop, so the paused job keeps coming round in the rotation. **Approach:** a paused job shows once as paused and offers Resume and Stop; a stopped one leaves the list. **Done when:** pausing and stopping a job from the island leave it quiet, in an e2e.
 
@@ -1254,13 +1260,22 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 
 ## 60. `/remember` asked, then ran again without asking (bug)
 
+**Most likely fixed 2026-11-29** (`2ab4df0`): when one tool asked twice, the framework replayed the first answer at the second ask, so the second didn't wait; `_ask` now reads the saved decision after each pause. To try once more before closing.
+
+
 **Raised by the person.** Asked to remember something, Posty asked for approval, saved it ("Saved for Posty"), then called the same tool again without asking. **Approach:** find from the chat's run why the tool ran twice (a replayed approval, as fixed for skills in item 17's "one approval flow", or the model calling it again), and make a repeat of the same save a no-op. Tied to 63 for where it's stored. **Done when:** a test where the fake model calls `remember` twice saves once and asks once.
 
 ## 61. Full screen: new chat opens Settings, then Minimize stops working (bug)
 
+**Fixed 2026-12-02** (`75889e7`): full screen has the panel's chat picker, and `/new` and New chat stay full screen. Kept for the history.
+
+
 **Raised by the person.** In full screen, `+` (new chat) or `/new` opened Settings instead of a new chat; after that, Minimize and the other header buttons did nothing. **Approach:** reproduce in the full-page chat (the 2026-12 look changed the header and the minimized bar), then fix with an e2e. **Done when:** `+` and `/new` in full screen start a new chat, and Minimize works after.
 
 ## 62. "Permission denied (errno 13)" with full computer access on
+
+**Fixed 2026-12-01** (`c84b341`): the path was a folder (an Obsidian vault), and Windows answers reading a folder as a file with errno 13. Reading a folder now says it's a folder and to list it. Kept for the history.
+
 
 **Raised by the person.** In a new chat, reading a file failed with errno 13 although full computer access was on. **Likely cause:** macOS protects Desktop, Documents, Downloads and other folders until the app is given access in System Settings › Privacy & Security (Full Disk Access or Files and Folders); NexusAI's own switch can't grant that. **Approach:** confirm with the path that failed; turn errno 13 into a plain cause ("macOS hasn't given NexusAI access to this folder; allow it in System Settings") with the guide page saying how. **Done when:** the failure says what to do, in a test.
 
