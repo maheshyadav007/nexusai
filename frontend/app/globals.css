@@ -411,6 +411,11 @@ h1, .font-serif { font-family: var(--type-family-serif); font-variation-settings
    page like everything else (no sheet of its own). The numerals and the signature are Cormorant italic. */
 .font-letter { font-weight: 300; font-family: var(--type-family-letter); font-style: var(--type-letter-style, normal); font-variation-settings: "SOFT" var(--type-letter-soft, 0); }
 .letter-flourish { font-family: var(--font-cormorant); font-style: italic; }
+/* A column that takes the room left in its parent column and lets a part inside scroll. */
+.fill-column { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+/* A scroll that keeps out of the way: no bar until the pointer is on it, then a thin, light one. */
+.quiet-scroll { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.quiet-scroll:hover { scrollbar-color: theme(colors.ink.faint / 45%) transparent; }
 /* The wax seal's shading, from the theme's seal colours; its shadow falls on the envelope. */
 .wax-seal { filter: drop-shadow(0 2px 2px theme(colors.seal.shade / 40%)); }
 .seal-lit { stop-color: theme(colors.seal.light); }
