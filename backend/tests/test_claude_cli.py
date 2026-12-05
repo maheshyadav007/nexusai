@@ -178,3 +178,19 @@ def test_a_signed_out_claude_code_shows_as_signed_out(
     rows = {row["id"]: row for row in post(client, "queries", "models.providers", {})["providers"]}
     assert rows["claude-cli"]["state"] == "signed_out"
     assert rows["claude-cli"]["models"] == []
+
+
+def test_a_claude_code_session_it_was_started_from_isnt_handed_on(
+    client: TestClient, recorded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Bug 2026-12-05: NexusAI started from a Claude desktop session passed that session's address
+    and settings to Claude Code, which then didn't use the person's own sign-in."""
+    monkeypatch.setenv("CLAUDE_CODE_HOST_SESSION_ID", "local_1")
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "claude-desktop")
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://desktop-proxy.invalid")
+    env = claude_cli._env()
+    assert not any(key.startswith("CLAUDE_CODE_") for key in env)
+    assert "ANTHROPIC_BASE_URL" not in env and "CLAUDECODE" not in env
+    # A company's own address is kept when NexusAI wasn't started from a session.
+    monkeypatch.delenv("CLAUDE_CODE_HOST_SESSION_ID")
+    assert claude_cli._env()["ANTHROPIC_BASE_URL"] == "https://desktop-proxy.invalid"

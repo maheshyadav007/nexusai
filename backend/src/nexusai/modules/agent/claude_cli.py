@@ -66,9 +66,21 @@ def _command() -> list[str]:
     return shlex.split(os.environ.get("NEXUSAI_CLAUDE_CLI", "claude"))
 
 
+# Set by a Claude Code session (the desktop app's, or a terminal's) for what it starts. NexusAI
+# started from inside one would hand them on, and Claude Code would then use that session's
+# sign-in and address instead of the person's own (found 2026-12-05).
+HOST_SESSION = "CLAUDE_CODE_HOST_SESSION_ID"
+
+
 def _env() -> dict[str, str]:
-    # Started from inside another Claude Code session, it would think it's nested in that one.
-    return {key: value for key, value in os.environ.items() if key != "CLAUDECODE"}
+    env = {key: value for key, value in os.environ.items() if key != "CLAUDECODE"}
+    if HOST_SESSION in env:
+        env = {
+            key: value
+            for key, value in env.items()
+            if not key.startswith("CLAUDE_CODE_") and key != "ANTHROPIC_BASE_URL"
+        }
+    return env
 
 
 def _folder(ctx: Context) -> Path:
