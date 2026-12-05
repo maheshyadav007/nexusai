@@ -581,9 +581,10 @@ function MorningBrief({ after }: { after: ReactNode }) {
       {data.prep_freshness && data.prep_freshness !== "fresh" && data.prep_freshness !== "none" ? <p role="status" className="px-3 text-sm text-ink-secondary">{t(`today.brief.freshness.${data.prep_freshness}`)}</p> : null}
       {/* The brief, numbered in the margin and signed, like a letter (2026-12-05). */}
       {/* The greeting above and the P.S., signature and actions below stay put; only the lines scroll
-          between them (2026-12-05). The margin for the numerals is inside the scroll, so they show. */}
+          between them (2026-12-05). A short brief doesn't scroll: the foot follows its last line.
+          The margin for the numerals is inside the scroll, so they show. */}
       <article data-testid="today-prep" className="font-letter fill-column text-ink-primary">
-        <div ref={scroller} data-testid="brief-scroll" className="quiet-scroll min-h-0 flex-1 overflow-y-auto pl-7">
+        <div ref={scroller} data-testid="brief-scroll" className="quiet-scroll min-h-0 shrink overflow-y-auto pl-7">
           {data.prep_sections ? <BriefSections sections={data.prep_sections} sources={data.prep_sources ?? []} /> : <Markdown text={data.prep_text} sources={data.prep_sources ?? []} size="letter" />}
           {doneOpen ? (
             <section ref={doneList} aria-label={t("today.brief.done")} data-testid="brief-done-list" className="flex scroll-mt-2 flex-col gap-2 pt-closing font-sans">

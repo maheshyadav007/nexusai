@@ -276,7 +276,7 @@ def lead_lines(
     it as plain text: its matter is found from what it cites."""
     lead = sections.get("lead")
     if isinstance(lead, str):
-        return [{"text": lead, "matter": cited_matter(ctx, lead, sources)}] if lead else []
+        return [{"text": tight(lead), "matter": cited_matter(ctx, lead, sources)}] if lead else []
     return lines_of(lead)
 
 
@@ -287,9 +287,20 @@ def _lead_text(sections: dict[str, Any]) -> str:
     return " ".join(line["text"] for line in lines_of(lead))
 
 
+# A citation keeps to the word before it, and a space a dropped citation left before a full stop
+# goes (2026-12-05: "role" and its "4" were split across lines; "fraud ." showed).
+BEFORE_CITE = re.compile(r"[ \t]+(?=\[\d+\]\(#cite-\d+\))")
+BEFORE_STOP = re.compile(r"[ \t]+(?=[.,;:!?](?:\s|$))")
+
+
+def tight(text: str) -> str:
+    return BEFORE_STOP.sub("", BEFORE_CITE.sub("\u00a0", text))
+
+
 def lines_of(raw: Any) -> list[dict[str, Any]]:
-    """A section's lines, whether saved as plain text or with their matter."""
-    return [item if isinstance(item, dict) else {"text": str(item)} for item in raw or []]
+    """A section's lines, whether saved as plain text or with their matter, each tidied."""
+    lines = [item if isinstance(item, dict) else {"text": str(item)} for item in raw or []]
+    return [{**line, "text": tight(str(line["text"]))} for line in lines]
 
 
 def _text_of(sections: dict[str, Any]) -> str:
