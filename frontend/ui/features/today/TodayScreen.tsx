@@ -412,7 +412,8 @@ const UNDO_MS = 10_000;
 const CLOSED = new Set(["done", "dismissed"]);
 const settled = (line: BriefLine, now: number) => CLOSED.has(line.mark ?? "") && Boolean(line.at) && now - new Date(line.at ?? "").getTime() > UNDO_MS;
 
-/** One line of the brief: the matter's own menu (right-click or ⋯), and what happened once used (4f). */
+/** One line of the brief: the matter's own menu on right-click (2026-12-05: no ⋯ on each line), and
+ *  what happened once used (4f). */
 function BriefLineRow({ line, sources }: { line: BriefLine; sources: SourceRef[] }) {
   const time = useTimeOnly();
   const reopen = useMatterReopen();
@@ -422,9 +423,9 @@ function BriefLineRow({ line, sources }: { line: BriefLine; sources: SourceRef[]
   const row = useBriefLineMatter(matter);
   const { go } = useTodayView();
   const opens = Boolean(row) && !closed && matter != null;
-  if (row && !closed) return <WithMatterMenu row={row}>{(actions) => body(actions)}</WithMatterMenu>;
-  return body([]);
-  function body(actions: MenuItem[]) {
+  if (row && !closed) return <WithMatterMenu row={row}>{body()}</WithMatterMenu>;
+  return body();
+  function body() {
     return (
     // A click opens the line's matter; its links and menu keep their own clicks (2026-11-29).
     <li
@@ -449,21 +450,16 @@ function BriefLineRow({ line, sources }: { line: BriefLine; sources: SourceRef[]
           </span>
         ) : null}
       </div>
-      {actions.length ? (
-        <span className="flex shrink-0 items-start opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100">
-          <Menu label={t("today.brief.more")} trigger={<IconButton icon="more" label={t("today.brief.more")} className="p-1" />} items={actions} />
-        </span>
-      ) : null}
     </li>
     );
   }
 }
 
-/** The matter's own menu, the same as everywhere: right-click the line, or its ⋯ (2026-11-29;
- *  a brief line had ✓ and × of its own). */
-function WithMatterMenu({ row, children }: { row: MatterRow; children: (actions: MenuItem[]) => ReactNode }) {
+/** The matter's own menu, the same as everywhere, on right-click (2026-11-29: a brief line had ✓
+ *  and × of its own; 2026-12-05: its ⋯ went too). */
+function WithMatterMenu({ row, children }: { row: MatterRow; children: ReactNode }) {
   const actions = useMatterActions(row);
-  return <ContextMenu items={actions}>{children(actions)}</ContextMenu>;
+  return <ContextMenu items={actions}>{children}</ContextMenu>;
 }
 
 function useBriefLineMatter(matter: number | null | undefined) {
@@ -587,7 +583,7 @@ function MorningBrief({ after }: { after: ReactNode }) {
       {/* The greeting above and the P.S., signature and actions below stay put; only the lines scroll
           between them (2026-12-05). The margin for the numerals is inside the scroll, so they show. */}
       <article data-testid="today-prep" className="font-letter fill-column text-ink-primary">
-        <div ref={scroller} data-testid="brief-scroll" className="quiet-scroll min-h-0 flex-1 overflow-y-auto pl-7 pr-3">
+        <div ref={scroller} data-testid="brief-scroll" className="quiet-scroll min-h-0 flex-1 overflow-y-auto pl-7">
           {data.prep_sections ? <BriefSections sections={data.prep_sections} sources={data.prep_sources ?? []} /> : <Markdown text={data.prep_text} sources={data.prep_sources ?? []} size="letter" />}
           {doneOpen ? (
             <section ref={doneList} aria-label={t("today.brief.done")} data-testid="brief-done-list" className="flex scroll-mt-2 flex-col gap-2 pt-closing font-sans">
