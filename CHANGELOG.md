@@ -4,6 +4,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-05
 
+**Your brief reads like a letter**
+- Today's brief is one list, numbered i., ii., iii. in red in the margin, on a sheet of paper in the theme's colours. Nothing is set apart as "Most important" and there are no headings; what got done since yesterday is a P.S. at the end, signed by Posty.
+- It's written in a font that looks hand-written but stays easy to read. Pick another in Settings › Appearance › Brief font: Playpen, Kalam, Book serif, Shantell, Merienda, Cormorant italic or Fraunces soft italic.
+- The envelope at the top has a red wax seal pressed with the day and time the brief was last updated.
+- "Was this brief useful?" now has clear Yes, Not really and Tell Posty what to change buttons.
+- Under the brief: how recent the mail it covers is, and a link to your overdue tasks. Right-click or ⋯ on a line still has the matter's menu, and clicking a line still opens it.
+
 **Claude and Gemini next to ChatGPT**
 - Settings › Models lists every model provider in one place: ChatGPT, Claude, Gemini and an internal server, each saying whether it can be used now. Any of them can be the default.
 - Claude works through Claude Code and Gemini through Gemini CLI, each signed in with your company account. Sign in on their row opens your company's sign-in page; NexusAI never sees the sign-in. They run with their own tools off, so only NexusAI's tools and your approvals act.

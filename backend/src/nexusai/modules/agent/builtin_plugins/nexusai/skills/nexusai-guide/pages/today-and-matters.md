@@ -9,6 +9,7 @@ description: The brief, matters, Done and Dismiss, and the Approvals tab.
 - Today is the brief: what needs the person, what's due, and what came in since they looked. The counts at the top open Approvals and the matching group of matters.
 - The {{agent.daily-prep.name}} writes the brief every morning (a built-in routine), after new mail is in and judged. It saves it with `update_brief`; a reply in its chat isn't shown on Today.
 - Clicking a line of the brief opens its matter. Right-click or ⋯ on a line has Done and Dismiss.
+- The brief looks like a letter: one list numbered i., ii., iii., a P.S. for what got done since yesterday, and the envelope's red wax seal shows when it was last updated. Under it: "Was this brief useful?" (Yes, Not really, Tell … what to change), then how recent the mail it covers is and a link to overdue tasks. Its font is Settings › Appearance › Brief font.
 - To change how the brief is written, the person tells the {{agent.daily-prep.name}} (or {{agent.session.name}}) "from now on…", which saves an instruction for it.
 
 ## Matters

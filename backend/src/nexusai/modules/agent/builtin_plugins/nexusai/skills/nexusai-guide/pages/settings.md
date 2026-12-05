@@ -11,7 +11,7 @@ Both open from the account menu at the bottom of the sidebar (Settings also with
 ### General
 
 - **Look:** light, dark or follow the system; the accent colour; and whether the island types what {{agent.session.name}} is up to while nothing runs.
-- **Fonts, density and text size.**
+- **Fonts, density and text size**, and the **Brief font** the brief on Today is written in (Playpen by default).
 - **Preferences:** default screen, date and time format.
 - **Notifications:** what interrupts the person, and quiet hours.
 - **Quick ask:** the shortcut, double tap, reading the selection.
