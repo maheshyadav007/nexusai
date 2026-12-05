@@ -1,5 +1,6 @@
 "use client";
 
+import { modelForDefault } from "./modelDefault";
 import { copyText } from "@/ui/client/browser";
 import { useEffect, useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
@@ -143,7 +144,6 @@ const PROVIDER_LABEL: Record<Row["id"], StringKey> = {
   "gemini-cli": "settings.models.provider.gemini",
   litellm: "settings.models.provider.internal",
 };
-const ROW_ORDER = 0;
 
 /** "claude-cli/opus" → its provider and the plain model; "gemini-cli" alone is the CLI's default. */
 function split(ref: string): { provider: Row["id"]; model: string | null } {
@@ -303,13 +303,7 @@ export function ModelSettings() {
     );
   }
   const list = providers.data;
-  const makeDefault = (row: Row) => {
-    const current = list?.default_model ? split(list.default_model) : null;
-    const first = (row.models ?? [])[ROW_ORDER];
-    // ChatGPT keeps the model already chosen for it; the CLIs start on their first (their best).
-    const model = row.id === "chatgpt" && status.data?.selected_model ? status.data.selected_model : first ? split(first.id).model : null;
-    saveDefault.mutate({ provider: row.id, model: current?.provider === row.id ? current.model : model });
-  };
+  const makeDefault = (row: Row) => saveDefault.mutate({ provider: row.id, model: modelForDefault(row.id, row.models ?? [], list?.default_model ?? null) });
   return (
     <div className="flex flex-col gap-4">
       <Card title={t("settings.models.title")} description={t("settings.models.description", { agent: lead })}>
@@ -320,6 +314,8 @@ export function ModelSettings() {
             {list.providers.map((row) => <ProviderLine key={row.id} row={row} isDefault={list.default_provider === row.id} busy={saveDefault.isPending && saveDefault.variables?.provider === row.id} onDefault={() => makeDefault(row)} />)}
           </ul>
         ) : null}
+        {/* A refused change says why, instead of the button seeming to do nothing (2026-12-05). */}
+        {saveDefault.isError ? <ErrorState title={t("settings.models.error")} description={messageOf(saveDefault.error)} /> : null}
       </Card>
       {list ? <WhoUsesWhat list={list} /> : null}
     </div>

@@ -126,6 +126,22 @@ def test_choosing_a_model_is_saved_and_validated(client: TestClient) -> None:
     assert status(client)["selected_model"] == "gpt-best"
 
 
+def test_chatgpt_can_be_the_default_again_after_claude_with_its_own_model(
+    client: TestClient,
+) -> None:
+    """After Claude was the default, Make default on ChatGPT sent Claude's model and was refused
+    (2026-12-05). Sent without a model, ChatGPT comes back on the model chosen for it."""
+    connect(client)
+    client.post("/api/commands/models.select", json={"model": "gpt-best"})
+    claude = {"provider": "claude-cli", "model": "haiku"}
+    client.post("/api/commands/models.default.save", json=claude)
+    assert status(client)["selected_model"] == "haiku"
+    back = client.post("/api/commands/models.default.save", json={"provider": "chatgpt"})
+    assert back.status_code == 200
+    assert back.json()["default_provider"] == "chatgpt"
+    assert status(client)["selected_model"] == "gpt-best"
+
+
 def test_test_message_sends_only_the_prompt_and_stores_nothing(
     client: TestClient, fake: tuple[str, dict[str, Any]]
 ) -> None:

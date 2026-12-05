@@ -11,6 +11,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - 👍, 👎, Tell Posty what to change and the sources sit at the bottom of the letter itself.
 - Under the brief: how recent the mail it covers is, and a link to your overdue tasks. Right-click or ⋯ on any line, the first one included, has the matter's menu, and clicking a line opens it.
 
+**Fixed**
+- After making Claude the default, ChatGPT can be made the default again. It comes back on the model you chose for it, and if a change is refused, Settings › Models now says why.
+
 **One background everywhere**
 - The sidebar, the page and the chat panel are now one colour, with no border, shadow or line between them. Only the brief's sheet of paper stands out.
 
