@@ -213,6 +213,8 @@ density = "comfortable"
 text_size = "medium"
 accent = "rose"
 font = "one"
+# The brief's letter font (Settings › Appearance › Brief font).
+letter_font = "playpen"
 developer_options = false
 # The island types what Posty is up to while nothing runs; false says "All quiet".
 island_words = true

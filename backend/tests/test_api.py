@@ -48,6 +48,15 @@ def test_developer_options_are_off_until_turned_on(client: TestClient) -> None:
     assert client.post("/api/queries/settings.get").json()["developer_options"] is True
 
 
+def test_letter_font_defaults_to_playpen_and_saves(client: TestClient) -> None:
+    """The brief is written in a letter font the person picks in Appearance (2026-12-05)."""
+    assert client.post("/api/queries/settings.get").json()["letter_font"] == "playpen"
+    saved = client.post("/api/commands/settings.update", json={"letter_font": "kalam"}).json()
+    assert saved["letter_font"] == "kalam"
+    refused = client.post("/api/commands/settings.update", json={"letter_font": "courgette"})
+    assert refused.status_code == 422
+
+
 def test_update_with_no_change_emits_nothing(client: TestClient) -> None:
     client.post("/api/commands/settings.update", json={})
     assert client.post("/api/events/log", json={}).json()["events"] == []

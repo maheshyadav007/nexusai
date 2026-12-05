@@ -10,6 +10,8 @@ Tone = Literal["formal", "friendly", "brief"]
 Accent = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]+$", max_length=32)]
 # A heading and reading font pair; the fonts themselves are in the frontend's font catalog.
 Font = Literal["soft", "bookish", "crisp", "plain", "reading", "warm", "one"]
+# The font Posty's brief is written in, like a letter; the fonts are in the frontend's catalog.
+LetterFont = Literal["playpen", "kalam", "book", "shantell", "merienda", "cormorant", "fraunces"]
 DefaultScreen = Literal["today", "inbox"]
 DateFormat = Literal["system", "day-month", "month-day", "iso"]
 RemoteImages = Literal["load", "block"]
@@ -31,6 +33,7 @@ class Settings(BaseModel):
     text_size: TextSize
     accent: Accent
     font: Font
+    letter_font: LetterFont
     default_screen: DefaultScreen
     date_format: DateFormat
     time_format: TimeFormat
@@ -60,6 +63,7 @@ class UpdateSettings(BaseModel):
     text_size: TextSize | None = None
     accent: Accent | None = None
     font: Font | None = None
+    letter_font: LetterFont | None = None
     default_screen: DefaultScreen | None = None
     date_format: DateFormat | None = None
     time_format: TimeFormat | None = None
