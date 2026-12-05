@@ -193,7 +193,7 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
     // Pinned, it has its room beside the page; put away, the room closes and the sidebar waits off
     // the left edge, sliding in over the page while the pointer is on it.
     <div className={`sidebar-room relative h-full shrink-0 overflow-hidden ${pinned ? "w-sidebar" : "w-0"}`}>
-    {pinned ? null : <div aria-hidden data-testid="sidebar-edge" className="sidebar-edge fixed bottom-0 left-0 z-dialog w-2" onPointerEnter={startPeek} onPointerLeave={() => clearTimeout(opening.current)} />}
+    {pinned ? null : <div aria-hidden data-testid="sidebar-edge" className="sidebar-edge fixed bottom-0 left-0 z-dialog w-4" onPointerEnter={startPeek} onPointerLeave={() => clearTimeout(opening.current)} />}
     <nav
       aria-label={t("nav.label")}
       data-peek={peek && !pinned ? "true" : undefined}
