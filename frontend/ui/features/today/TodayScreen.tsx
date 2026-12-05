@@ -484,7 +484,7 @@ function BriefSections({ sections, sources }: { sections: Sections; sources: Sou
     return () => clearTimeout(timer);
   }, [pending.length]);
   return (
-    <ol data-testid="brief-lines" className="letter-lines flex flex-col gap-3">
+    <ol data-testid="brief-lines" className="letter-lines flex flex-col gap-2">
       {lines.filter((line) => !settled(line, now)).map((line, index) => (
         <BriefLineRow key={`${line.matter ?? "x"}-${index}`} line={line} sources={sources} />
       ))}
@@ -523,7 +523,6 @@ function MorningBrief() {
   const today = useToday();
   const react = useReactToBrief();
   const toast = useToast();
-  const format = useDateTime();
   const time = useTimeOnly();
   const lead = useLeadName();
   const data = today.data;
@@ -562,18 +561,9 @@ function MorningBrief() {
   };
   return (
     <section aria-label={t("today.prep")} data-testid="morning-brief" data-attended={attended} onClick={acknowledge} onCopy={acknowledge} onInput={acknowledge} onFocusCapture={(event) => { if (event.target.matches(":focus-visible")) acknowledge(); }} className="flex min-w-0 flex-col gap-3">
-      <header className="flex flex-wrap items-baseline gap-3 px-3">
-        <h2 className="text-md font-medium text-ink-primary">{t("today.prep")}</h2>
-        {data.prep_at ? (
-          <span className="text-sm tabular-nums text-ink-muted">
-            {t("today.brief.when", { when: format(data.prep_at) })}
-            {data.prep_updated ? <span data-testid="brief-updated">, {t("today.brief.updatedAt", { when: time(data.prep_updated) })}</span> : null}
-          </span>
-        ) : null}
-      </header>
       {data.prep_freshness && data.prep_freshness !== "fresh" && data.prep_freshness !== "none" ? <p role="status" className="px-3 text-sm text-ink-secondary">{t(`today.brief.freshness.${data.prep_freshness}`)}</p> : null}
       {/* The brief, numbered in the margin and signed, like a letter (2026-12-05). */}
-      <article data-testid="today-prep" className="font-letter flex flex-col gap-6 py-2 pl-7 text-ink-primary">
+      <article data-testid="today-prep" className="font-letter flex flex-col gap-3 pl-7 text-ink-primary">
         {data.prep_sections ? <BriefSections sections={data.prep_sections} sources={data.prep_sources ?? []} /> : <Markdown text={data.prep_text} sources={data.prep_sources ?? []} size="letter" />}
         <BriefPostscript done={data.prep_done ?? []} />
         {lead ? <p className="letter-flourish self-end text-xl">{t("today.brief.sign", { agent: lead })}</p> : null}
@@ -715,13 +705,11 @@ export function TodayScreen() {
   );
   return (
     <Page label={t("nav.today")}>
-      <header className="flex flex-wrap items-center justify-between gap-6">
-        <div className="flex min-w-0 flex-col gap-2">
-          <p className="text-md text-ink-muted">{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</p>
-          <h1 className="font-serif text-display leading-none text-ink-primary">{greeting}</h1>
-        </div>
-        {/* The brief is a letter from the lead agent: its envelope, sealed with its latest update. */}
-        {lead ? <Envelope seal={sealedAt ? <WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(localDay(sealedAt))} time={time(sealedAt)} note={t("today.brief.seal.updated")} /> : undefined} /> : null}
+      {/* The greeting, and the envelope beside it: its seal is the page's one date, today's, with when
+          the brief was last updated (2026-12-05: no date line above the greeting). */}
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h1 className="min-w-0 font-serif text-title leading-none text-ink-primary">{greeting}</h1>
+        {lead ? <Envelope seal={<WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(localDay(new Date().toISOString()))} weekday={new Date().toLocaleDateString(undefined, { weekday: "long" })} updated={sealedAt ? t("today.brief.seal.updated", { when: time(sealedAt) }) : ""} />} /> : null}
       </header>
       <ProblemLine />
       {/* Until it's sorted the AI reads nothing, so this comes before everything else. */}

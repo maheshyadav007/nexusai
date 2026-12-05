@@ -21,7 +21,6 @@ import { ChatViewActions } from "./ChatViewActions";
 import { ConversationSwitcher } from "./ConversationSwitcher";
 import { Composer } from "./Composer";
 import { SessionChat } from "./SessionChat";
-import { TipLine } from "./TipLine";
 
 const MAIL_AGENT = "mail-agent";
 
@@ -40,8 +39,6 @@ export function NewChat() {
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 p-3">
-      {/* No heading of its own: the page has one. What to ask rolls by in the tip line (2026-12 look). */}
-      <TipLine onAsk={send} />
       <AttachedChips items={attached} reading={reading} onRemove={(ref) => setAttached(attached.filter((item) => item.ref !== ref))} />
       <Composer
         value={text}

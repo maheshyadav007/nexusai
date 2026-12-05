@@ -11,6 +11,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - 👍, 👎, Tell Posty what to change and the sources sit at the bottom of the letter itself.
 - Under the brief: how recent the mail it covers is, and a link to your overdue tasks. Right-click or ⋯ on any line, the first one included, has the matter's menu, and clicking a line opens it.
 
+**A calmer Today and chat**
+- Today opens with just "Good afternoon" and your name, and the envelope beside it. Its wax seal is the page's one date: today's, with when the brief was last updated, in bright letters you can read.
+- The brief is in a lighter weight with tighter lines, so seven points fit on one screen with the chat open.
+- The rolling tips above the chat box are gone, and a new chat starts empty.
+
 **Fixed**
 - After making Claude the default, ChatGPT can be made the default again. It comes back on the model you chose for it, and if a change is refused, Settings › Models now says why.
 

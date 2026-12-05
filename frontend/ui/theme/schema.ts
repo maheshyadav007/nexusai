@@ -34,9 +34,9 @@ export const themeSchema = z
       island: z.strictObject({ bg: hex, ink: hex, muted: hex, edge: hex, running: hex, waiting: hex, done: hex, failed: hex }),
       // The one crafted thing on Today: the envelope's paper and the postmark's ink.
       stamp: z.strictObject({ ink: hex, paper: hex }),
-      // The red wax seal on the brief's envelope: the wax, its lit lip, its shadowed edge and the
-      // letters pressed into it (2026-12-05).
-      seal: z.strictObject({ wax: hex, light: hex, shade: hex, cut: hex }),
+      // The red wax seal on the brief's envelope: the wax, its lit lip, its shadowed edge, the dark
+      // edge under its letters and the bright letters themselves, so the date reads (2026-12-05).
+      seal: z.strictObject({ wax: hex, light: hex, shade: hex, cut: hex, ink: hex }),
     }),
     // How much ink washes over a surface: hovered, and selected. Never white, never the accent.
     // selectedWith: what a chosen row is washed with, the ink (at `selected`) or the accent's fill.
@@ -55,7 +55,7 @@ export const themeSchema = z
     radius: z.strictObject({ xs: size, sm: size, md: size, lg: size, sheet: size, full: size }),
     shadow: z.strictObject({ raised: z.string(), overlay: z.string(), sheet: z.string() }),
     motion: z.strictObject({ fast: z.string(), normal: z.string(), slow: z.string(), generation: z.string(), press: z.string(), easing: z.string() }),
-    layout: z.strictObject({ content: size, page: size, sidebar: size, folderList: size, rail: size, guide: size, onboarding: size, railWide: size, dock: size, dockHeight: size, reading: size, mailList: size, topbar: size, popover: size, menu: size, drawer: size, dialog: size, modal: size, modalHeight: size, aura: size, quick: size, quickHeight: size, wheel: size, thumb: size, thumbWide: size, day: size, timeline: size, stamp: size, seal: size, island: size, islandWidth: size, field: size, fieldNarrow: size, fieldWide: size, menuMin: size }),
+    layout: z.strictObject({ content: size, page: size, sidebar: size, folderList: size, rail: size, guide: size, onboarding: size, railWide: size, dock: size, dockHeight: size, reading: size, mailList: size, topbar: size, popover: size, menu: size, drawer: size, dialog: size, modal: size, modalHeight: size, aura: size, quick: size, quickHeight: size, wheel: size, thumb: size, thumbWide: size, day: size, timeline: size, stamp: size, seal: size, envelope: size, island: size, islandWidth: size, field: size, fieldNarrow: size, fieldWide: size, menuMin: size }),
     // What sits over what: content raised in its page, the chat dock, dialogs and previews over
     // the dock, then menus, tooltips and toasts over everything.
     layer: z.strictObject({ raised: layer, dock: layer, dialog: layer, float: layer }),

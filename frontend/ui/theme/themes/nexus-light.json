@@ -73,7 +73,8 @@
       "wax": "#A42D24",
       "light": "#D9675B",
       "shade": "#6E1A14",
-      "cut": "#3D0B08"
+      "cut": "#3D0B08",
+      "ink": "#FFE3B0"
     }
   },
   "state": {
@@ -173,6 +174,7 @@
     "timeline": "480px",
     "stamp": "72px",
     "seal": "112px",
+    "envelope": "190px",
     "island": "32px",
     "islandWidth": "320px",
     "field": "192px",

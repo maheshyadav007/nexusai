@@ -409,7 +409,7 @@ h1, .font-serif { font-family: var(--type-family-serif); font-variation-settings
 
 /* Posty's brief, written like a letter (2026-12-05): the font picked in Appearance, straight on the
    page like everything else (no sheet of its own). The numerals and the signature are Cormorant italic. */
-.font-letter { font-family: var(--type-family-letter); font-style: var(--type-letter-style, normal); font-variation-settings: "SOFT" var(--type-letter-soft, 0); }
+.font-letter { font-weight: 300; font-family: var(--type-family-letter); font-style: var(--type-letter-style, normal); font-variation-settings: "SOFT" var(--type-letter-soft, 0); }
 .letter-flourish { font-family: var(--font-cormorant); font-style: italic; }
 /* The wax seal's shading, from the theme's seal colours; its shadow falls on the envelope. */
 .wax-seal { filter: drop-shadow(0 2px 2px theme(colors.seal.shade / 40%)); }
@@ -555,15 +555,3 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
   background-color: theme(colors.surface.shade);
 }
 
-/* The tip line rolls up one line per tip: each position is a rule, so the page needs no inline style. */
-.tip-roll[data-at="1"] { transform: translateY(calc(var(--space-5) * -1)); }
-.tip-roll[data-at="2"] { transform: translateY(calc(var(--space-5) * -2)); }
-.tip-roll[data-at="3"] { transform: translateY(calc(var(--space-5) * -3)); }
-.tip-roll[data-at="4"] { transform: translateY(calc(var(--space-5) * -4)); }
-.tip-roll[data-at="5"] { transform: translateY(calc(var(--space-5) * -5)); }
-.tip-roll[data-at="6"] { transform: translateY(calc(var(--space-5) * -6)); }
-.tip-roll[data-at="7"] { transform: translateY(calc(var(--space-5) * -7)); }
-.tip-roll[data-at="8"] { transform: translateY(calc(var(--space-5) * -8)); }
-.tip-roll[data-at="9"] { transform: translateY(calc(var(--space-5) * -9)); }
-.tip-roll[data-at="10"] { transform: translateY(calc(var(--space-5) * -10)); }
-.tip-roll[data-at="11"] { transform: translateY(calc(var(--space-5) * -11)); }

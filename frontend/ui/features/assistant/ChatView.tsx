@@ -38,7 +38,6 @@ import { InstallCard } from "./InstallCard";
 import { HandoffCard, TeamWorkingLine } from "./Handoff";
 import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached } from "./ChatControls";
 import { useNewChatIfAny } from "./newChat";
-import { TipLine } from "./TipLine";
 import { Composer, type ScreenAction } from "./Composer";
 import { QueuedMessages } from "./QueuedMessages";
 import { Markdown } from "./Markdown";
@@ -635,7 +634,6 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
         {chat.error ? <ErrorState title={t("sessions.failed")} description={chat.error.message} /> : null}
           <TeamWorkingLine tasks={handedOut} />
           {!managed ? <QueuedMessages session={id} agent={agentName} /> : null}
-          {!managed ? <TipLine /> : null}
           <Composer
             value={text}
             onChange={setText}

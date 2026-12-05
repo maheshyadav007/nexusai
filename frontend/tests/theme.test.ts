@@ -108,7 +108,7 @@ describe("fonts", () => {
   it("every theme draws the wax seal from its own values", () => {
     for (const theme of themes) {
       const css = themeToCss(theme, false);
-      for (const name of ["wax", "light", "shade", "cut"]) expect(css).toContain(`--color-seal-${name}:`);
+      for (const name of ["wax", "light", "shade", "cut", "ink"]) expect(css).toContain(`--color-seal-${name}:`);
     }
   });
 
