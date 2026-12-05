@@ -4,6 +4,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-05
 
+**Claude and Gemini next to ChatGPT**
+- Settings › Models lists every model provider in one place: ChatGPT, Claude, Gemini and an internal server, each saying whether it can be used now. Any of them can be the default.
+- Claude works through Claude Code and Gemini through Gemini CLI, each signed in with your company account. Sign in on their row opens your company's sign-in page; NexusAI never sees the sign-in. They run with their own tools off, so only NexusAI's tools and your approvals act.
+- Which model each one uses: the default, and a model for each agent, so Posty can stay on one while another agent uses Claude.
+- A ChatGPT model your plan no longer offers now says so, instead of leaving the model list blank.
+- When Claude or Gemini isn't signed in, Posty says so and links to Settings › Models.
+
 **A new look**
 - A soft dried-rose colour for what you press, with pitch-black words on it, over a quiet grey-brown page. Cocoa, mauve and sage are the other colours in Settings › General, and every colour and font comes from the theme files.
 - New icons throughout, filled for the page you're on. Read by AI is now Read by Posty, and Hidden from AI is Kept private.
