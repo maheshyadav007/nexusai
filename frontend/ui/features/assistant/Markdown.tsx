@@ -106,11 +106,13 @@ const COMPONENTS: Components = {
 };
 
 /** The model's words. Raw HTML in them is shown as text, never run. */
-/** `size` "lead" sets it as an opening line: larger, for one sentence that matters most. */
-export function Markdown({ text, sources = [], size = "body" }: { text: string; sources?: readonly MessageSource[]; size?: "body" | "lead" }) {
+/** `size` "lead" sets it as an opening line: larger, for one sentence that matters most. "letter"
+ *  is the brief's handwriting size, with room between its lines. */
+const SIZES = { body: "text-md", lead: "text-xl", letter: "text-lg leading-loose" } as const;
+export function Markdown({ text, sources = [], size = "body" }: { text: string; sources?: readonly MessageSource[]; size?: keyof typeof SIZES }) {
   return (
     <CitedSources value={sources}>
-      <div className={`break-words text-ink-primary ${size === "lead" ? "text-xl" : "text-md"}`}>
+      <div className={`break-words text-ink-primary ${SIZES[size]}`}>
         <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS} urlTransform={chatUrl}>
           {text}
         </ReactMarkdown>

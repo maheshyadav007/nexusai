@@ -412,6 +412,15 @@ h1, .font-serif { font-family: var(--type-family-serif); font-variation-settings
 .font-letter { font-family: var(--type-family-letter); font-style: var(--type-letter-style, normal); font-variation-settings: "SOFT" var(--type-letter-soft, 0); }
 .letter-paper { background-color: theme(colors.stamp.paper); background-image: var(--texture-paper-image); border-radius: var(--radius-lg); box-shadow: var(--shadow-raised); }
 .letter-flourish { font-family: var(--font-cormorant); font-style: italic; }
+/* The wax seal's shading, from the theme's seal colours; its shadow falls on the envelope. */
+.wax-seal { filter: drop-shadow(0 2px 2px theme(colors.seal.shade / 40%)); }
+.seal-lit { stop-color: theme(colors.seal.light); }
+.seal-wax { stop-color: theme(colors.seal.wax); }
+.seal-shade { stop-color: theme(colors.seal.shade); }
+/* The brief's lines, numbered i., ii., iii. in red in the margin. */
+.letter-lines { counter-reset: letter-line; }
+.letter-lines > li { counter-increment: letter-line; position: relative; }
+.letter-lines > li::before { content: counter(letter-line, lower-roman) "."; position: absolute; right: 100%; top: 0; margin-right: var(--space-3); color: theme(colors.status.danger); font-family: var(--font-cormorant); font-style: italic; font-size: var(--type-size-xl); line-height: inherit; }
 
 
 /* Native Windows caption buttons occupy the right side of this single app header. */

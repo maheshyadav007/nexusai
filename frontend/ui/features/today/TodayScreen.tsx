@@ -27,7 +27,7 @@ import { SourceChip } from "@/ui/features/sources/SourceChip";
 import { Icon, type IconName } from "@/ui/icons";
 import { AttentionCount } from "@/ui/primitives/AttentionCount";
 import { Badge } from "@/ui/primitives/Badge";
-import { DoneGroup, DoneRow } from "@/ui/primitives/DoneGroup";
+import { DoneRow } from "@/ui/primitives/DoneGroup";
 import { Button } from "@/ui/primitives/Button";
 import { Checkbox } from "@/ui/primitives/Checkbox";
 import { EmptyState } from "@/ui/primitives/EmptyState";
@@ -37,10 +37,10 @@ import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { Menu, type MenuItem } from "@/ui/primitives/Menu";
 import { useMatterActions } from "./matters/matterActions";
 import { Textarea } from "@/ui/primitives/Input";
-import { CountPop, Presence, Rise } from "@/ui/primitives/Motion";
+import { CountPop, Presence, Reveal, Rise } from "@/ui/primitives/Motion";
 import { Popover } from "@/ui/primitives/Popover";
-import { Postmark } from "@/ui/primitives/Postmark";
 import { Envelope } from "@/ui/primitives/Envelope";
+import { WaxSeal } from "@/ui/primitives/WaxSeal";
 import { Page } from "@/ui/primitives/Page";
 import { Panel } from "@/ui/primitives/Panel";
 import { Pressable } from "@/ui/primitives/Pressable";
@@ -413,7 +413,7 @@ const CLOSED = new Set(["done", "dismissed"]);
 const settled = (line: BriefLine, now: number) => CLOSED.has(line.mark ?? "") && Boolean(line.at) && now - new Date(line.at ?? "").getTime() > UNDO_MS;
 
 /** One line of the brief: the matter's own menu (right-click or ⋯), and what happened once used (4f). */
-function BriefLineRow({ line, fresh, sources }: { line: BriefLine; fresh: boolean; sources: SourceRef[] }) {
+function BriefLineRow({ line, sources }: { line: BriefLine; sources: SourceRef[] }) {
   const time = useTimeOnly();
   const reopen = useMatterReopen();
   const undismiss = useMatterUndismiss();
@@ -431,18 +431,14 @@ function BriefLineRow({ line, fresh, sources }: { line: BriefLine; fresh: boolea
       data-testid="brief-line"
       data-mark={line.mark ?? undefined}
       onClick={opens ? (event) => { if (!(event.target as HTMLElement).closest("a, button, [role=menu]")) go("matters", matter); } : undefined}
-      className={`group flex gap-3 border-t border-line-subtle px-3 py-3 hover:rounded-lg transition-colors duration-fast first:border-t-0 hover:border-transparent hover:bg-surface-raised hover:shadow-raised ${closed ? "opacity-60" : ""} ${opens ? "cursor-pointer" : ""}`}
+      className={`group flex gap-2 rounded-md px-2 transition-colors duration-fast hover:bg-hover ${closed ? "opacity-60" : ""} ${opens ? "cursor-pointer" : ""}`}
     >
-      {closed ? (
-        <Icon name="check" className="mt-1 h-4 w-4 shrink-0 text-status-success" />
-      ) : (
-        <span aria-hidden="true" className={`mt-1 h-3 w-3 shrink-0 rounded-full border ${fresh ? "border-ink-primary bg-ink-primary" : "border-line-strong"}`} />
-      )}
+      {closed ? <Icon name="check" className="mt-2 h-4 w-4 shrink-0 text-status-success" /> : null}
       <div className="min-w-0 flex-1">
-        <div className={closed ? "line-through" : ""}><Markdown text={line.text} sources={sources} /></div>
+        <div className={closed ? "line-through" : ""}><Markdown text={line.text} sources={sources} size="letter" /></div>
         {/* Kept in step during the day by the app; the morning run writes it afresh. */}
         {line.mark && line.at ? (
-          <span data-testid="brief-line-mark" className={`text-sm ${closed ? "text-ink-muted" : "font-medium text-accent-default"}`}>
+          <span data-testid="brief-line-mark" className={`font-sans text-sm ${closed ? "text-ink-muted" : "text-status-danger"}`}>
             {t((closed ? `today.brief.mark.${line.mark}` : `today.brief.${line.mark}`) as StringKey, { when: time(line.at) })}
             {closed && matter != null ? (
               <>
@@ -474,37 +470,44 @@ function useBriefLineMatter(matter: number | null | undefined) {
   return useMatterList(false).data?.matters.find((row) => row.id === matter);
 }
 
-/** The brief laid out the same way every day: the one thing that matters most as its first row,
- *  then what's new and what's still open, one row per matter (2026-12 look: no serif lead, no box). */
+/** The brief as one numbered list, like a letter: the lead line, then what's new, then what's still
+ *  open, one line per matter, none set apart (2026-12-05: no "Most important", no headings). */
 function BriefSections({ sections, sources }: { sections: Sections; sources: SourceRef[] }) {
   // A line done or dismissed from here stays while Undo is offered, then leaves the brief.
   const [now, setNow] = useState(() => Date.now());
-  const pending = [...(sections.new ?? []), ...(sections.open ?? [])].filter((line) => CLOSED.has(line.mark ?? "") && !settled(line, now));
+  const lead: BriefLine[] = sections.lead ? [{ text: sections.lead }] : [];
+  const lines = [...lead, ...(sections.new ?? []), ...(sections.open ?? [])];
+  const pending = lines.filter((line) => CLOSED.has(line.mark ?? "") && !settled(line, now));
   useEffect(() => {
     if (!pending.length) return;
     const timer = setTimeout(() => setNow(Date.now()), UNDO_MS);
     return () => clearTimeout(timer);
   }, [pending.length]);
-  const part = (key: "new" | "open", lines: BriefLine[]) =>
-    lines.length ? (
-      <section aria-label={t(`today.brief.${key}`)} data-testid={`brief-${key}`} className="flex flex-col gap-1">
-        <h3 className="px-3 text-sm font-medium text-ink-muted">{t(`today.brief.${key}`)}</h3>
-        <ul className="flex flex-col">
-          {lines.filter((line) => !settled(line, now)).map((line, index) => (
-            <BriefLineRow key={`${line.matter ?? "x"}-${index}`} line={line} fresh={key === "new"} sources={sources} />
-          ))}
-        </ul>
-      </section>
-    ) : null;
   return (
-    <div className="flex flex-col gap-4">
-      <div data-testid="brief-lead" className="flex items-start gap-3 px-3">
-        <span aria-hidden className="mt-1 h-3 w-3 shrink-0 rounded-full border border-status-danger" />
-        <div className="min-w-0 flex-1 font-medium"><Markdown text={sections.lead} sources={sources} /></div>
-        <span className="shrink-0 text-sm text-status-danger">{t("today.brief.mostImportant")}</span>
-      </div>
-      {part("new", sections.new ?? [])}
-      {part("open", sections.open ?? [])}
+    <ol data-testid="brief-lines" className="letter-lines flex flex-col gap-3">
+      {lines.filter((line) => !settled(line, now)).map((line, index) => (
+        <BriefLineRow key={`${line.matter ?? "x"}-${index}`} line={line} sources={sources} />
+      ))}
+    </ol>
+  );
+}
+
+/** What got done since yesterday, as the letter's P.S.; the list opens below it. */
+function BriefPostscript({ done }: { done: readonly { title: string; when?: string | null; why?: string | null }[] }) {
+  const [open, setOpen] = useState(false);
+  const day = useShortDate();
+  if (!done.length) return null;
+  return (
+    <div data-testid="brief-done" className="flex flex-col gap-2">
+      <p className="text-lg">
+        {tn("today.brief.ps", done.length)}{" "}
+        <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="focus-ring rounded-sm underline decoration-line-strong underline-offset-4 hover:decoration-ink-primary">{open ? t("today.brief.ps.hide") : t("today.brief.ps.see")}</Pressable>
+      </p>
+      <Reveal open={open}>
+        <ul className="flex flex-col font-sans">
+          {done.map((item, index) => <DoneRow key={`${item.title}-${index}`} title={item.title} meta={[item.when ? day(item.when) : null, item.why || null].filter(Boolean).join(" · ")} />)}
+        </ul>
+      </Reveal>
     </div>
   );
 }
@@ -518,15 +521,13 @@ function localDay(moment: string): string {
 /** Today's brief, first thing on the page, and how the next one gets better. */
 function MorningBrief() {
   const today = useToday();
-  const assistant = useAssistant();
   const react = useReactToBrief();
   const toast = useToast();
   const format = useDateTime();
   const time = useTimeOnly();
-  const day = useShortDate();
-  const date = useDateOnly();
   const lead = useLeadName();
   const data = today.data;
+  const overdue = (data?.due ?? []).filter((item) => item.kind === "task" && item.overdue).length;
   const [comment, setComment] = useState("");
   const [telling, setTelling] = useState(false);
   const rating = (data?.prep_rating ?? null) as "up" | "down" | null;
@@ -571,23 +572,21 @@ function MorningBrief() {
         ) : null}
       </header>
       {data.prep_freshness && data.prep_freshness !== "fresh" && data.prep_freshness !== "none" ? <p role="status" className="px-3 text-sm text-ink-secondary">{t(`today.brief.freshness.${data.prep_freshness}`)}</p> : null}
-      <div data-testid="today-prep" className="text-md text-ink-primary">
-        {data.prep_sections ? <BriefSections sections={data.prep_sections} sources={data.prep_sources ?? []} /> : <div className="px-3"><Markdown text={data.prep_text} sources={data.prep_sources ?? []} /></div>}
-      </div>
-      <DoneGroup label={t("today.brief.done")} count={data.prep_done?.length ?? 0} testid="brief-done">
-        {(data.prep_done ?? []).map((item, index) => <DoneRow key={`${item.title}-${index}`} title={item.title} meta={[item.when ? day(item.when) : null, item.why || null].filter(Boolean).join(" · ")} />)}
-      </DoneGroup>
-      {data.prep_sources?.length ? <div><MessageSources sources={data.prep_sources} /></div> : null}
-      <div className="flex flex-wrap items-center gap-1 border-t border-line-subtle px-1 pt-2">
-        <IconButton icon="like" label={t("today.brief.like")} aria-pressed={rating === "up"} data-testid="brief-like" className={rating === "up" ? "text-ink-primary" : ""} disabled={react.isPending} onClick={() => rate("up")} />
-        <IconButton icon="dislike" label={t("today.brief.dislike")} aria-pressed={rating === "down"} data-testid="brief-dislike" className={rating === "down" ? "text-ink-primary" : ""} disabled={react.isPending} onClick={() => rate("down")} />
-        <Button variant="quiet" aria-expanded={telling} data-testid="brief-tell" onClick={() => setTelling(!telling)}>{t("today.brief.tell")}</Button>
-        <span className="flex-1" />
-        {/* How fresh it is, quietly: what it was written from. */}
-        {data.prep_at ? <span data-testid="brief-covers" className="text-sm tabular-nums text-ink-muted">{t("today.brief.covers", { when: time(data.prep_updated ?? data.prep_at) })}</span> : null}
-        <Pressable onClick={() => assistant.openSession(session)} className="focus-ring rounded-sm text-sm text-ink-secondary underline underline-offset-2 hover:text-ink-primary">{t("channel.openSession")}</Pressable>
-      </div>
-      {telling ? (
+      {/* The brief on its sheet of paper, numbered in the margin and signed, like a letter (2026-12-05). */}
+      <article data-testid="today-prep" className="letter-paper font-letter flex flex-col gap-6 py-6 pl-7 pr-6 text-ink-primary">
+        {data.prep_sections ? <BriefSections sections={data.prep_sections} sources={data.prep_sources ?? []} /> : <Markdown text={data.prep_text} sources={data.prep_sources ?? []} size="letter" />}
+        <BriefPostscript done={data.prep_done ?? []} />
+        {lead ? <p className="letter-flourish self-end text-xl">{t("today.brief.sign", { agent: lead })}</p> : null}
+      </article>
+      {/* Plainly asked, so it gets answered: the next brief follows what's said here. */}
+      <div data-testid="brief-feedback" className="flex flex-col gap-3 rounded-lg border border-line-subtle bg-surface-raised px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-serif text-lg">{t("today.brief.useful")}</span>
+          <Button aria-pressed={rating === "up"} data-testid="brief-like" className="aria-pressed:bg-selected" disabled={react.isPending} onClick={() => rate("up")}><Icon name="like" className="h-4 w-4" />{t("today.brief.yes")}</Button>
+          <Button aria-pressed={rating === "down"} data-testid="brief-dislike" className="aria-pressed:bg-selected" disabled={react.isPending} onClick={() => rate("down")}><Icon name="dislike" className="h-4 w-4" />{t("today.brief.no")}</Button>
+          <Button aria-expanded={telling} data-testid="brief-tell" className="aria-expanded:bg-selected" onClick={() => setTelling(!telling)}><Icon name="edit" className="h-4 w-4" />{t("today.brief.tell", { agent: lead })}</Button>
+        </div>
+        {telling ? (
         <form
           className="flex flex-col gap-2"
           onSubmit={(event) => {
@@ -595,10 +594,17 @@ function MorningBrief() {
             send({ rating, comment }, () => setTelling(false));
           }}
         >
-          <Textarea data-testid="brief-comment" aria-label={t("today.brief.tell")} placeholder={t("today.brief.hint")} rows={2} value={comment} onChange={(event) => setComment(event.target.value)} />
+          <Textarea data-testid="brief-comment" aria-label={t("today.brief.tell", { agent: lead })} placeholder={t("today.brief.hint")} rows={2} value={comment} onChange={(event) => setComment(event.target.value)} />
           <div><Button type="submit" thinking loading={react.isPending} disabled={!comment.trim() || comment.trim() === said}>{t("today.brief.send")}</Button></div>
         </form>
-      ) : said ? <p data-testid="brief-said" className="text-sm text-ink-secondary">{said}</p> : null}
+        ) : said ? <p data-testid="brief-said" className="text-sm text-ink-secondary">{said}</p> : null}
+      </div>
+      {/* How fresh it is and what's late, quietly: what it was written from, and the overdue tasks. */}
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-sm text-ink-muted">
+        {data.prep_at ? <span data-testid="brief-covers" className="tabular-nums">{t("today.brief.covers", { when: time(data.prep_updated ?? data.prep_at) })}</span> : null}
+        {overdue ? <><span aria-hidden>·</span><TextLink href="/planner/tasks" data-testid="today-overdue" className="text-status-danger">{tn("today.due.line.overdue", overdue)}</TextLink></> : null}
+        {data.prep_sources?.length ? <><span aria-hidden>·</span><MessageSources sources={data.prep_sources} /></> : null}
+      </p>
     </section>
   );
 }
@@ -631,22 +637,24 @@ function useGreeting(): string {
 }
 
 /** One quiet line under the brief: tasks overdue or due today, and the next reminder, each opening
- *  its own page. The full lists live on Tasks and Reminders (2026-12 look: no Due panel). */
-function DueLine({ items }: { items: readonly DueItem[] }) {
+ *  its own page. The full lists live on Tasks and Reminders (2026-12 look: no Due panel). With a
+ *  brief on the page, overdue is said in the brief's footer instead, so it isn't said twice. */
+function DueLine({ items, overdueInBrief = false }: { items: readonly DueItem[]; overdueInBrief?: boolean }) {
   const reminders = useReminders(false);
   const formatWhen = useDateTime();
   const tasks = items.filter((item) => item.kind === "task");
-  const overdue = tasks.filter((item) => item.overdue).length;
-  const today = tasks.length - overdue;
+  const late = tasks.filter((item) => item.overdue).length;
+  const overdue = overdueInBrief ? 0 : late;
+  const today = tasks.length - late;
   const now = Date.now();
   const next = (reminders.data?.reminders ?? [])
     .filter((row) => !row.fired && !row.proposed && new Date(row.when).getTime() >= now)
     .sort((a, b) => a.when.localeCompare(b.when))[0];
-  if (!tasks.length && !next) return null;
+  if (!overdue && !today && !next) return null;
   const words = [overdue ? tn("today.due.line.overdue", overdue) : null, today ? tn("today.due.line.today", today) : null].filter(Boolean).join(", ");
   return (
     <p data-testid="today-due" className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 text-md text-ink-secondary">
-      {tasks.length ? (
+      {words ? (
         <TextLink href="/planner/tasks" data-testid="today-due-tasks" className={overdue ? "text-status-danger" : ""}>{words}</TextLink>
       ) : null}
       {next ? (
@@ -692,11 +700,11 @@ export function TodayScreen() {
   const open = matters.data ? matters.data.needs_you.length + matters.data.waiting.length + matters.data.fyi.length : null;
   // Upcoming reminders don't make a day busy; tasks due or overdue do.
   const clear = Boolean(today.data) && !noMail && needed === 0 && !due.some((item) => item.kind === "task") && open === 0 && !today.data?.needs_you.length;
-  const preparedAt = today.data?.prep_at;
+  const sealedAt = today.data?.prep_updated ?? today.data?.prep_at;
   const brief = (
     <div className="flex flex-col gap-6">
       <MorningBrief />
-      {today.data && !noMail ? <DueLine items={due} /> : null}
+      {today.data && !noMail ? <DueLine items={due} overdueInBrief={Boolean(today.data.prep_text && today.data.prep_session)} /> : null}
       <RoutineAttention />
       <FinishSetup />
       {today.isError ? <ErrorState title={t("today.error")} onRetry={() => void today.refetch()} /> : null}
@@ -712,8 +720,8 @@ export function TodayScreen() {
           <p className="text-md text-ink-muted">{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</p>
           <h1 className="font-serif text-display leading-none text-ink-primary">{greeting}</h1>
         </div>
-        {/* The brief is a letter from the lead agent: its envelope, stamped when it was written. */}
-        {lead ? <Envelope initial={lead.slice(0, 1)} postmark={preparedAt ? <Postmark from={t("today.brief.stamp", { agent: lead })} day={date(localDay(preparedAt))} time={time(preparedAt)} /> : undefined} /> : null}
+        {/* The brief is a letter from the lead agent: its envelope, sealed with its latest update. */}
+        {lead ? <Envelope seal={sealedAt ? <WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(localDay(sealedAt))} time={time(sealedAt)} note={t("today.brief.seal.updated")} /> : undefined} /> : null}
       </header>
       <ProblemLine />
       {/* Until it's sorted the AI reads nothing, so this comes before everything else. */}

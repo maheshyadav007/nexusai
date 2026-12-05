@@ -26,7 +26,7 @@ const SECTIONS: readonly Section[] = [
     id: "general",
     label: "settings.nav.general",
     parts: [
-      { id: "appearance", title: "settings.appearance.title", find: ["settings.theme", "settings.accent", "settings.font", "appearance.islandWords", "settings.density", "settings.textSize"], content: () => <AppearanceSettings /> },
+      { id: "appearance", title: "settings.appearance.title", find: ["settings.theme", "settings.accent", "settings.font", "settings.letterFont", "appearance.islandWords", "settings.density", "settings.textSize"], content: () => <AppearanceSettings /> },
       { id: "preferences", title: "settings.section.preferences", find: ["preferences.screen", "preferences.date", "preferences.images", "preferences.time"], content: () => <PreferencesSettings /> },
       { id: "notifications", title: "notifications.title", find: ["quiet.enabled", "notifications.browser", "notifications.tokenAlerts"], content: () => <NotificationSettings /> },
       { id: "quick-ask", title: "quick.settings.title", find: ["quick.settings.enabled", "quick.settings.shortcut", "quick.settings.selection"], content: () => <QuickAskSettings /> },
