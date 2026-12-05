@@ -15,24 +15,60 @@ Items are grouped so each group is built once, as a general piece, and every lat
 
 House rules that apply to every item: show a mockup and get approval before any UI change; no real-model evals without asking first (they spend the ChatGPT allowance); test on the real Gmail account before calling a mail feature done; nothing hard-coded in the UI (theme files and the shared primitives in `ui/primitives`).
 
-Last reviewed 2026-11-29 (end of day): the day's review list and redesigns of Today and Matters added under "Order of work", 4d and 4f, and item 41 added. Before that, 2026-11-28 (end of day): the status under "Order of work" checked against the code. Before that, 2026-11-27: the feedback list of that day merged in (items 22–34, and additions to 1, 3, 5, 17, 18 and 20), the tool plan written up (19, with `docs/TOOLS_PLAN.md` §4–6), what's still missing before shipping (35), and the order of work regrouped by area.
+Last reviewed 2026-12-05: the person's running list of about 75 notes checked against this file and the code. What's done is marked so below; what's open is listed under "Now: the person's list, consolidated 2026-12-05", pointing to its item, and the notes no item covered became items 53–67. Before that, 2026-11-29 (end of day): the day's review list and redesigns of Today and Matters added under "Order of work", 4d and 4f, and item 41 added. Before that, 2026-11-28 (end of day): the status under "Order of work" checked against the code. Before that, 2026-11-27: the feedback list of that day merged in (items 22–34, and additions to 1, 3, 5, 17, 18 and 20), the tool plan written up (19, with `docs/TOOLS_PLAN.md` §4–6), what's still missing before shipping (35), and the order of work regrouped by area.
 
 Reviewed before that 2026-11-25 (order of work rewritten after that day's fixes were merged). Removed as done that day: the compact hand-over in the chat panel (built in `8904a74`) and "Posty sees what the app shows" (built 2026-11-24, see `docs/AGENT_SYNC_PLAN.md`; trying it on the real account is under "To try").
 
 Added 2026-11-25 from a review list of nine points: reading in parts (already item 2), the Q&A card (already in 4d, widened), labels (8), the size bar beside folders (4d), the morning password (9, a bug: look at it first), the triage card (4d), the Routines number leaving out built-ins (1), Done and Dismiss on brief lines (4f) and which agent owns what, starting from reminders (10).
 
-## Now: the 2026-12 look, on branch `appearance-pastel`
+## Now: the person's list, consolidated 2026-12-05
 
-The task list is `docs/APPEARANCE_PLAN.md`; every phase is built. Left: the person's review of the screenshots and their go to merge into `main`, and trying the three fixes below in the Windows desktop app. The guide (14) is now on screen as Help and guide; What's new (20) is a placeholder marked Soon.
+The person's running notes (about 75, gathered since 2026-11-25), checked one by one against this file and the code. **Most are built**; they're listed at the end of this section so nothing is asked twice. What's left:
 
-## Now: raised on 2026-12-05, fixed on branch `fixes-2026-12-05`
+**A. Bugs to find and fix (no screen design needed)**
+1. `/remember` asked for approval, then ran the same tool again without asking (60).
+2. Full screen: `+` or `/new` opens Settings instead of a new chat; Minimize stops working after it (61).
+3. `read_file` says "Permission denied (errno 13)" with full computer access on (62).
+4. A paused job on the island has no Clear or Stop, so it keeps coming round (57).
+5. Approving "Run commands" and "Your computer" still asks again (54).
+6. Making a routine can stop on an approval nobody sees (56).
+7. Documents › Home › scratch lists chat folders that open empty, and saved notes can't be found there (58).
 
-1. **A file link in a chat answer doesn't open (50).** **Fixed:** links to a file on the computer open in NexusAI's reader; quick ask opens app pages in the main window and web links in the browser.
-2. **Once an update shows Download, a newer version is never found (51).** **Fixed:** Download checks again first, and Check again sits beside it.
-3. **Quick ask's box crashed with an error while an approval was waiting (52).** **Fixed:** the routine card no longer needs the chat panel, and the box catches any other error with Try again.
-Still to do on the company machine: try all three in the desktop app (the Windows build), since the quick ask and update paths only run there.
+**B. Checks on the company machine (built, waiting to be tried there)**
+8. Mail stays connected overnight, for a week (9).
+9. Starts with Windows and catches up after a restart or shutdown (26).
+10. The PST import that stuck, with the real archive (22).
+11. Web and news search through the company network and proxy (27).
+12. Gemini's Sign in with the company account (29).
+13. The three 2026-12-05 fixes in the Windows desktop app (50, 51, 52) and double tap (44).
+14. Archived mail on the real Gmail account (25).
 
-## Now: everything raised on 2026-12-02, in one list
+**C. Decisions the person is to make**
+15. Approvals for routines that run with nobody there (1). With 5 and 6 above, this is the rest of "too many approvals" (17).
+16. Memory: three stores and a receipt, `docs/MEMORY_AND_RULES_PLAN.md` (63), waiting for go.
+17. The page "refreshing" while chatting: the one cause found is gone with Today's redesign (2026-11-29); confirm it no longer happens.
+
+**D. Screen changes, mockup first**
+18. Notifications: Mark all read and Clear all wrap onto two lines (67).
+19. Files Posty makes are links in its answer (64).
+20. Say in the chat when an approval setting changes mid-chat (66).
+21. Interactive charts and dashboards kept as local artifacts (65).
+22. DOCX and HTML read poorly in the document reader; check every format (55).
+23. What's new in the app (20; Settings shows it as Soon).
+24. Titles instead of keys on the thinking trace's chips and in approval summaries (3, left).
+
+**E. Later**
+25. A background reviewer that suggests routines, skills and fixes from chats and memory (53).
+26. Why every chat shows "preparing" first: measure where the time goes (59).
+27. `@claude` and `@gemini` as teammates (43); Living Brain's memory (34); several smart folders per email (8, left); offer a routine when an ask repeats (routines plan step 8).
+
+**Already done, from the same notes** (each with its item): reading a file in parts (2, 19); the Q&A card, with a box for something else (4d); the triage card with every field (4d); the size bar beside folders removed (4d); Done and Dismiss on brief lines, then the matter's own menu (4f); built-in routines out of the Routines count, and a new result marked (1, 36); reminders with Posty (10, 13); plugins with skills and MCP servers (11, 15, 18); folders and files instead of a filesystem or Notepad++ server (28); a routine that ran after it was turned off (32); `web_search` and `news_search`, and retrying DuckDuckGo (27); queueing messages (24); what a PST import does with rules and Sort (answered in 22); MCP tools allowed by default (17); the changelog (20); right-click menus with the icon rule, and nested corners (33); a routine when an email mentions me (21); Add-ons renamed Integrations (18); Matters' own page with a scrolling wheel, Done and Dismiss (4d); the page's background past the first screen (2026-11-29); archived mail leaving its folder (25); Gemini and Claude through their CLIs, with company SSO sign-in (29); GitHub through `gh` (30); stuck work never blocking quit (22); a chat made into a skill and a routine (1, 2026-12-03); `/` and `@` after the first message (37, 2026-11-29); the connectors health line refreshing (2026-11-29); `make start` rebuilding only when needed and `make run` (2026-11-29); faster reads, which made search slow (2026-11-29); the sent message at the top while the answer writes (46); the Computer agent (47); HTML and file links opening (50); a newer update found after Download (51); quick ask's crash with an approval waiting (52); stopping NexusAI stopping it (2026-12-04).
+
+**Earlier "Now" lists, closed 2026-12-05:** the 2026-12 look (`appearance-pastel`) and the 2026-12-05 fixes are merged into `main`; Claude and Gemini through their CLIs too (`model-providers`, item 29). What they left to try is in B above.
+
+## Earlier: everything raised on 2026-12-02, in one list
+
+**Closed 2026-12-05:** what's still open here (Windows tries, decisions) is in the consolidated list above.
 
 Consolidated at the person's request, after many separate reports in one day. Work through it in this order and commit once the batch is solved. Older phases below still stand for what isn't here.
 
@@ -1187,6 +1223,66 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 **Why:** raised 2026-12-05. Quick ask has no `AssistantProvider`. A routine waiting for Keep it (an approval) shows its card in the chat, and the card called `useAssistant`, which throws without one.
 **Done (2026-12-05):** the card uses `useAssistantIfAny`; in quick ask, Change opens the chat in the app. Quick ask's page has an `ErrorBoundary`, so anything else that breaks stays in the box with Try again. `frontend/tests/quickAskProviders.test.ts` fails if anything quick ask can draw asks for the panel's provider.
 **Done when:** tried in the desktop app with a routine waiting in the last chat.
+
+## 53. A background reviewer that suggests (later)
+
+**Asked by the person (noted by 2026-12-05).** An agent that reads past chats, memory and how the app was used, and suggests: routines for asks that repeat, skills for work done the same way twice, and settings or instructions that would save effort. **Today:** the routines plan's step 8 (offer a routine when an ask repeats) is planned, not built; Letta's "sleep-time agent" (`docs/MEMORY_AND_RULES_PLAN.md` §1) is the model for it. **Open:** how often it runs and what it costs (it spends the model allowance); where suggestions wait (Approvals). **Done when:** it offers a routine for a repeated ask on the fake model, and nothing changes until the person keeps it.
+
+## 54. Approved commands and full computer access still ask (bug)
+
+**Raised by the person.** With "Run commands" and "Your computer" approved, Posty still asked. **Likely causes, to check in `policy.decide`:** a chat that read mail or a web page asks before any command (the untrusted rule, item 17); or the approval was for the session and a new chat started. **Approach:** find which rule asked from the approval's own "why" line, then either say that reason on the card in plain words or loosen it, as the person decides. With 56 and item 1, this is the rest of "fewer approvals". **Done when:** the case is reproduced in a test and either no longer asks or says exactly why.
+
+## 55. DOCX and HTML read poorly in the document reader
+
+**Raised by the person.** PDFs render well; DOCX and HTML don't. **Approach:** list every format the reader opens (PDF, DOCX, XLSX, PPTX, HTML, Markdown, text, images, `.eml`), open a real file of each, and fix or fall back (a converted view for DOCX, a sandboxed page for HTML). Mockup if the reader's look changes. **Done when:** a sample of each format opens readably, with an e2e per format.
+
+## 56. Making a routine can stop on an approval nobody sees (bug)
+
+**Raised by the person.** While a routine was being made, it asked for approval and stopped silently. **Approach:** every waiting approval shows on the island (Review), in the notifications and on the Approvals tab, whoever's chat it's in, including the Routines agent's hand-over; check the hand-over path reaches them. **Done when:** a routine waiting on an approval shows in all three places, in a test.
+
+## 57. A paused job on the island can't be cleared (bug)
+
+**Raised by the person.** The island offers Pause for a task but no Clear or Stop, so the paused job keeps coming round in the rotation. **Approach:** a paused job shows once as paused and offers Resume and Stop; a stopped one leaves the list. **Done when:** pausing and stopping a job from the island leave it quiet, in an e2e.
+
+## 58. Documents › Home › scratch: empty chat folders, notes not found
+
+**Raised by the person.** The scratch folder lists folders named after chats, and each opens empty; the notes they saved can't be found there. **Approach:** check where the file tools write (`scratch/<session>`) against what the Home view lists, hide empty chat folders, and show the session's title, not its id; say where notes, memory and artifacts are kept. **Done when:** a note Posty saves is found in Documents › Home where the guide says it is.
+
+## 59. Why every chat shows "preparing" first (later)
+
+**Asked by the person.** **Approach:** measure the time from send to the first word: building the prompt (context, skills, tool search, memory), the model's own first token, and any check before it. The usage view's calls give the model part. **Done when:** a short note says where the time goes, and anything slow on our side has its own item.
+
+## 60. `/remember` asked, then ran again without asking (bug)
+
+**Raised by the person.** Asked to remember something, Posty asked for approval, saved it ("Saved for Posty"), then called the same tool again without asking. **Approach:** find from the chat's run why the tool ran twice (a replayed approval, as fixed for skills in item 17's "one approval flow", or the model calling it again), and make a repeat of the same save a no-op. Tied to 63 for where it's stored. **Done when:** a test where the fake model calls `remember` twice saves once and asks once.
+
+## 61. Full screen: new chat opens Settings, then Minimize stops working (bug)
+
+**Raised by the person.** In full screen, `+` (new chat) or `/new` opened Settings instead of a new chat; after that, Minimize and the other header buttons did nothing. **Approach:** reproduce in the full-page chat (the 2026-12 look changed the header and the minimized bar), then fix with an e2e. **Done when:** `+` and `/new` in full screen start a new chat, and Minimize works after.
+
+## 62. "Permission denied (errno 13)" with full computer access on
+
+**Raised by the person.** In a new chat, reading a file failed with errno 13 although full computer access was on. **Likely cause:** macOS protects Desktop, Documents, Downloads and other folders until the app is given access in System Settings › Privacy & Security (Full Disk Access or Files and Folders); NexusAI's own switch can't grant that. **Approach:** confirm with the path that failed; turn errno 13 into a plain cause ("macOS hasn't given NexusAI access to this folder; allow it in System Settings") with the guide page saying how. **Done when:** the failure says what to do, in a test.
+
+## 63. Memory: what's stored where (`/remember`, instructions, learned notes)
+
+**Raised by the person.** `/remember` lands in the Mail agent's learned notes (`agent/mail/learned.md`); `remember`, `save_preference` and `update_memory` write three places; what the person said themselves shows under "What it knows" with "Is this true?", as if it were guessed. Auto-learned and told-by-you should be apart. **Planned:** `docs/MEMORY_AND_RULES_PLAN.md` (2026-12-03): Rules, Facts and Signals, one table each, and a receipt of what each run was shown. **Waiting for the person's go.** **Done when:** as that plan says.
+
+## 64. Files Posty makes are links in its answer
+
+**Raised by the person.** Documents and artifacts Posty writes aren't linked in its reply, so they're hard to find. **Approach:** the file tools return a link to what they made, and the shared `system.md` says to link files made in the answer (links open since item 50). **Done when:** an answer that made a file links it, on the fake model.
+
+## 65. Interactive charts and dashboards as local artifacts (later)
+
+**Asked by the person.** Posty makes an HTML artifact with charts or a dashboard, kept under Home and opened in the app. **Approach:** the reader shows HTML in a sandbox today (item 50); decide whether scripts may run there (a separate sandboxed origin), and add a skill for making them. **Done when:** "make a dashboard of my mail this week" makes one that opens and works in the app.
+
+## 66. Say in the chat when an approval setting changes mid-chat
+
+**Asked by the person.** A permission turned on or off in Settings may not apply to a chat already running. **Approach:** check whether a running chat reads permissions per call (then nothing to fix but saying so) or at its start; either way, a thin line in open chats ("Run commands now asks") when one changes. Mockup first. **Done when:** changing a permission during a chat shows the line and applies to the next tool call, in a test.
+
+## 67. Notifications: Mark all read and Clear all wrap onto two lines
+
+**Raised by the person.** In the notifications panel the header holds the title, the sound switch, Mark all read and Clear all in one row, and the two buttons wrap. **Approach:** icon buttons with tooltips, or a ⋯ menu, to the 2026-12 look; mockup first. **Done when:** the header fits on one line at the panel's width.
 
 ## To try
 
