@@ -8,7 +8,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Today's brief is one list, numbered i., ii., iii. in red in the margin, on a sheet of paper in the theme's colours. Nothing is set apart as "Most important" and there are no headings; what got done since yesterday is a P.S. at the end, signed by Posty.
 - It's written in a font that looks hand-written but stays easy to read. Pick another in Settings › Appearance › Brief font: Playpen, Kalam, Book serif, Shantell, Merienda, Cormorant italic or Fraunces soft italic.
 - The envelope at the top has a red wax seal pressed with the day and time the brief was last updated.
-- "Was this brief useful?" now has clear Yes, Not really and Tell Posty what to change buttons.
+- 👍, 👎, Tell Posty what to change and the sources sit at the bottom of the letter itself.
 - Under the brief: how recent the mail it covers is, and a link to your overdue tasks. Right-click or ⋯ on a line still has the matter's menu, and clicking a line still opens it.
 
 **Claude and Gemini next to ChatGPT**

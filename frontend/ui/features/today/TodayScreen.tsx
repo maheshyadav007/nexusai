@@ -577,16 +577,16 @@ function MorningBrief() {
         {data.prep_sections ? <BriefSections sections={data.prep_sections} sources={data.prep_sources ?? []} /> : <Markdown text={data.prep_text} sources={data.prep_sources ?? []} size="letter" />}
         <BriefPostscript done={data.prep_done ?? []} />
         {lead ? <p className="letter-flourish self-end text-xl">{t("today.brief.sign", { agent: lead })}</p> : null}
-      </article>
-      {/* Plainly asked, so it gets answered: the next brief follows what's said here. */}
-      <div data-testid="brief-feedback" className="flex flex-col gap-3 rounded-lg border border-line-subtle bg-surface-raised px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-serif text-lg">{t("today.brief.useful")}</span>
-          <Button aria-pressed={rating === "up"} data-testid="brief-like" className="aria-pressed:bg-selected" disabled={react.isPending} onClick={() => rate("up")}><Icon name="like" className="h-4 w-4" />{t("today.brief.yes")}</Button>
-          <Button aria-pressed={rating === "down"} data-testid="brief-dislike" className="aria-pressed:bg-selected" disabled={react.isPending} onClick={() => rate("down")}><Icon name="dislike" className="h-4 w-4" />{t("today.brief.no")}</Button>
-          <Button aria-expanded={telling} data-testid="brief-tell" className="aria-expanded:bg-selected" onClick={() => setTelling(!telling)}><Icon name="edit" className="h-4 w-4" />{t("today.brief.tell", { agent: lead })}</Button>
-        </div>
-        {telling ? (
+        {/* How the next one gets better, and what it was written from: part of the letter, quietly. */}
+        <div data-testid="brief-feedback" className="flex flex-col gap-2 font-sans">
+          <div className="flex flex-wrap items-center gap-1">
+            <IconButton icon="like" label={t("today.brief.like")} aria-pressed={rating === "up"} data-testid="brief-like" className={rating === "up" ? "bg-selected text-ink-primary" : ""} disabled={react.isPending} onClick={() => rate("up")} />
+            <IconButton icon="dislike" label={t("today.brief.dislike")} aria-pressed={rating === "down"} data-testid="brief-dislike" className={rating === "down" ? "bg-selected text-ink-primary" : ""} disabled={react.isPending} onClick={() => rate("down")} />
+            <Button variant="quiet" aria-expanded={telling} data-testid="brief-tell" onClick={() => setTelling(!telling)}>{t("today.brief.tell", { agent: lead })}</Button>
+            <span className="flex-1" />
+            {data.prep_sources?.length ? <MessageSources sources={data.prep_sources} /> : null}
+          </div>
+          {telling ? (
         <form
           className="flex flex-col gap-2"
           onSubmit={(event) => {
@@ -598,12 +598,12 @@ function MorningBrief() {
           <div><Button type="submit" thinking loading={react.isPending} disabled={!comment.trim() || comment.trim() === said}>{t("today.brief.send")}</Button></div>
         </form>
         ) : said ? <p data-testid="brief-said" className="text-sm text-ink-secondary">{said}</p> : null}
-      </div>
+        </div>
+      </article>
       {/* How fresh it is and what's late, quietly: what it was written from, and the overdue tasks. */}
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-sm text-ink-muted">
         {data.prep_at ? <span data-testid="brief-covers" className="tabular-nums">{t("today.brief.covers", { when: time(data.prep_updated ?? data.prep_at) })}</span> : null}
         {overdue ? <><span aria-hidden>·</span><TextLink href="/planner/tasks" data-testid="today-overdue" className="text-status-danger">{tn("today.due.line.overdue", overdue)}</TextLink></> : null}
-        {data.prep_sources?.length ? <><span aria-hidden>·</span><MessageSources sources={data.prep_sources} /></> : null}
       </p>
     </section>
   );
