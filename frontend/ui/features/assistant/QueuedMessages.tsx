@@ -40,7 +40,11 @@ export function QueuedMessages({ session, agent }: { session: string; agent: str
                 onBlur={save}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") save();
-                  if (event.key === "Escape") setEditing(null);
+                  // Handled here: Esc cancels the edit and must not also put the chat away.
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    setEditing(null);
+                  }
                 }}
               />
             ) : (

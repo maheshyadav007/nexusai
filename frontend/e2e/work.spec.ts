@@ -296,6 +296,26 @@ test("a reminder is added and snoozed", async ({ page }) => {
   await expect(row).toHaveCount(0);
 });
 
+test("Today names overdue tasks and the next reminder, each linking to its page", async ({ page }) => {
+  // The Due panel went in the 2026-12 look and nothing on Today said a task was late (2026-12-05).
+  const task = unique("Send the signed lease");
+  const reminder = unique("Call the landlord");
+  expect((await page.request.post("/api/commands/tasks.save", { data: { title: task, due: "2020-01-02" } })).ok()).toBe(true);
+  expect((await page.request.post("/api/commands/reminders.save", { data: { title: reminder, when: "2031-05-01T09:00" } })).ok()).toBe(true);
+  await page.goto("/today");
+  const line = page.getByTestId("today-due");
+  await expect(line.getByTestId("today-due-tasks")).toContainText(/\d+ overdue tasks?/);
+  await expect(line.getByTestId("today-due-reminder")).toContainText(reminder);
+  await expect(page.getByTestId("today-clear")).toHaveCount(0);
+  await noViolations(page);
+  await line.getByTestId("today-due-tasks").click();
+  await expect(page).toHaveURL(/\/planner\/tasks$/);
+  const tasks = (await (await page.request.post("/api/queries/tasks.list", { data: {} })).json()) as { tasks: { id: number; title: string }[] };
+  const reminders = (await (await page.request.post("/api/queries/reminders.list", { data: { include_done: false } })).json()) as { reminders: { id: number; title: string }[] };
+  await page.request.post("/api/commands/tasks.remove", { data: { id: tasks.tasks.find((row) => row.title === task)?.id } });
+  await page.request.post("/api/commands/reminders.remove", { data: { id: reminders.reminders.find((row) => row.title === reminder)?.id } });
+});
+
 test("a schedule is created and runs on demand", async ({ page }) => {
   await page.goto("/agent/schedules");
   const drawer = page.getByRole("dialog");

@@ -40,6 +40,14 @@ settings_module = Module(
             " WHERE key = 'accent' AND value = '\"terracotta\"';"
             " UPDATE settings SET value = '\"one\"' WHERE key = 'font' AND value = '\"soft\"'",
         ),
+        # The other three old colours are gone from the theme files too, so a saved one matched
+        # nothing and Settings showed no colour chosen. Each moves to its nearest new one.
+        Migration(
+            "settings_005",
+            "UPDATE settings SET value = '\"sage\"' WHERE key = 'accent' AND value = '\"moss\"';"
+            " UPDATE settings SET value = '\"mauve\"' WHERE key = 'accent' AND value = '\"plum\"';"
+            " UPDATE settings SET value = '\"rose\"' WHERE key = 'accent' AND value = '\"cobalt\"'",
+        ),
     ],
 )
 

@@ -630,6 +630,35 @@ function useGreeting(): string {
   return name ? t(`today.greeting.${part}.named` as StringKey, { name }) : t(`today.greeting.${part}` as StringKey);
 }
 
+/** One quiet line under the brief: tasks overdue or due today, and the next reminder, each opening
+ *  its own page. The full lists live on Tasks and Reminders (2026-12 look: no Due panel). */
+function DueLine({ items }: { items: readonly DueItem[] }) {
+  const reminders = useReminders(false);
+  const formatWhen = useDateTime();
+  const tasks = items.filter((item) => item.kind === "task");
+  const overdue = tasks.filter((item) => item.overdue).length;
+  const today = tasks.length - overdue;
+  const now = Date.now();
+  const next = (reminders.data?.reminders ?? [])
+    .filter((row) => !row.fired && !row.proposed && new Date(row.when).getTime() >= now)
+    .sort((a, b) => a.when.localeCompare(b.when))[0];
+  if (!tasks.length && !next) return null;
+  const words = [overdue ? tn("today.due.line.overdue", overdue) : null, today ? tn("today.due.line.today", today) : null].filter(Boolean).join(", ");
+  return (
+    <p data-testid="today-due" className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 text-md text-ink-secondary">
+      {tasks.length ? (
+        <TextLink href="/planner/tasks" data-testid="today-due-tasks" className={overdue ? "text-status-danger" : ""}>{words}</TextLink>
+      ) : null}
+      {next ? (
+        <span className="flex min-w-0 items-center gap-1">
+          <Icon name="reminders" className="h-4 w-4 shrink-0 text-ink-muted" />
+          <TextLink href="/planner/reminders" data-testid="today-due-reminder" className="min-w-0 truncate">{t("today.due.line.reminder", { title: next.title, when: formatWhen(next.when) })}</TextLink>
+        </span>
+      ) : null}
+    </p>
+  );
+}
+
 /** Your day, in order of what needs doing. Agents talk to the person here. */
 /** Today: the date, the greeting and the brief, written as a letter with Posty's postmark on it.
  *  The counts live on Matters and Approvals, news with the notifications (2026-12 look). */
@@ -661,11 +690,13 @@ export function TodayScreen() {
   }, [view, linked, router]);
   const matters = useMattersBrief();
   const open = matters.data ? matters.data.needs_you.length + matters.data.waiting.length + matters.data.fyi.length : null;
-  const clear = Boolean(today.data) && !noMail && needed === 0 && due.length === 0 && open === 0 && !today.data?.needs_you.length;
+  // Upcoming reminders don't make a day busy; tasks due or overdue do.
+  const clear = Boolean(today.data) && !noMail && needed === 0 && !due.some((item) => item.kind === "task") && open === 0 && !today.data?.needs_you.length;
   const preparedAt = today.data?.prep_at;
   const brief = (
     <div className="flex flex-col gap-6">
       <MorningBrief />
+      {today.data && !noMail ? <DueLine items={due} /> : null}
       <RoutineAttention />
       <FinishSetup />
       {today.isError ? <ErrorState title={t("today.error")} onRetry={() => void today.refetch()} /> : null}

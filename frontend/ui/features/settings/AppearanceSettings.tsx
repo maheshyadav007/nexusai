@@ -76,7 +76,9 @@ export function AppearanceSettings({ brief = false }: { brief?: boolean }) {
   const settings = useSettings();
   const update = useUpdateSettings();
   const lead = useLeadName();
-  const accent = settings.data?.accent ?? ACCENTS[0]?.value ?? "";
+  // A colour no longer offered shows as the default, which is what the page draws with.
+  const saved = settings.data?.accent;
+  const accent = (saved && ACCENTS.some((option) => option.value === saved) ? saved : ACCENTS[0]?.value) ?? "";
   const current = settings.data?.theme && settings.data.theme !== "system" ? settings.data.theme : THEMES[0]?.id ?? "";
   if (brief) return <div className="grid gap-3 border-y border-line-subtle py-3 md:grid-cols-2" aria-busy={settings.isPending}>
     <Field label={t("settings.theme")}>{({ id }) => <Select id={id} value={settings.data?.theme ?? "system"} options={[...THEMES.map(theme => ({ value: theme.id as string, label: theme.name })), { value: "system", label: t("settings.theme.system") }]} onChange={theme => update.mutate({ theme })} />}</Field>

@@ -20,6 +20,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - A link to a file in a chat answer opens it in NexusAI's reader, instead of doing nothing. Pages of the app open in the same window, and from quick ask in the main window; web links open in your browser.
 - When an update is waiting to download, Check again looks for a newer one, and Download always fetches the newest.
 - Quick ask's box no longer breaks when a routine is waiting for your yes in the last chat. If anything else goes wrong there, the box says so and offers Try again.
+- Today says how many tasks are overdue or due today, and when the next reminder is, each a link to its page.
+- If you had chosen the cobalt, moss or plum colour, it now becomes the nearest new one (rose, sage or mauve) instead of leaving Settings with no colour chosen.
+- Esc while editing a waiting chat message cancels the edit, without also putting the chat away.
 
 ## 2026-12-04
 
