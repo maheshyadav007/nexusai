@@ -21,6 +21,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The line under the brief ("Covers mail up to…", overdue tasks) is gone: the seal says when it was updated, and the sidebar counts your tasks.
 
 **Fixed**
+- A long chat opened from the pill shows its last line; it no longer stops a line short, behind the message box.
 - Done or dismissed from its menu, the brief's first line now says so and leaves like the others, with Undo. Before, it stayed as it was and lost its menu.
 - After making Claude the default, ChatGPT can be made the default again. It comes back on the model you chose for it, and if a change is refused, Settings › Models now says why.
 
