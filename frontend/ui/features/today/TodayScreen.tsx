@@ -600,7 +600,7 @@ function MorningBrief({ after }: { after: ReactNode }) {
         <BriefPostscript count={data.prep_done?.length ?? 0} open={doneOpen} onToggle={toggleDone} />
         {lead ? <p className="letter-flourish self-end text-xl">{t("today.brief.sign", { agent: lead })}</p> : null}
         {/* The letter ends here; what's under the line is about it, not part of it. */}
-        <hr aria-hidden className="w-3/4 border-0 border-t border-line-subtle" />
+        <hr aria-hidden className="w-full border-0 border-t border-line-strong/40" />
         {/* How the next one gets better, and what it was written from: part of the letter, quietly. */}
         <div data-testid="brief-feedback" className="flex flex-col gap-2 font-sans">
           {/* At the left, in reading order: what it drew on, then how it was, then what to change. */}
