@@ -15,6 +15,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Today opens with just "Good afternoon" and your name, and the envelope beside it. Its wax seal is the page's one date: today's, with when the brief was last updated, in bright letters you can read.
 - The brief is in a lighter weight with tighter lines, so seven points fit on one screen with the chat open.
 - The rolling tips above the chat box are gone, and a new chat starts empty.
+- The line under the brief ("Covers mail up to…", overdue tasks) is gone: the seal says when it was updated, and the sidebar counts your tasks.
 
 **Fixed**
 - Done or dismissed from its menu, the brief's first line now says so and leaves like the others, with Undo. Before, it stayed as it was and lost its menu.

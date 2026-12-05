@@ -523,10 +523,8 @@ function MorningBrief() {
   const today = useToday();
   const react = useReactToBrief();
   const toast = useToast();
-  const time = useTimeOnly();
   const lead = useLeadName();
   const data = today.data;
-  const overdue = (data?.due ?? []).filter((item) => item.kind === "task" && item.overdue).length;
   const [comment, setComment] = useState("");
   const [telling, setTelling] = useState(false);
   const rating = (data?.prep_rating ?? null) as "up" | "down" | null;
@@ -590,11 +588,6 @@ function MorningBrief() {
         ) : said ? <p data-testid="brief-said" className="text-sm text-ink-secondary">{said}</p> : null}
         </div>
       </article>
-      {/* How fresh it is and what's late, quietly: what it was written from, and the overdue tasks. */}
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-sm text-ink-muted">
-        {data.prep_at ? <span data-testid="brief-covers" className="tabular-nums">{t("today.brief.covers", { when: time(data.prep_updated ?? data.prep_at) })}</span> : null}
-        {overdue ? <><span aria-hidden>·</span><TextLink href="/planner/tasks" data-testid="today-overdue" className="text-status-danger">{tn("today.due.line.overdue", overdue)}</TextLink></> : null}
-      </p>
     </section>
   );
 }
@@ -628,13 +621,13 @@ function useGreeting(): string {
 
 /** One quiet line under the brief: tasks overdue or due today, and the next reminder, each opening
  *  its own page. The full lists live on Tasks and Reminders (2026-12 look: no Due panel). With a
- *  brief on the page, overdue is said in the brief's footer instead, so it isn't said twice. */
-function DueLine({ items, overdueInBrief = false }: { items: readonly DueItem[]; overdueInBrief?: boolean }) {
+ *  brief on the page, overdue isn't said here: the sidebar's Tasks count says it (2026-12-05). */
+function DueLine({ items, withBrief = false }: { items: readonly DueItem[]; withBrief?: boolean }) {
   const reminders = useReminders(false);
   const formatWhen = useDateTime();
   const tasks = items.filter((item) => item.kind === "task");
   const late = tasks.filter((item) => item.overdue).length;
-  const overdue = overdueInBrief ? 0 : late;
+  const overdue = withBrief ? 0 : late;
   const today = tasks.length - late;
   const now = Date.now();
   const next = (reminders.data?.reminders ?? [])
@@ -694,7 +687,7 @@ export function TodayScreen() {
   const brief = (
     <div className="flex flex-col gap-6">
       <MorningBrief />
-      {today.data && !noMail ? <DueLine items={due} overdueInBrief={Boolean(today.data.prep_text && today.data.prep_session)} /> : null}
+      {today.data && !noMail ? <DueLine items={due} withBrief={Boolean(today.data.prep_text && today.data.prep_session)} /> : null}
       <RoutineAttention />
       <FinishSetup />
       {today.isError ? <ErrorState title={t("today.error")} onRetry={() => void today.refetch()} /> : null}

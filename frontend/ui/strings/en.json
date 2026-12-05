@@ -1845,7 +1845,6 @@
   "knows.note.confirmed": "Confirmed",
   "today.brief.added": "added {when}",
   "today.brief.updated": "updated {when}",
-  "today.brief.covers": "Covers mail up to {when}",
   "today.problem": "{what}: {detail}",
   "today.problem.fix": "Fix it",
   "today.brief.like": "This was useful",
