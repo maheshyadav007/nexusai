@@ -1,6 +1,7 @@
 "use client";
 
 import * as RadixContextMenu from "@radix-ui/react-context-menu";
+import { ROW_SIZE } from "./rowSize";
 import * as RadixMenu from "@radix-ui/react-dropdown-menu";
 import { Fragment, type ReactNode } from "react";
 import { Icon, type IconName } from "@/ui/icons";
@@ -10,7 +11,7 @@ export { menuHasIcons, type MenuItem } from "./menuItems";
 
 // One look for every menu, dropdown or right-click: the same panel, rows, spacing and highlight.
 export const MENU_PANEL = "surface-glass from-trigger z-float animate-pop-in min-w-menu-min rounded-md border border-line-subtle p-1 shadow-overlay data-[state=closed]:animate-pop-out";
-const ROW = "flex cursor-default items-center gap-3 rounded-sm px-3 py-2 text-md outline-none transition-colors duration-fast data-[disabled]:opacity-50 data-[highlighted]:bg-selected data-[state=open]:bg-selected";
+const ROW = `flex cursor-default items-center ${ROW_SIZE} rounded-sm outline-none transition-colors duration-fast data-[disabled]:opacity-50 data-[highlighted]:bg-selected data-[state=open]:bg-selected`;
 
 // Dropdown and right-click menus are the same Radix parts under two names.
 type Parts = typeof RadixMenu | typeof RadixContextMenu;

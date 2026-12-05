@@ -49,7 +49,7 @@ function NavRow({ item, active, collapsed, count, attention, fresh }: { item: Na
       className={`${NAV_ROW} ${navRowState(active)} ${collapsed ? "justify-center" : ""}`}
     >
       {active ? <ActiveMark group={ACTIVE_ROW} className={NAV_ACTIVE} /> : null}
-      <span className="relative flex min-w-0 flex-1 items-center gap-2">
+      <span className="relative flex min-w-0 flex-1 items-center gap-3">
         <Icon name={item.icon} filled={active} />
         {collapsed ? null : <span className="min-w-0 flex-1 truncate">{label}</span>}
         {counted && count ? (
