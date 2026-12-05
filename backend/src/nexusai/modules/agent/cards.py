@@ -3,6 +3,7 @@ person's renames, and nowhere else, so changing a name is a change in one place.
 
 import hashlib
 import re
+import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -285,6 +286,19 @@ def name(db: Database, agent: str) -> str:
 def file_default() -> Card:
     """The default card as its file says, for before a Home, and so a database, exists."""
     return next(card for card in _files().values() if card.default)
+
+
+def lead_name(source: Database | sqlite3.Connection) -> str:
+    """The lead agent's name, its rename included, from a database or an open transaction: for
+    names that carry it, such as the home "Read by" it."""
+    lead = next(card for card in _files().values() if card.default)
+    sql = "SELECT name FROM agent_card_overrides WHERE id = ?"
+    rows = (
+        source.fetch_all(sql, (lead.id,))
+        if isinstance(source, Database)
+        else source.execute(sql, (lead.id,)).fetchall()
+    )
+    return (rows[0]["name"] if rows else None) or lead.name
 
 
 def default(db: Database) -> Card:

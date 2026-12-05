@@ -27,16 +27,16 @@ CALENDAR = "Calendar"
 KEPT_WHOLE = (AUTOMATED, CALENDAR)
 # What the two homes and the Priority view are called, which no folder can take.
 # The two homes' names, and the names they had before, are never a folder's.
+# The home the AI reads is named after the lead agent ("Read by" it), so its name is worked out.
 RESERVED = (
     "Inbox",
     "Kept from the AI",
     "Read by AI",
     "Hidden from AI",
-    "Read by Posty",
     "Kept private",
     "Priority",
 )
-INBOX, KEPT = "Read by Posty", "Kept private"
+KEPT = "Kept private"
 LONGEST_NAME = 64
 
 # Every folder in the tree under one, itself included. UNION stops at a loop.
@@ -74,11 +74,18 @@ def find(source: Source, name: str) -> sqlite3.Row | None:
     return rows[0] if rows else None
 
 
+def inbox_name(source: Source) -> str:
+    """The home the AI reads, named after the lead agent as the sidebar names it."""
+    from nexusai.modules.agent import cards
+
+    return f"Read by {cards.lead_name(source)}"
+
+
 def place_of(source: Source, row: sqlite3.Row) -> str:
     """Where a folder is, said plainly: under its parent, or in its home."""
     if row["parent"]:
         return f"under {row['parent']}"
-    return f"in {INBOX if row['ai_reads'] else KEPT}"
+    return f"in {inbox_name(source) if row['ai_reads'] else KEPT}"
 
 
 def check_name(source: Source, name: str, keep: str | None = None) -> str:
@@ -91,7 +98,7 @@ def check_name(source: Source, name: str, keep: str | None = None) -> str:
         raise CommandError(
             "category.name", "A folder name can't have a /. Put it inside another instead.", 422
         )
-    if clean.casefold() in {reserved.casefold() for reserved in RESERVED}:
+    if clean.casefold() in {reserved.casefold() for reserved in (*RESERVED, inbox_name(source))}:
         raise CommandError("category.exists", f"{clean} is already a part of your mail.", 409)
     taken = find(source, clean)
     if taken is not None and (keep is None or taken["name"].casefold() != keep.casefold()):

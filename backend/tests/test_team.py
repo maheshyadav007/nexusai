@@ -18,6 +18,7 @@ from nexusai.kernel.config import Config
 from nexusai.modules.agent import cards, gateway, plugins, team
 from nexusai.modules.agent import module as agent
 from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
+from nexusai.modules.mail import folders
 
 SOURCE = Path(__file__).parents[1] / "src" / "nexusai"
 SPEAKER = re.compile(r"You are (.+?) \(@")
@@ -207,6 +208,16 @@ def test_prompt_placeholders_take_names_from_cards(client: TestClient) -> None:
         db, "I am {{self.name}} ({{self.handle}}); ask {{agent.mail.name}}.", "session"
     )
     assert text == f"I am {lead()} (@{cards.default(db).handle}); ask {mail()}."
+
+
+def test_the_home_the_ai_reads_is_named_after_the_lead(client: TestClient) -> None:
+    """2026-12 look: "Read by" the lead, so a rename renames it, and no folder can take its name."""
+    db = agent.current().db
+    assert folders.inbox_name(db) == f"Read by {lead()}"
+    post(client, "agent.rename", {"id": "session", "name": "Ada", "handle": "ada"})
+    assert folders.inbox_name(db) == "Read by Ada"
+    refused = client.post("/api/commands/categories.save", json={"name": "read by ada"})
+    assert refused.status_code == 409, refused.text
 
 
 def test_renaming_reaches_titles_and_routing(client: TestClient, script: TeamScript) -> None:
