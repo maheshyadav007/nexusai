@@ -735,8 +735,9 @@ export function TodayScreen() {
     <Page label={t("nav.today")} fill>
       {/* The greeting, and the envelope beside it: its seal is the page's one date, today's, with when
           the brief was last updated (2026-12-05: no date line above the greeting). */}
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-heading">
-        <h1 className="min-w-0 font-serif text-title leading-none text-ink-primary">{greeting}</h1>
+      {/* Side by side always: the greeting wraps to a second line before the envelope moves under it. */}
+      <header className="flex items-center justify-between gap-6 pb-heading">
+        <h1 className="min-w-0 font-serif text-display leading-tight text-ink-primary">{greeting}</h1>
         {lead ? <Envelope seal={<WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(localDay(new Date().toISOString()))} weekday={new Date().toLocaleDateString(undefined, { weekday: "long" })} updated={sealedAt ? t("today.brief.seal.updated", { when: time(sealedAt) }) : ""} />} /> : null}
       </header>
       <ProblemLine />
