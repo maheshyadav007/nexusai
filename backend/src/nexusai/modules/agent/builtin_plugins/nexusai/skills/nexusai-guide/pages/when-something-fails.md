@@ -33,6 +33,8 @@ description: What a failed tool means, what to try next, and where the person ca
 
 ## The model
 
+- **Claude Code or Gemini CLI isn't signed in.** You can't sign in for the person. Say so in a line and give them the link: [Settings › Models](/settings?section=models), where Sign in on that row opens their company's sign-in page. Until then, the agents on Default keep working.
+
 - **The daily limit was reached.** With a daily limit on in Back office › Usage › Model use, the agents stop for the day. The person can raise it or turn it off.
 - **The model is busy or slow.** Calls are retried by themselves after a short wait; a run that still fails shows as failed, with Try again.
 - **The model wouldn't read an email.** That email shows its error and leaves the queue; the rest go on.

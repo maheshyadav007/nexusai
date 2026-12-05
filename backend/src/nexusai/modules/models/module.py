@@ -12,7 +12,9 @@ import structlog
 from nexusai.contracts.models import (
     AvailableModel,
     AvailableModels,
+    CancelCliSignIn,
     CancelModelLogin,
+    CliSignIn,
     DisconnectModel,
     GetModelProvider,
     GetModelStatus,
@@ -24,11 +26,14 @@ from nexusai.contracts.models import (
     ModelReply,
     ModelsChanged,
     ModelStatus,
+    OpenCliTerminal,
     ProviderList,
     ProviderRow,
     SaveDefaultModel,
     SaveModelProvider,
     SelectModel,
+    SendCliCode,
+    StartCliSignIn,
     StartModelLogin,
     TestModel,
 )
@@ -642,8 +647,20 @@ def _providers(ctx: Context) -> ProviderList:
             default_model=status.selected_model,
             managed=True,
         )
+    from nexusai.modules.agent import cli_sign_in
+
+    def signing(provider: str) -> CliSignIn | None:
+        found = cli_sign_in.state(provider)
+        if found is None:
+            return None
+        return CliSignIn(state=found.state, url=found.url, error=found.error)
+
     claude_state, claude_detail = claude_cli.sign_in_state(ctx)
     gemini_state, gemini_detail = gemini_cli.installed_state(ctx)
+    gemini_signing = signing("gemini-cli")
+    # Gemini's sign-in is its first request: once that's answered, it's signed in.
+    if gemini_state == "installed" and gemini_signing and gemini_signing.state == "done":
+        gemini_state = "ready"
     active = active_settings(ctx)
     default_model: str | None
     if active.provider in CLI_PROVIDERS:
@@ -658,14 +675,16 @@ def _providers(ctx: Context) -> ProviderList:
                 state=claude_state,
                 detail=claude_detail,
                 models=_cli_models("claude-cli", CLAUDE_MODELS) if claude_state == "ready" else [],
+                sign_in=signing("claude-cli"),
             ),
             ProviderRow(
                 id="gemini-cli",
                 state=gemini_state,
                 detail=gemini_detail,
                 models=_cli_models("gemini-cli", GEMINI_MODELS)
-                if gemini_state == "installed"
+                if gemini_state in ("installed", "ready")
                 else [],
+                sign_in=gemini_signing,
             ),
             _litellm_row(ctx),
         ],
@@ -696,4 +715,38 @@ def save_default(command: SaveDefaultModel, ctx: Context) -> ProviderList:
         keep = {"litellm_model": raw.get("model")} if raw.get("provider") == "litellm" else {}
         _save_provider(ctx, {**raw, **keep, "provider": command.provider, "model": command.model})
     _announce(ctx, "selected")
+    return _providers(ctx)
+
+
+@models_module.command("models.cli.signIn")
+def start_cli_sign_in(command: StartCliSignIn, ctx: Context) -> ProviderList:
+    """Starts Claude Code's or Gemini CLI's own sign-in, with the company's SSO. The CLI keeps it;
+    the page shows the link it prints and updates when it ends."""
+    from nexusai.modules.agent import cli_sign_in
+
+    cli_sign_in.start(ctx, command.provider, lambda: _announce(ctx, "connected"))
+    return _providers(ctx)
+
+
+@models_module.command("models.cli.code")
+def send_cli_code(command: SendCliCode, ctx: Context) -> ProviderList:
+    from nexusai.modules.agent import cli_sign_in
+
+    cli_sign_in.send_code(command.provider, command.code)
+    return _providers(ctx)
+
+
+@models_module.command("models.cli.cancel")
+def cancel_cli_sign_in(command: CancelCliSignIn, ctx: Context) -> ProviderList:
+    from nexusai.modules.agent import cli_sign_in
+
+    cli_sign_in.cancel(command.provider)
+    return _providers(ctx)
+
+
+@models_module.command("models.cli.terminal")
+def open_cli_terminal(command: OpenCliTerminal, ctx: Context) -> ProviderList:
+    from nexusai.modules.agent import cli_sign_in
+
+    cli_sign_in.open_terminal(command.provider)
     return _providers(ctx)

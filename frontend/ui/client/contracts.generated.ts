@@ -3196,20 +3196,28 @@ export type BaseUrl2 = string | null;
 export type ApiKey1 = string | null;
 export type Model8 = string | null;
 export type SupportsTools1 = boolean;
+export type Provider3 = "claude-cli" | "gemini-cli";
+export type State20 = "waiting" | "done" | "failed";
+export type Url8 = string | null;
+export type Error12 = string | null;
+export type Provider4 = "claude-cli" | "gemini-cli";
+export type Provider5 = "claude-cli" | "gemini-cli";
+export type Code1 = string;
+export type Provider6 = "claude-cli" | "gemini-cli";
 export type Id131 = "chatgpt" | "litellm" | "claude-cli" | "gemini-cli";
-export type State20 = "ready" | "signed_out" | "missing" | "installed" | "not_set_up";
+export type State21 = "ready" | "signed_out" | "missing" | "installed" | "not_set_up";
 export type Detail9 = string | null;
 export type Models2 = AvailableModel[];
 export type Providers = ProviderRow[];
 export type DefaultProvider = "chatgpt" | "litellm" | "claude-cli" | "gemini-cli";
 export type DefaultModel = string | null;
 export type Managed = boolean;
-export type Provider3 = "chatgpt" | "litellm" | "claude-cli" | "gemini-cli";
+export type Provider7 = "chatgpt" | "litellm" | "claude-cli" | "gemini-cli";
 export type Model9 = string | null;
-export type State21 = "idle" | "waiting" | "failed";
+export type State22 = "idle" | "waiting" | "failed";
 export type UserCode1 = string | null;
 export type VerificationUrl1 = string | null;
-export type Error12 = string | null;
+export type Error13 = string | null;
 export type Model10 = string;
 export type Text26 = string;
 export type Change = "login_started" | "login_failed" | "login_cancelled" | "connected" | "disconnected" | "selected";
@@ -3248,7 +3256,7 @@ export type Confirm2 = string;
 export type KeepModels = boolean;
 export type Name72 = string;
 export type RecoveryKey = string;
-export type State22 = "ready" | "unset" | "missing" | "locked" | "damaged";
+export type State23 = "ready" | "unset" | "missing" | "locked" | "damaged";
 export type Path21 = string | null;
 export type DefaultPath = string;
 export type Message7 = string | null;
@@ -3877,6 +3885,11 @@ export interface Contracts {
   ModelProviderView?: ModelProviderView;
   SaveModelProvider?: SaveModelProvider;
   GetProviders?: GetProviders;
+  CancelCliSignIn?: CancelCliSignIn;
+  CliSignIn?: CliSignIn;
+  OpenCliTerminal?: OpenCliTerminal;
+  SendCliCode?: SendCliCode;
+  StartCliSignIn?: StartCliSignIn;
   ProviderList?: ProviderList;
   ProviderRow?: ProviderRow;
   SaveDefaultModel?: SaveDefaultModel;
@@ -9660,6 +9673,52 @@ export interface GetProviders {
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CancelCliSignIn".
+ */
+export interface CancelCliSignIn {
+  provider: Provider3;
+}
+/**
+ * A sign-in to Claude Code or Gemini CLI started from Settings: the link the CLI printed, for
+ * when the browser didn't open, and how it went. Never a token.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CliSignIn".
+ */
+export interface CliSignIn {
+  state: State20;
+  url?: Url8;
+  error?: Error12;
+  [k: string]: unknown;
+}
+/**
+ * Opens a terminal running the CLI, for a sign-in only a real terminal can do.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "OpenCliTerminal".
+ */
+export interface OpenCliTerminal {
+  provider: Provider4;
+}
+/**
+ * A code the sign-in page showed, for a CLI that asks for it to be pasted.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SendCliCode".
+ */
+export interface SendCliCode {
+  provider: Provider5;
+  code: Code1;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "StartCliSignIn".
+ */
+export interface StartCliSignIn {
+  provider: Provider6;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "ProviderList".
  */
 export interface ProviderList {
@@ -9677,9 +9736,10 @@ export interface ProviderList {
  */
 export interface ProviderRow {
   id: Id131;
-  state: State20;
+  state: State21;
   detail?: Detail9;
   models?: Models2;
+  sign_in?: CliSignIn | null;
   [k: string]: unknown;
 }
 /**
@@ -9690,7 +9750,7 @@ export interface ProviderRow {
  * via the `definition` "SaveDefaultModel".
  */
 export interface SaveDefaultModel {
-  provider: Provider3;
+  provider: Provider7;
   model?: Model9;
 }
 /**
@@ -9707,10 +9767,10 @@ export interface ListModels {
  * via the `definition` "ModelLogin".
  */
 export interface ModelLogin {
-  state: State21;
+  state: State22;
   user_code?: UserCode1;
   verification_url?: VerificationUrl1;
-  error?: Error12;
+  error?: Error13;
   [k: string]: unknown;
 }
 /**
@@ -9876,7 +9936,7 @@ export interface UnlockHome {
  * via the `definition` "HomeStatus".
  */
 export interface HomeStatus {
-  state: State22;
+  state: State23;
   path?: Path21;
   default_path: DefaultPath;
   message?: Message7;

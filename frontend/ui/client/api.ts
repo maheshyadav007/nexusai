@@ -8,7 +8,7 @@ import type { AddSkill, DecideSkill, ListSkills, SkillList, SkillName } from "./
 import type { AddBuiltIn, BuiltIns, CancelGitHubSignIn, GetBuiltIns, GetGitHubAccount, GitHubAccount, StartGitHubSignIn } from "./contracts.generated";
 import type { ExportedPlugin, InstallResult, InstallSomething, ListPlugins, PluginList, PluginName } from "./contracts.generated";
 import type { GetGuide, GetPluginFiles, Guide, PluginFile, PluginFiles, ReadPluginFile, SetPluginEnabled, SetSkillEnabled } from "./contracts.generated";
-import type { GetProviders, ProviderList, SaveDefaultModel, SetAgentModel } from "./contracts.generated";
+import type { CancelCliSignIn, GetProviders, OpenCliTerminal, ProviderList, SaveDefaultModel, SendCliCode, SetAgentModel, StartCliSignIn } from "./contracts.generated";
 import type { CancelTeamTask, CardList, GetTeamTask, ListCards, ListTeamTasks, NoteOnTeamTask, RenameAgent, ResetAgentName, RetryTeamTask, SetMascot, TeamTaskList, TeamTaskView } from "./contracts.generated";
 import type { MarkFolderRead } from "./contracts.generated";
 import type { GetMailMe, GetNamedYou, MailMe, MePreview, NamedYouList, NotAboutMe, PreviewMe, PreviewRule, RulePreview } from "./contracts.generated";
@@ -287,6 +287,10 @@ interface Commands {
   "models.select": [SelectModel, ModelStatus];
   "models.test": [TestModel, ModelReply];
   "models.default.save": [SaveDefaultModel, ProviderList];
+  "models.cli.signIn": [StartCliSignIn, ProviderList];
+  "models.cli.code": [SendCliCode, ProviderList];
+  "models.cli.cancel": [CancelCliSignIn, ProviderList];
+  "models.cli.terminal": [OpenCliTerminal, ProviderList];
   "agent.setModel": [SetAgentModel, CardList];
   "onboarding.setStep": [SetOnboardingStep, OnboardingState];
   "onboarding.finish": [FinishOnboarding, OnboardingState];

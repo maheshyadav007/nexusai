@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { command, query } from "./api";
-import type { ModelStatus, ProviderRow } from "./contracts.generated";
+import type { ModelStatus, ProviderList, ProviderRow } from "./contracts.generated";
 import { useHomeReady } from "./home";
 
 export function useModelStatus() {
@@ -34,8 +34,27 @@ export function useTestModel() {
 /** Every provider on Settings › Models, with whether it can be used now (TODO 29). */
 export function useProviders() {
   const ready = useHomeReady();
-  return useQuery({ queryKey: ["models", "providers"], queryFn: () => query("models.providers", {}), enabled: ready });
+  return useQuery({
+    queryKey: ["models", "providers"],
+    queryFn: () => query("models.providers", {}),
+    enabled: ready,
+    // While a CLI is signing in, look every two seconds so the row changes as soon as it's done.
+    refetchInterval: (current) => (current.state.data?.providers.some((row) => row.sign_in?.state === "waiting") ? 2000 : false),
+  });
 }
+
+type Cli = "claude-cli" | "gemini-cli";
+
+function useProviderCommand<I>(run: (input: I) => Promise<ProviderList>) {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: run, onSuccess: (list) => client.setQueryData(["models", "providers"], list) });
+}
+
+/** Claude Code's or Gemini CLI's own SSO sign-in, started from Settings; the CLI keeps it. */
+export const useCliSignIn = () => useProviderCommand((provider: Cli) => command("models.cli.signIn", { provider }));
+export const useCliCode = () => useProviderCommand((input: { provider: Cli; code: string }) => command("models.cli.code", input));
+export const useCliCancel = () => useProviderCommand((provider: Cli) => command("models.cli.cancel", { provider }));
+export const useCliTerminal = () => useProviderCommand((provider: Cli) => command("models.cli.terminal", { provider }));
 
 /** Makes one provider, and one of its models, the default. */
 export function useSaveDefaultModel() {

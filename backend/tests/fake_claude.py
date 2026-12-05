@@ -12,6 +12,17 @@ if sys.argv[1:3] == ["auth", "status"]:
     print(json.dumps({"loggedIn": signed_in, "authMethod": "claude.ai" if signed_in else "none",
         "apiProvider": "firstParty", **({"subscriptionType": "team"} if signed_in else {})}))  # fmt: skip
     sys.exit(0)
+if sys.argv[1:3] == ["auth", "login"]:
+    # As Claude Code 2.1 prints it with no terminal (2026-12-05).
+    print("Opening browser to sign in…")
+    print("If the browser didn't open, visit:")
+    print("https://claude.ai/oauth/authorize?code=true&login_method=sso", flush=True)
+    if mode == "login-code":
+        code = input("Paste code here if prompted > ")
+        print("Login successful." if code == "GOOD-CODE" else "Invalid code")
+        sys.exit(0 if code == "GOOD-CODE" else 1)
+    print("Login successful.")
+    sys.exit(0)
 prompt = sys.stdin.read()
 record = os.environ.get("FAKE_CLAUDE_RECORD")
 if record:

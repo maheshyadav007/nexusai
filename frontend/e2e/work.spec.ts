@@ -478,7 +478,7 @@ test("an agent can be set to Claude through Claude Code, and back to the default
   await page.goto("/settings?section=models");
   const claude = page.getByTestId("provider-claude-cli");
   await expect(claude).toContainText("Signed in through Claude Code · team");
-  await expect(page.getByTestId("provider-gemini-cli")).toContainText("Gemini CLI 0.9.0");
+  await expect(page.getByTestId("provider-gemini-cli")).toContainText("Gemini CLI 0.9.0. Sign in checks it");
   const lead = page.getByTestId("agent-model").first();
   const picker = lead.getByRole("combobox");
   await picker.click();
@@ -491,9 +491,11 @@ test("an agent can be set to Claude through Claude Code, and back to the default
   await page.getByTestId("agent-model").first().getByRole("combobox").click();
   await page.getByRole("option", { name: "Default", exact: true }).click();
   await expect(page.getByTestId("agent-model").first().getByRole("combobox")).toHaveText("Default");
-  // Gemini's sign-in is only known by asking it something small.
-  await page.getByTestId("provider-gemini-cli").getByRole("button", { name: "Check" }).click();
-  await expect(page.getByTestId("provider-check")).toContainText("Hello from Gemini.");
+  // Gemini signs in on its first request, so Sign in sends a small one and then it's ready.
+  const gemini = page.getByTestId("provider-gemini-cli");
+  await gemini.getByRole("button", { name: "Sign in" }).click();
+  await expect(gemini).toContainText("Signed in through Gemini CLI 0.9.0", { timeout: 15_000 });
+  await expect(gemini.getByRole("button", { name: "Make default" })).toBeVisible();
 });
 
 test("a send warns about a missing attachment, and can be undone", async ({ page }) => {

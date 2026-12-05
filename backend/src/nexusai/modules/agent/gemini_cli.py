@@ -167,9 +167,9 @@ class GeminiCliProvider:
                 raise ModelRateLimited("Gemini says the quota is used up for now.", None)
             if any(word in said for word in SIGN_IN_WORDS):
                 raise ModelNotConfigured(
-                    "Gemini CLI isn't signed in. Run gemini once in a terminal and sign in with"
-                    " your company account; for a Code Assist licence, set NEXUSAI_GEMINI_PROJECT"
-                    " to the company's Google Cloud project."
+                    "Gemini CLI isn't signed in. The person signs in with Sign in on Gemini's row"
+                    " in Settings › Models (/settings?section=models); for a Code Assist licence,"
+                    " NEXUSAI_GEMINI_PROJECT names the company's Google Cloud project."
                 )
             if done.returncode == TURN_LIMIT:
                 raise ModelUnavailable("Gemini CLI stopped at its turn limit.")

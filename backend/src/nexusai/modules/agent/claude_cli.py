@@ -173,8 +173,8 @@ class ClaudeCliProvider:
                 raise ModelRateLimited("Claude says the usage limit is reached for now.", None)
             if any(word in said for word in SIGN_IN_WORDS):
                 raise ModelNotConfigured(
-                    "Claude Code isn't signed in. Run claude once in a terminal and sign in with"
-                    " your company account."
+                    "Claude Code isn't signed in. The person signs in with Sign in on Claude's row"
+                    " in Settings › Models (/settings?section=models)."
                 )
             raise ModelUnavailable(f"Claude Code stopped (code {done.returncode}).")
         text = data.get("result")

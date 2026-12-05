@@ -93,6 +93,47 @@ class GetProviders(BaseModel):
     pass
 
 
+CliName = Literal["claude-cli", "gemini-cli"]
+
+
+class CliSignIn(BaseModel):
+    """A sign-in to Claude Code or Gemini CLI started from Settings: the link the CLI printed, for
+    when the browser didn't open, and how it went. Never a token."""
+
+    state: Literal["waiting", "done", "failed"]
+    url: str | None = None
+    error: str | None = None
+
+
+class StartCliSignIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    provider: CliName
+
+
+class SendCliCode(BaseModel):
+    """A code the sign-in page showed, for a CLI that asks for it to be pasted."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: CliName
+    code: str = Field(min_length=1, max_length=2000)
+
+
+class CancelCliSignIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    provider: CliName
+
+
+class OpenCliTerminal(BaseModel):
+    """Opens a terminal running the CLI, for a sign-in only a real terminal can do."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: CliName
+
+
 class ProviderRow(BaseModel):
     """One provider on Settings › Models. Never carries a token or key."""
 
@@ -102,6 +143,7 @@ class ProviderRow(BaseModel):
     detail: str | None = None
     # Its models, each as the model choice the gateway routes (`claude-cli/opus`).
     models: list[AvailableModel] = Field(default_factory=list)
+    sign_in: CliSignIn | None = None
 
 
 class ProviderList(BaseModel):

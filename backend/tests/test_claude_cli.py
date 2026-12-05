@@ -4,6 +4,7 @@ Claude Code and Gemini CLI faked."""
 
 import json
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -194,3 +195,43 @@ def test_a_claude_code_session_it_was_started_from_isnt_handed_on(
     # A company's own address is kept when NexusAI wasn't started from a session.
     monkeypatch.delenv("CLAUDE_CODE_HOST_SESSION_ID")
     assert claude_cli._env()["ANTHROPIC_BASE_URL"] == "https://desktop-proxy.invalid"
+
+
+def _wait_for(client: TestClient, provider: str) -> dict[str, Any]:
+    for _ in range(100):
+        rows = post(client, "queries", "models.providers", {})["providers"]
+        row = next(r for r in rows if r["id"] == provider)
+        if row["sign_in"] and row["sign_in"]["state"] != "waiting":
+            return row
+        time.sleep(0.05)
+    raise AssertionError("the sign-in never ended")
+
+
+def test_claude_code_signs_in_with_sso_from_settings(client: TestClient, recorded: Path) -> None:
+    started = post(client, "commands", "models.cli.signIn", {"provider": "claude-cli"})
+    assert any(r["id"] == "claude-cli" for r in started["providers"])
+    row = _wait_for(client, "claude-cli")
+    assert row["sign_in"]["state"] == "done"
+    assert row["sign_in"]["url"] == "https://claude.ai/oauth/authorize?code=true&login_method=sso"
+
+
+def test_a_pasted_code_reaches_claude_code_and_a_wrong_one_says_so(
+    client: TestClient, recorded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", "login-code")
+    post(client, "commands", "models.cli.signIn", {"provider": "claude-cli"})
+    post(client, "commands", "models.cli.code", {"provider": "claude-cli", "code": " GOOD-CODE "})
+    assert _wait_for(client, "claude-cli")["sign_in"]["state"] == "done"
+    post(client, "commands", "models.cli.signIn", {"provider": "claude-cli"})
+    post(client, "commands", "models.cli.code", {"provider": "claude-cli", "code": "WRONG"})
+    failed = _wait_for(client, "claude-cli")["sign_in"]
+    assert failed["state"] == "failed" and "Invalid code" in failed["error"]
+
+
+def test_gemini_signs_in_with_its_first_request_and_is_then_ready(
+    client: TestClient, recorded: Path
+) -> None:
+    post(client, "commands", "models.cli.signIn", {"provider": "gemini-cli"})
+    row = _wait_for(client, "gemini-cli")
+    assert row["sign_in"]["state"] == "done" and row["state"] == "ready"
+    assert {"id": "gemini-cli/gemini-2.5-pro", "name": "2.5 Pro"} in row["models"]
