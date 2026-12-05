@@ -5,11 +5,11 @@
   "color": {
     "surface": {
       "desk": "#E7E4E0",
-      "page": "#F8F7F5",
-      "lit": "#FAF9F7",
-      "shade": "#F3F2EF",
+      "page": "#E7E4E0",
+      "lit": "#E7E4E0",
+      "shade": "#E7E4E0",
       "raised": "#FFFEFD",
-      "sunken": "#EEECE8",
+      "sunken": "#E3DFDA",
       "inverse": "#000000",
       "scrim": "#141210"
     },
@@ -118,13 +118,13 @@
     "sm": "8px",
     "md": "10px",
     "lg": "14px",
-    "sheet": "16px",
+    "sheet": "0px",
     "full": "999px"
   },
   "shadow": {
     "raised": "0 0 0 1px rgb(40 30 20 / 0.06), 0 1px 2px rgb(40 30 20 / 0.05), 0 8px 20px -12px rgb(40 30 20 / 0.14)",
     "overlay": "0 0 0 1px rgb(40 30 20 / 0.08), 0 18px 40px -16px rgb(40 30 20 / 0.28)",
-    "sheet": "0 0 0 1px rgb(40 30 20 / 0.06)"
+    "sheet": "none"
   },
   "motion": {
     "fast": "160ms",

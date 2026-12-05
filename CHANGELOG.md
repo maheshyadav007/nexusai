@@ -11,6 +11,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - 👍, 👎, Tell Posty what to change and the sources sit at the bottom of the letter itself.
 - Under the brief: how recent the mail it covers is, and a link to your overdue tasks. Right-click or ⋯ on any line, the first one included, has the matter's menu, and clicking a line opens it.
 
+**One background everywhere**
+- The sidebar, the page and the chat panel are now one colour, with no border, shadow or line between them. Only the brief's sheet of paper stands out.
+
 **The chat puts itself away to a small pill**
 - Minimised, the chat is a small "Ask Posty" pill in the bottom-right corner again, with how many things wait on you, instead of a bar along the bottom of every page.
 - Double-tap Ctrl (Option on a Mac) to put the chat away, and again to bring it back as it was: in the side panel, or full page.
