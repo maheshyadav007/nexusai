@@ -49,6 +49,8 @@ import { ThinkingTrace } from "./ThinkingTrace";
 const COPIED_MS = 1500;
 // Near enough to the end that the "to the latest" arrow isn't needed.
 const FOLLOW_WITHIN_PX = 96;
+// How long after opening the chat keeps to its bottom while late parts draw (sources, steps).
+const SETTLE_MS = 1500;
 const ANSWER_PREFIX = "They answered: ";
 // Written the way the person would say it, with a small line saying what really sent it.
 const tokensOf = (count: number) => (count >= 1000 ? `${Math.round(count / 1000)}K` : String(count));
@@ -423,6 +425,9 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   // end used to turn following back on, so it chased the answer after all).
   const opened = useRef(false);
   const [away, setAway] = useState(false);
+  // Whether the chat keeps to its bottom: just after opening, until the person scrolls or types.
+  const settling = useRef(0);
+  const atBottom = useRef(true);
   // What the person sends slides to the top of the chat, and the answer then grows below it with
   // nothing scrolling, so it can be read as it's written (2026-12-02). Set by a send; the next
   // message of theirs that appears is the one put at the top.
@@ -502,7 +507,29 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
     if (opened.current || !messages.length) return;
     opened.current = true;
     log.current?.scrollTo?.({ top: log.current.scrollHeight });
+    // Parts that draw a moment later (sources, steps, an answer's actions) would leave the last
+    // line short of the bottom, so it keeps to the bottom while they settle (2026-12-05).
+    const until = performance.now() + SETTLE_MS;
+    settling.current = until;
+    const keep = () => {
+      const box = log.current;
+      if (!box || settling.current !== until || performance.now() > until) return;
+      box.scrollTop = box.scrollHeight;
+      requestAnimationFrame(keep);
+    };
+    requestAnimationFrame(keep);
   }, [messages, anchored]);
+  // When the space for the conversation changes (queued messages, files or a longer draft below
+  // it), the bottom stays in view if it was.
+  useEffect(() => {
+    const box = log.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => {
+      if (atBottom.current) box.scrollTop = box.scrollHeight;
+    });
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, []);
   // An answer growing below doesn't scroll anything, so the arrow says there's more to read.
   useEffect(() => {
     const box = log.current;
@@ -594,8 +621,15 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
           aria-label={t("sessions.conversation")}
           onScroll={(event) => {
             const box = event.currentTarget;
-            setAway(box.scrollHeight - box.scrollTop - box.clientHeight >= FOLLOW_WITHIN_PX);
+            const gap = box.scrollHeight - box.scrollTop - box.clientHeight;
+            atBottom.current = gap < 2;
+            setAway(gap >= FOLLOW_WITHIN_PX);
           }}
+          // The person's own scroll ends the keeping to the bottom at once.
+          onWheel={() => { settling.current = 0; }}
+          onTouchMove={() => { settling.current = 0; }}
+          onKeyDown={() => { settling.current = 0; }}
+          onPointerDown={() => { settling.current = 0; }}
           className="flex h-full flex-col gap-3 overflow-y-auto p-4"
         >
           {messages.slice(0, anchorAt).map(row)}

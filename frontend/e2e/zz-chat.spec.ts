@@ -322,6 +322,27 @@ test("the chat follows you around, minimizes to a pill, and remembers", async ({
   await expect(page.getByTestId("assistant-pill")).toBeVisible();
 });
 
+test("a long chat opened from the pill shows its last line, with nothing left to scroll", async ({ page }) => {
+  // It opened a line short of the bottom, behind the message box (2026-12-05).
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.goto("/today");
+  await page.getByTestId("assistant-pill").click();
+  const dock = page.getByTestId("assistant-dock");
+  await dock.getByRole("button", { name: "New chat", exact: true }).click();
+  const box = dock.getByRole("textbox", { name: "Message the agent" });
+  for (const words of ["First question", "Second question", "Third question", "Fourth question"]) {
+    await box.fill(words);
+    await box.press("Enter");
+    await expect(dock.getByTestId("user-message").filter({ hasText: words })).toBeVisible();
+    await expect(dock.getByTestId("agent-message")).toHaveCount(["First question", "Second question", "Third question", "Fourth question"].indexOf(words) + 1);
+  }
+  const log = dock.getByRole("log");
+  await expect.poll(() => log.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await page.getByRole("button", { name: "Minimize" }).click();
+  await page.getByTestId("assistant-pill").click();
+  await expect.poll(() => page.getByTestId("assistant-dock").getByRole("log").evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight))).toBe(0);
+});
+
 test("what an agent asks elsewhere pops up at the bottom right, and opens the chat", async ({ page, request }) => {
   await page.goto("/mail/all");
   await expect(page.getByTestId("assistant-pill")).toBeVisible();
