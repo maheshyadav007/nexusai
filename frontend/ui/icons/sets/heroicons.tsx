@@ -96,6 +96,7 @@ export const HEROICONS = {
   chevronRight: ChevronRightIcon,
   close: XMarkIcon,
   collapse: ChevronDoubleLeftIcon,
+  sidebar: ViewColumnsIcon,
   customize: AdjustmentsHorizontalIcon,
   documents: DocumentTextIcon,
   drafts: PencilSquareIcon,

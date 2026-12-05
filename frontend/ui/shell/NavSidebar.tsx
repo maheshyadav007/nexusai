@@ -26,7 +26,6 @@ import { t, tn } from "@/ui/strings";
 import { NAV_INTEGRATIONS, NAV_SECTIONS, NAV_TOP, type NavItem } from "./nav";
 import { NAV_ACTIVE, NAV_ROW, navRowState } from "@/ui/primitives/navRow";
 import { AppMenu } from "./AppMenu";
-import { SidebarEditor } from "./SidebarEditor";
 import { arrange } from "./sidebarLayout";
 
 // One highlight that glides to the row you chose.
@@ -180,8 +179,7 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
       <div className={`flex h-7 shrink-0 items-center px-3 ${collapsed ? "justify-center" : "justify-between"}`}>
         {collapsed ? null : <span className="press-text font-sans text-lg font-semibold text-ink-primary">{t("app.name")}</span>}
         <div className="flex items-center">
-          {collapsed ? null : <SidebarEditor />}
-          <IconButton icon={collapsed ? "expand" : "collapse"} label={t(collapsed ? "nav.expand" : "nav.collapse")} aria-expanded={!collapsed} onClick={toggle} />
+          <IconButton icon="sidebar" label={t(collapsed ? "nav.expand" : "nav.collapse")} aria-expanded={!collapsed} onClick={toggle} />
         </div>
       </div>
       {search ? <div className="shrink-0 px-2 pt-2"><Collapsed.Provider value={collapsed}>{search}</Collapsed.Provider></div> : null}

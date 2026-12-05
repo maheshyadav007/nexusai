@@ -95,6 +95,7 @@ export const PHOSPHOR = {
   chevronRight: CaretRight,
   close: X,
   collapse: CaretDoubleLeft,
+  sidebar: SidebarSimple,
   customize: SlidersHorizontal,
   documents: FolderOpen,
   drafts: NotePencil,

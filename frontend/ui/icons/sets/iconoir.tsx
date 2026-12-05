@@ -87,6 +87,7 @@ export const ICONOIR = {
   chevronRight: NavArrowRight,
   close: Xmark,
   collapse: FastArrowLeft,
+  sidebar: SidebarCollapse,
   customize: FilterList,
   documents: MultiplePages,
   drafts: EditPencil,

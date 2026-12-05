@@ -17,6 +17,8 @@ export const ICON_NAMES = [
   "readByAi", "keptFromAi", "automated", "calendar", "moreFolders", "allMail",
   "agent", "all", "approvals", "archive", "attachment", "categories", "channel", "check",
   "chevronDown", "soundOn", "soundOff", "chevronLeft", "info", "chevronRight", "close", "collapse",
+  // Shows or hides the sidebar, open or closed: a window with its side pane (2026-12-05).
+  "sidebar",
   "customize", "documents", "drafts", "error", "expand", "flag", "fromEmail", "grip", "inbox",
   "loading", "logs", "memory", "moveDown", "moveUp", "notifications", "offline", "panels",
   "reminders", "schedules", "date", "time", "search", "sent", "sessions", "settings", "tasks",
