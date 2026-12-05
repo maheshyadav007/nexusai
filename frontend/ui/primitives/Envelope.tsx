@@ -25,8 +25,9 @@ export function Envelope({ postmark, initial }: { postmark?: ReactNode; initial:
           {BITES.map((y) => <circle key={`r${y}`} cx="54" cy={y} r="2.4" fill="black" />)}
         </mask>
         <rect width="54" height="64" className="fill-accent-fill" mask="url(#envelope-perforation)" />
-        <rect x="6" y="6" width="42" height="52" className="stroke-stamp-ink" fill="none" opacity="0.35" />
-        <text x="27" y="40" textAnchor="middle" className="fill-stamp-ink font-serif" fontSize="22">{initial}</text>
+        {/* Printed on the stamp: the ink that reads on the chosen colour, in either theme. */}
+        <rect x="6" y="6" width="42" height="52" className="stroke-accent-fillOn" fill="none" opacity="0.3" />
+        <text x="27" y="40" textAnchor="middle" className="fill-accent-fillOn font-serif" fontSize="22" opacity="0.7">{initial}</text>
       </svg>
       {postmark ? <div className="absolute -right-5 -top-3">{postmark}</div> : null}
     </div>
