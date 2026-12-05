@@ -105,11 +105,10 @@ describe("fonts", () => {
     expect(css).toContain(":root {\n  --type-family-letter: var(--font-playpen-sans);");
   });
 
-  it("every theme draws the wax seal and the letter's paper from its own values", () => {
+  it("every theme draws the wax seal from its own values", () => {
     for (const theme of themes) {
       const css = themeToCss(theme, false);
       for (const name of ["wax", "light", "shade", "cut"]) expect(css).toContain(`--color-seal-${name}:`);
-      expect(css).toContain("--texture-paper-image: url(");
     }
   });
 

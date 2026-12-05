@@ -572,8 +572,8 @@ function MorningBrief() {
         ) : null}
       </header>
       {data.prep_freshness && data.prep_freshness !== "fresh" && data.prep_freshness !== "none" ? <p role="status" className="px-3 text-sm text-ink-secondary">{t(`today.brief.freshness.${data.prep_freshness}`)}</p> : null}
-      {/* The brief on its sheet of paper, numbered in the margin and signed, like a letter (2026-12-05). */}
-      <article data-testid="today-prep" className="letter-paper font-letter flex flex-col gap-6 py-6 pl-7 pr-6 text-ink-primary">
+      {/* The brief, numbered in the margin and signed, like a letter (2026-12-05). */}
+      <article data-testid="today-prep" className="font-letter flex flex-col gap-6 py-2 pl-7 text-ink-primary">
         {data.prep_sections ? <BriefSections sections={data.prep_sections} sources={data.prep_sources ?? []} /> : <Markdown text={data.prep_text} sources={data.prep_sources ?? []} size="letter" />}
         <BriefPostscript done={data.prep_done ?? []} />
         {lead ? <p className="letter-flourish self-end text-xl">{t("today.brief.sign", { agent: lead })}</p> : null}

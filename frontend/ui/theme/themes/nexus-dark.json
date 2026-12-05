@@ -83,7 +83,6 @@
   },
   "texture": {
     "grain": "0",
-    "paper": "0.12",
     "blend": "soft-light"
   },
   "type": {

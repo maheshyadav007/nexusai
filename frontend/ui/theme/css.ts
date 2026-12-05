@@ -5,10 +5,10 @@ function channels(color: string): string {
   return [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)).join(" ");
 }
 
-/** Paper grain, its strength baked in, for a background layer. A finer tooth is a smoother paper. */
-export function grainImage(strength: number, tooth = 0.72): string {
+/** Paper grain, its strength baked in, for a background layer. */
+export function grainImage(strength: number): string {
   const alpha = Math.round(0.9 * strength * 1000) / 1000;
-  return `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='${tooth}' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${alpha} 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")`;
+  return `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${alpha} 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")`;
 }
 
 // What each group layout sets; the .group-box rule in globals.css reads these and nothing else.
@@ -54,8 +54,6 @@ export function themeToCss(theme: Theme, isDefault: boolean): string {
   // The same grain as an image with its strength inside, so the sheet can paint it as a background
   // layer that scrolls with the page (a ::before on a scrolling box covers only the first screen).
   lines.push(`--texture-grain-image: ${grainImage(Number(theme.texture.grain))};`);
-  // The brief's sheet of cotton paper: its own finer grain, whatever the desk does (2026-12-05).
-  lines.push(`--texture-paper-image: ${grainImage(Number(theme.texture.paper), 0.85)};`);
   lines.push(`--texture-blend: ${theme.texture.blend};`);
   lines.push(`--glass-opacity: ${theme.glass.opacity};`);
   lines.push(`--glass-blur: ${theme.glass.blur};`);

@@ -42,8 +42,7 @@ export const themeSchema = z
     // selectedWith: what a chosen row is washed with, the ink (at `selected`) or the accent's fill.
     state: z.strictObject({ hover: z.string(), selected: z.string(), selectedWith: z.enum(["ink", "fill"]).default("ink") }),
     // Paper grain over the desk and the sheet, and how it mixes with them.
-    // paper: the grain of the brief's own sheet.
-    texture: z.strictObject({ grain: z.string(), paper: z.string(), blend: z.enum(["multiply", "soft-light", "overlay"]) }),
+    texture: z.strictObject({ grain: z.string(), blend: z.enum(["multiply", "soft-light", "overlay"]) }),
     // The colours offered in Settings, in order. Every theme lists the same ids; the first is the default.
     accents: z.record(z.string().regex(/^[a-z0-9-]+$/), namedAccent).refine((all) => Object.keys(all).length > 0, "A theme needs at least one accent"),
     type: z.strictObject({
