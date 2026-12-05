@@ -214,6 +214,7 @@ from nexusai.contracts.agent import (
     SessionRow,
     SessionView,
     SetAgentEnabled,
+    SetAgentModel,
     SetBuiltInRoutine,
     SetDailyCap,
     SetDefaults,
@@ -375,6 +376,7 @@ agent_module = Module(
         summaries.MIGRATION,
         cards.MIGRATION,
         cards.YOURS_MIGRATION,
+        cards.MODELS_MIGRATION,
         skills.MIGRATION,
         monitor.MIGRATION,
         team.MIGRATION,
@@ -595,6 +597,14 @@ def agent_cards(query: ListCards, ctx: Context) -> CardList:
 @agent_module.command("agent.rename")
 def rename_agent(command: RenameAgent, ctx: Context) -> CardList:
     cards.rename(ctx.bus.db, command.id, command.name, command.handle)
+    _cards_changed(ctx)
+    return _card_list(ctx)
+
+
+@agent_module.command("agent.setModel")
+def set_agent_model(command: SetAgentModel, ctx: Context) -> CardList:
+    """Settings › Models: which model one agent uses, or back to the default."""
+    cards.set_model(ctx.bus.db, command.id, command.model)
     _cards_changed(ctx)
     return _card_list(ctx)
 

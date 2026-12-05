@@ -57,6 +57,28 @@ SIGN_IN_WORDS = ("auth", "login", "log in", "sign in", "credential", "unauthenti
 QUOTA_WORDS = ("quota", "rate limit", "resource_exhausted", "429", "too many requests")
 
 
+def installed_state(ctx: Context) -> tuple[str, str | None]:
+    """("installed" | "missing", its version). Whether it's signed in needs a call to the model,
+    which the person starts with Check."""
+    try:
+        done = subprocess.run(  # noqa: S603 - the person's own CLI, with no shell
+            [*_command(), "--version"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            cwd=_folder(ctx),
+            timeout=15,
+            check=False,
+        )
+    except FileNotFoundError:
+        return "missing", None
+    except subprocess.TimeoutExpired:
+        return "installed", None
+    version = done.stdout.strip().splitlines()[0] if done.stdout.strip() else None
+    return ("installed", version) if done.returncode == 0 else ("missing", None)
+
+
 def wanted(model: str) -> bool:
     return model == PREFIX or model.startswith(f"{PREFIX}/")
 

@@ -1616,6 +1616,19 @@ class AgentCard(BaseModel):
     starts: list[AgentStart] = Field(default_factory=list)
     # It reads mail from anyone, so it never gets tools that send, delete or change settings.
     reads_untrusted_mail: bool = False
+    # The model it uses, as the gateway routes it (`claude-cli/opus`), when not the default; and
+    # whether that's the person's choice in Settings rather than its file's.
+    model: str | None = None
+    model_chosen: bool = False
+
+
+class SetAgentModel(BaseModel):
+    """The person's choice of model for one agent; none goes back to its file's, or the default."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=100)
+    model: str | None = Field(default=None, max_length=200)
 
 
 class ListCards(BaseModel):

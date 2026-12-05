@@ -37,7 +37,9 @@ Both open from the account menu at the bottom of the sidebar (Settings also with
 
 ### Models
 
-The model the agents run on (the person signs in with ChatGPT; no API key).
+- **Every provider in one list:** ChatGPT (signed in here, no API key), Claude (through Claude Code, signed in in a terminal with the company account), Gemini (through Gemini CLI, the same way) and an internal server (an OpenAI-compatible address and key). Each says whether it can be used now; one is the **Default**.
+- **Which model each one uses:** the default model, and a model for each agent. An agent on Default follows it. Agents can't change this; tell the person where it is.
+- Claude Code and Gemini CLI run with their own tools off, so they only write; NexusAI's tools and approvals do everything. NexusAI never holds their sign-in.
 
 ### This computer
 

@@ -466,11 +466,34 @@ test("the new settings sections save, and the guard masks a sample", async ({ pa
   await noViolations(page);
 
   await page.goto("/settings?section=models");
-  await page.getByRole("radio", { name: "Internal server" }).click();
+  await page.getByTestId("provider-litellm").getByRole("button", { name: "Set up" }).click();
   await expect(page.getByRole("textbox", { name: "Server address" })).toBeVisible();
   await noViolations(page);
-  await page.getByRole("radio", { name: "ChatGPT" }).click();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("textbox", { name: "Server address" })).toHaveCount(0);
+});
+
+test("an agent can be set to Claude through Claude Code, and back to the default", async ({ page }) => {
+  // Claude Code and Gemini CLI are faked for the browser suite (playwright.config.ts).
+  await page.goto("/settings?section=models");
+  const claude = page.getByTestId("provider-claude-cli");
+  await expect(claude).toContainText("Signed in through Claude Code · team");
+  await expect(page.getByTestId("provider-gemini-cli")).toContainText("Gemini CLI 0.9.0");
+  const lead = page.getByTestId("agent-model").first();
+  const picker = lead.getByRole("combobox");
+  await picker.click();
+  const saved = page.waitForResponse("**/api/commands/agent.setModel");
+  await page.getByRole("option", { name: "Claude · Sonnet" }).click();
+  await saved;
+  await page.reload();
+  await expect(page.getByTestId("agent-model").first().getByRole("combobox")).toHaveText("Claude · Sonnet");
+  await noViolations(page);
+  await page.getByTestId("agent-model").first().getByRole("combobox").click();
+  await page.getByRole("option", { name: "Default", exact: true }).click();
+  await expect(page.getByTestId("agent-model").first().getByRole("combobox")).toHaveText("Default");
+  // Gemini's sign-in is only known by asking it something small.
+  await page.getByTestId("provider-gemini-cli").getByRole("button", { name: "Check" }).click();
+  await expect(page.getByTestId("provider-check")).toContainText("Hello from Gemini.");
 });
 
 test("a send warns about a missing attachment, and can be undone", async ({ page }) => {

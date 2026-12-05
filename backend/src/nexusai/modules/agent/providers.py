@@ -572,9 +572,44 @@ def active_provider(ctx: Context) -> tuple[ModelProvider, str]:
             settings.base_url, key, settings.supports_tools, _timeout(ctx.config)
         )
         return provider, settings.model
+    if settings.provider in CLI_PROVIDERS:
+        # Claude Code or Gemini CLI chosen as the default: the model is named for that CLI.
+        return cli_provider(ctx, settings.provider), cli_model(settings.provider, settings.model)
     if not settings.model:
         raise ModelNotConfigured("Connect a model and choose one in Settings.")
     return ChatGptProvider(ctx), settings.model
+
+
+CLI_PROVIDERS = ("claude-cli", "gemini-cli")
+
+
+def cli_model(provider: str, model: str | None) -> str:
+    """A CLI provider's model as the gateway routes it: `claude-cli/opus`, or `gemini-cli` alone
+    for the CLI's own default."""
+    return f"{provider}/{model}" if model else provider
+
+
+def cli_provider(ctx: Context, provider: str) -> ModelProvider:
+    # Imported here: both CLI providers build on this file.
+    from nexusai.modules.agent import claude_cli, gemini_cli
+
+    if provider == "claude-cli":
+        return claude_cli.ClaudeCliProvider(ctx)
+    return gemini_cli.GeminiCliProvider(ctx)
+
+
+def provider_named(ctx: Context, name: str) -> ModelProvider:
+    """ChatGPT or the internal server by name, for an agent set to one that isn't the default."""
+    if name == "litellm":
+        settings = models.active_settings(ctx)
+        key = models.litellm_key(ctx)
+        base_url = settings.base_url if settings.provider == "litellm" else models.litellm_url(ctx)
+        if not base_url or not key:
+            raise ModelNotConfigured("Finish setting up the internal server in Settings.")
+        return OpenAiCompatibleProvider(
+            base_url, key, models.litellm_tools(ctx), _timeout(ctx.config)
+        )
+    return ChatGptProvider(ctx)
 
 
 def _timeout(config: Config) -> httpx.Timeout:

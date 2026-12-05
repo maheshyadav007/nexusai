@@ -65,6 +65,8 @@ class TestModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     prompt: str = Field(min_length=1, max_length=4000)
+    # A provider's model to try (`claude-cli/opus`, `gemini-cli`); none tries the default.
+    model: str | None = Field(default=None, max_length=200)
 
 
 class ModelReply(BaseModel):
@@ -80,7 +82,45 @@ class ModelsChanged(BaseModel):
     ]
 
 
-ProviderName = Literal["chatgpt", "litellm"]
+ProviderName = Literal["chatgpt", "litellm", "claude-cli", "gemini-cli"]
+# ready: usable now. signed_out: there but not signed in. missing: not on this computer.
+# installed: there, and whether it's signed in is only known after a Check (Gemini CLI).
+# not_set_up: the internal server has no address, key or model yet.
+ProviderState = Literal["ready", "signed_out", "missing", "installed", "not_set_up"]
+
+
+class GetProviders(BaseModel):
+    pass
+
+
+class ProviderRow(BaseModel):
+    """One provider on Settings › Models. Never carries a token or key."""
+
+    id: ProviderName
+    state: ProviderState
+    # Who it's signed in as, a plan, a version or an address: a few words, or none.
+    detail: str | None = None
+    # Its models, each as the model choice the gateway routes (`claude-cli/opus`).
+    models: list[AvailableModel] = Field(default_factory=list)
+
+
+class ProviderList(BaseModel):
+    providers: list[ProviderRow]
+    # The default model choice, as the gateway routes it, and its provider.
+    default_provider: ProviderName
+    default_model: str | None = None
+    # The server is set for everyone (a company install): Settings shows only its model.
+    managed: bool = False
+
+
+class SaveDefaultModel(BaseModel):
+    """Makes a provider the default, with one of its models (a plain name; none is the CLI's own
+    default)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: ProviderName
+    model: str | None = Field(default=None, max_length=200)
 
 
 class GetModelProvider(BaseModel):

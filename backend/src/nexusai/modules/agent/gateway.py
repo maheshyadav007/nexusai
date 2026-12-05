@@ -23,7 +23,7 @@ from nexusai.contracts.agent import (
 from nexusai.contracts.notifications import NotificationRequested
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import Context
-from nexusai.modules.agent import gemini_cli
+from nexusai.modules.agent import claude_cli, gemini_cli
 from nexusai.modules.agent import guard as guards
 from nexusai.modules.agent.guard import DataGuard
 from nexusai.modules.agent.providers import (
@@ -40,6 +40,7 @@ from nexusai.modules.agent.providers import (
     ToolSpec,
     Usage,
     active_provider,
+    provider_named,
 )
 
 log = structlog.get_logger()
@@ -323,6 +324,24 @@ def _within_limits(
                 raise
 
 
+def route(ctx: Context, model: str | None) -> tuple[ModelProvider, str]:
+    """Which provider a model goes to. `gemini-cli…` and `claude-cli…` (or Anthropic's short names)
+    go to the installed CLI and `chatgpt/…` or `litellm/…` to that provider, whatever is the
+    default, so each agent can use its own; a plain name, or none, goes to the default."""
+    if model and gemini_cli.wanted(model):
+        return gemini_cli.GeminiCliProvider(ctx), model
+    if model and claude_cli.wanted(model):
+        return claude_cli.ClaudeCliProvider(ctx), model
+    head, _, rest = (model or "").partition("/")
+    if head in NAMED and rest:
+        return provider_named(ctx, head), rest
+    provider, default_model = resolve_provider(ctx)
+    return provider, model or default_model
+
+
+NAMED = ("chatgpt", "litellm")
+
+
 def stream_model(
     ctx: Context,
     *,
@@ -359,14 +378,8 @@ def stream_model(
     if run_limits_on(ctx):
         _check_run_limit(db, session)
 
-    # A model named gemini-cli goes to the installed Gemini CLI, whatever Settings has chosen, so
-    # an agent can use it alongside the rest; everything else goes to the provider in Settings.
-    provider: ModelProvider
-    if model_override and gemini_cli.wanted(model_override):
-        provider, model = gemini_cli.GeminiCliProvider(ctx), model_override
-    else:
-        provider, default_model = resolve_provider(ctx)
-        model = model_override or default_model
+    # The chat's or agent's model (the runtime passes the agent's own), else the default.
+    provider, model = route(ctx, model_override)
     effort = effort or EFFORT_OVERRIDE
     masked_layers = [Layer(layer.name, guard.mask(layer.text)) for layer in layers]
     masked_messages = [_mask_message(guard, message) for message in messages]

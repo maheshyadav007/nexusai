@@ -1,0 +1,180 @@
+# ruff: noqa: F811
+"""Claude through the installed Claude Code, and each agent on its own provider (To do 29), with
+Claude Code and Gemini CLI faked."""
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from nexusai.modules.agent import cards, claude_cli, gateway
+from nexusai.modules.agent.module import current
+from nexusai.modules.agent.providers import (
+    Message,
+    ModelNotConfigured,
+    ModelRateLimited,
+    ModelRequest,
+    ModelResponseInvalid,
+    TextChunk,
+    ToolCall,
+    ToolSpec,
+    Usage,
+    active_provider,
+)
+from test_agent_work import (
+    app_config,  # noqa: F401
+    client,  # noqa: F401
+    fake,  # noqa: F401
+    script,  # noqa: F401
+)
+
+FAKE = Path(__file__).with_name("fake_claude.py")
+FAKE_GEMINI = Path(__file__).with_name("fake_gemini.py")
+TASKS = ToolSpec("list_tasks", "See the person's tasks.", {"type": "object", "properties": {}})
+
+
+@pytest.fixture
+def recorded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    monkeypatch.setenv("NEXUSAI_CLAUDE_CLI", f"{sys.executable} {FAKE}")
+    monkeypatch.setenv("NEXUSAI_GEMINI_CLI", f"{sys.executable} {FAKE_GEMINI}")
+    monkeypatch.setenv("CLAUDECODE", "1")
+    record = tmp_path / "call.json"
+    monkeypatch.setenv("FAKE_CLAUDE_RECORD", str(record))
+    return record
+
+
+def ask(model: str = "claude-cli/opus", tools: list[ToolSpec] | None = None) -> list[Any]:
+    request = ModelRequest(model, "Be brief.", [Message("user", "Hi")], tools or [])
+    return list(claude_cli.ClaudeCliProvider(current().ctx).stream(request))
+
+
+def post(client: TestClient, kind: str, name: str, body: dict[str, Any]) -> Any:
+    response = client.post(f"/api/{kind}/{name}", json=body)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_it_answers_through_claude_code_with_everything_of_its_own_off(
+    client: TestClient, recorded: Path
+) -> None:
+    chunks = ask()
+    assert Usage(120, 9) in chunks
+    assert "".join(c.text for c in chunks if isinstance(c, TextChunk)) == "Hello from Claude."
+    call = json.loads(recorded.read_text())
+    assert call["args"][0] == "-p"
+    for flag in ("--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"):
+        assert flag in call["args"]
+    assert call["args"][call["args"].index("--tools") + 1] == ""
+    assert call["args"][call["args"].index("--setting-sources") + 1] == ""
+    assert call["args"][-2:] == ["--model", "opus"]
+    # Started from inside a Claude Code session, it still runs as its own.
+    assert call["nested"] is False
+    assert "## Instructions\n\nBe brief." in call["prompt"] and "## User\n\nHi" in call["prompt"]
+    assert list(Path(call["cwd"]).iterdir()) == []
+
+
+def test_anthropic_short_names_and_the_cli_default_go_to_claude_code(
+    client: TestClient, recorded: Path
+) -> None:
+    ask("sonnet")
+    assert json.loads(recorded.read_text())["args"][-2:] == ["--model", "sonnet"]
+    ask("claude-cli")
+    assert "--model" not in json.loads(recorded.read_text())["args"]
+
+
+def test_a_written_tool_call_becomes_a_tool_call(
+    client: TestClient, recorded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", "tool")
+    chunks = ask(tools=[TASKS])
+    assert [c.name for c in chunks if isinstance(c, ToolCall)] == ["list_tasks"]
+
+
+@pytest.mark.parametrize(
+    ("mode", "error", "words"),
+    [
+        ("signed-out", ModelNotConfigured, "isn't signed in"),
+        ("limit", ModelRateLimited, "usage limit"),
+        ("garbled", ModelResponseInvalid, "couldn't be read"),
+    ],
+)
+def test_each_failure_says_what_to_do(
+    client: TestClient,
+    recorded: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mode: str,
+    error: type,
+    words: str,
+) -> None:
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", mode)
+    with pytest.raises(error, match=words):
+        ask()
+
+
+def test_no_claude_code_installed_says_so(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NEXUSAI_CLAUDE_CLI", "/no/such/claude")
+    with pytest.raises(ModelNotConfigured, match="isn't installed"):
+        ask()
+    assert claude_cli.sign_in_state(current().ctx) == ("missing", None)
+
+
+def test_an_agent_set_to_claude_uses_it_and_the_rest_use_the_default(
+    client: TestClient, recorded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def settings_provider(_: Any) -> Any:
+        raise AssertionError("the default must not be asked for an agent set to Claude")
+
+    db = current().ctx.bus.db
+    lead = cards.default(db).id
+    post(client, "commands", "agent.setModel", {"id": lead, "model": "claude-cli/sonnet"})
+    assert cards.model_of(db, lead) == "claude-cli/sonnet"
+    monkeypatch.setattr(gateway, "resolve_provider", settings_provider)
+    # The runtime passes the agent's own model to the gateway (runtime.py), as here.
+    done = gateway.call_model(
+        current().ctx, agent=lead, session=None, layers=[], messages=[Message("user", "Hi")],
+        model_override=cards.model_of(db, lead),
+    )  # fmt: skip
+    assert done.text == "Hello from Claude."
+    assert json.loads(recorded.read_text())["args"][-2:] == ["--model", "sonnet"]
+    # Back to the default, and a rename doesn't bring the choice back or lose it.
+    listed = post(client, "commands", "agent.setModel", {"id": lead, "model": None})
+    assert next(c for c in listed["cards"] if c["id"] == lead)["model_chosen"] is False
+    assert cards.model_of(db, lead) is None
+
+
+def test_settings_lists_every_provider_and_a_cli_can_be_the_default(
+    client: TestClient, recorded: Path
+) -> None:
+    listed = post(client, "queries", "models.providers", {})
+    rows = {row["id"]: row for row in listed["providers"]}
+    assert list(rows) == ["chatgpt", "claude-cli", "gemini-cli", "litellm"]
+    assert rows["claude-cli"]["state"] == "ready" and rows["claude-cli"]["detail"] == "team"
+    assert {"id": "claude-cli/opus", "name": "Opus"} in rows["claude-cli"]["models"]
+    assert rows["gemini-cli"]["state"] == "installed" and rows["gemini-cli"]["detail"] == "0.9.0"
+    assert rows["litellm"]["state"] == "not_set_up"
+
+    saved = post(
+        client, "commands", "models.default.save", {"provider": "claude-cli", "model": "opus"}
+    )
+    assert saved["default_provider"] == "claude-cli"
+    assert saved["default_model"] == "claude-cli/opus"
+    # The default the agents' door looks up is now Claude Code (the test harness scripts the
+    # door's default, so it's asked directly).
+    provider, model = active_provider(current().ctx)
+    assert isinstance(provider, claude_cli.ClaudeCliProvider) and model == "claude-cli/opus"
+    tested = post(client, "commands", "models.test", {"prompt": "Hi", "model": "gemini-cli"})
+    assert tested["text"] == "Hello from Gemini."
+
+
+def test_a_signed_out_claude_code_shows_as_signed_out(
+    client: TestClient, recorded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", "signed-out")
+    rows = {row["id"]: row for row in post(client, "queries", "models.providers", {})["providers"]}
+    assert rows["claude-cli"]["state"] == "signed_out"
+    assert rows["claude-cli"]["models"] == []

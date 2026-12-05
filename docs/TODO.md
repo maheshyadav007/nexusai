@@ -821,7 +821,13 @@ Added 2026-11-27.
 
 **Before building:** read Gemini CLI's headless options and output format (`gemini -p`, its JSON or streamed output, how to turn tools off) from its repo or `gemini --help` on the work machine, since they weren't readable on 2026-11-27. Code Assist for Gemini Enterprise ends March 31, 2027; plan to move when the company does.
 
-**Open questions:** which agents use Gemini by default; whether calls are fast enough for chat, or only for background agents.
+**Claude through Claude Code, and Settings › Models as one list, built 2026-12-05** (`model-providers` branch). The person has Claude through Claude Code with the company SSO (asked 2026-12-05), so Claude works like Gemini CLI: `modules/agent/claude_cli.py` runs `claude -p --output-format json` with `--tools ""`, `--strict-mcp-config`, `--setting-sources ""` (no hooks), `--disable-slash-commands`, `--no-session-persistence`, in `scratch/claude-cli`, the prompt on stdin. Not `--bare`: it skips Keychain reads, which holds the SSO sign-in. Flags and the signed-out answer checked against Claude Code 2.1 here; a signed-in answer still to try on the work machine. `claude auth status --json` says whether it's signed in without a model call. Chosen by `claude-cli`, `claude-cli/<model>` or Anthropic's short names (`opus`, `sonnet`, `haiku`, `fable`).
+- **One router** (`gateway.route`): `gemini-cli…`, `claude-cli…`/short names, `chatgpt/<m>` and `litellm/<m>` go to that provider whatever the default; a plain name goes to the default. The gateway uses the agent's model when the chat names none, so the Mail agent and summaries follow it too.
+- **Settings › Models (design A, `output/models-mockup/`):** each provider a row with its state (`models.providers`), Make default (`models.default.save`; a CLI can be the default), and "Which model each one uses": the default and each agent (`agent.setModel`, kept in `agent_models`, apart from name overrides). Gemini has Check (one small request), since its sign-in can't be read otherwise. A ChatGPT model the plan no longer offers shows as "(no longer offered)" instead of a blank picker.
+- **Tests:** `tests/test_claude_cli.py` with `tests/fake_claude.py`; the browser suite runs on the fake `claude` and `gemini` (`playwright.config.ts`).
+- **To check on the work machine:** a signed-in Claude Code answer (`result`, `usage`), the usage-limit wording, and that no company-managed settings override `--setting-sources`. Gemini CLI's list in Settings (2.5 Pro and Flash) is from its docs.
+
+**Open questions:** which agents use Gemini or Claude by default; whether CLI calls are fast enough for chat (each call starts the CLI), or suit background agents better.
 
 **Done when:** an agent with a model set uses it, the rest use the active model, and Gemini Code Assist can be signed in to and used.
 

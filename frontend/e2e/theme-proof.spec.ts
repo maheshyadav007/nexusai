@@ -144,15 +144,18 @@ test("ChatGPT connects, lists models, remembers the choice and answers a test", 
   await expect(page.getByRole("link", { name: "Open the sign-in page" })).toHaveAttribute("href", /\/codex\/device$/);
   await expect(page.getByText("tester@example.com")).toBeVisible({ timeout: 20_000 });
 
-  await page.getByRole("combobox", { name: "Model" }).click();
-  await expect(page.getByRole("option")).toHaveText(["GPT Best", "GPT Slow"]);
-  await page.getByRole("option", { name: "GPT Best" }).click();
+  // Every provider is one row; the default is chosen from all that can be used (2026-12-05).
+  await expect(page.getByTestId("provider-claude-cli")).toContainText("Signed in through Claude Code · team");
+  await page.getByRole("combobox", { name: "Model", exact: true }).click();
+  await expect(page.getByRole("option")).toHaveText(["ChatGPT · GPT Best", "ChatGPT · GPT Slow", "Claude · Opus", "Claude · Sonnet", "Claude · Haiku", "Claude · Fable", "Gemini · Gemini CLI's default", "Gemini · 2.5 Pro", "Gemini · 2.5 Flash"]);
+  await page.getByRole("option", { name: "ChatGPT · GPT Best" }).click();
+  await expect(page.getByTestId("provider-chatgpt").getByTestId("provider-default")).toBeVisible();
 
   await page.getByRole("button", { name: "Send test" }).click();
   await expect(page.getByTestId("model-reply")).toHaveText("Hello from gpt-best");
 
   await page.reload();
-  await expect(page.getByRole("combobox", { name: "Model" })).toHaveText("GPT Best");
+  await expect(page.getByRole("combobox", { name: "Model", exact: true })).toHaveText("ChatGPT · GPT Best");
 
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map((v) => v.id)).toEqual([]);

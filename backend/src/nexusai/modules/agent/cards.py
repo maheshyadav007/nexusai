@@ -22,6 +22,12 @@ CREATE TABLE agent_card_overrides (
   id TEXT PRIMARY KEY, name TEXT, handle TEXT, mascot_seed TEXT, updated TEXT NOT NULL);
 """,
 )
+# The person's choice of model for an agent, from Settings › Models (2026-12-05): the model as the
+# gateway routes it. Kept apart from the name overrides, so resetting a name never touches it.
+MODELS_MIGRATION = Migration(
+    "agent_cards_models_001",
+    "CREATE TABLE agent_models (id TEXT PRIMARY KEY, model TEXT NOT NULL, updated TEXT NOT NULL)",
+)
 # Chats of the person's own schedules and triggers belong to those agents, not the template.
 YOURS_MIGRATION = Migration(
     "agent_cards_yours_001",
@@ -65,9 +71,11 @@ class Card:
     hidden: bool = False
     # It reads mail from anyone, so it may never send, delete or change settings.
     untrusted_mail: bool = False
-    # The model its definition names (Anthropic's `model` field), used when a chat names none.
-    # Empty, or "inherit", is the model chosen in Settings.
+    # The model its definition names (Anthropic's `model` field), or the person's choice in
+    # Settings, which comes first; used when a chat names none. Empty, or "inherit", is the
+    # default chosen in Settings.
     model: str = ""
+    model_chosen: bool = False
     # Its own switch on its plugin's page (2026-12-02). Off: not offered work, @ doesn't reach it.
     enabled: bool = True
 
@@ -84,7 +92,7 @@ def _model(value: object) -> str:
 def model_of(db: Database, agent: str) -> str | None:
     """The model an agent's definition names, or None for the one chosen in Settings."""
     found = card(db, agent)
-    return (found.model or None) if found is not None else None
+    return found.model if found is not None and found.model not in ("", "inherit") else None
 
 
 @cache
@@ -173,7 +181,26 @@ def all_cards(db: Database, *, include_hidden: bool = False) -> dict[str, Card]:
             mascot_seed=row["mascot_seed"] or card.mascot_seed,
             renamed=bool(row["name"] or row["handle"]),
         )
+    for row in db.fetch_all("SELECT id, model FROM agent_models"):
+        if row["id"] in cards:
+            cards[row["id"]] = replace(cards[row["id"]], model=row["model"], model_chosen=True)
     return cards
+
+
+def set_model(db: Database, agent: str, model: str | None) -> Card:
+    """The person's model for one agent; none goes back to its file's, or the default."""
+    if card(db, agent) is None:
+        raise CommandError("agent.not_found", "There's no agent with that id.", 404)
+    with db.transaction() as tx:
+        if model and model != "inherit":
+            tx.execute(
+                "INSERT INTO agent_models (id, model, updated) VALUES (?, ?, ?)"
+                " ON CONFLICT (id) DO UPDATE SET model = excluded.model, updated = excluded.updated",
+                (agent, model, _now()),
+            )
+        else:
+            tx.execute("DELETE FROM agent_models WHERE id = ?", (agent,))
+    return all_cards(db)[agent]
 
 
 YOURS = (
@@ -447,6 +474,8 @@ def to_contract(found: Card, tools: list[str] | None = None) -> AgentCard:
         renamed=found.renamed,
         kind=found.kind if found.kind in {"yours", "plugin"} else "built_in",
         tools=tools or [],
+        model=found.model if found.model and found.model != "inherit" else None,
+        model_chosen=found.model_chosen,
     )
 
 

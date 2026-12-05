@@ -5,6 +5,9 @@ import os
 import sys
 from pathlib import Path
 
+if "--version" in sys.argv:
+    print("0.9.0")
+    sys.exit(0)
 prompt = sys.stdin.read()
 record = os.environ.get("FAKE_GEMINI_RECORD")
 if record:

@@ -16,6 +16,7 @@ from nexusai.contracts.models import (
     DisconnectModel,
     GetModelProvider,
     GetModelStatus,
+    GetProviders,
     ListModels,
     ListProviderModels,
     ModelLogin,
@@ -23,6 +24,9 @@ from nexusai.contracts.models import (
     ModelReply,
     ModelsChanged,
     ModelStatus,
+    ProviderList,
+    ProviderRow,
+    SaveDefaultModel,
     SaveModelProvider,
     SelectModel,
     StartModelLogin,
@@ -215,6 +219,9 @@ def _status(ctx: Context) -> ModelStatus:
         )
     # A model server set up in Settings counts just as a ChatGPT sign-in does.
     saved = _provider_row(ctx)
+    if saved.get("provider") in CLI_PROVIDERS:
+        # Whether it's signed in is on Settings › Models, from the CLI itself.
+        return ModelStatus(connected=True, selected_model=saved.get("model"), login=login)
     if saved.get("provider") == "litellm":
         ready = bool(saved.get("base_url") and saved.get("model") and litellm_key(ctx))
         return ModelStatus(connected=ready, selected_model=saved.get("model"), login=login)
@@ -313,7 +320,23 @@ def active_settings(ctx: Context) -> ActiveModel:
         return ActiveModel(
             "litellm", raw.get("model"), raw.get("base_url"), bool(raw.get("supports_tools"))
         )
+    if provider in CLI_PROVIDERS:
+        return ActiveModel(provider, raw.get("model"), None, False)
     return ActiveModel("chatgpt", _selected(ctx), None, True)
+
+
+# Claude Code and Gemini CLI, run as the person signed in to them (modules/agent/*_cli.py).
+CLI_PROVIDERS = ("claude-cli", "gemini-cli")
+
+
+def litellm_url(ctx: Context) -> str | None:
+    """The internal server's address as saved, even while another provider is the default."""
+    value = _provider_row(ctx).get("base_url")
+    return str(value) if value else None
+
+
+def litellm_tools(ctx: Context) -> bool:
+    return bool(_provider_row(ctx).get("supports_tools"))
 
 
 def litellm_key(ctx: Context) -> str | None:
@@ -365,6 +388,7 @@ def save_provider(command: SaveModelProvider, ctx: Context) -> ModelProviderView
     _save_provider(
         ctx,
         {
+            **_provider_row(ctx),
             "provider": command.provider,
             "base_url": command.base_url,
             "model": command.model,
@@ -504,8 +528,12 @@ def _test_system_model(ctx: Context, system: SystemModel, prompt: str) -> ModelR
 @models_module.command("models.test")
 def test_model(command: TestModel, ctx: Context) -> ModelReply:
     """Sends only the text the user typed. Mail and files never reach this."""
+    if command.model:
+        return _test_any(ctx, command.model, command.prompt)
     if system := ctx.config.system_model:
         return _test_system_model(ctx, system, command.prompt)
+    if _provider_row(ctx).get("provider") in (*CLI_PROVIDERS, "litellm"):
+        return _test_any(ctx, None, command.prompt)
     model = _selected(ctx)
     if model is None:
         raise CommandError("models.none_selected", "Choose a model first.", 409)
@@ -520,3 +548,152 @@ def test_model(command: TestModel, ctx: Context) -> ModelReply:
     if not text.strip():
         raise CommandError("models.empty_reply", "ChatGPT sent an empty reply. Try again.", 502)
     return ModelReply(model=model, text=text)
+
+
+def _test_any(ctx: Context, model: str | None, prompt: str) -> ModelReply:
+    """A test through the same door the agents use, to any provider: only the typed text is sent."""
+    from nexusai.modules.agent import gateway, providers
+
+    provider, name = gateway.route(ctx, model)
+    request = providers.ModelRequest(
+        name, ctx.config.chatgpt.test_instructions, [providers.Message("user", prompt)], []
+    )
+    try:
+        text = "".join(
+            chunk.text
+            for chunk in provider.stream(request)
+            if isinstance(chunk, providers.TextChunk)
+        )
+    except providers.ModelNotConfigured as error:
+        raise CommandError("models.sign_in_required", str(error), 401) from error
+    except providers.ModelRateLimited as error:
+        raise CommandError("models.rate_limited", str(error), 429) from error
+    except (providers.ModelUnavailable, providers.ModelResponseInvalid) as error:
+        raise CommandError("models.unavailable", str(error), 502) from error
+    if not text.strip():
+        raise CommandError("models.empty_reply", "The model sent an empty reply. Try again.", 502)
+    return ModelReply(model=name, text=text)
+
+
+# What Claude Code takes as --model: the latest of each, by Anthropic's short names.
+CLAUDE_MODELS = (("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku"), ("fable", "Fable"))
+# Gemini CLI's own default first; the rest are names the CLI documents (to check on the work
+# machine, TODO 29).
+GEMINI_MODELS = (("", "Gemini CLI's default"), ("gemini-2.5-pro", "2.5 Pro"), ("gemini-2.5-flash", "2.5 Flash"))  # fmt: skip
+
+
+def _cli_models(provider: str, names: tuple[tuple[str, str], ...]) -> list[AvailableModel]:
+    return [
+        AvailableModel(id=f"{provider}/{model}" if model else provider, name=label)
+        for model, label in names
+    ]
+
+
+def _chatgpt_row(ctx: Context) -> ProviderRow:
+    tokens = _stored_tokens(ctx)
+    if tokens is None:
+        return ProviderRow(id="chatgpt", state="signed_out")
+    detail = " · ".join(
+        part
+        for part in (account_email(tokens.access_token), plan_type(tokens.access_token))
+        if part
+    )
+    try:
+        pairs = _with_token(ctx, lambda client, token: client.list_models(token))
+    except CommandError:
+        pairs = []
+    models = [AvailableModel(id=f"chatgpt/{i}", name=n) for i, n in pairs]
+    # A choice the plan no longer lists still shows, so it isn't silently blank.
+    chosen = _selected(ctx)
+    if chosen and not any(model.id == f"chatgpt/{chosen}" for model in models):
+        models.append(AvailableModel(id=f"chatgpt/{chosen}", name=f"{chosen} (no longer offered)"))
+    return ProviderRow(id="chatgpt", state="ready", detail=detail or None, models=models)
+
+
+def _litellm_row(ctx: Context) -> ProviderRow:
+    raw = _provider_row(ctx)
+    url, model = raw.get("base_url"), raw.get("model") if raw.get("provider") == "litellm" else None
+    model = model or raw.get("litellm_model")
+    if not url or not litellm_key(ctx) or not model:
+        return ProviderRow(id="litellm", state="not_set_up", detail=url or None)
+    return ProviderRow(
+        id="litellm",
+        state="ready",
+        detail=urlparse(url).netloc or url,
+        models=[AvailableModel(id=f"litellm/{model}", name=model)],
+    )
+
+
+@models_module.query("models.providers")
+def get_providers(query: GetProviders, ctx: Context) -> ProviderList:
+    return _providers(ctx)
+
+
+def _providers(ctx: Context) -> ProviderList:
+    """Every provider on Settings › Models with whether it can be used now. Claude Code's sign-in
+    is read from `claude auth status`, which costs nothing; Gemini CLI's needs a Check."""
+    from nexusai.modules.agent import claude_cli, gemini_cli
+
+    if ctx.config.system_model:
+        status = _status(ctx)
+        return ProviderList(
+            providers=[],
+            default_provider="litellm",
+            default_model=status.selected_model,
+            managed=True,
+        )
+    claude_state, claude_detail = claude_cli.sign_in_state(ctx)
+    gemini_state, gemini_detail = gemini_cli.installed_state(ctx)
+    active = active_settings(ctx)
+    default_model: str | None
+    if active.provider in CLI_PROVIDERS:
+        default_model = f"{active.provider}/{active.model}" if active.model else active.provider
+    else:
+        default_model = f"{active.provider}/{active.model}" if active.model else None
+    return ProviderList(
+        providers=[
+            _chatgpt_row(ctx),
+            ProviderRow(
+                id="claude-cli",
+                state=claude_state,
+                detail=claude_detail,
+                models=_cli_models("claude-cli", CLAUDE_MODELS) if claude_state == "ready" else [],
+            ),
+            ProviderRow(
+                id="gemini-cli",
+                state=gemini_state,
+                detail=gemini_detail,
+                models=_cli_models("gemini-cli", GEMINI_MODELS)
+                if gemini_state == "installed"
+                else [],
+            ),
+            _litellm_row(ctx),
+        ],
+        default_provider=active.provider,
+        default_model=default_model,
+    )
+
+
+@models_module.command("models.default.save")
+def save_default(command: SaveDefaultModel, ctx: Context) -> ProviderList:
+    """Makes one provider, and one of its models, the default for every agent not set to another."""
+    if ctx.config.system_model:
+        raise CommandError("models.managed", "Your company sets the model server here.", 409)
+    raw = _provider_row(ctx)
+    if command.provider == "chatgpt":
+        if command.model:
+            select_model(SelectModel(model=command.model), ctx)
+        _save_provider(ctx, {**raw, "provider": "chatgpt"})
+    elif command.provider == "litellm":
+        model = command.model or raw.get("litellm_model") or raw.get("model")
+        if not raw.get("base_url") or not litellm_key(ctx) or not model:
+            raise CommandError(
+                "models.not_set_up", "Set up the internal server first: its address and key.", 409
+            )
+        _save_provider(ctx, {**raw, "provider": "litellm", "model": model})
+    else:
+        # The internal server's model is kept, so going back to it needs no setting up again.
+        keep = {"litellm_model": raw.get("model")} if raw.get("provider") == "litellm" else {}
+        _save_provider(ctx, {**raw, **keep, "provider": command.provider, "model": command.model})
+    _announce(ctx, "selected")
+    return _providers(ctx)
