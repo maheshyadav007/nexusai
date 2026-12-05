@@ -184,13 +184,17 @@ test("mail keeps its styling, its images load, and either can be turned off", as
   await request.post("/api/commands/settings.update", { data: { remote_images: "load" } });
 });
 
-test("the sidebar runs from mail to planner, and every folder shows what's unread", async ({ page }) => {
+test("the sidebar runs from the day to mail to planner, and every folder shows what's unread", async ({ page }) => {
   await page.goto("/mail/all");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await expect(nav.getByRole("link", { name: "Today" })).toBeVisible();
   const labels = await nav.getByRole("link").allInnerTexts();
   const first = (name: string) => labels.findIndex((label) => label.startsWith(name));
   expect(first("Today")).toBe(0);
+  // The day's three come first, then mail (2026-12 look).
+  expect(first("Today")).toBeLessThan(first("Matters"));
+  expect(first("Matters")).toBeLessThan(first("Documents"));
+  expect(first("Documents")).toBeLessThan(first("Priority"));
   expect(first("Read by Posty")).toBeLessThan(first("Starred"));
   expect(first("Starred")).toBeLessThan(first("Sent"));
   // All mail is open, so More is too, with the rarely needed folders in it.
@@ -198,8 +202,7 @@ test("the sidebar runs from mail to planner, and every folder shows what's unrea
   expect(first("Sent")).toBeLessThan(first("All mail"));
   expect(first("All mail")).toBeLessThan(first("Archive"));
   expect(first("Archive")).toBeLessThan(first("Trash"));
-  expect(first("Trash")).toBeLessThan(first("Documents"));
-  expect(first("Documents")).toBeLessThan(first("Sessions"));
+  expect(first("Trash")).toBeLessThan(first("Sessions"));
   expect(first("Tasks")).toBeLessThan(first("Routines"));
   await expect(nav.getByTestId("account-menu-trigger")).toBeVisible();
   await expect(nav.getByRole("heading", { name: "Mail" })).toHaveCount(0);
@@ -218,7 +221,8 @@ test("Settings opens frosted over the page, and a direct link gets the full page
   expect(blur).toContain("blur");
   await expect(page).toHaveURL(/\/settings/);
   await noViolations(page);
-  await dialog.getByRole("link", { name: "Preferences" }).click();
+  // Preferences are part of General (2026-12 look).
+  await dialog.getByRole("link", { name: "General" }).click();
   await expect(dialog.getByText("Images in mail")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -514,11 +518,11 @@ test("a document uploads, opens with its text, and can be filed, tagged and remo
 
   // The text is read in the background, and the row catches up by itself.
   await expect(row.getByTestId("document-status")).toHaveCount(0);
-  await page.getByRole("textbox", { name: "Search documents" }).fill("walrus");
+  await page.getByRole("searchbox", { name: "Search documents" }).fill("walrus");
   await expect(row).toBeVisible();
-  await page.getByRole("textbox", { name: "Search documents" }).fill("giraffe-nothing");
+  await page.getByRole("searchbox", { name: "Search documents" }).fill("giraffe-nothing");
   await expect(row).toHaveCount(0);
-  await page.getByRole("textbox", { name: "Search documents" }).fill("");
+  await page.getByRole("searchbox", { name: "Search documents" }).fill("");
 
   // Folders are made and ordered in their own dialog.
   await page.getByRole("button", { name: "Manage folders" }).click();
@@ -632,8 +636,9 @@ test("a PST file can be sent up, and picks up again after a dropped connection",
 });
 
 test("the Connectors page lists Email and takes an MCP server by its address", async ({ page }) => {
+  // Connectors are in Settings › Mail now (2026-12 look); the old address still gets there.
   await page.goto("/connectors");
-  await expect(page.getByRole("heading", { level: 1, name: "Connectors" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
   await page.getByTestId("connection-mcp").click();
   await page.getByRole("button", { name: "Add a server" }).click();
   const dialog = page.getByRole("dialog");

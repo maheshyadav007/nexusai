@@ -297,9 +297,15 @@ svg.icon {
   inherits: false;
   initial-value: 0deg;
 }
-/* An open dialog has the screen; the chat button would float over it, above the dimmed page. */
-body[data-scroll-locked] .assistant-pill {
+/* An open dialog has the screen; the minimised chat, its tips included, would float over it,
+   above the dimmed page, and take clicks meant for the dialog. */
+body[data-scroll-locked] [data-chat-bar] {
   display: none;
+}
+/* So does a hover menu: it stays (a dialog opened from one of its rows lives in it), unseen. */
+body[data-scroll-locked] [data-hover-menu] {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* Anything an agent offers to do is an ordinary quiet button: the words say it's the agent's
@@ -523,16 +529,29 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
 /* With reduced motion on, nothing moves: changes simply appear (2026-12 look, one rule for the whole app). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
+    /* 0ms, not a sliver: a closing menu is gone at once, so two never show together. */
+    animation-duration: 0ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0ms !important;
   }
 }
 
 /* While the chat is put away its bar sits under the page: the page keeps room for it at the bottom,
    so the bar never covers the last rows (2026-12 look). */
 :root:has([data-chat-bar]) #main {
-  padding-bottom: calc(var(--space-7) * 2);
+  /* The minimised chat sits over the bottom of the page: anything scrolled into view (by a link,
+     a search result or the Tab key) stops above it. */
+  scroll-padding-bottom: calc(var(--space-7) * 3);
+}
+/* And a page that scrolls as a whole can scroll its end clear of it. Pages that fill the window
+   and scroll inside (mail, the chat) are left as they are. */
+:root:has([data-chat-bar]) [data-page] {
+  padding-bottom: calc(var(--space-7) * 3);
+}
+/* A list that scrolls inside the page (mail) and runs under the bar does the same. */
+:root:has([data-chat-bar]) [data-under-bar] {
+  padding-bottom: calc(var(--space-7) * 3);
+  scroll-padding-bottom: calc(var(--space-7) * 3);
 }
 /* The chat panel steps back from the page: a tint of its own. */
 .assistant-panel.sheet {

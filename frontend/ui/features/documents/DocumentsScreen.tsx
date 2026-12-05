@@ -298,7 +298,7 @@ function Library({ view }: { view: Exclude<DocumentView, "home"> }) {
       {library.isError ? <ErrorState title={t("documents.error")} onRetry={() => void library.refetch()} /> : null}
       {library.isSuccess && documents.length === 0 ? <EmptyState icon="documents" title={t(query ? "documents.none" : "documents.empty")} /> : null}
       {documents.length ? (
-        <ListGroup label={t(config.title)} title={folder === ALL_FOLDERS ? t("documents.allFiles") : folder} detail={tn("documents.fileCount", documents.length)}>
+        <ListGroup title={folder === ALL_FOLDERS ? t("documents.allFiles") : folder} detail={tn("documents.fileCount", documents.length)}>
           {documents.map((document) => <LibraryRow key={document.key} document={document} list={list} onOpen={() => sources.open(documentSource(document.key), list)} format={format} />)}
         </ListGroup>
       ) : null}

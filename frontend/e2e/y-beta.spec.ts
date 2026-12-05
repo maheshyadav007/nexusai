@@ -48,7 +48,7 @@ test("desktop header integrates actions and exposes staged update controls", asy
   await page.getByTestId("account-menu-trigger").click();
   await expect(page.getByRole("menuitem", { name: "Restart NexusAI" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Quit NexusAI" })).toBeVisible();
-  await page.getByRole("menuitem", { name: "About & Updates" }).click();
+  await page.getByRole("menuitem", { name: /^About and updates/ }).click();
   await page.getByRole("button", { name: "Check for updates", exact: true }).click();
   await expect(page.getByRole("button", { name: "Download update", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Download update", exact: true }).click();
@@ -56,14 +56,15 @@ test("desktop header integrates actions and exposes staged update controls", asy
   await page.screenshot({ path: "test-results/beta-about-updates.png", fullPage: true });
 });
 
-test("chat launcher stays fixed at the right and the document does not scroll", async ({ page }) => {
+test("the minimised chat stays fixed at the bottom and the document does not scroll", async ({ page }) => {
   await page.setViewportSize({ width: 1080, height: 720 });
   await page.goto("/today");
+  // Minimised, the chat is a bar along the bottom of the page, not a corner pill (2026-12 look).
   const pill = page.getByTestId("assistant-pill");
   await expect(pill).toBeInViewport({ ratio: 1 });
-  await expect(pill).toHaveCSS("position", "fixed");
+  await expect(page.locator("[data-chat-bar]")).toHaveCSS("position", "fixed");
   const box = await pill.boundingBox();
-  expect(box!.x).toBeGreaterThan(800);
+  expect(box!.width).toBeGreaterThan(400);
   expect(box!.y + box!.height).toBeLessThanOrEqual(720);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(720);
   await expect(page.locator("html")).toHaveCSS("overscroll-behavior", "none");
@@ -89,10 +90,17 @@ test("a new folder stays in its home, empty or not, after navigation", async ({ 
     await expect(page).toHaveURL(new RegExp(encodeURIComponent(name) + "$"));
   }
   await page.getByRole("link", { name: "Today", exact: true }).click();
-  // Show all is there only when the home has more folders than it shows at first.
-  const more = nav.getByTestId("nav-home-reads").getByRole("button", { name: /Show all/ });
-  if (await more.count()) await more.click();
-  for (const name of names) await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(1);
+  // Arrived first: a page change moves focus, which puts an open menu away.
+  await expect(page).toHaveURL(/\/today$/);
+  // Its folders are in the home's menu (2026-12 look). The page may still move focus as it
+  // settles, which puts a just-opened menu away, so point again until it stays.
+  const menu = page.getByRole("dialog", { name: "Read by Posty and its folders" });
+  await expect(async () => {
+    await page.mouse.move(700, 400);
+    await nav.getByRole("link", { name: "Read by Posty", exact: true }).hover();
+    await expect(menu).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  for (const name of names) await expect(menu.getByRole("link", { name, exact: true })).toHaveCount(1);
 });
 
 test("web settings offer browser actions instead of desktop process controls", async ({ page }) => {

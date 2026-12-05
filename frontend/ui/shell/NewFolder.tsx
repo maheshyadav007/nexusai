@@ -30,8 +30,9 @@ const FIELDS: readonly { value: RuleCondition["field"]; label: StringKey }[] = [
   { value: "body", label: "folder.new.field.body" },
   { value: "has_attachment", label: "folder.new.field.attachment" },
 ];
-// The names the homes and the Priority view have, which no folder can take.
-const RESERVED = ["nav.home.inbox", "nav.home.kept", "nav.priority"] as const;
+// The names the homes and the Priority view have, and the homes' names before, which no folder can
+// take: the server refuses them too, so they're refused as they're typed.
+const RESERVED = ["nav.home.inbox", "nav.home.kept", "nav.priority", "nav.home.before.inbox", "nav.home.before.keptFromAi", "nav.home.before.readByAi", "nav.home.before.hiddenFromAi"] as const;
 // How long typing settles before the matching mail is counted.
 const COUNT_AFTER_MS = 400;
 const blank = (field: RuleCondition["field"] = "body"): RuleCondition => ({ field, value: "" });

@@ -103,8 +103,8 @@ Tick a task only when it's built, tested, and checked on a screenshot of the rea
 
 ## Phase 10: motion and finish
 
-- [ ] Motion pass: chat panel open, minimise and full page; page changes; lists updating; counts changing; tab highlight sliding; island changing.
-- [ ] Dark theme pass on every screen above.
-- [ ] e2e tests updated for the new names and places; `npm run check` and the browser suite pass.
+- [x] Motion pass: chat panel open, minimise and full page; page changes; lists updating; counts changing; tab highlight sliding; island changing.
+- [x] Dark theme pass on every screen above.
+- [x] e2e tests updated for the new names and places; `npm run check` and the browser suite pass.
 - [ ] Screenshots of every page in light and dark, reviewed with the person.
-- [ ] `CHANGELOG.md` entry; TODO items closed.
+- [x] `CHANGELOG.md` entry; TODO items closed.

@@ -65,9 +65,10 @@ test("new mail is judged, and reaches Today, the thread and the channel", async 
   const subject = unique("Urgent question");
   await deliver(page, { subject, body: "Urgent: please add a task, keep a draft, remember me, and answer my question." });
 
-  // The agent's question is for the person's decision: Today's count opens it (2026-11-29).
-  const decide = page.getByTestId("today-stat").filter({ hasText: "For your decision" });
-  await expect(decide).not.toContainText(/^0/, { timeout: 20_000 });
+  // The agent's question is for the person's decision: the shield in the top bar opens it, with
+  // its count beside it (2026-12 look: Today shows no counts).
+  const decide = page.getByTestId("waiting-inbox");
+  await expect(decide).toContainText(/[1-9]/, { timeout: 20_000 });
   await decide.click();
   await expect(page.getByTestId("question-card").first()).toContainText("Is this urgent for you?", { timeout: 20_000 });
   await noViolations(page);
@@ -123,6 +124,9 @@ test("Today is the brief; matters have their own page, with a week for developer
   await deliver(page, { subject: unique(`Update on ${ticket}`), sender: "Helpdesk <helpdesk@example.com>", body: "Still looking. Could you send logs?" });
   // Today is the brief (2026-11-29): no matter lists, no Matters tab, and Week only for developers.
   await page.goto("/today");
+  // What came in since the last look is news: it's in the bell's panel, not beside the title (2026-12 look).
+  await expect(page.getByTestId("notifications-dot")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: /^Notifications/ }).click();
   await expect(page.getByTestId("since-changed")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("matter-row")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Matters" })).toHaveCount(0);
@@ -477,7 +481,7 @@ test("the chat opens from Today, starts a session and sends it", async ({ page }
   await page.goto("/today");
   await page.getByTestId("assistant-pill").click();
   const dock = page.getByTestId("assistant-dock");
-  await dock.getByRole("button", { name: "New chat" }).click();
+  await dock.getByRole("button", { name: "New chat", exact: true }).click();
   await dock.getByRole("textbox", { name: "Message the agent" }).fill("Hello from Today");
   await dock.getByRole("button", { name: "Send" }).click();
   await expect(dock.getByTestId("agent-message")).toContainText("Hello from gpt-best");
@@ -599,11 +603,11 @@ const proposeTask = async (page: Page, title: string) => {
   expect((await page.request.post("/api/commands/tasks.save", { data: { id: made?.id, title, proposed: true } })).ok()).toBe(true);
 };
 
-/** For your decision lives behind the shield (2026-11-29): Today's count opens it, and its
+/** For your decision lives behind the shield (2026-11-29): the top bar's shield opens it, and its
  *  folded suggestions are unfolded. */
 async function openDecisions(page: Page) {
   await page.goto("/today");
-  await page.getByTestId("today-stat").filter({ hasText: "For your decision" }).click();
+  await page.getByTestId("waiting-inbox").click();
   // Past a few, suggestions fold into one line; it's there once the panel has its items.
   const fold = page.getByTestId("suggestions-fold");
   if (await fold.waitFor({ timeout: 5_000 }).then(() => true, () => false)) await fold.getByRole("button").first().click();
@@ -648,9 +652,9 @@ test("the shield opens the Approvals tab from its top right, and Matters in the 
 test("several things for your decision can be done or declined together", async ({ page }) => {
   const [one, two, three] = [unique("Bulk one"), unique("Bulk two"), unique("Bulk three")];
   for (const title of [one, two, three]) await proposeTask(page, title);
-  await page.goto("/today");
-  // For your decision is the shield's panel; Today's count opens it (2026-11-29).
-  await page.getByTestId("today-stat").filter({ hasText: "For your decision" }).click();
+  // Doing several at once is on the Approvals tab, which the shield's panel opens (2026-12 look:
+  // Today no longer links straight to it).
+  await page.goto("/matters?tab=approvals");
   // Selecting unfolds the list, however many suggestions earlier tests left.
   await page.getByTestId("bulk-select").click();
   await expect(page.getByTestId("proposal").filter({ hasText: three })).toBeVisible();
@@ -889,6 +893,8 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
   await page.goto("/matters");
 
   // Scrolling the list opens the next matter with no click, like a date picker (2026-11-29).
+  // Once the list is there and its first matter open, or the turn lands on nothing.
+  await expect(header).toContainText(top.split("\n")[0]!);
   await page.getByTestId("matter-list").hover();
   await page.mouse.wheel(0, 120);
   await expect(header).toContainText(next.split("\n")[0]!);

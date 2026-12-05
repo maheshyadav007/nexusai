@@ -4,6 +4,18 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-05
 
+**A new look**
+- A soft dried-rose colour for what you press, with pitch-black words on it, over a quiet grey-brown page. Cocoa, mauve and sage are the other colours in Settings › General, and every colour and font comes from the theme files.
+- New icons throughout, filled for the page you're on. Read by AI is now Read by Posty, and Hidden from AI is Kept private.
+- The sidebar is calmer: each home is one row, and its folders open in a menu beside it when you point at it. Agents, Activity, Logs and the Cockpit moved out of it.
+- Today is your brief, under the date and a letter from Posty: the most important thing first, then what's new and what's still open. What came in since you last looked is behind the bell.
+- The chat is in one of three places: the panel on the right, a bar at the bottom of the page when minimised (Esc), or full page. A line above the box rolls through things to ask and ways to use the app.
+- Documents, Sessions, Memory, Integrations, Tasks, Reminders and Routines share one layout: search on the left, filters on the right, no icon on every row. Drop files anywhere on Documents to add them; installing from a link is under Add on Integrations.
+- Settings has seven sections (General, You, Mail, Privacy, Models, This computer, About and updates) and a search box ("/" jumps to it). What's new is coming and shows as Soon.
+- Back office, from the account menu, holds how the agents work inside: the team, the Overview (what was the Cockpit), Activity, Logs, Panels, Usage and How Posty thinks.
+- Help and guide, from the account menu, is the same guide Posty reads to answer how the app works.
+- The account menu has Settings (⌘, or Ctrl+,), Back office, Help and guide, About and updates with the version, and Dark mode.
+
 **Fixes**
 - A link to a file in a chat answer opens it in NexusAI's reader, instead of doing nothing. Pages of the app open in the same window, and from quick ask in the main window; web links open in your browser.
 - When an update is waiting to download, Check again looks for a newer one, and Download always fetches the newest.

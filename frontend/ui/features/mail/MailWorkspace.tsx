@@ -57,7 +57,7 @@ function FilteredList({ text, role, category, location, base, title }: { text: s
   const search = useSearch({ query: text, ...(category ? { category } : {}), ...(location ? { location } : { folder: role }) }, true);
   const hits = search.data?.hits ?? [];
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    <div data-under-bar className="min-h-0 flex-1 overflow-y-auto">
       {search.isPending ? <div className="p-3"><Skeleton className="h-6 w-full" /></div> : null}
       {search.isSuccess && !hits.length ? <div className="p-3"><EmptyState icon="search" title={t("search.none")} /></div> : null}
       <ul aria-label={title}>
@@ -115,7 +115,7 @@ function ThreadList({ title, role, category, location, base, icon, empty }: { ti
       ) : null}
       {first?.isError ? <div className="p-3"><ErrorState title={t("mail.list.error")} onRetry={() => void first.refetch()} /></div> : null}
       {first?.isSuccess && count === 0 ? <div className="p-3"><EmptyState icon={icon} title={t(empty)} /></div> : null}
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={scroller} data-under-bar className="min-h-0 flex-1 overflow-y-auto">
         <ul aria-label={title} {...{ style: total }} className="relative w-full">
           {items.map((item) => {
             const thread = rowAt(item.index);

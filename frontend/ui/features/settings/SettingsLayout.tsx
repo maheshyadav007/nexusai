@@ -92,15 +92,16 @@ const SECTIONS: readonly Section[] = [
 // Sections that moved to Back office: old links still get there.
 const MOVED: Readonly<Record<string, string>> = Object.fromEntries(["agents", "mail-agent", "context", "local-models", "usage", "resources", "developer"].map((id) => [id, `/backoffice?section=${id}`]));
 
-function SettingsBody({ overPage = false }: { overPage?: boolean }) {
-  return <SectionedBody sections={SECTIONS} base="/settings" label={t("settings.title")} soon={["settings.nav.whatsNew"]} moved={MOVED} overPage={overPage} />;
+function SettingsBody({ overPage = false, opening }: { overPage?: boolean; opening?: string }) {
+  return <SectionedBody sections={SECTIONS} base="/settings" label={t("settings.title")} soon={["settings.nav.whatsNew"]} moved={MOVED} overPage={overPage} {...(opening ? { opening } : {})} />;
 }
 
-export function SettingsLayout() {
+/** `opening`: the part an old address opens, such as Connectors at /connectors. */
+export function SettingsLayout({ opening }: { opening?: string } = {}) {
   return (
     <Page wide label={t("settings.title")}>
       <PageHeader title={t("settings.title")} />
-      <SettingsBody />
+      <SettingsBody {...(opening ? { opening } : {})} />
     </Page>
   );
 }

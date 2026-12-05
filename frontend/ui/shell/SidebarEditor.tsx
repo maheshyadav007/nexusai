@@ -22,6 +22,8 @@ export function SidebarEditor() {
   const layout = useSidebar();
   const update = useUpdateSidebar();
   const reset = useResetSidebar();
+  // The lead agent's section is named after it, as in the sidebar.
+  const agent = useLeadName();
   const sections = arrange(NAV_SECTIONS, layout.data);
   const base: SidebarLayout = layout.data ?? { sections: [], items: {}, hidden: [] };
   const hidden = base.hidden ?? [];
@@ -33,17 +35,17 @@ export function SidebarEditor() {
           label={t("sidebar.editor.sections")}
           items={sections.map((section) => ({
             id: section.id,
-            label: t(section.label),
+            label: t(section.label, { agent }),
             content: (
               <div className="flex flex-col gap-2 py-2">
-                <Switch label={t(section.label)} checked={!section.hidden} onChange={(show) => setHidden(section.id, !show)} />
+                <Switch label={t(section.label, { agent })} checked={!section.hidden} onChange={(show) => setHidden(section.id, !show)} />
                 {section.hidden ? null : (
                   <Sortable
-                    label={t(section.label)}
+                    label={t(section.label, { agent })}
                     items={section.items.map((item) => ({
                       id: item.id,
-                      label: t(item.label),
-                      content: <Switch label={t(item.label)} checked={!item.hidden} onChange={(show) => setHidden(item.id, !show)} />,
+                      label: t(item.label, { agent }),
+                      content: <Switch label={t(item.label, { agent })} checked={!item.hidden} onChange={(show) => setHidden(item.id, !show)} />,
                     }))}
                     onReorder={(ids) => update.mutate({ ...base, items: { ...base.items, [section.id]: ids } })}
                   />

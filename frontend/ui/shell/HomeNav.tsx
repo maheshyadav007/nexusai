@@ -32,6 +32,8 @@ export function HomeNav({ side, collapsed }: { side: Side; collapsed: boolean })
   const { hidden } = useHiddenFolders();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [making, setMaking] = useState(false);
+  // Hidden folders stay one move away: the menu can show them, to bring one back.
+  const [showHidden, setShowHidden] = useState(false);
   const items = categories.data?.categories ?? [];
   const kept = side === "kept";
   const href = HOME_HREF[side];
@@ -57,7 +59,9 @@ export function HomeNav({ side, collapsed }: { side: Side; collapsed: boolean })
   const holding = current ? ancestors(items, current.name) : [];
   const unfolded = new Set([...open, ...holding]);
   // Calendar has a place of its own in Kept private, never ranked with the rest.
-  const rows = folderTree(items, kept, unfolded).filter((row) => row.item.name !== CALENDAR && !hidden.has(row.item.name));
+  const all = folderTree(items, kept, unfolded).filter((row) => row.item.name !== CALENDAR);
+  const hiddenHere = all.filter((row) => hidden.has(row.item.name)).length;
+  const rows = showHidden ? all : all.filter((row) => !hidden.has(row.item.name));
   const calendar = items.find((item) => item.name === CALENDAR);
   const toggle = (name: string) => setOpen(() => {
     const next = new Set(unfolded);
@@ -106,6 +110,11 @@ export function HomeNav({ side, collapsed }: { side: Side; collapsed: boolean })
             </li>
           ) : null}
         </ul>
+        {hiddenHere ? (
+          <Pressable aria-expanded={showHidden} className={`${MENU_ROW} text-sm text-ink-muted`} onClick={() => setShowHidden(!showHidden)}>
+            {t(showHidden ? "nav.folders.hideHidden" : "nav.folders.showHidden", { count: hiddenHere })}
+          </Pressable>
+        ) : null}
         <div className="mx-1 my-1 h-px bg-line-subtle" />
         <Pressable className={MENU_ROW} onClick={() => { close(); setMaking(true); }}><Icon name="add" />{t("nav.folders.new")}</Pressable>
         <Link href={MANAGE_FOLDERS} className={MENU_ROW} onClick={close}><Icon name="customize" />{t("nav.folders.manage")}</Link>

@@ -21,6 +21,10 @@ Reviewed before that 2026-11-25 (order of work rewritten after that day's fixes 
 
 Added 2026-11-25 from a review list of nine points: reading in parts (already item 2), the Q&A card (already in 4d, widened), labels (8), the size bar beside folders (4d), the morning password (9, a bug: look at it first), the triage card (4d), the Routines number leaving out built-ins (1), Done and Dismiss on brief lines (4f) and which agent owns what, starting from reminders (10).
 
+## Now: the 2026-12 look, on branch `appearance-pastel`
+
+The task list is `docs/APPEARANCE_PLAN.md`; every phase is built. Left: the person's review of the screenshots and their go to merge into `main`, and trying the three fixes below in the Windows desktop app. The guide (14) is now on screen as Help and guide; What's new (20) is a placeholder marked Soon.
+
 ## Now: raised on 2026-12-05, fixed on branch `fixes-2026-12-05`
 
 1. **A file link in a chat answer doesn't open (50).** **Fixed:** links to a file on the computer open in NexusAI's reader; quick ask opens app pages in the main window and web links in the browser.

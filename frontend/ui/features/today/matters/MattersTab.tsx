@@ -391,7 +391,7 @@ function Detail({ detail, position, onNext }: { detail: MatterDetail; position: 
 }
 
 /** How tall the matters can be so the page itself never scrolls: from where they start down to
- * the bottom of the sheet, stopping above the Ask Posty button where it sits over them. Only
+ * the bottom of the sheet, stopping above the minimised chat where it sits over them. Only
  * when the list and the matter sit side by side; stacked, the page scrolls as usual. */
 function useFillHeight(box: { current: HTMLElement | null }): number | undefined {
   const [height, setHeight] = useState<number>();
@@ -406,8 +406,9 @@ function useFillHeight(box: { current: HTMLElement | null }): number | undefined
       const box = el.getBoundingClientRect();
       const sheet = page.getBoundingClientRect();
       let bottom = sheet.bottom - below;
-      const pill = document.querySelector<HTMLElement>("[data-testid=assistant-pill]")?.getBoundingClientRect();
-      if (pill && pill.left < box.right && pill.top < bottom) bottom = Math.min(bottom, pill.top - (sheet.bottom - pill.bottom));
+      // The minimised chat is a bar along the bottom, its tips above it (2026-12 look): stop above all of it.
+      const bar = document.querySelector<HTMLElement>("[data-chat-bar] > div")?.getBoundingClientRect();
+      if (bar && bar.left < box.right && bar.top < bottom) bottom = Math.min(bottom, bar.top - (sheet.bottom - bar.bottom));
       const top = box.top - sheet.top + page.scrollTop;
       setHeight(Math.max(Math.floor(bottom - sheet.top - top), Math.floor(page.clientHeight / 2)));
     };

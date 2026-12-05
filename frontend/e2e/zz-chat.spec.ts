@@ -307,7 +307,9 @@ test("the chat follows you around, minimizes to a pill, and remembers", async ({
   // The dock reopens the last chat; an earlier test may have left one, so start afresh.
   await dock.getByRole("button", { name: "New chat", exact: true }).click();
   await noViolations(page);
-  await dock.getByRole("button", { name: "Set a reminder for me" }).click();
+  // The new chat has no starter buttons (2026-12 look): the tip line suggests, and the box is typed in.
+  await dock.getByRole("textbox", { name: "Message the agent" }).fill("Set a reminder for me");
+  await dock.getByRole("textbox", { name: "Message the agent" }).press("Enter");
   await expect(dock.getByTestId("user-message")).toContainText("Set a reminder for me");
   await expect(dock.getByTestId("agent-message")).toBeVisible();
 
@@ -331,7 +333,8 @@ test("what an agent asks elsewhere pops up at the bottom right, and opens the ch
   const box = await toast.boundingBox();
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeGreaterThan((page.viewportSize()?.width ?? 0) - 40);
   await noViolations(page);
-  await expect(page.getByRole("link", { name: "Sessions" })).toContainText("1");
+  // A count of what's waiting; how many depends on what earlier tests left.
+  await expect(page.getByRole("link", { name: "Sessions" })).toContainText(/[1-9]/);
   await toast.getByRole("button", { name: "Answer" }).click();
   await expect(page.getByTestId("assistant-dock").getByTestId("question-card")).toContainText("Which day works?");
   await page.getByTestId("assistant-dock").getByRole("radio", { name: "Monday" }).click();
@@ -409,8 +412,8 @@ test("new mail appears live in the Mail agent's chat, as a message and a judgeme
 test("Today leads with the day; the app speaks there only when something of its own needs fixing", async ({ page }) => {
   await page.goto("/today");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Good (morning|afternoon|evening)/);
-  // The counts lead, not a sentence repeating the brief (2026-11-29).
-  await expect(page.getByTestId("today-stat").first()).toBeVisible();
+  // No counts beside the title (2026-12 look): they're in the sidebar, the shield and the bell.
+  await expect(page.getByTestId("today-stat")).toHaveCount(0);
   await expect(page.getByTestId("today-brief")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Ask the agent to do something" })).toHaveCount(0);
   // No status line and no count of filed mail: those live in the Cockpit and the sidebar.
@@ -425,13 +428,16 @@ test("Today leads with the day; the app speaks there only when something of its 
   const problem = page.getByTestId("today-problem").filter({ hasText: "Stopped coming in at 9:12 AM" });
   await expect(problem).toContainText("Mail: Stopped coming in at 9:12 AM");
   await problem.getByRole("link", { name: "Fix it" }).click();
+  // Connectors moved into Settings › Mail; the old link still opens the email account there.
   await expect(page).toHaveURL(/\/connectors\?connector=email$/);
 });
 
 test("the Cockpit shows health, what's running and what happened", async ({ page }) => {
   const subject = unique("Cockpit");
+  // The Cockpit is Back office › Overview now (2026-12 look); its old address still gets there.
   await page.goto("/cockpit");
-  await expect(page.getByRole("heading", { level: 1, name: "Cockpit" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Back office" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   const health = page.getByRole("button", { name: "Health", exact: true });
   if ((await health.getAttribute("aria-expanded")) !== "true") await health.click();
   await expect(page.getByTestId("health-mail")).toContainText("Mail");
@@ -463,9 +469,11 @@ test("a trigger can be added from the Schedules page, and runs in its own chat",
   await expect(row.getByRole("switch")).not.toBeChecked();
 });
 
-test("the Mail agent's timing and how much a chat remembers are set in Settings", async ({ page }) => {
+test("the Mail agent's timing and how much a chat remembers are set in Back office", async ({ page }) => {
+  // Moved to Back office › Agents (2026-12 look); the old address still gets there, to its part.
   await page.goto("/settings?section=mail-agent");
-  await expect(page.getByRole("heading", { name: "Mail agent" })).toBeVisible();
+  await expect(page).toHaveURL(/\/backoffice\?section=mail-agent$/);
+  await expect(page.locator("#part-mail-agent").getByRole("heading", { name: "Mail agent" })).toBeVisible();
   await page.getByRole("button", { name: "Run now" }).click();
   await expect(page.getByText(/Nothing new|is running/).first()).toBeVisible();
   await page.goto("/settings?section=context");
@@ -498,7 +506,14 @@ test("mail has folders, a reading pane, and categories people make", async ({ pa
   await expect(dialog.getByRole("status")).toContainText(/conversations? here match/, { timeout: 10_000 });
   await dialog.getByRole("checkbox", { name: "Show in Priority" }).click();
   await dialog.getByRole("button", { name: "Create folder" }).click();
-  const link = page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Invoices" });
+  // A new folder is in its home's menu, which opens on hover (2026-12 look).
+  const menu = page.getByRole("dialog", { name: "Read by Posty and its folders" });
+  await expect(async () => {
+    await page.mouse.move(700, 400);
+    await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Read by Posty", exact: true }).hover();
+    await expect(menu).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  const link = menu.getByRole("link", { name: "Invoices" });
   await expect(link).toBeVisible();
   await link.click();
   await expect(page.getByRole("heading", { name: "Invoices" })).toBeVisible();
@@ -519,9 +534,12 @@ test("mail has folders, a reading pane, and categories people make", async ({ pa
   });
   await category.getByRole("textbox", { name: "Name" }).fill("Bills");
   await category.getByRole("textbox", { name: "Name" }).blur();
+  // The home's menu has the new name and not the old (2026-12 look: folders are in it).
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(nav.getByRole("link", { name: "Bills" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Invoices" })).toHaveCount(0);
+  const folders = page.getByRole("dialog", { name: "Read by Posty and its folders" });
+  await nav.getByRole("link", { name: "Read by Posty", exact: true }).hover();
+  await expect(folders.getByRole("link", { name: "Bills" })).toBeVisible();
+  await expect(folders.getByRole("link", { name: "Invoices" })).toHaveCount(0);
   expect(asked).toBe(0);
   await page.goto("/mail/category/Bills");
   await expect(page.getByTestId("thread-row").filter({ hasText: subject })).toBeVisible();
@@ -532,11 +550,12 @@ test("counts in the sidebar change the moment mail moves, without asking the ser
   await page.goto("/mail/all");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await expect(page.getByTestId("thread-row").first()).toBeVisible();
-  // Made by the person, it's listed though empty: in the Inbox, under Show all past the biggest three.
-  const showAll = nav.getByTestId("nav-home-reads").getByRole("button", { name: /Show all/ });
-  if (await showAll.count()) await showAll.click();
-  await expect(nav.getByRole("link", { name: "Moved here" })).toHaveCount(1);
-  await expect(nav.getByRole("link", { name: "Moved here" })).not.toContainText("1");
+  // Made by the person, it's listed though empty, in its home's menu (2026-12 look).
+  const home = nav.getByTestId("nav-home-reads").getByRole("link", { name: "Read by Posty", exact: true });
+  const moved = page.getByRole("dialog", { name: "Read by Posty and its folders" }).getByRole("link", { name: "Moved here" });
+  await home.hover();
+  await expect(moved).toHaveCount(1);
+  await expect(moved).not.toContainText("1");
   let asked = 0;
   await page.route("**/api/queries/categories.list", (route) => {
     asked += 1;
@@ -546,7 +565,8 @@ test("counts in the sidebar change the moment mail moves, without asking the ser
   const thread = threads.threads[0];
   await request.post("/api/commands/thread.setRead", { data: { id: thread?.id, read: false } });
   await request.post("/api/commands/thread.setCategory", { data: { id: thread?.id, category: "Moved here" } });
-  await expect(nav.getByRole("link", { name: "Moved here" })).toContainText("1");
+  await home.hover();
+  await expect(moved).toContainText("1");
   expect(asked).toBe(0);
 });
 
@@ -558,7 +578,9 @@ test("the chat sits attached on the right, beside the page, and keeps the conver
   await expect(dock).toHaveAttribute("data-pinned", "true");
   // Exact: on a new chat the conversation picker reads "New chat" too.
   await dock.getByRole("button", { name: "New chat", exact: true }).click();
-  await dock.getByRole("button", { name: "Set a reminder for me" }).click();
+  // The new chat has no starter buttons (2026-12 look): the tip line suggests, and the box is typed in.
+  await dock.getByRole("textbox", { name: "Message the agent" }).fill("Set a reminder for me");
+  await dock.getByRole("textbox", { name: "Message the agent" }).press("Enter");
   await expect(dock.getByTestId("agent-message")).toBeVisible();
   const session = dock.getByTestId("conversation-switcher");
   const title = await session.textContent();

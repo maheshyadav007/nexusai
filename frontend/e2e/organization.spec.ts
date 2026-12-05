@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 const USER = "tester@example.com";
 const CONTROL = "http://127.0.0.1:8767/";
@@ -75,6 +75,16 @@ test("Priority, Inbox, Important and Starred are separate views", async ({ page,
   await expect.poll(async () => (await post(request, "/api/queries/threads.list", { folder: "starred" })).threads.some((row: { id: number }) => row.id === target.id)).toBe(false);
 });
 
+/** A folder's row, from the menu of whichever home holds it: the sidebar shows homes, not folders. */
+async function folderIn(page: Page, name: string): Promise<Locator> {
+  for (const home of ["Read by Posty", "Kept private"]) {
+    await page.locator("nav").getByRole("link", { name: home, exact: true }).hover();
+    const link = page.getByRole("dialog", { name: `${home} and its folders` }).getByRole("link", { name, exact: false });
+    if (await link.first().waitFor({ timeout: 3_000 }).then(() => true, () => false)) return link.first();
+  }
+  throw new Error(`No folder called ${name} in either home`);
+}
+
 test("folder and category context menus perform scoped operations", async ({ page, request }) => {
   await page.goto("/mail/all");
   // Drafts shows only when there are drafts; the rest wait under More, open here because All mail is.
@@ -108,14 +118,15 @@ test("folder and category context menus perform scoped operations", async ({ pag
   await post(request, "/api/commands/thread.setCategory", { id, category: name });
   await post(request, "/api/commands/thread.setRead", { id, read: false });
   await page.reload();
-  let category = page.locator("nav").getByRole("link", { name, exact: false });
-  await category.click({ button: "right" });
+  // A folder is in its home's menu, which opens on hover (2026-12 look).
+  const category = () => folderIn(page, name);
+  await (await category()).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Mark all as read", exact: true }).click();
   await expect.poll(async () => (await post(request, "/api/queries/threads.list", { folder: "all", category: name })).threads[0].unread_count).toBe(0);
-  await category.click({ button: "right" });
+  await (await category()).click({ button: "right" });
   await page.getByRole("menuitemcheckbox", { name: "Show in Priority", exact: true }).click();
   await expect.poll(async () => (await post(request, "/api/queries/categories.list")).categories.find((c: { name: string }) => c.name === name).in_priority).toBe(true);
-  await category.click({ button: "right" });
+  await (await category()).click({ button: "right" });
   await expect(page.getByRole("menuitemcheckbox", { name: "Show in Priority", exact: true })).toHaveAttribute("aria-checked", "true");
   for (const gone of ["Open", "Rename folder…", "Let the AI sort it", "Folder settings…"]) await expect(page.getByRole("menuitem", { name: gone, exact: true })).toHaveCount(0);
   // Edit folder holds the name, and links to the rest in Settings.
@@ -124,26 +135,33 @@ test("folder and category context menus perform scoped operations", async ({ pag
   await expect(page).toHaveURL(/section=categories/);
   await expect(page.getByTestId("category").filter({ hasText: name })).toBeVisible();
   await page.goto("/mail/all");
-  await category.click({ button: "right" });
+  await (await category()).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Edit folder…", exact: true }).click();
   await page.getByRole("dialog").getByRole("textbox", { name: "Name", exact: true }).fill("Renamed context category");
   await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
   name = "Renamed context category";
-  category = page.locator("nav").getByRole("link", { name, exact: false });
-  await expect(category).toBeVisible();
-  await category.click({ button: "right" });
+  await expect(await category()).toBeVisible();
+  await (await category()).click({ button: "right" });
   await page.getByRole("menuitem", { name: "File older mail here…", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Confirm sorting", exact: true })).toBeEnabled();
   await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
-  await category.click({ button: "right" });
+  await (await category()).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove folder…", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("move to where it was");
   await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
-  await expect(category).toBeVisible();
-  await category.click({ button: "right" });
+  await expect(await category()).toBeVisible();
+  await (await category()).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove folder…", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Remove folder", exact: true }).click();
-  await expect(category).toHaveCount(0);
+  const removing = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Remove folder", exact: true }) });
+  await removing.getByRole("button", { name: "Remove folder", exact: true }).click();
+  await expect(removing).toHaveCount(0);
+  // Gone from both homes' menus.
+  for (const home of ["Read by Posty", "Kept private"]) {
+    await page.locator("nav").getByRole("link", { name: home, exact: true }).hover();
+    const menu = page.getByRole("dialog", { name: `${home} and its folders` });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("link", { name, exact: false })).toHaveCount(0);
+  }
   await expect.poll(async () => (await post(request, "/api/queries/threads.list", { folder: "all" })).threads.some((row: {id:number}) => row.id === id)).toBe(true);
 });
 

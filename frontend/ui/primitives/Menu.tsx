@@ -52,7 +52,8 @@ function Items({ parts: P, items }: { parts: Parts; items: readonly MenuItem[] }
             <P.Item {...disabled(item)} onSelect={() => item.onSelect?.()} className={`${ROW} ${item.danger ? "text-status-danger" : "text-ink-primary"}`}>
               {icons && item.icon ? <Icon name={item.icon} /> : null}
               <span className="flex-1">{item.label}</span>
-              {item.hint ? <span className="text-sm tabular-nums text-ink-muted">{item.hint}</span> : null}
+              {/* Shown, not read: the line is named by its words alone. */}
+              {item.hint ? <span aria-hidden className="text-sm tabular-nums text-ink-muted">{item.hint}</span> : null}
             </P.Item>
           )}
         </Fragment>

@@ -1,6 +1,13 @@
-import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { SettingsLayout } from "@/ui/features/settings/SettingsLayout";
 
-// Moved in the 2026-12 look; old links still get there.
+// Connectors moved into Settings › Mail (2026-12 look). The old address shows Settings there, with
+// what it names (?connector=email) open; a redirect into Settings loops when the page is reached
+// from inside the app, since Settings also opens over the page.
 export default function Page() {
-  redirect("/settings?section=connectors");
+  return (
+    <Suspense>
+      <SettingsLayout opening="connectors" />
+    </Suspense>
+  );
 }

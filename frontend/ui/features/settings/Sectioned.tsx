@@ -31,9 +31,10 @@ export interface Section {
 /** Settings and Back office are the same page: sections on the left, the chosen one's groups on the
  *  right, and a search over every part (2026-12 look). `soon`: names shown greyed, not yet there.
  *  `moved`: old section ids that live on another page now, and where. */
-export function SectionedBody({ sections, base, label, soon = [], moved = {}, overPage = false }: { sections: readonly Section[]; base: string; label: string; soon?: readonly StringKey[]; moved?: Readonly<Record<string, string>>; overPage?: boolean }) {
+export function SectionedBody({ sections, base, label, soon = [], moved = {}, overPage = false, opening }: { sections: readonly Section[]; base: string; label: string; soon?: readonly StringKey[]; moved?: Readonly<Record<string, string>>; overPage?: boolean; opening?: string }) {
   const router = useRouter();
-  const requested = useSearchParams().get("section");
+  // `opening`: what an old address (such as /connectors) opens when the address names nothing.
+  const requested = useSearchParams().get("section") ?? opening ?? null;
   const developer = useDeveloperOptions();
   // Names may say the lead agent's name, as "How Posty thinks" does.
   const agent = useLeadName();

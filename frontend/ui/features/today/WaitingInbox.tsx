@@ -15,13 +15,13 @@ import { WaitingOnYou } from "./TodayScreen";
 export function WaitingInbox() {
   const count = useWaitingCount();
 
-  const label = count ? t("waiting.count", { count }) : t("waiting.title");
   return (
     <Popover
       label={t("waiting.title")}
       size="panel"
       trigger={
-        <Pressable aria-label={label} data-testid="waiting-inbox" className="inline-flex items-center gap-2 rounded-md px-2 py-1 text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary">
+        // Named by what it shows, the word and its count, so speech and sight agree.
+        <Pressable data-testid="waiting-inbox" className="inline-flex items-center gap-2 rounded-md px-2 py-1 text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary">
           <Icon name="approvals" />
           {/* The word, then its count in red: what's waiting is named, not just a badge (2026-12 look). */}
           <span className="text-md text-ink-primary">{t("waiting.title")}</span>

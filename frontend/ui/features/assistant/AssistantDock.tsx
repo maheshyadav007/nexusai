@@ -170,10 +170,10 @@ export function AssistantDock() {
       ) : (
         // Put away, the chat is a slim bar under the page with the tip line above it, never a pill in
         // the corner (2026-12 look). It opens the panel, at the chat that waits on the person if any.
-        <div key="bar" data-chat-bar className="pointer-events-none fixed bottom-4 left-sidebar right-0 z-dock flex justify-center px-7">
+        <section key="bar" aria-label={t("chat.bar.open")} data-chat-bar className="pointer-events-none fixed bottom-4 left-sidebar right-0 z-dock flex justify-center px-7">
           <div className="pointer-events-auto flex w-full max-w-content flex-col gap-2 rounded-t-lg bg-surface-page px-2 pt-2">
             <TipLine />
-            <RiseButton onClick={() => (opens ? assistant.openSession(opens) : assistant.setOpen(true))} data-testid="assistant-pill" aria-label={t("chat.bar.open")} className="assistant-pill focus-ring flex w-full items-center gap-3 rounded-lg border border-line-subtle bg-surface-raised py-2 pl-4 pr-2 text-left text-md text-ink-muted shadow-overlay transition-colors duration-fast hover:text-ink-secondary">
+            <RiseButton onClick={() => (opens ? assistant.openSession(opens) : assistant.setOpen(true))} data-testid="assistant-pill" className="assistant-pill focus-ring flex w-full items-center gap-3 rounded-lg border border-line-subtle bg-surface-raised py-2 pl-4 pr-2 text-left text-md text-ink-muted shadow-overlay transition-colors duration-fast hover:text-ink-secondary">
               <span className="min-w-0 flex-1 truncate">{t("chat.bar", { agent: lead })}</span>
               {fresh.length ? (
                 <>
@@ -192,7 +192,7 @@ export function AssistantDock() {
               <span aria-hidden className="flex h-6 w-6 items-center justify-center rounded-md bg-accent-fill text-accent-fillOn"><Icon name="moveUp" /></span>
             </RiseButton>
           </div>
-        </div>
+        </section>
       )}
     </Presence>
   );

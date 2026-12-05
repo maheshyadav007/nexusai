@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode, Ref } from "react";
 import { Pressable } from "./Pressable";
 
 /** A titled group of rows. Every page's lists use it, so a list reads the same everywhere: a small
@@ -28,7 +28,8 @@ const LEAD = {
 
 /** One row: what leads it (a tick box, a time, an avatar), its title, one small grey line about
  * it, and what can be done with it. Pass onOpen and the body becomes the button that opens it. */
-export function ListRow({ lead, leadWidth = "icon", title, meta, trailing, actions, onOpen, testid, state }: { lead?: ReactNode; leadWidth?: keyof typeof LEAD; title: ReactNode; meta?: ReactNode; trailing?: ReactNode; actions?: ReactNode; onOpen?: () => void; testid?: string; state?: string }) {
+/** What a wrapper such as ContextMenu passes on (its handlers and ref) reaches the row itself. */
+export function ListRow({ lead, leadWidth = "icon", title, meta, trailing, actions, onOpen, testid, state, className = "", ref, ...rest }: { lead?: ReactNode; leadWidth?: keyof typeof LEAD; title: ReactNode; meta?: ReactNode; trailing?: ReactNode; actions?: ReactNode; onOpen?: () => void; testid?: string; state?: string; ref?: Ref<HTMLLIElement> } & Omit<HTMLAttributes<HTMLLIElement>, "title">) {
   const body = (
     <span className="flex min-w-0 flex-1 flex-col gap-1">
       <span className="min-w-0 truncate text-md text-ink-primary">{title}</span>
@@ -36,7 +37,7 @@ export function ListRow({ lead, leadWidth = "icon", title, meta, trailing, actio
     </span>
   );
   return (
-    <li data-testid={testid} data-state={state} className="group flex items-center gap-3 border-t border-line-subtle px-3 hover:rounded-lg focus-within:rounded-lg transition-colors duration-fast first:border-t-0 hover:border-transparent hover:bg-surface-raised hover:shadow-raised focus-within:bg-surface-raised">
+    <li ref={ref} {...rest} data-testid={testid} data-state={state} className={`${className} group flex items-center gap-3 border-t border-line-subtle px-3 hover:rounded-lg focus-within:rounded-lg transition-colors duration-fast first:border-t-0 hover:border-transparent hover:bg-surface-raised hover:shadow-raised focus-within:bg-surface-raised`}>
       {lead !== undefined ? <span className={`flex shrink-0 items-center justify-center ${LEAD[leadWidth]}`}>{lead}</span> : null}
       {onOpen ? (
         <Pressable onClick={onOpen} className="focus-ring flex min-w-0 flex-1 rounded-md py-3 text-left">{body}</Pressable>

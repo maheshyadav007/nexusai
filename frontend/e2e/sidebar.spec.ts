@@ -2,7 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 // Priority, then the two homes: Read by Posty with the folders the AI reads, Kept private with the
-// rest, folded at first. Each shows its biggest three; More holds the system folders and labels.
+// rest. Each home is one row; its folders open in a menu beside it on hover (2026-12 look). More
+// holds the system folders and labels.
 const categories = ["Action needed", "Projects", "Finance", "People", "Travel", "Newsletters", "Team updates", "Reference", ...Array.from({ length: 12 }, (_, i) => `Project ${i + 1}`)].map((name, index) => ({ name, source: "user", in_priority: false, proposed: false, count: 40 - index, unread: 0 }));
 const folders = Array.from({ length: 2 }, (_, i) => ({ name: `Server ${i + 1}`, label: `Server ${i + 1}`, role: "other", here: 4, on_server: 4, unread: 0 }));
 const screenshots = "../output/sidebar-review-2026-11-23";
@@ -18,23 +19,19 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/queries/mail.folders", (route) => route.fulfill({ json: { folders, counts: {} } }));
 });
 
-test("each home shows its three biggest folders, and Show all keeps the open one in view", async ({ page }) => {
+test("each home is one row, and its folders open in a menu beside it", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/queries/profile.get", (route) => route.fulfill({ json: { name: "Mahesh Yadav", role: "", tone: "friendly" } }));
   await page.goto("/today");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   const inbox = nav.getByTestId("nav-home-reads");
-  const rows = inbox.locator('[data-testid="nav-category"]');
   const today = nav.getByRole("link", { name: "Today", exact: true });
   const priority = nav.getByRole("link", { name: "Priority", exact: true });
-  await expect(rows).toHaveCount(3);
-  await expect(rows.first()).toContainText("Action needed");
-  await expect(inbox.getByRole("link", { name: "Read by Posty", exact: true })).toBeVisible();
-  // Kept private starts folded: its home, and none of its folders.
-  // The row itself folds (since 2026-11-28 the arrow is part of the row, not a button of its own).
-  await expect(nav.getByTestId("nav-home-kept").getByRole("link", { name: "Kept private", exact: true })).toHaveAttribute("aria-expanded", "false");
-  // The server's labels wait under More.
+  const home = inbox.getByRole("link", { name: "Read by Posty", exact: true });
+  await expect(home).toBeVisible();
+  // No folder rows in the sidebar itself, and the server's labels wait under More.
+  await expect(nav.locator('[data-testid="nav-category"]')).toHaveCount(0);
   await expect(nav.locator('[data-testid="nav-folder"]')).toHaveCount(0);
   await expect(today).toHaveAttribute("aria-current", "page");
   const homeBox = await today.boundingBox();
@@ -45,19 +42,17 @@ test("each home shows its three biggest folders, and Show all keeps the open one
   expect(order.findIndex((name) => name.startsWith("Priority"))).toBeLessThan(order.findIndex((name) => name.startsWith("Read by Posty")));
   expect(order.findIndex((name) => name.startsWith("Read by Posty"))).toBeLessThan(order.findIndex((name) => name.startsWith("Starred")));
   await page.screenshot({ path: `${screenshots}/homes-light.png` });
-  await inbox.getByRole("button", { name: "Show all (20)", exact: true }).click();
-  await expect(rows).toHaveCount(20);
-  await expect(inbox.getByRole("button", { name: "Show less", exact: true })).toHaveAttribute("aria-expanded", "true");
-  await nav.getByRole("link", { name: "Project 12", exact: true }).scrollIntoViewIfNeeded();
-  await nav.getByRole("link", { name: "Project 12", exact: true }).click();
-  await inbox.getByRole("button", { name: "Show less", exact: true }).click();
-  // The three biggest, and the open one.
-  await expect(rows).toHaveCount(4);
-  const active = nav.getByRole("link", { name: "Project 12", exact: true });
-  await expect(active).toHaveAttribute("aria-current", "page");
-  await expect(active).toBeInViewport();
+  // Hovering the home opens its folders; choosing one opens it and puts the menu away.
+  await home.hover();
+  const menu = page.getByRole("dialog", { name: "Read by Posty and its folders" });
+  await expect(menu.locator('[data-testid="nav-category"]')).toHaveCount(20);
+  await expect(menu.getByRole("link", { name: "Action needed", exact: true })).toBeVisible();
+  await menu.getByRole("link", { name: "Project 12", exact: true }).click();
+  await expect(menu).toBeHidden();
+  await expect(page).toHaveURL(/Project%2012|Project 12/);
+  // A folder of the home is open: the home is where you are.
+  await expect(home).toHaveAttribute("aria-current", "page");
   await today.click();
-  await expect(rows).toHaveCount(3);
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "nexus-dark"));
   await page.screenshot({ path: `${screenshots}/homes-dark.png` });
   for (const height of [768, 640]) {
@@ -68,19 +63,16 @@ test("each home shows its three biggest folders, and Show all keeps the open one
   }
   await nav.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   await expect(today).toBeVisible();
-  await expect(nav.getByRole("button", { name: /Show all|Show less/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test("three or fewer folders need no Show all, and the server's labels are under More", async ({ page }) => {
+test("the server's labels are under More", async ({ page }) => {
   await page.route("**/api/queries/categories.list", (route) => route.fulfill({ json: { categories: categories.slice(0, 3) } }));
   // Gmail's own Starred and Important are the app's views of those names, so they don't show twice.
   const gmail = ["Starred", "Important"].map((label) => ({ name: `[Gmail]/${label}`, label, role: "other", here: 4, on_server: 4, unread: 0, shown_elsewhere: true }));
   await page.route("**/api/queries/mail.folders", (route) => route.fulfill({ json: { folders: [...folders.slice(0, 2), ...gmail], counts: {} } }));
   await page.goto("/today");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(nav.locator('[data-testid="nav-category"]')).toHaveCount(3);
-  await expect(nav.getByRole("button", { name: /Show all|Show less/ })).toHaveCount(0);
   await expect(nav.locator('[data-testid="nav-folder"]')).toHaveCount(0);
   await nav.getByRole("button", { name: "More" }).click();
   await expect(nav.locator('[data-testid="nav-folder"]')).toHaveCount(2);
@@ -109,20 +101,32 @@ test("folders sit inside folders, each home holds its own side, and a parent cou
   await expect(nav.getByRole("link", { name: "Priority", exact: true })).toContainText("22");
   await expect(inbox.getByRole("link", { name: "Read by Posty", exact: true })).toContainText("7");
   await expect(kept.getByRole("link", { name: "Kept private", exact: true })).toContainText("41");
-  // Folded at first; opened, it shows its folders with Calendar in its own place under them.
-  await expect(kept.locator('[data-testid="nav-category"]')).toHaveCount(0);
-  // Clicking a folded row opens it and unfolds it.
-  await kept.getByRole("link", { name: "Kept private", exact: true }).click();
+  // The sidebar holds the homes, not their folders: those open in each home's menu, with Calendar
+  // in its own place at the end of Kept private's (2026-12 look).
+  await expect(nav.locator('[data-testid="nav-category"]')).toHaveCount(0);
+  await kept.getByRole("link", { name: "Kept private", exact: true }).hover();
+  const keptMenu = page.getByRole("dialog", { name: "Kept private and its folders" });
   // Automated, the catch-all, is never listed; its mail is simply hidden.
-  await expect(kept.locator('[data-testid="nav-category"]')).toHaveText([/linkedin/, /beehiiv/]);
-  await expect(kept.getByTestId("nav-calendar")).toContainText("Calendar");
-  await expect(nav.getByRole("link", { name: "Automated", exact: true })).toHaveCount(0);
-  // Projects, the biggest with Alpha in it, counts Alpha's unread too, and folds it away.
-  const projects = inbox.getByRole("link", { name: "Projects", exact: true });
+  await expect(keptMenu.locator('[data-testid="nav-category"]')).toHaveText([/linkedin/, /beehiiv/]);
+  await expect(keptMenu.getByTestId("nav-calendar")).toContainText("Calendar");
+  await expect(page.getByRole("link", { name: "Automated", exact: true })).toHaveCount(0);
+  await page.mouse.move(900, 400);
+  await expect(keptMenu).toBeHidden();
+  // Projects, the biggest with Alpha in it, counts Alpha's unread too, and folds it away; unfolding
+  // keeps the menu open.
+  await inbox.getByRole("link", { name: "Read by Posty", exact: true }).hover();
+  const inboxMenu = page.getByRole("dialog", { name: "Read by Posty and its folders" });
+  const projects = inboxMenu.getByRole("link", { name: "Projects", exact: true });
   await expect(projects).toContainText("3");
-  await expect(inbox.getByRole("link", { name: "Alpha", exact: true })).toHaveCount(0);
+  await expect(inboxMenu.getByRole("link", { name: "Alpha", exact: true })).toHaveCount(0);
   await projects.click();
-  await expect(inbox.getByRole("link", { name: "Alpha", exact: true })).toBeVisible();
+  await expect(inboxMenu.getByRole("link", { name: "Alpha", exact: true })).toBeVisible();
+  // Every folder has Show in Priority, and wording says folder.
+  await projects.click({ button: "right" });
+  await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "New folder inside…", "Edit folder…", "File older mail here…", "Hide from sidebar", "Remove folder…"]);
+  await expect(page.getByRole("menuitemcheckbox", { name: "Show in Priority" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.mouse.move(900, 400);
   // A home's menu makes a folder for that side.
   await kept.getByRole("link", { name: "Kept private", exact: true }).click({ button: "right" });
   await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "New folder…", "Organize by sender…"]);
@@ -135,28 +139,13 @@ test("folders sit inside folders, each home holds its own side, and a parent cou
   await expect(dialog.getByRole("button", { name: "Create folder" })).toBeDisabled();
   await page.screenshot({ path: `${screenshots}/new-folder.png` });
   await page.keyboard.press("Escape");
-  // Every folder has Show in Priority, and wording says folder.
-  await projects.click({ button: "right" });
-  await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "New folder inside…", "Edit folder…", "File older mail here…", "Hide from sidebar", "Remove folder…"]);
-  await expect(page.getByRole("menuitemcheckbox", { name: "Show in Priority" })).toBeVisible();
-  await page.keyboard.press("Escape");
 });
 
-test("Today counts decisions, matters waiting on you and on others, and Due stays hidden until ticked", async ({ page }) => {
+test("Today shows the brief, not counts, and the shield opens what's waiting", async ({ page }) => {
   await page.goto("/today");
-  const stats = page.getByRole("navigation", { name: "Your day at a glance" });
-  await expect(stats).toContainText("For your decision");
-  await expect(stats).toContainText("Waiting on you");
-  await expect(stats).toContainText("Waiting on others");
-  await expect(stats).not.toContainText("Due");
-  await page.getByRole("button", { name: "Customize", exact: true }).click();
-  await page.getByRole("checkbox", { name: "Due today" }).click();
-  await expect(stats).toContainText("Due");
-  await page.reload();
-  await expect(stats).toContainText("Due");
-  await page.getByRole("button", { name: "Customize", exact: true }).click();
-  await page.getByRole("checkbox", { name: "Due today" }).click();
-  await expect(stats).not.toContainText("Due");
+  // The counts that sat by the title moved to the sidebar, the shield and the bell (2026-12 look).
+  await expect(page.getByRole("navigation", { name: "Your day at a glance" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Customize", exact: true })).toHaveCount(0);
   // The shield opens what's waiting, or says nothing is.
   await page.getByTestId("waiting-inbox").click();
   await expect(page.getByRole("dialog", { name: "Approvals" })).toBeVisible();
@@ -225,24 +214,29 @@ test("long user names stay inside the footer and an empty profile has a usable f
   await expect(page.getByRole("menuitem", { name: "Settings", exact: true })).toBeVisible();
 });
 
-test("a folder can be hidden from the sidebar, waits under Show all, and is edited in one place", async ({ page, request }) => {
-  await page.route("**/api/queries/categories.list", (route) => route.fulfill({ json: { categories: categories.slice(0, 3) } }));
+test("a folder can be hidden from its home's menu, shown again there, and is edited in one place", async ({ page, request }) => {
+  await page.route("**/api/queries/categories.list", (route) => route.fulfill({ json: { categories: categories.slice(0, 3).map((item) => ({ ...item, ai_reads: true })) } }));
   await page.goto("/today");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(nav.locator('[data-testid="nav-category"]')).toHaveCount(3);
-  await nav.getByRole("link", { name: /^Finance/ }).click({ button: "right" });
+  const home = nav.getByTestId("nav-home-reads").getByRole("link", { name: "Read by Posty", exact: true });
+  const menu = page.getByRole("dialog", { name: "Read by Posty and its folders" });
+  await home.hover();
+  await expect(menu.locator('[data-testid="nav-category"]')).toHaveCount(3);
+  await menu.getByRole("link", { name: /^Finance/ }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Hide from sidebar" }).click();
-  await expect(nav.locator('[data-testid="nav-category"]')).toHaveCount(2);
-  // Hidden, not gone: one press away, and shown again from the same menu.
-  await nav.getByRole("button", { name: /Show all/ }).click();
-  await expect(nav.locator('[data-testid="nav-category"]')).toHaveCount(3);
-  await nav.getByRole("link", { name: /^Finance/ }).click({ button: "right" });
+  await home.hover();
+  await expect(menu.locator('[data-testid="nav-category"]')).toHaveCount(2);
+  // Hidden, not gone: one press away in the same menu, and shown again from its own menu.
+  await menu.getByRole("button", { name: "Show hidden (1)" }).click();
+  await expect(menu.locator('[data-testid="nav-category"]')).toHaveCount(3);
+  await menu.getByRole("link", { name: /^Finance/ }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Show in sidebar" }).click();
-  // Nothing hidden and only three: no button needed.
-  await expect(nav.getByRole("button", { name: /Show all|Show less/ })).toHaveCount(0);
-  await expect(nav.locator('[data-testid="nav-category"]')).toHaveCount(3);
+  await home.hover();
+  // Nothing hidden: no line for it.
+  await expect(menu.getByRole("button", { name: /Show hidden/ })).toHaveCount(0);
+  await expect(menu.locator('[data-testid="nav-category"]')).toHaveCount(3);
   // Name, what goes in it, and where it is, which decides whether the AI reads it, together.
-  await nav.getByRole("link", { name: /^Finance/ }).click({ button: "right" });
+  await menu.getByRole("link", { name: /^Finance/ }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Edit folder…" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit folder" });
   await expect(dialog.getByRole("textbox", { name: "What goes here" })).toBeVisible();

@@ -18,11 +18,13 @@ export function useEmbedded(): boolean {
 /** Every page's column: one width, centred, the same space around it (2026-12 look: one template). */
 export function Page({ children, wide = false, label, className = "" }: { children: ReactNode; wide?: boolean; label?: string; className?: string }) {
   const embedded = useEmbedded();
-  if (embedded) return <div aria-label={label} className={`flex min-w-0 flex-col gap-6 ${className}`}>{children}</div>;
+  // A named page is a region, so its name means something to a screen reader; unnamed, a plain box.
+  const Box = label ? "section" : "div";
+  if (embedded) return <Box aria-label={label} className={`flex min-w-0 flex-col gap-6 ${className}`}>{children}</Box>;
   return (
-    <div aria-label={label} className={`mx-auto flex w-full flex-col gap-6 px-7 pb-7 pt-7 ${wide ? "max-w-page" : "max-w-content"} ${className}`}>
+    <Box data-page aria-label={label} className={`mx-auto flex w-full flex-col gap-6 px-7 pb-7 pt-7 ${wide ? "max-w-page" : "max-w-content"} ${className}`}>
       {children}
-    </div>
+    </Box>
   );
 }
 

@@ -92,10 +92,10 @@ test("changing the theme goes through every layer, and reaches other windows", a
   const other = await context.newPage();
   await page.goto("/settings");
   await other.goto("/settings");
-  await expect(page.getByRole("radio", { name: "Nexus Light" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Light" })).toBeChecked();
   const lightBackground = await background(page);
 
-  await page.getByRole("radio", { name: "Nexus Dark" }).click();
+  await page.getByRole("radio", { name: "Dark" }).click();
 
   await expect.poll(() => background(page)).not.toBe(lightBackground);
   const logs = await context.newPage();
@@ -105,15 +105,15 @@ test("changing the theme goes through every layer, and reaches other windows", a
   await expect(logs.getByTestId("event-row").first()).toContainText("nexus-dark");
 
   // The second window was told by an event; it did not ask.
-  await expect(other.getByRole("radio", { name: "Nexus Dark" })).toBeChecked();
+  await expect(other.getByRole("radio", { name: "Dark" })).toBeChecked();
   await expect.poll(() => background(other)).not.toBe(lightBackground);
 
   // Saved, and applied before first paint after a reload.
   await page.reload();
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe("nexus-dark");
-  await expect(page.getByRole("radio", { name: "Nexus Dark" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
 
-  await page.getByRole("radio", { name: "Nexus Light" }).click();
+  await page.getByRole("radio", { name: "Light" }).click();
   await expect.poll(() => background(page)).toBe(lightBackground);
 });
 
@@ -195,10 +195,12 @@ test("follow system matches the system, and an accent recolors the app", async (
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "nexus-light");
 
+  // The chosen colour is the pastel fill of what you press; words on it stay pitch black (2026-12 look).
+  const fill = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-accent-fill").trim());
   const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-accent-default").trim());
-  const before = await accent();
-  await page.getByRole("radio", { name: "Cobalt" }).click();
-  await expect.poll(accent).not.toBe(before);
+  const before = await fill();
+  await page.getByRole("radio", { name: "Cocoa" }).click();
+  await expect.poll(fill).not.toBe(before);
   // Everything in the accent follows, including previews and what's running.
   const chosen = await accent();
   const terracotta = await page.evaluate(() => {
@@ -212,8 +214,8 @@ test("follow system matches the system, and an accent recolors the app", async (
   });
   expect(terracotta.previews).toBe(0);
   expect(terracotta.running).toBe(`rgb(${chosen.trim().split(" ").join(", ")})`);
-  await page.getByRole("radio", { name: "Terracotta" }).click();
-  await page.getByRole("radio", { name: "Nexus Light" }).click();
+  await page.getByRole("radio", { name: "Dried rose" }).click();
+  await page.getByRole("radio", { name: "Light" }).click();
 });
 
 test("profile saves from Settings, and preferences choose the first screen", async ({ page }) => {
@@ -248,10 +250,11 @@ test("the sidebar can be reordered, hidden and reset, by keyboard and buttons", 
   await nav.getByRole("button", { name: "Customize sidebar" }).click();
   const editor = page.getByRole("dialog");
   await editor.getByRole("button", { name: "Move Mail down" }).click();
-  await expect.poll(firstSection).toBe("Documents");
+  // The section after Mail is the lead agent's, named after it (2026-12 look).
+  await expect.poll(firstSection).toBe("Posty");
 
   // The keyboard route on the drag handle.
-  await editor.getByRole("button", { name: "Drag Documents", exact: true }).first().focus();
+  await editor.getByRole("button", { name: "Drag Posty", exact: true }).first().focus();
   // At a person's pace: the drag library measures positions between key presses.
   await page.keyboard.press("Space");
   await page.waitForTimeout(200);
@@ -326,7 +329,7 @@ test("density and text size apply instantly", async ({ page }) => {
 
 test("the app works by keyboard", async ({ page }) => {
   await page.goto("/settings");
-  await page.getByRole("radio", { name: "Nexus Light" }).focus();
+  await page.getByRole("radio", { name: "Light" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("html")).toHaveAttribute("data-theme", /nexus-/);
 });
