@@ -7,6 +7,8 @@ import { controlClass } from "./Input";
 export interface SelectOption {
   value: string;
   label: string;
+  /** Draws the option in this brief font (an id from LETTER_FONTS), so it shows itself. */
+  letterFont?: string;
 }
 
 export function Select({ id, label, value, options, placeholder, invalid = false, disabled, describedBy, onChange, quiet = false, compact = false }: { quiet?: boolean; compact?: boolean; id?: string; label?: string; value?: string; options: readonly SelectOption[]; placeholder?: string; invalid?: boolean; disabled?: boolean; describedBy?: string; onChange: (value: string) => void }) {
@@ -25,7 +27,7 @@ export function Select({ id, label, value, options, placeholder, invalid = false
           <RadixSelect.Viewport>
             {options.map((option) => (
               <RadixSelect.Item key={option.value} value={option.value} className="flex cursor-default items-center justify-between gap-2 rounded-sm px-2 py-1 text-md outline-none data-[highlighted]:bg-selected">
-                <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
+                <RadixSelect.ItemText>{option.letterFont ? <span data-letter-font-preview={option.letterFont} className="font-letter">{option.label}</span> : option.label}</RadixSelect.ItemText>
                 <RadixSelect.ItemIndicator>
                   <Icon name="check" />
                 </RadixSelect.ItemIndicator>

@@ -10,7 +10,7 @@ import { SettingRow } from "@/ui/primitives/SettingRow";
 import { Switch } from "@/ui/primitives/Switch";
 import { TileGroup } from "@/ui/primitives/TileGroup";
 import { t } from "@/ui/strings";
-import { FONT_PAIRS, type FontPair } from "@/ui/theme/font-catalog";
+import { FONT_PAIRS, LETTER_FONTS, type FontPair, type LetterFont } from "@/ui/theme/font-catalog";
 import { ACCENTS as THEME_ACCENTS, THEMES } from "@/ui/theme/generated/theme-list";
 
 // The colours come from the theme files, so adding one there is all it takes to offer it here.
@@ -71,6 +71,8 @@ function AccentPreview({ accent, theme }: { accent: string; theme: string }) {
 }
 
 const PAIRS = Object.keys(FONT_PAIRS) as FontPair[];
+// Each brief font is listed in itself (2026-12-05).
+const LETTERS = (Object.keys(LETTER_FONTS) as LetterFont[]).map((value) => ({ value, label: t(`settings.letterFont.${value}`), letterFont: value }));
 
 export function AppearanceSettings({ brief = false }: { brief?: boolean }) {
   const settings = useSettings();
@@ -110,6 +112,9 @@ export function AppearanceSettings({ brief = false }: { brief?: boolean }) {
       </Card>
       <Card title={t("settings.font")} description={t("settings.font.description")}>
         <TileGroup label={t("settings.font")} value={settings.data?.font} onChange={(font) => update.mutate({ font })} tiles={PAIRS.map((pair) => ({ value: pair, label: t(`settings.font.${pair}`), detail: t(`settings.font.${pair}.detail`), preview: <FontPreview pair={pair} /> }))} />
+        <SettingRow label={t("settings.letterFont")} description={t("settings.letterFont.description")}>
+          <Select label={t("settings.letterFont")} value={settings.data?.letter_font} options={LETTERS} onChange={(letter) => update.mutate({ letter_font: letter as LetterFont })} />
+        </SettingRow>
       </Card>
       <Card title={t("settings.appearance.layout")}>
         <SettingRow label={t("settings.density")} wide>
