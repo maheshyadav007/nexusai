@@ -475,7 +475,7 @@ function useBriefLineMatter(matter: number | null | undefined) {
 function BriefSections({ sections, sources }: { sections: Sections; sources: SourceRef[] }) {
   // A line done or dismissed from here stays while Undo is offered, then leaves the brief.
   const [now, setNow] = useState(() => Date.now());
-  const lead: BriefLine[] = sections.lead ? [{ text: sections.lead, matter: sections.lead_matter ?? null }] : [];
+  const lead: BriefLine[] = sections.lead ?? [];
   const lines = [...lead, ...(sections.new ?? []), ...(sections.open ?? [])];
   const pending = lines.filter((line) => CLOSED.has(line.mark ?? "") && !settled(line, now));
   useEffect(() => {
@@ -498,7 +498,7 @@ function BriefPostscript({ done }: { done: readonly { title: string; when?: stri
   const day = useShortDate();
   if (!done.length) return null;
   return (
-    <div data-testid="brief-done" className="flex flex-col gap-2">
+    <div data-testid="brief-done" className="flex flex-col gap-2 pt-closing">
       <p className="text-lg">
         {tn("today.brief.ps", done.length)}{" "}
         <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="focus-ring rounded-sm underline decoration-line-strong underline-offset-4 hover:decoration-ink-primary">{open ? t("today.brief.ps.hide") : t("today.brief.ps.see")}</Pressable>
@@ -707,7 +707,7 @@ export function TodayScreen() {
     <Page label={t("nav.today")}>
       {/* The greeting, and the envelope beside it: its seal is the page's one date, today's, with when
           the brief was last updated (2026-12-05: no date line above the greeting). */}
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-heading">
         <h1 className="min-w-0 font-serif text-title leading-none text-ink-primary">{greeting}</h1>
         {lead ? <Envelope seal={<WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(localDay(new Date().toISOString()))} weekday={new Date().toLocaleDateString(undefined, { weekday: "long" })} updated={sealedAt ? t("today.brief.seal.updated", { when: time(sealedAt) }) : ""} />} /> : null}
       </header>

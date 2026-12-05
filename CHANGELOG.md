@@ -17,6 +17,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The rolling tips above the chat box are gone, and a new chat starts empty.
 
 **Fixed**
+- Done or dismissed from its menu, the brief's first line now says so and leaves like the others, with Undo. Before, it stayed as it was and lost its menu.
 - After making Claude the default, ChatGPT can be made the default again. It comes back on the model you chose for it, and if a change is refused, Settings › Models now says why.
 
 **One background everywhere**

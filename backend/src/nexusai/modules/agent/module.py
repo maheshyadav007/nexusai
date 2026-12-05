@@ -2469,10 +2469,10 @@ def today_view(query: GetToday, ctx: Context) -> TodayView:
     if artifact and artifact["sections"]:
         saved = json.loads(artifact["sections"])
         prep_sections = BriefSections(
-            lead=saved["lead"],
-            lead_matter=briefs.cited_matter(
-                ctx, saved["lead"], json.loads(artifact["sources"] or "[]")
-            ),
+            lead=[
+                BriefLine(**line)
+                for line in briefs.lead_lines(ctx, saved, json.loads(artifact["sources"] or "[]"))
+            ],
             new=[BriefLine(**line) for line in briefs.lines_of(saved.get("new"))],
             open=[BriefLine(**line) for line in briefs.lines_of(saved.get("open"))],
         )

@@ -1770,9 +1770,9 @@ class BriefSections(BaseModel):
     """The brief in the parts Today lays out: one line on what matters most, then what's new and
     what's still open, one line per matter."""
 
-    lead: str
-    # The matter the lead line is about, from what it cites, so it has the matter's menu too.
-    lead_matter: int | None = None
+    # The first line, as a line like the rest with its matter (a list of one, or none), so it has
+    # the matter's menu and follows the matter through the day too.
+    lead: list[BriefLine] = Field(default_factory=list)
     new: list[BriefLine] = Field(default_factory=list)
     open: list[BriefLine] = Field(default_factory=list)
 

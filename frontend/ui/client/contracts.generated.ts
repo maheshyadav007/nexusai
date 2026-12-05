@@ -2556,8 +2556,7 @@ export type Text15 = string;
 export type Matter1 = number | null;
 export type Mark = ("added" | "updated" | "done" | "dismissed") | null;
 export type At = string | null;
-export type Lead = string;
-export type LeadMatter = number | null;
+export type Lead = BriefLine[];
 export type New = BriefLine[];
 export type Open = BriefLine[];
 export type Title20 = string;
@@ -7840,8 +7839,7 @@ export interface BriefLine {
  * via the `definition` "BriefSections".
  */
 export interface BriefSections {
-  lead: Lead;
-  lead_matter?: LeadMatter;
+  lead?: Lead;
   new?: New;
   open?: Open;
   [k: string]: unknown;

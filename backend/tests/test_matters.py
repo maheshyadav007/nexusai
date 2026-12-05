@@ -441,7 +441,16 @@ def test_the_brief_lead_line_carries_its_matter(
     ]
     current().dispatch(TurnRequest(session, "Brief me", "schedule"))
     sections = wait(lambda: query(client, "today.view")["prep_sections"], "brief")
-    assert sections["lead_matter"] == matter
+    assert sections["lead"][0]["matter"] == matter
+    # Dismissed from its menu, the first line says so like any other, until morning; it was
+    # left as it was, and lost its menu (2026-12-05).
+    command(client, "matters.dismiss", id=matter)
+
+    def lead() -> dict[str, Any] | None:
+        line = query(client, "today.view")["prep_sections"]["lead"][0]
+        return line if line.get("mark") == "dismissed" else None
+
+    assert wait(lead, "the first line marked dismissed")["matter"] == matter
 
 
 def test_the_brief_follows_its_matters_through_the_day_without_a_model(

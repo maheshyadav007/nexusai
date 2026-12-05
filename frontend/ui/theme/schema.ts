@@ -50,7 +50,10 @@ export const themeSchema = z
       size: z.strictObject({ xs: size, sm: size, md: size, lg: size, xl: size, title: size, display: size, hero: size }),
       family: z.strictObject({ sans: z.enum(FONT_CATALOG.sans), serif: z.enum(FONT_CATALOG.serif), mono: z.enum(FONT_CATALOG.mono) }),
     }),
-    space: z.record(z.string(), size),
+    // The scale (1–7), and named spaces reused wherever the same gap is meant (2026-12-05):
+    // heading, the extra room under a page's heading before its content; closing, the room above
+    // a closing note such as the brief's P.S.
+    space: z.record(z.string(), size).refine((space) => "heading" in space && "closing" in space, "A theme needs the heading and closing spaces"),
     // Corners nest: a card's radius minus its padding is the radius of a control inside it.
     radius: z.strictObject({ xs: size, sm: size, md: size, lg: size, sheet: size, full: size }),
     shadow: z.strictObject({ raised: z.string(), overlay: z.string(), sheet: z.string() }),

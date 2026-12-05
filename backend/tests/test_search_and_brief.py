@@ -318,7 +318,7 @@ def test_a_brief_without_markers_is_saved_with_a_note_naming_them(
     today = post(client, "today.view").json()
     assert "[1](#cite-1)" in today["prep_text"] and "987654" not in today["prep_text"]
     # Laid out in its parts, with the same numbers.
-    assert today["prep_sections"]["lead"] == lead
+    assert [line["text"] for line in today["prep_sections"]["lead"]] == [lead]
     assert (
         today["prep_sections"]["new"][0]["text"].startswith(bare)
         and "[1](#cite-1)" in today["prep_sections"]["new"][0]["text"]

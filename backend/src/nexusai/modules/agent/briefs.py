@@ -43,6 +43,8 @@ LIVE_MIGRATION = Migration(
     "agent_brief_live_001",
     "ALTER TABLE brief_artifacts ADD COLUMN updated TEXT;",
 )
+# The brief's parts in order; each holds lines with their matter.
+PARTS = ("lead", "new", "open")
 # A matter gets a new line during the day only when it can't wait for tomorrow's brief: it's
 # waiting on the person and due within this many days.
 ADD_WITHIN_DAYS = 2
@@ -116,7 +118,8 @@ def save(ctx: Context, session: str, lead: str, new: list[str], still_open: list
     # One numbering across the parts, so [2] is the same email wherever it's cited. Each line
     # keeps the matter its email belongs to, so the line can follow that matter during the day.
     sections = {
-        "lead": cited.rewrite(lead),
+        # The first line is a line like the rest, with its matter, so it follows the matter too.
+        "lead": [{"text": cited.rewrite(lead), "matter": _matter_in(ctx, lead)}] if lead else [],
         "new": [{"text": cited.rewrite(line), "matter": _matter_in(ctx, line)} for line in new],
         "open": [
             {"text": cited.rewrite(line), "matter": _matter_in(ctx, line)} for line in still_open
@@ -266,6 +269,24 @@ def cited_matter(ctx: Context, text: str, sources: list[dict[str, Any]]) -> int 
     return None
 
 
+def lead_lines(
+    ctx: Context, sections: dict[str, Any], sources: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The first line as a list of one line with its matter. A brief saved before 2026-12-05 kept
+    it as plain text: its matter is found from what it cites."""
+    lead = sections.get("lead")
+    if isinstance(lead, str):
+        return [{"text": lead, "matter": cited_matter(ctx, lead, sources)}] if lead else []
+    return lines_of(lead)
+
+
+def _lead_text(sections: dict[str, Any]) -> str:
+    lead = sections.get("lead")
+    if isinstance(lead, str):
+        return lead
+    return " ".join(line["text"] for line in lines_of(lead))
+
+
 def lines_of(raw: Any) -> list[dict[str, Any]]:
     """A section's lines, whether saved as plain text or with their matter."""
     return [item if isinstance(item, dict) else {"text": str(item)} for item in raw or []]
@@ -273,7 +294,7 @@ def lines_of(raw: Any) -> list[dict[str, Any]]:
 
 def _text_of(sections: dict[str, Any]) -> str:
     return as_text(
-        sections["lead"],
+        _lead_text(sections),
         [line["text"] for line in lines_of(sections["new"])],
         [line["text"] for line in lines_of(sections["open"])],
     )
@@ -333,6 +354,8 @@ def follow(ctx: Context, matter: int, what: str | None = None) -> bool:
     if not brief or not brief["sections"]:
         return False
     sections = json.loads(brief["sections"])
+    sources = json.loads(brief["sources"] or "[]")
+    sections["lead"] = lead_lines(ctx, sections, sources)
     for key in ("new", "open"):
         sections[key] = lines_of(sections.get(key))
     found = ctx.bus.db.fetch_all(
@@ -341,18 +364,12 @@ def follow(ctx: Context, matter: int, what: str | None = None) -> bool:
         (matter,),
     )
     now = datetime.now(UTC).isoformat()
-    sources = json.loads(brief["sources"] or "[]")
-    held = [
-        (key, line)
-        for key in ("new", "open")
-        for line in sections[key]
-        if line.get("matter") == matter
-    ]
+    held = [(key, line) for key in PARTS for line in sections[key] if line.get("matter") == matter]
     state = matters.row(ctx, found[0]) if found else None
     # Done or dismissed by the person from the brief: the line stays and says so, until morning.
     if held and what in {"done", "dismissed"} and state is not None:
         first = held[0][1]
-        for key in ("new", "open"):
+        for key in PARTS:
             sections[key] = [
                 # What it said before, so Undo can put it back as it was.
                 {**line, "mark": what, "was": line.get("mark"), "was_at": line.get("at"), "at": now}
@@ -374,7 +391,7 @@ def follow(ctx: Context, matter: int, what: str | None = None) -> bool:
     if state is None or state.state == "done":
         if not held:
             return False
-        for key in ("new", "open"):
+        for key in PARTS:
             sections[key] = [line for line in sections[key] if line.get("matter") != matter]
         # Gone from the brief because it's finished: it shows under Done since yesterday.
         if state is not None:
@@ -387,7 +404,7 @@ def follow(ctx: Context, matter: int, what: str | None = None) -> bool:
         if held[0][1]["text"] == text and not undone:
             return False
         first = held[0][1]
-        for key in ("new", "open"):
+        for key in PARTS:
             sections[key] = [
                 # Undone, it reads exactly as it did; otherwise the app's line for it now.
                 {
@@ -480,7 +497,8 @@ def _annotated(ctx: Context, brief: Any) -> str:
         mark = said.get(line.get("mark") or "")
         return f"{line['text']} ({mark.format(at=line.get('at') or '')})" if mark else line["text"]
 
-    parts = [sections["lead"]]
+    lead = lead_lines(ctx, sections, json.loads(brief["sources"] or "[]"))
+    parts = [" ".join(shown(line) for line in lead)]
     for heading, key in (("New", "new"), ("Still open", "open")):
         items = lines_of(sections.get(key))
         if items:
