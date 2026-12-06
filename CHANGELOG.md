@@ -4,6 +4,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-06
 
+**A cleaner Sessions page and clearer edges**
+- Sessions is a heading and one short list: each chat is one line, what you asked and when, with no lines between rows. Search and New session are two icons at the top.
+- Agents' chats and Messages are two folded groups at the top. A chat's subagents open under it from "3 subagents ›" on its row.
+- The sidebar and top bar are a shade darker than the page, with a fine line where they meet, so the sidebar, page and chat no longer run together.
+- The island ends with today's model use and a Details link, in place of the link to Background work.
+
 **Lighter, easier to get around**
 - The page background is a lighter linen.
 - A Back arrow at the top left of every screen goes back to where you were (also ⌘[).

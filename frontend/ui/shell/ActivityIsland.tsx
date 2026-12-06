@@ -86,12 +86,13 @@ function JobRow({ job }: { job: Job }) {
   );
 }
 
-/** One quiet line on today's model use, opening the full meter in Settings. */
+/** The island's last line: today's model use, with Details on the right. It took the place of the
+ *  link to Background work (2026-12-06). */
 function UsageLine() {
   const usage = useUsage().data;
   if (!usage?.total_today) return null;
   return (
-    <p className="mt-3 flex items-center justify-between gap-3 rounded-md bg-surface-sunken px-3 py-2 text-sm tabular-nums text-ink-secondary">
+    <p data-testid="island-usage" className="flex items-center justify-between gap-3 pt-3 text-sm tabular-nums text-ink-secondary">
       {t("activity.usage", { tokens: usage.total_today.toLocaleString(), calls: (usage.calls ?? 0).toLocaleString() })}
       <TextLink href="/backoffice?section=usage">{t("activity.usage.open")}</TextLink>
     </p>
@@ -289,7 +290,6 @@ export function ActivityIsland({ jobs = [] }: { jobs?: readonly Job[] }) {
           ) : <p className="py-2 text-md text-ink-secondary">{t("activity.quiet")}</p>}
           <DoneRecently />
           <UsageLine />
-          <p className="pt-3 text-sm"><TextLink href="/backoffice?section=overview">{t("activity.open")}</TextLink></p>
         </div>
       </Popover>
       {hover && !open && jobs.length > 1 ? <Peek jobs={jobs} /> : null}
