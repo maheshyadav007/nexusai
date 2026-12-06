@@ -266,7 +266,8 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
                 tagged += _events(identifier, room_row, batch.source, message, found)
             elif deleted_at and not existing["deleted_at"]:
                 tx.execute(
-                    "UPDATE chat_messages SET deleted_at = ?, seen = 0 WHERE id = ?",
+                    # Read or not stays as it was: a deletion is never news to read.
+                    "UPDATE chat_messages SET deleted_at = ? WHERE id = ?",
                     (deleted_at, existing["id"]),
                 )
                 counts["deleted"] += 1
@@ -611,6 +612,7 @@ def _shown(row: Any) -> ShownMessage:
         attachments=json.loads(row["attachments"]),
         versions=int(row["versions"]),
         meta=json.loads(row["meta"]),
+        seen=bool(row["seen"]),
     )
 
 

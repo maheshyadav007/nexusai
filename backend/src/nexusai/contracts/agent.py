@@ -195,6 +195,8 @@ class SessionRow(BaseModel):
     parent_session: str | None = None
     # The agent an "@handle" addressed; later messages go to it until the chat's own is named.
     talking_to: str | None = None
+    # A room's chat: the messenger room it's about, whose messages show in it.
+    room: int | None = None
 
 
 class ListSessions(BaseModel):

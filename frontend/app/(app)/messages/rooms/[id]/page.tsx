@@ -1,6 +1,6 @@
-import { RoomScreen } from "@/ui/features/messages/RoomScreen";
+import { OpenRoom } from "@/ui/features/messages/OpenRoom";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <RoomScreen key={id} id={Number(id)} />;
+  return <OpenRoom key={id} id={Number(id)} />;
 }

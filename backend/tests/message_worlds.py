@@ -1290,7 +1290,12 @@ def build(
         others = [key for key in room.members if key != "me"] or ["me"]
         for n in range(round(room.filler_count * world.filler_scale)):
             days = rng.randrange(0, 14)
-            at = f"{rng.randrange(8, 23):02d}:{rng.randrange(0, 60):02d}"
+            # Today's only up to now, so they don't all bunch at "a few minutes ago".
+            latest = now.astimezone(ZONE).hour if days == 0 else 23
+            if days == 0 and latest <= 8:
+                days = 1
+                latest = 23
+            at = f"{rng.randrange(8, max(latest, 9)):02d}:{rng.randrange(0, 60):02d}"
             who = rng.choice([*others, *others, "me"]) if room.kind != "notice" else others[0]
             messages.append(
                 {

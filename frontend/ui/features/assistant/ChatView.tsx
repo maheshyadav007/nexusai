@@ -45,6 +45,8 @@ import { useAgentCards } from "@/ui/client/work";
 import { Mascot } from "@/ui/primitives/Mascot";
 import { factsOf, failureOf, followUpsOf, sourcesOf, isFinished, mergeResults, showsItsWork, splitQuote, textOf, timeOf, toBlocks, toolName, type ToolPart, type Versions, installedName, approvalCall } from "./parts";
 import { ThinkingTrace } from "./ThinkingTrace";
+import { askAbout, NewLine, placeRoomMessages, RoomBar, RoomBubble, startedInRoom, useRoomLines } from "./RoomMessages";
+import type { ShownMessage } from "@/ui/client/contracts.generated";
 
 const COPIED_MS = 1500;
 // Near enough to the end that the "to the latest" arrow isn't needed.
@@ -147,7 +149,7 @@ function inWords(text: string): string {
   return text;
 }
 
-function UserMessage({ message, onEdit }: { message: UIMessage; onEdit?: (text: string) => void }) {
+function UserMessage({ message, onEdit, note }: { message: UIMessage; onEdit?: (text: string) => void; note?: string }) {
   const text = textOf(message);
   const { quote, rest } = splitQuote(text);
   const { origin } = factsOf(message);
@@ -167,6 +169,7 @@ function UserMessage({ message, onEdit }: { message: UIMessage; onEdit?: (text: 
         {rest}
       </div>
       {source ? <p data-testid="message-origin" className="text-sm text-ink-muted">{t(source)}</p> : null}
+      {note ? <p data-testid="message-note" className="text-sm text-ink-muted">{note}</p> : null}
       <div className="flex items-center gap-1 opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100">
         <MessageTime value={timeOf(message)} />
         <CopyAction text={text} label={t("chat.copy")} />
@@ -400,6 +403,9 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   const agentNames = useAgentName();
   const session = useSession(id);
   const agentName = agentNames(session.data?.session.agent);
+  // A room's chat: the room's own messages show in it, with Posty's turns among them.
+  const room = session.data?.session.room ?? 0;
+  const roomLines = useRoomLines(room);
   const managed = isManagedSession(session.data?.session);
   const format = useDateTime();
   const setModel = useSetSessionModel();
@@ -504,7 +510,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
       }
       return;
     }
-    if (opened.current || !messages.length) return;
+    if (opened.current || (!messages.length && !roomLines.messages.length)) return;
     opened.current = true;
     log.current?.scrollTo?.({ top: log.current.scrollHeight });
     // Parts that draw a moment later (sources, steps, an answer's actions) would leave the last
@@ -518,7 +524,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
       requestAnimationFrame(keep);
     };
     requestAnimationFrame(keep);
-  }, [messages, anchored]);
+  }, [messages, anchored, roomLines.messages]);
   // When the space for the conversation changes (queued messages, files or a longer draft below
   // it), the bottom stays in view if it was.
   useEffect(() => {
@@ -586,17 +592,42 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
     else compact.mutate(id, { onSuccess: (result) => toast({ title: t(result.compacted ? "chat.compact.done" : "chat.compact.nothing") }), onError: (error) => toast({ title: error instanceof ApiRequestError ? error.detail.message : t("chat.compact.failed") }) });
   };
   const lastAssistant = messages.findLastIndex((message) => message.role === "assistant");
+  const placed = useMemo(() => placeRoomMessages(room ? roomLines.messages : [], messages), [room, roomLines.messages, messages]);
+  const bySourceId = useMemo(() => new Map(roomLines.messages.map((message) => [message.source_message_id, message])), [roomLines.messages]);
+  const askRoom = (message: ShownMessage) => {
+    const quoted = askAbout(message);
+    setText(quoted);
+    requestAnimationFrame(() => {
+      editor.current?.focus();
+      editor.current?.setSelectionRange(quoted.length, quoted.length);
+    });
+  };
+  const roomBubbles = (list: readonly ShownMessage[] | undefined) =>
+    (list ?? []).map((message, at, all) => (
+      <Fragment key={`room-${message.id}`}>
+        {message.id === roomLines.firstNew ? <NewLine /> : null}
+        {/* The name once per run of messages from the same person, as messengers show it. */}
+        <RoomBubble message={message} named={at === 0 || all[at - 1]!.sender_id !== message.sender_id || message.id === roomLines.firstNew} replyTo={message.reply_to ? bySourceId.get(message.reply_to) : undefined} agent={agentName} onAsk={askRoom} />
+      </Fragment>
+    ));
 
   // Everything from the message just sent on is one block (see "chat-current" below).
   const anchoredAt = anchored ? messages.findIndex((message) => message.id === anchored) : -1;
   const anchorAt = anchoredAt >= 0 ? anchoredAt : messages.length;
-  const row = (message: UIMessage, index: number) =>
+  const row = (message: UIMessage, index: number) => (
+    <Fragment key={message.id}>
+      {room ? roomBubbles(placed.before.get(index)) : null}
+      {room && startedInRoom(message) ? null : chatRow(message, index)}
+    </Fragment>
+  );
+  const chatRow = (message: UIMessage, index: number) =>
     message.role === "user" ? (
       <div key={message.id} data-message={message.id} className="flex flex-col">
-        <UserMessage message={message} {...(!managed ? { onEdit: edit } : {})} />
+        <UserMessage message={message} {...(!managed ? { onEdit: edit } : {})} {...(room ? { note: t("rooms.toAgent", { agent: agentName }) } : {})} />
       </div>
     ) : (
       <Fragment key={message.id}>
+        {room ? <p data-testid="room-agent-by" className="text-sm text-ink-muted">{t("rooms.agentOnlyBy", { agent: agentName })}</p> : null}
         <AssistantMessage message={message} session={id} ownAgent={session.data?.session.agent} running={working && !waiting} isLast={index === messages.length - 1} followUpsDisabled={working || managed} onFollowUp={say} canRetry={!managed && index === lastAssistant && !working} onRetry={() => void regenerate()} onChooseVersion={(turn) => chooseVersion.mutate({ id, turn }, { onSuccess: (view) => setMessages(view.messages as unknown as UIMessage[]) })} />
         {(session.data?.compactions ?? []).filter((entry) => entry.after_turn === factsOf(message).turn).map((entry) => (
           <WavyDivider key={entry.time}>{t("chat.compacted", { when: format(entry.time), before: tokensOf(entry.before_tokens), after: tokensOf(entry.after_tokens) })}</WavyDivider>
@@ -614,6 +645,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {room ? <RoomBar room={room} /> : null}
       <div className="relative min-h-0 flex-1">
         <div
           ref={log}
@@ -638,11 +670,13 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             // the top while the answer grows below; past that height it simply grows.
             <div data-testid="chat-current" className="flex min-h-full shrink-0 flex-col gap-3">
               {messages.slice(anchorAt).map((message, at) => row(message, anchorAt + at))}
+              {room ? roomBubbles(placed.after) : null}
               {thinking}
               <RoutineProposals session={id} />
             </div>
           ) : (
             <>
+              {room ? roomBubbles(placed.after) : null}
               {thinking}
               <RoutineProposals session={id} />
             </>
@@ -677,7 +711,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             stopping={stop.isPending}
             disabled={(managed && !acknowledged && !asking) || (deciding && !asking)}
             holdSend={reading.size > 0}
-            placeholder={t(asking ? "chat.placeholder.answer" : managed && !acknowledged ? "chat.managed.placeholder" : deciding ? "chat.placeholder.decide" : "sessions.prompt.placeholder", { agent: agentName })}
+            placeholder={t(asking ? "chat.placeholder.answer" : managed && !acknowledged ? "chat.managed.placeholder" : deciding ? "chat.placeholder.decide" : room ? "rooms.placeholder" : "sessions.prompt.placeholder", { agent: agentName })}
             label={t("sessions.prompt")}
             inputRef={editor}
             // Where the chat is all there is (quick ask), the cursor is in its box at once.

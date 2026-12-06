@@ -105,6 +105,9 @@ def test_unread_follows_arrivals_reads_edits_and_deletes(settings: Config, scrip
             fake.message("a4", "plm", fake.ANA, "fourth", 4, deleted_at=fake.START.isoformat()),
         )
         assert room_of(client, "plm")["unread"] == 0
+        # A deletion doesn't make a read message unread again.
+        seen = db().fetch_all("SELECT seen FROM chat_messages WHERE source_message_id = 'a2'")
+        assert seen[0]["seen"] == 1
 
 
 def test_a_deleted_mention_leaves_no_marker(settings: Config, script: Script) -> None:
@@ -495,3 +498,30 @@ def test_waiting_asks_for_different_agents_go_to_each_agent(
         # Each run's ask (after the room's messages, which both see) is only its own.
         assert asked[1][0] == "posty" and asked[1][1].endswith("@posty second")
         assert asked[2][0] == "computer" and asked[2][1].rstrip().endswith("third")
+
+
+def test_a_rooms_chat_is_the_room_titled_after_it_and_messages_say_if_read(
+    settings: Config, script: Script
+) -> None:
+    with app(settings) as client:
+        install(client)
+        ingest(
+            client,
+            fake.message("v1", "plm", fake.ANA, "old", 0),
+            room=("plm", "PLM", "group"),
+        )
+        plm = room_of(client, "plm")["id"]
+        post(client, "messages.read", {"id": plm})
+        ingest(client, fake.message("v2", "plm", fake.ANA, "new", 1))
+        shown = post(client, "messages.room", {"id": plm})["messages"]
+        assert [(m["text"], m["seen"]) for m in shown] == [("old", True), ("new", False)]
+        session = post(client, "messages.roomSession", {"id": plm})["session"]
+        view = post(client, "session.get", {"id": session})["session"]
+        assert view["room"] == plm and view["title"] == "PLM"
+        # Renamed in the messenger: its chat follows when opened.
+        ingest(client, room=("plm", "PLM core", "group"))
+        assert post(client, "messages.roomSession", {"id": plm})["session"] == session
+        assert post(client, "session.get", {"id": session})["session"]["title"] == "PLM core"
+        # An ordinary chat isn't a room's.
+        other = post(client, "session.create")["id"]
+        assert post(client, "session.get", {"id": other})["session"]["room"] is None

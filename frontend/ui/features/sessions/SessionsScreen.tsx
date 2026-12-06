@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import type { RoomRow, SessionRow } from "@/ui/client/contracts.generated";
-import { useRooms } from "@/ui/client/messages";
+import { useOpenRoomSession, useRooms } from "@/ui/client/messages";
 import { Badge } from "@/ui/primitives/Badge";
 import { useShortDate, useTimeOnly } from "@/ui/client/format";
 import { isManagedSession, useArchiveSession, useSessions } from "@/ui/client/sessions";
@@ -98,7 +97,10 @@ function Session({ row, groups }: { row: SessionRow; groups?: SessionGroups }) {
  *  the most active, each with its source, unread count and a marker when it names them or an agent. */
 function Rooms() {
   const rooms = useRooms();
-  const router = useRouter();
+  const assistant = useAssistant();
+  const openRoom = useOpenRoomSession();
+  // A room opens in the chat, like any chat: its people's messages, with Posty in it.
+  const open = (room: number) => openRoom.mutate(room, { onSuccess: (found) => assistant.openSession(found.session) });
   const rows: readonly RoomRow[] = rooms.data?.rooms ?? [];
   const unread = rows.reduce((sum, room) => sum + room.unread, 0);
   const fold = useRememberedFold("sessions-rooms", true, false);
@@ -118,7 +120,7 @@ function Rooms() {
               testid="room-row"
               title={room.name}
               meta={room.last_text ?? t("rooms.source", { source: room.source_name })}
-              onOpen={() => router.push(`/messages/rooms/${room.id}`)}
+              onOpen={() => open(room.id)}
               lead={<Icon name={room.pinned ? "pin" : "chat"} className="h-4 w-4 text-ink-muted" />}
               trailing={
                 <>

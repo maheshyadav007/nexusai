@@ -300,6 +300,8 @@ class ShownMessage(BaseModel):
     attachments: list[Attachment]
     versions: int
     meta: dict[str, Any]
+    # Read in NexusAI: the first one that isn't is where "New" goes when the room opens.
+    seen: bool = True
 
 
 class RoomView(BaseModel):

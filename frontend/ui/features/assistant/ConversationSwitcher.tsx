@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SessionRow } from "@/ui/client/contracts.generated";
 import { useShortDate, useTimeOnly } from "@/ui/client/format";
-import { isManagedSession, useSessions, useUnreadAnswers } from "@/ui/client/sessions";
+import { isManagedSession, useSession, useSessions, useUnreadAnswers } from "@/ui/client/sessions";
 import { useAgentCards } from "@/ui/client/work";
 import { groupSessions } from "@/ui/features/sessions/sessionGroups";
 import { Icon } from "@/ui/icons";
@@ -85,7 +85,9 @@ export function ConversationSwitcher({ full = false, session }: { full?: boolean
   const [search, setSearch] = useState("");
   const sessions = useSessions(search);
   const rows = sessions.data?.sessions ?? [];
-  const current = rows.find((row) => row.id === viewing);
+  // A room's chat isn't among the chats listed here, so its title comes from the chat itself.
+  const opened = useSession(viewing ?? "");
+  const current = rows.find((row) => row.id === viewing) ?? opened.data?.session;
   const router = useRouter();
   const unread = useUnreadAnswers().data?.items ?? [];
   // Only the person's own chats are offered here. An agent's chat shows only while it waits on

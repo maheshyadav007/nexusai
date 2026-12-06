@@ -4,6 +4,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-06
 
+**A messenger room is a chat**
+- Clicking a room under Messages on the Sessions page opens it in the chat, titled after the room. Your messages are on the right, everyone else's on the left with their names, with replies, edits, deletes and files as in a messenger, and a "New" line where you stopped reading.
+- Posty's answers sit among the room's messages, marked as seen only in NexusAI. What you type there goes to Posty, never into the room.
+- Hover any message and ask Posty about it: it's quoted in the box for you.
+- The room's AI level is at the top of its chat. The separate room page is gone; links to a room open its chat.
+- A deleted message no longer counts as something new to read.
+
 **More fixes, found by trying to break tasks and messages**
 - Subagents of a long task no longer get stopped before they start. This happened when the long task paused to wait for them.
 - A long task can't report until everything it handed out is checked, and a report that comes in late no longer reopens it or marks it blocked.

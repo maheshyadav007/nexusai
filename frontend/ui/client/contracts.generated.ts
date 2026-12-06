@@ -1758,6 +1758,7 @@ export type Model3 = string | null;
 export type Preview = string | null;
 export type ParentSession = string | null;
 export type TalkingTo = string | null;
+export type Room = number | null;
 export type Query3 = string;
 export type Archived1 = boolean;
 export type Sessions = SessionRow[];
@@ -3486,6 +3487,7 @@ export type Tags3 = ("from_me" | "mentions_posty" | "mentions_me" | "mentions_my
 export type Reactions1 = Reaction[];
 export type Attachments3 = Attachment[];
 export type Versions3 = number;
+export type Seen3 = boolean;
 export type Messages10 = ShownMessage[];
 export type Total13 = number;
 export type First = number;
@@ -3498,9 +3500,9 @@ export type Pinned2 = boolean | null;
 export type AiLevel1 = ("off" | "when_i_ask" | "works_for_me") | null;
 export type ReplyWhere2 = ("nexusai" | "source") | null;
 export type Query5 = string;
-export type Room = number | null;
+export type Room1 = number | null;
 export type Limit8 = number;
-export type Room1 = number;
+export type Room2 = number;
 export type RoomName = string;
 export type Items8 = FoundMessage[];
 export type Id138 = string;
@@ -3515,10 +3517,10 @@ export type Text30 = string;
 export type ReplyTo3 = string | null;
 export type Items9 = OutgoingMessage[];
 export type Source21 = string;
-export type Room2 = number;
+export type Room3 = number;
 export type Session18 = string;
 export type Id140 = number;
-export type Room3 = number;
+export type Room4 = number;
 export type Message6 = number;
 export type Tag3 = "from_me" | "mentions_posty" | "mentions_me" | "mentions_my_team" | "mentions_all";
 export type AiLevel2 = "off" | "when_i_ask" | "works_for_me";
@@ -6322,6 +6324,7 @@ export interface SessionRow {
   preview?: Preview;
   parent_session?: ParentSession;
   talking_to?: TalkingTo;
+  room?: Room;
   [k: string]: unknown;
 }
 /**
@@ -10255,6 +10258,7 @@ export interface ShownMessage {
   attachments: Attachments3;
   versions: Versions3;
   meta: Meta3;
+  seen?: Seen3;
   [k: string]: unknown;
 }
 export interface Meta3 {
@@ -10303,7 +10307,7 @@ export interface SetRoom {
  */
 export interface SearchMessages {
   query: Query5;
-  room?: Room;
+  room?: Room1;
   limit?: Limit8;
 }
 /**
@@ -10311,7 +10315,7 @@ export interface SearchMessages {
  * via the `definition` "FoundMessage".
  */
 export interface FoundMessage {
-  room: Room1;
+  room: Room2;
   room_name: RoomName;
   message: ShownMessage;
   [k: string]: unknown;
@@ -10372,7 +10376,7 @@ export interface ListOutbox {
  * via the `definition` "RoomSession".
  */
 export interface RoomSession {
-  room: Room2;
+  room: Room3;
   session: Session18;
   [k: string]: unknown;
 }
@@ -10392,7 +10396,7 @@ export interface OpenRoomSession {
  * via the `definition` "MessageTagged".
  */
 export interface MessageTagged {
-  room: Room3;
+  room: Room4;
   message: Message6;
   tag: Tag3;
   ai_level: AiLevel2;

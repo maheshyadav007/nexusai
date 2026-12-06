@@ -13,7 +13,7 @@ export function useSessions(search: string) {
 
 export function useSession(id: string) {
   const ready = useHomeReady();
-  return useQuery({ queryKey: ["session", id], queryFn: () => query("session.get", { id }), enabled: ready });
+  return useQuery({ queryKey: ["session", id], queryFn: () => query("session.get", { id }), enabled: ready && id !== "" });
 }
 
 function useSessionCommand<T, R>(run: (input: T) => Promise<R>) {

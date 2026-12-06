@@ -292,7 +292,13 @@ class SessionRuntime:
         rows = self.db.fetch_all("SELECT * FROM agent_sessions WHERE id = ?", (session,))
         if not rows:
             raise CommandError("session.not_found", "That session no longer exists.", 404)
-        return _row(rows[0])
+        found = _row(rows[0])
+        room = self.db.fetch_all(
+            "SELECT room FROM agent_room_sessions WHERE session = ?", (session,)
+        )
+        if room:
+            found.room = int(room[0]["room"])
+        return found
 
     def create(
         self,

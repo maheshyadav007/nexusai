@@ -54,6 +54,9 @@ def open_session(ctx: Context, runtime: Any, room: int) -> RoomSession:
     with db.serialized():
         existing = session_of(db, room)
         if existing is not None:
+            # Titled after its room, and renamed with it: it is the room, with Posty in it.
+            if runtime.row(existing).title != found["name"]:
+                runtime._set(existing, title=found["name"])
             return RoomSession(room=room, session=existing)
         session = str(runtime.create(found["name"], [], cards.default(db).id).id)
         with db.transaction() as tx:
