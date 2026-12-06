@@ -86,12 +86,13 @@ function JobRow({ job }: { job: Job }) {
   );
 }
 
-/** One quiet line on today's model use, opening the full meter in Settings. */
-function UsageLine() {
+/** One quiet line on today's model use, under the title, with Details on the right (2026-12-06).
+ *  Before any use today it says nothing is running instead. */
+function UsageLine({ quiet }: { quiet: boolean }) {
   const usage = useUsage().data;
-  if (!usage?.total_today) return null;
+  if (!usage?.total_today) return quiet ? <p className="py-2 text-md text-ink-secondary">{t("activity.quiet")}</p> : null;
   return (
-    <p className="mt-3 flex items-center justify-between gap-3 rounded-md bg-surface-sunken px-3 py-2 text-sm tabular-nums text-ink-secondary">
+    <p data-testid="island-usage" className="flex items-center justify-between gap-3 py-1 text-sm tabular-nums text-ink-secondary">
       {t("activity.usage", { tokens: usage.total_today.toLocaleString(), calls: (usage.calls ?? 0).toLocaleString() })}
       <TextLink href="/backoffice?section=usage">{t("activity.usage.open")}</TextLink>
     </p>
@@ -281,15 +282,15 @@ export function ActivityIsland({ jobs = [] }: { jobs?: readonly Job[] }) {
               <span className={`shrink-0 text-sm font-medium ${ACTION_TONE[moment.tone]}`}>{moment.action}</span>
             </Link>
           ) : null}
+          <UsageLine quiet={!jobs.length && !moment} />
           {jobs.length ? (
             <section aria-label={t("activity.nowTitle")} className="flex flex-col">
               <h3 className="pt-2 text-sm font-medium text-ink-muted">{t("activity.nowTitle")}</h3>
               <ul className="flex flex-col">{jobs.map((job) => <JobRow key={job.id} job={job} />)}</ul>
             </section>
-          ) : <p className="py-2 text-md text-ink-secondary">{t("activity.quiet")}</p>}
+          ) : null}
           <DoneRecently />
-          <UsageLine />
-          <p className="pt-3 text-sm"><TextLink href="/backoffice?section=overview">{t("activity.open")}</TextLink></p>
+          <p className="flex justify-end pt-3 text-sm"><TextLink href="/backoffice?section=overview">{t("activity.open")}</TextLink></p>
         </div>
       </Popover>
       {hover && !open && jobs.length > 1 ? <Peek jobs={jobs} /> : null}

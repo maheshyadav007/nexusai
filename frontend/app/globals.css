@@ -513,6 +513,12 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
 .sheet-edge {
   border-radius: var(--radius-sheet) 0 0 0;
 }
+/* Hairlines where the page meets the desk (2026-12-06): with the page flat on the desk, a shade
+   apart alone left the sidebar, page and chat running together. Inset, so they stay put while the
+   page scrolls and take no room: top and left on the page, left on the pinned chat. The flat look
+   has no sheet shadow, so these replace it. */
+#main.sheet { box-shadow: inset 1px 1px 0 theme(colors.line.subtle); }
+.assistant-panel.sheet { box-shadow: inset 1px 0 0 theme(colors.line.subtle); }
 .sheet-joined {
   border-top-left-radius: 0 !important;
   border-bottom-left-radius: 0 !important;
