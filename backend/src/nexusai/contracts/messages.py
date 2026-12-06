@@ -233,6 +233,15 @@ class SaveMessageSource(BaseModel):
     source: MessageSource
 
 
+class ForgetMessageSource(BaseModel):
+    """Takes a source away with everything that came from it: its rooms, messages, people and
+    outbox. For a messenger the person no longer uses, and for loading test data afresh."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source: str = Field(pattern=r"^[a-z][a-z0-9-]{1,39}$")
+
+
 class MessageSourceList(BaseModel):
     sources: list[MessageSource]
 

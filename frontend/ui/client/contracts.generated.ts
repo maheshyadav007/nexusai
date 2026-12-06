@@ -3438,9 +3438,10 @@ export type Updated9 = number;
 export type Unchanged = number;
 export type Deleted = number;
 export type Tagged = number;
+export type Source18 = string;
 export type Sources = MessageSource[];
 export type Id133 = number;
-export type Source18 = string;
+export type Source19 = string;
 export type SourceName = string;
 export type SourceRoomId3 = string;
 export type Name73 = string;
@@ -3503,7 +3504,7 @@ export type Room1 = number;
 export type RoomName = string;
 export type Items8 = FoundMessage[];
 export type Id138 = string;
-export type Source19 = string;
+export type Source20 = string;
 export type SourceRoomId4 = string;
 export type Text29 = string;
 export type ReplyTo2 = string | null;
@@ -3513,7 +3514,7 @@ export type Id139 = number;
 export type Text30 = string;
 export type ReplyTo3 = string | null;
 export type Items9 = OutgoingMessage[];
-export type Source20 = string;
+export type Source21 = string;
 export type Room2 = number;
 export type Session18 = string;
 export type Id140 = number;
@@ -3522,7 +3523,7 @@ export type Message6 = number;
 export type Tag3 = "from_me" | "mentions_posty" | "mentions_me" | "mentions_my_team" | "mentions_all";
 export type AiLevel2 = "off" | "when_i_ask" | "works_for_me";
 export type RoomKind = "direct" | "group" | "channel" | "notice" | "bot";
-export type Source21 = string;
+export type Source22 = string;
 export type Sender25 = string;
 export type Text31 = string;
 export type Code = string;
@@ -3533,7 +3534,7 @@ export type Seq1 = number;
 export type Type2 = string;
 export type Version7 = number;
 export type Time26 = string;
-export type Source22 = string;
+export type Source23 = string;
 export type TraceId3 = string;
 export type CauseId = string | null;
 export type Depth = number;
@@ -4280,6 +4281,7 @@ export interface Contracts {
   IngestBatch?: IngestBatch;
   IngestResult?: IngestResult;
   SaveMessageSource?: SaveMessageSource;
+  ForgetMessageSource?: ForgetMessageSource;
   MessageSourceList?: MessageSourceList;
   ListMessageSources?: ListMessageSources;
   RoomRow?: RoomRow;
@@ -10169,6 +10171,16 @@ export interface SaveMessageSource {
   source: MessageSource;
 }
 /**
+ * Takes a source away with everything that came from it: its rooms, messages, people and
+ * outbox. For a messenger the person no longer uses, and for loading test data afresh.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ForgetMessageSource".
+ */
+export interface ForgetMessageSource {
+  source: Source18;
+}
+/**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "MessageSourceList".
  */
@@ -10189,7 +10201,7 @@ export interface ListMessageSources {
  */
 export interface RoomRow {
   id: Id133;
-  source: Source18;
+  source: Source19;
   source_name: SourceName;
   source_room_id: SourceRoomId3;
   name: Name73;
@@ -10321,7 +10333,7 @@ export interface FoundMessages {
  */
 export interface OutgoingMessage {
   id: Id138;
-  source: Source19;
+  source: Source20;
   source_room_id: SourceRoomId4;
   text: Text29;
   reply_to?: ReplyTo2;
@@ -10353,7 +10365,7 @@ export interface OutboxList {
  * via the `definition` "ListOutbox".
  */
 export interface ListOutbox {
-  source: Source20;
+  source: Source21;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -10385,7 +10397,7 @@ export interface MessageTagged {
   tag: Tag3;
   ai_level: AiLevel2;
   room_kind: RoomKind;
-  source: Source21;
+  source: Source22;
   sender: Sender25;
   text: Text31;
   [k: string]: unknown;
@@ -10412,7 +10424,7 @@ export interface AppEvent {
   type: Type2;
   version: Version7;
   time: Time26;
-  source: Source22;
+  source: Source23;
   trace_id: TraceId3;
   cause_id?: CauseId;
   depth?: Depth;

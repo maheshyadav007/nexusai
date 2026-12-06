@@ -123,6 +123,28 @@ def remove_source(ctx: Context, source: str) -> None:
         work.emit("messages.changed", {"source": source}, source=SOURCE, trace_id=ctx.trace_id)
 
 
+def forget_source(ctx: Context, source: str) -> None:
+    """The source and everything that came from it, gone in one transaction."""
+    with ctx.bus.unit_of_work() as work:
+        tx = work.tx
+        tx.execute(
+            "DELETE FROM chat_versions WHERE message IN"
+            " (SELECT id FROM chat_messages WHERE source = ?)",
+            (source,),
+        )
+        tx.execute("DELETE FROM chat_mentions WHERE source = ?", (source,))
+        for table in (
+            "chat_messages",
+            "chat_outbox",
+            "chat_rooms",
+            "chat_people",
+            "chat_ingest_log",
+        ):
+            tx.execute(f"DELETE FROM {table} WHERE source = ?", (source,))  # noqa: S608
+        tx.execute("DELETE FROM chat_sources WHERE id = ?", (source,))
+        work.emit("messages.changed", {"source": source}, source=SOURCE, trace_id=ctx.trace_id)
+
+
 def sources(db: Database) -> list[MessageSource]:
     return [
         MessageSource.model_validate_json(row["manifest"])

@@ -15,6 +15,7 @@ from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
 from nexusai.contracts.messages import (
+    ForgetMessageSource,
     FoundMessages,
     GetRoom,
     IngestBatch,
@@ -45,6 +46,12 @@ def save_source(command: SaveMessageSource, ctx: Context) -> MessageSourceList:
     store.save_source(ctx, command.source)
     if command.source.transport == "inbox":
         inbox_folder(ctx, command.source.id).mkdir(parents=True, exist_ok=True)
+    return MessageSourceList(sources=store.sources(ctx.bus.db))
+
+
+@messages_module.command("messages.sources.forget")
+def forget_source(command: ForgetMessageSource, ctx: Context) -> MessageSourceList:
+    store.forget_source(ctx, command.source)
     return MessageSourceList(sources=store.sources(ctx.bus.db))
 
 
