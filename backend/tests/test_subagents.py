@@ -330,7 +330,7 @@ def long_task_handlers(script: Script, state: dict[str, Any]) -> None:
                         "to": "@posty",
                         "objective": "Research KV cache eviction",
                         "long_running": True,
-                        "daily_budget_tokens": 5000,
+                        "daily_budget_tokens": 50000,
                     },
                 )
             ]
@@ -389,7 +389,7 @@ def test_a_long_task_runs_for_days_within_its_budget(
         chat(client, session, "Research KV cache eviction, 4 in parallel")
         long = wait(lambda: [r for r in rows() if r["long_running"]], "the long task")[0]
         assert long["owner"] == long["assigner"] == "session" and not long["subagent"]
-        assert long["due"] is None and long["daily_budget_tokens"] == 5000
+        assert long["due"] is None and long["daily_budget_tokens"] == 50000
         # It plans, starts 4 subagents (under its own chat), and they report and are verified.
         wait(lambda: len(rows()) == 5, "four parts")
         parts = [r for r in rows() if r["parent"] == long["id"]]
@@ -433,7 +433,7 @@ def test_a_long_task_runs_for_days_within_its_budget(
         # The lead may finish telling the person; the task and its subagents don't run.
         assert len(script.of("long")) + len(script.of("sub")) == calls_before
         # Continued with a steering note: a fresh run from its plan and checkpoint.
-        script.tokens = 6000  # each call now costs more than today's budget
+        script.tokens = 60000  # each call now costs more than today's budget
         earlier = len(state["long_requests"])
         post(client, "team.continue", {"id": long["id"], "note": "Focus on eviction by recency"})
         wait(lambda: row(long["id"])["state"] == "waiting_budget", "today's budget used")
@@ -478,7 +478,7 @@ def test_a_long_task_runs_for_days_within_its_budget(
         wait(lambda: row(long["id"])["state"] == "verified", "the long task verified")
         spent = post(client, "team.task", {"id": long["id"]})["task"]
         # Spend rolls up over its subagents.
-        assert spent["tokens_used"] >= 6000
+        assert spent["tokens_used"] >= 60000
 
 
 def test_pausing_a_long_task_holds_its_subagents_and_stop_ends_the_tree(
@@ -607,12 +607,12 @@ def test_a_long_task_over_its_whole_budget_waits_until_the_person_raises_it(
         reply = lead(request, role)
         for call in reply:
             if isinstance(call, ToolCall) and call.arguments.get("long_running"):
-                call.arguments = {**call.arguments, "budget_tokens": 5000}
+                call.arguments = {**call.arguments, "budget_tokens": 50000}
                 call.arguments.pop("daily_budget_tokens", None)
         return reply
 
     script.handlers["lead"] = small_budget
-    script.tokens = 6000
+    script.tokens = 60000
     with app(quick(config)) as client:
         session = post(client, "session.create")["id"]
         chat(client, session, "Research KV cache eviction, 4 in parallel")

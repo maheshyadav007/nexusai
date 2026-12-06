@@ -438,7 +438,7 @@ def _assign(
             + ", ".join(missing)
             + ". Say what to achieve, what to send back, and how you'll check it's done."
         )
-    budget, refused = _budget_for(ctx, target, budget_tokens, long_running)
+    budget, refused = _budget_for(ctx, target, budget_tokens, long_running, daily_budget_tokens)
     if refused:
         return refused
     turns = db.fetch_all(
@@ -534,13 +534,29 @@ def _hops(chain: list[str]) -> int:
 
 
 def _budget_for(
-    ctx: Context, target: cards.Card, asked: int | None, long_running: bool
+    ctx: Context,
+    target: cards.Card,
+    asked: int | None,
+    long_running: bool,
+    daily: int | None = None,
 ) -> tuple[int, str | None]:
     """The task's token budget, or why the one asked for is refused. A long task's budget is set
     on purpose, so its limit always holds; an ordinary task's only when per-run limits are on."""
     from nexusai.modules.agent import gateway
 
     team = ctx.config.team
+    least = team.long_task_token_budget_min if long_running else team.task_token_budget_min
+    if daily and daily < team.task_token_budget_min:
+        return 0, (
+            f"Not done: a daily budget of {daily} tokens can't cover even one run (a run uses"
+            f" about 10,000-15,000). Ask for at least {team.task_token_budget_min} a day, or leave"
+            " it empty."
+        )
+    if asked is not None and asked < least:
+        return 0, (
+            f"Not done: a budget of {asked} tokens can't cover even one run (a run uses about"
+            f" 10,000-15,000). Ask for at least {least}, or leave it empty for the usual amount."
+        )
     if long_running:
         budget = asked or target.task_budget or team.long_task_token_budget_max
         if budget > team.long_task_token_budget_max:
@@ -722,7 +738,7 @@ def _assign_self(
     root = long_root(db, parent) if parent is not None else None
     if root is not None and (why := over_budget(ctx, root)):
         return f"Not done: {why}"
-    budget, refused = _budget_for(ctx, me, budget_tokens, long_running)
+    budget, refused = _budget_for(ctx, me, budget_tokens, long_running, daily_budget_tokens)
     if refused:
         return refused
     chain = [*json.loads(parent["chain"]), me.id] if parent else [me.id, me.id]
@@ -983,7 +999,12 @@ def stop_tree(ctx: Context, task: int, by: str, why: str = "") -> list[str]:
 
 
 def continue_task(
-    ctx: Context, task: int, by: str, note: str = "", budget_tokens: int | None = None
+    ctx: Context,
+    task: int,
+    by: str,
+    note: str = "",
+    budget_tokens: int | None = None,
+    daily_budget_tokens: int | None = None,
 ) -> str:
     """Carries on a task with a steering note: delivered at its running run's next step, or
     starting a fresh run from its checkpoint when nothing runs."""
@@ -996,13 +1017,24 @@ def continue_task(
             return f"Task {task} is {row['state']}, so it can't be continued."
         if (refused := _paused_by_person(db, row, by)) is not None:
             return refused
-        if budget_tokens:
+        if budget_tokens or daily_budget_tokens:
             if by != PERSON:
                 return "Not done: only the person can raise a task's budget."
+            settings = ctx.config.team
+            for asked in (budget_tokens, daily_budget_tokens):
+                if asked and not (
+                    settings.task_token_budget_min <= asked <= settings.long_task_token_budget_max
+                ):
+                    return (
+                        f"Not done: a budget must be between {settings.task_token_budget_min} and"
+                        f" {settings.long_task_token_budget_max} tokens."
+                    )
             with ctx.bus.unit_of_work() as work:
                 work.tx.execute(
-                    "UPDATE team_tasks SET budget_tokens = ?, told = '[]' WHERE id = ?",
-                    (budget_tokens, task),
+                    "UPDATE team_tasks SET budget_tokens = COALESCE(?, budget_tokens),"
+                    " daily_budget_tokens = COALESCE(?, daily_budget_tokens), told = '[]'"
+                    " WHERE id = ?",
+                    (budget_tokens, daily_budget_tokens, task),
                 )
             row = get(db, task) or row
         root = long_root(db, row)
@@ -1014,14 +1046,19 @@ def continue_task(
         with ctx.bus.unit_of_work() as work:
             if note.strip():
                 _message(work.tx, task, "note", by, row["owner"], note.strip()[:2000], False)
-            if budget_tokens and row["state"] == "waiting_budget":
+            if (budget_tokens or daily_budget_tokens) and row["state"] == "waiting_budget":
+                raised = (
+                    f"{budget_tokens} tokens"
+                    if budget_tokens
+                    else f"{daily_budget_tokens} tokens a day"
+                )
                 _message(
                     work.tx,
                     task,
                     "note",
                     HARNESS,
                     row["owner"],
-                    f"Your budget was raised to {budget_tokens} tokens, so you can carry on."
+                    f"Your budget was raised to {raised}, so you can carry on."
                     " Start from your plan and last checkpoint.",
                     False,
                 )

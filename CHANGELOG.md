@@ -4,6 +4,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-06
 
+**Budgets you can actually set**
+- A budget too small for even one run (under 50,000 tokens for a long task, 20,000 for other work or a day) is refused with the reason, instead of the task stopping on its first step.
+- Ask Posty to raise a task's budget ("give task 8 300k") and it shows you an approval card; the task carries on once you approve. Only you can raise a budget.
+
+**An agent you write to answers as itself**
+- `@computer who are you` now gets the Computer agent's own answer, not "I'm Posty".
+
 **A messenger room is a chat**
 - Clicking a room under Messages on the Sessions page opens it in the chat, titled after the room. Your messages are on the right, everyone else's on the left with their names, with replies, edits, deletes and files as in a messenger, and a "New" line where you stopped reading.
 - Posty's answers sit among the room's messages, marked as seen only in NexusAI. What you type there goes to Posty, never into the room.

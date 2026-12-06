@@ -138,6 +138,10 @@ class TeamConfig:
     fan_out_max: int = 8
     # The most a long-running task may ask for, its subagents included.
     long_task_token_budget_max: int = 1000000
+    # The least a budget may be: one run alone uses 10,000-15,000 tokens, so less stops the task
+    # on its first step (2026-12-06).
+    long_task_token_budget_min: int = 50000
+    task_token_budget_min: int = 20000
 
 
 @dataclass(frozen=True)

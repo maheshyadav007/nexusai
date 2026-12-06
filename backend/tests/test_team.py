@@ -1176,3 +1176,19 @@ def test_a_routine_runs_with_the_leads_prompt_and_a_note_that_nobody_is_waiting(
         "record_triage",
         "create_routine",
     } & offered
+
+
+def test_an_agent_the_person_writes_to_speaks_as_itself(
+    client: TestClient, script: TeamScript
+) -> None:
+    """Found 2026-12-06: "@computer who are you" was answered "I'm Posty", as the shared rules
+    told every agent to speak as the lead."""
+    session = post(client, "session.create")["id"]
+    chat(client, session, "@computer who are you")
+    computer = cards.name(agent.current().db, "computer")
+    request = next(r for s, r in script.requests if s == computer)
+    assert (
+        "When the person writes to you directly (by your @handle), speak as yourself"
+        in request.instructions
+    )
+    assert f"you're {lead()}, their chief of staff" not in request.instructions

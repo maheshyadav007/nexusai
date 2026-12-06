@@ -590,9 +590,16 @@ def long_runs(parts: int, finish: dict[str, bool]) -> Handler:
             if finish.get("now") and "verified" in tool_result(request) and not done:
                 return [report(own, "All parts compared.")]
             return [TextChunk("Waiting.")]
-        checked = verify_reports(request)
-        if checked is not None:
-            return checked
+        # Every report this run was told of, wherever in the run it is (a note can come after it).
+        waiting = [
+            int(n)
+            for n in sorted(set(REPORTED.findall(text)), key=int)
+            if task(int(n))["state"] == "reported"
+        ]
+        if waiting:
+            return [
+                ToolCall(f"v{n}", "team_close", {"task": n, "action": "verify"}) for n in waiting
+            ]
         if finish.get("now"):
             return [report(own, "All parts compared.")]
         if "Plan: none yet" in text:
@@ -732,3 +739,53 @@ def test_canceling_a_task_waiting_for_an_answer_ends_it_cleanly(
         # Nobody is woken to answer or carry on a canceled task.
         assert len(script.told("mail")) == mail_calls
         assert task(identifier)["wake"] is None
+
+
+def test_posty_raises_a_budget_only_after_the_person_approves(
+    config: Config, script: Script
+) -> None:
+    said: list[str] = []
+
+    def lead(request: ModelRequest) -> list[Any]:
+        text = request.messages[-1].text
+        if is_tool(request):
+            said.append(tool_result(request))
+            return [TextChunk("Done.")]
+        if text.startswith("Research"):
+            return [
+                ToolCall(
+                    "long",
+                    "team_assign",
+                    {
+                        "to": "@posty",
+                        "objective": "Research it",
+                        "long_running": True,
+                        "budget_tokens": 50000,
+                    },
+                )
+            ]
+        if text.startswith("Raise"):
+            return [
+                ToolCall(
+                    "raise", "continue_work", {"task": tasks()[0]["id"], "budget_tokens": 300000}
+                )
+            ]
+        return [TextChunk("ok")]
+
+    script.handlers = {"lead": lead}
+    with app(quick(config)) as client:
+        session = post(client, "session.create")["id"]
+        chat(client, session, "Research it")
+        identifier = wait(lambda: tasks(), "the long task")[0]["id"]
+        assert task(identifier)["budget_tokens"] == 50000
+        talking = threading.Thread(target=chat, args=(client, session, "Raise its budget to 300k"))
+        talking.start()
+        approval = wait(
+            lambda: post(client, "approvals.list")["approvals"], "the approval card", 30
+        )[0]
+        assert "Raise the budget of task" in str(approval) and "300,000" in str(approval)
+        # Nothing changes before the person decides.
+        assert task(identifier)["budget_tokens"] == 50000
+        post(client, "approvals.decide", {"id": approval["id"], "choice": "once"})
+        talking.join(30)
+        wait(lambda: task(identifier)["budget_tokens"] == 300000, "the raised budget")

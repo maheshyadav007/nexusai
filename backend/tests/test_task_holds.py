@@ -183,10 +183,10 @@ def test_raising_a_budget_tells_the_task_it_can_carry_on(ctx: Context) -> None:
     spend(ctx, "long-chat", 2000)
     team.hold_if_over_budget(ctx, get(ctx, root))
     assert get(ctx, root)["held"] == "budget_tree"
-    team.continue_task(ctx, root, team.PERSON, budget_tokens=10000)
+    team.continue_task(ctx, root, team.PERSON, budget_tokens=100000)
     assert get(ctx, root)["state"] == "working"
     told, _ = team.fresh_text(ctx.bus.db, get(ctx, root))
-    assert "budget was raised to 10000" in told
+    assert "budget was raised to 100000" in told
 
 
 def test_continuing_a_reported_task_says_nothing_runs(ctx: Context) -> None:
@@ -230,3 +230,37 @@ def test_a_task_cant_report_while_what_it_handed_out_is_open(ctx: Context) -> No
     )
     assert said.startswith("Not done") and f"{child} (reported)" in said
     assert get(ctx, root)["state"] == "working"
+
+
+def test_a_budget_too_small_for_one_run_is_refused_with_the_reason(ctx: Context) -> None:
+    lead = team.cards.card(ctx.bus.db, "session")
+    assert lead is not None
+    _, refused = team._budget_for(ctx, lead, 5000, True)
+    assert refused and "at least 50000" in refused
+    _, refused = team._budget_for(ctx, lead, None, True, daily=5000)
+    assert refused and "a day" in refused
+    budget, refused = team._budget_for(ctx, lead, 80000, True, daily=30000)
+    assert (budget, refused) == (80000, None)
+
+
+def test_the_person_raises_a_long_tasks_daily_budget_and_it_carries_on(
+    ctx: Context, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = add_task(
+        ctx,
+        long_running=1,
+        owner_session="long-chat",
+        daily_budget_tokens=20000,
+        budget_tokens=500000,
+    )
+    spend(ctx, "long-chat", 25000)
+    team.hold_if_over_budget(ctx, get(ctx, root))
+    assert get(ctx, root)["held"] == "budget_day"
+    # An agent can't raise it.
+    said = team.continue_task(ctx, root, "session", daily_budget_tokens=100000)
+    assert said.startswith("Not done")
+    team.continue_task(ctx, root, team.PERSON, daily_budget_tokens=100000)
+    assert get(ctx, root)["state"] == "working"
+    assert get(ctx, root)["daily_budget_tokens"] == 100000
+    told, _ = team.fresh_text(ctx.bus.db, get(ctx, root))
+    assert "100000 tokens a day" in told

@@ -296,6 +296,7 @@ def _guarded(
     *,
     marks_untrusted: bool = False,
     asked_by_person: bool = False,
+    always_ask: str | None = None,
 ) -> str:
     db = ctx.bus.db
     # Context is pinned when a background run starts; a settings switch must not
@@ -373,7 +374,10 @@ def _guarded(
         approved_by = "settings"
         if permissions.yolo and decision.verdict == "ask" and action != "send":
             decision = policy.Decision("allow", "YOLO is on in Settings.")
-        if asked_by_person and decision.verdict == "ask":
+        if always_ask and decision.verdict != "deny":
+            # Some things only the person decides, whatever the settings or YOLO say.
+            decision = policy.Decision("ask", always_ask)
+        if asked_by_person and decision.verdict == "ask" and not always_ask:
             # What it acts on is in the person's own message, so their asking is the approval.
             decision = policy.Decision("allow", "You asked for this in your message.")
             approved_by = "person"
@@ -924,6 +928,17 @@ class _TaskContinue(BaseModel):
     task: int = Field(description="The task id, from your open tasks.")
     note: str = Field(
         default="", max_length=2000, description="What to focus on or change from here."
+    )
+    budget_tokens: int | None = Field(
+        default=None,
+        ge=1000,
+        description="Only when the person asks to raise it: the task's new total budget in"
+        " tokens. They approve it first.",
+    )
+    daily_budget_tokens: int | None = Field(
+        default=None,
+        ge=1000,
+        description="Only when the person asks: a long task's new daily budget. They approve it.",
     )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
@@ -3068,9 +3083,47 @@ def build_tools(
         refused = _may_control(task)
         return refused or team.resume(ctx, task, _speaker())
 
-    def continue_work(task: int, tool_call_id: str, note: str = "") -> str:
+    def continue_work(
+        task: int,
+        tool_call_id: str,
+        note: str = "",
+        budget_tokens: int | None = None,
+        daily_budget_tokens: int | None = None,
+    ) -> str:
         refused = _may_control(task)
-        return refused or team.continue_task(ctx, task, _speaker(), note)
+        if refused:
+            return refused
+        if not budget_tokens and not daily_budget_tokens:
+            return team.continue_task(ctx, task, _speaker(), note)
+        # Only the person raises a budget: the agent asks, and their approval is the person's.
+        asked = ", ".join(
+            part
+            for part in (
+                f"{budget_tokens:,} tokens in all" if budget_tokens else "",
+                f"{daily_budget_tokens:,} a day" if daily_budget_tokens else "",
+            )
+            if part
+        )
+        return _guarded(
+            ctx,
+            session,
+            tool_call_id,
+            "continue_work",
+            "data",
+            None,
+            f"Raise the budget of task {task} to {asked}",
+            note.strip()[:MAX_DETAIL_CHARS],
+            False,
+            lambda: team.continue_task(
+                ctx,
+                task,
+                team.PERSON,
+                note,
+                budget_tokens=budget_tokens,
+                daily_budget_tokens=daily_budget_tokens,
+            ),
+            always_ask="Raising a task's budget always needs your approval.",
+        )
 
     def stop_work(task: int, tool_call_id: str, why: str = "") -> str:
         refused = _may_control(task)

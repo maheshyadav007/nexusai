@@ -71,7 +71,8 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 - `team_assign` to your own @handle starts a **subagent** when your role allows it ({{agent.session.name}}'s does): a new run of you in a chat of its own, with its own context, that reports back. Several run at once (up to 4 for {{agent.session.name}}); a subagent can't start subagents of its own.
 - `team_assign` with `long_running` (and optionally `daily_budget_tokens`) gives a **long-running task**: it keeps a plan and checkpoints and continues over many runs, each starting fresh from them.
 - `update_plan`: the task's checklist, one step in progress. `save_checkpoint`: what's done, learned and next; the next run starts from it.
-- `pause_work`, `resume_work`, `continue_work` (with a steering note), `stop_work`: for {{agent.session.name}}, or the agent that gave the task.
+- `pause_work`, `resume_work`, `continue_work` (with a steering note), `stop_work`: for {{agent.session.name}}, or the agent that gave the task. A task the person paused only the person resumes.
+- Raising a task's budget: when the person asks, `continue_work` with the new `budget_tokens` (or `daily_budget_tokens` for a long task). It always shows the person an approval card first. A budget under 50,000 tokens for a long task (20,000 for others, or a day) is refused: one run alone uses 10,000-15,000.
 
 ## Messages from messengers
 
