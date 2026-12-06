@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { RoomRow, SessionRow } from "@/ui/client/contracts.generated";
 import { useOpenRoomSession, useRoomSessions, useRooms } from "@/ui/client/messages";
 import { Badge } from "@/ui/primitives/Badge";
@@ -9,20 +9,19 @@ import { isManagedSession, useArchiveSession, useSessions, useUnreadAnswers } fr
 import { useLeadName } from "@/ui/client/home";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { Icon } from "@/ui/icons";
-import { Button } from "@/ui/primitives/Button";
+import { IconButton } from "@/ui/primitives/IconButton";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { ListGroup, ListRow } from "@/ui/primitives/List";
 import { LiveDot } from "@/ui/primitives/LiveDot";
-import { Page, PageToolbar, SearchField } from "@/ui/primitives/Page";
+import { Page, SearchField } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
-import { Segmented } from "@/ui/primitives/Segmented";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Turn } from "@/ui/primitives/Motion";
 import { useRememberedFold } from "@/ui/shell/SidebarFold";
-import { t, tn, type StringKey } from "@/ui/strings";
+import { t, type StringKey } from "@/ui/strings";
 import { allChildren, groupSessions, type SessionGroups } from "./sessionGroups";
 
 export const SESSION_STATES: Readonly<Record<string, { label: StringKey; tone: "running" | "waiting" | "done" | "failed" | "idle" }>> = {
@@ -33,8 +32,6 @@ export const SESSION_STATES: Readonly<Record<string, { label: StringKey; tone: "
   failed: { label: "sessions.status.failed", tone: "failed" },
   stopped: { label: "sessions.status.stopped", tone: "idle" },
 };
-
-type Filter = "all" | "waiting";
 
 /** Only a chat that's doing something, or waiting on the person, gets a mark; the rest lead with
  *  nothing, since an icon on every row says nothing (2026-12 look). */
@@ -58,16 +55,25 @@ function Session({ row, groups }: { row: SessionRow; groups?: SessionGroups }) {
   const under = groups?.children[row.id] ?? [];
   const working = groups ? allChildren(groups, row.id).filter((child) => child.status === "running" || child.status === "queued").length : 0;
   const fold = useRememberedFold(`session-children-${row.id}`, false, false);
+  // One line: what the person asked, and when. Subagents fold open from the row itself (2026-12-06).
+  const subagents = under.length && groups ? (
+    <Pressable aria-expanded={fold.open} aria-label={t("sessions.subagents.label", { title: row.title })} onClick={fold.toggle} className="focus-ring flex items-center gap-1 rounded-md px-2 py-1 text-sm text-ink-muted transition-colors duration-fast hover:text-ink-primary">
+      <span>{under.length === 1 ? t("sessions.subagents.one") : t("sessions.subagents", { count: under.length })}</span>
+      {working ? <LiveDot /> : null}
+      <Turn open={fold.open}><Icon name="chevronRight" className="h-3 w-3" /></Turn>
+    </Pressable>
+  ) : null;
   const line = (
     <ContextMenu items={[{ id: "open", label: t("menu.open"), onSelect: () => assistant.openSession(row.id) }, ...(!isManagedSession(row) ? [{ id: "archive", label: t("menu.archive"), icon: "archive" as const, onSelect: () => archive.mutate(row.id) }] : [])]}>
       <ListRow
         testid="session-row"
         state={row.status}
+        plain
         title={row.title}
-        meta={row.preview ?? (isManagedSession(row) ? t("chat.managed.badge") : null)}
         onOpen={() => assistant.openSession(row.id)}
         trailing={
           <>
+            {subagents}
             <Lead row={row} />
             {row.status === "waiting" ? <span className="text-sm font-medium text-agent-waiting">{t("switcher.yourAnswer")}</span> : null}
             {row.status === "failed" && state ? <span className="text-sm text-status-danger">{t(state.label)}</span> : null}
@@ -78,19 +84,24 @@ function Session({ row, groups }: { row: SessionRow; groups?: SessionGroups }) {
     </ContextMenu>
   );
   if (!under.length || !groups) return line;
-  // Its subagents (and a long task's own chat) fold under it, as one line that opens them.
+  // Its subagents (and a long task's own chat) open under it, indented.
   return (
     <>
       {line}
-      <li className="flex flex-col pl-6" data-testid="session-children">
-        <Pressable aria-expanded={fold.open} aria-label={t("sessions.subagents.label", { title: row.title })} onClick={fold.toggle} className="focus-ring flex w-full items-center gap-2 rounded-lg px-3 py-1 text-left text-sm text-ink-muted transition-colors duration-fast hover:bg-surface-raised">
-          <Turn open={fold.open}><Icon name="chevronRight" className="h-3 w-3" /></Turn>
-          <span>{under.length === 1 ? t("sessions.subagents.one") : t("sessions.subagents", { count: under.length })}</span>
-          {working ? <LiveDot /> : null}
-        </Pressable>
-        {fold.open ? <ul className="flex flex-col">{under.map((child) => <Session key={child.id} row={child} groups={groups} />)}</ul> : null}
-      </li>
+      {fold.open ? <li className="pl-6" data-testid="session-children"><ul className="flex flex-col">{under.map((child) => <Session key={child.id} row={child} groups={groups} />)}</ul></li> : null}
     </>
+  );
+}
+
+/** The heading of a group that folds: its name and count, and a chevron. No line, no box. */
+function FoldHead({ title, count, extra, open, onToggle }: { title: string; count: number; extra?: ReactNode; open: boolean; onToggle: () => void }) {
+  return (
+    <Pressable aria-expanded={open} onClick={onToggle} className="focus-ring flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-md text-ink-primary transition-colors duration-fast hover:bg-surface-raised">
+      <span>{title}</span>
+      <span className="text-sm tabular-nums text-ink-muted">{count}</span>
+      {extra}
+      <span className="ml-auto text-ink-muted"><Turn open={open}><Icon name="chevronRight" className="h-3 w-3" /></Turn></span>
+    </Pressable>
   );
 }
 
@@ -107,28 +118,23 @@ function Rooms() {
   const open = (room: number) => openRoom.mutate(room, { onSuccess: (found) => assistant.openSession(found.session) });
   const rows: readonly RoomRow[] = rooms.data?.rooms ?? [];
   const unread = rows.reduce((sum, room) => sum + room.unread, 0);
-  const fold = useRememberedFold("sessions-rooms", true, false);
+  const fold = useRememberedFold("sessions-rooms", false, false);
   if (!rows.length) return null;
   return (
-    <section aria-label={t("sessions.rooms")} data-testid="message-rooms" className="flex flex-col border-b border-line-subtle pb-1">
-      <Pressable aria-expanded={fold.open} onClick={fold.toggle} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition-colors duration-fast hover:bg-surface-raised hover:shadow-raised">
-        <span className="min-w-0 flex-1 text-md text-ink-primary">{t("sessions.rooms")}</span>
-        <span className="truncate text-sm text-ink-muted">{t("sessions.rooms.detail", { count: rows.length, unread })}</span>
-        <span className="shrink-0 text-ink-muted"><Turn open={fold.open}><Icon name="chevronRight" className="h-3 w-3" /></Turn></span>
-      </Pressable>
+    <section aria-label={t("sessions.rooms")} data-testid="message-rooms" className="flex flex-col">
+      <FoldHead title={t("sessions.rooms")} count={rows.length} extra={unread ? <Badge tone="accent">{t("rooms.unread", { count: unread })}</Badge> : null} open={fold.open} onToggle={fold.toggle} />
       {fold.open ? (
-        <ul className="flex flex-col">
+        <ul className="flex flex-col pl-3">
           {rows.map((room) => (
             <ListRow
               key={room.id}
               testid="room-row"
+              plain
               title={room.name}
-              meta={room.last_text ?? t("rooms.source", { source: room.source_name })}
               onOpen={() => open(room.id)}
               lead={<Icon name={room.pinned ? "pin" : "chat"} className="h-4 w-4 text-ink-muted" />}
               trailing={
                 <>
-                  <span className="text-sm text-ink-muted">{room.source_name}</span>
                   {/* What it was about stays in words until the person writes there again. */}
                   {(room.marks ?? []).map((mark) => <Badge key={mark} tone={mark === "mentions_me" ? "warning" : "neutral"}>{t(`rooms.tag.${mark}` as StringKey)}</Badge>)}
                   {chats.some((chat) => chat.room === room.id && chat.running) ? <LiveDot label={t("rooms.working", { agent: lead })} /> : null}
@@ -151,14 +157,9 @@ function AgentChats({ rows, found }: { rows: readonly SessionRow[]; found: boole
   const fold = useRememberedFold("sessions-agent-chats", false, found);
   if (!rows.length) return null;
   return (
-    <section aria-label={t("sessions.agentChats")} data-testid="agent-chats" className="flex flex-col border-b border-line-subtle pb-1">
-      {/* One row like any other, that opens the agents' chats under it; no panel of its own. */}
-      <Pressable aria-expanded={fold.open} onClick={fold.toggle} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition-colors duration-fast hover:bg-surface-raised hover:shadow-raised">
-        <span className="min-w-0 flex-1 text-md text-ink-primary">{t("sessions.agentChats")}</span>
-        <span className="truncate text-sm text-ink-muted">{t("sessions.agentChats.detail", { count: rows.length })}</span>
-        <span className="shrink-0 text-ink-muted"><Turn open={fold.open}><Icon name="chevronRight" className="h-3 w-3" /></Turn></span>
-      </Pressable>
-      {fold.open ? <ul className="flex flex-col">{rows.map((row) => <Session key={row.id} row={row} />)}</ul> : null}
+    <section aria-label={t("sessions.agentChats")} data-testid="agent-chats" className="flex flex-col">
+      <FoldHead title={t("sessions.agentChats")} count={rows.length} open={fold.open} onToggle={fold.toggle} />
+      {fold.open ? <ul className="flex flex-col pl-3">{rows.map((row) => <Session key={row.id} row={row} />)}</ul> : null}
     </section>
   );
 }
@@ -166,35 +167,40 @@ function AgentChats({ rows, found }: { rows: readonly SessionRow[]; found: boole
 export function SessionsScreen() {
   const assistant = useAssistant();
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [searching, setSearching] = useState(false);
   const sessions = useSessions(search);
   const rows = sessions.data?.sessions ?? [];
   const groups = groupSessions(rows);
-  const show = (group: keyof typeof groups) => filter === "all" || (filter === "waiting" && group === "waiting");
   // The agents' chats are one folded row above these, not a section of their own.
   const sections: { key: Exclude<keyof typeof groups, "agents" | "children">; title: StringKey; tone?: "waiting" }[] = [
     { key: "waiting", title: "sessions.waitingOnYou", tone: "waiting" },
     { key: "today", title: "switcher.today" },
     { key: "earlier", title: "switcher.earlier" },
   ];
-  const shown = sections.filter((section) => show(section.key) && groups[section.key].length);
-  const agents = filter === "all" ? groups.agents : [];
+  const shown = sections.filter((section) => groups[section.key].length);
+  const agents = groups.agents;
   return (
     <Page label={t("nav.sessions")}>
+      {/* A heading, then one short list (2026-12-06): no counts line, no filter; the waiting ones
+          are their own group at the top, and search opens from its icon. */}
       <PageHeader
         title={t("nav.sessions")}
-        summary={sessions.data ? [tn("sessions.count", rows.length), groups.waiting.length ? tn("sessions.waitingCount", groups.waiting.length) : null, t("sessions.running", { running: sessions.data.running, limit: sessions.data.limit })].filter(Boolean).join(" · ") : undefined}
-        action={<Button variant="primary" onClick={() => assistant.newChat()}><Icon name="newChat" className="h-4 w-4" />{t("sessions.new")}</Button>}
+        action={
+          <span className="flex items-center gap-1">
+            <IconButton icon="search" label={t("sessions.search")} aria-expanded={searching || Boolean(search)} onClick={() => setSearching((value) => !value)} />
+            <IconButton icon="newChat" label={t("sessions.new")} onClick={() => assistant.newChat()} />
+          </span>
+        }
       />
-      <PageToolbar
-        search={<SearchField label={t("sessions.search")} value={search} onChange={setSearch} />}
-        filters={<Segmented hideLabel label={t("sessions.show")} value={filter} onChange={setFilter} options={[{ value: "all", label: t("sessions.filter.all") }, { value: "waiting", label: t("sessions.filter.waiting") }]} />}
-      />
+      {searching || search ? <SearchField label={t("sessions.search")} value={search} onChange={setSearch} /> : null}
       {sessions.isPending ? <Skeleton className="h-6 w-full" /> : null}
       {sessions.isError ? <ErrorState title={t("sessions.error")} onRetry={() => void sessions.refetch()} /> : null}
       {sessions.isSuccess && (rows.length === 0 || (shown.length === 0 && agents.length === 0)) ? <EmptyState icon="sessions" title={t("sessions.empty.title")} description={t("sessions.empty.description")} /> : null}
-      <AgentChats rows={agents} found={Boolean(search.trim())} />
-      {filter === "all" && !search.trim() ? <Rooms /> : null}
+      {/* The two folded groups sit together, as one short block above the person's own chats. */}
+      <div className="flex flex-col">
+        <AgentChats rows={agents} found={Boolean(search.trim())} />
+        {!search.trim() ? <Rooms /> : null}
+      </div>
       {shown.map((section) => (
         <ListGroup key={section.key} title={t(section.title)} {...(section.tone ? { tone: section.tone } : {})}>
           {groups[section.key].map((row) => <Session key={row.id} row={row} groups={groups} />)}

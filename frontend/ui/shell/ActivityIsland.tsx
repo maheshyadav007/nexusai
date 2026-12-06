@@ -86,13 +86,13 @@ function JobRow({ job }: { job: Job }) {
   );
 }
 
-/** One quiet line on today's model use, under the title, with Details on the right (2026-12-06).
- *  Before any use today it says nothing is running instead. */
-function UsageLine({ quiet }: { quiet: boolean }) {
+/** The island's last line: today's model use, with Details on the right. It took the place of the
+ *  link to Background work (2026-12-06). */
+function UsageLine() {
   const usage = useUsage().data;
-  if (!usage?.total_today) return quiet ? <p className="py-2 text-md text-ink-secondary">{t("activity.quiet")}</p> : null;
+  if (!usage?.total_today) return null;
   return (
-    <p data-testid="island-usage" className="flex items-center justify-between gap-3 py-1 text-sm tabular-nums text-ink-secondary">
+    <p data-testid="island-usage" className="flex items-center justify-between gap-3 pt-3 text-sm tabular-nums text-ink-secondary">
       {t("activity.usage", { tokens: usage.total_today.toLocaleString(), calls: (usage.calls ?? 0).toLocaleString() })}
       <TextLink href="/backoffice?section=usage">{t("activity.usage.open")}</TextLink>
     </p>
@@ -282,15 +282,14 @@ export function ActivityIsland({ jobs = [] }: { jobs?: readonly Job[] }) {
               <span className={`shrink-0 text-sm font-medium ${ACTION_TONE[moment.tone]}`}>{moment.action}</span>
             </Link>
           ) : null}
-          <UsageLine quiet={!jobs.length && !moment} />
           {jobs.length ? (
             <section aria-label={t("activity.nowTitle")} className="flex flex-col">
               <h3 className="pt-2 text-sm font-medium text-ink-muted">{t("activity.nowTitle")}</h3>
               <ul className="flex flex-col">{jobs.map((job) => <JobRow key={job.id} job={job} />)}</ul>
             </section>
-          ) : null}
+          ) : <p className="py-2 text-md text-ink-secondary">{t("activity.quiet")}</p>}
           <DoneRecently />
-          <p className="flex justify-end pt-3 text-sm"><TextLink href="/backoffice?section=overview">{t("activity.open")}</TextLink></p>
+          <UsageLine />
         </div>
       </Popover>
       {hover && !open && jobs.length > 1 ? <Peek jobs={jobs} /> : null}
