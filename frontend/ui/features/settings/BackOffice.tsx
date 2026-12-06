@@ -10,7 +10,7 @@ import { EmbeddedPage, Page } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { t } from "@/ui/strings";
 import { UsageSettings } from "./AgentSettings";
-import { ContextCard, MailAgentCard } from "./AgentRunSettings";
+import { BudgetCard, ContextCard, MailAgentCard } from "./AgentRunSettings";
 import { LocalModelSettings } from "./LocalModelSettings";
 import { SectionedBody, type Section } from "./Sectioned";
 import { DeveloperSettings, ResourceSettings } from "./SystemSettings";
@@ -48,6 +48,7 @@ const SECTIONS: readonly Section[] = [
     label: "backoffice.nav.thinking",
     parts: [
       { id: "context", title: "context.title", content: () => <ContextCard /> },
+      { id: "budgets", title: "budgets.title", find: ["budgets.task", "budgets.long", "budgets.daily"], content: () => <BudgetCard /> },
       { id: "local-models", title: "semantic.title", find: ["semantic.choose"], content: () => <LocalModelSettings /> },
     ],
   },

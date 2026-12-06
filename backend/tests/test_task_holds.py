@@ -264,3 +264,95 @@ def test_the_person_raises_a_long_tasks_daily_budget_and_it_carries_on(
     assert get(ctx, root)["daily_budget_tokens"] == 100000
     told, _ = team.fresh_text(ctx.bus.db, get(ctx, root))
     assert "100000 tokens a day" in told
+
+
+def test_the_persons_usual_budgets_are_what_work_gets_when_none_is_named(ctx: Context) -> None:
+    lead = team.cards.card(ctx.bus.db, "session")
+    assert lead is not None
+    usual = team.budget_settings(ctx)
+    assert usual.long_task_daily_tokens is None
+    team.save_budget_settings(
+        ctx,
+        usual.model_copy(
+            update={
+                "task_tokens": 40000,
+                "long_task_tokens": 250000,
+                "long_task_daily_tokens": 60000,
+            }
+        ),
+    )
+    assert team._budget_for(ctx, lead, None, False) == (40000, None)
+    assert team._budget_for(ctx, lead, None, True) == (250000, None)
+    # Named by whoever gives it, that wins.
+    assert team._budget_for(ctx, lead, 90000, True) == (90000, None)
+    assert team.budget_settings(ctx).long_task_daily_tokens == 60000
+
+
+def test_budgets_below_a_run_cant_be_saved(config: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gateway, "resolve_provider", lambda _: (Quiet(), "quiet-model"))
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100") as client:
+        shown = client.post("/api/queries/budgets.get", json={}).json()
+        refused = client.post(
+            "/api/commands/budgets.save", json={**shown, "long_task_tokens": 5000}
+        )
+        assert refused.status_code == 422
+        saved = client.post(
+            "/api/commands/budgets.save", json={**shown, "long_task_daily_tokens": 80000}
+        )
+        assert saved.status_code == 200 and saved.json()["long_task_daily_tokens"] == 80000
+
+
+def test_resuming_after_raising_the_usual_budget_lifts_the_task_to_it(ctx: Context) -> None:
+    """Found 2026-12-06: the person raised the usual budget in Back office and pressed Resume on
+    a task held for its 5,000-token budget; nothing happened."""
+    root = add_task(ctx, long_running=1, owner_session="long-chat", budget_tokens=50000)
+    spend(ctx, "long-chat", 60000)
+    team.hold_if_over_budget(ctx, get(ctx, root))
+    assert get(ctx, root)["held"] == "budget_tree"
+    team.save_budget_settings(
+        ctx, team.budget_settings(ctx).model_copy(update={"long_task_tokens": 50000})
+    )
+    # The usual is no more: it stays held, with the reason.
+    assert team.resume(ctx, root, team.PERSON).startswith("Not resumed")
+    # An agent's resume doesn't raise anything.
+    assert team.resume(ctx, root, "session").startswith("Not resumed")
+    # Raising the usual one lets it carry on by itself; no Resume needed.
+    team.save_budget_settings(
+        ctx, team.budget_settings(ctx).model_copy(update={"long_task_tokens": 300000})
+    )
+    assert get(ctx, root)["budget_tokens"] == 300000 and get(ctx, root)["state"] == "working"
+    told, _ = team.fresh_text(ctx.bus.db, get(ctx, root))
+    assert "budget was raised to 300000 tokens" in told
+
+
+def test_raising_the_usual_budget_lets_held_work_carry_on_by_itself(ctx: Context) -> None:
+    held = add_task(ctx, long_running=1, owner_session="a-chat", budget_tokens=50000)
+    paused = add_task(ctx, long_running=1, owner_session="b-chat", budget_tokens=50000)
+    spend(ctx, "a-chat", 60000)
+    spend(ctx, "b-chat", 60000)
+    team.hold_if_over_budget(ctx, get(ctx, held))
+    team.pause(ctx, paused, team.PERSON)
+    usual = team.budget_settings(ctx)
+    carried_on = team.save_budget_settings(
+        ctx, usual.model_copy(update={"long_task_tokens": 400000})
+    )
+    assert carried_on == [held]
+    assert get(ctx, held)["state"] == "working" and get(ctx, held)["budget_tokens"] == 400000
+    # What the person paused stays paused, with its own budget.
+    assert get(ctx, paused)["state"] == "paused" and get(ctx, paused)["budget_tokens"] == 50000
+
+
+def test_resuming_with_no_usual_daily_cap_drops_a_tasks_small_one(ctx: Context) -> None:
+    """Found 2026-12-06: a task with 5,000 a day stayed held after the person raised their
+    budgets and resumed it, as its own daily cap was kept."""
+    root = add_task(
+        ctx, long_running=1, owner_session="long-chat", budget_tokens=5000, daily_budget_tokens=5000
+    )
+    spend(ctx, "long-chat", 11000)
+    team.hold_if_over_budget(ctx, get(ctx, root))
+    usual = team.budget_settings(ctx)
+    assert usual.long_task_daily_tokens is None
+    team.save_budget_settings(ctx, usual.model_copy(update={"task_tokens": 100000}))
+    row = get(ctx, root)
+    assert row["state"] == "working"
+    assert row["budget_tokens"] == usual.long_task_tokens and row["daily_budget_tokens"] is None

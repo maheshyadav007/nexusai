@@ -4,12 +4,12 @@
   "mode": "light",
   "color": {
     "surface": {
-      "desk": "#E7E4E0",
-      "page": "#E7E4E0",
-      "lit": "#E7E4E0",
-      "shade": "#E7E4E0",
+      "desk": "#F6F3EE",
+      "page": "#F6F3EE",
+      "lit": "#F6F3EE",
+      "shade": "#F6F3EE",
       "raised": "#FFFEFD",
-      "sunken": "#E3DFDA",
+      "sunken": "#ECE7E0",
       "inverse": "#000000",
       "scrim": "#141210"
     },

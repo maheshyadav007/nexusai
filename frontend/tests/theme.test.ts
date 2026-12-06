@@ -42,7 +42,7 @@ describe("themes", () => {
 
   it("changing one value in a theme file changes the CSS", () => {
     const changed = { ...light, color: { ...light.color, surface: { ...light.color.surface, page: "#102030" } } };
-    expect(themeToCss(light, true)).toContain("--color-surface-page: 231 228 224;");
+    expect(themeToCss(light, true)).toContain("--color-surface-page: 246 243 238;");
     expect(themeToCss(changed, true)).toContain("--color-surface-page: 16 32 48;");
   });
 });

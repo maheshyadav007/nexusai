@@ -12,6 +12,12 @@ export function useRooms() {
   return useQuery({ queryKey: ["message-rooms"], queryFn: () => query("messages.rooms", { active: 10 }), enabled: ready });
 }
 
+/** Each room's chat, and whether an agent is working in it: the rooms' rows pulse while it does. */
+export function useRoomSessions() {
+  const ready = useHomeReady();
+  return useQuery({ queryKey: ["room-sessions"], queryFn: () => query("messages.roomSessions", {}), enabled: ready });
+}
+
 export function useRoom(id: number, before: number | null = null) {
   const ready = useHomeReady();
   return useQuery({ queryKey: ["message-room", id, before], queryFn: () => query("messages.room", { id, before, limit: 200 }), enabled: ready && id > 0 });

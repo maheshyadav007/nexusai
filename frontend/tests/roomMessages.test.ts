@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { UIMessage } from "ai";
 import type { ShownMessage } from "@/ui/client/contracts.generated";
-import { askAbout, placeRoomMessages, startedInRoom } from "@/ui/features/assistant/RoomMessages";
+import { askAbout, placeRoomMessages, roomAsChat, startedInRoom } from "@/ui/features/assistant/RoomMessages";
 
 const room = (id: number, at: string, text = `m${id}`, extra: Partial<ShownMessage> = {}): ShownMessage => ({
   id,
@@ -58,5 +58,24 @@ describe("placeRoomMessages", () => {
 describe("askAbout", () => {
   it("quotes the message with who wrote it, every line", () => {
     expect(askAbout(room(1, "2026-12-06T09:00:00Z", "PR #482\nplease review"))).toBe("> Ana Kim: PR #482\n> please review\n\n");
+  });
+});
+
+describe("roomAsChat", () => {
+  const text = (message: ReturnType<typeof roomAsChat>) => (message.parts[0] as { text: string }).text;
+
+  it("shows a reply as the quote of what it answers, then its own words", () => {
+    const asked = room(1, "2026-12-06T09:00:00Z", "PR #482?");
+    const reply = room(2, "2026-12-06T09:05:00Z", "On it", { from_me: true, reply_to: "s1" });
+    const shown = roomAsChat(reply, asked);
+    expect(shown.role).toBe("user");
+    expect(text(shown)).toBe("> Ana Kim: PR #482?\n\nOn it");
+    expect((shown.metadata as { time: string }).time).toBe("2026-12-06T09:05:00Z");
+  });
+
+  it("says a deleted message was deleted, and lists files under the words", () => {
+    expect(text(roomAsChat(room(3, "2026-12-06T09:00:00Z", "secret", { deleted: true }), undefined))).toBe("This message was deleted");
+    const withFile = room(4, "2026-12-06T09:00:00Z", "Logs", { attachments: [{ name: "log.txt", mime: "text/plain", size: 10, url: "", local_path: "", thumbnail: "", duration: null }] });
+    expect(text(roomAsChat(withFile, undefined))).toBe("Logs\nFile: log.txt");
   });
 });

@@ -28,6 +28,7 @@ from nexusai.contracts.agent import (
     BriefLine,
     BriefReacted,
     BriefSections,
+    BudgetSettings,
     BuiltInPlugins,
     BuiltInRoutine,
     CancelTeamTask,
@@ -65,6 +66,7 @@ from nexusai.contracts.agent import (
     GetAgentKnowledge,
     GetAgentMap,
     GetAgentQueue,
+    GetBudgetSettings,
     GetBuiltInPlugins,
     GetCockpit,
     GetCockpitEvents,
@@ -262,7 +264,12 @@ from nexusai.contracts.mail import (
     MailSent,
     MailStatus,
 )
-from nexusai.contracts.messages import OpenRoomSession, RoomSession
+from nexusai.contracts.messages import (
+    ListRoomSessions,
+    OpenRoomSession,
+    RoomSession,
+    RoomSessionList,
+)
 from nexusai.contracts.semantic import IndexInfo
 from nexusai.kernel import backups
 from nexusai.kernel.database import Database, Migration
@@ -588,6 +595,22 @@ def brief_follows_task(event: AppEvent, ctx: Context) -> None:
 def posty_tag(event: AppEvent, ctx: Context) -> None:
     """A tag decided at ingest: Posty answers in the room's chat when the room allows it."""
     rooms.on_tagged(ctx, current(), event.payload)
+
+
+@agent_module.query("messages.roomSessions")
+def room_sessions(query: ListRoomSessions, ctx: Context) -> RoomSessionList:
+    """Each room's chat, and whether an agent is working in it, for the rooms' rows."""
+    runtime = current()
+    return RoomSessionList(
+        items=[
+            RoomSession(
+                room=row["room"],
+                session=row["session"],
+                running=runtime.active_turn(row["session"]) is not None,
+            )
+            for row in ctx.bus.db.fetch_all("SELECT room, session FROM agent_room_sessions")
+        ]
+    )
 
 
 @agent_module.command("messages.roomSession")
@@ -2068,6 +2091,18 @@ def save_context(command: ContextSettings, ctx: Context) -> ContextSettings:
     with ctx.bus.unit_of_work() as work:
         work.emit("context.changed", {}, source="agent", trace_id=ctx.trace_id)
     return command
+
+
+@agent_module.query("budgets.get")
+def get_budgets(query: GetBudgetSettings, ctx: Context) -> BudgetSettings:
+    return team.budget_settings(ctx)
+
+
+@agent_module.command("budgets.save")
+def save_budgets(command: BudgetSettings, ctx: Context) -> BudgetSettings:
+    if team.save_budget_settings(ctx, command) and _triggers:
+        _triggers.wake.set()
+    return team.budget_settings(ctx)
 
 
 @agent_module.command("session.compact")

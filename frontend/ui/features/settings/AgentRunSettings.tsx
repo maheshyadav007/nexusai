@@ -1,8 +1,9 @@
 "use client";
 
 import { ApiRequestError } from "@/ui/client/api";
-import type { ContextProfile, ContextSettings, MailAgentSettings } from "@/ui/client/contracts.generated";
-import { useAgentName, useContextSettings, useMailAgent, useRunMailAgent, useSaveContextSettings, useSaveMailAgent } from "@/ui/client/work";
+import type { BudgetSettings, ContextProfile, ContextSettings, MailAgentSettings } from "@/ui/client/contracts.generated";
+import { useAgentName, useBudgetSettings, useContextSettings, useMailAgent, useRunMailAgent, useSaveBudgetSettings, useSaveContextSettings, useSaveMailAgent } from "@/ui/client/work";
+import { useState } from "react";
 import { SessionGeneration } from "@/ui/features/agent/SessionGeneration";
 import { Button } from "@/ui/primitives/Button";
 import { Card } from "@/ui/primitives/Card";
@@ -95,6 +96,48 @@ export function ContextCard() {
       <div data-testid="context-settings">
         <ProfileRows label={t("context.chat")} profile={value.chat} onChange={(changes) => save.mutate({ ...value, chat: { ...value.chat, ...changes } })} />
         <ProfileRows label={t("context.triggered")} profile={value.triggered} onChange={(changes) => save.mutate({ ...value, triggered: { ...value.triggered, ...changes } })} />
+      </div>
+    </Card>
+  );
+}
+
+/** A number of tokens, saved when the field is left. Empty is allowed where none means no cap. */
+function TokensField({ label, value, optional = false, onSave }: { label: string; value: number | null | undefined; optional?: boolean; onSave: (value: number | null) => void }) {
+  const [text, setText] = useState(value ? String(value) : "");
+  const commit = () => {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      if (optional && value) onSave(null);
+      else setText(value ? String(value) : "");
+      return;
+    }
+    const next = Number(trimmed);
+    if (Number.isFinite(next) && next !== value) onSave(Math.round(next));
+  };
+  return <Input className="py-1" aria-label={label} type="number" min={0} step={10000} value={text} placeholder={optional ? t("budgets.none") : undefined} onChange={(event) => setText(event.target.value)} onBlur={commit} />;
+}
+
+/** The usual budgets: what work gets when whoever gives it names none. */
+export function BudgetCard() {
+  const settings = useBudgetSettings();
+  const save = useSaveBudgetSettings();
+  const toast = useToast();
+  if (!settings.data) return <Card title={t("budgets.title")}><Skeleton className="h-6 w-full" /></Card>;
+  const value: BudgetSettings = settings.data;
+  const update = (changes: Partial<BudgetSettings>) =>
+    save.mutate({ ...value, ...changes }, { onError: (error) => toast({ title: error instanceof ApiRequestError ? error.detail.message : t("budgets.failed") }) });
+  return (
+    <Card title={t("budgets.title")} description={t("budgets.description")}>
+      <div data-testid="budget-settings">
+        <SettingRow label={t("budgets.task")} description={t("budgets.task.hint")}>
+          <TokensField key={`task-${value.task_tokens}`} label={t("budgets.task")} value={value.task_tokens} onSave={(next) => next && update({ task_tokens: next })} />
+        </SettingRow>
+        <SettingRow label={t("budgets.long")} description={t("budgets.long.hint")}>
+          <TokensField key={`long-${value.long_task_tokens}`} label={t("budgets.long")} value={value.long_task_tokens} onSave={(next) => next && update({ long_task_tokens: next })} />
+        </SettingRow>
+        <SettingRow label={t("budgets.daily")} description={t("budgets.daily.hint")}>
+          <TokensField key={`daily-${value.long_task_daily_tokens ?? "none"}`} label={t("budgets.daily")} value={value.long_task_daily_tokens} optional onSave={(next) => update({ long_task_daily_tokens: next })} />
+        </SettingRow>
       </div>
     </Card>
   );

@@ -45,7 +45,7 @@ import { useAgentCards } from "@/ui/client/work";
 import { Mascot } from "@/ui/primitives/Mascot";
 import { factsOf, failureOf, followUpsOf, sourcesOf, isFinished, mergeResults, showsItsWork, splitQuote, textOf, timeOf, toBlocks, toolName, type ToolPart, type Versions, installedName, approvalCall } from "./parts";
 import { ThinkingTrace } from "./ThinkingTrace";
-import { askAbout, NewLine, placeRoomMessages, RoomBar, RoomBubble, startedInRoom, useRoomLines } from "./RoomMessages";
+import { askAbout, NewLine, placeRoomMessages, RoomBar, roomAsChat, startedInRoom, useRoomLines } from "./RoomMessages";
 import type { ShownMessage } from "@/ui/client/contracts.generated";
 
 const COPIED_MS = 1500;
@@ -149,7 +149,9 @@ function inWords(text: string): string {
   return text;
 }
 
-function UserMessage({ message, onEdit, note }: { message: UIMessage; onEdit?: (text: string) => void; note?: string }) {
+/** What a person wrote: the person's own on the right; in a messenger room, everyone else's on the
+ *  left under their name, with the same bubble and the same actions (2026-12-06). */
+function UserMessage({ message, onEdit, note, side = "right", name, extra }: { message: UIMessage; onEdit?: (text: string) => void; note?: string; side?: "right" | "left"; name?: string; extra?: React.ReactNode }) {
   const text = textOf(message);
   const { quote, rest } = splitQuote(text);
   const { origin } = factsOf(message);
@@ -163,7 +165,8 @@ function UserMessage({ message, onEdit, note }: { message: UIMessage; onEdit?: (
     );
   }
   return (
-    <Rise as="article" data-testid="user-message" className="group flex flex-col items-end gap-1">
+    <Rise as="article" data-testid="user-message" className={`group flex flex-col gap-1 ${side === "left" ? "items-start" : "items-end"}`}>
+      {name ? <span className="text-sm text-ink-secondary">{name}</span> : null}
       <div className="max-w-full whitespace-pre-wrap break-words rounded-lg bg-surface-sunken px-3 py-2 text-md text-ink-primary">
         {quote ? <blockquote className={`border-l-2 border-line-strong pl-3 text-ink-secondary ${rest ? "mb-2" : ""}`}>{quote}</blockquote> : null}
         {rest}
@@ -176,6 +179,7 @@ function UserMessage({ message, onEdit, note }: { message: UIMessage; onEdit?: (
         {onEdit ? <ActionButton label={t("chat.edit")} onClick={() => onEdit(text)}>
           <Icon name="edit" className="h-3 w-3" />
         </ActionButton> : null}
+        {extra}
       </div>
     </Rise>
   );
@@ -606,8 +610,21 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
     (list ?? []).map((message, at, all) => (
       <Fragment key={`room-${message.id}`}>
         {message.id === roomLines.firstNew ? <NewLine /> : null}
-        {/* The name once per run of messages from the same person, as messengers show it. */}
-        <RoomBubble message={message} named={at === 0 || all[at - 1]!.sender_id !== message.sender_id || message.id === roomLines.firstNew} replyTo={message.reply_to ? bySourceId.get(message.reply_to) : undefined} agent={agentName} onAsk={askRoom} />
+        <div data-testid="room-message" data-mine={message.from_me || undefined} className="flex flex-col">
+          <UserMessage
+            message={roomAsChat(message, message.reply_to ? bySourceId.get(message.reply_to) : undefined)}
+            side={message.from_me ? "right" : "left"}
+            // The name once per run of messages from the same person, as messengers show it.
+            {...(!message.from_me && (at === 0 || all[at - 1]!.sender_id !== message.sender_id || message.id === roomLines.firstNew) ? { name: message.sender } : {})}
+            extra={message.deleted ? null : (
+              <span data-testid="room-ask">
+                <ActionButton label={t("rooms.askAbout", { agent: agentName })} onClick={() => askRoom(message)}>
+                  <Icon name="chat" className="h-3 w-3" />
+                </ActionButton>
+              </span>
+            )}
+          />
+        </div>
       </Fragment>
     ));
 
@@ -627,7 +644,6 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
       </div>
     ) : (
       <Fragment key={message.id}>
-        {room ? <p data-testid="room-agent-by" className="text-sm text-ink-muted">{t("rooms.agentOnlyBy", { agent: agentName })}</p> : null}
         <AssistantMessage message={message} session={id} ownAgent={session.data?.session.agent} running={working && !waiting} isLast={index === messages.length - 1} followUpsDisabled={working || managed} onFollowUp={say} canRetry={!managed && index === lastAssistant && !working} onRetry={() => void regenerate()} onChooseVersion={(turn) => chooseVersion.mutate({ id, turn }, { onSuccess: (view) => setMessages(view.messages as unknown as UIMessage[]) })} />
         {(session.data?.compactions ?? []).filter((entry) => entry.after_turn === factsOf(message).turn).map((entry) => (
           <WavyDivider key={entry.time}>{t("chat.compacted", { when: format(entry.time), before: tokensOf(entry.before_tokens), after: tokensOf(entry.after_tokens) })}</WavyDivider>

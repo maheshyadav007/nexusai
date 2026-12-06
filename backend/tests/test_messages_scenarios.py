@@ -525,3 +525,30 @@ def test_a_rooms_chat_is_the_room_titled_after_it_and_messages_say_if_read(
         # An ordinary chat isn't a room's.
         other = post(client, "session.create")["id"]
         assert post(client, "session.get", {"id": other})["session"]["room"] is None
+
+
+def test_a_rooms_marks_stay_until_the_person_writes_there(settings: Config, script: Script) -> None:
+    with app(settings) as client:
+        install(client)
+        ingest(
+            client,
+            fake.message("k1", "plm", fake.ANA, "@Mahesh please check", 0),
+            fake.message("k2", "plm", fake.JIN, "@all standup", 1),
+            room=("plm", "PLM", "group"),
+        )
+        assert room_of(client, "plm")["marks"] == ["mentions_me", "mentions_all"]
+        post(client, "messages.read", {"id": room_of(client, "plm")["id"]})
+        # Read, it still says what it was about.
+        assert room_of(client, "plm")["marks"] == ["mentions_me", "mentions_all"]
+        ingest(client, fake.message("k3", "plm", fake.ME, "done", 2))
+        assert room_of(client, "plm")["marks"] == []
+        # Its chat is listed for the rows, idle.
+        session = post(client, "messages.roomSession", {"id": room_of(client, "plm")["id"]})[
+            "session"
+        ]
+        listed = client.post("/api/queries/messages.roomSessions", json={}).json()["items"]
+        assert {
+            "room": room_of(client, "plm")["id"],
+            "session": session,
+            "running": False,
+        } in listed

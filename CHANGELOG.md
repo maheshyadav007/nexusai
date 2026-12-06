@@ -4,6 +4,21 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-06
 
+**Lighter, easier to get around**
+- The page background is a lighter linen.
+- A Back arrow at the top left of every screen goes back to where you were (also ⌘[).
+- "Finish setting up" sits right under the greeting on Today, above the brief.
+- Clicking the island always opens its list. What needs you (such as a mail problem) is its first row, with everything running below, instead of the click jumping straight to one item.
+
+**Budgets you set once**
+- Back office › How Posty thinks › Budgets holds your usual budgets: for a task, a long-running task in all, and per day (empty for no daily cap). Work gets them when Posty doesn't name one.
+- Raise them there and every long task waiting for its budget carries on at once. Pressing Resume on one does the same. Tasks you paused stay paused.
+- When Resume or Pause can't go ahead, the island says why.
+
+**Rooms read like a chat**
+- Other people's messages sit on the left in the same bubble as yours, with their name above when it changes; the same Copy and Ask Posty under each.
+- A room's row says what it's about in words (Names you, Names your team, Everyone) until you write there again, pulses while Posty works in it, and marks a new answer from Posty.
+
 **Budgets you can actually set**
 - A budget too small for even one run (under 50,000 tokens for a long task, 20,000 for other work or a day) is refused with the reason, instead of the task stopping on its first step.
 - Ask Posty to raise a task's budget ("give task 8 300k") and it shows you an approval card; the task carries on once you approve. Only you can raise a budget.

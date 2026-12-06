@@ -19,6 +19,7 @@ from nexusai.contracts.agent import (
     AgentNow,
     AgentStart,
     AgentUsage,
+    BudgetSettings,
     TaskCheckpoint,
     TaskPlanStep,
     TaskStep,
@@ -557,18 +558,57 @@ def _budget_for(
             f"Not done: a budget of {asked} tokens can't cover even one run (a run uses about"
             f" 10,000-15,000). Ask for at least {least}, or leave it empty for the usual amount."
         )
+    usual = budget_settings(ctx)
     if long_running:
-        budget = asked or target.task_budget or team.long_task_token_budget_max
+        budget = asked or target.task_budget or usual.long_task_tokens
         if budget > team.long_task_token_budget_max:
             return 0, (
                 f"Not done: the most a long task may use is {team.long_task_token_budget_max}"
                 " tokens, its subagents included."
             )
         return budget, None
-    budget = asked or target.task_budget or team.task_token_budget
+    budget = asked or target.task_budget or usual.task_tokens
     if gateway.run_limits_on(ctx) and budget > team.task_token_budget_max:
         return 0, f"Not done: the most a task may use is {team.task_token_budget_max} tokens."
     return budget, None
+
+
+BUDGETS_KEY = "budget_settings"
+
+
+def budget_settings(ctx: Context) -> BudgetSettings:
+    """The usual budgets: the person's, where they set them, else the app's."""
+    team = ctx.config.team
+    usual = BudgetSettings(
+        task_tokens=team.task_token_budget,
+        long_task_tokens=team.long_task_token_budget_max,
+        long_task_daily_tokens=None,
+    )
+    rows = ctx.bus.db.fetch_all("SELECT value FROM agent_defaults WHERE key = ?", (BUDGETS_KEY,))
+    if not rows:
+        return usual
+    return BudgetSettings.model_validate({**usual.model_dump(), **json.loads(rows[0]["value"])})
+
+
+def save_budget_settings(ctx: Context, settings: BudgetSettings) -> list[int]:
+    """Saves the person's usual budgets. Long tasks waiting only for their budget get the new one
+    where it's more, and carry on: raising it is the person's approval. Those they paused stay
+    paused. The tasks that carried on come back."""
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "INSERT INTO agent_defaults (key, value) VALUES (?, ?)"
+            " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            (BUDGETS_KEY, settings.model_dump_json()),
+        )
+        work.emit("budgets.changed", {}, source="person", trace_id=ctx.trace_id)
+    carried_on = []
+    for row in ctx.bus.db.fetch_all(
+        "SELECT id FROM team_tasks WHERE state = 'waiting_budget' AND long_running = 1"
+    ):
+        said = resume(ctx, row["id"], PERSON, "Your usual budget was raised, so carry on.")
+        if said.startswith(f"Task {row['id']} resumed"):
+            carried_on.append(int(row["id"]))
+    return carried_on
 
 
 def _open_run(db: Database, session: str) -> int | None:
@@ -607,6 +647,9 @@ def _insert(
     is_untrusted = bool(
         db.fetch_all("SELECT 1 FROM agent_sessions WHERE id = ? AND untrusted = 1", (session,))
     )
+    if long_running and not daily_budget_tokens:
+        # The person's usual daily budget for long tasks, where they set one.
+        daily_budget_tokens = budget_settings(ctx).long_task_daily_tokens
     with ctx.bus.unit_of_work() as work:
         cursor = work.tx.execute(
             "INSERT INTO team_tasks (objective, expected_output, done_criteria, refs, assigner,"
@@ -940,6 +983,44 @@ def pause(ctx: Context, task: int, by: str, why: str = "") -> str:
     )
 
 
+def _lift_to_usual(ctx: Context, root: Any) -> Any:
+    """The person resuming a long task held for its budget, after raising their usual budgets:
+    it gets the usual ones where they're more, and is told it can carry on. Their Resume is the
+    approval, as raising a budget is theirs alone (2026-12-06)."""
+    if root["state"] != "waiting_budget":
+        return root
+    # Only budgets the person set themselves: the app's own defaults never raise anything.
+    if not ctx.bus.db.fetch_all("SELECT 1 FROM agent_defaults WHERE key = ?", (BUDGETS_KEY,)):
+        return root
+    usual = budget_settings(ctx)
+    total = max(root["budget_tokens"], usual.long_task_tokens)
+    daily = root["daily_budget_tokens"]
+    if daily:
+        # The person's usual: a higher daily cap, or none at all when they keep none.
+        daily = max(daily, usual.long_task_daily_tokens) if usual.long_task_daily_tokens else None
+    if total == root["budget_tokens"] and daily == root["daily_budget_tokens"]:
+        return root
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "UPDATE team_tasks SET budget_tokens = ?, daily_budget_tokens = ?, told = '[]'"
+            " WHERE id = ?",
+            (total, daily, root["id"]),
+        )
+        raised = f"{total} tokens" + (f", {daily} a day" if daily else "")
+        _message(
+            work.tx,
+            root["id"],
+            "note",
+            HARNESS,
+            root["owner"],
+            f"Your budget was raised to {raised}, so you can carry on. Start from your plan and"
+            " last checkpoint.",
+            False,
+        )
+        work.emit("team.changed", {"task": root["id"]}, source="person", trace_id=ctx.trace_id)
+    return get(ctx.bus.db, root["id"]) or root
+
+
 def _paused_by_person(db: Database, row: Any, by: str) -> str | None:
     """Only the person lifts a pause they set, on the task or on the long task it's part of."""
     if by == PERSON:
@@ -965,6 +1046,8 @@ def resume(ctx: Context, task: int, by: str, said: str = "Resumed.") -> str:
         if (refused := _paused_by_person(db, row, by)) is not None:
             return refused
         root = long_root(db, row)
+        if root is not None and by == PERSON:
+            root = _lift_to_usual(ctx, root)
         if root is not None and (why := over_budget(ctx, root)):
             return f"Not resumed: {why}"
         with ctx.bus.unit_of_work() as work:
@@ -1038,6 +1121,9 @@ def continue_task(
                 )
             row = get(db, task) or row
         root = long_root(db, row)
+        if root is not None and by == PERSON and not budget_tokens and not daily_budget_tokens:
+            root = _lift_to_usual(ctx, root)
+            row = get(db, task) or row
         if root is not None and (why := over_budget(ctx, root)):
             if note.strip():
                 with ctx.bus.unit_of_work() as work:

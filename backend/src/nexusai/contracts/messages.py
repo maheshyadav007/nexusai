@@ -267,6 +267,9 @@ class RoomRow(BaseModel):
     ai_level: AiLevel
     reply_where: ReplyWhere
     can_send: bool
+    # What others' messages since the person last wrote in the room were about them: shown on its
+    # row until they write there again, read or not.
+    marks: list[Tag] = Field(default_factory=list)
 
 
 class RoomList(BaseModel):
@@ -390,6 +393,16 @@ class ListOutbox(BaseModel):
 class RoomSession(BaseModel):
     room: int
     session: str
+    # An agent is working in the room's chat right now.
+    running: bool = False
+
+
+class ListRoomSessions(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class RoomSessionList(BaseModel):
+    items: list[RoomSession]
 
 
 class OpenRoomSession(BaseModel):

@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import type { RoomRow, SessionRow } from "@/ui/client/contracts.generated";
-import { useOpenRoomSession, useRooms } from "@/ui/client/messages";
+import { useOpenRoomSession, useRoomSessions, useRooms } from "@/ui/client/messages";
 import { Badge } from "@/ui/primitives/Badge";
 import { useShortDate, useTimeOnly } from "@/ui/client/format";
-import { isManagedSession, useArchiveSession, useSessions } from "@/ui/client/sessions";
+import { isManagedSession, useArchiveSession, useSessions, useUnreadAnswers } from "@/ui/client/sessions";
+import { useLeadName } from "@/ui/client/home";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { Icon } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
@@ -97,6 +98,9 @@ function Session({ row, groups }: { row: SessionRow; groups?: SessionGroups }) {
  *  the most active, each with its source, unread count and a marker when it names them or an agent. */
 function Rooms() {
   const rooms = useRooms();
+  const chats = useRoomSessions().data?.items ?? [];
+  const lead = useLeadName();
+  const answered = new Set((useUnreadAnswers().data?.items ?? []).map((item) => item.session));
   const assistant = useAssistant();
   const openRoom = useOpenRoomSession();
   // A room opens in the chat, like any chat: its people's messages, with Posty in it.
@@ -125,7 +129,10 @@ function Rooms() {
               trailing={
                 <>
                   <span className="text-sm text-ink-muted">{room.source_name}</span>
-                  {room.tagged ? <span title={t("rooms.tagged")} data-testid="room-tagged"><LiveDot tone="waiting" /></span> : null}
+                  {/* What it was about stays in words until the person writes there again. */}
+                  {(room.marks ?? []).map((mark) => <Badge key={mark} tone={mark === "mentions_me" ? "warning" : "neutral"}>{t(`rooms.tag.${mark}` as StringKey)}</Badge>)}
+                  {chats.some((chat) => chat.room === room.id && chat.running) ? <LiveDot label={t("rooms.working", { agent: lead })} /> : null}
+                  {chats.some((chat) => chat.room === room.id && answered.has(chat.session)) ? <LiveDot tone="waiting" label={t("rooms.newAnswer", { agent: lead })} /> : null}
                   {room.unread ? <Badge tone="accent">{t("rooms.unread", { count: room.unread })}</Badge> : null}
                 </>
               }

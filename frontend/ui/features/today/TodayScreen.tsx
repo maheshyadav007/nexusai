@@ -729,7 +729,6 @@ export function TodayScreen() {
     <>
       {today.data && !noMail ? <DueLine items={due} withBrief={Boolean(today.data.prep_text && today.data.prep_session)} /> : null}
       <RoutineAttention />
-      <FinishSetup />
       {today.isError ? <ErrorState title={t("today.error")} onRetry={() => void today.refetch()} /> : null}
       {today.isPending ? <Skeleton className="h-6 w-full" /> : null}
       {today.data && noMail ? <EmptyState icon="today" title={t("today.empty.title")} description={t("today.empty.description")} action={<TextLink href="/connectors?connector=email">{t("mail.noAccount.action")}</TextLink>} /> : null}
@@ -749,6 +748,8 @@ export function TodayScreen() {
       <ProblemLine />
       {/* Until it's sorted the AI reads nothing, so this comes before everything else. */}
       <SortMailCard />
+      {/* Setup comes right after the greeting, never scrolled away under the brief (2026-12-06). */}
+      <FinishSetup />
       {/* Week is kept for developer options while its use is judged (2026-11-29). */}
       {developer ? (
         <Tabs

@@ -957,6 +957,23 @@ class GetContextSettings(BaseModel):
     pass
 
 
+class BudgetSettings(BaseModel):
+    """The budgets work gets when whoever gives it doesn't name one, set once by the person."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # An ordinary task, in tokens.
+    task_tokens: int = Field(ge=20000, le=200000)
+    # A long-running task in all, its subagents included.
+    long_task_tokens: int = Field(ge=50000, le=1000000)
+    # A long-running task in a day; none means no daily cap.
+    long_task_daily_tokens: int | None = Field(default=None, ge=20000, le=1000000)
+
+
+class GetBudgetSettings(BaseModel):
+    pass
+
+
 class CompactResult(BaseModel):
     compacted: bool
 

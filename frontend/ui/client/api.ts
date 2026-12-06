@@ -11,7 +11,7 @@ import type { GetGuide, GetPluginFiles, Guide, PluginFile, PluginFiles, ReadPlug
 import type { CancelCliSignIn, GetProviders, OpenCliTerminal, ProviderList, SaveDefaultModel, SendCliCode, SetAgentModel, StartCliSignIn } from "./contracts.generated";
 import type { CancelTeamTask, CardList, GetTeamTask, ListCards, ListTeamTasks, NoteOnTeamTask, RenameAgent, ResetAgentName, RetryTeamTask, SetMascot, TeamTaskList, TeamTaskView } from "./contracts.generated";
 import type { ContinueTeamTask, PauseTeamTask, ResumeTeamTask } from "./contracts.generated";
-import type { FoundMessages, GetRoom, ListRooms, MarkRoomRead, OpenRoomSession, RoomList, RoomSession, RoomView, SearchMessages, SetRoom } from "./contracts.generated";
+import type { FoundMessages, GetRoom, ListRoomSessions, ListRooms, MarkRoomRead, OpenRoomSession, RoomList, RoomSession, RoomSessionList, RoomView, SearchMessages, SetRoom } from "./contracts.generated";
 import type { MarkFolderRead } from "./contracts.generated";
 import type { GetMailMe, GetNamedYou, MailMe, MePreview, NamedYouList, NotAboutMe, PreviewMe, PreviewRule, RulePreview } from "./contracts.generated";
 import type { CategoryRulePreview, ListMixedFolders, MixedFolders, PreviewCategoryRule, SplitFolders } from "./contracts.generated";
@@ -148,6 +148,8 @@ import type {
   CompactResult,
   ContextSettings,
   GetContextSettings,
+  GetBudgetSettings,
+  BudgetSettings,
   GetMailAgentSettings,
   MailAgentRun,
   MailAgentSettings,
@@ -482,6 +484,7 @@ interface Commands {
   "memory.removeNote": [ChangeLearnedNote, AgentDone];
   "suggestions.decide": [DecideMailSuggestion, AgentDone];
   "context.save": [ContextSettings, ContextSettings];
+  "budgets.save": [BudgetSettings, BudgetSettings];
   "session.chooseVersion": [ChooseVersion, SessionView];
   "message.rate": [RateMessage, AgentDone];
   "usage.setCap": [SetDailyCap, UsageView];
@@ -548,6 +551,7 @@ interface Queries {
   "mailAgent.preview": [PreviewMail, MailPreview];
   "suggestions.list": [ListMailSuggestions, MailSuggestionList];
   "context.get": [GetContextSettings, ContextSettings];
+  "budgets.get": [GetBudgetSettings, BudgetSettings];
   "session.get": [SessionAction, SessionView];
   "session.queue": [GetSessionQueue, SessionQueue];
   "sessions.unread": [ListUnreadAnswers, UnreadAnswers];
@@ -575,6 +579,7 @@ interface Queries {
   "team.tasks": [ListTeamTasks, TeamTaskList];
   "team.task": [GetTeamTask, TeamTaskView];
   "messages.rooms": [ListRooms, RoomList];
+  "messages.roomSessions": [ListRoomSessions, RoomSessionList];
   "messages.room": [GetRoom, RoomView];
   "messages.search": [SearchMessages, FoundMessages];
   "skills.list": [ListSkills, SkillList];

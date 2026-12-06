@@ -5,7 +5,7 @@ import type { ExpireLearnedNote, ListRoutineRuns, PreviewPreference, PromptHisto
 import { useCallback } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { command, query } from "./api";
-import type { RenameAgent, SetMascot, ContextSettings, SaveTrigger, GetCockpitEvents, MailAgentSettings, QuietHours, Schedule, SaveMemory, SavePrompt, SaveReminder, SaveTask, SendCheckSettings, SetSessionContext, GuardRules, SaveModelProvider, ListProviderModels } from "./contracts.generated";
+import type { RenameAgent, SetMascot, BudgetSettings, ContextSettings, SaveTrigger, GetCockpitEvents, MailAgentSettings, QuietHours, Schedule, SaveMemory, SavePrompt, SaveReminder, SaveTask, SendCheckSettings, SetSessionContext, GuardRules, SaveModelProvider, ListProviderModels } from "./contracts.generated";
 import { useHomeReady } from "./home";
 import { useGenerationCommand } from "./generation";
 import { askAboutRest } from "./rest";
@@ -191,6 +191,9 @@ export function useAgentName(): (id: string | null | undefined) => string {
 export const useRunMailAgent = () => useCommand(["sessions"], () => command("mailAgent.runNow", {}));
 export const useContextSettings = () => useReady(["context"], () => query("context.get", {}));
 export const useSaveContextSettings = () => useCommand(["context"], (input: ContextSettings) => command("context.save", input));
+/** The budgets work gets when whoever gives it names none: set once, kept until changed. */
+export const useBudgetSettings = () => useReady(["budgets"], () => query("budgets.get", {}));
+export const useSaveBudgetSettings = () => useCommand(["budgets"], (input: BudgetSettings) => command("budgets.save", input));
 export function useCompactSession() {
   const client = useQueryClient();
   return useGenerationCommand(async (id: string, trace: string) => {

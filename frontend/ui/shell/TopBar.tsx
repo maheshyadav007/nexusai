@@ -11,6 +11,7 @@ import { ApprovalQueue } from "./ApprovalQueue";
 import { NotificationCenter } from "./NotificationCenter";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { useSidebarState } from "./sidebarState";
+import { BackButton } from "./BackButton";
 
 /** The desk's top edge: what's running in the middle of the window, approvals and notices at the
  *  right edge. Search
@@ -28,7 +29,10 @@ export function TopBar({ jobs, waiting, notifications }: { jobs?: readonly Job[]
   }, []);
   const content = <>
       {/* With the sidebar put away, its button waits here, where it was. */}
-      {sidebar.pinned ? <span aria-hidden /> : <div className="-ml-3 flex items-center"><IconButton icon="sidebar" label={t("nav.expand")} aria-expanded={false} onClick={sidebar.toggle} onPointerEnter={sidebar.startPeek} onPointerLeave={sidebar.endPeek} /></div>}
+      <div className="-ml-3 flex items-center gap-1">
+        {sidebar.pinned ? null : <IconButton icon="sidebar" label={t("nav.expand")} aria-expanded={false} onClick={sidebar.toggle} onPointerEnter={sidebar.startPeek} onPointerLeave={sidebar.endPeek} />}
+        <BackButton />
+      </div>
       {/* Centred on the window, whatever sits left of the bar (the sidebar, the app's name). A
           full-width row centres it on whole pixels; moving it back by half its own width put its
           text on a half pixel whenever that width was odd, and the text went soft (2026-12-03). */}

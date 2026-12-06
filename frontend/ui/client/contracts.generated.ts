@@ -2217,6 +2217,9 @@ export type KeepMessages3 = number;
 export type SummarizeUpToTokens = number;
 export type ClearAfterTokens = number;
 export type KeepRecent = number;
+export type TaskTokens = number;
+export type LongTaskTokens = number;
+export type LongTaskDailyTokens = number | null;
 export type Compacted = boolean;
 export type Mode4 = "each" | "hourly" | "both";
 export type LearnEmails = number | null;
@@ -3456,6 +3459,7 @@ export type Pinned1 = boolean;
 export type AiLevel = "off" | "when_i_ask" | "works_for_me";
 export type ReplyWhere1 = "nexusai" | "source";
 export type CanSend = boolean;
+export type Marks1 = ("from_me" | "mentions_posty" | "mentions_me" | "mentions_my_team" | "mentions_all")[];
 export type Rooms1 = RoomRow[];
 export type Active5 = number;
 export type Id134 = number;
@@ -3519,6 +3523,8 @@ export type Items9 = OutgoingMessage[];
 export type Source21 = string;
 export type Room3 = number;
 export type Session18 = string;
+export type Running2 = boolean;
+export type Items10 = RoomSession[];
 export type Id140 = number;
 export type Room4 = number;
 export type Message6 = number;
@@ -3682,7 +3688,7 @@ export type Title38 = string;
 export type Detail10 = string;
 export type Link5 = string | null;
 export type Read3 = boolean;
-export type Items10 = Notification[];
+export type Items11 = Notification[];
 export type Unread4 = number;
 export type Kinds1 = string[];
 export type Kind40 = string;
@@ -4023,6 +4029,8 @@ export interface Contracts {
   ToolResultSettings?: ToolResultSettings;
   ContextSettings?: ContextSettings;
   GetContextSettings?: GetContextSettings;
+  BudgetSettings?: BudgetSettings;
+  GetBudgetSettings?: GetBudgetSettings;
   CompactResult?: CompactResult;
   MailAgentSettings?: MailAgentSettings;
   GetMailAgentSettings?: GetMailAgentSettings;
@@ -4302,6 +4310,8 @@ export interface Contracts {
   OutboxList?: OutboxList;
   ListOutbox?: ListOutbox;
   RoomSession?: RoomSession;
+  ListRoomSessions?: ListRoomSessions;
+  RoomSessionList?: RoomSessionList;
   OpenRoomSession?: OpenRoomSession;
   MessageTagged?: MessageTagged;
   ApiError?: ApiError;
@@ -7276,6 +7286,24 @@ export interface GetContextSettings {
   [k: string]: unknown;
 }
 /**
+ * The budgets work gets when whoever gives it doesn't name one, set once by the person.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "BudgetSettings".
+ */
+export interface BudgetSettings {
+  task_tokens: TaskTokens;
+  long_task_tokens: LongTaskTokens;
+  long_task_daily_tokens?: LongTaskDailyTokens;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "GetBudgetSettings".
+ */
+export interface GetBudgetSettings {
+  [k: string]: unknown;
+}
+/**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "CompactResult".
  */
@@ -10218,6 +10246,7 @@ export interface RoomRow {
   ai_level: AiLevel;
   reply_where: ReplyWhere1;
   can_send: CanSend;
+  marks?: Marks1;
   [k: string]: unknown;
 }
 /**
@@ -10378,6 +10407,20 @@ export interface ListOutbox {
 export interface RoomSession {
   room: Room3;
   session: Session18;
+  running?: Running2;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ListRoomSessions".
+ */
+export interface ListRoomSessions {}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "RoomSessionList".
+ */
+export interface RoomSessionList {
+  items: Items10;
   [k: string]: unknown;
 }
 /**
@@ -11010,7 +11053,7 @@ export interface Notification {
  * via the `definition` "NotificationList".
  */
 export interface NotificationList {
-  items: Items10;
+  items: Items11;
   unread: Unread4;
   kinds: Kinds1;
   [k: string]: unknown;
@@ -11084,10 +11127,10 @@ export interface SidebarChanged {
  */
 export interface SidebarLayout {
   sections?: Sections1;
-  items?: Items11;
+  items?: Items12;
   hidden?: Hidden;
 }
-export interface Items11 {
+export interface Items12 {
   [k: string]: string[];
 }
 /**

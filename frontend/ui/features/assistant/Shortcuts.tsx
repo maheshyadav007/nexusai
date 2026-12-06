@@ -17,6 +17,7 @@ const SHORTCUTS: readonly [StringKey, readonly string[]][] = [
   ["shortcuts.newChat", ["mod", "N"]],
   ["shortcuts.search", ["mod", "K"]],
   ["shortcuts.settings", ["mod", ","]],
+  ["shortcuts.goBack", ["mod", "["]],
   ["shortcuts.settingsSearch", ["/"]],
   ["shortcuts.send", ["Enter"]],
   ["shortcuts.newLine", ["Shift", "Enter"]],
@@ -95,6 +96,11 @@ export function Shortcuts() {
   }, [assistant.setOpen, router]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key === "[" && !typing(event.target)) {
+        event.preventDefault();
+        router.back();
+        return;
+      }
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key === ",") {
         event.preventDefault();
         router.push("/settings");

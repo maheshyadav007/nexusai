@@ -549,6 +549,17 @@ def room_row(db: Database, room: Any, manifests: dict[str, MessageSource]) -> Ro
         " source_message_id DESC LIMIT 1",
         (room["id"],),
     )
+    mine = db.fetch_all(
+        "SELECT MAX(sent_at) AS at FROM chat_messages WHERE room = ? AND from_me = 1",
+        (room["id"],),
+    )[0]["at"]
+    since = db.fetch_all(
+        "SELECT tags FROM chat_messages WHERE room = ? AND from_me = 0 AND deleted_at IS NULL"
+        " AND tags != '[]' AND sent_at > ?",
+        (room["id"], mine or ""),
+    )
+    found = {tag for row in since for tag in json.loads(row["tags"])}
+    marks = [tag for tag in ("mentions_me", "mentions_my_team", "mentions_all") if tag in found]
     manifest = manifests.get(room["source"])
     can_send = manifest is not None and "send" in manifest.capabilities
     reply = room["reply_where"] or (manifest.reply_where if manifest else "nexusai")
@@ -568,6 +579,7 @@ def room_row(db: Database, room: Any, manifests: dict[str, MessageSource]) -> Ro
         ai_level=room["ai_level"],
         reply_where=reply if can_send else "nexusai",
         can_send=can_send,
+        marks=marks,
     )
 
 

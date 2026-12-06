@@ -17,6 +17,8 @@ import { Swap } from "@/ui/primitives/Motion";
 import { Progress } from "@/ui/primitives/Progress";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { TextLink } from "@/ui/primitives/TextLink";
+import { useToast } from "@/ui/primitives/Toast";
+import { ApiRequestError } from "@/ui/client/api";
 import { t, type StringKey } from "@/ui/strings";
 import { useTypedWord } from "./typedWords";
 
@@ -35,6 +37,9 @@ const share = (job: Job) => (job.total && job.progress != null ? Math.min(100, M
 /** Pause and Stop, only where they mean something: an import pauses and stops, a chat or a search
  *  stops, a waiting chat too. Everything here can be stopped, so nothing sits in the island for ever. */
 function Controls({ job }: { job: Job }) {
+  const toast = useToast();
+  // When the app says no (a task still over its budget), say why rather than seem to do nothing.
+  const said = { onError: (error: unknown) => toast({ title: error instanceof ApiRequestError ? error.detail.message : t("job.failed") }) };
   const pause = usePausePst();
   const resume = useResumePst();
   const stopFind = useStopFindPst();
@@ -53,9 +58,9 @@ function Controls({ job }: { job: Job }) {
       {pst !== null ? <IconButton icon="stop" label={t("job.stop", { title: job.title })} disabled={stopPst.isPending} onClick={() => stopPst.mutate(pst)} /> : null}
       {job.kind === "pst-search" ? <IconButton icon="stop" label={t("job.stop", { title: job.title })} disabled={stopFind.isPending} onClick={() => stopFind.mutate()} /> : null}
       {session ? <IconButton icon="stop" label={t("job.stop", { title: job.title })} disabled={stop.isPending} onClick={() => stop.mutate(session)} /> : null}
-      {task !== null && TASK_PAUSES.has(job.status) ? <IconButton icon="pause" label={t("job.pause", { title: job.title })} disabled={pauseTask.isPending} onClick={() => pauseTask.mutate({ id: task })} /> : null}
-      {task !== null && TASK_RESUMES.has(job.status) ? <IconButton icon="retry" label={t("job.resume", { title: job.title })} disabled={resumeTask.isPending} onClick={() => resumeTask.mutate({ id: task })} /> : null}
-      {task !== null ? <IconButton icon="stop" label={t("job.stop", { title: job.title })} disabled={stopTask.isPending} onClick={() => stopTask.mutate({ id: task })} /> : null}
+      {task !== null && TASK_PAUSES.has(job.status) ? <IconButton icon="pause" label={t("job.pause", { title: job.title })} disabled={pauseTask.isPending} onClick={() => pauseTask.mutate({ id: task }, said)} /> : null}
+      {task !== null && TASK_RESUMES.has(job.status) ? <IconButton icon="retry" label={t("job.resume", { title: job.title })} disabled={resumeTask.isPending} onClick={() => resumeTask.mutate({ id: task }, said)} /> : null}
+      {task !== null ? <IconButton icon="stop" label={t("job.stop", { title: job.title })} disabled={stopTask.isPending} onClick={() => stopTask.mutate({ id: task }, said)} /> : null}
     </span>
   );
 }
@@ -231,19 +236,18 @@ export function ActivityIsland({ jobs = [] }: { jobs?: readonly Job[] }) {
   const fresh = useUnreadAnswers().data?.items.length ?? 0;
   const percent = first ? share(first) : null;
   let body: ReactNode;
+  // Something that needs the person is said first, but a click still opens the island: what it
+  // says is its first row there, with everything else that's running below (2026-12-06).
   if (moment) {
-    return (
-      <Swap value={moment.key} className="flex min-w-0 max-w-full">
-        <Link href={moment.href} data-testid={`island-${moment.tone}`} className={PILL}>
-          {moment.tone === "done" ? <Icon name="check" className="h-3 w-3 shrink-0 text-status-success" /> : <StatusDot tone={moment.tone} />}
-          <span className="min-w-0 truncate text-ink-primary">{moment.text}</span>
-          {moment.detail ? <span className="shrink-0 text-sm text-ink-muted">{moment.detail}</span> : null}
-          <span className={`shrink-0 text-sm font-medium ${ACTION_TONE[moment.tone]}`}>{moment.action}</span>
-        </Link>
+    body = (
+      <Swap value={moment.key} className="flex min-w-0 max-w-full items-center gap-2">
+        {moment.tone === "done" ? <Icon name="check" className="h-3 w-3 shrink-0 text-status-success" /> : <StatusDot tone={moment.tone} />}
+        <span className="min-w-0 truncate text-ink-primary">{moment.text}</span>
+        {moment.detail ? <span className="shrink-0 text-sm text-ink-muted">{moment.detail}</span> : null}
+        {jobs.length ? <span className="shrink-0 rounded-full border border-line-strong/40 px-2 text-sm tabular-nums text-ink-secondary">{t("activity.more", { count: jobs.length })}</span> : null}
       </Swap>
     );
-  }
-  if (first) {
+  } else if (first) {
     body = (
       <>
         <StatusDot tone="running" />
@@ -261,7 +265,7 @@ export function ActivityIsland({ jobs = [] }: { jobs?: readonly Job[] }) {
       </>
     );
   }
-  const trigger = <Pressable data-testid={first ? "activity-running" : "activity-idle"} className={PILL}>{body}</Pressable>;
+  const trigger = <Pressable data-testid={moment ? `island-${moment.tone}` : first ? "activity-running" : "activity-idle"} className={PILL}>{body}</Pressable>;
   return (
     <div className="relative flex min-w-0 max-w-full justify-center" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <Popover label={t("activity.title")} trigger={trigger} align="center" size="panel" tone="island" open={open} onOpenChange={(next) => { setOpen(next); setHover(false); }}>
@@ -270,6 +274,13 @@ export function ActivityIsland({ jobs = [] }: { jobs?: readonly Job[] }) {
             <h2 className="text-lg font-medium text-ink-primary">{t("activity.title")}</h2>
             {jobs.length ? <span className="text-sm tabular-nums text-ink-muted">{t("activity.now", { count: jobs.length })}</span> : null}
           </div>
+          {moment ? (
+            <Link href={moment.href} data-testid="island-moment" onClick={() => setOpen(false)} className="focus-ring mt-2 flex items-center gap-2 rounded-md px-2 py-2 transition-colors duration-fast hover:bg-hover">
+              {moment.tone === "done" ? <Icon name="check" className="h-3 w-3 shrink-0 text-status-success" /> : <StatusDot tone={moment.tone} />}
+              <span className="min-w-0 flex-1 truncate text-md text-ink-primary">{moment.text}</span>
+              <span className={`shrink-0 text-sm font-medium ${ACTION_TONE[moment.tone]}`}>{moment.action}</span>
+            </Link>
+          ) : null}
           {jobs.length ? (
             <section aria-label={t("activity.nowTitle")} className="flex flex-col">
               <h3 className="pt-2 text-sm font-medium text-ink-muted">{t("activity.nowTitle")}</h3>
