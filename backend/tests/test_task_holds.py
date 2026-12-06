@@ -194,3 +194,39 @@ def test_continuing_a_reported_task_says_nothing_runs(ctx: Context) -> None:
     said = team.continue_task(ctx, task, team.PERSON, "also check X")
     assert "already reported, so nothing runs" in said
     assert get(ctx, task)["state"] == "reported"
+
+
+def test_subagents_keep_running_while_their_long_task_waits_for_them(ctx: Context) -> None:
+    root = add_task(ctx, long_running=1, owner_session="long-chat", state="waiting_event")
+    add_task(ctx, parent=root, subagent=1, owner_session="sub-chat")
+    assert not team.run_should_end(ctx, "sub-chat")
+    team.pause(ctx, root, team.PERSON)
+    assert team.run_should_end(ctx, "sub-chat")
+
+
+def test_a_budget_hold_still_applies_while_a_long_task_waits_for_its_subagents(
+    ctx: Context,
+) -> None:
+    root = add_task(
+        ctx, long_running=1, owner_session="long-chat", state="waiting_event", budget_tokens=1000
+    )
+    add_task(ctx, parent=root, subagent=1, owner_session="sub-chat")
+    spend(ctx, "sub-chat", 2000)
+    assert team.run_should_end(ctx, "sub-chat")
+    assert get(ctx, root)["state"] == "waiting_budget"
+
+
+def test_a_task_cant_report_while_what_it_handed_out_is_open(ctx: Context) -> None:
+    root = add_task(ctx, long_running=1, owner_session="long-chat")
+    child = add_task(ctx, parent=root, subagent=1, owner_session="sub-chat", state="reported")
+    said = team.close(
+        ctx,
+        session="long-chat",
+        sender="session",
+        task=root,
+        action="report",
+        outcome="All done",
+        evidence=[],
+    )
+    assert said.startswith("Not done") and f"{child} (reported)" in said
+    assert get(ctx, root)["state"] == "working"

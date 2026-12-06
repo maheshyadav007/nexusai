@@ -799,6 +799,8 @@ class Triggers:
             and parent["long_running"]
             and parent["owner_session"] == session
             and parent["state"] not in team.CLOSED
+            # A long task that already reported isn't reopened by a report that comes after.
+            and parent["state"] != "reported"
             else None
         )
         if long_parent is not None and long_parent["state"] in {"paused", "waiting_budget"}:
@@ -1211,7 +1213,21 @@ class Triggers:
             reason = (
                 "budget" if kind == "budget" else "run_failed" if error else "ended_without_report"
             )
-            self._set_task(row["id"], state="blocked", failure=reason, wake=team.ASSIGNER)
+            # Only if it's still working with nothing asked of it: a pause, a report or a note to
+            # carry on that came since the read above stands.
+            with self.ctx.bus.unit_of_work() as work:
+                changed = work.tx.execute(
+                    "UPDATE team_tasks SET state = 'blocked', failure = ?, wake = ?, updated = ?"
+                    " WHERE id = ? AND state = 'working' AND owner_turn = ? AND wake IS NULL",
+                    (reason, team.ASSIGNER, team._iso(team._now()), row["id"], turn),
+                ).rowcount
+                if changed:
+                    work.emit(
+                        "team.changed",
+                        {"task": row["id"]},
+                        source="agent",
+                        trace_id=self.ctx.trace_id,
+                    )
         runs = db.fetch_all(
             "SELECT * FROM trigger_runs WHERE turn = ? AND status = 'running'", (turn,)
         )

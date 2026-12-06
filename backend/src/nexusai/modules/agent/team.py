@@ -28,7 +28,7 @@ from nexusai.contracts.agent import (
 )
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import cards, channel, clock
+from nexusai.modules.agent import cards, channel, clock, results
 from nexusai.modules.agent.prompt_data import untrusted
 
 MIGRATION = Migration(
@@ -95,6 +95,9 @@ BUDGET_NEAR = 0.85
 TASK_ORIGIN = "task"
 # Held, not closed: nothing runs until something wakes it (A2).
 HELD = frozenset({"paused", "waiting_budget", "waiting_event"})
+# Held so that nothing under it runs. Waiting for its subagents (waiting_event) isn't: they're
+# exactly what must run.
+STOPPED = frozenset({"paused", "waiting_budget"})
 # Why a task is held, in words the person reads.
 HELD_BECAUSE = {
     "person": "Paused by you.",
@@ -191,7 +194,7 @@ def run_should_end(ctx: Context, session: str) -> bool:
     root = long_root(db, row) if row is not None else long_task_of_session(db, session)
     if root is None:
         return False
-    if root["state"] in HELD or root["state"] in CLOSED:
+    if root["state"] in STOPPED or root["state"] in CLOSED:
         return True
     return hold_if_over_budget(ctx, root)
 
@@ -812,9 +815,10 @@ def hold_if_over_budget(ctx: Context, root: Any) -> bool:
         return False
     with db.serialized():
         fresh = get(db, root["id"])
-        if fresh is None or fresh["state"] in CLOSED or fresh["state"] in HELD:
+        if fresh is None or fresh["state"] in CLOSED or fresh["state"] in STOPPED:
             # Already held: a pause (the person's or the lead's) is never turned into a budget
-            # hold, which would lift by itself the next day.
+            # hold, which would lift by itself the next day. Waiting for its subagents is held
+            # for the budget like working is.
             return True
         _hold(ctx, fresh, "waiting_budget", reason, by="budget")
     return True
@@ -862,10 +866,13 @@ def _hold(ctx: Context, row: Any, state: str, reason: str, by: str) -> None:
 
 
 def _open_children(db: Database, task: int) -> int:
+    """What a task handed out that isn't settled. A report waiting to be checked counts: its
+    giver is woken for it, so the giver is waiting, not done or stuck."""
     return int(
         db.fetch_all(
             "SELECT COUNT(*) AS n FROM team_tasks WHERE parent = ? AND state IN"
-            " ('queued','working','input_required','blocked','paused','waiting_budget','waiting_event')",
+            " ('queued','working','input_required','blocked','paused','waiting_budget',"
+            "'waiting_event','reported')",
             (task,),
         )[0]["n"]
     )
@@ -1228,7 +1235,8 @@ def after_run(ctx: Context, session: str, turn: int, said: str, error: str | Non
         with ctx.bus.unit_of_work() as work:
             work.tx.execute(
                 "UPDATE team_tasks SET state = 'waiting_event', held = 'subagents',"
-                " lease_until = NULL, updated = ? WHERE id = ?",
+                " lease_until = NULL, updated = ? WHERE id = ? AND state = 'working'"
+                " AND wake IS NULL",
                 (_iso(_now()), row["id"]),
             )
             work.emit("team.changed", {"task": row["id"]}, source="agent", trace_id=ctx.trace_id)
@@ -1246,11 +1254,20 @@ def message(ctx: Context, **values: Any) -> str:
         return _message_on(ctx, **values)
 
 
+def no_task(task: int) -> str:
+    """A task id that doesn't exist: a failure like any other, with where to find the right one."""
+    return results.not_done(
+        f"there's no task {task}",
+        "not_found",
+        next_move="Your open tasks are listed under This run; use one of those ids.",
+    )
+
+
 def _message_on(ctx: Context, *, session: str, sender: str, task: int, kind: str, text: str) -> str:
     db = ctx.bus.db
     row = get(db, task)
     if row is None:
-        return f"No task {task}."
+        return no_task(task)
     if row["state"] in CLOSED:
         return f"Not done: task {task} is {row['state']}, so nothing more can be said on it."
     text = text.strip()
@@ -1423,7 +1440,7 @@ def _close(
     db = ctx.bus.db
     row = get(db, task)
     if row is None:
-        return f"No task {task}."
+        return no_task(task)
     is_owner = row["owner_session"] == session
     is_assigner = row["assigner_session"] == session and not is_owner
     now = _iso(_now())
@@ -1434,6 +1451,19 @@ def _close(
             return f"Not done: task {task} is {row['state']}, so it can't be reported now."
         if not outcome.strip():
             return "A report needs an outcome: what you did and what you found."
+        waiting = ctx.bus.db.fetch_all(
+            "SELECT id, state FROM team_tasks WHERE parent = ? AND state NOT IN"
+            " ('verified','rejected','failed','canceled') ORDER BY id",
+            (task,),
+        )
+        if waiting:
+            # A late report would otherwise wake it after it reported, and reopen it.
+            listed = ", ".join(f"{w['id']} ({w['state']})" for w in waiting)
+            return (
+                f"Not done: what task {task} handed out isn't finished: {listed}. Check each report"
+                " with team_close (verify or reject), or stop what you no longer need with"
+                " team_close cancel, then report."
+            )
         limit = ctx.config.team.report_max_chars
         cut = outcome.strip()[:limit]
         if len(outcome.strip()) > limit:
@@ -1576,7 +1606,7 @@ def budget_near_note(ctx: Context, session: str) -> str:
     db = ctx.bus.db
     row = session_task(db, session)
     root = long_root(db, row) if row is not None else long_task_of_session(db, session)
-    if root is None or root["state"] in CLOSED or root["state"] in HELD:
+    if root is None or root["state"] in CLOSED or root["state"] in STOPPED:
         return ""
     near: list[tuple[str, int, int]] = []
     spent = tree_tokens(db, root["id"])

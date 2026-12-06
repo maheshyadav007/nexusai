@@ -68,6 +68,10 @@ def tags_for(
     if from_me:
         found.append("from_me")
         start = AT_START.match(text)
+        # A message NexusAI sent (handed back with its outbox id) is its own reply, never an ask:
+        # in a bot room it would otherwise answer itself forever.
+        if message.client_id:
+            return found
         if room_kind == "bot" or (start and start.group(1).casefold() in agent_handles):
             found.append("mentions_posty")
         return found

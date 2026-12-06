@@ -144,10 +144,11 @@ def _agent_handles(db: Database) -> set[str]:
 # Ingest
 
 
-def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
-    """Stores a batch: the same message again is nothing, a new version updates it and keeps the
-    old text, a delete marks it. Tags and their events are saved with it, in one transaction."""
-    db = ctx.bus.db
+def check(
+    db: Database, batch: IngestBatch
+) -> tuple[MessageSource, dict[str, tuple[str, str | None, str | None]]]:
+    """What's checked before anything is written, so a bad batch changes nothing: its source is
+    known and its times read. A file of several batches is checked whole first."""
     source = source_of(db, batch.source)
     if source is None:
         raise CommandError(
@@ -155,12 +156,6 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
             f"No message source is called {batch.source}. Install its plugin first.",
             422,
         )
-    person = tagging.who(source, mentions.load(ctx.config.home))
-    handles = _agent_handles(db)
-    batch_id = batch.batch_id or uuid.uuid4().hex
-    counts = {"added": 0, "updated": 0, "unchanged": 0, "deleted": 0, "tagged": 0}
-    received = _now()
-    # Times are checked before anything is written, so a bad batch changes nothing.
     times = {
         message.source_message_id: (
             utc(message.sent_at, "sent_at"),
@@ -169,6 +164,19 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
         )
         for message in batch.messages
     }
+    return source, times
+
+
+def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
+    """Stores a batch: the same message again is nothing, a new version updates it and keeps the
+    old text, a delete marks it. Tags and their events are saved with it, in one transaction."""
+    db = ctx.bus.db
+    source, times = check(db, batch)
+    person = tagging.who(source, mentions.load(ctx.config.home))
+    handles = _agent_handles(db)
+    batch_id = batch.batch_id or uuid.uuid4().hex
+    counts = {"added": 0, "updated": 0, "unchanged": 0, "deleted": 0, "tagged": 0}
+    received = _now()
     touched: dict[int, int] = defaultdict(int)
     tagged: list[MessageTagged] = []
     with db.serialized(), ctx.bus.unit_of_work() as work:
@@ -241,7 +249,12 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
                 )
                 counts["deleted"] += 1
                 touched[room_row["id"]] += 1
-            elif message.version != existing["version"] and not existing["deleted_at"]:
+            elif (
+                message.version != existing["version"]
+                and not existing["deleted_at"]
+                and not (edited_at and existing["edited_at"] and edited_at < existing["edited_at"])
+            ):
+                # (An edit older than the stored one, arriving late, counts as unchanged below.)
                 tx.execute(
                     "INSERT INTO chat_versions (message, version, text, edited_at, time)"
                     " VALUES (?, ?, ?, ?, ?)",
@@ -268,7 +281,8 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
                         _json(message.links),
                         message.poll.model_dump_json() if message.poll else None,
                         json.dumps(message.meta),
-                        json.dumps(sorted(before | set(found))),
+                        # What it says now: an edit that takes a mention out takes its marker too.
+                        json.dumps(found),
                         message.read_by_count,
                         _flag(message.read_by_me),
                         int(message.pinned),
@@ -501,7 +515,7 @@ def room_row(db: Database, room: Any, manifests: dict[str, MessageSource]) -> Ro
         "SELECT COUNT(*) AS total,"
         " SUM(CASE WHEN seen = 0 AND from_me = 0 AND deleted_at IS NULL THEN 1 ELSE 0 END)"
         " AS unread,"
-        " SUM(CASE WHEN seen = 0 AND ("
+        " SUM(CASE WHEN seen = 0 AND deleted_at IS NULL AND ("
         + " OR ".join(f"tags LIKE '%\"{t}\"%'" for t in MARKED)
         + ")"
         " THEN 1 ELSE 0 END) AS tagged FROM chat_messages WHERE room = ?",

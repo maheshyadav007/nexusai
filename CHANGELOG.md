@@ -4,6 +4,21 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-06
 
+**More fixes, found by trying to break tasks and messages**
+- Subagents of a long task no longer get stopped before they start. This happened when the long task paused to wait for them.
+- A long task can't report until everything it handed out is checked, and a report that comes in late no longer reopens it or marks it blocked.
+- Reports that arrive while a long task is paused are picked up when it resumes, and your chat isn't told it's blocked meanwhile.
+- Subagents can't pause, resume or stop tasks. That's for whoever gave the work, and for you.
+- Giving out many tasks at once with a few over the limit no longer ends the run as "stuck". The agent sees what was given and why the rest wasn't.
+- In a chat with your Posty bot, Posty no longer answers its own replies when they come back from the messenger.
+- An older edit that arrives late no longer replaces a newer one.
+- A deleted message that named you no longer leaves a marker on the room.
+- A messages file with one bad batch stores none of it, so sending the fixed file again doesn't repeat anything.
+- Pausing or continuing a task just as its run ends is no longer overwritten by "blocked".
+- Asks that wait while Posty is busy in a room go to the agent each one names. Before, they all went to the first one's agent.
+- An edit that takes your name out of a message takes the room's mention marker away too.
+- An agent that uses a task number that doesn't exist is told so as a failure, with where to find the right number.
+
 **Fixes to tasks, budgets and messages**
 - When you pause a task, it stays paused until you resume it. Running out of today's budget no longer turns your pause into one that lifts by itself the next day, and Posty can't resume a task you paused.
 - A long task is told when its budget is nearly used, so it saves what it found and what's next before it stops. When the budget is back (a new day, or you raise it), it's told it can carry on. This note now comes from NexusAI, not in your name.

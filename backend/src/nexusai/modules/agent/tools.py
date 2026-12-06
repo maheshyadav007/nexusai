@@ -496,6 +496,10 @@ SKILL_APPROVAL = "#skill"
 PLUGIN_APPROVAL = "#plugin"
 NOTHING_DONE = ("Not sent", "Not done")
 REFUSED = frozenset({"refused", "denied"})
+# What a subagent isn't given: nobody answers its questions, and steering work isn't its job.
+SUBAGENT_WITHHELD = frozenset(
+    {"ask_user", "pause_work", "resume_work", "continue_work", "stop_work"}
+)
 # Each live run's stop handle, so a run that keeps being refused can be stopped from its tools.
 RUN_CONTROLS: dict[str, RunControl] = {}
 
@@ -509,17 +513,30 @@ def _after_refusal(ctx: Context, session: str) -> None:
     )
     if not turn or not turn[0]["created"]:
         return
-    statuses = [
-        row["status"]
+    calls = db.fetch_all(
+        "SELECT status, started FROM tool_calls WHERE session = ? AND started >= ? ORDER BY id",
+        (session, turn[0]["created"]),
+    )
+    total = sum(row["status"] in REFUSED for row in calls)
+    # "In a row" counts the model's steps, not calls: several calls in one step (run side by
+    # side) are one try. A step that gave out 5 tasks and had 3 refused isn't stuck; three steps
+    # each refused are. A step is the model call each tool call came after.
+    steps = [
+        row["time"]
         for row in db.fetch_all(
-            "SELECT status FROM tool_calls WHERE session = ? AND started >= ? ORDER BY id DESC",
+            "SELECT time FROM model_calls WHERE session = ? AND time >= ? ORDER BY id",
             (session, turn[0]["created"]),
         )
     ]
+    by_step: dict[int, list[str]] = {}
+    for row in calls:
+        step = sum(1 for began in steps if began <= row["started"])
+        by_step.setdefault(step, []).append(row["status"])
+    refused_steps = [all(status in REFUSED for status in by_step[k]) for k in sorted(by_step)]
     in_a_row = next(
-        (i for i, status in enumerate(statuses) if status not in REFUSED), len(statuses)
+        (i for i, refused in enumerate(reversed(refused_steps)) if not refused),
+        len(refused_steps),
     )
-    total = sum(status in REFUSED for status in statuses)
     limits = ctx.config.team
     if in_a_row < limits.refusals_in_a_row and total < limits.refusals_per_run:
         return
@@ -3033,9 +3050,12 @@ def build_tools(
         """The lead may pause, continue or stop any task; another agent only the ones it gave."""
         row = team.get(ctx.bus.db, task)
         if row is None:
-            return f"No task {task}."
+            return team.no_task(task)
         speaker = _speaker()
         lead = cards.default(ctx.bus.db).id
+        if team.is_subagent_session(ctx.bus.db, session):
+            # A subagent is a copy of its giver, the lead too: it still may not steer work.
+            return "Not done: a subagent doesn't pause, resume or stop tasks. Report instead."
         if speaker != lead and row["assigner"] != speaker:
             return f"Not done: only {cards.name(ctx.bus.db, lead)} or whoever gave task {task} can do that."
         return None

@@ -608,6 +608,19 @@ class SessionRuntime:
         )
         if not rows:
             return
+        # Together only while they're for the same agent: "@posty …" then "@computer …" are two
+        # runs, or the second ask would go to the first one's agent. The rest goes next.
+        first = None
+        taken: list[Any] = []
+        for row in rows:
+            found = cards.addressed(self.db, row["text"])[0]
+            target = found.id if found is not None else None
+            if taken and target is not None and target != first:
+                break
+            if first is None:
+                first = target
+            taken.append(row)
+        rows = taken
         text = "\n\n".join(row["text"] for row in rows)
         try:
             self.send(session, text, acknowledge_managed=True)
@@ -986,8 +999,9 @@ class SessionRuntime:
         )
         shown = tools.shown_for(engine, has_email)
         if subagent:
-            # Nobody answers a subagent's questions: it reports what's missing instead.
-            built = [tool for tool in built if tool.name != "ask_user"]
+            # Nobody answers a subagent's questions: it reports what's missing instead. Nor does it
+            # steer work: pausing, resuming or stopping tasks is its giver's and the person's.
+            built = [tool for tool in built if tool.name not in tools.SUBAGENT_WITHHELD]
         working_on = doing or team.long_task_of_session(self.db, session)
         if shown is not None and working_on is not None and working_on["state"] not in team.CLOSED:
             # A task's run keeps its plan and checkpoint at hand.

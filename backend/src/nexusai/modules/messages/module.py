@@ -122,6 +122,8 @@ def read_file(ctx: Context, path: Path) -> None:
         if wrong:
             raise ValueError(f"it's in the {source} folder but says it's from {wrong[0]}")
         for batch in batches:
+            store.check(ctx.bus.db, batch)
+        for batch in batches:
             store.ingest(ctx, batch, origin)
     except (ValueError, ValidationError, CommandError, OSError) as error:
         reason = error.message if isinstance(error, CommandError) else str(error)

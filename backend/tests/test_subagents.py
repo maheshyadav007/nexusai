@@ -560,8 +560,12 @@ def test_whoever_checks_a_long_task_sees_its_plan_and_its_parts_and_can_send_it_
         long = wait(lambda: [r for r in rows() if r["long_running"]], "the long task")[0]
         first = wait(lambda: state.get("long_requests"), "its first run")[0]
         assert "team_assign to yourself (@posty)" in text_of(first)
+        # All four exist and are verified (not true of none yet): only then is it told to finish.
         wait(
-            lambda: all(row(r["id"])["state"] == "verified" for r in rows() if r["subagent"]),
+            lambda: (
+                len([r for r in rows() if r["subagent"]]) == 4
+                and all(row(r["id"])["state"] == "verified" for r in rows() if r["subagent"])
+            ),
             "parts",
         )
         state["finish"] = True
