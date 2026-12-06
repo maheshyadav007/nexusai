@@ -115,6 +115,14 @@ def save_source(ctx: Context, source: MessageSource) -> None:
         work.emit("messages.changed", {"source": source.id}, source=SOURCE, trace_id=ctx.trace_id)
 
 
+def remove_source(ctx: Context, source: str) -> None:
+    """Takes a source away (its plugin was turned off or removed): its rooms and messages stay to
+    read, but nothing new comes in or goes out until it's back."""
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute("DELETE FROM chat_sources WHERE id = ?", (source,))
+        work.emit("messages.changed", {"source": source}, source=SOURCE, trace_id=ctx.trace_id)
+
+
 def sources(db: Database) -> list[MessageSource]:
     return [
         MessageSource.model_validate_json(row["manifest"])
@@ -650,6 +658,8 @@ def search(
 ) -> list[FoundMessage]:
     """Plain text search (no index in beta). For an agent, rooms with AI off aren't searched."""
     words = [word for word in query.split() if word][:8]
+    if not words:
+        return []
     clauses = " AND ".join("m.text LIKE ? ESCAPE '\\'" for _ in words)
     params: list[Any] = [f"%{_escape(word)}%" for word in words]
     where = f"{clauses} AND m.deleted_at IS NULL"

@@ -3003,6 +3003,14 @@ def build_tools(
                 f"Not done: {manifest.name if manifest else found['source']} can't send from"
                 " NexusAI. Give the person the text in your answer to copy."
             )
+        placed = messages_store.room_row(
+            ctx.bus.db, found, {s.id: s for s in messages_store.sources(ctx.bus.db)}
+        )
+        if placed.reply_where != "source":
+            return (
+                f"Not done: the person set {found['name']} to be answered here, not in the room."
+                " Give your answer in this chat."
+            )
 
         def work() -> str:
             sent = messages_store.queue_send(ctx, room, text, reply_to)

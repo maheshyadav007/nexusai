@@ -4,6 +4,16 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-06
 
+**Fixes to tasks, budgets and messages**
+- When you pause a task, it stays paused until you resume it. Running out of today's budget no longer turns your pause into one that lifts by itself the next day, and Posty can't resume a task you paused.
+- A long task is told when its budget is nearly used, so it saves what it found and what's next before it stops. When the budget is back (a new day, or you raise it), it's told it can carry on. This note now comes from NexusAI, not in your name.
+- Time a task spends waiting for its budget no longer counts against its subagents' due time, so they carry on afterwards instead of failing.
+- Every token a task spends counts towards its budget and its total, including runs that were lost and started again.
+- Typing in a room's chat now makes tools ask first, because the room's messages are other people's words.
+- A messenger plugin can't take over another messenger's settings. Turning a plugin off or removing it stops its messages coming in, and its source shows up as soon as it's installed.
+- Posty no longer offers to send into a room you set to be answered in NexusAI.
+- Searching messages for only spaces no longer gives an error.
+
 **Posty can split work into subagents**
 - Ask Posty for something with parts that can run side by side ("4 in parallel") and it gives each part to a subagent: another run of Posty in a chat of its own, with its own context. Up to 4 run at once, in a pool of their own, so your chats and the Mail agent are never held up. Each reports back, Posty checks it, and you get one answer.
 - On the Sessions page, subagents' chats fold under the chat that started them.

@@ -232,7 +232,7 @@ def test_a_subagent_gets_its_own_context_and_no_one_to_ask(config: Config, scrip
         wait(lambda: "request" in seen, "the subagent's first call")
         request = seen["request"]
         assert "Your lead gave you this task" in request.instructions
-        for layer in ("About the person", "Memory", "Your day"):
+        for layer in ("About the person", "Memory", "Your day", "How they want the brief"):
             assert f"\n{layer}\n" not in f"\n{request.instructions}\n"
         offered = {tool.name for tool in request.tools}
         assert "ask_user" not in offered and "team_close" in offered

@@ -714,6 +714,10 @@ def load_message_sources(ctx: Context) -> None:
     from nexusai.contracts.messages import MessageSource
     from nexusai.modules.messages import store as messages_store
 
+    for row in ctx.bus.db.fetch_all("SELECT name FROM plugin_installs WHERE enabled = 0"):
+        # A plugin that's off brings no messages in and sends none.
+        if messages_store.source_of(ctx.bus.db, row["name"]) is not None:
+            messages_store.remove_source(ctx, row["name"])
     for row in ctx.bus.db.fetch_all("SELECT name FROM plugin_installs WHERE enabled = 1"):
         folder = plugin_files(ctx, row["name"])
         for manifest in MANIFESTS:
@@ -726,7 +730,7 @@ def load_message_sources(ctx: Context) -> None:
                 declared = ours.get("messageSource") if isinstance(ours, dict) else None
                 if not isinstance(declared, dict):
                     break
-                source = MessageSource.model_validate({"id": row["name"], **declared})
+                source = MessageSource.model_validate({**declared, "id": row["name"]})
             except ValueError, ValidationError:
                 log.warning("message_source_invalid", plugin=row["name"])
                 break
@@ -753,6 +757,7 @@ def set_enabled(ctx: Context, name: str, enabled: bool) -> PluginList:
             "UPDATE plugin_installs SET enabled = ? WHERE name = ?", (int(enabled), name)
         )
         work.emit("plugins.changed", {"name": name}, source="person", trace_id=ctx.trace_id)
+    load_message_sources(ctx)
     return listing(ctx)
 
 
@@ -991,6 +996,8 @@ def propose_files(ctx: Context, files: dict[str, str], source: str, by: str) -> 
     except BaseException:
         remove(ctx, name)
         raise
+    # Its message source is there as soon as it's installed, not only once the listener runs.
+    load_message_sources(ctx)
     return _row(ctx.bus.db.fetch_all("SELECT * FROM plugin_installs WHERE name = ?", (name,))[0])
 
 
@@ -1065,6 +1072,10 @@ def remove(ctx: Context, name: str) -> PluginList:
             continue
     for folder in (plugin_files(ctx, name), ctx.config.home.joinpath(*PLUGIN_DATA, name)):
         shutil.rmtree(folder, ignore_errors=True)
+    from nexusai.modules.messages import store as messages_store
+
+    if messages_store.source_of(ctx.bus.db, name) is not None:
+        messages_store.remove_source(ctx, name)
     with ctx.bus.unit_of_work() as work:
         work.tx.execute("DELETE FROM plugin_installs WHERE name = ?", (name,))
         work.emit("plugins.changed", {"name": name}, source="agent", trace_id=ctx.trace_id)

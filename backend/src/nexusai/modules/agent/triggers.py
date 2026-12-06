@@ -689,6 +689,7 @@ class Triggers:
                     tx.execute(
                         "UPDATE team_tasks SET owner_session = ? WHERE id = ?", (session, row["id"])
                     )
+                    team.record_session(tx, row["id"], session)
         elif self.runtime.active_turn(session) is not None:
             return  # Delivered when this run ends.
         left = row["budget_tokens"] - team._tokens_used(db, row["owner_session"])
@@ -735,6 +736,7 @@ class Triggers:
                 " attempts = attempts + CASE WHEN state = 'queued' THEN 1 ELSE 0 END WHERE id = ?",
                 (owner, turn, lease, task["id"]),
             )
+            team.record_session(tx, task["id"], owner)
             if newest:
                 team.mark_news_seen(tx, task["id"], newest)
             if task["untrusted"]:

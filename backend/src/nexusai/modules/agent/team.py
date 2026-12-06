@@ -75,7 +75,23 @@ CREATE INDEX team_tasks_parent ON team_tasks (parent, state);
 CREATE INDEX agent_sessions_parent ON agent_sessions (parent_session);
 """,
 )
+# Every chat a task ever ran in, so no attempt's tokens drop out of its spend when a lost run
+# is put back in line or retried in a new chat (2026-12-06).
+SESSIONS_MIGRATION = Migration(
+    "agent_team_003",
+    """
+CREATE TABLE team_task_sessions (
+  task INTEGER NOT NULL, session TEXT NOT NULL, PRIMARY KEY (task, session));
+INSERT OR IGNORE INTO team_task_sessions (task, session)
+  SELECT id, owner_session FROM team_tasks WHERE owner_session IS NOT NULL;
+ALTER TABLE team_tasks ADD COLUMN held_since TEXT;
+""",
+)
 PERSON = cards.PERSON
+# Notes the harness itself adds to a task (budget news), never shown as the person's words.
+HARNESS = "harness"
+# Share of a long task's budget after which its run is told to wrap up and save a checkpoint.
+BUDGET_NEAR = 0.85
 TASK_ORIGIN = "task"
 # Held, not closed: nothing runs until something wakes it (A2).
 HELD = frozenset({"paused", "waiting_budget", "waiting_event"})
@@ -210,7 +226,18 @@ def _today() -> str:
 
 def tree_tokens(db: Database, task: int, today_only: bool = False) -> int:
     """Tokens used by a task and everything below it: its subagents' runs count towards it."""
-    sessions = sorted({r["owner_session"] for r in tree(db, task) if r["owner_session"]})
+    rows = tree(db, task)
+    sessions = {r["owner_session"] for r in rows if r["owner_session"]}
+    if rows:
+        ids = [r["id"] for r in rows]
+        marks = ",".join("?" for _ in ids)
+        sessions |= {
+            s["session"]
+            for s in db.fetch_all(
+                f"SELECT session FROM team_task_sessions WHERE task IN ({marks})",  # noqa: S608
+                tuple(ids),
+            )
+        }
     if not sessions:
         return 0
     marks = ",".join("?" for _ in sessions)
@@ -218,9 +245,25 @@ def tree_tokens(db: Database, task: int, today_only: bool = False) -> int:
     rows = db.fetch_all(
         "SELECT COALESCE(SUM(input_tokens + output_tokens), 0) AS n FROM model_calls"
         f" WHERE session IN ({marks}){day}",  # noqa: S608
-        (*sessions, *([_today()] if today_only else [])),
+        (*sorted(sessions), *([_today()] if today_only else [])),
     )
     return int(rows[0]["n"])
+
+
+def record_session(tx: Any, task: int, session: str) -> None:
+    """Remembers that a task ran in this chat, so its spend counts towards the task for good."""
+    tx.execute(
+        "INSERT OR IGNORE INTO team_task_sessions (task, session) VALUES (?, ?)", (task, session)
+    )
+
+
+def who(db: Database, sender: str | None) -> str:
+    """Who wrote a task message, as a run reads it."""
+    if sender == PERSON:
+        return "the person"
+    if sender == HARNESS:
+        return "NexusAI"
+    return cards.name(db, sender or "")
 
 
 def long_root(db: Database, row: Any) -> Any | None:
@@ -769,7 +812,9 @@ def hold_if_over_budget(ctx: Context, root: Any) -> bool:
         return False
     with db.serialized():
         fresh = get(db, root["id"])
-        if fresh is None or fresh["state"] in CLOSED or fresh["state"] == "waiting_budget":
+        if fresh is None or fresh["state"] in CLOSED or fresh["state"] in HELD:
+            # Already held: a pause (the person's or the lead's) is never turned into a budget
+            # hold, which would lift by itself the next day.
             return True
         _hold(ctx, fresh, "waiting_budget", reason, by="budget")
     return True
@@ -787,16 +832,17 @@ def _hold(ctx: Context, row: Any, state: str, reason: str, by: str) -> None:
         work.tx.execute(
             "UPDATE team_tasks SET state = ?, held = ?, held_day = ?, wake = NULL,"
             " paused_from = CASE WHEN state IN ('paused','waiting_budget','waiting_event')"
-            " THEN paused_from ELSE state END, updated = ? WHERE id = ?",
-            (state, reason, _today(), now, row["id"]),
+            " THEN paused_from ELSE state END, held_since = COALESCE(held_since, ?),"
+            " updated = ? WHERE id = ?",
+            (state, reason, _today(), now, now, row["id"]),
         )
         for child in below:
             if child["state"] in CLOSED or child["state"] in HELD or child["state"] == "reported":
                 continue
             work.tx.execute(
                 "UPDATE team_tasks SET state = 'paused', held = 'ancestor', paused_from = state,"
-                " wake = NULL, updated = ? WHERE id = ?",
-                (now, child["id"]),
+                " held_since = COALESCE(held_since, ?), wake = NULL, updated = ? WHERE id = ?",
+                (now, now, child["id"]),
             )
         if by == "budget" and key not in told:
             work.tx.execute(
@@ -836,11 +882,19 @@ def _release(ctx: Context, row: Any, work: Any) -> None:
     # A task that was working (or waiting to start) needs a run; one waiting for an answer or
     # its subagents waits on.
     wake = OWNER if was in {"queued", "working"} else None
+    # Time spent held doesn't count against its due time: the clock stops while it waits.
+    due = row["due"]
+    if due and row["held_since"]:
+        try:
+            waited = _now() - datetime.fromisoformat(row["held_since"])
+            due = _iso(datetime.fromisoformat(due) + max(waited, timedelta(0)))
+        except ValueError:
+            pass
     work.tx.execute(
         "UPDATE team_tasks SET state = ?, held = CASE WHEN ? = 'waiting_event' THEN 'subagents'"
         " ELSE NULL END, paused_from = NULL, wake = COALESCE(?, wake), lease_until = NULL,"
-        " updated = ? WHERE id = ?",
-        (was, was, wake, _iso(_now()), row["id"]),
+        " held_since = NULL, due = ?, updated = ? WHERE id = ?",
+        (was, was, wake, due, _iso(_now()), row["id"]),
     )
 
 
@@ -863,6 +917,20 @@ def pause(ctx: Context, task: int, by: str, why: str = "") -> str:
     )
 
 
+def _paused_by_person(db: Database, row: Any, by: str) -> str | None:
+    """Only the person lifts a pause they set, on the task or on the long task it's part of."""
+    if by == PERSON:
+        return None
+    root = long_root(db, row)
+    for held in (row, root):
+        if held is not None and held["state"] == "paused" and held["held"] == "person":
+            return (
+                f"Not done: the person paused task {held['id']}, so only they can resume it."
+                " Tell them in your answer if you think it should carry on."
+            )
+    return None
+
+
 def resume(ctx: Context, task: int, by: str, said: str = "Resumed.") -> str:
     db = ctx.bus.db
     with db.serialized():
@@ -871,6 +939,8 @@ def resume(ctx: Context, task: int, by: str, said: str = "Resumed.") -> str:
             raise CommandError("task.not_found", "That task no longer exists.", 404)
         if row["state"] not in HELD:
             return f"Task {task} isn't paused or waiting; it's {row['state']}."
+        if (refused := _paused_by_person(db, row, by)) is not None:
+            return refused
         root = long_root(db, row)
         if root is not None and (why := over_budget(ctx, root)):
             return f"Not resumed: {why}"
@@ -917,6 +987,8 @@ def continue_task(
             raise CommandError("task.not_found", "That task no longer exists.", 404)
         if row["state"] in CLOSED:
             return f"Task {task} is {row['state']}, so it can't be continued."
+        if (refused := _paused_by_person(db, row, by)) is not None:
+            return refused
         if budget_tokens:
             if by != PERSON:
                 return "Not done: only the person can raise a task's budget."
@@ -935,6 +1007,17 @@ def continue_task(
         with ctx.bus.unit_of_work() as work:
             if note.strip():
                 _message(work.tx, task, "note", by, row["owner"], note.strip()[:2000], False)
+            if budget_tokens and row["state"] == "waiting_budget":
+                _message(
+                    work.tx,
+                    task,
+                    "note",
+                    HARNESS,
+                    row["owner"],
+                    f"Your budget was raised to {budget_tokens} tokens, so you can carry on."
+                    " Start from your plan and last checkpoint.",
+                    False,
+                )
             if row["state"] == "reported" and row["long_running"]:
                 # Continuing a reported long task sends it back to work, with the note.
                 work.tx.execute(
@@ -962,6 +1045,13 @@ def continue_task(
                     (OWNER, _iso(_now()), task),
                 )
             work.emit("team.changed", {"task": task}, source="agent", trace_id=ctx.trace_id)
+    if row["state"] == "reported" and not row["long_running"]:
+        # Nothing runs for a reported task until its report is judged: say so, don't claim it goes on.
+        return (
+            f"Task {task} has already reported, so nothing runs now"
+            + (" (the note is kept on it)" if note.strip() else "")
+            + ". Accept its report, or send it back with what to change."
+        )
     return f"Task {task} continues" + (" with your note." if note.strip() else ".")
 
 
@@ -974,7 +1064,13 @@ def resume_new_day(ctx: Context) -> None:
         " AND (held_day IS NULL OR held_day < ?)",
         (_today(),),
     ):
-        resume(ctx, row["id"], PERSON, "A new day: today's budget is fresh, so carry on.")
+        resume(
+            ctx,
+            row["id"],
+            HARNESS,
+            "A new day: today's budget is fresh, so you can carry on. Start from your plan and"
+            " last checkpoint.",
+        )
 
 
 # Plan and checkpoint (A2): what a fresh run of a long task starts from
@@ -1078,9 +1174,7 @@ def fresh_text(db: Database, row: Any) -> tuple[str, int]:
         )
     if news:
         said = "\n".join(
-            f"- {n['kind']} on task {n['task']} from "
-            f"{'the person' if n['sender_agent'] == PERSON else cards.name(db, n['sender_agent'])}:"
-            f" {n['text']}"
+            f"- {n['kind']} on task {n['task']} from {who(db, n['sender_agent'])}: {n['text']}"
             for n in news
         )
         lines.append("New since the last run:\n" + said)
@@ -1468,6 +1562,52 @@ def note_from_person(ctx: Context, task: int, text: str) -> None:
 
 
 def take_notes(ctx: Context, session: str) -> str:
+    """What a task's run is told at its next step: notes it hasn't seen yet, and once, when its
+    long task's budget is nearly used, to wrap up and save a checkpoint."""
+    notes = _new_notes(ctx, session)
+    near = budget_near_note(ctx, session)
+    return "\n\n".join(part for part in (notes, near) if part)
+
+
+def budget_near_note(ctx: Context, session: str) -> str:
+    """Tells a long task's run, once per limit (and once a day for the daily one), that its budget
+    is nearly used: finish the step in hand, save a checkpoint, and end the run. When the budget
+    is back (a new day, or the person raises it) the next run is told it can carry on."""
+    db = ctx.bus.db
+    row = session_task(db, session)
+    root = long_root(db, row) if row is not None else long_task_of_session(db, session)
+    if root is None or root["state"] in CLOSED or root["state"] in HELD:
+        return ""
+    near: list[tuple[str, int, int]] = []
+    spent = tree_tokens(db, root["id"])
+    if spent >= BUDGET_NEAR * root["budget_tokens"]:
+        near.append(("near_tree", spent, root["budget_tokens"]))
+    daily = root["daily_budget_tokens"]
+    if daily:
+        today = tree_tokens(db, root["id"], today_only=True)
+        if today >= BUDGET_NEAR * daily:
+            near.append((f"near_day:{_today()}", today, daily))
+    with db.serialized():
+        fresh = get(db, root["id"]) or root
+        told = json.loads(fresh["told"] or "[]")
+        new = [item for item in near if item[0] not in told]
+        if not new:
+            return ""
+        with db.transaction() as tx:
+            tx.execute(
+                "UPDATE team_tasks SET told = ? WHERE id = ?",
+                (json.dumps([*told, *(key for key, _, _ in new)][-20:]), root["id"]),
+            )
+    key, used, limit = new[0]
+    which = "today's budget" if key.startswith("near_day") else "its whole budget"
+    return (
+        f"Budget: task {root['id']} has used {used} of {which} ({limit} tokens). Finish the step"
+        " in hand, save a checkpoint with save_checkpoint (what's done, what you found, what's"
+        " next), then end this run. You'll be told when you can carry on."
+    )
+
+
+def _new_notes(ctx: Context, session: str) -> str:
     """Notes for the task this session is doing that it hasn't seen yet, delivered at its next
     step. Once seen here, the task needn't wake for them after the run."""
     db = ctx.bus.db
@@ -1492,8 +1632,7 @@ def take_notes(ctx: Context, session: str) -> str:
             "UPDATE team_tasks SET wake = NULL WHERE id = ? AND wake = ?", (row["id"], OWNER)
         )
     lines = "\n".join(
-        f"- {n['kind']} from {'the person' if n['sender_agent'] == PERSON else cards.name(db, n['sender_agent'])}: {n['text']}"
-        for n in fresh
+        f"- {n['kind']} from {who(db, n['sender_agent'])}: {n['text']}" for n in fresh
     )
     text = f"New note on task {row['id']}, take it into account:\n{lines}"
     return untrusted(text) if any(n["untrusted"] for n in fresh) else text
@@ -1658,8 +1797,7 @@ def _thread(db: Database, task: int) -> str:
         (task,),
     )
     return "\n".join(
-        f"- {row['kind']} from {cards.name(db, row['sender_agent']) if row['sender_agent'] != PERSON else 'the person'}: {row['text']}"
-        for row in rows
+        f"- {row['kind']} from {who(db, row['sender_agent'])}: {row['text']}" for row in rows
     )
 
 

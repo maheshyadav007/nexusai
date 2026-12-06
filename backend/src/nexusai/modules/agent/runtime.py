@@ -169,10 +169,11 @@ SUBAGENT_DROPS = {
     "Memory": "memory",
     "Scoped facts": "memory",
     "Your day": "about",
+    "How they want the brief": "about",
 }
 RESUMABLE = {"queued", "running"}
 # Bumped when the harness changes how runs are put together, and recorded on every run.
-HARNESS_VERSION = "2026.11.6"
+HARNESS_VERSION = "2026.12.1"
 KEEPALIVE_SECONDS = 15
 TITLE_LENGTH = 60
 
@@ -461,6 +462,11 @@ class SessionRuntime:
         from nexusai.modules.agent import rooms
 
         room = rooms.room_of(self.db, session)
+        if room is not None:
+            # The room's messages come with this run, and they're other people's words: tools
+            # that change things ask first, as with an attachment.
+            with self.db.transaction() as tx:
+                tx.execute("UPDATE agent_sessions SET untrusted = 1 WHERE id = ?", (session,))
         return self.dispatch(
             TurnRequest(
                 session,
@@ -1078,6 +1084,12 @@ class SessionRuntime:
             layers = [
                 layer
                 for layer in layers
+                if layer.name not in SUBAGENT_DROPS or SUBAGENT_DROPS[layer.name] in kept
+            ]
+            # What's recorded for the run is what it was sent.
+            stable = [
+                layer
+                for layer in stable
                 if layer.name not in SUBAGENT_DROPS or SUBAGENT_DROPS[layer.name] in kept
             ]
         # Last, because it changes: open tasks, then the time.

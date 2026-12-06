@@ -171,6 +171,10 @@ def _start(ctx: Context, runtime: Any, event: MessageTagged) -> None:
     if found is not None and cards.PERSON not in found.accepts:
         agent = None
     words = cleaned if found is not None else event.text
+    with db.transaction() as tx:
+        # Room text is other people's words: the chat reads as untrusted from here, before any
+        # run (now or queued) can call a tool.
+        tx.execute("UPDATE agent_sessions SET untrusted = 1 WHERE id = ?", (session,))
     if runtime.active_turn(session) is not None:
         # The chat is busy: the ask waits its turn, and goes when this run ends.
         runtime.queue(session, event.text)
@@ -191,9 +195,6 @@ def _start(ctx: Context, runtime: Any, event: MessageTagged) -> None:
     except CommandError as error:
         _decide(db, event, "not_run", error.message, session)
         return
-    with db.transaction() as tx:
-        # Room text is other people's words: the chat reads as untrusted from here.
-        tx.execute("UPDATE agent_sessions SET untrusted = 1 WHERE id = ?", (session,))
     _decide(db, event, "run", "Started in the room's chat.", session, turn)
 
 
