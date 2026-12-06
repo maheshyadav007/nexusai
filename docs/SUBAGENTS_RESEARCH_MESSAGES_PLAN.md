@@ -86,6 +86,66 @@ What the plan missed or got wrong, and what's done instead:
   are teams'.
 - **Not built yet:** A4 (with Part B), C7.
 
+### Hardened 2026-12-06 (code review, then scenario tests that tried to break it)
+
+How the harness behaves now. Each rule has a test (`tests/test_task_holds.py`,
+`test_harness_scenarios.py`, `test_subagents.py`, `test_team.py`).
+
+**Holds and who lifts them**
+- A pause the person sets is theirs alone: no budget hold replaces it, and no agent (not even
+  the lead) resumes or continues it. A budget hold never lifts a person's pause the next day.
+- Only `paused` and `waiting_budget` stop runs under a long task. `waiting_event` (waiting for its
+  subagents) doesn't: they're what must run. (It used to stop subagents before their first step.)
+- Time spent held doesn't count against a due time: release moves `due` on by the time held.
+- At the end of a run the harness only marks a task blocked or waiting if it's still `working`
+  with no wake pending, so a pause, report or Continue that came meanwhile stands.
+
+**Reports**
+- A task can't report while anything it handed out is unsettled (open, or reported but not yet
+  verified): the refusal lists them. A reported long task is never reopened by a late report.
+- A child's report waiting to be checked counts as open, so a long task resumed with reports
+  pending waits for them instead of being marked "ended without report".
+
+**Budgets** (`team.py`: `_budget_for`, `budget_settings`, `_lift_to_usual`)
+- The least a budget may be: 50,000 tokens for a long task, 20,000 for other tasks and for a
+  day. One run alone uses 10,000-15,000; a smaller budget is refused with the reason.
+- The person's usual budgets live in Back office › How Posty thinks › Budgets
+  (`budgets.get` / `budgets.save`, stored in `agent_defaults`). Work gets them when none is named.
+- Only the person raises a budget: in Back office (every long task waiting for budget then
+  carries on), by pressing Resume (the task is lifted to the usual budgets they saved; no usual
+  daily cap drops a smaller one), or by asking Posty, whose `continue_work` with `budget_tokens`
+  / `daily_budget_tokens` always shows an approval card, whatever the settings or YOLO
+  (`_guarded(always_ask=...)`).
+- At 85% of a budget (whole, or today's) the run is told once to finish its step, save a
+  checkpoint and end. When the budget is back (a new day, or raised) the next run is told it can
+  carry on. These notes come from `HARNESS` ("NexusAI"), never in the person's name.
+- Every chat a task ever ran in counts towards its spend (`team_task_sessions`), so lost or
+  retried runs keep their tokens.
+
+**Who may do what**
+- Subagents don't get `pause_work`, `resume_work`, `continue_work`, `stop_work` or `ask_user`,
+  and are refused them: a subagent is a copy of its giver, the lead too.
+- "Refused N times in a row" counts the model's steps, not calls: several calls side by side in
+  one step are one try. Giving out 8 tasks with 3 over the limit no longer ends the run.
+- A task id that doesn't exist is a `Not done` failure with where to find the right one.
+- An agent the person writes to directly (`@computer`) speaks as itself, never as the lead.
+
+**Rooms and the person's safety**
+- A room's chat is marked untrusted before any run starts in it, typed or tagged, now or queued:
+  room text is other people's words, so tools that change things ask first.
+- Asks that wait while Posty is busy in a room go together only while they name the same agent.
+- `messages_reply` respects a room set to be answered in NexusAI.
+
+**Message core fixes** (see `MESSAGES_CONTRACT.md` for the rules a plugin follows): a plugin's
+source id is always its own name; a late older edit doesn't overwrite a newer one; a deleted
+message leaves no mark and isn't news; a file is checked whole before anything is stored;
+NexusAI's own reply handed back (`client_id`) never asks Posty.
+
+**Tests:** about 405 harness tests before this. Added: `test_harness_scenarios.py` (15),
+`test_messages_scenarios.py` (20) and `test_task_holds.py` (18), which drive many tasks, parallel
+and failing runs, stops, pauses, cancels, restarts, races and odd messages through a scripted
+model.
+
 ---
 
 ## Decisions (with the reasons)
