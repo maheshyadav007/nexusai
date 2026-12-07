@@ -1445,7 +1445,11 @@ class SessionRuntime:
         self._stopped.discard(session)
         if not stopped or session in self._send_now:
             self._send_now.discard(session)
-            self._send_queued(session)
+            from nexusai.modules.agent import rooms
+
+            # Asks tagged in a room while this ran go first, as themselves; typed ones after.
+            if not rooms.run_waiting(self.ctx, self, session):
+                self._send_queued(session)
 
     def _announce_approvals(self, turn: int, pending: list[Any]) -> None:
         parts = []

@@ -25,7 +25,7 @@ Feature set for review, grouped by how the pieces depend on each other. Context:
 | **B. Connectors** | Connector system · Mail: accounts, processing, attachments, threads · PST · Files & Calendar |
 | **C. Agent core** | Agent · Prompts · Memory · Sessions · Tools & permissions · Models · Sensitive data guard · Shared context |
 | **D. Automation** | Default runs · Schedules & watches · Background |
-| **E. Workspace** | Today & user channel · Notifications · Panels · Search · Documents · Tasks & reminders · People · Notes · Artifacts |
+| **E. Workspace** | Today & user channel · Notifications · Panels · Search · Documents · Tasks & reminders · People · Notes · Artifacts · Messages |
 | **F. Work helpers** | Commitments, project pages, repetition finder and more · Meetings |
 
 ---
@@ -289,6 +289,8 @@ Rules run first and cost nothing; mail they mark "skip agent" never reaches the 
 | AGN-5 | Runs one conversation per model call, on new mail and on the newest past mail (AGN-L1). Older mail is judged only on request, with an estimate of the work first | MVP |
 | AGN-6 | Mail agent appears as one entry in Sessions; each email has its own run record, reachable from "Why is this here?" | MVP |
 | AGN-10 | Agent from anywhere: "Ask agent" on any email, thread, task, document, notification or text selection opens a session with that item attached as context, which the user can see and remove | MVP |
+| AGN-11 | Subagents: an agent splits work with parts that can run side by side and gives each to a subagent, a copy of itself in a chat of its own. Up to 4 at once in their own pool, so the person's chats and the Mail agent never wait; depth and parallel limits in code. Each reports back, the giver checks it, and the person gets one answer. Subagents fold under their chat on the Sessions page. Built 2026-12-06 (TODO 68) | MVP |
+| AGN-12 | Long-running tasks: a plan (checklist) and a checkpoint (what's done, what's next), each wake starting fresh from them, not the whole chat. Pause, resume, continue and stop from the chat or the island; token budgets per task and per day, with defaults under Back office › How Posty thinks › Budgets; only the person raises a budget, after an approval card; survives restarts. Built 2026-12-06 (TODO 68) | MVP |
 | AGT-3 | Draft reply on a thread or on Today: opens the reply box with a draft in the person's style, reusing one the Mail agent already wrote. Nothing is saved or sent until they choose, and no-reply senders are refused | MVP |
 | AGT-4 | Ask anything across mail, attachments and documents, with sources | MVP |
 | AGT-5 | App UI exposed as tools alongside connector tools: ask, suggest, tell, notify, approval card, pin | MVP |
@@ -381,6 +383,8 @@ Tools: **Read, Write, Edit** and **Command** (zsh on macOS, PowerShell on Window
 | MDL-1 | Model providers: ChatGPT subscription sign-in (for testing), internal API through LiteLLM (no tool calling, JSON fallback), internal API v2 (tools), Gemini (enterprise auth); choose from the models each one offers; every call passes through the data guard. Replies stream, and thinking is shown apart and never sent back | MVP |
 | MDL-5 | Model usage limits and view: tokens and cost per agent, daily cap, warning near it | MVP |
 | MDL-6 | Model failure behaviour: mail, search and documents keep working, and queued agent work resumes when the model returns. Rate limits: an optional calls-per-minute limit, and automatic retries that follow what the server says | MVP |
+| MDL-8 | Claude through Claude Code and Gemini through Gemini CLI, each signed in with the company account (SSO in the browser; NexusAI never sees it), run with their own tools off so only NexusAI's tools and approvals act. Settings › Models lists every provider in one place, and any can be the default. Built 2026-12-05 | MVP |
+| MDL-9 | A model for each agent, beside the default, so Posty can stay on one while another agent uses Claude. Built 2026-12-05 | MVP |
 | MDL-7 | Automatic fallback to a second model | Next |
 | MDL-3 | Local ONNX models for text embeddings, OCR and image description; downloaded once; CPU, or GPU when available (DirectML on Windows, CoreML on macOS); app works without them | Next |
 
@@ -571,6 +575,19 @@ A panel is a saved live view over any data in the app: emails from a person, a t
 | ART-3 | Revise by asking the agent or editing directly; version history, compare and restore | Next |
 | ART-4 | Export as PDF, Word, HTML or Markdown; share by attaching to an email (with approval) or copying the file | Next |
 | ART-6 | Share by link; needs a company-hosted server, since data otherwise stays on the device | Later |
+
+## E9. Messages
+
+Messenger rooms (Knox, Telegram and others) come in through source plugins that follow [`MESSAGES_CONTRACT.md`](MESSAGES_CONTRACT.md). Plan: [`SUBAGENTS_RESEARCH_MESSAGES_PLAN.md`](SUBAGENTS_RESEARCH_MESSAGES_PLAN.md) Part C.
+
+| ID | Feature | Pri |
+|---|---|---|
+| MSG-1 | Messages core: a source plugin pushes batches (`messages.ingest`) or drops them in an inbox folder; duplicates, edits and deletes handled; tags decided without a model (names you, your team, everyone, Posty); notifications. Built 2026-12-06 (TODO 70) | MVP |
+| MSG-2 | A room is a chat: opened from Messages on the Sessions page, titled after the room, others on the left and the person on the right, with replies, edits, deletes, files and a "New" line. Posty's answers sit among them, seen only in NexusAI. Built 2026-12-06 | MVP |
+| MSG-3 | AI level per room (off, when I ask, works for me), at the top of the room's chat. Posty Tag: an @posty in a room starts a run there when the level allows it, and every decision is recorded so "why didn't it answer?" has an answer. Asks that wait for a busy chat start as themselves when it's free. Built 2026-12-06 | MVP |
+| MSG-4 | Room tools (recent, thread, search, rooms) and replies into a room through the outbox, always after approval, for sources that can send. Built 2026-12-06 | MVP |
+| MSG-5 | "Works for me": an agent prepares answers for mentions of the person or their team (C7). Today only the assignment is recorded | Next |
+| MSG-6 | A real messenger source plugin: Knox first (TODO 71) | Next |
 
 ---
 

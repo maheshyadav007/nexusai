@@ -29,7 +29,7 @@ uv run pytest -q -k folders                           # by keyword
 uv run ruff format . && uv run ruff check . && uv run mypy && uv run lint-imports
 ```
 
-`pytest` skips the `speed` marker by default. `tests/conftest.py` isolates app data, ignores the developer's `.env`, and blocks model downloads. Fakes for servers and models live in `tests/` (`fake_chatgpt.py`, `fake_mail.py`, `fake_pop3.py`, `fake_mcp.py`, `company_server.py`).
+`pytest` skips the `speed` marker by default. `tests/conftest.py` isolates app data, ignores the developer's `.env`, and blocks model downloads. Fakes for servers and models live in `tests/` (`fake_chatgpt.py`, `fake_claude.py`, `fake_gemini.py`, `fake_mail.py`, `fake_pop3.py`, `fake_mcp.py`, `fake_messages.py`, `company_server.py`; `message_worlds.py` acts like any messenger).
 
 Frontend (from `frontend/`):
 
@@ -61,7 +61,7 @@ Imports go one way, enforced by import-linter: `api → modules → kernel → c
 
 - `kernel/`: event bus (durable events in the same transaction as the change, live events not saved), SQLite/SQLCipher database with numbered forward-only migrations, config (`defaults.toml`), Home folder, secrets/Keychain, vault, logging (structlog JSON with `traceId`).
 - `kernel/module.py`: the `Module` class. A module registers `@m.command(...)`, `@m.query(...)` and `@m.on("event.pattern", ...)` handlers. Modules don't read each other's tables.
-- `modules/`: `mail` (IMAP/POP3/PST sync, store with FTS5 search and `from:`/`is:` operators, sorting, outgoing), `agent`, `documents`, `semantic` (local ONNX embeddings, separate index files), `planner`, `panels`, `notifications`, `connectors` (MCP), `models`, `settings`, `onboarding`, `system`.
+- `modules/`: `mail` (IMAP/POP3/PST sync, store with FTS5 search and `from:`/`is:` operators, sorting, outgoing), `agent`, `messages` (messenger rooms from source plugins: ingest, tags, outbox; see `docs/MESSAGES_CONTRACT.md`), `documents`, `semantic` (local ONNX embeddings, separate index files), `planner`, `panels`, `notifications`, `connectors` (MCP), `models`, `settings`, `onboarding`, `system`.
 - `api/app.py` wires modules into FastAPI. `api/security.py` keeps the server on 127.0.0.1, checks Host/Origin and the install token.
 
 ### Agents (`modules/agent/`)

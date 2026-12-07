@@ -178,7 +178,7 @@ class Tool(Protocol):           # Read, Edit, Command, connector tools
     async def run(self, input: BaseModel, ctx: ToolContext) -> BaseModel: ...
 ```
 
-**Enforced:** `import-linter` fails the build if a Python module imports another module's internals. The UI can only reach the backend through its typed client.
+**Enforced today:** `import-linter` checks that layers run one way (`api → modules → kernel → contracts`) and that `kernel` and `contracts` hold no product logic. It does not yet stop one module importing another's internals, and many do; `docs/TODO.md` item 72 settles which rule to keep and check. The UI can only reach the backend through its typed client.
 
 ## 6. One door for each risky thing
 

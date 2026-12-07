@@ -457,6 +457,7 @@ agent_module = Module(
         team.LONG_MIGRATION,
         rooms.MIGRATION,
         team.SESSIONS_MIGRATION,
+        rooms.WAITING_MIGRATION,
     ],
 )
 _runtime: runtime.SessionRuntime | None = None

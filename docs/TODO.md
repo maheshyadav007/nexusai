@@ -15,7 +15,7 @@ Items are grouped so each group is built once, as a general piece, and every lat
 
 House rules that apply to every item: show a mockup and get approval before any UI change; no real-model evals without asking first (they spend the ChatGPT allowance); test on the real Gmail account before calling a mail feature done; nothing hard-coded in the UI (theme files and the shared primitives in `ui/primitives`).
 
-Last reviewed 2026-12-05: the person's running list of about 75 notes checked against this file and the code. What's done is marked so below; what's open is listed under "Now: the person's list, consolidated 2026-12-05", pointing to its item, and the notes no item covered became items 53–67. Before that, 2026-11-29 (end of day): the day's review list and redesigns of Today and Matters added under "Order of work", 4d and 4f, and item 41 added. Before that, 2026-11-28 (end of day): the status under "Order of work" checked against the code. Before that, 2026-11-27: the feedback list of that day merged in (items 22–34, and additions to 1, 3, 5, 17, 18 and 20), the tool plan written up (19, with `docs/TOOLS_PLAN.md` §4–6), what's still missing before shipping (35), and the order of work regrouped by area.
+Last reviewed 2026-12-07: the code review of 2026-12-05/06 checked this file against the code (items 69, 70 and 72 updated). Before that, 2026-12-05: the person's running list of about 75 notes checked against this file and the code. What's done is marked so below; what's open is listed under "Now: the person's list, consolidated 2026-12-05", pointing to its item, and the notes no item covered became items 53–67. Before that, 2026-11-29 (end of day): the day's review list and redesigns of Today and Matters added under "Order of work", 4d and 4f, and item 41 added. Before that, 2026-11-28 (end of day): the status under "Order of work" checked against the code. Before that, 2026-11-27: the feedback list of that day merged in (items 22–34, and additions to 1, 3, 5, 17, 18 and 20), the tool plan written up (19, with `docs/TOOLS_PLAN.md` §4–6), what's still missing before shipping (35), and the order of work regrouped by area.
 
 Reviewed before that 2026-11-25 (order of work rewritten after that day's fixes were merged). Removed as done that day: the compact hand-over in the chat panel (built in `8904a74`) and "Posty sees what the app shows" (built 2026-11-24, see `docs/AGENT_SYNC_PLAN.md`; trying it on the real account is under "To try").
 
@@ -26,8 +26,9 @@ Added 2026-11-25 from a review list of nine points: reading in parts (already it
 Order changed by the person 2026-12-06: **68** a better harness and **70** messages core were this iteration, **69** research as an MCP add-on and **71** the Knox source plugin come later. Plan: `docs/SUBAGENTS_RESEARCH_MESSAGES_PLAN.md`. No mockups for these (existing components, the person's call 2026-12-06).
 
 - **68 built 2026-12-06:** subagents (self-assign, own pool, child chats, depth and parallel limits in code), long-running tasks (plan, checkpoints, fresh runs, pause/resume/continue/stop, token budgets incl. daily with next-day resume, survives restarts), sticky `@agent`, task view and island controls. Checked live on the test instance with the real model (4 subagents in parallel; a long task with plan and checkpoint). Left: A4 (MCP notifications as events) moved to 69, its only user.
-- **70 built 2026-12-06 (first build):** `messages.ingest` (push) and inbox folder transports, store with duplicates/edits/deletes, deterministic tags, notifications, rooms group and room page, AI level per room, Posty Tag with recorded decisions, room tools, replies through the outbox after approval. Checked live with two fake sources and the real model. A plugin brings its source through its manifest's `nexusai.messageSource` (or `messages.sources.save`). Left for later: C7 "works for me" preparing (only the assignment is recorded now) and a real messenger plugin (71).
-- **69 next**, then **71** once the person shares a sample of the official Knox skill's output.
+- **70 built 2026-12-06 (first build):** `messages.ingest` (push) and inbox folder transports, store with duplicates/edits/deletes, deterministic tags, notifications, rooms group with each room opening as a chat (the separate room page was removed 2026-12-06), AI level per room, Posty Tag with recorded decisions, room tools, replies through the outbox after approval. Checked live with two fake sources and the real model. A plugin brings its source through its manifest's `nexusai.messageSource` (or `messages.sources.save`). Left for later: C7 "works for me" preparing (only the assignment is recorded now) and a real messenger plugin (71).
+- **69 on hold** (the person's call 2026-12-06: don't run or resume it; partial work is on `claude/research-plugin-29e7ca`). **71** once the person shares a sample of the official Knox skill's output.
+- **72 added 2026-12-07** from the code review: modules reaching into each other's stores.
 
 ## Now: the person's list, consolidated 2026-12-05
 
@@ -1316,7 +1317,7 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 **Open questions:** plan "Open questions" 1–3.
 **Done when:** the plan's A8 scenario passes on the fake model.
 
-## 69. Research on the harness (B of `docs/SUBAGENTS_RESEARCH_MESSAGES_PLAN.md`, after 68)
+## 69. Research on the harness (B of `docs/SUBAGENTS_RESEARCH_MESSAGES_PLAN.md`, on hold since 2026-12-06)
 
 **What:** research as an add-on: the research engine runs as its own service with its own viewer (driven by its MCP backend); its MCP gains lead tools; a plugin brings the `@research` agent and its skills; everything else (long task, subagents, budgets, pause/continue) is item 68.
 **Why:** agreed 2026-12-06: research should be just adding an MCP and tools.
@@ -1329,7 +1330,7 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 
 **What:** a general messages core: source plugins (Knox, Telegram, WhatsApp, Teams, …) declare their transport, capabilities, identity and mention style, and meet the core only at `messages.ingest` (and optional `messages.send`); the store handles duplicates, edits and deletes; tags are detected at ingest (durable `message.tagged`); rooms are `room` sessions on the Sessions page (pinned + 10 most active, under the agent sessions, unread count, tag marker, source icon); AI off per room by default; typing in a room goes to Posty; Posty Tag runs Posty when the person tags it and records a task when someone tags the person.
 **Why:** agreed 2026-12-06: Claude Tag-like help on Knox first, and the same design must carry Telegram, WhatsApp and others.
-**Today:** nothing; `watchdog` is already a dependency (documents); mail's ingest, search and "Kept from the AI" are the pattern to follow.
+**Today:** first build done 2026-12-06 (see the top of this file). Before it: nothing; `watchdog` is already a dependency (documents); mail's ingest, search and "Kept from the AI" are the pattern to follow.
 **Approach:** plan Part C, tested on a fake source that can act like any messenger (C8). First build is engineering only (no "kept ready" results, C7 later). Plain-text search, no index during beta. No mockup needed.
 **Open questions:** plan "Open questions" 4–5.
 **Done when:** the plan's C9 checklist passes.
@@ -1342,6 +1343,15 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 **Approach:** plan Part D, after item 70.
 **Open questions:** **needs from the person:** a sample of the skill's output (fake names and text, real field names) and how it's run.
 **Done when:** real Knox rooms show and tag correctly on the company machine.
+
+## 72. Modules reach into each other's stores (from the code review, 2026-12-07)
+
+**What:** decide whether modules keep importing each other's internals, or go through commands and queries as `docs/ARCHITECTURE.md` §1 rule 3 says, and make the docs and the build check say the same as the code.
+**Why:** the 2026-12-07 review found the agent module calling the messages store directly (`rooms.py`, the `messages_*` tools in `tools.py`), including `queue_send`, which writes the messages outbox. Checked against the whole backend: this isn't new. About 23 module pairs do it (agent→mail 42 imports, mail→agent, models→agent, documents→mail and more). `import-linter` only checks that layers run one way (`api → modules → kernel → contracts`); nothing checks module-to-module imports, so ARCHITECTURE.md §5 "import-linter fails the build if a Python module imports another module's internals" isn't true today.
+**Today:** works; no bug comes from it. The cost is that a module's tables and functions can't be changed without checking every other module.
+**Approach:** not agreed. Two directions: (a) write the real rule down (modules may call each other's public functions; writes to another module's tables go through its commands) and check that one with import-linter; (b) move cross-module calls to the bus, module by module, starting with writes such as `queue_send`.
+**Open questions:** which direction; whether reads may stay direct.
+**Done when:** ARCHITECTURE.md and `pyproject.toml`'s import-linter contracts describe and enforce the same rule the code follows.
 
 ## To try
 

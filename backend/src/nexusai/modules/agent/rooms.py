@@ -28,6 +28,10 @@ CREATE TABLE agent_room_decisions (
   time TEXT NOT NULL, UNIQUE (message, tag));
 """,
 )
+# A tagged ask that waited for a busy chat keeps what it needs to start as itself later.
+WAITING_MIGRATION = Migration(
+    "agent_rooms_002", "ALTER TABLE agent_room_decisions ADD COLUMN waiting TEXT;"
+)
 ORIGIN = "room"
 # What a run in a room reads of it to start with; it reads more with its tools.
 RECENT = 30
@@ -97,12 +101,23 @@ def _decide(
     reason: str,
     session: str | None = None,
     turn: int | None = None,
+    waiting: str | None = None,
 ) -> None:
     with db.transaction() as tx:
         tx.execute(
             "INSERT OR IGNORE INTO agent_room_decisions (message, room, tag, decision, reason,"
-            " session, turn, time) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (event.message, event.room, event.tag, decision, reason, session, turn, _now()),
+            " session, turn, time, waiting) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                event.message,
+                event.room,
+                event.tag,
+                decision,
+                reason,
+                session,
+                turn,
+                _now(),
+                waiting,
+            ),
         )
 
 
@@ -166,39 +181,100 @@ def on_tagged(ctx: Context, runtime: Any, payload: dict[str, Any]) -> None:
     _decide(db, event, "noted", "Mentions everyone: shown, nothing runs.")
 
 
-def _start(ctx: Context, runtime: Any, event: MessageTagged) -> None:
-    db = ctx.bus.db
-    session = open_session(ctx, runtime, event.room).session
-    found, cleaned, _ = cards.addressed(db, event.text)
+def _request(db: Database, session: str, events: list[MessageTagged]) -> TurnRequest:
+    """One run for one or more asks in a room: as typed, with the room up to the last of them."""
+    last = events[-1]
+    text = "\n\n".join(event.text for event in events)
+    found, cleaned, _ = cards.addressed(db, events[0].text)
     agent = found.id if found is not None and found.id != cards.default(db).id else None
     if found is not None and cards.PERSON not in found.accepts:
         agent = None
-    words = cleaned if found is not None else event.text
+    words = (
+        "\n\n".join([cleaned, *(event.text for event in events[1:])]) if found is not None else text
+    )
+    return TurnRequest(
+        session,
+        text,
+        ORIGIN,
+        words,
+        context_text(db, last.room, last.message),
+        agent=agent,
+        cause=f"message:{last.message}",
+        context={"room": last.room},
+    )
+
+
+def _start(ctx: Context, runtime: Any, event: MessageTagged) -> None:
+    db = ctx.bus.db
+    session = open_session(ctx, runtime, event.room).session
     with db.transaction() as tx:
         # Room text is other people's words: the chat reads as untrusted from here, before any
         # run (now or queued) can call a tool.
         tx.execute("UPDATE agent_sessions SET untrusted = 1 WHERE id = ?", (session,))
     if runtime.active_turn(session) is not None:
-        # The chat is busy: the ask waits its turn, and goes when this run ends.
-        runtime.queue(session, event.text)
-        _decide(db, event, "queued", "The room's chat was busy; it goes next.", session)
+        # The chat is busy: the ask waits as itself, and starts when this run ends (run_waiting).
+        _decide(
+            db,
+            event,
+            "queued",
+            "The room's chat was busy; it goes next.",
+            session,
+            waiting=event.model_dump_json(),
+        )
         return
-    request = TurnRequest(
-        session,
-        event.text,
-        ORIGIN,
-        words,
-        context_text(db, event.room, event.message),
-        agent=agent,
-        cause=f"message:{event.message}",
-        context={"room": event.room},
-    )
     try:
-        turn = runtime.dispatch(request)
+        turn = runtime.dispatch(_request(db, session, [event]))
     except CommandError as error:
         _decide(db, event, "not_run", error.message, session)
         return
     _decide(db, event, "run", "Started in the room's chat.", session, turn)
+
+
+def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
+    """Start the asks that waited for this room chat, together while they're for the same agent,
+    as queued chat messages go. True when a run started, so the chat's own queue waits for it."""
+    db = ctx.bus.db
+    rows = db.fetch_all(
+        "SELECT id, waiting FROM agent_room_decisions WHERE session = ? AND decision = 'queued'"
+        " AND waiting IS NOT NULL ORDER BY id",
+        (session,),
+    )
+    if not rows or runtime.active_turn(session) is not None:
+        return False
+    first: str | None = None
+    taken: list[Any] = []
+    for row in rows:
+        event = MessageTagged.model_validate_json(row["waiting"])
+        found = cards.addressed(db, event.text)[0]
+        target = found.id if found is not None else None
+        if taken and target is not None and target != first:
+            break
+        if first is None:
+            first = target
+        taken.append((row["id"], event))
+    ids = [item[0] for item in taken]
+    marks = ",".join("?" * len(ids))
+
+    def settle(decision: str, reason: str, turn: int | None) -> None:
+        with db.transaction() as tx:
+            tx.execute(
+                f"UPDATE agent_room_decisions SET decision = ?, reason = ?, turn = ?,"
+                f" waiting = NULL, time = ? WHERE id IN ({marks})",
+                [decision, reason, turn, _now(), *ids],
+            )
+
+    room = taken[0][1].room
+    # The level now, not when it was asked: switched off while it waited means it doesn't run.
+    if store.get_room(db, room)["ai_level"] == "off":
+        settle("not_run", "AI was switched off in this room while it waited.", None)
+        return False
+    try:
+        turn = runtime.dispatch(_request(db, session, [event for _, event in taken]))
+    except CommandError as error:
+        settle("not_run", error.message, None)
+        return False
+    settle("run", "Started in the room's chat once the run before it ended.", turn)
+    return True
 
 
 def readable(db: Database, room: int) -> str | None:

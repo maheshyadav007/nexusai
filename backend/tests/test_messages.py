@@ -493,6 +493,36 @@ def test_posty_replies_into_a_room_that_can_send_after_approval(
         assert shown[-1]["text"] == "Summary: BOM due Friday." and shown[-1]["from_me"]
 
 
+def test_the_approval_shows_the_whole_reply_however_long(settings: Config, script: Script) -> None:
+    # What's approved is exactly what's sent: a reply as long as the tool allows reaches the card whole.
+    long_text = ("Line of the summary.\n" * 200)[: 4000 - len("THE LAST LINE")] + "THE LAST LINE"
+    assert len(long_text) == 4000
+
+    def reply(request: ModelRequest) -> list[Any]:
+        if request.messages[-1].role == "tool":
+            return [TextChunk("Sent.")]
+        room = int(
+            re.search(r"Message room (\d+)", "\n".join(m.text for m in request.messages)).group(1)
+        )  # type: ignore[union-attr]
+        return [ToolCall("s", "messages_reply", {"room": room, "text": long_text})]
+
+    script.reply = reply
+    with app(settings) as client:
+        install(client)
+        post(
+            client,
+            "messages.ingest",
+            fake.batch(
+                TELEGRAM,
+                [fake.room("dm-bot", "Posty", "bot")],
+                [fake.message("b1", "dm-bot", fake.ME, "summarize my day", 0)],
+            ),
+        )
+        approval = wait(lambda: post(client, "approvals.list")["approvals"], "the approval")[0]
+        assert approval["detail"] == long_text
+        assert approval["preview"] is None or "THE LAST LINE" in approval["preview"]["content"]
+
+
 def test_a_source_without_send_never_sends(settings: Config, script: Script) -> None:
     told: list[str] = []
 

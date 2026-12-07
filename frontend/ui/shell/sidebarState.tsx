@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useEffect, useState, type ReactNode } from "react";
 import appConfig from "@/app.config.json";
+import { peekTimers } from "./peekTimers";
 
 /** The sidebar is pinned open beside the page, or put away entirely (2026-12-05: no icon strip).
  *  Put away, pointing at the window's left edge slides it in over the page for a look (`peek`);
@@ -57,23 +58,11 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
       return next;
     });
   }, []);
-  const opening = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const startPeek = useCallback(() => {
-    clearTimeout(closing.current);
-    opening.current = setTimeout(() => setPeek(true), PEEK_OPEN_MS);
-  }, []);
-  const cancelPeek = useCallback(() => clearTimeout(opening.current), []);
-  const stayOpen = useCallback(() => clearTimeout(closing.current), []);
-  const endPeek = useCallback(() => {
-    clearTimeout(opening.current);
-    const close = () => {
-      if (document.querySelector("[data-radix-popper-content-wrapper]")) closing.current = setTimeout(close, PEEK_CLOSE_MS);
-      else setPeek(false);
-    };
-    closing.current = setTimeout(close, PEEK_CLOSE_MS);
-  }, []);
-  useEffect(() => () => { clearTimeout(opening.current); clearTimeout(closing.current); }, []);
+  const [timers] = useState(() =>
+    peekTimers(setPeek, () => document.querySelector("[data-radix-popper-content-wrapper]") !== null, PEEK_OPEN_MS, PEEK_CLOSE_MS),
+  );
+  useEffect(() => timers.dispose, [timers]);
+  const { start: startPeek, cancel: cancelPeek, stay: stayOpen, end: endPeek } = timers;
   return <Context value={{ pinned, ready, peek, setPeek, toggle, startPeek, cancelPeek, stayOpen, endPeek }}>{children}</Context>;
 }
 
