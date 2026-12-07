@@ -120,6 +120,8 @@ class ModelRequest:
     tools: list[ToolSpec] = field(default_factory=list)
     # "low", "medium" or "high". None leaves it to the model's own default.
     effort: str | None = None
+    # Which chat and agent this is, so a CLI keeps one session for it (cli_runs). None is a one-off.
+    thread: str | None = None
 
 
 @dataclass

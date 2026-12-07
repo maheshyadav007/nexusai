@@ -35,9 +35,8 @@ const LEVEL_OPTIONS = [
   { value: "ask", label: t("permissions.ask") },
   { value: "off", label: t("permissions.off") },
 ];
-const ALWAYS_ASKS = LEVEL_OPTIONS.filter((option) => option.value !== "allow");
 
-// Starting points. Sending always asks, and mail or a document can never talk its way past that.
+// Starting points. Sending keeps its own setting.
 const PRESETS = {
   careful: { read: "allow", write: "ask", data: "ask", command: "off" },
   balanced: { read: "allow", write: "allow", data: "allow", command: "ask" },
@@ -73,12 +72,12 @@ export function AgentPresets() {
 }
 
 /** One setting for a section's tools, and each tool inside for the odd one out. Tools with their own
- * safer default (trash, deleting a document) and sending keep theirs unless set one by one. */
+ * safer default (trash, deleting a document) keep theirs unless set one by one. */
 function PermissionSection({ section, tools, value, update }: { section: ToolSection; tools: readonly ToolInfo[]; value: Permissions; update: (changes: Partial<Permissions>) => void }) {
-  const settable = tools.filter((tool) => tool.can_allow && !tool.own_default);
+  const settable = tools.filter((tool) => !tool.own_default);
   const levels = new Set(settable.map((tool) => tool.level));
   const common = levels.size === 1 ? (settable[0]?.level as Level) : undefined;
-  const differ = common ? tools.filter((tool) => tool.can_allow && tool.level !== common).length : 0;
+  const differ = common ? tools.filter((tool) => tool.level !== common).length : 0;
   const meta = differ ? `${section.note} ${tn("permissions.section.differs", differ)}` : section.note;
   return (
     <ExpandRow
@@ -87,11 +86,11 @@ function PermissionSection({ section, tools, value, update }: { section: ToolSec
       label={t("permissions.section.open", { name: section.name })}
       title={section.name}
       meta={meta}
-      aside={settable.length ? <Segmented label={section.name} hideLabel value={common} options={LEVEL_OPTIONS as { value: Level; label: string }[]} onChange={(level) => update({ tools: { ...value.tools, ...Object.fromEntries(settable.map((tool) => [tool.name, level])) } })} /> : <span className="text-sm text-status-warning">{t("permissions.section.always")}</span>}
+      aside={settable.length ? <Segmented label={section.name} hideLabel value={common} options={LEVEL_OPTIONS as { value: Level; label: string }[]} onChange={(level) => update({ tools: { ...value.tools, ...Object.fromEntries(settable.map((tool) => [tool.name, level])) } })} /> : null}
     >
       {tools.map((tool) => (
         <SettingRow key={tool.name} label={tool.label} description={tool.description}>
-          <Select compact label={tool.label} value={tool.level} options={tool.can_allow ? LEVEL_OPTIONS : ALWAYS_ASKS} onChange={(level) => update({ tools: { ...value.tools, [tool.name]: level as Level } })} />
+          <Select compact label={tool.label} value={tool.level} options={LEVEL_OPTIONS} onChange={(level) => update({ tools: { ...value.tools, [tool.name]: level as Level } })} />
         </SettingRow>
       ))}
     </ExpandRow>

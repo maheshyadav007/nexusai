@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import { useDocuments, useReadingDocuments, useUpload } from "@/ui/client/documents";
-import { useAvailableModels, useModelStatus } from "@/ui/client/models";
+import { useProviders } from "@/ui/client/models";
 import { Icon } from "@/ui/icons";
 import { Dialog } from "@/ui/primitives/Dialog";
 import { EmptyState } from "@/ui/primitives/EmptyState";
@@ -24,15 +24,16 @@ export interface Attached {
 const DEFAULT_MODEL = "default";
 const DOCUMENT = "document:";
 
-/** Which model this chat uses. Radix flips the list up or down to fit where it opens. */
+/** Which model this chat uses: the models of the provider picked in Settings › Models.
+ * Radix flips the list up or down to fit where it opens. */
 export function ModelPicker({ value, onChange }: { value: string | null; onChange: (model: string | null) => void }) {
-  const status = useModelStatus();
-  const available = useAvailableModels(Boolean(status.data?.connected));
-  const models = available.data?.models ?? [];
-  if (!models.length) return null;
+  const providers = useProviders();
+  const list = providers.data;
+  const models = list?.providers.find((row) => row.id === list.default_provider)?.models ?? [];
+  if (!list || !models.length) return null;
   const nameOf = (id: string | null | undefined) => models.find((model) => model.id === id)?.name ?? id;
-  const options = [{ value: DEFAULT_MODEL, label: t("chat.model.default", { name: nameOf(status.data?.selected_model) ?? "" }) }, ...models.map((model) => ({ value: model.id, label: model.name }))];
-  // A model the plan no longer offers still shows, so the box isn't blank.
+  const options = [{ value: DEFAULT_MODEL, label: t("chat.model.default", { name: nameOf(list.default_model) ?? "" }) }, ...models.map((model) => ({ value: model.id, label: model.name }))];
+  // A model from another provider, or one no longer offered, still shows, so the box isn't blank.
   if (value && !models.some((model) => model.id === value)) options.push({ value, label: value });
   return (
     <div data-testid="model-picker" className="min-w-0">

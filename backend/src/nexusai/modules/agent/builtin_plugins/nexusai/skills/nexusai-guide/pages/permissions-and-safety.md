@@ -8,15 +8,14 @@ Everything here is in Settings › Privacy › Tool permissions, apart from sens
 
 ## YOLO
 
-- YOLO is the first card on Tool permissions, and it's **on by default**: the agents do everything without asking, with full computer access. Sending email still asks, and anything the person turned Off stays off.
+- YOLO is the first card on Tool permissions, and it's **on by default**: the agents do everything without asking, with full computer access, sending included. Anything the person turned Off stays off.
 - With YOLO on, the "this chat read mail, so changes ask" rule is off too, and so are the Ask settings on risky tools.
-- "Sending still asks" covers NexusAI's own `send_mail`. A connector's own send tool runs like any connector tool.
 - Turning YOLO off brings back the choices below.
 
 ## With YOLO off
 
 - Tools are set in nine sections, each Allow, Ask or Off: Reading, Mail, Sending, Tasks and reminders, Folders and rules, Documents and memory, Routines, Integrations, Your computer. Open a section to set one tool.
-- Sending always asks. Trash and removing a document ask unless set otherwise one by one.
+- Sending asks by default, and can be set to Allow like any other section. Trash and removing a document ask unless set otherwise one by one.
 - Connector tools are Allow by default; each can be set to Ask or Off.
 - A tool or section set to Allow stays allowed.
 - An approval can be for this time only or for the rest of the chat.

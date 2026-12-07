@@ -390,6 +390,7 @@ def stream_model(
         messages=masked_messages,
         tools=masked_tools,
         effort=effort,
+        thread=f"{session}/{agent}" if session else None,
     )
     views = [
         {"name": layer.name, "real": layer.text, "masked": masked.text}

@@ -431,16 +431,12 @@ def test_one_tool_can_ask_while_its_group_allows(client: TestClient, script: Scr
     wait(lambda: done, "finish")
 
 
-def test_sending_mail_always_asks_even_if_set_to_allow(
+def test_sending_mail_asks_by_default(
     client: TestClient,
     script: Script,
     fake: FakeMail,
 ) -> None:
     connect(client, fake)
-    current = client.post("/api/queries/permissions.get").json()
-    client.post("/api/commands/permissions.save", json={**current, "tools": {"send_mail": "allow"}})
-    catalog = client.post("/api/queries/tools.catalog").json()["tools"]
-    assert next(t for t in catalog if t["name"] == "send_mail")["can_allow"] is False
     session = new_session(client)
     arguments = {"to": ["sam@example.com"], "subject": "Numbers", "body": "Here they are."}
     script.replies = [[ToolCall("c1", "send_mail", arguments)], [TextChunk("Sent it.")]]
@@ -449,6 +445,27 @@ def test_sending_mail_always_asks_even_if_set_to_allow(
     assert "Here they are." in approval["detail"]
     wait(lambda: done, "finish")
     assert last_tool_result(script) == "Sent."
+    assert any("Here they are." in str(envelope) for envelope in fake.sent)
+
+
+@pytest.mark.parametrize(
+    "permissions", [{"tools": {"send_mail": "allow"}}, {"send": "allow"}, {"yolo": True}]
+)
+def test_sending_mail_set_to_allow_sends_without_asking(
+    client: TestClient,
+    script: Script,
+    fake: FakeMail,
+    permissions: dict[str, Any],
+) -> None:
+    """Sending is like any other tool: Allow and YOLO mean no approval (2026-12-07)."""
+    connect(client, fake)
+    current = client.post("/api/queries/permissions.get").json()
+    client.post("/api/commands/permissions.save", json={**current, **permissions})
+    catalog = client.post("/api/queries/tools.catalog").json()["tools"]
+    if "yolo" not in permissions:
+        assert next(t for t in catalog if t["name"] == "send_mail")["level"] == "allow"
+    arguments = {"to": ["sam@example.com"], "subject": "Numbers", "body": "Here they are."}
+    assert use_tool(client, script, ToolCall("c1", "send_mail", arguments)) == "Sent."
     assert any("Here they are." in str(envelope) for envelope in fake.sent)
 
 

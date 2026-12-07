@@ -281,6 +281,7 @@ from nexusai.modules.agent import (
     channel,
     checks,
     citations,
+    cli_runs,
     cockpit,
     context,
     conversations,
@@ -393,6 +394,7 @@ agent_module = Module(
         monitor.MIGRATION,
         team.MIGRATION,
         runtime.LINEAGE_MIGRATION,
+        cli_runs.MIGRATION,
         Migration(
             "agent_friendly_names_001",
             "UPDATE schedules SET title='Your brief' WHERE kind='mail-brief' AND title='Morning brief';"
@@ -2860,7 +2862,6 @@ def tool_catalog(query: GetToolCatalog, ctx: Context) -> ToolCatalog:
                 label=entry.label,
                 description=entry.description,
                 level=policy.tool_level(permissions, entry),
-                can_allow=entry.action != "send",
                 section=policy.section_of(entry),
                 own_default=entry.default is not None,
             )

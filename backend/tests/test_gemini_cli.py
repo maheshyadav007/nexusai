@@ -54,10 +54,17 @@ def test_it_answers_through_the_cli_with_its_own_tools_off(
     assert Usage(120, 8) in chunks
     assert "".join(c.text for c in chunks if isinstance(c, TextChunk)) == "Hello from Gemini."
     call = json.loads(recorded.read_text())
-    assert call["args"][:6] == ["--output-format", "json", "-e", "none", "-p", gemini_cli.ASK]
+    assert call["args"][:6] == [
+        "--output-format",
+        "stream-json",
+        "-e",
+        "none",
+        "-p",
+        gemini_cli.ASK,
+    ]
     assert call["args"][-2:] == ["-m", "gemini-2.5-pro"]
     assert call["project"] == "company-project"
-    assert "## Instructions\n\nBe brief." in call["prompt"] and "## User\n\nHi" in call["prompt"]
+    assert call["system"] == "Be brief." and call["prompt"] == "## User\n\nHi\n\n## Assistant\n"
     settings = json.loads((Path(call["cwd"]) / ".gemini" / "settings.json").read_text())
     assert "run_shell_command" in settings["tools"]["exclude"]
 
@@ -68,7 +75,40 @@ def test_a_written_tool_call_becomes_a_tool_call(
     monkeypatch.setenv("FAKE_GEMINI_MODE", "tool")
     chunks = ask(tools=[TASKS])
     assert [c.name for c in chunks if isinstance(c, ToolCall)] == ["list_tasks"]
-    assert "Available tools" in json.loads(recorded.read_text())["prompt"]
+    assert "Available tools" in json.loads(recorded.read_text())["system"]
+
+
+def test_the_answer_streams_in_pieces(client: TestClient, recorded: Path) -> None:
+    """Bug 2026-12-07: Gemini's answer showed only once it was all written."""
+    pieces = [c.text for c in ask() if isinstance(c, TextChunk)]
+    assert len(pieces) > 1 and "".join(pieces) == "Hello from Gemini."
+
+
+def test_one_chat_is_one_gemini_session(
+    client: TestClient, recorded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Bug 2026-12-07: every call started a new Gemini CLI session with the whole chat."""
+    provider = gemini_cli.GeminiCliProvider(current().ctx)
+    first = [Message("user", "Hi")]
+    list(provider.stream(ModelRequest("gemini-cli", "Be brief.", first, thread="s1/session")))
+    assert "--resume" not in json.loads(recorded.read_text())["args"]
+
+    later = [*first, Message("assistant", "Hello from Gemini."), Message("user", "And now?")]
+    list(provider.stream(ModelRequest("gemini-cli", "Be brief.", later, thread="s1/session")))
+    resumed = json.loads(recorded.read_text())
+    assert "--resume" in resumed["args"]
+    assert resumed["prompt"] == "## User\n\nAnd now?\n\n## Assistant\n"
+    assert resumed["system"] == "Be brief."
+
+    # A session Gemini cleared away starts again, with the whole chat.
+    monkeypatch.setenv("FAKE_GEMINI_MODE", "resume-gone")
+    again = [*later, Message("assistant", "Hello from Gemini."), Message("user", "Still there?")]
+    chunks = list(
+        provider.stream(ModelRequest("gemini-cli", "Be brief.", again, thread="s1/session"))
+    )
+    assert "".join(c.text for c in chunks if isinstance(c, TextChunk)) == "Hello from Gemini."
+    fresh = json.loads(recorded.read_text())
+    assert "--resume" not in fresh["args"] and "## User\n\nHi" in fresh["prompt"]
 
 
 @pytest.mark.parametrize(
