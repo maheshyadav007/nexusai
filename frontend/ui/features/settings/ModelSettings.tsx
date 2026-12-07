@@ -7,7 +7,7 @@ import { ApiRequestError } from "@/ui/client/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLeadName } from "@/ui/client/home";
 import type { ProviderList, ProviderRow } from "@/ui/client/contracts.generated";
-import { useAvailableModels, useCancelLogin, useCheckModel, useCliCancel, useCliCode, useCliSignIn, useCliTerminal, useDisconnect, useModelStatus, useProviders, useSaveDefaultModel, useSelectModel, useSetAgentModel, useStartLogin, useTestModel } from "@/ui/client/models";
+import { useCancelLogin, useCheckModel, useCliCancel, useCliCode, useCliSignIn, useCliTerminal, useDisconnect, useModelStatus, useProviders, useSaveDefaultModel, useSetAgentModel, useStartLogin } from "@/ui/client/models";
 import { useAgentCards, useListProviderModels, useModelProvider, useSaveModelProvider } from "@/ui/client/work";
 import { Button } from "@/ui/primitives/Button";
 import { Card } from "@/ui/primitives/Card";
@@ -48,63 +48,6 @@ function SignIn({ code, url }: { code: string; url: string }) {
         <StatusDot tone="waiting" />
         {t("settings.models.signIn.waiting")}
       </p>
-    </div>
-  );
-}
-
-function Connected({ email, plan, selected, managed = false }: { email: string | null | undefined; plan: string | null | undefined; selected: string | null | undefined; managed?: boolean }) {
-  const models = useAvailableModels(true);
-  const select = useSelectModel();
-  const disconnect = useDisconnect();
-  const test = useTestModel();
-  const [prompt, setPrompt] = useState(t("settings.models.test.default"));
-  const options = (models.data?.models ?? []).map((model) => ({ value: model.id, label: model.name }));
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="flex min-w-0 items-center gap-2 text-md text-ink-secondary">
-          <StatusDot tone="done" />
-          <span className="truncate">{email ?? t("settings.models.connected")}</span>
-          {plan ? <span className="text-sm text-ink-muted">{plan}</span> : null}
-        </p>
-        {managed ? null : (
-          <Button variant="quiet" loading={disconnect.isPending} onClick={() => disconnect.mutate(undefined)}>
-            {t("settings.models.disconnect")}
-          </Button>
-        )}
-      </div>
-      {models.isPending ? <Skeleton className="h-6 w-full" /> : null}
-      {models.isError ? <ErrorState title={t("settings.models.list.error")} description={messageOf(models.error)} onRetry={() => void models.refetch()} /> : null}
-      {models.isSuccess && options.length === 0 ? <p className="text-md text-ink-muted">{t("settings.models.list.empty")}</p> : null}
-      {options.length > 0 ? (
-        <Field label={t("settings.models.choose")} {...(select.isError ? { error: messageOf(select.error) } : {})}>
-          {({ id, invalid, "aria-describedby": describedBy }) => <Select id={id} invalid={invalid} {...(describedBy ? { describedBy } : {})} {...(selected ? { value: selected } : {})} placeholder={t("settings.models.choose.placeholder")} options={options} onChange={(model) => select.mutate(model)} />}
-        </Field>
-      ) : null}
-      {selected ? (
-        <form
-          className="flex flex-col items-start gap-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            test.mutate(prompt);
-          }}
-        >
-          <div className="w-full">
-            <Field label={t("settings.models.test.label")} hint={t("settings.models.test.hint")}>
-              {({ invalid, ...control }) => <Textarea invalid={invalid} rows={2} maxLength={4000} value={prompt} onChange={(event) => setPrompt(event.target.value)} {...control} />}
-            </Field>
-          </div>
-          <Button type="submit" loading={test.isPending} disabled={!prompt.trim()}>
-            {t("settings.models.test.send")}
-          </Button>
-          {test.isError ? <ErrorState title={t("settings.models.test.error")} description={messageOf(test.error)} /> : null}
-          {test.isSuccess ? (
-            <div data-testid="model-reply" className="w-full whitespace-pre-wrap rounded-md bg-surface-sunken p-3 text-md text-ink-primary">
-              {test.data.text}
-            </div>
-          ) : null}
-        </form>
-      ) : null}
     </div>
   );
 }
@@ -152,10 +95,11 @@ function split(ref: string): { provider: Row["id"]; model: string | null } {
 }
 
 /** What a provider's row says about it: signed in as whom, or what to do. */
-function stateLine(row: Row): string {
+function stateLine(row: Row, managed: boolean): string {
   if (row.id === "chatgpt") return row.state === "ready" ? t("settings.models.state.chatgpt", { who: row.detail ?? t("settings.models.connected") }) : t("settings.models.state.chatgpt.out");
   if (row.id === "claude-cli") return { ready: t("settings.models.state.claude", { plan: row.detail ? ` · ${row.detail}` : "" }), signed_out: t("settings.models.state.claude.out"), missing: t("settings.models.state.claude.missing") }[row.state as "ready" | "signed_out" | "missing"] ?? "";
   if (row.id === "gemini-cli") return row.state === "ready" ? t("settings.models.state.gemini.ready", { version: row.detail ?? "" }) : row.state === "installed" ? t("settings.models.state.gemini", { version: row.detail ?? "" }) : t("settings.models.state.gemini.missing");
+  if (managed) return t("settings.models.state.company");
   return row.state === "ready" ? t("settings.models.state.internal", { where: row.detail ?? "" }) : t("settings.models.state.internal.out");
 }
 
@@ -198,7 +142,7 @@ function CliSigning({ provider, signing }: { provider: "claude-cli" | "gemini-cl
   );
 }
 
-function ProviderLine({ row, isDefault, onDefault, busy }: { row: Row; isDefault: boolean; onDefault: () => void; busy: boolean }) {
+function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; isDefault: boolean; onDefault: () => void; busy: boolean; managed: boolean }) {
   const status = useModelStatus();
   const start = useStartLogin();
   const disconnect = useDisconnect();
@@ -219,7 +163,7 @@ function ProviderLine({ row, isDefault, onDefault, busy }: { row: Row; isDefault
         <span className="w-field-narrow shrink-0 text-md font-medium text-ink-primary">{t(PROVIDER_LABEL[row.id])}</span>
         <span className="flex min-w-0 flex-1 items-center gap-2 text-md text-ink-secondary">
           <StatusDot tone={row.state === "ready" ? "done" : row.state === "installed" ? "waiting" : "idle"} />
-          <span className="truncate">{stateLine(row)}</span>
+          <span className="truncate">{stateLine(row, managed)}</span>
         </span>
         <span className="flex shrink-0 items-center gap-1">
           {row.id === "chatgpt" && row.state !== "ready" ? <Button variant="primary" loading={start.isPending} onClick={() => start.mutate(undefined)}>{t("settings.models.connect")}</Button> : null}
@@ -227,7 +171,7 @@ function ProviderLine({ row, isDefault, onDefault, busy }: { row: Row; isDefault
           {row.id === "claude-cli" && row.state === "signed_out" ? <Button variant="quiet" onClick={recheck}>{t("settings.models.checkAgain")}</Button> : null}
           {cli && (row.state === "signed_out" || row.state === "installed") && signing?.state !== "waiting" ? <Button variant="primary" loading={signIn.isPending} onClick={() => signIn.mutate(cli)}>{t("settings.models.signIn")}</Button> : null}
           {how && !usable(row) ? <Button variant="quiet" aria-expanded={help} onClick={() => setHelp(!help)}>{t("settings.models.howTo")}</Button> : null}
-          {row.id === "litellm" ? <Button variant="quiet" onClick={() => setServer(true)}>{t(row.state === "ready" ? "settings.models.change" : "settings.models.setUp")}</Button> : null}
+          {row.id === "litellm" && !managed ? <Button variant="quiet" onClick={() => setServer(true)}>{t(row.state === "ready" ? "settings.models.change" : "settings.models.setUp")}</Button> : null}
           {usable(row) ? (isDefault ? <span data-testid="provider-default" className="rounded-md bg-accent-fill px-2 py-1 text-sm font-medium text-accent-fillOn">{t("settings.models.default")}</span> : <Button loading={busy} onClick={onDefault}>{t("settings.models.makeDefault")}</Button>) : null}
         </span>
       </div>
@@ -236,7 +180,7 @@ function ProviderLine({ row, isDefault, onDefault, busy }: { row: Row; isDefault
       {row.id === "chatgpt" && (start.isError || login?.state === "failed") ? <ErrorState title={t("settings.models.signIn.failed")} {...(start.isError ? { description: messageOf(start.error) } : login?.error ? { description: login.error } : {})} /> : null}
       {cli && signing && signing.state !== "done" ? <CliSigning provider={cli} signing={signing} /> : null}
       {signIn.isError ? <ErrorState title={t("settings.models.signIn.cliFailed")} description={messageOf(signIn.error)} /> : null}
-      {row.id === "litellm" ? <Dialog title={t("settings.models.provider.internal")} open={server} onOpenChange={(open) => { setServer(open); if (!open) recheck(); }}><InternalServer /></Dialog> : null}
+      {row.id === "litellm" && !managed ? <Dialog title={t("settings.models.provider.internal")} open={server} onOpenChange={(open) => { setServer(open); if (!open) recheck(); }}><InternalServer /></Dialog> : null}
     </li>
   );
 }
@@ -291,17 +235,9 @@ function WhoUsesWhat({ list }: { list: ProviderList }) {
  *  default and each agent use. ChatGPT signs in here; Claude Code and Gemini CLI are signed in
  *  to in a terminal, and NexusAI runs them with their own tools off (TODO 29). */
 export function ModelSettings() {
-  const status = useModelStatus();
   const providers = useProviders();
   const saveDefault = useSaveDefaultModel();
   const lead = useLeadName();
-  if (status.data?.managed) {
-    return (
-      <Card title={t("settings.models.title")} description={t("settings.models.description.system")}>
-        <Connected email={null} plan={null} selected={status.data.selected_model} managed />
-      </Card>
-    );
-  }
   const list = providers.data;
   const makeDefault = (row: Row) => saveDefault.mutate({ provider: row.id, model: modelForDefault(row.id, row.models ?? [], list?.default_model ?? null) });
   return (
@@ -311,7 +247,7 @@ export function ModelSettings() {
         {providers.isError ? <ErrorState title={t("settings.models.status.error")} description={messageOf(providers.error)} onRetry={() => void providers.refetch()} /> : null}
         {list ? (
           <ul aria-label={t("settings.models.title")} className="flex flex-col">
-            {list.providers.map((row) => <ProviderLine key={row.id} row={row} isDefault={list.default_provider === row.id} busy={saveDefault.isPending && saveDefault.variables?.provider === row.id} onDefault={() => makeDefault(row)} />)}
+            {list.providers.map((row) => <ProviderLine key={row.id} row={row} isDefault={list.default_provider === row.id} busy={saveDefault.isPending && saveDefault.variables?.provider === row.id} onDefault={() => makeDefault(row)} managed={list.managed ?? false} />)}
           </ul>
         ) : null}
         {/* A refused change says why, instead of the button seeming to do nothing (2026-12-05). */}

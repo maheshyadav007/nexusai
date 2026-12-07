@@ -315,11 +315,17 @@ def _provider_row(ctx: Context) -> dict[str, Any]:
 
 
 def active_settings(ctx: Context) -> ActiveModel:
+    raw = _provider_row(ctx)
     if system := ctx.config.system_model:
+        # The company's server is the default unless another provider was made the default here.
+        chosen = raw.get(COMPANY_DEFAULT)
+        if chosen == "chatgpt":
+            return ActiveModel("chatgpt", _selected(ctx), None, True)
+        if chosen in CLI_PROVIDERS:
+            return ActiveModel(chosen, raw.get(COMPANY_MODEL), None, False)
         return ActiveModel(
             "litellm", _system_selected(ctx, system), system.base_url, system.supports_tools
         )
-    raw = _provider_row(ctx)
     provider = raw.get("provider", "chatgpt")
     if provider == "litellm":
         return ActiveModel(
@@ -332,15 +338,22 @@ def active_settings(ctx: Context) -> ActiveModel:
 
 # Claude Code and Gemini CLI, run as the person signed in to them (modules/agent/*_cli.py).
 CLI_PROVIDERS = ("claude-cli", "gemini-cli")
+# With a company server, the provider made the default over it here, and that provider's model.
+# Kept apart from the hand-set server's fields so taking the company server away changes nothing.
+COMPANY_DEFAULT, COMPANY_MODEL = "company_default", "company_model"
 
 
 def litellm_url(ctx: Context) -> str | None:
     """The internal server's address as saved, even while another provider is the default."""
+    if system := ctx.config.system_model:
+        return system.base_url
     value = _provider_row(ctx).get("base_url")
     return str(value) if value else None
 
 
 def litellm_tools(ctx: Context) -> bool:
+    if system := ctx.config.system_model:
+        return system.supports_tools
     return bool(_provider_row(ctx).get("supports_tools"))
 
 
@@ -492,12 +505,16 @@ def select_model(command: SelectModel, ctx: Context) -> ModelStatus:
         offered = {model_id for model_id, _ in pairs}
     if command.model not in offered:
         raise CommandError("models.not_available", "Your plan doesn't offer that model.", 422)
-    provider = SYSTEM_PROVIDER if ctx.config.system_model else "chatgpt"
+    _remember(ctx, SYSTEM_PROVIDER if ctx.config.system_model else "chatgpt", command.model)
+    return _status(ctx)
+
+
+def _remember(ctx: Context, provider: str, model: str) -> None:
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
             "INSERT INTO model_selection (provider, model) VALUES (?, ?)"
             " ON CONFLICT (provider) DO UPDATE SET model = excluded.model",
-            (provider, command.model),
+            (provider, model),
         )
         work.emit(
             "models.changed",
@@ -505,7 +522,6 @@ def select_model(command: SelectModel, ctx: Context) -> ModelStatus:
             source=models_module.name,
             trace_id=ctx.trace_id,
         )
-    return _status(ctx)
 
 
 def _test_system_model(ctx: Context, system: SystemModel, prompt: str) -> ModelReply:
@@ -535,9 +551,9 @@ def test_model(command: TestModel, ctx: Context) -> ModelReply:
     """Sends only the text the user typed. Mail and files never reach this."""
     if command.model:
         return _test_any(ctx, command.model, command.prompt)
-    if system := ctx.config.system_model:
+    if (system := ctx.config.system_model) and active_settings(ctx).provider == "litellm":
         return _test_system_model(ctx, system, command.prompt)
-    if _provider_row(ctx).get("provider") in (*CLI_PROVIDERS, "litellm"):
+    if ctx.config.system_model or _provider_row(ctx).get("provider") in (*CLI_PROVIDERS, "litellm"):
         return _test_any(ctx, None, command.prompt)
     model = _selected(ctx)
     if model is None:
@@ -629,6 +645,20 @@ def _litellm_row(ctx: Context) -> ProviderRow:
     )
 
 
+def _company_row(ctx: Context, system: SystemModel) -> ProviderRow:
+    """The company's server: always set up, its models as listed. Its address isn't shown."""
+    try:
+        names = _system_names(ctx, system)
+    except CommandError:
+        chosen = _system_selected(ctx, system)
+        names = [chosen] if chosen else []
+    return ProviderRow(
+        id="litellm",
+        state="ready",
+        models=[AvailableModel(id=f"litellm/{name}", name=name) for name in names],
+    )
+
+
 @models_module.query("models.providers")
 def get_providers(query: GetProviders, ctx: Context) -> ProviderList:
     return _providers(ctx)
@@ -637,17 +667,9 @@ def get_providers(query: GetProviders, ctx: Context) -> ProviderList:
 def _providers(ctx: Context) -> ProviderList:
     """Every provider on Settings › Models with whether it can be used now. Claude Code's sign-in
     is read from `claude auth status`, which costs nothing; Gemini CLI's needs a Check."""
-    from nexusai.modules.agent import claude_cli, gemini_cli
+    from nexusai.modules.agent import claude_cli, cli_sign_in, gemini_cli
 
-    if ctx.config.system_model:
-        status = _status(ctx)
-        return ProviderList(
-            providers=[],
-            default_provider="litellm",
-            default_model=status.selected_model,
-            managed=True,
-        )
-    from nexusai.modules.agent import cli_sign_in
+    system = ctx.config.system_model
 
     def signing(provider: str) -> CliSignIn | None:
         found = cli_sign_in.state(provider)
@@ -686,19 +708,22 @@ def _providers(ctx: Context) -> ProviderList:
                 else [],
                 sign_in=gemini_signing,
             ),
-            _litellm_row(ctx),
+            _company_row(ctx, system) if system else _litellm_row(ctx),
         ],
         default_provider=active.provider,
         default_model=default_model,
+        managed=system is not None,
     )
 
 
 @models_module.command("models.default.save")
 def save_default(command: SaveDefaultModel, ctx: Context) -> ProviderList:
     """Makes one provider, and one of its models, the default for every agent not set to another."""
-    if ctx.config.system_model:
-        raise CommandError("models.managed", "Your company sets the model server here.", 409)
     raw = _provider_row(ctx)
+    if system := ctx.config.system_model:
+        _default_over_company(ctx, system, raw, command)
+        _announce(ctx, "selected")
+        return _providers(ctx)
     if command.provider == "chatgpt":
         if command.model:
             select_model(SelectModel(model=command.model), ctx)
@@ -716,6 +741,26 @@ def save_default(command: SaveDefaultModel, ctx: Context) -> ProviderList:
         _save_provider(ctx, {**raw, **keep, "provider": command.provider, "model": command.model})
     _announce(ctx, "selected")
     return _providers(ctx)
+
+
+def _default_over_company(
+    ctx: Context, system: SystemModel, raw: dict[str, Any], command: SaveDefaultModel
+) -> None:
+    """With a company server, any provider can still be the default; the server stays as set."""
+    if command.provider == "litellm":
+        if command.model:
+            if command.model not in _system_names(ctx, system):
+                raise CommandError("models.not_available", "The server doesn't offer that.", 422)
+            _remember(ctx, SYSTEM_PROVIDER, command.model)
+        values = {key: raw[key] for key in raw if key not in (COMPANY_DEFAULT, COMPANY_MODEL)}
+        _save_provider(ctx, values)
+        return
+    if command.provider == "chatgpt" and command.model:
+        pairs = _with_token(ctx, lambda client, token: client.list_models(token))
+        if command.model not in {model_id for model_id, _ in pairs}:
+            raise CommandError("models.not_available", "Your plan doesn't offer that model.", 422)
+        _remember(ctx, "chatgpt", command.model)
+    _save_provider(ctx, {**raw, COMPANY_DEFAULT: command.provider, COMPANY_MODEL: command.model})
 
 
 @models_module.command("models.cli.signIn")
