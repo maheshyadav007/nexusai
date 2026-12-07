@@ -1353,6 +1353,15 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 **Open questions:** which direction; whether reads may stay direct.
 **Done when:** ARCHITECTURE.md and `pyproject.toml`'s import-linter contracts describe and enforce the same rule the code follows.
 
+## 73. Messages from history start Posty and send notifications (bug, found 2026-12-07)
+
+**What:** a message stored for the first time only sets anything off when it's new. Messages a plugin brings in from history are tagged as usual (so filters and search work), but nothing runs and nobody is told.
+**Why:** found 2026-12-07 while checking what happens when the person or Posty is tagged. Ingest doesn't tell an old message from a new one. When a source first imports a room's history, every old "@posty …" the person ever wrote starts a Posty run, one after another in that room's chat, and every old mention of the person or their team sends a notification.
+**Today:** `modules/messages/store.py` `ingest()` emits `message.tagged` for every message stored for the first time (`_events`), whatever its `sent_at`, and `_notify` sends one notification per room per batch for `mentions_me`/`mentions_my_team`. `modules/agent/rooms.py` `on_tagged` runs Posty for `mentions_posty` whatever the room's AI level. `IngestBatch` (`contracts/messages.py`) has no history flag, and `docs/MESSAGES_CONTRACT.md` says nothing about history.
+**Approach:** keep tagging history; record its tags in `agent_room_decisions` as "from history: shown, nothing runs" and send no notification. "History" means sent before the source was connected, or older than a set age (config), or in a batch the plugin marks as history. One general check at ingest, so every messenger gets it.
+**Open questions:** which of the three tests to use (probably all: any one makes it history); the age; whether a history mention of the person should still show as unread or as a marker in the room.
+**Done when:** a test with the fake messenger imports a room's history containing the person's @posty and mentions of them: no run starts, no notification is sent, each tag has its "from history" decision, and a new @posty after the import still runs. The contract doc says how a plugin marks history.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
