@@ -3056,7 +3056,8 @@ def build_tools(
             "send",
             None,
             f"Send a message in {found['name']} ({manifest.name})",
-            text[:MAX_DETAIL_CHARS],
+            # All of it: the person approves exactly what goes out. The card shows the rest on View details.
+            text,
             False,
             work,
         )

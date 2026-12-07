@@ -2,6 +2,13 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-07
+
+**Fixes from a review**
+- When Posty is busy in a room and you @mention it again, your ask now runs as a room ask once Posty is free: it goes to the agent you named and reads the room up to your message. Before, it went as plain text, and the room's record kept saying "queued". If AI was switched off in the room meanwhile, it doesn't run, and the record says why.
+- Back is off again once you've gone back to the first screen of the window, and ⌘[ there no longer leaves the app.
+- The put-away sidebar no longer slides in after the pointer has already moved away from the left edge.
+
 ## 2026-12-06
 
 **A cleaner Sessions page and clearer edges**

@@ -426,6 +426,13 @@ def test_two_asks_while_posty_is_busy_are_both_answered(settings: Config, script
         assert "@posty second" in asked[1] and "@posty third" in asked[1]
         session = decisions()[0]["session"]
         wait(lambda: agent.current().active_turn(session) is None, "idle")
+        # Fix: they ran as room asks, not as typed text, and their decisions say which run.
+        waited = decisions()[1:]
+        assert [d["decision"] for d in waited] == ["run", "run"]
+        assert waited[0]["turn"] == waited[1]["turn"] is not None
+        run = db().fetch_all("SELECT cause FROM agent_turns WHERE id = ?", (waited[0]["turn"],))
+        assert run[0]["cause"] == f"message:{waited[1]['message']}"
+        assert not db().fetch_all("SELECT 1 FROM session_queue")
 
 
 def test_ingest_of_a_large_batch_with_odd_text(
@@ -496,7 +503,8 @@ def test_waiting_asks_for_different_agents_go_to_each_agent(
         gate.set()
         wait(lambda: len(asked) >= 3, "each agent's run")
         # Each run's ask (after the room's messages, which both see) is only its own.
-        assert asked[1][0] == "posty" and asked[1][1].endswith("@posty second")
+        # Waited asks read as a direct ask does: the handle that picked the agent is taken off.
+        assert asked[1][0] == "posty" and asked[1][1].endswith("\n\nsecond")
         assert asked[2][0] == "computer" and asked[2][1].rstrip().endswith("third")
 
 

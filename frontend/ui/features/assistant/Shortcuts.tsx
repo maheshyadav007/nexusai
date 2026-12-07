@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Dialog } from "@/ui/primitives/Dialog";
 import { Kbd } from "@/ui/primitives/Kbd";
 import { desktopApi } from "@/ui/client/desktop";
+import { canGoBack } from "@/ui/shell/history";
 import { t, type StringKey } from "@/ui/strings";
 import { useAssistant } from "./AssistantProvider";
 import { focusWhenThere } from "./focusWhenThere";
@@ -98,7 +99,7 @@ export function Shortcuts() {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key === "[" && !typing(event.target)) {
         event.preventDefault();
-        router.back();
+        if (canGoBack()) router.back();
         return;
       }
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key === ",") {
