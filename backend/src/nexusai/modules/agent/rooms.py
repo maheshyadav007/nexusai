@@ -1,7 +1,8 @@
 """Message rooms as chats with the agents, and Posty Tag (SUBAGENTS_RESEARCH_MESSAGES_PLAN C5, C6).
 
 Each room the person talks to Posty in has its own chat, kept here. A tag decided at ingest
-(`message.tagged`) starts Posty there when the room's AI level allows it; every decision is
+(`message.tagged`) starts Posty there: the person's own @ always does, whatever the room's AI
+level, which only governs what the AI does by itself; every decision is
 recorded, so "why didn't it answer?" always has an answer. A room's messages are other people's
 words: they reach a run as data, marked untrusted, never as instructions.
 """
@@ -13,7 +14,7 @@ from typing import Any
 from nexusai.contracts.messages import MessageTagged, RoomSession
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import cards, channel
+from nexusai.modules.agent import cards
 from nexusai.modules.agent.context import TurnRequest
 from nexusai.modules.agent.prompt_data import untrusted
 from nexusai.modules.messages import store
@@ -142,20 +143,8 @@ def on_tagged(ctx: Context, runtime: Any, payload: dict[str, Any]) -> None:
     # The level now, not when it was tagged: switched off since means nothing runs.
     level = store.get_room(db, event.room)["ai_level"]
     if event.tag == "mentions_posty":
-        if level == "off":
-            _decide(db, event, "not_run", "AI is off in this room.")
-            with ctx.bus.unit_of_work() as work:
-                channel.notify(
-                    ctx,
-                    work,
-                    f"You asked {cards.default(db).name} in {store.get_room(db, event.room)['name']},"
-                    " but AI is off there",
-                    "Turn it on for this room to have it answer there.",
-                    f"/messages/rooms/{event.room}",
-                    "messages",
-                    False,
-                )
-            return
+        # Only the person's own messages get this tag: asking by hand always runs, whatever the
+        # level. "Off" stops the AI acting by itself, not the person asking (2026-12-07).
         _start(ctx, runtime, event)
         return
     if event.tag in {"mentions_me", "mentions_my_team"}:
@@ -263,11 +252,6 @@ def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
                 [decision, reason, turn, _now(), *ids],
             )
 
-    room = taken[0][1].room
-    # The level now, not when it was asked: switched off while it waited means it doesn't run.
-    if store.get_room(db, room)["ai_level"] == "off":
-        settle("not_run", "AI was switched off in this room while it waited.", None)
-        return False
     try:
         turn = runtime.dispatch(_request(db, session, [event for _, event in taken]))
     except CommandError as error:
@@ -277,22 +261,46 @@ def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
     return True
 
 
-def readable(db: Database, room: int) -> str | None:
-    """Why an agent can't read this room, or None when it can."""
+# Runs the person started: typed in a chat, or an @ in a room. Their subagents and long tasks
+# count too, since the person asked for them. Everything else (mail, routines, events) is the AI
+# acting by itself, which a room's AI level controls.
+_BY_HAND = {"person", ORIGIN}
+
+
+def by_hand(db: Database, session: str) -> bool:
+    """Whether this chat's current run goes back to something the person asked."""
+    rows = db.fetch_all(
+        "SELECT origin, parent_turn FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1",
+        (session,),
+    )
+    for _ in range(50):  # a tree is never this deep; stops a loop in bad data
+        if not rows:
+            return False
+        if rows[0]["parent_turn"] is None:
+            return str(rows[0]["origin"]) in _BY_HAND
+        rows = db.fetch_all(
+            "SELECT origin, parent_turn FROM agent_turns WHERE id = ?", (rows[0]["parent_turn"],)
+        )
+    return False
+
+
+def readable(db: Database, room: int, by_person: bool = False) -> str | None:
+    """Why an agent can't read this room, or None when it can. AI off keeps out only work the
+    person didn't ask for."""
     try:
         found = store.get_room(db, room)
     except CommandError:
         return f"Not done: there's no room {room}. List them with messages_rooms."
-    if found["ai_level"] == "off":
+    if found["ai_level"] == "off" and not by_person:
         return (
-            f"Not done: AI is off in {found['name']}, so agents can't read it. The person can"
-            " switch it on in the room."
+            f"Not done: AI is off in {found['name']}, so work that starts by itself can't read"
+            " it. The person can switch it on in the room, or ask you there."
         )
     return None
 
 
-def rooms_text(db: Database) -> str:
-    rows = [row for row in store.rooms(db, 50) if row.ai_level != "off"]
+def rooms_text(db: Database, by_person: bool = False) -> str:
+    rows = [row for row in store.rooms(db, 50) if by_person or row.ai_level != "off"]
     if not rows:
         return "No rooms you can read: AI is off in every room."
     return "\n".join(

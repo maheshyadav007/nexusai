@@ -335,9 +335,8 @@ def test_a_jsonl_file_with_one_bad_batch_stores_nothing(settings: Config, script
 # Rooms off and muted, names that aren't the person
 
 
-def test_an_ask_in_a_room_with_ai_off_runs_nothing_until_switched_on(
-    settings: Config, script: Script
-) -> None:
+def test_your_own_ask_runs_in_a_room_with_ai_off(settings: Config, script: Script) -> None:
+    # Asking by hand always works; "off" stops only what the AI does by itself (2026-12-07).
     script.reply = lambda _: [TextChunk("Here.")]
     with app(settings) as client:
         install(client)
@@ -347,8 +346,8 @@ def test_an_ask_in_a_room_with_ai_off_runs_nothing_until_switched_on(
             room=("plm", "PLM", "group"),
         )
         wait(lambda: decisions(), "the decision")
-        assert decisions()[0]["decision"] == "not_run" and not script.requests
-        wait(lambda: [n for n in notifications(client) if "AI is off" in n["title"]], "told")
+        assert decisions()[0]["decision"] == "run"
+        wait(lambda: script.requests, "the run")
         plm = room_of(client, "plm")["id"]
         post(client, "messages.room.set", {"id": plm, "ai_level": "when_i_ask"})
         ingest(client, fake.message("f2", "plm", fake.ME, "@posty help", 1))

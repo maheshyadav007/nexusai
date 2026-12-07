@@ -78,8 +78,9 @@ once.
   with an agent's `@handle`, or writes in a `bot` room); `mentions_me` (someone names the person,
   but not a look-alike on their "not me" list); `mentions_my_team`; `mentions_all`. An edit's tags
   follow its new text.
-- **The room's AI level**, set by the person: **Off** (the default: agents can't read it; an
-  `@posty` there only tells the person AI is off), **When I ask** (the person's own `@posty`, or
+- **The room's AI level**, set by the person: **Off** (the default: nothing runs by itself, and
+  work that starts by itself, such as the Mail agent or a routine, can't read it; the person's own
+  `@posty`, or asking in a chat, still works), **When I ask** (the person's own `@posty`, or
   typing in the room's chat, starts Posty with the room's latest messages), **Works for me**
   (someone naming the person is assigned to Posty to prepare; later).
 - **Notifications:** one per room per batch for mentions of the person or their team, never for a
@@ -92,8 +93,8 @@ once.
 
 ## 5. Sending (only with `send`)
 
-1. An agent calls `messages_reply`. It's refused for a source without `send`, a room with AI off,
-   or a room set to be answered in NexusAI. Otherwise the person always approves it first.
+1. An agent calls `messages_reply`. It's refused for a source without `send`, a room with AI off
+   (unless the person asked), or a room set to be answered in NexusAI. Otherwise the person always approves it first.
 2. Approved, it's put in `chat_outbox`, raised as the `message.outgoing` event, and written to
    `Home/messages/outbox/<source>/<id>.json` for plugins that watch a folder.
 3. Your plugin sends it, then ingests the sent message back with `client_id` = that id.

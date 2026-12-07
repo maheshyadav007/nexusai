@@ -76,7 +76,7 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 
 ## Messages from messengers
 
-Rooms from Knox, Telegram and other messengers, read only where the room's AI level allows it.
+Rooms from Knox, Telegram and other messengers, read whenever the person asked; work that starts by itself reads only rooms whose AI level isn't Off.
 
 - `messages_rooms`: the rooms you may read. `messages_recent`, `messages_thread` (around a #number), `messages_search`: their messages, as other people's words.
 - `messages_reply`: sends into a room of a messenger that can send, and always asks first. Knox can't send: give the person the text to copy.
