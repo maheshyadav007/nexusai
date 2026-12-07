@@ -73,8 +73,48 @@ def test_it_answers_through_claude_code_with_everything_of_its_own_off(
     assert call["args"][-2:] == ["--model", "opus"]
     # Started from inside a Claude Code session, it still runs as its own.
     assert call["nested"] is False
-    assert "## Instructions\n\nBe brief." in call["prompt"] and "## User\n\nHi" in call["prompt"]
+    assert call["system"] == "Be brief." and call["prompt"] == "## User\n\nHi\n\n## Assistant\n"
+    # The instructions file is gone once the answer is in.
     assert list(Path(call["cwd"]).iterdir()) == []
+
+
+def test_the_answer_streams_in_pieces(client: TestClient, recorded: Path) -> None:
+    """Bug 2026-12-07: Claude's answer showed only once it was all written."""
+    pieces = [c.text for c in ask() if isinstance(c, TextChunk)]
+    assert len(pieces) > 1 and "".join(pieces) == "Hello from Claude."
+
+
+def test_one_chat_is_one_claude_code_session(
+    client: TestClient, recorded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Bug 2026-12-07: every call started a new Claude Code session with the whole chat."""
+    provider = claude_cli.ClaudeCliProvider(current().ctx)
+    first = [Message("user", "Hi")]
+    list(provider.stream(ModelRequest("claude-cli", "Be brief.", first, thread="s1/session")))
+    started = json.loads(recorded.read_text())
+    session = started["args"][started["args"].index("--session-id") + 1]
+    assert "--resume" not in started["args"] and "--no-session-persistence" not in started["args"]
+
+    later = [*first, Message("assistant", "Hello from Claude."), Message("user", "And now?")]
+    list(provider.stream(ModelRequest("claude-cli", "Be brief.", later, thread="s1/session")))
+    resumed = json.loads(recorded.read_text())
+    assert resumed["args"][resumed["args"].index("--resume") + 1] == session
+    assert resumed["prompt"] == "## User\n\nAnd now?\n\n## Assistant\n"
+
+    # Another chat gets its own session.
+    list(provider.stream(ModelRequest("claude-cli", "Be brief.", first, thread="s2/session")))
+    other = json.loads(recorded.read_text())
+    assert other["args"][other["args"].index("--session-id") + 1] != session
+
+    # A session Claude Code no longer has starts again, with the whole chat.
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", "resume-gone")
+    again = [*later, Message("assistant", "Hello from Claude."), Message("user", "Still there?")]
+    chunks = list(
+        provider.stream(ModelRequest("claude-cli", "Be brief.", again, thread="s1/session"))
+    )
+    assert "".join(c.text for c in chunks if isinstance(c, TextChunk)) == "Hello from Claude."
+    fresh = json.loads(recorded.read_text())
+    assert "--session-id" in fresh["args"] and "## User\n\nHi" in fresh["prompt"]
 
 
 def test_anthropic_short_names_and_the_cli_default_go_to_claude_code(

@@ -165,12 +165,12 @@ TOOL_ENTRIES = (
     ),
     ToolEntry("save_draft", MAIL, "Write drafts", "Create or change a draft.", "data"),
     ToolEntry("remove_drafts", MAIL, "Delete drafts", "Remove saved drafts.", "data"),
-    ToolEntry("send_mail", MAIL, "Send mail", "Sending always shows you the mail first.", "send"),
+    ToolEntry("send_mail", MAIL, "Send mail", "Send an email.", "send"),
     ToolEntry(
         "messages_reply",
         DATA,
         "Send messages",
-        "Reply in a messenger's room. Sending always shows you the message first.",
+        "Reply in a messenger's room.",
         "send",
     ),
     ToolEntry(
@@ -354,8 +354,6 @@ def tool_level(permissions: Permissions, entry: ToolEntry) -> Literal["off", "as
     chosen = permissions.tools.get(entry.name) or entry.default
     if chosen:
         return chosen
-    if entry.action == "send":
-        return "ask"
     group: Literal["off", "ask", "allow"] = getattr(permissions, entry.action)
     return group
 
@@ -365,7 +363,7 @@ def can_remember(tool: str, untrusted: bool) -> bool:
     that read mail can only be granted changes to the person's own data, which are easily undone.
     Commands, files and anything that runs later still ask every time."""
     entry = TOOLS_BY_NAME.get(tool)
-    if entry is None or entry.action == "send":
+    if entry is None:
         return False
     if not untrusted:
         return True
@@ -402,7 +400,7 @@ CONNECTOR_DEFAULT: Literal["off", "ask", "allow"] = "allow"
 SECTIONS: tuple[tuple[str, str], ...] = (
     ("Reading", "Search and read mail, documents, tasks and memory."),
     ("Mail", "File, mark and draft. Trash asks."),
-    ("Sending", "Every email that leaves, every time."),
+    ("Sending", "Emails and messenger replies that leave."),
     ("Tasks and reminders", "Add, change and finish."),
     ("Folders and rules", "Folders, and the rules that file mail."),
     ("Documents and memory", "Tags, notes, panels and your prompts. Deleting a document asks."),
@@ -442,7 +440,7 @@ def for_tool(permissions: Permissions, tool: str) -> Permissions:
         # Tools from servers the person added run without asking, unless they set one to ask.
         return permissions.model_copy(update={"data": connector_level(permissions, tool)})
     entry = TOOLS_BY_NAME.get(tool)
-    if entry is None or entry.action == "send":
+    if entry is None:
         return permissions
     return permissions.model_copy(update={entry.action: tool_level(permissions, entry)})
 
@@ -458,7 +456,16 @@ def decide(
 ) -> Decision:
     """The table in the plan, then the untrusted content rule, which nothing can loosen."""
     if action == "send":
-        return Decision("ask", "Sending always needs your approval.")
+        # Like any other tool: Allow, Ask or Off, as the person set it (2026-12-07).
+        if permissions.send == "off":
+            return Decision("deny", "Sending is turned off in Settings.")
+        if session_allowed or permissions.send == "allow":
+            return Decision("allow", "Allowed by your settings.")
+        if untrusted:
+            return Decision(
+                "ask", "This session has read mail or documents, so sending asks you first."
+            )
+        return Decision("ask", "This asks first, by your settings.")
     if action == "data":
         if permissions.data == "off":
             return Decision("deny", "This is turned off in Settings.")

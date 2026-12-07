@@ -4,6 +4,16 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-07
 
+**Sending works like every other tool**
+- Sending email and messenger replies can now be set to Allow, Ask or Off, like any other tool. It asks by default; with YOLO on, it sends without asking.
+
+**The chat's model list follows the provider you picked**
+- The model box under a chat now lists the models of the default provider in Settings › Models, such as Gemini's or Claude's, instead of always your company's.
+
+**Claude and Gemini answer as they write, in one session per chat**
+- Answers from Claude Code and Gemini CLI now appear as they're written, instead of all at once at the end.
+- Each NexusAI chat is one Claude Code or Gemini CLI session. Later messages resume it and send only what's new, so replies start sooner.
+
 **Claude and Gemini show beside your company's model server**
 - When your company sets the model server for everyone, Settings › Models now lists it as one row, "Set up by your company", next to ChatGPT, Claude and Gemini. Before, every other model was hidden.
 - Any of them can be the default, or the model for one agent; the company's server stays as it was set.

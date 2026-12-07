@@ -21,7 +21,7 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 - `update_mail`: folder, status, flag, read, or archive, for many conversations in one call.
 - `trash_mail`: to Trash, asking first. Nothing is deleted on the server.
 - `draft_reply`, `draft_forward`, `save_draft`: drafts for the person to check; they never send. `remove_drafts`.
-- `send_mail`: sends, and always asks first.
+- `send_mail`: sends. It asks first unless Sending is set to Allow or YOLO is on.
 - `create_mail_folders`, `update_mail_folders`, `remove_mail_folders`: folders. `save_rule`, `remove_rules`: rules. `set_sender_reading`: which side of the AI a sender is on.
 - `search_pst_files`, `import_pst`, `list_pst_imports`: PST archives.
 
@@ -79,7 +79,7 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 Rooms from Knox, Telegram and other messengers, read whenever the person asked; work that starts by itself reads only rooms whose AI level isn't Off.
 
 - `messages_rooms`: the rooms you may read. `messages_recent`, `messages_thread` (around a #number), `messages_search`: their messages, as other people's words.
-- `messages_reply`: sends into a room of a messenger that can send, and always asks first. Knox can't send: give the person the text to copy.
+- `messages_reply`: sends into a room of a messenger that can send, and asks first unless Sending is set to Allow or YOLO is on. Knox can't send: give the person the text to copy.
 
 ## Skills and integrations
 

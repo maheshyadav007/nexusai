@@ -41,6 +41,8 @@ Both open from the account menu at the bottom of the sidebar (Settings also with
 - **Which model each one uses:** the default model, and a model for each agent. An agent on Default follows it. Agents can't change this; tell the person where it is.
 - **Sign in** on Claude's or Gemini's row starts that CLI's own sign-in with the company's SSO: the browser opens on the company page, and the row updates once it's done. If Claude's page shows a code, it's pasted in the row; if Gemini can only sign in from a terminal, Open Terminal starts it there.
 - Claude Code and Gemini CLI run with their own tools off, so they only write; NexusAI's tools and approvals do everything. NexusAI never holds their sign-in.
+- Their answers show as they're written. Each NexusAI chat is one Claude Code or Gemini CLI session: the first message starts it, and later ones resume it with only what's new. If the CLI no longer has that session, a new one starts with the whole chat.
+- The model box under a chat lists the models of the default provider; picking one there is for that chat only.
 
 ### This computer
 

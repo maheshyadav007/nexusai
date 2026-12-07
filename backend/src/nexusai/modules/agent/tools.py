@@ -296,7 +296,6 @@ def _guarded(
     *,
     marks_untrusted: bool = False,
     asked_by_person: bool = False,
-    always_ask: str | None = None,
 ) -> str:
     db = ctx.bus.db
     # Context is pinned when a background run starts; a settings switch must not
@@ -366,18 +365,15 @@ def _guarded(
             untrusted=untrusted,
             session_allowed=granted and policy.can_remember(tool, untrusted),
         )
-        if decision.verdict == "ask" and granted and untrusted and action != "send":
+        if decision.verdict == "ask" and granted and untrusted:
             # Allowed for the session before it read mail; say why it asks again rather than seem broken.
             decision = policy.Decision(
                 "ask", "Asking again: this chat has read mail or documents since you allowed it."
             )
         approved_by = "settings"
-        if permissions.yolo and decision.verdict == "ask" and action != "send":
+        if permissions.yolo and decision.verdict == "ask":
             decision = policy.Decision("allow", "YOLO is on in Settings.")
-        if always_ask and decision.verdict != "deny":
-            # Some things only the person decides, whatever the settings or YOLO say.
-            decision = policy.Decision("ask", always_ask)
-        if asked_by_person and decision.verdict == "ask" and not always_ask:
+        if asked_by_person and decision.verdict == "ask":
             # What it acts on is in the person's own message, so their asking is the approval.
             decision = policy.Decision("allow", "You asked for this in your message.")
             approved_by = "person"
@@ -3124,7 +3120,6 @@ def build_tools(
                 budget_tokens=budget_tokens,
                 daily_budget_tokens=daily_budget_tokens,
             ),
-            always_ask="Raising a task's budget always needs your approval.",
         )
 
     def stop_work(task: int, tool_call_id: str, why: str = "") -> str:

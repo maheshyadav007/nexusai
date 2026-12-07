@@ -1818,6 +1818,7 @@ export type Read2 = "off" | "ask" | "allow";
 export type Write = "off" | "ask" | "allow";
 export type Command = "off" | "ask" | "allow";
 export type Data = "off" | "ask" | "allow";
+export type Send = "off" | "ask" | "allow";
 /**
  * @maxItems 100
  */
@@ -1833,7 +1834,6 @@ export type Group = string;
 export type Label5 = string;
 export type Description3 = string;
 export type Level1 = "off" | "ask" | "allow";
-export type CanAllow = boolean;
 export type Section = string;
 export type OwnDefault = boolean;
 export type Name30 = string;
@@ -6512,6 +6512,7 @@ export interface Permissions {
   write?: Write;
   command?: Command;
   data?: Data;
+  send?: Send;
   tools?: Tools;
   folders?: Folders5;
   writable_folders?: WritableFolders;
@@ -6531,7 +6532,6 @@ export interface ToolInfo {
   label: Label5;
   description: Description3;
   level: Level1;
-  can_allow?: CanAllow;
   section?: Section;
   own_default?: OwnDefault;
   [k: string]: unknown;

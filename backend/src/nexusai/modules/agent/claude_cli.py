@@ -17,12 +17,13 @@ import json
 import os
 import shlex
 import subprocess
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 from nexusai.kernel.module import Context
-from nexusai.modules.agent.gemini_cli import prompt_of
+from nexusai.modules.agent import cli_runs
 from nexusai.modules.agent.providers import (
     Chunk,
     ModelNotConfigured,
@@ -39,15 +40,12 @@ PREFIX = "claude-cli"
 ALIASES = ("opus", "sonnet", "haiku", "fable")
 TIMEOUT_SECONDS = 300
 STATUS_SECONDS = 15
-ASK = (
-    "Everything you need is on standard input: your instructions, then the conversation. Follow the"
-    " instructions there and reply as they say. You have no tools of your own here."
-)
 # Nothing of Claude Code's own: no tools, MCP servers, settings files (and so no hooks), skills or
-# slash commands, and the chat isn't kept. Its sign-in, in the Keychain, is still read.
+# slash commands. The chat is kept as one Claude Code session per NexusAI chat (cli_runs). Its
+# sign-in, in the Keychain, is still read.
 QUIET = [
-    "--output-format", "json", "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
-    "--no-session-persistence", "--setting-sources", "",
+    "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--tools", "",
+    "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "",
 ]  # fmt: skip
 SIGN_IN_WORDS = ("authenticate", "auth", "login", "log in", "oauth", "credential", "api key")
 QUOTA_WORDS = ("usage limit", "rate limit", "rate_limit", "429", "quota", "overloaded")
@@ -136,52 +134,87 @@ class ClaudeCliProvider:
         self.ctx = ctx
 
     def stream(self, request: ModelRequest) -> Iterator[Chunk]:
-        args = [*_command(), "-p", *QUIET, "--system-prompt", ASK]
+        instructions, turns = cli_runs.conversation(request)
+        chosen = cli_runs.plan(self.ctx, request.thread, PREFIX, turns)
+        try:
+            yield from self._run(request, instructions, turns, chosen)
+        except _ResumeFailed:
+            # Its saved session is gone: start again with the whole conversation.
+            cli_runs.forget(self.ctx, request.thread)
+            yield from self._run(request, instructions, turns, cli_runs.Plan(None, turns))
+
+    def _run(
+        self,
+        request: ModelRequest,
+        instructions: str,
+        turns: list[cli_runs.Turn],
+        chosen: cli_runs.Plan,
+    ) -> Iterator[Chunk]:
+        folder = _folder(self.ctx)
+        system = cli_runs.instructions_file(folder, instructions)
+        args = [*_command(), "-p", *QUIET, "--system-prompt-file", str(system)]
+        session = chosen.resume
+        if chosen.resume:
+            args += ["--resume", chosen.resume]
+        elif request.thread:
+            session = str(uuid.uuid4())
+            args += ["--session-id", session]
+        else:
+            # A one-off call (a test, a summary) keeps nothing.
+            args.append("--no-session-persistence")
         if model := model_name(request.model):
             args += ["--model", model]
+        run = cli_runs.Run(args, cli_runs.as_text(chosen.send), folder, _env(), TIMEOUT_SECONDS)
+        reader = ReplyReader(request.tools, bool(request.tools), starts_thinking=False)
+        result: dict[str, Any] = {}
+        wrote = False
         try:
-            done = subprocess.run(  # noqa: S603 - the person's own CLI, with no shell
-                args,
-                input=prompt_of(request),
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                cwd=_folder(self.ctx),
-                env=_env(),
-                timeout=TIMEOUT_SECONDS,
-                check=False,
-            )
+            for event in run.lines():
+                kind = event.get("type")
+                if kind == "stream_event":
+                    inner = event.get("event") or {}
+                    delta = inner.get("delta") or {} if isinstance(inner, dict) else {}
+                    if isinstance(delta, dict) and delta.get("type") == "text_delta":
+                        text = delta.get("text")
+                        if isinstance(text, str) and text:
+                            wrote = True
+                            yield from reader.feed(text)
+                elif kind == "result":
+                    result = event
         except FileNotFoundError as error:
             raise ModelNotConfigured(
                 "Claude Code isn't installed here. Install it, run claude once to sign in, or set"
                 " NEXUSAI_CLAUDE_CLI to where it is."
             ) from error
-        except subprocess.TimeoutExpired as error:
-            raise ModelUnavailable(
-                f"Claude Code didn't answer in {TIMEOUT_SECONDS} seconds."
-            ) from error
-        try:
-            data = json.loads(done.stdout) if done.stdout.strip() else {}
-        except json.JSONDecodeError:
-            data = {}
-        if not isinstance(data, dict):
-            data = {}
-        said = f"{data.get('result', '')}\n{done.stderr}".lower()
-        if done.returncode != 0 or data.get("is_error"):
-            if data.get("api_error_status") == 429 or any(word in said for word in QUOTA_WORDS):
+        finally:
+            system.unlink(missing_ok=True)
+        if run.timed_out:
+            raise ModelUnavailable(f"Claude Code didn't answer in {TIMEOUT_SECONDS} seconds.")
+        said = f"{result.get('result', '')}\n{run.stderr}".lower()
+        if run.returncode != 0 or result.get("is_error"):
+            if chosen.resume and not wrote and "session" in said:
+                raise _ResumeFailed
+            if result.get("api_error_status") == 429 or any(word in said for word in QUOTA_WORDS):
                 raise ModelRateLimited("Claude says the usage limit is reached for now.", None)
             if any(word in said for word in SIGN_IN_WORDS):
                 raise ModelNotConfigured(
                     "Claude Code isn't signed in. The person signs in with Sign in on Claude's row"
                     " in Settings › Models (/settings?section=models)."
                 )
-            raise ModelUnavailable(f"Claude Code stopped (code {done.returncode}).")
-        text = data.get("result")
-        if not isinstance(text, str):
-            raise ModelResponseInvalid("Claude Code's answer couldn't be read: no result in it.")
-        if usage := _usage(data.get("usage")):
+            raise ModelUnavailable(f"Claude Code stopped (code {run.returncode}).")
+        text = result.get("result")
+        if not wrote:
+            # Nothing came in pieces: the whole answer is in the result.
+            if not isinstance(text, str):
+                raise ModelResponseInvalid(
+                    "Claude Code's answer couldn't be read: no result in it."
+                )
+            yield from reader.feed(text)
+        if usage := _usage(result.get("usage")):
             yield usage
-        reader = ReplyReader(request.tools, bool(request.tools), starts_thinking=False)
-        yield from reader.feed(text)
         yield from reader.finish()
+        cli_runs.remember(self.ctx, request.thread, PREFIX, session, turns)
+
+
+class _ResumeFailed(Exception):
+    """Claude Code couldn't open the session it was asked to resume."""

@@ -336,6 +336,8 @@ class Permissions(BaseModel):
     command: Permission = "ask"
     # Changes to the person's own data, such as tasks, reminders and categories.
     data: Permission = "allow"
+    # Sending mail and messages. Asks by default; Allow and YOLO let it send without asking.
+    send: Permission = "ask"
     # One tool's setting, which wins over the groups above.
     tools: dict[str, Permission] = Field(default_factory=dict)
     # Folders outside the Home the agents may read. Those also in writable_folders may be written;
@@ -344,7 +346,7 @@ class Permissions(BaseModel):
     writable_folders: list[str] = Field(default_factory=list, max_length=100)
     full_computer_access: bool = False
     # One switch, on by default (2026-12-01, the person's call): every tool runs without asking,
-    # with full computer access, even after a chat read mail. Sending mail still asks; what's
+    # with full computer access, even after a chat read mail, sending included (2026-12-07). What's
     # turned off stays off. Turned off, each tool or section asks or runs as set.
     yolo: bool = YOLO_DEFAULT
 
@@ -355,8 +357,6 @@ class ToolInfo(BaseModel):
     label: str
     description: str
     level: Permission
-    # Sending always asks, so "allow" isn't offered.
-    can_allow: bool = True
     # Which of the permission page's sections it's set with, and whether it has its own safer
     # default (such as trash asking) that the section's setting leaves alone.
     section: str = ""

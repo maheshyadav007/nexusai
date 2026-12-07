@@ -741,9 +741,8 @@ def test_canceling_a_task_waiting_for_an_answer_ends_it_cleanly(
         assert task(identifier)["wake"] is None
 
 
-def test_posty_raises_a_budget_only_after_the_person_approves(
-    config: Config, script: Script
-) -> None:
+def test_raising_a_budget_set_to_ask_waits_for_the_person(config: Config, script: Script) -> None:
+    """It follows its setting like any other tool (2026-12-07); set to Ask, it waits for a yes."""
     said: list[str] = []
 
     def lead(request: ModelRequest) -> list[Any]:
@@ -778,6 +777,8 @@ def test_posty_raises_a_budget_only_after_the_person_approves(
         chat(client, session, "Research it")
         identifier = wait(lambda: tasks(), "the long task")[0]["id"]
         assert task(identifier)["budget_tokens"] == 50000
+        current = post(client, "permissions.get")
+        post(client, "permissions.save", {**current, "data": "ask"})
         talking = threading.Thread(target=chat, args=(client, session, "Raise its budget to 300k"))
         talking.start()
         approval = wait(
