@@ -19,8 +19,9 @@ import fake_messages as fake
 from nexusai.api.app import create_app
 from nexusai.contracts.mail import MailMe
 from nexusai.kernel.config import Config
-from nexusai.modules.agent import gateway
+from nexusai.modules.agent import gateway, mail_agent
 from nexusai.modules.agent import module as agent
+from nexusai.modules.agent import rooms as agent_rooms
 from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
 from nexusai.modules.mail import mentions
 
@@ -339,16 +340,14 @@ def test_tags_are_decided_by_the_room_level_and_recorded(settings: Config, scrip
             "every tag decided",
         )
         assert [(r["id"], r["tag"], r["decision"]) for r in decided] == [
-            ("q1", "mentions_posty", "not_run"),
+            # The person's own @ runs even at "off": asking by hand always works (2026-12-07).
+            ("q1", "mentions_posty", "run"),
+            # Others naming the person: the AI would act by itself, which "off" stops.
             ("q2", "mentions_me", "not_assigned"),
             ("w1", "mentions_me", "assigned"),
             ("w2", "mentions_my_team", "assigned"),
         ]
-        wait(
-            lambda: any("AI is off there" in n["title"] for n in notifications(client)),
-            "the AI-off notification",
-        )
-        assert not script.requests  # nothing ran at "off"
+        assert not any("AI is off there" in n["title"] for n in notifications(client))
         assert quiet != busy
 
 
@@ -426,7 +425,8 @@ def test_a_tag_in_the_source_starts_posty_in_the_room_and_it_reads_the_room(
         # Its chat is listed with its room, not among the chats.
         listed = client.post("/api/queries/sessions.list", json={}).json()["sessions"]
         assert session not in {s["id"] for s in listed}
-        # Switched off, the room can't be read by an agent.
+        # Switched off, the person asking still gets the room read (2026-12-07): "off" stops
+        # only what the AI does by itself.
         post(client, "messages.room.set", {"id": plm, "ai_level": "off"})
         script.reply = lambda request: (
             [TextChunk("done")]
@@ -437,7 +437,25 @@ def test_a_tag_in_the_source_starts_posty_in_the_room_and_it_reads_the_room(
             "POST", "/api/sessions/chat", json={"id": session, "text": "read it again"}
         ) as response:
             list(response.iter_lines())
-        assert "AI is off in PLM" in script.requests[-1].messages[-1].text
+        assert "Draft attached" in script.requests[-1].messages[-1].text
+        assert agent_rooms.by_hand(db(), session)
+        assert agent_rooms.readable(db(), plm, by_person=True) is None
+        # Work that starts by itself (the Mail agent here) can't read it.
+        assert not agent_rooms.by_hand(db(), mail_agent.SESSION_ID)
+        assert "AI is off in PLM" in (agent_rooms.readable(db(), plm) or "")
+        assert "PLM" not in agent_rooms.rooms_text(db())
+        # A subagent's run goes back to the person's ask; a routine's run doesn't.
+        asked = db().fetch_all(
+            "SELECT id FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1", (session,)
+        )[0]["id"]
+        with db().transaction() as tx:
+            tx.execute(
+                "INSERT INTO agent_turns (session, text, origin, parent_turn)"
+                " VALUES ('child', 'part', 'task', ?), ('routine', 'daily', 'schedule', NULL)",
+                (asked,),
+            )
+        assert agent_rooms.by_hand(db(), "child")
+        assert not agent_rooms.by_hand(db(), "routine")
 
 
 def test_posty_replies_into_a_room_that_can_send_after_approval(

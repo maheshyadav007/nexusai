@@ -2357,7 +2357,7 @@
   "rooms.ai.off": "Off",
   "rooms.ai.when_i_ask": "When I ask",
   "rooms.ai.works_for_me": "Works for me",
-  "rooms.ai.hint.off": "Agents can't read this room. You can still read and search it.",
+  "rooms.ai.hint.off": "Nothing runs here by itself. Write @{handle} in the room, or ask here, and {agent} still answers.",
   "rooms.ai.hint.when_i_ask": "Write @{handle} in the room, or ask here, and {agent} answers with the room in mind.",
   "rooms.ai.hint.works_for_me": "When someone names you or your team, it's assigned to {agent} to prepare. Preparing it comes later.",
   "rooms.pin": "Pin room",

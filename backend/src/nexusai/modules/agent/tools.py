@@ -2976,13 +2976,13 @@ def build_tools(
     def messages_rooms(tool_call_id: str) -> str:
         from nexusai.modules.agent import rooms
 
-        return rooms.rooms_text(ctx.bus.db)
+        return rooms.rooms_text(ctx.bus.db, rooms.by_hand(ctx.bus.db, session))
 
     def messages_recent(room: int, tool_call_id: str, limit: int = 30) -> str:
         from nexusai.modules.agent import rooms
         from nexusai.modules.messages import store as messages_store
 
-        refused = rooms.readable(ctx.bus.db, room)
+        refused = rooms.readable(ctx.bus.db, room, rooms.by_hand(ctx.bus.db, session))
         if refused:
             return refused
         _mark_untrusted(ctx, session)
@@ -2995,7 +2995,7 @@ def build_tools(
         from nexusai.modules.agent import rooms
         from nexusai.modules.messages import store as messages_store
 
-        refused = rooms.readable(ctx.bus.db, room)
+        refused = rooms.readable(ctx.bus.db, room, rooms.by_hand(ctx.bus.db, session))
         if refused:
             return refused
         _mark_untrusted(ctx, session)
@@ -3008,9 +3008,10 @@ def build_tools(
         from nexusai.modules.agent import rooms
         from nexusai.modules.messages import store as messages_store
 
-        if room is not None and (refused := rooms.readable(ctx.bus.db, room)):
+        by_person = rooms.by_hand(ctx.bus.db, session)
+        if room is not None and (refused := rooms.readable(ctx.bus.db, room, by_person)):
             return refused
-        found = messages_store.search(ctx.bus.db, query, room, 30, agents_only=True)
+        found = messages_store.search(ctx.bus.db, query, room, 30, agents_only=not by_person)
         if not found:
             return f"Nothing in the rooms you can read says {query!r}."
         _mark_untrusted(ctx, session)
@@ -3025,7 +3026,7 @@ def build_tools(
         from nexusai.modules.agent import rooms
         from nexusai.modules.messages import store as messages_store
 
-        refused = rooms.readable(ctx.bus.db, room)
+        refused = rooms.readable(ctx.bus.db, room, rooms.by_hand(ctx.bus.db, session))
         if refused:
             return refused
         found = messages_store.get_room(ctx.bus.db, room)

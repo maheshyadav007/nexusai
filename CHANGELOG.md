@@ -4,6 +4,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-07
 
+**AI off in a room means the AI doesn't act by itself**
+- With a room's AI set to Off, your own @posty in that room still gets an answer, and Posty can read the room when you ask, in its chat or any other.
+- Off now only stops what runs by itself: routines and the Mail agent can't read the room, and nobody naming you there gets anything prepared.
+
 **Fixes from a review**
 - When Posty is busy in a room and you @mention it again, your ask now runs as a room ask once Posty is free: it goes to the agent you named and reads the room up to your message. Before, it went as plain text, and the room's record kept saying "queued". If AI was switched off in the room meanwhile, it doesn't run, and the record says why.
 - Back is off again once you've gone back to the first screen of the window, and ⌘[ there no longer leaves the app.
