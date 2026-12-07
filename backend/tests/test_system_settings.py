@@ -3,6 +3,7 @@
 import json
 import os
 import poplib
+import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -456,6 +457,39 @@ def test_model_from_system_settings_only_shows_names(config: Config, model_url: 
             answer = test.post(f"/api/queries/{query}", json={}).text
             assert "company-key" not in answer and model_url not in answer
     assert set(_ModelServer.seen_keys) == {"Bearer company-key"}
+
+
+def test_a_company_server_is_one_row_and_the_others_still_show(
+    config: Config, model_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Bug 2026-12-07: with the company's server set, Claude and Gemini were hidden and nothing
+    else could be the default."""
+    from nexusai.modules.agent.module import current
+    from nexusai.modules.agent.providers import active_provider
+
+    here = Path(__file__).parent
+    monkeypatch.setenv("NEXUSAI_CLAUDE_CLI", f"{sys.executable} {here / 'fake_claude.py'}")
+    monkeypatch.setenv("NEXUSAI_GEMINI_CLI", f"{sys.executable} {here / 'fake_gemini.py'}")
+    with model_client(config, model_url, ("fast", "slow"))() as test:
+        listed = test.post("/api/queries/models.providers", json={}).json()
+        rows = {row["id"]: row for row in listed["providers"]}
+        assert list(rows) == ["chatgpt", "claude-cli", "gemini-cli", "litellm"]
+        assert listed["managed"] and listed["default_model"] == "litellm/fast"
+        assert rows["litellm"]["state"] == "ready" and rows["litellm"]["detail"] is None
+        assert [m["id"] for m in rows["litellm"]["models"]] == ["litellm/fast", "litellm/slow"]
+        assert model_url not in json.dumps(listed)
+
+        body = {"provider": "claude-cli", "model": "opus"}
+        saved = test.post("/api/commands/models.default.save", json=body).json()
+        assert saved["default_model"] == "claude-cli/opus"
+        assert active_provider(current().ctx)[1] == "claude-cli/opus"
+
+        body = {"provider": "litellm", "model": "slow"}
+        saved = test.post("/api/commands/models.default.save", json=body).json()
+        assert saved["default_model"] == "litellm/slow"
+        assert active_provider(current().ctx)[1] == "slow"
+        body["model"] = "nope"
+        assert test.post("/api/commands/models.default.save", json=body).status_code == 422
 
 
 def test_listed_model_names_need_no_server_and_the_first_is_the_default(

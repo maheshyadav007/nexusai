@@ -4,6 +4,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-07
 
+**Claude and Gemini show beside your company's model server**
+- When your company sets the model server for everyone, Settings › Models now lists it as one row, "Set up by your company", next to ChatGPT, Claude and Gemini. Before, every other model was hidden.
+- Any of them can be the default, or the model for one agent; the company's server stays as it was set.
+
 **AI off in a room means the AI doesn't act by itself**
 - With a room's AI set to Off, your own @posty in that room still gets an answer, and Posty can read the room when you ask, in its chat or any other.
 - Off now only stops what runs by itself: routines and the Mail agent can't read the room, and nobody naming you there gets anything prepared.

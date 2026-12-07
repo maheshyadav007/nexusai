@@ -151,7 +151,8 @@ class ProviderList(BaseModel):
     # The default model choice, as the gateway routes it, and its provider.
     default_provider: ProviderName
     default_model: str | None = None
-    # The server is set for everyone (a company install): Settings shows only its model.
+    # The internal server is set for everyone (a company install): its row can't be changed
+    # here, though another provider can still be the default.
     managed: bool = False
 
 
