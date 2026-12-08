@@ -598,12 +598,11 @@ def _test_any(ctx: Context, model: str | None, prompt: str) -> ModelReply:
 
 # What Claude Code takes as --model: the latest of each, by Anthropic's short names.
 CLAUDE_MODELS = (("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku"), ("fable", "Fable"))
-# Gemini CLI's own default first; the rest are names the CLI documents (to check on the work
-# machine, TODO 29).
-GEMINI_MODELS = (("", "Gemini CLI's default"), ("gemini-2.5-pro", "2.5 Pro"), ("gemini-2.5-flash", "2.5 Flash"))  # fmt: skip
 
 
-def _cli_models(provider: str, names: tuple[tuple[str, str], ...]) -> list[AvailableModel]:
+def _cli_models(
+    provider: str, names: tuple[tuple[str, str], ...] | list[tuple[str, str]]
+) -> list[AvailableModel]:
     return [
         AvailableModel(id=f"{provider}/{model}" if model else provider, name=label)
         for model, label in names
@@ -703,7 +702,7 @@ def _providers(ctx: Context) -> ProviderList:
                 id="gemini-cli",
                 state=gemini_state,
                 detail=gemini_detail,
-                models=_cli_models("gemini-cli", GEMINI_MODELS)
+                models=_cli_models("gemini-cli", gemini_cli.models(ctx))
                 if gemini_state in ("installed", "ready")
                 else [],
                 sign_in=gemini_signing,

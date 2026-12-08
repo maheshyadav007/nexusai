@@ -13,7 +13,6 @@ a code if the CLI asks for one, and says when it's done. NexusAI never sees the 
   machine).
 """
 
-import os
 import re
 import subprocess
 import sys
@@ -55,11 +54,8 @@ def _command(ctx: Context, provider: str) -> tuple[list[str], str, dict[str, str
             str(claude_cli._folder(ctx)),
             claude_cli._env(),
         )
-    env = dict(os.environ)
-    if project := os.environ.get("NEXUSAI_GEMINI_PROJECT"):
-        env["GOOGLE_CLOUD_PROJECT"] = project
     args = [*gemini_cli._command(), "--output-format", "json", "-e", "none", "-p", GEMINI_ASK]
-    return args, str(gemini_cli._folder(ctx)), env
+    return args, str(gemini_cli._folder(ctx)), gemini_cli._env()
 
 
 def start(ctx: Context, provider: str, finished: Callable[[], None]) -> SignIn:
@@ -109,6 +105,7 @@ def _watch(provider: str, signing: SignIn, finished: Callable[[], None]) -> None
         if signing.state == "waiting":
             if code == 0:
                 signing.state = "done"
+                gemini_cli.forget_models()
             else:
                 signing.state = "failed"
                 signing.error = _why(provider, signing.said, code)
