@@ -269,9 +269,12 @@ def test_a_pasted_code_reaches_claude_code_and_a_wrong_one_says_so(
 
 
 def test_gemini_signs_in_with_its_first_request_and_is_then_ready(
-    client: TestClient, recorded: Path
+    client: TestClient, recorded: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    monkeypatch.setenv("FAKE_GEMINI_RECORD", str(tmp_path / "gemini.json"))
     post(client, "commands", "models.cli.signIn", {"provider": "gemini-cli"})
     row = _wait_for(client, "gemini-cli")
     assert row["sign_in"]["state"] == "done" and row["state"] == "ready"
-    assert {"id": "gemini-cli/gemini-2.5-pro", "name": "2.5 Pro"} in row["models"]
+    # Newer CLIs stop in a folder they don't trust; sign-in must trust ours like model calls do.
+    assert json.loads((tmp_path / "gemini.json").read_text())["trust"] == "true"
+    assert {"id": "gemini-cli/gemini-2.5-pro", "name": "gemini-2.5-pro"} in row["models"]

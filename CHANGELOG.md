@@ -2,6 +2,15 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-09
+
+**Gemini uses NexusAI's tools properly**
+- Gemini through Gemini CLI now calls NexusAI's tools directly, so it no longer tries tools of its own that it can't find, or writes tool calls as text.
+- Its thinking shows in the chat as it thinks, and an agent's effort (low to high) sets how much it thinks.
+- The models listed for Gemini are the ones Gemini CLI offers your account, not a fixed list.
+- Replies start faster: Gemini CLI stays running instead of starting again for every step.
+- When something goes wrong, you see what Gemini actually said, not "stopped (code 1)".
+
 ## 2026-12-08
 
 **Messages has its own page**
