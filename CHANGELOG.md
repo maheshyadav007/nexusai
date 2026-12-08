@@ -9,6 +9,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The page lists the rooms on the left (All, Unread or Mentions, and a search) and shows the room you pick on the right, in the same chat as everywhere else.
 - It fits the space it has: with less room the list folds to the rooms' initials, and on a narrow window you see one at a time with a back arrow.
 - A link to a room, from a notification or the Sessions page, now opens it here.
+- Right-click a room to pin it, mark it read, set its AI level, or move it to the side panel.
 
 **Chats are easier to read**
 - Your messages are in the accent colour and other people's are on white cards, so who said what stands out.

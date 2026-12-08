@@ -2,11 +2,14 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { RoomRow } from "@/ui/client/contracts.generated";
+import type { AiLevel, RoomRow } from "@/ui/client/contracts.generated";
 import { useShortDate } from "@/ui/client/format";
-import { ALL_ROOMS, useOpenRoomSession, useRooms } from "@/ui/client/messages";
+import { ALL_ROOMS, useMarkRoomRead, useOpenRoomSession, useRooms, useSetRoom } from "@/ui/client/messages";
+import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { FullAgentScreen } from "@/ui/features/sessions/AgentScreen";
 import { Avatar } from "@/ui/primitives/Avatar";
+import { ContextMenu } from "@/ui/primitives/ContextMenu";
+import type { MenuItem } from "@/ui/primitives/menuItems";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { IconButton } from "@/ui/primitives/IconButton";
@@ -16,7 +19,7 @@ import { Pressable } from "@/ui/primitives/Pressable";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { Tooltip } from "@/ui/primitives/Tooltip";
-import { t } from "@/ui/strings";
+import { t, type StringKey } from "@/ui/strings";
 import light from "@/ui/theme/themes/nexus-light.json";
 
 type Show = "all" | "unread" | "mentions";
@@ -39,6 +42,35 @@ function useFit(): [React.RefObject<HTMLDivElement | null>, Fit] {
   return [box, width >= TWO ? "two" : width >= RAIL ? "rail" : "one"];
 }
 
+const LEVELS: readonly AiLevel[] = ["off", "when_i_ask", "works_for_me"];
+type MenuFor = (row: RoomRow) => MenuItem[];
+
+/** What right-clicking a room offers: what can be set for it, and moving it to the side panel. */
+function useRoomMenu(room: number, onChoose: (id: number) => void): MenuFor {
+  const setRoom = useSetRoom();
+  const markRead = useMarkRoomRead();
+  const openRoom = useOpenRoomSession();
+  const assistant = useAssistant();
+  return (row) => [
+    { id: "pin", label: t(row.pinned ? "rooms.unpin" : "rooms.pin"), onSelect: () => setRoom.mutate({ id: row.id, pinned: !row.pinned }) },
+    { id: "read", label: t("rooms.markRead"), disabled: !row.unread, onSelect: () => markRead.mutate(row.id) },
+    { id: "ai", label: t("rooms.ai"), items: LEVELS.map((level) => ({ id: level, label: t(`rooms.ai.${level}` as StringKey), checked: row.ai_level === level, onSelect: () => setRoom.mutate({ id: row.id, ai_level: level }) })) },
+    {
+      id: "panel",
+      label: t("chat.dock"),
+      divider: true,
+      onSelect: () =>
+        openRoom.mutate(row.id, {
+          onSuccess: (found) => {
+            assistant.openSession(found.session);
+            assistant.setOpen(true);
+            if (row.id === room) onChoose(0);
+          },
+        }),
+    },
+  ];
+}
+
 const shown = (room: RoomRow, show: Show, words: string) =>
   (show === "all" || (show === "unread" ? room.unread > 0 : (room.marks ?? []).includes("mentions_me"))) &&
   (!words || `${room.name} ${room.last_text ?? ""}`.toLowerCase().includes(words));
@@ -59,6 +91,7 @@ export function MessagesScreen() {
     if (room > 0 && session?.room !== room) mutate(room, { onSuccess: (found) => setSession({ room, id: found.session }) });
   }, [room, session?.room, mutate]);
   const choose = (id: number) => router.replace(id ? `${path}?room=${id}` : path);
+  const menu = useRoomMenu(room, choose);
 
   const rows = rooms.data?.rooms ?? [];
   const chat = !room ? (
@@ -78,9 +111,9 @@ export function MessagesScreen() {
   ) : !rows.length ? (
     <div className="p-4"><EmptyState icon="chat" title={t("rooms.empty.title")} description={t("rooms.empty.description")} /></div>
   ) : fit === "rail" ? (
-    <Faces rows={rows} room={room} onChoose={choose} />
+    <Faces rows={rows} room={room} onChoose={choose} menu={menu} />
   ) : (
-    <RoomList rows={rows} room={room} onChoose={choose} />
+    <RoomList rows={rows} room={room} onChoose={choose} menu={menu} />
   );
 
   return (
@@ -100,7 +133,7 @@ export function MessagesScreen() {
   );
 }
 
-function RoomList({ rows, room, onChoose }: { rows: readonly RoomRow[]; room: number; onChoose: (id: number) => void }) {
+function RoomList({ rows, room, onChoose, menu }: { rows: readonly RoomRow[]; room: number; onChoose: (id: number) => void; menu: MenuFor }) {
   const [show, setShow] = useState<Show>("all");
   const [words, setWords] = useState("");
   const when = useShortDate();
@@ -121,6 +154,7 @@ function RoomList({ rows, room, onChoose }: { rows: readonly RoomRow[]; room: nu
       <ul className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto p-2">
         {found.map((row) => (
           <li key={row.id}>
+            <ContextMenu items={menu(row)}>
             <Pressable data-testid="messages-room" aria-current={row.id === room || undefined} onClick={() => onChoose(row.id)} className={`focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-fast ${row.id === room ? "bg-selected" : "hover:bg-hover"}`}>
               <Avatar name={row.name} size="md" />
               <span className="flex min-w-0 flex-1 flex-col">
@@ -135,6 +169,7 @@ function RoomList({ rows, room, onChoose }: { rows: readonly RoomRow[]; room: nu
                 </span>
               </span>
             </Pressable>
+            </ContextMenu>
           </li>
         ))}
       </ul>
@@ -143,17 +178,19 @@ function RoomList({ rows, room, onChoose }: { rows: readonly RoomRow[]; room: nu
 }
 
 /** The list folded to faces when the page is too narrow for both: unread rooms carry a dot. */
-function Faces({ rows, room, onChoose }: { rows: readonly RoomRow[]; room: number; onChoose: (id: number) => void }) {
+function Faces({ rows, room, onChoose, menu }: { rows: readonly RoomRow[]; room: number; onChoose: (id: number) => void; menu: MenuFor }) {
   return (
     <ul className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto py-3">
       {rows.map((row) => (
         <li key={row.id}>
+          <ContextMenu items={menu(row)}>
           <Tooltip content={row.unread ? `${row.name} · ${t("rooms.unread", { count: row.unread })}` : row.name} side="right">
             <Pressable data-testid="messages-room" aria-label={row.name} aria-current={row.id === room || undefined} onClick={() => onChoose(row.id)} className={`focus-ring relative flex rounded-full p-1 ${row.id === room ? "bg-selected" : "hover:bg-hover"}`}>
               <Avatar name={row.name} size="md" />
               {row.unread ? <span aria-hidden className="absolute right-0 top-0 h-2 w-2 rounded-full bg-seal-wax" /> : null}
             </Pressable>
           </Tooltip>
+          </ContextMenu>
         </li>
       ))}
     </ul>
