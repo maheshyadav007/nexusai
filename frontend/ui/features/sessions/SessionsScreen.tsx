@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import type { RoomRow, SessionRow } from "@/ui/client/contracts.generated";
-import { useOpenRoomSession, useRoomSessions, useRooms } from "@/ui/client/messages";
+import { useRoomSessions, useRooms } from "@/ui/client/messages";
+import { useRouter } from "next/navigation";
 import { Badge } from "@/ui/primitives/Badge";
 import { useShortDate, useTimeOnly } from "@/ui/client/format";
 import { isManagedSession, useArchiveSession, useSessions, useUnreadAnswers } from "@/ui/client/sessions";
@@ -112,10 +113,9 @@ function Rooms() {
   const chats = useRoomSessions().data?.items ?? [];
   const lead = useLeadName();
   const answered = new Set((useUnreadAnswers().data?.items ?? []).map((item) => item.session));
-  const assistant = useAssistant();
-  const openRoom = useOpenRoomSession();
-  // A room opens in the chat, like any chat: its people's messages, with Posty in it.
-  const open = (room: number) => openRoom.mutate(room, { onSuccess: (found) => assistant.openSession(found.session) });
+  const router = useRouter();
+  // A room opens on the Messages page, beside the other rooms (2026-12-08).
+  const open = (room: number) => router.push(`/messages?room=${room}`);
   const rows: readonly RoomRow[] = rooms.data?.rooms ?? [];
   const unread = rows.reduce((sum, room) => sum + room.unread, 0);
   const fold = useRememberedFold("sessions-rooms", false, false);

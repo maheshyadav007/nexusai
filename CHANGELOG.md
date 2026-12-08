@@ -2,6 +2,18 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-08
+
+**Messages has its own page**
+- A Messages row in the sidebar, under Documents, shows your messenger rooms with how many are unread.
+- The page lists the rooms on the left (All, Unread or Mentions, and a search) and shows the room you pick on the right, in the same chat as everywhere else.
+- It fits the space it has: with less room the list folds to the rooms' initials, and on a narrow window you see one at a time with a back arrow.
+- A link to a room, from a notification or the Sessions page, now opens it here.
+
+**Chats are easier to read**
+- Your messages are in the accent colour and other people's are on white cards, so who said what stands out.
+- Each person's name keeps its own colour, @names are highlighted, and a message that names you has a red edge.
+
 ## 2026-12-07
 
 **Sending works like every other tool**

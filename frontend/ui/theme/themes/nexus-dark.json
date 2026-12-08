@@ -75,6 +75,15 @@
       "shade": "#5E1610",
       "cut": "#2E0805",
       "ink": "#FFE3B0"
+    },
+    "chat": {
+      "mention": "#4A2A22",
+      "mentionInk": "#F4C2B0",
+      "one": "#D9A090",
+      "two": "#9CCB8D",
+      "three": "#A8B8E8",
+      "four": "#E8BC62",
+      "five": "#D2A6D6"
     }
   },
   "state": {
