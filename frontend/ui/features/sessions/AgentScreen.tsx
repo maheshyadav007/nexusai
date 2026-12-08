@@ -28,7 +28,7 @@ export function AgentScreen({ id }: { id: string }) {
   return full ? <FullAgentScreen id={id} /> : <PanelEntry id={id} />;
 }
 
-function FullAgentScreen({ id }: { id: string }) {
+export function FullAgentScreen({ id, onLeave }: { id: string; onLeave?: () => void }) {
   const session = useSession(id);
   const row = session.data?.session;
   const state = row ? SESSION_STATES[row.status] : undefined;
@@ -49,7 +49,7 @@ function FullAgentScreen({ id }: { id: string }) {
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <ChatViewActions session={id} full />
+          <ChatViewActions session={id} full onLeave={onLeave} />
         </div>
         </div>
         {row?.untrusted ? <p className="text-sm text-ink-muted">{t("sessions.untrusted")}</p> : null}

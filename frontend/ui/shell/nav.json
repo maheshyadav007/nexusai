@@ -17,6 +17,12 @@
       "labelKey": "nav.documents",
       "icon": "documents",
       "href": "/documents"
+    },
+    {
+      "id": "messages",
+      "labelKey": "nav.messages",
+      "icon": "chat",
+      "href": "/messages"
     }
   ],
   "sections": [

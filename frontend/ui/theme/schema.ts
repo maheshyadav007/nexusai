@@ -37,6 +37,8 @@ export const themeSchema = z
       // The red wax seal on the brief's envelope: the wax, its lit lip, its shadowed edge, the dark
       // edge under its letters and the bright letters themselves, so the date reads (2026-12-05).
       seal: z.strictObject({ wax: hex, light: hex, shade: hex, cut: hex, ink: hex }),
+      // A chat's people: the mark under an @name and its ink, and five steady inks for senders' names.
+      chat: z.strictObject({ mention: hex, mentionInk: hex, one: hex, two: hex, three: hex, four: hex, five: hex }),
     }),
     // How much ink washes over a surface: hovered, and selected. Never white, never the accent.
     // selectedWith: what a chosen row is washed with, the ink (at `selected`) or the accent's fill.

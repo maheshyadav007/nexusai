@@ -5,11 +5,14 @@ import type { AiLevel } from "./contracts.generated";
 import { command, query } from "./api";
 import { useHomeReady } from "./home";
 
+/** As many rooms as the server lists at once: the Messages page and its unread count. */
+export const ALL_ROOMS = 200;
+
 /** Rooms from the person's messengers (SUBAGENTS_RESEARCH_MESSAGES_PLAN Part C): pinned, then the
  *  most active. Kept fresh by messages events, never polled. */
-export function useRooms() {
+export function useRooms(active = 10) {
   const ready = useHomeReady();
-  return useQuery({ queryKey: ["message-rooms"], queryFn: () => query("messages.rooms", { active: 10 }), enabled: ready });
+  return useQuery({ queryKey: ["message-rooms", active], queryFn: () => query("messages.rooms", { active }), enabled: ready });
 }
 
 /** Each room's chat, and whether an agent is working in it: the rooms' rows pulse while it does. */

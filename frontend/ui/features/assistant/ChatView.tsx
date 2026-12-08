@@ -45,6 +45,7 @@ import { useAgentCards } from "@/ui/client/work";
 import { Mascot } from "@/ui/primitives/Mascot";
 import { factsOf, failureOf, followUpsOf, sourcesOf, isFinished, mergeResults, showsItsWork, splitQuote, textOf, timeOf, toBlocks, toolName, type ToolPart, type Versions, installedName, approvalCall } from "./parts";
 import { ThinkingTrace } from "./ThinkingTrace";
+import { inkFor, splitMentions } from "./people";
 import { askAbout, NewLine, placeRoomMessages, RoomBar, roomAsChat, startedInRoom, useRoomLines } from "./RoomMessages";
 import type { ShownMessage } from "@/ui/client/contracts.generated";
 
@@ -151,7 +152,7 @@ function inWords(text: string): string {
 
 /** What a person wrote: the person's own on the right; in a messenger room, everyone else's on the
  *  left under their name, with the same bubble and the same actions (2026-12-06). */
-function UserMessage({ message, onEdit, note, side = "right", name, extra }: { message: UIMessage; onEdit?: (text: string) => void; note?: string; side?: "right" | "left"; name?: string; extra?: React.ReactNode }) {
+function UserMessage({ message, onEdit, note, side = "right", name, extra, namesMe = false }: { message: UIMessage; onEdit?: (text: string) => void; note?: string; side?: "right" | "left"; name?: string; extra?: React.ReactNode; namesMe?: boolean }) {
   const text = textOf(message);
   const { quote, rest } = splitQuote(text);
   const { origin } = factsOf(message);
@@ -166,10 +167,12 @@ function UserMessage({ message, onEdit, note, side = "right", name, extra }: { m
   }
   return (
     <Rise as="article" data-testid="user-message" className={`group flex flex-col gap-1 ${side === "left" ? "items-start" : "items-end"}`}>
-      {name ? <span className="text-sm text-ink-secondary">{name}</span> : null}
-      <div className="max-w-full whitespace-pre-wrap break-words rounded-lg bg-surface-sunken px-3 py-2 text-md text-ink-primary">
+      {name ? <span className={`text-sm font-medium ${inkFor(name)}`}>{name}</span> : null}
+      {/* Yours in the accent's fill, theirs on raised paper, and one that names you edged in wax,
+          so who said what reads at a glance (2026-12-08). */}
+      <div data-names-me={namesMe || undefined} className={`max-w-full whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-md leading-relaxed ${side === "left" ? `border border-line-subtle bg-surface-raised text-ink-primary shadow-raised ${namesMe ? "border-l-2 border-l-seal-wax" : ""}` : "bg-accent-fill text-accent-fillOn"}`}>
         {quote ? <blockquote className={`border-l-2 border-line-strong pl-3 text-ink-secondary ${rest ? "mb-2" : ""}`}>{quote}</blockquote> : null}
-        {rest}
+        {splitMentions(rest).map((part, at) => (part.mention ? <mark key={at} className="rounded-sm bg-chat-mention px-1 font-medium text-chat-mentionInk">{part.text}</mark> : part.text))}
       </div>
       {source ? <p data-testid="message-origin" className="text-sm text-ink-muted">{t(source)}</p> : null}
       {note ? <p data-testid="message-note" className="text-sm text-ink-muted">{note}</p> : null}
@@ -615,6 +618,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             message={roomAsChat(message, message.reply_to ? bySourceId.get(message.reply_to) : undefined)}
             side={message.from_me ? "right" : "left"}
             // The name once per run of messages from the same person, as messengers show it.
+            namesMe={message.tags.includes("mentions_me")}
             {...(!message.from_me && (at === 0 || all[at - 1]!.sender_id !== message.sender_id || message.id === roomLines.firstNew) ? { name: message.sender } : {})}
             extra={message.deleted ? null : (
               <span data-testid="room-ask">

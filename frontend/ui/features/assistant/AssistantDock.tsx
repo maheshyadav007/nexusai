@@ -158,8 +158,9 @@ export function AssistantDock() {
   const fresh = useUnreadAnswers().data?.items ?? [];
   const opens = waitingChat?.id ?? fresh[0]?.session;
   // The session page already is this conversation, and two live views of one chat would fight.
-  // Sorting is one focused step, and the pill would sit on its "Sort my mail" button.
-  if (pathname.startsWith("/agent/sessions/") || pathname === "/mail/sort") return null;
+  // Sorting is one focused step, and the pill would sit on its "Sort my mail" button. Each room on
+  // Messages already has the lead agent in it, and the pill would sit on its message box (2026-12-08).
+  if (pathname.startsWith("/agent/sessions/") || pathname === "/mail/sort" || pathname === "/messages") return null;
   return (
     <Presence>
       {assistant.open ? (
