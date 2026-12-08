@@ -10,7 +10,7 @@ import { Select } from "@/ui/primitives/Select";
 import { t, type StringKey } from "@/ui/strings";
 import { factsOf, timeOf } from "./parts";
 
-export const LEVELS: readonly AiLevel[] = ["off", "when_i_ask", "works_for_me"];
+const LEVELS: readonly AiLevel[] = ["off", "when_i_ask", "works_for_me"];
 
 /** A room's chat shows the room itself: its messages from the messenger, read where they stopped
  *  being read, with Posty's turns among them in time order. Opening it marks the room read. */
