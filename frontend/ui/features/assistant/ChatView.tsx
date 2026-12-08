@@ -665,7 +665,8 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {room ? <RoomBar room={room} /> : null}
+      {/* On a page of its own the room's header holds this (RoomHeader); in the panel it's here. */}
+      {room && !full ? <RoomBar room={room} /> : null}
       <div className="relative min-h-0 flex-1">
         <div
           ref={log}

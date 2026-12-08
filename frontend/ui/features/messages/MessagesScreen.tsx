@@ -109,14 +109,15 @@ function RoomList({ rows, room, onChoose }: { rows: readonly RoomRow[]; room: nu
   // Its full width while the column eases open or shut, clipped rather than squeezed.
   return (
     <div className="flex min-h-0 min-w-mail-list flex-1 flex-col">
-      <header className="flex shrink-0 flex-col gap-3 border-b border-line-subtle p-4">
-        <div className="flex items-baseline gap-2">
-          <h1 className="text-lg font-medium text-ink-primary">{t("nav.messages")}</h1>
-          {unread ? <span className="text-sm text-ink-muted">{t("rooms.unread", { count: unread })}</span> : null}
-        </div>
+      {/* The same height and line as the room's header beside it, so the two panes line up. */}
+      <header className="flex h-topbar shrink-0 items-center gap-2 border-b border-line-subtle px-4">
+        <h1 className="text-lg font-medium text-ink-primary">{t("nav.messages")}</h1>
+        {unread ? <span className="text-sm text-ink-muted">{t("rooms.unread", { count: unread })}</span> : null}
+      </header>
+      <div className="flex shrink-0 flex-col gap-3 p-4 pb-2">
         <Segmented label={t("messages.show")} hideLabel fill value={show} onChange={setShow} options={(["all", "unread", "mentions"] as const).map((value) => ({ value, label: t(`messages.show.${value}`) }))} />
         <Input type="search" aria-label={t("messages.search")} placeholder={t("messages.search")} value={words} onChange={(event) => setWords(event.target.value)} />
-      </header>
+      </div>
       <ul className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto p-2">
         {found.map((row) => (
           <li key={row.id}>

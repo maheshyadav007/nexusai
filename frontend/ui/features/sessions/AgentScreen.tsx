@@ -6,6 +6,7 @@ import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { isManagedSession, useSession } from "@/ui/client/sessions";
 import { ConversationSwitcher } from "@/ui/features/assistant/ConversationSwitcher";
 import { ChatViewActions } from "@/ui/features/assistant/ChatViewActions";
+import { RoomHeader } from "@/ui/features/assistant/RoomMessages";
 import { SessionChat } from "@/ui/features/assistant/SessionChat";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { t } from "@/ui/strings";
@@ -33,6 +34,14 @@ export function FullAgentScreen({ id, onLeave }: { id: string; onLeave?: () => v
   const row = session.data?.session;
   const state = row ? SESSION_STATES[row.status] : undefined;
   const waiting = row?.status === "waiting";
+  if (row?.room) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <RoomHeader room={row.room} session={id} onLeave={onLeave} />
+        <div className="mx-auto flex min-h-0 w-full max-w-reading flex-1 flex-col"><SessionChat key={id} id={id} full /></div>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto flex h-full max-w-reading flex-col">
       <header className="flex flex-col gap-1 p-4 pb-2">
