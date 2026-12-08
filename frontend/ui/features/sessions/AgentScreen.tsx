@@ -6,10 +6,15 @@ import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { isManagedSession, useSession } from "@/ui/client/sessions";
 import { ConversationSwitcher } from "@/ui/features/assistant/ConversationSwitcher";
 import { ChatViewActions } from "@/ui/features/assistant/ChatViewActions";
-import { RoomHeader } from "@/ui/features/assistant/RoomMessages";
+import type { AiLevel } from "@/ui/client/contracts.generated";
+import { useRoom, useSetRoom } from "@/ui/client/messages";
+import { LEVELS } from "@/ui/features/assistant/RoomMessages";
+import { Avatar } from "@/ui/primitives/Avatar";
+import { IconButton } from "@/ui/primitives/IconButton";
+import { Select } from "@/ui/primitives/Select";
 import { SessionChat } from "@/ui/features/assistant/SessionChat";
 import { StatusDot } from "@/ui/primitives/StatusDot";
-import { t } from "@/ui/strings";
+import { t, type StringKey } from "@/ui/strings";
 import { SESSION_STATES } from "./SessionsScreen";
 
 export function PanelEntry({ id }: { id: string | null }) {
@@ -65,5 +70,28 @@ export function FullAgentScreen({ id, onLeave }: { id: string; onLeave?: () => v
       </header>
       <SessionChat key={id} id={id} full />
     </div>
+  );
+}
+
+/** A room's chat on a page of its own (Messages): one row across the pane, the room and what can be
+ *  set for it, nothing about it as a session (2026-12-08). onLeave: the page lets go of the room
+ *  once it moves to the side panel. */
+export function RoomHeader({ room, session, onLeave }: { room: number; session: string; onLeave?: () => void }) {
+  const view = useRoom(room);
+  const setRoom = useSetRoom();
+  const assistant = useAssistant();
+  const shown = view.data?.room;
+  return (
+    <header data-testid="room-header" className="flex h-topbar shrink-0 items-center gap-3 border-b border-line-subtle px-4">
+      {shown ? <Avatar name={shown.name} size="md" /> : null}
+      <h1 className="min-w-0 flex-1 truncate text-lg font-medium text-ink-primary">{shown?.name}</h1>
+      {shown ? (
+        <>
+          <Select quiet label={t("rooms.ai")} value={shown.ai_level} onChange={(value) => setRoom.mutate({ id: room, ai_level: value as AiLevel })} options={LEVELS.map((value) => ({ value, label: t("rooms.ai.chip", { level: t(`rooms.ai.${value}` as StringKey) }) }))} />
+          <IconButton icon={shown.pinned ? "unpin" : "pin"} label={t(shown.pinned ? "rooms.unpin" : "rooms.pin")} onClick={() => setRoom.mutate({ id: room, pinned: !shown.pinned })} />
+        </>
+      ) : null}
+      <IconButton icon="panels" label={t("chat.dock")} onClick={() => { assistant.openSession(session); assistant.setOpen(true); onLeave?.(); }} />
+    </header>
   );
 }
