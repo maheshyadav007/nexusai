@@ -90,7 +90,7 @@ The header rules in `modules/mail/rules.py` don't change. Since 2026-11-23 there
 
 ### One exception: a reply that names the person
 
-Built 2026-11-23 (`modules/mail/mentions.py`). Mail a hidden folder keeps still reaches the AI when **a person replies or forwards and names the person** in what they wrote: "@Mahesh please check the BOM" on a PLM thread. A tool passing on a mention ("Rahul Menon mentioned you on RND-1112") counts too. Tool mail that greets the person ("Dear Mahesh Yadav, ECO-1112 is assigned to you") never does, nor does a name only in the quoted mail below a reply or in a signature.
+Built 2026-11-23 (`modules/mail/mentions.py`). Mail a hidden folder keeps still reaches the AI when **a person replies or forwards and names the person** in what they wrote: "@Mahesh please check the BOM" on a PLM thread. A tool's "Rahul Menon mentioned you on RND-1112" email does not count (removed 2026-12-09); a tool's mail that is itself a reply naming the person does. Tool mail that greets the person ("Dear Mahesh Yadav, ECO-1112 is assigned to you") never does, nor does a name only in the quoted mail below a reply or in a signature.
 
 - **Who the person is** is one object they can change (Settings › This is you, saved in `system/me.json`): names, addresses, work ids, and **Not you**, people whose names look like theirs. It starts from the account's addresses and the name they send as: "Mahesh Yadav" also counts as "Mahesh" and "M. Yadav", and the part of each address before the @ as an id.
 - **What counts as a person:** the mail has no bulk or automated headers and isn't from a no-reply address (`_builtin` in `rules.py` matches nothing).
