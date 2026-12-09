@@ -550,6 +550,8 @@ class SaveCategory(BaseModel):
     ai_reads: bool = True
     # A rule of any shape, every condition matching; takes the place of sender and subject.
     conditions: list[RuleCondition] = Field(default_factory=list, max_length=10)
+    # Unless: mail that matches any of these stays out, whatever the conditions say.
+    exceptions: list[RuleCondition] = Field(default_factory=list, max_length=10)
     # Whether mail already here that matches is filed too, or only what comes from now on.
     file_existing: bool = True
 
@@ -746,6 +748,14 @@ class RulePreview(BaseModel):
     # person by hand.
     to_move: int = 0
     examples: list[RuleExample]
+
+
+class RuleMatches(BaseModel):
+    """What a rule as written catches, in the three lists the folder dialog's View shows."""
+
+    to_move: list[RuleExample]
+    here: list[RuleExample]
+    named: list[RuleExample]
 
 
 class NotAboutMe(BaseModel):

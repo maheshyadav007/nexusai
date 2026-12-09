@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import type { MailCategory } from "@/ui/client/contracts.generated";
 import { useCategories, useRules, useUpdateCategory } from "@/ui/client/mail";
 import { Button } from "@/ui/primitives/Button";
+import { Checkbox } from "@/ui/primitives/Checkbox";
 import { Dialog } from "@/ui/primitives/Dialog";
 import { Field } from "@/ui/primitives/Field";
 import { Input, Textarea } from "@/ui/primitives/Input";
@@ -30,13 +31,15 @@ export function EditFolder({ category, open, onOpenChange, onRenamed }: { catego
   const [name, setName] = useState(category.name);
   const [description, setDescription] = useState(category.description ?? "");
   const [place, setPlace] = useState(here);
+  const [priority, setPriority] = useState(category.in_priority);
   useEffect(() => {
     if (!open) return;
     setName(category.name);
     setDescription(category.description ?? "");
     setPlace(here);
+    setPriority(category.in_priority);
     update.reset();
-  }, [open, category.name, here]);
+  }, [open, category.name, here, category.in_priority]);
   // Each sender a rule files here, and whether that rule keeps it from the AI.
   const senders = new Map<string, boolean>();
   for (const rule of rules.data?.rules ?? []) {
@@ -63,6 +66,7 @@ export function EditFolder({ category, open, onOpenChange, onRenamed }: { catego
         name: category.name,
         ...(clean && clean !== category.name ? { new_name: clean } : {}),
         ...(description !== (category.description ?? "") ? { description } : {}),
+        ...(priority !== category.in_priority ? { in_priority: priority } : {}),
         ...(moved ? { parent: target ? target.name : "", ai_reads: !willKeep } : {}),
       },
       { onSuccess: () => { void client.invalidateQueries({ queryKey: ["rules"] }); onOpenChange(false); if (clean && clean !== category.name) onRenamed(clean); } },
@@ -82,6 +86,7 @@ export function EditFolder({ category, open, onOpenChange, onRenamed }: { catego
             {place !== here && willKeep !== keptFromAi(category) && list.length ? <p className="text-sm text-ink-secondary">{tn(willKeep ? "folder.edit.willKeep" : "folder.edit.willRead", list.length)}</p> : null}
           </div>
         )}
+        <Checkbox label={t("categories.priority")} checked={priority} onChange={setPriority} />
         {list.length ? (
           <div className="flex flex-col gap-2">
             <p className="text-sm text-ink-secondary">{tn("folder.edit.senders", list.length)}</p>

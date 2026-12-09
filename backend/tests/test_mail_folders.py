@@ -608,3 +608,38 @@ def test_a_rules_preview_counts_what_saving_it_would_move(ctx: Context) -> None:
     )
     seen = mail.preview_whole_rule(PreviewRule(rule=rule), ctx)
     assert (seen.conversations, seen.to_move) == (2, 1)
+
+
+def test_view_lists_what_would_move_and_what_is_already_there(ctx: Context) -> None:  # noqa: F811
+    mail.save_category(SaveCategory(name="PLM", mode="smart", description="PLM"), ctx)
+    here = stored(ctx, "[PLM] ECO-1", "plm@corp.example")
+    moving = stored(ctx, "[PLM] ECO-2", "plm@corp.example")
+    mail.set_category(SetThreadCategory(id=here.thread, category="PLM"), ctx)
+    rule = MailRule(
+        name="PLM",
+        conditions=[RuleCondition(field="subject_prefix", value="[PLM]")],
+        actions=RuleActions(category="PLM"),
+    )
+    listed_ = mail.rule_matches_listed(PreviewRule(rule=rule), ctx)
+    assert [e.thread for e in listed_.to_move] == [moving.thread]
+    assert [e.thread for e in listed_.here] == [here.thread]
+    assert listed_.named == []
+
+
+def test_a_new_folders_unless_lines_keep_mail_out(ctx: Context) -> None:  # noqa: F811
+    news = stored(ctx, "Newsletter 12", "a@letters.example")
+    bill = stored(ctx, "Newsletter invoice", "a@letters.example")
+    mail.save_category(
+        SaveCategory(
+            name="Letters",
+            mode="exact",
+            ai_reads=False,
+            conditions=[RuleCondition(field="subject_prefix", value="Newsletter")],
+            exceptions=[RuleCondition(field="subject", value="invoice", values=["receipt"])],
+        ),
+        ctx,
+    )
+    assert thread_of(ctx, news)["category"] == "Letters"
+    assert thread_of(ctx, bill)["category"] != "Letters"
+    own = [r for r in rules.load_rules(ctx.config.home) if r.name == "Category: Letters"]
+    assert own[0].exceptions[0].values == ["receipt"]

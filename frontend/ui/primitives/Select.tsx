@@ -11,10 +11,11 @@ export interface SelectOption {
   letterFont?: string;
 }
 
-export function Select({ id, label, value, options, placeholder, invalid = false, disabled, describedBy, onChange, quiet = false, compact = false }: { quiet?: boolean; compact?: boolean; id?: string; label?: string; value?: string; options: readonly SelectOption[]; placeholder?: string; invalid?: boolean; disabled?: boolean; describedBy?: string; onChange: (value: string) => void }) {
+/** bare: no border of its own, for a Select set inside a bordered row (a rule line). */
+export function Select({ id, label, value, options, placeholder, invalid = false, disabled, describedBy, onChange, quiet = false, compact = false, bare = false }: { quiet?: boolean; compact?: boolean; bare?: boolean; id?: string; label?: string; value?: string; options: readonly SelectOption[]; placeholder?: string; invalid?: boolean; disabled?: boolean; describedBy?: string; onChange: (value: string) => void }) {
   return (
     <RadixSelect.Root {...(value === undefined ? {} : { value })} onValueChange={onChange} {...(disabled === undefined ? {} : { disabled })}>
-      <RadixSelect.Trigger id={id} aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || undefined} className={quiet ? "focus-ring inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-sm text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary" : `${controlClass(invalid)} flex items-center justify-between gap-2 text-left ${compact ? "py-1" : ""}`}>
+      <RadixSelect.Trigger id={id} aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || undefined} className={quiet ? "focus-ring inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-sm text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary" : bare ? "focus-ring flex h-full w-full whitespace-nowrap items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-md text-ink-primary transition-colors duration-fast hover:bg-hover" : `${controlClass(invalid)} flex items-center justify-between gap-2 text-left ${compact ? "py-1" : ""}`}>
         <span className="min-w-0 truncate">
           <RadixSelect.Value {...(placeholder ? { placeholder } : {})} />
         </span>

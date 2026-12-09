@@ -99,6 +99,7 @@ from nexusai.contracts.mail import (
     RuleActions,
     RuleCondition,
     RuleExample,
+    RuleMatches,
     RulePreview,
     RuleSet,
     SaveCategory,
@@ -1480,14 +1481,13 @@ def _latest_matching(ctx: Context, conditions: list[RuleCondition]) -> list[sqli
 RULE_EXAMPLES = 3
 
 
-@mail_module.query("rules.preview")
-def preview_whole_rule(query: PreviewRule, ctx: Context) -> RulePreview:
-    """What a rule as written would catch among the mail already here: how many conversations,
-    how many of those a person's reply named the person in, and a few to show. Nothing is saved."""
-    rule = query.rule.model_copy(update={"enabled": True})
+def _caught(ctx: Context, rule: MailRule) -> list[sqlite3.Row]:
+    """The conversations a rule as written catches among the mail already here, those that
+    named the person first, then the newest."""
+    rule = rule.model_copy(update={"enabled": True})
     conditions = [c for c in rule.conditions if rules.filled(c)]
     if not conditions:
-        return RulePreview(conversations=0, named=0, examples=[])
+        return []
     rule = rule.model_copy(update={"conditions": conditions})
     # With any, each condition alone can match, so SQL can only narrow by one when there is one.
     rows = _latest_matching(ctx, conditions if rule.match == "all" else [])
@@ -1497,9 +1497,9 @@ def preview_whole_rule(query: PreviewRule, ctx: Context) -> RulePreview:
         if raw is not None and rules.rule_matches(rule, parse_message(raw)):
             caught.append(row["thread_id"])
     if not caught:
-        return RulePreview(conversations=0, named=0, examples=[])
+        return []
     marks = ",".join("?" * len(caught))
-    threads = ctx.bus.db.fetch_all(
+    return ctx.bus.db.fetch_all(
         "SELECT t.id, t.subject, t.last_date, t.named, t.category, t.category_source,"
         " (SELECT COALESCE(NULLIF(from_name,''),"  # noqa: S608
         " from_addr) FROM messages WHERE thread_id = t.id ORDER BY date DESC, id DESC LIMIT 1)"
@@ -1507,15 +1507,57 @@ def preview_whole_rule(query: PreviewRule, ctx: Context) -> RulePreview:
         " ORDER BY t.named IS NULL, t.last_date DESC",
         tuple(caught),
     )
-    named = [row for row in threads if row["named"]]
+
+
+def _would_move(rule: MailRule, row: sqlite3.Row) -> bool:
+    """Saving the rule moves it: not already in its folder, and not placed there by hand."""
     folder = (rule.actions.category or "").casefold()
-    to_move = sum(
-        1
-        for row in threads
-        if folder
+    return (
+        bool(folder)
         and (row["category"] or "").casefold() != folder
-        and row["category_source"] != "user"
+        and (row["category_source"] != "user")
     )
+
+
+# How many of each list the folder dialog's View shows.
+MATCHES_LISTED = 50
+
+
+def _example(row: sqlite3.Row) -> RuleExample:
+    return RuleExample(
+        thread=row["id"],
+        subject=row["subject"],
+        sender=row["sender"] or "",
+        date=row["last_date"],
+        named=row["named"],
+    )
+
+
+@mail_module.query("rules.matches")
+def rule_matches_listed(query: PreviewRule, ctx: Context) -> RuleMatches:
+    """What View shows: the conversations saving it would move, those already in its folder, and
+    those a reply named the person in, newest first."""
+    threads = sorted(_caught(ctx, query.rule), key=lambda row: row["last_date"], reverse=True)
+    moving = [row for row in threads if _would_move(query.rule, row)]
+    here = [row for row in threads if not _would_move(query.rule, row)]
+    named = [row for row in threads if row["named"]]
+    return RuleMatches(
+        to_move=[_example(row) for row in moving[:MATCHES_LISTED]],
+        here=[_example(row) for row in here[:MATCHES_LISTED]],
+        named=[_example(row) for row in named[:MATCHES_LISTED]],
+    )
+
+
+@mail_module.query("rules.preview")
+def preview_whole_rule(query: PreviewRule, ctx: Context) -> RulePreview:
+    """What a rule as written would catch among the mail already here: how many conversations,
+    how many of those a person's reply named the person in, and a few to show. Nothing is saved."""
+    rule = query.rule
+    threads = _caught(ctx, rule)
+    if not threads:
+        return RulePreview(conversations=0, named=0, examples=[])
+    named = [row for row in threads if row["named"]]
+    to_move = sum(1 for row in threads if _would_move(rule, row))
     shown = [*[row for row in threads if not row["named"]][: RULE_EXAMPLES - 1], *named[:1]]
     return RulePreview(
         conversations=len(threads),
@@ -1556,6 +1598,7 @@ def _apply_category_rule(
     *,
     refile: bool = True,
     conditions: list[RuleCondition] | None = None,
+    exceptions: list[RuleCondition] | None = None,
 ) -> int:
     """Mail from now on follows the rule, and what's already here is filed too. In a folder kept
     from the AI the rule keeps its mail away; in one the AI reads it only files it."""
@@ -1576,6 +1619,7 @@ def _apply_category_rule(
                 MailRule(
                     name=rule_name,
                     conditions=conditions,
+                    exceptions=[e for e in exceptions or [] if rules.filled(e)],
                     actions=RuleActions(category=name, skip_agent=not reads),
                 )
             )
@@ -2215,6 +2259,7 @@ def save_category(command: SaveCategory, ctx: Context) -> CategorySaved:
         sender if mode == "exact" else None,
         subject if mode == "exact" else None,
         conditions=command.conditions if mode == "exact" else None,
+        exceptions=command.exceptions if mode == "exact" else None,
         refile=command.file_existing,
     )
     _categories_changed(ctx)

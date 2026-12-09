@@ -4,6 +4,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-09
 
+**A simpler New folder**
+- New folder puts Name and Inside side by side; the name's border says Available or Exists.
+- Filed by Rule or Posty. A rule line takes several values (any one matches), "+ And" adds a line, "+ Unless" keeps mail out. Room for three lines is kept, so the dialog doesn't jump.
+- It shows how many conversations match and how many it would move, and in Kept private how many name you. View lists them.
+- Rule lines start with the subject; subject rules win over sender rules when both match.
+- Menus are shorter: Show in Priority is in Edit folder, and "Organize by sender…" is now "Sort senders…".
+
 **Folders show their mail, and rules move it**
 - A folder in Kept private now lists its mail. Before, it showed a count and an empty page.
 - Saving a rule that files mail, in Settings or by Posty, moves the mail already here that it matches, not only new mail.

@@ -142,6 +142,13 @@ export function useSaveRules() {
   });
 }
 
+/** What a rule catches, listed for View: what saving it would move, what's already there, and
+ *  what named the person. Asked for only while View is open. */
+export function useRuleMatches(rule: MailRule | null, open: boolean) {
+  const ready = useHomeReady();
+  return useQuery({ queryKey: ["rules", "matches", rule], queryFn: () => query("rules.matches", { rule: rule as MailRule }), enabled: ready && open && rule !== null });
+}
+
 /** What a whole rule, with any and its exceptions, catches among the mail here: a count and a few. */
 export function useWholeRulePreview(rule: MailRule | null) {
   const ready = useHomeReady();

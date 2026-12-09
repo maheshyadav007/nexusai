@@ -27,16 +27,14 @@ export function MailNavMenu({ href, scope, category, home, moreFolder, children 
   const remove = useRemoveCategory();
   const more = useGetMoreFromFolder();
   const [removing, setRemoving] = useState(false);
-  const [sorting, setSorting] = useState(false);
   const [editing, setEditing] = useState(false);
   const [making, setMaking] = useState(false);
   const { hidden, setHidden } = useHiddenFolders();
   const failed = (error: Error) => toast({ title: error.message, tone: "danger" });
   const read = useMutation({ mutationFn: () => command("mail.markFolderRead", scope), onSuccess: () => { void client.invalidateQueries({ queryKey: ["threads"] }); void client.invalidateQueries({ queryKey: ["mail-folders"] }); void client.invalidateQueries({ queryKey: ["categories"] }); void client.invalidateQueries({ queryKey: ["thread"] }); toast({ title: t("menu.folderReadDone") }); }, onError: failed });
-  const sort = useMutation({ mutationFn: (confirm: boolean) => command("categories.sort", { name: category!.name, confirm }), onError: failed });
   const settings = useSettings();
   const updateSettings = useUpdateSettings();
-  const busy = update.isPending || remove.isPending || read.isPending || sort.isPending || more.isPending;
+  const busy = update.isPending || remove.isPending || read.isPending || more.isPending;
   const view = "folder" in scope ? scope.folder : undefined;
   // Sent and Drafts have nothing to mark read or change.
   const items: MenuItem[] = !category && !home && (view === "sent" || view === "drafts") ? [] : [
@@ -66,10 +64,9 @@ export function MailNavMenu({ href, scope, category, home, moreFolder, children 
   if (category && !builtIn) items.push(
     { id: "newInside", label: t("menu.newFolderInside"), icon: "add", divider: true, onSelect: () => setMaking(true) },
     { id: "editFolder", label: t("menu.editFolder"), icon: "edit", disabled: busy, onSelect: () => setEditing(true) },
-    { id: "sort", label: t("menu.sortOlder"), icon: "inbox", disabled: busy, onSelect: () => { sort.reset(); setSorting(true); sort.mutate(false); } },
   );
+  // Show in Priority and filing older mail live in Edit folder, one place each.
   if (category) items.push(
-    { id: "priority", label: t("menu.showInPriority"), icon: "priority", checked: category.in_priority, divider: true, disabled: busy, onSelect: () => update.mutate({ name: category.name, in_priority: !category.in_priority }, { onError: failed, onSuccess: () => toast({ title: t("menu.categoryUpdated") }) }) },
     { id: "hide", label: t(hidden.has(category.name) ? "menu.showFolder" : "menu.hideFolder"), icon: hidden.has(category.name) ? "eye" : "eyeOff", onSelect: () => setHidden(category.name, !hidden.has(category.name)) },
   );
   if (category && !builtIn) items.push({ id: "remove", label: t("menu.removeCategory"), icon: "trash", danger: true, divider: true, disabled: busy, onSelect: () => setRemoving(true) });
@@ -80,10 +77,6 @@ export function MailNavMenu({ href, scope, category, home, moreFolder, children 
       <EditFolder category={category} open={editing} onOpenChange={setEditing} onRenamed={(name) => { toast({ title: t("menu.categoryUpdated") }); if (window.location.pathname === href || window.location.pathname.startsWith(`${href}/`)) router.push(`/mail/category/${encodeURIComponent(name)}`); }} />
       <Dialog title={t("categories.remove")} description={t("menu.removeCategoryDescription", { name: category.name })} open={removing} onOpenChange={setRemoving}>
         <Button variant="danger" loading={remove.isPending} onClick={() => remove.mutate(category.name, { onError: failed, onSuccess: () => { setRemoving(false); toast({ title: t("menu.categoryRemoved") }); if (window.location.pathname === href || window.location.pathname.startsWith(`${href}/`)) router.push(category.parent ? `/mail/category/${encodeURIComponent(category.parent)}` : kept ? "/mail/kept" : "/mail/inbox"); } })}>{t("categories.remove")}</Button>
-      </Dialog>
-      <Dialog title={t("categories.sort")} open={sorting} onOpenChange={setSorting}>
-        {sort.data ? <p className="mb-4">{t("categories.sort.cost", { count: sort.data.conversations, tokens: sort.data.estimated_tokens })}</p> : null}
-        {sort.isError ? <Button onClick={() => sort.mutate(false)}>{t("error.retry")}</Button> : <Button disabled={!sort.data} loading={sort.isPending} onClick={() => sort.mutate(true, { onSuccess: () => { setSorting(false); toast({ title: t("menu.sortDone") }); } })}>{t("categories.sort.confirm")}</Button>}
       </Dialog>
     </> : null}
   </>;

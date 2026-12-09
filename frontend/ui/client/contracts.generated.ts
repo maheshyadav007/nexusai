@@ -736,6 +736,51 @@ export type Conditions1 =
       RuleCondition,
       RuleCondition
     ];
+/**
+ * @maxItems 10
+ */
+export type Exceptions1 =
+  | []
+  | [RuleCondition]
+  | [RuleCondition, RuleCondition]
+  | [RuleCondition, RuleCondition, RuleCondition]
+  | [RuleCondition, RuleCondition, RuleCondition, RuleCondition]
+  | [RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition]
+  | [RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition]
+  | [RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition]
+  | [
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition
+    ]
+  | [
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition
+    ]
+  | [
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition
+    ];
 export type FileExisting = boolean;
 /**
  * @minItems 1
@@ -1265,6 +1310,9 @@ export type Conversations1 = number;
 export type Named2 = number;
 export type ToMove = number;
 export type Examples1 = RuleExample[];
+export type ToMove1 = RuleExample[];
+export type Here1 = RuleExample[];
+export type Named3 = RuleExample[];
 export type Thread4 = number;
 export type NotYou1 = string | null;
 export type Stop = string | null;
@@ -3850,6 +3898,7 @@ export interface Contracts {
   PreviewRule?: PreviewRule;
   RuleExample?: RuleExample;
   RulePreview?: RulePreview;
+  RuleMatches?: RuleMatches;
   NotAboutMe?: NotAboutMe;
   RuleSet?: RuleSet;
   Recipient?: Recipient;
@@ -5051,6 +5100,7 @@ export interface SaveCategory {
   parent?: Parent2;
   ai_reads?: AiReads1;
   conditions?: Conditions1;
+  exceptions?: Exceptions1;
   file_existing?: FileExisting;
 }
 /**
@@ -5306,6 +5356,18 @@ export interface RulePreview {
   named: Named2;
   to_move?: ToMove;
   examples: Examples1;
+  [k: string]: unknown;
+}
+/**
+ * What a rule as written catches, in the three lists the folder dialog's View shows.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "RuleMatches".
+ */
+export interface RuleMatches {
+  to_move: ToMove1;
+  here: Here1;
+  named: Named3;
   [k: string]: unknown;
 }
 /**

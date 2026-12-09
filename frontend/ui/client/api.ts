@@ -13,7 +13,7 @@ import type { CancelTeamTask, CardList, GetTeamTask, ListCards, ListTeamTasks, N
 import type { ContinueTeamTask, PauseTeamTask, ResumeTeamTask } from "./contracts.generated";
 import type { FoundMessages, GetRoom, ListRoomSessions, ListRooms, MarkRoomRead, OpenRoomSession, RoomList, RoomSession, RoomSessionList, RoomView, SearchMessages, SetRoom } from "./contracts.generated";
 import type { MarkFolderRead } from "./contracts.generated";
-import type { GetMailMe, GetNamedYou, MailMe, MePreview, NamedYouList, NotAboutMe, PreviewMe, PreviewRule, RulePreview } from "./contracts.generated";
+import type { GetMailMe, GetNamedYou, MailMe, MePreview, NamedYouList, NotAboutMe, PreviewMe, PreviewRule, RuleMatches, RulePreview } from "./contracts.generated";
 import type { CategoryRulePreview, ListMixedFolders, MixedFolders, PreviewCategoryRule, SplitFolders } from "./contracts.generated";
 import type { AttachToMatter, CloseMatterItems, GetMatter, GetMatterEvents, GetMatterRelated, GetMattersBrief, GetMattersWeek, ListMatters, MatterAction, MatterDetail, MatterDone, MatterEvents, MatterList, MatterRelated, MattersBrief, MattersWeek, MergeMatters, ReopenMatterItems, UnlinkThread } from "./contracts.generated";
 import type { MailOrganization, FinishMailLearning, MergeCategories, SortCategory, CategorySortEstimate } from "./contracts.generated";
@@ -521,6 +521,7 @@ interface Queries {
   "thread.get": [GetThread, ThreadView];
   "rules.get": [GetRules, RuleSet];
   "rules.preview": [PreviewRule, RulePreview];
+  "rules.matches": [PreviewRule, RuleMatches];
   "me.get": [GetMailMe, MailMe];
   "me.named": [GetNamedYou, NamedYouList];
   "me.preview": [PreviewMe, MePreview];
