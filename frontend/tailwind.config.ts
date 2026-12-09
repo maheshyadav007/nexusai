@@ -26,7 +26,7 @@ const config: Config = {
     colors: { ...colors, transparent: "transparent", current: "currentColor" },
     fontSize: vars("type-size", light.type.size),
     fontFamily: vars("type-family", light.type.family),
-    spacing: { 0: "0", px: "1px", ...vars("space", light.space) },
+    spacing: { 0: "0", px: "1px", ...vars("space", light.space), "dialog-top": "12vh" },
     borderRadius: { none: "0", ...vars("radius", light.radius) },
     boxShadow: { none: "none", ...vars("shadow", light.shadow) },
     transitionDuration: vars("motion", durations),

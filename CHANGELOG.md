@@ -2,6 +2,14 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-10
+
+**One home for folders**
+- A new Folders page (Manage folders…) lists every folder in two panels, Read by Posty and Kept private, each with how it fills and its count. Click a folder to open its mail; hover for Edit; right-click for its menu. Find narrows the list.
+- Its Senders half is the old Sort senders page: who goes where.
+- Every folder menu ends the same way: New folder…, Manage folders…. "Sort senders…" is gone from the menus; Settings › Mail now just links to the Folders page.
+- New folder: View opens the matching mail inside the dialog instead of a floating list, and the dialog no longer jumps. After Create, a notice offers Open and the new folder is marked new.
+
 ## 2026-12-09
 
 **A simpler New folder**

@@ -11,7 +11,7 @@ import { HoverMenu } from "@/ui/primitives/HoverMenu";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { t } from "@/ui/strings";
-import { ancestors, CALENDAR, categoryHref, folderTree, isCurrentMail, partlyKept } from "./customMail";
+import { ancestors, CALENDAR, categoryHref, FOLDERS_HREF, folderTree, isCurrentMail, partlyKept } from "./customMail";
 import { FolderLink } from "./FolderLink";
 import { useHiddenFolders } from "./hiddenFolders";
 import { MailNavMenu } from "./MailNavMenu";
@@ -20,7 +20,6 @@ import { NewFolder } from "./NewFolder";
 export const HOME_HREF = { reads: "/mail/inbox", kept: "/mail/kept" } as const;
 type Side = keyof typeof HOME_HREF;
 
-const MANAGE_FOLDERS = "/settings?section=categories";
 const MENU_ROW = `focus-ring flex items-center ${ROW_SIZE} rounded-md text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary`;
 
 /** One of the two homes: Read by Posty, everything Posty reads, or Kept private, everything it never
@@ -118,7 +117,7 @@ export function HomeNav({ side, collapsed }: { side: Side; collapsed: boolean })
         ) : null}
         <div className="mx-1 my-1 h-px bg-line-subtle" />
         <Pressable className={MENU_ROW} onClick={() => { close(); setMaking(true); }}><Icon name="add" />{t("nav.folders.new")}</Pressable>
-        <Link href={MANAGE_FOLDERS} className={MENU_ROW} onClick={close}><Icon name="customize" />{t("nav.folders.manage")}</Link>
+        <Link href={FOLDERS_HREF} className={MENU_ROW} onClick={close}><Icon name="customize" />{t("nav.folders.manage")}</Link>
       </>
     );
   };

@@ -14,13 +14,13 @@ import { Dialog } from "@/ui/primitives/Dialog";
 import { Field, type FieldStatus } from "@/ui/primitives/Field";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Input, Textarea } from "@/ui/primitives/Input";
-import { Popover } from "@/ui/primitives/Popover";
+import { Reveal } from "@/ui/primitives/Motion";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Select } from "@/ui/primitives/Select";
 import { Tabs } from "@/ui/primitives/Tabs";
 import { useToast } from "@/ui/primitives/Toast";
 import { t, tn, type StringKey } from "@/ui/strings";
-import { ancestors, categoryHref, folderTree, keptFromAi } from "./customMail";
+import { ancestors, categoryHref, folderTree, keptFromAi, SENDERS_HREF } from "./customMail";
 
 /** Where a new folder goes: the top of a home, or inside a folder. */
 export type Inside = "home:reads" | "home:kept" | `folder:${string}`;
@@ -99,9 +99,9 @@ function RuleLine({ item, first, onChange, onRemove, hidden = false }: { item: L
 
 /** One list in View: each conversation with who wrote last and when. */
 function Caught({ items }: { items: readonly RuleExample[] }) {
-  if (!items.length) return <p className="py-3 text-sm text-ink-muted">{t("folder.new.tab.empty")}</p>;
+  if (!items.length) return <p className="h-thumb-wide py-3 text-sm text-ink-muted">{t("folder.new.tab.empty")}</p>;
   return (
-    <ul className="flex max-h-modal-height flex-col overflow-y-auto">
+    <ul className="flex h-thumb-wide flex-col overflow-y-auto">
       {items.map((item) => (
         <li key={item.thread} className="flex flex-col gap-px border-b border-line-subtle py-2 last:border-b-0">
           <span className="truncate text-md text-ink-primary">{item.subject}</span>
@@ -153,6 +153,7 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
     setLines(own.length ? own : [line()]);
     setExisting(true);
     setSortOld(false);
+    setViewing(false);
     writing.reset();
   }, [open, inside, category?.name, Boolean(ownRule)]);
   const parentName = place.startsWith("folder:") ? place.slice("folder:".length) : null;
@@ -224,7 +225,9 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
       onSuccess: (result) => {
         sortLater();
         onOpenChange(false);
-        toast({ title: result.filed ? tn("folder.new.made.filed", result.filed, { name: clean }) : t("folder.new.made", { name: clean }) });
+        const title = result.filed ? tn("folder.new.made.filed", result.filed, { name: clean }) : t("folder.new.made", { name: clean });
+        // Where it was made from stays in view; the notice is the way into the new folder.
+        toast(onMade ? { title, action: { label: t("menu.open"), run: () => router.push(categoryHref(clean)) } } : { title });
         if (onMade) onMade(clean);
         else router.push(categoryHref(clean));
       },
@@ -233,7 +236,7 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
   const counts = preview.data;
   const spare = Math.max(0, LINES_KEPT - lines.length);
   return (
-    <Dialog title={t(category ? "folder.edit.title" : "folder.new.title")} open={open} onOpenChange={onOpenChange}>
+    <Dialog shape="anchored" title={t(category ? "folder.edit.title" : "folder.new.title")} open={open} onOpenChange={onOpenChange}>
       <form className="flex flex-col gap-5" onSubmit={(event) => { event.preventDefault(); if (ready && !writing.isPending) submit(); }}>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t("categories.name")} {...(status ? { status } : {})} {...(clash && !taken ? { error: clash } : {})}>
@@ -267,28 +270,32 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
             ) : null}
           </div>
           {kept ? <p className="text-sm text-ink-muted">{t("folder.new.agentOff", { agent: lead })}</p> : null}
-          {senders ? <p className="text-sm text-ink-muted">{tn("folder.edit.alsoSenders", senders)} <Link href="/mail/sort" onClick={() => onOpenChange(false)} className="focus-ring rounded-sm text-accent-default hover:underline">{t("menu.sortSenders")}</Link></p> : null}
+          {senders ? <p className="text-sm text-ink-muted">{tn("folder.edit.alsoSenders", senders)} <Link href={SENDERS_HREF} onClick={() => onOpenChange(false)} className="focus-ring rounded-sm text-accent-default hover:underline">{t("folder.edit.inSenders")}</Link></p> : null}
         </div>
         {chosen === "exact" ? (
-          <div className="flex items-center justify-between gap-3 rounded-md bg-surface-sunken px-4 py-3" role="status">
-            <span className="text-md tabular-nums text-ink-secondary">
-              {!rule ? t("folder.new.count.waiting") : !counts ? t("folder.new.count.counting") : !counts.conversations ? t("folder.new.noMatch") : (
-                <>
-                  <b className="font-medium text-ink-primary">{counts.conversations.toLocaleString()}</b>{` ${t("folder.new.match", { count: "" }).trim()} · `}
-                  <b className="font-medium text-ink-primary">{(counts.to_move ?? 0).toLocaleString()}</b>{` ${t("folder.new.toMove", { count: "" }).trim()}`}
-                  {kept && counts.named ? <>{" · "}<b className="font-medium text-ink-primary">{counts.named.toLocaleString()}</b>{` ${t("folder.new.mentionYou", { count: "" }).trim()}`}</> : null}
-                </>
-              )}
-            </span>
-            {counts?.conversations ? (
-              <Popover label={t("folder.new.viewTitle")} size="panel" side="top" open={viewing} onOpenChange={setViewing} trigger={<Button variant="quiet" className="py-px underline">{t("folder.new.view")}</Button>}>
+          <div className="rounded-md bg-surface-sunken">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <span role="status" className="text-md tabular-nums text-ink-secondary">
+                {!rule ? t("folder.new.count.waiting") : !counts ? t("folder.new.count.counting") : !counts.conversations ? t("folder.new.noMatch") : (
+                  <>
+                    <b className="font-medium text-ink-primary">{counts.conversations.toLocaleString()}</b>{` ${t("folder.new.match", { count: "" }).trim()} · `}
+                    <b className="font-medium text-ink-primary">{(counts.to_move ?? 0).toLocaleString()}</b>{` ${t("folder.new.toMove", { count: "" }).trim()}`}
+                    {kept && counts.named ? <>{" · "}<b className="font-medium text-ink-primary">{counts.named.toLocaleString()}</b>{` ${t("folder.new.mentionYou", { count: "" }).trim()}`}</> : null}
+                  </>
+                )}
+              </span>
+              {counts?.conversations ? <Button variant="quiet" className="py-px underline" aria-expanded={viewing} onClick={() => setViewing(!viewing)}>{t(viewing ? "folder.new.hide" : "folder.new.view")}</Button> : null}
+            </div>
+            {/* The list opens here, at one height for every tab, and scrolls inside. */}
+            <Reveal open={viewing && Boolean(counts?.conversations)}>
+              <div className="border-t border-line-subtle px-4 pb-2 pt-3">
                 <Tabs label={t("folder.new.viewTitle")} tabs={[
                   { value: "move", label: t("folder.new.tab.toMove"), content: <Caught items={matches.data?.to_move ?? []} /> },
                   { value: "here", label: t("folder.new.tab.here"), content: <Caught items={matches.data?.here ?? []} /> },
                   ...(kept ? [{ value: "named", label: t("folder.new.tab.named"), content: <Caught items={matches.data?.named ?? []} /> }] : []),
                 ]} />
-              </Popover>
-            ) : null}
+              </div>
+            </Reveal>
           </div>
         ) : null}
         <div className="flex flex-col gap-3">

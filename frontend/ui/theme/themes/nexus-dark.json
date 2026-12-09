@@ -191,7 +191,8 @@
     "field": "192px",
     "fieldNarrow": "128px",
     "fieldWide": "240px",
-    "menuMin": "224px"
+    "menuMin": "224px",
+    "countColumn": "48px"
   },
   "scale": {
     "density": {

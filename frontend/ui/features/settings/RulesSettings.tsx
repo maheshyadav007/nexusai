@@ -1,5 +1,6 @@
 "use client";
 
+import { SENDERS_HREF } from "@/ui/shell/customMail";
 import { useLeadName } from "@/ui/client/home";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
@@ -264,7 +265,7 @@ export function RulesSettings() {
           <section aria-label={t("rules.written")} className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-md font-medium text-ink-primary">{t("rules.written")}</h3>
-              <Button variant="quiet" onClick={() => router.push("/mail/sort")}>{t("rules.sortAgain")}</Button>
+              <Button variant="quiet" onClick={() => router.push(SENDERS_HREF)}>{t("rules.sortAgain")}</Button>
             </div>
             <p className="text-sm text-ink-muted">{t("rules.written.hint")}</p>
             {reads.length ? <WrittenGroup title={t("rules.reads")} meta={tn("rules.reads.meta", reads.length, { agent: lead })} rules={reads} onRemove={remove} /> : null}

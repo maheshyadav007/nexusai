@@ -9,7 +9,7 @@ description: The Sort page, what still reaches the person, rules, and the order 
 Before the AI reads any mail, the person sorts it once, sender by sender. Every sender starts on the side the AI reads or the side it ignores, from how automated its mail looks; the person moves any across. Senders on the ignored side are filed in Kept private: the biggest in folders of their own, the rest in Automated, with rules so their future mail goes the same way. Invitations go to Calendar.
 
 - It's a step of setup, right after mail is connected. Until the person sorts (or chooses to skip), the {{agent.mail.name}} doesn't start learning from past mail.
-- To sort again later, or to change what the AI reads: "Change what the AI reads" on Kept private, or "Sort senders…" when right-clicking Read by {{agent.session.name}} or Kept private. It opens on the senders as they are now.
+- To sort again later, or to change what the AI reads: "Change what the AI reads" on Kept private, or the Senders half of the Folders page ("Manage folders…" in any folder menu, then Senders). It opens on the senders as they are now.
 - One sender at a time from a chat: `set_sender_reading` moves a sender to the side the AI reads or the side it ignores, as the page does. Its rules are replaced by one, and mail already filed stays where it is.
 
 ## What should still reach the person
@@ -26,4 +26,4 @@ Right after sorting, setup asks for the names that should still reach the person
 
 ## Older Homes
 
-A Home set up before sorting existed may never have been sorted, so nothing is in Kept private. "Sort senders…" (right-click a home) sorts it now. If the person would rather start clean, Settings › This computer › Reset NexusAI starts setup again (it removes everything NexusAI made, after typing a word to confirm).
+A Home set up before sorting existed may never have been sorted, so nothing is in Kept private. The Senders half of the Folders page sorts it now. If the person would rather start clean, Settings › This computer › Reset NexusAI starts setup again (it removes everything NexusAI made, after typing a word to confirm).

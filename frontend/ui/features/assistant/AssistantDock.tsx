@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import light from "@/ui/theme/themes/nexus-light.json";
 import { useChatChoice, useChatDraft, useSaveChatChoice, useSessions, useUnreadAnswers } from "@/ui/client/sessions";
@@ -152,6 +152,7 @@ export function AssistantDock() {
   const lead = useLeadName();
   const assistant = useAssistant();
   const pathname = usePathname();
+  const view = useSearchParams().get("view");
   const sessions = useSessions("");
   const waiting = useWaitingCount();
   const running = sessions.data?.running ?? 0;
@@ -163,7 +164,8 @@ export function AssistantDock() {
   // The session page already is this conversation, and two live views of one chat would fight.
   // Sorting is one focused step, and the pill would sit on its "Sort my mail" button. Each room on
   // Messages already has the lead agent in it, and the pill would sit on its message box (2026-12-08).
-  if (pathname.startsWith("/agent/sessions/") || pathname === "/mail/sort" || pathname === "/messages") return null;
+  // The Senders half of the Folders page is that same sorting.
+  if (pathname.startsWith("/agent/sessions/") || pathname === "/mail/sort" || (pathname === "/mail/folders" && view === "senders") || pathname === "/messages") return null;
   return (
     <Presence>
       {assistant.open ? (

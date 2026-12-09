@@ -68,8 +68,9 @@ const Cards = createContext<{ all: readonly Card[]; move: (members: readonly Sor
 const DRAG = "application/x-nexusai-sender";
 
 /** The sorting page, the same as the Sort lab's: every sender scored, on the side the AI reads
- * or the side it ignores. Setup passes onDone to carry on with its next step; elsewhere it's Today. */
-export function SortScreen({ onDone, onBack }: { onDone?: () => void; onBack?: () => void } = {}) {
+ * or the side it ignores. Setup passes onDone to carry on with its next step; elsewhere it's Today.
+ * embedded: the Senders half of the Folders page, which has the title; saving stays on the page. */
+export function SortScreen({ onDone, onBack, embedded = false, onSaved }: { onDone?: () => void; onBack?: () => void; embedded?: boolean; onSaved?: () => void } = {}) {
   const ready = useHomeReady();
   const lead = useLeadName();
   const router = useRouter();
@@ -96,25 +97,27 @@ export function SortScreen({ onDone, onBack }: { onDone?: () => void; onBack?: (
   if (sort.isError) return <ErrorState title={t("mail.sort.failed")} onRetry={() => void sort.refetch()} />;
   if (!sort.data) return <div className="p-6"><Skeleton className="h-6 w-full" /></div>;
   const back = onBack ? <Button variant="quiet" className="self-start" onClick={onBack}>{t("setup.back")}</Button> : null;
-  if (state === "none") return <div className="mx-auto flex max-w-reading flex-col gap-4 p-6">
-    <h1 className="font-serif text-title text-ink-primary">{t("mail.sort.title")}</h1>
+  const title = embedded ? null : <h1 className="font-serif text-title text-ink-primary">{t("mail.sort.title")}</h1>;
+  const plain = embedded ? "flex max-w-reading flex-col gap-4" : "mx-auto flex max-w-reading flex-col gap-4 p-6";
+  if (state === "none") return <div className={plain}>
+    {title}
     <p role="status" className="text-md text-ink-secondary">{t("mail.sort.none")}</p>
     <Skeleton className="h-6 w-full" />
     {back}
   </div>;
-  if (state === "preparing") return <div className="mx-auto flex max-w-reading flex-col gap-4 p-6">
-    <h1 className="font-serif text-title text-ink-primary">{t("mail.sort.title")}</h1>
+  if (state === "preparing") return <div className={plain}>
+    {title}
     <Progress label={t("mail.sort.preparing", { count: (sort.data.total ?? 0).toLocaleString() })} value={sort.data.done ?? 0} max={Math.max(sort.data.total ?? 0, 1)} />
     <p className="text-sm text-ink-muted">{t("mail.sort.preparing.note")}</p>
     {back}
   </div>;
   if (state === "failed") return <ErrorState title={t("mail.sort.failed")} onRetry={() => prepare.mutate()} />;
-  const finished = () => void refresh().then(() => (onDone ? onDone() : router.push("/today")));
+  const finished = () => void refresh().then(() => (onDone ? onDone() : embedded ? onSaved?.() : router.push("/today")));
   if (state === "done" || state === "skipped") return <div className="p-6"><EmptyState icon="inbox" title={t("mail.sort.title")} description={t(state === "done" ? "mail.sort.done" : "mail.sort.skipped", { name: lead })} {...(onDone ? { action: <Button variant="primary" onClick={onDone}>{t("setup.next")}</Button> } : {})} /></div>;
-  return <Sorter senders={sort.data.senders ?? []} owner={sort.data.owner_name ?? ""} total={sort.data.emails ?? 0} calendar={sort.data.calendar ?? 0} alreadySorted={again ? 0 : sort.data.already_sorted ?? 0} lead={lead} onDone={finished} back={back} again={again} />;
+  return <Sorter senders={sort.data.senders ?? []} owner={sort.data.owner_name ?? ""} total={sort.data.emails ?? 0} calendar={sort.data.calendar ?? 0} alreadySorted={again ? 0 : sort.data.already_sorted ?? 0} lead={lead} onDone={finished} back={back} again={again} embedded={embedded} />;
 }
 
-function Sorter({ senders, owner, total, calendar, alreadySorted, lead, onDone, back, again = false }: { senders: readonly SortSender[]; owner: string; total: number; calendar: number; alreadySorted: number; lead: string; onDone: () => void; back: ReactNode; again?: boolean }) {
+function Sorter({ senders, owner, total, calendar, alreadySorted, lead, onDone, back, again = false, embedded = false }: { senders: readonly SortSender[]; owner: string; total: number; calendar: number; alreadySorted: number; lead: string; onDone: () => void; back: ReactNode; again?: boolean; embedded?: boolean }) {
   const byCount = [...senders].sort((a, b) => b.count - a.count);
   const [initial] = useState<Choices>(() => {
     // A sender a rule already files starts in its folder, on the side its rule puts it.
@@ -335,12 +338,14 @@ function Sorter({ senders, owner, total, calendar, alreadySorted, lead, onDone, 
   const show = (card: Card) => <FolderCard key={card.key} card={card} name={shown(card.place)} also={other(card)} moves={movesFor(card)} {...(noFolder(card.place) ? {} : { tick: { on: ticked(card), set: (on: boolean) => tick(card, on) } })} {...(noFolder(card.place) || card.group ? {} : { rename: { clash: (name: string) => clash(card, name), save: (name: string) => renameCard(card, name) } })} />;
   const choiceOf = (s: SortSender) => choice(s);
 
+  const Heading = embedded ? "h2" : "h1";
   return <div className="flex min-h-full flex-1 flex-col">
-    <div className="flex flex-1 flex-col gap-5 px-5 py-6 md:px-6">
+    <div className={`flex flex-1 flex-col gap-5 ${embedded ? "pb-6" : "px-5 py-6 md:px-6"}`}>
       {again ? <SplitReview /> : null}
       <header className="flex flex-col gap-2">
-        <h1 className="flex flex-wrap items-baseline gap-2 font-serif text-title text-ink-primary">
-          {t("mail.sort.title")}
+        <Heading className="flex flex-wrap items-baseline gap-2 font-serif text-title text-ink-primary">
+          {/* On the Folders page the page names it; the count leads. */}
+          <span className={embedded ? "sr-only" : ""}>{t("mail.sort.title")}</span>
           <span className="flex items-center gap-1 font-sans text-md tabular-nums text-ink-muted">
             {tn("mail.sort.emailCount", total)}
             <Popover label={t("mail.sort.how")} trigger={<IconButton icon="info" label={t("mail.sort.how")} />}>
@@ -351,7 +356,7 @@ function Sorter({ senders, owner, total, calendar, alreadySorted, lead, onDone, 
               </ul>
             </Popover>
           </span>
-        </h1>
+        </Heading>
         <p className="text-sm text-ink-muted">{t("mail.sort.ticks")}</p>
         {alreadySorted > 0 ? <p className="text-sm tabular-nums text-ink-muted">{t("mail.sort.alreadySorted", { count: fmt(alreadySorted) })}</p> : null}
       </header>

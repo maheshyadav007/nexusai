@@ -123,12 +123,12 @@ test("folders sit inside folders, each home holds its own side, and a parent cou
   await expect(inboxMenu.getByRole("link", { name: "Alpha", exact: true })).toBeVisible();
   // A folder's menu is short; Show in Priority and filing older mail are in Edit folder.
   await projects.click({ button: "right" });
-  await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "New folder inside…", "Edit folder…", "Hide from sidebar", "Remove folder…"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "Edit folder…", "Hide from sidebar", "Remove folder…", "New folder…", "Manage folders…"]);
   await page.keyboard.press("Escape");
   await page.mouse.move(900, 400);
   // A home's menu makes a folder for that side.
   await kept.getByRole("link", { name: "Kept private", exact: true }).click({ button: "right" });
-  await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "New folder…", "Sort senders…"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "New folder…", "Manage folders…"]);
   await page.getByRole("menuitem", { name: "New folder…" }).click();
   const dialog = page.getByRole("dialog", { name: "New folder" });
   await expect(dialog.getByRole("combobox", { name: "Inside" })).toHaveText(/Kept private/);

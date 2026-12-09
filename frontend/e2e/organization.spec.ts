@@ -49,15 +49,19 @@ test("Exact filing, Important, archive Undo and Restore work together", async ({
 test("an empty Smart folder can be changed to Exact by supplying a prefix", async ({ page, request }) => {
   const name = `Mode test ${Date.now()}`;
   await post(request, "/api/commands/categories.save", { name, mode: "smart" });
-  await page.goto("/settings?section=categories");
-  await page.getByRole("button", { name: `Open ${name}`, exact: true }).click();
-  const row = page.getByTestId("category").filter({ hasText: name });
-  await row.getByRole("combobox", { name: "Kind", exact: true }).click();
-  await page.getByRole("option", { name: "By rule · sender, subject or tag", exact: true }).click();
-  await row.getByRole("textbox", { name: "Subject starts with", exact: true }).fill("[MODE]");
-  await row.getByRole("textbox", { name: "Subject starts with", exact: true }).press("Tab");
+  // Folders have one home: the Folders page, where Edit opens the same dialog as New folder.
+  await page.goto("/mail/folders");
+  const row = page.getByTestId("folder-row").filter({ hasText: name });
+  await row.hover();
+  await row.getByRole("button", { name: `Edit ${name}` }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit folder" });
+  await dialog.getByRole("radio", { name: "Rule", exact: true }).click();
+  await dialog.getByRole("textbox", { name: "Subject starts with" }).first().fill("[MODE]");
+  await dialog.getByRole("textbox", { name: "Subject starts with" }).first().press("Enter");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   await expect.poll(async () => (await post(request, "/api/queries/categories.list")).categories.find((folder: { name: string }) => folder.name === name)?.mode).toBe("exact");
-  await expect(row.getByRole("combobox", { name: "Kind", exact: true })).toContainText("By rule");
+  await expect(row).toContainText("Rule");
 });
 
 test("Priority, Inbox, Important and Starred are separate views", async ({ page, request }) => {
@@ -175,4 +179,28 @@ test("failed learning retries through the recovery command and exposes retry fai
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(page.getByText("Learning needs attention. Retry from Mail agent settings.", { exact: true })).toHaveCount(0);
   expect(attempts).toBe(2);
+});
+
+test("the Folders page lists both homes, marks a new folder, and holds the Senders half", async ({ page }) => {
+  const name = `Page test ${Date.now()}`;
+  await page.goto("/mail/folders");
+  await expect(page.getByRole("heading", { name: "Folders", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("folders-reads")).toBeVisible();
+  await expect(page.getByTestId("folders-kept")).toBeVisible();
+  await page.getByRole("button", { name: "New folder", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "New folder" });
+  await dialog.getByRole("textbox", { name: "Name" }).fill(name);
+  await dialog.getByRole("radio", { name: "Posty" }).click();
+  await dialog.getByRole("textbox", { name: "What goes here" }).fill("Notes from the page test");
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  // The fresh row says so, and the notice opens its mail.
+  await expect(page.getByTestId("folder-row").filter({ hasText: name })).toContainText("new");
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page).toHaveURL(/\/mail\/category\//);
+  // The other half is where each sender's mail goes.
+  await page.goto("/mail/folders");
+  await page.getByRole("radio", { name: "Senders" }).click();
+  await expect(page).toHaveURL(/view=senders/);
+  await expect(page.getByRole("heading", { name: "Folders", level: 1 })).toBeVisible();
 });

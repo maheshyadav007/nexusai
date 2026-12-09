@@ -526,7 +526,7 @@ test("mail has folders, a reading pane, and categories people make", async ({ pa
   await page.getByRole("option", { name: "From", exact: true }).click();
   await dialog.getByRole("textbox", { name: "From", exact: true }).fill("billing@vendor.example");
   await dialog.getByRole("textbox", { name: "From", exact: true }).press("Enter");
-  await expect(dialog.getByRole("status")).toContainText(/match/, { timeout: 10_000 });
+  await expect(dialog.getByRole("status").filter({ hasText: /match/ })).toBeVisible({ timeout: 10_000 });
   await dialog.getByRole("checkbox", { name: "Show in Priority" }).click();
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   // A new folder is in its home's menu, which opens on hover (2026-12 look).
@@ -544,19 +544,22 @@ test("mail has folders, a reading pane, and categories people make", async ({ pa
   await page.goto("/mail/priority");
   await expect(page.getByTestId("thread-row").filter({ hasText: subject })).toBeVisible();
 
-  // Renaming in Settings carries the mail with it, and the sidebar follows from the event alone.
-  await page.goto("/settings?section=categories");
-  const category = page.getByTestId("category").filter({ hasText: "Invoices" });
-  await category.getByRole("button", { name: "Open Invoices" }).click();
-  await expect(category).toContainText("Made by you");
+  // Renaming on the Folders page carries the mail with it, and the sidebar follows from the event alone.
+  await page.goto("/mail/folders");
+  const category = page.getByTestId("folder-row").filter({ hasText: "Invoices" });
+  await expect(category).toBeVisible();
   await noViolations(page);
   let asked = 0;
   await page.route("**/api/queries/categories.list", (route) => {
     asked += 1;
     return route.continue();
   });
-  await category.getByRole("textbox", { name: "Name" }).fill("Bills");
-  await category.getByRole("textbox", { name: "Name" }).blur();
+  await category.hover();
+  await category.getByRole("button", { name: "Edit Invoices" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit folder" });
+  await edit.getByRole("textbox", { name: "Name" }).fill("Bills");
+  await edit.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(edit).toHaveCount(0);
   // The home's menu has the new name and not the old (2026-12 look: folders are in it).
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   const folders = page.getByRole("dialog", { name: "Read by Posty and its folders" });

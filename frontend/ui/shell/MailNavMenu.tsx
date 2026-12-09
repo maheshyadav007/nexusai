@@ -13,7 +13,7 @@ import { Dialog } from "@/ui/primitives/Dialog";
 import type { MenuItem } from "@/ui/primitives/Menu";
 import { useToast } from "@/ui/primitives/Toast";
 import { t } from "@/ui/strings";
-import { AUTOMATED, CALENDAR, keptFromAi } from "./customMail";
+import { AUTOMATED, CALENDAR, FOLDERS_HREF, keptFromAi } from "./customMail";
 import { EditFolder } from "./EditFolder";
 import { NewFolder } from "./NewFolder";
 import { useHiddenFolders } from "./hiddenFolders";
@@ -53,23 +53,20 @@ export function MailNavMenu({ href, scope, category, home, moreFolder, children 
       { id: "reset", label: t("menu.priorityShows.reset"), divider: true, onSelect: () => choose(PRIORITY_SHOWS_DEFAULT) },
     ] });
   }
-  // Both homes: making folders, and choosing where each sender's mail goes.
-  if (home) items.push(
-    { id: "newFolder", label: t("menu.newFolder"), icon: "add", divider: true, onSelect: () => setMaking(true) },
-    { id: "sortSenders", label: t("menu.sortSenders"), icon: "customize", onSelect: () => router.push("/mail/sort") },
-  );
   const kept = category ? keptFromAi(category) : false;
   // Automated and Calendar are the app's own: they can be shown or hidden, not changed.
   const builtIn = category ? [AUTOMATED, CALENDAR].includes(category.name) : false;
-  if (category && !builtIn) items.push(
-    { id: "newInside", label: t("menu.newFolderInside"), icon: "add", divider: true, onSelect: () => setMaking(true) },
-    { id: "editFolder", label: t("menu.editFolder"), icon: "edit", disabled: busy, onSelect: () => setEditing(true) },
-  );
+  if (category && !builtIn) items.push({ id: "editFolder", label: t("menu.editFolder"), icon: "edit", disabled: busy, onSelect: () => setEditing(true) });
   // Show in Priority and filing older mail live in Edit folder, one place each.
   if (category) items.push(
     { id: "hide", label: t(hidden.has(category.name) ? "menu.showFolder" : "menu.hideFolder"), icon: hidden.has(category.name) ? "eye" : "eyeOff", onSelect: () => setHidden(category.name, !hidden.has(category.name)) },
   );
-  if (category && !builtIn) items.push({ id: "remove", label: t("menu.removeCategory"), icon: "trash", danger: true, divider: true, disabled: busy, onSelect: () => setRemoving(true) });
+  if (category && !builtIn) items.push({ id: "remove", label: t("menu.removeCategory"), icon: "trash", danger: true, disabled: busy, onSelect: () => setRemoving(true) });
+  // Every home and folder menu ends the same way as the sidebar's hover menu (2026-12-10).
+  if (home || category) items.push(
+    ...(builtIn ? [] : [{ id: "newFolder", label: t("menu.newFolder"), icon: "add" as const, divider: true, onSelect: () => setMaking(true) }]),
+    { id: "manageFolders", label: t("menu.manageFolders"), icon: "customize", divider: builtIn, onSelect: () => router.push(FOLDERS_HREF) },
+  );
   return <>
     <ContextMenu items={items}>{children}</ContextMenu>
     {home || category ? <NewFolder open={making} onOpenChange={setMaking} inside={category ? `folder:${category.name}` : home === "kept" ? "home:kept" : "home:reads"} /> : null}
