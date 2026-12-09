@@ -234,6 +234,7 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
     });
   };
   const counts = preview.data;
+  const named = Boolean(category || clean);
   const spare = Math.max(0, LINES_KEPT - lines.length);
   return (
     <Dialog shape="anchored" title={t(category ? "folder.edit.title" : "folder.new.title")} open={open} onOpenChange={onOpenChange}>
@@ -278,8 +279,9 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
               <span role="status" className="text-md tabular-nums text-ink-secondary">
                 {!rule ? t("folder.new.count.waiting") : !counts ? t("folder.new.count.counting") : !counts.conversations ? t("folder.new.noMatch") : (
                   <>
-                    <b className="font-medium text-ink-primary">{counts.conversations.toLocaleString()}</b>{` ${t("folder.new.match", { count: "" }).trim()} · `}
-                    <b className="font-medium text-ink-primary">{(counts.to_move ?? 0).toLocaleString()}</b>{` ${t("folder.new.toMove", { count: "" }).trim()}`}
+                    <b className="font-medium text-ink-primary">{counts.conversations.toLocaleString()}</b>{` ${t("folder.new.match", { count: "" }).trim()}`}
+                    {/* Until the folder has a name there's nowhere to move to, so only what matches counts. */}
+                    {named ? <>{" · "}<b className="font-medium text-ink-primary">{(counts.to_move ?? 0).toLocaleString()}</b>{` ${t("folder.new.toMove", { count: "" }).trim()}`}</> : null}
                     {kept && counts.named ? <>{" · "}<b className="font-medium text-ink-primary">{counts.named.toLocaleString()}</b>{` ${t("folder.new.mentionYou", { count: "" }).trim()}`}</> : null}
                   </>
                 )}
@@ -289,11 +291,11 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
             {/* The list opens here, at one height for every tab, and scrolls inside. */}
             <Reveal open={viewing && Boolean(counts?.conversations)}>
               <div className="border-t border-line-subtle px-4 pb-2 pt-3">
-                <Tabs label={t("folder.new.viewTitle")} tabs={[
+                {!named ? <Caught items={matches.data?.here ?? []} /> : <Tabs label={t("folder.new.viewTitle")} tabs={[
                   { value: "move", label: t("folder.new.tab.toMove"), content: <Caught items={matches.data?.to_move ?? []} /> },
                   { value: "here", label: t("folder.new.tab.here"), content: <Caught items={matches.data?.here ?? []} /> },
                   ...(kept ? [{ value: "named", label: t("folder.new.tab.named"), content: <Caught items={matches.data?.named ?? []} /> }] : []),
-                ]} />
+                ]} />}
               </div>
             </Reveal>
           </div>

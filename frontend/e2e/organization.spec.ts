@@ -189,7 +189,14 @@ test("the Folders page lists both homes, marks a new folder, and holds the Sende
   await expect(page.getByTestId("folders-kept")).toBeVisible();
   await page.getByRole("button", { name: "New folder", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "New folder" });
+  // A rule before a name: there's no folder to move into yet, so only matches count (bug 2026-12-10).
+  await dialog.getByRole("textbox", { name: "Subject starts with" }).first().fill("[PLM]");
+  await dialog.getByRole("textbox", { name: "Subject starts with" }).first().press("Enter");
+  const counted = dialog.getByRole("status").filter({ hasText: /match/ });
+  await expect(counted).toBeVisible();
+  await expect(counted).not.toContainText("to move");
   await dialog.getByRole("textbox", { name: "Name" }).fill(name);
+  await expect(counted).toContainText("to move");
   await dialog.getByRole("radio", { name: "Posty" }).click();
   await dialog.getByRole("textbox", { name: "What goes here" }).fill("Notes from the page test");
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
