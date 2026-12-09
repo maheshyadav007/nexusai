@@ -10,11 +10,12 @@ from nexusai.contracts.mail import (
     MailRule,
     MarkFolderRead,
     MergeCategories,
-    RuleSet,
-    SetThreadCategory,
     RuleActions,
     RuleCondition,
+    RuleSet,
     SaveCategory,
+    SetThreadCategory,
+    SortCategory,
     SplitFolders,
     UpdateCategory,
 )
@@ -541,3 +542,35 @@ def test_changing_a_folders_sender_moves_its_mail(ctx: Context) -> None:  # noqa
     old = stored(ctx, "Deploy 7", "deploy@tools.example")
     mail.update_category(UpdateCategory(name="Builds", sender="deploy@tools.example"), ctx)
     assert thread_of(ctx, old)["category"] == "Builds"
+
+
+def test_filing_older_mail_keeps_a_rule_of_several_lines(ctx: Context) -> None:  # noqa: F811
+    # Bug 2026-12-09: it rebuilt the rule from one sender or subject, losing the rest.
+    conditions = [
+        RuleCondition(field="subject_prefix", value="[PLM]"),
+        RuleCondition(field="sender", value="plm@"),
+    ]
+    mail.save_category(
+        SaveCategory(name="PLM", mode="exact", conditions=conditions, file_existing=False), ctx
+    )
+    old = stored(ctx, "[PLM] ECO-9", "plm@corp.example")
+    mail.update_category(UpdateCategory(name="PLM", in_priority=False), ctx)
+    with ctx.bus.db.transaction() as tx:
+        tx.execute("UPDATE threads SET category = NULL WHERE id = ?", (old.thread,))
+    mail.sort_category(SortCategory(name="PLM", confirm=True), ctx)
+    assert thread_of(ctx, old)["category"] == "PLM"
+    own = [r for r in rules.load_rules(ctx.config.home) if r.name == "Category: PLM"]
+    assert len(own) == 1 and len(own[0].conditions) == 2
+
+
+def test_a_folder_an_old_rule_made_shows_on_its_mails_side(ctx: Context) -> None:  # noqa: F811
+    # Bug 2026-12-09: a folder only a rule named was always listed on the Read side.
+    old = MailRule(
+        name="Old hide",
+        conditions=[RuleCondition(field="sender", value="news@letters.example")],
+        actions=RuleActions(category="Letters", skip_agent=True),
+    )
+    rules.save_rules(ctx.config.home, RuleSet(rules=[*rules.load_rules(ctx.config.home), old]))
+    stored(ctx, "Issue 4", "news@letters.example")
+    listed_rows = {row.name: row for row in mail.category_rows(ctx)}
+    assert listed_rows["Letters"].ai_reads is False

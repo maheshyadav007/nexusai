@@ -1210,19 +1210,21 @@ def _file_changed_rules(ctx: Context, before: list[MailRule], saved: list[MailRu
     """Mail already here moves for a filing rule that's new or changed, as Move existing mail
     does in the folder dialog: saving a rule and seeing nothing move looked broken."""
     old = {rule.name: rule for rule in before}
-    moved = False
-    for rule in saved:
-        name = rule.actions.category
-        if not rule.enabled or not name or old.get(rule.name) == rule:
-            continue
-        conditions = [c for c in rule.conditions if c.value.strip() or c.field == "has_attachment"]
-        if conditions and rule.match == "all":
-            moved = bool(_file_existing(ctx, name, conditions)) or moved
-        elif conditions:
-            for condition in conditions:
-                moved = bool(_file_existing(ctx, name, [condition])) or moved
+    moved = sum(_file_by_rule(ctx, rule) for rule in saved if old.get(rule.name) != rule)
     if moved:
         _categories_changed(ctx)
+
+
+def _file_by_rule(ctx: Context, rule: MailRule) -> int:
+    """The mail already here that this saved rule files, moved to its folder."""
+    name = rule.actions.category
+    conditions = [c for c in rule.conditions if c.value.strip() or c.field == "has_attachment"]
+    if not rule.enabled or not name or not conditions:
+        return 0
+    if rule.match == "all":
+        return _file_existing(ctx, name, conditions)
+    # With any, each condition alone can match, so each narrows the search on its own.
+    return sum(_file_existing(ctx, name, [condition]) for condition in conditions)
 
 
 def delete_rules(ctx: Context, names: list[str]) -> None:
@@ -1403,6 +1405,9 @@ def category_rows(ctx: Context) -> list[MailCategory]:
                     count=count,
                     unread=unread or 0,
                     kept=min(kept.get(name, 0), count),
+                    # Made by a rule before rules made real folders: shown in Kept private when
+                    # all its mail is kept, not on the Read side (bug 2026-12-09).
+                    ai_reads=kept.get(name, 0) < count,
                 )
             )
     # Those the person put in order come first, and new ones follow by name.
@@ -3246,7 +3251,13 @@ def sort_category(command: SortCategory, ctx: Context) -> CategorySortEstimate:
     if not command.confirm:
         return CategorySortEstimate(conversations=len(candidates), estimated_tokens=tokens)
     if folder["mode"] == "exact":
-        count = _apply_category_rule(ctx, folder["name"], folder["sender"], folder["subject"])
+        # Every rule that files here, as saved: rewriting it from the old sender and subject
+        # columns lost a rule of several lines (bug 2026-12-09).
+        count = sum(
+            _file_by_rule(ctx, rule)
+            for rule in rules.load_rules(ctx.config.home)
+            if rule.actions.category == folder["name"]
+        )
         _categories_changed(ctx)
         return CategorySortEstimate(conversations=len(candidates), estimated_tokens=0, queued=count)
     for row in candidates:
