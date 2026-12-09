@@ -9,6 +9,9 @@ from nexusai.contracts.mail import (
     FolderSplit,
     MailRule,
     MarkFolderRead,
+    MergeCategories,
+    RuleSet,
+    SetThreadCategory,
     RuleActions,
     RuleCondition,
     SaveCategory,
@@ -450,3 +453,91 @@ def test_a_kept_private_folder_page_lists_its_mail(ctx: Context) -> None:  # noq
     page = store.list_threads(ctx.bus.db, "test", "inbox", "Noise", None, 100)
     assert {row.id for row in page.threads} == {kept.thread} and page.total == 1
     assert store.list_threads(ctx.bus.db, "test", "reads", "Noise", None, 100).total == 0
+
+
+def test_a_saved_rule_moves_the_mail_already_here(ctx: Context) -> None:  # noqa: F811
+    # Bug 2026-12-09: saving a rule only changed new mail, so what matched stayed where it was.
+    old = stored(ctx, "[PLM] build 4.2 review", "priya@corp.example")
+    other = stored(ctx, "Lunch", "priya@corp.example")
+    plm = MailRule(
+        name="PLM mail",
+        conditions=[RuleCondition(field="subject_prefix", value="[PLM]")],
+        actions=RuleActions(category="PLM"),
+    )
+    mail.save_rules(RuleSet(rules=[*rules.load_rules(ctx.config.home), plm]), ctx)
+    assert thread_of(ctx, old)["category"] == "PLM"
+    assert thread_of(ctx, other)["category"] != "PLM"
+    # Posty's door does the same.
+    later = stored(ctx, "[JIRA] NEX-1", "jira@tools.example")
+    jira = MailRule(
+        name="Jira mail",
+        conditions=[RuleCondition(field="subject_prefix", value="[JIRA]")],
+        actions=RuleActions(category="Jira"),
+    )
+    mail.upsert_rule(ctx, jira)
+    assert thread_of(ctx, later)["category"] == "Jira"
+
+
+def test_a_rule_files_into_a_real_folder_on_its_side_with_one_name(ctx: Context) -> None:  # noqa: F811
+    # Bug 2026-12-09: a rule naming a new folder made none (it showed on the Read side), and "plm"
+    # beside PLM made a second folder.
+    mail.save_category(SaveCategory(name="PLM", mode="smart", description="PLM"), ctx)
+    hide = MailRule(
+        name="Hide news",
+        conditions=[RuleCondition(field="sender", value="news@letters.example")],
+        actions=RuleActions(category="News", skip_agent=True),
+    )
+    lower = MailRule(
+        name="plm by tag",
+        conditions=[RuleCondition(field="tag", value="PLM")],
+        actions=RuleActions(category="plm"),
+    )
+    mail.save_rules(RuleSet(rules=[*rules.load_rules(ctx.config.home), hide, lower]), ctx)
+    news = folder(ctx, "News")
+    assert news["name"] == "News" and not news["ai_reads"]
+    saved = {rule.name: rule for rule in rules.load_rules(ctx.config.home)}
+    assert saved["plm by tag"].actions.category == "PLM"
+    assert len([row for row in ctx.bus.db.fetch_all(
+        "SELECT name FROM mail_categories WHERE name = 'plm' COLLATE NOCASE")]) == 1  # fmt: skip
+    # A rule can't take a home's name.
+    with pytest.raises(CommandError):
+        mail.save_rules(RuleSet(rules=[hide.model_copy(update={
+            "name": "x", "actions": RuleActions(category="Kept private")})]), ctx)  # fmt: skip
+
+
+def test_moving_a_conversation_takes_only_a_folder_that_exists(ctx: Context) -> None:  # noqa: F811
+    mail.save_category(SaveCategory(name="PLM", mode="smart", description="PLM"), ctx)
+    one = stored(ctx, "Hello", "kim@else.example")
+    mail.set_category(SetThreadCategory(id=one.thread, category="plm"), ctx)
+    assert thread_of(ctx, one)["category"] == "PLM"
+    with pytest.raises(CommandError, match="no folder called"):
+        mail.set_category(SetThreadCategory(id=one.thread, category="Nowhere"), ctx)
+    mail.set_category(SetThreadCategory(id=one.thread, category=None), ctx)
+    assert thread_of(ctx, one)["category"] is None
+
+
+def test_merging_into_a_new_name_keeps_kept_mail_kept(ctx: Context) -> None:  # noqa: F811
+    # Bug 2026-12-09: the new folder was made on the Read side, so kept mail reached the AI, and
+    # the old folder's own rule kept the old name.
+    mail.save_category(by_sender("Bots", "bot@tools.example", reads=False), ctx)
+    mail.save_category(by_sender("Alerts", "alert@tools.example", reads=False), ctx)
+    bot = stored(ctx, "Build 12", "bot@tools.example")
+    mail.merge_categories(MergeCategories(names=["Bots", "Alerts"], into="Machines"), ctx)
+    machines = folder(ctx, "Machines")
+    assert not machines["ai_reads"]
+    assert thread_of(ctx, bot)["category"] == "Machines"
+    assert folders.find(ctx.bus.db, "Bots") is None
+    saved = rules.load_rules(ctx.config.home)
+    assert all(not r.name.startswith("Category: Bots") for r in saved)
+    assert all(r.actions.skip_agent for r in saved if r.actions.category == "Machines")
+    # New mail from a merged sender still lands in the new folder, kept.
+    later = stored(ctx, "Build 13", "bot@tools.example")
+    assert later.skip_agent and thread_of(ctx, later)["category"] == "Machines"
+
+
+def test_changing_a_folders_sender_moves_its_mail(ctx: Context) -> None:  # noqa: F811
+    # Bug 2026-12-09: the new sender filed only new mail.
+    mail.save_category(by_sender("Builds", "ci@tools.example"), ctx)
+    old = stored(ctx, "Deploy 7", "deploy@tools.example")
+    mail.update_category(UpdateCategory(name="Builds", sender="deploy@tools.example"), ctx)
+    assert thread_of(ctx, old)["category"] == "Builds"

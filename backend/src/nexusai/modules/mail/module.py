@@ -1137,6 +1137,17 @@ def set_importance(command: SetThreadImportance, ctx: Context) -> MailDone:
 @mail_module.command("thread.setCategory")
 def set_category(command: SetThreadCategory, ctx: Context) -> MailDone:
     _thread_messages(ctx, command.id)
+    if command.category:
+        # Only a folder that exists, by its own name: "plm" goes to PLM, not to a second folder.
+        found = folders.find(ctx.bus.db, command.category)
+        whole = {n.casefold(): n for n in folders.KEPT_WHOLE}.get(
+            command.category.strip().casefold()
+        )
+        if found is None and whole is None:
+            raise CommandError(
+                "category.not_found", f"There's no folder called {command.category}.", 404
+            )
+        command = command.model_copy(update={"category": found["name"] if found else whole})
     with ctx.bus.unit_of_work() as work:
         old = work.tx.execute("SELECT category FROM threads WHERE id=?", (command.id,)).fetchone()[
             0
@@ -1155,12 +1166,63 @@ def set_category(command: SetThreadCategory, ctx: Context) -> MailDone:
 
 
 def upsert_rule(ctx: Context, rule: MailRule) -> None:
+    before = rules.load_rules(ctx.config.home)
+    rule = _with_folder(ctx, rule)
+
     def changed(existing: list[MailRule]) -> list[MailRule]:
         return [*(item for item in existing if item.name != rule.name), rule]
 
     rules.change_rules(ctx.config.home, changed)
+    _file_changed_rules(ctx, before, [rule])
     with ctx.bus.unit_of_work() as work:
         work.emit("rules.changed", {"count": 1}, source="mail", trace_id=ctx.trace_id)
+
+
+def _with_folder(ctx: Context, rule: MailRule) -> MailRule:
+    """A rule that files mail files it into a real folder: the one with that name whatever its
+    case, or a new one at the top of the home its rule says (kept private when the AI skips it)."""
+    name = rule.actions.category
+    if not name or not name.strip():
+        return rule
+    db = ctx.bus.db
+    found = folders.find(db, name)
+    if found is None and name.strip().casefold() in {n.casefold() for n in folders.KEPT_WHOLE}:
+        return rule
+    if found is None:
+        clean = folders.check_name(db, name)
+        with db.transaction() as tx:
+            tx.execute(
+                "INSERT INTO mail_categories (name, source, mode, description, created)"
+                " VALUES (?, 'rule', 'exact', ?, ?)",
+                (clean, clean, datetime.now(UTC).isoformat()),
+            )
+            folders.move(tx, clean, None, not rule.actions.skip_agent)
+        _categories_changed(ctx)
+        found = folders.find(db, clean)
+        assert found is not None
+    if found["name"] == name:
+        return rule
+    actions = rule.actions.model_copy(update={"category": found["name"]})
+    return rule.model_copy(update={"actions": actions})
+
+
+def _file_changed_rules(ctx: Context, before: list[MailRule], saved: list[MailRule]) -> None:
+    """Mail already here moves for a filing rule that's new or changed, as Move existing mail
+    does in the folder dialog: saving a rule and seeing nothing move looked broken."""
+    old = {rule.name: rule for rule in before}
+    moved = False
+    for rule in saved:
+        name = rule.actions.category
+        if not rule.enabled or not name or old.get(rule.name) == rule:
+            continue
+        conditions = [c for c in rule.conditions if c.value.strip() or c.field == "has_attachment"]
+        if conditions and rule.match == "all":
+            moved = bool(_file_existing(ctx, name, conditions)) or moved
+        elif conditions:
+            for condition in conditions:
+                moved = bool(_file_existing(ctx, name, [condition])) or moved
+    if moved:
+        _categories_changed(ctx)
 
 
 def delete_rules(ctx: Context, names: list[str]) -> None:
@@ -1178,7 +1240,10 @@ def get_rules(query: GetRules, ctx: Context) -> RuleSet:
 
 @mail_module.command("rules.save")
 def save_rules(command: RuleSet, ctx: Context) -> RuleSet:
+    before = rules.load_rules(ctx.config.home)
+    command = command.model_copy(update={"rules": [_with_folder(ctx, r) for r in command.rules]})
     rules.save_rules(ctx.config.home, command)
+    _file_changed_rules(ctx, before, command.rules)
     with ctx.bus.unit_of_work() as work:
         work.emit(
             "rules.changed", {"count": len(command.rules)}, source="mail", trace_id=ctx.trace_id
@@ -1496,6 +1561,12 @@ def _apply_category_rule(
     rules.change_rules(ctx.config.home, changed)
     if not conditions or not refile:
         return 0
+    return _file_existing(ctx, name, conditions)
+
+
+def _file_existing(ctx: Context, name: str, conditions: list[RuleCondition]) -> int:
+    """Mail already here that these conditions catch goes to the folder, when the rules as saved
+    now put it there: an earlier rule that wins keeps it. A conversation the person filed stays."""
     active = accounts.current_account(ctx.config)
     _, profiles = accounts.read_accounts(ctx.config)
     profile = profiles.get(active)
@@ -2300,7 +2371,8 @@ def update_category(command: UpdateCategory, ctx: Context) -> CategoryList:
             new_name,
             sender if mode == "exact" else None,
             subject if mode == "exact" else None,
-            refile=False,
+            # A changed sender or subject moves the mail already here, as a new rule does.
+            refile=bool({"sender", "subject"} & command.model_fields_set),
         )
     if command.parent is not None:
         _move_folder(ctx, new_name, command.parent or None, command.ai_reads)
@@ -2377,34 +2449,48 @@ def _follow_side(ctx: Context, name: str) -> None:
 def merge_categories(command: MergeCategories, ctx: Context) -> CategoryList:
     db = ctx.bus.db
     now = datetime.now(UTC).isoformat()
-    others = [name for name in command.names if name != command.into]
-    if folders.find(db, command.into) is None:
-        folders.check_name(db, command.into)
+    found = folders.find(db, command.into)
+    into = found["name"] if found is not None else folders.check_name(db, command.into)
+    others = [name for name in command.names if name.casefold() != into.casefold()]
+    # A new folder takes the merged ones' side, kept private if any was, so nothing kept is shown
+    # to the AI by a merge (bug 2026-12-09: it was always made on the Read side).
+    sources = [row for row in (folders.find(db, name) for name in others) if row is not None]
+    reads = all(row["ai_reads"] for row in sources)
+    # Rules that file into a folder Posty fills are ignored, so if any merged folder was filled by
+    # a rule, the new one is too, or its senders' mail would land nowhere.
+    mode = "exact" if not reads or any(row["mode"] == "exact" for row in sources) else "smart"
     with db.transaction() as tx:
         for name in others:
+            tx.execute("UPDATE mail_categories SET parent = ? WHERE parent = ?", (into, name))
+        if found is None:
             tx.execute(
-                "UPDATE mail_categories SET parent = ? WHERE parent = ?", (command.into, name)
+                "INSERT INTO mail_categories (name, source, mode, description, in_priority, created)"
+                " VALUES (?, 'user', ?, ?, 1, ?)",
+                (into, mode, into, now),
             )
-        tx.execute(
-            "INSERT OR IGNORE INTO mail_categories (name, source, description, in_priority, created) VALUES (?, 'user', ?, 1, ?)",
-            (command.into, command.into, now),
-        )
+            folders.move(tx, into, None, reads)
         for name in others:
-            tx.execute("UPDATE threads SET category = ? WHERE category = ?", (command.into, name))
-            _rename_extras(tx, {name}, command.into)
+            tx.execute("UPDATE threads SET category = ? WHERE category = ?", (into, name))
+            _rename_extras(tx, {name}, into)
             tx.execute("DELETE FROM mail_categories WHERE name = ?", (name,))
 
     def renamed(existing: list[MailRule]) -> list[MailRule]:
-        return [
-            rule.model_copy(
-                update={"actions": rule.actions.model_copy(update={"category": command.into})}
-            )
-            if rule.actions.category in others
-            else rule
-            for rule in existing
-        ]
+        merged = []
+        for rule in existing:
+            if rule.actions.category not in others:
+                merged.append(rule)
+                continue
+            # A merged folder's own rule becomes one of the new folder's, not a stray old name.
+            name = rule.name
+            old = rule.actions.category or ""
+            if name.startswith(CATEGORY_RULE_PREFIX + old):
+                name = f"{CATEGORY_RULE_PREFIX}{into}: {name[len(CATEGORY_RULE_PREFIX) :]}"
+            actions = rule.actions.model_copy(update={"category": into})
+            merged.append(rule.model_copy(update={"name": name, "actions": actions}))
+        return merged
 
     rules.change_rules(ctx.config.home, renamed)
+    _follow_side(ctx, into)
     _categories_changed(ctx)
     return CategoryList(categories=category_rows(ctx))
 
