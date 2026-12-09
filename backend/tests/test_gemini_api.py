@@ -463,3 +463,36 @@ def test_calls_name_nexusai_unless_the_company_names_them(
     monkeypatch.setattr(gemini_api, "transport", httpx.MockTransport(record))
     ask(model="gemini-cli/gemini-2.5-flash")
     assert seen == [sent]
+
+
+def test_a_chat_keeps_one_session_and_a_prompt_id_per_message(
+    client: TestClient, google: FakeGoogle
+) -> None:
+    sign_in(client)
+
+    def send(thread: str, messages: list[Message]) -> dict[str, Any]:
+        request = ModelRequest("gemini-cli", "Be brief.", messages, [TASKS], None, thread)
+        list(gemini_api.GeminiApiProvider(current().ctx).stream(request))
+        sent: dict[str, Any] = google.calls("streamGenerateContent")[-1]
+        return sent
+
+    call = ToolCall("call_1", "list_tasks", {})
+    first = send("chat/1", [Message("user", "Hi")])
+    step = send(
+        "chat/1",
+        [
+            Message("user", "Hi"),
+            Message("assistant", "", [call]),
+            Message("tool", "None.", tool_call_id="call_1"),
+        ],
+    )
+    later = send(
+        "chat/1", [Message("user", "Hi"), Message("assistant", "Hello."), Message("user", "More")]
+    )
+    other = send("chat/2", [Message("user", "Hi")])
+    session = first["request"]["session_id"]
+    assert step["request"]["session_id"] == later["request"]["session_id"] == session
+    assert other["request"]["session_id"] != session
+    # A tool step is the same prompt; the person's next message is the next one.
+    assert first["user_prompt_id"] == step["user_prompt_id"] == f"{session}########1"
+    assert later["user_prompt_id"] == f"{session}########2"
