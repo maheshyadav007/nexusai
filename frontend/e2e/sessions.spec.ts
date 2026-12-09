@@ -168,10 +168,9 @@ test("a reply streams in, and the session is kept", async ({ page }) => {
   await expect(page.getByTestId("agent-message")).toContainText("Hello from gpt-best");
 
   await page.goto("/agent/sessions");
-  // Finished, it shows the start of its reply under the title.
+  // One line per chat since 2026-12-06: what was asked, and when, with no reply under it.
   const row = page.getByTestId("session-row").filter({ hasText: "Hello there" });
   await expect(row).toHaveAttribute("data-state", "done");
-  await expect(row).toContainText("Hello from gpt-best");
   await noViolations(page);
 });
 

@@ -1,7 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { ICONS } from "../ui/icons";
 import { findNavItem, NAV_BOTTOM, NAV_SECTIONS, NAV_TOP } from "../ui/shell/nav";
-import { arrange } from "../ui/shell/sidebarLayout";
 import en from "../ui/strings/en.json";
 import { describe, expect, it } from "vitest";
 import { menuHasIcons } from "../ui/primitives/menuItems";
@@ -57,22 +56,6 @@ describe("accents", () => {
     const pale = { ...light.accents.sage!, default: "#EFE9DF" };
     const bad = { ...light, accents: { ...light.accents, sage: pale } };
     expect(contrastFailures(bad).join()).toContain("accents.sage.default on surface.page");
-  });
-});
-
-describe("sidebar layout", () => {
-  it("applies the saved order, marks hidden entries and keeps new ones", () => {
-    const arranged = arrange(NAV_SECTIONS, { sections: ["agent", "gone", "mail"], items: { mail: ["sent", "priority"] }, hidden: ["drafts", "planner"] });
-    expect(arranged.slice(0, 2).map((section) => section.id)).toEqual(["agent", "mail"]);
-    expect(arranged.map((section) => section.id)).toEqual(expect.arrayContaining(["planner"]));
-    const mail = arranged.find((section) => section.id === "mail")!;
-    expect(mail.items.slice(0, 2).map((item) => item.id)).toEqual(["sent", "priority"]);
-    expect(mail.items.find((item) => item.id === "drafts")!.hidden).toBe(true);
-    expect(arranged.find((section) => section.id === "planner")!.hidden).toBe(true);
-  });
-
-  it("with nothing saved, matches the default", () => {
-    expect(arrange(NAV_SECTIONS, undefined).map((section) => section.id)).toEqual(NAV_SECTIONS.map((section) => section.id));
   });
 });
 

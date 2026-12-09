@@ -40,11 +40,3 @@ export function useUpdateSidebar() {
     onMutate: (layout) => client.setQueryData(["sidebar"], layout),
   });
 }
-
-export function useResetSidebar() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: () => command("sidebar.reset", {}),
-    onSuccess: (layout) => client.setQueryData(["sidebar"], layout),
-  });
-}

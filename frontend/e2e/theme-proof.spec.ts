@@ -246,44 +246,6 @@ test("profile saves from Settings, and preferences choose the first screen", asy
   await expect(page.getByRole("combobox", { name: "Open to" })).toHaveText(/Today/);
 });
 
-test("the sidebar can be reordered, hidden and reset, by keyboard and buttons", async ({ page }) => {
-  await page.goto("/today");
-  // Found by attribute, because an open dialog hides everything behind it from role lookups.
-  const nav = page.locator('nav[aria-label="Main navigation"]');
-  const firstSection = () => nav.locator("section").first().getAttribute("aria-label");
-  await expect.poll(firstSection).toBe("Mail");
-
-  await nav.getByRole("button", { name: "Customize sidebar" }).click();
-  const editor = page.getByRole("dialog");
-  await editor.getByRole("button", { name: "Move Mail down" }).click();
-  // The section after Mail is the lead agent's, named after it (2026-12 look).
-  await expect.poll(firstSection).toBe("Posty");
-
-  // The keyboard route on the drag handle.
-  await editor.getByRole("button", { name: "Drag Posty", exact: true }).first().focus();
-  // At a person's pace: the drag library measures positions between key presses.
-  await page.keyboard.press("Space");
-  await page.waitForTimeout(200);
-  await page.keyboard.press("ArrowDown");
-  await page.waitForTimeout(200);
-  await page.keyboard.press("Space");
-  await expect.poll(firstSection).toBe("Mail");
-
-  await editor.getByRole("switch", { name: "Starred" }).click();
-  await page.keyboard.press("Escape");
-  await expect(nav.getByRole("link", { name: "Starred" })).toBeHidden();
-  await expect(nav.getByRole("link", { name: "Sent" })).toBeVisible();
-  await page.reload();
-  await expect(nav.getByRole("link", { name: "Sent" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Starred" })).toBeHidden();
-
-  await nav.getByRole("button", { name: "Customize sidebar" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Reset layout" }).click();
-  await page.keyboard.press("Escape");
-  await expect(nav.getByRole("link", { name: "Starred" })).toBeVisible();
-  await expect.poll(firstSection).toBe("Mail");
-});
-
 test("the reset dialog says what goes, and won't run until the word is typed", async ({ page }) => {
   await page.goto("/settings?section=reset");
   await page.getByRole("button", { name: "Reset NexusAI" }).click();

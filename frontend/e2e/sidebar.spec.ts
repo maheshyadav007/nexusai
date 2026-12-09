@@ -184,14 +184,9 @@ test("account menu aligns above the user button and supports keyboard and collap
   await expect(trigger).toHaveAccessibleName("Account menu for MY Mahesh Yadav");
   const { violations } = await new AxeBuilder({ page }).include('[data-testid="account-menu-trigger"]').withRules(["label-content-name-mismatch"]).analyze();
   expect(violations).toEqual([]);
-  await trigger.click();
-  await expect(menu).toHaveAttribute("data-side", "top");
-  await menu.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)));
-  const rail = await trigger.boundingBox();
-  const railMenu = await menu.boundingBox();
-  expect(railMenu!.width).toBeGreaterThan(rail!.width);
-  expect(Math.abs(railMenu!.x - rail!.x)).toBeLessThanOrEqual(1);
-  await page.keyboard.press("Escape");
+  // Collapsing hides the sidebar whole since 2026-12-05; there's no narrow rail to fit a menu to.
+  // Off the left edge first, or the sidebar peeks out over the top bar.
+  await page.mouse.move(800, 400);
   await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
   await expect(page.locator('nav a[href="/today"] > span.absolute')).toHaveCSS("transform", "none");
   await page.emulateMedia({ reducedMotion: "reduce" });

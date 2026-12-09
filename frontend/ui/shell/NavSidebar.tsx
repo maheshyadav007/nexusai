@@ -16,7 +16,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
 import { useCategories, useDrafts, useMailFolders } from "@/ui/client/mail";
 import { Icon } from "@/ui/icons";
-import { useSidebar } from "@/ui/client/settings";
 import { AttentionCount } from "@/ui/primitives/AttentionCount";
 import { Button } from "@/ui/primitives/Button";
 import { IconButton } from "@/ui/primitives/IconButton";
@@ -27,7 +26,6 @@ import { t, tn } from "@/ui/strings";
 import { NAV_INTEGRATIONS, NAV_SECTIONS, NAV_TOP, type NavItem } from "./nav";
 import { NAV_ACTIVE, NAV_ROW, navRowState } from "@/ui/primitives/navRow";
 import { AppMenu } from "./AppMenu";
-import { arrange } from "./sidebarLayout";
 
 // One highlight that glides to the row you chose.
 const ACTIVE_ROW = "nav-active";
@@ -145,8 +143,7 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
   const fresh = useNewAnswerCounts();
   const drafts = useDrafts();
   const draftCount = (drafts.data?.drafts.length ?? 0) + (unread.drafts ?? 0);
-  const layout = useSidebar();
-  const sections = arrange(NAV_SECTIONS, layout.data).filter((section) => !section.hidden);
+  const sections = NAV_SECTIONS;
   // No icon strip any more: pinned beside the page, or put away and peeked at (2026-12-05).
   const collapsed = false;
   const { pinned, ready, peek, setPeek, toggle, startPeek, cancelPeek, stayOpen, endPeek } = useSidebarState();
@@ -192,7 +189,7 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain category-scroll">
         <div className="flex min-h-full flex-col gap-2 px-2 pb-2">
           {sections.map((section) => {
-            const items = section.items.filter((item) => !item.hidden);
+            const items = section.items;
             const mail = section.id === MAIL_SECTION;
             // Mail keeps the daily folders in view. Drafts shows only when there are some, and
             // the rarely needed ones wait under More, except in the narrow rail.

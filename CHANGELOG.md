@@ -5,6 +5,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-09
 
 **Sign out of any model, and a new chat keeps your last pick**
+- The old Customize sidebar editor is gone (its button was removed on 5 December), so the sidebar shows its standard order. Hiding folders from the folder menu and the Sort page works as before.
 - ChatGPT, Claude and Gemini each have Sign out under ⋯ on their row in Settings › Models. Signing out of Claude also signs out Claude Code on this computer.
 - A new chat starts on the model and thinking level you last picked in any chat. The Default in Settings only counts until you pick one.
 
