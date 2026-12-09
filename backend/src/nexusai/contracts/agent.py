@@ -173,6 +173,8 @@ class CreateSession(BaseModel):
     agent: Literal["session", "interview"] = "session"
     # Empty means the model chosen in Settings.
     model: str | None = Field(default=None, max_length=128)
+    # How much the model thinks, in its provider's words. Empty: the agent's, else the default.
+    effort: str | None = Field(default=None, max_length=16)
 
 
 class SessionRow(BaseModel):
@@ -189,6 +191,7 @@ class SessionRow(BaseModel):
     updated: str
     archived: bool
     model: str | None = None
+    effort: str | None = None
     # The start of the last reply, for lists. Only the session list fills it.
     preview: str | None = None
     # A subagent's chat: the chat of the agent that gave it the task.
@@ -230,6 +233,7 @@ class SetSessionModel(BaseModel):
 
     id: str = Field(max_length=64)
     model: str | None = Field(default=None, max_length=128)
+    effort: str | None = Field(default=None, max_length=16)
 
 
 class ChooseVersion(BaseModel):

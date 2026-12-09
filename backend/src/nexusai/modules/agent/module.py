@@ -460,6 +460,11 @@ agent_module = Module(
         rooms.MIGRATION,
         team.SESSIONS_MIGRATION,
         rooms.WAITING_MIGRATION,
+        Migration(
+            "agent_sessions_effort_001",
+            # How much the chat's model thinks, chosen beside its model (2026-12-09).
+            "ALTER TABLE agent_sessions ADD COLUMN effort TEXT;",
+        ),
     ],
 )
 _runtime: runtime.SessionRuntime | None = None
@@ -1060,7 +1065,9 @@ def current() -> runtime.SessionRuntime:
 
 @agent_module.command("session.create")
 def create_session(command: CreateSession, ctx: Context) -> SessionRow:
-    row = current().create(command.title, command.context, command.agent, command.model)
+    row = current().create(
+        command.title, command.context, command.agent, command.model, effort=command.effort
+    )
     if command.agent == "interview":
         request = mail_agent.interview_turn(ctx, row.id)
         if request.task:
@@ -1332,7 +1339,7 @@ def undo_activity(command: UndoActivity, ctx: Context) -> AgentDone:
 @agent_module.command("session.setModel")
 def set_session_model(command: SetSessionModel, ctx: Context) -> AgentDone:
     current().require_personal(command.id)
-    current()._set(command.id, model=command.model)
+    current()._set(command.id, model=command.model, effort=command.effort)
     return AgentDone()
 
 

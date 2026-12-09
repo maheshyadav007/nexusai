@@ -166,8 +166,17 @@ def effort() -> str | None:
 
 
 @pytest.fixture
+def models() -> tuple[str, ...]:
+    return ()
+
+
+@pytest.fixture
 def app_config(
-    work_config: Config, project: str | None, user_agent: str | None, effort: str | None
+    work_config: Config,
+    project: str | None,
+    user_agent: str | None,
+    effort: str | None,
+    models: tuple[str, ...],
 ) -> Config:
     """As if .env said NEXUSAI_GEMINI_MODE=api and named the company's project."""
     return replace(
@@ -176,6 +185,7 @@ def app_config(
         gemini_project=project,
         gemini_user_agent=user_agent,
         gemini_effort=effort,
+        gemini_models=models,
         gemini_client_id="app-id",
         gemini_client_secret="app-secret",  # noqa: S106
     )
@@ -478,21 +488,39 @@ def test_calls_name_nexusai_unless_the_company_names_them(
 
 
 @pytest.mark.parametrize(
-    ("effort", "model", "thinking"),
+    ("effort", "model", "asked", "thinking"),
     [
-        ("none", "gemini-cli", {"includeThoughts": False, "thinkingLevel": "MINIMAL"}),
-        ("none", "gemini-cli/gemini-2.5-pro", {"includeThoughts": False, "thinkingBudget": 128}),
-        ("medium", "gemini-cli", {"includeThoughts": True, "thinkingLevel": "MEDIUM"}),
+        ("medium", "gemini-cli", None, {"includeThoughts": True, "thinkingLevel": "MEDIUM"}),
+        (
+            "minimal",
+            "gemini-cli/gemini-2.5-pro",
+            None,
+            {"includeThoughts": True, "thinkingBudget": 512},
+        ),
+        ("medium", "gemini-cli", "high", {"includeThoughts": True, "thinkingLevel": "HIGH"}),
     ],
 )
-def test_the_effort_setting_wins_over_the_agents(
-    client: TestClient, google: FakeGoogle, model: str, thinking: dict[str, Any]
+def test_the_effort_setting_is_used_when_nothing_else_names_one(
+    client: TestClient, google: FakeGoogle, model: str, asked: str | None, thinking: dict[str, Any]
 ) -> None:
     sign_in(client)
-    ask(model=model, effort="high")
+    ask(model=model, effort=asked)
     assert google.calls("streamGenerateContent")[0]["request"]["generationConfig"] == {
         "thinkingConfig": thinking
     }
+
+
+@pytest.mark.parametrize("models", [("gemini-3.1-pro-preview", "gemini-3.8-flash")])
+def test_the_models_env_names_are_offered_and_the_first_is_the_default(
+    client: TestClient, google: FakeGoogle
+) -> None:
+    row = sign_in(client)
+    assert row["models"] == [
+        {"id": "gemini-cli", "name": "gemini-3.1-pro-preview", "efforts": ["minimal", "low", "medium", "high"]},
+        {"id": "gemini-cli/gemini-3.8-flash", "name": "gemini-3.8-flash", "efforts": ["minimal", "low", "medium", "high"]},
+    ]  # fmt: skip
+    ask(model="gemini-cli")
+    assert google.calls("streamGenerateContent")[0]["model"] == "gemini-3.1-pro-preview"
 
 
 def test_a_chat_keeps_one_session_and_a_prompt_id_per_message(

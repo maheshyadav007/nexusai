@@ -1742,6 +1742,7 @@ export type Context =
     ];
 export type Agent2 = "session" | "interview";
 export type Model2 = string | null;
+export type Effort = string | null;
 export type Id23 = string;
 export type Title3 = string;
 export type Agent3 = string;
@@ -1755,6 +1756,7 @@ export type Created1 = string;
 export type Updated1 = string;
 export type Archived = boolean;
 export type Model3 = string | null;
+export type Effort1 = string | null;
 export type Preview = string | null;
 export type ParentSession = string | null;
 export type TalkingTo = string | null;
@@ -1769,6 +1771,7 @@ export type Id25 = string;
 export type Title4 = string;
 export type Id26 = string;
 export type Model4 = string | null;
+export type Effort2 = string | null;
 export type Id27 = string;
 export type Turn1 = number;
 export type Turn2 = number;
@@ -3586,6 +3589,7 @@ export type SoundOff1 = string[] | null;
 export type PriorityShows1 = ("waiting_on_you" | "waiting_on_others" | "important" | "folders" | "unfiled")[] | null;
 export type Id142 = string;
 export type Name74 = string;
+export type Efforts = string[];
 export type Models1 = AvailableModel[];
 export type BaseUrl = string;
 export type ApiKey = string | null;
@@ -3613,6 +3617,7 @@ export type State22 = "ready" | "signed_out" | "missing" | "installed" | "not_se
 export type Detail9 = string | null;
 export type Models2 = AvailableModel[];
 export type Direct = boolean;
+export type DefaultEffort = string | null;
 export type Providers = ProviderRow[];
 export type DefaultProvider = "chatgpt" | "litellm" | "claude-cli" | "gemini-cli";
 export type DefaultModel = string | null;
@@ -6314,6 +6319,7 @@ export interface CreateSession {
   context?: Context;
   agent?: Agent2;
   model?: Model2;
+  effort?: Effort;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -6333,6 +6339,7 @@ export interface SessionRow {
   updated: Updated1;
   archived: Archived;
   model?: Model3;
+  effort?: Effort1;
   preview?: Preview;
   parent_session?: ParentSession;
   talking_to?: TalkingTo;
@@ -6379,6 +6386,7 @@ export interface RenameSession {
 export interface SetSessionModel {
   id: Id26;
   model?: Model4;
+  effort?: Effort2;
 }
 /**
  * Which answer to keep going from, after trying a message again.
@@ -10582,6 +10590,7 @@ export interface UpdateSettings {
 export interface AvailableModel {
   id: Id142;
   name: Name74;
+  efforts?: Efforts;
   [k: string]: unknown;
 }
 /**
@@ -10731,6 +10740,7 @@ export interface ProviderRow {
   models?: Models2;
   sign_in?: CliSignIn | null;
   direct?: Direct;
+  default_effort?: DefaultEffort;
   [k: string]: unknown;
 }
 /**

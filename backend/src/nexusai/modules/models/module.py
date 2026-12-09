@@ -601,10 +601,14 @@ CLAUDE_MODELS = (("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku"), ("f
 
 
 def _cli_models(
-    provider: str, names: tuple[tuple[str, str], ...] | list[tuple[str, str]]
+    provider: str,
+    names: tuple[tuple[str, str], ...] | list[tuple[str, str]],
+    efforts: tuple[str, ...] = (),
 ) -> list[AvailableModel]:
     return [
-        AvailableModel(id=f"{provider}/{model}" if model else provider, name=label)
+        AvailableModel(
+            id=f"{provider}/{model}" if model else provider, name=label, efforts=list(efforts)
+        )
         for model, label in names
     ]
 
@@ -715,9 +719,10 @@ def _providers(ctx: Context) -> ProviderList:
                 id="gemini-cli",
                 state=gemini_state,
                 detail=gemini_detail,
-                models=_cli_models("gemini-cli", gemini_models),
+                models=_cli_models("gemini-cli", gemini_models, gemini_cli.EFFORT_LEVELS),
                 sign_in=gemini_signing,
                 direct=gemini_direct,
+                default_effort=ctx.config.gemini_effort,
             ),
             _company_row(ctx, system) if system else _litellm_row(ctx),
         ],

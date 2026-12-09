@@ -65,16 +65,14 @@ SETTINGS: dict[str, Any] = {"tools": {"core": ["mcp_nexusai_*"]}, "mcp": {"allow
 SIGN_IN_WORDS = ("auth", "login", "log in", "sign in", "credential", "unauthenticated", "oauth")
 QUOTA_WORDS = ("quota", "rate limit", "resource_exhausted", "429", "too many requests")
 # Gemini 3 takes a thinking level, 2.5 a budget in tokens.
-# "none" is as little as each model allows: Gemini 3 always thinks a little, 2.5 Pro at least 128.
 LEVELS = {
-    "none": "MINIMAL",
     "minimal": "MINIMAL",
     "low": "LOW",
     "medium": "MEDIUM",
     "high": "HIGH",
     "xhigh": "HIGH",
 }
-BUDGETS = {"none": 128, "minimal": 512, "low": 1024, "medium": 8192, "high": 24576, "xhigh": 32768}
+BUDGETS = {"minimal": 512, "low": 1024, "medium": 8192, "high": 24576, "xhigh": 32768}
 
 
 def installed_state(ctx: Context) -> tuple[str, str | None]:
@@ -102,9 +100,26 @@ def installed_state(ctx: Context) -> tuple[str, str | None]:
 _models: list[tuple[str, str]] | None = None
 
 
+# The thinking levels Gemini itself names (thinkingLevel), as the chat offers them.
+EFFORT_LEVELS = ("minimal", "low", "medium", "high")
+
+
+def chosen_default(ctx: Context) -> str | None:
+    """The first model NEXUSAI_GEMINI_MODELS names, which "Gemini's default" then means."""
+    return ctx.config.gemini_models[0] if ctx.config.gemini_models else None
+
+
+def chosen_models(ctx: Context) -> list[tuple[str, str]] | None:
+    """The models .env names, the first as the default (""); None when it names none."""
+    names = ctx.config.gemini_models
+    return [("", names[0]), *((name, name) for name in names[1:])] if names else None
+
+
 def models(ctx: Context) -> list[tuple[str, str]]:
     """(id, name) of each model the CLI offers this person, its own default ("") first. Asked once
     per run of the backend; none when the CLI can't say (not signed in yet)."""
+    if chosen := chosen_models(ctx):
+        return chosen
     global _models
     if _models is not None:
         return _models
@@ -502,7 +517,7 @@ class GeminiCliProvider:
         try:
             # The process is this turn's alone, so its instructions and settings are too.
             acp.system.write_text(request.instructions, "utf-8")
-            effort = self.ctx.config.gemini_effort or (request.effort or "").lower() or None
+            effort = (request.effort or "").lower() or self.ctx.config.gemini_effort
             names = [tool.name for tool in request.tools]
             _write_settings(acp.place, _turn_settings(self.ctx, names, effort))
             server = {
@@ -515,7 +530,7 @@ class GeminiCliProvider:
                 "session/new", {"cwd": str(acp.place), "mcpServers": [server]}, START_SECONDS
             )
             session = str(made.get("sessionId"))
-            if model := request.model.partition("/")[2]:
+            if model := request.model.partition("/")[2] or chosen_default(self.ctx):
                 acp.request("session/set_model", {"sessionId": session, "modelId": model}, 30)
         except Exception:
             mcp_bridge.close_turn(tools)

@@ -1,0 +1,54 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="base.css">
+<style>
+body{background:#F3EFE8}
+.wrap{display:flex;gap:40px;padding:32px;align-items:flex-start}
+.col{width:380px}
+.cap{font-size:13px;color:#7A736B;margin:0 0 8px}
+.composer{background:#FFFDF9;border:1px solid #E4DED5;border-radius:16px;padding:12px 14px}
+.composer .ph{color:#9A938A;font-size:14px;margin-bottom:22px}
+.bar{display:flex;align-items:center;justify-content:space-between}
+.pick{font-size:13px;color:#4F4A45;padding:4px 8px;border-radius:8px;display:inline-flex;gap:6px;align-items:center}
+.pick.open{background:#ECE7DF}
+.send{width:28px;height:28px;border-radius:999px;background:#1E1B18}
+.menu{margin-top:6px;background:#FFFDF9;border:1px solid #E4DED5;border-radius:12px;padding:6px;box-shadow:0 6px 18px rgba(0,0,0,.06);width:260px}
+.sec{font-size:12px;color:#8A837A;padding:6px 8px 4px}
+.item{display:flex;justify-content:space-between;font-size:14px;padding:7px 8px;border-radius:8px;color:#1E1B18}
+.item small{color:#8A837A;font-size:12px}
+.item.on{background:#ECE7DF}
+.hr{height:1px;background:#ECE7DF;margin:6px 2px}
+.segm{display:flex;background:#F3EFE8;border-radius:8px;padding:2px;margin:2px 6px 6px}
+.segm span{flex:1;text-align:center;font-size:12.5px;padding:5px 0;border-radius:6px;color:#4F4A45}
+.segm span.on{background:#E2DCD2;color:#1E1B18}
+.env{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#FFFDF9;border:1px solid #E4DED5;border-radius:10px;padding:12px;white-space:pre;color:#3A3530}
+</style></head><body><div class="wrap">
+<div class="col">
+<p class="cap">Chat, closed: model and effort in one quiet control</p>
+<div class="composer"><div class="ph">Ask Posty…</div><div class="bar"><span class="pick">Gemini 3.8 Flash · Medium ⌄</span><span class="send"></span></div></div>
+<p class="cap" style="margin-top:28px">Opened</p>
+<div class="composer"><div class="ph">Ask Posty…</div><div class="bar"><span class="pick open">Gemini 3.8 Flash · Medium ⌄</span><span class="send"></span></div>
+<div class="menu">
+<div class="sec">Model</div>
+<div class="item on"><span>Gemini 3.8 Flash</span><small>Default</small></div>
+<div class="item"><span>Gemini 3.1 Pro Preview</span><small></small></div>
+<div class="hr"></div>
+<div class="sec">Thinking</div>
+<div class="segm"><span>Minimal</span><span>Low</span><span class="on">Medium</span><span>High</span></div>
+</div></div>
+</div>
+<div class="col">
+<p class="cap">Where the defaults come from (.env)</p>
+<div class="env"># Models offered, first is the default.
+# Left out: the list Google offers, as today.
+NEXUSAI_GEMINI_MODELS=gemini-3.8-flash,gemini-3.1-pro-preview
+
+# Thinking a new chat starts with.
+# Gemini's own names: minimal, low, medium, high
+NEXUSAI_GEMINI_EFFORT=medium</div>
+<p class="cap" style="margin-top:16px">Rules</p>
+<p class="desc" style="font-size:13px;line-height:1.5;color:#4F4A45">
+• Each provider names its own levels (Gemini: Minimal/Low/Medium/High; ChatGPT later: its own). The Thinking row shows only that model's levels, and hides if it has none.<br>
+• A chat keeps its own model and thinking. New chats start from .env.<br>
+• Order: the chat's pick → the agent's own effort → .env default.<br>
+• Settings › Models shows the same list, unchanged otherwise.</p>
+</div>
+</div></body></html>

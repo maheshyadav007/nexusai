@@ -4,9 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-09
 
-**Gemini effort, 3.8 Flash, and secrets in one file**
-- `NEXUSAI_GEMINI_EFFORT` in `.env` (none, low, medium or high) sets how much Gemini thinks on every call. none is fastest.
-- Gemini's direct route now uses Gemini 3.8 Flash unless you pick another model.
+**Pick how much the model thinks, right in the chat**
+- The model picker under the message box now also has a Thinking row (Minimal, Low, Medium, High for Gemini). Each chat keeps its own model and thinking level, also after a restart. Models that don't take a level don't show the row.
+- `NEXUSAI_GEMINI_MODELS` in `.env` lists the Gemini models to offer, the first one the default (for example `gemini-3.8-flash,gemini-3.1-pro-preview`). Without it you get the list Google offers, as before.
+- `NEXUSAI_GEMINI_EFFORT` in `.env` is the thinking level new chats and agents start with.
+- Gemini's direct route uses Gemini 3.8 Flash unless something else is chosen.
 - Sign-ins and keys are kept only in `secrets.json` in the app's data folder, never the system keyring, which could make the app hang. Anything that was only in the keyring needs signing in again.
 
 **Gemini without Gemini CLI**

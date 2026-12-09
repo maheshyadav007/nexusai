@@ -69,7 +69,7 @@ from nexusai.modules.semantic import module as semantic
 
 log = structlog.get_logger()
 # The efforts an agent file may name (Anthropic's effort field) that the gateway passes on.
-EFFORTS = frozenset({"low", "medium", "high"})
+EFFORTS = frozenset({"minimal", "low", "medium", "high"})
 
 
 def _front(agent: str) -> dict[str, Any]:
@@ -307,6 +307,7 @@ class SessionRuntime:
         agent: str = "session",
         model: str | None = None,
         parent_session: str | None = None,
+        effort: str | None = None,
     ) -> SessionRow:
         session = uuid.uuid4().hex
         scratch_folder(self.ctx.config.home, session)
@@ -314,7 +315,8 @@ class SessionRuntime:
         with self.ctx.bus.unit_of_work() as work:
             work.tx.execute(
                 "INSERT INTO agent_sessions (id, title, agent, status, created, updated, context,"
-                " model, untrusted, parent_session) VALUES (?, ?, ?, 'done', ?, ?, ?, ?, ?, ?)",
+                " model, untrusted, parent_session, effort)"
+                " VALUES (?, ?, ?, 'done', ?, ?, ?, ?, ?, ?, ?)",
                 (
                     session,
                     title or "New session",
@@ -325,6 +327,7 @@ class SessionRuntime:
                     model,
                     int(agent == "interview"),
                     parent_session,
+                    effort,
                 ),
             )
             work.emit(
@@ -1124,7 +1127,8 @@ class SessionRuntime:
         chosen = row.model or cards.model_of(self.db, agent)
         if turn is not None:
             self._stamp(turn["id"], agent, stable, chosen)
-        effort = str(front.get("effort", "")).strip().lower()
+        # The chat's own choice, then the agent file's; none leaves it to the provider's default.
+        effort = row.effort or str(front.get("effort", "")).strip().lower()
         model = GatewayChatModel(
             ctx=self.ctx,
             agent=agent,
@@ -1773,6 +1777,7 @@ def _row(row: Any) -> SessionRow:
         archived=bool(row["archived"]),
         model=row["model"],
         # Some reads select fewer columns, so these are read with a default.
+        effort=dict(row).get("effort"),
         parent_session=dict(row).get("parent_session"),
         talking_to=dict(row).get("talking_to"),
     )

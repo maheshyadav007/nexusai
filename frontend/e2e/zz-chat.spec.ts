@@ -186,20 +186,20 @@ test("an answer can be rated, and the rating stays", async ({ page }) => {
   await expect(page.getByTestId("agent-message").getByRole("button", { name: "Good answer" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("each chat can use its own model, and the list opens where it fits", async ({ page }) => {
+test("each chat can use its own model and thinking, and the list opens where it fits", async ({ page }) => {
   await openFresh(page);
-  const picker = page.getByTestId("model-picker").getByRole("combobox");
+  const picker = page.getByTestId("model-picker").getByRole("button", { name: "Model for this chat" });
   const opener = await picker.boundingBox();
   await picker.click();
-  const list = page.getByRole("listbox");
+  const list = page.getByRole("dialog", { name: "Model for this chat" });
   await expect(list).toBeVisible();
   const opened = await list.boundingBox();
   // The box sits at the bottom of the screen, so the list has to open upward.
   expect((opened?.y ?? 0) + (opened?.height ?? 0)).toBeLessThanOrEqual(opener?.y ?? 0);
-  await page.getByRole("option").nth(1).click();
+  await page.getByTestId("model-option").nth(1).click();
   await expect(picker).not.toContainText("(default)");
   await page.reload();
-  await expect(page.getByTestId("model-picker").getByRole("combobox")).not.toContainText("(default)");
+  await expect(page.getByTestId("model-picker").getByRole("button", { name: "Model for this chat" })).not.toContainText("(default)");
 });
 
 test("files can be attached from the box, and the chat carries them", async ({ page }) => {
