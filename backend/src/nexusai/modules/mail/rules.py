@@ -134,8 +134,25 @@ def _builtin(parsed: ParsedMessage, own_domain: str | None = None) -> RuleMatch 
     return None
 
 
+def texts(condition: RuleCondition) -> list[str]:
+    """What a line looks for: its value and the others on the same line, blanks left out."""
+    return [text for text in (condition.value, *condition.values) if text.strip()]
+
+
+def filled(condition: RuleCondition) -> bool:
+    """A line left blank would match everything, so it's skipped."""
+    return bool(texts(condition)) or condition.field == "has_attachment"
+
+
 def _condition_matches(condition: RuleCondition, parsed: ParsedMessage) -> bool:
-    needle = condition.value.lower()
+    if condition.field == "has_attachment":
+        return any(part.disposition == "attachment" for part in parsed.parts)
+    # Any one of the values on a line is enough.
+    return any(_one_matches(condition, text, parsed) for text in texts(condition))
+
+
+def _one_matches(condition: RuleCondition, value: str, parsed: ParsedMessage) -> bool:
+    needle = value.lower()
     # Spaces as typed don't matter in a subject: "Your  OTP" has "your otp".
     subject, words = " ".join(parsed.subject.lower().split()), " ".join(needle.split())
     if condition.field == "subject":
@@ -154,9 +171,7 @@ def _condition_matches(condition: RuleCondition, parsed: ParsedMessage) -> bool:
         return needle in f"{parsed.from_name} {parsed.from_addr}".lower()
     if condition.field == "to":
         return any(needle in address.lower() for address in [*parsed.to, *parsed.cc])
-    if condition.field == "header":
-        return needle in parsed.headers.get((condition.header or "").lower(), "").lower()
-    return any(part.disposition == "attachment" for part in parsed.parts)
+    return needle in parsed.headers.get((condition.header or "").lower(), "").lower()
 
 
 def rule_matches(rule: MailRule, parsed: ParsedMessage) -> bool:
@@ -165,7 +180,7 @@ def rule_matches(rule: MailRule, parsed: ParsedMessage) -> bool:
         _condition_matches(condition, parsed) for condition in rule.conditions
     )
     # An exception left blank would match everything and switch the rule off, so it's skipped.
-    exceptions = [e for e in rule.exceptions if e.value.strip() or e.field == "has_attachment"]
+    exceptions = [e for e in rule.exceptions if filled(e)]
     return held and not any(_condition_matches(e, parsed) for e in exceptions)
 
 
@@ -298,11 +313,15 @@ FIELD_WORDS = {
 
 
 def _said(condition: RuleCondition) -> str:
-    if condition.field == "header":
-        return f"the header {condition.header} has “{condition.value}”"
     if condition.field == "has_attachment":
         return "it has an attachment"
-    return FIELD_WORDS[condition.field].format(condition.value)
+    said = [
+        f"the header {condition.header} has “{text}”"
+        if condition.field == "header"
+        else FIELD_WORDS[condition.field].format(text)
+        for text in texts(condition) or [condition.value]
+    ]
+    return " or ".join(said)
 
 
 def describe_rule(rule: MailRule) -> str:
@@ -360,8 +379,26 @@ def _reads(folder: Any) -> bool:
         return True
 
 
+# Which rule wins when several match (decided 2026-12-09): the most specific kind first.
+KIND_ORDER = {"subject_prefix": 0, "subject": 1, "subject_words": 1, "tag": 1}
+SENDER_KIND, OTHER_KIND = 2, 3
+
+
+def kind_of(rule: MailRule) -> int:
+    """A rule's kind is its most specific line: subject starts with, then subject has, then from,
+    then the rest."""
+    kinds = [
+        KIND_ORDER.get(
+            c.field, SENDER_KIND if c.field in {"sender", "sender_exact"} else OTHER_KIND
+        )
+        for c in rule.conditions
+    ]
+    return min(kinds, default=OTHER_KIND)
+
+
 def for_folders(rules: list[MailRule], folders: list[Any], starters: set[str]) -> list[MailRule]:
-    """Personal rules precede starter/header rules; folder ties follow sidebar position."""
+    """Personal rules precede starter/header rules; then subject rules before sender rules before
+    the rest; ties follow sidebar position, then the order they were written."""
     settings = {row["name"]: row for row in folders}
     indexed = []
     for index, rule in enumerate(rules):
@@ -382,9 +419,10 @@ def for_folders(rules: list[MailRule], folders: list[Any], starters: set[str]) -
         indexed.append(
             (
                 category in starters,
+                kind_of(rule),
                 (folder["position"] or 1_000_000) if folder else index,
                 index,
                 rule,
             )
         )
-    return [item[3] for item in sorted(indexed, key=lambda item: item[:3])]
+    return [item[4] for item in sorted(indexed, key=lambda item: item[:4])]

@@ -1,6 +1,6 @@
 # Folders and rules, round 2: one dialog, real rules, right mail in the right folder
 
-Status, 2026-12-09: **Step 1 built and checked** (branch `folders-rules-step1`, merged): B1–B7 fixed with tests, plus "File older mail here" keeping multi-line rules, merged folders being rule-filled when needed, and rule-only folders shown on their mail's side; a move into a new name makes a real folder (Read side) instead of refusing. Checked on the test instance (company mailbox). Steps 2–5 not built; open decisions A and B still needed before Step 2. Simplified the same day: one way in (the sidebar), and what exists must work 100% before anything new is added. Follows `docs/FOLDERS_PLAN.md` (the folder tree, built 2026-11-23). Build when the person says go.
+Status, 2026-12-09: **Step 1 built and checked** (branch `folders-rules-step1`, merged): B1–B7 fixed with tests, plus "File older mail here" keeping multi-line rules, merged folders being rule-filled when needed, and rule-only folders shown on their mail's side; a move into a new name makes a real folder (Read side) instead of refusing. Checked on the test instance (company mailbox). Steps 2–5 not built. Decisions A and B taken 2026-12-09 as recommended (§5). Simplified the same day: one way in (the sidebar), and what exists must work 100% before anything new is added. Follows `docs/FOLDERS_PLAN.md` (the folder tree, built 2026-11-23). Build when the person says go.
 
 > **The idea.** First make what exists work 100%: mail goes to its folder, every folder shows its mail, mentions are right. Then making a folder and the rule that fills it happens in one place, the sidebar right-click ("New folder…"). It shows how much mail matches and moves before you commit, and the mail really moves. Settings stops repeating it. Posty can do everything the dialog can. Small steps, each checked on the real mailbox before the next.
 
@@ -102,7 +102,7 @@ Status, 2026-12-09: **Step 1 built and checked** (branch `folders-rules-step1`, 
 - Gmail's "Also apply to matching conversations" beyond Move existing mail.
 - Rule actions other than filing (mark read, notify, tag stay where they are in Settings › Rules).
 
-## 5. Open decisions (ask before Step 2)
+## 5. Decisions A and B (taken 2026-12-09, as recommended)
 
 - **A. Which rule wins** when a subject rule filing into a folder Posty reads and a sender rule hiding mail both match. Recommended: **hiding wins**, so nothing private leaks to Posty. Otherwise the subject-first order decides.
 - **B. First name alone** in email: it counts today. Recommended: keep it on for email.

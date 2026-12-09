@@ -10,6 +10,7 @@ from nexusai.contracts.mail import (
     MailRule,
     MarkFolderRead,
     MergeCategories,
+    PreviewRule,
     RuleActions,
     RuleCondition,
     RuleSet,
@@ -577,3 +578,33 @@ def test_a_folder_an_old_rule_made_shows_on_its_mails_side(ctx: Context) -> None
     stored(ctx, "Issue 4", "news@letters.example")
     listed_rows = {row.name: row for row in mail.category_rows(ctx)}
     assert listed_rows["Letters"].ai_reads is False
+
+
+def test_a_rule_with_several_values_on_a_line_moves_all_they_catch(ctx: Context) -> None:  # noqa: F811
+    news = stored(ctx, "Newsletter 12", "a@letters.example")
+    digest = stored(ctx, "Digest: week 4", "b@letters.example")
+    other = stored(ctx, "Lunch", "a@letters.example")
+    rule = MailRule(
+        name="Letters",
+        conditions=[RuleCondition(field="subject_prefix", value="Newsletter", values=["Digest"])],
+        actions=RuleActions(category="Letters", skip_agent=True),
+    )
+    mail.save_rules(RuleSet(rules=[*rules.load_rules(ctx.config.home), rule]), ctx)
+    assert thread_of(ctx, news)["category"] == "Letters"
+    assert thread_of(ctx, digest)["category"] == "Letters"
+    assert thread_of(ctx, other)["category"] != "Letters"
+    assert not folder(ctx, "Letters")["ai_reads"]
+
+
+def test_a_rules_preview_counts_what_saving_it_would_move(ctx: Context) -> None:  # noqa: F811
+    mail.save_category(SaveCategory(name="PLM", mode="smart", description="PLM"), ctx)
+    here = stored(ctx, "[PLM] ECO-1", "plm@corp.example")
+    stored(ctx, "[PLM] ECO-2", "plm@corp.example")
+    mail.set_category(SetThreadCategory(id=here.thread, category="PLM"), ctx)
+    rule = MailRule(
+        name="PLM",
+        conditions=[RuleCondition(field="subject_prefix", value="[PLM]")],
+        actions=RuleActions(category="plm"),
+    )
+    seen = mail.preview_whole_rule(PreviewRule(rule=rule), ctx)
+    assert (seen.conversations, seen.to_move) == (2, 1)

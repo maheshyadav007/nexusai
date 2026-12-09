@@ -1218,7 +1218,7 @@ def _file_changed_rules(ctx: Context, before: list[MailRule], saved: list[MailRu
 def _file_by_rule(ctx: Context, rule: MailRule) -> int:
     """The mail already here that this saved rule files, moved to its folder."""
     name = rule.actions.category
-    conditions = [c for c in rule.conditions if c.value.strip() or c.field == "has_attachment"]
+    conditions = [c for c in rule.conditions if rules.filled(c)]
     if not rule.enabled or not name or not conditions:
         return 0
     if rule.match == "all":
@@ -1296,8 +1296,11 @@ def sender_sides(ctx: Context) -> dict[str, dict[str, bool]]:
             rule.actions.skip_agent and rule.name != CATEGORY_RULE_PREFIX + name
         )
         for condition in rule.conditions:
-            if condition.field in {"sender", "sender_exact"} and "@" in condition.value:
-                found.setdefault(name, {})[condition.value.strip().lower()] = kept
+            if condition.field not in {"sender", "sender_exact"}:
+                continue
+            for text in rules.texts(condition):
+                if "@" in text:
+                    found.setdefault(name, {})[text.strip().lower()] = kept
     return found
 
 
@@ -1424,11 +1427,7 @@ def _rule_conditions(
     sender: str | None, subject: str | None, conditions: list[RuleCondition] | None = None
 ) -> list[RuleCondition]:
     if conditions:
-        return [
-            condition
-            for condition in conditions
-            if condition.value.strip() or condition.field == "has_attachment"
-        ]
+        return [condition for condition in conditions if rules.filled(condition)]
     found = []
     if sender:
         found.append(RuleCondition(field="sender_exact", value=sender))
@@ -1442,20 +1441,29 @@ def _likely(conditions: list[RuleCondition]) -> tuple[str, list[object]]:
     where: list[str] = []
     params: list[object] = []
     for condition in conditions:
-        value = condition.value.strip().lower()
-        if condition.field in {"sender", "sender_exact"}:
-            where.append("LOWER(m.from_addr || ' ' || m.from_name) LIKE ?")
-            params.append(f"%{value}%")
-        elif condition.field in {"subject", "subject_prefix", "tag"}:
-            where.append("LOWER(m.subject) LIKE ?")
-            params.append(f"%{value}%")
-        elif condition.field == "subject_words":
-            # Close enough for a count: each word somewhere in the subject.
-            for word in value.split():
-                where.append("LOWER(m.subject) LIKE ?")
-                params.append(f"%{word}%")
-        elif condition.field == "has_attachment":
+        if condition.field == "has_attachment":
             where.append("m.has_attachments = 1")
+            continue
+        # Any value on the line can match, so the line is one OR group. Body, To and headers
+        # aren't narrowed here; the full check runs on every email this lets through.
+        if condition.field in {"sender", "sender_exact"}:
+            column = "LOWER(m.from_addr || ' ' || m.from_name)"
+        elif condition.field in {"subject", "subject_prefix", "tag", "subject_words"}:
+            column = "LOWER(m.subject)"
+        else:
+            continue
+        group: list[str] = []
+        for text in rules.texts(condition):
+            # subject_words: each word somewhere in the subject, close enough for a first pass.
+            parts = (
+                text.lower().split()
+                if condition.field == "subject_words"
+                else [text.strip().lower()]
+            )
+            group.append("(" + " AND ".join([f"{column} LIKE ?"] * len(parts)) + ")")
+            params.extend(f"%{part}%" for part in parts)
+        if group:
+            where.append("(" + " OR ".join(group) + ")")
     return "".join(f" AND {part}" for part in where), params
 
 
@@ -1477,7 +1485,7 @@ def preview_whole_rule(query: PreviewRule, ctx: Context) -> RulePreview:
     """What a rule as written would catch among the mail already here: how many conversations,
     how many of those a person's reply named the person in, and a few to show. Nothing is saved."""
     rule = query.rule.model_copy(update={"enabled": True})
-    conditions = [c for c in rule.conditions if c.value.strip() or c.field == "has_attachment"]
+    conditions = [c for c in rule.conditions if rules.filled(c)]
     if not conditions:
         return RulePreview(conversations=0, named=0, examples=[])
     rule = rule.model_copy(update={"conditions": conditions})
@@ -1492,17 +1500,27 @@ def preview_whole_rule(query: PreviewRule, ctx: Context) -> RulePreview:
         return RulePreview(conversations=0, named=0, examples=[])
     marks = ",".join("?" * len(caught))
     threads = ctx.bus.db.fetch_all(
-        "SELECT t.id, t.subject, t.last_date, t.named, (SELECT COALESCE(NULLIF(from_name,''),"  # noqa: S608
+        "SELECT t.id, t.subject, t.last_date, t.named, t.category, t.category_source,"
+        " (SELECT COALESCE(NULLIF(from_name,''),"  # noqa: S608
         " from_addr) FROM messages WHERE thread_id = t.id ORDER BY date DESC, id DESC LIMIT 1)"
         f" AS sender FROM threads t WHERE t.id IN ({marks})"
         " ORDER BY t.named IS NULL, t.last_date DESC",
         tuple(caught),
     )
     named = [row for row in threads if row["named"]]
+    folder = (rule.actions.category or "").casefold()
+    to_move = sum(
+        1
+        for row in threads
+        if folder
+        and (row["category"] or "").casefold() != folder
+        and row["category_source"] != "user"
+    )
     shown = [*[row for row in threads if not row["named"]][: RULE_EXAMPLES - 1], *named[:1]]
     return RulePreview(
         conversations=len(threads),
         named=len(named),
+        to_move=to_move,
         examples=[
             RuleExample(
                 thread=row["id"],
@@ -2429,11 +2447,13 @@ def _follow_side(ctx: Context, name: str) -> None:
         return
     reads = bool(row["ai_reads"])
     senders = {
-        (condition.value or "").strip().lower()
+        text.strip().lower()
         for rule in rules.load_rules(ctx.config.home)
         if rule.actions.category == name and rule.name != CATEGORY_RULE_PREFIX + name
         for condition in rule.conditions
-        if condition.field in {"sender", "sender_exact"} and "@" in (condition.value or "")
+        if condition.field in {"sender", "sender_exact"}
+        for text in rules.texts(condition)
+        if "@" in text
     }
     for sender in sorted(senders):
         sorting.move_sender(ctx, sender, reads=reads, folder=name)

@@ -202,6 +202,10 @@ export type Field =
   | "header"
   | "has_attachment";
 export type Value1 = string;
+/**
+ * @maxItems 50
+ */
+export type Values = string[];
 export type Header = string | null;
 export type Category4 = string | null;
 export type MarkRead = boolean;
@@ -1259,6 +1263,7 @@ export type Date2 = string;
 export type Named1 = string | null;
 export type Conversations1 = number;
 export type Named2 = number;
+export type ToMove = number;
 export type Examples1 = RuleExample[];
 export type Thread4 = number;
 export type NotYou1 = string | null;
@@ -4960,6 +4965,7 @@ export interface ThreadInInbox {
 export interface RuleCondition {
   field: Field;
   value?: Value1;
+  values?: Values;
   header?: Header;
 }
 /**
@@ -5298,6 +5304,7 @@ export interface RuleExample {
 export interface RulePreview {
   conversations: Conversations1;
   named: Named2;
+  to_move?: ToMove;
   examples: Examples1;
   [k: string]: unknown;
 }
@@ -7896,9 +7903,9 @@ export interface ProposePlugin {
  */
 export interface AddPluginServers {
   name: Name46;
-  values?: Values;
+  values?: Values1;
 }
-export interface Values {
+export interface Values1 {
   [k: string]: string;
 }
 /**
@@ -9970,9 +9977,9 @@ export interface AddBuiltIn {
  */
 export interface SetBuiltInFields {
   id: Id131;
-  values?: Values1;
+  values?: Values2;
 }
-export interface Values1 {
+export interface Values2 {
   [k: string]: string;
 }
 /**

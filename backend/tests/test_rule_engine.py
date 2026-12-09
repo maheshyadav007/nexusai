@@ -308,3 +308,54 @@ def test_what_the_account_says_about_the_person() -> None:
     assert mentions.name_from(["Mahesh Yadav", "Mahesh Yadav", "mahesh@x.com", "M"]) == (
         "Mahesh Yadav"
     )
+
+
+def test_a_line_with_several_values_matches_any_of_them_and_lines_all_hold() -> None:
+    # Outlook's shape (2026-12-09): values on one line are OR, lines are AND, Unless is any.
+    line = RuleCondition(field="subject_prefix", value="Newsletter", values=["Digest"])
+    sender = RuleCondition(field="sender", value="@substack.com", values=["@beehiiv.com"])
+    rule = MailRule(
+        name="News",
+        conditions=[line, sender],
+        exceptions=[RuleCondition(field="subject", value="invoice", values=["receipt"])],
+        actions=RuleActions(category="News"),
+    )
+    assert rules.rule_matches(rule, mail("Digest: week 4", sender="a@beehiiv.com"))
+    assert rules.rule_matches(rule, mail("Newsletter 12", sender="b@substack.com"))
+    assert not rules.rule_matches(rule, mail("Digest: week 4", sender="a@else.example"))
+    assert not rules.rule_matches(rule, mail("Weekly", sender="b@substack.com"))
+    assert not rules.rule_matches(rule, mail("Digest receipt", sender="b@substack.com"))
+    # A line whose values are all blank is skipped, as a blank value always was.
+    blank = RuleCondition(field="subject", value=" ", values=["", " "])
+    assert not rules.filled(blank)
+    assert "starts with “Newsletter” or the subject starts with “Digest”" in rules.describe_rule(
+        rule
+    )
+
+
+def test_subject_rules_win_over_sender_rules_and_hiding_wins_over_both() -> None:
+    by_sender = MailRule(
+        name="From Priya",
+        conditions=[RuleCondition(field="sender", value="priya@")],
+        actions=RuleActions(category="People"),
+    )
+    by_subject = MailRule(
+        name="PLM subject",
+        conditions=[RuleCondition(field="subject", value="[PLM]")],
+        actions=RuleActions(category="PLM"),
+    )
+    starts = MailRule(
+        name="PLM start",
+        conditions=[RuleCondition(field="subject_prefix", value="Re: [PLM]")],
+        actions=RuleActions(category="PLM replies"),
+    )
+    email = mail("Re: [PLM] build 4.2 review", sender="priya@corp.example")
+    ordered = rules.for_folders([by_sender, by_subject, starts], [], set())
+    assert [r.name for r in ordered] == ["PLM start", "PLM subject", "From Priya"]
+    assert rules.Engine(ordered).match(email).actions.category == "PLM replies"  # type: ignore[union-attr]
+    # A rule that hides mail is checked first, whatever its kind (decision A).
+    hide = by_sender.model_copy(
+        update={"actions": RuleActions(category="Private", skip_agent=True)}
+    )
+    ordered = rules.for_folders([starts, hide], [], set())
+    assert rules.Engine(ordered).match(email).actions.category == "Private"  # type: ignore[union-attr]

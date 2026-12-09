@@ -466,6 +466,8 @@ class RuleCondition(BaseModel):
         "has_attachment",
     ]
     value: str = Field(default="", max_length=500)
+    # More values on the same line, as Outlook and Gmail have: any one of them is enough.
+    values: list[str] = Field(default_factory=list, max_length=50)
     header: str | None = Field(default=None, max_length=100)
 
 
@@ -740,6 +742,9 @@ class RuleExample(BaseModel):
 class RulePreview(BaseModel):
     conversations: int
     named: int
+    # Of those, the ones saving it would move: not already in its folder, and not placed by the
+    # person by hand.
+    to_move: int = 0
     examples: list[RuleExample]
 
 
