@@ -40,6 +40,7 @@ from nexusai.modules.agent.providers import (
     ToolSpec,
     Usage,
     active_provider,
+    cli_provider,
     provider_named,
 )
 
@@ -329,7 +330,7 @@ def route(ctx: Context, model: str | None) -> tuple[ModelProvider, str]:
     go to the installed CLI and `chatgpt/…` or `litellm/…` to that provider, whatever is the
     default, so each agent can use its own; a plain name, or none, goes to the default."""
     if model and gemini_cli.wanted(model):
-        return gemini_cli.GeminiCliProvider(ctx), model
+        return cli_provider(ctx, "gemini-cli"), model
     if model and claude_cli.wanted(model):
         return claude_cli.ClaudeCliProvider(ctx), model
     head, _, rest = (model or "").partition("/")

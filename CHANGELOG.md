@@ -4,6 +4,14 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-09
 
+**Gemini without Gemini CLI**
+- Put `NEXUSAI_GEMINI_MODE=api` in `.env` (with `NEXUSAI_GEMINI_CLIENT_ID` and `NEXUSAI_GEMINI_CLIENT_SECRET`, Gemini CLI's sign-in app, see `.env.example`) and Gemini goes straight to Google's service instead of through Gemini CLI. Nothing has to start for each message, so it's faster, most of all on Windows.
+- Sign in on Gemini's row in Settings › Models: open Google's page, sign in with your company account, and paste the code it shows. No terminal.
+- The row shows your plan, your project, how much of each model's allowance is left, and how much of the context window the last message used.
+- Thinking, usage, tools and effort work as before. When something goes wrong you see Google's own words, such as a used-up quota (it waits and tries again), a missing licence or project, or an account Google wants you to verify, with its link.
+- `NEXUSAI_GEMINI_PROJECT` can now go in `.env` too, for Gemini CLI as well.
+- If your company's setup asks for it, `NEXUSAI_GEMINI_USER_AGENT` in `.env` sets what these calls name themselves as (for example as Gemini CLI). Without it they say NexusAI.
+
 **Gemini uses NexusAI's tools properly**
 - Gemini through Gemini CLI now calls NexusAI's tools directly, so it no longer tries tools of its own that it can't find, or writes tool calls as text.
 - Its thinking shows in the chat as it thinks, and an agent's effort (low to high) sets how much it thinks.

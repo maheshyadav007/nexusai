@@ -108,7 +108,7 @@ def models(ctx: Context) -> list[tuple[str, str]]:
             encoding="utf-8",
             errors="replace",
             cwd=_folder(ctx),
-            env=_env(),
+            env=_env(ctx.config.gemini_project),
             timeout=30,
             check=False,
         )
@@ -139,12 +139,13 @@ def _command() -> list[str]:
     return shlex.split(os.environ.get("NEXUSAI_GEMINI_CLI", "gemini"))
 
 
-def _env() -> dict[str, str]:
-    """What every headless run needs, model call or sign-in."""
+def _env(project: str | None = None) -> dict[str, str]:
+    """What every headless run needs, model call or sign-in. The project comes from .env (the
+    settings) or, failing that, the environment."""
     env = dict(os.environ)
     # The CLI reads our folder's settings only in a trusted folder; untrusted, headless runs stop.
     env["GEMINI_CLI_TRUST_WORKSPACE"] = "true"
-    if project := os.environ.get("NEXUSAI_GEMINI_PROJECT"):
+    if project := project or os.environ.get("NEXUSAI_GEMINI_PROJECT"):
         env["GOOGLE_CLOUD_PROJECT"] = project
     return env
 
@@ -198,13 +199,13 @@ class _Acp:
     """One `gemini --acp` process. Replies to our requests go to whoever waits on them; a
     session's updates go to that session's queue."""
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, project: str | None = None) -> None:
         # Its own folder: each turn's settings, and its instructions.
         self.place = folder / f"run-{secrets.token_hex(4)}"
         self.place.mkdir(parents=True)
         self.system = self.place / "instructions.md"
         self.system.write_text("", "utf-8")
-        env = _env()
+        env = _env(project)
         env["GEMINI_SYSTEM_MD"] = str(self.system)
         self.process = subprocess.Popen(  # noqa: S603 - the person's own CLI, with no shell
             [*_command(), "--acp", "-e", "none"],
@@ -348,7 +349,7 @@ def _take(ctx: Context) -> _Acp:
                 shutil.rmtree(old, ignore_errors=True)
             _swept = True
     try:
-        return _Acp(folder)
+        return _Acp(folder, ctx.config.gemini_project)
     except FileNotFoundError as error:
         raise ModelNotConfigured(
             "Gemini CLI isn't installed here. Install it, run gemini once to sign in, or set"

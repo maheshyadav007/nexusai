@@ -177,6 +177,15 @@ class Config:
     # Not printed if a config is ever logged.
     database_key: str | None = field(default=None, repr=False)
     require_install_token: bool = True
+    # NEXUSAI_GEMINI_MODE=api: Gemini through Google's service directly, not Gemini CLI.
+    gemini_mode: str = ""
+    # NEXUSAI_GEMINI_PROJECT: the company's Google Cloud project, which a Code Assist licence needs.
+    gemini_project: str | None = None
+    # NEXUSAI_GEMINI_USER_AGENT: what the direct calls name themselves as, when the company says so.
+    gemini_user_agent: str | None = None
+    # NEXUSAI_GEMINI_CLIENT_ID / _SECRET: the sign-in app Gemini directly signs in with.
+    gemini_client_id: str | None = None
+    gemini_client_secret: str | None = field(default=None, repr=False)
 
     @property
     def database_path(self) -> Path:
@@ -327,6 +336,11 @@ def load_config(home_dir: Path | None = None) -> Config:
             test_instructions=chatgpt["test_instructions"],
         ),
         secrets_test_file=Path(secrets_test_file) if secrets_test_file else None,
+        gemini_mode=env.get("NEXUSAI_GEMINI_MODE", "").strip().lower(),
+        gemini_project=env.get("NEXUSAI_GEMINI_PROJECT", "").strip() or None,
+        gemini_user_agent=env.get("NEXUSAI_GEMINI_USER_AGENT", "").strip() or None,
+        gemini_client_id=env.get("NEXUSAI_GEMINI_CLIENT_ID", "").strip() or None,
+        gemini_client_secret=env.get("NEXUSAI_GEMINI_CLIENT_SECRET", "").strip() or None,
         system_mail=_system_mail(env, raw["system_mail"]),
         system_model=_system_model(env, raw["system_model"]),
         system_github=_system_github(env),

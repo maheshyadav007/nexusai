@@ -98,6 +98,7 @@ function split(ref: string): { provider: Row["id"]; model: string | null } {
 function stateLine(row: Row, managed: boolean): string {
   if (row.id === "chatgpt") return row.state === "ready" ? t("settings.models.state.chatgpt", { who: row.detail ?? t("settings.models.connected") }) : t("settings.models.state.chatgpt.out");
   if (row.id === "claude-cli") return { ready: t("settings.models.state.claude", { plan: row.detail ? ` · ${row.detail}` : "" }), signed_out: t("settings.models.state.claude.out"), missing: t("settings.models.state.claude.missing") }[row.state as "ready" | "signed_out" | "missing"] ?? "";
+  if (row.id === "gemini-cli" && row.direct) return row.state === "ready" ? t("settings.models.state.gemini.direct", { detail: row.detail ? ` · ${row.detail}` : "" }) : t("settings.models.state.gemini.direct.out");
   if (row.id === "gemini-cli") return row.state === "ready" ? t("settings.models.state.gemini.ready", { version: row.detail ?? "" }) : row.state === "installed" ? t("settings.models.state.gemini", { version: row.detail ?? "" }) : t("settings.models.state.gemini.missing");
   if (managed) return t("settings.models.state.company");
   return row.state === "ready" ? t("settings.models.state.internal", { where: row.detail ?? "" }) : t("settings.models.state.internal.out");
@@ -107,7 +108,7 @@ const usable = (row: Row) => row.state === "ready" || row.state === "installed";
 
 /** A CLI's own sign-in, started here: the browser opens on the company's sign-in page; the link
  *  is here too in case it didn't. Claude Code may ask for a code from that page instead. */
-function CliSigning({ provider, signing }: { provider: "claude-cli" | "gemini-cli"; signing: NonNullable<Row["sign_in"]> }) {
+function CliSigning({ provider, signing, direct }: { provider: "claude-cli" | "gemini-cli"; signing: NonNullable<Row["sign_in"]>; direct: boolean }) {
   const cancel = useCliCancel();
   const send = useCliCode();
   const terminal = useCliTerminal();
@@ -116,7 +117,7 @@ function CliSigning({ provider, signing }: { provider: "claude-cli" | "gemini-cl
     return (
       <div data-testid="cli-sign-in" className="flex flex-col items-start gap-2">
         <ErrorState title={t("settings.models.signIn.cliFailed")} {...(signing.error ? { description: signing.error } : {})} />
-        <Button variant="quiet" loading={terminal.isPending} onClick={() => terminal.mutate(provider)}>{t("settings.models.openTerminal")}</Button>
+        {direct ? null : <Button variant="quiet" loading={terminal.isPending} onClick={() => terminal.mutate(provider)}>{t("settings.models.openTerminal")}</Button>}
         {terminal.isError ? <p role="alert" className="text-sm text-status-danger">{messageOf(terminal.error)}</p> : null}
       </div>
     );
@@ -125,15 +126,15 @@ function CliSigning({ provider, signing }: { provider: "claude-cli" | "gemini-cl
     <div data-testid="cli-sign-in" className="flex flex-col items-start gap-3 rounded-md bg-surface-sunken p-3">
       <p role="status" className="flex items-center gap-2 text-md text-ink-secondary">
         <StatusDot tone="waiting" />
-        {t("settings.models.signIn.browser")}
+        {t(direct ? "settings.models.signIn.direct" : "settings.models.signIn.browser")}
       </p>
       <div className="flex flex-wrap items-center gap-3">
         {signing.url ? <TextLink href={signing.url} target="_blank" rel="noreferrer">{t("settings.models.signIn.open")}</TextLink> : null}
         <Button variant="quiet" loading={cancel.isPending} onClick={() => cancel.mutate(provider)}>{t("settings.models.signIn.cancel")}</Button>
       </div>
-      {provider === "claude-cli" ? (
+      {signing.asks_code ? (
         <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); send.mutate({ provider, code }, { onSuccess: () => setCode("") }); }}>
-          <div className="w-field-wide"><Field label={t("settings.models.signIn.code")} hint={t("settings.models.signIn.codeHint")}>{({ invalid, ...control }) => <Input invalid={invalid} autoComplete="off" spellCheck={false} value={code} onChange={(event) => setCode(event.target.value)} {...control} />}</Field></div>
+          <div className="w-field-wide"><Field label={t("settings.models.signIn.code")} hint={t(direct ? "settings.models.signIn.directHint" : "settings.models.signIn.codeHint")}>{({ invalid, ...control }) => <Input invalid={invalid} autoComplete="off" spellCheck={false} value={code} onChange={(event) => setCode(event.target.value)} {...control} />}</Field></div>
           <Button type="submit" loading={send.isPending} disabled={!code.trim()}>{t("settings.models.signIn.send")}</Button>
         </form>
       ) : null}
@@ -156,7 +157,7 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
   // Sign-in finishing changes this list too, so it is asked again.
   useEffect(() => { void client.invalidateQueries({ queryKey: ["models", "providers"] }); }, [client, status.data?.connected]);
   const recheck = () => void client.invalidateQueries({ queryKey: ["models", "providers"] });
-  const how = row.id === "claude-cli" ? "settings.models.how.claude" : row.id === "gemini-cli" ? "settings.models.how.gemini" : null;
+  const how = row.id === "claude-cli" ? "settings.models.how.claude" : row.id === "gemini-cli" ? (row.direct ? "settings.models.how.geminiDirect" : "settings.models.how.gemini") : null;
   return (
     <li data-testid={`provider-${row.id}`} className="flex flex-col gap-2 border-t border-line-subtle py-3 first:border-t-0">
       <div className="flex flex-wrap items-center gap-3">
@@ -178,7 +179,7 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
       {help && how ? <p className="pl-1 text-sm text-ink-secondary">{t(how)}</p> : null}
       {row.id === "chatgpt" && row.state !== "ready" && login?.state === "waiting" && login.user_code && login.verification_url ? <SignIn code={login.user_code} url={login.verification_url} /> : null}
       {row.id === "chatgpt" && (start.isError || login?.state === "failed") ? <ErrorState title={t("settings.models.signIn.failed")} {...(start.isError ? { description: messageOf(start.error) } : login?.error ? { description: login.error } : {})} /> : null}
-      {cli && signing && signing.state !== "done" ? <CliSigning provider={cli} signing={signing} /> : null}
+      {cli && signing && signing.state !== "done" ? <CliSigning provider={cli} signing={signing} direct={row.direct ?? false} /> : null}
       {signIn.isError ? <ErrorState title={t("settings.models.signIn.cliFailed")} description={messageOf(signIn.error)} /> : null}
       {row.id === "litellm" && !managed ? <Dialog title={t("settings.models.provider.internal")} open={server} onOpenChange={(open) => { setServer(open); if (!open) recheck(); }}><InternalServer /></Dialog> : null}
     </li>

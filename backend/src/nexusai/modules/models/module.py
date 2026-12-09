@@ -666,7 +666,7 @@ def get_providers(query: GetProviders, ctx: Context) -> ProviderList:
 def _providers(ctx: Context) -> ProviderList:
     """Every provider on Settings › Models with whether it can be used now. Claude Code's sign-in
     is read from `claude auth status`, which costs nothing; Gemini CLI's needs a Check."""
-    from nexusai.modules.agent import claude_cli, cli_sign_in, gemini_cli
+    from nexusai.modules.agent import claude_cli, cli_sign_in, gemini_api, gemini_cli
 
     system = ctx.config.system_model
 
@@ -674,14 +674,27 @@ def _providers(ctx: Context) -> ProviderList:
         found = cli_sign_in.state(provider)
         if found is None:
             return None
-        return CliSignIn(state=found.state, url=found.url, error=found.error)
+        return CliSignIn(
+            state=found.state, url=found.url, error=found.error, asks_code=found.asks_code
+        )
 
     claude_state, claude_detail = claude_cli.sign_in_state(ctx)
-    gemini_state, gemini_detail = gemini_cli.installed_state(ctx)
     gemini_signing = signing("gemini-cli")
-    # Gemini's sign-in is its first request: once that's answered, it's signed in.
-    if gemini_state == "installed" and gemini_signing and gemini_signing.state == "done":
-        gemini_state = "ready"
+    gemini_direct = gemini_api.on(ctx)
+    gemini_models: list[tuple[str, str]] = []
+    if gemini_direct:
+        # Google's service directly: signed in once NexusAI keeps a Google sign-in.
+        gemini_state = "ready" if gemini_api.signed_in(ctx) else "signed_out"
+        gemini_detail = gemini_api.detail(ctx) if gemini_state == "ready" else None
+        if gemini_state == "ready":
+            gemini_models = gemini_api.models(ctx)
+    else:
+        gemini_state, gemini_detail = gemini_cli.installed_state(ctx)
+        # Gemini's sign-in is its first request: once that's answered, it's signed in.
+        if gemini_state == "installed" and gemini_signing and gemini_signing.state == "done":
+            gemini_state = "ready"
+        if gemini_state in ("installed", "ready"):
+            gemini_models = gemini_cli.models(ctx)
     active = active_settings(ctx)
     default_model: str | None
     if active.provider in CLI_PROVIDERS:
@@ -702,10 +715,9 @@ def _providers(ctx: Context) -> ProviderList:
                 id="gemini-cli",
                 state=gemini_state,
                 detail=gemini_detail,
-                models=_cli_models("gemini-cli", gemini_cli.models(ctx))
-                if gemini_state in ("installed", "ready")
-                else [],
+                models=_cli_models("gemini-cli", gemini_models),
                 sign_in=gemini_signing,
+                direct=gemini_direct,
             ),
             _company_row(ctx, system) if system else _litellm_row(ctx),
         ],
@@ -776,7 +788,7 @@ def start_cli_sign_in(command: StartCliSignIn, ctx: Context) -> ProviderList:
 def send_cli_code(command: SendCliCode, ctx: Context) -> ProviderList:
     from nexusai.modules.agent import cli_sign_in
 
-    cli_sign_in.send_code(command.provider, command.code)
+    cli_sign_in.send_code(ctx, command.provider, command.code)
     return _providers(ctx)
 
 
