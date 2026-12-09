@@ -1138,16 +1138,10 @@ def set_importance(command: SetThreadImportance, ctx: Context) -> MailDone:
 def set_category(command: SetThreadCategory, ctx: Context) -> MailDone:
     _thread_messages(ctx, command.id)
     if command.category:
-        # Only a folder that exists, by its own name: "plm" goes to PLM, not to a second folder.
-        found = folders.find(ctx.bus.db, command.category)
-        whole = {n.casefold(): n for n in folders.KEPT_WHOLE}.get(
-            command.category.strip().casefold()
+        # "plm" goes to PLM, and a new name is a real folder, not a name only this mail has.
+        command = command.model_copy(
+            update={"category": _real_folder(ctx, command.category, reads=True)}
         )
-        if found is None and whole is None:
-            raise CommandError(
-                "category.not_found", f"There's no folder called {command.category}.", 404
-            )
-        command = command.model_copy(update={"category": found["name"] if found else whole})
     with ctx.bus.unit_of_work() as work:
         old = work.tx.execute("SELECT category FROM threads WHERE id=?", (command.id,)).fetchone()[
             0
@@ -1184,26 +1178,32 @@ def _with_folder(ctx: Context, rule: MailRule) -> MailRule:
     name = rule.actions.category
     if not name or not name.strip():
         return rule
+    real = _real_folder(ctx, name, reads=not rule.actions.skip_agent)
+    if real == name:
+        return rule
+    return rule.model_copy(update={"actions": rule.actions.model_copy(update={"category": real})})
+
+
+def _real_folder(ctx: Context, name: str, *, reads: bool) -> str:
+    """The folder with this name whatever its case, or a new one at the top of a home, filled by
+    rules and by hand only. Never a second folder that differs only in case."""
     db = ctx.bus.db
     found = folders.find(db, name)
-    if found is None and name.strip().casefold() in {n.casefold() for n in folders.KEPT_WHOLE}:
-        return rule
-    if found is None:
-        clean = folders.check_name(db, name)
-        with db.transaction() as tx:
-            tx.execute(
-                "INSERT INTO mail_categories (name, source, mode, description, created)"
-                " VALUES (?, 'rule', 'exact', ?, ?)",
-                (clean, clean, datetime.now(UTC).isoformat()),
-            )
-            folders.move(tx, clean, None, not rule.actions.skip_agent)
-        _categories_changed(ctx)
-        found = folders.find(db, clean)
-        assert found is not None
-    if found["name"] == name:
-        return rule
-    actions = rule.actions.model_copy(update={"category": found["name"]})
-    return rule.model_copy(update={"actions": actions})
+    if found is not None:
+        return str(found["name"])
+    whole = {n.casefold(): n for n in folders.KEPT_WHOLE}.get(name.strip().casefold())
+    if whole is not None:
+        return whole
+    clean = folders.check_name(db, name)
+    with db.transaction() as tx:
+        tx.execute(
+            "INSERT INTO mail_categories (name, source, mode, description, created)"
+            " VALUES (?, 'rule', 'exact', ?, ?)",
+            (clean, clean, datetime.now(UTC).isoformat()),
+        )
+        folders.move(tx, clean, None, reads)
+    _categories_changed(ctx)
+    return clean
 
 
 def _file_changed_rules(ctx: Context, before: list[MailRule], saved: list[MailRule]) -> None:

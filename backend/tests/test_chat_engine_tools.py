@@ -249,9 +249,6 @@ def test_many_conversations_change_in_one_call_with_one_approval(
     client: TestClient, script: Script, fake: FakeMail
 ) -> None:
     threads = two_filed_threads(client, script, fake)
-    # Mail moves only into a folder that exists (2026-12-09).
-    saved = {"name": "Finance", "mode": "smart", "description": "Money"}
-    assert client.post("/api/commands/categories.save", json=saved).status_code == 200
     session = new_session(client)
     change = {"thread_ids": threads, "category": "Finance", "flagged": True, "status": "resolved"}
     script.replies = [

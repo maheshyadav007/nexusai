@@ -506,13 +506,16 @@ def test_a_rule_files_into_a_real_folder_on_its_side_with_one_name(ctx: Context)
             "name": "x", "actions": RuleActions(category="Kept private")})]), ctx)  # fmt: skip
 
 
-def test_moving_a_conversation_takes_only_a_folder_that_exists(ctx: Context) -> None:  # noqa: F811
+def test_moving_a_conversation_files_into_one_real_folder(ctx: Context) -> None:  # noqa: F811
     mail.save_category(SaveCategory(name="PLM", mode="smart", description="PLM"), ctx)
     one = stored(ctx, "Hello", "kim@else.example")
     mail.set_category(SetThreadCategory(id=one.thread, category="plm"), ctx)
     assert thread_of(ctx, one)["category"] == "PLM"
-    with pytest.raises(CommandError, match="no folder called"):
-        mail.set_category(SetThreadCategory(id=one.thread, category="Nowhere"), ctx)
+    # A new name makes a real folder, on the Read side, not a name only this mail has.
+    mail.set_category(SetThreadCategory(id=one.thread, category="Finance"), ctx)
+    assert folder(ctx, "Finance")["ai_reads"]
+    with pytest.raises(CommandError):
+        mail.set_category(SetThreadCategory(id=one.thread, category="Priority"), ctx)
     mail.set_category(SetThreadCategory(id=one.thread, category=None), ctx)
     assert thread_of(ctx, one)["category"] is None
 
