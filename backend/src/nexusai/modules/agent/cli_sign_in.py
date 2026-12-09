@@ -11,6 +11,8 @@ a code if the CLI asks for one, and says when it's done. NexusAI never sees the 
   code-pasting fallback needs a real terminal, so Open Terminal starts `gemini` in one instead
   (read from its source, packages/core/src/code_assist/oauth2.ts, 2026-12-05; to try on the work
   machine).
+- **Gemini directly** (`NEXUSAI_GEMINI_MODE=api`): no CLI. The link is Google's sign-in, its page
+  shows a code, and the code pasted here becomes NexusAI's own sign-in (`gemini_api`).
 """
 
 import re
@@ -21,7 +23,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import claude_cli, gemini_cli
+from nexusai.modules.agent import claude_cli, gemini_api, gemini_cli
+from nexusai.modules.agent.providers import ModelNotConfigured, ModelUnavailable
 
 # Long enough to sign in with SSO and a second factor; both CLIs give up after five minutes too.
 WAIT_SECONDS = 360
@@ -36,6 +39,14 @@ class SignIn:
     error: str | None = None
     process: subprocess.Popen[str] | None = field(default=None, repr=False)
     said: list[str] = field(default_factory=list, repr=False)
+    # Gemini directly: the sign-in waits for the code its page shows.
+    pending: gemini_api.Pending | None = field(default=None, repr=False)
+    finished: Callable[[], None] | None = field(default=None, repr=False)
+    provider_asks_code: bool = False
+
+    @property
+    def asks_code(self) -> bool:
+        return self.provider_asks_code or self.pending is not None
 
 
 _lock = threading.Lock()
@@ -55,7 +66,7 @@ def _command(ctx: Context, provider: str) -> tuple[list[str], str, dict[str, str
             claude_cli._env(),
         )
     args = [*gemini_cli._command(), "--output-format", "json", "-e", "none", "-p", GEMINI_ASK]
-    return args, str(gemini_cli._folder(ctx)), gemini_cli._env()
+    return args, str(gemini_cli._folder(ctx)), gemini_cli._env(ctx.config.gemini_project)
 
 
 def start(ctx: Context, provider: str, finished: Callable[[], None]) -> SignIn:
@@ -64,6 +75,16 @@ def start(ctx: Context, provider: str, finished: Callable[[], None]) -> SignIn:
         running = _current.get(provider)
         if running and running.state == "waiting":
             return running
+    if provider == "gemini-cli" and gemini_api.on(ctx):
+        try:
+            pending = gemini_api.sign_in_link(ctx)
+        except ModelNotConfigured as error:
+            raise CommandError("models.not_set_up", str(error), 409) from error
+        signing = SignIn(pending=pending, finished=finished)
+        signing.url = signing.pending.url if signing.pending else None
+        with _lock:
+            _current[provider] = signing
+        return signing
     args, folder, env = _command(ctx, provider)
     try:
         process = subprocess.Popen(  # noqa: S603 - the person's own CLI, with no shell
@@ -82,7 +103,7 @@ def start(ctx: Context, provider: str, finished: Callable[[], None]) -> SignIn:
     except FileNotFoundError as error:
         name = "Claude Code" if provider == "claude-cli" else "Gemini CLI"
         raise CommandError("models.cli_missing", f"{name} isn't installed here.", 409) from error
-    signing = SignIn(process=process)
+    signing = SignIn(process=process, provider_asks_code=provider == "claude-cli")
     with _lock:
         _current[provider] = signing
     threading.Thread(target=_watch, args=(provider, signing, finished), daemon=True).start()
@@ -122,10 +143,13 @@ def _why(provider: str, said: list[str], code: int) -> str:
     return f"Signing in didn't finish: {last[:200]}" if last else "Signing in didn't finish."
 
 
-def send_code(provider: str, code: str) -> None:
+def send_code(ctx: Context, provider: str, code: str) -> None:
     """A code the sign-in page showed, for a CLI that asks for one to be pasted."""
     with _lock:
         signing = _current.get(provider)
+    if signing and signing.state == "waiting" and signing.pending:
+        _finish_direct(ctx, signing, code)
+        return
     if (
         not signing
         or signing.state != "waiting"
@@ -138,6 +162,23 @@ def send_code(provider: str, code: str) -> None:
         signing.process.stdin.flush()
     except OSError as error:
         raise CommandError("models.no_sign_in", "The sign-in has already ended.", 409) from error
+
+
+def _finish_direct(ctx: Context, signing: SignIn, code: str) -> None:
+    assert signing.pending is not None
+    try:
+        gemini_api.finish_sign_in(ctx, signing.pending, code)
+    except ModelNotConfigured as error:
+        # A wrong or half-copied code can be pasted again; Google's other refusals end it.
+        if "didn't accept that code" in str(error):
+            raise CommandError("models.bad_code", str(error), 422) from error
+        signing.state, signing.error = "failed", str(error)
+    except (ModelUnavailable, OSError) as error:
+        raise CommandError("models.unavailable", f"Couldn't reach Google: {error}", 502) from error
+    else:
+        signing.state = "done"
+    if signing.finished:
+        signing.finished()
 
 
 def cancel(provider: str) -> None:

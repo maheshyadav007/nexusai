@@ -3603,6 +3603,7 @@ export type Provider3 = "claude-cli" | "gemini-cli";
 export type State21 = "waiting" | "done" | "failed";
 export type Url10 = string | null;
 export type Error12 = string | null;
+export type AsksCode = boolean;
 export type Provider4 = "claude-cli" | "gemini-cli";
 export type Provider5 = "claude-cli" | "gemini-cli";
 export type Code1 = string;
@@ -3611,6 +3612,7 @@ export type Id143 = "chatgpt" | "litellm" | "claude-cli" | "gemini-cli";
 export type State22 = "ready" | "signed_out" | "missing" | "installed" | "not_set_up";
 export type Detail9 = string | null;
 export type Models2 = AvailableModel[];
+export type Direct = boolean;
 export type Providers = ProviderRow[];
 export type DefaultProvider = "chatgpt" | "litellm" | "claude-cli" | "gemini-cli";
 export type DefaultModel = string | null;
@@ -10676,6 +10678,7 @@ export interface CliSignIn {
   state: State21;
   url?: Url10;
   error?: Error12;
+  asks_code?: AsksCode;
   [k: string]: unknown;
 }
 /**
@@ -10727,6 +10730,7 @@ export interface ProviderRow {
   detail?: Detail9;
   models?: Models2;
   sign_in?: CliSignIn | null;
+  direct?: Direct;
   [k: string]: unknown;
 }
 /**

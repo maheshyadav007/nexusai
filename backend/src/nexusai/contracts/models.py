@@ -103,6 +103,9 @@ class CliSignIn(BaseModel):
     state: Literal["waiting", "done", "failed"]
     url: str | None = None
     error: str | None = None
+    # The page shows a code to paste here (Claude Code when its browser can't hand back, Gemini
+    # directly always).
+    asks_code: bool = False
 
 
 class StartCliSignIn(BaseModel):
@@ -144,6 +147,8 @@ class ProviderRow(BaseModel):
     # Its models, each as the model choice the gateway routes (`claude-cli/opus`).
     models: list[AvailableModel] = Field(default_factory=list)
     sign_in: CliSignIn | None = None
+    # Gemini only: reached through Google's service directly, not the CLI (NEXUSAI_GEMINI_MODE=api).
+    direct: bool = False
 
 
 class ProviderList(BaseModel):

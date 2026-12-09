@@ -593,11 +593,16 @@ def cli_model(provider: str, model: str | None) -> str:
 
 def cli_provider(ctx: Context, provider: str) -> ModelProvider:
     # Imported here: both CLI providers build on this file.
-    from nexusai.modules.agent import claude_cli, gemini_cli
+    from nexusai.modules.agent import claude_cli, gemini_api, gemini_cli
 
     if provider == "claude-cli":
         return claude_cli.ClaudeCliProvider(ctx)
-    return gemini_cli.GeminiCliProvider(ctx)
+    # NEXUSAI_GEMINI_MODE=api: Google's service directly, without the CLI.
+    return (
+        gemini_api.GeminiApiProvider(ctx)
+        if gemini_api.on(ctx)
+        else gemini_cli.GeminiCliProvider(ctx)
+    )
 
 
 def provider_named(ctx: Context, name: str) -> ModelProvider:
