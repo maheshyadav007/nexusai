@@ -1,4 +1,4 @@
-"""What Claude Code and Gemini CLI share as model providers: one CLI session for each NexusAI chat,
+"""What Claude Code needs as a model provider: one CLI session for each NexusAI chat,
 and the CLI's output read line by line, so the answer shows as it's written (2026-12-07).
 
 One NexusAI chat (and agent) keeps one CLI session. The first call starts it with the whole

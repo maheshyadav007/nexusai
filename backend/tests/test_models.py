@@ -267,3 +267,38 @@ def test_a_slow_model_gets_minutes_but_an_unreachable_server_fails_fast() -> Non
     timeout = model_timeout(load_config().chatgpt)
     assert (timeout.read, timeout.write, timeout.pool) == (500, 500, 500)
     assert timeout.connect == 30
+
+
+def test_choices_saved_for_gemini_cli_move_to_gemini() -> None:
+    """Gemini CLI went away (2026-12-09); a default or agent set to it keeps Gemini."""
+    import sqlite3
+
+    from nexusai.modules.agent.module import agent_module
+    from nexusai.modules.models.module import models_module
+
+    db = sqlite3.connect(":memory:")
+    db.executescript(
+        "CREATE TABLE model_provider_settings (id INTEGER PRIMARY KEY, value TEXT NOT NULL);"
+        "CREATE TABLE model_selection (provider TEXT PRIMARY KEY, model TEXT NOT NULL);"
+        "CREATE TABLE agent_models (id TEXT PRIMARY KEY, model TEXT NOT NULL, updated TEXT);"
+        "CREATE TABLE agent_sessions (id TEXT PRIMARY KEY, model TEXT);"
+        """INSERT INTO model_provider_settings VALUES (1, '{"provider": "gemini-cli", "model": null}');"""
+        "INSERT INTO model_selection VALUES ('gemini-cli', 'x');"
+        "INSERT INTO agent_models VALUES ('posty', 'gemini-cli/gemini-3.1-pro-preview', '');"
+        "INSERT INTO agent_models VALUES ('mail', 'chatgpt/gpt-5', '');"
+        "INSERT INTO agent_sessions VALUES ('s1', 'gemini-cli');"
+    )
+    for module, name in (
+        (models_module, "models_gemini_name_001"),
+        (agent_module, "agent_gemini_name_001"),
+    ):
+        db.executescript(next(m.sql for m in module.migrations if m.id == name))
+    assert db.execute("SELECT value FROM model_provider_settings").fetchone()[0] == (
+        '{"provider": "gemini", "model": null}'
+    )
+    assert db.execute("SELECT provider FROM model_selection").fetchone()[0] == "gemini"
+    assert dict(db.execute("SELECT id, model FROM agent_models").fetchall()) == {
+        "posty": "gemini/gemini-3.1-pro-preview",
+        "mail": "chatgpt/gpt-5",
+    }
+    assert db.execute("SELECT model FROM agent_sessions").fetchone()[0] == "gemini"

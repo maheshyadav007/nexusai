@@ -29,4 +29,4 @@ NexusAI is a work app for mail, documents and notes that runs on the person's ow
 
 ## The model
 
-The agents run on the default model chosen in Settings › Models: ChatGPT, Claude through Claude Code, Gemini through Gemini CLI, or an internal server; each agent can be set to another there. Back office › Usage › Model use shows how much was used today or this week, by agent and by routine. A daily limit is off by default; with it on, the agents stop for the day once it's reached.
+The agents run on the default model chosen in Settings › Models: ChatGPT, Claude through Claude Code, Gemini, or an internal server; each agent can be set to another there. Back office › Usage › Model use shows how much was used today or this week, by agent and by routine. A daily limit is off by default; with it on, the agents stop for the day once it's reached.

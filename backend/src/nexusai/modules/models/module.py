@@ -73,6 +73,12 @@ models_module = Module(
             "CREATE TABLE model_provider_settings ("
             " id INTEGER PRIMARY KEY CHECK (id = 1), value TEXT NOT NULL)",
         ),
+        Migration(
+            "models_gemini_name_001",
+            # Gemini CLI is gone; the default saved as `gemini-cli…` is `gemini…` now (2026-12-09).
+            "UPDATE model_provider_settings SET value = replace(value, '\"gemini-cli', '\"gemini');"
+            " UPDATE model_selection SET provider = 'gemini' WHERE provider = 'gemini-cli';",
+        ),
     ],
 )
 
@@ -342,8 +348,8 @@ def active_settings(ctx: Context) -> ActiveModel:
     return ActiveModel("chatgpt", _selected(ctx), None, True)
 
 
-# Claude Code and Gemini CLI, run as the person signed in to them (modules/agent/*_cli.py).
-CLI_PROVIDERS = ("claude-cli", "gemini-cli")
+# Claude Code and Gemini, run as the person signed in to them (claude_cli.py, gemini_api.py).
+CLI_PROVIDERS = ("claude-cli", "gemini")
 # With a company server, the provider made the default over it here, and that provider's model.
 # Kept apart from the hand-set server's fields so taking the company server away changes nothing.
 COMPANY_DEFAULT, COMPANY_MODEL = "company_default", "company_model"
@@ -617,19 +623,19 @@ def _cli_models(
 
 def _with_efforts(ctx: Context, row: ProviderRow) -> ProviderRow:
     """Each model's thinking levels in its provider's words, and the one a chat starts on."""
-    from nexusai.modules.agent import gemini_api, gemini_cli
+    from nexusai.modules.agent import gemini_api
     from nexusai.modules.agent.providers import DEFAULT_EFFORT, EFFORT_LEVELS
 
     levels = list(EFFORT_LEVELS.get(row.id, ()))
-    first = ctx.config.gemini_effort if row.id == "gemini-cli" else None
+    first = ctx.config.gemini_effort if row.id == "gemini" else None
     if row.id == active_settings(ctx).provider:
         first = saved_effort(ctx) or first
 
     def of(model: AvailableModel) -> list[str]:
-        if row.id != "gemini-cli":
+        if row.id != "gemini":
             return levels
-        name = gemini_api.model_of(model.id, gemini_cli.chosen_default(ctx))
-        return list(gemini_cli.levels_of(name))
+        name = gemini_api.model_of(model.id, gemini_api.chosen_default(ctx))
+        return list(gemini_api.levels_of(name))
 
     return row.model_copy(
         update={
@@ -698,8 +704,8 @@ def get_providers(query: GetProviders, ctx: Context) -> ProviderList:
 
 def _providers(ctx: Context) -> ProviderList:
     """Every provider on Settings › Models with whether it can be used now. Claude Code's sign-in
-    is read from `claude auth status`, which costs nothing; Gemini CLI's needs a Check."""
-    from nexusai.modules.agent import claude_cli, cli_sign_in, gemini_api, gemini_cli
+    is read from `claude auth status`, which costs nothing; Gemini's from the sign-in kept here."""
+    from nexusai.modules.agent import claude_cli, cli_sign_in, gemini_api
 
     system = ctx.config.system_model
 
@@ -712,22 +718,7 @@ def _providers(ctx: Context) -> ProviderList:
         )
 
     claude_state, claude_detail = claude_cli.sign_in_state(ctx)
-    gemini_signing = signing("gemini-cli")
-    gemini_direct = gemini_api.on(ctx)
-    gemini_models: list[tuple[str, str]] = []
-    if gemini_direct:
-        # Google's service directly: signed in once NexusAI keeps a Google sign-in.
-        gemini_state = "ready" if gemini_api.signed_in(ctx) else "signed_out"
-        gemini_detail = gemini_api.detail(ctx) if gemini_state == "ready" else None
-        if gemini_state == "ready":
-            gemini_models = gemini_api.models(ctx)
-    else:
-        gemini_state, gemini_detail = gemini_cli.installed_state(ctx)
-        # Gemini's sign-in is its first request: once that's answered, it's signed in.
-        if gemini_state == "installed" and gemini_signing and gemini_signing.state == "done":
-            gemini_state = "ready"
-        if gemini_state in ("installed", "ready"):
-            gemini_models = gemini_cli.models(ctx)
+    gemini_ready = gemini_api.signed_in(ctx)
     active = active_settings(ctx)
     default_model: str | None
     if active.provider in CLI_PROVIDERS:
@@ -749,12 +740,10 @@ def _providers(ctx: Context) -> ProviderList:
                     sign_in=signing("claude-cli"),
                 ),
                 ProviderRow(
-                    id="gemini-cli",
-                    state=gemini_state,
-                    detail=gemini_detail,
-                    models=_cli_models("gemini-cli", gemini_models),
-                    sign_in=gemini_signing,
-                    direct=gemini_direct,
+                    id="gemini",
+                    state="ready" if gemini_ready else "signed_out",
+                    models=_cli_models("gemini", gemini_api.models(ctx)) if gemini_ready else [],
+                    sign_in=signing("gemini"),
                 ),
                 _company_row(ctx, system) if system else _litellm_row(ctx),
             ]
@@ -814,8 +803,8 @@ def _default_over_company(
 
 @models_module.command("models.cli.signIn")
 def start_cli_sign_in(command: StartCliSignIn, ctx: Context) -> ProviderList:
-    """Starts Claude Code's or Gemini CLI's own sign-in, with the company's SSO. The CLI keeps it;
-    the page shows the link it prints and updates when it ends."""
+    """Starts Claude Code's or Gemini's sign-in, with the company's SSO; the page shows the link
+    and updates when it ends."""
     from nexusai.modules.agent import cli_sign_in
 
     cli_sign_in.start(ctx, command.provider, lambda: _announce(ctx, "connected"))

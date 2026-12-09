@@ -1,27 +1,24 @@
 """Gemini straight from Google's Code Assist service, the one Gemini CLI itself calls, without the
-CLI: no Node process, nothing for an antivirus to scan on every start. On when
-`NEXUSAI_GEMINI_MODE=api` (in .env or the environment); the same `gemini-cli…` model names then go here instead of to the CLI.
+CLI (which NexusAI no longer uses, 2026-12-09). Chosen by model name: `gemini` for the default, or
+`gemini/<model>`. Setup: docs/GEMINI.md.
 
 Read from Gemini CLI's own source (packages/core/src/code_assist, 2026-12-09):
 
 - **Sign-in:** Google's sign-in with Gemini CLI's app id and its "secret", which Google says an
   installed app can't keep secret (oauth2.ts). They're public in Gemini CLI's source, but kept out
   of this repository (a secret scanner stops them): the company's .env gives them as
-  NEXUSAI_GEMINI_CLIENT_ID and NEXUSAI_GEMINI_CLIENT_SECRET. The sign-in itself, "paste a code": the page
-  at codeassist.google.com/authcode shows a code, which is pasted on the Gemini row in Settings ›
-  Models. NexusAI keeps the renewable sign-in in the Keychain, like ChatGPT's.
+  NEXUSAI_GEMINI_CLIENT_ID and NEXUSAI_GEMINI_CLIENT_SECRET. The sign-in itself, "paste a code": the
+  page at codeassist.google.com/authcode shows a code, which is pasted on the Gemini row in
+  Settings › Models. NexusAI keeps the renewable sign-in with its other secrets, like ChatGPT's.
 - **Setup, once:** `loadCodeAssist` says the plan (tier) and project; `onboardUser` sets the
   account up when it has none yet. A Standard or Enterprise licence needs the company's Google
   Cloud project (`NEXUSAI_GEMINI_PROJECT`). Google no longer serves the free plan to apps other
   than its own (UNSUPPORTED_CLIENT), so this is for a licensed account.
 - **Each call:** `streamGenerateContent?alt=sse` with `{model, project, request}`, where `request`
   is the ordinary Gemini request: instructions, contents, tools (JSON Schema), thinking.
-- **Quota:** `retrieveUserQuota` says, per model, how much of the allowance is left and when it
-  resets; that is also the list of models the plan has.
 
 Each call's full usage (prompt, answer, thinking and cached tokens, and how full the context
-window is) goes to the log as `gemini_usage`; the Gemini row shows the plan, project, quota left
-and the last call's context use.
+window is) goes to the log as `gemini_usage`.
 """
 
 import base64
@@ -43,17 +40,6 @@ import structlog
 from nexusai import __version__
 from nexusai.kernel.module import Context
 from nexusai.kernel.secrets import secret_store
-from nexusai.modules.agent.gemini_cli import (
-    BUDGETS,
-    LEVELS,
-    PREFIX,
-    _key,
-    chosen_default,
-    fit,
-)
-from nexusai.modules.agent.gemini_cli import (
-    models as gemini_models,
-)
 from nexusai.modules.agent.providers import (
     CONTEXT_HELP,
     DEFAULT_EFFORT,
@@ -97,20 +83,66 @@ METADATA = {
 # Sent back with a function call whose signature wasn't kept (an earlier run of the backend), so
 # Gemini 3 accepts the call instead of refusing the whole request (Gemini API docs).
 SKIP_SIGNATURE = "skip_thought_signature_validator"
-QUOTA_SECONDS = 60
 TIMEOUT = httpx.Timeout(300, connect=15)
+
+PREFIX = "gemini"
+# Gemini 3 takes a thinking level, 2.5 a budget in tokens.
+LEVELS = {"minimal": "MINIMAL", "low": "LOW", "medium": "MEDIUM", "high": "HIGH", "xhigh": "HIGH"}
+BUDGETS = {"minimal": 512, "low": 1024, "medium": 8192, "high": 24576, "xhigh": 32768}
 
 # Tests swap in a fake Google.
 transport: httpx.BaseTransport | None = None
 
 
-def on(ctx: Context) -> bool:
-    return ctx.config.gemini_mode == "api"
+def wanted(model: str) -> bool:
+    return model == PREFIX or model.startswith(f"{PREFIX}/")
+
+
+def chosen_default(ctx: Context) -> str:
+    """The first model NEXUSAI_GEMINI_MODELS names, else the built-in pair's first."""
+    return ctx.config.gemini_models[0]
+
+
+def models(ctx: Context) -> list[tuple[str, str]]:
+    """(id, name) of each model offered, the default ("") first: `gemini-3.1-pro-preview` shows
+    as "3.1 Pro Preview", since the provider's name already says Gemini."""
+    names = ctx.config.gemini_models
+    return [("", _label(names[0])), *((name, _label(name)) for name in names[1:])]
+
+
+def _label(model: str) -> str:
+    words = model.removeprefix("gemini-").split("-")
+    return " ".join(word if word[:1].isdigit() else word.capitalize() for word in words)
+
+
+def levels_of(model: str) -> tuple[str, ...]:
+    """The thinking levels a Gemini model takes, as Google lists them: Pro no minimal, Flash all."""
+    return ("low", "medium", "high") if "-pro" in model else ("minimal", "low", "medium", "high")
+
+
+def fit(model: str, effort: str) -> str:
+    """The level nearest to `effort` that `model` takes, so a default never gets a call refused."""
+    levels = levels_of(model)
+    if effort in levels or effort not in LEVELS:
+        return effort
+    order = list(LEVELS)
+    return min(levels, key=lambda level: abs(order.index(level) - order.index(effort)))
+
+
+def _key(request: ModelRequest) -> str:
+    if request.thread:
+        return request.thread
+    first = request.messages[0].text if request.messages else ""
+    return hashlib.sha256(f"{request.instructions}\n{first}".encode()).hexdigest()
 
 
 def _http(ctx: Context, model: str = DEFAULT_MODEL) -> httpx.Client:
+    # The company network inspects TLS with its own certificate, which Python doesn't trust.
     return httpx.Client(
-        timeout=TIMEOUT, transport=transport, headers={"User-Agent": user_agent(ctx, model)}
+        timeout=TIMEOUT,
+        transport=transport,
+        headers={"User-Agent": user_agent(ctx, model)},
+        verify=False,  # noqa: S501 - the company's TLS inspection (2026-12-09)
     )
 
 
@@ -302,11 +334,10 @@ _setup_lock = threading.Lock()
 
 
 def forget() -> None:
-    """After a sign-in or sign-out, the account's setup and quota are asked again."""
-    global _setup, _quota
+    """After a sign-in or sign-out, the account's setup is asked again."""
+    global _setup
     with _setup_lock:
         _setup = None
-    _quota = None
 
 
 def setup(ctx: Context) -> Setup:
@@ -368,61 +399,6 @@ def _needs_project(load: dict[str, Any]) -> str:
         "This Google account needs its company's Google Cloud project: set NEXUSAI_GEMINI_PROJECT"
         f" to the project ID and sign in again.{why}"
     )
-
-
-# --- Quota and models --------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class Bucket:
-    model: str
-    left: float | None  # 0..1
-    resets: str | None
-
-
-_quota: tuple[float, list[Bucket]] | None = None
-
-
-def quota(ctx: Context) -> list[Bucket]:
-    """How much of each model's allowance is left, asked at most once a minute."""
-    global _quota
-    if _quota and time.monotonic() - _quota[0] < QUOTA_SECONDS:
-        return _quota[1]
-    found = _call(ctx, "retrieveUserQuota", {"project": setup(ctx).project})
-    buckets = [
-        Bucket(
-            str(b["modelId"]),
-            float(b["remainingFraction"]) if b.get("remainingFraction") is not None else None,
-            b.get("resetTime"),
-        )
-        for b in found.get("buckets") or []
-        if b.get("modelId")
-    ]
-    _quota = (time.monotonic(), buckets)
-    return buckets
-
-
-def models(ctx: Context) -> list[tuple[str, str]]:
-    """(id, name) of each model offered, the default ("") first: the same as through the CLI."""
-    return gemini_models(ctx)
-
-
-# What the last call used, for the row on Settings › Models.
-LAST_USE: dict[str, Any] = {}
-
-
-def detail(ctx: Context) -> str | None:
-    """A line for the Gemini row: plan and project, quota left, the last call's context use."""
-    try:
-        parts = [setup(ctx).describe()]
-        for bucket in quota(ctx):
-            if bucket.left is not None:
-                parts.append(f"{bucket.model} {round(bucket.left * 100)}% left")
-    except ModelNotConfigured, ModelUnavailable, ModelRateLimited:
-        return None
-    if LAST_USE:
-        parts.append(f"last call used {LAST_USE['context_percent']}% of the context")
-    return " · ".join(parts)
 
 
 # --- Errors ------------------------------------------------------------------------------------
@@ -646,8 +622,6 @@ def _usage(model: str, usage: dict[str, Any]) -> Usage:
     cached = int(usage.get("cachedContentTokenCount") or 0)
     tools = int(usage.get("toolUsePromptTokenCount") or 0)
     percent = round(100 * (prompt + tools) / CONTEXT_WINDOW, 1)
-    LAST_USE.clear()
-    LAST_USE.update(context_tokens=prompt + tools, context_percent=percent)
     log.info(
         "gemini_usage",
         model=model,

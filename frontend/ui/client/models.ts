@@ -43,14 +43,14 @@ export function useProviders() {
   });
 }
 
-type Cli = "claude-cli" | "gemini-cli";
+type Cli = "claude-cli" | "gemini";
 
 function useProviderCommand<I>(run: (input: I) => Promise<ProviderList>) {
   const client = useQueryClient();
   return useMutation({ mutationFn: run, onSuccess: (list) => client.setQueryData(["models", "providers"], list) });
 }
 
-/** Claude Code's or Gemini CLI's own SSO sign-in, started from Settings; the CLI keeps it. */
+/** Claude Code's or Gemini's SSO sign-in, started from Settings. */
 export const useCliSignIn = () => useProviderCommand((provider: Cli) => command("models.cli.signIn", { provider }));
 export const useCliCode = () => useProviderCommand((input: { provider: Cli; code: string }) => command("models.cli.code", input));
 export const useCliCancel = () => useProviderCommand((provider: Cli) => command("models.cli.cancel", { provider }));

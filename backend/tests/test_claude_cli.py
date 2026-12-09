@@ -1,6 +1,6 @@
 # ruff: noqa: F811
 """Claude through the installed Claude Code, and each agent on its own provider (To do 29), with
-Claude Code and Gemini CLI faked."""
+Claude Code faked."""
 
 import json
 import sys
@@ -33,14 +33,12 @@ from test_agent_work import (
 )
 
 FAKE = Path(__file__).with_name("fake_claude.py")
-FAKE_GEMINI = Path(__file__).with_name("fake_gemini.py")
 TASKS = ToolSpec("list_tasks", "See the person's tasks.", {"type": "object", "properties": {}})
 
 
 @pytest.fixture
 def recorded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setenv("NEXUSAI_CLAUDE_CLI", f"{sys.executable} {FAKE}")
-    monkeypatch.setenv("NEXUSAI_GEMINI_CLI", f"{sys.executable} {FAKE_GEMINI}")
     monkeypatch.setenv("CLAUDECODE", "1")
     record = tmp_path / "call.json"
     monkeypatch.setenv("FAKE_CLAUDE_RECORD", str(record))
@@ -193,12 +191,12 @@ def test_settings_lists_every_provider_and_a_cli_can_be_the_default(
 ) -> None:
     listed = post(client, "queries", "models.providers", {})
     rows = {row["id"]: row for row in listed["providers"]}
-    assert list(rows) == ["chatgpt", "claude-cli", "gemini-cli", "litellm"]
+    assert list(rows) == ["chatgpt", "claude-cli", "gemini", "litellm"]
     assert rows["claude-cli"]["state"] == "ready" and rows["claude-cli"]["detail"] == "team"
     assert {"id": "claude-cli/opus", "name": "Opus", "efforts": ["low", "medium", "high"]} in rows[
         "claude-cli"
     ]["models"]
-    assert rows["gemini-cli"]["state"] == "installed" and rows["gemini-cli"]["detail"] == "0.9.0"
+    assert rows["gemini"]["state"] == "signed_out"
     assert rows["litellm"]["state"] == "not_set_up"
 
     saved = post(
@@ -210,8 +208,6 @@ def test_settings_lists_every_provider_and_a_cli_can_be_the_default(
     # door's default, so it's asked directly).
     provider, model = active_provider(current().ctx)
     assert isinstance(provider, claude_cli.ClaudeCliProvider) and model == "claude-cli/opus"
-    tested = post(client, "commands", "models.test", {"prompt": "Hi", "model": "gemini-cli"})
-    assert tested["text"] == "Hello from Gemini."
 
 
 def test_a_signed_out_claude_code_shows_as_signed_out(
@@ -268,19 +264,3 @@ def test_a_pasted_code_reaches_claude_code_and_a_wrong_one_says_so(
     post(client, "commands", "models.cli.code", {"provider": "claude-cli", "code": "WRONG"})
     failed = _wait_for(client, "claude-cli")["sign_in"]
     assert failed["state"] == "failed" and "Invalid code" in failed["error"]
-
-
-def test_gemini_signs_in_with_its_first_request_and_is_then_ready(
-    client: TestClient, recorded: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setenv("FAKE_GEMINI_RECORD", str(tmp_path / "gemini.json"))
-    post(client, "commands", "models.cli.signIn", {"provider": "gemini-cli"})
-    row = _wait_for(client, "gemini-cli")
-    assert row["sign_in"]["state"] == "done" and row["state"] == "ready"
-    # Newer CLIs stop in a folder they don't trust; sign-in must trust ours like model calls do.
-    assert json.loads((tmp_path / "gemini.json").read_text())["trust"] == "true"
-    assert {
-        "id": "gemini-cli/gemini-3.1-pro-preview",
-        "name": "gemini-3.1-pro-preview",
-        "efforts": ["low", "medium", "high"],
-    } in row["models"]

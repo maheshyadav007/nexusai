@@ -181,7 +181,6 @@ def app_config(
     """As if .env said NEXUSAI_GEMINI_MODE=api and named the company's project."""
     return replace(
         work_config,
-        gemini_mode="api",
         gemini_project=project,
         gemini_user_agent=user_agent,
         gemini_effort=effort,
@@ -198,7 +197,7 @@ def google(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeGoogle]:
     gemini_api.forget()
     yield fake_google
     gemini_api.forget()
-    cli_sign_in.cancel("gemini-cli")
+    cli_sign_in.cancel("gemini")
 
 
 def post(client: TestClient, kind: str, name: str, body: dict[str, Any]) -> Any:
@@ -209,17 +208,17 @@ def post(client: TestClient, kind: str, name: str, body: dict[str, Any]) -> Any:
 
 def gemini_row(client: TestClient) -> dict[str, Any]:
     rows = post(client, "queries", "models.providers", {})["providers"]
-    return next(row for row in rows if row["id"] == "gemini-cli")
+    return next(row for row in rows if row["id"] == "gemini")
 
 
 def sign_in(client: TestClient) -> dict[str, Any]:
-    post(client, "commands", "models.cli.signIn", {"provider": "gemini-cli"})
-    post(client, "commands", "models.cli.code", {"provider": "gemini-cli", "code": " GOOD "})
+    post(client, "commands", "models.cli.signIn", {"provider": "gemini"})
+    post(client, "commands", "models.cli.code", {"provider": "gemini", "code": " GOOD "})
     return gemini_row(client)
 
 
 def ask(
-    model: str = "gemini-cli/gemini-2.5-pro",
+    model: str = "gemini/gemini-2.5-pro",
     tools: list[ToolSpec] | None = None,
     messages: list[Message] | None = None,
     effort: str | None = None,
@@ -230,25 +229,22 @@ def ask(
     return list(gemini_api.GeminiApiProvider(current().ctx).stream(request))
 
 
-def test_signs_in_with_a_pasted_code_and_shows_plan_quota_and_models(
+def test_signs_in_with_a_pasted_code_and_shows_its_models(
     client: TestClient, google: FakeGoogle
 ) -> None:
     assert gemini_row(client)["state"] == "signed_out"
-    started = post(client, "commands", "models.cli.signIn", {"provider": "gemini-cli"})
-    signing = next(r for r in started["providers"] if r["id"] == "gemini-cli")["sign_in"]
+    started = post(client, "commands", "models.cli.signIn", {"provider": "gemini"})
+    signing = next(r for r in started["providers"] if r["id"] == "gemini")["sign_in"]
     assert signing["state"] == "waiting" and signing["asks_code"]
     assert signing["url"].startswith(gemini_api.AUTH_URL) and "code_challenge=" in signing["url"]
 
-    done = post(client, "commands", "models.cli.code", {"provider": "gemini-cli", "code": " GOOD "})
-    row = next(r for r in done["providers"] if r["id"] == "gemini-cli")
-    assert row["state"] == "ready" and row["direct"] and row["sign_in"]["state"] == "done"
-    assert row["detail"] == (
-        "Gemini Code Assist Standard · company-project · gemini-2.5-pro 82% left"
-        " · gemini-2.5-flash 100% left"
-    )
+    done = post(client, "commands", "models.cli.code", {"provider": "gemini", "code": " GOOD "})
+    row = next(r for r in done["providers"] if r["id"] == "gemini")
+    assert row["state"] == "ready" and row["sign_in"]["state"] == "done"
+    assert row["detail"] is None
     assert [m["id"] for m in row["models"]] == [
-        "gemini-cli",
-        "gemini-cli/gemini-3.1-pro-preview",
+        "gemini",
+        "gemini/gemini-3.1-pro-preview",
     ]
     exchange = google.calls("token")[0]
     assert exchange["code"] == "GOOD" and exchange["redirect_uri"] == gemini_api.REDIRECT
@@ -260,13 +256,13 @@ def test_signs_in_with_a_pasted_code_and_shows_plan_quota_and_models(
 
 
 def test_a_wrong_code_can_be_pasted_again(client: TestClient, google: FakeGoogle) -> None:
-    post(client, "commands", "models.cli.signIn", {"provider": "gemini-cli"})
+    post(client, "commands", "models.cli.signIn", {"provider": "gemini"})
     wrong = client.post(
-        "/api/commands/models.cli.code", json={"provider": "gemini-cli", "code": "WRONG"}
+        "/api/commands/models.cli.code", json={"provider": "gemini", "code": "WRONG"}
     )
     assert wrong.status_code == 422 and "didn't accept that code" in wrong.text
     assert gemini_row(client)["sign_in"]["state"] == "waiting"
-    post(client, "commands", "models.cli.code", {"provider": "gemini-cli", "code": "GOOD"})
+    post(client, "commands", "models.cli.code", {"provider": "gemini", "code": "GOOD"})
     assert gemini_row(client)["state"] == "ready"
 
 
@@ -292,7 +288,6 @@ def test_it_answers_with_thinking_and_usage(client: TestClient, google: FakeGoog
     assert "".join(c.text for c in chunks if isinstance(c, TextChunk)) == "Hello from Gemini."
     assert [c.text for c in chunks if isinstance(c, ReasoningChunk)] == ["Weighing it."]
     assert chunks[-1] == Usage(120, 38)  # thinking counts as output
-    assert gemini_api.LAST_USE["context_tokens"] == 120
     sent = google.calls("streamGenerateContent")[0]
     assert sent["model"] == "gemini-2.5-pro" and sent["project"] == "company-project"
     inner = sent["request"]
@@ -303,12 +298,12 @@ def test_it_answers_with_thinking_and_usage(client: TestClient, google: FakeGoog
         "thinkingBudget": 24576,
     }
     # Gemini 3 takes a level, and no model chosen means the CLI's default.
-    ask(model="gemini-cli/gemini-2.5-pro", effort="high")
+    ask(model="gemini/gemini-2.5-pro", effort="high")
     assert google.calls("streamGenerateContent")[1]["request"]["generationConfig"][
         "thinkingConfig"
     ] == {"includeThoughts": True, "thinkingBudget": 24576}
-    ask(model="gemini-cli/gemini-3-pro-preview", effort="low")
-    ask(model="gemini-cli")
+    ask(model="gemini/gemini-3-pro-preview", effort="low")
+    ask(model="gemini")
     later = google.calls("streamGenerateContent")
     assert later[2]["request"]["generationConfig"]["thinkingConfig"]["thinkingLevel"] == "LOW"
     assert later[3]["model"] == gemini_api.DEFAULT_MODEL
@@ -457,7 +452,7 @@ def test_a_gemini_model_goes_to_the_service_when_the_mode_is_api(
     sign_in(client)
     done = gateway.call_model(
         current().ctx, agent="eval", session=None, layers=[], messages=[Message("user", "Hi")],
-        model_override="gemini-cli/gemini-2.5-flash",
+        model_override="gemini/gemini-2.5-flash",
     )  # fmt: skip
     assert done.text == "Hello from Gemini."
     assert google.calls("streamGenerateContent")[-1]["model"] == "gemini-2.5-flash"
@@ -482,21 +477,21 @@ def test_calls_name_nexusai_unless_the_company_names_them(
         return real(request)
 
     monkeypatch.setattr(gemini_api, "transport", httpx.MockTransport(record))
-    ask(model="gemini-cli/gemini-2.5-flash")
+    ask(model="gemini/gemini-2.5-flash")
     assert seen == [sent]
 
 
 @pytest.mark.parametrize(
     ("effort", "model", "asked", "thinking"),
     [
-        ("medium", "gemini-cli", None, {"includeThoughts": True, "thinkingLevel": "MEDIUM"}),
+        ("medium", "gemini", None, {"includeThoughts": True, "thinkingLevel": "MEDIUM"}),
         (
             "minimal",
-            "gemini-cli/gemini-2.5-pro",
+            "gemini/gemini-2.5-pro",
             None,
             {"includeThoughts": True, "thinkingBudget": 512},
         ),
-        ("medium", "gemini-cli", "high", {"includeThoughts": True, "thinkingLevel": "HIGH"}),
+        ("medium", "gemini", "high", {"includeThoughts": True, "thinkingLevel": "HIGH"}),
     ],
 )
 def test_the_effort_setting_is_used_when_nothing_else_names_one(
@@ -515,10 +510,10 @@ def test_the_models_env_names_are_offered_and_the_first_is_the_default(
 ) -> None:
     row = sign_in(client)
     assert row["models"] == [
-        {"id": "gemini-cli", "name": "gemini-3.1-pro-preview", "efforts": ["low", "medium", "high"]},
-        {"id": "gemini-cli/gemini-3.8-flash", "name": "gemini-3.8-flash", "efforts": ["minimal", "low", "medium", "high"]},
+        {"id": "gemini", "name": "3.1 Pro Preview", "efforts": ["low", "medium", "high"]},
+        {"id": "gemini/gemini-3.8-flash", "name": "3.8 Flash", "efforts": ["minimal", "low", "medium", "high"]},
     ]  # fmt: skip
-    ask(model="gemini-cli")
+    ask(model="gemini")
     assert google.calls("streamGenerateContent")[0]["model"] == "gemini-3.1-pro-preview"
 
 
@@ -528,7 +523,7 @@ def test_a_chat_keeps_one_session_and_a_prompt_id_per_message(
     sign_in(client)
 
     def send(thread: str, messages: list[Message]) -> dict[str, Any]:
-        request = ModelRequest("gemini-cli", "Be brief.", messages, [TASKS], None, thread)
+        request = ModelRequest("gemini", "Be brief.", messages, [TASKS], None, thread)
         list(gemini_api.GeminiApiProvider(current().ctx).stream(request))
         sent: dict[str, Any] = google.calls("streamGenerateContent")[-1]
         return sent

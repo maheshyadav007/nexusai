@@ -23,7 +23,7 @@ from nexusai.contracts.agent import (
 from nexusai.contracts.notifications import NotificationRequested
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import Context
-from nexusai.modules.agent import claude_cli, gemini_cli
+from nexusai.modules.agent import claude_cli, gemini_api
 from nexusai.modules.agent import guard as guards
 from nexusai.modules.agent.guard import DataGuard
 from nexusai.modules.agent.providers import (
@@ -40,7 +40,6 @@ from nexusai.modules.agent.providers import (
     ToolSpec,
     Usage,
     active_provider,
-    cli_provider,
     provider_named,
 )
 
@@ -326,11 +325,11 @@ def _within_limits(
 
 
 def route(ctx: Context, model: str | None) -> tuple[ModelProvider, str]:
-    """Which provider a model goes to. `gemini-cli…` and `claude-cli…` (or Anthropic's short names)
-    go to the installed CLI and `chatgpt/…` or `litellm/…` to that provider, whatever is the
+    """Which provider a model goes to. `gemini…` goes to Google, `claude-cli…` (or Anthropic's
+    short names) to Claude Code, and `chatgpt/…` or `litellm/…` to that provider, whatever is the
     default, so each agent can use its own; a plain name, or none, goes to the default."""
-    if model and gemini_cli.wanted(model):
-        return cli_provider(ctx, "gemini-cli"), model
+    if model and gemini_api.wanted(model):
+        return gemini_api.GeminiApiProvider(ctx), model
     if model and claude_cli.wanted(model):
         return claude_cli.ClaudeCliProvider(ctx), model
     head, _, rest = (model or "").partition("/")

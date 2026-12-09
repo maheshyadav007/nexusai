@@ -69,9 +69,9 @@ def test_a_chats_thinking_level_is_kept_and_sent(client: TestClient, script: Scr
 def test_the_thinking_level_set_for_the_default_reaches_its_calls(
     client: TestClient, script: Script
 ) -> None:
-    body = {"provider": "gemini-cli", "model": None, "effort": "low"}
+    body = {"provider": "gemini", "model": None, "effort": "low"}
     listed = client.post("/api/commands/models.default.save", json=body).json()
-    gemini = next(row for row in listed["providers"] if row["id"] == "gemini-cli")
+    gemini = next(row for row in listed["providers"] if row["id"] == "gemini")
     assert gemini["default_effort"] == "low"
     session = new_session(client)
     script.replies = [[TextChunk("Hello.")]]
@@ -80,4 +80,4 @@ def test_the_thinking_level_set_for_the_default_reaches_its_calls(
     # A call to another provider doesn't get the default's level.
     ctx = current().ctx
     assert runtime.settings_effort(ctx, "chatgpt/x") is None
-    assert runtime.settings_effort(ctx, "gemini-cli/gemini-3.1-pro-preview") == "low"
+    assert runtime.settings_effort(ctx, "gemini/gemini-3.1-pro-preview") == "low"

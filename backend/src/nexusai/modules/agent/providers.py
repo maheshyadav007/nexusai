@@ -57,7 +57,7 @@ CALL_START_CUT_OFF = re.compile(r"(?:\{\s*|\[\s*|`{1,3}(?:j|js|jso|json)?\s*)$")
 EFFORT_LEVELS: dict[str, tuple[str, ...]] = {
     "chatgpt": ("low", "medium", "high"),
     "claude-cli": ("low", "medium", "high"),
-    "gemini-cli": ("minimal", "low", "medium", "high"),
+    "gemini": ("minimal", "low", "medium", "high"),
     "litellm": ("low", "medium", "high"),
 }
 # Used when neither the chat nor the agent names one (Gemini's can be set in .env). An internal
@@ -586,34 +586,29 @@ def active_provider(ctx: Context) -> tuple[ModelProvider, str]:
         )
         return provider, settings.model
     if settings.provider in CLI_PROVIDERS:
-        # Claude Code or Gemini CLI chosen as the default: the model is named for that CLI.
+        # Claude Code or Gemini chosen as the default: the model is named for that provider.
         return cli_provider(ctx, settings.provider), cli_model(settings.provider, settings.model)
     if not settings.model:
         raise ModelNotConfigured("Connect a model and choose one in Settings.")
     return ChatGptProvider(ctx), settings.model
 
 
-CLI_PROVIDERS = ("claude-cli", "gemini-cli")
+CLI_PROVIDERS = ("claude-cli", "gemini")
 
 
 def cli_model(provider: str, model: str | None) -> str:
-    """A CLI provider's model as the gateway routes it: `claude-cli/opus`, or `gemini-cli` alone
-    for the CLI's own default."""
+    """A signed-in provider's model as the gateway routes it: `claude-cli/opus`, or `gemini`
+    alone for its default."""
     return f"{provider}/{model}" if model else provider
 
 
 def cli_provider(ctx: Context, provider: str) -> ModelProvider:
     # Imported here: both CLI providers build on this file.
-    from nexusai.modules.agent import claude_cli, gemini_api, gemini_cli
+    from nexusai.modules.agent import claude_cli, gemini_api
 
     if provider == "claude-cli":
         return claude_cli.ClaudeCliProvider(ctx)
-    # NEXUSAI_GEMINI_MODE=api: Google's service directly, without the CLI.
-    return (
-        gemini_api.GeminiApiProvider(ctx)
-        if gemini_api.on(ctx)
-        else gemini_cli.GeminiCliProvider(ctx)
-    )
+    return gemini_api.GeminiApiProvider(ctx)
 
 
 def provider_named(ctx: Context, name: str) -> ModelProvider:

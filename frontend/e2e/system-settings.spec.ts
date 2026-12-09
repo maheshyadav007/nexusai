@@ -46,7 +46,7 @@ test("with system settings, the company server is one row and the other models s
     providers: [
       { id: "chatgpt", state: "signed_out", models: [] },
       { id: "claude-cli", state: "ready", detail: "team", models: [{ id: "claude-cli/opus", name: "Opus" }] },
-      { id: "gemini-cli", state: "installed", detail: "0.9.0", models: [{ id: "gemini-cli", name: "Gemini CLI's default" }] },
+      { id: "gemini", state: "ready", models: [{ id: "gemini", name: "3.8 Flash" }] },
       { id: "litellm", state: "ready", models: [{ id: "litellm/model-a", name: "model-a" }, { id: "litellm/model-b", name: "model-b" }] },
     ],
     default_provider: "litellm",
@@ -61,6 +61,6 @@ test("with system settings, the company server is one row and the other models s
   await expect(company.getByTestId("provider-default")).toBeVisible();
   await expect(company.getByRole("button", { name: /Change|Set up/ })).toHaveCount(0);
   await expect(page.getByTestId("provider-claude-cli").getByRole("button", { name: "Make default" })).toBeVisible();
-  await expect(page.getByTestId("provider-gemini-cli")).toBeVisible();
+  await expect(page.getByTestId("provider-gemini")).toBeVisible();
   await expect(page.getByText(/address|API key/i)).toHaveCount(0);
 });

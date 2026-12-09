@@ -469,11 +469,10 @@ def test_a_company_server_is_one_row_and_the_others_still_show(
 
     here = Path(__file__).parent
     monkeypatch.setenv("NEXUSAI_CLAUDE_CLI", f"{sys.executable} {here / 'fake_claude.py'}")
-    monkeypatch.setenv("NEXUSAI_GEMINI_CLI", f"{sys.executable} {here / 'fake_gemini.py'}")
     with model_client(config, model_url, ("fast", "slow"))() as test:
         listed = test.post("/api/queries/models.providers", json={}).json()
         rows = {row["id"]: row for row in listed["providers"]}
-        assert list(rows) == ["chatgpt", "claude-cli", "gemini-cli", "litellm"]
+        assert list(rows) == ["chatgpt", "claude-cli", "gemini", "litellm"]
         assert listed["managed"] and listed["default_model"] == "litellm/fast"
         assert rows["litellm"]["state"] == "ready" and rows["litellm"]["detail"] is None
         assert [m["id"] for m in rows["litellm"]["models"]] == ["litellm/fast", "litellm/slow"]
@@ -497,25 +496,22 @@ def test_the_chat_picker_lists_the_default_providers_models_and_each_goes_to_its
 ) -> None:
     """Bug 2026-12-07: with Gemini made the default over the company server, the chat's list still
     showed the company's models, and a plain name picked there went to Gemini."""
-    from nexusai.modules.agent import gateway
+    from nexusai.modules.agent import gateway, gemini_api
     from nexusai.modules.agent.module import current
 
-    here = Path(__file__).parent
-    monkeypatch.setenv("NEXUSAI_GEMINI_CLI", f"{sys.executable} {here / 'fake_gemini.py'}")
+    monkeypatch.setattr(gemini_api, "signed_in", lambda ctx: True)
     with model_client(config, model_url, ("fast", "slow"))() as test:
-        body = {"provider": "gemini-cli", "model": "gemini-3.1-pro-preview"}
+        body = {"provider": "gemini", "model": "gemini-3.1-pro-preview"}
         listed = test.post("/api/commands/models.default.save", json=body).json()
         rows = {row["id"]: row for row in listed["providers"]}
-        assert listed["default_provider"] == "gemini-cli"
-        assert listed["default_model"] == "gemini-cli/gemini-3.1-pro-preview"
-        assert "gemini-cli/gemini-3.1-pro-preview" in [
-            m["id"] for m in rows["gemini-cli"]["models"]
-        ]
+        assert listed["default_provider"] == "gemini"
+        assert listed["default_model"] == "gemini/gemini-3.1-pro-preview"
+        assert "gemini/gemini-3.1-pro-preview" in [m["id"] for m in rows["gemini"]["models"]]
         ctx = current().ctx
         provider, name = gateway.route(ctx, "litellm/slow")
-        assert provider.name != "gemini-cli" and name == "slow"
-        provider, name = gateway.route(ctx, "gemini-cli/gemini-2.5-flash")
-        assert provider.name == "gemini-cli"
+        assert provider.name != "gemini" and name == "slow"
+        provider, name = gateway.route(ctx, "gemini/gemini-2.5-flash")
+        assert provider.name == "gemini"
 
 
 def test_listed_model_names_need_no_server_and_the_first_is_the_default(

@@ -3593,36 +3593,35 @@ export type Efforts = string[];
 export type Models1 = AvailableModel[];
 export type BaseUrl = string;
 export type ApiKey = string | null;
-export type Provider1 = "chatgpt" | "litellm" | "claude-cli" | "gemini-cli";
+export type Provider1 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
 export type BaseUrl1 = string | null;
 export type Model7 = string | null;
 export type SupportsTools = boolean;
 export type HasKey = boolean;
-export type Provider2 = "chatgpt" | "litellm" | "claude-cli" | "gemini-cli";
+export type Provider2 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
 export type BaseUrl2 = string | null;
 export type ApiKey1 = string | null;
 export type Model8 = string | null;
 export type SupportsTools1 = boolean;
-export type Provider3 = "claude-cli" | "gemini-cli";
+export type Provider3 = "claude-cli" | "gemini";
 export type State21 = "waiting" | "done" | "failed";
 export type Url10 = string | null;
 export type Error12 = string | null;
 export type AsksCode = boolean;
-export type Provider4 = "claude-cli" | "gemini-cli";
-export type Provider5 = "claude-cli" | "gemini-cli";
+export type Provider4 = "claude-cli" | "gemini";
+export type Provider5 = "claude-cli" | "gemini";
 export type Code1 = string;
-export type Provider6 = "claude-cli" | "gemini-cli";
-export type Id143 = "chatgpt" | "litellm" | "claude-cli" | "gemini-cli";
-export type State22 = "ready" | "signed_out" | "missing" | "installed" | "not_set_up";
+export type Provider6 = "claude-cli" | "gemini";
+export type Id143 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
+export type State22 = "ready" | "signed_out" | "missing" | "not_set_up";
 export type Detail9 = string | null;
 export type Models2 = AvailableModel[];
-export type Direct = boolean;
 export type DefaultEffort = string | null;
 export type Providers = ProviderRow[];
-export type DefaultProvider = "chatgpt" | "litellm" | "claude-cli" | "gemini-cli";
+export type DefaultProvider = "chatgpt" | "litellm" | "claude-cli" | "gemini";
 export type DefaultModel = string | null;
 export type Managed = boolean;
-export type Provider7 = "chatgpt" | "litellm" | "claude-cli" | "gemini-cli";
+export type Provider7 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
 export type Model9 = string | null;
 export type Effort3 = string | null;
 export type State23 = "idle" | "waiting" | "failed";
@@ -10678,8 +10677,8 @@ export interface CancelCliSignIn {
   provider: Provider3;
 }
 /**
- * A sign-in to Claude Code or Gemini CLI started from Settings: the link the CLI printed, for
- * when the browser didn't open, and how it went. Never a token.
+ * A sign-in to Claude Code or Gemini started from Settings: the sign-in link, for when the
+ * browser didn't open, and how it went. Never a token.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "CliSignIn".
@@ -10740,7 +10739,6 @@ export interface ProviderRow {
   detail?: Detail9;
   models?: Models2;
   sign_in?: CliSignIn | null;
-  direct?: Direct;
   default_effort?: DefaultEffort;
   [k: string]: unknown;
 }

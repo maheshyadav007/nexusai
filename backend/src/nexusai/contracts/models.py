@@ -67,7 +67,7 @@ class TestModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     prompt: str = Field(min_length=1, max_length=4000)
-    # A provider's model to try (`claude-cli/opus`, `gemini-cli`); none tries the default.
+    # A provider's model to try (`claude-cli/opus`, `gemini`); none tries the default.
     model: str | None = Field(default=None, max_length=200)
 
 
@@ -84,29 +84,28 @@ class ModelsChanged(BaseModel):
     ]
 
 
-ProviderName = Literal["chatgpt", "litellm", "claude-cli", "gemini-cli"]
+ProviderName = Literal["chatgpt", "litellm", "claude-cli", "gemini"]
 # ready: usable now. signed_out: there but not signed in. missing: not on this computer.
-# installed: there, and whether it's signed in is only known after a Check (Gemini CLI).
 # not_set_up: the internal server has no address, key or model yet.
-ProviderState = Literal["ready", "signed_out", "missing", "installed", "not_set_up"]
+ProviderState = Literal["ready", "signed_out", "missing", "not_set_up"]
 
 
 class GetProviders(BaseModel):
     pass
 
 
-CliName = Literal["claude-cli", "gemini-cli"]
+CliName = Literal["claude-cli", "gemini"]
 
 
 class CliSignIn(BaseModel):
-    """A sign-in to Claude Code or Gemini CLI started from Settings: the link the CLI printed, for
-    when the browser didn't open, and how it went. Never a token."""
+    """A sign-in to Claude Code or Gemini started from Settings: the sign-in link, for when the
+    browser didn't open, and how it went. Never a token."""
 
     state: Literal["waiting", "done", "failed"]
     url: str | None = None
     error: str | None = None
     # The page shows a code to paste here (Claude Code when its browser can't hand back, Gemini
-    # directly always).
+    # always).
     asks_code: bool = False
 
 
@@ -149,8 +148,6 @@ class ProviderRow(BaseModel):
     # Its models, each as the model choice the gateway routes (`claude-cli/opus`).
     models: list[AvailableModel] = Field(default_factory=list)
     sign_in: CliSignIn | None = None
-    # Gemini only: reached through Google's service directly, not the CLI (NEXUSAI_GEMINI_MODE=api).
-    direct: bool = False
     # The thinking level its models use when a chat picks none (Gemini's from .env).
     default_effort: str | None = None
 

@@ -4,6 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-09
 
+**Gemini goes straight to Google, without Gemini CLI**
+- Gemini no longer needs Gemini CLI installed: sign in on its row, paste the code Google shows, and it's ready. Its row just says Signed in or Not signed in.
+- Its models show as 3.8 Flash and 3.1 Pro Preview. A default or agent set to Gemini before keeps it.
+- How to set it up, and what goes in `.env`: docs/GEMINI.md.
+
 **A tidier Models page**
 - Each provider shows its full status on a second line, with one button; Disconnect, Check again and How to set it up are under ⋯.
 - A Default card holds the default model and its Thinking level, and a Send a test message button. Agents are a short list, each Default unless you pick another.

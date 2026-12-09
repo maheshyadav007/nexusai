@@ -87,11 +87,11 @@ type Row = ProviderRow;
 const PROVIDER_LABEL: Record<Row["id"], StringKey> = {
   chatgpt: "settings.models.provider.chatgpt",
   "claude-cli": "settings.models.provider.claude",
-  "gemini-cli": "settings.models.provider.gemini",
+  gemini: "settings.models.provider.gemini",
   litellm: "settings.models.provider.internal",
 };
 
-/** "claude-cli/opus" → its provider and the plain model; "gemini-cli" alone is the CLI's default. */
+/** "claude-cli/opus" → its provider and the plain model; "gemini" alone is its default. */
 function split(ref: string): { provider: Row["id"]; model: string | null } {
   const [head, ...rest] = ref.split("/");
   return { provider: head as Row["id"], model: rest.length ? rest.join("/") : null };
@@ -101,17 +101,17 @@ function split(ref: string): { provider: Row["id"]; model: string | null } {
 function stateLine(row: Row, managed: boolean): string {
   if (row.id === "chatgpt") return row.state === "ready" ? t("settings.models.state.chatgpt", { who: row.detail ?? t("settings.models.connected") }) : t("settings.models.state.chatgpt.out");
   if (row.id === "claude-cli") return { ready: t("settings.models.state.claude", { plan: row.detail ? ` · ${row.detail}` : "" }), signed_out: t("settings.models.state.claude.out"), missing: t("settings.models.state.claude.missing") }[row.state as "ready" | "signed_out" | "missing"] ?? "";
-  if (row.id === "gemini-cli" && row.direct) return t(row.state === "ready" ? "settings.models.state.gemini.direct" : "settings.models.state.gemini.direct.out");
-  if (row.id === "gemini-cli") return row.state === "ready" ? t("settings.models.state.gemini.ready", { version: row.detail ?? "" }) : row.state === "installed" ? t("settings.models.state.gemini", { version: row.detail ?? "" }) : t("settings.models.state.gemini.missing");
+  if (row.id === "gemini") return t(row.state === "ready" ? "settings.models.state.gemini.ready" : "settings.models.state.gemini.out");
   if (managed) return t("settings.models.state.company");
   return row.state === "ready" ? t("settings.models.state.internal", { where: row.detail ?? "" }) : t("settings.models.state.internal.out");
 }
 
-const usable = (row: Row) => row.state === "ready" || row.state === "installed";
+const usable = (row: Row) => row.state === "ready";
 
-/** A CLI's own sign-in, started here: the browser opens on the company's sign-in page; the link
- *  is here too in case it didn't. Claude Code may ask for a code from that page instead. */
-function CliSigning({ provider, signing, direct }: { provider: "claude-cli" | "gemini-cli"; signing: NonNullable<Row["sign_in"]>; direct: boolean }) {
+/** A sign-in started here: the browser opens on the company's sign-in page; the link is here too
+ *  in case it didn't. Gemini's page always shows a code to paste, Claude Code's only sometimes. */
+function CliSigning({ provider, signing }: { provider: "claude-cli" | "gemini"; signing: NonNullable<Row["sign_in"]> }) {
+  const direct = provider === "gemini";
   const cancel = useCliCancel();
   const send = useCliCode();
   const terminal = useCliTerminal();
@@ -154,7 +154,7 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
   const disconnect = useDisconnect();
   const signIn = useCliSignIn();
   const client = useQueryClient();
-  const cli = row.id === "claude-cli" || row.id === "gemini-cli" ? row.id : null;
+  const cli = row.id === "claude-cli" || row.id === "gemini" ? row.id : null;
   const signing = row.sign_in;
   const [help, setHelp] = useState(false);
   const [server, setServer] = useState(false);
@@ -162,8 +162,8 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
   // Sign-in finishing changes this list too, so it is asked again.
   useEffect(() => { void client.invalidateQueries({ queryKey: ["models", "providers"] }); }, [client, status.data?.connected]);
   const recheck = () => void client.invalidateQueries({ queryKey: ["models", "providers"] });
-  const how = row.id === "claude-cli" ? "settings.models.how.claude" : row.id === "gemini-cli" ? (row.direct ? "settings.models.how.geminiDirect" : "settings.models.how.gemini") : null;
-  const signsIn = cli && (row.state === "signed_out" || row.state === "installed") && signing?.state !== "waiting";
+  const how = row.id === "claude-cli" ? "settings.models.how.claude" : row.id === "gemini" ? "settings.models.how.gemini" : null;
+  const signsIn = cli && row.state === "signed_out" && signing?.state !== "waiting";
   const action =
     row.id === "chatgpt" && row.state !== "ready" ? <Button variant="primary" loading={start.isPending} onClick={() => start.mutate(undefined)}>{t("settings.models.connect")}</Button>
     : signsIn ? <Button variant="primary" loading={signIn.isPending} onClick={() => signIn.mutate(cli)}>{t("settings.models.signIn")}</Button>
@@ -182,7 +182,7 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
       <div className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-center gap-2 text-md font-medium text-ink-primary">
-            <StatusDot tone={row.state === "ready" ? "done" : row.state === "installed" ? "waiting" : "idle"} />
+            <StatusDot tone={row.state === "ready" ? "done" : "idle"} />
             {name}
             {usable(row) && isDefault ? <span data-testid="provider-default" className="rounded-md bg-selected px-2 py-px text-sm font-normal text-ink-primary">{t("settings.models.default")}</span> : null}
           </span>
@@ -196,7 +196,7 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
       {help && how ? <p className="text-sm text-ink-secondary">{t(how)}</p> : null}
       {row.id === "chatgpt" && row.state !== "ready" && login?.state === "waiting" && login.user_code && login.verification_url ? <SignIn code={login.user_code} url={login.verification_url} /> : null}
       {row.id === "chatgpt" && (start.isError || login?.state === "failed") ? <ErrorState title={t("settings.models.signIn.failed")} {...(start.isError ? { description: messageOf(start.error) } : login?.error ? { description: login.error } : {})} /> : null}
-      {cli && signing && signing.state !== "done" ? <CliSigning provider={cli} signing={signing} direct={row.direct ?? false} /> : null}
+      {cli && signing && signing.state !== "done" ? <CliSigning provider={cli} signing={signing} /> : null}
       {signIn.isError ? <ErrorState title={t("settings.models.signIn.cliFailed")} description={messageOf(signIn.error)} /> : null}
       {disconnect.isError ? <ErrorState title={t("settings.models.error")} description={messageOf(disconnect.error)} /> : null}
       {row.id === "litellm" && !managed ? <Dialog title={t("settings.models.provider.internal")} open={server} onOpenChange={(open) => { setServer(open); if (!open) recheck(); }}><InternalServer /></Dialog> : null}
@@ -282,7 +282,7 @@ function AgentModels({ list }: { list: ProviderList }) {
 }
 
 /** Settings › Models (2026-12-05, design A): every provider in one list, then which model the
- *  default and each agent use. ChatGPT signs in here; Claude Code and Gemini CLI are signed in
+ *  default and each agent use. ChatGPT signs in here; Claude Code and Gemini are signed in
  *  to in a terminal, and NexusAI runs them with their own tools off (TODO 29). */
 export function ModelSettings() {
   const providers = useProviders();

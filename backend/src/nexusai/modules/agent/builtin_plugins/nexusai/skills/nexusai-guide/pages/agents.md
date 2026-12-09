@@ -43,4 +43,4 @@ Rooms from messengers (Knox, Telegram and others, each through its own plugin) h
 
 ## Which model
 
-Every agent runs on the model chosen in Settings › Models. An agent's own definition can name another model (such as Gemini through the Gemini CLI); there's no setting for that in the app yet.
+Every agent runs on the model chosen in Settings › Models. An agent's own definition can name another model (such as Gemini); there's no setting for that in the app yet.

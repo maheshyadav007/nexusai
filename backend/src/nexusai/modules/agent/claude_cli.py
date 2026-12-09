@@ -3,7 +3,7 @@
 The person signs in to Claude Code themselves, with the company's SSO. NexusAI runs it without its
 prompt screen and never holds Anthropic's token. Claude Code's own tools, MCP servers, settings,
 skills and slash commands are all switched off, so it only writes text; NexusAI's tools do the
-work, read from the text as for any model without tool calling, the same as Gemini CLI (TODO 29).
+work, read from the text as for any model without tool calling, (TODO 29).
 
 Chosen by model name: `claude-cli` for Claude Code's own default, `claude-cli/<model>`, or one of
 Anthropic's short names (`opus`, `sonnet`, `haiku`, `fable`), which is what Claude Code's own agent

@@ -74,6 +74,8 @@ cp .env.example .env    # then fill it in, and restart the app
 | `NEXUSAI_SMTP_PORT`, `NEXUSAI_SMTP_SECURE` | Sending port, and whether it uses TLS | `25`, `false` |
 | `NEXUSAI_MAIL_DOMAIN` | Makes the address for a login with no `@`: `name` becomes `name@domain` | None |
 
+Gemini has its own settings: see [docs/GEMINI.md](docs/GEMINI.md).
+
 Real environment variables win over the file. A Gmail login still goes to Gmail over IMAP. PST imports keep their folders with either protocol.
 
 POP3 has one mailbox, so read marks, flags, archiving and sent mail stay on this computer. See [known problems](docs/KNOWN_PROBLEMS.md#pop3-and-company-servers).

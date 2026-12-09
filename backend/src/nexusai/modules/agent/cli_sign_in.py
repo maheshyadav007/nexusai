@@ -1,18 +1,12 @@
-"""Signing in to Claude Code or Gemini CLI from Settings › Models, with the company's SSO.
+"""Signing in to Claude Code or Gemini from Settings › Models, with the company's SSO.
 
-The CLI does the sign-in and keeps it; NexusAI only starts it, shows the link it prints, passes on
-a code if the CLI asks for one, and says when it's done. NexusAI never sees the token.
-
-- **Claude Code:** `claude auth login --sso`. Checked on Claude Code 2.1 (2026-12-05): with no
-  terminal it prints the link, opens the browser itself, and ends by itself once the person signs
-  in; if the browser can't hand it back it reads a pasted code from standard input.
-- **Gemini CLI:** it has no sign-in command; it signs in on its first request. So a small request
-  is sent, which opens the browser to sign in when needed and checks it either way. Its own
-  code-pasting fallback needs a real terminal, so Open Terminal starts `gemini` in one instead
-  (read from its source, packages/core/src/code_assist/oauth2.ts, 2026-12-05; to try on the work
-  machine).
-- **Gemini directly** (`NEXUSAI_GEMINI_MODE=api`): no CLI. The link is Google's sign-in, its page
-  shows a code, and the code pasted here becomes NexusAI's own sign-in (`gemini_api`).
+- **Claude Code:** `claude auth login --sso`. The CLI does the sign-in and keeps it; NexusAI only
+  starts it, shows the link it prints, passes on a code if it asks for one, and says when it's
+  done. Checked on Claude Code 2.1 (2026-12-05): with no terminal it prints the link, opens the
+  browser itself, and ends by itself once the person signs in; if the browser can't hand it back
+  it reads a pasted code from standard input.
+- **Gemini:** the link is Google's sign-in, its page shows a code, and the code pasted here
+  becomes NexusAI's own sign-in (`gemini_api`).
 """
 
 import re
@@ -23,13 +17,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import claude_cli, gemini_api, gemini_cli
+from nexusai.modules.agent import claude_cli, gemini_api
 from nexusai.modules.agent.providers import ModelNotConfigured, ModelUnavailable
 
-# Long enough to sign in with SSO and a second factor; both CLIs give up after five minutes too.
+# Long enough to sign in with SSO and a second factor; Claude Code gives up after five minutes too.
 WAIT_SECONDS = 360
 LINK = re.compile(r"https://\S+")
-GEMINI_ASK = "Reply with the single word OK."
 
 
 @dataclass
@@ -58,24 +51,13 @@ def state(provider: str) -> SignIn | None:
         return _current.get(provider)
 
 
-def _command(ctx: Context, provider: str) -> tuple[list[str], str, dict[str, str]]:
-    if provider == "claude-cli":
-        return (
-            [*claude_cli._command(), "auth", "login", "--sso"],
-            str(claude_cli._folder(ctx)),
-            claude_cli._env(),
-        )
-    args = [*gemini_cli._command(), "--output-format", "json", "-e", "none", "-p", GEMINI_ASK]
-    return args, str(gemini_cli._folder(ctx)), gemini_cli._env(ctx.config.gemini_project)
-
-
 def start(ctx: Context, provider: str, finished: Callable[[], None]) -> SignIn:
     """Starts the CLI's sign-in; `finished` is called once it ends, whichever way."""
     with _lock:
         running = _current.get(provider)
         if running and running.state == "waiting":
             return running
-    if provider == "gemini-cli" and gemini_api.on(ctx):
+    if provider == "gemini":
         try:
             pending = gemini_api.sign_in_link(ctx)
         except ModelNotConfigured as error:
@@ -85,25 +67,24 @@ def start(ctx: Context, provider: str, finished: Callable[[], None]) -> SignIn:
         with _lock:
             _current[provider] = signing
         return signing
-    args, folder, env = _command(ctx, provider)
     try:
         process = subprocess.Popen(  # noqa: S603 - the person's own CLI, with no shell
-            args,
-            # Claude Code may ask for a pasted code. Gemini CLI reads its input as part of the
-            # request, so it gets none, or it would wait for it forever.
-            stdin=subprocess.PIPE if provider == "claude-cli" else subprocess.DEVNULL,
+            [*claude_cli._command(), "auth", "login", "--sso"],
+            # Claude Code may ask for a pasted code.
+            stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
             encoding="utf-8",
             errors="replace",
-            cwd=folder,
-            env=env,
+            cwd=str(claude_cli._folder(ctx)),
+            env=claude_cli._env(),
         )
     except FileNotFoundError as error:
-        name = "Claude Code" if provider == "claude-cli" else "Gemini CLI"
-        raise CommandError("models.cli_missing", f"{name} isn't installed here.", 409) from error
-    signing = SignIn(process=process, provider_asks_code=provider == "claude-cli")
+        raise CommandError(
+            "models.cli_missing", "Claude Code isn't installed here.", 409
+        ) from error
+    signing = SignIn(process=process, provider_asks_code=True)
     with _lock:
         _current[provider] = signing
     threading.Thread(target=_watch, args=(provider, signing, finished), daemon=True).start()
@@ -133,11 +114,8 @@ def _watch(provider: str, signing: SignIn, finished: Callable[[], None]) -> None
 
 
 def _why(provider: str, said: list[str], code: int) -> str:
-    text = " ".join(said).lower()
     if code < 0:
         return "Signing in took too long, so it was stopped. Try again."
-    if provider == "gemini-cli" and ("non-interactive" in text or "manual authorization" in text):
-        return "Gemini CLI wants to sign in from a terminal here. Use Open Terminal."
     last = next((line for line in reversed(said) if line.strip()), "")
     return f"Signing in didn't finish: {last[:200]}" if last else "Signing in didn't finish."
 
@@ -189,12 +167,8 @@ def cancel(provider: str) -> None:
 
 
 def open_terminal(provider: str) -> None:
-    """Opens a terminal running the CLI, for a sign-in only a real terminal can do."""
-    command = " ".join(
-        claude_cli._command() + ["auth", "login", "--sso"]
-        if provider == "claude-cli"
-        else gemini_cli._command()
-    )
+    """Opens a terminal signing in to Claude Code, for a sign-in only a real terminal can do."""
+    command = " ".join([*claude_cli._command(), "auth", "login", "--sso"])
     try:
         if sys.platform == "darwin":
             script = f'tell application "Terminal" to do script "{command}"\nactivate application "Terminal"'

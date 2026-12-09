@@ -465,6 +465,14 @@ agent_module = Module(
             # How much the chat's model thinks, chosen beside its model (2026-12-09).
             "ALTER TABLE agent_sessions ADD COLUMN effort TEXT;",
         ),
+        Migration(
+            "agent_gemini_name_001",
+            # Gemini CLI is gone; its models are `gemini…` now (2026-12-09).
+            "UPDATE agent_models SET model = 'gemini' || substr(model, 11)"
+            " WHERE model = 'gemini-cli' OR model LIKE 'gemini-cli/%';"
+            " UPDATE agent_sessions SET model = 'gemini' || substr(model, 11)"
+            " WHERE model = 'gemini-cli' OR model LIKE 'gemini-cli/%';",
+        ),
     ],
 )
 _runtime: runtime.SessionRuntime | None = None

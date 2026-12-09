@@ -30,7 +30,7 @@ export interface ModelChoice {
   effort: string | null;
 }
 
-const PROVIDER_NAMES = { chatgpt: "settings.models.provider.chatgpt", "claude-cli": "settings.models.provider.claude", "gemini-cli": "settings.models.provider.gemini", litellm: "settings.models.provider.internal" } as const;
+const PROVIDER_NAMES = { chatgpt: "settings.models.provider.chatgpt", "claude-cli": "settings.models.provider.claude", gemini: "settings.models.provider.gemini", litellm: "settings.models.provider.internal" } as const;
 
 /** Which model this chat uses, from every provider signed in (one group each), and how much it
  * thinks, in that model's provider's own words. The thinking row shows only for a model that takes it. */
