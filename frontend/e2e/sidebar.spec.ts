@@ -121,22 +121,22 @@ test("folders sit inside folders, each home holds its own side, and a parent cou
   await expect(inboxMenu.getByRole("link", { name: "Alpha", exact: true })).toHaveCount(0);
   await projects.click();
   await expect(inboxMenu.getByRole("link", { name: "Alpha", exact: true })).toBeVisible();
-  // Every folder has Show in Priority, and wording says folder.
+  // A folder's menu is short; Show in Priority and filing older mail are in Edit folder.
   await projects.click({ button: "right" });
-  await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "New folder inside…", "Edit folder…", "File older mail here…", "Hide from sidebar", "Remove folder…"]);
-  await expect(page.getByRole("menuitemcheckbox", { name: "Show in Priority" })).toBeVisible();
+  await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "New folder inside…", "Edit folder…", "Hide from sidebar", "Remove folder…"]);
   await page.keyboard.press("Escape");
   await page.mouse.move(900, 400);
   // A home's menu makes a folder for that side.
   await kept.getByRole("link", { name: "Kept private", exact: true }).click({ button: "right" });
-  await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "New folder…", "Organize by sender…"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "New folder…", "Sort senders…"]);
   await page.getByRole("menuitem", { name: "New folder…" }).click();
   const dialog = page.getByRole("dialog", { name: "New folder" });
   await expect(dialog.getByRole("combobox", { name: "Inside" })).toHaveText(/Kept private/);
-  await expect(dialog.getByRole("radio", { name: "The AI decides" })).toBeDisabled();
+  // Kept private is away from the AI, so it can't file here.
+  await expect(dialog.getByRole("radio", { name: "Posty" })).toBeDisabled();
   await dialog.getByRole("textbox", { name: "Name" }).fill("LinkedIn");
-  await expect(dialog.getByRole("alert")).toHaveText("There's already a folder called linkedin, in Kept private.");
-  await expect(dialog.getByRole("button", { name: "Create folder" })).toBeDisabled();
+  await expect(dialog).toContainText("Exists");
+  await expect(dialog.getByRole("button", { name: "Create", exact: true })).toBeDisabled();
   await page.screenshot({ path: `${screenshots}/new-folder.png` });
   await page.keyboard.press("Escape");
 });
@@ -234,7 +234,7 @@ test("a folder can be hidden from its home's menu, shown again there, and is edi
   await menu.getByRole("link", { name: /^Finance/ }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Edit folder…" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit folder" });
-  await expect(dialog.getByRole("textbox", { name: "What goes here" })).toBeVisible();
+  await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue(/^Finance/);
   await expect(dialog.getByRole("combobox", { name: "Inside" })).toHaveText(/Read by Posty/);
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);

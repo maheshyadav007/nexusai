@@ -521,12 +521,14 @@ test("mail has folders, a reading pane, and categories people make", async ({ pa
   const dialog = page.getByRole("dialog", { name: "New folder" });
   await noViolations(page);
   await dialog.getByRole("textbox", { name: "Name" }).fill("Invoices");
-  // A rule of conditions that all must match: here, one, on who it's from.
-  await dialog.getByRole("button", { name: "Remove this condition" }).first().click();
-  await dialog.getByRole("textbox", { name: "From" }).fill("billing@vendor.example");
-  await expect(dialog.getByRole("status")).toContainText(/conversations? here match/, { timeout: 10_000 });
+  // One rule line, on who it's from; the count strip says how many match.
+  await dialog.getByRole("combobox", { name: "Condition" }).first().click();
+  await page.getByRole("option", { name: "From", exact: true }).click();
+  await dialog.getByRole("textbox", { name: "From", exact: true }).fill("billing@vendor.example");
+  await dialog.getByRole("textbox", { name: "From", exact: true }).press("Enter");
+  await expect(dialog.getByRole("status")).toContainText(/match/, { timeout: 10_000 });
   await dialog.getByRole("checkbox", { name: "Show in Priority" }).click();
-  await dialog.getByRole("button", { name: "Create folder" }).click();
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
   // A new folder is in its home's menu, which opens on hover (2026-12 look).
   const menu = page.getByRole("dialog", { name: "Read by Posty and its folders" });
   await expect(async () => {

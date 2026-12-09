@@ -124,27 +124,20 @@ test("folder and category context menus perform scoped operations", async ({ pag
   await page.getByRole("menuitem", { name: "Mark all as read", exact: true }).click();
   await expect.poll(async () => (await post(request, "/api/queries/threads.list", { folder: "all", category: name })).threads[0].unread_count).toBe(0);
   await (await category()).click({ button: "right" });
-  await page.getByRole("menuitemcheckbox", { name: "Show in Priority", exact: true }).click();
-  await expect.poll(async () => (await post(request, "/api/queries/categories.list")).categories.find((c: { name: string }) => c.name === name).in_priority).toBe(true);
-  await (await category()).click({ button: "right" });
-  await expect(page.getByRole("menuitemcheckbox", { name: "Show in Priority", exact: true })).toHaveAttribute("aria-checked", "true");
-  for (const gone of ["Open", "Rename folder…", "Let the AI sort it", "Folder settings…"]) await expect(page.getByRole("menuitem", { name: gone, exact: true })).toHaveCount(0);
-  // Edit folder holds the name, and links to the rest in Settings.
+  for (const gone of ["Open", "Rename folder…", "Let the AI sort it", "Folder settings…", "File older mail here…"]) await expect(page.getByRole("menuitem", { name: gone, exact: true })).toHaveCount(0);
+  await expect(page.getByRole("menuitemcheckbox", { name: "Show in Priority", exact: true })).toHaveCount(0);
+  // Edit folder is the New folder dialog, filled from the folder: its name, rule lines and Show in Priority.
   await page.getByRole("menuitem", { name: "Edit folder…", exact: true }).click();
-  await page.getByRole("dialog").getByRole("link", { name: "More settings", exact: true }).click();
-  await expect(page).toHaveURL(/section=categories/);
-  await expect(page.getByTestId("category").filter({ hasText: name })).toBeVisible();
-  await page.goto("/mail/all");
-  await (await category()).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Edit folder…", exact: true }).click();
-  await page.getByRole("dialog").getByRole("textbox", { name: "Name", exact: true }).fill("Renamed context category");
-  await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+  const editing = page.getByRole("dialog", { name: "Edit folder" });
+  await expect(editing.getByRole("combobox", { name: "Condition" }).first()).toHaveText(/Subject starts with/);
+  await expect(editing.getByRole("button", { name: "Remove [MENU]" })).toBeVisible();
+  await editing.getByRole("textbox", { name: "Name", exact: true }).fill("Renamed context category");
+  await editing.getByRole("checkbox", { name: "Show in Priority" }).click();
+  await editing.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editing).toHaveCount(0);
   name = "Renamed context category";
+  await expect.poll(async () => (await post(request, "/api/queries/categories.list")).categories.find((c: { name: string }) => c.name === name)?.in_priority).toBe(true);
   await expect(await category()).toBeVisible();
-  await (await category()).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "File older mail here…", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Confirm sorting", exact: true })).toBeEnabled();
-  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
   await (await category()).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove folder…", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("move to where it was");

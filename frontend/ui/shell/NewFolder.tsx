@@ -281,7 +281,7 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
               )}
             </span>
             {counts?.conversations ? (
-              <Popover label={t("folder.new.viewTitle")} size="panel" open={viewing} onOpenChange={setViewing} trigger={<Button variant="quiet" className="py-px underline">{t("folder.new.view")}</Button>}>
+              <Popover label={t("folder.new.viewTitle")} size="panel" side="top" open={viewing} onOpenChange={setViewing} trigger={<Button variant="quiet" className="py-px underline">{t("folder.new.view")}</Button>}>
                 <Tabs label={t("folder.new.viewTitle")} tabs={[
                   { value: "move", label: t("folder.new.tab.toMove"), content: <Caught items={matches.data?.to_move ?? []} /> },
                   { value: "here", label: t("folder.new.tab.here"), content: <Caught items={matches.data?.here ?? []} /> },

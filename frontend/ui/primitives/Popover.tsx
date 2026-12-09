@@ -8,16 +8,17 @@ const SIZES = {
   // A list to pick from, such as the conversation switcher: wider, with its rows to the edges.
   menu: "w-menu overflow-hidden p-0",
   // Room for a whole panel, such as everything waiting for the person, scrolling inside.
-  panel: "w-dialog max-h-modal-height overflow-y-auto p-3",
+  // Never taller than the room on the side it opens to, so a long list scrolls instead of running off the screen.
+  panel: "w-dialog max-h-popover-fit overflow-y-auto p-3",
 } as const;
 
 /** tone "island": the black of the island it opens from, for the island's own panel. */
-export function Popover({ trigger, label, children, align = "end", size = "default", open, onOpenChange, tone }: { trigger: ReactNode; label: string; children: ReactNode; align?: "start" | "center" | "end"; size?: keyof typeof SIZES; open?: boolean; onOpenChange?: (open: boolean) => void; tone?: "island" }) {
+export function Popover({ trigger, label, children, align = "end", size = "default", side = "bottom", open, onOpenChange, tone }: { trigger: ReactNode; label: string; children: ReactNode; align?: "start" | "center" | "end"; size?: keyof typeof SIZES; side?: "top" | "bottom"; open?: boolean; onOpenChange?: (open: boolean) => void; tone?: "island" }) {
   return (
     <RadixPopover.Root {...(open === undefined ? {} : { open })} {...(onOpenChange ? { onOpenChange } : {})}>
       <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
       <RadixPopover.Portal>
-        <RadixPopover.Content onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }} aria-label={label} align={align} sideOffset={8} collisionPadding={16} className={`focus-ring z-float max-w-full from-trigger animate-pop-in rounded-lg data-[state=closed]:animate-pop-out border border-line-subtle bg-surface-raised text-ink-primary shadow-overlay ${SIZES[size]} ${tone === "island" ? "nx-island" : ""}`}>
+        <RadixPopover.Content onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }} aria-label={label} align={align} side={side} sideOffset={8} collisionPadding={16} className={`focus-ring z-float max-w-full from-trigger animate-pop-in rounded-lg data-[state=closed]:animate-pop-out border border-line-subtle bg-surface-raised text-ink-primary shadow-overlay ${SIZES[size]} ${tone === "island" ? "nx-island" : ""}`}>
           {children}
         </RadixPopover.Content>
       </RadixPopover.Portal>
