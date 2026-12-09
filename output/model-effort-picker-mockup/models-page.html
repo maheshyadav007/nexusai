@@ -1,0 +1,69 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#F4F1EC;font-family:"Instrument Sans",sans-serif;color:#1E1B18}
+.page{width:712px;margin:32px auto;display:flex;flex-direction:column;gap:16px}
+.card{background:#ECE7E1;border-radius:16px;padding:22px 24px}
+h2{font-size:16px;font-weight:500;margin:0}.desc{font-size:13.5px;color:#6F6860;margin:4px 0 14px}
+.prov{display:grid;grid-template-columns:1fr auto auto;gap:4px 12px;align-items:center;padding:14px 0;border-top:1px solid #DDD6CD}
+.prov:first-of-type{border-top:0}
+.name{font-size:15px;font-weight:500;display:flex;align-items:center;gap:8px}
+.dot{width:7px;height:7px;border-radius:9px;background:#3B7A57}.dot.off{background:#B5ADA3}
+.sub{grid-column:1/2;font-size:13px;color:#6F6860;line-height:1.45}
+.meter{display:inline-flex;align-items:center;gap:6px}.bar{width:64px;height:4px;border-radius:4px;background:#DDD6CD;overflow:hidden;display:inline-block}.bar i{display:block;height:100%;width:82%;background:#8A8178}
+.chip{font-size:12.5px;padding:3px 9px;border-radius:7px;background:#DCD5CB;color:#1E1B18}
+.btn{font-size:13.5px;padding:6px 12px;border-radius:9px;background:#FFFDF9;border:1px solid #DDD6CD}
+.btn.primary{background:#1E1B18;color:#fff;border-color:#1E1B18}
+.more{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#6F6860;font-size:18px}
+.more.open{background:#DCD5CB}
+.menu{position:absolute;right:0;top:34px;background:#FFFDF9;border:1px solid #DDD6CD;border-radius:10px;padding:4px;width:190px;box-shadow:0 8px 20px rgba(0,0,0,.07);font-size:13.5px;z-index:2}
+.menu div{padding:7px 10px;border-radius:7px}.menu div:first-child{background:#F1ECE5}
+.rel{position:relative}
+.row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid #DDD6CD;font-size:14.5px}
+.row:first-of-type{border-top:0}
+.quiet{font-size:13.5px;color:#4F4A45;padding:4px 8px;border-radius:8px}
+.quiet b{font-weight:400;color:#1E1B18}
+.field{display:flex;gap:10px;align-items:center}
+.select{font-size:14px;background:#FFFDF9;border:1px solid #DDD6CD;border-radius:9px;padding:7px 12px;min-width:230px;display:flex;justify-content:space-between}
+.seg{display:inline-flex;background:#E2DCD3;border-radius:8px;padding:2px}.seg span{font-size:12.5px;padding:5px 10px;border-radius:6px;color:#4F4A45}.seg span.on{background:#D3CCC1;color:#1E1B18}
+.label{font-size:12.5px;color:#6F6860;margin:2px 0 6px}
+.note{font-size:12.5px;color:#8A8178;margin:10px 0 0}
+.cap{font-size:13px;color:#7A736B;margin:0 0 -6px 4px}
+</style></head><body><div class="page">
+<p class="cap">Settings › Models, cleaned up (real data from the screenshot)</p>
+
+<div class="card">
+<h2>Models</h2><p class="desc">Sign in to the ones you have. Everything uses the default unless set below.</p>
+
+<div class="prov"><div class="name"><span class="dot"></span>Gemini <span class="chip">Default</span></div><span></span>
+<div class="rel"><div class="more open">⋯</div><div class="menu"><div>Send a test message</div><div>Sign out</div></div></div>
+<div class="sub">Signed in to Google directly · Gemini Code Assist Standard · company-project<br><span class="meter">gemini-3.8-flash <span class="bar"><i></i></span> 82% left</span> &nbsp;·&nbsp; last message used 3% of the context</div></div>
+
+<div class="prov"><div class="name"><span class="dot"></span>ChatGPT</div><span class="btn">Make default</span><div class="more">⋯</div>
+<div class="sub">Signed in as you@company.com · Enterprise</div></div>
+
+<div class="prov"><div class="name"><span class="dot off"></span>Claude</div><span class="btn primary">Sign in</span><div class="more">⋯</div>
+<div class="sub">Claude Code isn't signed in yet. Check again and How to set it up are under ⋯</div></div>
+
+<div class="prov"><div class="name"><span class="dot off"></span>Internal server</div><span class="btn">Set up</span><span></span>
+<div class="sub">An OpenAI-compatible address and key</div></div>
+</div>
+
+<div class="card">
+<h2>Default</h2><p class="desc">What Posty and every agent on Default use.</p>
+<div class="label">Model</div>
+<div class="field"><div class="select"><span>Gemini · gemini-3.8-flash</span><span>⌄</span></div></div>
+<div class="label" style="margin-top:12px">Thinking</div>
+<div class="seg"><span>Minimal</span><span>Low</span><span class="on">Medium</span><span>High</span></div>
+<p class="note">Starts from NEXUSAI_GEMINI_EFFORT in .env. Each chat can change both in its picker.</p>
+</div>
+
+<div class="card">
+<h2>Agents</h2><p class="desc">Set one only when it needs a different model.</p>
+<div class="row"><span>Posty</span><span class="quiet"><b>Default</b> ⌄</span></div>
+<div class="row"><span>Brief writer</span><span class="quiet"><b>Default</b> ⌄</span></div>
+<div class="row"><span>Computer agent</span><span class="quiet"><b>Default</b> ⌄</span></div>
+<div class="row"><span>Mail agent</span><span class="quiet"><b>Default</b> ⌄</span></div>
+<div class="row"><span>Routines agent</span><span class="quiet"><b>Default</b> ⌄</span></div>
+<div class="row"><span>First meeting</span><span class="quiet"><b>Default</b> ⌄</span></div>
+</div>
+</div></body></html>

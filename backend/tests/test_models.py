@@ -109,7 +109,10 @@ def test_requests_identify_nexusai_and_the_account(
 def test_lists_only_visible_models_best_first(client: TestClient) -> None:
     connect(client)
     assert client.post("/api/queries/models.list").json() == {
-        "models": [{"id": "gpt-best", "name": "GPT Best"}, {"id": "gpt-slow", "name": "GPT Slow"}]
+        "models": [
+            {"id": "gpt-best", "name": "GPT Best", "efforts": []},
+            {"id": "gpt-slow", "name": "GPT Slow", "efforts": []},
+        ]
     }
 
 
