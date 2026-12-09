@@ -4,6 +4,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-09
 
+**Folders show their mail, and rules move it**
+- A folder in Kept private now lists its mail. Before, it showed a count and an empty page.
+- Saving a rule that files mail, in Settings or by Posty, moves the mail already here that it matches, not only new mail.
+- A rule that names a new folder makes a real folder, on its side (Kept private when the AI skips it). Folder names stay unique whatever their case: a rule or move to "plm" uses PLM.
+- Merging folders into a new name keeps kept mail kept, and the merged folders' rules go with it. Changing a folder's sender or subject moves its mail too. "File older mail here" no longer cuts a rule of several lines down to one.
+- Hidden mail reaches the AI when a reply or forward names you in its own words, whoever sent it. A first email never does, and a "mentioned you" subject alone no longer counts.
+
 **Sign out of any model, and a new chat keeps your last pick**
 - The old Customize sidebar editor is gone (its button was removed on 5 December), so the sidebar shows its standard order. Hiding folders from the folder menu and the Sort page works as before.
 - ChatGPT, Claude and Gemini each have Sign out under ⋯ on their row in Settings › Models. Signing out of Claude also signs out Claude Code on this computer.

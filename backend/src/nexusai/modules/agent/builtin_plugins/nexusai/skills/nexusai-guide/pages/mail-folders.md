@@ -17,6 +17,7 @@ description: Priority, Read by {{agent.session.name}} and Kept private, folders,
 - Folders form a tree. A folder sits in one place only, and takes its side (Read by {{agent.session.name}} or Kept private) from where it sits. Opening a folder shows its own mail and everything in the folders inside it.
 - Folder names are unique across the whole tree, whatever the case.
 - Each folder can have a rule (from a sender, words in the subject, and so on), a plain-words description that tells the {{agent.mail.name}} what belongs there (Read by {{agent.session.name}} side only), and "Show in Priority".
+- A rule that files mail moves the mail already here that it matches, and files into a real folder: one with that name whatever its case ("plm" is PLM), or a new one on the rule's side (Kept private when the AI skips it). Moving mail into a new name makes a real folder on the Read side. Merging into a new name keeps it on the merged folders' side.
 - **Automated** catches mail from machines that's kept from the AI; **Calendar** holds invitations. Both are on the Kept private side.
 - The {{agent.mail.name}} files each email into one folder. When an email also belongs in a smart folder, the row shows it as a `#` tag, so mail can be marked by project or client without moving it.
 - Agents change folders with `create_mail_folders`, `update_mail_folders` (rename, show in Priority, description, rule, merge several into one, order) and `remove_mail_folders` (the mail stays, without a folder). Merging can't be undone.

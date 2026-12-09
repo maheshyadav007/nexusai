@@ -54,6 +54,35 @@
         "4300"
       ],
       "port": 4300
+    },
+    {
+      "name": "company-mail",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd backend && exec uv run python tests/company_server.py"
+      ],
+      "port": 8110
+    },
+    {
+      "name": "nexusai-test-company-backend",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "T=$PWD/.test-instance && cd backend && NEXUSAI_APP_DATA=$T/app-data NEXUSAI_HOME=$T/home NEXUSAI_SECRETS_TEST_FILE=$T/secrets.json NEXUSAI_PORT=4101 NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4001,http://localhost:4001,http://127.0.0.1:4003,http://localhost:4003 NEXUSAI_MAIL_PROTOCOL=pop3 NEXUSAI_MAIL_HOST=127.0.0.1 NEXUSAI_MAIL_PORT=8110 NEXUSAI_MAIL_SECURE=false NEXUSAI_SMTP_HOST=127.0.0.1 NEXUSAI_SMTP_PORT=8026 NEXUSAI_MAIL_DOMAIN=korvia.example exec env NEXUSAI_MAIL_LABEL='Korvia mail (mockup)' .venv/bin/nexusai-backend"
+      ],
+      "port": 4101,
+      "autoPort": false
+    },
+    {
+      "name": "nexusai-test-4003",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "T=$PWD/.test-instance && cd frontend && NEXUSAI_APP_DATA=$T/app-data NEXUSAI_DESKTOP_BACKEND_URL=http://127.0.0.1:4101 NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4003,http://localhost:4003 NEXUSAI_NEXT_DIR=.next-test exec node_modules/.bin/next start -p 4003"
+      ],
+      "port": 4003,
+      "autoPort": false
     }
   ]
 }

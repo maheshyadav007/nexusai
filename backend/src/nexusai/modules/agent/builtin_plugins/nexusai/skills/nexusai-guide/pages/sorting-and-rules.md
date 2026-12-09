@@ -14,7 +14,7 @@ Before the AI reads any mail, the person sorts it once, sender by sender. Every 
 
 ## What should still reach the person
 
-Right after sorting, setup asks for the names that should still reach the person: their full name, first name and the part of their address before the @, and team names. A reply in hidden mail that names one of them still reaches the AI. Settings › You › This is you changes the list.
+Right after sorting, setup asks for the names that should still reach the person: their full name, first name and the part of their address before the @, and team names. A reply or forward in hidden mail whose own words name one of them (not the quoted mail below or a signature) still reaches the AI, whoever sent it. A first email never does, even one that greets them by name. Settings › You › This is you changes the list.
 
 ## Rules
 
