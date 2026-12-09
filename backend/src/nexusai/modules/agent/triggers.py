@@ -1350,12 +1350,10 @@ def mail_matches(db: Any, trigger: Any, payload: dict[str, Any], me: MailMe | No
     if wanted["match_words"] and not any(word in body for word in _words(wanted["match_words"])):
         return False
     if about_me:
-        # Their own names in the email's own words (not quoted mail or a signature), or a tool
-        # saying someone mentioned them. With no names set, nothing is about them yet.
+        # Their own names in the email's own words (not quoted mail or a signature). With no
+        # names set, nothing is about them yet.
         if me is None:
             return False
-        if mentions.TOLD.search(str(mail["subject"])):
-            return True
         return bool(mentions.named_in(str(mail["clean_text"]), str(mail["from_addr"]), me))
     return True
 

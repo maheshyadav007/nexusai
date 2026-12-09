@@ -262,25 +262,18 @@ class Engine:
         return decision_for(match, parsed, self._named(match, parsed))
 
     def _named(self, match: RuleMatch | None, parsed: ParsedMessage) -> str | None:
-        """Only for mail kept from the AI, and only what a person wrote in a reply, since tools
-        greet everyone by name; or a tool passing on that a person mentioned them."""
+        """Only for mail kept from the AI, and only a reply or forward whose own words name them:
+        a first email ("Dear Mahesh") never counts, whoever sent it."""
         if self.me is None or match is None or not match.actions.skip_agent:
             return None
-        if passed_on := mentions.told(parsed):
-            return passed_on
-        return mentions.named(parsed, self.me) if self.person_replying(parsed) else None
-
-    def person_replying(self, parsed: ParsedMessage) -> bool:
-        """A reply or forward a person wrote, the only mail whose naming them counts: not mail
-        its headers say a tool sent."""
-        return mentions.is_reply(parsed) and _builtin(parsed, self.own_domain) is None
+        return mentions.named(parsed, self.me) if mentions.is_reply(parsed) else None
 
 
 def decision_for(
     match: RuleMatch | None, parsed: ParsedMessage, named: str | None = None
 ) -> Decision:
     """What a matched rule means for the AI. Mail filed where the AI doesn't read is never
-    shown to it, with one exception: a person replying there named the person."""
+    shown to it, with one exception: a reply there named the person."""
     if match is None:
         return Decision(True, "No rule matched")
     if not match.actions.skip_agent:

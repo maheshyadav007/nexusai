@@ -1,8 +1,6 @@
-"""Whether a person replying on mail the AI doesn't read named the person: "@Mahesh please check
-the BOM" on a PLM thread. Tools greet everyone by name, so "Dear Mahesh Yadav" in a tool's own
-mail never counts; only what a person wrote in a reply or forward does, without the quoted mail
-below it or their signature. A tool passing on a person's mention ("Rahul mentioned you") counts
-too.
+"""Whether a reply on mail the AI doesn't read named the person: "@Mahesh please check the BOM"
+on a PLM thread. Only a reply or forward counts, and only its own words, without the quoted mail
+below it or a signature: a first email that greets them ("Dear Mahesh Yadav") never does.
 
 Who the person is lives in one small object they can change: their names, addresses and ids,
 and the other people whose names look like theirs.
@@ -19,8 +17,6 @@ from nexusai.contracts.mail import MailMe
 from nexusai.kernel.files import replace_file
 from nexusai.modules.mail.parse import SUBJECT_PREFIX, ParsedMessage
 
-# A tool telling the person someone mentioned them: Jira, Confluence, GitHub, Teams.
-TOLD = re.compile(r"\bmentioned you\b", re.I)
 # How much of the line that named them is kept to show why.
 QUOTE_LENGTH = 140
 
@@ -135,11 +131,6 @@ def _quote(text: str, match: re.Match[str]) -> str:
 
 def is_reply(parsed: ParsedMessage) -> bool:
     return bool(SUBJECT_PREFIX.match(parsed.subject) or parsed.in_reply_to)
-
-
-def told(parsed: ParsedMessage) -> str | None:
-    """A tool passing on that a person mentioned them: its subject says so."""
-    return parsed.subject.strip() if TOLD.search(parsed.subject) else None
 
 
 def named(parsed: ParsedMessage, me: MailMe) -> str | None:

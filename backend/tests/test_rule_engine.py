@@ -212,15 +212,27 @@ def reply(
     )  # fmt: skip
 
 
-def test_tool_mail_that_greets_the_person_stays_hidden() -> None:
+def test_a_first_email_that_greets_the_person_stays_hidden() -> None:
+    # Only a reply or forward can name them: a first email never does, whoever sent it.
     engine = rules.Engine([PLM], me=ME)
-    tool = [
+    first = [
         mail("[PLM] ECO-1112 assigned", sender="plm-noreply@samsung.com",
              body="Dear Mahesh Yadav,\nECO-1112 is assigned to you for review."),
         mail("[RND-1112] Build failed", sender="jira@samsung.com", body="Dear myadav01,\nIt failed."),
-        reply("Dear Mahesh Yadav, status changed to Approved.", sender="plm-noreply@samsung.com"),
+        mail("[PLM] ECO-1113", sender="Rahul Menon <rahul.menon@samsung.com>", body="Mahesh, see this."),
     ]  # fmt: skip
-    assert [d.reaches_ai for d in engine.decide(tool)] == [False, False, False]
+    assert [d.reaches_ai for d in engine.decide(first)] == [False, False, False]
+
+
+def test_any_reply_that_names_the_person_reaches_the_ai_even_from_a_tool() -> None:
+    # No guessing whether a person or a tool wrote it (decided 2026-12-09).
+    engine = rules.Engine([PLM], me=ME)
+    decision = engine.decide(
+        [reply("Dear Mahesh Yadav, status changed to Approved.", sender="plm-noreply@samsung.com")]
+    )[0]
+    assert (
+        decision.reaches_ai and decision.named == "Dear Mahesh Yadav, status changed to Approved."
+    )
 
 
 def test_a_person_replying_on_hidden_mail_who_names_the_person_reaches_the_ai() -> None:
@@ -260,11 +272,10 @@ def test_replies_that_dont_name_the_person_stay_hidden() -> None:
     assert not rules.Engine([PLM]).decide([reply("@Mahesh please check" + QUOTED)])[0].reaches_ai
 
 
-def test_a_tool_passing_on_a_mention_reaches_the_ai() -> None:
+def test_a_tool_saying_mentioned_you_in_a_first_email_stays_hidden() -> None:
     told = mail("[RND-1112] Rahul Menon mentioned you", sender="jira@samsung.com",
                 body="Rahul Menon mentioned you on RND-1112")  # fmt: skip
-    decision = rules.Engine([PLM], me=ME).decide([told])[0]
-    assert decision.reaches_ai and decision.named == "[RND-1112] Rahul Menon mentioned you"
+    assert not rules.Engine([PLM], me=ME).decide([told])[0].reaches_ai
 
 
 def test_any_matches_one_condition_and_an_exception_leaves_mail_alone() -> None:

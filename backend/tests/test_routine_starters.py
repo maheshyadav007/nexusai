@@ -191,8 +191,8 @@ def test_a_routine_on_mail_that_mentions_me_uses_my_names_without_a_model() -> N
     about_me_row = {**about_me, "match_me": 1}
     assert triggers.mail_matches(Db(plm), about_me_row, event, me)
     assert not triggers.mail_matches(Db(other), about_me_row, event, me)
-    # A tool passing on that someone mentioned them counts too.
-    assert triggers.mail_matches(Db(told), about_me_row, event, me)
+    # A tool's "mentioned you" subject alone doesn't (decided 2026-12-09): only words naming them.
+    assert not triggers.mail_matches(Db(told), about_me_row, event, me)
     # With no names set yet, nothing is about them.
     assert not triggers.mail_matches(Db(plm), about_me_row, event, None)
     # The other conditions still apply alongside it.

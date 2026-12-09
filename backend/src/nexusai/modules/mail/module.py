@@ -1802,38 +1802,26 @@ def _hidden_mail(ctx: Context) -> list[sqlite3.Row]:
 
 def _naming(ctx: Context, me: MailMe) -> list[tuple[sqlite3.Row, str, list[str]]]:
     """Hidden mail that names the person, as the rules judge it when it arrives: each email, the
-    words that named them, and which of their names it used. A tool's "mentioned you" uses none."""
-    _, profiles = accounts.read_accounts(ctx.config)
-    profile = profiles.get(accounts.current_account(ctx.config))
-    domain = own_domain_of(profile.address or profile.auth.user) if profile else None
-    engine = rules.Engine([], domain, me=me)
+    words that named them, and which of their names it used. Only a reply or forward counts."""
     home = str(ctx.config.home)
     find = mentions.finder(me)
     found = []
     for row in _hidden_mail(ctx):
-        told = mentions.TOLD.search(row["subject"]) is not None
-        words = [] if told else find(row["clean_text"], row["from_addr"])
-        if not told and not words:
+        words = find(row["clean_text"], row["from_addr"])
+        if not words:
             continue
-        # Only a reply can count, and one says so in its subject or has mail before it: tool mail
-        # that greets them by name, most of it, needs no closer look.
-        if not told and not SUBJECT_PREFIX.match(row["subject"]) and row["emails"] < 2:
-            continue
-        # Only now, for the few left, the raw mail: is it a person's reply?
-        key = (home, int(row["id"]))
-        if key not in _counts_here:
-            raw = store.raw_of(ctx.bus.db, int(row["id"]))
-            parsed = parse_message(raw) if raw else None
-            _counts_here[key] = bool(
-                parsed and (mentions.told(parsed) or engine.person_replying(parsed))
-            )
-        if not _counts_here[key]:
-            continue
-        said = (
-            row["subject"].strip()
-            if told
-            else mentions.named_in(row["clean_text"], row["from_addr"], me)
-        )
+        # A Re:/Fwd: subject says it's a reply; otherwise only its headers can, so a first email
+        # alone in its conversation needs no closer look.
+        if not SUBJECT_PREFIX.match(row["subject"]):
+            if row["emails"] < 2:
+                continue
+            key = (home, int(row["id"]))
+            if key not in _counts_here:
+                raw = store.raw_of(ctx.bus.db, int(row["id"]))
+                _counts_here[key] = bool(raw and mentions.is_reply(parse_message(raw)))
+            if not _counts_here[key]:
+                continue
+        said = mentions.named_in(row["clean_text"], row["from_addr"], me)
         if said:
             found.append((row, said, words))
     return found
