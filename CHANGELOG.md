@@ -9,6 +9,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Its Senders half is the old Sort senders page: who goes where.
 - Every folder menu ends the same way: New folder…, Manage folders…. "Sort senders…" is gone from the menus; Settings › Mail now just links to the Folders page.
 - New folder: View opens the matching mail inside the dialog instead of a floating list, and the dialog no longer jumps. After Create, a notice offers Open and the new folder is marked new.
+- The "to move" count in the folder dialog now counts only what saving really moves. Mail that Kept private holds by another rule stays there, and View lists it under "Won't move" (before, the dialog said it would move and nothing did).
 
 ## 2026-12-09
 

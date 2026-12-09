@@ -1481,25 +1481,43 @@ def _latest_matching(ctx: Context, conditions: list[RuleCondition]) -> list[sqli
 RULE_EXAMPLES = 3
 
 
-def _caught(ctx: Context, rule: MailRule) -> list[sqlite3.Row]:
+def _own_domain(ctx: Context) -> str | None:
+    _, profiles = accounts.read_accounts(ctx.config)
+    profile = profiles.get(accounts.current_account(ctx.config))
+    return own_domain_of(profile.address or profile.auth.user) if profile else None
+
+
+def _caught(ctx: Context, rule: MailRule) -> tuple[list[sqlite3.Row], set[int]]:
     """The conversations a rule as written catches among the mail already here, those that
-    named the person first, then the newest."""
+    named the person first, then the newest; and which of them saving it would move."""
     rule = rule.model_copy(update={"enabled": True})
     conditions = [c for c in rule.conditions if rules.filled(c)]
     if not conditions:
-        return []
+        return [], set()
     rule = rule.model_copy(update={"conditions": conditions})
+    folder = rule.actions.category or ""
+    # Saving files only what the rules as saved would give this one, the same engine as new mail:
+    # a rule keeping mail from the AI is asked first, so a Read folder can't take that mail (bug
+    # 2026-12-10: the dialog said 3 would move, and none did).
+    own = CATEGORY_RULE_PREFIX + folder
+    engine = rule_engine(ctx, _own_domain(ctx), trying=rule.model_copy(update={"name": own}))
     # With any, each condition alone can match, so SQL can only narrow by one when there is one.
     rows = _latest_matching(ctx, conditions if rule.match == "all" else [])
-    caught = []
+    caught, taken = [], set()
     for row in rows:
         raw = store.raw_of(ctx.bus.db, row["id"])
-        if raw is not None and rules.rule_matches(rule, parse_message(raw)):
+        if raw is None:
+            continue
+        parsed = parse_message(raw)
+        if rules.rule_matches(rule, parsed):
             caught.append(row["thread_id"])
+            won = engine.match(parsed)
+            if folder and won is not None and won.name == own:
+                taken.add(row["thread_id"])
     if not caught:
-        return []
+        return [], set()
     marks = ",".join("?" * len(caught))
-    return ctx.bus.db.fetch_all(
+    threads = ctx.bus.db.fetch_all(
         "SELECT t.id, t.subject, t.last_date, t.named, t.category, t.category_source,"
         " (SELECT COALESCE(NULLIF(from_name,''),"  # noqa: S608
         " from_addr) FROM messages WHERE thread_id = t.id ORDER BY date DESC, id DESC LIMIT 1)"
@@ -1507,16 +1525,14 @@ def _caught(ctx: Context, rule: MailRule) -> list[sqlite3.Row]:
         " ORDER BY t.named IS NULL, t.last_date DESC",
         tuple(caught),
     )
-
-
-def _would_move(rule: MailRule, row: sqlite3.Row) -> bool:
-    """Saving the rule moves it: not already in its folder, and not placed there by hand."""
-    folder = (rule.actions.category or "").casefold()
-    return (
-        bool(folder)
-        and (row["category"] or "").casefold() != folder
-        and (row["category_source"] != "user")
-    )
+    moving = {
+        row["id"]
+        for row in threads
+        if row["id"] in taken
+        and (row["category"] or "").casefold() != folder.casefold()
+        and row["category_source"] != "user"
+    }
+    return threads, moving
 
 
 # How many of each list the folder dialog's View shows.
@@ -1537,9 +1553,10 @@ def _example(row: sqlite3.Row) -> RuleExample:
 def rule_matches_listed(query: PreviewRule, ctx: Context) -> RuleMatches:
     """What View shows: the conversations saving it would move, those already in its folder, and
     those a reply named the person in, newest first."""
-    threads = sorted(_caught(ctx, query.rule), key=lambda row: row["last_date"], reverse=True)
-    moving = [row for row in threads if _would_move(query.rule, row)]
-    here = [row for row in threads if not _would_move(query.rule, row)]
+    found, moves = _caught(ctx, query.rule)
+    threads = sorted(found, key=lambda row: row["last_date"], reverse=True)
+    moving = [row for row in threads if row["id"] in moves]
+    here = [row for row in threads if row["id"] not in moves]
     named = [row for row in threads if row["named"]]
     return RuleMatches(
         to_move=[_example(row) for row in moving[:MATCHES_LISTED]],
@@ -1553,11 +1570,11 @@ def preview_whole_rule(query: PreviewRule, ctx: Context) -> RulePreview:
     """What a rule as written would catch among the mail already here: how many conversations,
     how many of those a person's reply named the person in, and a few to show. Nothing is saved."""
     rule = query.rule
-    threads = _caught(ctx, rule)
+    threads, moves = _caught(ctx, rule)
     if not threads:
         return RulePreview(conversations=0, named=0, examples=[])
     named = [row for row in threads if row["named"]]
-    to_move = sum(1 for row in threads if _would_move(rule, row))
+    to_move = len(moves)
     shown = [*[row for row in threads if not row["named"]][: RULE_EXAMPLES - 1], *named[:1]]
     return RulePreview(
         conversations=len(threads),
@@ -1634,11 +1651,7 @@ def _apply_category_rule(
 def _file_existing(ctx: Context, name: str, conditions: list[RuleCondition]) -> int:
     """Mail already here that these conditions catch goes to the folder, when the rules as saved
     now put it there: an earlier rule that wins keeps it. A conversation the person filed stays."""
-    active = accounts.current_account(ctx.config)
-    _, profiles = accounts.read_accounts(ctx.config)
-    profile = profiles.get(active)
-    domain = own_domain_of(profile.address or profile.auth.user) if profile else None
-    engine = rule_engine(ctx, domain)
+    engine = rule_engine(ctx, _own_domain(ctx))
     changed_threads: set[int] = set()
     rows = _latest_matching(ctx, conditions)
     # Latest-message provenance and filing are decided together. One folder per conversation.
@@ -1863,11 +1876,24 @@ def folder_modes(ctx: Context) -> dict[str, str]:
     }
 
 
-def rule_engine(ctx: Context, own_domain: str | None) -> rules.Engine:
+def rule_engine(
+    ctx: Context, own_domain: str | None, *, trying: MailRule | None = None
+) -> rules.Engine:
     """The one door every email passes before the AI. Switched off in the settings, every email
-    reaches the AI and none is filed by a rule."""
+    reaches the AI and none is filed by a rule. `trying` is a rule as if saved, for a preview."""
+    ordered = ordered_rules(ctx)
+    if trying is not None:
+        # Saving a rule makes its folder a rule folder, so the preview counts it as one already.
+        target = (trying.actions.category or "").casefold()
+        folders_ = [
+            {**dict(row), "mode": "exact"} if row["name"].casefold() == target else dict(row)
+            for row in ctx.bus.db.fetch_all("SELECT * FROM mail_categories WHERE proposed=0")
+        ]
+        starters = {item["name"] for item in ctx.config.mail.starter_categories}
+        others = [rule for rule in ordered if rule.name != trying.name]
+        ordered = rules.for_folders([*others, trying], folders_, starters)
     return rules.Engine(
-        ordered_rules(ctx),
+        ordered,
         own_domain,
         folder_modes(ctx),
         on=ctx.config.mail.rules_on,

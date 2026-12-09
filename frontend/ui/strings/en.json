@@ -2767,7 +2767,7 @@
   "folder.new.view": "View",
   "folder.new.viewTitle": "What this rule catches",
   "folder.new.tab.toMove": "To move",
-  "folder.new.tab.here": "Already here",
+  "folder.new.tab.here": "Won't move",
   "folder.new.tab.named": "Names you",
   "folder.new.tab.empty": "None",
   "folder.new.moveExisting": "Move existing mail",

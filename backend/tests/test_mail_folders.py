@@ -681,3 +681,40 @@ def test_editing_with_no_rule_lines_is_refused(ctx: Context) -> None:  # noqa: F
         mail.update_category(
             UpdateCategory(name="PLM", conditions=[RuleCondition(field="subject", value=" ")]), ctx
         )
+
+
+def test_a_preview_counts_only_what_saving_really_moves(ctx: Context) -> None:  # noqa: F811
+    # Bug 2026-12-10: the dialog said 3 would move into a new Read folder, and none did: a rule
+    # keeping that sender's mail from the AI is asked first, so saving rightly left them.
+    kept_rule = MailRule(
+        name="Sorted: Automated: swarm-noreply@corp.example · change swarm",
+        conditions=[
+            RuleCondition(field="sender_exact", value="swarm-noreply@corp.example"),
+            RuleCondition(field="subject_words", value="change swarm"),
+        ],
+        actions=RuleActions(category="Automated", skip_agent=True),
+    )
+    mail.save_rules(RuleSet(rules=[*rules.load_rules(ctx.config.home), kept_rule]), ctx)
+    kept = stored(ctx, "Swarm: Wei commented on change 88213", "swarm-noreply@corp.example")
+    free = stored(ctx, "Swarm: release notes", "notes@corp.example")
+    rule = MailRule(
+        name="preview",
+        conditions=[RuleCondition(field="subject_prefix", value="Swarm:")],
+        actions=RuleActions(category="Swarm reviews"),
+    )
+    seen = mail.preview_whole_rule(PreviewRule(rule=rule), ctx)
+    listed_ = mail.rule_matches_listed(PreviewRule(rule=rule), ctx)
+    assert (seen.conversations, seen.to_move) == (2, 1)
+    assert [e.thread for e in listed_.to_move] == [free.thread]
+    assert [e.thread for e in listed_.here] == [kept.thread]
+    saved = mail.save_category(
+        SaveCategory(
+            name="Swarm reviews",
+            mode="exact",
+            ai_reads=True,
+            conditions=[RuleCondition(field="subject_prefix", value="Swarm:")],
+        ),
+        ctx,
+    )
+    assert saved.filed == seen.to_move
+    assert thread_of(ctx, kept)["category"] == "Automated"
