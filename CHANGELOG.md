@@ -4,6 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-09
 
+**Gemini effort, 3.8 Flash, and secrets in one file**
+- `NEXUSAI_GEMINI_EFFORT` in `.env` (none, low, medium or high) sets how much Gemini thinks on every call. none is fastest.
+- Gemini's direct route now uses Gemini 3.8 Flash unless you pick another model.
+- Sign-ins and keys are kept only in `secrets.json` in the app's data folder, never the system keyring, which could make the app hang. Anything that was only in the keyring needs signing in again.
+
 **Gemini without Gemini CLI**
 - Put `NEXUSAI_GEMINI_MODE=api` in `.env` (with `NEXUSAI_GEMINI_CLIENT_ID` and `NEXUSAI_GEMINI_CLIENT_SECRET`, Gemini CLI's sign-in app, see `.env.example`) and Gemini goes straight to Google's service instead of through Gemini CLI. Nothing has to start for each message, so it's faster, most of all on Windows.
 - Sign in on Gemini's row in Settings › Models: open Google's page, sign in with your company account, and paste the code it shows. No terminal.

@@ -161,13 +161,21 @@ def user_agent() -> str | None:
 
 
 @pytest.fixture
-def app_config(work_config: Config, project: str | None, user_agent: str | None) -> Config:
+def effort() -> str | None:
+    return None
+
+
+@pytest.fixture
+def app_config(
+    work_config: Config, project: str | None, user_agent: str | None, effort: str | None
+) -> Config:
     """As if .env said NEXUSAI_GEMINI_MODE=api and named the company's project."""
     return replace(
         work_config,
         gemini_mode="api",
         gemini_project=project,
         gemini_user_agent=user_agent,
+        gemini_effort=effort,
         gemini_client_id="app-id",
         gemini_client_secret="app-secret",  # noqa: S106
     )
@@ -286,11 +294,15 @@ def test_it_answers_with_thinking_and_usage(client: TestClient, google: FakeGoog
         "thinkingBudget": 24576,
     }
     # Gemini 3 takes a level, and no model chosen means the CLI's default.
+    ask(model="gemini-cli/gemini-2.5-pro", effort="high")
+    assert google.calls("streamGenerateContent")[1]["request"]["generationConfig"][
+        "thinkingConfig"
+    ] == {"includeThoughts": True, "thinkingBudget": 24576}
     ask(model="gemini-cli/gemini-3-pro-preview", effort="low")
     ask(model="gemini-cli")
     later = google.calls("streamGenerateContent")
-    assert later[1]["request"]["generationConfig"]["thinkingConfig"]["thinkingLevel"] == "LOW"
-    assert later[2]["model"] == gemini_api.DEFAULT_MODEL
+    assert later[2]["request"]["generationConfig"]["thinkingConfig"]["thinkingLevel"] == "LOW"
+    assert later[3]["model"] == gemini_api.DEFAULT_MODEL
 
 
 def test_a_tool_call_and_its_result_go_back_with_its_signature(
@@ -463,6 +475,24 @@ def test_calls_name_nexusai_unless_the_company_names_them(
     monkeypatch.setattr(gemini_api, "transport", httpx.MockTransport(record))
     ask(model="gemini-cli/gemini-2.5-flash")
     assert seen == [sent]
+
+
+@pytest.mark.parametrize(
+    ("effort", "model", "thinking"),
+    [
+        ("none", "gemini-cli", {"includeThoughts": False, "thinkingLevel": "MINIMAL"}),
+        ("none", "gemini-cli/gemini-2.5-pro", {"includeThoughts": False, "thinkingBudget": 128}),
+        ("medium", "gemini-cli", {"includeThoughts": True, "thinkingLevel": "MEDIUM"}),
+    ],
+)
+def test_the_effort_setting_wins_over_the_agents(
+    client: TestClient, google: FakeGoogle, model: str, thinking: dict[str, Any]
+) -> None:
+    sign_in(client)
+    ask(model=model, effort="high")
+    assert google.calls("streamGenerateContent")[0]["request"]["generationConfig"] == {
+        "thinkingConfig": thinking
+    }
 
 
 def test_a_chat_keeps_one_session_and_a_prompt_id_per_message(

@@ -14,7 +14,7 @@ from keyring.errors import NoKeyringError
 from nexusai.api.app import create_app
 from nexusai.kernel import home as homes
 from nexusai.kernel.config import Config
-from nexusai.kernel.secrets import SECRETS_FILE, LocalStore
+from nexusai.kernel.secrets import SECRETS_FILE, secret_store
 from nexusai.modules.agent import prompts_builder, tools
 
 
@@ -292,19 +292,20 @@ def test_a_home_opens_with_no_keyring_on_the_computer(
         assert stat.S_IMODE(saved.stat().st_mode) == 0o600
 
 
-def test_secrets_kept_in_the_keyring_before_are_still_found(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    earlier = {("NexusAI", "old-key"): "from-the-keychain"}
-    removed: list[str] = []
-    monkeypatch.setattr(keyring, "get_password", lambda service, name: earlier.get((service, name)))
-    monkeypatch.setattr(keyring, "delete_password", lambda _, name: removed.append(name))
-    store = LocalStore(tmp_path / SECRETS_FILE)
-    assert store.get("old-key") == "from-the-keychain"
-    store.set("new-key", "here")
-    assert store.get("new-key") == "here"
-    store.delete("old-key")
-    assert removed == ["old-key"]
+def test_secrets_never_touch_the_keyring(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Reading the keyring could hang the app, so secrets live only in secrets.json.
+    def hang(*_: object, **__: object) -> None:
+        raise AssertionError("the keyring was used")
+
+    monkeypatch.setattr(keyring, "get_password", hang)
+    monkeypatch.setattr(keyring, "delete_password", hang)
+    monkeypatch.setenv("NEXUSAI_APP_DATA", str(tmp_path))
+    store = secret_store(None)
+    assert store.get("missing") is None
+    store.set("key", "here")
+    assert store.get("key") == "here"
+    store.delete("key")
+    assert store.get("key") is None
 
 
 def test_commands_run_in_the_shell_the_model_is_told_about(

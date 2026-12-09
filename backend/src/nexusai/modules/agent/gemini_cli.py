@@ -65,8 +65,16 @@ SETTINGS: dict[str, Any] = {"tools": {"core": ["mcp_nexusai_*"]}, "mcp": {"allow
 SIGN_IN_WORDS = ("auth", "login", "log in", "sign in", "credential", "unauthenticated", "oauth")
 QUOTA_WORDS = ("quota", "rate limit", "resource_exhausted", "429", "too many requests")
 # Gemini 3 takes a thinking level, 2.5 a budget in tokens.
-LEVELS = {"minimal": "MINIMAL", "low": "LOW", "medium": "MEDIUM", "high": "HIGH", "xhigh": "HIGH"}
-BUDGETS = {"minimal": 512, "low": 1024, "medium": 8192, "high": 24576, "xhigh": 32768}
+# "none" is as little as each model allows: Gemini 3 always thinks a little, 2.5 Pro at least 128.
+LEVELS = {
+    "none": "MINIMAL",
+    "minimal": "MINIMAL",
+    "low": "LOW",
+    "medium": "MEDIUM",
+    "high": "HIGH",
+    "xhigh": "HIGH",
+}
+BUDGETS = {"none": 128, "minimal": 512, "low": 1024, "medium": 8192, "high": 24576, "xhigh": 32768}
 
 
 def installed_state(ctx: Context) -> tuple[str, str | None]:
@@ -494,7 +502,7 @@ class GeminiCliProvider:
         try:
             # The process is this turn's alone, so its instructions and settings are too.
             acp.system.write_text(request.instructions, "utf-8")
-            effort = (request.effort or "").lower() or None
+            effort = self.ctx.config.gemini_effort or (request.effort or "").lower() or None
             names = [tool.name for tool in request.tools]
             _write_settings(acp.place, _turn_settings(self.ctx, names, effort))
             server = {
