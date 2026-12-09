@@ -8,7 +8,7 @@ import type { CreateSession } from "@/ui/client/contracts.generated";
 import { leaveFirstMessage, useCreateSession } from "@/ui/client/sessions";
 import { useAgentCards } from "@/ui/client/work";
 import { PreviewInApp } from "@/ui/features/sources/context";
-import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached } from "./ChatControls";
+import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached, type ModelChoice } from "./ChatControls";
 import { Icon } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
 import { ErrorState } from "@/ui/primitives/ErrorState";
@@ -58,7 +58,7 @@ export function QuickAsk() {
   const [text, setText] = useState("");
   const [selection, setSelection] = useState("");
   // The same second line as the chat's box: things attached, and which model answers.
-  const [model, setModel] = useState<string | null>(null);
+  const [choice, setChoice] = useState<ModelChoice>({ model: null, effort: null });
   const [attached, setAttached] = useState<readonly Attached[]>([]);
   const reading = useAttachedReading(attached);
   const attach = (items: readonly Attached[]) =>
@@ -171,7 +171,8 @@ export function QuickAsk() {
     if (!message || create.isPending || reading.size) return;
     const input = {
       ...(attached.length ? { context: attached.map((item) => item.ref) as CreateSession["context"] } : {}),
-      ...(model ? { model } : {}),
+      ...(choice.model ? { model: choice.model } : {}),
+      ...(choice.effort ? { effort: choice.effort } : {}),
     };
     create.mutate(input, {
       onSuccess: (row) => {
@@ -272,7 +273,7 @@ export function QuickAsk() {
           <AttachedChips items={attached} reading={reading} onRemove={(ref) => setAttached(attached.filter((item) => item.ref !== ref))} />
           <div className="flex items-center justify-between gap-2">
             <AttachMenu onAttach={attach} />
-            <ModelPicker value={model} onChange={setModel} />
+            <ModelPicker value={choice} onChange={setChoice} />
           </div>
         </div>
         {create.isError ? <div className="px-5 pb-4"><ErrorState title={t("sessions.failed")} description={create.error.message} /></div> : null}

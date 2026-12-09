@@ -68,7 +68,7 @@ test("a question from the shortcut starts a new chat that answers in the box", a
 
   // The chat's own second line: attach and the model (2026-12-02).
   await expect(box.getByRole("button", { name: "Attach" })).toBeVisible();
-  await expect(box.getByRole("combobox", { name: "Model for this chat" })).toBeVisible();
+  await expect(box.getByRole("button", { name: "Model for this chat" })).toBeVisible();
 
   await box.getByRole("textbox").fill("Quick hello");
   await box.getByRole("textbox").press("Enter");

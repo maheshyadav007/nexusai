@@ -739,7 +739,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             autoFocus={autoFocus}
             {...(!managed ? { onPoint: attach, onAction: screenAction } : {})}
             leading={!managed ? <AttachMenu onAttach={attach} /> : !acknowledged && !asking ? <Icon name="lockedChat" className="h-4 w-4 text-ink-muted" /> : null}
-            trailing={!managed ? <ModelPicker value={session.data?.session.model ?? null} onChange={(model) => setModel.mutate({ id, model })} /> : null}
+            trailing={!managed ? <ModelPicker value={{ model: session.data?.session.model ?? null, effort: session.data?.session.effort ?? null }} onChange={(choice) => setModel.mutate({ id, ...choice })} /> : null}
             notice={managed && !asking ? <div data-testid="managed-chat-notice" className="flex items-start justify-between gap-3 px-1">
             <p className="text-sm text-ink-muted">{t(acknowledged ? "chat.managed.unlocked" : "chat.managed.warning")}</p>
             <Button variant="quiet" className="shrink-0 py-px" disabled={!acknowledged} onClick={() => { setAcknowledged(!acknowledged); if (!acknowledged) requestAnimationFrame(() => editor.current?.focus()); }}>{t(acknowledged ? "chat.managed.lock" : "chat.managed.proceed")}</Button>

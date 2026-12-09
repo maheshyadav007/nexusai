@@ -49,6 +49,8 @@ class ListModels(BaseModel):
 class AvailableModel(BaseModel):
     id: str
     name: str
+    # The thinking levels it takes, in the provider's own words, least first. None: no choice.
+    efforts: list[str] = Field(default_factory=list)
 
 
 class AvailableModels(BaseModel):
@@ -149,6 +151,8 @@ class ProviderRow(BaseModel):
     sign_in: CliSignIn | None = None
     # Gemini only: reached through Google's service directly, not the CLI (NEXUSAI_GEMINI_MODE=api).
     direct: bool = False
+    # The thinking level its models use when a chat picks none (Gemini's from .env).
+    default_effort: str | None = None
 
 
 class ProviderList(BaseModel):

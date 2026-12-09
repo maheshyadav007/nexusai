@@ -46,3 +46,20 @@ def test_an_agent_with_its_own_model_uses_it_and_a_chats_choice_comes_first(
     script.replies = [[TextChunk("Hello.")]]
     chat(client, session, "And again")
     assert script.requests[-1].model == default
+
+
+def test_a_chats_thinking_level_is_kept_and_sent(client: TestClient, script: Script) -> None:
+    session = new_session(client)
+    script.replies = [[TextChunk("Hello.")]]
+    chat(client, session, "Hi")
+    assert script.requests[-1].effort is None
+
+    chosen = client.post(
+        "/api/commands/session.setModel", json={"id": session, "model": None, "effort": "minimal"}
+    )
+    assert chosen.is_success, chosen.text
+    row = client.post("/api/queries/session.get", json={"id": session}).json()
+    assert row["session"]["effort"] == "minimal"
+    script.replies = [[TextChunk("Hello.")]]
+    chat(client, session, "Hi again")
+    assert script.requests[-1].effort == "minimal"

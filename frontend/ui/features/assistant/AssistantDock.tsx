@@ -16,7 +16,7 @@ import { Pressable } from "@/ui/primitives/Pressable";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { t, tn } from "@/ui/strings";
 import { useAssistant } from "./AssistantProvider";
-import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached } from "./ChatControls";
+import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached, type ModelChoice } from "./ChatControls";
 import { ChatViewActions } from "./ChatViewActions";
 import { ConversationSwitcher } from "./ConversationSwitcher";
 import { Composer } from "./Composer";
@@ -27,15 +27,16 @@ const MAIL_AGENT = "mail-agent";
 export function NewChat() {
   const assistant = useAssistant();
   const lead = useLeadName();
-  const [draft, setDraft] = useChatDraft<{ text: string; model: string | null; attached: readonly Attached[] }>("new", { text: assistant.startError ? assistant.startingText ?? "" : "", model: null, attached: [] });
+  const [draft, setDraft] = useChatDraft<{ text: string; model: string | null; effort?: string | null; attached: readonly Attached[] }>("new", { text: assistant.startError ? assistant.startingText ?? "" : "", model: null, attached: [] });
   const { text, model, attached } = draft;
+  const effort = draft.effort ?? null;
   const setText = (text: string) => setDraft((current) => ({ ...current, text }));
-  const setModel = (model: string | null) => setDraft((current) => ({ ...current, model }));
+  const setChoice = (choice: ModelChoice) => setDraft((current) => ({ ...current, ...choice }));
   const setAttached = (attached: readonly Attached[]) => setDraft((current) => ({ ...current, attached }));
   const reading = useAttachedReading(attached);
   const attach = (items: readonly Attached[]) => setDraft((current) => ({ ...current, attached: [...current.attached, ...items.filter((item) => !current.attached.some((other) => other.ref === item.ref))] }));
   const send = (words: string) => {
-    if (words.trim() && !reading.size && !assistant.starting) assistant.start({ text: words.trim(), title: words.trim().slice(0, TITLE_LENGTH), model, context: attached.map((item) => item.ref) });
+    if (words.trim() && !reading.size && !assistant.starting) assistant.start({ text: words.trim(), title: words.trim().slice(0, TITLE_LENGTH), model, effort, context: attached.map((item) => item.ref) });
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 p-3">
@@ -51,7 +52,7 @@ export function NewChat() {
         autoFocus
         onPoint={attach}
         leading={<AttachMenu onAttach={attach} />}
-        trailing={<ModelPicker value={model} onChange={setModel} />}
+        trailing={<ModelPicker value={{ model, effort }} onChange={setChoice} />}
       />
     </div>
   );

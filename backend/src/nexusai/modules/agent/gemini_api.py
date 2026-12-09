@@ -43,7 +43,14 @@ import structlog
 from nexusai import __version__
 from nexusai.kernel.module import Context
 from nexusai.kernel.secrets import secret_store
-from nexusai.modules.agent.gemini_cli import BUDGETS, LEVELS, PREFIX, _key
+from nexusai.modules.agent.gemini_cli import (
+    BUDGETS,
+    LEVELS,
+    PREFIX,
+    _key,
+    chosen_default,
+    chosen_models,
+)
 from nexusai.modules.agent.providers import (
     CONTEXT_HELP,
     Chunk,
@@ -393,6 +400,8 @@ def quota(ctx: Context) -> list[Bucket]:
 
 def models(ctx: Context) -> list[tuple[str, str]]:
     """(id, name) of each model the plan has, from its quota; the default ("") first."""
+    if chosen := chosen_models(ctx):
+        return chosen
     found = [("", f"Default ({DEFAULT_MODEL})")]
     try:
         seen = sorted({b.model for b in quota(ctx)})
@@ -481,9 +490,9 @@ _signatures: dict[str, str] = {}
 SIGNATURES_KEPT = 2000
 
 
-def model_of(name: str) -> str:
+def model_of(name: str, default: str | None = None) -> str:
     _, _, model = name.partition("/")
-    return model or DEFAULT_MODEL
+    return model or default or DEFAULT_MODEL
 
 
 def _contents(messages: list[Message]) -> list[dict[str, Any]]:
@@ -523,10 +532,13 @@ def _contents(messages: list[Message]) -> list[dict[str, Any]]:
     return contents
 
 
-def _body(request: ModelRequest, project: str, effort: str | None = None) -> dict[str, Any]:
-    model = model_of(request.model)
-    effort = effort or request.effort
-    thinking: dict[str, Any] = {"includeThoughts": effort != "none"}
+def _body(
+    request: ModelRequest, project: str, effort: str | None = None, default: str | None = None
+) -> dict[str, Any]:
+    """`effort` and `default` are .env's, used when the request names none."""
+    model = model_of(request.model, default)
+    effort = request.effort or effort
+    thinking: dict[str, Any] = {"includeThoughts": True}
     if effort:
         if model.startswith("gemini-3"):
             thinking["thinkingLevel"] = LEVELS.get(effort, "HIGH")
@@ -572,7 +584,12 @@ class GeminiApiProvider:
         self.ctx = ctx
 
     def stream(self, request: ModelRequest) -> Iterator[Chunk]:
-        body = _body(request, setup(self.ctx).project, self.ctx.config.gemini_effort)
+        body = _body(
+            request,
+            setup(self.ctx).project,
+            self.ctx.config.gemini_effort,
+            chosen_default(self.ctx),
+        )
         usage: dict[str, Any] = {}
         finish = None
         with _http(self.ctx, body["model"]) as http:
@@ -609,7 +626,7 @@ class GeminiApiProvider:
         if finish == "MALFORMED_FUNCTION_CALL":
             raise ModelUnavailable("Gemini wrote a tool call it couldn't finish. Try again.")
         if usage:
-            yield _usage(request.model, usage)
+            yield _usage(body["model"], usage)
 
 
 def _read_parts(parts: list[dict[str, Any]]) -> Iterator[Chunk]:
@@ -636,7 +653,7 @@ def _usage(model: str, usage: dict[str, Any]) -> Usage:
     LAST_USE.update(context_tokens=prompt + tools, context_percent=percent)
     log.info(
         "gemini_usage",
-        model=model_of(model),
+        model=model,
         prompt_tokens=prompt,
         answer_tokens=answer,
         thinking_tokens=thoughts,

@@ -13,6 +13,7 @@ interface Start {
   context?: readonly string[];
   title?: string;
   model?: string | null;
+  effort?: string | null;
   agent?: "session" | "interview";
 }
 
@@ -128,7 +129,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   }, [wanted, pinned, session, restored]);
 
   const start = useCallback(
-    ({ text, context, title, model, agent }: Start) => {
+    ({ text, context, title, model, effort, agent }: Start) => {
       if (startLock.current) return;
       startLock.current = true;
       setStarting(true);
@@ -137,7 +138,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       setStartError(null);
       setSession(null);
       setOpen(true);
-      const input = { ...(agent ? { agent } : {}), ...(context ? { context: context as CreateSession["context"] } : {}), ...(title ? { title } : {}), ...(model ? { model } : {}) };
+      const input = { ...(agent ? { agent } : {}), ...(context ? { context: context as CreateSession["context"] } : {}), ...(title ? { title } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}) };
       mutate(input, {
         // The shell is already visible; fill it once the session and its context are ready.
         onSuccess: (row) => {

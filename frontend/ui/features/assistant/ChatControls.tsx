@@ -11,33 +11,71 @@ import { IconButton } from "@/ui/primitives/IconButton";
 import { Input } from "@/ui/primitives/Input";
 import { Menu } from "@/ui/primitives/Menu";
 import { BareInput, Pressable, RowButton } from "@/ui/primitives/Pressable";
-import { Select } from "@/ui/primitives/Select";
+import { Popover } from "@/ui/primitives/Popover";
+import { Segmented } from "@/ui/primitives/Segmented";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { useToast } from "@/ui/primitives/Toast";
-import { t } from "@/ui/strings";
+import { t, type StringKey } from "@/ui/strings";
 
 export interface Attached {
   ref: string;
   label: string;
 }
 
-const DEFAULT_MODEL = "default";
 const DOCUMENT = "document:";
 
-/** Which model this chat uses: the models of the provider picked in Settings › Models.
- * Radix flips the list up or down to fit where it opens. */
-export function ModelPicker({ value, onChange }: { value: string | null; onChange: (model: string | null) => void }) {
+/** A chat's model and how much it thinks. Empty means the default. */
+export interface ModelChoice {
+  model: string | null;
+  effort: string | null;
+}
+
+/** Which model this chat uses, from the provider picked in Settings › Models, and how much it
+ * thinks, in that provider's own words. The thinking row shows only for a model that takes it. */
+export function ModelPicker({ value, onChange }: { value: ModelChoice; onChange: (choice: ModelChoice) => void }) {
   const providers = useProviders();
   const list = providers.data;
-  const models = list?.providers.find((row) => row.id === list.default_provider)?.models ?? [];
+  const provider = list?.providers.find((row) => row.id === list.default_provider);
+  const models = provider?.models ?? [];
   if (!list || !models.length) return null;
   const nameOf = (id: string | null | undefined) => models.find((model) => model.id === id)?.name ?? id;
-  const options = [{ value: DEFAULT_MODEL, label: t("chat.model.default", { name: nameOf(list.default_model) ?? "" }) }, ...models.map((model) => ({ value: model.id, label: model.name }))];
   // A model from another provider, or one no longer offered, still shows, so the box isn't blank.
-  if (value && !models.some((model) => model.id === value)) options.push({ value, label: value });
+  const rows = [{ id: null as string | null, name: t("chat.model.default", { name: nameOf(list.default_model) ?? "" }) }, ...models.map((model) => ({ id: model.id as string | null, name: model.name }))];
+  if (value.model && !models.some((model) => model.id === value.model)) rows.push({ id: value.model, name: value.model });
+  const efforts = models.find((model) => model.id === (value.model ?? list.default_model))?.efforts ?? models[0]?.efforts ?? [];
+  const effort = value.effort ?? provider?.default_effort ?? null;
+  // A level the strings don't know yet (a new provider's) shows in its own words.
+  const effortName = (level: string) => (t(`chat.effort.${level}` as StringKey) as string | undefined) ?? level;
+  const model = rows.find((row) => row.id === value.model)?.name ?? value.model ?? "";
+  const label = efforts.length && effort ? `${model} · ${effortName(effort)}` : model;
   return (
     <div data-testid="model-picker" className="min-w-0">
-      <Select quiet label={t("chat.model")} value={value ?? DEFAULT_MODEL} options={options} onChange={(chosen) => onChange(chosen === DEFAULT_MODEL ? null : chosen)} />
+      <Popover
+        label={t("chat.model")}
+        align="start"
+        size="menu"
+        trigger={
+          <Pressable aria-label={t("chat.model")} className="inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-sm text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary data-[state=open]:bg-selected">
+            <span className="min-w-0 truncate">{label}</span>
+            <Icon name="chevronDown" className="h-3 w-3 shrink-0" />
+          </Pressable>
+        }
+      >
+        <div className="flex flex-col gap-1 p-1">
+          <span className="px-3 pt-1 text-sm text-ink-muted">{t("chat.model.title")}</span>
+          {rows.map((row) => (
+            <RowButton key={row.id ?? "default"} data-testid="model-option" aria-pressed={value.model === row.id} className={value.model === row.id ? "bg-selected" : ""} onClick={() => onChange({ ...value, model: row.id })}>
+              <span className="min-w-0 flex-1 truncate text-md text-ink-primary">{row.name}</span>
+              {value.model === row.id ? <Icon name="check" className="h-4 w-4 shrink-0 text-ink-muted" /> : null}
+            </RowButton>
+          ))}
+          {efforts.length ? (
+            <div data-testid="effort-picker" className="mt-1 border-t border-line-subtle px-2 pb-1 pt-2">
+              <Segmented label={t("chat.effort")} value={effort ?? undefined} options={efforts.map((level) => ({ value: level, label: effortName(level) }))} onChange={(level) => onChange({ ...value, effort: level })} />
+            </div>
+          ) : null}
+        </div>
+      </Popover>
     </div>
   );
 }
