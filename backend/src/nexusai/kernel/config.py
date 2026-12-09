@@ -186,6 +186,8 @@ class Config:
     # NEXUSAI_GEMINI_CLIENT_ID / _SECRET: the sign-in app Gemini directly signs in with.
     gemini_client_id: str | None = None
     gemini_client_secret: str | None = field(default=None, repr=False)
+    # NEXUSAI_GEMINI_EFFORT=none|low|medium|high: how much Gemini thinks, over what an agent asks.
+    gemini_effort: str | None = None
 
     @property
     def database_path(self) -> Path:
@@ -341,6 +343,7 @@ def load_config(home_dir: Path | None = None) -> Config:
         gemini_user_agent=env.get("NEXUSAI_GEMINI_USER_AGENT", "").strip() or None,
         gemini_client_id=env.get("NEXUSAI_GEMINI_CLIENT_ID", "").strip() or None,
         gemini_client_secret=env.get("NEXUSAI_GEMINI_CLIENT_SECRET", "").strip() or None,
+        gemini_effort=env.get("NEXUSAI_GEMINI_EFFORT", "").strip().lower() or None,
         system_mail=_system_mail(env, raw["system_mail"]),
         system_model=_system_model(env, raw["system_model"]),
         system_github=_system_github(env),

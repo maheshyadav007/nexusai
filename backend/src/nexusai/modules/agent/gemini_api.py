@@ -75,7 +75,7 @@ SCOPE = " ".join(
 )
 TOKENS = "gemini.tokens"
 # The CLI's own default model when none is chosen.
-DEFAULT_MODEL = "gemini-2.5-pro"
+DEFAULT_MODEL = "gemini-3.8-flash"
 # Every Gemini model Code Assist serves takes about a million tokens of input.
 CONTEXT_WINDOW = 1_048_576
 METADATA = {
@@ -523,14 +523,15 @@ def _contents(messages: list[Message]) -> list[dict[str, Any]]:
     return contents
 
 
-def _body(request: ModelRequest, project: str) -> dict[str, Any]:
+def _body(request: ModelRequest, project: str, effort: str | None = None) -> dict[str, Any]:
     model = model_of(request.model)
-    thinking: dict[str, Any] = {"includeThoughts": True}
-    if request.effort:
+    effort = effort or request.effort
+    thinking: dict[str, Any] = {"includeThoughts": effort != "none"}
+    if effort:
         if model.startswith("gemini-3"):
-            thinking["thinkingLevel"] = LEVELS.get(request.effort, "HIGH")
+            thinking["thinkingLevel"] = LEVELS.get(effort, "HIGH")
         else:
-            thinking["thinkingBudget"] = BUDGETS.get(request.effort, 8192)
+            thinking["thinkingBudget"] = BUDGETS.get(effort, 8192)
     # As Gemini CLI does: one session id per conversation (here per chat, or its first message for
     # a one-off) and one prompt id per person's message, kept across its tool steps. Google keeps a
     # conversation's calls together by them, which helps its prompt cache.
@@ -571,7 +572,7 @@ class GeminiApiProvider:
         self.ctx = ctx
 
     def stream(self, request: ModelRequest) -> Iterator[Chunk]:
-        body = _body(request, setup(self.ctx).project)
+        body = _body(request, setup(self.ctx).project, self.ctx.config.gemini_effort)
         usage: dict[str, Any] = {}
         finish = None
         with _http(self.ctx, body["model"]) as http:

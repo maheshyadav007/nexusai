@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Protocol
 
 import keyring
-import structlog
 
 from nexusai.kernel.files import replace_file
 from nexusai.kernel.home import app_data_dir
@@ -23,7 +22,6 @@ PIECE_CHARS = 1000
 PIECES_MARK = "nexusai-pieces:"
 SECRETS_FILE = "secrets.json"
 _FILE_LOCK = threading.Lock()
-log = structlog.get_logger()
 
 
 class KeyringStore:
@@ -103,38 +101,7 @@ class FileStore:
             self._write({k: v for k, v in self._read().items() if k != name})
 
 
-class LocalStore:
-    """Secrets go in a local file for now, because a missing or locked keyring stopped people from
-    opening a Home at all, as it does on many Linux setups. To go back to the OS credential store
-    when things are stable, return KeyringStore from secret_store.
-
-    What's already in the keyring is still read, or Homes made earlier couldn't open.
-    """
-
-    def __init__(self, path: Path) -> None:
-        self.file = FileStore(path)
-        self.keyring = KeyringStore()
-
-    def get(self, name: str) -> str | None:
-        found = self.file.get(name)
-        if found is not None:
-            return found
-        try:
-            return self.keyring.get(name)
-        # Each backend raises its own errors, and none of them should stop the app.
-        except Exception:
-            return None
-
-    def set(self, name: str, value: str) -> None:
-        self.file.set(name, value)
-
-    def delete(self, name: str) -> None:
-        self.file.delete(name)
-        try:
-            self.keyring.delete(name)
-        except Exception:
-            log.info("keyring_secret_kept")
-
-
 def secret_store(test_file: Path | None) -> SecretStore:
-    return FileStore(test_file) if test_file else LocalStore(app_data_dir() / SECRETS_FILE)
+    # Secrets live in secrets.json, not the OS keyring: reading the keyring could hang (Windows,
+    # locked Keychains) or stop a Home opening. Sign-ins only in the keyring need doing again.
+    return FileStore(test_file or app_data_dir() / SECRETS_FILE)
