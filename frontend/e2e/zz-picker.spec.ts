@@ -27,4 +27,10 @@ test("the chat's picker lists every signed-in provider and the picked model's th
   await expect(picker).toHaveText("GPT-5.5");
   await page.reload();
   await expect(page.getByTestId("model-picker").getByRole("button", { name: "Model for this chat" })).toHaveText("GPT-5.5");
+  // A new chat starts on what was last picked, not on the default (2026-12-09).
+  await page.goto("/today");
+  await page.getByTestId("assistant-pill").click();
+  const dock = page.getByTestId("assistant-dock");
+  await dock.getByRole("button", { name: "New chat", exact: true }).click();
+  await expect(dock.getByTestId("model-picker").getByRole("button", { name: "Model for this chat" })).toHaveText("GPT-5.5");
 });

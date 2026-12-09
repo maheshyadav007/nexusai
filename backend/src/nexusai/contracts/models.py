@@ -130,6 +130,14 @@ class CancelCliSignIn(BaseModel):
     provider: CliName
 
 
+class SignOutCli(BaseModel):
+    """Signs out of Claude Code (for every use of it on this computer) or of Gemini."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: CliName
+
+
 class OpenCliTerminal(BaseModel):
     """Opens a terminal running the CLI, for a sign-in only a real terminal can do."""
 

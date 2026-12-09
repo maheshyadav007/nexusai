@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import light from "@/ui/theme/themes/nexus-light.json";
-import { useChatDraft, useSessions, useUnreadAnswers } from "@/ui/client/sessions";
+import { useChatChoice, useChatDraft, useSaveChatChoice, useSessions, useUnreadAnswers } from "@/ui/client/sessions";
 import { useWaitingCount } from "@/ui/client/work";
 import { useLeadName } from "@/ui/client/home";
 import { Icon } from "@/ui/icons";
@@ -27,11 +27,13 @@ const MAIL_AGENT = "mail-agent";
 export function NewChat() {
   const assistant = useAssistant();
   const lead = useLeadName();
-  const [draft, setDraft] = useChatDraft<{ text: string; model: string | null; effort?: string | null; attached: readonly Attached[] }>("new", { text: assistant.startError ? assistant.startingText ?? "" : "", model: null, attached: [] });
-  const { text, model, attached } = draft;
-  const effort = draft.effort ?? null;
+  const [draft, setDraft] = useChatDraft<{ text: string; model: string | null; attached: readonly Attached[] }>("new", { text: assistant.startError ? assistant.startingText ?? "" : "", model: null, attached: [] });
+  const { text, attached } = draft;
+  // A new chat starts on the model and thinking level last picked in any chat (2026-12-09).
+  const { model, effort } = useChatChoice().data ?? { model: null, effort: null };
+  const saveChoice = useSaveChatChoice();
   const setText = (text: string) => setDraft((current) => ({ ...current, text }));
-  const setChoice = (choice: ModelChoice) => setDraft((current) => ({ ...current, ...choice }));
+  const setChoice = (choice: ModelChoice) => saveChoice.mutate(choice);
   const setAttached = (attached: readonly Attached[]) => setDraft((current) => ({ ...current, attached }));
   const reading = useAttachedReading(attached);
   const attach = (items: readonly Attached[]) => setDraft((current) => ({ ...current, attached: [...current.attached, ...items.filter((item) => !current.attached.some((other) => other.ref === item.ref))] }));

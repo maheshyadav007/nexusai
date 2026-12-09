@@ -9,7 +9,7 @@ NexusAI talks to Gemini straight through Google's Code Assist service, the one G
 3. Open **Settings › Models**. On the **Gemini** row, choose **Sign in**. Sign in to Google with the company account, copy the code the page shows, paste it into the row and choose **Send**.
 4. The row says **Signed in**. Choose **Make default** to use Gemini for Posty and every agent on Default, or pick Gemini for one chat in its model picker.
 
-The sign-in is kept on this computer with NexusAI's other secrets and renews by itself. To sign in again, sign in on the row again.
+The sign-in is kept on this computer with NexusAI's other secrets and renews by itself. **Sign out** is under ⋯ on the row.
 
 ## Settings
 
@@ -32,7 +32,7 @@ NEXUSAI_GEMINI_PROJECT=my-project-123
 
 ## How much it thinks
 
-Each chat sets its own model and Thinking level in its model picker, and keeps them. Otherwise the level comes from the agent, then from the Default card in Settings › Models, then from `NEXUSAI_GEMINI_EFFORT`, then Medium.
+Each chat sets its own model and Thinking level in its model picker, and keeps them; a new chat starts on the last ones picked. Otherwise the level comes from the agent, then from the Default card in Settings › Models, then from `NEXUSAI_GEMINI_EFFORT`, then Medium.
 
 ## Notes
 

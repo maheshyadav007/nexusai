@@ -548,3 +548,9 @@ def test_a_chat_keeps_one_session_and_a_prompt_id_per_message(
     # A tool step is the same prompt; the person's next message is the next one.
     assert first["user_prompt_id"] == step["user_prompt_id"] == f"{session}########1"
     assert later["user_prompt_id"] == f"{session}########2"
+
+
+def test_signing_out_forgets_the_google_sign_in(client: TestClient, google: FakeGoogle) -> None:
+    assert sign_in(client)["state"] == "ready"
+    listed = post(client, "commands", "models.cli.signOut", {"provider": "gemini"})
+    assert next(r for r in listed["providers"] if r["id"] == "gemini")["state"] == "signed_out"

@@ -81,3 +81,24 @@ def test_the_thinking_level_set_for_the_default_reaches_its_calls(
     ctx = current().ctx
     assert runtime.settings_effort(ctx, "chatgpt/x") is None
     assert runtime.settings_effort(ctx, "gemini/gemini-3.1-pro-preview") == "low"
+
+
+def _post(client: TestClient, kind: str, name: str, body: dict[str, Any]) -> Any:
+    response = client.post(f"/api/{kind}/{name}", json=body)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_the_model_picked_in_a_chat_is_where_the_next_chat_starts(client: TestClient) -> None:
+    """Asked 2026-12-09: the default only counts until the person picks; then their pick carries."""
+    assert _post(client, "queries", "chat.choice", {}) == {"model": None, "effort": None}
+    session = _post(client, "commands", "session.create", {"title": "One"})
+    body = {"id": session["id"], "model": "chatgpt/gpt-best", "effort": "high"}
+    _post(client, "commands", "session.setModel", body)
+    assert _post(client, "queries", "chat.choice", {}) == {
+        "model": "chatgpt/gpt-best",
+        "effort": "high",
+    }
+    # A pick in a new chat, Default included, is kept too.
+    _post(client, "commands", "chat.choice.save", {"model": None, "effort": None})
+    assert _post(client, "queries", "chat.choice", {}) == {"model": None, "effort": None}

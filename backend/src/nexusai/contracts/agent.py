@@ -236,6 +236,20 @@ class SetSessionModel(BaseModel):
     effort: str | None = Field(default=None, max_length=16)
 
 
+class GetChatChoice(BaseModel):
+    pass
+
+
+class ChatChoice(BaseModel):
+    """The model and thinking level last picked in a chat: a new chat starts on them. Both empty
+    means Default (2026-12-09)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    model: str | None = Field(default=None, max_length=128)
+    effort: str | None = Field(default=None, max_length=16)
+
+
 class ChooseVersion(BaseModel):
     """Which answer to keep going from, after trying a message again."""
 

@@ -1772,6 +1772,8 @@ export type Title4 = string;
 export type Id26 = string;
 export type Model4 = string | null;
 export type Effort2 = string | null;
+export type Model5 = string | null;
+export type Effort3 = string | null;
 export type Id27 = string;
 export type Turn1 = number;
 export type Turn2 = number;
@@ -2515,10 +2517,10 @@ export type Jobs2 = string[];
 export type Skills3 = string[];
 export type Starts = AgentStart[];
 export type ReadsUntrustedMail = boolean;
-export type Model5 = string | null;
+export type Model6 = string | null;
 export type ModelChosen = boolean;
 export type Id73 = string;
-export type Model6 = string | null;
+export type Model7 = string | null;
 export type Cards = AgentCard[];
 export type Id74 = string;
 export type Name52 = string;
@@ -3595,13 +3597,13 @@ export type BaseUrl = string;
 export type ApiKey = string | null;
 export type Provider1 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
 export type BaseUrl1 = string | null;
-export type Model7 = string | null;
+export type Model8 = string | null;
 export type SupportsTools = boolean;
 export type HasKey = boolean;
 export type Provider2 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
 export type BaseUrl2 = string | null;
 export type ApiKey1 = string | null;
-export type Model8 = string | null;
+export type Model9 = string | null;
 export type SupportsTools1 = boolean;
 export type Provider3 = "claude-cli" | "gemini";
 export type State21 = "waiting" | "done" | "failed";
@@ -3610,8 +3612,9 @@ export type Error12 = string | null;
 export type AsksCode = boolean;
 export type Provider4 = "claude-cli" | "gemini";
 export type Provider5 = "claude-cli" | "gemini";
-export type Code1 = string;
 export type Provider6 = "claude-cli" | "gemini";
+export type Code1 = string;
+export type Provider7 = "claude-cli" | "gemini";
 export type Id143 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
 export type State22 = "ready" | "signed_out" | "missing" | "not_set_up";
 export type Detail9 = string | null;
@@ -3621,14 +3624,14 @@ export type Providers = ProviderRow[];
 export type DefaultProvider = "chatgpt" | "litellm" | "claude-cli" | "gemini";
 export type DefaultModel = string | null;
 export type Managed = boolean;
-export type Provider7 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
-export type Model9 = string | null;
-export type Effort3 = string | null;
+export type Provider8 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
+export type Model10 = string | null;
+export type Effort4 = string | null;
 export type State23 = "idle" | "waiting" | "failed";
 export type UserCode1 = string | null;
 export type VerificationUrl1 = string | null;
 export type Error13 = string | null;
-export type Model10 = string;
+export type Model11 = string;
 export type Text32 = string;
 export type Change = "login_started" | "login_failed" | "login_cancelled" | "connected" | "disconnected" | "selected";
 export type Connected = boolean;
@@ -3636,9 +3639,9 @@ export type AccountEmail = string | null;
 export type Plan1 = string | null;
 export type SelectedModel = string | null;
 export type Managed1 = boolean;
-export type Model11 = string;
+export type Model12 = string;
 export type Prompt4 = string;
-export type Model12 = string | null;
+export type Model13 = string | null;
 export type Path16 = string | null;
 export type Extension = string | null;
 export type Path17 = string;
@@ -3948,6 +3951,8 @@ export interface Contracts {
   SessionAction?: SessionAction;
   RenameSession?: RenameSession;
   SetSessionModel?: SetSessionModel;
+  GetChatChoice?: GetChatChoice;
+  ChatChoice?: ChatChoice;
   ChooseVersion?: ChooseVersion;
   RateMessage?: RateMessage;
   SessionCompaction?: SessionCompaction;
@@ -4343,6 +4348,7 @@ export interface Contracts {
   CancelCliSignIn?: CancelCliSignIn;
   CliSignIn?: CliSignIn;
   OpenCliTerminal?: OpenCliTerminal;
+  SignOutCli?: SignOutCli;
   SendCliCode?: SendCliCode;
   StartCliSignIn?: StartCliSignIn;
   ProviderList?: ProviderList;
@@ -6389,6 +6395,24 @@ export interface SetSessionModel {
   effort?: Effort2;
 }
 /**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "GetChatChoice".
+ */
+export interface GetChatChoice {
+  [k: string]: unknown;
+}
+/**
+ * The model and thinking level last picked in a chat: a new chat starts on them. Both empty
+ * means Default (2026-12-09).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ChatChoice".
+ */
+export interface ChatChoice {
+  model?: Model5;
+  effort?: Effort3;
+}
+/**
  * Which answer to keep going from, after trying a message again.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -8155,7 +8179,7 @@ export interface AgentCard {
   skills?: Skills3;
   starts?: Starts;
   reads_untrusted_mail?: ReadsUntrustedMail;
-  model?: Model5;
+  model?: Model6;
   model_chosen?: ModelChosen;
   [k: string]: unknown;
 }
@@ -8167,7 +8191,7 @@ export interface AgentCard {
  */
 export interface SetAgentModel {
   id: Id73;
-  model?: Model6;
+  model?: Model7;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -10646,7 +10670,7 @@ export interface ListProviderModels {
 export interface ModelProviderView {
   provider: Provider1;
   base_url?: BaseUrl1;
-  model?: Model7;
+  model?: Model8;
   supports_tools?: SupportsTools;
   has_key?: HasKey;
   [k: string]: unknown;
@@ -10659,7 +10683,7 @@ export interface SaveModelProvider {
   provider: Provider2;
   base_url?: BaseUrl2;
   api_key?: ApiKey1;
-  model?: Model8;
+  model?: Model9;
   supports_tools?: SupportsTools1;
 }
 /**
@@ -10700,13 +10724,22 @@ export interface OpenCliTerminal {
   provider: Provider4;
 }
 /**
+ * Signs out of Claude Code (for every use of it on this computer) or of Gemini.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SignOutCli".
+ */
+export interface SignOutCli {
+  provider: Provider5;
+}
+/**
  * A code the sign-in page showed, for a CLI that asks for it to be pasted.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "SendCliCode".
  */
 export interface SendCliCode {
-  provider: Provider5;
+  provider: Provider6;
   code: Code1;
 }
 /**
@@ -10714,7 +10747,7 @@ export interface SendCliCode {
  * via the `definition` "StartCliSignIn".
  */
 export interface StartCliSignIn {
-  provider: Provider6;
+  provider: Provider7;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -10750,9 +10783,9 @@ export interface ProviderRow {
  * via the `definition` "SaveDefaultModel".
  */
 export interface SaveDefaultModel {
-  provider: Provider7;
-  model?: Model9;
-  effort?: Effort3;
+  provider: Provider8;
+  model?: Model10;
+  effort?: Effort4;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -10779,7 +10812,7 @@ export interface ModelLogin {
  * via the `definition` "ModelReply".
  */
 export interface ModelReply {
-  model: Model10;
+  model: Model11;
   text: Text32;
   [k: string]: unknown;
 }
@@ -10813,7 +10846,7 @@ export interface ModelStatus {
  * via the `definition` "SelectModel".
  */
 export interface SelectModel {
-  model: Model11;
+  model: Model12;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -10828,7 +10861,7 @@ export interface StartModelLogin {
  */
 export interface TestModel {
   prompt: Prompt4;
-  model?: Model12;
+  model?: Model13;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema

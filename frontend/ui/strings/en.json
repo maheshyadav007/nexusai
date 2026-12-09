@@ -146,7 +146,7 @@
   "settings.models.description": "Sign in to the ones you have. {agent} and the other agents use the default unless one is set to another below.",
   "settings.models.connect": "Connect ChatGPT",
   "settings.models.connected": "Connected",
-  "settings.models.disconnect": "Disconnect",
+  "settings.models.disconnect": "Sign out",
   "settings.models.copied": "Code copied",
   "settings.models.error": "Something went wrong. Check that the NexusAI backend is running, then try again.",
   "settings.models.status.error": "Couldn't check the connection",

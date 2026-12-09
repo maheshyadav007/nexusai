@@ -166,6 +166,36 @@ def cancel(provider: str) -> None:
         signing.process.kill()
 
 
+def sign_out(ctx: Context, provider: str) -> None:
+    """Gemini forgets the sign-in NexusAI keeps; Claude Code signs out (`claude auth logout`),
+    which also signs out Claude Code in the person's own terminal."""
+    cancel(provider)
+    with _lock:
+        _current.pop(provider, None)
+    if provider == "gemini":
+        gemini_api.sign_out(ctx)
+        return
+    try:
+        done = subprocess.run(  # noqa: S603 - the person's own CLI, with no shell
+            [*claude_cli._command(), "auth", "logout"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            cwd=str(claude_cli._folder(ctx)),
+            env=claude_cli._env(),
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise CommandError(
+            "models.sign_out", f"Couldn't sign out of Claude Code: {error}", 502
+        ) from error
+    if done.returncode != 0:
+        said = (done.stderr or done.stdout).strip()[:200]
+        raise CommandError("models.sign_out", f"Claude Code didn't sign out: {said}", 502)
+
+
 def open_terminal(provider: str) -> None:
     """Opens a terminal signing in to Claude Code, for a sign-in only a real terminal can do."""
     command = " ".join([*claude_cli._command(), "auth", "login", "--sso"])

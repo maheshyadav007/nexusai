@@ -7,7 +7,7 @@ import { ApiRequestError } from "@/ui/client/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLeadName } from "@/ui/client/home";
 import type { ProviderList, ProviderRow } from "@/ui/client/contracts.generated";
-import { useCancelLogin, useCheckModel, useCliCancel, useCliCode, useCliSignIn, useCliTerminal, useDisconnect, useModelStatus, useProviders, useSaveDefaultModel, useSetAgentModel, useStartLogin } from "@/ui/client/models";
+import { useCancelLogin, useCheckModel, useCliCancel, useCliCode, useCliSignIn, useCliSignOut, useCliTerminal, useDisconnect, useModelStatus, useProviders, useSaveDefaultModel, useSetAgentModel, useStartLogin } from "@/ui/client/models";
 import { useAgentCards, useListProviderModels, useModelProvider, useSaveModelProvider } from "@/ui/client/work";
 import { Button } from "@/ui/primitives/Button";
 import { Card } from "@/ui/primitives/Card";
@@ -153,6 +153,7 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
   const start = useStartLogin();
   const disconnect = useDisconnect();
   const signIn = useCliSignIn();
+  const signOut = useCliSignOut();
   const client = useQueryClient();
   const cli = row.id === "claude-cli" || row.id === "gemini" ? row.id : null;
   const signing = row.sign_in;
@@ -175,6 +176,7 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
     ...(row.id === "claude-cli" && row.state === "signed_out" ? [{ id: "check", label: t("settings.models.checkAgain"), onSelect: recheck }] : []),
     ...(how && !usable(row) ? [{ id: "how", label: t("settings.models.howTo"), onSelect: () => setHelp(!help) }] : []),
     ...(row.id === "chatgpt" && row.state === "ready" ? [{ id: "disconnect", label: t("settings.models.disconnect"), onSelect: () => disconnect.mutate(undefined, { onSuccess: recheck }) }] : []),
+    ...(cli && row.state === "ready" ? [{ id: "sign-out", label: t("settings.models.disconnect"), onSelect: () => signOut.mutate(cli) }] : []),
   ];
   const name = t(PROVIDER_LABEL[row.id]);
   return (
@@ -198,6 +200,7 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
       {row.id === "chatgpt" && (start.isError || login?.state === "failed") ? <ErrorState title={t("settings.models.signIn.failed")} {...(start.isError ? { description: messageOf(start.error) } : login?.error ? { description: login.error } : {})} /> : null}
       {cli && signing && signing.state !== "done" ? <CliSigning provider={cli} signing={signing} /> : null}
       {signIn.isError ? <ErrorState title={t("settings.models.signIn.cliFailed")} description={messageOf(signIn.error)} /> : null}
+      {signOut.isError ? <ErrorState title={t("settings.models.error")} description={messageOf(signOut.error)} /> : null}
       {disconnect.isError ? <ErrorState title={t("settings.models.error")} description={messageOf(disconnect.error)} /> : null}
       {row.id === "litellm" && !managed ? <Dialog title={t("settings.models.provider.internal")} open={server} onOpenChange={(open) => { setServer(open); if (!open) recheck(); }}><InternalServer /></Dialog> : null}
     </li>

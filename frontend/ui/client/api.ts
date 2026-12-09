@@ -8,7 +8,7 @@ import type { AddSkill, DecideSkill, ListSkills, SkillList, SkillName } from "./
 import type { AddBuiltIn, BuiltIns, CancelGitHubSignIn, GetBuiltIns, GetGitHubAccount, GitHubAccount, StartGitHubSignIn } from "./contracts.generated";
 import type { ExportedPlugin, InstallResult, InstallSomething, ListPlugins, PluginList, PluginName } from "./contracts.generated";
 import type { GetGuide, GetPluginFiles, Guide, PluginFile, PluginFiles, ReadPluginFile, SetPluginEnabled, SetSkillEnabled } from "./contracts.generated";
-import type { CancelCliSignIn, GetProviders, OpenCliTerminal, ProviderList, SaveDefaultModel, SendCliCode, SetAgentModel, StartCliSignIn } from "./contracts.generated";
+import type { CancelCliSignIn, GetProviders, OpenCliTerminal, ProviderList, SignOutCli, SaveDefaultModel, SendCliCode, SetAgentModel, StartCliSignIn } from "./contracts.generated";
 import type { CancelTeamTask, CardList, GetTeamTask, ListCards, ListTeamTasks, NoteOnTeamTask, RenameAgent, ResetAgentName, RetryTeamTask, SetMascot, TeamTaskList, TeamTaskView } from "./contracts.generated";
 import type { ContinueTeamTask, PauseTeamTask, ResumeTeamTask } from "./contracts.generated";
 import type { FoundMessages, GetRoom, ListRoomSessions, ListRooms, MarkRoomRead, OpenRoomSession, RoomList, RoomSession, RoomSessionList, RoomView, SearchMessages, SetRoom } from "./contracts.generated";
@@ -157,6 +157,8 @@ import type {
   RateMessage,
   SetSessionContext,
   SetSessionModel,
+  ChatChoice,
+  GetChatChoice,
   SetTopicMuted,
   SnoozeReminder,
   SummarizeThread,
@@ -295,6 +297,7 @@ interface Commands {
   "models.cli.code": [SendCliCode, ProviderList];
   "models.cli.cancel": [CancelCliSignIn, ProviderList];
   "models.cli.terminal": [OpenCliTerminal, ProviderList];
+  "models.cli.signOut": [SignOutCli, ProviderList];
   "agent.setModel": [SetAgentModel, CardList];
   "onboarding.setStep": [SetOnboardingStep, OnboardingState];
   "onboarding.finish": [FinishOnboarding, OnboardingState];
@@ -448,6 +451,7 @@ interface Commands {
   "triage.existing": [TriageExisting, TriageEstimate];
   "session.setContext": [SetSessionContext, AgentDone];
   "session.setModel": [SetSessionModel, AgentDone];
+  "chat.choice.save": [ChatChoice, ChatChoice];
   "mail.accounts.probe": [ProbeServer, ServerProbe];
   "triggers.save": [SaveTrigger, TriggerList];
   "triggers.remove": [RemoveTrigger, TriggerList];
@@ -553,6 +557,7 @@ interface Queries {
   "context.get": [GetContextSettings, ContextSettings];
   "budgets.get": [GetBudgetSettings, BudgetSettings];
   "session.get": [SessionAction, SessionView];
+  "chat.choice": [GetChatChoice, ChatChoice];
   "session.queue": [GetSessionQueue, SessionQueue];
   "sessions.unread": [ListUnreadAnswers, UnreadAnswers];
   "chat.entries": [ListChatEntries, ChatEntries];

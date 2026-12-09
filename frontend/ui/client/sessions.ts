@@ -59,6 +59,16 @@ export const useMarkSeen = () => useSessionCommand((id: string) => command("sess
 export const useSendQueueNow = () => useSessionCommand((id: string) => command("session.queue.sendNow", { id }));
 export const useRenameSession = () => useSessionCommand((input: { id: string; title: string }) => command("session.rename", input));
 export const useArchiveSession = () => useSessionCommand((id: string) => command("session.archive", { id }));
+/** The model and thinking level last picked in any chat: a new chat starts on them. */
+export const useChatChoice = () =>
+  useQuery({ queryKey: ["sessions", "choice"], queryFn: async () => { const found = await query("chat.choice", {}); return { model: found.model ?? null, effort: found.effort ?? null }; } });
+export function useSaveChatChoice() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { model: string | null; effort: string | null }) => command("chat.choice.save", input),
+    onMutate: (input) => client.setQueryData(["sessions", "choice"], input),
+  });
+}
 export const useSetSessionModel = () => useSessionCommand((input: { id: string; model: string | null; effort: string | null }) => command("session.setModel", input));
 export const useChooseVersion = () => useSessionCommand((input: { id: string; turn: number }) => command("session.chooseVersion", input));
 export const useRateMessage = () => useMutation({ mutationFn: (input: { turn: number; value: "up" | "down" | null }) => command("message.rate", input) });

@@ -54,6 +54,7 @@ function useProviderCommand<I>(run: (input: I) => Promise<ProviderList>) {
 export const useCliSignIn = () => useProviderCommand((provider: Cli) => command("models.cli.signIn", { provider }));
 export const useCliCode = () => useProviderCommand((input: { provider: Cli; code: string }) => command("models.cli.code", input));
 export const useCliCancel = () => useProviderCommand((provider: Cli) => command("models.cli.cancel", { provider }));
+export const useCliSignOut = () => useProviderCommand((provider: Cli) => command("models.cli.signOut", { provider }));
 export const useCliTerminal = () => useProviderCommand((provider: Cli) => command("models.cli.terminal", { provider }));
 
 /** Makes one provider, and one of its models, the default. */

@@ -33,6 +33,7 @@ from nexusai.contracts.models import (
     SaveModelProvider,
     SelectModel,
     SendCliCode,
+    SignOutCli,
     StartCliSignIn,
     StartModelLogin,
     TestModel,
@@ -824,6 +825,15 @@ def cancel_cli_sign_in(command: CancelCliSignIn, ctx: Context) -> ProviderList:
     from nexusai.modules.agent import cli_sign_in
 
     cli_sign_in.cancel(command.provider)
+    return _providers(ctx)
+
+
+@models_module.command("models.cli.signOut")
+def sign_out_cli(command: SignOutCli, ctx: Context) -> ProviderList:
+    from nexusai.modules.agent import cli_sign_in
+
+    cli_sign_in.sign_out(ctx, command.provider)
+    _announce(ctx, "disconnected")
     return _providers(ctx)
 
 

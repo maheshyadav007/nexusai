@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 import { desktopApi } from "@/ui/client/desktop";
 import { useHomeReady, useHomeStatus, useLeadName } from "@/ui/client/home";
 import type { CreateSession } from "@/ui/client/contracts.generated";
-import { leaveFirstMessage, useCreateSession } from "@/ui/client/sessions";
+import { leaveFirstMessage, useChatChoice, useCreateSession, useSaveChatChoice } from "@/ui/client/sessions";
 import { useAgentCards } from "@/ui/client/work";
 import { PreviewInApp } from "@/ui/features/sources/context";
 import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached, type ModelChoice } from "./ChatControls";
@@ -58,7 +58,10 @@ export function QuickAsk() {
   const [text, setText] = useState("");
   const [selection, setSelection] = useState("");
   // The same second line as the chat's box: things attached, and which model answers.
-  const [choice, setChoice] = useState<ModelChoice>({ model: null, effort: null });
+  // Starts on the model and thinking level last picked in any chat (2026-12-09).
+  const choice: ModelChoice = useChatChoice().data ?? { model: null, effort: null };
+  const saveChoice = useSaveChatChoice();
+  const setChoice = (picked: ModelChoice) => saveChoice.mutate(picked);
   const [attached, setAttached] = useState<readonly Attached[]>([]);
   const reading = useAttachedReading(attached);
   const attach = (items: readonly Attached[]) =>

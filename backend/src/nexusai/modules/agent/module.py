@@ -35,6 +35,7 @@ from nexusai.contracts.agent import (
     CardList,
     ChangeLearnedNote,
     ChannelList,
+    ChatChoice,
     ChatEntries,
     ChatThings,
     CheckId,
@@ -68,6 +69,7 @@ from nexusai.contracts.agent import (
     GetAgentQueue,
     GetBudgetSettings,
     GetBuiltInPlugins,
+    GetChatChoice,
     GetCockpit,
     GetCockpitEvents,
     GetContextSettings,
@@ -472,6 +474,11 @@ agent_module = Module(
             " WHERE model = 'gemini-cli' OR model LIKE 'gemini-cli/%';"
             " UPDATE agent_sessions SET model = 'gemini' || substr(model, 11)"
             " WHERE model = 'gemini-cli' OR model LIKE 'gemini-cli/%';",
+        ),
+        Migration(
+            "agent_chat_choice_001",
+            "CREATE TABLE agent_chat_choice (id INTEGER PRIMARY KEY CHECK (id = 1), model TEXT,"
+            " effort TEXT);",
         ),
     ],
 )
@@ -1348,7 +1355,27 @@ def undo_activity(command: UndoActivity, ctx: Context) -> AgentDone:
 def set_session_model(command: SetSessionModel, ctx: Context) -> AgentDone:
     current().require_personal(command.id)
     current()._set(command.id, model=command.model, effort=command.effort)
+    save_chat_choice(ChatChoice(model=command.model, effort=command.effort), ctx)
     return AgentDone()
+
+
+@agent_module.query("chat.choice")
+def chat_choice(query: GetChatChoice, ctx: Context) -> ChatChoice:
+    rows = ctx.bus.db.fetch_all("SELECT model, effort FROM agent_chat_choice WHERE id = 1")
+    return ChatChoice(model=rows[0]["model"], effort=rows[0]["effort"]) if rows else ChatChoice()
+
+
+@agent_module.command("chat.choice.save")
+def save_chat_choice(command: ChatChoice, ctx: Context) -> ChatChoice:
+    """Kept whenever a chat's picker changes, a new chat's included, so the next chat starts on
+    it; Settings' default only counts until one is picked."""
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "INSERT INTO agent_chat_choice (id, model, effort) VALUES (1, ?, ?)"
+            " ON CONFLICT (id) DO UPDATE SET model = excluded.model, effort = excluded.effort",
+            (command.model, command.effort),
+        )
+    return command
 
 
 @agent_module.command("session.chooseVersion")

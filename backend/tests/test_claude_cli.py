@@ -264,3 +264,9 @@ def test_a_pasted_code_reaches_claude_code_and_a_wrong_one_says_so(
     post(client, "commands", "models.cli.code", {"provider": "claude-cli", "code": "WRONG"})
     failed = _wait_for(client, "claude-cli")["sign_in"]
     assert failed["state"] == "failed" and "Invalid code" in failed["error"]
+
+
+def test_claude_code_signs_out_from_settings(client: TestClient, recorded: Path) -> None:
+    listed = post(client, "commands", "models.cli.signOut", {"provider": "claude-cli"})
+    assert json.loads(recorded.read_text())["args"] == ["auth", "logout"]
+    assert any(row["id"] == "claude-cli" for row in listed["providers"])
