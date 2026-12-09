@@ -128,15 +128,14 @@ def test_effort_is_set_for_each_model_the_cli_offers(client: TestClient, recorde
     # Set on the bases every chat model inherits, so it holds for whatever `auto` picks.
     assert thinking["chat-base-3"] == {"thinkingLevel": "LOW"}
     assert thinking["chat-base-2.5"] == {"thinkingBudget": 1024}
-    assert thinking["gemini-3-flash-preview"] == {"thinkingLevel": "LOW"}
-    assert thinking["gemini-2.5-pro"] == {"thinkingBudget": 1024}
+    assert thinking["gemini-3.8-flash"] == {"thinkingLevel": "LOW"}
+    assert thinking["gemini-3.1-pro-preview"] == {"thinkingLevel": "LOW"}
 
 
-def test_the_models_are_the_clis_own(client: TestClient, recorded: Path) -> None:
+def test_only_flash_and_pro_are_offered_flash_first(client: TestClient, recorded: Path) -> None:
     assert gemini_cli.models(current().ctx) == [
-        ("", "Gemini CLI's default"),
-        ("gemini-3-flash-preview", "gemini-3-flash-preview"),
-        ("gemini-2.5-pro", "gemini-2.5-pro"),
+        ("", "gemini-3.8-flash"),
+        ("gemini-3.1-pro-preview", "gemini-3.1-pro-preview"),
     ]
 
 
@@ -188,7 +187,8 @@ def test_a_gemini_model_goes_to_the_cli_whatever_settings_chose(
         model_override="gemini-cli",
     )  # fmt: skip
     assert done.text == "Hello from Gemini."
-    assert json.loads(recorded.read_text())["model"] is None
+    # No model named means the first one offered.
+    assert json.loads(recorded.read_text())["model"] == "gemini-3.8-flash"
 
 
 def test_a_result_after_the_cli_gave_up_goes_to_a_new_prompt(
@@ -253,7 +253,6 @@ def test_stopping_part_way_frees_the_process(client: TestClient, recorded: Path)
     [
         ("gemini-3.8-flash", "minimal", "minimal"),
         ("gemini-3.1-pro-preview", "minimal", "low"),
-        ("gemini-3-pro-preview", "medium", "low"),
         ("gemini-3.1-pro-preview", "medium", "medium"),
     ],
 )

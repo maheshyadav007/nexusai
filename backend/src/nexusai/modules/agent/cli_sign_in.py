@@ -126,7 +126,6 @@ def _watch(provider: str, signing: SignIn, finished: Callable[[], None]) -> None
         if signing.state == "waiting":
             if code == 0:
                 signing.state = "done"
-                gemini_cli.forget_models()
             else:
                 signing.state = "failed"
                 signing.error = _why(provider, signing.said, code)

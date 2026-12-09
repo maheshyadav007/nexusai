@@ -98,57 +98,16 @@ def installed_state(ctx: Context) -> tuple[str, str | None]:
     return ("installed", version) if done.returncode == 0 else ("missing", None)
 
 
-_models: list[tuple[str, str]] | None = None
-
-
-def chosen_default(ctx: Context) -> str | None:
-    """The first model NEXUSAI_GEMINI_MODELS names, which "Gemini's default" then means."""
-    return ctx.config.gemini_models[0] if ctx.config.gemini_models else None
-
-
-def chosen_models(ctx: Context) -> list[tuple[str, str]] | None:
-    """The models .env names, the first as the default (""); None when it names none."""
-    names = ctx.config.gemini_models
-    return [("", names[0]), *((name, name) for name in names[1:])] if names else None
+def chosen_default(ctx: Context) -> str:
+    """The first model NEXUSAI_GEMINI_MODELS names (else the built-in pair), "Gemini's default"."""
+    return ctx.config.gemini_models[0]
 
 
 def models(ctx: Context) -> list[tuple[str, str]]:
-    """(id, name) of each model the CLI offers this person, its own default ("") first. Asked once
-    per run of the backend; none when the CLI can't say (not signed in yet)."""
-    if chosen := chosen_models(ctx):
-        return chosen
-    global _models
-    if _models is not None:
-        return _models
-    try:
-        done = subprocess.run(  # noqa: S603 - the person's own CLI, with no shell
-            [*_command(), "models", "list", "-o", "json"],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            cwd=_folder(ctx),
-            env=_env(ctx.config.gemini_project),
-            timeout=30,
-            check=False,
-        )
-        listed = json.loads(done.stdout) if done.returncode == 0 else None
-    except OSError, subprocess.TimeoutExpired, ValueError:
-        listed = None
-    if not isinstance(listed, list):
-        return [("", "Gemini CLI's default")]
-    found = [("", "Gemini CLI's default")]
-    for model in listed:
-        if isinstance(model, dict) and model.get("id") and model["id"] != "auto":
-            found.append((str(model["id"]), str(model.get("displayName") or model["id"])))
-    _models = found
-    return found
-
-
-def forget_models() -> None:
-    """After a sign-in, the list may differ."""
-    global _models
-    _models = None
+    """(id, name) of each Gemini model offered, the default ("") first, as .env or the built-in
+    pair names them."""
+    names = ctx.config.gemini_models
+    return [("", names[0]), *((name, name) for name in names[1:])]
 
 
 def wanted(model: str) -> bool:
@@ -204,13 +163,8 @@ def _turn_settings(ctx: Context, tools: list[str], effort: str | None) -> dict[s
 
 
 def levels_of(model: str) -> tuple[str, ...]:
-    """The thinking levels a Gemini model takes, as Google lists them: 3 Pro only low and high,
-    3.1 Pro no minimal, Flash all four. 2.5 takes a budget, so any level works."""
-    if model.startswith("gemini-3-pro"):
-        return ("low", "high")
-    if model.startswith("gemini-3") and "-pro" in model:
-        return ("low", "medium", "high")
-    return ("minimal", "low", "medium", "high")
+    """The thinking levels a Gemini model takes, as Google lists them: Pro no minimal, Flash all."""
+    return ("low", "medium", "high") if "-pro" in model else ("minimal", "low", "medium", "high")
 
 
 def fit(model: str, effort: str) -> str:
@@ -405,8 +359,7 @@ def _give_back(acp: _Acp) -> None:
 
 
 def reset() -> None:
-    """Stops every process and forgets the model list (tests, or a changed CLI)."""
-    global _models
+    """Stops every process (tests, or a changed CLI)."""
     with _turns_lock:
         held = list(_turns.values())
         _turns.clear()
@@ -417,7 +370,6 @@ def reset() -> None:
         _idle.clear()
     for acp in idle:
         acp.stop()
-    _models = None
 
 
 @dataclass

@@ -6,10 +6,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 **Pick how much the model thinks, right in the chat**
 - The model picker under the message box lists the models of every provider you're signed in to, one group each, and has a Thinking row (Minimal, Low, Medium, High for Gemini). Each chat keeps its own model and thinking level, also after a restart. Models that don't take a level don't show the row.
-- `NEXUSAI_GEMINI_MODELS` in `.env` lists the Gemini models to offer, the first one the default (for example `gemini-3.8-flash,gemini-3.1-pro-preview`). Without it you get the list Google offers, as before.
-- Thinking starts at Medium everywhere. Each model offers the levels its maker supports: Gemini Flash Minimal to High, Gemini 3.1 Pro Low to High, Gemini 3 Pro Low or High, ChatGPT and Claude Low to High. A level a model doesn't take becomes the nearest one it does.
+- Gemini offers two models: Gemini 3.8 Flash (the default) and Gemini 3.1 Pro Preview. `NEXUSAI_GEMINI_MODELS` in `.env` can list others, the first one the default.
+- Thinking starts at Medium everywhere. Each model offers the levels its maker supports: Gemini 3.8 Flash Minimal to High, Gemini 3.1 Pro Low to High, ChatGPT and Claude Low to High. A level a model doesn't take becomes the nearest one it does.
 - `NEXUSAI_GEMINI_EFFORT` in `.env` changes Gemini's starting level.
-- Gemini's direct route uses Gemini 3.8 Flash unless something else is chosen.
 - Sign-ins and keys are kept only in `secrets.json` in the app's data folder, never the system keyring, which could make the app hang. Anything that was only in the keyring needs signing in again.
 
 **Gemini without Gemini CLI**

@@ -5,6 +5,9 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Literal, cast
 
+# The Gemini models offered unless .env names others (2026-12-09).
+GEMINI_MODELS = ("gemini-3.8-flash", "gemini-3.1-pro-preview")
+
 
 @dataclass(frozen=True)
 class ChatGptConfig:
@@ -188,8 +191,8 @@ class Config:
     gemini_client_secret: str | None = field(default=None, repr=False)
     # NEXUSAI_GEMINI_EFFORT=minimal|low|medium|high: how much Gemini thinks when nothing else says.
     gemini_effort: str | None = None
-    # NEXUSAI_GEMINI_MODELS=a,b: the Gemini models offered, the first the default. Empty: Google's.
-    gemini_models: tuple[str, ...] = ()
+    # NEXUSAI_GEMINI_MODELS=a,b: the Gemini models offered, the first the default.
+    gemini_models: tuple[str, ...] = GEMINI_MODELS
 
     @property
     def database_path(self) -> Path:
@@ -348,7 +351,8 @@ def load_config(home_dir: Path | None = None) -> Config:
         gemini_effort=env.get("NEXUSAI_GEMINI_EFFORT", "").strip().lower() or None,
         gemini_models=tuple(
             m.strip() for m in env.get("NEXUSAI_GEMINI_MODELS", "").split(",") if m.strip()
-        ),
+        )
+        or GEMINI_MODELS,
         system_mail=_system_mail(env, raw["system_mail"]),
         system_model=_system_model(env, raw["system_model"]),
         system_github=_system_github(env),

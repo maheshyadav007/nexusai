@@ -503,12 +503,12 @@ def test_the_chat_picker_lists_the_default_providers_models_and_each_goes_to_its
     here = Path(__file__).parent
     monkeypatch.setenv("NEXUSAI_GEMINI_CLI", f"{sys.executable} {here / 'fake_gemini.py'}")
     with model_client(config, model_url, ("fast", "slow"))() as test:
-        body = {"provider": "gemini-cli", "model": "gemini-2.5-pro"}
+        body = {"provider": "gemini-cli", "model": "gemini-3.1-pro-preview"}
         listed = test.post("/api/commands/models.default.save", json=body).json()
         rows = {row["id"]: row for row in listed["providers"]}
         assert listed["default_provider"] == "gemini-cli"
-        assert listed["default_model"] == "gemini-cli/gemini-2.5-pro"
-        assert "gemini-cli/gemini-2.5-pro" in [m["id"] for m in rows["gemini-cli"]["models"]]
+        assert listed["default_model"] == "gemini-cli/gemini-3.1-pro-preview"
+        assert "gemini-cli/gemini-3.1-pro-preview" in [m["id"] for m in rows["gemini-cli"]["models"]]
         ctx = current().ctx
         provider, name = gateway.route(ctx, "litellm/slow")
         assert provider.name != "gemini-cli" and name == "slow"

@@ -49,8 +49,10 @@ from nexusai.modules.agent.gemini_cli import (
     PREFIX,
     _key,
     chosen_default,
-    chosen_models,
     fit,
+)
+from nexusai.modules.agent.gemini_cli import (
+    models as gemini_models,
 )
 from nexusai.modules.agent.providers import (
     CONTEXT_HELP,
@@ -401,15 +403,8 @@ def quota(ctx: Context) -> list[Bucket]:
 
 
 def models(ctx: Context) -> list[tuple[str, str]]:
-    """(id, name) of each model the plan has, from its quota; the default ("") first."""
-    if chosen := chosen_models(ctx):
-        return chosen
-    found = [("", f"Default ({DEFAULT_MODEL})")]
-    try:
-        seen = sorted({b.model for b in quota(ctx)})
-    except ModelNotConfigured, ModelUnavailable, ModelRateLimited:
-        seen = []
-    return found + [(model, model) for model in seen]
+    """(id, name) of each model offered, the default ("") first: the same as through the CLI."""
+    return gemini_models(ctx)
 
 
 # What the last call used, for the row on Settings › Models.

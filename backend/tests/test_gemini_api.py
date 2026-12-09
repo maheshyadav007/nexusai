@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from nexusai import __version__
-from nexusai.kernel.config import Config
+from nexusai.kernel.config import GEMINI_MODELS, Config
 from nexusai.modules.agent import cli_sign_in, gateway, gemini_api
 from nexusai.modules.agent.module import current
 from nexusai.modules.agent.providers import (
@@ -167,7 +167,7 @@ def effort() -> str | None:
 
 @pytest.fixture
 def models() -> tuple[str, ...]:
-    return ()
+    return GEMINI_MODELS
 
 
 @pytest.fixture
@@ -248,8 +248,7 @@ def test_signs_in_with_a_pasted_code_and_shows_plan_quota_and_models(
     )
     assert [m["id"] for m in row["models"]] == [
         "gemini-cli",
-        "gemini-cli/gemini-2.5-flash",
-        "gemini-cli/gemini-2.5-pro",
+        "gemini-cli/gemini-3.1-pro-preview",
     ]
     exchange = google.calls("token")[0]
     assert exchange["code"] == "GOOD" and exchange["redirect_uri"] == gemini_api.REDIRECT

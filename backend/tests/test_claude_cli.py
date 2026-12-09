@@ -280,7 +280,7 @@ def test_gemini_signs_in_with_its_first_request_and_is_then_ready(
     # Newer CLIs stop in a folder they don't trust; sign-in must trust ours like model calls do.
     assert json.loads((tmp_path / "gemini.json").read_text())["trust"] == "true"
     assert {
-        "id": "gemini-cli/gemini-2.5-pro",
-        "name": "gemini-2.5-pro",
-        "efforts": ["minimal", "low", "medium", "high"],
+        "id": "gemini-cli/gemini-3.1-pro-preview",
+        "name": "gemini-3.1-pro-preview",
+        "efforts": ["low", "medium", "high"],
     } in row["models"]
