@@ -440,3 +440,13 @@ def test_unread_counts_in_one_pass_match_counting_each_folder(ctx: Context) -> N
         )[0]["n"]
         assert one_pass[name] == alone, name
     assert any(one_pass.values())
+
+
+def test_a_kept_private_folder_page_lists_its_mail(ctx: Context) -> None:  # noqa: F811
+    # Bug 2026-12-09: a folder page asked for "reads", which leaves out every Kept private folder,
+    # so its count showed mail and its page was empty. A folder page asks for "inbox".
+    mail.save_category(by_sender("Noise", "bot@tools.example", reads=False), ctx)
+    kept = stored(ctx, "Build 12", "bot@tools.example")
+    page = store.list_threads(ctx.bus.db, "test", "inbox", "Noise", None, 100)
+    assert {row.id for row in page.threads} == {kept.thread} and page.total == 1
+    assert store.list_threads(ctx.bus.db, "test", "reads", "Noise", None, 100).total == 0

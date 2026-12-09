@@ -162,6 +162,8 @@ export function MailWorkspace({ folder, category = null, location = null, childr
   const lead = useLeadName();
   const params = useParams();
   const shown = FOLDERS[folder] ?? (FOLDERS.all as NonNullable<(typeof FOLDERS)[string]>);
+  // A folder shows what's in the inbox on either side: "reads" would hide a Kept private folder's mail.
+  const role: FolderRole = category ? "inbox" : shown.role;
   const title = category ?? location?.split("/").pop() ?? t(shown.title, { agent: lead });
   const base = location ? `/mail/folder/${encodeURIComponent(location)}` : category ? `/mail/category/${encodeURIComponent(category)}` : `/mail/${folder}`;
   const reading = Boolean(params.thread);
@@ -189,9 +191,9 @@ export function MailWorkspace({ folder, category = null, location = null, childr
           <Input type="search" aria-label={t("mail.filter")} placeholder={t("mail.filter")} value={filter} onChange={(event) => setFilter(event.target.value)} />
         </div>
         {filter.trim() ? (
-          <FilteredList text={filter.trim()} role={shown.role} category={category} location={location} base={base} title={title} />
+          <FilteredList text={filter.trim()} role={role} category={category} location={location} base={base} title={title} />
         ) : (
-          <ThreadList title={title} role={shown.role} category={category} location={location} base={base} icon={shown.icon} empty={category || location ? "mail.empty.category" : shown.empty} />
+          <ThreadList title={title} role={role} category={category} location={location} base={base} icon={shown.icon} empty={category || location ? "mail.empty.category" : shown.empty} />
         )}
       </section>
       <div className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${reading ? "" : "hidden md:block"}`}>{children}</div>
