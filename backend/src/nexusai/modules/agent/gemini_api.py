@@ -31,6 +31,7 @@ import re
 import secrets
 import threading
 import time
+import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
@@ -42,7 +43,7 @@ import structlog
 from nexusai import __version__
 from nexusai.kernel.module import Context
 from nexusai.kernel.secrets import secret_store
-from nexusai.modules.agent.gemini_cli import BUDGETS, LEVELS, PREFIX
+from nexusai.modules.agent.gemini_cli import BUDGETS, LEVELS, PREFIX, _key
 from nexusai.modules.agent.providers import (
     CONTEXT_HELP,
     Chunk,
@@ -530,9 +531,15 @@ def _body(request: ModelRequest, project: str) -> dict[str, Any]:
             thinking["thinkingLevel"] = LEVELS.get(request.effort, "HIGH")
         else:
             thinking["thinkingBudget"] = BUDGETS.get(request.effort, 8192)
+    # As Gemini CLI does: one session id per conversation (here per chat, or its first message for
+    # a one-off) and one prompt id per person's message, kept across its tool steps. Google keeps a
+    # conversation's calls together by them, which helps its prompt cache.
+    session = str(uuid.UUID(bytes=hashlib.sha256(_key(request).encode()).digest()[:16]))
+    asked = sum(1 for message in request.messages if message.role == "user")
     inner: dict[str, Any] = {
         "contents": _contents(request.messages),
         "generationConfig": {"thinkingConfig": thinking},
+        "session_id": session,
     }
     if request.instructions:
         inner["systemInstruction"] = {"role": "user", "parts": [{"text": request.instructions}]}
@@ -552,7 +559,7 @@ def _body(request: ModelRequest, project: str) -> dict[str, Any]:
     return {
         "model": model,
         "project": project,
-        "user_prompt_id": secrets.token_hex(8),
+        "user_prompt_id": f"{session}########{asked}",
         "request": inner,
     }
 
