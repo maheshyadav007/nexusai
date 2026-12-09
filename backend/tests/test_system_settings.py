@@ -508,7 +508,9 @@ def test_the_chat_picker_lists_the_default_providers_models_and_each_goes_to_its
         rows = {row["id"]: row for row in listed["providers"]}
         assert listed["default_provider"] == "gemini-cli"
         assert listed["default_model"] == "gemini-cli/gemini-3.1-pro-preview"
-        assert "gemini-cli/gemini-3.1-pro-preview" in [m["id"] for m in rows["gemini-cli"]["models"]]
+        assert "gemini-cli/gemini-3.1-pro-preview" in [
+            m["id"] for m in rows["gemini-cli"]["models"]
+        ]
         ctx = current().ctx
         provider, name = gateway.route(ctx, "litellm/slow")
         assert provider.name != "gemini-cli" and name == "slow"

@@ -309,6 +309,12 @@ class ActiveModel:
     supports_tools: bool
 
 
+def saved_effort(ctx: Context) -> str | None:
+    """The thinking level chosen for the default model in Settings, if one was."""
+    effort = _provider_row(ctx).get("effort")
+    return str(effort) if effort else None
+
+
 def _provider_row(ctx: Context) -> dict[str, Any]:
     rows = ctx.bus.db.fetch_all("SELECT value FROM model_provider_settings")
     return json.loads(rows[0]["value"]) if rows else {"provider": "chatgpt"}
@@ -616,6 +622,8 @@ def _with_efforts(ctx: Context, row: ProviderRow) -> ProviderRow:
 
     levels = list(EFFORT_LEVELS.get(row.id, ()))
     first = ctx.config.gemini_effort if row.id == "gemini-cli" else None
+    if row.id == active_settings(ctx).provider:
+        first = saved_effort(ctx) or first
 
     def of(model: AvailableModel) -> list[str]:
         if row.id != "gemini-cli":
@@ -627,7 +635,9 @@ def _with_efforts(ctx: Context, row: ProviderRow) -> ProviderRow:
         update={
             "models": [m.model_copy(update={"efforts": of(m)}) for m in row.models],
             # An internal server is sent none unless one is picked, so none shows as chosen.
-            "default_effort": (first or DEFAULT_EFFORT) if levels and row.id != "litellm" else None,
+            "default_effort": ((first or DEFAULT_EFFORT) if row.id != "litellm" else first)
+            if levels
+            else None,
         }
     )
 
@@ -758,7 +768,7 @@ def _providers(ctx: Context) -> ProviderList:
 @models_module.command("models.default.save")
 def save_default(command: SaveDefaultModel, ctx: Context) -> ProviderList:
     """Makes one provider, and one of its models, the default for every agent not set to another."""
-    raw = _provider_row(ctx)
+    raw = {**_provider_row(ctx), "effort": command.effort}
     if system := ctx.config.system_model:
         _default_over_company(ctx, system, raw, command)
         _announce(ctx, "selected")

@@ -5,7 +5,8 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from nexusai.modules.agent import cards
+from nexusai.modules.agent import cards, runtime
+from nexusai.modules.agent.module import current
 from nexusai.modules.agent.providers import TextChunk
 from test_agent_work import (
     Script,
@@ -18,8 +19,8 @@ from test_chat_engine_tools import chat, new_session
 
 
 def test_inherit_or_nothing_means_the_model_chosen_in_settings() -> None:
-    assert cards._model("inherit") == "" and cards._model(None) == ""  # noqa: SLF001
-    assert cards._model(" gpt-strong ") == "gpt-strong"  # noqa: SLF001
+    assert cards._model("inherit") == "" and cards._model(None) == ""
+    assert cards._model(" gpt-strong ") == "gpt-strong"
 
 
 def test_an_agent_with_its_own_model_uses_it_and_a_chats_choice_comes_first(
@@ -63,3 +64,20 @@ def test_a_chats_thinking_level_is_kept_and_sent(client: TestClient, script: Scr
     script.replies = [[TextChunk("Hello.")]]
     chat(client, session, "Hi again")
     assert script.requests[-1].effort == "minimal"
+
+
+def test_the_thinking_level_set_for_the_default_reaches_its_calls(
+    client: TestClient, script: Script
+) -> None:
+    body = {"provider": "gemini-cli", "model": None, "effort": "low"}
+    listed = client.post("/api/commands/models.default.save", json=body).json()
+    gemini = next(row for row in listed["providers"] if row["id"] == "gemini-cli")
+    assert gemini["default_effort"] == "low"
+    session = new_session(client)
+    script.replies = [[TextChunk("Hello.")]]
+    chat(client, session, "Hi")
+    assert script.requests[-1].effort == "low"
+    # A call to another provider doesn't get the default's level.
+    ctx = current().ctx
+    assert runtime.settings_effort(ctx, "chatgpt/x") is None
+    assert runtime.settings_effort(ctx, "gemini-cli/gemini-3.1-pro-preview") == "low"

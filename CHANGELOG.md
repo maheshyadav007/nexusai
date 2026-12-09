@@ -4,6 +4,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-09
 
+**A tidier Models page**
+- Each provider shows its full status on a second line, with one button; Disconnect, Check again and How to set it up are under ⋯.
+- A Default card holds the default model and its Thinking level, and a Send a test message button. Agents are a short list, each Default unless you pick another.
+
 **Pick how much the model thinks, right in the chat**
 - The model picker under the message box lists the models of every provider you're signed in to, one group each, and has a Thinking row (Minimal, Low, Medium, High for Gemini). Each chat keeps its own model and thinking level, also after a restart. Models that don't take a level don't show the row.
 - Gemini offers two models: Gemini 3.8 Flash (the default) and Gemini 3.1 Pro Preview. `NEXUSAI_GEMINI_MODELS` in `.env` can list others, the first one the default.

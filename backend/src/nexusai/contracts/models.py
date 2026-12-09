@@ -173,6 +173,8 @@ class SaveDefaultModel(BaseModel):
 
     provider: ProviderName
     model: str | None = Field(default=None, max_length=200)
+    # How much the default model thinks, in its provider's words. None: the provider's default.
+    effort: str | None = Field(default=None, max_length=16)
 
 
 class GetModelProvider(BaseModel):

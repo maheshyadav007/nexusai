@@ -182,6 +182,15 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
+def settings_effort(ctx: Context, model: str | None) -> str | None:
+    """The thinking level chosen in Settings for the default model, for runs that go to it."""
+    from nexusai.modules.models import module as models
+
+    if model and model.partition("/")[0] != models.active_settings(ctx).provider:
+        return None
+    return models.saved_effort(ctx)
+
+
 class TurnNotifier:
     """Wakes streams when a turn gets new parts, without them asking over and over."""
 
@@ -1128,7 +1137,12 @@ class SessionRuntime:
         if turn is not None:
             self._stamp(turn["id"], agent, stable, chosen)
         # The chat's own choice, then the agent file's; none leaves it to the provider's default.
-        effort = row.effort or str(front.get("effort", "")).strip().lower()
+        effort = (
+            row.effort
+            or str(front.get("effort", "")).strip().lower()
+            or settings_effort(self.ctx, chosen)
+            or ""
+        )
         model = GatewayChatModel(
             ctx=self.ctx,
             agent=agent,

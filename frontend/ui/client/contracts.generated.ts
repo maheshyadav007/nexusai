@@ -3624,6 +3624,7 @@ export type DefaultModel = string | null;
 export type Managed = boolean;
 export type Provider7 = "chatgpt" | "litellm" | "claude-cli" | "gemini-cli";
 export type Model9 = string | null;
+export type Effort3 = string | null;
 export type State23 = "idle" | "waiting" | "failed";
 export type UserCode1 = string | null;
 export type VerificationUrl1 = string | null;
@@ -10753,6 +10754,7 @@ export interface ProviderRow {
 export interface SaveDefaultModel {
   provider: Provider7;
   model?: Model9;
+  effort?: Effort3;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema

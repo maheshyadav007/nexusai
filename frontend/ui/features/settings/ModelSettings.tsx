@@ -14,7 +14,10 @@ import { Card } from "@/ui/primitives/Card";
 import { Dialog } from "@/ui/primitives/Dialog";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Field } from "@/ui/primitives/Field";
+import { IconButton } from "@/ui/primitives/IconButton";
 import { Input, Textarea } from "@/ui/primitives/Input";
+import { Menu, type MenuItem } from "@/ui/primitives/Menu";
+import { Segmented } from "@/ui/primitives/Segmented";
 import { Select } from "@/ui/primitives/Select";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { StatusDot } from "@/ui/primitives/StatusDot";
@@ -98,7 +101,7 @@ function split(ref: string): { provider: Row["id"]; model: string | null } {
 function stateLine(row: Row, managed: boolean): string {
   if (row.id === "chatgpt") return row.state === "ready" ? t("settings.models.state.chatgpt", { who: row.detail ?? t("settings.models.connected") }) : t("settings.models.state.chatgpt.out");
   if (row.id === "claude-cli") return { ready: t("settings.models.state.claude", { plan: row.detail ? ` · ${row.detail}` : "" }), signed_out: t("settings.models.state.claude.out"), missing: t("settings.models.state.claude.missing") }[row.state as "ready" | "signed_out" | "missing"] ?? "";
-  if (row.id === "gemini-cli" && row.direct) return row.state === "ready" ? t("settings.models.state.gemini.direct", { detail: row.detail ? ` · ${row.detail}` : "" }) : t("settings.models.state.gemini.direct.out");
+  if (row.id === "gemini-cli" && row.direct) return t(row.state === "ready" ? "settings.models.state.gemini.direct" : "settings.models.state.gemini.direct.out");
   if (row.id === "gemini-cli") return row.state === "ready" ? t("settings.models.state.gemini.ready", { version: row.detail ?? "" }) : row.state === "installed" ? t("settings.models.state.gemini", { version: row.detail ?? "" }) : t("settings.models.state.gemini.missing");
   if (managed) return t("settings.models.state.company");
   return row.state === "ready" ? t("settings.models.state.internal", { where: row.detail ?? "" }) : t("settings.models.state.internal.out");
@@ -143,6 +146,8 @@ function CliSigning({ provider, signing, direct }: { provider: "claude-cli" | "g
   );
 }
 
+/** One provider: its name and state on top, what it says in full below, one action, and the rare
+ *  ones (disconnect, check again, how to set it up, change the server) under ⋯ (2026-12-09). */
 function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; isDefault: boolean; onDefault: () => void; busy: boolean; managed: boolean }) {
   const status = useModelStatus();
   const start = useStartLogin();
@@ -158,66 +163,60 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
   useEffect(() => { void client.invalidateQueries({ queryKey: ["models", "providers"] }); }, [client, status.data?.connected]);
   const recheck = () => void client.invalidateQueries({ queryKey: ["models", "providers"] });
   const how = row.id === "claude-cli" ? "settings.models.how.claude" : row.id === "gemini-cli" ? (row.direct ? "settings.models.how.geminiDirect" : "settings.models.how.gemini") : null;
+  const signsIn = cli && (row.state === "signed_out" || row.state === "installed") && signing?.state !== "waiting";
+  const action =
+    row.id === "chatgpt" && row.state !== "ready" ? <Button variant="primary" loading={start.isPending} onClick={() => start.mutate(undefined)}>{t("settings.models.connect")}</Button>
+    : signsIn ? <Button variant="primary" loading={signIn.isPending} onClick={() => signIn.mutate(cli)}>{t("settings.models.signIn")}</Button>
+    : row.id === "litellm" && !managed && row.state !== "ready" ? <Button onClick={() => setServer(true)}>{t("settings.models.setUp")}</Button>
+    : usable(row) && !isDefault ? <Button loading={busy} onClick={onDefault}>{t("settings.models.makeDefault")}</Button>
+    : null;
+  const more: MenuItem[] = [
+    ...(row.id === "litellm" && !managed && row.state === "ready" ? [{ id: "change", label: t("settings.models.change"), onSelect: () => setServer(true) }] : []),
+    ...(row.id === "claude-cli" && row.state === "signed_out" ? [{ id: "check", label: t("settings.models.checkAgain"), onSelect: recheck }] : []),
+    ...(how && !usable(row) ? [{ id: "how", label: t("settings.models.howTo"), onSelect: () => setHelp(!help) }] : []),
+    ...(row.id === "chatgpt" && row.state === "ready" ? [{ id: "disconnect", label: t("settings.models.disconnect"), onSelect: () => disconnect.mutate(undefined, { onSuccess: recheck }) }] : []),
+  ];
+  const name = t(PROVIDER_LABEL[row.id]);
   return (
-    <li data-testid={`provider-${row.id}`} className="flex flex-col gap-2 border-t border-line-subtle py-3 first:border-t-0">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="w-field-narrow shrink-0 text-md font-medium text-ink-primary">{t(PROVIDER_LABEL[row.id])}</span>
-        <span className="flex min-w-0 flex-1 items-center gap-2 text-md text-ink-secondary">
-          <StatusDot tone={row.state === "ready" ? "done" : row.state === "installed" ? "waiting" : "idle"} />
-          <span className="truncate">{stateLine(row, managed)}</span>
-        </span>
+    <li data-testid={`provider-${row.id}`} className="flex flex-col gap-2 border-t border-line-subtle py-4 first:border-t-0 first:pt-1">
+      <div className="flex items-start gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="flex items-center gap-2 text-md font-medium text-ink-primary">
+            <StatusDot tone={row.state === "ready" ? "done" : row.state === "installed" ? "waiting" : "idle"} />
+            {name}
+            {usable(row) && isDefault ? <span data-testid="provider-default" className="rounded-md bg-selected px-2 py-px text-sm font-normal text-ink-primary">{t("settings.models.default")}</span> : null}
+          </span>
+          <span className="text-sm text-ink-secondary">{stateLine(row, managed)}</span>
+        </div>
         <span className="flex shrink-0 items-center gap-1">
-          {row.id === "chatgpt" && row.state !== "ready" ? <Button variant="primary" loading={start.isPending} onClick={() => start.mutate(undefined)}>{t("settings.models.connect")}</Button> : null}
-          {row.id === "chatgpt" && row.state === "ready" ? <Button variant="quiet" loading={disconnect.isPending} onClick={() => disconnect.mutate(undefined, { onSuccess: recheck })}>{t("settings.models.disconnect")}</Button> : null}
-          {row.id === "claude-cli" && row.state === "signed_out" ? <Button variant="quiet" onClick={recheck}>{t("settings.models.checkAgain")}</Button> : null}
-          {cli && (row.state === "signed_out" || row.state === "installed") && signing?.state !== "waiting" ? <Button variant="primary" loading={signIn.isPending} onClick={() => signIn.mutate(cli)}>{t("settings.models.signIn")}</Button> : null}
-          {how && !usable(row) ? <Button variant="quiet" aria-expanded={help} onClick={() => setHelp(!help)}>{t("settings.models.howTo")}</Button> : null}
-          {row.id === "litellm" && !managed ? <Button variant="quiet" onClick={() => setServer(true)}>{t(row.state === "ready" ? "settings.models.change" : "settings.models.setUp")}</Button> : null}
-          {usable(row) ? (isDefault ? <span data-testid="provider-default" className="rounded-md bg-accent-fill px-2 py-1 text-sm font-medium text-accent-fillOn">{t("settings.models.default")}</span> : <Button loading={busy} onClick={onDefault}>{t("settings.models.makeDefault")}</Button>) : null}
+          {action}
+          {more.length ? <Menu label={t("settings.models.more", { name })} trigger={<IconButton icon="more" label={t("settings.models.more", { name })} />} items={more} /> : null}
         </span>
       </div>
-      {help && how ? <p className="pl-1 text-sm text-ink-secondary">{t(how)}</p> : null}
+      {help && how ? <p className="text-sm text-ink-secondary">{t(how)}</p> : null}
       {row.id === "chatgpt" && row.state !== "ready" && login?.state === "waiting" && login.user_code && login.verification_url ? <SignIn code={login.user_code} url={login.verification_url} /> : null}
       {row.id === "chatgpt" && (start.isError || login?.state === "failed") ? <ErrorState title={t("settings.models.signIn.failed")} {...(start.isError ? { description: messageOf(start.error) } : login?.error ? { description: login.error } : {})} /> : null}
       {cli && signing && signing.state !== "done" ? <CliSigning provider={cli} signing={signing} direct={row.direct ?? false} /> : null}
       {signIn.isError ? <ErrorState title={t("settings.models.signIn.cliFailed")} description={messageOf(signIn.error)} /> : null}
+      {disconnect.isError ? <ErrorState title={t("settings.models.error")} description={messageOf(disconnect.error)} /> : null}
       {row.id === "litellm" && !managed ? <Dialog title={t("settings.models.provider.internal")} open={server} onOpenChange={(open) => { setServer(open); if (!open) recheck(); }}><InternalServer /></Dialog> : null}
     </li>
   );
 }
 
-/** Which model the default is, and which each agent uses, from the providers that can be used. */
-function WhoUsesWhat({ list }: { list: ProviderList }) {
-  const cards = useAgentCards();
-  const setModel = useSetAgentModel();
-  const saveDefault = useSaveDefaultModel();
+const optionsOf = (list: ProviderList) => list.providers.filter(usable).flatMap((row) => (row.models ?? []).map((model) => ({ value: model.id, label: `${t(PROVIDER_LABEL[row.id])} · ${model.name}` })));
+const withChoice = (options: { value: string }[], value: string | null | undefined) => (value && !options.some((option) => option.value === value) ? [{ value, label: t("settings.models.fromFile", { model: value }) }] : []);
+
+/** A short message to the default model, in a dialog, to see it answer. */
+function TestMessage() {
   const test = useCheckModel();
+  const [open, setOpen] = useState(false);
   const [prompt, setPrompt] = useState(t("settings.models.test.default"));
-  const options = list.providers.filter(usable).flatMap((row) => (row.models ?? []).map((model) => ({ value: model.id, label: `${t(PROVIDER_LABEL[row.id])} · ${model.name}` })));
-  const agents = (cards.data?.cards ?? []).filter((card) => card.kind !== "yours");
-  const DEFAULT = "default";
-  const withChoice = (value: string | null | undefined) => (value && !options.some((option) => option.value === value) ? [{ value, label: t("settings.models.fromFile", { model: value }) }] : []);
   return (
-    <Card title={t("settings.models.who.title")} description={t("settings.models.who.description")}>
-      <ul className="flex flex-col">
-        <li className="flex items-center gap-3 py-2">
-          <span className="w-field shrink-0 text-md text-ink-primary">{t("settings.models.default")}</span>
-          <div className="min-w-0 flex-1">
-            <Select label={t("settings.models.choose")} compact {...(list.default_model ? { value: list.default_model } : {})} placeholder={t("settings.models.choose.placeholder")} options={[...options, ...withChoice(list.default_model)]} onChange={(value) => saveDefault.mutate(split(value))} />
-          </div>
-        </li>
-        {agents.map((card) => (
-          <li key={card.id} data-testid="agent-model" className="flex items-center gap-3 border-t border-line-subtle py-2">
-            <span className="w-field shrink-0 truncate text-md text-ink-primary">{card.name}</span>
-            <div className="min-w-0 flex-1">
-              <Select label={t("settings.models.forAgent", { agent: card.name })} compact value={card.model ?? DEFAULT} options={[{ value: DEFAULT, label: t("settings.models.useDefault") }, ...options, ...withChoice(card.model)]} onChange={(value) => setModel.mutate({ id: card.id, model: value === DEFAULT ? null : value })} />
-            </div>
-          </li>
-        ))}
-      </ul>
-      {saveDefault.isError || setModel.isError ? <ErrorState title={t("settings.models.error")} description={messageOf(saveDefault.error ?? setModel.error)} /> : null}
-      {list.default_model ? (
-        <form className="mt-4 flex flex-col items-start gap-3 border-t border-line-subtle pt-4" onSubmit={(event) => { event.preventDefault(); test.mutate({ prompt }); }}>
+    <>
+      <Button variant="quiet" onClick={() => setOpen(true)}>{t("settings.models.test.open")}</Button>
+      <Dialog title={t("settings.models.test.label")} open={open} onOpenChange={setOpen}>
+        <form className="flex flex-col items-start gap-3" onSubmit={(event) => { event.preventDefault(); test.mutate({ prompt }); }}>
           <div className="w-full">
             <Field label={t("settings.models.test.label")} hint={t("settings.models.test.hint")}>
               {({ invalid, ...control }) => <Textarea invalid={invalid} rows={2} maxLength={4000} value={prompt} onChange={(event) => setPrompt(event.target.value)} {...control} />}
@@ -227,7 +226,57 @@ function WhoUsesWhat({ list }: { list: ProviderList }) {
           {test.isError ? <ErrorState title={t("settings.models.test.error")} description={messageOf(test.error)} /> : null}
           {test.isSuccess ? <div data-testid="model-reply" className="w-full whitespace-pre-wrap rounded-md bg-surface-sunken p-3 text-md text-ink-primary">{test.data.text}</div> : null}
         </form>
-      ) : null}
+      </Dialog>
+    </>
+  );
+}
+
+/** The model Posty and every agent on Default use, and how much it thinks. */
+function DefaultModel({ list }: { list: ProviderList }) {
+  const saveDefault = useSaveDefaultModel();
+  const lead = useLeadName();
+  const options = optionsOf(list);
+  const model = list.providers.flatMap((row) => (row.models ?? []).map((item) => ({ ...item, provider: row }))).find((item) => item.id === list.default_model);
+  const efforts = model?.efforts ?? [];
+  const effort = model?.provider.default_effort ?? null;
+  const save = (ref: string, level: string | null) => saveDefault.mutate({ ...split(ref), effort: level });
+  return (
+    <Card title={t("settings.models.default")} description={t("settings.models.default.description", { agent: lead })}>
+      <div className="flex flex-col gap-4">
+        <div className="w-field-wide">
+          <Field label={t("settings.models.default.model")}>{({ invalid, id }) => <Select id={id} invalid={invalid} {...(list.default_model ? { value: list.default_model } : {})} placeholder={t("settings.models.choose.placeholder")} options={[...options, ...withChoice(options, list.default_model)]} onChange={(value) => save(value, null)} />}</Field>
+        </div>
+        {efforts.length && list.default_model ? (
+          <div data-testid="default-effort" className="flex flex-col gap-2">
+            <Segmented label={t("chat.effort")} value={effort && efforts.includes(effort) ? effort : undefined} options={efforts.map((level) => ({ value: level, label: (t(`chat.effort.${level}` as StringKey) as string | undefined) ?? level }))} onChange={(level) => save(list.default_model ?? "", level)} />
+            <p className="text-sm text-ink-muted">{t("settings.models.default.effortHint")}</p>
+          </div>
+        ) : null}
+        {saveDefault.isError ? <ErrorState title={t("settings.models.error")} description={messageOf(saveDefault.error)} /> : null}
+        {list.default_model ? <div><TestMessage /></div> : null}
+      </div>
+    </Card>
+  );
+}
+
+/** Which model each agent uses, from the providers that can be used: Default unless set. */
+function AgentModels({ list }: { list: ProviderList }) {
+  const cards = useAgentCards();
+  const setModel = useSetAgentModel();
+  const options = optionsOf(list);
+  const agents = (cards.data?.cards ?? []).filter((card) => card.kind !== "yours");
+  const DEFAULT = "default";
+  return (
+    <Card title={t("settings.models.who.title")} description={t("settings.models.who.description")}>
+      <ul className="flex flex-col">
+        {agents.map((card) => (
+          <li key={card.id} data-testid="agent-model" className="flex items-center justify-between gap-3 border-t border-line-subtle py-2 first:border-t-0">
+            <span className="min-w-0 truncate text-md text-ink-primary">{card.name}</span>
+            <Select quiet label={t("settings.models.forAgent", { agent: card.name })} value={card.model ?? DEFAULT} options={[{ value: DEFAULT, label: t("settings.models.useDefault") }, ...options, ...withChoice(options, card.model)]} onChange={(value) => setModel.mutate({ id: card.id, model: value === DEFAULT ? null : value })} />
+          </li>
+        ))}
+      </ul>
+      {setModel.isError ? <ErrorState title={t("settings.models.error")} description={messageOf(setModel.error)} /> : null}
     </Card>
   );
 }
@@ -240,7 +289,7 @@ export function ModelSettings() {
   const saveDefault = useSaveDefaultModel();
   const lead = useLeadName();
   const list = providers.data;
-  const makeDefault = (row: Row) => saveDefault.mutate({ provider: row.id, model: modelForDefault(row.id, row.models ?? [], list?.default_model ?? null) });
+  const makeDefault = (row: Row) => saveDefault.mutate({ provider: row.id, model: modelForDefault(row.id, row.models ?? [], list?.default_model ?? null), effort: null });
   return (
     <div className="flex flex-col gap-4">
       <Card title={t("settings.models.title")} description={t("settings.models.description", { agent: lead })}>
@@ -254,7 +303,8 @@ export function ModelSettings() {
         {/* A refused change says why, instead of the button seeming to do nothing (2026-12-05). */}
         {saveDefault.isError ? <ErrorState title={t("settings.models.error")} description={messageOf(saveDefault.error)} /> : null}
       </Card>
-      {list ? <WhoUsesWhat list={list} /> : null}
+      {list ? <DefaultModel list={list} /> : null}
+      {list ? <AgentModels list={list} /> : null}
     </div>
   );
 }

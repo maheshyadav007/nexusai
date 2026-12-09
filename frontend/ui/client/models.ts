@@ -60,7 +60,7 @@ export const useCliTerminal = () => useProviderCommand((provider: Cli) => comman
 export function useSaveDefaultModel() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { provider: ProviderRow["id"]; model: string | null }) => command("models.default.save", input),
+    mutationFn: (input: { provider: ProviderRow["id"]; model: string | null; effort?: string | null }) => command("models.default.save", input),
     onSuccess: (list) => {
       client.setQueryData(["models", "providers"], list);
       void client.invalidateQueries({ queryKey: ["models"] });
