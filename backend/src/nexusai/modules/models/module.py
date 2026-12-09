@@ -601,16 +601,35 @@ CLAUDE_MODELS = (("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku"), ("f
 
 
 def _cli_models(
-    provider: str,
-    names: tuple[tuple[str, str], ...] | list[tuple[str, str]],
-    efforts: tuple[str, ...] = (),
+    provider: str, names: tuple[tuple[str, str], ...] | list[tuple[str, str]]
 ) -> list[AvailableModel]:
     return [
-        AvailableModel(
-            id=f"{provider}/{model}" if model else provider, name=label, efforts=list(efforts)
-        )
+        AvailableModel(id=f"{provider}/{model}" if model else provider, name=label)
         for model, label in names
     ]
+
+
+def _with_efforts(ctx: Context, row: ProviderRow) -> ProviderRow:
+    """Each model's thinking levels in its provider's words, and the one a chat starts on."""
+    from nexusai.modules.agent import gemini_api, gemini_cli
+    from nexusai.modules.agent.providers import DEFAULT_EFFORT, EFFORT_LEVELS
+
+    levels = list(EFFORT_LEVELS.get(row.id, ()))
+    first = ctx.config.gemini_effort if row.id == "gemini-cli" else None
+
+    def of(model: AvailableModel) -> list[str]:
+        if row.id != "gemini-cli":
+            return levels
+        name = gemini_api.model_of(model.id, gemini_cli.chosen_default(ctx))
+        return list(gemini_cli.levels_of(name))
+
+    return row.model_copy(
+        update={
+            "models": [m.model_copy(update={"efforts": of(m)}) for m in row.models],
+            # An internal server is sent none unless one is picked, so none shows as chosen.
+            "default_effort": (first or DEFAULT_EFFORT) if levels and row.id != "litellm" else None,
+        }
+    )
 
 
 def _chatgpt_row(ctx: Context) -> ProviderRow:
@@ -707,24 +726,28 @@ def _providers(ctx: Context) -> ProviderList:
         default_model = f"{active.provider}/{active.model}" if active.model else None
     return ProviderList(
         providers=[
-            _chatgpt_row(ctx),
-            ProviderRow(
-                id="claude-cli",
-                state=claude_state,
-                detail=claude_detail,
-                models=_cli_models("claude-cli", CLAUDE_MODELS) if claude_state == "ready" else [],
-                sign_in=signing("claude-cli"),
-            ),
-            ProviderRow(
-                id="gemini-cli",
-                state=gemini_state,
-                detail=gemini_detail,
-                models=_cli_models("gemini-cli", gemini_models, gemini_cli.EFFORT_LEVELS),
-                sign_in=gemini_signing,
-                direct=gemini_direct,
-                default_effort=ctx.config.gemini_effort,
-            ),
-            _company_row(ctx, system) if system else _litellm_row(ctx),
+            _with_efforts(ctx, row)
+            for row in [
+                _chatgpt_row(ctx),
+                ProviderRow(
+                    id="claude-cli",
+                    state=claude_state,
+                    detail=claude_detail,
+                    models=_cli_models("claude-cli", CLAUDE_MODELS)
+                    if claude_state == "ready"
+                    else [],
+                    sign_in=signing("claude-cli"),
+                ),
+                ProviderRow(
+                    id="gemini-cli",
+                    state=gemini_state,
+                    detail=gemini_detail,
+                    models=_cli_models("gemini-cli", gemini_models),
+                    sign_in=gemini_signing,
+                    direct=gemini_direct,
+                ),
+                _company_row(ctx, system) if system else _litellm_row(ctx),
+            ]
         ],
         default_provider=active.provider,
         default_model=default_model,

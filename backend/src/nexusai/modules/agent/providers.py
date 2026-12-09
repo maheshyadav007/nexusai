@@ -53,6 +53,18 @@ CALL_START = re.compile(r"\{\s*\"|\[\s*\{|```(?:json)?\s*[{\[]")
 CALL_START_CUT_OFF = re.compile(r"(?:\{\s*|\[\s*|`{1,3}(?:j|js|jso|json)?\s*)$")
 
 
+# How much a model thinks, in each provider's own words, least first; the chat offers these.
+EFFORT_LEVELS: dict[str, tuple[str, ...]] = {
+    "chatgpt": ("low", "medium", "high"),
+    "claude-cli": ("low", "medium", "high"),
+    "gemini-cli": ("minimal", "low", "medium", "high"),
+    "litellm": ("low", "medium", "high"),
+}
+# Used when neither the chat nor the agent names one (Gemini's can be set in .env). An internal
+# server gets none unless one is named, as it may not know the field.
+DEFAULT_EFFORT = "medium"
+
+
 class ModelUnavailable(Exception):
     """Temporary: work waits and tries again."""
 
@@ -203,8 +215,7 @@ class ChatGptProvider:
             "store": False,
             "stream": True,
         }
-        if request.effort:
-            body["reasoning"] = {"effort": request.effort}
+        body["reasoning"] = {"effort": request.effort or DEFAULT_EFFORT}
         if request.tools:
             body["tools"] = [
                 {

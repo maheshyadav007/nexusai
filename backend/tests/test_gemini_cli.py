@@ -246,3 +246,18 @@ def test_stopping_part_way_frees_the_process(client: TestClient, recorded: Path)
         next(chunks)  # the first piece, then the reader stops
         chunks.close()
     assert len(gemini_cli._idle) == 1 and not gemini_cli._turns
+
+
+@pytest.mark.parametrize(
+    ("model", "effort", "sent"),
+    [
+        ("gemini-3.8-flash", "minimal", "minimal"),
+        ("gemini-3.1-pro-preview", "minimal", "low"),
+        ("gemini-3-pro-preview", "medium", "low"),
+        ("gemini-3.1-pro-preview", "medium", "medium"),
+    ],
+)
+def test_a_level_a_model_doesnt_take_becomes_the_nearest_it_does(
+    model: str, effort: str, sent: str
+) -> None:
+    assert gemini_cli.fit(model, effort) == sent

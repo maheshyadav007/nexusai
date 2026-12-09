@@ -43,7 +43,8 @@ export function ModelPicker({ value, onChange }: { value: ModelChoice; onChange:
   const find = (id: string | null | undefined) => models.find((model) => model.id === id);
   const current = find(value.model ?? list.default_model);
   const efforts = current?.efforts ?? [];
-  const effort = value.effort ?? current?.provider.default_effort ?? null;
+  const fallback = current?.provider.default_effort ?? null;
+  const effort = value.effort ?? (fallback && efforts.includes(fallback) ? fallback : null);
   // A level the strings don't know yet (a new provider's) shows in its own words.
   const effortName = (level: string) => (t(`chat.effort.${level}` as StringKey) as string | undefined) ?? level;
   const defaultName = t("chat.model.default", { name: find(list.default_model)?.name ?? "" });

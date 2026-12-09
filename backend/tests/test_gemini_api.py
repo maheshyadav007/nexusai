@@ -516,7 +516,7 @@ def test_the_models_env_names_are_offered_and_the_first_is_the_default(
 ) -> None:
     row = sign_in(client)
     assert row["models"] == [
-        {"id": "gemini-cli", "name": "gemini-3.1-pro-preview", "efforts": ["minimal", "low", "medium", "high"]},
+        {"id": "gemini-cli", "name": "gemini-3.1-pro-preview", "efforts": ["low", "medium", "high"]},
         {"id": "gemini-cli/gemini-3.8-flash", "name": "gemini-3.8-flash", "efforts": ["minimal", "low", "medium", "high"]},
     ]  # fmt: skip
     ask(model="gemini-cli")

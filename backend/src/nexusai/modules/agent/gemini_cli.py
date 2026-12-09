@@ -40,6 +40,7 @@ from typing import Any
 from nexusai.kernel.module import Context
 from nexusai.modules.agent import mcp_bridge
 from nexusai.modules.agent.providers import (
+    DEFAULT_EFFORT,
     Chunk,
     ModelNotConfigured,
     ModelRateLimited,
@@ -98,10 +99,6 @@ def installed_state(ctx: Context) -> tuple[str, str | None]:
 
 
 _models: list[tuple[str, str]] | None = None
-
-
-# The thinking levels Gemini itself names (thinkingLevel), as the chat offers them.
-EFFORT_LEVELS = ("minimal", "low", "medium", "high")
 
 
 def chosen_default(ctx: Context) -> str | None:
@@ -206,11 +203,30 @@ def _turn_settings(ctx: Context, tools: list[str], effort: str | None) -> dict[s
     return settings
 
 
+def levels_of(model: str) -> tuple[str, ...]:
+    """The thinking levels a Gemini model takes, as Google lists them: 3 Pro only low and high,
+    3.1 Pro no minimal, Flash all four. 2.5 takes a budget, so any level works."""
+    if model.startswith("gemini-3-pro"):
+        return ("low", "high")
+    if model.startswith("gemini-3") and "-pro" in model:
+        return ("low", "medium", "high")
+    return ("minimal", "low", "medium", "high")
+
+
+def fit(model: str, effort: str) -> str:
+    """The level nearest to `effort` that `model` takes, so a default never gets a call refused."""
+    levels = levels_of(model)
+    if effort in levels or effort not in LEVELS:
+        return effort
+    order = list(LEVELS)
+    return min(levels, key=lambda level: abs(order.index(level) - order.index(effort)))
+
+
 def _effort(model: str, effort: str) -> dict[str, Any]:
     thinking: dict[str, Any] = (
         {"thinkingBudget": BUDGETS[effort]}
         if model.startswith("gemini-2") or model == "chat-base-2.5"
-        else {"thinkingLevel": LEVELS[effort]}
+        else {"thinkingLevel": LEVELS[fit(model, effort)]}
     )
     return {
         "match": {"model": model},
@@ -517,7 +533,9 @@ class GeminiCliProvider:
         try:
             # The process is this turn's alone, so its instructions and settings are too.
             acp.system.write_text(request.instructions, "utf-8")
-            effort = (request.effort or "").lower() or self.ctx.config.gemini_effort
+            effort = (
+                (request.effort or "").lower() or self.ctx.config.gemini_effort or DEFAULT_EFFORT
+            )
             names = [tool.name for tool in request.tools]
             _write_settings(acp.place, _turn_settings(self.ctx, names, effort))
             server = {

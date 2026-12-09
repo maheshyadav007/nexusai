@@ -195,7 +195,9 @@ def test_settings_lists_every_provider_and_a_cli_can_be_the_default(
     rows = {row["id"]: row for row in listed["providers"]}
     assert list(rows) == ["chatgpt", "claude-cli", "gemini-cli", "litellm"]
     assert rows["claude-cli"]["state"] == "ready" and rows["claude-cli"]["detail"] == "team"
-    assert {"id": "claude-cli/opus", "name": "Opus", "efforts": []} in rows["claude-cli"]["models"]
+    assert {"id": "claude-cli/opus", "name": "Opus", "efforts": ["low", "medium", "high"]} in rows[
+        "claude-cli"
+    ]["models"]
     assert rows["gemini-cli"]["state"] == "installed" and rows["gemini-cli"]["detail"] == "0.9.0"
     assert rows["litellm"]["state"] == "not_set_up"
 

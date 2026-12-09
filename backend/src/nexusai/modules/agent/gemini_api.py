@@ -50,9 +50,11 @@ from nexusai.modules.agent.gemini_cli import (
     _key,
     chosen_default,
     chosen_models,
+    fit,
 )
 from nexusai.modules.agent.providers import (
     CONTEXT_HELP,
+    DEFAULT_EFFORT,
     Chunk,
     Message,
     ModelContextExceeded,
@@ -541,7 +543,7 @@ def _body(
     thinking: dict[str, Any] = {"includeThoughts": True}
     if effort:
         if model.startswith("gemini-3"):
-            thinking["thinkingLevel"] = LEVELS.get(effort, "HIGH")
+            thinking["thinkingLevel"] = LEVELS.get(fit(model, effort), "HIGH")
         else:
             thinking["thinkingBudget"] = BUDGETS.get(effort, 8192)
     # As Gemini CLI does: one session id per conversation (here per chat, or its first message for
@@ -587,7 +589,7 @@ class GeminiApiProvider:
         body = _body(
             request,
             setup(self.ctx).project,
-            self.ctx.config.gemini_effort,
+            self.ctx.config.gemini_effort or DEFAULT_EFFORT,
             chosen_default(self.ctx),
         )
         usage: dict[str, Any] = {}

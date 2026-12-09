@@ -25,6 +25,8 @@ from typing import Any
 from nexusai.kernel.module import Context
 from nexusai.modules.agent import cli_runs
 from nexusai.modules.agent.providers import (
+    DEFAULT_EFFORT,
+    EFFORT_LEVELS,
     Chunk,
     ModelNotConfigured,
     ModelRateLimited,
@@ -162,6 +164,8 @@ class ClaudeCliProvider:
         else:
             # A one-off call (a test, a summary) keeps nothing.
             args.append("--no-session-persistence")
+        effort = request.effort if request.effort in EFFORT_LEVELS["claude-cli"] else DEFAULT_EFFORT
+        args += ["--effort", effort]
         if model := model_name(request.model):
             args += ["--model", model]
         run = cli_runs.Run(args, cli_runs.as_text(chosen.send), folder, _env(), TIMEOUT_SECONDS)
