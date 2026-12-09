@@ -1,0 +1,152 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+/* One spacing scale: 4, 8, 12, 16, 24, 32. One control height: 36. One radius: 10 (controls), 16 (sheets). */
+*{box-sizing:border-box}
+body{margin:0;width:1360px;padding:32px;background:#efece7;font-family:'Instrument Sans',system-ui,sans-serif;color:#141210;-webkit-font-smoothing:antialiased;font-feature-settings:'tnum' 1;font-size:14px}
+h1{font-size:20px;font-weight:500;margin:0}
+.lead{color:#5a544e;margin:4px 0 32px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.path{display:flex;flex-direction:column;gap:16px}
+.ph{display:flex;align-items:baseline;gap:8px}
+.ph .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#2f2b27;color:#fff;font-size:12px;flex:none;transform:translateY(-1px)}
+.ph b{font-size:15px;font-weight:500}
+.ph span{color:#6E6863;font-size:13px}
+.stage{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:start}
+/* context */
+.ctx{display:flex;flex-direction:column;gap:8px}
+.side{background:#f8f7f5;border-radius:16px;padding:8px}
+.it{display:flex;align-items:center;height:32px;padding:0 8px;border-radius:8px;gap:8px}
+.it .c{margin-left:auto;color:#6E6863;font-size:12.5px}
+.it.home{color:#6E6863;font-size:12.5px;height:28px;margin-top:4px}
+.it.on{background:#e6e2dc;color:#141210}
+.mail{display:block;padding:8px;border-radius:8px}
+.mail b{display:block;font-weight:500;font-size:13px}
+.mail span{display:block;color:#5a544e;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mail.on{background:#e6e2dc}
+.menu{background:#FFFEFD;border:1px solid rgba(24,18,14,.1);border-radius:12px;padding:4px;box-shadow:0 10px 28px rgba(24,18,14,.12)}
+.menu div{height:32px;display:flex;align-items:center;padding:0 10px;border-radius:8px;font-size:13.5px}
+.menu div.on{background:#eeece8}
+.menu hr{border:0;border-top:1px solid rgba(24,18,14,.08);margin:4px 0}
+/* dialog */
+.dlg{background:#FFFEFD;border-radius:16px;padding:24px;box-shadow:0 18px 46px rgba(24,18,14,.12);display:flex;flex-direction:column;gap:24px}
+.dlg h2{margin:0;font-size:16px;font-weight:500}
+.dlg h2 small{display:block;margin-top:4px;font-size:13px;font-weight:400;color:#6E6863}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.f{display:flex;flex-direction:column;gap:8px}
+.lab{font-size:13px;color:#5a544e;display:flex;justify-content:space-between;align-items:baseline}
+.lab a{color:#5a544e;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#c8c1b6}
+.ctl{height:36px;border:1px solid rgba(24,18,14,.15);border-radius:10px;display:flex;align-items:center;padding:0 12px;gap:8px;background:#FFFEFD}
+.ctl .tick{margin-left:auto;color:#3f7a4f;font-size:13px}
+.ctl .chev{margin-left:auto;color:#9E978F;font-size:11px}
+/* rule line: one field, two parts */
+.rule{display:flex;align-items:center;height:40px;border:1px solid rgba(24,18,14,.15);border-radius:10px;overflow:hidden}
+.rule .k{height:100%;display:flex;align-items:center;gap:8px;padding:0 12px;background:#f6f4f1;border-right:1px solid rgba(24,18,14,.1);white-space:nowrap}
+.rule .k i{font-style:normal;color:#9E978F;font-size:11px}
+.rule .vs{flex:1;display:flex;align-items:center;gap:6px;padding:0 6px;min-width:0}
+.chip{height:26px;display:inline-flex;align-items:center;gap:6px;padding:0 8px;background:#efebe5;border-radius:6px;font-size:13.5px;white-space:nowrap}
+.chip i{font-style:normal;color:#9E978F;font-size:12px}
+.hold{color:#a39c94;font-size:13px;white-space:nowrap}
+.rule .rm{padding:0 12px;color:#b5aea6}
+.adds{display:flex;gap:16px;font-size:13px;color:#5a544e}
+.ideas{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ideas .lab{width:100%}
+.idea{height:28px;display:inline-flex;align-items:center;padding:0 10px;border:1px dashed #c8c1b6;border-radius:8px;font-size:13px;color:#2b2724;white-space:nowrap}
+.match{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px 0 14px;background:#f3f1ed;border-radius:10px}
+.match .t{color:#5a544e}
+.match .t b{color:#141210;font-weight:500}
+.match a{margin-left:auto;color:#141210;font-size:13.5px;text-decoration:underline;text-underline-offset:3px}
+.chk{display:flex;align-items:center;gap:8px}
+.box{width:16px;height:16px;border-radius:4px;background:#2f2b27;color:#fff;font-size:10px;display:grid;place-items:center;flex:none}
+.sec{display:flex;flex-direction:column;gap:12px}
+.foot{display:flex;justify-content:flex-end;gap:8px;padding-top:16px;border-top:1px solid rgba(24,18,14,.08)}
+.btn{font:inherit;height:36px;padding:0 16px;border-radius:10px;border:0;background:none;color:#5a544e}
+.btn.p{background:#2f2b27;color:#fff}
+.note{font-size:13px;color:#6E6863;line-height:1.55;margin:0}
+.rules{margin-top:32px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.rules div{background:#f8f7f5;border-radius:16px;padding:16px;font-size:13px;color:#5a544e;line-height:1.55}
+.rules b{display:block;color:#141210;font-weight:500;margin-bottom:4px;font-size:13.5px}
+.ctl{position:relative}
+.ctl .tick{font-size:14px}
+.ctl.taken{border-color:#c9a69d}
+.ctl .tag{position:absolute;top:-9px;right:10px;background:#FFFEFD;padding:0 6px;font-size:11.5px;line-height:16px;color:#A33328}
+.ctl .tag.ok{color:#3f7a4f}
+.ctl.free{border-color:#a9c3ae}
+.tag.mute{color:#6E6863}
+.rule{position:relative;overflow:visible}
+.rule .k{border-radius:10px 0 0 10px}
+.rule .tag{position:absolute;top:-9px;right:10px;background:#FFFEFD;padding:0 6px;font-size:11.5px;line-height:16px;color:#6E6863}
+</style><style>
+body{width:1440px}
+.cmp{display:grid;grid-template-columns:420px 1fr;gap:32px;align-items:start}
+.now{display:flex;flex-direction:column;gap:8px}
+.now img{width:100%;border-radius:12px;border:1px solid rgba(24,18,14,.08)}
+.cap{font-size:13px;color:#6E6863}
+.set{display:grid;grid-template-columns:150px 1fr;gap:24px;background:#f8f7f5;border-radius:16px;padding:24px}
+.nav div{height:32px;display:flex;align-items:center;padding:0 10px;border-radius:8px;color:#5a544e}
+.nav div.on{background:#FFFEFD;color:#141210}
+.col{display:flex;flex-direction:column;gap:16px}
+.card{background:#FFFEFD;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.card.dim{opacity:.45}
+.hd{display:flex;align-items:center;gap:12px}
+.hd b{font-size:15px;font-weight:500}
+.hd .act{margin-left:auto;display:flex;gap:4px;align-items:center}
+.ib{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:#5a544e;font-size:16px}
+.lnk{font-size:13px;color:#5a544e;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#c8c1b6}
+.grp{font-size:12.5px;color:#6E6863;margin-top:4px;display:flex;align-items:center;gap:6px}
+.rows{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:16px 1fr auto 64px 16px;align-items:center;gap:10px;height:40px;padding:0 8px;border-radius:8px}
+.row:hover,.row.h{background:#f3f1ed}
+.row .dr{color:transparent;font-size:12px}
+.row.h .dr{color:#a39c94}
+.row .by{font-size:12.5px;color:#6E6863}
+.row .n{text-align:right;color:#6E6863;font-size:12.5px}
+.row .ch{color:#b5aea6;font-size:11px}
+.r2{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:8px;border-radius:8px}
+.r2 b{font-weight:500;display:block}
+.r2 span{font-size:12.5px;color:#6E6863}
+.sw{width:32px;height:18px;border-radius:9px;background:#2f2b27;position:relative}
+.sw:after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.sw.off{background:#d9d4cd}.sw.off:after{right:auto;left:2px}
+.gone{background:#fff6f3;border:1px dashed #d9b3a8;border-radius:12px;padding:12px 14px;font-size:13px;color:#7a4a3e;line-height:1.6}
+</style></head><body>
+<h1>Settings › Mail: folders cleaned up</h1>
+<p class="lead">Each folder appears once. Changing a folder opens the same dialog as the sidebar. Rules that only file mail into a folder live in that folder.</p>
+<div class="cmp">
+<div class="now"><span class="cap">Now (real): each folder shows three times, as big cards with arrows, then as "Written by sorting", then as rules</span>
+<img src="real/settings-now-1.jpg"><img src="real/settings-now-2.jpg"><img src="real/settings-now-3.jpg"></div>
+<div class="set">
+<div class="nav"><div>General</div><div>You</div><div class="on">Mail</div><div>Privacy</div><div>Models</div><div>This computer</div></div>
+<div class="col">
+<div class="card dim"><div class="hd"><b>Connections</b></div><span class="cap">Email · Other MCP connections (unchanged)</span></div>
+
+<div class="card">
+<div class="hd"><b>Folders</b><div class="act"><span class="ib" title="New folder">+</span><span class="lnk">Sort senders…</span></div></div>
+<div class="grp">◎ Read by Posty</div>
+<div class="rows">
+<div class="row"><span class="dr">⋮⋮</span><span>Releases</span><span class="by">Posty</span><span class="n">48</span><span class="ch">›</span></div>
+<div class="row"><span class="dr">⋮⋮</span><span>invites</span><span class="by">Rule</span><span class="n">16</span><span class="ch">›</span></div>
+</div>
+<div class="grp">🔒 Kept private</div>
+<div class="rows">
+<div class="row"><span class="dr">⋮⋮</span><span>Automated</span><span class="by">16 senders</span><span class="n">335</span><span class="ch">›</span></div>
+<div class="row"><span class="dr">⋮⋮</span><span>Calendar</span><span class="by">Built in</span><span class="n">100</span><span class="ch">›</span></div>
+<div class="row"><span class="dr">⋮⋮</span><span>hr-comms</span><span class="by">1 sender</span><span class="n">40</span><span class="ch">›</span></div>
+<div class="row h"><span class="dr">⋮⋮</span><span>PLM</span><span class="by">Rule</span><span class="n">124</span><span class="ch">›</span></div>
+<div class="row"><span class="dr">⋮⋮</span><span>ro-bot</span><span class="by">9 senders</span><span class="n">75</span><span class="ch">›</span></div>
+<div class="row"><span class="dr">⋮⋮</span><span>Swarm</span><span class="by">Rule</span><span class="n">100</span><span class="ch">›</span></div>
+</div>
+<p class="note">A row opens Edit folder, the same dialog as right-clicking it in the sidebar. Drag to reorder (handle shows on hover).</p>
+</div>
+
+<div class="card">
+<div class="hd"><b>Other rules</b><div class="act"><span class="ib" title="Add rule">+</span></div></div>
+<p class="note">Rules that do something other than file into a folder. A rule that files into a folder is in that folder's Edit.</p>
+<div class="r2"><div><b>Mark build mails read</b><span>Subject starts with “[CI]” · mark read</span></div><span class="sw"></span></div>
+<div class="r2"><div><b>Tell me about my manager</b><span>From priya@korvia.example · notify</span></div><span class="sw"></span></div>
+<div class="r2"><div><b>Old newsletter</b><span>From news@… · skip Posty</span></div><span class="sw off"></span></div>
+</div>
+
+<div class="card dim"><div class="hd"><b>Send checks</b></div><span class="cap">(unchanged)</span></div>
+
+<div class="gone"><b>Removed:</b> the separate folder page and its "More settings" link · the up/down arrows · "Written by sorting" (that's Sort senders…, one click from Folders) · folder-filing rules from the rules list (they're in each folder) · "Manage folders" in the sidebar folder list (opens this section instead? — or dropped, since right-click covers it)</div>
+</div></div></div>
+</body></html>

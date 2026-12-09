@@ -2322,6 +2322,9 @@ def update_category(command: UpdateCategory, ctx: Context) -> CategoryList:
     in_use = db.fetch_all("SELECT 1 FROM threads WHERE category = ? LIMIT 1", (command.name,))
     if row is None and not in_use:
         raise CommandError("category.not_found", "That category no longer exists.", 404)
+    lines = [c for c in command.conditions or [] if rules.filled(c)]
+    if command.conditions is not None and not lines and command.mode != "smart":
+        raise CommandError("category.rule_required", "A rule needs at least one line.", 422)
     new_name = (
         folders.check_name(db, command.new_name, keep=command.name)
         if command.new_name
@@ -2329,14 +2332,14 @@ def update_category(command: UpdateCategory, ctx: Context) -> CategoryList:
     )
     sender = (
         None
-        if command.clear_rule
+        if command.clear_rule or lines
         else (command.sender or None)
         if "sender" in command.model_fields_set
         else (row["sender"] if row else None)
     )
     subject = (
         None
-        if command.clear_rule
+        if command.clear_rule or lines
         else (command.subject or None)
         if "subject" in command.model_fields_set
         else (row["subject"] if row else None)
@@ -2345,7 +2348,9 @@ def update_category(command: UpdateCategory, ctx: Context) -> CategoryList:
         command.in_priority if command.in_priority is not None else bool(row and row["in_priority"])
     )
     mode = command.mode or (
-        "smart"
+        "exact"
+        if lines
+        else "smart"
         if command.clear_rule
         else "exact"
         if command.sender or command.subject
@@ -2377,6 +2382,7 @@ def update_category(command: UpdateCategory, ctx: Context) -> CategoryList:
     if (
         mode == "exact"
         and not (sender or subject)
+        and not lines
         and not by_senders
         and command.name not in {"Updates", "Promotions", "Forums", "Social", rules.AUTOMATED}
     ):
@@ -2433,7 +2439,8 @@ def update_category(command: UpdateCategory, ctx: Context) -> CategoryList:
         and not command.clear_rule
         and not {"sender", "subject"} & command.model_fields_set
     )
-    if not ((shaped or written) and mode == "exact"):
+    # Lines given are written below, once the folder is on its side.
+    if not ((shaped or written or lines) and mode == "exact"):
         _apply_category_rule(
             ctx,
             new_name,
@@ -2446,6 +2453,16 @@ def update_category(command: UpdateCategory, ctx: Context) -> CategoryList:
         _move_folder(ctx, new_name, command.parent or None, command.ai_reads)
     elif command.ai_reads is not None:
         _set_reads(ctx, new_name, command.ai_reads)
+    if lines and mode == "exact":
+        _apply_category_rule(
+            ctx,
+            new_name,
+            None,
+            None,
+            conditions=lines,
+            exceptions=command.exceptions,
+            refile=command.file_existing,
+        )
     _categories_changed(ctx)
     return CategoryList(categories=category_rows(ctx))
 

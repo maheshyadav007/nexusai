@@ -643,3 +643,41 @@ def test_a_new_folders_unless_lines_keep_mail_out(ctx: Context) -> None:  # noqa
     assert thread_of(ctx, bill)["category"] != "Letters"
     own = [r for r in rules.load_rules(ctx.config.home) if r.name == "Category: Letters"]
     assert own[0].exceptions[0].values == ["receipt"]
+
+
+def test_editing_a_folders_rule_lines_moves_its_mail(ctx: Context) -> None:  # noqa: F811
+    old = stored(ctx, "[PLM] ECO-1", "plm@corp.example")
+    swarm = stored(ctx, "Swarm: change 1", "swarm@corp.example")
+    note = stored(ctx, "Swarm: release note", "swarm@corp.example")
+    mail.save_category(
+        SaveCategory(
+            name="PLM",
+            mode="exact",
+            ai_reads=False,
+            conditions=[RuleCondition(field="subject_prefix", value="[PLM]")],
+        ),
+        ctx,
+    )
+    mail.update_category(
+        UpdateCategory(
+            name="PLM",
+            new_name="Reviews",
+            conditions=[RuleCondition(field="subject_prefix", value="[PLM]", values=["Swarm:"])],
+            exceptions=[RuleCondition(field="subject", value="release note")],
+        ),
+        ctx,
+    )
+    assert thread_of(ctx, old)["category"] == "Reviews"
+    assert thread_of(ctx, swarm)["category"] == "Reviews"
+    assert thread_of(ctx, note)["category"] != "Reviews"
+    own = [r for r in rules.load_rules(ctx.config.home) if r.actions.category == "Reviews"]
+    assert [r.name for r in own] == ["Category: Reviews"]
+    assert own[0].conditions[0].values == ["Swarm:"] and own[0].actions.skip_agent
+
+
+def test_editing_with_no_rule_lines_is_refused(ctx: Context) -> None:  # noqa: F811
+    mail.save_category(SaveCategory(name="PLM", mode="smart", description="PLM"), ctx)
+    with pytest.raises(CommandError):
+        mail.update_category(
+            UpdateCategory(name="PLM", conditions=[RuleCondition(field="subject", value=" ")]), ctx
+        )

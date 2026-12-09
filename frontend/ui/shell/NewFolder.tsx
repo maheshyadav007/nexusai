@@ -1,11 +1,12 @@
 "use client";
 
 import { useLeadName } from "@/ui/client/home";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ApiRequestError, command } from "@/ui/client/api";
 import type { MailCategory, MailRule, RuleCondition, RuleExample, SaveCategory } from "@/ui/client/contracts.generated";
-import { useCategories, useRuleMatches, useSaveCategory, useWholeRulePreview } from "@/ui/client/mail";
+import { useCategories, useRuleMatches, useRules, useSaveCategory, useUpdateCategory, useWholeRulePreview } from "@/ui/client/mail";
 import { Button } from "@/ui/primitives/Button";
 import { Checkbox } from "@/ui/primitives/Checkbox";
 import { ChipInput } from "@/ui/primitives/ChipInput";
@@ -19,7 +20,7 @@ import { Select } from "@/ui/primitives/Select";
 import { Tabs } from "@/ui/primitives/Tabs";
 import { useToast } from "@/ui/primitives/Toast";
 import { t, tn, type StringKey } from "@/ui/strings";
-import { categoryHref, folderTree, keptFromAi } from "./customMail";
+import { ancestors, categoryHref, folderTree, keptFromAi } from "./customMail";
 
 /** Where a new folder goes: the top of a home, or inside a folder. */
 export type Inside = "home:reads" | "home:kept" | `folder:${string}`;
@@ -30,6 +31,7 @@ const FIELDS: readonly { value: RuleCondition["field"]; label: StringKey }[] = [
   { value: "subject", label: "folder.new.f.subject" },
   { value: "subject_words", label: "folder.new.f.subjectWords" },
   { value: "sender", label: "folder.new.f.sender" },
+  { value: "sender_exact", label: "folder.new.f.senderExact" },
   { value: "to", label: "folder.new.f.to" },
   { value: "has_attachment", label: "folder.new.f.attachment" },
   { value: "tag", label: "folder.new.f.tag" },
@@ -58,9 +60,9 @@ const toCondition = (item: Line): RuleCondition => ({ field: item.field, value: 
 const filled = (item: Line) => item.field === "has_attachment" || item.values.some((value) => value.trim());
 
 /** Whether a name is free anywhere in the tree, whatever its case, and if not, where it's used. */
-export function clashOf(name: string, categories: readonly MailCategory[], agent: string): string | null {
+export function clashOf(name: string, categories: readonly MailCategory[], agent: string, keep?: string): string | null {
   const clean = name.trim().replace(/\s+/g, " ").toLocaleLowerCase();
-  if (!clean) return null;
+  if (!clean || clean === keep?.toLocaleLowerCase()) return null;
   if (RESERVED.some((key) => t(key, { agent }).toLocaleLowerCase() === clean)) return t("folder.new.reserved", { name: name.trim() });
   if (clean.includes("/")) return t("folder.new.slash");
   const taken = categories.find((item) => !item.proposed && item.name.toLocaleLowerCase() === clean);
@@ -69,9 +71,11 @@ export function clashOf(name: string, categories: readonly MailCategory[], agent
   return t("folder.new.taken", { name: taken.name, where });
 }
 
-/** Every place a folder can go: each home, then the folders in it, set in by depth. */
-function places(categories: readonly MailCategory[], agent: string) {
-  const nested = (kept: boolean) => folderTree(categories, kept).map((row) => ({ value: `folder:${row.item.name}`, label: `${" ".repeat(row.depth + 1)}${row.item.name}` }));
+/** Every place a folder can go: each home, then the folders in it, set in by depth. A folder being
+ *  edited can't go inside itself, nor inside anything under it. */
+function places(categories: readonly MailCategory[], agent: string, self?: string) {
+  const inside = new Set(self ? [self, ...categories.filter((item) => ancestors(categories, item.name).includes(self)).map((item) => item.name)] : []);
+  const nested = (kept: boolean) => folderTree(categories, kept).filter((row) => !inside.has(row.item.name)).map((row) => ({ value: `folder:${row.item.name}`, label: `${" ".repeat(row.depth + 1)}${row.item.name}` }));
   return [{ value: "home:reads", label: t("nav.home.inbox", { agent }) }, ...nested(false), { value: "home:kept", label: t("nav.home.kept") }, ...nested(true)];
 }
 
@@ -108,15 +112,27 @@ function Caught({ items }: { items: readonly RuleExample[] }) {
   );
 }
 
-/** One dialog for every new folder, on either side: its name, where it goes (which decides
- *  whether the AI reads it), and what fills it: a rule, or the lead agent from a description. */
-export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade }: { open: boolean; onOpenChange: (open: boolean) => void; inside?: Inside; onMade?: (name: string) => void }) {
+const toLine = (condition: RuleCondition, unless: boolean): Line => ({ field: condition.field, values: [condition.value ?? "", ...(condition.values ?? [])].filter((value) => value.trim()), header: condition.header ?? "", unless });
+
+/** Where a folder is now, as Inside names it. */
+const placeOf = (item: MailCategory): string => (item.parent ? `folder:${item.parent}` : keptFromAi(item) ? "home:kept" : "home:reads");
+
+/** One dialog for making a folder and for changing one, on either side: its name, where it goes
+ *  (which decides whether the AI reads it), and what fills it: a rule, or the lead agent from a
+ *  description. With category it edits that folder, filled in as it is. */
+export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, category, onRenamed }: { open: boolean; onOpenChange: (open: boolean) => void; inside?: Inside; onMade?: (name: string) => void; category?: MailCategory; onRenamed?: (name: string) => void }) {
   const router = useRouter();
   const toast = useToast();
   const lead = useLeadName();
   const categories = useCategories();
   const save = useSaveCategory();
+  const update = useUpdateCategory();
+  const rules = useRules();
   const all = categories.data?.categories ?? [];
+  const ownRule = category ? (rules.data?.rules ?? []).find((rule) => rule.name === `Category: ${category.name}`) : undefined;
+  // Senders the Sort page filed here, each by its own rule: shown, changed there.
+  const senders = category ? (rules.data?.rules ?? []).filter((rule) => rule.actions.category === category.name && rule !== ownRule).length : 0;
+  const writing = category ? update : save;
   const [name, setName] = useState("");
   const [place, setPlace] = useState<string>(inside);
   const [mode, setMode] = useState<"smart" | "exact">("exact");
@@ -129,20 +145,23 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade }:
   const [counted, setCounted] = useState<Line[]>([]);
   useEffect(() => {
     if (!open) return;
-    setName("");
-    setPlace(inside);
-    setDescription("");
-    setLines([line()]);
+    setName(category?.name ?? "");
+    setPlace(category ? placeOf(category) : inside);
+    setMode(category?.mode === "smart" ? "smart" : "exact");
+    setDescription(category?.mode === "smart" ? (category.description ?? "") : "");
+    const own = ownRule ? [...ownRule.conditions.map((item) => toLine(item, false)), ...(ownRule.exceptions ?? []).map((item) => toLine(item, true))] : [];
+    setLines(own.length ? own : [line()]);
     setExisting(true);
     setSortOld(false);
-    save.reset();
-  }, [open, inside]);
+    writing.reset();
+  }, [open, inside, category?.name, Boolean(ownRule)]);
   const parentName = place.startsWith("folder:") ? place.slice("folder:".length) : null;
   const parent = parentName ? all.find((item) => item.name === parentName) : undefined;
   const kept = place === "home:kept" || Boolean(parent && keptFromAi(parent));
   // Kept from the AI, the lead agent can't decide: it doesn't read that mail.
   const chosen = kept ? "exact" : mode;
-  useEffect(() => setPriority(!kept), [kept]);
+  // A new folder shows in Priority unless it's kept; an edited one keeps its own setting.
+  useEffect(() => setPriority(category ? category.in_priority : !kept), [kept, category?.name, open]);
   useEffect(() => {
     const timer = window.setTimeout(() => setCounted(lines), COUNT_AFTER_MS);
     return () => window.clearTimeout(timer);
@@ -152,18 +171,44 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade }:
     const conditions = counted.filter((item) => !item.unless && filled(item)).map(toCondition);
     if (chosen !== "exact" || !conditions.length) return null;
     const exceptions = counted.filter((item) => item.unless && filled(item)).map(toCondition);
-    return { name: "preview", enabled: true, match: "all", conditions: conditions as MailRule["conditions"], exceptions, actions: { category: clean || null, skip_agent: kept } } as MailRule;
-  }, [counted, chosen, clean, kept]);
+    // Until it's saved, an edited folder's mail is under its old name.
+    return { name: "preview", enabled: true, match: "all", conditions: conditions as MailRule["conditions"], exceptions, actions: { category: category?.name ?? (clean || null), skip_agent: kept } } as MailRule;
+  }, [counted, chosen, clean, kept, category?.name]);
   const preview = useWholeRulePreview(rule);
   const matches = useRuleMatches(rule, viewing);
-  const clash = clashOf(name, all, lead);
+  const clash = clashOf(name, all, lead, category?.name);
   const taken = Boolean(clean) && Boolean(clash) && all.some((item) => item.name.toLocaleLowerCase() === clean.toLocaleLowerCase());
-  const status: FieldStatus | undefined = !clean ? undefined : clash ? { label: t("folder.new.exists"), tone: "danger" } : { label: t("folder.new.available"), tone: "ok" };
+  const status: FieldStatus | undefined = !clean || clean === category?.name ? undefined : clash ? { label: t("folder.new.exists"), tone: "danger" } : { label: t("folder.new.available"), tone: "ok" };
   const conditions = lines.filter((item) => !item.unless && filled(item));
-  const failed = save.error instanceof ApiRequestError ? save.error.detail.message : save.error?.message;
-  const ready = Boolean(clean) && !clash && (chosen === "smart" ? Boolean(description.trim()) : conditions.length > 0);
+  const failed = writing.error instanceof ApiRequestError ? writing.error.detail.message : writing.error?.message;
+  // A folder its senders' own rules fill can be saved with no lines of its own.
+  const ready = Boolean(clean) && !clash && (chosen === "smart" ? Boolean(description.trim()) : conditions.length > 0 || (Boolean(category) && senders > 0));
   const change = (index: number, next: Partial<Line>) => setLines((list) => list.map((item, at) => (at === index ? { ...item, ...next } : item)));
+  const exceptions = (chosen === "exact" ? lines.filter((item) => item.unless && filled(item)).map(toCondition) : []) as SaveCategory["exceptions"];
+  const sortLater = () => {
+    // Sorting older mail by description is the lead agent's work, asked for only when ticked.
+    if (chosen === "smart" && sortOld) void command("categories.sort", { name: clean, confirm: true });
+  };
+  const applyEdit = () => {
+    if (!category) return;
+    const moved = place !== placeOf(category);
+    update.mutate({
+      name: category.name,
+      ...(clean !== category.name ? { new_name: clean } : {}),
+      ...(priority !== category.in_priority ? { in_priority: priority } : {}),
+      ...(moved ? { parent: parentName ?? "", ai_reads: !kept } : {}),
+      ...(chosen === "smart" ? { mode: "smart" as const, description: description.trim() } : !conditions.length ? {} : { conditions: conditions.map(toCondition) as SaveCategory["conditions"], exceptions, file_existing: existing }),
+    }, {
+      onSuccess: () => {
+        sortLater();
+        onOpenChange(false);
+        toast({ title: t("menu.categoryUpdated") });
+        if (clean !== category.name) onRenamed?.(clean);
+      },
+    });
+  };
   const submit = () => {
+    if (category) return applyEdit();
     const input: SaveCategory = {
       name: clean,
       parent: parentName,
@@ -171,14 +216,13 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade }:
       mode: chosen,
       description: chosen === "smart" ? description.trim() : "",
       conditions: (chosen === "exact" ? conditions.map(toCondition) : []) as SaveCategory["conditions"],
-      exceptions: (chosen === "exact" ? lines.filter((item) => item.unless && filled(item)).map(toCondition) : []) as SaveCategory["exceptions"],
+      exceptions,
       in_priority: priority,
       file_existing: chosen === "exact" && existing,
     };
     save.mutate(input, {
       onSuccess: (result) => {
-        // Sorting older mail by description is the lead agent's work, asked for only when ticked.
-        if (chosen === "smart" && sortOld) void command("categories.sort", { name: clean, confirm: true });
+        sortLater();
         onOpenChange(false);
         toast({ title: result.filed ? tn("folder.new.made.filed", result.filed, { name: clean }) : t("folder.new.made", { name: clean }) });
         if (onMade) onMade(clean);
@@ -189,14 +233,14 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade }:
   const counts = preview.data;
   const spare = Math.max(0, LINES_KEPT - lines.length);
   return (
-    <Dialog title={t("folder.new.title")} open={open} onOpenChange={onOpenChange}>
-      <form className="flex flex-col gap-5" onSubmit={(event) => { event.preventDefault(); if (ready && !save.isPending) submit(); }}>
+    <Dialog title={t(category ? "folder.edit.title" : "folder.new.title")} open={open} onOpenChange={onOpenChange}>
+      <form className="flex flex-col gap-5" onSubmit={(event) => { event.preventDefault(); if (ready && !writing.isPending) submit(); }}>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t("categories.name")} {...(status ? { status } : {})} {...(clash && !taken ? { error: clash } : {})}>
             {({ invalid, ...control }) => <Input invalid={invalid} ok={status?.tone === "ok"} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} {...control} />}
           </Field>
           <Field label={t("folder.new.inside")}>
-            {({ id, ...control }) => <Select id={id} {...(control["aria-describedby"] ? { describedBy: control["aria-describedby"] } : {})} value={place} options={places(all, lead)} onChange={setPlace} />}
+            {({ id, ...control }) => <Select id={id} {...(control["aria-describedby"] ? { describedBy: control["aria-describedby"] } : {})} value={place} options={places(all, lead, category?.name)} onChange={setPlace} />}
           </Field>
         </div>
         <div className="flex flex-col gap-2">
@@ -223,6 +267,7 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade }:
             ) : null}
           </div>
           {kept ? <p className="text-sm text-ink-muted">{t("folder.new.agentOff", { agent: lead })}</p> : null}
+          {senders ? <p className="text-sm text-ink-muted">{tn("folder.edit.alsoSenders", senders)} <Link href="/mail/sort" onClick={() => onOpenChange(false)} className="focus-ring rounded-sm text-accent-default hover:underline">{t("menu.sortSenders")}</Link></p> : null}
         </div>
         {chosen === "exact" ? (
           <div className="flex items-center justify-between gap-3 rounded-md bg-surface-sunken px-4 py-3" role="status">
@@ -258,7 +303,7 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade }:
         {failed ? <p role="alert" className="text-sm text-status-danger">{failed}</p> : null}
         <div className="flex items-center justify-end gap-2 border-t border-line-subtle pt-4">
           <Button variant="quiet" onClick={() => onOpenChange(false)}>{t("folder.new.cancel")}</Button>
-          <Button type="submit" variant="primary" loading={save.isPending} disabled={!ready}>{t("folder.new.create")}</Button>
+          <Button type="submit" variant="primary" loading={writing.isPending} disabled={!ready}>{t(category ? "settings.save" : "folder.new.create")}</Button>
         </div>
       </form>
     </Dialog>

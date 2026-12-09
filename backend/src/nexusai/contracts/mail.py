@@ -628,6 +628,11 @@ class UpdateCategory(BaseModel):
     ai_reads: bool | None = None
     # Moves it inside this folder; empty moves it to the top of its home (or of ai_reads').
     parent: str | None = Field(default=None, max_length=64)
+    # Its rule as lines, as the folder dialog writes it: replaces the folder's own rule.
+    conditions: list[RuleCondition] | None = Field(default=None, max_length=10)
+    exceptions: list[RuleCondition] = Field(default_factory=list, max_length=10)
+    # With conditions: move the mail already here that the rule now catches.
+    file_existing: bool = True
 
 
 class MergeCategories(BaseModel):
