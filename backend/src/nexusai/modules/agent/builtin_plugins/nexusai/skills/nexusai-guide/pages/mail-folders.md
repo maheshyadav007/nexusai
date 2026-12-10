@@ -24,6 +24,8 @@ description: Priority, Read by {{agent.session.name}} and Kept private, folders,
 - Each row shows the sender's name, the subject, the first line and the date, with a star or paperclip when it has one. Pointing at a row shows its tick box, Archive, Delete and Mark read, its folder and whether the AI reads it.
 - Ticking rows (or x on the row in focus) turns the header into a bar: Archive, Delete, Read, Star, Move to…, Select all (every row loaded), and ✕. Shift-click ticks every row in between.
 - Archive and Delete from the list, the bar, the right-click menu or a key show Undo for a few seconds; Undo puts the mail back where it was, in its folder.
+- Drag a row (or any ticked row, which takes all the ticked ones) onto a folder's tab to move it there, or onto Archive or Trash in the sidebar; dragging over the folded More opens it. A notice says where it went, with Undo.
+- A dot beside the list's title says how syncing is going: pointing at it says "Up to date · checked 10:42" or how far a sync has got. A sync that can't go on shows at once at the foot of the list, in words, with Fix, which opens the account.
 - Keys: j/k move, Enter opens, e archives, # deletes, s stars, u marks read or unread, x ticks. ? lists every shortcut.
 
 ## Reading a conversation

@@ -1,5 +1,6 @@
 "use client";
 
+import { carriesThreads } from "./mailMoves";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import appConfig from "@/app.config.json";
 import { Icon } from "@/ui/icons";
@@ -40,6 +41,7 @@ export function useRememberedFold(id: string, startOpen: boolean, holdsActive: b
 /** A group in the sidebar: a quiet heading like Agent's or Planner's, with its rows under it at
  *  the same level as the rows above. It folds by its heading and remembers, and opens by itself
  *  while the page shown is inside it, so the open folder is never hidden. */
+// Dragging conversations over a folded section opens it, so Archive and Trash can take the drop.
 export function SidebarFold({ id, label, actions, open: startOpen = false, remember = true, holdsActive, children }: { id: string; label: string; actions?: ReactNode; open?: boolean; remember?: boolean; holdsActive: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(startOpen);
   const panel = useId();
@@ -66,7 +68,7 @@ export function SidebarFold({ id, label, actions, open: startOpen = false, remem
     // Not a landmark of its own: the list inside is named, and the heading's button says what it folds.
     <div className="flex shrink-0 flex-col gap-1">
       <div className="flex items-center gap-1 pr-1">
-        <Pressable aria-expanded={shown} aria-controls={panel} onClick={toggle} className="group flex min-w-0 flex-1 items-center gap-1 rounded-sm px-2 py-px text-left text-sm text-ink-muted transition-colors duration-fast hover:text-ink-primary">
+        <Pressable aria-expanded={shown} aria-controls={panel} onClick={toggle} onDragEnter={(event) => { if (carriesThreads(event) && !shown) setOpen(true); }} className="group flex min-w-0 flex-1 items-center gap-1 rounded-sm px-2 py-px text-left text-sm text-ink-muted transition-colors duration-fast hover:text-ink-primary">
           <span className="min-w-0 truncate">{label}</span>
           <Icon name="chevronDown" className={`h-3 w-3 shrink-0 opacity-0 transition duration-fast group-hover:opacity-100 group-focus-visible:opacity-100 ${shown ? "" : "-rotate-90 opacity-100"}`} />
         </Pressable>

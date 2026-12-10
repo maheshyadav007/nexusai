@@ -5,7 +5,9 @@ import Link from "next/link";
 import type { ThreadRow } from "@/ui/client/contracts.generated";
 import { useShortDate } from "@/ui/client/format";
 import { useCategories, useMailAccounts } from "@/ui/client/mail";
-import { useRef } from "react";
+import { useContext, useRef } from "react";
+import { startDrag } from "@/ui/shell/mailMoves";
+import { PickedContext } from "./listOrder";
 import { useMoveWithUndo, useThreadActions } from "@/ui/features/mail/threadActions";
 import { useSetRead } from "@/ui/client/mail";
 import { Checkbox } from "@/ui/primitives/Checkbox";
@@ -64,6 +66,7 @@ function useOtherPeople(thread: ThreadRow): string {
 export interface RowPick { checked: boolean; selecting: boolean; onChange: (checked: boolean, shift: boolean) => void }
 
 export function ThreadRowView({ thread, excerpt, href, active = false, highlight, reason, pick, from = "inbox" }: { thread: ThreadRow; excerpt?: string; href?: string; highlight?: string; active?: boolean; reason?: string; pick?: RowPick; from?: "inbox" | "archive" }) {
+  const picked = useContext(PickedContext);
   const others = useOtherPeople(thread);
   const lead = useLeadName();
   const people = thread.sender_name || others;
@@ -80,7 +83,7 @@ export function ThreadRowView({ thread, excerpt, href, active = false, highlight
   return (
     <ContextMenu items={actions}>
     <div className="group relative">
-    <Link href={href ?? `/mail/all/${thread.id}`} aria-current={active ? "page" : undefined} className={`focus-ring flex items-start gap-2 border-b border-line-subtle px-3 py-3 transition-colors duration-fast ${active || pick?.checked ? "bg-selected" : "group-hover:bg-hover"}`}>
+    <Link href={href ?? `/mail/all/${thread.id}`} draggable onDragStart={(event) => startDrag(event, (picked?.has(thread.id) ? [...picked.values()] : [thread]).map((row) => ({ id: row.id, subject: row.subject, category: row.category ?? null })))} aria-current={active ? "page" : undefined} className={`focus-ring flex items-start gap-2 border-b border-line-subtle px-3 py-3 transition-colors duration-fast ${active || pick?.checked ? "bg-selected" : "group-hover:bg-hover"}`}>
       <span aria-hidden className={`mt-1 h-2 w-2 shrink-0 rounded-full ${unread ? "bg-accent-default" : ""} ${pick ? (pick.selecting ? "invisible" : "group-hover:invisible group-focus-within:invisible") : ""}`} />
       <span className="flex min-w-0 flex-1 flex-col gap-px">
         <span className="flex items-baseline justify-between gap-3">

@@ -25,6 +25,8 @@ NexusAI is a work app for mail, documents and notes that runs on the person's ow
 - Every change an agent makes shows where it happened, and most can be undone: a notice at the top right says "Done" with Undo.
 - What waits for the person's yes is in Matters › Approvals and behind the shield at the top right.
 - The island in the middle of the top bar shows what's running; click it for "What's running".
+- Back (the arrow at the top left, or ⌘[ / Ctrl+[) returns to the last page where the person was, with the list scrolled as it was; ⌘] / Ctrl+] goes forward again.
+- On the mail and search pages the chat opens over the reading side rather than squeezing a fourth column in; elsewhere it sits beside the page.
 - Sessions lists every chat, the agents' own included.
 
 ## The model

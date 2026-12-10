@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { mayRestart, PYTHON_FLAGS, serviceEnv, freePort, persistentFrontendPort, waitReady, waitExit, isAlive, launchInstaller, runInstaller, waitInstalledServices } = require('./runtime.cjs');
+const { historyKey } = require('./history-keys.cjs');
 const layout = require('./layout.cjs');
 const { createQuickAsk } = require('./quick-ask.cjs');
 const startupItem = require('./startup.cjs');
@@ -574,6 +575,12 @@ async function start() {
   });
   window.webContents.on('will-navigate', (event, url) => {
     if (new URL(url).origin !== origin) { event.preventDefault(); if (/^https?:\/\//.test(url)) void shell.openExternal(url); }
+  });
+  window.webContents.on('before-input-event', (event, input) => {
+    const step = historyKey(input, process.platform);
+    const history = window.webContents.navigationHistory;
+    if (step === 'back' && history.canGoBack()) { event.preventDefault(); history.goBack(); }
+    else if (step === 'forward' && history.canGoForward()) { event.preventDefault(); history.goForward(); }
   });
   window.webContents.on('render-process-gone', (_, details) => errors.push(`Renderer stopped: ${details.reason}`));
   window.webContents.on('console-message', (details) => {

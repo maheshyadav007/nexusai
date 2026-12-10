@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { type DragEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../icons";
 import { Menu, type MenuItem } from "./Menu";
 import { ActiveMark } from "./Motion";
@@ -21,7 +21,14 @@ const TAB = {
 
 /** A row of places to go, as tabs: as many as fit in view, the rest in a "more" menu. The one
  *  you're on always stays in view. Links, not panels, since each tab is a page of its own. */
-export function LinkTabs({ label, tabs, more, extra = [], onPick, size = "md", end }: { label: string; tabs: readonly LinkTab[]; more: (count: number) => string; extra?: readonly MenuItem[]; onPick: (href: string) => void; size?: keyof typeof TAB; end?: React.ReactNode }) {
+/** Tabs something can be dropped on: which accept what's being dragged, and what a drop does. */
+export interface TabDrop {
+  accepts: (href: string, event: DragEvent) => boolean;
+  drop: (href: string, event: DragEvent) => void;
+}
+
+export function LinkTabs({ label, tabs, more, extra = [], onPick, size = "md", end, drop }: { label: string; tabs: readonly LinkTab[]; more: (count: number) => string; extra?: readonly MenuItem[]; onPick: (href: string) => void; size?: keyof typeof TAB; end?: React.ReactNode; drop?: TabDrop }) {
+  const [over, setOver] = useState<string | null>(null);
   const group = useId();
   const visible = useFit(tabs.length, tabs.map((tab) => `${tab.label}${tab.count ?? ""}`).join("|"));
   const shown = tabs.slice(0, visible.count);
@@ -46,7 +53,13 @@ export function LinkTabs({ label, tabs, more, extra = [], onPick, size = "md", e
             <Link
               href={tab.href}
               aria-current={tab.active ? "page" : undefined}
-              className={`focus-ring relative inline-flex items-center gap-1 rounded-md ${TAB[size]} transition-colors duration-fast ${tab.active ? "text-ink-primary" : "text-ink-secondary hover:bg-hover hover:text-ink-primary"}`}
+              {...(drop ? {
+                onDragOver: (event: DragEvent) => { if (drop.accepts(tab.href, event)) { event.preventDefault(); setOver(tab.href); } },
+                onDragLeave: () => setOver((current) => (current === tab.href ? null : current)),
+                onDrop: (event: DragEvent) => { if (!drop.accepts(tab.href, event)) return; event.preventDefault(); setOver(null); drop.drop(tab.href, event); },
+              } : {})}
+              data-drop-over={over === tab.href || undefined}
+              className={`focus-ring relative inline-flex items-center gap-1 rounded-md ${TAB[size]} transition-colors duration-fast ${over === tab.href ? "bg-selected text-ink-primary ring-1 ring-accent-fill" : tab.active ? "text-ink-primary" : "text-ink-secondary hover:bg-hover hover:text-ink-primary"}`}
             >
               {tab.active ? <ActiveMark group={group} /> : null}
               <span className="relative whitespace-nowrap">{tab.label}</span>

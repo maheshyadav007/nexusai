@@ -21,8 +21,8 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { t, type StringKey } from "@/ui/strings";
 import { Composer } from "./Composer";
 import { FolderTabs } from "./FolderTabs";
-import { NoAccount, SyncNotice } from "./MailList";
-import { ListOrderContext, usePublishOrder } from "./listOrder";
+import { NoAccount, SyncNotice, SyncProblem } from "./MailList";
+import { ListOrderContext, PickedContext, usePublishOrder } from "./listOrder";
 import { useMoveWithUndo } from "./threadActions";
 import { ThreadRowView, type RowPick } from "./ThreadRowView";
 
@@ -346,11 +346,12 @@ export function MailWorkspace({ folder, category = null, location = null, childr
   }
   return (
     <ListOrderContext.Provider value={order}>
+    <PickedContext.Provider value={selection.picked}>
     <div className="flex h-full">
       <section aria-label={title} className={`min-h-0 w-full shrink-0 flex-col border-r border-line-subtle md:flex md:w-mail-list ${reading ? "hidden" : "flex"}`}>
         {selection.picked.size ? <BulkBar picked={selection.picked} scope={scope} from={from} onSet={selection.set} onClear={selection.clear} /> : (
         <header className={`flex h-topbar shrink-0 items-center justify-between gap-3 px-4 ${folder === "inbox" || folder === "kept" || category ? "" : "border-b border-line-subtle"}`}>
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-1">
             <h1 className="truncate text-lg font-medium text-ink-primary">{title}</h1>
             <SyncNotice />
           </div>
@@ -379,6 +380,7 @@ export function MailWorkspace({ folder, category = null, location = null, childr
         ) : (
           <ThreadList title={title} role={role} category={category} location={location} base={base} icon={shown.icon} empty={category || location ? "mail.empty.category" : shown.empty} selection={selection} scope={scope} from={from} />
         )}
+        <SyncProblem />
       </section>
       <div className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${reading ? "" : "hidden md:block"}`}>
         {selection.picked.size ? (
@@ -388,6 +390,7 @@ export function MailWorkspace({ folder, category = null, location = null, childr
         ) : children}
       </div>
     </div>
+    </PickedContext.Provider>
     </ListOrderContext.Provider>
   );
 }

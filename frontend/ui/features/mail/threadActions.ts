@@ -3,7 +3,7 @@
 import { useLeadName } from "@/ui/client/home";
 import { useRouter } from "next/navigation";
 import type { ThreadRow } from "@/ui/client/contracts.generated";
-import { useCategories, useMoveThread, useNotAboutMe, useSetCategory, useSetFlag, useSetRead, useToInbox } from "@/ui/client/mail";
+import { useCategories, useNotAboutMe, useSetCategory, useSetFlag, useSetRead, useToInbox } from "@/ui/client/mail";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { useHideFromAi } from "@/ui/features/mail/HideFromAi";
 import type { MenuItem } from "@/ui/primitives/Menu";
@@ -12,22 +12,9 @@ import { t } from "@/ui/strings";
 
 /** What can be done to a conversation. The right-click menu and any toolbar read this one list.
  *  Kept private, it can be let back; otherwise hidden, from here or with its sender. */
-/** Archive or delete, then a few seconds of Undo that puts every one back where it was. */
-export function useMoveWithUndo() {
-  const move = useMoveThread();
-  const toast = useToast();
-  return (threads: readonly ThreadRow[], to: "archive" | "trash", from: "inbox" | "archive" = "inbox") => {
-    const failed = (error: Error) => toast({ title: error.message, tone: "danger" });
-    const back = () => Promise.all(threads.map((thread) => move.mutateAsync({ id: thread.id, to: from }))).catch(failed);
-    const one = threads.length === 1 ? threads[0]?.subject || t("mail.noSubject") : null;
-    void Promise.all(threads.map((thread) => move.mutateAsync({ id: thread.id, to })))
-      .then(() => toast({
-        title: one ? t(to === "archive" ? "mail.archived" : "mail.deleted", { subject: one }) : t(to === "archive" ? "mail.archivedMany" : "mail.deletedMany", { count: threads.length }),
-        action: { label: t("mail.undo"), run: () => void back() },
-      }))
-      .catch(failed);
-  };
-}
+export { useMoveWithUndo } from "@/ui/shell/mailMoves";
+
+import { useMoveWithUndo } from "@/ui/shell/mailMoves";
 
 export function useThreadActions(thread: ThreadRow, href?: string, hidden = false, from: "inbox" | "archive" = "inbox"): MenuItem[] {
   const moveWithUndo = useMoveWithUndo();

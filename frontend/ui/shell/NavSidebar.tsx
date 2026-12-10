@@ -13,7 +13,8 @@ import { SidebarFold } from "./SidebarFold";
 import { customFolders, folderHref, isCurrentMail, spamFolders } from "./customMail";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useState, type DragEvent, type ReactNode } from "react";
+import { carriesThreads, draggedThreads, useMoveWithUndo } from "./mailMoves";
 import { useCategories, useDrafts, useMailFolders } from "@/ui/client/mail";
 import { Icon } from "@/ui/icons";
 import { AttentionCount } from "@/ui/primitives/AttentionCount";
@@ -38,6 +39,15 @@ function NavRow({ item, active, collapsed, count, attention, fresh }: { item: Na
   const countId = useId();
   const counted = !collapsed && Boolean(count);
   const news = !collapsed && Boolean(fresh);
+  // Conversations can be dropped on Archive and Trash (FO-2).
+  const moveWithUndo = useMoveWithUndo();
+  const [over, setOver] = useState(false);
+  const bin = item.id === "archive" || item.id === "trash" ? item.id : null;
+  const dropping = bin ? {
+    onDragOver: (event: DragEvent) => { if (carriesThreads(event)) { event.preventDefault(); setOver(true); } },
+    onDragLeave: () => setOver(false),
+    onDrop: (event: DragEvent) => { if (!carriesThreads(event)) return; event.preventDefault(); setOver(false); moveWithUndo(draggedThreads(event), bin); },
+  } : {};
   const describedBy = [counted ? countId : "", news ? `${countId}-new` : ""].filter(Boolean).join(" ");
   const row = (
     <Link
@@ -45,7 +55,8 @@ function NavRow({ item, active, collapsed, count, attention, fresh }: { item: Na
       aria-current={active ? "page" : undefined}
       {...(collapsed ? { "aria-label": label } : {})}
       {...(describedBy ? { "aria-describedby": describedBy } : {})}
-      className={`${NAV_ROW} ${navRowState(active)} ${collapsed ? "justify-center" : ""}`}
+      {...dropping}
+      className={`${NAV_ROW} ${navRowState(active)} ${over ? "bg-selected ring-1 ring-accent-fill" : ""} ${collapsed ? "justify-center" : ""}`}
     >
       {active ? <ActiveMark group={ACTIVE_ROW} className={NAV_ACTIVE} /> : null}
       <span className="relative flex min-w-0 flex-1 items-center gap-3">

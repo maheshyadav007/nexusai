@@ -50,7 +50,7 @@ test("SH-3 sidebar collapses, expands, and remembers", async ({ page }) => {
   await shot(page, "SH-3");
 });
 
-test("SH-4 back returns to the list at the same scroll position", async ({ page }) => {
+test("SH-4 back and forward (button, ⌘[ ⌘]) return to the list at the same scroll position", async ({ page }) => {
   await page.goto("/mail/all");
   const rows = page.getByTestId("thread-row");
   await expect(rows.first()).toBeVisible();
@@ -65,12 +65,21 @@ test("SH-4 back returns to the list at the same scroll position", async ({ page 
   await page.mouse.wheel(0, 2500);
   await expect.poll(scrollTop).toBeGreaterThan(1000);
   const before = await scrollTop();
-  await rows.nth(2).getByRole("link").first().click();
+  // A row on screen, as a person would click: the virtual list also draws rows above the view.
+  const onScreen = await rows.evaluateAll((all) => all.findIndex((row) => { const box = row.getBoundingClientRect(); return box.top > 200 && box.bottom < window.innerHeight; }));
+  await rows.nth(onScreen).getByRole("link").first().click();
   await expect(page).toHaveURL(/\/mail\/all\/\d+/);
   await page.getByRole("button", { name: "Back" }).first().click();
   await expect(page).toHaveURL(/\/mail\/all$/);
   await expect.poll(scrollTop, { message: "scroll position kept" }).toBeGreaterThan(before - 200);
   await shot(page, "SH-4");
+  // ⌘[ and ⌘] are the desktop window's (desktop/history-keys.cjs, tested there); they step the same
+  // history as the browser's own Back and Forward, used here.
+  await page.goForward();
+  await expect(page, "forward goes to the conversation again").toHaveURL(/\/mail\/all\/\d+/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/mail\/all$/);
+  await expect.poll(scrollTop, { message: "scroll kept through history too" }).toBeGreaterThan(before - 200);
 });
 
 test("SH-5 ⌘K opens search from any page", async ({ page }) => {

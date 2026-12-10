@@ -1,11 +1,15 @@
 "use client";
 
 import { createContext, useContext, useRef } from "react";
+import type { ThreadRow } from "@/ui/client/contracts.generated";
 
 /** The conversations of the list on screen, in its order, so the reader can go to the next one. */
 export interface ListOrder { ids: readonly number[]; base: string; publish: (ids: readonly number[]) => void }
 
 export const ListOrderContext = createContext<ListOrder | null>(null);
+
+/** The ticked conversations, so picking up a ticked row carries all of them. */
+export const PickedContext = createContext<ReadonlyMap<number, ThreadRow> | null>(null);
 
 /** The conversations before and after this one in the list beside it, if there is a list. */
 export function useNeighbours(id: number): { previous: string | null; next: string | null } {
