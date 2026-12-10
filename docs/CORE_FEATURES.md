@@ -125,8 +125,8 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | SR-4 | Filters: from, date, folder, has attachment; and typed `from:`, `to:`, `subject:`, `has:attachment`, `is:unread`, `before:`, `after:` | ☑️ |
 | SR-5 | Words inside attachments are found | ☑️ |
 | SR-6 | Opening a result and coming back keeps the search and its filters | ☑️ |
-| SR-7 | Recent searches offered when the box is empty | ❌ |
-| SR-8 | No results says so, and suggests a looser search | ❌ |
+| SR-7 | Recent searches offered when the box is empty, each removable (× or Clear), with search words to try | ☑️ |
+| SR-8 | No results says what found nothing, and offers a looser search in one click (no filters, words only, the other tab) | ☑️ |
 
 ## 9. Needs you (Today)
 

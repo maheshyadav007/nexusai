@@ -65,20 +65,33 @@ test("SR-6 back from a result keeps the search and its filters", async ({ page }
   await shot(page, "SR-6");
 });
 
-test("SR-7 recent searches when the box is empty", async ({ page }) => {
-  await full(page, answers.search.subjectWord);
+test("SR-7 recent searches when the box is empty, each removable, with words to try", async ({ page }) => {
+  const results = await full(page, answers.search.subjectWord);
+  await expect(results.first()).toBeVisible();
+  // Kept once it settles with results, not for every half-typed word.
+  await page.waitForTimeout(1500);
   await page.goto("/mail/all");
   await settle(page);
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = page.getByRole("dialog", { name: "Search" });
-  await expect(dialog.getByText("Recent")).toBeVisible();
-  await expect(dialog.getByText(answers.search.subjectWord)).toBeVisible();
+  const recent = dialog.getByRole("region", { name: "Recent" });
+  await expect(recent.getByText(answers.search.subjectWord)).toBeVisible();
+  await dialog.getByRole("region", { name: "Try" }).getByRole("button", { name: "is:unread" }).click();
+  await expect(dialog.getByRole("searchbox")).toHaveValue("is:unread ");
+  await dialog.getByRole("searchbox").fill("");
   await shot(page, "SR-7");
+  await recent.getByRole("button", { name: `Remove ${answers.search.subjectWord}` }).click();
+  await expect(recent.getByText(answers.search.subjectWord), "removed").toHaveCount(0);
 });
 
-test("SR-8 no results says so, and suggests a looser search", async ({ page }) => {
-  await full(page, "qwxyzzy nothing like this");
-  await expect(page.getByText("Nothing found")).toBeVisible();
+test("SR-8 no results says so, and offers a looser search", async ({ page }) => {
+  await full(page, "qwxyzzy is:unread");
+  const none = page.getByTestId("search-none");
+  await expect(none).toContainText("Nothing matches");
   await shot(page, "SR-8");
-  await expect(page.getByText(/Try|fewer words|check the spelling/i).first(), "a suggestion").toBeVisible();
+  await none.getByRole("button", { name: "Search just “qwxyzzy”" }).click();
+  await expect(page).toHaveURL(/q=qwxyzzy(&|$)/);
+  await page.getByTestId("search-none").getByRole("button", { name: "Search documents" }).click();
+  await expect(page).toHaveURL(/in=documents/);
 });
+

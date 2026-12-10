@@ -89,8 +89,8 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - SR-4 ☑️ Filters and `from:` `to:` etc.
 - SR-5 ☑️ Finds text in attachments
 - SR-6 ☑️ Back keeps search and filters
-- SR-7 ❌ Recent searches
-- SR-8 ❌ "no results"
+- SR-7 ☑️ Recent searches, removable; words to try
+- SR-8 ☑️ No results offers a looser search
 
 ## 9. Needs you (Today)
 - NY-1 🟡 Greeting + brief + Needs you
