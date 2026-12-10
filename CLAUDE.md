@@ -90,6 +90,18 @@ Imports go one way, enforced by import-linter: `api → modules → kernel → c
 - **Statuses:** ✅ Confirmed (the person looked and said it's right; set by hand, only on their word) · ☑️ Verified (its check passes) · 🟡 Unverified (in the app, no passing check) · ❌ Missing. After building, run the core checks (`npx playwright test -c playwright.core.config.ts` from `frontend/`) and refresh both files with `node frontend/scripts/core-status.mjs <main-suite log>`. Keep the main suite's log outside `frontend/test-results/`: Playwright clears that folder when it starts.
 - **Commit the list with the work** that changed it, and say in the reply what moved.
 
+## Design language (every screen, every mockup)
+
+Agreed with the person over iterations 2026-11 → 2026-12; `frontend/ui/DESIGN_DIRECTION.md` has the history. Clean, beautiful, organised and logical, from the first draft:
+
+- **Rest clean, reveal on hover.** Meta (addresses, chips, counts' meaning, status/importance, "Saved 10:42", row actions, tick boxes, why-it's-here) stays hidden and appears on hover where the person is looking. Fade it (`opacity-0` + `group-hover:opacity-100` and `focus-within`), don't remove it, so keyboard and screen readers still reach it. Errors and anything needing the person show at once.
+- **Intelligence first.** Priority and the AI's groups before a plain inbox; All mail last. Posty's actions (Ask, Summarize, Draft reply) stay as words; every other header action is an icon with a tooltip, rare ones under ⋯ More.
+- **AI shows before it changes.** A rewrite, rule or move from Posty is offered first (Use it / Keep mine); nothing replaces the person's work silently, and anything done has Undo.
+- **Short words.** Concise labels, no explanatory sentences in the UI; say what happened and where ("Mail from Sara now goes to Sara", "Kept in Drafts").
+- **One system.** Spacing only from the theme scale, one control height and rounding, components only from `ui/primitives` (choice controls: Switch / Segmented / TileGroup / Select / Checkbox list), selected = neutral ink wash. Never repeat what the screen already shows; long lists go behind a link.
+- **Logical order.** Most-used first, related things side by side, one place for each thing (one home per feature, same menus everywhere), keys for the common actions.
+- **Keep what's built.** A mockup that redraws other areas doesn't change them; only the area it's for is built.
+
 ## Working conventions
 
 - UI or UX changes need a mockup the user approves before you build them. In a plan or review, propose and don't build until told.
