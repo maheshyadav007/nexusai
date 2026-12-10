@@ -12,7 +12,7 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { t } from "@/ui/strings";
 import { Composer } from "./Composer";
 import { NewMessage } from "./MailWorkspace";
-import { NoAccount, SyncNotice } from "./MailList";
+import { NoAccount, SyncNotice, SyncProblem } from "./MailList";
 import { useMailAccounts } from "@/ui/client/mail";
 
 export function DraftsScreen() {
@@ -29,6 +29,7 @@ export function DraftsScreen() {
           <NewMessage />
         </div>
       </header>
+      <SyncProblem />
       {accounts.data && !accounts.data.active ? <NoAccount /> : null}
       {drafts.isPending ? <Skeleton className="h-6 w-full" /> : null}
       {drafts.isError ? <ErrorState title={t("mail.list.error")} onRetry={() => void drafts.refetch()} /> : null}

@@ -31,13 +31,29 @@ test("MA-3 mail sent while sync was stopped arrives once it's back, with no dupl
   await shot(page, "MA-3");
 });
 
-test("MA-4 sync status is visible: up to date, syncing, or the error", async ({ page }) => {
+test("MA-4 sync status: a dot by the title says when it checked; an error shows at once with Fix", async ({ page }) => {
   await page.goto("/connectors?connector=email");
   await expect(page.getByTestId("mail-state")).toContainText(/Up to date|Syncing|Paused/);
   await shot(page, "MA-4");
   // The person shouldn't have to find Integrations to see it: the sidebar or mail page says it too.
   await page.goto("/mail/all");
-  await expect(page.getByText(/Up to date|Synced|Last checked|Syncing/).first(), "status shown where mail is").toBeVisible();
+  // A dot beside the list's title; pointing at it says when it last checked.
+  const dot = page.getByTestId("sync-dot");
+  await expect(dot, "status shown where mail is").toBeVisible();
+  await dot.hover();
+  await expect(page.getByRole("tooltip"), "pointing says it in words").toContainText(/Up to date · checked|Syncing/);
+  await shot(page, "MA-4-dot");
+  // An error shows at once, in words, with Fix that opens the account.
+  await page.route("**/api/queries/mail.status", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), state: "failed", message: "Can't sign in: the password was refused." } });
+  });
+  await page.reload();
+  const problem = page.getByTestId("sync-problem");
+  await expect(problem).toContainText("the password was refused");
+  await shot(page, "MA-4-error");
+  await problem.getByRole("link", { name: "Fix" }).click();
+  await expect(page).toHaveURL(/connectors\?connector=email/);
 });
 
 test("MA-6 archiving and deleting in NexusAI never deletes on the server", async ({ request }) => {

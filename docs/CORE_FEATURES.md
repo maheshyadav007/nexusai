@@ -34,9 +34,9 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | SH-1 | Sidebar: Today, Matters, Documents, Messages; Mail: Priority, Read by Posty, Kept private, Starred, Sent, Drafts (when there are some), More (Important, Archive, Trash, All mail last); Posty; Integrations; Settings in the account menu | ☑️ |
 | SH-2 | Unread counts beside Read by Posty, Kept private, each folder and Messages | ☑️ |
 | SH-3 | Sidebar collapses and expands, and remembers which | ☑️ |
-| SH-4 | Back and forward (buttons, ⌘[ ) return to the previous page and its scroll position | ❌ |
+| SH-4 | Back and forward (button, ⌘[ ⌘] in the desktop app) return to the previous page and its scroll position | ☑️ |
 | SH-5 | ⌘K opens search from any page | ☑️ |
-| SH-6 | Never more than three columns; the chat covers the reader instead of adding a fourth | ❌ |
+| SH-6 | Never more than three columns; the chat covers the reader instead of adding a fourth | ☑️ |
 | SH-7 | Every page has the same header, loading state, empty state and error state with Retry | ☑️ |
 | SH-8 | Losing the backend shows one banner, and the page recovers by itself when it's back | 🟡 no check yet |
 | SH-9 | Keyboard: every action reachable by Tab, visible focus, Esc closes the top layer | ☑️ |
@@ -49,7 +49,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MA-1 | Add a POP3 or IMAP account with server, user and password; "Test connection" says OK or the error | ☑️ |
 | MA-2 | New mail appears within a minute of reaching the server, without reloading | ☑️ |
 | MA-3 | Sync survives sleep, network loss and restart, and catches up without duplicates | ☑️ |
-| MA-4 | Sync status visible: last synced, syncing now, or the error and what to do | ❌ |
+| MA-4 | Sync status: a dot by the list title says when it last checked or how far it has got; an error shows at once with Fix | ☑️ |
 | MA-5 | Import a PST archive in the background, with progress, pause and resume | ☑️ |
 | MA-6 | Nothing on the mail server is ever deleted by NexusAI | ☑️ |
 
@@ -107,7 +107,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | ID | Feature | Status |
 |---|---|---|
 | FO-1 | Make, rename and delete a folder; folders can be nested | ☑️ |
-| FO-2 | Move a conversation to a folder (menu, drag, bulk) | ❌ |
+| FO-2 | Move a conversation to a folder (menu, drag onto a folder tab or Archive/Trash, bulk), with Undo | ☑️ |
 | FO-3 | "Always put mail from this sender here" from a conversation, in two clicks | ☑️ |
 | FO-4 | Rules by sender or subject (starts with, contains); first match wins, shown in order | ☑️ |
 | FO-5 | New mail matching a rule lands in its folder, with "filed by rule X" and "This was wrong" | ☑️ |

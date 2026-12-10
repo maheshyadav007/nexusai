@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import type { MailCategory } from "@/ui/client/contracts.generated";
 import { useLeadName } from "@/ui/client/home";
 import { useCategories } from "@/ui/client/mail";
-import { LinkTabs, type LinkTab } from "@/ui/primitives/LinkTabs";
+import { LinkTabs, type LinkTab, type TabDrop } from "@/ui/primitives/LinkTabs";
+import { carriesThreads, draggedThreads, useFileWithUndo } from "@/ui/shell/mailMoves";
 import { HOME_HREF } from "@/ui/shell/HomeNav";
 import { ancestors, CALENDAR, categoryHref, FOLDERS_HREF, folderTree, keptFromAi } from "@/ui/shell/customMail";
 import { t } from "@/ui/strings";
@@ -24,6 +25,10 @@ export function FolderTabs({ folder, category }: { folder: string; category: str
   const router = useRouter();
   const lead = useLeadName();
   const categories = useCategories().data?.categories ?? [];
+  const file = useFileWithUndo();
+  // A conversation dropped on a folder's tab goes into that folder; All isn't a folder.
+  const folderAt = (href: string) => categories.find((item) => categoryHref(item.name) === href)?.name;
+  const drop: TabDrop = { accepts: (href, event) => carriesThreads(event) && Boolean(folderAt(href)), drop: (href, event) => { const name = folderAt(href); if (name) file(draggedThreads(event), name); } };
   const side = homeOf(folder, category, categories);
   if (!side) return null;
   const kept = side === "kept";
@@ -41,6 +46,7 @@ export function FolderTabs({ folder, category }: { folder: string; category: str
     <div className="shrink-0 border-b border-line-subtle">
       <div className="px-3 pb-2">
         <LinkTabs
+          drop={drop}
           label={t("mail.tabs.label", { name: home })}
           tabs={tabs}
           more={(count) => t("mail.tabs.more", { count })}
@@ -51,6 +57,7 @@ export function FolderTabs({ folder, category }: { folder: string; category: str
       {top && inside.length ? (
         <div className="border-t border-line-subtle bg-surface-page px-3 py-2">
           <LinkTabs
+            drop={drop}
             size="sm"
             label={t("mail.tabs.label", { name: top })}
             tabs={[

@@ -16,9 +16,9 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - SH-1 ☑️ Sidebar: Priority, two groups, Starred, Sent, More (All mail last)
 - SH-2 ☑️ Unread counts on groups and folders
 - SH-3 ☑️ Sidebar collapses, remembers
-- SH-4 ❌ Back/forward keep your place
+- SH-4 ☑️ Back/forward keep your place
 - SH-5 ☑️ ⌘K search anywhere
-- SH-6 ❌ Max 3 columns; chat covers reader
+- SH-6 ☑️ Max 3 columns; chat covers reader
 - SH-7 ☑️ Same loading/empty/error/Retry everywhere
 - SH-8 🟡 One offline banner, self-recovers
 - SH-9 ☑️ Tab reaches everything, visible focus, Esc closes
@@ -28,7 +28,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MA-1 ☑️ Add POP3/IMAP, Test connection
 - MA-2 ☑️ New mail within a minute
 - MA-3 ☑️ Survives sleep/restart, no duplicates
-- MA-4 ❌ Sync status and errors shown
+- MA-4 ☑️ Sync status and errors shown
 - MA-5 ☑️ PST import, progress, pause/resume
 - MA-6 ☑️ Never deletes on the server
 
@@ -74,7 +74,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 
 ## 7. Folders and rules
 - FO-1 ☑️ Make, rename, delete, nest folders
-- FO-2 ❌ Move by menu, drag, bulk
+- FO-2 ☑️ Move by menu, drag, bulk
 - FO-3 ☑️ "Always put these here" in 2 clicks
 - FO-4 ☑️ Rules by sender/subject, in order
 - FO-5 ☑️ "Filed by rule X" + "This was wrong"

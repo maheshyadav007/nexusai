@@ -454,6 +454,49 @@ svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stro
 </div>
 <div style="height:40px"></div>
 
+<div class="cap"><h2>6 · Moving, sync, back and the chat</h2><p><b>Drag</b> conversations onto a folder tab, Archive or Trash. The list title says <b>Up to date</b> as a dot; pointing at it says when and what's syncing; an <b>error shows at once</b> with Fix. <b>Back</b> returns to the same place in the list. The <b>chat slides over the reader</b>; there are never more than three columns.</p></div>
+<div class="frame" id="f6">
+  <div class="slot-side"></div>
+  <div class="sheet">
+    <div class="list" style="width:460px">
+      <div class="lh"><h3>Read by Posty</h3><span class="st" style="position:relative"><span class="dot"></span></span><span class="sp"></span></div>
+      <div class="tabs"><span class="tab on">All <em>23</em></span><span class="tab" style="background:#F4DCC9;color:#000;box-shadow:0 0 0 1.5px #A42D24 inset">Vendors <em style="color:#000">5</em></span><span class="tab">Releases <em>4</em></span><span class="tab">Hiring <em>3</em></span><span class="tab" style="background:rgba(0,0,0,.04)">8 more ⌄</span></div>
+      <div class="row unread sel"><span class="ck on"></span><div class="b"><div class="t"><span class="who">Priya Nair</span><span class="d">4 Dec</span></div><div class="sub">Vendor review deck</div><div class="pv">Message 5 about the Quarterly vendor review.</div></div></div>
+      <div class="row unread sel"><span class="ck on"></span><div class="b"><div class="t"><span class="who">Arjun Mehta</span><span class="d">6 Dec</span></div><div class="sub">Zephyr budget sign-off</div><div class="pv">Can you sign off the zephyr budget by Friday?</div></div></div>
+      <div class="row"><span class="u no" style="margin-left:4px;margin-right:5px"></span><div class="b"><div class="t"><span class="who">Sara Kim</span><span class="d">8 Dec</span></div><div class="sub">Launch photos</div><div class="pv">Photos from the launch.</div></div></div>
+      <div class="row"><span class="u no" style="margin-left:4px;margin-right:5px"></span><div class="b"><div class="t"><span class="who">Jenkins</span><span class="d">3 Dec</span></div><div class="sub">[Jenkins] Build #112 passed</div><div class="pv">All checks passed.</div></div></div>
+      <div class="row"><span class="u no" style="margin-left:4px;margin-right:5px"></span><div class="b"><div class="t"><span class="who">Arjun Mehta</span><span class="d">2 Dec</span></div><div class="sub">Status note 28</div><div class="pv">Nothing blocking this week.</div></div></div>
+    </div>
+    <!-- the drag ghost -->
+    <div style="position:absolute;left:150px;top:86px;background:#000;color:#F2EFEA;border-radius:9px;padding:6px 10px;font-size:12.5px;display:flex;gap:6px;align-items:center;box-shadow:0 10px 24px -10px rgba(0,0,0,.5);transform:rotate(-2deg)"><svg class="i" style="width:14px"><use href="#mail"/></svg>2 conversations</div>
+    <!-- sync hover -->
+    <div class="note" style="left:236px;top:28px">Up to date · checked 10:42 · Gmail</div>
+    <!-- reader with chat over it -->
+    <div class="read">
+      <div class="rh"><span class="ib"><svg class="i"><use href="#up"/></svg></span><span class="ib"><svg class="i"><use href="#down"/></svg></span><span class="sep"></span><span class="btn q">Ask Posty</span><span class="btn q">Summarize</span><span class="btn q">Draft reply</span></div>
+      <div class="rb"><h1>Zephyr budget sign-off</h1><div class="msg"><span class="av">AM</span><div class="b"><div class="hd"><span class="nm">Arjun Mehta</span><span class="tm">6 Dec</span></div><div class="tx">Can you sign off the zephyr budget by Friday?</div></div></div></div>
+    </div>
+    <div style="position:absolute;right:0;top:0;bottom:0;width:340px;background:#FFFEFD;box-shadow:-12px 0 30px -18px rgba(40,30,20,.35);border-left:1px solid #EFEBE4;display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:8px;padding:14px 14px;border-bottom:1px solid #EFEBE4"><b style="font-weight:500">Posty</b><span class="chip" style="margin:0">Zephyr budget sign-off</span><span class="sp"></span><span class="ib"><svg class="i"><use href="#x"/></svg></span></div>
+      <div style="padding:16px 14px;font-size:13.5px;line-height:1.55;color:#1a1816">Arjun needs your sign-off by Friday. The budget is unchanged from the draft you saw on 2 Dec.</div>
+      <div style="margin-top:auto;margin:auto 12px 12px;border:1px solid #DEDAD4;border-radius:12px;padding:10px 12px;color:#8A847C;font-size:13px">Ask Posty…</div>
+    </div>
+    <!-- error variant -->
+    <div class="pop" style="left:24px;bottom:24px;width:410px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 0 0 1px #E9B9B4,0 18px 40px -16px rgb(40 30 20/.28)"><span class="dot" style="background:#A42D24"></span><span style="font-size:13px;color:#A42D24">Can't reach Gmail: the password was refused.</span><span class="sp"></span><span class="btn">Fix</span></div>
+    <div class="pin" style="left:62px;top:66px">1</div>
+    <div class="pin" style="left:206px;top:6px">2</div>
+    <div class="pin" style="left:440px;top:700px">3</div>
+    <div class="pin" style="left:700px;top:60px">4</div>
+  </div>
+</div>
+<div class="legend">
+  <div><i>1</i>Drag one row, or the ticked ones, onto a folder tab (it lights up), or onto Archive or Trash in the sidebar; Undo in the toast (FO-2).</div>
+  <div><i>2</i>Sync is a dot beside the title; pointing at it says when it last checked and what's syncing now (MA-4).</div>
+  <div><i>3</i>A sync error shows at once, in words, with Fix, which opens that account (MA-4).</div>
+  <div><i>4</i>The chat slides over the reader, never a fourth column. Back (or ⌘[) returns to the list where you were, scroll and highlighted row (SH-6, SH-4).</div>
+</div>
+<div style="height:90px"></div>
+
 <script>
 const side=document.getElementById('sidebar').content, rows=document.getElementById('rows').content;
 document.querySelectorAll('.slot-side').forEach(s=>s.replaceWith(side.cloneNode(true)));

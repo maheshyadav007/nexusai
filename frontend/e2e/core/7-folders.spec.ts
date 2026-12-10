@@ -40,22 +40,45 @@ test("FO-1 make, nest, rename and delete a folder", async ({ page }) => {
   await expect(page.getByText("Acme Corp", { exact: true })).toHaveCount(0);
 });
 
-test("FO-2 move a conversation by menu, by drag, and in bulk", async ({ page, request }) => {
-  const subject = `${answers.filler.subjectPrefix} 20`;
-  const id = await threadId(request, subject);
-  await post(request, "/api/commands/categories.save", { name: "Moved here", mode: "smart", in_priority: false });
-  await page.goto("/mail/all");
-  const row = await findRow(page, subject);
+test("FO-2 move a conversation by menu, by drag onto a folder tab or Archive, and in bulk", async ({ page, request }) => {
+  const subjects = [`${answers.filler.subjectPrefix} 20`, `${answers.filler.subjectPrefix} 21`, `${answers.filler.subjectPrefix} 22`];
+  const ids = await Promise.all(subjects.map((subject) => threadId(request, subject)));
+  const folderOf = async (id: number) => (await post(request, "/api/queries/thread.get", { id })).thread.category ?? null;
+  await post(request, "/api/commands/categories.save", { name: "Moved here", mode: "smart", in_priority: false, description: "Moved by hand" });
+  // Read by Posty, where its folders are tabs above the list.
+  await page.goto("/mail/inbox");
+  const row = await findRow(page, subjects[0]!);
   await row.click({ button: "right" });
-  const move = page.getByRole("menuitem", { name: /Move|Add to folder/ });
-  await expect(move, "move from the menu").toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Move|Add to folder/ }), "move from the menu").toBeVisible();
   await page.keyboard.press("Escape");
+  const tab = page.getByRole("navigation", { name: /folders/i }).getByRole("link", { name: /^Moved here/ });
+  await expect(tab, "the folder's tab to drop on").toBeVisible();
+  const before = await folderOf(ids[0]!);
+  await row.getByRole("link").first().dragTo(tab);
+  await expect.poll(() => folderOf(ids[0]!), { message: "dropped on the tab" }).toBe("Moved here");
   await shot(page, "FO-2");
-  // Drag onto a folder in the sidebar.
-  const target = page.getByRole("navigation", { name: "Main navigation" }).getByText("Moved here").first();
-  await expect(target, "the folder is in the sidebar to drop on").toBeVisible();
-  await row.dragTo(target);
-  await expect.poll(async () => (await post(request, "/api/queries/thread.get", { id })).thread.category).toBe("Moved here");
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect.poll(() => folderOf(ids[0]!), { message: "Undo puts it back" }).toBe(before);
+  // Ticked rows go together.
+  for (const subject of subjects.slice(1)) {
+    const ticked = await findRow(page, subject);
+    await ticked.hover();
+    await ticked.getByRole("checkbox").click();
+  }
+  await (await findRow(page, subjects[1]!)).getByRole("link").first().dragTo(tab);
+  await expect.poll(async () => [await folderOf(ids[1]!), await folderOf(ids[2]!)], { message: "both ticked rows moved" }).toEqual(["Moved here", "Moved here"]);
+  // Onto Archive in the sidebar: dragging over the folded More opens it on the way.
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const box = async (locator: import("@playwright/test").Locator) => { const b = (await locator.boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };
+  await page.mouse.move(...(await box((await findRow(page, subjects[0]!)).getByRole("link").first())));
+  await page.mouse.down();
+  await page.mouse.move(...(await box(nav.getByRole("button", { name: "More" }))), { steps: 8 });
+  const archive = nav.getByRole("link", { name: "Archive", exact: true });
+  await expect(archive, "More opened during the drag").toBeVisible();
+  await page.mouse.move(...(await box(archive)), { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByText(/^Archived/).first(), "archived by drop").toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).first().click();
 });
 
 test("FO-3 'always put mail from this sender here' in two clicks", async ({ page, request }) => {
