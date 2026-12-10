@@ -413,11 +413,11 @@ test("search finds mail from the top bar and filters narrow it", async ({ page }
   await page.getByRole("button", { name: "From", exact: true }).click();
   await page.getByRole("textbox", { name: "From" }).fill("nobody-matches");
   await page.getByRole("button", { name: "Apply" }).click();
-  await expect(page.getByText("Nothing found")).toBeVisible();
+  await expect(page.getByText(/^Nothing matches/)).toBeVisible();
   await page.getByRole("button", { name: "Clear From" }).click();
   await expect(page.getByTestId("search-hit")).toHaveCount(1);
   await page.getByRole("searchbox").fill(`${word} from:nobody-matches`);
-  await expect(page.getByText("Nothing found")).toBeVisible();
+  await expect(page.getByText(/^Nothing matches/)).toBeVisible();
   await page.getByRole("searchbox").fill(word);
 
   // The same box looks through documents, and there's a filter inside any folder.

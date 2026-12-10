@@ -4,6 +4,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-10
 
+**Search**
+- ⌘K with nothing typed shows your recent searches; point at one and click × to remove it, or Clear for all. They're kept only on this computer.
+- A Try line under them adds a search word with one click: from:, has:attachment, is:unread, is:starred.
+- When nothing matches, it says what found nothing and offers a looser search in one click: without the filters, just the words, or the other tab.
+
 **Writing**
 - A reply quotes the message you're answering, folded under "On …, … wrote:" so it stays out of the way; click to see it.
 - Drop a file anywhere on the mail you're writing to attach it.

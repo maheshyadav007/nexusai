@@ -10,11 +10,13 @@ description: Searching mail, documents, files and the web, and the search words 
 - Words: common words are left out, a short word matches only itself, a likely typo is corrected from words the mailbox really has, and if nothing matches every word it falls back to some of them. "Quoted phrases" match as written.
 - Search words that work in the box and in `search_mail`:
   - `from:priya`, `to:arun`, `subject:"budget review"`, `category:PLM`
-  - `has:attachment`, `is:unread`, `is:read`
+  - `has:attachment`, `is:unread`, `is:read`, `is:starred`
   - `in:inbox`, `in:sent`, `in:drafts`, `in:archive`, `in:trash`, `in:junk`
   - `after:2026-01-01`, `before:2026-03`
 - `search_mail` also takes sender, after, before, has_attachment and folder as their own fields.
 - **By meaning** (`by` meaning) finds what an email is about when the words differ. It runs on this computer (Back office › How {{agent.session.name}} thinks › Search by meaning). Mail hidden from the AI, Automated and Calendar are never found by meaning; words still find them.
+- With the box empty, ⌘K shows recent searches (kept only on this computer; × removes one, Clear removes all) and a Try line of search words to add with one click. A search is remembered once it has results, not while it's being typed.
+- When nothing matches, the page says so and offers looser searches, one click each: without the filters, just the words (without `from:` and the rest), or the other tab (mail or documents).
 - Each conversation is found once, not once per quoted reply.
 - Results come a page at a time; ask for the next page rather than searching again.
 
