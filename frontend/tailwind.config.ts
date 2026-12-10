@@ -46,6 +46,8 @@ const config: Config = {
         lane: "var(--layout-sidebar) minmax(0, 1fr)",
         week: "repeat(7, minmax(0, 1fr))",
         matters: "var(--layout-mailList) minmax(0, 1fr)",
+        // One profile line: what it is, its value, and room for Edit.
+        profile: "var(--layout-folderList) minmax(0, 1fr) auto",
         // One email in a folder's window: who, what, when.
       },
       inset: layout,

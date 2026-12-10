@@ -460,23 +460,35 @@ test("a rule files new mail, and the reason is shown", async ({ page }) => {
 });
 
 test("who the person is can be changed, and starts from their account", async ({ page }) => {
-  await page.goto("/settings?section=me");
-  const ids = page.getByTestId("me-ids");
-  await expect(ids).toContainText("tester");
+  await page.goto("/settings?section=profile");
+  await page.getByTestId("profile-card").click();
+  await expect(page.getByTestId("me-ids")).toContainText("tester");
   await expect(page.getByTestId("me-addresses")).toContainText(USER);
+  await page.keyboard.press("Escape");
+  // Two quick adds both stay: each save builds on the one before it.
+  await page.getByTestId("profile-names").click();
   const names = page.getByTestId("me-names");
-  await names.getByRole("textbox", { name: "Add a name" }).fill("Tess Ter");
-  await names.getByRole("button", { name: "Add" }).click();
-  await expect(names).toContainText("Tess Ter");
+  for (const name of ["Tess Ter", "Tess Two"]) {
+    await names.getByRole("textbox", { name: "Add a name" }).fill(name);
+    await names.getByRole("button", { name: "Add" }).click();
+  }
+  await page.keyboard.press("Escape");
+  await page.getByTestId("profile-not-you").click();
   const notYou = page.getByTestId("me-not_you");
   await notYou.getByRole("textbox", { name: "Add someone else's name" }).fill("Tess Kumar");
   await notYou.getByRole("button", { name: "Add" }).click();
+  await page.keyboard.press("Escape");
   await page.reload();
-  await expect(page.getByTestId("me-not_you")).toContainText("Tess Kumar");
+  await expect(page.getByTestId("profile-names")).toContainText("Tess Ter");
+  await expect(page.getByTestId("profile-names")).toContainText("Tess Two");
+  await expect(page.getByTestId("profile-not-you")).toContainText("Tess Kumar");
   await expect(page.getByText("No replies have named you on hidden mail yet.")).toBeVisible();
   await noViolations(page);
+  await page.getByTestId("profile-names").click();
   await page.getByTestId("me-names").getByRole("button", { name: "Remove Tess Ter" }).click();
-  await expect(page.getByTestId("me-names")).not.toContainText("Tess Ter");
+  await page.getByTestId("me-names").getByRole("button", { name: "Remove Tess Two" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("profile-names")).not.toContainText("Tess");
 });
 
 test("status and star are kept, and archive removes it from the inbox", async ({ page }) => {

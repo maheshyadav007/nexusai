@@ -19,8 +19,8 @@ Both open from the account menu at the bottom of the sidebar (Settings also with
 
 ### You
 
-- **Profile:** name, role, signature, and About you.
-- **This is you:** the names that let a reply through from mail hidden from the AI.
+- **Profile:** one page. A card at the top shows the name, role, addresses and work ids; click it to change them. Below it, rows grouped as Writing for you (tone, with a sample line, and signature), Mail that means you (Also called: the other names that let a reply through from mail hidden from the AI; Not you: look-alike names that don't count) and What matters most (important people, whose mail goes to Priority, and About your work). Hover a row for Edit; click it to change it. Changes save as they're made, with no Save button.
+- **Reached the AI because it named you:** replies that got through because they named the person, each with "Not about me".
 
 ### Mail
 
