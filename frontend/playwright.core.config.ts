@@ -1,0 +1,27 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { defineConfig } from "@playwright/test";
+import base from "./playwright.config";
+
+// The core feature checks (docs/CORE_FEATURES.md), one test per feature ID, on a clean mailbox of
+// their own. Same servers as the main suite, so the two can't run at the same time.
+//   npx playwright test -c playwright.core.config.ts
+//   node scripts/core-report.mjs   → output/core-report/index.html
+//   CORE_REUSE=1 E2E_HOME=… npx playwright test -c playwright.core.config.ts -g ML-4   (servers already up)
+const home = (process.env.E2E_HOME ??= mkdtempSync(join(tmpdir(), "nexusai-core-")));
+
+export default defineConfig({
+  ...base,
+  testDir: "e2e/core",
+  testIgnore: [],
+  outputDir: "test-results/core",
+  reporter: [["list"], ["json", { outputFile: "test-results/core/results.json" }]],
+  // Each section's file sets up what it needs; one at a time, since they share one mailbox.
+  workers: 1,
+  timeout: 60_000,
+  use: { ...base.use, viewport: { width: 1440, height: 900 } },
+  metadata: { home },
+  // CORE_REUSE=1: use servers already running (for working on the checks one at a time).
+  ...(process.env.CORE_REUSE ? { webServer: undefined } : {}),
+});
