@@ -79,7 +79,7 @@ test("FO-5 new mail matching a rule lands in its folder, says which rule, and ca
   const id = await threadId(request, subject);
   await expect.poll(async () => (await post(request, "/api/queries/thread.get", { id })).thread.category, { timeout: 30_000 }).toBe("Builds");
   await page.goto(`/mail/all/${id}`);
-  await expect(page.getByText(/Builds/).first()).toBeVisible();
+  await expect(page.getByText(/Builds/).locator("visible=true").first()).toBeVisible();
   await expect(page.getByText(/Matched the rule/).first(), "says a rule filed it").toBeVisible();
   await shot(page, "FO-5");
   await expect(page.getByRole("button", { name: /wrong|Remove from Builds|Not Builds/i }).first(), "This was wrong").toBeVisible();

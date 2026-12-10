@@ -10,16 +10,19 @@ export function Checkbox({ label, hideLabel = false, checked, disabled, onChange
   return (
     // Relative, so a hidden label stays inside the box that scrolls instead of stretching the page.
     <div className="relative flex items-center gap-2">
-      <RadixCheckbox.Root id={id} checked={checked} {...(disabled === undefined ? {} : { disabled })} onCheckedChange={(next) => onChange(next === true)} className="focus-ring flex h-4 w-4 items-center justify-center rounded-xs border border-line-strong bg-surface-raised text-ink-inverse transition-colors duration-fast disabled:opacity-60 data-[state=checked]:border-ink-primary data-[state=checked]:bg-ink-primary">
+      <RadixCheckbox.Root id={id} {...(hideLabel ? { "aria-label": label } : {})} checked={checked} {...(disabled === undefined ? {} : { disabled })} onCheckedChange={(next) => onChange(next === true)} className="focus-ring flex h-4 w-4 items-center justify-center rounded-xs border border-line-strong bg-surface-raised text-ink-inverse transition-colors duration-fast disabled:opacity-60 data-[state=checked]:border-ink-primary data-[state=checked]:bg-ink-primary">
         <RadixCheckbox.Indicator>
           <Tick>
             <Icon name="check" className="h-3 w-3" />
           </Tick>
         </RadixCheckbox.Indicator>
       </RadixCheckbox.Root>
-      <label htmlFor={id} className={hideLabel ? "sr-only" : "text-md text-ink-primary"}>
-        {label}
-      </label>
+      {/* Hidden, the name is the box's own, not text on the page that searching it would find. */}
+      {hideLabel ? null : (
+        <label htmlFor={id} className="text-md text-ink-primary">
+          {label}
+        </label>
+      )}
     </div>
   );
 }
