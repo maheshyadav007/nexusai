@@ -3042,6 +3042,7 @@ def reply_draft(query: ReplyContext, ctx: Context) -> ReplyDraft:
             to=[Recipient(address=parseaddr(a)[1] or a) for a in primary],
             cc=[Recipient(address=a) for a in cc],
             subject=prefixed,
+            body=outgoing.quoted(message),
         ),
         dropped=dropped,
     )
@@ -3116,6 +3117,9 @@ def _problems(
             settings.missing_attachment,
             "It mentions an attachment, but nothing is attached.",
         )
+    # The same limit sending holds to, said before Send rather than as a failed send.
+    if sum(file.size for file in draft.attachments) > ctx.config.mail.most_attached_bytes:
+        add("too_big", settings.too_big, outgoing.too_large(ctx))
     if draft.thread_id is not None and written_after:
         newer = ctx.bus.db.fetch_all(
             "SELECT 1 FROM messages WHERE thread_id = ? AND date > ? AND folder_role = 'inbox' LIMIT 1",

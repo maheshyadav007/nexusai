@@ -675,6 +675,9 @@ def test_reply_draft_keeps_the_conversation_and_warns_about_dropped_people(
     ).json()
     assert only["draft"]["cc"] == []
     assert sorted(only["dropped"]) == ["lee@x.com", "sam@x.com"]
+    # The message replied to is quoted under the usual line, so the reply reads in any mail program.
+    assert only["draft"]["body"].startswith("\n\nOn ")
+    assert " wrote:\n> " in only["draft"]["body"]
 
 
 def test_sending_reaches_smtp_threads_correctly_and_files_in_sent(

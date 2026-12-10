@@ -1,6 +1,6 @@
 "use client";
 
-import type { ExpireLearnedNote, ListRoutineRuns, PreviewPreference, PromptHistory, QueueAction, RecordInteraction, RestorePreference, RestorePrompt, SaveCheck, SavePreference, SimulatePreference } from "./contracts.generated";
+import type { ExpireLearnedNote, RewriteText, ListRoutineRuns, PreviewPreference, PromptHistory, QueueAction, RecordInteraction, RestorePreference, RestorePrompt, SaveCheck, SavePreference, SimulatePreference } from "./contracts.generated";
 
 import { useCallback } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -240,6 +240,8 @@ export const useRemoveMemory = () => useCommand(["memory"], (path: string) => co
 export const useDecideMemory = () => useCommand(["memory"], (input: { id: number; accept: boolean }) => command("memory.decide", input));
 
 export const useThreadSummary = (id: number) => useReady(["summary", id], () => query("thread.summary", { id }));
+/** Posty's pen in the composer: their words, changed one way, offered for them to take or leave. */
+export const useRewrite = () => useMutation({ mutationFn: (input: RewriteText) => command("text.rewrite", input) });
 export const useDraftReply = () => useGenerationCommand((id: number, trace: string) => command("thread.draftReply", { id }, trace));
 export function useSummarize() {
   const client = useQueryClient();

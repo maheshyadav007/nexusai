@@ -46,6 +46,13 @@ def test_a_file_added_in_the_composer_goes_with_the_mail_and_is_let_go(
     # It says attached, and something is, so the check stays quiet.
     checked = client.post("/api/queries/mail.checkSend", json={"draft": draft}).json()
     assert not [p for p in checked["problems"] if p["check"] == "missing_attachment"]
+    assert not [p for p in checked["problems"] if p["check"] == "too_big"]
+    # Too big for most mail servers: said before sending, not after it bounces.
+    heavy = {**draft, "attachments": [{**added, "size": 30 * 1024 * 1024}]}
+    big = client.post("/api/queries/mail.checkSend", json={"draft": heavy}).json()["problems"]
+    assert [(p["level"], p["message"][:30]) for p in big if p["check"] == "too_big"] == [
+        ("block", "Attachments can add up to 18 M")
+    ]
     assert client.post("/api/commands/mail.send", json={"draft": draft}).status_code == 200
     assert _sent_files(fake) == {"plan.pdf": b"%PDF-1 plan"}
     # Sent, so the file isn't kept, and sending it again says so plainly.

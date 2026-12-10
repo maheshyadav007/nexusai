@@ -16,13 +16,17 @@ test("MW-1 reply, reply all and forward open with the right people, subject and 
   await page.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(to(page)).toHaveValue(new RegExp(people.arjun.address));
   await expect(page.getByRole("textbox", { name: "Subject" })).toHaveValue(`Re: ${answers.long.subject}`);
-  await expect(body(page), "the earlier message is quoted").toHaveValue(/Train update 20/);
+  const fold = page.getByRole("button", { name: /^On .+ wrote:$/ });
+  await expect(fold, "the earlier message is quoted, folded").toHaveAttribute("aria-expanded", "false");
+  await fold.click();
+  await expect(page.getByTestId("draft-quote")).toContainText("Train update 20");
   await page.getByRole("button", { name: "Discard" }).click();
   await page.getByRole("button", { name: "Reply all" }).click();
   await expect(page.getByRole("combobox", { name: "Cc", exact: true })).toHaveValue(new RegExp(people.priya.address));
   await page.getByRole("button", { name: "Discard" }).click();
   await page.getByRole("button", { name: "Forward" }).click();
-  await expect(page.getByRole("textbox", { name: "Subject" })).toHaveValue(`Fwd: ${answers.long.subject}`);
+  // The latest message may itself be a reply, so "Fwd: Re: …", as other mail programs do.
+  await expect(page.getByRole("textbox", { name: "Subject" })).toHaveValue(new RegExp(`^Fwd: (Re: )?${answers.long.subject}$`));
   await shot(page, "MW-1");
   await page.getByRole("button", { name: "Discard" }).click();
 });
@@ -37,7 +41,7 @@ test("MW-2 To, Cc and Bcc suggest people from past mail", async ({ page }) => {
   await page.getByRole("button", { name: "Discard" }).click();
 });
 
-test("MW-3 attach by button and by drag-and-drop, and remove one", async ({ page }) => {
+test("MW-3 attach by button and by drag-and-drop, remove one, and too big is warned before sending", async ({ page }) => {
   await page.goto("/mail/all");
   await page.getByRole("button", { name: "New message" }).click();
   await page.getByTestId("mail-attach-input").setInputFiles({ name: "by-button.txt", mimeType: "text/plain", buffer: Buffer.from("one") });
@@ -55,6 +59,14 @@ test("MW-3 attach by button and by drag-and-drop, and remove one", async ({ page
   await expect(files, "the dropped file is attached").toHaveCount(2);
   await page.getByRole("button", { name: "Remove by-button.txt" }).click();
   await expect(files).toHaveCount(1);
+  // Too big for most mail servers: warned before it goes, not after it bounces.
+  await page.getByRole("combobox", { name: "To", exact: true }).fill(people.sara.address);
+  // Two files under the limit each, over it together (the limit is 18 MB).
+  const big = (name: string) => ({ name, mimeType: "application/octet-stream", buffer: Buffer.alloc(10 * 1024 * 1024) });
+  await page.getByTestId("mail-attach-input").setInputFiles([big("big-1.bin"), big("big-2.bin")]);
+  await expect(files).toHaveCount(3, { timeout: 30_000 });
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByTestId("send-checks")).toContainText("can add up to");
   await page.getByRole("button", { name: "Discard" }).click();
 });
 
@@ -120,9 +132,21 @@ test("MW-8 Posty drafts a reply; nothing goes until Send", async ({ page, reques
 test("MW-9 Posty improves, shortens or changes tone in place", async ({ page }) => {
   await page.goto("/mail/all");
   await page.getByRole("button", { name: "New message" }).click();
-  await body(page).fill("hey can u send me the numbers by friday thx");
-  await expect(page.getByRole("button", { name: /Improve|Shorten|Tone|Rewrite/ }).first()).toBeVisible();
+  const rough = "hey can u send me the numbers by friday thx";
+  // The model's side is tested in the backend (test_posty_rewrites_only_the_persons_words…); the
+  // made-up mailbox has no model, so its answer stands in here.
+  await page.route("**/api/commands/text.rewrite", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ text: "Could you send me the numbers by Friday? Thanks." }) }));
+  await body(page).fill(rough);
+  await page.getByRole("button", { name: /^Rewrite with / }).click();
+  for (const how of ["Improve", "Shorter", "Friendlier", /rewrite…$/]) await expect(page.getByRole("menuitem", { name: how })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Improve" }).click();
+  const offered = page.getByRole("region", { name: /'s version$/ });
+  await expect(offered, "shown before it replaces anything").toBeVisible({ timeout: 60_000 });
+  await expect(body(page), "nothing changed yet").toHaveValue(new RegExp(`^${rough}`));
   await shot(page, "MW-9");
+  await offered.getByRole("button", { name: "Use it" }).click();
+  await expect(body(page), "taken in place").not.toHaveValue(new RegExp(`^${rough}`));
+  await page.getByRole("button", { name: "Discard" }).click();
 });
 
 test("MW-10 the composer looks like an email, not a form", async ({ page }) => {

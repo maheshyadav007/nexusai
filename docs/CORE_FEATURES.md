@@ -91,15 +91,15 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 
 | ID | Feature | Status |
 |---|---|---|
-| MW-1 | New message, Reply, Reply all, Forward each open with the right recipients, subject and quote | ❌ |
+| MW-1 | New message, Reply, Reply all, Forward each open with the right recipients, subject and quote | ☑️ |
 | MW-2 | To, Cc, Bcc suggest people from past mail as you type | ☑️ |
-| MW-3 | Attach by button and by drag-and-drop; remove an attachment; size limit warned before sending | ❌ |
+| MW-3 | Attach by button and by drag-and-drop; remove an attachment; size limit warned before sending | ☑️ |
 | MW-4 | Signature added automatically, editable | ☑️ |
-| MW-5 | Drafts save by themselves and appear in Drafts; reopening one continues it | ❌ |
+| MW-5 | Drafts save by themselves and appear in Drafts; reopening one continues it | ☑️ |
 | MW-6 | Send shows Undo for a few seconds; after that it's in Sent | ☑️ |
-| MW-7 | A send that fails stays in Drafts with the error, and can be retried | ❌ |
+| MW-7 | A send that fails stays in Drafts with the error, and can be retried | ☑️ |
 | MW-8 | Posty drafts a reply in the person's style; nothing is sent until they press Send | ☑️ |
-| MW-9 | Improve, shorten or change tone of the text with Posty, in place | ❌ |
+| MW-9 | Improve, shorten or change tone of the text with Posty, in place | ☑️ |
 | MW-10 | Looks like an email (fields as lines), not a form | 🟡 judge the look |
 
 ## 7. Folders and rules

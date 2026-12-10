@@ -4,6 +4,14 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-10
 
+**Writing**
+- A reply quotes the message you're answering, folded under "On …, … wrote:" so it stays out of the way; click to see it.
+- Drop a file anywhere on the mail you're writing to attach it.
+- Mail you're writing saves itself a moment after you stop typing, and "Saved 10:42" shows when you point at it. The Save draft button is gone.
+- If sending fails, the mail stays in Drafts and says why, with Try again.
+- Too many files for one mail is said when you press Send, before it fails (a new line under Settings → send checks).
+- Posty's pen beside Send: Improve, Shorter, Friendlier, or say how. Posty's version shows first; Use it or Keep mine.
+
 **Reading a conversation**
 - Up and down buttons at the top go to the previous or next conversation in the list without going back to it; k and j do the same.
 - Click an attachment to read it in a viewer over the conversation: Word, Excel, PowerPoint, PDF, HTML, text and pictures. ← and → go through the message's other files, and Download is in its corner. Cmd- or Ctrl-click still saves it.

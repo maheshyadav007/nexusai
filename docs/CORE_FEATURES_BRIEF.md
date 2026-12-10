@@ -61,15 +61,15 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MR-11 ☑️ "Why it's here" line
 
 ## 6. Writing
-- MW-1 ❌ recipients, subject, quote
+- MW-1 ☑️ recipients, subject, quote
 - MW-2 ☑️ suggestions
-- MW-3 ❌ Attach, drag-and-drop, size warning
+- MW-3 ☑️ Attach, drag-and-drop, size warning
 - MW-4 ☑️ Signature
-- MW-5 ❌ auto-save
+- MW-5 ☑️ auto-save
 - MW-6 ☑️ Undo send
-- MW-7 ❌ send kept with error, retry
+- MW-7 ☑️ send kept with error, retry
 - MW-8 ☑️ drafts; you send
-- MW-9 ❌ Posty improve/shorten/tone in place
+- MW-9 ☑️ Posty improve/shorten/tone in place
 - MW-10 🟡 Looks like email, not a form
 
 ## 7. Folders and rules

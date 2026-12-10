@@ -56,3 +56,11 @@ description: Priority, Read by {{agent.session.name}} and Kept private, folders,
 ## Why is this here?
 
 Every email can say why it's where it is: the rule that filed it, or the {{agent.mail.name}}'s reason. `read_item` on a conversation says where it stands; `list_rules` shows the rules that file mail.
+
+## Writing
+
+- A reply quotes the message it answers, folded under "On …, … wrote:"; click it to see the quote.
+- Drop a file anywhere on the mail being written to attach it. Too many files for one mail is said at Send, before it fails.
+- Mail being written saves itself a moment after typing stops; pointing at it shows "Saved" and the time. There's no Save button.
+- A send that fails stays in Drafts with the reason and Try again.
+- {{agent.session.name}}'s pen beside Send offers Improve, Shorter, Friendlier, or "Ask … to rewrite" in your own words. The new version shows first; Use it replaces the text, Keep mine leaves it.

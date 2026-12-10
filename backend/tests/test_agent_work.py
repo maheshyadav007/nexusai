@@ -1281,3 +1281,20 @@ def test_a_task_or_reminder_can_be_saved_back_as_a_suggestion(client: TestClient
     client.post("/api/commands/tasks.save", json={"title": "Made by hand"})
     tasks = client.post("/api/queries/tasks.list", json={}).json()["tasks"]
     assert [t["proposed"] for t in tasks if t["title"] == "Made by hand"] == [False]
+
+
+def test_posty_rewrites_only_the_persons_words_and_saves_nothing(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    script.replies = [[TextChunk("Could you send the numbers by Friday? Thanks.")]]
+    answer = client.post(
+        "/api/commands/text.rewrite",
+        json={"text": "hey can u send me the numbers by friday thx", "how": "improve"},
+    ).json()
+    assert answer == {"text": "Could you send the numbers by Friday? Thanks."}
+    asked = script.requests[-1].messages[0].text
+    assert "clearer" in asked and "numbers by friday" in asked
+    assert client.post("/api/queries/drafts.list").json()["drafts"] == []
+    empty = client.post("/api/commands/text.rewrite", json={"text": "hi", "how": "ask", "ask": " "})
+    assert empty.status_code == 422
