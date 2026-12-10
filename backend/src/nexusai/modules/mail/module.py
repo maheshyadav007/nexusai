@@ -1512,7 +1512,9 @@ def _caught(ctx: Context, rule: MailRule) -> tuple[list[sqlite3.Row], set[int]]:
         if rules.rule_matches(rule, parsed):
             caught.append(row["thread_id"])
             won = engine.match(parsed)
-            if folder and won is not None and won.name == own:
+            # Saving moves it whichever of the folder's rules wins, so the same test here.
+            won_folder = (won.actions.category or "") if won is not None else ""
+            if folder and won_folder.casefold() == folder.casefold():
                 taken.add(row["thread_id"])
     if not caught:
         return [], set()

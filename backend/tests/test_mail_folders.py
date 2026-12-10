@@ -718,3 +718,35 @@ def test_a_preview_counts_only_what_saving_really_moves(ctx: Context) -> None:  
     )
     assert saved.filed == seen.to_move
     assert thread_of(ctx, kept)["category"] == "Automated"
+
+
+def test_a_preview_counts_mail_another_rule_of_the_same_folder_moves(ctx: Context) -> None:  # noqa: F811
+    # Saving moves mail whichever of the folder's rules wins; the preview counted only its own.
+    with_rule = SaveCategory(
+        name="Swarm reviews",
+        mode="exact",
+        ai_reads=True,
+        conditions=[RuleCondition(field="subject_prefix", value="Swarm:")],
+    )
+    mail.save_category(with_rule, ctx)
+    sender_rule = MailRule(
+        name="Sorted: Swarm reviews: swarm-noreply@corp.example",
+        conditions=[RuleCondition(field="sender_exact", value="swarm-noreply@corp.example")],
+        actions=RuleActions(category="Swarm reviews", skip_agent=True),
+    )
+    mail.save_rules(RuleSet(rules=[*rules.load_rules(ctx.config.home), sender_rule]), ctx)
+    elsewhere = stored_by(ctx, "Swarm: Wei commented on change 88213", "swarm-noreply@corp.example")
+    with ctx.bus.db.transaction() as tx:
+        tx.execute(
+            "UPDATE threads SET category='Automated', category_source='rule' WHERE id=?",
+            (elsewhere.thread,),
+        )
+    rule = MailRule(
+        name="preview",
+        conditions=with_rule.conditions,
+        actions=RuleActions(category="Swarm reviews"),
+    )
+    seen = mail.preview_whole_rule(PreviewRule(rule=rule), ctx)
+    saved = mail.save_category(with_rule, ctx)
+    assert saved.filed == seen.to_move == 1
+    assert thread_of(ctx, elsewhere)["category"] == "Swarm reviews"

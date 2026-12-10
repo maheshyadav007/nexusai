@@ -33,11 +33,13 @@ const INDENT = ["", "pl-5", "pl-7"] as const;
 
 /** What fills a folder, in one word: the app's own, a rule of its own, the lead agent, the
  *  senders the Senders half put there, or only what was moved in by hand. */
-function fillOf(item: MailCategory, rules: readonly MailRule[]): StringKey {
+export function fillOf(item: MailCategory, rules: readonly MailRule[]): StringKey {
   if (BUILT_IN.has(item.name)) return "folders.how.builtIn";
   if (rules.some((rule) => rule.name === `Category: ${item.name}`)) return "folders.how.rule";
   if (item.mode === "smart") return "folders.how.agent";
   if ((item.senders_read ?? 0) + (item.senders_kept ?? 0) > 0) return "folders.how.senders";
+  // Any rule filing here, not only the folder's own (a sorted sender's, one named by hand).
+  if (rules.some((rule) => rule.actions.category === item.name)) return "folders.how.rule";
   return "folders.how.hand";
 }
 
