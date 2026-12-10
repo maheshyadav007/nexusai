@@ -83,7 +83,7 @@ export function ThreadRowView({ thread, excerpt, href, active = false, highlight
   return (
     <ContextMenu items={actions}>
     <div className="group relative">
-    <Link href={href ?? `/mail/all/${thread.id}`} draggable onDragStart={(event) => startDrag(event, (picked?.has(thread.id) ? [...picked.values()] : [thread]).map((row) => ({ id: row.id, subject: row.subject, category: row.category ?? null })))} aria-current={active ? "page" : undefined} className={`focus-ring flex items-start gap-2 border-b border-line-subtle px-3 py-3 transition-colors duration-fast ${active || pick?.checked ? "bg-selected" : "group-hover:bg-hover"}`}>
+    <Link href={href ?? `/mail/all/${thread.id}`} draggable onDragStart={(event) => startDrag(event, (picked?.has(thread.id) ? [...picked.values()] : [thread]).map((row) => ({ id: row.id, subject: row.subject, category: row.category ?? null, category_source: row.category_source ?? null, why: row.why ?? null })))} aria-current={active ? "page" : undefined} className={`focus-ring flex items-start gap-2 border-b border-line-subtle px-3 py-3 transition-colors duration-fast ${active || pick?.checked ? "bg-selected" : "group-hover:bg-hover"}`}>
       <span aria-hidden className={`mt-1 h-2 w-2 shrink-0 rounded-full ${unread ? "bg-accent-default" : ""} ${pick ? (pick.selecting ? "invisible" : "group-hover:invisible group-focus-within:invisible") : ""}`} />
       <span className="flex min-w-0 flex-1 flex-col gap-px">
         <span className="flex items-baseline justify-between gap-3">

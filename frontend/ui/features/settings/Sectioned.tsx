@@ -59,11 +59,12 @@ export function SectionedBody({ sections, base, label, soon = [], moved = {}, ov
     if (overPage) router.replace(href(id), { scroll: false });
     else window.history.pushState(null, "", href(id));
   };
+  // Side by side only where both fit; narrower, the sections sit above as a row that wraps.
   return (
-    <div className={`flex items-stretch gap-0 ${overPage ? "min-h-0 flex-1" : ""}`}>
-      <nav aria-label={label} className={`flex w-rail-wide shrink-0 flex-col gap-4 p-3 ${overPage ? "h-full overflow-y-auto" : "sticky top-0 self-start"}`}>
+    <div className={`flex flex-col items-stretch gap-0 lg:flex-row ${overPage ? "min-h-0 flex-1" : ""}`}>
+      <nav aria-label={label} className={`flex shrink-0 flex-col gap-4 p-3 lg:w-rail-wide ${overPage ? "lg:h-full lg:overflow-y-auto" : "lg:sticky lg:top-0 lg:self-start"}`}>
         <SectionSearch sections={shown} agent={agent} onPick={go} />
-        <ul className="flex flex-col gap-px">
+        <ul className="flex flex-wrap gap-px lg:flex-col">
           {shown.map((section) => (
             <li key={section.id}>
               <Link
@@ -91,7 +92,7 @@ export function SectionedBody({ sections, base, label, soon = [], moved = {}, ov
           ))}
         </ul>
       </nav>
-      <div className={`min-w-0 flex-1 pl-6 ${overPage ? "h-full overflow-y-auto" : ""}`}>
+      <div className={`min-w-0 flex-1 lg:pl-6 ${overPage ? "h-full overflow-y-auto" : ""}`}>
         <ErrorBoundary key={current.id}>
           <Rise key={current.id} className="group-stack">
             {current.parts.map((item) => (

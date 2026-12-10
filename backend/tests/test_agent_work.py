@@ -293,6 +293,38 @@ def test_what_the_person_chose_isnt_overwritten(
     assert thread_named(client, "Mine")["category"] == "Personal"
 
 
+def test_undoing_a_move_puts_it_back_and_teaches_nothing(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    """Undo left "You chose this category" and the correction behind (bug: 2026-12-10)."""
+    connect(client, fake)
+    fake.state.deliver(make_mail(subject="Sorted", message_id="<s1@x>"))
+    before = triaged(client, "Sorted")
+    db = client.app.state.bus.db  # type: ignore[attr-defined]
+
+    def corrections() -> int:
+        return int(db.fetch_all("SELECT COUNT(*) AS n FROM mail_feedback")[0]["n"])
+
+    move = {"id": before["id"], "category": "Personal"}
+    client.post("/api/commands/thread.setCategory", json=move)
+    wait(lambda: corrections() == 1, "the move is a correction")
+    undo = {
+        "id": before["id"],
+        "category": before["category"],
+        "undo": True,
+        "source": before["category_source"],
+        "why": before["why"],
+    }
+    client.post("/api/commands/thread.setCategory", json=undo)
+    wait(lambda: corrections() == 0, "Undo takes the correction back")
+    after = thread_named(client, "Sorted")
+    assert (after["category"], after["category_source"], after["why"]) == (
+        before["category"],
+        "agent",
+        before["why"],
+    )
+
+
 def test_importance_can_change_with_a_new_message(
     client: TestClient, script: Script, fake: FakeMail
 ) -> None:

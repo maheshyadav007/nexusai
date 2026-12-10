@@ -10,6 +10,8 @@ export interface Dragged {
   id: number;
   subject: string;
   category?: string | null;
+  category_source?: string | null;
+  why?: string | null;
 }
 
 const THREADS = "application/x-nexusai-threads";
@@ -63,7 +65,7 @@ export function useFileWithUndo() {
     const failed = (error: Error) => toast({ title: error.message, tone: "danger" });
     const moving = threads.filter((thread) => thread.category !== folder);
     if (!moving.length) return;
-    const back = () => Promise.all(moving.map((thread) => setCategory.mutateAsync({ id: thread.id, category: thread.category ?? null }))).catch(failed);
+    const back = () => Promise.all(moving.map((thread) => setCategory.mutateAsync({ id: thread.id, category: thread.category ?? null, undo: true, source: thread.category_source ?? null, why: thread.why ?? null }))).catch(failed);
     const single = one(moving);
     void Promise.all(moving.map((thread) => setCategory.mutateAsync({ id: thread.id, category: folder })))
       .then(() => toast({

@@ -35,8 +35,9 @@ export function TopBar({ jobs, waiting, notifications }: { jobs?: readonly Job[]
       </div>
       {/* Centred on the window, whatever sits left of the bar (the sidebar, the app's name). A
           full-width row centres it on whole pixels; moving it back by half its own width put its
-          text on a half pixel whenever that width was odd, and the text went soft (2026-12-03). */}
-      <div className="island-anchor pointer-events-none fixed inset-x-0 top-0 z-float flex items-center justify-center"><div className="pointer-events-auto"><ActivityIsland jobs={shown} /></div></div>
+          text on a half pixel whenever that width was odd, and the text went soft (2026-12-03).
+          On a narrow window it takes the bar's middle and shrinks, so it never covers Back. */}
+      <div className="island-anchor pointer-events-none z-float flex min-w-0 items-center justify-center lg:fixed lg:inset-x-0 lg:top-0"><div className="pointer-events-auto min-w-0 max-w-full"><ActivityIsland jobs={shown} /></div></div>
       <div className="col-start-3 flex items-center justify-end gap-1">{waiting ?? <ApprovalQueue />}{notifications ?? <NotificationCenter />}</div>
   </>;
   if (caption) return createPortal(content, caption);
