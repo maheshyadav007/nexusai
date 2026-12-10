@@ -790,6 +790,14 @@ test("a preview opens over the chat and leaves it open, draft and all", async ({
   await expect(preview).toHaveCount(0);
   await expect(dock).toBeVisible();
   await expect(box).toHaveValue("Half a thought");
+  // The whole row opens the file, its date and the gap beside the name too, not only the name.
+  await row.hover();
+  const [rowBox, nameBox] = [await row.boundingBox(), await row.locator(":scope > button").boundingBox()];
+  if (!rowBox || !nameBox) throw new Error("row not laid out");
+  await row.click({ position: { x: nameBox.x + nameBox.width + 6 - rowBox.x, y: rowBox.height / 2 } });
+  await expect(preview).toContainText("Read over the chat.");
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await expect(preview).toHaveCount(0);
   await box.fill("");
 });
 

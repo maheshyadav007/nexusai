@@ -30,7 +30,7 @@ const LEAD = {
  * it, and what can be done with it. Pass onOpen and the body becomes the button that opens it. */
 /** What a wrapper such as ContextMenu passes on (its handlers and ref) reaches the row itself.
  *  `plain`: a short row with no hairline above it, for one-line lists such as Sessions (2026-12-06). */
-export function ListRow({ lead, leadWidth = "icon", title, meta, trailing, actions, onOpen, testid, state, plain = false, className = "", ref, ...rest }: { lead?: ReactNode; leadWidth?: keyof typeof LEAD; title: ReactNode; meta?: ReactNode; trailing?: ReactNode; actions?: ReactNode; onOpen?: () => void; testid?: string; state?: string; plain?: boolean; ref?: Ref<HTMLLIElement> } & Omit<HTMLAttributes<HTMLLIElement>, "title">) {
+export function ListRow({ lead, leadWidth = "icon", title, meta, trailing, actions, onOpen, testid, state, plain = false, className = "", ref, onClick, ...rest }: { lead?: ReactNode; leadWidth?: keyof typeof LEAD; title: ReactNode; meta?: ReactNode; trailing?: ReactNode; actions?: ReactNode; onOpen?: () => void; testid?: string; state?: string; plain?: boolean; ref?: Ref<HTMLLIElement> } & Omit<HTMLAttributes<HTMLLIElement>, "title">) {
   const pad = plain ? "py-2" : "py-3";
   const body = (
     <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -39,7 +39,17 @@ export function ListRow({ lead, leadWidth = "icon", title, meta, trailing, actio
     </span>
   );
   return (
-    <li ref={ref} {...rest} data-testid={testid} data-state={state} className={`${className} group flex items-center gap-3 px-3 hover:rounded-lg focus-within:rounded-lg transition-colors duration-fast hover:bg-surface-raised hover:shadow-raised focus-within:bg-surface-raised ${plain ? "rounded-lg" : "border-t border-line-subtle first:border-t-0 hover:border-transparent"}`}>
+    <li
+      ref={ref}
+      {...rest}
+      // The whole row opens it, not only its title: a click in the gap or on the date used to do nothing.
+      onClick={(event) => {
+        onClick?.(event);
+        if (onOpen && !(event.target as Element).closest("button, a, input, [role=menuitem]")) onOpen();
+      }}
+      data-testid={testid}
+      data-state={state}
+      className={`${className} ${onOpen ? "cursor-pointer" : ""} group flex items-center gap-3 px-3 hover:rounded-lg focus-within:rounded-lg transition-colors duration-fast hover:bg-surface-raised hover:shadow-raised focus-within:bg-surface-raised ${plain ? "rounded-lg" : "border-t border-line-subtle first:border-t-0 hover:border-transparent"}`}>
       {lead !== undefined ? <span className={`flex shrink-0 items-center justify-center ${LEAD[leadWidth]}`}>{lead}</span> : null}
       {onOpen ? (
         <Pressable onClick={onOpen} className={`focus-ring flex min-w-0 flex-1 rounded-md ${pad} text-left`}>{body}</Pressable>

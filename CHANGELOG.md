@@ -11,6 +11,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - People now get a picture: their initials on a soft colour picked from their name, the same every time. Yours shows on your card and the account button.
 - Adding several important people or names quickly no longer loses one of them.
 
+**Rows open from anywhere on them**
+- Clicking anywhere on a file or list row now opens it. Before, a click in the gap beside the name or on the date did nothing, which happened most often with the chat open.
+
 **One home for folders**
 - A new Folders page (Manage folders…) lists every folder in two panels, Read by Posty and Kept private, each with how it fills and its count. Click a folder to open its mail; hover for Edit; right-click for its menu. Find narrows the list.
 - Its Senders half is the old Sort senders page: who goes where.
