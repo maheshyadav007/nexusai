@@ -961,6 +961,9 @@ def learn_from_corrections(event: AppEvent, ctx: Context) -> None:
         return
     thread = int(event.payload["thread_id"])
     field = str(event.payload["field"])
+    if event.payload.get("undo"):
+        feedback.take_back(ctx.bus.db, thread, field, event.payload.get("old_value"))
+        return
     state = ctx.bus.db.fetch_all(
         "SELECT account,decision_version FROM threads WHERE id=?", (thread,)
     )

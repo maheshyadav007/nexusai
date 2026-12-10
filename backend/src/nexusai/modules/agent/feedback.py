@@ -39,6 +39,15 @@ def _say(field: str, value: str) -> str:
     return f"filed under {value}" if field == "category" else WORDING.get((field, value), value)
 
 
+def take_back(db: Database, thread: int, field: str, value: Any) -> None:
+    """Undo of the person's last change: the correction it saved goes, so no habit grows from it."""
+    with db.transaction() as tx:
+        tx.execute(
+            "DELETE FROM mail_feedback WHERE id = (SELECT MAX(id) FROM mail_feedback WHERE thread=? AND field=? AND value=?)",
+            (thread, field, str(value)),
+        )
+
+
 def note(
     db: Database,
     thread: int,

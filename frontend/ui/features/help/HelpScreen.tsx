@@ -37,10 +37,10 @@ export function HelpScreen() {
       {guide.isError ? <ErrorState title={t("help.error")} onRetry={() => void guide.refetch()} /> : null}
       {guide.isSuccess && !pages.length ? <EmptyState icon="info" title={t("help.empty")} /> : null}
       {current ? (
-        <div className="flex items-start gap-0">
-          <nav aria-label={t("help.pages")} className="sticky top-0 flex w-rail-wide shrink-0 flex-col gap-4 p-3">
+        <div className="flex flex-col items-stretch gap-0 lg:flex-row lg:items-start">
+          <nav aria-label={t("help.pages")} className="flex shrink-0 flex-col gap-4 p-3 lg:sticky lg:top-0 lg:w-rail-wide">
             <SearchField label={t("help.search")} placeholder={t("settings.search.short")} value={query} onChange={setQuery} />
-            <ul className="flex flex-col gap-px">
+            <ul className="flex flex-wrap gap-px lg:flex-col">
               {shown.map((page) => (
                 <li key={page.path}>
                   <Pressable
@@ -57,7 +57,7 @@ export function HelpScreen() {
               {!shown.length ? <li className="px-3 py-1 text-sm text-ink-muted">{t("settings.search.none")}</li> : null}
             </ul>
           </nav>
-          <Rise key={current.path} as="article" className="min-w-0 max-w-reading flex-1 pl-6">
+          <Rise key={current.path} as="article" className="min-w-0 max-w-reading flex-1 lg:pl-6">
             <h2 className="text-xl font-medium text-ink-primary">{current.title}</h2>
             <p className="mb-5 mt-1 text-md text-ink-secondary">{current.description}</p>
             {/* The page's own top heading is its title, shown just above. */}

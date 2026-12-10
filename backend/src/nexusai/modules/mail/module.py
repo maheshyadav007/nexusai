@@ -1140,7 +1140,7 @@ def set_importance(command: SetThreadImportance, ctx: Context) -> MailDone:
 @mail_module.command("thread.setCategory")
 def set_category(command: SetThreadCategory, ctx: Context) -> MailDone:
     _thread_messages(ctx, command.id)
-    if command.category:
+    if command.category and not command.undo:
         # "plm" goes to PLM, and a new name is a real folder, not a name only this mail has.
         command = command.model_copy(
             update={"category": _real_folder(ctx, command.category, reads=True)}
@@ -1149,13 +1149,33 @@ def set_category(command: SetThreadCategory, ctx: Context) -> MailDone:
         old = work.tx.execute("SELECT category FROM threads WHERE id=?", (command.id,)).fetchone()[
             0
         ]
-        source = "user"
-        why = "You chose this category" if command.category else None
+        if command.undo:
+            source, why = command.source, command.why
+        else:
+            source, why = "user", "You chose this category" if command.category else None
         work.tx.execute(
             "UPDATE threads SET category = ?, category_source = ?, why = ? WHERE id = ?",
             (command.category, source, why, command.id),
         )
-        _changed(work, ctx, command.id, "category", command.category, old)
+        work.emit(
+            "thread.updated",
+            ThreadUpdated(
+                thread_id=command.id,
+                field="category",
+                value=command.category,
+                old_value=old,
+                by=ctx.actor,
+                undo=command.undo,
+            ).model_dump(),
+            source="mail",
+            trace_id=ctx.trace_id,
+        )
+        work.emit(
+            "mail.changed",
+            MailChanged(threads=1, reason="category").model_dump(),
+            source="mail",
+            trace_id=ctx.trace_id,
+        )
     return MailDone()
 
 

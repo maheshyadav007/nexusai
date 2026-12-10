@@ -389,6 +389,10 @@ class SetThreadCategory(BaseModel):
 
     id: int
     category: str | None = Field(default=None, max_length=64)
+    # Undo puts it back exactly as it was: who chose the folder and why, and teaches nothing.
+    undo: bool = False
+    source: str | None = Field(default=None, max_length=32)
+    why: str | None = Field(default=None, max_length=500)
 
 
 class MailDone(BaseModel):
@@ -938,6 +942,8 @@ class ThreadUpdated(BaseModel):
     field: str
     value: Any = None
     by: str = "person"
+    # Undoing the person's own last change: the correction it made is taken back, not added to.
+    undo: bool = False
 
 
 # "stopped": the person stopped it; what was read stays, and Resume reads on from there.

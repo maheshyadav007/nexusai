@@ -5,6 +5,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-10
 
 **Fixed**
+- Undo after moving a conversation to a folder puts it back exactly as it was, and Posty no longer learns from the move you took back.
+- On a narrow window, Settings and Help list their sections above the page instead of squeezing it, and the activity bubble no longer covers Back.
 - A Home made before 9 December asked for its recovery key on start. Its key is now found where it was kept and the Home opens as before.
 
 **Moving, syncing, going back and the chat**

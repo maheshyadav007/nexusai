@@ -140,7 +140,7 @@ export const useSetStatus = () =>
     return done;
   });
 export const useSetImportance = () => useThreadCommand((input: { id: number; importance: Importance }) => command("thread.setImportance", input));
-export const useSetCategory = () => useThreadCommand((input: { id: number; category: string | null }) => command("thread.setCategory", input));
+export const useSetCategory = () => useThreadCommand((input: { id: number; category: string | null; undo?: boolean; source?: string | null; why?: string | null }) => command("thread.setCategory", input));
 
 export function useRules() {
   const ready = useHomeReady();
