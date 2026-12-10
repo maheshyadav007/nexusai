@@ -16,26 +16,26 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - SH-1 ☑️ Sidebar: Priority, two groups, Starred, Sent, More (All mail last)
 - SH-2 ☑️ Unread counts on groups and folders
 - SH-3 ☑️ Sidebar collapses, remembers
-- SH-4 ❌ keep your place
+- SH-4 ❌ Back/forward keep your place
 - SH-5 ☑️ ⌘K search anywhere
 - SH-6 ❌ Max 3 columns; chat covers reader
-- SH-7 ☑️ loading/empty/error/Retry everywhere
+- SH-7 ☑️ Same loading/empty/error/Retry everywhere
 - SH-8 🟡 One offline banner, self-recovers
-- SH-9 ☑️ keyboard, visible focus, Esc closes
+- SH-9 ☑️ Tab reaches everything, visible focus, Esc closes
 - SH-10 ☑️ `?` shows shortcuts
 
 ## 3. Mail sync
 - MA-1 ☑️ Add POP3/IMAP, Test connection
-- MA-2 ☑️ mail within a minute
-- MA-3 ☑️ sleep/restart, no duplicates
-- MA-4 ❌ status and errors shown
+- MA-2 ☑️ New mail within a minute
+- MA-3 ☑️ Survives sleep/restart, no duplicates
+- MA-4 ❌ Sync status and errors shown
 - MA-5 ☑️ PST import, progress, pause/resume
-- MA-6 ☑️ deletes on the server
+- MA-6 ☑️ Never deletes on the server
 
 ## 4. Mail list
 - ML-1 ☑️ Name, subject, preview, date, marks
 - ML-2 ☑️ Smooth at 100K emails
-- ML-3 ☑️ row stays highlighted
+- ML-3 ☑️ Click a row to open; row stays highlighted
 - ML-4 ☑️ Select several; select all = whole folder
 - ML-5 ☑️ Bulk: archive, delete, read, star, move
 - ML-6 ☑️ Hover actions
@@ -43,41 +43,41 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - ML-8 ☑️ Undo on archive/delete/move
 - ML-9 ☑️ Keys: j/k, Enter, e, #, r, s, u, x
 - ML-10 ☑️ Filters: unread, starred, attachment, text
-- ML-11 ☑️ marks read; unread brings dot back
+- ML-11 ☑️ Opening marks read; unread brings dot back
 - ML-12 🟡 AI chip only when useful
 - ML-13 ☑️ Reading side counts what's ticked
 
 ## 5. Reading
 - MR-1 ☑️ Thread in order, old collapsed
 - MR-2 ☑️ Quoted text hidden
-- MR-3 ☑️ and dates per message
+- MR-3 ☑️ Sender, recipients and dates per message
 - MR-4 ☑️ HTML safe, no scripts; images load (off per sender)
-- MR-5 ☑️ open in app, save
+- MR-5 ☑️ Attachments: open in app, save
 - MR-6 ☑️ Reader: PDF, Office, images (DOCX/HTML poor)
-- MR-7 ☑️ open in the right place
+- MR-7 ☑️ Links open in the right place
 - MR-8 ☑️ Next/previous conversation
 - MR-9 ☑️ Reply, Reply all, Forward
 - MR-10 🟡 Header actions as icons
 - MR-11 ☑️ "Why it's here" line
 
 ## 6. Writing
-- MW-1 ☑️ recipients, subject, quote
-- MW-2 ☑️ suggestions
+- MW-1 ☑️ Reply/all/forward: recipients, subject, quote
+- MW-2 ☑️ To/Cc/Bcc suggestions
 - MW-3 ☑️ Attach, drag-and-drop, size warning
 - MW-4 ☑️ Signature
-- MW-5 ☑️ auto-save
+- MW-5 ☑️ Drafts auto-save
 - MW-6 ☑️ Undo send
-- MW-7 ☑️ send kept with error, retry
-- MW-8 ☑️ drafts; you send
+- MW-7 ☑️ Failed send kept with error, retry
+- MW-8 ☑️ Posty drafts; you send
 - MW-9 ☑️ Posty improve/shorten/tone in place
 - MW-10 🟡 Looks like email, not a form
 
 ## 7. Folders and rules
-- FO-1 ☑️ rename, delete, nest folders
+- FO-1 ☑️ Make, rename, delete, nest folders
 - FO-2 ❌ Move by menu, drag, bulk
-- FO-3 ☑️ put these here" in 2 clicks
-- FO-4 ☑️ by sender/subject, in order
-- FO-5 ☑️ by rule X" + "This was wrong"
+- FO-3 ☑️ "Always put these here" in 2 clicks
+- FO-4 ☑️ Rules by sender/subject, in order
+- FO-5 ☑️ "Filed by rule X" + "This was wrong"
 - FO-6 🟡 Posty suggests rules, you approve
 - FO-7 ☑️ Two groups; hover says what each is
 - FO-8 ☑️ Folders as tabs above the list
@@ -85,10 +85,10 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 ## 8. Search
 - SR-1 ☑️ Live results: mail, messages, attachments
 - SR-2 ☑️ Names + highlighted words
-- SR-3 ☑️ result per thread
+- SR-3 ☑️ One result per thread
 - SR-4 ☑️ Filters and `from:` `to:` etc.
-- SR-5 ☑️ text in attachments
-- SR-6 ☑️ keeps search and filters
+- SR-5 ☑️ Finds text in attachments
+- SR-6 ☑️ Back keeps search and filters
 - SR-7 ❌ Recent searches
 - SR-8 ❌ "no results"
 
