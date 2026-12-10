@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-10
 
+**Fixed**
+- A Home made before 9 December asked for its recovery key on start. Its key is now found where it was kept and the Home opens as before.
+
 **Moving, syncing, going back and the chat**
 - Drag conversations onto a folder's tab to move them, or onto Archive or Trash in the sidebar (More opens as you drag over it). Ticked rows go together, and Undo puts them back.
 - A small dot beside the list's title says whether mail is up to date; point at it for when it last checked or how far a sync has got. If sync can't go on, it says why at once, with Fix.

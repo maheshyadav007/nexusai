@@ -21,6 +21,8 @@ class SecretStore(Protocol):
 PIECE_CHARS = 1000
 PIECES_MARK = "nexusai-pieces:"
 SECRETS_FILE = "secrets.json"
+# Only a Home's keys are looked for in the keyring: they can't be made again, unlike a sign-in.
+CARRIED_OVER = ("home-key:", "home-recovery:")
 _FILE_LOCK = threading.Lock()
 
 
@@ -74,8 +76,9 @@ class KeyringStore:
 class FileStore:
     """One JSON file only this user can read. The secrets in it aren't encrypted."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, older: KeyringStore | None = None) -> None:
         self.path = path
+        self.older = older
 
     def _read(self) -> dict[str, str]:
         return json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
@@ -90,7 +93,21 @@ class FileStore:
         replace_file(temporary, self.path)
 
     def get(self, name: str) -> str | None:
-        return self._read().get(name)
+        value = self._read().get(name)
+        if value is None and self.older and name.startswith(CARRIED_OVER):
+            value = self._carry_over(name)
+        return value
+
+    def _carry_over(self, name: str) -> str | None:
+        """A Home key kept in the keyring before secrets moved here: copied once, left there."""
+        assert self.older is not None
+        try:
+            value = self.older.get(name)
+        except Exception:  # noqa: BLE001 - no keyring, or a locked one, means the recovery key is asked
+            return None
+        if value is not None:
+            self.set(name, value)
+        return value
 
     def set(self, name: str, value: str) -> None:
         with _FILE_LOCK:
@@ -104,4 +121,6 @@ class FileStore:
 def secret_store(test_file: Path | None) -> SecretStore:
     # Secrets live in secrets.json, not the OS keyring: reading the keyring could hang (Windows,
     # locked Keychains) or stop a Home opening. Sign-ins only in the keyring need doing again.
-    return FileStore(test_file or app_data_dir() / SECRETS_FILE)
+    if test_file:
+        return FileStore(test_file)
+    return FileStore(app_data_dir() / SECRETS_FILE, older=KeyringStore())
