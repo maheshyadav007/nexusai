@@ -15,6 +15,7 @@ import { useToast } from "@/ui/primitives/Toast";
 import { t } from "@/ui/strings";
 import { AUTOMATED, CALENDAR, FOLDERS_HREF, keptFromAi } from "./customMail";
 import { EditFolder } from "./EditFolder";
+import { useLeadName } from "@/ui/client/home";
 import { NewFolder } from "./NewFolder";
 import { useHiddenFolders } from "./hiddenFolders";
 
@@ -23,6 +24,7 @@ export function MailNavMenu({ href, scope, category, home, moreFolder, children 
   const router = useRouter();
   const client = useQueryClient();
   const toast = useToast();
+  const lead = useLeadName();
   const update = useUpdateCategory();
   const remove = useRemoveCategory();
   const more = useGetMoreFromFolder();
@@ -57,6 +59,18 @@ export function MailNavMenu({ href, scope, category, home, moreFolder, children 
   // Automated and Calendar are the app's own: they can be shown or hidden, not changed.
   const builtIn = category ? [AUTOMATED, CALENDAR].includes(category.name) : false;
   if (category && !builtIn) items.push({ id: "editFolder", label: t("menu.editFolder"), icon: "edit", disabled: busy, onSelect: () => setEditing(true) });
+  // To the other group, in one step: it goes to the top there, with its own folders and senders.
+  if (category && !builtIn) {
+    const back = { parent: category.parent ?? "", ai_reads: !kept };
+    const to = kept ? t("mail.why.side.reads", { agent: lead }) : t("nav.kept");
+    items.push({ id: "otherSide", label: t("menu.moveFolderTo", { side: to }), icon: kept ? "readByAi" : "keptFromAi", disabled: busy, onSelect: () => {
+      // The promise, not mutate's callbacks: the row moves to the other group and unmounts first.
+      update.mutateAsync({ name: category.name, parent: "", ai_reads: kept }).then(
+        () => toast({ title: t(kept ? "menu.movedToReads" : "menu.movedToKept", { name: category.name, side: to, agent: lead }), action: { label: t("mail.undo"), run: () => void update.mutateAsync({ name: category.name, ...back }).catch(failed) } }),
+        failed,
+      );
+    } });
+  }
   // Show in Priority and filing older mail live in Edit folder, one place each.
   if (category) items.push(
     { id: "hide", label: t(hidden.has(category.name) ? "menu.showFolder" : "menu.hideFolder"), icon: hidden.has(category.name) ? "eye" : "eyeOff", onSelect: () => setHidden(category.name, !hidden.has(category.name)) },

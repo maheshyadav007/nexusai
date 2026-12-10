@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-10
 
+**Folders**
+- Right-click a folder for "Move to Kept private" or "Move to Read by Posty": it moves to the other side in one step, with its own folders, senders and mail, and Undo puts it back.
+
 **Search**
 - ⌘K with nothing typed shows your recent searches; point at one and click × to remove it, or Clear for all. They're kept only on this computer.
 - A Try line under them adds a search word with one click: from:, has:attachment, is:unread, is:starred.
