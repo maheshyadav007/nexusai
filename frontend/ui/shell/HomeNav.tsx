@@ -74,7 +74,10 @@ export function HomeNav({ side, collapsed }: { side: Side; collapsed: boolean })
     const chose = (event: MouseEvent) => { if ((event.target as HTMLElement).closest("a") && !(event.target as HTMLElement).closest("[aria-expanded]")) close(); };
     return (
       <>
-        <p className="px-2 pb-1 pt-2 text-sm text-ink-muted">{t(kept ? "nav.home.kept.folders" : "nav.home.inbox.folders", { agent: lead })}</p>
+        <div className="flex max-w-menu flex-col gap-1 px-2 pb-2 pt-2">
+          <p className="text-sm font-medium text-ink-primary">{t(kept ? "nav.home.kept.folders" : "nav.home.inbox.folders", { agent: lead })}</p>
+          <p className="text-sm text-ink-muted">{t(kept ? "nav.home.kept.about" : "nav.home.inbox.about")}</p>
+        </div>
         <ul className="flex flex-col gap-px" onClick={chose}>
           {rows.map(({ item, depth, children, unread: within }) => {
             const to = categoryHref(item.name);

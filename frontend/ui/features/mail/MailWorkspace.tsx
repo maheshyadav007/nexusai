@@ -10,11 +10,13 @@ import type { IconName } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
 import { Dialog } from "@/ui/primitives/Dialog";
 import { EmptyState } from "@/ui/primitives/EmptyState";
+import { IconButton } from "@/ui/primitives/IconButton";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Input } from "@/ui/primitives/Input";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { t, type StringKey } from "@/ui/strings";
 import { Composer } from "./Composer";
+import { FolderTabs } from "./FolderTabs";
 import { NoAccount, SyncNotice } from "./MailList";
 import { ThreadRowView } from "./ThreadRowView";
 
@@ -168,6 +170,9 @@ export function MailWorkspace({ folder, category = null, location = null, childr
   const base = location ? `/mail/folder/${encodeURIComponent(location)}` : category ? `/mail/category/${encodeURIComponent(category)}` : `/mail/${folder}`;
   const reading = Boolean(params.thread);
   const [filter, setFilter] = useState("");
+  // The filter waits behind an icon, so the list starts clean; it stays open while it holds words.
+  const [filtering, setFiltering] = useState(false);
+  const closeFilter = () => { setFilter(""); setFiltering(false); };
   if (accounts.data && !accounts.data.active) {
     return (
       <div className="mx-auto max-w-content p-6">
@@ -179,17 +184,23 @@ export function MailWorkspace({ folder, category = null, location = null, childr
   return (
     <div className="flex h-full">
       <section aria-label={title} className={`min-h-0 w-full shrink-0 flex-col border-r border-line-subtle md:flex md:w-mail-list ${reading ? "hidden" : "flex"}`}>
-        <header className="flex h-topbar shrink-0 items-center justify-between gap-3 border-b border-line-subtle px-4">
+        <header className={`flex h-topbar shrink-0 items-center justify-between gap-3 px-4 ${folder === "inbox" || folder === "kept" || category ? "" : "border-b border-line-subtle"}`}>
           <div className="min-w-0">
             <h1 className="truncate text-lg font-medium text-ink-primary">{title}</h1>
             <SyncNotice />
           </div>
-          <NewMessage />
+          <div className="flex shrink-0 items-center gap-1">
+            <IconButton icon="search" label={t("mail.filter")} aria-expanded={filtering} className={filtering ? "bg-selected text-ink-primary" : ""} onClick={() => (filtering ? closeFilter() : setFiltering(true))} />
+            <NewMessage />
+          </div>
         </header>
+        <FolderTabs folder={folder} category={category} />
         {location ? <FolderProgress name={location} /> : null}
-        <div className="shrink-0 border-b border-line-subtle p-2">
-          <Input type="search" aria-label={t("mail.filter")} placeholder={t("mail.filter")} value={filter} onChange={(event) => setFilter(event.target.value)} />
-        </div>
+        {filtering ? (
+          <div className="shrink-0 border-b border-line-subtle px-3 py-2">
+            <Input autoFocus type="search" aria-label={t("mail.filter")} placeholder={t("mail.filter")} value={filter} onChange={(event) => setFilter(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") closeFilter(); }} />
+          </div>
+        ) : null}
         {filter.trim() ? (
           <FilteredList text={filter.trim()} role={role} category={category} location={location} base={base} title={title} />
         ) : (
