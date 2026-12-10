@@ -750,3 +750,25 @@ def test_a_preview_counts_mail_another_rule_of_the_same_folder_moves(ctx: Contex
     saved = mail.save_category(with_rule, ctx)
     assert saved.filed == seen.to_move == 1
     assert thread_of(ctx, elsewhere)["category"] == "Swarm reviews"
+
+
+def test_saving_counts_only_mail_that_changes_folder(ctx: Context) -> None:  # noqa: F811
+    # Bug 2026-12-10: saving said "filed 2" when one of them was in the folder already.
+    sender_rule = MailRule(
+        name="Sorted: Swarm reviews: swarm-noreply@corp.example",
+        conditions=[RuleCondition(field="sender_exact", value="swarm-noreply@corp.example")],
+        actions=RuleActions(category="Swarm reviews", skip_agent=True),
+    )
+    mail.save_rules(RuleSet(rules=[*rules.load_rules(ctx.config.home), sender_rule]), ctx)
+    there = stored(ctx, "Swarm: Wei commented on change 88213", "swarm-noreply@corp.example")
+    stored(ctx, "Swarm: release notes", "notes@corp.example")
+    assert thread_of(ctx, there)["category"] == "Swarm reviews"
+    conditions = [RuleCondition(field="subject_prefix", value="Swarm:")]
+    rule = MailRule(
+        name="preview", conditions=conditions, actions=RuleActions(category="Swarm reviews")
+    )
+    seen = mail.preview_whole_rule(PreviewRule(rule=rule), ctx)
+    saved = mail.save_category(
+        SaveCategory(name="Swarm reviews", mode="exact", ai_reads=True, conditions=conditions), ctx
+    )
+    assert saved.filed == seen.to_move == 1

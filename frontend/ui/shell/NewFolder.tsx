@@ -142,7 +142,7 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
   const [existing, setExisting] = useState(true);
   const [sortOld, setSortOld] = useState(false);
   const [viewing, setViewing] = useState(false);
-  const [counted, setCounted] = useState<Line[]>([]);
+  const [counted, setCounted] = useState<{ lines: Line[]; name: string }>({ lines: [], name: "" });
   useEffect(() => {
     if (!open) return;
     setName(category?.name ?? "");
@@ -161,20 +161,21 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
   const kept = place === "home:kept" || Boolean(parent && keptFromAi(parent));
   // Kept from the AI, the lead agent can't decide: it doesn't read that mail.
   const chosen = kept ? "exact" : mode;
+  const clean = name.trim().replace(/\s+/g, " ");
   // A new folder shows in Priority unless it's kept; an edited one keeps its own setting.
   useEffect(() => setPriority(category ? category.in_priority : !kept), [kept, category?.name, open]);
   useEffect(() => {
-    const timer = window.setTimeout(() => setCounted(lines), COUNT_AFTER_MS);
+    // The name waits too: each change asks the server to check every email again.
+    const timer = window.setTimeout(() => setCounted({ lines, name: clean }), COUNT_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, [lines]);
-  const clean = name.trim().replace(/\s+/g, " ");
+  }, [lines, clean]);
   const rule = useMemo<MailRule | null>(() => {
-    const conditions = counted.filter((item) => !item.unless && filled(item)).map(toCondition);
+    const conditions = counted.lines.filter((item) => !item.unless && filled(item)).map(toCondition);
     if (chosen !== "exact" || !conditions.length) return null;
-    const exceptions = counted.filter((item) => item.unless && filled(item)).map(toCondition);
+    const exceptions = counted.lines.filter((item) => item.unless && filled(item)).map(toCondition);
     // Until it's saved, an edited folder's mail is under its old name.
-    return { name: "preview", enabled: true, match: "all", conditions: conditions as MailRule["conditions"], exceptions, actions: { category: category?.name ?? (clean || null), skip_agent: kept } } as MailRule;
-  }, [counted, chosen, clean, kept, category?.name]);
+    return { name: "preview", enabled: true, match: "all", conditions: conditions as MailRule["conditions"], exceptions, actions: { category: category?.name ?? (counted.name || null), skip_agent: kept } } as MailRule;
+  }, [counted, chosen, kept, category?.name]);
   const preview = useWholeRulePreview(rule);
   const matches = useRuleMatches(rule, viewing);
   const clash = clashOf(name, all, lead, category?.name);
@@ -234,7 +235,7 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
     });
   };
   const counts = preview.data;
-  const named = Boolean(category || clean);
+  const named = Boolean(category || counted.name);
   const spare = Math.max(0, LINES_KEPT - lines.length);
   return (
     <Dialog shape="anchored" title={t(category ? "folder.edit.title" : "folder.new.title")} open={open} onOpenChange={onOpenChange}>

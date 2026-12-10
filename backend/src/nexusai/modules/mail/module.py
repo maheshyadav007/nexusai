@@ -1671,12 +1671,15 @@ def _file_existing(ctx: Context, name: str, conditions: list[RuleCondition]) -> 
             tx.execute(
                 "UPDATE threads SET latest_rule=? WHERE id=?", (match.name, row["thread_id"])
             )
+            was = tx.execute("SELECT category FROM threads WHERE id=?", (row["thread_id"],))
+            # Already in the folder, it's refiled by the rule but doesn't count as moved.
+            here = (was.fetchone()["category"] or "").casefold() == name.casefold()
             filed = tx.execute(
                 "UPDATE threads SET category=?,category_source='rule',why=? WHERE id=?"
                 " AND COALESCE(category_source,'')!='user'",
                 (name, match.why, row["thread_id"]),
             ).rowcount
-            if filed:
+            if filed and not here:
                 changed_threads.add(row["thread_id"])
     return len(changed_threads)
 
