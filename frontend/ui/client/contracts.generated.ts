@@ -1516,6 +1516,7 @@ export type Id16 = number;
 export type ExternalRecipient = "off" | "warn" | "block";
 export type MissingAttachment = "off" | "warn" | "block";
 export type NewerReply = "off" | "warn" | "block";
+export type TooBig = "off" | "warn" | "block";
 export type UndoSeconds = number;
 export type WrittenAfter = string | null;
 export type Check = string;
@@ -2112,10 +2113,14 @@ export type Id41 = number;
 export type Id42 = number;
 export type Body1 = string;
 export type DraftId = number | null;
+export type Text10 = string;
+export type How1 = "improve" | "shorter" | "friendlier" | "ask";
+export type Ask = string | null;
+export type Text11 = string;
 export type Partial = boolean;
 export type Changed = boolean;
 export type Thread8 = number;
-export type Text10 = string | null;
+export type Text12 = string | null;
 export type Covered = number;
 export type NewMessages = number;
 export type Updated3 = string | null;
@@ -2533,11 +2538,11 @@ export type Paths = string[];
 export type Name43 = string;
 export type Path11 = string;
 export type Path12 = string;
-export type Text11 = string;
+export type Text13 = string;
 export type Path13 = string;
 export type Title17 = string;
 export type Description8 = string;
-export type Text12 = string;
+export type Text14 = string;
 export type Pages = GuidePage[];
 export type Source9 = string;
 export type Path14 = string;
@@ -2621,7 +2626,7 @@ export type LastRun2 = string | null;
 export type Session12 = string | null;
 export type Tokens1 = number;
 export type Agents2 = AgentEntry[];
-export type Text13 = string;
+export type Text15 = string;
 export type State10 = "pending" | "in_progress" | "done";
 export type Note2 = string | null;
 export type Summary6 = string;
@@ -2719,7 +2724,7 @@ export type TaskId2 = number | null;
 export type Kind18 = string;
 export type Sender19 = string;
 export type Recipient3 = string | null;
-export type Text14 = string;
+export type Text16 = string;
 export type Time18 = string;
 export type Untrusted3 = boolean;
 export type OpenOnly = boolean;
@@ -2732,7 +2737,7 @@ export type Messages6 = TeamMessage[];
 export type Children = TeamTask[];
 export type Steps = TaskStep[];
 export type Id80 = number;
-export type Text15 = string;
+export type Text17 = string;
 export type Id81 = number;
 export type Id82 = number;
 export type Id83 = number;
@@ -2740,7 +2745,7 @@ export type Id84 = number;
 export type Id85 = number;
 export type Note3 = string;
 export type BudgetTokens1 = number | null;
-export type Text16 = string;
+export type Text18 = string;
 export type Matter1 = number | null;
 export type Mark = ("added" | "updated" | "done" | "dismissed") | null;
 export type At = string | null;
@@ -2792,12 +2797,12 @@ export type SeenAt = string | null;
 export type ExpiresAt = string | null;
 export type Revision = number;
 export type Line = string;
-export type Text17 = string;
+export type Text19 = string;
 export type Section1 = string;
 export type Thread9 = number | null;
 export type Confirmed = boolean;
 export type Name53 = string;
-export type Text18 = string;
+export type Text20 = string;
 export type Trust = string;
 export type BriefReactions = BriefReaction[];
 export type Layers2 = KnowledgeLayer[];
@@ -2811,7 +2816,7 @@ export type LearningTotal1 = number;
 export type ConversationsUnread = number;
 export type Thread10 = number;
 export type Agent9 = "daily-prep" | "session";
-export type Text19 = string;
+export type Text21 = string;
 export type Layers3 = KnowledgeLayer[];
 export type Given = string;
 export type Instruction = string;
@@ -2922,7 +2927,7 @@ export type After = string;
 export type Reason6 = string;
 export type Decisions = PreferenceDecision[];
 export type Path15 = string;
-export type Text20 = string;
+export type Text22 = string;
 export type Name56 = string;
 export type Description11 = string;
 export type Origin = "built_in" | "yours";
@@ -2962,7 +2967,7 @@ export type Enabled17 = boolean;
 export type Skills4 = Skill[];
 export type Proposals1 = SkillProposal[];
 export type Url4 = string | null;
-export type Text21 = string | null;
+export type Text23 = string | null;
 export type Id100 = number;
 export type Approve = boolean;
 export type Name62 = string;
@@ -3040,7 +3045,7 @@ export type Kind24 =
   | "suggested"
   | "accepted"
   | "declined";
-export type Text22 = string;
+export type Text24 = string;
 export type Why6 = string;
 export type Matter3 = number;
 export type Title25 = string;
@@ -3065,7 +3070,7 @@ export type Subject15 = string;
 export type Status25 = string;
 export type Emails7 = number;
 export type LastDate3 = string;
-export type How1 = string;
+export type How2 = string;
 export type Why7 = string;
 export type Matter4 = number;
 export type Title26 = string;
@@ -3122,13 +3127,13 @@ export type Id110 = number;
 export type Thread14 = number;
 export type Closed = number;
 export type Session14 = string;
-export type Text23 = string;
+export type Text25 = string;
 export type Id111 = number;
-export type Text24 = string;
+export type Text26 = string;
 export type Id112 = number;
 export type Session15 = string;
 export type Id113 = number;
-export type Text25 = string;
+export type Text27 = string;
 export type Created7 = string;
 export type Items5 = QueuedMessage[];
 export type Session16 = string;
@@ -3146,7 +3151,7 @@ export type Line3 = string;
 export type Source14 = "built_in" | "plugin" | "yours";
 export type Ref7 = string | null;
 export type Date7 = string | null;
-export type Text26 = string;
+export type Text28 = string;
 export type Items7 = ChatEntry[];
 export type Slash = ChatEntry[];
 export type At2 = ChatEntry[];
@@ -3529,7 +3534,7 @@ export type SentAt1 = string;
 export type EditedAt = string | null;
 export type DeletedAt = string | null;
 export type ReceivedAt = string | null;
-export type Text27 = string;
+export type Text29 = string;
 export type Raw = string;
 export type Format = "plain" | "html" | "markdown";
 export type Language1 = string;
@@ -3622,7 +3627,7 @@ export type FromMe = boolean;
 export type SentAt2 = string;
 export type EditedAt1 = string | null;
 export type Deleted1 = boolean;
-export type Text28 = string;
+export type Text30 = string;
 export type Kind36 =
   | "text"
   | "file"
@@ -3663,12 +3668,12 @@ export type Items8 = FoundMessage[];
 export type Id138 = string;
 export type Source20 = string;
 export type SourceRoomId4 = string;
-export type Text29 = string;
+export type Text31 = string;
 export type ReplyTo2 = string | null;
 export type Created11 = string;
 export type Status28 = "waiting" | "sent" | "failed";
 export type Id139 = number;
-export type Text30 = string;
+export type Text32 = string;
 export type ReplyTo3 = string | null;
 export type Items9 = OutgoingMessage[];
 export type Source21 = string;
@@ -3684,7 +3689,7 @@ export type AiLevel2 = "off" | "when_i_ask" | "works_for_me";
 export type RoomKind = "direct" | "group" | "channel" | "notice" | "bot";
 export type Source22 = string;
 export type Sender26 = string;
-export type Text31 = string;
+export type Text33 = string;
 export type Code = string;
 export type Message7 = string;
 export type TraceId2 = string | null;
@@ -3778,7 +3783,7 @@ export type UserCode1 = string | null;
 export type VerificationUrl1 = string | null;
 export type Error13 = string | null;
 export type Model11 = string;
-export type Text32 = string;
+export type Text34 = string;
 export type Change = "login_started" | "login_failed" | "login_cancelled" | "connected" | "disconnected" | "selected";
 export type Connected = boolean;
 export type AccountEmail = string | null;
@@ -3895,7 +3900,7 @@ export type Ok8 = boolean;
 export type Detail12 = string;
 export type Checks1 = NetworkCheck[];
 export type Level4 = string | null;
-export type Text33 = string | null;
+export type Text35 = string | null;
 export type Events5 = {
   [k: string]: unknown;
 }[];
@@ -4156,6 +4161,8 @@ export interface Contracts {
   SummarizeThread?: SummarizeThread;
   DraftThreadReply?: DraftThreadReply;
   DraftedReply?: DraftedReply;
+  RewriteText?: RewriteText;
+  RewrittenText?: RewrittenText;
   ThreadSummary?: ThreadSummary;
   Job?: Job;
   ListJobs?: ListJobs;
@@ -5816,6 +5823,7 @@ export interface SendCheckSettings {
   external_recipient?: ExternalRecipient;
   missing_attachment?: MissingAttachment;
   newer_reply?: NewerReply;
+  too_big?: TooBig;
   undo_seconds?: UndoSeconds;
 }
 /**
@@ -7160,6 +7168,25 @@ export interface DraftedReply {
   [k: string]: unknown;
 }
 /**
+ * Posty's pen in the composer: the person's own words, changed the one way they picked.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "RewriteText".
+ */
+export interface RewriteText {
+  text: Text10;
+  how: How1;
+  ask?: Ask;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "RewrittenText".
+ */
+export interface RewrittenText {
+  text: Text11;
+  [k: string]: unknown;
+}
+/**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "ThreadSummary".
  */
@@ -7167,7 +7194,7 @@ export interface ThreadSummary {
   partial?: Partial;
   changed?: Changed;
   thread: Thread8;
-  text: Text10;
+  text: Text12;
   covered: Covered;
   new_messages: NewMessages;
   updated: Updated3;
@@ -7985,7 +8012,7 @@ export interface ReadPluginFile {
  */
 export interface PluginFile {
   path: Path12;
-  text: Text11;
+  text: Text13;
   [k: string]: unknown;
 }
 /**
@@ -8003,7 +8030,7 @@ export interface GuidePage {
   path: Path13;
   title: Title17;
   description: Description8;
-  text: Text12;
+  text: Text14;
   [k: string]: unknown;
 }
 /**
@@ -8272,7 +8299,7 @@ export interface AgentRegistry {
  * via the `definition` "TaskPlanStep".
  */
 export interface TaskPlanStep {
-  text: Text13;
+  text: Text15;
   state?: State10;
   note?: Note2;
   [k: string]: unknown;
@@ -8464,7 +8491,7 @@ export interface TeamMessage {
   kind: Kind18;
   sender: Sender19;
   recipient: Recipient3;
-  text: Text14;
+  text: Text16;
   time: Time18;
   untrusted: Untrusted3;
   [k: string]: unknown;
@@ -8524,7 +8551,7 @@ export interface TeamTaskView {
  */
 export interface NoteOnTeamTask {
   id: Id80;
-  text: Text15;
+  text: Text17;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -8570,7 +8597,7 @@ export interface ContinueTeamTask {
  * via the `definition` "BriefLine".
  */
 export interface BriefLine {
-  text: Text16;
+  text: Text18;
   matter?: Matter1;
   mark?: Mark;
   at?: At;
@@ -8703,7 +8730,7 @@ export interface LearnedNote {
   expires_at?: ExpiresAt;
   revision?: Revision;
   line: Line;
-  text: Text17;
+  text: Text19;
   section: Section1;
   thread: Thread9;
   confirmed?: Confirmed;
@@ -8715,7 +8742,7 @@ export interface LearnedNote {
  */
 export interface KnowledgeLayer {
   name: Name53;
-  text: Text18;
+  text: Text20;
   trust: Trust;
   [k: string]: unknown;
 }
@@ -8758,7 +8785,7 @@ export interface PreviewMail {
  */
 export interface PreviewAgent {
   agent: Agent9;
-  text?: Text19;
+  text?: Text21;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -9049,7 +9076,7 @@ export interface PreferenceSimulation {
  */
 export interface SkillFile {
   path: Path15;
-  text: Text20;
+  text: Text22;
   [k: string]: unknown;
 }
 /**
@@ -9152,7 +9179,7 @@ export interface SkillList {
  */
 export interface AddSkill {
   url?: Url4;
-  text?: Text21;
+  text?: Text23;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -9310,7 +9337,7 @@ export interface MatterChange {
   title: Title24;
   time: Time24;
   kind: Kind24;
-  text: Text22;
+  text: Text24;
   why?: Why6;
   source?: SourceRef | null;
   [k: string]: unknown;
@@ -9379,7 +9406,7 @@ export interface MatterThread {
   status: Status25;
   emails: Emails7;
   last_date: LastDate3;
-  how: How1;
+  how: How2;
   why: Why7;
   [k: string]: unknown;
 }
@@ -9569,7 +9596,7 @@ export interface MatterDone {
  */
 export interface QueueMessage {
   session: Session14;
-  text: Text23;
+  text: Text25;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -9577,7 +9604,7 @@ export interface QueueMessage {
  */
 export interface EditQueued {
   id: Id111;
-  text: Text24;
+  text: Text26;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -9600,7 +9627,7 @@ export interface GetSessionQueue {
  */
 export interface QueuedMessage {
   id: Id113;
-  text: Text25;
+  text: Text27;
   created: Created7;
   [k: string]: unknown;
 }
@@ -9683,7 +9710,7 @@ export interface ChatEntry {
  * via the `definition` "FindChatThings".
  */
 export interface FindChatThings {
-  text: Text26;
+  text: Text28;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -10363,7 +10390,7 @@ export interface IngestMessage {
   edited_at?: EditedAt;
   deleted_at?: DeletedAt;
   received_at?: ReceivedAt;
-  text?: Text27;
+  text?: Text29;
   raw?: Raw;
   format?: Format;
   language?: Language1;
@@ -10498,7 +10525,7 @@ export interface ShownMessage {
   sent_at: SentAt2;
   edited_at: EditedAt1;
   deleted: Deleted1;
-  text: Text28;
+  text: Text30;
   kind: Kind36;
   reply_to: ReplyTo1;
   thread_root: ThreadRoot1;
@@ -10588,7 +10615,7 @@ export interface OutgoingMessage {
   id: Id138;
   source: Source20;
   source_room_id: SourceRoomId4;
-  text: Text29;
+  text: Text31;
   reply_to?: ReplyTo2;
   created: Created11;
   status?: Status28;
@@ -10602,7 +10629,7 @@ export interface OutgoingMessage {
  */
 export interface SendRoomMessage {
   id: Id139;
-  text: Text30;
+  text: Text32;
   reply_to?: ReplyTo3;
 }
 /**
@@ -10666,7 +10693,7 @@ export interface MessageTagged {
   room_kind: RoomKind;
   source: Source22;
   sender: Sender26;
-  text: Text31;
+  text: Text33;
   [k: string]: unknown;
 }
 /**
@@ -10999,7 +11026,7 @@ export interface ModelLogin {
  */
 export interface ModelReply {
   model: Model11;
-  text: Text32;
+  text: Text34;
   [k: string]: unknown;
 }
 /**
@@ -11482,7 +11509,7 @@ export interface NetworkChecks {
  */
 export interface SearchLogs {
   level?: Level4;
-  text?: Text33;
+  text?: Text35;
 }
 /**
  * Everything that happened under one trace ID, oldest first.

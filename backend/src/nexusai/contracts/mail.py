@@ -1038,6 +1038,8 @@ class SendCheckSettings(BaseModel):
     external_recipient: CheckLevel = "warn"
     missing_attachment: CheckLevel = "warn"
     newer_reply: CheckLevel = "warn"
+    # Mail over the size limit can't go, so by default it stops Send.
+    too_big: CheckLevel = "block"
     undo_seconds: int = Field(default=5, ge=0, le=60)
 
 

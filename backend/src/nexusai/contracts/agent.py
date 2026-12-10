@@ -692,6 +692,21 @@ class DraftedReply(BaseModel):
     draft_id: int | None = None
 
 
+class RewriteText(BaseModel):
+    """Posty's pen in the composer: the person's own words, changed the one way they picked."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=20000)
+    how: Literal["improve", "shorter", "friendlier", "ask"]
+    # Only with how="ask": what they typed, such as "more formal".
+    ask: str | None = Field(default=None, max_length=500)
+
+
+class RewrittenText(BaseModel):
+    text: str
+
+
 class ThreadSummary(BaseModel):
     partial: bool = False
     changed: bool = False

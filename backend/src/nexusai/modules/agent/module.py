@@ -194,6 +194,8 @@ from nexusai.contracts.agent import (
     RestoreRoutine,
     ResumeTeamTask,
     RetryTeamTask,
+    RewriteText,
+    RewrittenText,
     RoutineDetail,
     RoutineId,
     RoutineList,
@@ -1612,6 +1614,11 @@ def summarize_thread(command: SummarizeThread, ctx: Context) -> ThreadSummary:
 @agent_module.command("thread.draftReply")
 def draft_thread_reply(command: DraftThreadReply, ctx: Context) -> DraftedReply:
     return mail_agent.draft_reply(ctx, command.id)
+
+
+@agent_module.command("text.rewrite")
+def rewrite_text(command: RewriteText, ctx: Context) -> RewrittenText:
+    return RewrittenText(text=mail_agent.rewrite(ctx, command.text, command.how, command.ask))
 
 
 # Schedules

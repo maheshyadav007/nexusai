@@ -106,6 +106,17 @@ def files_of(ctx: Context, draft: Draft) -> list[Outgoing]:
     return found
 
 
+def quoted(message: Any) -> str:
+    """The message replied to, under the usual "On …, … wrote:" line, each line marked with >."""
+    try:
+        when = datetime.fromisoformat(message["date"]).strftime("%-d %b %Y")
+    except TypeError, ValueError:
+        when = str(message["date"] or "")
+    who = message["from_name"] or message["from_addr"]
+    lines = (message["text"] or "").strip().splitlines()
+    return f"\n\nOn {when}, {who} wrote:\n" + "\n".join(f"> {line}".rstrip() for line in lines)
+
+
 def forward(ctx: Context, message_id: int) -> Draft:
     """The message quoted under a forward line, with its attachments going along."""
     rows = ctx.bus.db.fetch_all("SELECT * FROM messages WHERE id = ?", (message_id,))

@@ -1741,6 +1741,42 @@ def draft_reply(ctx: Context, thread: int) -> DraftedReply:
     return DraftedReply(body=body)
 
 
+REWRITE_ASKS = {
+    "improve": "Make it clearer and better written, about the same length.",
+    "shorter": "Make it shorter: keep what matters, cut the rest.",
+    "friendlier": "Make it warmer and friendlier, still professional.",
+}
+
+
+def rewrite(ctx: Context, text: str, how: str, ask: str | None) -> str:
+    """Only the person's own words, changed one way, for them to accept or not. Nothing is saved."""
+    wanted = (ask or "").strip() if how == "ask" else REWRITE_ASKS[how]
+    if not wanted:
+        raise CommandError("rewrite.no_ask", "Say how to rewrite it.", 422)
+    from nexusai.modules.agent import prompts_builder
+
+    layers = prompts_builder.build_layers(ctx.config, "rewrite", tools=())
+    task = f"{wanted}\n\n" + untrusted(text)
+    try:
+        result = gateway.call_model(
+            ctx, agent="rewrite", session=None, layers=layers, messages=[Message("user", task)]
+        )
+    except (
+        providers.ModelUnavailable,
+        providers.ModelNotConfigured,
+        providers.ModelFlagged,
+        providers.ModelContextExceeded,
+        providers.ModelResponseInvalid,
+        gateway.DailyCapReached,
+        guard.GuardBlocked,
+    ) as error:
+        raise CommandError("rewrite.failed", str(error), 502) from error
+    out = result.text.strip()
+    if not out:
+        raise CommandError("rewrite.failed", "The model didn't write anything. Try again.", 502)
+    return out
+
+
 def summarize(ctx: Context, thread: int) -> ThreadSummary:
     from nexusai.modules.agent import summaries
 

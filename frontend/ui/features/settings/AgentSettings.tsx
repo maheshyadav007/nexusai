@@ -222,6 +222,9 @@ export function SendCheckSettingsCard() {
       <SettingRow label={t("checks.attachment")}>
         <Select compact label={t("checks.attachment")} value={value.missing_attachment ?? "warn"} options={CHECK_OPTIONS} onChange={(level) => update({ missing_attachment: level as CheckLevel })} />
       </SettingRow>
+      <SettingRow label={t("checks.tooBig")}>
+        <Select compact label={t("checks.tooBig")} value={value.too_big ?? "block"} options={CHECK_OPTIONS} onChange={(level) => update({ too_big: level as CheckLevel })} />
+      </SettingRow>
       <SettingRow label={t("checks.newer")}>
         <Select compact label={t("checks.newer")} value={value.newer_reply ?? "warn"} options={CHECK_OPTIONS} onChange={(level) => update({ newer_reply: level as CheckLevel })} />
       </SettingRow>

@@ -58,6 +58,8 @@ import type {
   DecideCategory,
   DecidePriority,
   DraftThreadReply,
+  RewriteText,
+  RewrittenText,
   DraftedReply,
   GetToolCatalog,
   ListCategories,
@@ -386,6 +388,7 @@ interface Commands {
   "categories.decidePriority": [DecidePriority, CategoryList];
   "categories.split": [SplitFolders, CategoryList];
   "thread.draftReply": [DraftThreadReply, DraftedReply];
+  "text.rewrite": [RewriteText, RewrittenText];
   "channel.respond": [RespondChannel, AgentDone];
   "channel.dismiss": [DismissChannel, AgentDone];
   "agentChannel.setMuted": [SetTopicMuted, AgentDone];

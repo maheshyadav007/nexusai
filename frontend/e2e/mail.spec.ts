@@ -380,8 +380,8 @@ test("a bad address blocks sending, and a saved draft can be reopened", async ({
   const subject = unique("Draft for later");
   await page.getByRole("combobox", { name: "To", exact: true }).fill("someone@example.com");
   await page.getByRole("textbox", { name: "Subject" }).fill(subject);
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByText("Draft saved").first()).toBeVisible();
+  // Saves itself a moment after typing stops; no Save button.
+  await expect(page.getByText(/^Saved /)).toBeVisible({ timeout: 10_000 });
   await page.getByRole("button", { name: "Close" }).click();
 
   await page.goto("/mail/drafts");
