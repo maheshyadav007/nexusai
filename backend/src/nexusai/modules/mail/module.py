@@ -1512,7 +1512,9 @@ def _caught(ctx: Context, rule: MailRule) -> tuple[list[sqlite3.Row], set[int]]:
         if rules.rule_matches(rule, parsed):
             caught.append(row["thread_id"])
             won = engine.match(parsed)
-            if folder and won is not None and won.name == own:
+            # Saving moves it whichever of the folder's rules wins, so the same test here.
+            won_folder = (won.actions.category or "") if won is not None else ""
+            if folder and won_folder.casefold() == folder.casefold():
                 taken.add(row["thread_id"])
     if not caught:
         return [], set()
@@ -1669,12 +1671,15 @@ def _file_existing(ctx: Context, name: str, conditions: list[RuleCondition]) -> 
             tx.execute(
                 "UPDATE threads SET latest_rule=? WHERE id=?", (match.name, row["thread_id"])
             )
+            was = tx.execute("SELECT category FROM threads WHERE id=?", (row["thread_id"],))
+            # Already in the folder, it's refiled by the rule but doesn't count as moved.
+            here = (was.fetchone()["category"] or "").casefold() == name.casefold()
             filed = tx.execute(
                 "UPDATE threads SET category=?,category_source='rule',why=? WHERE id=?"
                 " AND COALESCE(category_source,'')!='user'",
                 (name, match.why, row["thread_id"]),
             ).rowcount
-            if filed:
+            if filed and not here:
                 changed_threads.add(row["thread_id"])
     return len(changed_threads)
 

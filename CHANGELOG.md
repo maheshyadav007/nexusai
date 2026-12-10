@@ -10,6 +10,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Every folder menu ends the same way: New folder…, Manage folders…. "Sort senders…" is gone from the menus; Settings › Mail now just links to the Folders page.
 - New folder: View opens the matching mail inside the dialog instead of a floating list, and the dialog no longer jumps. After Create, a notice offers Open and the new folder is marked new.
 - The "to move" count in the folder dialog now counts only what saving really moves. Mail that Kept private holds by another rule stays there, and View lists it under "Won't move" (before, the dialog said it would move and nothing did).
+- The Folders page says "Rule" for a folder filled by any rule, such as one from sorting senders; before, only the folder's own rule counted and the rest read "By hand". The "to move" count also includes mail another rule of the same folder moves.
+- Saving a folder now reports only the conversations it really moved, not ones already in that folder. Typing a folder's name no longer re-counts the whole mailbox at every key; the count waits until you pause, as it does for rule lines.
 - Typing a rule before a folder name shows only how many conversations match; "to move" appears once there's a folder to move into.
 
 ## 2026-12-09
