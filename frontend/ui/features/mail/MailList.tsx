@@ -20,7 +20,7 @@ export function SyncNotice() {
   const time = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
   const said =
     data.state === "live" ? t("mail.sync.live", { time: time(data.last_check), account: data.account })
-    : data.state === "syncing" || data.state === "backfilling" || data.state === "connecting" ? (data.total ? t("mail.sync.progress", { done: (data.done ?? 0).toLocaleString(), total: data.total.toLocaleString() }) : t("mail.sync.syncing"))
+    : data.state === "syncing" || data.state === "backfilling" || data.state === "connecting" ? (data.total && (data.done ?? 0) < data.total ? t("mail.sync.progress", { done: (data.done ?? 0).toLocaleString(), total: data.total.toLocaleString() }) : t("mail.sync.syncing"))
     : data.message ?? t(data.state === "paused" ? "accounts.state.paused" : data.state === "off" ? "accounts.state.off" : "accounts.state.offline");
   return (
     <Tooltip content={said}>

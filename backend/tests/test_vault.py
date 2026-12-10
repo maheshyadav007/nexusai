@@ -320,3 +320,27 @@ def test_a_wrong_or_unsafe_key_never_reaches_sql(tmp_path: Path) -> None:
 
 def test_config_never_prints_the_key(config: Config) -> None:
     assert KEY not in repr(replace(config, database_key=KEY))
+
+
+def test_a_home_key_left_in_the_keyring_is_carried_over(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Homes made before secrets moved to secrets.json kept their key in the keyring (bug: 2026-12-10)."""
+    from nexusai.kernel import secrets
+
+    keychain = {("NexusAI", "home-key:abc"): "the-key", ("NexusAI", "chatgpt"): "token"}
+    monkeypatch.setattr(
+        secrets.keyring, "get_password", lambda service, name: keychain.get((service, name))
+    )
+    store = secrets.FileStore(tmp_path / "secrets.json", older=secrets.KeyringStore())
+    assert store.get("home-key:abc") == "the-key"
+    assert json.loads((tmp_path / "secrets.json").read_text()) == {"home-key:abc": "the-key"}
+    # Left in the keyring, and only Home keys are looked for there.
+    assert keychain[("NexusAI", "home-key:abc")] == "the-key"
+    assert store.get("chatgpt") is None
+
+    def broken(service: str, name: str) -> str:
+        raise RuntimeError("keyring locked")
+
+    monkeypatch.setattr(secrets.keyring, "get_password", broken)
+    assert store.get("home-key:other") is None
