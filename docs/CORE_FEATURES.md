@@ -50,23 +50,23 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MA-2 | New mail appears within a minute of reaching the server, without reloading | ☑️ |
 | MA-3 | Sync survives sleep, network loss and restart, and catches up without duplicates | ☑️ |
 | MA-4 | Sync status visible: last synced, syncing now, or the error and what to do | ❌ |
-| MA-5 | Import a PST archive in the background, with progress, pause and resume | ☑️ |
+| MA-5 | Import a PST archive in the background, with progress, pause and resume | 🟡 |
 | MA-6 | Nothing on the mail server is ever deleted by NexusAI | ☑️ |
 
 ## 4. Mail list
 
 | ID | Feature | Status |
 |---|---|---|
-| ML-1 | Rows show sender name, subject, first line, date, unread dot, attachment and star marks | ❌ |
-| ML-2 | Newest first; scrolling stays smooth with 100,000 emails | ☑️ |
+| ML-1 | Rows show sender name, subject, first line, date, unread dot, attachment and star marks | ☑️ |
+| ML-2 | Newest first; scrolling stays smooth with 100,000 emails | 🟡 |
 | ML-3 | Click anywhere on a row opens the conversation, and the row stays highlighted | ☑️ |
-| ML-4 | Select several (checkbox, x, shift-click, select all) | ❌ |
-| ML-5 | Bulk bar on selected: archive, delete, read/unread, star, move to folder | ❌ |
-| ML-6 | Hover actions on a row: archive, delete, read/unread | ❌ |
+| ML-4 | Select several (checkbox, x, shift-click, select all) | ☑️ |
+| ML-5 | Bulk bar on selected: archive, delete, read/unread, star, move to folder | ☑️ |
+| ML-6 | Hover actions on a row: archive, delete, read/unread | ☑️ |
 | ML-7 | Right-click menu with the same actions | ☑️ |
-| ML-8 | Every archive, delete and move shows Undo for a few seconds, and Undo puts it back exactly | ❌ |
-| ML-9 | Keyboard: j/k move, Enter open, e archive, # delete, r reply, s star, u unread, x select | ❌ |
-| ML-10 | Filter the folder: unread, starred, has attachment, and by text | ❌ |
+| ML-8 | Every archive, delete and move shows Undo for a few seconds, and Undo puts it back exactly | ☑️ |
+| ML-9 | Keyboard: j/k move, Enter open, e archive, # delete, r reply, s star, u unread, x select | ☑️ |
+| ML-10 | Filter the folder: unread, starred, has attachment, and by text | ☑️ |
 | ML-11 | Opening a conversation marks it read; mark unread brings the dot back | ☑️ |
 | ML-12 | One AI chip on a row only when it says something new (needs reply, deadline) | 🟡 judge the look |
 
@@ -119,7 +119,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | ID | Feature | Status |
 |---|---|---|
 | SR-1 | ⌘K shows results as you type: mail, messages, attachments | ☑️ |
-| SR-2 | Results show sender names, the matched words highlighted, date and folder | ❌ |
+| SR-2 | Results show sender names, the matched words highlighted, date and folder | ☑️ |
 | SR-3 | One result per conversation | ☑️ |
 | SR-4 | Filters: from, date, folder, has attachment; and typed `from:`, `to:`, `subject:`, `has:attachment`, `is:unread`, `before:`, `after:` | ☑️ |
 | SR-5 | Words inside attachments are found | ☑️ |

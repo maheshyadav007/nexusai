@@ -887,6 +887,7 @@ class SearchMail(BaseModel):
     recipient: str | None = Field(default=None, max_length=320)
     subject: str | None = Field(default=None, max_length=500)
     unread: bool | None = None
+    starred: bool | None = None
     limit: int = Field(default=100, ge=1, le=500)
 
 

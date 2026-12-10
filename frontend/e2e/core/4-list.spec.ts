@@ -17,7 +17,8 @@ test("ML-1 rows show sender name, subject, first line, date, unread, attachment 
   const vendor = await findRow(page, answers.vendor.subject);
   await expect(vendor).toContainText(people.priya.name);
   await expect(vendor).toContainText(answers.vendor.subject);
-  await expect(vendor).toContainText("Message 5");
+  // Filtered, a row's line is from the message that matched.
+  await expect(vendor).toContainText(/Message \d/);
   await expect(vendor.getByRole("img", { name: "Has attachments" })).toBeVisible();
   await expect(vendor.getByRole("img", { name: "Starred" })).toBeVisible();
   await expect(vendor).toContainText(/\d/);
@@ -38,19 +39,23 @@ test("ML-3 clicking a row opens it, and the row stays highlighted", async ({ pag
 test("ML-4 select several conversations", async ({ page }) => {
   await page.goto("/mail/all");
   const checks = rows(page).getByRole("checkbox");
-  await expect(checks.first(), "a checkbox on each row").toBeVisible();
+  await expect(checks.first(), "the tick box waits for the pointer").toBeHidden();
+  await rows(page).nth(0).hover();
   await checks.nth(0).check();
-  await checks.nth(1).check();
-  await expect(page.getByText(/2 selected/)).toBeVisible();
+  await expect(checks.nth(1), "once one is ticked, every row shows its box").toBeVisible();
+  await checks.nth(2).click({ modifiers: ["Shift"] });
+  await expect(page.getByText("3 selected"), "shift-click takes the rows between").toBeVisible();
+  await page.getByRole("toolbar").getByRole("checkbox", { name: "Select all" }).check();
+  await expect(page.getByText(/^\d{2,} selected$/), "select all takes every row loaded").toBeVisible();
   await shot(page, "ML-4");
 });
 
 test("ML-5 bulk bar: archive, delete, read, star, move", async ({ page }) => {
   await page.goto("/mail/all");
-  await expect(rows(page).getByRole("checkbox").first(), "a checkbox to select with").toBeVisible();
+  await rows(page).first().hover();
   await rows(page).getByRole("checkbox").nth(0).check();
-  for (const name of ["Archive", "Delete", "Mark read", "Star", "Move"]) {
-    await expect(page.getByRole("toolbar").getByRole("button", { name: new RegExp(name) }), name).toBeVisible();
+  for (const name of [/^Archive$/, /^Delete$/, /^Mark (un)?read$/, /^(Star|Remove star)$/, /^Move to/]) {
+    await expect(page.getByRole("toolbar").getByRole("button", { name }), String(name)).toBeVisible();
   }
   await shot(page, "ML-5");
 });
@@ -103,6 +108,15 @@ test("ML-9 keyboard: j/k move, Enter opens, e archives", async ({ page }) => {
   const second = rows(page).nth(1).getByRole("link");
   expect(opened.endsWith(((await second.getAttribute("href")) ?? "").split("/").pop() ?? "x"), "j j k lands on the second row").toBe(true);
   await shot(page, "ML-9");
+  await page.goto("/mail/all");
+  await expect(rows(page).first()).toBeVisible();
+  await settle(page);
+  await page.keyboard.press("j");
+  await page.keyboard.press("x");
+  await expect(page.getByText("1 selected"), "x ticks the row in focus").toBeVisible();
+  await page.keyboard.press("x");
+  await page.keyboard.press("e");
+  await expect(page.getByRole("button", { name: "Undo" }), "e archives, with Undo").toBeVisible();
 });
 
 test("ML-10 filter the folder: unread, starred, has attachment, and text", async ({ page }) => {
@@ -111,9 +125,12 @@ test("ML-10 filter the folder: unread, starred, has attachment, and text", async
   await page.getByRole("searchbox", { name: "Filter this folder" }).fill(answers.search.subjectWord);
   await expect(rows(page)).toHaveCount(1);
   await page.getByRole("searchbox", { name: "Filter this folder" }).fill("");
-  for (const name of ["Unread", "Starred", "Has attachment"]) {
-    await expect(page.getByRole("button", { name: new RegExp(name) }).or(page.getByRole("radio", { name: new RegExp(name) })).first(), name).toBeVisible();
-  }
+  const unread = page.getByRole("button", { name: "Unread", exact: true });
+  for (const button of [unread, page.getByRole("button", { name: "Starred", exact: true }), page.getByRole("button", { name: "Attachments", exact: true })]) await expect(button).toBeVisible();
+  await unread.click();
+  await expect(unread).toHaveAttribute("aria-pressed", "true");
+  await expect(rows(page).first()).toBeVisible();
+  await expect(rows(page).locator("span.bg-accent-default"), "only unread rows").toHaveCount(await rows(page).count());
   await shot(page, "ML-10");
 });
 

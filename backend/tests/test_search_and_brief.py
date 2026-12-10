@@ -353,3 +353,25 @@ def test_a_brief_line_keeps_its_citation_on_its_line_and_no_space_before_a_full_
         "Complete the form for the role[4](#cite-4).",
         "Treat it as identity fraud.",
     ]
+
+
+def test_search_hits_carry_the_senders_name(mailbox: TestClient, fake: FakeMail) -> None:
+    # A filtered list is a search, and it showed the address where the list shows the name.
+    fake.state.deliver(
+        make_mail(
+            subject="Quarterly plan", sender="Priya Nair <pn4471@corp.example>", body="The plan."
+        )
+    )
+    wait(lambda: len(subjects(search(mailbox, "quarterly"))) == 1, "mail")
+    assert search(mailbox, "quarterly")["hits"][0]["thread"]["sender_name"] == "Priya Nair"
+
+
+def test_filters_alone_find_starred_and_unread(mailbox: TestClient) -> None:
+    # The list's Unread, Starred and Attachments toggles search with no words at all.
+    lunch = search(mailbox, "lunch")["hits"][0]["thread"]["id"]
+    post(mailbox, "thread.setFlag", "commands", id=lunch, flagged=True)
+    assert subjects(search(mailbox, "is:starred")) == ["Lunch"]
+    post(mailbox, "thread.setRead", "commands", id=lunch, read=True)
+    unread = subjects(search(mailbox, "is:unread"))
+    assert "Lunch" not in unread and len(unread) == 5
+    assert subjects(search(mailbox, "is:starred is:unread")) == []

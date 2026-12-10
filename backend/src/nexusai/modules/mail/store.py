@@ -868,6 +868,14 @@ def named_by(parsed: ParsedMessage, words: str | None) -> str | None:
     return f"{parsed.from_name or parsed.from_addr}: {words}"
 
 
+# Who a row is from, by name where the mail gives one: the last message's sender.
+SENDER_NAME = (
+    "(SELECT COALESCE(NULLIF(m.from_name, ''), m.from_addr) FROM messages m"
+    " WHERE m.thread_id = threads.id ORDER BY m.date DESC LIMIT 1) AS sender_name"
+)
+ONE_THREAD = f"SELECT *, {SENDER_NAME} FROM threads WHERE id = ?"  # noqa: S608
+
+
 def row_of(row: sqlite3.Row) -> ThreadRow:
     return ThreadRow(
         id=row["id"],
@@ -925,9 +933,7 @@ def list_threads(
         where.append("(last_date, id) < (?, ?)")
         params += [date, int(identifier)]
     rows = db.fetch_all(
-        "SELECT *, (SELECT COALESCE(NULLIF(m.from_name, ''), m.from_addr) FROM messages m"  # noqa: S608
-        " WHERE m.thread_id = threads.id ORDER BY m.date DESC LIMIT 1) AS sender_name"
-        f" FROM threads WHERE {' AND '.join(where)}"
+        f"SELECT *, {SENDER_NAME} FROM threads WHERE {' AND '.join(where)}"  # noqa: S608
         " ORDER BY last_date DESC, id DESC LIMIT ? OFFSET ?",
         (*params, limit + 1, offset),
     )
@@ -1009,7 +1015,7 @@ def show_images(db: Database, sender: str, default: str) -> bool:
 
 
 def thread_view(db: Database, thread: int, remote_images: str = "load") -> ThreadView | None:
-    rows = db.fetch_all("SELECT * FROM threads WHERE id = ?", (thread,))
+    rows = db.fetch_all(ONE_THREAD, (thread,))
     if not rows:
         return None
     messages = db.fetch_all(
@@ -1098,6 +1104,8 @@ def with_operators(query: SearchMail) -> SearchMail:
             changes["has_attachment"] = True
         elif name == "is" and lowered in {"unread", "read"}:
             changes["unread"] = lowered == "unread"
+        elif name == "is" and lowered in {"starred", "unstarred"}:
+            changes["starred"] = lowered == "starred"
         elif name == "in" and lowered in SERVER_ROLES:
             changes["folder"] = lowered
         elif name in {"before", "after"} and _whole_date(value):
@@ -1292,6 +1300,9 @@ def _filters(account: str, query: SearchMail) -> tuple[list[str], list[object]]:
     if query.unread is not None:
         conditions.append("m.read = ?")
         params.append(int(not query.unread))
+    if query.starred is not None:
+        conditions.append("t.flagged = ?")
+        params.append(int(query.starred))
     return conditions, params
 
 
@@ -1364,7 +1375,7 @@ def search(db: Database, account: str, query: SearchMail) -> SearchResults:
     )
     hits: list[SearchHit] = []
     for thread_id, message in chosen.items():
-        thread = db.fetch_all("SELECT * FROM threads WHERE id = ?", (thread_id,))[0]
+        thread = db.fetch_all(ONE_THREAD, (thread_id,))[0]
         found = excerpts.get(message)
         hits.append(
             SearchHit(
@@ -1424,7 +1435,7 @@ def merge_meaning(
         if thread_id in hits:
             hits[thread_id] = hits[thread_id].model_copy(update={"matched_by": "both"})
         else:
-            thread = db.fetch_all("SELECT * FROM threads WHERE id = ?", (thread_id,))[0]
+            thread = db.fetch_all(ONE_THREAD, (thread_id,))[0]
             hits[thread_id] = SearchHit(
                 thread=row_of(thread),
                 message_id=message,

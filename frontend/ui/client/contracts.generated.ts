@@ -857,6 +857,95 @@ export type Mode2 = ("exact" | "smart") | null;
 export type Description2 = string | null;
 export type AiReads2 = boolean | null;
 export type Parent3 = string | null;
+export type Conditions3 =
+  | []
+  | [RuleCondition]
+  | [RuleCondition, RuleCondition]
+  | [RuleCondition, RuleCondition, RuleCondition]
+  | [RuleCondition, RuleCondition, RuleCondition, RuleCondition]
+  | [RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition]
+  | [RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition]
+  | [RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition]
+  | [
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition
+    ]
+  | [
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition
+    ]
+  | [
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition
+    ]
+  | null;
+/**
+ * @maxItems 10
+ */
+export type Exceptions2 =
+  | []
+  | [RuleCondition]
+  | [RuleCondition, RuleCondition]
+  | [RuleCondition, RuleCondition, RuleCondition]
+  | [RuleCondition, RuleCondition, RuleCondition, RuleCondition]
+  | [RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition]
+  | [RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition]
+  | [RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition, RuleCondition]
+  | [
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition
+    ]
+  | [
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition
+    ]
+  | [
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition,
+      RuleCondition
+    ];
+export type FileExisting1 = boolean;
 /**
  * @minItems 1
  * @maxItems 200
@@ -1370,6 +1459,7 @@ export type Location2 = string | null;
 export type Recipient1 = string | null;
 export type Subject8 = string | null;
 export type Unread2 = boolean | null;
+export type Starred = boolean | null;
 export type Limit1 = number;
 export type MessageId2 = number;
 export type Excerpt = string;
@@ -5199,6 +5289,9 @@ export interface UpdateCategory {
   description?: Description2;
   ai_reads?: AiReads2;
   parent?: Parent3;
+  conditions?: Conditions3;
+  exceptions?: Exceptions2;
+  file_existing?: FileExisting1;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -5513,6 +5606,7 @@ export interface SearchMail {
   recipient?: Recipient1;
   subject?: Subject8;
   unread?: Unread2;
+  starred?: Starred;
   limit?: Limit1;
 }
 /**

@@ -29,20 +29,20 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MA-2 ☑️ mail within a minute
 - MA-3 ☑️ sleep/restart, no duplicates
 - MA-4 ❌ status and errors shown
-- MA-5 ☑️ PST import, progress, pause/resume
+- MA-5 🟡 PST import, progress, pause/resume
 - MA-6 ☑️ deletes on the server
 
 ## 4. Mail list
-- ML-1 ❌ Name, subject, preview, date, marks
-- ML-2 ☑️ Smooth at 100K emails
+- ML-1 ☑️ Name, subject, preview, date, marks
+- ML-2 🟡 Smooth at 100K emails
 - ML-3 ☑️ row stays highlighted
-- ML-4 ❌ Select several
-- ML-5 ❌ Bulk: archive, delete, read, star, move
-- ML-6 ❌ Hover actions
+- ML-4 ☑️ Select several
+- ML-5 ☑️ Bulk: archive, delete, read, star, move
+- ML-6 ☑️ Hover actions
 - ML-7 ☑️ Right-click menu
-- ML-8 ❌ Undo on archive/delete/move
-- ML-9 ❌ Keys: j/k, Enter, e, #, r, s, u, x
-- ML-10 ❌ Filters: unread, starred, attachment, text
+- ML-8 ☑️ Undo on archive/delete/move
+- ML-9 ☑️ Keys: j/k, Enter, e, #, r, s, u, x
+- ML-10 ☑️ Filters: unread, starred, attachment, text
 - ML-11 ☑️ marks read; unread brings dot back
 - ML-12 🟡 AI chip only when useful
 
@@ -83,7 +83,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 
 ## 8. Search
 - SR-1 ☑️ Live results: mail, messages, attachments
-- SR-2 ❌ Names + highlighted words
+- SR-2 ☑️ Names + highlighted words
 - SR-3 ☑️ result per thread
 - SR-4 ☑️ Filters and `from:` `to:` etc.
 - SR-5 ☑️ text in attachments

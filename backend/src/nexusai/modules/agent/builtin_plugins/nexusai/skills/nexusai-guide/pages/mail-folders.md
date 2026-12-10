@@ -17,7 +17,14 @@ description: Priority, Read by {{agent.session.name}} and Kept private, folders,
 
 - Opening Read by {{agent.session.name}} or Kept private shows all its mail, with its folders as tabs above the list (All first, then each folder with its unread count). As many as fit are shown; the rest are under "N more", which also has Manage folders….
 - Picking a folder that has folders inside it adds a second, smaller row of tabs for them. The folder being viewed always stays in view.
-- "Filter this folder" waits behind the search icon in the list's header; Esc closes it.
+- "Filter this folder" waits behind the search icon in the list's header, with Unread, Starred and Attachments beside it (these work without words too); Esc closes it.
+
+## The mail list
+
+- Each row shows the sender's name, the subject, the first line and the date, with a star or paperclip when it has one. Pointing at a row shows its tick box, Archive, Delete and Mark read, its folder and whether the AI reads it.
+- Ticking rows (or x on the row in focus) turns the header into a bar: Archive, Delete, Read, Star, Move to…, Select all (every row loaded), and ✕. Shift-click ticks every row in between.
+- Archive and Delete from the list, the bar, the right-click menu or a key show Undo for a few seconds; Undo puts the mail back where it was, in its folder.
+- Keys: j/k move, Enter opens, e archives, # deletes, s stars, u marks read or unread, x ticks. ? lists every shortcut.
 
 ## Folders
 

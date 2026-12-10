@@ -2,10 +2,13 @@
 
 import { useLeadName } from "@/ui/client/home";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useParams, usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useParams, usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { ThreadRow } from "@/ui/client/contracts.generated";
-import { useCategories, useGetMoreFromFolder, useMailAccounts, useMailFolders, useSearch, useThreadPages, PAGE_SIZE, type FolderRole } from "@/ui/client/mail";
+import { useCategories, useGetMoreFromFolder, useMailAccounts, useMailFolders, useSearch, useSetCategory, useSetFlag, useSetRead, useThreadPages, PAGE_SIZE, type FolderRole } from "@/ui/client/mail";
+import { typing } from "@/ui/features/assistant/Shortcuts";
+import { Checkbox } from "@/ui/primitives/Checkbox";
+import { Menu } from "@/ui/primitives/Menu";
 import type { IconName } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
 import { Dialog } from "@/ui/primitives/Dialog";
@@ -18,7 +21,8 @@ import { t, type StringKey } from "@/ui/strings";
 import { Composer } from "./Composer";
 import { FolderTabs } from "./FolderTabs";
 import { NoAccount, SyncNotice } from "./MailList";
-import { ThreadRowView } from "./ThreadRowView";
+import { useMoveWithUndo } from "./threadActions";
+import { ThreadRowView, type RowPick } from "./ThreadRowView";
 
 const ROW_ESTIMATE = 107;
 const FIRST_PAGE = [0];
@@ -53,19 +57,144 @@ export function NothingOpen() {
   );
 }
 
+/** The ticked conversations, by id, in the order they were ticked. */
+type Picked = ReadonlyMap<number, ThreadRow>;
+
+interface Selection {
+  picked: Picked;
+  /** Tick or untick one row; with shift, every loaded row from the last one ticked. */
+  pick: (rows: readonly ThreadRow[], index: number, checked: boolean, shift: boolean) => void;
+}
+
+function useSelection(reset: string): Selection & { clear: () => void; set: (rows: readonly ThreadRow[]) => void } {
+  const [picked, setPicked] = useState<Picked>(new Map());
+  const last = useRef<number | null>(null);
+  // Another folder starts with nothing ticked.
+  useEffect(() => { setPicked(new Map()); last.current = null; }, [reset]);
+  const pick = useCallback((rows: readonly ThreadRow[], index: number, checked: boolean, shift: boolean) => {
+    const from = shift && last.current !== null ? Math.min(last.current, index) : index;
+    const to = shift && last.current !== null ? Math.max(last.current, index) : index;
+    setPicked((current) => {
+      const next = new Map(current);
+      for (const row of rows.slice(from, to + 1)) {
+        if (checked) next.set(row.id, row);
+        else next.delete(row.id);
+      }
+      return next;
+    });
+    last.current = index;
+  }, []);
+  return { picked, pick, clear: () => setPicked(new Map()), set: (rows) => setPicked(new Map(rows.map((row) => [row.id, row]))) };
+}
+
+const rowPick = (selection: Selection, rows: readonly ThreadRow[], index: number, thread: ThreadRow): RowPick => ({
+  checked: selection.picked.has(thread.id),
+  selecting: selection.picked.size > 0,
+  onChange: (checked, shift) => selection.pick(rows, index, checked, shift),
+});
+
+/** In place of the list's title while rows are ticked: what can be done to all of them at once. */
+function BulkBar({ picked, loaded, from, onSet, onClear }: { picked: Picked; loaded: RefObject<readonly ThreadRow[]>; from: "inbox" | "archive"; onSet: (rows: readonly ThreadRow[]) => void; onClear: () => void }) {
+  const threads = [...picked.values()];
+  const moveWithUndo = useMoveWithUndo();
+  const setRead = useSetRead();
+  const setFlag = useSetFlag();
+  const setCategory = useSetCategory();
+  const categories = useCategories();
+  const anyUnread = threads.some((thread) => thread.unread_count > 0);
+  const allStarred = threads.every((thread) => thread.flagged);
+  const all = loaded.current ?? [];
+  const done = (run: () => void) => () => { run(); onClear(); };
+  const folders = (categories.data?.categories ?? []).map((item) => ({ id: item.name, label: item.name, onSelect: done(() => threads.forEach((thread) => setCategory.mutate({ id: thread.id, category: item.name }))) }));
+  return (
+    <div role="toolbar" aria-label={t("mail.bulk.label")} className="flex h-topbar shrink-0 items-center justify-between gap-2 px-3">
+      <span className="flex min-w-0 items-center gap-2 text-md font-medium text-ink-primary">
+        <Checkbox label={t("mail.selectAll")} hideLabel checked={all.length > 0 && all.every((row) => picked.has(row.id))} onChange={(checked) => (checked ? onSet(all) : onClear())} />
+        <span className="tabular-nums">{t("mail.selected", { count: threads.length })}</span>
+      </span>
+      <span className="flex shrink-0 items-center">
+        <IconButton icon="archive" label={t("mail.archive")} onClick={done(() => moveWithUndo(threads, "archive", from))} />
+        <IconButton icon="trash" label={t("mail.delete")} onClick={done(() => moveWithUndo(threads, "trash", from))} />
+        <IconButton icon="markUnread" label={t(anyUnread ? "mail.markRead" : "mail.markUnread")} onClick={done(() => threads.forEach((thread) => setRead.mutate({ id: thread.id, read: anyUnread })))} />
+        <IconButton icon="starred" label={t(allStarred ? "mail.unflag" : "mail.flag")} onClick={done(() => threads.forEach((thread) => setFlag.mutate({ id: thread.id, flagged: !allStarred })))} />
+        <Menu label={t("mail.moveTo")} items={folders} trigger={<IconButton icon="folder" label={t("mail.moveTo")} />} />
+        <IconButton icon="close" label={t("mail.clearSelection")} onClick={onClear} />
+      </span>
+    </div>
+  );
+}
+
+const FILTERS = [
+  { id: "unread", label: "mail.filter.unread", operator: "is:unread" },
+  { id: "starred", label: "mail.filter.starred", operator: "is:starred" },
+  { id: "attachments", label: "mail.filter.attachments", operator: "has:attachment" },
+] as const satisfies readonly { id: string; label: StringKey; operator: string }[];
+
+/** j/k move through the list, Enter opens; e, #, s, u act on the row in focus, x ticks it. */
+function useListKeys(list: RefObject<HTMLUListElement | null>, act: (key: string, row: HTMLElement) => void) {
+  const latest = useRef(act);
+  latest.current = act;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || typing(event.target) || !list.current) return;
+      if (document.querySelector("[role=dialog], [role=menu]")) return;
+      const links = [...list.current.querySelectorAll<HTMLAnchorElement>("[data-testid=thread-row] a[href]")];
+      if (!links.length) return;
+      const at = links.findIndex((link) => link === document.activeElement || link.closest("li")?.contains(document.activeElement));
+      if (event.key === "j" || event.key === "k") {
+        event.preventDefault();
+        // Before any row has the focus, the first row is where the cursor is.
+        const next = Math.min(links.length - 1, Math.max(0, (at < 0 ? 0 : at) + (event.key === "j" ? 1 : -1)));
+        links[next]?.focus();
+        links[next]?.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      const row = at >= 0 ? links[at]?.closest("li") : null;
+      if (row && ["e", "#", "s", "u", "x"].includes(event.key)) {
+        event.preventDefault();
+        latest.current(event.key, row);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [list]);
+}
+
+/** What a key does to one row, by its place in the rows loaded. */
+function useRowKeys(rows: () => readonly ThreadRow[], selection: Selection, from: "inbox" | "archive") {
+  const moveWithUndo = useMoveWithUndo();
+  const setRead = useSetRead();
+  const setFlag = useSetFlag();
+  return (key: string, row: HTMLElement) => {
+    const index = Number(row.dataset.index);
+    const all = rows();
+    const thread = all[index];
+    if (!thread) return;
+    if (key === "e") moveWithUndo([thread], "archive", from);
+    if (key === "#") moveWithUndo([thread], "trash", from);
+    if (key === "s") setFlag.mutate({ id: thread.id, flagged: !thread.flagged });
+    if (key === "u") setRead.mutate({ id: thread.id, read: thread.unread_count > 0 });
+    if (key === "x") selection.pick(all, index, !selection.picked.has(thread.id), false);
+  };
+}
+
 /** A quick search inside the folder on screen, in place of its list. */
-function FilteredList({ text, role, category, location, base, title }: { text: string; role: FolderRole; category: string | null; location: string | null; base: string; title: string }) {
+function FilteredList({ text, words, role, category, location, base, title, selection, loaded, from }: { text: string; words: string; role: FolderRole; category: string | null; location: string | null; base: string; title: string; selection: Selection; loaded: RefObject<readonly ThreadRow[]>; from: "inbox" | "archive" }) {
   const pathname = usePathname();
+  const list = useRef<HTMLUListElement>(null);
   const search = useSearch({ query: text, ...(category ? { category } : {}), ...(location ? { location } : { folder: role }) }, true);
   const hits = search.data?.hits ?? [];
+  const rows = hits.map((hit) => hit.thread);
+  loaded.current = rows;
+  useListKeys(list, useRowKeys(() => rows, selection, from));
   return (
     <div data-under-bar className="min-h-0 flex-1 overflow-y-auto">
       {search.isPending ? <div className="p-3"><Skeleton className="h-6 w-full" /></div> : null}
       {search.isSuccess && !hits.length ? <div className="p-3"><EmptyState icon="search" title={t("search.none")} /></div> : null}
-      <ul aria-label={title}>
-        {hits.map((hit) => (
-          <li key={hit.thread.id} data-testid="thread-row" className="border-b border-line-subtle">
-            <ThreadRowView thread={hit.thread} excerpt={hit.excerpt} highlight={text} href={`${base}/${hit.thread.id}`} active={pathname === `${base}/${hit.thread.id}`} />
+      <ul ref={list} aria-label={title}>
+        {hits.map((hit, index) => (
+          <li key={hit.thread.id} data-index={index} data-testid="thread-row" className="border-b border-line-subtle">
+            <ThreadRowView thread={hit.thread} excerpt={hit.excerpt} {...(words ? { highlight: words } : {})} href={`${base}/${hit.thread.id}`} active={pathname === `${base}/${hit.thread.id}`} pick={rowPick(selection, rows, index, hit.thread)} from={from} />
           </li>
         ))}
       </ul>
@@ -84,8 +213,9 @@ function priorityReason(thread: ThreadRow, inPriority: ReadonlySet<string>): str
   return !thread.category && !thread.extra_categories?.length ? t("mail.priority.why.unfiled") : t("mail.priority.why.waiting");
 }
 
-function ThreadList({ title, role, category, location, base, icon, empty }: { title: string; role: FolderRole; category: string | null; location: string | null; base: string; icon: IconName; empty: StringKey }) {
+function ThreadList({ title, role, category, location, base, icon, empty, selection, loaded, from }: { title: string; role: FolderRole; category: string | null; location: string | null; base: string; icon: IconName; empty: StringKey; selection: Selection; loaded: RefObject<readonly ThreadRow[]>; from: "inbox" | "archive" }) {
   const scroller = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const categories = useCategories();
   const inPriority = new Set((categories.data?.categories ?? []).filter((item) => item.in_priority).map((item) => item.name));
   const pathname = usePathname();
@@ -99,6 +229,11 @@ function ThreadList({ title, role, category, location, base, icon, empty }: { ti
   const wanted = [...new Set(items.map((item) => Math.floor(item.index / PAGE_SIZE)))];
   const pages = useThreadPages(role, category, location, wanted);
   const rowAt = (index: number) => pages[wanted.indexOf(Math.floor(index / PAGE_SIZE))]?.data?.threads[index % PAGE_SIZE];
+  // Every row loaded, at its place in the list, for shift-click, select all and the keys.
+  const rows: ThreadRow[] = [];
+  pages.forEach((page, at) => page?.data?.threads.forEach((thread, offset) => { rows[(wanted[at] ?? 0) * PAGE_SIZE + offset] = thread; }));
+  loaded.current = rows.filter(Boolean);
+  useListKeys(list, useRowKeys(() => rows, selection, from));
   // The real height comes from text size, so it's read from one row, and only when it changes.
   useEffect(() => virtual.measure(), [rowHeight, virtual]);
   const measureOne = useCallback((row: HTMLLIElement | null) => {
@@ -118,7 +253,7 @@ function ThreadList({ title, role, category, location, base, icon, empty }: { ti
       {first?.isError ? <div className="p-3"><ErrorState title={t("mail.list.error")} onRetry={() => void first.refetch()} /></div> : null}
       {first?.isSuccess && count === 0 ? <div className="p-3"><EmptyState icon={icon} title={t(empty)} /></div> : null}
       <div ref={scroller} data-under-bar className="min-h-0 flex-1 overflow-y-auto">
-        <ul aria-label={title} {...{ style: total }} className="relative w-full">
+        <ul ref={list} aria-label={title} {...{ style: total }} className="relative w-full">
           {items.map((item) => {
             const thread = rowAt(item.index);
             const place = { transform: `translateY(${item.start}px)` };
@@ -133,7 +268,7 @@ function ThreadList({ title, role, category, location, base, icon, empty }: { ti
             const href = `${base}/${thread.id}`;
             return (
               <li key={thread.id} data-index={item.index} ref={item.index === items[0]?.index ? measureOne : null} {...{ style: place }} data-testid="thread-row" className="absolute left-0 top-0 w-full">
-                <ThreadRowView thread={thread} href={href} active={pathname === href} {...(role === "priority" ? { reason: priorityReason(thread, inPriority) } : {})} />
+                <ThreadRowView thread={thread} href={href} active={pathname === href} pick={rowPick(selection, rows, item.index, thread)} from={from} {...(role === "priority" ? { reason: priorityReason(thread, inPriority) } : {})} />
               </li>
             );
           })}
@@ -172,7 +307,12 @@ export function MailWorkspace({ folder, category = null, location = null, childr
   const [filter, setFilter] = useState("");
   // The filter waits behind an icon, so the list starts clean; it stays open while it holds words.
   const [filtering, setFiltering] = useState(false);
-  const closeFilter = () => { setFilter(""); setFiltering(false); };
+  const [only, setOnly] = useState<ReadonlySet<string>>(new Set());
+  const closeFilter = () => { setFilter(""); setOnly(new Set()); setFiltering(false); };
+  const query = [filter.trim(), ...FILTERS.filter((item) => only.has(item.id)).map((item) => item.operator)].filter(Boolean).join(" ");
+  const selection = useSelection(base);
+  const loaded = useRef<readonly ThreadRow[]>([]);
+  const from = folder === "archive" ? "archive" : "inbox";
   if (accounts.data && !accounts.data.active) {
     return (
       <div className="mx-auto max-w-content p-6">
@@ -184,6 +324,7 @@ export function MailWorkspace({ folder, category = null, location = null, childr
   return (
     <div className="flex h-full">
       <section aria-label={title} className={`min-h-0 w-full shrink-0 flex-col border-r border-line-subtle md:flex md:w-mail-list ${reading ? "hidden" : "flex"}`}>
+        {selection.picked.size ? <BulkBar picked={selection.picked} loaded={loaded} from={from} onSet={selection.set} onClear={selection.clear} /> : (
         <header className={`flex h-topbar shrink-0 items-center justify-between gap-3 px-4 ${folder === "inbox" || folder === "kept" || category ? "" : "border-b border-line-subtle"}`}>
           <div className="min-w-0">
             <h1 className="truncate text-lg font-medium text-ink-primary">{title}</h1>
@@ -194,17 +335,25 @@ export function MailWorkspace({ folder, category = null, location = null, childr
             <NewMessage />
           </div>
         </header>
+        )}
         <FolderTabs folder={folder} category={category} />
         {location ? <FolderProgress name={location} /> : null}
         {filtering ? (
-          <div className="shrink-0 border-b border-line-subtle px-3 py-2">
-            <Input autoFocus type="search" aria-label={t("mail.filter")} placeholder={t("mail.filter")} value={filter} onChange={(event) => setFilter(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") closeFilter(); }} />
+          <div className="flex shrink-0 items-center gap-1 border-b border-line-subtle px-3 py-2">
+            <div className="min-w-0 flex-1">
+              <Input autoFocus type="search" aria-label={t("mail.filter")} placeholder={t("mail.filter.placeholder")} value={filter} onChange={(event) => setFilter(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") closeFilter(); }} />
+            </div>
+            {FILTERS.map((item) => (
+              <Button key={item.id} variant="quiet" aria-pressed={only.has(item.id)} className={`shrink-0 px-2 py-1 text-sm ${only.has(item.id) ? "bg-selected text-ink-primary" : ""}`} onClick={() => setOnly((current) => { const next = new Set(current); if (!next.delete(item.id)) next.add(item.id); return next; })}>
+                {t(item.label)}
+              </Button>
+            ))}
           </div>
         ) : null}
-        {filter.trim() ? (
-          <FilteredList text={filter.trim()} role={role} category={category} location={location} base={base} title={title} />
+        {query ? (
+          <FilteredList text={query} words={filter.trim()} role={role} category={category} location={location} base={base} title={title} selection={selection} loaded={loaded} from={from} />
         ) : (
-          <ThreadList title={title} role={role} category={category} location={location} base={base} icon={shown.icon} empty={category || location ? "mail.empty.category" : shown.empty} />
+          <ThreadList title={title} role={role} category={category} location={location} base={base} icon={shown.icon} empty={category || location ? "mail.empty.category" : shown.empty} selection={selection} loaded={loaded} from={from} />
         )}
       </section>
       <div className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${reading ? "" : "hidden md:block"}`}>{children}</div>
