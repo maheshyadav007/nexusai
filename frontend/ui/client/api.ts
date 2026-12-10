@@ -17,7 +17,7 @@ import type { GetMailMe, GetNamedYou, MailMe, MePreview, NamedYouList, NotAboutM
 import type { CategoryRulePreview, ListMixedFolders, MixedFolders, PreviewCategoryRule, SplitFolders } from "./contracts.generated";
 import type { AttachToMatter, CloseMatterItems, GetMatter, GetMatterEvents, GetMatterRelated, GetMattersBrief, GetMattersWeek, ListMatters, MatterAction, MatterDetail, MatterDone, MatterEvents, MatterList, MatterRelated, MattersBrief, MattersWeek, MergeMatters, ReopenMatterItems, UnlinkThread } from "./contracts.generated";
 import type { MailOrganization, FinishMailLearning, MergeCategories, SortCategory, CategorySortEstimate } from "./contracts.generated";
-import type { ApplyMailSort, GetMailSort, MailSort, MailSortApplied, PrepareMailSort, SkipMailSort } from "./contracts.generated";
+import type { ApplyMailSort, FileSender, GetMailSort, MailSort, MailSortApplied, PrepareMailSort, SenderFiled, SkipMailSort } from "./contracts.generated";
 import type {SimulatePreference, PreferenceSimulation} from "./contracts.generated";
 import type {ExpireLearnedNote} from "./contracts.generated";
 import type {GetAgentQueue, AgentQueue, QueueAction} from "./contracts.generated";
@@ -379,6 +379,7 @@ interface Commands {
   "mail.learning.finish": [FinishMailLearning, MailOrganization];
   "mail.sort.prepare": [PrepareMailSort, MailSort];
   "mail.sort.apply": [ApplyMailSort, MailSortApplied];
+  "mail.sender.file": [FileSender, SenderFiled];
   "mail.sort.skip": [SkipMailSort, MailSort];
   "categories.reorder": [ReorderCategories, CategoryList];
   "categories.decide": [DecideCategory, CategoryList];

@@ -22,6 +22,7 @@ import { t, type StringKey } from "@/ui/strings";
 import { Composer } from "./Composer";
 import { FolderTabs } from "./FolderTabs";
 import { NoAccount, SyncNotice } from "./MailList";
+import { ListOrderContext, usePublishOrder } from "./listOrder";
 import { useMoveWithUndo } from "./threadActions";
 import { ThreadRowView, type RowPick } from "./ThreadRowView";
 
@@ -145,6 +146,8 @@ function useListKeys(list: RefObject<HTMLUListElement | null>, act: (key: string
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || typing(event.target) || !list.current) return;
       if (document.querySelector("[role=dialog], [role=menu]")) return;
+      // With a conversation open, the reader takes j and k: the next or previous conversation.
+      if (document.querySelector("[data-reading]")) return;
       const links = [...list.current.querySelectorAll<HTMLAnchorElement>("[data-testid=thread-row] a[href]")];
       if (!links.length) return;
       const at = links.findIndex((link) => link === document.activeElement || link.closest("li")?.contains(document.activeElement));
@@ -165,6 +168,14 @@ function useListKeys(list: RefObject<HTMLUListElement | null>, act: (key: string
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [list]);
+}
+
+/** Tells the reader beside the list which conversations come before and after. */
+function usePublish(rows: readonly (ThreadRow | undefined)[]) {
+  const publish = usePublishOrder();
+  const ids = rows.filter((row): row is ThreadRow => Boolean(row)).map((row) => row.id);
+  const key = ids.join(",");
+  useEffect(() => publish?.(ids), [key, publish]);
 }
 
 /** What a key does to one row, by its place in the rows loaded. */
@@ -194,6 +205,7 @@ function FilteredList({ text, words, role, category, location, base, title, sele
   const rows = hits.map((hit) => hit.thread);
   // shortcut: a filtered list holds at most one page of matches (the search's limit), so select all takes those.
   scope.current = { rows, total: rows.length, all: async () => rows };
+  usePublish(rows);
   useListKeys(list, useRowKeys(() => rows, selection, from));
   return (
     <div data-under-bar className="min-h-0 flex-1 overflow-y-auto">
@@ -241,6 +253,7 @@ function ThreadList({ title, role, category, location, base, icon, empty, select
   const rows: ThreadRow[] = [];
   pages.forEach((page, at) => page?.data?.threads.forEach((thread, offset) => { rows[(wanted[at] ?? 0) * PAGE_SIZE + offset] = thread; }));
   scope.current = { rows: rows.filter(Boolean), total: count, all: () => allThreads(role, category, location) };
+  usePublish(rows);
   useListKeys(list, useRowKeys(() => rows, selection, from));
   // The real height comes from text size, so it's read from one row, and only when it changes.
   useEffect(() => virtual.measure(), [rowHeight, virtual]);
@@ -320,6 +333,8 @@ export function MailWorkspace({ folder, category = null, location = null, childr
   const query = [filter.trim(), ...FILTERS.filter((item) => only.has(item.id)).map((item) => item.operator)].filter(Boolean).join(" ");
   const selection = useSelection(base);
   const scope = useRef<Scope>(NO_SCOPE);
+  const [ids, setIds] = useState<readonly number[]>([]);
+  const order = { ids, base, publish: setIds };
   const from = folder === "archive" ? "archive" : "inbox";
   if (accounts.data && !accounts.data.active) {
     return (
@@ -330,6 +345,7 @@ export function MailWorkspace({ folder, category = null, location = null, childr
     );
   }
   return (
+    <ListOrderContext.Provider value={order}>
     <div className="flex h-full">
       <section aria-label={title} className={`min-h-0 w-full shrink-0 flex-col border-r border-line-subtle md:flex md:w-mail-list ${reading ? "hidden" : "flex"}`}>
         {selection.picked.size ? <BulkBar picked={selection.picked} scope={scope} from={from} onSet={selection.set} onClear={selection.clear} /> : (
@@ -372,5 +388,6 @@ export function MailWorkspace({ folder, category = null, location = null, childr
         ) : children}
       </div>
     </div>
+    </ListOrderContext.Provider>
   );
 }

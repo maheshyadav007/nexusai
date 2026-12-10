@@ -3468,5 +3468,13 @@
   "shortcuts.mail.select": "Tick it, to act on several at once",
   "mail.filter.placeholder": "Filter",
   "mail.selectedCount": "{count} conversations selected",
-  "mail.selectedCount.one": "1 conversation selected"
+  "mail.selectedCount.one": "1 conversation selected",
+  "mail.viewer.of": "{at} of {count}",
+  "mail.viewer.previous": "Previous attachment",
+  "mail.viewer.next": "Next attachment",
+  "mail.previous": "Previous conversation",
+  "mail.next": "Next conversation",
+  "mail.moreActions": "More",
+  "mail.always": "Always put mail from {sender} in {folder}",
+  "mail.always.done": "Mail from {sender} now goes to {folder}"
 }

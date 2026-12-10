@@ -526,3 +526,28 @@ def test_a_whole_folder_moves_to_one_side_with_every_sender_in_it(
         update_category(UpdateCategory(name="Automated", ai_reads=True), ctx)
     update_category(UpdateCategory(name="Builds", ai_reads=True), ctx)
     assert ctx.bus.db.fetch_all("SELECT ai_reads FROM mail_categories WHERE name = 'Builds'")[0][0]
+
+
+def test_always_put_a_senders_mail_in_a_folder_from_a_conversation(
+    ctx: Context,  # noqa: F811
+    mailbox: Any,
+) -> None:
+    # "Always put mail from Kim in Friends" files what's here and writes Kim's one rule.
+    from nexusai.contracts.mail import FileSender, SaveCategory
+    from nexusai.modules.mail.module import file_sender, save_category
+
+    save_category(SaveCategory(name="Friends", mode="smart", description="Friends"), ctx)
+    file_sender(FileSender(sender="Kim@Else.example", folder="friends"), ctx)
+    filed = ctx.bus.db.fetch_all(
+        "SELECT DISTINCT t.category FROM threads t JOIN messages m ON m.thread_id = t.id"
+        " WHERE LOWER(m.from_addr) = 'kim@else.example'"
+    )
+    assert [row["category"] for row in filed] == ["Friends"]
+    (rule,) = [
+        r
+        for r in rules.load_rules(ctx.config.home)
+        if any(c.value == "kim@else.example" for c in r.conditions)
+    ]
+    assert (rule.actions.category, rule.actions.skip_agent) == ("Friends", False)
+    with pytest.raises(Exception, match="no folder"):
+        file_sender(FileSender(sender="kim@else.example", folder="Nowhere"), ctx)

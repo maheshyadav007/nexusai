@@ -501,6 +501,8 @@ test("status and star are kept, and archive removes it from the inbox", async ({
 
   await page.getByRole("button", { name: "Star", exact: true }).click();
   await expect(page.getByRole("button", { name: "Remove star" })).toBeVisible();
+  // Status shows when the header is pointed at (2026-12-10).
+  await page.getByRole("heading", { name: subject }).hover();
   await page.getByRole("combobox", { name: "Status" }).click();
   await page.getByRole("option", { name: "Waiting on others" }).click();
   await page.reload();

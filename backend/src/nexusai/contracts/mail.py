@@ -1213,6 +1213,19 @@ class SortSenderChoice(BaseModel):
     folder: str | None = Field(default=None, max_length=64)
 
 
+class FileSender(BaseModel):
+    """Always put mail from this sender in this folder: what's here now and what's to come."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sender: str = Field(min_length=3, max_length=320)
+    folder: str = Field(min_length=1, max_length=64)
+
+
+class SenderFiled(BaseModel):
+    said: str
+
+
 class ApplyMailSort(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

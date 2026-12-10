@@ -59,10 +59,16 @@ test("FO-2 move a conversation by menu, by drag, and in bulk", async ({ page, re
 });
 
 test("FO-3 'always put mail from this sender here' in two clicks", async ({ page, request }) => {
-  await page.goto(`/mail/all/${await threadId(request, `${answers.ci.subjectPrefix} #101 passed`)}`);
-  await page.getByRole("button", { name: /More|Move/ }).first().click();
-  await expect(page.getByRole("menuitem", { name: /Always|from this sender|from Jenkins/ }).first()).toBeVisible();
+  // Sara's mail: no other check leans on where her mail goes.
+  await post(request, "/api/commands/categories.save", { name: "Sara", mode: "smart", in_priority: false, description: "Mail from Sara" });
+  await post(request, "/api/commands/thread.setCategory", { id: await threadId(request, answers.html.subject), category: "Sara" });
+  await page.goto(`/mail/all/${await threadId(request, answers.html.subject)}`);
+  await page.locator("[data-reading]").getByRole("button", { name: "More", exact: true }).click();
+  const always = page.getByRole("menuitem", { name: `Always put mail from ${people.sara.name} in Sara` });
+  await expect(always).toBeVisible();
   await shot(page, "FO-3");
+  await always.click();
+  await expect(page.getByText(`Mail from ${people.sara.name} now goes to Sara`).first()).toBeVisible();
 });
 
 test("FO-4 rules by sender: the Sort page groups mail by sender, each with Move to", async ({ page }) => {

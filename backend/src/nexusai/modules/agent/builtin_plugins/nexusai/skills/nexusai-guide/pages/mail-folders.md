@@ -26,6 +26,13 @@ description: Priority, Read by {{agent.session.name}} and Kept private, folders,
 - Archive and Delete from the list, the bar, the right-click menu or a key show Undo for a few seconds; Undo puts the mail back where it was, in its folder.
 - Keys: j/k move, Enter opens, e archives, # deletes, s stars, u marks read or unread, x ticks. ? lists every shortcut.
 
+## Reading a conversation
+
+- The up and down buttons at the top (or k and j) go to the previous or next conversation in the list beside it.
+- Pointing at a sender's name shows their address. Status, importance and folder show when the header is pointed at.
+- Clicking an attachment opens it in a viewer over the conversation (Word, Excel, PowerPoint, PDF, HTML, text, pictures), with ← → through the message's other files and Download; Cmd- or Ctrl-click saves it instead.
+- The header has Move to (a folder) and ⋯ More: "Always put mail from <sender> in <folder>" files that sender's mail, now and to come, with one rule for the sender (as the Folders page's Senders half does); Keep from {{agent.session.name}}; Ask {{agent.session.name}}.
+
 ## Folders
 
 - Folders form a tree. A folder sits in one place only, and takes its side (Read by {{agent.session.name}} or Kept private) from where it sits. Opening a folder shows its own mail and everything in the folders inside it.

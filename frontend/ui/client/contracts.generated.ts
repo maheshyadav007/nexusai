@@ -1591,28 +1591,31 @@ export type Side1 = "reads" | "ignores";
 export type Own1 = boolean;
 export type Name23 = string;
 export type Folder11 = string | null;
+export type Sender14 = string;
+export type Folder12 = string;
+export type Said = string;
 /**
  * @maxItems 20000
  */
 export type Senders2 = SortSenderChoice[];
 export type Moved = number;
 export type FileType = ("pdf" | "word" | "sheet" | "slides" | "image" | "other") | null;
-export type Sender14 = string | null;
+export type Sender15 = string | null;
 export type DateFrom1 = string | null;
 export type DateTo1 = string | null;
 export type Source3 = ("upload" | "email" | "home") | null;
-export type Folder12 = string | null;
+export type Folder13 = string | null;
 export type Tag2 = string | null;
 export type Query1 = string;
 export type Limit2 = number;
-export type Sender15 = string | null;
+export type Sender16 = string | null;
 export type Key1 = string;
 export type Name24 = string;
 export type ContentType1 = string;
 export type Size5 = number;
 export type Date3 = string;
 export type Source4 = "upload" | "email" | "home";
-export type Folder13 = string | null;
+export type Folder14 = string | null;
 export type Tags = string[];
 export type ThreadId4 = number | null;
 export type Risky = boolean;
@@ -1645,7 +1648,7 @@ export type Key4 = string | null;
 export type Html1 = string | null;
 export type Text3 = string;
 export type Key5 = string;
-export type Folder14 = string | null;
+export type Folder15 = string | null;
 /**
  * @maxItems 32
  */
@@ -1657,14 +1660,14 @@ export type Key6 = string;
 export type Folders4 = string[];
 export type Key7 = string;
 export type Ok3 = boolean;
-export type Sender16 = string | null;
+export type Sender17 = string | null;
 export type Subject12 = string | null;
 export type Category6 = string | null;
 export type Status5 = string | null;
 export type UnreadOnly = boolean;
 export type FlaggedOnly = boolean;
 export type Query2 = string | null;
-export type Folder15 = string | null;
+export type Folder16 = string | null;
 export type Id19 = string;
 export type Title = string;
 export type Source5 = "threads" | "documents" | "tasks" | "reminders";
@@ -2077,7 +2080,7 @@ export type State5 = string;
 export type Outcome = string | null;
 export type Evidence = string[];
 export type Id39 = number;
-export type Sender17 = string;
+export type Sender18 = string;
 export type Recipient2 = string | null;
 export type Topic = string | null;
 export type Text9 = string;
@@ -2714,7 +2717,7 @@ export type HeldBecause = string | null;
 export type Id78 = number;
 export type TaskId2 = number | null;
 export type Kind18 = string;
-export type Sender18 = string;
+export type Sender19 = string;
 export type Recipient3 = string | null;
 export type Text14 = string;
 export type Time18 = string;
@@ -2778,10 +2781,10 @@ export type Accept3 = boolean;
 export type Address3 = string;
 export type Written = number;
 export type Last = string;
-export type Sender19 = string;
+export type Sender20 = string;
 export type Field2 = string;
 export type Value6 = string;
-export type Said = string;
+export type Said1 = string;
 export type Times = number;
 export type Latest = string;
 export type Account1 = string | null;
@@ -2818,7 +2821,7 @@ export type Count6 = number;
 export type Id88 = number;
 export type Purpose1 = "all" | "lead" | "mail" | "draft" | "brief";
 export type Account2 = string | null;
-export type Sender20 = string | null;
+export type Sender21 = string | null;
 export type Topic2 = string | null;
 export type Instruction1 = string;
 export type Status18 = "proposed" | "active" | "declined" | "retired" | "expired";
@@ -2831,7 +2834,7 @@ export type Id89 = number | null;
 export type Revision2 = number | null;
 export type Purpose2 = "all" | "lead" | "mail" | "draft" | "brief";
 export type Account3 = string | null;
-export type Sender21 = string | null;
+export type Sender22 = string | null;
 export type Topic3 = string | null;
 export type Instruction2 = string;
 export type Status19 = "active" | "declined" | "retired";
@@ -2869,7 +2872,7 @@ export type Id94 = number | null;
 export type Revision4 = number | null;
 export type Purpose3 = "all" | "lead" | "mail" | "draft" | "brief";
 export type Account4 = string | null;
-export type Sender22 = string | null;
+export type Sender23 = string | null;
 export type Topic4 = string | null;
 export type Instruction3 = string;
 export type Status20 = "active" | "declined" | "retired";
@@ -2903,7 +2906,7 @@ export type Id97 = number | null;
 export type Revision6 = number | null;
 export type Purpose4 = "all" | "lead" | "mail" | "draft" | "brief";
 export type Account5 = string | null;
-export type Sender23 = string | null;
+export type Sender24 = string | null;
 export type Topic5 = string | null;
 export type Instruction5 = string;
 export type Status22 = "active" | "declined" | "retired";
@@ -3239,7 +3242,7 @@ export type Id122 = string | null;
 export type Id123 = string;
 export type Mirror1 = string | null;
 export type Id124 = string;
-export type Folder16 = string;
+export type Folder17 = string;
 export type Kind31 = "mail" | "document";
 export type Ref8 = string;
 export type Score1 = number;
@@ -3613,7 +3616,7 @@ export type Active5 = number;
 export type Id134 = number;
 export type Number = number;
 export type SourceMessageId2 = string;
-export type Sender24 = string;
+export type Sender25 = string;
 export type SenderId = string;
 export type FromMe = boolean;
 export type SentAt2 = string;
@@ -3680,7 +3683,7 @@ export type Tag3 = "from_me" | "mentions_posty" | "mentions_me" | "mentions_my_t
 export type AiLevel2 = "off" | "when_i_ask" | "works_for_me";
 export type RoomKind = "direct" | "group" | "channel" | "notice" | "bot";
 export type Source22 = string;
-export type Sender25 = string;
+export type Sender26 = string;
 export type Text31 = string;
 export type Code = string;
 export type Message7 = string;
@@ -3874,7 +3877,7 @@ export type Proxy = string | null;
 export type EventCount = number;
 export type FailedEvents = number;
 export type Report = string;
-export type Folder17 = string;
+export type Folder18 = string;
 export type Part = string;
 export type MemoryBytes1 = number;
 export type Parts1 = ResourcePart[];
@@ -4044,6 +4047,8 @@ export interface Contracts {
   SortSender?: SortSender;
   MailSort?: MailSort;
   SortSenderChoice?: SortSenderChoice;
+  FileSender?: FileSender;
+  SenderFiled?: SenderFiled;
   ApplyMailSort?: ApplyMailSort;
   MailSortApplied?: MailSortApplied;
   ListDocuments?: ListDocuments;
@@ -6040,6 +6045,24 @@ export interface SortSenderChoice {
   folder?: Folder11;
 }
 /**
+ * Always put mail from this sender in this folder: what's here now and what's to come.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FileSender".
+ */
+export interface FileSender {
+  sender: Sender14;
+  folder: Folder12;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SenderFiled".
+ */
+export interface SenderFiled {
+  said: Said;
+  [k: string]: unknown;
+}
+/**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "ApplyMailSort".
  */
@@ -6060,11 +6083,11 @@ export interface MailSortApplied {
  */
 export interface ListDocuments {
   file_type?: FileType;
-  sender?: Sender14;
+  sender?: Sender15;
   date_from?: DateFrom1;
   date_to?: DateTo1;
   source?: Source3;
-  folder?: Folder12;
+  folder?: Folder13;
   tag?: Tag2;
   query?: Query1;
   limit?: Limit2;
@@ -6074,14 +6097,14 @@ export interface ListDocuments {
  * via the `definition` "DocumentRow".
  */
 export interface DocumentRow {
-  sender?: Sender15;
+  sender?: Sender16;
   key: Key1;
   name: Name24;
   content_type: ContentType1;
   size: Size5;
   date: Date3;
   source: Source4;
-  folder: Folder13;
+  folder: Folder14;
   tags: Tags;
   thread_id?: ThreadId4;
   risky?: Risky;
@@ -6177,7 +6200,7 @@ export interface DocumentPreview {
  */
 export interface UpdateDocument {
   key: Key5;
-  folder?: Folder14;
+  folder?: Folder15;
   tags?: Tags2;
 }
 /**
@@ -6216,14 +6239,14 @@ export interface DocumentDone {
  * via the `definition` "PanelFilters".
  */
 export interface PanelFilters {
-  sender?: Sender16;
+  sender?: Sender17;
   subject?: Subject12;
   category?: Category6;
   status?: Status5;
   unread_only?: UnreadOnly;
   flagged_only?: FlaggedOnly;
   query?: Query2;
-  folder?: Folder15;
+  folder?: Folder16;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -7028,7 +7051,7 @@ export interface AgentChannelMessage {
   outcome?: Outcome;
   evidence?: Evidence;
   id: Id39;
-  sender: Sender17;
+  sender: Sender18;
   recipient: Recipient2;
   topic: Topic;
   text: Text9;
@@ -8439,7 +8462,7 @@ export interface TeamMessage {
   id: Id78;
   task_id: TaskId2;
   kind: Kind18;
-  sender: Sender18;
+  sender: Sender19;
   recipient: Recipient3;
   text: Text14;
   time: Time18;
@@ -8662,10 +8685,10 @@ export interface ContactRow {
  * via the `definition` "CorrectionRow".
  */
 export interface CorrectionRow {
-  sender: Sender19;
+  sender: Sender20;
   field: Field2;
   value: Value6;
-  said: Said;
+  said: Said1;
   times: Times;
   latest: Latest;
   [k: string]: unknown;
@@ -8777,7 +8800,7 @@ export interface Preference {
   id: Id88;
   purpose: Purpose1;
   account?: Account2;
-  sender?: Sender20;
+  sender?: Sender21;
   topic?: Topic2;
   instruction: Instruction1;
   status: Status18;
@@ -8797,7 +8820,7 @@ export interface SavePreference {
   revision?: Revision2;
   purpose?: Purpose2;
   account?: Account3;
-  sender?: Sender21;
+  sender?: Sender22;
   topic?: Topic3;
   instruction: Instruction2;
   status?: Status19;
@@ -8914,7 +8937,7 @@ export interface PreviewPreference {
   revision?: Revision4;
   purpose?: Purpose3;
   account?: Account4;
-  sender?: Sender22;
+  sender?: Sender23;
   topic?: Topic4;
   instruction: Instruction3;
   status?: Status20;
@@ -8993,7 +9016,7 @@ export interface SimulatePreference {
   revision?: Revision6;
   purpose?: Purpose4;
   account?: Account5;
-  sender?: Sender23;
+  sender?: Sender24;
   topic?: Topic5;
   instruction: Instruction5;
   status?: Status22;
@@ -9935,7 +9958,7 @@ export interface SaveSemanticSettings {
  */
 export interface ImportModel {
   id: Id124;
-  folder: Folder16;
+  folder: Folder17;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -10469,7 +10492,7 @@ export interface ShownMessage {
   id: Id134;
   number: Number;
   source_message_id: SourceMessageId2;
-  sender: Sender24;
+  sender: Sender25;
   sender_id: SenderId;
   from_me: FromMe;
   sent_at: SentAt2;
@@ -10642,7 +10665,7 @@ export interface MessageTagged {
   ai_level: AiLevel2;
   room_kind: RoomKind;
   source: Source22;
-  sender: Sender25;
+  sender: Sender26;
   text: Text31;
   [k: string]: unknown;
 }
@@ -11380,7 +11403,7 @@ export interface ExportData {}
  * via the `definition` "ExportStarted".
  */
 export interface ExportStarted {
-  folder: Folder17;
+  folder: Folder18;
   [k: string]: unknown;
 }
 /**

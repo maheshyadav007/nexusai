@@ -4,6 +4,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-10
 
+**Reading a conversation**
+- Up and down buttons at the top go to the previous or next conversation in the list without going back to it; k and j do the same.
+- Click an attachment to read it in a viewer over the conversation: Word, Excel, PowerPoint, PDF, HTML, text and pictures. ← and → go through the message's other files, and Download is in its corner. Cmd- or Ctrl-click still saves it.
+- Pointing at a sender's name shows their address.
+- New in the header: Move to a folder, and ⋯ More with "Always put mail from this sender in this folder" (their mail now and to come, one rule), Keep from Posty and Ask Posty.
+- Status, importance and folder wait until you point at the header, so a conversation opens clean.
+
 **A calmer mail list that does more**
 - Rows show the sender's name, also when filtering and in search, where they showed the address before.
 - A row at rest is its name, subject, first line and date. Point at it and its tick box, Archive, Delete and Mark read appear, with its folder and whether Posty reads it.
