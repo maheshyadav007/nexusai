@@ -60,7 +60,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | ML-1 | Rows show sender name, subject, first line, date, unread dot, attachment and star marks | ☑️ |
 | ML-2 | Newest first; scrolling stays smooth with 100,000 emails | 🟡 |
 | ML-3 | Click anywhere on a row opens the conversation, and the row stays highlighted | ☑️ |
-| ML-4 | Select several (checkbox, x, shift-click, select all) | ☑️ |
+| ML-4 | Select several (checkbox, x, shift-click, select all); select all takes the whole folder, not only the rows loaded | ☑️ |
 | ML-5 | Bulk bar on selected: archive, delete, read/unread, star, move to folder | ☑️ |
 | ML-6 | Hover actions on a row: archive, delete, read/unread | ☑️ |
 | ML-7 | Right-click menu with the same actions | ☑️ |
@@ -69,6 +69,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | ML-10 | Filter the folder: unread, starred, has attachment, and by text | ☑️ |
 | ML-11 | Opening a conversation marks it read; mark unread brings the dot back | ☑️ |
 | ML-12 | One AI chip on a row only when it says something new (needs reply, deadline) | 🟡 judge the look |
+| ML-13 | While rows are ticked, the reading side says how many are selected | ☑️ |
 
 ## 5. Reading a conversation
 

@@ -36,7 +36,7 @@ test("ML-3 clicking a row opens it, and the row stays highlighted", async ({ pag
   await shot(page, "ML-3");
 });
 
-test("ML-4 select several conversations", async ({ page }) => {
+test("ML-4 select several conversations; select all takes the whole folder", async ({ page, request }) => {
   await page.goto("/mail/all");
   const checks = rows(page).getByRole("checkbox");
   await expect(checks.first(), "the tick box waits for the pointer").toBeHidden();
@@ -45,8 +45,10 @@ test("ML-4 select several conversations", async ({ page }) => {
   await expect(checks.nth(1), "once one is ticked, every row shows its box").toBeVisible();
   await checks.nth(2).click({ modifiers: ["Shift"] });
   await expect(page.getByText("3 selected"), "shift-click takes the rows between").toBeVisible();
-  await page.getByRole("toolbar").getByRole("checkbox", { name: "Select all" }).check();
-  await expect(page.getByText(/^\d{2,} selected$/), "select all takes every row loaded").toBeVisible();
+  // It ticks once the whole folder has been read, a moment after the click.
+  await page.getByRole("toolbar").getByRole("checkbox", { name: "Select all" }).click();
+  const total = (await post(request, "/api/queries/threads.list", { folder: "all", limit: 1 })).total as number;
+  await expect(page.getByText(`${total} selected`, { exact: true }), "select all takes the whole folder").toBeVisible();
   await shot(page, "ML-4");
 });
 
@@ -144,6 +146,15 @@ test("ML-11 opening marks read; Mark unread brings the dot back", async ({ page 
   await page.getByRole("menuitem", { name: "Mark unread" }).click();
   await expect(row(page, subject).locator("span.bg-accent-default")).toHaveCount(1);
   await shot(page, "ML-11");
+});
+
+test("ML-13 while rows are ticked, the reading side says how many", async ({ page }) => {
+  await page.goto("/mail/all");
+  await rows(page).first().hover();
+  await rows(page).getByRole("checkbox").first().check();
+  await rows(page).getByRole("checkbox").nth(1).check();
+  await expect(page.getByRole("status").filter({ hasText: "2 conversations selected" })).toBeVisible();
+  await shot(page, "ML-13");
 });
 
 test("ML-12 an AI chip only on rows where it says something new", async ({ page }) => {

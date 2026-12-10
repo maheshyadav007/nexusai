@@ -3466,5 +3466,7 @@
   "shortcuts.mail.star": "Star or unstar it",
   "shortcuts.mail.unread": "Mark it read or unread",
   "shortcuts.mail.select": "Tick it, to act on several at once",
-  "mail.filter.placeholder": "Filter"
+  "mail.filter.placeholder": "Filter",
+  "mail.selectedCount": "{count} conversations selected",
+  "mail.selectedCount.one": "1 conversation selected"
 }

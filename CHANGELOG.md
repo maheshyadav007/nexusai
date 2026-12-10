@@ -8,6 +8,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Rows show the sender's name, also when filtering and in search, where they showed the address before.
 - A row at rest is its name, subject, first line and date. Point at it and its tick box, Archive, Delete and Mark read appear, with its folder and whether Posty reads it.
 - Tick rows to act on several at once: the header becomes a bar with Archive, Delete, Read, Star, Move to… and Select all. Shift-click ticks every row in between.
+- Select all in the bar takes the whole folder, not only the rows loaded so far, and while rows are ticked the reading side says how many.
 - Every archive and delete from the list offers Undo for a few seconds, and Undo puts it back in its folder.
 - Keys in the list: j and k to move, Enter to open, e to archive, # to delete, s to star, u for read or unread, x to tick. Press ? to see them all.
 - The filter behind the search icon gains Unread, Starred and Attachments, which work with or without words.
