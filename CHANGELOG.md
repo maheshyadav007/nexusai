@@ -11,6 +11,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - People now get a picture: their initials on a soft colour picked from their name, the same every time. Yours shows on your card and the account button.
 - Adding several important people or names quickly no longer loses one of them.
 
+**A failed model download shows the other ways in**
+- When downloading the search-by-meaning model fails while you watch, the section with a company mirror and "Use files you already have" now opens by itself. Before, it opened only after leaving the page and coming back.
+
 **Rows open from anywhere on them**
 - Clicking anywhere on a file or list row now opens it. Before, a click in the gap beside the name or on the date did nothing, which happened most often with the chat open.
 
