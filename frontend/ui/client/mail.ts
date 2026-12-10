@@ -2,6 +2,7 @@
 
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, command, query } from "./api";
+import type { ThreadList, ThreadRow } from "./contracts.generated";
 import type { ApiError, Importance, Draft, DraftAttachment, ListThreads, MailMe, MailProfile, MailRule, NotAboutMe, MoveThread, PreviewCategoryRule, RuleCondition, RuleSet, SaveCategory, SearchMail, SetThreadStatus, SplitFolders, UpdateCategory } from "./contracts.generated";
 import { useHomeReady } from "./home";
 import { askAboutRest } from "./rest";
@@ -83,6 +84,18 @@ export function useThreadPages(folder: FolderRole, category: string | null, loca
       enabled: ready,
     })),
   });
+}
+
+/** Every conversation in a folder, for select all: read through it in the largest pages the server gives. */
+export async function allThreads(folder: FolderRole, category: string | null, location: string | null): Promise<ThreadRow[]> {
+  const rows: ThreadRow[] = [];
+  let before: string | null = null;
+  do {
+    const page: ThreadList = await query("threads.list", { folder, category, location, before, limit: 500 });
+    rows.push(...page.threads);
+    before = page.next_before ?? null;
+  } while (before);
+  return rows;
 }
 
 export function useThreads(folder: FolderRole, category: string | null, location: string | null = null) {

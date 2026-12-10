@@ -36,7 +36,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - ML-1 ☑️ Name, subject, preview, date, marks
 - ML-2 🟡 Smooth at 100K emails
 - ML-3 ☑️ row stays highlighted
-- ML-4 ☑️ Select several
+- ML-4 ☑️ Select several; select all = whole folder
 - ML-5 ☑️ Bulk: archive, delete, read, star, move
 - ML-6 ☑️ Hover actions
 - ML-7 ☑️ Right-click menu
@@ -45,6 +45,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - ML-10 ☑️ Filters: unread, starred, attachment, text
 - ML-11 ☑️ marks read; unread brings dot back
 - ML-12 🟡 AI chip only when useful
+- ML-13 ☑️ Reading side counts what's ticked
 
 ## 5. Reading
 - MR-1 ☑️ Thread in order, old collapsed

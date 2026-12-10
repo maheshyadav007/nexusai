@@ -5,10 +5,11 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { ThreadRow } from "@/ui/client/contracts.generated";
-import { useCategories, useGetMoreFromFolder, useMailAccounts, useMailFolders, useSearch, useSetCategory, useSetFlag, useSetRead, useThreadPages, PAGE_SIZE, type FolderRole } from "@/ui/client/mail";
+import { allThreads, useCategories, useGetMoreFromFolder, useMailAccounts, useMailFolders, useSearch, useSetCategory, useSetFlag, useSetRead, useThreadPages, PAGE_SIZE, type FolderRole } from "@/ui/client/mail";
 import { typing } from "@/ui/features/assistant/Shortcuts";
 import { Checkbox } from "@/ui/primitives/Checkbox";
 import { Menu } from "@/ui/primitives/Menu";
+import { useToast } from "@/ui/primitives/Toast";
 import type { IconName } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
 import { Dialog } from "@/ui/primitives/Dialog";
@@ -57,6 +58,10 @@ export function NothingOpen() {
   );
 }
 
+/** What select all can take: the rows on screen, how many there are in all, and a way to get them all. */
+interface Scope { rows: readonly ThreadRow[]; total: number; all: () => Promise<readonly ThreadRow[]> }
+const NO_SCOPE: Scope = { rows: [], total: 0, all: async () => [] };
+
 /** The ticked conversations, by id, in the order they were ticked. */
 type Picked = ReadonlyMap<number, ThreadRow>;
 
@@ -94,7 +99,7 @@ const rowPick = (selection: Selection, rows: readonly ThreadRow[], index: number
 });
 
 /** In place of the list's title while rows are ticked: what can be done to all of them at once. */
-function BulkBar({ picked, loaded, from, onSet, onClear }: { picked: Picked; loaded: RefObject<readonly ThreadRow[]>; from: "inbox" | "archive"; onSet: (rows: readonly ThreadRow[]) => void; onClear: () => void }) {
+function BulkBar({ picked, scope, from, onSet, onClear }: { picked: Picked; scope: RefObject<Scope>; from: "inbox" | "archive"; onSet: (rows: readonly ThreadRow[]) => void; onClear: () => void }) {
   const threads = [...picked.values()];
   const moveWithUndo = useMoveWithUndo();
   const setRead = useSetRead();
@@ -103,13 +108,15 @@ function BulkBar({ picked, loaded, from, onSet, onClear }: { picked: Picked; loa
   const categories = useCategories();
   const anyUnread = threads.some((thread) => thread.unread_count > 0);
   const allStarred = threads.every((thread) => thread.flagged);
-  const all = loaded.current ?? [];
+  const { total, all } = scope.current ?? NO_SCOPE;
+  const failed = useToast();
   const done = (run: () => void) => () => { run(); onClear(); };
   const folders = (categories.data?.categories ?? []).map((item) => ({ id: item.name, label: item.name, onSelect: done(() => threads.forEach((thread) => setCategory.mutate({ id: thread.id, category: item.name }))) }));
   return (
     <div role="toolbar" aria-label={t("mail.bulk.label")} className="flex h-topbar shrink-0 items-center justify-between gap-2 px-3">
       <span className="flex min-w-0 items-center gap-2 text-md font-medium text-ink-primary">
-        <Checkbox label={t("mail.selectAll")} hideLabel checked={all.length > 0 && all.every((row) => picked.has(row.id))} onChange={(checked) => (checked ? onSet(all) : onClear())} />
+        {/* The whole folder, not only the rows loaded so far. */}
+        <Checkbox label={t("mail.selectAll")} hideLabel checked={total > 0 && picked.size >= total} onChange={(checked) => (checked ? void all().then(onSet, (error: Error) => failed({ title: error.message, tone: "danger" })) : onClear())} />
         <span className="tabular-nums">{t("mail.selected", { count: threads.length })}</span>
       </span>
       <span className="flex shrink-0 items-center">
@@ -179,13 +186,14 @@ function useRowKeys(rows: () => readonly ThreadRow[], selection: Selection, from
 }
 
 /** A quick search inside the folder on screen, in place of its list. */
-function FilteredList({ text, words, role, category, location, base, title, selection, loaded, from }: { text: string; words: string; role: FolderRole; category: string | null; location: string | null; base: string; title: string; selection: Selection; loaded: RefObject<readonly ThreadRow[]>; from: "inbox" | "archive" }) {
+function FilteredList({ text, words, role, category, location, base, title, selection, scope, from }: { text: string; words: string; role: FolderRole; category: string | null; location: string | null; base: string; title: string; selection: Selection; scope: RefObject<Scope>; from: "inbox" | "archive" }) {
   const pathname = usePathname();
   const list = useRef<HTMLUListElement>(null);
   const search = useSearch({ query: text, ...(category ? { category } : {}), ...(location ? { location } : { folder: role }) }, true);
   const hits = search.data?.hits ?? [];
   const rows = hits.map((hit) => hit.thread);
-  loaded.current = rows;
+  // shortcut: a filtered list holds at most one page of matches (the search's limit), so select all takes those.
+  scope.current = { rows, total: rows.length, all: async () => rows };
   useListKeys(list, useRowKeys(() => rows, selection, from));
   return (
     <div data-under-bar className="min-h-0 flex-1 overflow-y-auto">
@@ -213,7 +221,7 @@ function priorityReason(thread: ThreadRow, inPriority: ReadonlySet<string>): str
   return !thread.category && !thread.extra_categories?.length ? t("mail.priority.why.unfiled") : t("mail.priority.why.waiting");
 }
 
-function ThreadList({ title, role, category, location, base, icon, empty, selection, loaded, from }: { title: string; role: FolderRole; category: string | null; location: string | null; base: string; icon: IconName; empty: StringKey; selection: Selection; loaded: RefObject<readonly ThreadRow[]>; from: "inbox" | "archive" }) {
+function ThreadList({ title, role, category, location, base, icon, empty, selection, scope, from }: { title: string; role: FolderRole; category: string | null; location: string | null; base: string; icon: IconName; empty: StringKey; selection: Selection; scope: RefObject<Scope>; from: "inbox" | "archive" }) {
   const scroller = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const categories = useCategories();
@@ -232,7 +240,7 @@ function ThreadList({ title, role, category, location, base, icon, empty, select
   // Every row loaded, at its place in the list, for shift-click, select all and the keys.
   const rows: ThreadRow[] = [];
   pages.forEach((page, at) => page?.data?.threads.forEach((thread, offset) => { rows[(wanted[at] ?? 0) * PAGE_SIZE + offset] = thread; }));
-  loaded.current = rows.filter(Boolean);
+  scope.current = { rows: rows.filter(Boolean), total: count, all: () => allThreads(role, category, location) };
   useListKeys(list, useRowKeys(() => rows, selection, from));
   // The real height comes from text size, so it's read from one row, and only when it changes.
   useEffect(() => virtual.measure(), [rowHeight, virtual]);
@@ -311,7 +319,7 @@ export function MailWorkspace({ folder, category = null, location = null, childr
   const closeFilter = () => { setFilter(""); setOnly(new Set()); setFiltering(false); };
   const query = [filter.trim(), ...FILTERS.filter((item) => only.has(item.id)).map((item) => item.operator)].filter(Boolean).join(" ");
   const selection = useSelection(base);
-  const loaded = useRef<readonly ThreadRow[]>([]);
+  const scope = useRef<Scope>(NO_SCOPE);
   const from = folder === "archive" ? "archive" : "inbox";
   if (accounts.data && !accounts.data.active) {
     return (
@@ -324,7 +332,7 @@ export function MailWorkspace({ folder, category = null, location = null, childr
   return (
     <div className="flex h-full">
       <section aria-label={title} className={`min-h-0 w-full shrink-0 flex-col border-r border-line-subtle md:flex md:w-mail-list ${reading ? "hidden" : "flex"}`}>
-        {selection.picked.size ? <BulkBar picked={selection.picked} loaded={loaded} from={from} onSet={selection.set} onClear={selection.clear} /> : (
+        {selection.picked.size ? <BulkBar picked={selection.picked} scope={scope} from={from} onSet={selection.set} onClear={selection.clear} /> : (
         <header className={`flex h-topbar shrink-0 items-center justify-between gap-3 px-4 ${folder === "inbox" || folder === "kept" || category ? "" : "border-b border-line-subtle"}`}>
           <div className="min-w-0">
             <h1 className="truncate text-lg font-medium text-ink-primary">{title}</h1>
@@ -351,12 +359,18 @@ export function MailWorkspace({ folder, category = null, location = null, childr
           </div>
         ) : null}
         {query ? (
-          <FilteredList text={query} words={filter.trim()} role={role} category={category} location={location} base={base} title={title} selection={selection} loaded={loaded} from={from} />
+          <FilteredList text={query} words={filter.trim()} role={role} category={category} location={location} base={base} title={title} selection={selection} scope={scope} from={from} />
         ) : (
-          <ThreadList title={title} role={role} category={category} location={location} base={base} icon={shown.icon} empty={category || location ? "mail.empty.category" : shown.empty} selection={selection} loaded={loaded} from={from} />
+          <ThreadList title={title} role={role} category={category} location={location} base={base} icon={shown.icon} empty={category || location ? "mail.empty.category" : shown.empty} selection={selection} scope={scope} from={from} />
         )}
       </section>
-      <div className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${reading ? "" : "hidden md:block"}`}>{children}</div>
+      <div className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${reading ? "" : "hidden md:block"}`}>
+        {selection.picked.size ? (
+          <div className="flex h-full items-center justify-center p-6">
+            <p role="status" className="text-md tabular-nums text-ink-muted">{selection.picked.size === 1 ? t("mail.selectedCount.one") : t("mail.selectedCount", { count: selection.picked.size })}</p>
+          </div>
+        ) : children}
+      </div>
     </div>
   );
 }
