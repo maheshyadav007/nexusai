@@ -81,6 +81,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - FO-6 🟡 Posty suggests rules, you approve
 - FO-7 ☑️ Two groups; hover says what each is
 - FO-8 ☑️ Folders as tabs above the list
+- FO-9 ☑️ Move a folder between the two groups, with Undo
 
 ## 8. Search
 - SR-1 ☑️ Live results: mail, messages, attachments

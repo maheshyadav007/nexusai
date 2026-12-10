@@ -36,6 +36,7 @@ description: Priority, Read by {{agent.session.name}} and Kept private, folders,
 ## Folders
 
 - Folders form a tree. A folder sits in one place only, and takes its side (Read by {{agent.session.name}} or Kept private) from where it sits. Opening a folder shows its own mail and everything in the folders inside it.
+- **Move to Kept private** / **Move to Read by {{agent.session.name}}** (right-click a folder, or its row on the Folders page) moves it to the top of the other side in one step, with Undo. Its own folders, its senders and their mail go with it; a folder {{agent.session.name}} sorted keeps its mail in Kept private, and {{agent.session.name}} stops sorting into it.
 - Folder names are unique across the whole tree, whatever the case.
 - Each folder can have a rule (from a sender, words in the subject, and so on), a plain-words description that tells the {{agent.mail.name}} what belongs there (Read by {{agent.session.name}} side only), and "Show in Priority".
 - **The Folders page** (Mail › Folders, or "Manage folders…" in any folder menu) is the one place for folders. Its Folders half lists both homes side by side, each folder with how it fills (Rule, {{agent.session.name}}, Senders, By hand, Built in) and its count; clicking a folder opens its mail, hovering shows Edit, right-click gives the sidebar's menu. Its Senders half is where each sender's mail goes. Settings › Mail only links there.

@@ -121,3 +121,27 @@ test("FO-8 split inbox: a home's folders as tabs, a folder's own folders as a se
   await expect(tabs.getByRole("link", { name: /^Suppliers/ }), "the picked folder stays in view").toHaveAttribute("aria-current", "page");
   await shot(page, "FO-8");
 });
+
+test("FO-9 move a folder between Read by Posty and Kept private, with Undo", async ({ page, request }) => {
+  await post(request, "/api/commands/categories.save", { name: "Side trip", mode: "smart", in_priority: false, description: "Trips" });
+  await post(request, "/api/commands/categories.save", { name: "Side inner", mode: "smart", parent: "Side trip", in_priority: false, description: "Inner trips" });
+  const side = async (name: string) => ((await post(request, "/api/queries/categories.list", {})).categories as { name: string; ai_reads?: boolean }[]).find((item) => item.name === name)?.ai_reads !== false;
+  await page.goto("/mail/folders");
+  const row = page.getByTestId("folder-row").filter({ hasText: /^Side trip/ }).first();
+  await row.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to Kept private" }).click();
+  await expect(page.getByText(/^Side trip is in Kept private now/).first()).toBeVisible();
+  await shot(page, "FO-9");
+  await expect.poll(() => side("Side trip"), { message: "kept from Posty" }).toBe(false);
+  expect(await side("Side inner"), "its own folders go with it").toBe(false);
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect.poll(() => side("Side trip"), { message: "Undo puts it back" }).toBe(true);
+  // And the other way, from Kept private.
+  await post(request, "/api/commands/categories.update", { name: "Side trip", parent: "", ai_reads: false });
+  await page.reload();
+  await page.getByTestId("folder-row").filter({ hasText: /^Side trip/ }).first().click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to Read by Posty" }).click();
+  await expect.poll(() => side("Side trip")).toBe(true);
+  expect(await side("Side inner")).toBe(true);
+});
+
