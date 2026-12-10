@@ -226,12 +226,13 @@ test("follow system matches the system, and an accent recolors the app", async (
 
 test("profile saves from Settings, and preferences choose the first screen", async ({ page }) => {
   await page.goto("/settings?section=profile");
+  await page.getByTestId("profile-card").click();
   await page.getByRole("textbox", { name: "Role" }).fill("Programme lead");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.keyboard.press("Escape");
   await page.goto("/settings?section=preferences");
   await page.reload();
   await page.goto("/settings?section=profile");
-  await expect(page.getByRole("textbox", { name: "Role" })).toHaveValue("Programme lead");
+  await expect(page.getByTestId("profile-card")).toContainText("Programme lead");
 
   await page.goto("/settings?section=preferences");
   const screen = page.getByRole("combobox", { name: "Open to" });

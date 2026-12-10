@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Card } from "@/ui/primitives/Card";
 import { Page } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Dialog } from "@/ui/primitives/Dialog";
@@ -13,8 +12,7 @@ import { AppearanceSettings } from "./AppearanceSettings";
 import { ModelSettings } from "./ModelSettings";
 import { KeyboardSettings, PreferencesSettings } from "./PreferencesSettings";
 import { QuickAskSettings } from "./QuickAskSettings";
-import { ProfileForm } from "./ProfileForm";
-import { MeSettings } from "./MeSettings";
+import { NamedLately, ProfileSettings } from "./ProfileSettings";
 import { RulesSettings } from "./RulesSettings";
 import { SectionedBody, type Section } from "./Sectioned";
 import { AboutSettings, ComputerSettings, HomeSettings, NetworkSettings, ResetSettings } from "./SystemSettings";
@@ -37,16 +35,8 @@ const SECTIONS: readonly Section[] = [
     id: "you",
     label: "settings.nav.you",
     parts: [
-      {
-        id: "profile",
-        title: "settings.section.profile",
-        content: () => (
-          <Card title={t("settings.section.profile")} description={t("setup.profile.description")}>
-            <ProfileForm action={t("settings.save")} />
-          </Card>
-        ),
-      },
-      { id: "me", title: "me.title", find: ["me.named.title"], content: () => <MeSettings /> },
+      { id: "profile", title: "settings.section.profile", find: ["profile.name", "profile.role", "profile.tone", "profile.signature", "profile.vips", "profile.about", "me.names", "me.addresses", "me.ids", "me.notYou"], content: () => <ProfileSettings /> },
+      { id: "me", title: "me.named.title", content: () => <NamedLately /> },
     ],
   },
   {

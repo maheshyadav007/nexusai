@@ -207,7 +207,7 @@ function RuleEditor({ rule, onChange, onRemove, startsOpen }: { rule: MailRule; 
         <Checkbox label={t("rules.skipAgent")} checked={actions.skip_agent ?? false} onChange={(skip_agent) => onChange({ ...rule, actions: { ...actions, skip_agent } })} />
         <Checkbox label={t("rules.notify")} checked={actions.notify ?? false} onChange={(notify) => onChange({ ...rule, actions: { ...actions, notify } })} />
       </div>
-      {actions.skip_agent ? <p className="text-sm text-ink-muted">{t("rules.namedStill")} <TextLink href="/settings?section=me">{t("me.title")}</TextLink></p> : null}
+      {actions.skip_agent ? <p className="text-sm text-ink-muted">{t("rules.namedStill")} <TextLink href="/settings?section=profile">{t("me.title")}</TextLink></p> : null}
       <RuleCatches rule={rule} />
     </ExpandRow>
   );
