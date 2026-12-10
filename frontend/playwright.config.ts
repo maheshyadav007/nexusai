@@ -8,6 +8,8 @@ const home = (process.env.E2E_HOME ??= mkdtempSync(join(tmpdir(), "nexusai-e2e-"
 
 export default defineConfig({
   testDir: "e2e",
+  // The core feature checks have their own config and mailbox (playwright.core.config.ts).
+  testIgnore: "core/**",
   // first-run.spec.ts runs first and sets up the Home the others use.
   workers: 1,
   // Reduced motion keeps colors from being measured halfway through a transition.

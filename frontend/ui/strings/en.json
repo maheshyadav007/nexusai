@@ -3442,5 +3442,9 @@
   "folders.none.found": "No folder by that name.",
   "folders.more.one": "1 more · {names}",
   "folders.more.other": "{count} more · {names}…",
-  "folders.key": "Rule: filed by what you set. {agent}: filed by {agent}. Senders: filed by who sent it."
+  "folders.key": "Rule: filed by what you set. {agent}: filed by {agent}. Senders: filed by who sent it.",
+  "mail.tabs.all": "All",
+  "mail.tabs.label": "Folders in {name}",
+  "mail.tabs.more": "{count} more",
+  "mail.tabs.allIn": "All {name}"
 }

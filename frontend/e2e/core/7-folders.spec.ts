@@ -101,6 +101,8 @@ test("FO-8 split inbox: a home's folders as tabs, a folder's own folders as a se
   const tabs = page.getByRole("navigation", { name: "Folders in Read by Posty" });
   await expect(tabs.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
   const suppliers = tabs.getByRole("link", { name: /^Suppliers/ });
+  // The folders arrive after the page: wait for them before choosing between the row and the menu.
+  await expect(suppliers.or(tabs.getByRole("button", { name: /more/ })).first()).toBeVisible();
   if (!(await suppliers.isVisible())) {
     await tabs.getByRole("button", { name: /more/ }).click();
     await page.getByRole("menuitem", { name: /^Suppliers/ }).click();

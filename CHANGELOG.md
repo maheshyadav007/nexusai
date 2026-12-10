@@ -4,6 +4,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-10
 
+**Folders as tabs above your mail**
+- Open Read by Posty or Kept private and its folders now sit as tabs above the list, with how many are unread. As many as fit are shown; the rest are under "N more", along with Manage folders.
+- Pick a folder that has folders inside it and they appear as a second, smaller row of tabs. The folder you're in always stays in view.
+- The "Filter this folder" box now waits behind the search icon in the list's header, so the list starts clean. Esc closes it.
+- Pointing at Read by Posty or Kept private in the sidebar now also says what that group means, above its folders.
+
 **A cleaner Profile page**
 - Settings › You is now one Profile page. Your card at the top shows your name, role, addresses and work ids; click it to change them.
 - Below it, short rows in three groups: Writing for you (tone, with a sample line, and your signature), Mail that means you (other names you're called, and look-alike names that aren't you) and What matters most (important people and about your work).

@@ -7,23 +7,30 @@ test.beforeAll(async ({ request }) => {
   await openCoreHome(request);
 });
 
-test("SH-1 sidebar: Today, Mail (Inbox, Sent, Drafts), Messages, Posty, Settings", async ({ page }) => {
+test("SH-1 sidebar: Today, Matters, Documents, Messages; Mail: Priority, the two groups, Starred, Sent, More (All mail last); Integrations; Settings in the account menu", async ({ page }) => {
   await page.goto("/today");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await shot(page, "SH-1");
-  for (const name of ["Today", "Inbox", "Sent", "Drafts", "Messages"]) {
-    await expect(nav.getByRole("link", { name, exact: false }).first(), `${name} in the sidebar`).toBeVisible();
+  for (const name of ["Today", "Matters", "Documents", "Messages", "Priority", "Read by Posty", "Kept private", "Starred", "Sent", "Integrations"]) {
+    await expect(nav.getByRole("link", { name, exact: true }), `${name} in the sidebar`).toBeVisible();
   }
-  await expect(nav.getByText("Mail", { exact: true }), "a Mail heading").toBeVisible();
-  await expect(nav.getByText("Posty", { exact: true }), "a Posty heading or link").toBeVisible();
+  const more = nav.getByRole("button", { name: "More" });
+  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+  const places = await nav.getByRole("link").allInnerTexts();
+  const last = ["Important", "Archive", "Trash", "All mail"].map((name) => places.findIndex((text) => text.startsWith(name)));
+  expect(last.every((at) => at >= 0), "Important, Archive, Trash and All mail under More").toBe(true);
+  expect(Math.max(...last), "All mail last").toBe(last[3]);
+  await page.getByTestId("account-menu-trigger").click();
+  await expect(page.getByRole("menuitem", { name: /Settings/ }).first()).toBeVisible();
 });
 
-test("SH-2 unread count beside Inbox matches unread conversations", async ({ page, request }) => {
-  const unread = ((await post(request, "/api/queries/threads.list", { folder: "inbox", limit: 500 })).threads as { unread_count: number }[]).filter((row) => row.unread_count > 0).length;
+test("SH-2 unread counts beside the two groups match their unread conversations", async ({ page, request }) => {
+  const unreadIn = async (folder: string) => ((await post(request, "/api/queries/threads.list", { folder, limit: 500 })).threads as { unread_count: number }[]).filter((row) => row.unread_count > 0).length;
   await page.goto("/today");
-  const inbox = page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: /^Inbox/ });
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
   await shot(page, "SH-2");
-  await expect(inbox).toContainText(String(unread));
+  await expect(nav.getByRole("link", { name: "Read by Posty", exact: true })).toContainText(String(await unreadIn("reads")));
+  await expect(nav.getByRole("link", { name: "Kept private", exact: true })).toContainText(String(await unreadIn("kept")));
 });
 
 test("SH-3 sidebar collapses, expands, and remembers", async ({ page }) => {

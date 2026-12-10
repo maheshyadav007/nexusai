@@ -425,6 +425,7 @@ test("search finds mail from the top bar and filters narrow it", async ({ page }
   await expect(page.getByRole("button", { name: "Type", exact: true })).toBeVisible();
   await noViolations(page);
   await page.goto("/mail/all");
+  await page.getByRole("button", { name: "Filter this folder" }).click();
   await page.getByRole("searchbox", { name: "Filter this folder" }).fill(word);
   await expect(page.getByTestId("thread-row")).toHaveCount(1);
 });

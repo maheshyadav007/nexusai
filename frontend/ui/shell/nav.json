@@ -63,13 +63,6 @@
           "more": true
         },
         {
-          "id": "all-mail",
-          "labelKey": "nav.allMail",
-          "icon": "allMail",
-          "href": "/mail/all",
-          "more": true
-        },
-        {
           "id": "archive",
           "labelKey": "nav.archive",
           "icon": "archive",
@@ -81,6 +74,13 @@
           "labelKey": "nav.trash",
           "icon": "trash",
           "href": "/mail/trash",
+          "more": true
+        },
+        {
+          "id": "all-mail",
+          "labelKey": "nav.allMail",
+          "icon": "allMail",
+          "href": "/mail/all",
           "more": true
         }
       ]

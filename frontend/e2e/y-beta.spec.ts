@@ -85,9 +85,9 @@ test("a new folder stays in its home, empty or not, after navigation", async ({ 
     await page.getByRole("menuitem", { name: "New folder…" }).click();
     const dialog = page.getByRole("dialog", { name: "New folder" });
     await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(name);
-    await dialog.getByRole("radio", { name: "The AI decides" }).click();
-    await dialog.getByRole("textbox", { name: "Description", exact: true }).fill("Reviews of empty folders");
-    await dialog.getByRole("button", { name: "Create folder", exact: true }).click();
+    await dialog.getByRole("radio", { name: "Posty" }).click();
+    await dialog.getByRole("textbox", { name: "What goes here" }).fill("Reviews of empty folders");
+    await dialog.getByRole("button", { name: "Create", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(encodeURIComponent(name) + "$"));
   }
   await page.getByRole("link", { name: "Today", exact: true }).click();
