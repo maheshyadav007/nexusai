@@ -840,6 +840,8 @@ test("search says what it's doing about meaning, and words still work without th
   await noViolations(page);
   await page.goto("/settings?section=local-models");
   await expect(page.getByRole("heading", { name: "Search by meaning" })).toBeVisible();
+  // Nothing downloads by itself: the person asks, and here the download server can't be reached.
+  await page.getByTestId("local-model").getByRole("button", { name: /Download|Try again/ }).click();
   await expect(page.getByTestId("local-model").getByRole("alert")).toContainText(/mirror/);
   // A failed download opens the other ways to get it, without being asked.
   await expect(page.getByLabel("Use files you already have")).toBeVisible();

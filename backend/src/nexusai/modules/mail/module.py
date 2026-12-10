@@ -736,7 +736,7 @@ def run_search(query: SearchMail, ctx: Context) -> SearchResults:
     query = store.with_operators(query)
     found = store.search(ctx.bus.db, account, query)
     engine = semantic.engine()
-    # Words work right away. If the model isn't here yet, asking is what fetches it.
+    # Words always work. Meaning joins in only once the person has downloaded its model.
     if not query.query.strip() or engine is None or not engine.is_ready():
         return found
     hits = engine.search(found.corrected or query.query, {"mail"}, MEANING_CANDIDATES)
