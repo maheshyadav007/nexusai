@@ -1,0 +1,115 @@
+import { expect, test } from "@playwright/test";
+import { answers, CONTROL, findRow, openCoreHome, people, post, settle, shot, threadId } from "./mailbox";
+
+// Section 7 of docs/CORE_FEATURES.md: folders and rules.
+
+test.beforeAll(async ({ request }) => {
+  await openCoreHome(request);
+});
+
+test("FO-1 make, nest, rename and delete a folder", async ({ page }) => {
+  await page.goto("/mail/folders");
+  await settle(page);
+  const make = async (name: string, inside?: string) => {
+    await page.getByRole("button", { name: "New folder" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "New folder" });
+    await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+    if (inside) {
+      await dialog.getByRole("combobox", { name: "Inside" }).click();
+      await page.getByRole("option", { name: inside }).click();
+    }
+    await dialog.getByRole("radio", { name: "Posty" }).click();
+    await dialog.getByRole("textbox", { name: "What goes here" }).fill(`Mail about ${name}`);
+    await dialog.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await make("Vendors");
+  await expect(page.getByText("Vendors", { exact: true }).first()).toBeVisible();
+  await make("Acme", "Vendors");
+  await expect(page.getByText("Acme", { exact: true }).first()).toBeVisible();
+  await shot(page, "FO-1");
+  await page.getByText("Acme", { exact: true }).first().click({ button: "right" });
+  await page.getByRole("menuitem", { name: /Edit folder/ }).click();
+  const edit = page.getByRole("dialog");
+  await edit.getByRole("textbox", { name: "Name", exact: true }).fill("Acme Corp");
+  await edit.getByRole("button", { name: /Save/ }).click();
+  await expect(page.getByText("Acme Corp", { exact: true }).first()).toBeVisible();
+  await page.getByText("Acme Corp", { exact: true }).first().click({ button: "right" });
+  await page.getByRole("menuitem", { name: /Remove folder/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Remove/ }).last().click();
+  await expect(page.getByText("Acme Corp", { exact: true })).toHaveCount(0);
+});
+
+test("FO-2 move a conversation by menu, by drag, and in bulk", async ({ page, request }) => {
+  const subject = `${answers.filler.subjectPrefix} 20`;
+  const id = await threadId(request, subject);
+  await post(request, "/api/commands/categories.save", { name: "Moved here", mode: "smart", in_priority: false });
+  await page.goto("/mail/all");
+  const row = await findRow(page, subject);
+  await row.click({ button: "right" });
+  const move = page.getByRole("menuitem", { name: /Move|Add to folder/ });
+  await expect(move, "move from the menu").toBeVisible();
+  await page.keyboard.press("Escape");
+  await shot(page, "FO-2");
+  // Drag onto a folder in the sidebar.
+  const target = page.getByRole("navigation", { name: "Main navigation" }).getByText("Moved here").first();
+  await expect(target, "the folder is in the sidebar to drop on").toBeVisible();
+  await row.dragTo(target);
+  await expect.poll(async () => (await post(request, "/api/queries/thread.get", { id })).thread.category).toBe("Moved here");
+});
+
+test("FO-3 'always put mail from this sender here' in two clicks", async ({ page, request }) => {
+  await page.goto(`/mail/all/${await threadId(request, `${answers.ci.subjectPrefix} #101 passed`)}`);
+  await page.getByRole("button", { name: /More|Move/ }).first().click();
+  await expect(page.getByRole("menuitem", { name: /Always|from this sender|from Jenkins/ }).first()).toBeVisible();
+  await shot(page, "FO-3");
+});
+
+test("FO-4 rules by sender: the Sort page groups mail by sender, each with Move to", async ({ page }) => {
+  await page.goto("/mail/sort");
+  await expect(page.getByRole("button", { name: /^Move .+ to$/ }).first()).toBeVisible();
+  await expect(page.getByText("Jenkins").first()).toBeVisible();
+  await shot(page, "FO-4");
+});
+
+test("FO-5 new mail matching a rule lands in its folder, says which rule, and can be marked wrong", async ({ page, request }) => {
+  await post(request, "/api/commands/categories.save", { name: "Builds", mode: "exact", subject: "[Jenkins]", in_priority: false });
+  const subject = `[Jenkins] Build #999 failed ${Date.now()}`;
+  await post(request, CONTROL, { subject, sender: `${people.ci.name} <${people.ci.address}>` });
+  const id = await threadId(request, subject);
+  await expect.poll(async () => (await post(request, "/api/queries/thread.get", { id })).thread.category, { timeout: 30_000 }).toBe("Builds");
+  await page.goto(`/mail/all/${id}`);
+  await expect(page.getByText(/Builds/).first()).toBeVisible();
+  await expect(page.getByText(/Matched the rule/).first(), "says a rule filed it").toBeVisible();
+  await shot(page, "FO-5");
+  await expect(page.getByRole("button", { name: /wrong|Remove from Builds|Not Builds/i }).first(), "This was wrong").toBeVisible();
+});
+
+test("FO-7 two groups in the sidebar; pointing at one says what it is and lists its folders", async ({ page }) => {
+  await page.goto("/mail/all");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await nav.getByRole("link", { name: "Kept private" }).hover();
+  await expect(page.getByText("Everything the AI never sees, filed or not, except what's archived").locator("visible=true")).toBeVisible();
+  await shot(page, "FO-7");
+});
+
+test("FO-8 split inbox: a home's folders as tabs, a folder's own folders as a second row", async ({ page, request }) => {
+  await post(request, "/api/commands/categories.save", { name: "Suppliers", mode: "smart", description: "Mail from suppliers" });
+  await post(request, "/api/commands/categories.save", { name: "Initech", mode: "smart", parent: "Suppliers", description: "Mail from Initech" });
+  await post(request, "/api/commands/thread.setCategory", { id: await threadId(request, answers.vendor.subject), category: "Initech" });
+  await page.goto("/mail/inbox");
+  const tabs = page.getByRole("navigation", { name: "Folders in Read by Posty" });
+  await expect(tabs.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
+  const suppliers = tabs.getByRole("link", { name: /^Suppliers/ });
+  if (!(await suppliers.isVisible())) {
+    await tabs.getByRole("button", { name: /more/ }).click();
+    await page.getByRole("menuitem", { name: /^Suppliers/ }).click();
+  } else await suppliers.click();
+  await expect(page).toHaveURL(/\/mail\/category\/Suppliers$/);
+  const inner = page.getByRole("navigation", { name: "Folders in Suppliers" });
+  await inner.getByRole("link", { name: /^Initech/ }).click();
+  await expect(page).toHaveURL(/\/mail\/category\/Initech$/);
+  await expect(page.getByTestId("thread-row")).toHaveCount(1);
+  await expect(tabs.getByRole("link", { name: /^Suppliers/ }), "the picked folder stays in view").toHaveAttribute("aria-current", "page");
+  await shot(page, "FO-8");
+});

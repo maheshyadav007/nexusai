@@ -1,0 +1,137 @@
+import { expect, test, type Page } from "@playwright/test";
+import { answers, findRow, openCoreHome, openFilter, people, post, review, settle, shot, threadId } from "./mailbox";
+
+// Section 4 of docs/CORE_FEATURES.md: the mail list.
+
+test.beforeAll(async ({ request }) => {
+  await openCoreHome(request);
+});
+
+const rows = (page: Page) => page.getByTestId("thread-row");
+const row = (page: Page, subject: string) => rows(page).filter({ hasText: subject });
+
+test("ML-1 rows show sender name, subject, first line, date, unread, attachment and star", async ({ page, request }) => {
+  const id = await threadId(request, answers.vendor.subject);
+  await post(request, "/api/commands/thread.setFlag", { id, flagged: true });
+  await page.goto("/mail/all");
+  const vendor = await findRow(page, answers.vendor.subject);
+  await expect(vendor).toContainText(people.priya.name);
+  await expect(vendor).toContainText(answers.vendor.subject);
+  await expect(vendor).toContainText("Message 5");
+  await expect(vendor.getByRole("img", { name: "Has attachments" })).toBeVisible();
+  await expect(vendor.getByRole("img", { name: "Starred" })).toBeVisible();
+  await expect(vendor).toContainText(/\d/);
+  const unopened = await findRow(page, `${answers.filler.subjectPrefix} 29`);
+  await expect(unopened.locator("span.bg-accent-default"), "unread dot").toHaveCount(1);
+  await shot(page, "ML-1");
+});
+
+test("ML-3 clicking a row opens it, and the row stays highlighted", async ({ page }) => {
+  await page.goto("/mail/all");
+  const target = await findRow(page, `${answers.filler.subjectPrefix} 7`);
+  await target.getByText(`${answers.filler.subjectPrefix} 7`).click();
+  await expect(page.getByRole("heading", { name: `${answers.filler.subjectPrefix} 7` })).toBeVisible();
+  await expect(target.getByRole("link")).toHaveAttribute("aria-current", "page");
+  await shot(page, "ML-3");
+});
+
+test("ML-4 select several conversations", async ({ page }) => {
+  await page.goto("/mail/all");
+  const checks = rows(page).getByRole("checkbox");
+  await expect(checks.first(), "a checkbox on each row").toBeVisible();
+  await checks.nth(0).check();
+  await checks.nth(1).check();
+  await expect(page.getByText(/2 selected/)).toBeVisible();
+  await shot(page, "ML-4");
+});
+
+test("ML-5 bulk bar: archive, delete, read, star, move", async ({ page }) => {
+  await page.goto("/mail/all");
+  await expect(rows(page).getByRole("checkbox").first(), "a checkbox to select with").toBeVisible();
+  await rows(page).getByRole("checkbox").nth(0).check();
+  for (const name of ["Archive", "Delete", "Mark read", "Star", "Move"]) {
+    await expect(page.getByRole("toolbar").getByRole("button", { name: new RegExp(name) }), name).toBeVisible();
+  }
+  await shot(page, "ML-5");
+});
+
+test("ML-6 hover actions on a row: archive, delete, read", async ({ page }) => {
+  await page.goto("/mail/all");
+  const first = rows(page).first();
+  await first.hover();
+  for (const name of [/Archive/, /Delete/, /Mark (un)?read/]) {
+    await expect(first.getByRole("button", { name }), String(name)).toBeVisible();
+  }
+  await shot(page, "ML-6");
+});
+
+test("ML-7 right-click menu with the row's actions", async ({ page }) => {
+  await page.goto("/mail/all");
+  await rows(page).first().click({ button: "right" });
+  const menu = page.getByRole("menu");
+  for (const name of ["Archive", "Delete", /Mark (un)?read/, /Star|Unstar/]) {
+    await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+  }
+  await shot(page, "ML-7");
+  await page.keyboard.press("Escape");
+});
+
+test("ML-8 archive from the list shows Undo, and Undo puts it back", async ({ page, request }) => {
+  const subject = `${answers.filler.subjectPrefix} 3`;
+  const id = await threadId(request, subject);
+  await page.goto("/mail/all");
+  await (await findRow(page, subject)).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeVisible();
+  await shot(page, "ML-8");
+  await undo.click();
+  await expect.poll(async () => (await post(request, "/api/queries/threads.list", { folder: "inbox", limit: 500 })).threads.some((r: { id: number }) => r.id === id)).toBe(true);
+});
+
+test("ML-9 keyboard: j/k move, Enter opens, e archives", async ({ page }) => {
+  await page.goto("/mail/all");
+  await expect(rows(page).first()).toBeVisible();
+  await settle(page);
+  await page.locator("body").click({ position: { x: 700, y: 10 } });
+  await page.keyboard.press("j");
+  await page.keyboard.press("j");
+  await page.keyboard.press("k");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/mail\/all\/\d+/);
+  const opened = page.url();
+  const second = rows(page).nth(1).getByRole("link");
+  expect(opened.endsWith(((await second.getAttribute("href")) ?? "").split("/").pop() ?? "x"), "j j k lands on the second row").toBe(true);
+  await shot(page, "ML-9");
+});
+
+test("ML-10 filter the folder: unread, starred, has attachment, and text", async ({ page }) => {
+  await page.goto("/mail/all");
+  await openFilter(page);
+  await page.getByRole("searchbox", { name: "Filter this folder" }).fill(answers.search.subjectWord);
+  await expect(rows(page)).toHaveCount(1);
+  await page.getByRole("searchbox", { name: "Filter this folder" }).fill("");
+  for (const name of ["Unread", "Starred", "Has attachment"]) {
+    await expect(page.getByRole("button", { name: new RegExp(name) }).or(page.getByRole("radio", { name: new RegExp(name) })).first(), name).toBeVisible();
+  }
+  await shot(page, "ML-10");
+});
+
+test("ML-11 opening marks read; Mark unread brings the dot back", async ({ page }) => {
+  const subject = `${answers.filler.subjectPrefix} 11`;
+  await page.goto("/mail/all");
+  await (await findRow(page, subject)).getByText(subject).click();
+  await expect(page.getByRole("heading", { name: subject })).toBeVisible();
+  await expect(row(page, subject).locator("span.bg-accent-default")).toHaveCount(0);
+  await row(page, subject).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Mark unread" }).click();
+  await expect(row(page, subject).locator("span.bg-accent-default")).toHaveCount(1);
+  await shot(page, "ML-11");
+});
+
+test("ML-12 an AI chip only on rows where it says something new", async ({ page }) => {
+  // Nothing is judged by a model in this mailbox, so the chips here are the rule and privacy ones.
+  await page.goto("/mail/all");
+  await expect(rows(page).first()).toBeVisible();
+  await review(page, "ML-12", "Chips on rows: only where they add something (judge on the real account, where Posty has judged mail)");
+});

@@ -10,7 +10,14 @@ description: Priority, Read by {{agent.session.name}} and Kept private, folders,
 - **Inbox**, in two halves:
   - **Read by {{agent.session.name}}:** every email the agents may read and judge.
   - **Kept private:** every email kept away from the AI. The AI never reads it, it's never searched by meaning, and it's never learned from, whatever an email in it says. Words search still finds it for the person.
+- Pointing at either half says what it means and lists its folders.
 - **Starred, Sent, Drafts, Archive**, and under More: All mail, Spam, Trash, and the labels from the mail account.
+
+## Folders as tabs
+
+- Opening Read by {{agent.session.name}} or Kept private shows all its mail, with its folders as tabs above the list (All first, then each folder with its unread count). As many as fit are shown; the rest are under "N more", which also has Manage folders….
+- Picking a folder that has folders inside it adds a second, smaller row of tabs for them. The folder being viewed always stays in view.
+- "Filter this folder" waits behind the search icon in the list's header; Esc closes it.
 
 ## Folders
 

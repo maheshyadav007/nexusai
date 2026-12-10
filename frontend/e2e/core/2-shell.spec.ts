@@ -1,0 +1,136 @@
+import { expect, test } from "@playwright/test";
+import { answers, openCoreHome, post, settle, shot, threadId } from "./mailbox";
+
+// Section 2 of docs/CORE_FEATURES.md. Each test is one feature, named by its ID.
+
+test.beforeAll(async ({ request }) => {
+  await openCoreHome(request);
+});
+
+test("SH-1 sidebar: Today, Mail (Inbox, Sent, Drafts), Messages, Posty, Settings", async ({ page }) => {
+  await page.goto("/today");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await shot(page, "SH-1");
+  for (const name of ["Today", "Inbox", "Sent", "Drafts", "Messages"]) {
+    await expect(nav.getByRole("link", { name, exact: false }).first(), `${name} in the sidebar`).toBeVisible();
+  }
+  await expect(nav.getByText("Mail", { exact: true }), "a Mail heading").toBeVisible();
+  await expect(nav.getByText("Posty", { exact: true }), "a Posty heading or link").toBeVisible();
+});
+
+test("SH-2 unread count beside Inbox matches unread conversations", async ({ page, request }) => {
+  const unread = ((await post(request, "/api/queries/threads.list", { folder: "inbox", limit: 500 })).threads as { unread_count: number }[]).filter((row) => row.unread_count > 0).length;
+  await page.goto("/today");
+  const inbox = page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: /^Inbox/ });
+  await shot(page, "SH-2");
+  await expect(inbox).toContainText(String(unread));
+});
+
+test("SH-3 sidebar collapses, expands, and remembers", async ({ page }) => {
+  await page.goto("/today");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const collapse = page.getByRole("button", { name: "Collapse sidebar" });
+  await expect(collapse.or(page.getByRole("button", { name: "Expand sidebar" }))).toBeVisible();
+  await settle(page);
+  if (!(await collapse.isVisible())) await page.getByRole("button", { name: "Expand sidebar" }).click();
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(nav).not.toBeInViewport();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+  await expect(nav).not.toBeInViewport();
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
+  await expect(nav).toBeInViewport();
+  await shot(page, "SH-3");
+});
+
+test("SH-4 back returns to the list at the same scroll position", async ({ page }) => {
+  await page.goto("/mail/all");
+  const rows = page.getByTestId("thread-row");
+  await expect(rows.first()).toBeVisible();
+  await settle(page);
+  // The list's own scrolling box: the nearest parent of a row that scrolls.
+  const scrollTop = () => rows.first().evaluate((el) => {
+    let box: HTMLElement | null = el.parentElement;
+    while (box && box.scrollHeight <= box.clientHeight + 1) box = box.parentElement;
+    return box?.scrollTop ?? 0;
+  });
+  await rows.first().hover();
+  await page.mouse.wheel(0, 2500);
+  await expect.poll(scrollTop).toBeGreaterThan(1000);
+  const before = await scrollTop();
+  await rows.nth(2).getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/mail\/all\/\d+/);
+  await page.getByRole("button", { name: "Back" }).first().click();
+  await expect(page).toHaveURL(/\/mail\/all$/);
+  await expect.poll(scrollTop, { message: "scroll position kept" }).toBeGreaterThan(before - 200);
+  await shot(page, "SH-4");
+});
+
+test("SH-5 ⌘K opens search from any page", async ({ page }) => {
+  for (const path of ["/today", "/mail/all", "/settings"]) {
+    await page.goto(path);
+    await settle(page);
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(page.getByRole("dialog", { name: "Search" }).getByRole("searchbox"), path).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByRole("dialog", { name: "Search" })).toBeVisible();
+  await shot(page, "SH-5");
+});
+
+test("SH-6 the chat covers the reader, never squeezes it", async ({ page, request }) => {
+  const id = await threadId(request, answers.vendor.subject);
+  await page.goto(`/mail/all/${id}`);
+  const reader = page.getByRole("heading", { name: answers.vendor.subject }).locator("xpath=ancestor::main[1]");
+  await expect(reader).toBeVisible();
+  const closed = (await reader.boundingBox())!.width;
+  await page.getByRole("button", { name: /Ask Posty/ }).click();
+  await expect(page.getByRole("region", { name: "Chat" })).toBeVisible();
+  await shot(page, "SH-6");
+  const open = (await reader.boundingBox())!.width;
+  expect(open, "reader width with the chat open").toBeGreaterThanOrEqual(closed - 1);
+});
+
+test("SH-7 a failed load shows an error with Try again, and an empty folder says so", async ({ page }) => {
+  await page.route("**/api/queries/threads.list", (route) => route.fulfill({ status: 500, body: JSON.stringify({ code: "boom", message: "Something broke" }) }));
+  await page.goto("/mail/all");
+  await expect(page.getByRole("button", { name: /Try again|Retry/ })).toBeVisible({ timeout: 15_000 });
+  await shot(page, "SH-7");
+  await page.unroute("**/api/queries/threads.list");
+  await page.getByRole("button", { name: /Try again|Retry/ }).click();
+  await expect(page.getByTestId("thread-row").first()).toBeVisible();
+  await page.goto("/mail/drafts");
+  await expect(page.getByText(/No drafts/)).toBeVisible();
+});
+
+// Needs the backend to really stop and start again, which these tests can't do yet; the reconnect
+// logic itself is covered by tests/eventStream.test.ts.
+test.fixme("SH-8 losing the backend shows one banner, and it goes away when it's back", async () => {});
+
+test("SH-9 keyboard: skip link first, visible focus, Esc closes the top layer", async ({ page }) => {
+  await page.goto("/mail/all");
+  await expect(page.getByTestId("thread-row").first()).toBeVisible();
+  await settle(page);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  const outline = await page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement as Element);
+    return style.outlineStyle !== "none" || style.boxShadow !== "none";
+  });
+  expect(outline, "the focused control shows focus").toBe(true);
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByRole("dialog", { name: "Search" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await shot(page, "SH-9");
+});
+
+test("SH-10 ? shows the keyboard shortcuts", async ({ page }) => {
+  await page.goto("/mail/all");
+  await page.locator("body").click({ position: { x: 5, y: 400 } });
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Shortcuts" })).toBeVisible();
+  await shot(page, "SH-10");
+});

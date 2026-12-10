@@ -1,0 +1,462 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&family=Instrument+Serif&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#D9D3CA;font-family:'Instrument Sans',system-ui,sans-serif;color:#000;-webkit-font-smoothing:antialiased;font-size:14px;font-feature-settings:'tnum' 1}
+.cap{width:1280px;margin:40px auto 12px;padding:0 4px}
+.cap h2{font-family:'Instrument Serif',serif;font-weight:400;font-size:28px;margin:0}
+.cap p{margin:4px 0 0;color:#4F4A45;font-size:13.5px;line-height:1.5}
+.cap p b{font-weight:500;color:#000}
+.frame{width:1280px;height:800px;margin:0 auto;background:#EFEBE4;border-radius:14px;overflow:hidden;position:relative;display:flex;box-shadow:0 20px 50px -20px rgba(40,30,20,.35)}
+.serif{font-family:'Instrument Serif',serif;font-weight:400}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* sidebar */
+.side{width:232px;padding:16px 8px;display:flex;flex-direction:column;gap:2px;flex:none}
+.brand{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 12px;font-weight:500;font-size:15px}
+.search{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:8px;background:#F6F3EE;color:#8A847C;font-size:13px;margin-bottom:10px}
+.search kbd{margin-left:auto;font:inherit;font-size:11.5px;border:1px solid #DEDAD4;border-radius:5px;padding:0 4px}
+.nav{display:flex;align-items:center;gap:12px;height:32px;padding:0 8px;border-radius:8px;color:#4F4A45;font-size:13.5px}
+.nav .n{margin-left:auto;font-size:12px;color:#68625C;white-space:nowrap}
+.nav.on{background:rgba(0,0,0,.06);color:#000}
+.nav.on .n{color:#000;font-weight:500}
+.nav.sub{padding-left:26px}
+.grp{font-size:12px;color:#8A847C;padding:16px 8px 4px}
+.foot{margin-top:auto;display:flex;align-items:center;gap:8px;padding:6px 10px;color:#4F4A45;font-size:13px}
+.av{width:24px;height:24px;border-radius:50%;background:#E4C9BE;display:grid;place-items:center;font-size:11px;color:#6E1A14;flex:none}
+/* sheet */
+.sheet{flex:1;margin:10px 10px 10px 0;background:#FFFEFD;border-radius:16px;display:flex;overflow:hidden;box-shadow:0 0 0 1px rgb(40 30 20/.06),0 1px 2px rgb(40 30 20/.05),0 8px 20px -12px rgb(40 30 20/.14);position:relative}
+.list{width:380px;border-right:1px solid #DEDAD4;display:flex;flex-direction:column;flex:none}
+.lh{padding:16px 16px 12px;display:flex;align-items:center;gap:8px}
+.lh h3{font-family:'Instrument Serif',serif;font-weight:400;font-size:24px;margin:0}
+.lh .st{font-size:12px;color:#68625C;display:flex;align-items:center;gap:5px}
+.dot{width:6px;height:6px;border-radius:50%;background:#2F5A3A;display:inline-block}
+.ib{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#4F4A45}
+.ib.on{background:rgba(0,0,0,.06);color:#000}
+.sp{flex:1}
+.seg{display:flex;gap:2px;padding:2px;border-radius:9px;background:#F6F3EE;margin:0 18px 10px;width:max-content}
+.seg span{padding:4px 10px;border-radius:7px;font-size:12.5px;color:#68625C}
+.seg span.on{background:rgba(0,0,0,.08);color:#000}
+.row{display:flex;gap:12px;padding:12px 16px;border-top:1px solid #EFEBE4;position:relative}
+.row .ck{width:16px;height:16px;border:1.4px solid #8C857C;border-radius:4px;margin-top:2px;flex:none;display:grid;place-items:center}
+.row .ck.on{background:#000;border-color:#000}
+.row .ck.on:after{content:"";width:8px;height:4px;border:1.6px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.row .u{width:7px;height:7px;border-radius:50%;background:#000;margin-top:6px;flex:none}
+.row .u.no{background:none}
+.row .b{flex:1;min-width:0}
+.row .t{display:flex;align-items:baseline;gap:8px}
+.row .who{font-size:13.5px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.unread .who,.row.unread .sub{font-weight:500}
+.row .d{font-size:12px;color:#8A847C;display:flex;gap:5px;align-items:center}
+.row .sub{font-size:13.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .pv{font-size:12.5px;color:#68625C;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.sel{background:rgba(0,0,0,.045)}
+.row.hov{background:#F6F3EE}
+.hovacts{position:absolute;right:12px;top:9px;display:flex;gap:2px;background:#F6F3EE;padding:2px;border-radius:8px}
+.hovacts .ib{width:28px;height:28px}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#68625C;border:1px solid #DEDAD4;border-radius:4px;padding:0 8px;height:24px;margin-top:8px}
+.read{flex:1;display:flex;flex-direction:column;min-width:0}
+.rh{display:flex;align-items:center;gap:2px;padding:10px 16px;border-bottom:1px solid #EFEBE4}
+.rh .sep{width:1px;height:18px;background:#DEDAD4;margin:0 6px}
+.rb{padding:22px 40px;overflow:hidden}
+.rb h1{font-family:'Instrument Serif',serif;font-weight:400;font-size:30px;margin:0 0 6px}
+.why{font-size:12.5px;color:#68625C;display:flex;gap:6px;align-items:center;margin-bottom:18px}
+.why a{color:#000;text-decoration:underline;text-underline-offset:2px}
+.msg{border-top:1px solid #EFEBE4;padding:12px 0;display:flex;gap:10px}
+.msg .b{flex:1}
+.msg .hd{display:flex;gap:8px;align-items:baseline}
+.msg .nm{font-size:13.5px;font-weight:500}
+.msg .to{font-size:12px;color:#8A847C}
+.msg .tm{margin-left:auto;font-size:12px;color:#8A847C}
+.msg .tx{font-size:14px;line-height:1.55;margin-top:8px;color:#1a1816}
+.msg.col .tx{color:#68625C;font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:560px}
+.att{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.att span{display:flex;gap:6px;align-items:center;font-size:12.5px;border:1px solid #DEDAD4;border-radius:8px;padding:5px 9px;color:#4F4A45}
+.att span.on{border-color:#000;color:#000}
+.btn{height:32px;padding:0 13px;border-radius:9px;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#4F4A45;border:1px solid #DEDAD4;background:#FFFEFD}
+.btn.p{background:#000;color:#F8F7F5;border-color:#000}
+.btn.q{border-color:transparent}
+.pop{position:absolute;background:#FFFEFD;border-radius:14px;box-shadow:0 0 0 1px rgb(40 30 20/.08),0 18px 40px -16px rgb(40 30 20/.28);padding:6px;z-index:5}
+.mi{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;font-size:13px;color:#1a1816;white-space:nowrap}
+.mi.on{background:rgba(0,0,0,.06)}
+.mi .k{margin-left:auto;color:#8A847C;font-size:12px;padding-left:18px}
+.hr{height:1px;background:#EFEBE4;margin:4px 2px}
+.note{position:absolute;background:#000;color:#F2EFEA;font-size:12px;border-radius:8px;padding:5px 9px;z-index:9;white-space:nowrap}
+.pin{position:absolute;width:22px;height:22px;border-radius:50%;background:#A42D24;color:#FFE3B0;font-size:12px;font-weight:500;display:grid;place-items:center;z-index:10;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.legend{width:1280px;margin:10px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:6px 28px;font-size:13px;color:#4F4A45;padding:0 4px}
+.legend div{display:flex;gap:8px;align-items:flex-start;line-height:1.45}
+.legend i{font-size:0 !important;margin-top:7px;width:6px !important;height:6px !important;background:#8A847C !important;font-style:normal;width:20px;height:20px;border-radius:50%;background:#A42D24;color:#FFE3B0;font-size:11.5px;font-weight:500;display:grid;place-items:center;flex:none}
+.legend code{font:inherit;color:#8A847C}
+
+.tabs{display:flex;gap:4px;align-items:center;padding:0 12px 12px;border-bottom:1px solid #EFEBE4;flex-wrap:nowrap}
+.tab{height:32px;padding:0 12px;border-radius:8px;font-size:12.5px;color:#4F4A45;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.tab em{font-style:normal;color:#8A847C;font-size:11.5px}
+.tab.on{background:rgba(0,0,0,.07);color:#000}
+.tab.on em{color:#000}
+.subtabs{display:flex;gap:4px;padding:8px 12px;border-bottom:1px solid #EFEBE4;background:#FBF9F6}
+.subtabs .tab{height:24px;padding:0 8px;font-size:12px}
+.grpnav{display:flex;align-items:center;gap:12px;height:32px;padding:0 8px;border-radius:8px;color:#4F4A45;font-size:13.5px}
+.grpnav .n{margin-left:auto;font-size:12px;color:#68625C}
+.grpnav.on{background:rgba(0,0,0,.06);color:#000}
+.hint{font-size:11.5px;color:#8A847C;padding:0 10px 4px 36px;margin-top:-3px}
+</style></head><body>
+
+<svg style="display:none">
+<symbol id="inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M4 22V4s1-1 4-1 5 2 8 2 4-1 4-1v11s-1 1-4 1-5-2-8-2-4 1-4 1"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></symbol>
+<symbol id="send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/></symbol>
+<symbol id="posty" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+<symbol id="arch" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+<symbol id="mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="18" cy="6" r="3" fill="currentColor" stroke="none"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+<symbol id="clip" viewBox="0 0 24 24"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="dl" viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></symbol>
+<symbol id="side" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+<symbol id="pen" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+<symbol id="undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+</svg>
+
+<!-- reusable sidebar -->
+<template id="sidebar">
+<div class="side">
+  <div class="brand">NexusAI <svg class="i" style="color:#8A847C"><use href="#side"/></svg></div>
+  <div class="search"><svg class="i"><use href="#search"/></svg>Search<kbd>⌘K</kbd></div>
+  <div class="nav"><svg class="i"><use href="#sun"/></svg>Today</div>
+  <div class="nav"><svg class="i"><use href="#folder"/></svg>Matters</div>
+  <div class="nav"><svg class="i"><use href="#file"/></svg>Documents</div>
+  <div class="grp">Mail</div>
+  <div class="grpnav"><svg class="i"><use href="#flag"/></svg>Priority<span class="n">4</span></div>
+  <div class="grpnav on"><svg class="i"><use href="#posty"/></svg>Read by Posty<span class="n">23</span></div>
+  <div class="grpnav"><svg class="i"><use href="#lock"/></svg>Kept private<span class="n">9</span></div>
+  <div class="nav"><svg class="i"><use href="#star"/></svg>Starred</div>
+  <div class="nav"><svg class="i"><use href="#pen"/></svg>Drafts<span class="n">1</span></div>
+  <div class="nav"><svg class="i"><use href="#send"/></svg>Sent</div>
+  <div class="nav" style="color:#8A847C"><svg class="i"><use href="#more"/></svg>More<span class="n">⌄</span></div>
+  <div class="grp"></div>
+  <div class="nav"><svg class="i"><use href="#chat"/></svg>Messages<span class="n">2</span></div>
+  <div class="nav"><svg class="i"><use href="#posty"/></svg>Posty</div>
+  <div class="nav"><svg class="i"><use href="#gear"/></svg>Integrations</div>
+  <div class="foot"><span class="av">Y</span>You<span class="sp"></span><svg class="i"><use href="#gear"/></svg></div>
+</div>
+</template>
+
+<template id="rows">
+  <div class="row unread"><span class="u"></span><div class="b"><div class="t"><span class="who">Priya Nair</span><span class="d"><svg class="i" style="width:13px"><use href="#clip"/></svg>4 Dec</span></div><div class="sub">Vendor review deck <span style="color:#8A847C;font-weight:400">5</span></div><div class="pv">Message 5 about the Quarterly vendor review.</div></div></div>
+  <div class="row unread"><span class="u"></span><div class="b"><div class="t"><span class="who">Arjun Mehta</span><span class="d">6 Dec</span></div><div class="sub">Zephyr budget sign-off</div><div class="pv">Can you sign off the zephyr budget by Friday?</div></div></div>
+  <div class="row"><span class="u no"></span><div class="b"><div class="t"><span class="who">Sara Kim</span><span class="d">8 Dec</span></div><div class="sub">Launch photos</div><div class="pv">Photos from the launch.</div></div></div>
+  <div class="row unread"><span class="u"></span><div class="b"><div class="t"><span class="who">Arjun Mehta</span><span class="d">5 Dec</span></div><div class="sub">Release train schedule <span style="color:#8A847C;font-weight:400">20</span></div><div class="pv">Train update 20.</div></div></div>
+  <div class="row"><span class="u no"></span><div class="b"><div class="t"><span class="who">Arjun Mehta</span><span class="d">3 Dec</span></div><div class="sub">Status note 29</div><div class="pv">Nothing blocking this week.</div></div></div>
+  <div class="row"><span class="u no"></span><div class="b"><div class="t"><span class="who">Arjun Mehta</span><span class="d">2 Dec</span></div><div class="sub">Status note 28</div><div class="pv">Nothing blocking this week.</div></div></div>
+  <div class="row"><span class="u no"></span><div class="b"><div class="t"><span class="who">Arjun Mehta</span><span class="d">1 Dec</span></div><div class="sub">Status note 27</div><div class="pv">Nothing blocking this week.</div></div></div>
+</template>
+
+<!-- ============ 1 ============ -->
+<div class="cap"><h2>1 · Sidebar and layout</h2><p><b>Priority first</b>: what needs you, judged by Posty. Then <b>Inbox</b> with your folders right under it, each with its new-mail count, so where Posty and your rules filed things is always in view. A lock marks folders Posty never reads. Plain mail places come after; <b>All mail is last</b>, behind one line. Posty’s chat <b>floats over</b> the reader; it never squeezes it.</p></div>
+<div class="frame" id="f1">
+  <div class="slot-side"></div>
+  <div class="sheet">
+    <div class="list">
+      <div class="lh"><h3>Read by Posty</h3><span class="sp"></span><span class="st"><span class="dot"></span>Up to date</span><span class="ib"><svg class="i"><use href="#pen"/></svg></span></div>
+      <div class="slot-rows"></div>
+    </div>
+    <div class="read">
+      <div class="rh"><span class="ib"><svg class="i"><use href="#up"/></svg></span><span class="ib"><svg class="i"><use href="#down"/></svg></span><span class="sep"></span><span class="btn" style="height:28px">Ask agent</span><span class="btn" style="height:28px">Summarize</span><span class="btn" style="height:28px">Draft reply</span><span class="sp"></span><span class="ib"><svg class="i"><use href="#star"/></svg></span><span class="ib"><svg class="i"><use href="#mail"/></svg></span><span class="ib"><svg class="i"><use href="#folder"/></svg></span><span class="ib"><svg class="i"><use href="#arch"/></svg></span><span class="ib"><svg class="i"><use href="#trash"/></svg></span><span class="ib"><svg class="i"><use href="#more"/></svg></span></div>
+      <div class="rb"><h1>Vendor review deck</h1><div class="why">Read by Posty · Vendors</div><div style="display:flex;gap:14px;font-size:12.5px;color:#68625C;margin:-8px 0 14px">No status ⌄<span>Normal importance ⌄</span><span>No category ⌄</span><span style="border:1px solid #DEDAD4;border-radius:6px;padding:0 6px">Inbox</span><span>Add to folder</span></div>
+        <div class="msg col"><span class="av">PN</span><div class="b"><div class="hd"><span class="nm">Priya Nair</span><span class="tm">30 Nov</span></div><div class="tx">Message 1 about the Quarterly vendor review.</div></div></div>
+        <div class="msg"><span class="av">PN</span><div class="b"><div class="hd"><span class="nm">Priya Nair</span><span class="to">to you</span><span class="tm">4 Dec, 10:00</span></div><div class="tx">Message 5 about the Quarterly vendor review.</div></div></div>
+      </div>
+    </div>
+    <!-- floating chat -->
+    <div class="pop" style="right:16px;bottom:16px;width:380px;height:460px;padding:0;display:flex;flex-direction:column;border-radius:16px">
+      <div style="display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #EFEBE4"><svg class="i"><use href="#posty"/></svg><b style="font-weight:500">Posty</b><span class="sp"></span><span class="ib"><svg class="i"><use href="#x"/></svg></span></div>
+      <div style="flex:1;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:13.5px;line-height:1.5">
+        <div style="align-self:flex-end;background:#F6F3EE;border-radius:12px;padding:8px 12px;max-width:80%">What does Priya need from me?</div>
+        <div>She wants your comments on the vendor deck before Friday’s review. The attachments are the deck and the scorecard.</div>
+      </div>
+      <div style="margin:12px;border:1px solid #DEDAD4;border-radius:12px;padding:10px 12px;color:#8A847C;font-size:13px">Ask Posty…</div>
+    </div>
+  </div>
+</div>
+<div class="legend">
+  <div><i>1</i>Order: Priority → Inbox and its folders → Starred, Drafts, Sent → the rest. Priority is where the app opens (SH-1, SH-2).</div>
+  <div><i>2</i>“Up to date” beside the folder name; it turns into “Syncing…” or the error (MA-4).</div>
+  <div><i>3</i>Folders by plain name; the lock means Posty never reads them (FO-7).</div>
+  <div><i>4</i>The chat is a floating sheet over the reader (SH-6).</div>
+</div>
+
+
+
+<!-- ============ 1c ============ -->
+<div class="cap"><h2>1c · Split inbox: two groups, folders as tabs</h2><p>The sidebar keeps <b>Read by Posty</b> and <b>Kept private</b>, with no folder list. Clicking one shows <b>all its mail</b>, and its folders become <b>tabs above the list</b>, busiest first. The ones that don’t fit go into “8 more ⌄”, which you can search. At rest a row shows only sender, subject, first line and date; its folder and actions appear when you point at it.</p></div>
+<div class="frame"><div class="side">
+  <div class="brand">NexusAI <svg class="i" style="color:#8A847C"><use href="#side"/></svg></div>
+  <div class="search"><svg class="i"><use href="#search"/></svg>Search<kbd>⌘K</kbd></div>
+  <div class="nav"><svg class="i"><use href="#sun"/></svg>Today</div>
+  <div class="nav"><svg class="i"><use href="#folder"/></svg>Matters</div>
+  <div class="nav"><svg class="i"><use href="#file"/></svg>Documents</div>
+  <div class="grp">Mail</div>
+  <div class="grpnav"><svg class="i"><use href="#flag"/></svg>Priority<span class="n">4</span></div>
+  <div class="grpnav on"><svg class="i"><use href="#posty"/></svg>Read by Posty<span class="n">23</span></div>
+  <div class="grpnav"><svg class="i"><use href="#lock"/></svg>Kept private<span class="n">9</span></div>
+  <div class="nav"><svg class="i"><use href="#star"/></svg>Starred</div>
+  <div class="nav"><svg class="i"><use href="#pen"/></svg>Drafts<span class="n">1</span></div>
+  <div class="nav"><svg class="i"><use href="#send"/></svg>Sent</div>
+  <div class="nav" style="color:#8A847C"><svg class="i"><use href="#more"/></svg>More<span class="n">⌄</span></div>
+  <div class="grp"></div>
+  <div class="nav"><svg class="i"><use href="#chat"/></svg>Messages<span class="n">2</span></div>
+  <div class="nav"><svg class="i"><use href="#posty"/></svg>Posty</div>
+  <div class="nav"><svg class="i"><use href="#gear"/></svg>Integrations</div>
+  <div class="foot"><span class="av">Y</span>You<span class="sp"></span><svg class="i"><use href="#gear"/></svg></div>
+</div><div class="sheet"><div class="list" style="width:520px">
+<div class="lh"><h3>Read by Posty</h3><span class="sp"></span><span class="st"><span class="dot"></span>Up to date</span><span class="ib"><svg class="i"><use href="#pen"/></svg></span></div>
+<div class="tabs"><span class="tab on">All <em>23</em></span><span class="tab">Vendors <em>5</em></span><span class="tab">Releases <em>4</em></span><span class="tab">Hiring <em>3</em></span><span class="tab">Legal <em>2</em></span><span class="tab" style="background:rgba(0,0,0,.04)">8 more ⌄</span></div><div class="row unread"><span class="u"></span><div class="b"><div class="t"><span class="who">Priya Nair</span><span class="d">4 Dec</span></div><div class="sub">Vendor review deck</div><div class="pv">Message 5 about the Quarterly vendor review.</div></div></div><div class="row unread"><span class="u"></span><div class="b"><div class="t"><span class="who">Arjun Mehta</span><span class="d">5 Dec</span></div><div class="sub">Release train schedule</div><div class="pv">Train update 20.</div></div></div><div class="row unread"><span class="u"></span><div class="b"><div class="t"><span class="who">Meera Iyer</span><span class="d">5 Dec</span></div><div class="sub">Offer letter: backend role</div><div class="pv">Draft attached for your review.</div></div></div><div class="row unread"><span class="u"></span><div class="b"><div class="t"><span class="who">Legal desk</span><span class="d">4 Dec</span></div><div class="sub">NDA for Globex</div><div class="pv">Please sign by Monday.</div></div></div><div class="row"><span class="u no"></span><div class="b"><div class="t"><span class="who">Sara Kim</span><span class="d">3 Dec</span></div><div class="sub">Launch photos</div><div class="pv">Photos from the launch.</div></div></div><div class="row"><span class="u no"></span><div class="b"><div class="t"><span class="who">Arjun Mehta</span><span class="d">3 Dec</span></div><div class="sub">Status note 29</div><div class="pv">Nothing blocking this week.</div></div></div></div><div class="read" style="align-items:center;justify-content:center;color:#8A847C">Choose a conversation to read</div><div class="pop" style="left:300px;top:118px;width:250px">
+<div style="height:30px;border:1px solid #DEDAD4;border-radius:8px;margin:2px 2px 6px;display:flex;align-items:center;gap:6px;padding:0 8px;color:#8A847C;font-size:12.5px"><svg class="i" style="width:13px"><use href="#search"/></svg>Find a folder</div>
+<div class="mi">Customers<span class="k">1</span></div><div class="mi">Facilities</div><div class="mi">Board</div><div class="mi">Design reviews</div><div class="mi">Finance</div><div class="mi">Partners</div><div class="mi">Travel</div><div class="mi">Training</div>
+<div class="hr"></div><div class="mi" style="color:#68625C">Manage folders…</div></div></div></div>
+<div class="legend"><div><i>1</i>Sidebar: shadcn Sidebar groups (Radix). The group’s note appears on hover (third screen).</div><div><i>2</i>Tabs: Radix Tabs; overflow: Radix DropdownMenu with a search box and “Manage folders…”.</div></div>
+<div class="cap"><h2>1c · A folder with sub-folders</h2><p>Picking <b>Vendors</b> adds a second, smaller row for its sub-folders. Pointing at a row shows its folder, the rule that filed it, and Archive, Delete, Read.</p></div>
+<div class="frame"><div class="side">
+  <div class="brand">NexusAI <svg class="i" style="color:#8A847C"><use href="#side"/></svg></div>
+  <div class="search"><svg class="i"><use href="#search"/></svg>Search<kbd>⌘K</kbd></div>
+  <div class="nav"><svg class="i"><use href="#sun"/></svg>Today</div>
+  <div class="nav"><svg class="i"><use href="#folder"/></svg>Matters</div>
+  <div class="nav"><svg class="i"><use href="#file"/></svg>Documents</div>
+  <div class="grp">Mail</div>
+  <div class="grpnav"><svg class="i"><use href="#flag"/></svg>Priority<span class="n">4</span></div>
+  <div class="grpnav on"><svg class="i"><use href="#posty"/></svg>Read by Posty<span class="n">23</span></div>
+  <div class="grpnav"><svg class="i"><use href="#lock"/></svg>Kept private<span class="n">9</span></div>
+  <div class="nav"><svg class="i"><use href="#star"/></svg>Starred</div>
+  <div class="nav"><svg class="i"><use href="#pen"/></svg>Drafts<span class="n">1</span></div>
+  <div class="nav"><svg class="i"><use href="#send"/></svg>Sent</div>
+  <div class="nav" style="color:#8A847C"><svg class="i"><use href="#more"/></svg>More<span class="n">⌄</span></div>
+  <div class="grp"></div>
+  <div class="nav"><svg class="i"><use href="#chat"/></svg>Messages<span class="n">2</span></div>
+  <div class="nav"><svg class="i"><use href="#posty"/></svg>Posty</div>
+  <div class="nav"><svg class="i"><use href="#gear"/></svg>Integrations</div>
+  <div class="foot"><span class="av">Y</span>You<span class="sp"></span><svg class="i"><use href="#gear"/></svg></div>
+</div><div class="sheet"><div class="list" style="width:520px">
+<div class="lh"><h3>Vendors</h3><span style="color:#8A847C;font-size:13px">in Read by Posty</span><span class="sp"></span><span class="st"><span class="dot"></span>Up to date</span></div>
+<div class="tabs"><span class="tab">All <em>23</em></span><span class="tab on">Vendors <em>5</em></span><span class="tab">Releases <em>4</em></span><span class="tab">Hiring <em>3</em></span><span class="tab">Legal <em>2</em></span><span class="tab" style="background:rgba(0,0,0,.04)">8 more ⌄</span></div>
+<div class="subtabs"><span class="tab on">All Vendors <em>5</em></span><span class="tab">Acme <em>3</em></span><span class="tab">Globex <em>2</em></span></div><div class="row unread"><span class="u"></span><div class="b"><div class="t"><span class="who">Priya Nair</span><span class="d">4 Dec</span></div><div class="sub">Vendor review deck</div><div class="pv">Message 5 about the Quarterly vendor review.</div></div></div><div class="row unread hov"><span class="u"></span><div class="b"><div class="t"><span class="who">Acme billing</span><span class="d" style="visibility:hidden">4 Dec</span></div><div class="sub">Invoice #4471</div><div class="pv">Due 20 Dec.</div><span class="chip">Acme · rule “from acme.com”</span></div><div class="hovacts"><span class="ib"><svg class="i"><use href="#arch"/></svg></span><span class="ib"><svg class="i"><use href="#trash"/></svg></span><span class="ib"><svg class="i"><use href="#mail"/></svg></span></div></div><div class="row unread"><span class="u"></span><div class="b"><div class="t"><span class="who">Globex team</span><span class="d">3 Dec</span></div><div class="sub">Renewal quote</div><div class="pv">Updated pricing attached.</div></div></div><div class="row"><span class="u no"></span><div class="b"><div class="t"><span class="who">Acme support</span><span class="d">2 Dec</span></div><div class="sub">Ticket closed</div><div class="pv">Your request has been resolved.</div></div></div><div class="row"><span class="u no"></span><div class="b"><div class="t"><span class="who">Globex team</span><span class="d">1 Dec</span></div><div class="sub">Kick-off notes</div><div class="pv">Notes from Tuesday.</div></div></div></div><div class="read" style="align-items:center;justify-content:center;color:#8A847C">Choose a conversation to read</div></div></div>
+<div class="cap"><h2>1c · Kept private</h2><p>Same layout. Pointing at a group in the sidebar shows what it is and how many folders it holds.</p></div>
+<div class="frame"><div class="side">
+  <div class="brand">NexusAI <svg class="i" style="color:#8A847C"><use href="#side"/></svg></div>
+  <div class="search"><svg class="i"><use href="#search"/></svg>Search<kbd>⌘K</kbd></div>
+  <div class="nav"><svg class="i"><use href="#sun"/></svg>Today</div>
+  <div class="nav"><svg class="i"><use href="#folder"/></svg>Matters</div>
+  <div class="nav"><svg class="i"><use href="#file"/></svg>Documents</div>
+  <div class="grp">Mail</div>
+  <div class="grpnav"><svg class="i"><use href="#flag"/></svg>Priority<span class="n">4</span></div>
+  <div class="grpnav"><svg class="i"><use href="#posty"/></svg>Read by Posty<span class="n">23</span></div>
+  <div class="grpnav on"><svg class="i"><use href="#lock"/></svg>Kept private<span class="n">9</span></div>
+  <div class="nav"><svg class="i"><use href="#star"/></svg>Starred</div>
+  <div class="nav"><svg class="i"><use href="#pen"/></svg>Drafts<span class="n">1</span></div>
+  <div class="nav"><svg class="i"><use href="#send"/></svg>Sent</div>
+  <div class="nav" style="color:#8A847C"><svg class="i"><use href="#more"/></svg>More<span class="n">⌄</span></div>
+  <div class="grp"></div>
+  <div class="nav"><svg class="i"><use href="#chat"/></svg>Messages<span class="n">2</span></div>
+  <div class="nav"><svg class="i"><use href="#posty"/></svg>Posty</div>
+  <div class="nav"><svg class="i"><use href="#gear"/></svg>Integrations</div>
+  <div class="foot"><span class="av">Y</span>You<span class="sp"></span><svg class="i"><use href="#gear"/></svg></div>
+</div><div class="pop" style="left:200px;top:300px;width:248px;padding:12px 16px;font-size:12.5px;line-height:1.5;color:#4F4A45"><b style="font-weight:500;color:#000">Kept private</b><br>6 folders · 9 new<br>Posty never reads, sorts or drafts these.</div><div class="sheet"><div class="list" style="width:520px">
+<div class="lh"><h3>Kept private</h3><span class="sp"></span><span class="st"><svg class="i" style="width:13px"><use href="#lock"/></svg>Posty never reads these</span></div>
+<div class="tabs"><span class="tab on">All <em>9</em></span><span class="tab">Builds <em>4</em></span><span class="tab">Payroll <em>1</em></span><span class="tab">Newsletters <em>3</em></span><span class="tab">Receipts <em>1</em></span><span class="tab" style="background:rgba(0,0,0,.04)">2 more ⌄</span></div><div class="row unread"><span class="u"></span><div class="b"><div class="t"><span class="who">Jenkins</span><span class="d">10:00</span></div><div class="sub">[Jenkins] Build #112 passed</div><div class="pv">All checks passed.</div></div></div><div class="row unread"><span class="u"></span><div class="b"><div class="t"><span class="who">Payroll</span><span class="d">9 Dec</span></div><div class="sub">December payslip</div><div class="pv">Your payslip is ready.</div></div></div><div class="row unread"><span class="u"></span><div class="b"><div class="t"><span class="who">Weekly Digest</span><span class="d">8 Dec</span></div><div class="sub">Weekly Digest #5</div><div class="pv">This week’s reading.</div></div></div><div class="row"><span class="u no"></span><div class="b"><div class="t"><span class="who">Jenkins</span><span class="d">8 Dec</span></div><div class="sub">[Jenkins] Build #111 passed</div><div class="pv">All checks passed.</div></div></div><div class="row"><span class="u no"></span><div class="b"><div class="t"><span class="who">Store</span><span class="d">7 Dec</span></div><div class="sub">Your receipt</div><div class="pv">Order 2231.</div></div></div></div><div class="read" style="align-items:center;justify-content:center;color:#8A847C">Choose a conversation to read</div></div></div>
+
+<!-- ============ 1b ============ -->
+<div class="cap"><h2>1b · Twenty folders</h2><p>Under Inbox the sidebar shows <b>only folders with new mail</b>, busiest first, up to 6. The rest fold into <b>“14 more folders”</b>, which opens in place and scrolls. Nested folders show under their parent once it has new mail. The full set, with search, private/read grouping and rules, stays on the <b>Folders page</b>.</p></div>
+<div class="frame" style="height:auto;padding:28px;gap:40px;justify-content:center;background:#E6E0D7"><div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:13px;color:#4F4A45"><b style="font-weight:500;color:#000">Normal day</b><br>6 folders with new mail; 14 quiet ones folded.</div><div class="side" style="background:#EFEBE4;border-radius:14px;height:700px;width:250px;box-shadow:0 10px 30px -18px rgba(40,30,20,.4)"><div><div class="brand">NexusAI</div><div class="search"><svg class="i"><use href="#search"/></svg>Search<kbd>⌘K</kbd></div>
+<div class="grp">Mail</div><div class="nav"><svg class="i"><use href="#flag"/></svg>Priority<span class="n">4</span></div><div class="nav on"><svg class="i"><use href="#inbox"/></svg>Inbox<span class="n">23</span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Vendors<span class="n">5</span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Releases<span class="n">4</span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Hiring<span class="n">3</span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Legal<span class="n">2</span></div><div class="nav sub"><svg class="i"><use href="#lock"/></svg>Payroll<span class="n">1</span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Customers<span class="n">1</span></div><div class="nav sub" style="color:#8A847C"><svg class="i"><use href="#more"/></svg>14 more folders<span class="n">⌄</span></div><div class="nav"><svg class="i"><use href="#star"/></svg>Starred<span class="n"></span></div><div class="nav"><svg class="i"><use href="#pen"/></svg>Drafts<span class="n">1</span></div><div class="nav"><svg class="i"><use href="#send"/></svg>Sent<span class="n"></span></div><div class="nav" style="color:#8A847C"><svg class="i"><use href="#more"/></svg>More<span class="n">⌄</span></div></div></div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:13px;color:#4F4A45"><b style="font-weight:500;color:#000">“14 more” opened</b><br>All 20: new mail first, then quiet ones; it scrolls.</div><div class="side" style="background:#EFEBE4;border-radius:14px;height:700px;width:250px;box-shadow:0 10px 30px -18px rgba(40,30,20,.4)"><div><div class="brand">NexusAI</div><div class="search"><svg class="i"><use href="#search"/></svg>Search<kbd>⌘K</kbd></div>
+<div class="grp">Mail</div><div class="nav"><svg class="i"><use href="#flag"/></svg>Priority<span class="n">4</span></div><div class="nav"><svg class="i"><use href="#inbox"/></svg>Inbox<span class="n">23</span></div><div style="max-height:470px;overflow:hidden;position:relative"><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Vendors<span class="n">5</span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Releases<span class="n">4</span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Hiring<span class="n">3</span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Legal<span class="n">2</span></div><div class="nav sub"><svg class="i"><use href="#lock"/></svg>Payroll<span class="n">1</span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Customers<span class="n">1</span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Acme<span class="n"></span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Board<span class="n"></span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Design reviews<span class="n"></span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Finance<span class="n"></span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Partners<span class="n"></span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Travel<span class="n"></span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Facilities<span class="n"></span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Training<span class="n"></span></div><div class="nav sub"><svg class="i"><use href="#lock"/></svg>Builds<span class="n"></span></div><div class="nav sub"><svg class="i"><use href="#lock"/></svg>Newsletters<span class="n"></span></div><div class="nav sub"><svg class="i"><use href="#lock"/></svg>HR notices<span class="n"></span></div><div class="nav sub"><svg class="i"><use href="#lock"/></svg>Receipts<span class="n"></span></div><div class="nav sub"><svg class="i"><use href="#lock"/></svg>Social<span class="n"></span></div><div class="nav sub"><svg class="i"><use href="#lock"/></svg>Alerts<span class="n"></span></div></div><div class="nav sub" style="color:#8A847C"><svg class="i"><use href="#more"/></svg>Fewer<span class="n">⌃</span></div></div></div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:13px;color:#4F4A45"><b style="font-weight:500;color:#000">Nested</b><br>A parent with new mail shows its children.</div><div class="side" style="background:#EFEBE4;border-radius:14px;height:700px;width:250px;box-shadow:0 10px 30px -18px rgba(40,30,20,.4)"><div><div class="brand">NexusAI</div><div class="search"><svg class="i"><use href="#search"/></svg>Search<kbd>⌘K</kbd></div>
+<div class="grp">Mail</div><div class="nav"><svg class="i"><use href="#flag"/></svg>Priority<span class="n">4</span></div><div class="nav"><svg class="i"><use href="#inbox"/></svg>Inbox<span class="n">23</span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Vendors ⌄<span class="n">5</span></div><div class="nav sub" style="padding-left:50px"><svg class="i"><use href="#folder"/></svg>Acme<span class="n">3</span></div><div class="nav sub" style="padding-left:50px"><svg class="i"><use href="#folder"/></svg>Globex<span class="n">2</span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Releases<span class="n">4</span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Hiring<span class="n">3</span></div><div class="nav sub"><svg class="i"><use href="#folder"/></svg>Legal<span class="n">2</span></div><div class="nav sub"><svg class="i"><use href="#lock"/></svg>Payroll<span class="n">1</span></div><div class="nav sub" style="color:#8A847C"><svg class="i"><use href="#more"/></svg>14 more folders<span class="n">⌄</span></div><div class="nav"><svg class="i"><use href="#star"/></svg>Starred<span class="n"></span></div><div class="nav"><svg class="i"><use href="#pen"/></svg>Drafts<span class="n">1</span></div><div class="nav"><svg class="i"><use href="#send"/></svg>Sent<span class="n"></span></div><div class="nav" style="color:#8A847C"><svg class="i"><use href="#more"/></svg>More<span class="n">⌄</span></div></div></div></div></div>
+<div class="legend">
+  <div><i>1</i>Which folders show: the ones with new mail, busiest first, at most 6. A folder you pin always shows.</div>
+  <div><i>2</i>Order: folders with new mail first, busiest first; then quiet ones, Posty-read before private (lock), A–Z.</div>
+  <div><i>3</i>Opening “14 more” is remembered, like the sidebar collapse is today.</div>
+  <div><i>4</i>Making, renaming, nesting and rules stay on the Folders page; the sidebar is only for going there.</div>
+</div>
+
+<!-- ============ 2 ============ -->
+<div class="cap"><h2>2 · Mail list</h2><p>Rows show the <b>name</b>, never the address. Hovering a row shows Archive, Delete and Read on it. Ticking a row (or pressing x) brings in a <b>bulk bar</b> in place of the header. Filtering hides behind one icon and opens as a slim row. Archive or delete shows <b>Undo</b>. Keys: j/k move, Enter opens, e archives, # deletes.</p></div>
+<div class="frame" id="f2">
+  <div class="slot-side"></div>
+  <div class="sheet">
+    <div class="list" style="width:460px">
+      <div class="lh" style="background:#F6F3EE;margin:8px 10px 6px;border-radius:10px;padding:6px 6px 6px 12px">
+        <span class="row" style="padding:0;border:0;background:none"><span class="ck on"></span></span><b style="font-weight:500;font-size:13.5px">2 selected</b><span class="sp"></span>
+        <span class="ib"><svg class="i"><use href="#arch"/></svg></span><span class="ib"><svg class="i"><use href="#trash"/></svg></span><span class="ib"><svg class="i"><use href="#mail"/></svg></span><span class="ib"><svg class="i"><use href="#star"/></svg></span><span class="ib"><svg class="i"><use href="#folder"/></svg></span><span class="ib"><svg class="i"><use href="#x"/></svg></span>
+      </div>
+      <div class="tabs"><span class="tab on">All <em>23</em></span><span class="tab">Vendors <em>5</em></span><span class="tab">Releases <em>4</em></span><span class="tab">Hiring <em>3</em></span><span class="tab" style="background:rgba(0,0,0,.04)">8 more ⌄</span><span class="sp"></span><span class="ib on" title="Filter"><svg class="i"><use href="#search"/></svg></span></div>
+      <div class="subtabs" style="align-items:center"><span style="flex:1;height:24px;border:1px solid #DEDAD4;border-radius:8px;background:#FFFEFD;display:flex;align-items:center;padding:0 8px;color:#8A847C;font-size:12px">Filter Read by Posty</span><span class="tab on">Unread</span><span class="tab">Starred</span><span class="tab">Attachments</span></div>
+      <div class="row unread sel"><span class="ck on"></span><div class="b"><div class="t"><span class="who">Priya Nair</span><span class="d"><svg class="i" style="width:13px"><use href="#clip"/></svg>4 Dec</span></div><div class="sub">Vendor review deck <span style="color:#8A847C;font-weight:400">5</span></div><div class="pv">Message 5 about the Quarterly vendor review.</div></div></div>
+      <div class="row unread sel"><span class="ck on"></span><div class="b"><div class="t"><span class="who">Arjun Mehta</span><span class="d">6 Dec</span></div><div class="sub">Zephyr budget sign-off</div><div class="pv">Can you sign off the zephyr budget by Friday?</div></div></div>
+      <div class="row hov"><span class="ck"></span><div class="b"><div class="t"><span class="who">Sara Kim</span><span class="d" style="visibility:hidden">8 Dec</span></div><div class="sub">Launch photos</div><div class="pv">Photos from the launch.</div></div>
+        <div class="hovacts"><span class="ib"><svg class="i"><use href="#arch"/></svg></span><span class="ib"><svg class="i"><use href="#trash"/></svg></span><span class="ib"><svg class="i"><use href="#mail"/></svg></span></div></div>
+      <div class="row unread"><span class="u" style="margin-left:4px;margin-right:5px"></span><div class="b"><div class="t"><span class="who">Arjun Mehta</span><span class="d">5 Dec</span></div><div class="sub">Release train schedule <span style="color:#8A847C;font-weight:400">20</span></div><div class="pv">Train update 20.</div></div></div>
+      <div class="row"><span class="u no" style="margin-left:4px;margin-right:5px"></span><div class="b"><div class="t"><span class="who">Jenkins</span><span class="d">3 Dec</span></div><div class="sub">[Jenkins] Build #112 passed</div><div class="pv">All checks passed.</div></div></div>
+      <div class="row"><span class="u no" style="margin-left:4px;margin-right:5px"></span><div class="b"><div class="t"><span class="who">Arjun Mehta</span><span class="d">2 Dec</span></div><div class="sub">Status note 28</div><div class="pv">Nothing blocking this week.</div></div></div>
+    </div>
+    <div class="read" style="align-items:center;justify-content:center;color:#8A847C">2 conversations selected</div>
+    <!-- right click menu -->
+    <div class="pop" style="left:300px;top:330px;width:220px">
+      <div class="mi">Open</div><div class="mi">Mark unread<span class="k">U</span></div><div class="mi">Star<span class="k">S</span></div>
+      <div class="mi on">Move to…<span class="k">V</span></div><div class="hr"></div>
+      <div class="mi">Archive<span class="k">E</span></div><div class="mi">Delete<span class="k">#</span></div>
+    </div>
+    <!-- undo toast -->
+    <div style="position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:#000;color:#F2EFEA;border-radius:12px;padding:9px 10px 9px 16px;display:flex;align-items:center;gap:14px;font-size:13px">Archived “Status note 29”<span style="background:rgba(255,255,255,.12);border-radius:8px;padding:4px 10px;display:flex;gap:6px;align-items:center"><svg class="i" style="width:14px"><use href="#undo"/></svg>Undo</span></div>
+  </div>
+</div>
+<div class="legend">
+  <div><i>1</i>The bulk bar takes the title’s place while rows are ticked: Archive, Delete, Read, Star, Move, done (ML-4, ML-5, FO-2).</div>
+  <div><i>2</i>Proposed: the filter hides behind the ⌕ icon at the end of the folder tabs; open, it is one slim row: text, Unread, Starred, Attachments (ML-10).</div>
+  <div><i>3</i>Hover actions sit where the date was (ML-6).</div>
+  <div><i>4</i>The right-click menu gains Move to… (FO-2). Undo appears for about 6 seconds (ML-8).</div>
+</div>
+
+<!-- ============ 3 ============ -->
+<div class="cap"><h2>3 · Reading</h2><p>Up and down arrows move to the <b>previous or next conversation</b>. Actions are icons, and the rare ones sit in ⋯ More, including <b>“Always put mail from Jenkins in Builds”</b>. The “why” line can be corrected in one click. Hovering a name shows the address. An attachment <b>opens in a viewer over the reader</b>, with Download in its corner.</p></div>
+<div class="frame" id="f3">
+  <div class="slot-side"></div>
+  <div class="sheet">
+    <div class="list"><div class="lh"><h3>Read by Posty</h3><span class="sp"></span><span class="st"><span class="dot"></span>Up to date</span></div><div class="slot-rows"></div></div>
+    <div class="read">
+      <div class="rh"><span class="ib"><svg class="i"><use href="#up"/></svg></span><span class="ib"><svg class="i"><use href="#down"/></svg></span><span class="sep"></span><span class="btn" style="height:28px">Ask agent</span><span class="btn" style="height:28px">Summarize</span><span class="btn" style="height:28px">Draft reply</span><span class="sp"></span><span class="ib"><svg class="i"><use href="#star"/></svg></span><span class="ib"><svg class="i"><use href="#mail"/></svg></span><span class="ib"><svg class="i"><use href="#folder"/></svg></span><span class="ib"><svg class="i"><use href="#arch"/></svg></span><span class="ib"><svg class="i"><use href="#trash"/></svg></span><span class="ib on"><svg class="i"><use href="#more"/></svg></span></div>
+      <div class="rb"><h1>[Jenkins] Build #101 passed</h1>
+        <div class="why"><svg class="i" style="width:13px"><use href="#lock"/></svg>In Builds: matched the rule “Automatically generated mail” · <a>Not Builds</a></div><div style="display:flex;gap:14px;font-size:12.5px;color:#68625C;margin:-8px 0 14px">No status ⌄<span>Normal importance ⌄</span><span>No category ⌄</span><span style="border:1px solid #DEDAD4;border-radius:6px;padding:0 6px">Builds</span><span>Add to folder</span></div>
+        <div class="msg"><span class="av">J</span><div class="b"><div class="hd"><span class="nm" style="text-decoration:underline dotted;text-underline-offset:3px">Jenkins</span><span class="to">to you</span><span class="tm">29 Nov, 00:00</span></div><div class="tx">All checks passed.</div></div></div>
+        <div style="display:flex;gap:8px;margin-top:10px"><span class="btn">Reply</span><span class="btn q">Reply all</span><span class="btn q">Forward</span></div>
+      </div>
+    </div>
+    <div class="pop" style="left:556px;top:166px;padding:10px 12px;font-size:13px">ci-noreply@build.example</div>
+    <div class="pop" style="right:16px;top:50px;width:300px">
+      <div class="mi on"><svg class="i"><use href="#folder"/></svg>Always put mail from Jenkins in Builds</div>
+      <div class="mi"><svg class="i"><use href="#lock"/></svg>Keep from Posty</div>
+      <div class="mi"><svg class="i"><use href="#chat"/></svg>Ask Posty about this</div><div class="hr"></div>
+      <div class="mi">Show original</div>
+    </div>
+  </div>
+</div>
+<div class="frame" id="f3b" style="margin-top:18px">
+  <div class="slot-side"></div>
+  <div class="sheet">
+    <div class="list"><div class="lh"><h3>Read by Posty</h3><span class="sp"></span><span class="st"><span class="dot"></span>Up to date</span></div><div class="slot-rows"></div></div>
+    <div class="read">
+      <div class="rh"><span class="ib"><svg class="i"><use href="#up"/></svg></span><span class="ib"><svg class="i"><use href="#down"/></svg></span><span class="sep"></span><span class="btn" style="height:28px">Ask agent</span><span class="btn" style="height:28px">Summarize</span><span class="btn" style="height:28px">Draft reply</span><span class="sp"></span><span class="ib"><svg class="i"><use href="#star"/></svg></span><span class="ib"><svg class="i"><use href="#arch"/></svg></span><span class="ib"><svg class="i"><use href="#more"/></svg></span></div>
+      <div class="rb"><h1>Vendor review deck</h1><div class="why">Read by Posty · Vendors · 5 messages</div>
+        <div class="msg"><span class="av">PN</span><div class="b"><div class="hd"><span class="nm">Priya Nair</span><span class="to">to you</span><span class="tm">4 Dec</span></div><div class="tx">Message 5 about the Quarterly vendor review.</div>
+        <div class="att"><span class="on"><svg class="i" style="width:13px"><use href="#file"/></svg>review.pdf <em style="font-style:normal;color:#8A847C">0.6 kB</em></span><span><svg class="i" style="width:13px"><use href="#file"/></svg>review.docx <em style="font-style:normal;color:#8A847C">35.9 kB</em></span><span><svg class="i" style="width:13px"><use href="#file"/></svg>review.xlsx <em style="font-style:normal;color:#8A847C">4.8 kB</em></span></div></div></div>
+      </div>
+    </div>
+    <!-- viewer over reader -->
+    <div style="position:absolute;left:400px;top:0;right:0;bottom:0;background:rgba(20,18,16,.18)"></div>
+    <div class="pop" style="left:440px;top:24px;right:24px;bottom:24px;padding:0;display:flex;flex-direction:column;border-radius:16px">
+      <div style="display:flex;align-items:center;gap:8px;padding:10px 12px 10px 16px;border-bottom:1px solid #EFEBE4"><svg class="i"><use href="#file"/></svg><span>review.pdf</span><span style="color:#8A847C;font-size:12px">1 of 6</span><span class="sp"></span><span class="ib"><svg class="i" style="transform:rotate(90deg)"><use href="#down"/></svg></span><span class="ib"><svg class="i" style="transform:rotate(90deg)"><use href="#up"/></svg></span><span class="ib"><svg class="i"><use href="#dl"/></svg></span><span class="ib"><svg class="i"><use href="#x"/></svg></span></div>
+      <div style="flex:1;background:#F6F3EE;display:grid;place-items:center;padding:24px">
+        <div style="width:420px;height:100%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12);padding:48px 44px;font-family:Georgia,serif"><div style="font-size:22px">Quarterly vendor review PDF</div><p style="color:#444;font-size:14px;margin-top:18px">Acme scored 92.</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="legend">
+  <div><i>1</i>↑ ↓ (and k/j) go to the previous or next conversation without going back (MR-8).</div>
+  <div><i>2</i>The why-line says which rule filed it, and “Not Builds” moves it back and teaches the rule (FO-5).</div>
+  <div><i>3</i>Hovering the name shows the address (MR-3). ⋯ More holds “Always put mail from Jenkins in Builds” (FO-3).</div>
+  <div><i>4</i>Attachments open in a viewer over the reader: PDF, Word, Excel, PowerPoint, HTML, text, pictures; ← → go through them (MR-6).</div>
+</div>
+
+<!-- ============ 4 ============ -->
+<div class="cap"><h2>4 · Writing</h2><p>A reply opens in place under the conversation, with the earlier message <b>quoted</b> but folded. Drop a file anywhere on it to attach. It <b>saves itself</b>, and the corner says so. Posty’s pen offers Improve, Shorter and Friendlier, then shows the change before it replaces anything. If sending fails, the mail is <b>kept in Drafts</b> and says why.</p></div>
+<div class="frame" id="f4">
+  <div class="slot-side"></div>
+  <div class="sheet">
+    <div class="list"><div class="lh"><h3>Read by Posty</h3><span class="sp"></span><span class="st"><span class="dot"></span>Up to date</span></div><div class="slot-rows"></div></div>
+    <div class="read">
+      <div class="rh"><span class="ib"><svg class="i"><use href="#up"/></svg></span><span class="ib"><svg class="i"><use href="#down"/></svg></span><span class="sep"></span><span class="btn" style="height:28px">Ask agent</span><span class="btn" style="height:28px">Summarize</span><span class="btn" style="height:28px">Draft reply</span><span class="sp"></span><span class="ib"><svg class="i"><use href="#star"/></svg></span><span class="ib"><svg class="i"><use href="#arch"/></svg></span><span class="ib"><svg class="i"><use href="#more"/></svg></span></div>
+      <div class="rb" style="padding-top:16px"><h1 style="font-size:26px">Release train schedule</h1>
+        <div class="msg col"><span class="av">AM</span><div class="b"><div class="hd"><span class="nm">Arjun Mehta</span><span class="tm">5 Dec</span></div><div class="tx">Train update 20.</div></div></div>
+        <!-- composer -->
+        <div style="border:1px solid #DEDAD4;border-radius:14px;margin-top:10px;position:relative">
+          <div style="display:flex;gap:8px;align-items:center;padding:9px 14px;border-bottom:1px solid #EFEBE4;font-size:13px"><span style="color:#8A847C">To</span><span style="background:#F6F3EE;border-radius:6px;padding:2px 8px">Arjun Mehta</span><span class="sp"></span><span style="color:#8A847C;font-size:12px">Saved 10:42</span></div>
+          <div style="padding:12px 14px;font-size:14px;line-height:1.6;min-height:120px">Thanks Arjun. The 20th works for us; I’ll have the notes ready the day before.<br><br>
+            <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#68625C;background:#F6F3EE;border-radius:6px;padding:1px 7px">··· Arjun wrote on 5 Dec</span>
+            <div style="border-left:2px solid #DEDAD4;padding-left:10px;color:#68625C;font-size:13px;margin-top:8px">Train update 20.</div></div>
+          <div style="display:flex;gap:6px;align-items:center;padding:8px 10px;border-top:1px solid #EFEBE4">
+            <span class="btn p"><svg class="i" style="width:14px"><use href="#send"/></svg>Send</span><span class="ib"><svg class="i"><use href="#clip"/></svg></span><span class="ib on"><svg class="i"><use href="#spark"/></svg></span><span class="sp"></span><span class="ib"><svg class="i"><use href="#trash"/></svg></span>
+          </div>
+          <div class="pop" style="left:98px;top:100%;margin-top:6px;width:200px"><div class="mi on">Improve</div><div class="mi">Shorter</div><div class="mi">Friendlier</div><div class="hr"></div><div class="mi" style="color:#68625C">Ask Posty to rewrite…</div></div>
+          <!-- drop state: the whole draft is the target -->
+          <div style="position:absolute;inset:0;border:1.5px dashed #8C857C;border-radius:14px;pointer-events:none"></div>
+          <div style="position:absolute;right:14px;bottom:52px;display:flex;gap:6px;align-items:center;font-size:12.5px;color:#4F4A45;background:#F6F3EE;border-radius:8px;padding:5px 10px"><svg class="i" style="width:13px"><use href="#clip"/></svg>Drop to attach chart.png</div>
+        </div>
+        <!-- failed state -->
+        <div style="margin-top:190px;border:1px solid #A33328;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:10px;font-size:13px"><span style="color:#A33328">Couldn’t send: the server refused it (550). Kept in Drafts.</span><span class="sp"></span><span class="btn">Try again</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="legend">
+  <div><i>1</i>Reply quotes the earlier message, folded behind “Arjun wrote on…” (MW-1).</div>
+  <div><i>2</i>Drop a file anywhere on the draft to attach it (MW-3).</div>
+  <div><i>3</i>“Saved 10:42”: autosave a moment after you stop typing, no Save button (MW-5).</div>
+  <div><i>4</i>Improve / Shorter / Friendlier, shown as a change you accept (MW-9). Below: a failed send keeps the draft and says why (MW-7).</div>
+</div>
+
+<!-- ============ 5 ============ -->
+<div class="cap"><h2>5 · Search</h2><p>⌘K opens on <b>Recent</b> searches. Results show the <b>sender’s name</b> and the matched words in ink. When nothing matches, it says so and offers a <b>looser search</b> (spelling fixed, or all folders), one click each.</p></div>
+<div class="frame" id="f5">
+  <div class="slot-side"></div>
+  <div class="sheet" style="background:#F6F3EE">
+    <div style="position:absolute;inset:0;background:rgba(20,18,16,.12)"></div>
+    <!-- recent -->
+    <div class="pop" style="left:40px;top:60px;width:440px">
+      <div style="display:flex;gap:8px;align-items:center;padding:8px 10px 10px;border-bottom:1px solid #EFEBE4;color:#8A847C"><svg class="i"><use href="#search"/></svg>Search mail, people, folders</div>
+      <div style="font-size:12px;color:#8A847C;padding:10px 10px 4px">Recent</div>
+      <div class="mi on"><svg class="i"><use href="#clock"/></svg>zephyr from:arjun</div>
+      <div class="mi"><svg class="i"><use href="#clock"/></svg>vendor review</div>
+      <div class="mi"><svg class="i"><use href="#clock"/></svg>kumquat</div>
+      <div style="font-size:12px;color:#8A847C;padding:10px 10px 4px">Try</div>
+      <div class="mi" style="color:#68625C">from: · has:attachment · is:unread · in:Builds</div>
+    </div>
+    <!-- results -->
+    <div class="pop" style="left:520px;top:60px;width:440px">
+      <div style="display:flex;gap:8px;align-items:center;padding:8px 10px 10px;border-bottom:1px solid #EFEBE4"><svg class="i"><use href="#search"/></svg>zephyr<span class="sp"></span><kbd style="font:inherit;font-size:11.5px;color:#8A847C">↵ all results</kbd></div>
+      <div class="mi on" style="flex-direction:column;align-items:flex-start;gap:2px;padding:9px 10px"><div style="display:flex;width:100%"><b style="font-weight:500">Arjun Mehta</b><span class="sp"></span><span style="color:#8A847C;font-size:12px">6 Dec</span></div><div><b style="font-weight:500;background:#F4DCC9;border-radius:3px;padding:0 2px">Zephyr</b> budget sign-off</div><div style="color:#68625C;font-size:12.5px">Can you sign off the <b style="font-weight:500;color:#000;background:#F4DCC9;border-radius:3px;padding:0 2px">zephyr</b> budget by Friday?</div></div>
+      <div class="mi" style="flex-direction:column;align-items:flex-start;gap:2px;padding:9px 10px"><div style="display:flex;width:100%"><b style="font-weight:500">Priya Nair</b><span class="sp"></span><span style="color:#8A847C;font-size:12px">2 Dec</span></div><div>Q1 numbers</div><div style="color:#68625C;font-size:12.5px">…before the <b style="font-weight:500;color:#000;background:#F4DCC9;border-radius:3px;padding:0 2px">zephyr</b> review on Thursday.</div></div>
+      <div style="font-size:12px;color:#8A847C;padding:8px 10px 4px">People</div>
+      <div class="mi"><span class="av" style="width:20px;height:20px;font-size:10px">AM</span>Arjun Mehta <span style="color:#8A847C">amehta@corp.example</span></div>
+    </div>
+    <!-- no results -->
+    <div class="pop" style="left:340px;top:440px;width:440px">
+      <div style="display:flex;gap:8px;align-items:center;padding:8px 10px 10px;border-bottom:1px solid #EFEBE4"><svg class="i"><use href="#search"/></svg>zephir budjet in:Vendors</div>
+      <div style="padding:16px 10px 6px;font-size:13.5px">Nothing matches “zephir budjet” in Vendors.</div>
+      <div style="display:flex;gap:8px;padding:6px 10px 12px"><span class="btn">Search “zephyr budget”</span><span class="btn">Search all folders</span></div>
+    </div>
+  </div>
+</div>
+<div class="legend">
+  <div><i>1</i>An empty box shows Recent searches and the operators you can type (SR-7).</div>
+  <div><i>2</i>Each result: the sender’s name, date, subject and the line that matched, matched words marked (SR-2).</div>
+  <div><i>3</i>No results: says what was searched, offers the fixed spelling and all folders (SR-8).</div>
+  <div><i>4</i>The same rows on the full search page (/search) when you press Enter.</div>
+</div>
+<div style="height:40px"></div>
+
+<script>
+const side=document.getElementById('sidebar').content, rows=document.getElementById('rows').content;
+document.querySelectorAll('.slot-side').forEach(s=>s.replaceWith(side.cloneNode(true)));
+document.querySelectorAll('.slot-rows').forEach(s=>s.replaceWith(rows.cloneNode(true)));
+</script>
+</body></html>
