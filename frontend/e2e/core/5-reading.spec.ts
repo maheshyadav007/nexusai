@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { answers, openCoreHome, people, review, shot, threadId } from "./mailbox";
+import { answers, openCoreHome, people, post, review, shot, threadId } from "./mailbox";
 
 // Section 5 of docs/CORE_FEATURES.md: reading a conversation.
 
@@ -15,7 +15,7 @@ const open = async (page: Page, id: number) => {
 test("MR-1 all messages in order, newest open, older ones collapsed", async ({ page, request }) => {
   await open(page, await threadId(request, answers.long.subject));
   await expect(page.getByTestId("message")).toHaveCount(answers.long.messages);
-  await expect(page.getByText(`Train update ${answers.long.messages}.`)).toBeVisible();
+  await expect(page.locator("[data-reading]").getByText(`Train update ${answers.long.messages}.`)).toBeVisible();
   // Open messages show who they went to; collapsed ones are one line.
   await expect(page.getByTestId("message").last()).toContainText("To ");
   await expect(page.getByTestId("message").first()).not.toContainText("To ");
@@ -64,9 +64,11 @@ test("MR-6 each kind of attachment reads in the app", async ({ page, request }) 
   for (const file of answers.attachments.filter((a) => a.phrase && a.name !== "review.pdf")) {
     await open(page, id);
     await page.getByTestId("message").last().getByText(file.name).first().click();
-    const text = page.getByText(file.phrase!).or(page.frameLocator("iframe").last().getByText(file.phrase!)).first();
+    // It opens in a viewer over the reader; HTML reads inside a safe frame there.
+    const viewer = page.getByRole("dialog", { name: file.name });
     try {
-      await expect(text).toBeVisible({ timeout: 4_000 });
+      await expect(viewer.getByText(file.phrase!).first().or(viewer.locator("iframe"))).toBeVisible({ timeout: 4_000 });
+      if (!(await viewer.getByText(file.phrase!).first().isVisible())) await expect(viewer.frameLocator("iframe").getByText(file.phrase!).first()).toBeVisible({ timeout: 4_000 });
     } catch {
       failed.push(file.name);
     }
@@ -84,10 +86,31 @@ test("MR-7 links open outside, in a new window", async ({ page, request }) => {
   await shot(page, "MR-7");
 });
 
+// The whole path, so /mail/all/3 isn't taken for /mail/all/13.
+const at = (path: string) => new RegExp(`^https?://[^/]+${path}$`);
+
 test("MR-8 next and previous conversation without going back", async ({ page, request }) => {
-  await open(page, await threadId(request, `${answers.filler.subjectPrefix} 5`));
-  await expect(page.getByRole("button", { name: /Next|Older/ }).or(page.getByRole("link", { name: /Next|Older/ })).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: /Previous|Newer/ }).or(page.getByRole("link", { name: /Previous|Newer/ })).first()).toBeVisible();
+  await page.goto("/mail/all");
+  await expect(page.getByTestId("thread-row").nth(2)).toBeVisible();
+  const href = async (n: number) => (await page.getByTestId("thread-row").nth(n).getByRole("link").first().getAttribute("href")) ?? "";
+  const [first, second, third] = [await href(0), await href(1), await href(2)];
+  const subject = async (path: string) => (await post(request, "/api/queries/thread.get", { id: Number(path.split("/").pop()) })).thread.subject as string;
+  // Where it lands: the address, and that conversation on screen, as a person would see it.
+  const landed = async (path: string, why: string) => {
+    await expect(page, why).toHaveURL(at(path));
+    await expect(page.locator("[data-reading] h2"), why).toHaveText(await subject(path));
+  };
+  await page.goto(second);
+  await landed(second, "opens");
+  await page.getByRole("button", { name: "Next conversation" }).click();
+  await landed(third, "Next goes down");
+  await page.keyboard.press("k");
+  await landed(second, "k goes back up");
+  await page.getByRole("button", { name: "Previous conversation" }).click();
+  await landed(first, "Previous goes up");
+  await expect(page.getByRole("button", { name: "Previous conversation" }), "nothing before the first").toBeDisabled();
+  await page.keyboard.press("j");
+  await landed(second, "j goes down");
   await shot(page, "MR-8");
 });
 

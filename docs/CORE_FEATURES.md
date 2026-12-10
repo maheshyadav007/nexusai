@@ -50,7 +50,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MA-2 | New mail appears within a minute of reaching the server, without reloading | ☑️ |
 | MA-3 | Sync survives sleep, network loss and restart, and catches up without duplicates | ☑️ |
 | MA-4 | Sync status visible: last synced, syncing now, or the error and what to do | ❌ |
-| MA-5 | Import a PST archive in the background, with progress, pause and resume | 🟡 |
+| MA-5 | Import a PST archive in the background, with progress, pause and resume | ☑️ |
 | MA-6 | Nothing on the mail server is ever deleted by NexusAI | ☑️ |
 
 ## 4. Mail list
@@ -58,7 +58,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | ID | Feature | Status |
 |---|---|---|
 | ML-1 | Rows show sender name, subject, first line, date, unread dot, attachment and star marks | ☑️ |
-| ML-2 | Newest first; scrolling stays smooth with 100,000 emails | 🟡 |
+| ML-2 | Newest first; scrolling stays smooth with 100,000 emails | ☑️ |
 | ML-3 | Click anywhere on a row opens the conversation, and the row stays highlighted | ☑️ |
 | ML-4 | Select several (checkbox, x, shift-click, select all); select all takes the whole folder, not only the rows loaded | ☑️ |
 | ML-5 | Bulk bar on selected: archive, delete, read/unread, star, move to folder | ☑️ |
@@ -77,12 +77,12 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 |---|---|---|
 | MR-1 | All messages of the conversation in order, newest open, older ones collapsed | ☑️ |
 | MR-2 | Quoted text hidden behind "Show quoted text" | ☑️ |
-| MR-3 | Sender, recipients, Cc and date for each message; click a name to see their address | ❌ |
+| MR-3 | Sender, recipients, Cc and date for each message; click a name to see their address | ☑️ |
 | MR-4 | HTML mail shown safely: no scripts; remote images load by default, and can be turned off per sender | ☑️ |
 | MR-5 | Attachments listed with name and size; open in the app's reader; save to disk | ☑️ |
-| MR-6 | PDF, DOCX, XLSX, PPTX, images, HTML and text attachments are readable in the reader | ❌ |
+| MR-6 | PDF, DOCX, XLSX, PPTX, images, HTML and text attachments are readable in the reader | ☑️ |
 | MR-7 | Links open in the browser; links to an email or file NexusAI has open inside the app | ☑️ |
-| MR-8 | Next and previous conversation without going back to the list | ❌ |
+| MR-8 | Next and previous conversation without going back to the list | ☑️ |
 | MR-9 | Reply, Reply all, Forward at the end of the conversation | ☑️ |
 | MR-10 | Archive, delete, star, mark unread, move from the conversation header (icons with tooltips) | 🟡 judge the look |
 | MR-11 | Why it's here: one plain line saying why Posty put it in this folder or flagged it | ☑️ |
@@ -108,7 +108,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 |---|---|---|
 | FO-1 | Make, rename and delete a folder; folders can be nested | ☑️ |
 | FO-2 | Move a conversation to a folder (menu, drag, bulk) | ❌ |
-| FO-3 | "Always put mail from this sender here" from a conversation, in two clicks | ❌ |
+| FO-3 | "Always put mail from this sender here" from a conversation, in two clicks | ☑️ |
 | FO-4 | Rules by sender or subject (starts with, contains); first match wins, shown in order | ☑️ |
 | FO-5 | New mail matching a rule lands in its folder, with "filed by rule X" and "This was wrong" | ☑️ |
 | FO-6 | Posty suggests a rule after the person files the same kind of mail a few times; nothing applies until they accept | 🟡 |

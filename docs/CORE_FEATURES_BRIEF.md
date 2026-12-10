@@ -29,12 +29,12 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MA-2 ☑️ mail within a minute
 - MA-3 ☑️ sleep/restart, no duplicates
 - MA-4 ❌ status and errors shown
-- MA-5 🟡 PST import, progress, pause/resume
+- MA-5 ☑️ PST import, progress, pause/resume
 - MA-6 ☑️ deletes on the server
 
 ## 4. Mail list
 - ML-1 ☑️ Name, subject, preview, date, marks
-- ML-2 🟡 Smooth at 100K emails
+- ML-2 ☑️ Smooth at 100K emails
 - ML-3 ☑️ row stays highlighted
 - ML-4 ☑️ Select several; select all = whole folder
 - ML-5 ☑️ Bulk: archive, delete, read, star, move
@@ -50,12 +50,12 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 ## 5. Reading
 - MR-1 ☑️ Thread in order, old collapsed
 - MR-2 ☑️ Quoted text hidden
-- MR-3 ❌ and dates per message
+- MR-3 ☑️ and dates per message
 - MR-4 ☑️ HTML safe, no scripts; images load (off per sender)
 - MR-5 ☑️ open in app, save
-- MR-6 ❌ Reader: PDF, Office, images (DOCX/HTML poor)
+- MR-6 ☑️ Reader: PDF, Office, images (DOCX/HTML poor)
 - MR-7 ☑️ open in the right place
-- MR-8 ❌ Next/previous conversation
+- MR-8 ☑️ Next/previous conversation
 - MR-9 ☑️ Reply, Reply all, Forward
 - MR-10 🟡 Header actions as icons
 - MR-11 ☑️ "Why it's here" line
@@ -75,7 +75,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 ## 7. Folders and rules
 - FO-1 ☑️ rename, delete, nest folders
 - FO-2 ❌ Move by menu, drag, bulk
-- FO-3 ❌ put these here" in 2 clicks
+- FO-3 ☑️ put these here" in 2 clicks
 - FO-4 ☑️ by sender/subject, in order
 - FO-5 ☑️ by rule X" + "This was wrong"
 - FO-6 🟡 Posty suggests rules, you approve

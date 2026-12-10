@@ -8,7 +8,7 @@ import { ApiRequestError } from "@/ui/client/api";
 import type { Importance, Draft, MessageView } from "@/ui/client/contracts.generated";
 import { useDateTime } from "@/ui/client/format";
 import type { GenerationPhase } from "@/ui/client/generation";
-import { useCategories, useForwardDraft, useMoveThread, useReplyDraft, useSetCategory, useSetImportance, useSetFlag, useSetRead, useSetStatus, useThread, type ThreadStatus } from "@/ui/client/mail";
+import { useCategories, useFileSender, useForwardDraft, useMoveThread, useReplyDraft, useSetCategory, useSetImportance, useSetFlag, useSetRead, useSetStatus, useThread, type ThreadStatus } from "@/ui/client/mail";
 import { useDraftReply, useSummarize, useThreadRuns, useThreadSummary, useRecordInteraction } from "@/ui/client/work";
 import { AskAgent } from "@/ui/features/agent/AskAgent";
 import { Icon } from "@/ui/icons";
@@ -25,7 +25,14 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { useToast } from "@/ui/primitives/Toast";
 import { t, tn } from "@/ui/strings";
+import { typing } from "@/ui/features/assistant/Shortcuts";
+import { Menu } from "@/ui/primitives/Menu";
+import { Tooltip } from "@/ui/primitives/Tooltip";
+import type { ThreadRow } from "@/ui/client/contracts.generated";
+import { AttachmentViewer, type OpenFile } from "./AttachmentViewer";
 import { Composer } from "./Composer";
+import { useNeighbours, useStep } from "./listOrder";
+import { useThreadActions } from "./threadActions";
 import { SafeMailFrame } from "./SafeMailFrame";
 import { ThreadFiling } from "./ThreadFiling";
 
@@ -55,7 +62,10 @@ const sizeOf = (bytes: number) => new Intl.NumberFormat(undefined, { style: "uni
 // Pictures sent as attachments are shown small under the mail, the way Outlook does.
 const PICTURE = /\.(png|jpe?g|gif|webp)$/i;
 
-function Attachments({ message }: { message: MessageView }) {
+/** The files of a message that can be read: not the risky ones, and not the hidden signature pictures. */
+export const readable = (message: MessageView): OpenFile[] => message.attachments.filter((item) => item.kind !== "risky" && item.kind !== "signature").map((item) => ({ message: message.id, index: item.index, name: item.filename }));
+
+function Attachments({ message, onOpen }: { message: MessageView; onOpen: (index: number) => void }) {
   const [showHidden, setShowHidden] = useState(false);
   const shown = message.attachments.filter((item) => showHidden || item.kind !== "signature");
   const pictures = shown.filter((item) => item.kind === "attachment" && PICTURE.test(item.filename));
@@ -83,7 +93,8 @@ function Attachments({ message }: { message: MessageView }) {
               {item.kind === "risky" ? (
                 <span className="text-status-danger">{t("mail.risky", { name: item.filename })}</span>
               ) : (
-                <a className="focus-ring rounded-sm underline underline-offset-2" href={`/api/mail/attachment/${message.id}/${item.index}`}>
+                // A click reads it here; the link still saves it, from its menu or a middle click.
+                <a className="focus-ring rounded-sm underline underline-offset-2" href={`/api/mail/attachment/${message.id}/${item.index}`} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); onOpen(item.index); }}>
                   {item.filename}
                 </a>
               )}
@@ -176,7 +187,7 @@ function WhyHere({ thread, reason }: { thread: number; reason: string }) {
   );
 }
 
-function MessageCard({ message, open: startsOpen, cited = false, onReply, onForward, threadWhy }: { message: MessageView; open: boolean; cited?: boolean; onReply: (message: MessageView, replyAll: boolean) => void; onForward: (message: MessageView) => void; threadWhy: string | null | undefined }) {
+function MessageCard({ message, open: startsOpen, cited = false, onReply, onForward, onOpenFile, threadWhy }: { message: MessageView; open: boolean; cited?: boolean; onReply: (message: MessageView, replyAll: boolean) => void; onForward: (message: MessageView) => void; onOpenFile: (index: number) => void; threadWhy: string | null | undefined }) {
   const [open, setOpen] = useState(startsOpen || cited);
   const format = useDateTime();
   const sender = message.from_name || message.from_addr;
@@ -190,7 +201,10 @@ function MessageCard({ message, open: startsOpen, cited = false, onReply, onForw
       <Pressable aria-expanded={open} onClick={() => setOpen((current) => !current)} className="focus-ring flex w-full items-center gap-2 rounded-md py-3 text-left">
         <Avatar name={sender} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={`truncate text-md ${message.read ? "text-ink-primary" : "font-medium text-ink-primary"}`}>{sender}</span>
+          {/* The name, and its address on pointing at it. */}
+          <Tooltip content={message.from_addr}>
+            <span className={`self-start truncate text-md ${message.read ? "text-ink-primary" : "font-medium text-ink-primary"}`}>{sender}</span>
+          </Tooltip>
           {open ? (
             <span className="truncate text-sm text-ink-muted">
               {toLine([...message.to, ...message.cc])}
@@ -208,7 +222,7 @@ function MessageCard({ message, open: startsOpen, cited = false, onReply, onForw
           {message.dropped.length > 0 ? <p className="text-sm text-ink-secondary">{t("mail.people.dropped", { people: message.dropped.join(", ") })}</p> : null}
           {message.why && message.why !== threadWhy ? <p className="text-sm text-ink-muted">{t("mail.why", { reason: message.why })}</p> : null}
           <Body message={message} />
-          <Attachments message={message} />
+          <Attachments message={message} onOpen={onOpenFile} />
           <div className="flex flex-wrap gap-1">
             <Button onClick={() => onReply(message, false)}>
               <Icon name="reply" />
@@ -230,6 +244,59 @@ function MessageCard({ message, open: startsOpen, cited = false, onReply, onForw
 }
 
 const NO_CATEGORY = "none";
+
+/** Move to a folder, from the header. */
+function MoveMenu({ row }: { row: ThreadRow }) {
+  const categories = useCategories();
+  const setCategory = useSetCategory();
+  const items = (categories.data?.categories ?? []).filter((item) => !item.proposed && item.name !== row.category).map((item) => ({ id: item.name, label: item.name, onSelect: () => setCategory.mutate({ id: row.id, category: item.name }) }));
+  return <Menu label={t("mail.moveTo")} items={items} trigger={<IconButton icon="folder" label={t("mail.moveTo")} />} />;
+}
+
+/** The rare actions: always file this sender here, keep it from the AI, ask about it. */
+function MoreMenu({ row, sender, name }: { row: ThreadRow; sender: string; name: string }) {
+  const categories = useCategories();
+  const fileSender = useFileSender();
+  const toast = useToast();
+  const actions = useThreadActions(row);
+  const always = (folder: string) => fileSender.mutate({ sender, folder }, {
+    onSuccess: () => toast({ title: t("mail.always.done", { sender: name, folder }) }),
+    onError: (error) => toast({ title: error.message, tone: "danger" }),
+  });
+  const folders = (categories.data?.categories ?? []).filter((item) => !item.proposed);
+  const items = [
+    ...(sender ? [row.category
+      ? { id: "always", label: t("mail.always", { sender: name, folder: row.category }), icon: "folderRule" as const, onSelect: () => always(row.category as string) }
+      : { id: "always", label: t("mail.always", { sender: name, folder: "…" }), icon: "folderRule" as const, items: folders.map((item) => ({ id: `always-${item.name}`, label: item.name, onSelect: () => always(item.name) })) }] : []),
+    ...actions.filter((item) => ["hide", "inbox", "not-about-me", "ask"].includes(item.id)),
+  ];
+  return <Menu label={t("mail.moreActions")} items={items} trigger={<IconButton icon="more" label={t("mail.moreActions")} />} />;
+}
+
+/** Up and down to the conversations around this one in the list, also with k and j. */
+function Neighbours({ id }: { id: number }) {
+  const router = useRouter();
+  const { previous, next } = useNeighbours(id);
+  const step = useStep();
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || typing(event.target)) return;
+      if (document.querySelector("[role=dialog], [role=menu]")) return;
+      if (event.key !== "k" && event.key !== "j") return;
+      const to = step(event.key === "k" ? -1 : 1);
+      event.preventDefault();
+      if (to) router.push(to);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [step, router]);
+  return (
+    <>
+      <IconButton icon="moveUp" label={t("mail.previous")} disabled={!previous} onClick={() => previous && router.push(previous)} />
+      <IconButton icon="moveDown" label={t("mail.next")} disabled={!next} onClick={() => next && router.push(next)} />
+    </>
+  );
+}
 
 export function ThreadScreen({ id, onLeave, folder: backTo, cited }: { id: number; onLeave?: () => void; folder?: string; cited?: number | null }) {
   const toast = useToast();
@@ -257,6 +324,7 @@ export function ThreadScreen({ id, onLeave, folder: backTo, cited }: { id: numbe
   const writeReply = useDraftReply();
   const summarize = useSummarize();
   const [composing, setComposing] = useState<{ draft: Draft; dropped: string[] } | null>(null);
+  const [viewing, setViewing] = useState<{ files: OpenFile[]; at: number } | null>(null);
   const composer = useRef<HTMLElement>(null);
   const opened = composing !== null || replyDraft.isPending;
   useEffect(() => {
@@ -320,22 +388,27 @@ export function ThreadScreen({ id, onLeave, folder: backTo, cited }: { id: numbe
   } });
   const canRestore = messages.some((message) => message.folder === "archive" || message.folder === "trash") && !messages.some((message) => message.folder === "inbox");
   return (
-    <div className="mx-auto flex max-w-reading animate-fade flex-col gap-4 p-6">
-      <header className="flex flex-col gap-3">
+    <div data-reading className="mx-auto flex max-w-reading animate-fade flex-col gap-4 p-6">
+      <header className="group/meta flex flex-col gap-3">
         <div className="flex items-center gap-1">
           <TextLink href={folder} className="text-sm md:hidden">{t("mail.backToInbox")}</TextLink>
+          <Neighbours id={id} />
           <AskAgent context={[`thread:${id}`]} title={row.subject || t("mail.noSubject")} />
           <SummaryAction id={id} pending={summarize.isPending} run={() => summarize.mutate(id)} />
           <Button variant="ai" thinking data-testid="draft-reply" loading={drafting} disabled={composing !== null} onClick={draftReply}>{t(drafting ? "mail.draftReply.working" : "mail.draftReply")}</Button>
           <span className="flex-1" />
           <IconButton icon="starred" label={t(row.flagged ? "mail.unflag" : "mail.flag")} onClick={() => setFlag.mutate({ id, flagged: !row.flagged })} />
           <IconButton icon="markUnread" label={t("mail.markUnread")} onClick={() => setRead.mutate({ id, read: false })} />
+          <MoveMenu row={row} />
           {canRestore ? <Button disabled={move.isPending} onClick={() => move.mutate({ id, to: "inbox" })}>{t("mail.restore")}</Button> : null}
           <IconButton icon="archive" label={t("mail.archive")} disabled={move.isPending} onClick={() => moveAway("archive")} />
           <IconButton icon="trash" label={t("mail.delete")} disabled={move.isPending} onClick={() => moveAway("trash")} />
+          <MoreMenu row={row} sender={messages[0]?.from_addr ?? ""} name={messages[0]?.from_name || messages[0]?.from_addr || ""} />
         </div>
         <h2 className="break-words text-xl font-medium text-ink-primary">{row.subject || t("mail.noSubject")}</h2>
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Status, importance and folder wait for the pointer, like a row's meta in the list. */}
+        {/* Faded, not hidden: still there for a screen reader and the Tab key. */}
+        <div className="flex flex-wrap items-center gap-2 opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover/meta:opacity-100">
           <Select quiet label={t("mail.status.label")} value={row.status} options={STATUSES} onChange={(status) => setStatus.mutate({ id, status: status as ThreadStatus })} />
           <Select quiet label={t("mail.importance.label")} value={row.importance} options={IMPORTANCE} onChange={(importance) => setImportance.mutate({ id, importance: importance as Importance })} />
           <Select quiet label={t("mail.category")} value={row.category ?? NO_CATEGORY} options={categoryOptions} onChange={(category) => setCategory.mutate({ id, category: category === NO_CATEGORY ? null : category })} />
@@ -346,9 +419,10 @@ export function ThreadScreen({ id, onLeave, folder: backTo, cited }: { id: numbe
       </header>
       <div className="flex flex-col">
         {messages.map((message, index) => (
-          <MessageCard threadWhy={row.why} key={message.id} message={message} open={index === messages.length - 1} cited={message.id === cited} onReply={reply} onForward={forward} />
+          <MessageCard threadWhy={row.why} key={message.id} message={message} open={index === messages.length - 1} cited={message.id === cited} onReply={reply} onForward={forward} onOpenFile={(file) => { const files = readable(message); setViewing({ files, at: Math.max(0, files.findIndex((item) => item.index === file)) }); }} />
         ))}
       </div>
+      {viewing ? <AttachmentViewer files={viewing.files} at={viewing.at} onAt={(at) => setViewing({ ...viewing, at })} onClose={() => setViewing(null)} /> : null}
       {draftRequested && !composing ? <section ref={composer} className="rounded-lg bg-surface-sunken p-4">{replyDraft.isPending ? <GenerationSurface phase="preparing" label={t("generation.reply")} placeholder /> : null}{replyDraft.error ? <ErrorState title={t("generation.replyFailed")} description={replyDraft.error.message} onRetry={draftReply} /> : null}</section> : null}
       {composing ? (
         <section ref={composer} className="rounded-lg bg-surface-sunken p-4">

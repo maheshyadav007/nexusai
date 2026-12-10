@@ -314,3 +314,6 @@ export function useMailPresets() {
 
 /** From only a server name, the likely ports and sending server. */
 export const useProbeServer = () => useMutation({ mutationFn: (server: string) => command("mail.accounts.probe", { server }) });
+
+/** Always put mail from this sender in this folder: what's here now and what's to come. */
+export const useFileSender = () => useThreadCommand((input: { sender: string; folder: string }) => command("mail.sender.file", input));

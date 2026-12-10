@@ -27,6 +27,7 @@ from nexusai.contracts.mail import (
     DecidePriority,
     Draft,
     DraftList,
+    FileSender,
     FindPst,
     ForwardContext,
     GetMailAccounts,
@@ -110,6 +111,7 @@ from nexusai.contracts.mail import (
     SendCheckSettings,
     SendDraft,
     SenderCount,
+    SenderFiled,
     SendProblem,
     ServerProbe,
     SetNeverDelete,
@@ -3407,6 +3409,19 @@ def apply_mail_sort(command: ApplyMailSort, ctx: Context) -> MailSortApplied:
     moved = sorting.apply(ctx, command)
     _categories_changed(ctx)
     return MailSortApplied(moved=moved)
+
+
+@mail_module.command("mail.sender.file")
+def file_sender(command: FileSender, ctx: Context) -> SenderFiled:
+    """From a conversation: this sender's mail, here and to come, into one folder, on its side."""
+    row = folders.find(ctx.bus.db, command.folder)
+    if row is None:
+        raise CommandError("category.not_found", f"There's no folder called {command.folder}.", 404)
+    said = sorting.move_sender(
+        ctx, command.sender, reads=bool(row["ai_reads"]), folder=row["name"], refile=True
+    )
+    _categories_changed(ctx)
+    return SenderFiled(said=said)
 
 
 @mail_module.command("mail.sort.skip")
