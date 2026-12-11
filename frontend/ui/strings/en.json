@@ -258,6 +258,8 @@
   "notifications.markRead": "Mark read",
   "notifications.kinds": "Sound and pop-up for",
   "notifications.mute": "Mute {who}",
+  "notifications.muteSender": "Mute this sender",
+  "notifications.muteUnknown": "Couldn't tell who sent it",
   "notifications.muted": "Muted {who}",
   "notifications.earlier": "Earlier",
   "notifications.kind.urgentMail": "Urgent mail",

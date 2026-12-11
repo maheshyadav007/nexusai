@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useDateTime } from "@/ui/client/format";
 import { useLeadName } from "@/ui/client/home";
-import { useClearNotifications, useMarkRead, useMuteNotifications, useNotifications, useRestoreNotifications } from "@/ui/client/notifications";
+import { threadOfLink, useClearNotifications, useMarkRead, useMuteNotifications, useNotifications, useRestoreNotifications } from "@/ui/client/notifications";
 import { Icon } from "@/ui/icons";
 import { useSettings, useUpdateSettings } from "@/ui/client/settings";
 import { IconButton } from "@/ui/primitives/IconButton";
@@ -116,12 +116,15 @@ export function NotificationCenter() {
                         <span className="block text-sm tabular-nums text-ink-muted">{format(item.time)}</span>
                       </span>
                     </Pressable>
-                    {item.read && !item.about ? null : (
+                    {item.read && !item.about && !threadOfLink(item.link) ? null : (
                       <span className="flex opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100">
                         {item.read ? null : <IconButton icon="check" label={t("notifications.markRead")} onClick={() => markRead.mutate(item.id)} />}
-                        {item.about ? (
-                          <IconButton icon="notificationsOff" label={t("notifications.mute", { who: item.about })} onClick={() => mute.mutate({ about: item.about ?? "", muted: true }, {
-                            onSuccess: () => toast({ title: t("notifications.muted", { who: item.about ?? "" }), action: { label: t("matters.undo"), run: () => mute.mutate({ about: item.about ?? "", muted: false }) } }),
+                        {item.about || threadOfLink(item.link) ? (
+                          <IconButton icon="notificationsOff" label={item.about ? t("notifications.mute", { who: item.about }) : t("notifications.muteSender")} onClick={() => mute.mutate({ about: item.about ?? "", thread: threadOfLink(item.link), muted: true }, {
+                            onSuccess: (who) => {
+                              if (!item.read) markRead.mutate(item.id);
+                              toast({ title: t("notifications.muted", { who }), action: { label: t("matters.undo"), run: () => mute.mutate({ about: who, muted: false }) } });
+                            },
                             onError: (error) => toast({ title: error.message, tone: "danger" }),
                           })} />
                         ) : null}

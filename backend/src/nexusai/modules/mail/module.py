@@ -4,7 +4,9 @@ import re
 import sqlite3
 import threading
 from datetime import UTC, datetime
-from email.utils import parseaddr
+from email import policy as email_policy
+from email.parser import BytesParser
+from email.utils import getaddresses, parseaddr
 from pathlib import Path
 from typing import Any, cast
 
@@ -2048,7 +2050,34 @@ def who_am_i(ctx: Context) -> MailMe:
         if own
         else []
     )
-    return mentions.found(mentions.name_from([row["from_name"] for row in sent]), own)
+    name = mentions.name_from([row["from_name"] for row in sent]) or _name_others_use(ctx, own)
+    return mentions.found(name, own)
+
+
+# How many received emails are read for the name people write beside the person's address.
+NAME_SAMPLE = 200
+
+
+def _name_others_use(ctx: Context, own: list[str]) -> str:
+    """With no sent mail to go by, the name other people write beside the person's address in To
+    and Cc ("Mahesh Yadav <mahesh@corp>"), most often, from the newest mail."""
+    if not own:
+        return ""
+    likes = " OR ".join("(to_json LIKE ? OR cc_json LIKE ?)" for _ in own)
+    rows = ctx.bus.db.fetch_all(
+        f"SELECT id FROM messages WHERE {likes} ORDER BY date DESC LIMIT ?",  # noqa: S608
+        (*(f"%{address}%" for address in own for _ in (0, 1)), NAME_SAMPLE),
+    )
+    names: list[str] = []
+    mine = set(own)
+    for row in rows:
+        raw = store.raw_of(ctx.bus.db, row["id"])
+        if raw is None:
+            continue
+        message = BytesParser(policy=email_policy.default).parsebytes(raw)
+        headers = [str(value) for field in ("to", "cc") for value in message.get_all(field) or []]
+        names += [name for name, address in getaddresses(headers) if address.lower() in mine]
+    return mentions.name_from(names)
 
 
 @mail_module.query("me.get")

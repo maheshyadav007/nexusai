@@ -112,7 +112,8 @@ export function SectionedBody({ sections, base, label, soon = [], moved = {}, ov
         <ErrorBoundary key={current.id}>
           <Rise key={current.id} className="group-stack">
             {current.parts.map((item) => (
-              <div key={item.id} id={`part-${item.id}`} className="group-part scroll-mt-5">
+              // The linked part is at least a screen tall, so a short last one can still reach the top.
+              <div key={item.id} id={`part-${item.id}`} className={`group-part scroll-mt-5 ${item.id === part ? "min-h-screen" : ""}`}>
                 {item.content()}
               </div>
             ))}
