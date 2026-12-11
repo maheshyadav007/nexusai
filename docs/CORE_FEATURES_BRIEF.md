@@ -126,7 +126,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PM-6 🟡 Deadlines become to-dos
 - PM-7 🟡 Hide from AI
 - PM-8 🟡 Automated mail skips the model
-- PM-9 ❌ Hide from AI by subject tag: [PLM], [Swarm]…
+- PM-9 ❌ Hide from AI = New folder prefilled: tags, sender
 
 ## 12. Messages (Matrix)
 - MG-1 🟡 Rooms: unread, mentions, newest first
