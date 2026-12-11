@@ -5,6 +5,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-11
 
 **Fixed**
+- A folder's filter button shows a funnel, not a magnifier: it narrows the list, it doesn't search everywhere.
+- The filter field's outline no longer runs into the Unread chip beside it.
 - Mark all as read shows a double tick, so it reads as an action, not a ticked setting.
 - Tick boxes in menus (What Priority shows) are square, since you can tick several.
 - Switches look clearly off when off: a light track instead of a dark one.

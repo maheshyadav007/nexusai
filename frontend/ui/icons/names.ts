@@ -18,6 +18,8 @@ export const ICON_NAMES = [
   "agent", "all", "approvals", "archive", "attachment", "categories", "channel", "check",
   // Mark all as read: a double tick, an action, not a ticked setting (2026-12-11).
   "markRead",
+  // Narrow what a list shows (Unread, Starred, words): a funnel, not search (2026-12-11).
+  "filter",
   "chevronDown", "soundOn", "soundOff", "chevronLeft", "info", "chevronRight", "close", "collapse",
   // Shows or hides the sidebar, open or closed: a window with its side pane (2026-12-05).
   "sidebar",

@@ -7,7 +7,7 @@ import {
   ChatBubbleOvalLeftEllipsisIcon, CheckCircleIcon, CheckIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon,
   ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, Cog6ToothIcon, CommandLineIcon, CpuChipIcon,
   DocumentDuplicateIcon, DocumentIcon, DocumentTextIcon, EllipsisHorizontalIcon, EllipsisVerticalIcon, EnvelopeIcon,
-  EnvelopeOpenIcon, ExclamationCircleIcon, EyeIcon, EyeSlashIcon, FlagIcon, FolderIcon, FolderOpenIcon,
+  EnvelopeOpenIcon, ExclamationCircleIcon, EyeIcon, EyeSlashIcon, FlagIcon, FolderIcon, FunnelIcon, FolderOpenIcon,
   HandThumbDownIcon, HandThumbUpIcon, InboxIcon, InformationCircleIcon, LightBulbIcon, LockClosedIcon,
   MagnifyingGlassIcon, MinusIcon, PaperAirplaneIcon, PaperClipIcon, PencilIcon, PencilSquareIcon, PlusIcon,
   PresentationChartLineIcon, PuzzlePieceIcon, QueueListIcon, RectangleGroupIcon, RectangleStackIcon, ShieldCheckIcon,
@@ -91,6 +91,7 @@ export const HEROICONS = {
   check: CheckIcon,
   // No double tick in Heroicons: read mail is the open envelope.
   markRead: EnvelopeOpenIcon,
+  filter: FunnelIcon,
   chevronDown: ChevronDownIcon,
   soundOn: SpeakerWaveIcon,
   soundOff: SpeakerXMarkIcon,

@@ -368,7 +368,7 @@ export function MailWorkspace({ folder, category = null, location = null, childr
             <SyncNotice />
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <IconButton icon="search" label={t("mail.filter")} aria-expanded={filtering} className={filtering ? "bg-selected text-ink-primary" : ""} onClick={() => (filtering ? closeFilter() : setFiltering(true))} />
+            <IconButton icon="filter" label={t("mail.filter")} aria-expanded={filtering} className={filtering ? "bg-selected text-ink-primary" : ""} onClick={() => (filtering ? closeFilter() : setFiltering(true))} />
             <NewMessage />
           </div>
         </header>
@@ -377,7 +377,8 @@ export function MailWorkspace({ folder, category = null, location = null, childr
         {location ? <FolderProgress name={location} /> : null}
         {filtering ? (
           <div className="flex shrink-0 items-center gap-1 border-b border-line-subtle px-3 py-2">
-            <div className="min-w-0 flex-1">
+            {/* mr-2: the field's focus ring reaches past its edge and would run into the first chip. */}
+            <div className="mr-2 min-w-0 flex-1">
               <Input autoFocus type="search" aria-label={t("mail.filter")} placeholder={t("mail.filter.placeholder")} value={filter} onChange={(event) => setFilter(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") closeFilter(); }} />
             </div>
             {FILTERS.map((item) => (
