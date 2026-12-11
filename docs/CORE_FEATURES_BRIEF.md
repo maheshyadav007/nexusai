@@ -128,7 +128,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PM-6 🟡 Deadlines become to-dos
 - PM-7 🟡 Hide from AI
 - PM-8 🟡 Automated mail skips the model
-- PM-9 ❌ Hide from AI: tick tags/sender with counts; goes to Kept private, a folder, or a new one
+- PM-9 ❌ Hide from AI / Let the AI read: tick tags/sender with counts, pick a folder in that group
 - PM-10 ❌ How it reached you (reply, named, To, Cc with someone else asked, forward, tool), given to the Mail agent
 - PM-11 ❌ Brief shows only mail you're directly in; corporate noise (PLM, Swarm, GitHub, tickets, CI, newsletters, ads) stays out unless your preferences say so
 - PM-12 ❌ One page per agent: built-in prompt, your preferences, output style; topic preferences match by meaning
