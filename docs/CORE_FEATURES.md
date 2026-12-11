@@ -161,6 +161,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-8 | New chat; past chats listed with real titles, searchable; rename, pin, delete | ❌ raw titles |
 | PC-9 | Copy an answer; edit and resend a question | 🟡 |
 | PC-10 | Model and effort choice under an advanced option, not in the message box | ❌ |
+| PC-11 | The chat header names Posty, with its mascot, so it's clear who you're talking to | ❌ mockup first |
 
 ## 11. Posty on mail
 
@@ -177,7 +178,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PM-9 | Right-click Hide from AI (or Let the AI read on hidden mail) opens a dialog of one fixed size whose steps slide sideways under the step names Mail › Folder › Name (a finished one goes back to it). Mail: every [tag] in the subject and every sender in the conversation, ticked with counts (first tag ticked); ticked tags must all be in the subject (AND), ticked senders are any of them (OR), and the two groups combine with AND; a long list scrolls inside. Folder: the group itself (no folder) or one of its folders, then Hide; or New folder… slides to Name (prefilled from the tag, Show in Priority), then Create and hide. The group (Kept private / Read by Posty) is a line under the title; the footer has a ticked \"Move 539 now\" box for the mail already there, beside Back and Hide; Only this conversation stays on the first step | ☑️ |
 | PM-10 | Code works out how each email reached the person from its headers and their names list: a reply in their thread, named in the new words, in To, Cc while someone else is asked, a plain forward, tool mail; the Mail agent is given it in one line | ❌ plan: docs/INTELLIGENCE_LAYER_PLAN.md |
 | PM-11 | The Mail and Brief agents' built-in prompts say direct involvement is what counts and name corporate noise (PLM, Swarm, GitHub/Gerrit, Jira and tickets, CI/build mail, automated systems, newsletters, ads, mailing lists); the Brief agent sees all judged mail, not only waiting-on-you or high, and leaves noise out unless the person's preferences say otherwise | ❌ plan: docs/INTELLIGENCE_LAYER_PLAN.md |
-| PM-12 | Each of Posty, the Mail agent and the Brief agent has one page with its three parts: the built-in prompt (read only), the person's preferences, and output style; preferences can be set there, in chat or from a brief line; a topic preference matches by meaning, not the exact word | ❌ mockup first |
+| PM-12 | A topic preference matches by meaning, not the exact word: "keep hiring mail out" also keeps out an email about recruitment (the agent page is IL-2) | ❌ |
 | PM-13 | Mail meant for the person that asks something is found as a reply owed (after a wait still to decide), the Mail agent drafts it, Needs you lists it oldest first with Reply opening the draft, and it clears when they reply | ❌ plan: docs/INTELLIGENCE_LAYER_PLAN.md |
 
 ## 12. Messages (Matrix)
@@ -241,3 +242,33 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | DT-2 | Starts with Windows (if on), and catches up on mail missed while off | 🟡 |
 | DT-3 | Closing the window keeps it running in the tray; Quit stops it | 🟡 |
 | DT-4 | Quick ask: a global shortcut opens a small Posty window over any app | 🟡 |
+
+## 17. Intelligence layer (Posty, Mail agent, Brief agent)
+
+Blueprint and diagrams: `docs/INTELLIGENCE_BLUEPRINT.md`. Plan and order: `docs/INTELLIGENCE_LAYER_PLAN.md`.
+
+| ID | Feature | Status |
+|---|---|---|
+| IL-1 | Posty, the Mail agent and the Brief agent each get one prompt in seven parts, always in this order: Role, Know-how, About you, Your preferences, What it learned, This task, Output. Which parts an agent gets is listed in its own agent file | ❌ |
+| IL-2 | Each agent has one page listing its seven parts, each folded to one line (name, where it comes from, size, last changed); opening a part shows its full text exactly as the model gets it | ❌ mockup first |
+| IL-3 | Any part can be edited in place on that page: Role, Know-how and Output edit the person's copy of the built-in text, Your preferences edits the rows, About you edits the profile; saving makes a new version and the next run uses it | ❌ mockup first |
+| IL-4 | A part that differs from the built-in shows "Edited" with the difference; Reset goes back to the built-in; every part has a version history with Undo to any version | ❌ mockup first |
+| IL-5 | Corporate know-how is its own part, shared by the Mail and Brief agents: what PLM, Swarm, GitHub/Gerrit, Jira and tickets, CI/build mail, newsletters and mailing lists are, and that they're noise unless they name the person or answer their thread; editable like any part | ❌ |
+| IL-6 | Try it: on the Mail agent's page pick or paste an email (on the Brief agent's, "Brief now") and see the full prompt and the result, with nothing saved | ❌ mockup first |
+| IL-7 | Every run keeps what it was fed, part by part with each part's version, and what came back; "What it was fed" opens it from any judgement, brief line or chat answer | ❌ |
+| IL-8 | Every judgement and brief line has Why: the reason plus the parts and lines it rested on (a preference, a memory line, a correction, how the mail reached them), each linking to where it can be changed | ❌ |
+| IL-9 | Activity lists agent runs, newest first: what started it, what it read, what it changed, with Undo for each change | ❌ |
+| IL-10 | Only Posty (or the person, on an agent page) changes preferences, memory, know-how and rules; the Mail and Brief agents can only propose a change | ❌ |
+| IL-11 | A proposal shows as Use it / Keep mine in Posty's chat and in Needs you, saying what it would change and why; once decided it isn't asked again | ❌ |
+| IL-12 | Telling Posty in chat ("Swarm mail isn't important unless it names me") makes a scoped preference (agent, sender, topic, account), shown before it's saved, then says where it went ("Mail agent › Your preferences") | ❌ |
+| IL-13 | Text in the old places (the Prompts tab's files, Home/prompts/personal) moves into preferences once, with nothing lost, and nothing is read from there afterwards | ❌ |
+| IL-14 | Each correction (importance, status, folder, matter, a brief line removed) is kept with what the agent had decided, which run, and the versions of its parts | ❌ |
+| IL-15 | After a correction, similar open mail (same sender or topic) is judged again and Posty says how many changed, with Undo | ❌ |
+| IL-16 | The same correction three times becomes a proposal for a lasting preference | ❌ |
+| IL-17 | Brief lines take a reaction (useful, not useful, leave this kind out); a repeated pattern becomes a proposal | ❌ |
+| IL-18 | Every corrected decision is kept as a case (the email, the parts' versions, the wrong answer, the right one); an agent page lists its cases, and Check re-runs them after an edit and shows which now pass (real model, only when clicked) | ❌ mockup first |
+| IL-19 | The memory page lists every memory with where it came from (email, chat, correction) and when, untrusted ones marked; an edit or removal applies from the next run | ❌ |
+| IL-20 | The Mail agent's judgement is grouped by intent: what it is (person, automated, tool, broadcast; how it reached them), what it wants (the ask in one line, who asked, by when, status, next action), how much it matters (importance, notify, reason, confidence), where it goes (folder, matter), extras (draft, task, question) | ❌ |
+| IL-21 | Each email belongs to at most one matter, with the reason shown; Posty can merge, split, link and unlink matters from chat, and the matter page shows each email and why it's there | ❌ |
+| IL-22 | Posty notices missing context in the normal course of a chat, not in a form: when a judgement or answer would have needed something it doesn't know (your names and teams, who matters, how you want the brief), it asks one short question with choices at that moment, at most one a day, shows what it will save, and says where it went | ❌ |
+| IL-23 | A brief line takes a correction in your own words ("not urgent, Arun owns it"): Posty saves it as a correction, fixes the line, and proposes a lasting preference if it should hold for next time | ❌ |

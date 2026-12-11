@@ -119,6 +119,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-8 ❌ History: titles, search, rename, delete
 - PC-9 🟡 Copy; edit and resend
 - PC-10 ❌ Model picker under advanced
+- PC-11 ❌ Chat header names Posty, with its mascot
 
 ## 11. Posty on mail
 - PM-1 🟡 Importance, status, reason per email
@@ -132,7 +133,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PM-9 ☑️ Hide from AI / Let the AI read: sliding steps Mail › Folder › Name
 - PM-10 ❌ How it reached you (reply, named, To, Cc with someone else asked, forward, tool), given to the Mail agent
 - PM-11 ❌ Brief shows only mail you're directly in; corporate noise (PLM, Swarm, GitHub, tickets, CI, newsletters, ads) stays out unless your preferences say so
-- PM-12 ❌ One page per agent: built-in prompt, your preferences, output style; topic preferences match by meaning
+- PM-12 ❌ Topic preferences match by meaning
 - PM-13 ❌ Replies owed found by themselves, with a draft ready
 
 ## 12. Messages (Matrix)
@@ -181,3 +182,28 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - DT-2 🟡 Starts with Windows, catches up
 - DT-3 🟡 Runs in tray
 - DT-4 🟡 Quick-ask shortcut
+
+## 17. Intelligence layer
+- IL-1 ❌ One prompt in seven parts, same order for all three agents
+- IL-2 ❌ Agent page: every part, folded, exactly as fed
+- IL-3 ❌ Edit any part in place; next run uses it
+- IL-4 ❌ Edited vs built-in, Reset, versions with Undo
+- IL-5 ❌ Corporate know-how part, shared by Mail and Brief
+- IL-6 ❌ Try it: prompt and result, nothing saved
+- IL-7 ❌ Every run keeps what it was fed
+- IL-8 ❌ Why: the parts and lines a judgement rested on
+- IL-9 ❌ Activity: runs, changes, Undo
+- IL-10 ❌ Only Posty changes things; Mail and Brief propose
+- IL-11 ❌ Proposals: Use it / Keep mine, asked once
+- IL-12 ❌ Said in chat → scoped preference, says where it went
+- IL-13 ❌ Old prompt files moved into preferences
+- IL-14 ❌ Corrections kept with the decision and versions
+- IL-15 ❌ A correction re-judges similar open mail
+- IL-16 ❌ Same correction 3× → proposal
+- IL-17 ❌ Brief line reactions → proposal
+- IL-18 ❌ Mistakes kept as cases; Check after an edit
+- IL-19 ❌ Memory with where it came from
+- IL-20 ❌ Mail judgement grouped by intent
+- IL-21 ❌ One matter per email, with why; Posty edits matters
+- IL-22 ❌ Posty asks for missing context in chat, when it matters, one a day
+- IL-23 ❌ Correct a brief line in your own words

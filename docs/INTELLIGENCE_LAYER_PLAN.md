@@ -1,6 +1,6 @@
 # The intelligence layer: Posty, the Mail agent, the Brief agent
 
-Status: **plan, 2026-12-11. Not built.** For the person to approve before any of it is built.
+Status: **plan, 2026-12-11. Not built.** For the person to approve before any of it is built. Blueprint with diagrams (what's fed, what's saved where, the learning loop): `INTELLIGENCE_BLUEPRINT.md`; rows: `CORE_FEATURES.md` §17.
 
 > **The idea.** Three agents carry the product: **Posty** (talks to you and acts), the **Mail agent** (judges every email) and the **Brief agent** (writes Today). All three run on **your context first**: who you are, what you told them, what you corrected. What reaches your brief and Needs you is mail **meant for you**: a reply in your thread, mail addressed to you, or mail where someone names you. Forwards, tool mail (PLM, Swarm, tickets, alerts) and broadcasts stay out unless you ask for them.
 >
@@ -104,11 +104,44 @@ The Brief agent never sees ungated mail, so it can't put PLM in the brief by mis
 
 ---
 
+## 6a. Coherence: Posty sets things up, the other two follow (added 2026-12-11, later)
+
+```
+   the person ──talks to──▶ Posty ── the only writer of preferences, memory, rules
+                              │ sets how they work
+                 ┌────────────┴────────────┐
+                 ▼                         ▼
+            Mail agent ──links mail──▶ matters ──▶ Brief agent
+                 └───── both only *propose* a change, Posty or the person decides ─────┘
+```
+
+Seen in the code (2026-12-11):
+- **Three agents can write preferences.** `save_preference` is in Posty's, Mail's and Brief's tools (`tools.py:1334/1387/1428`). Brief saves a "lasting wish" from a reaction on its own. Mail keeps `learned` notes without asking.
+- **What each agent gets is hard-coded.** `knowledge.layers_for` and `prompts_builder.build_layers` branch on `agent == "daily-prep"` and `is_mail`, and `personalization.layer` has its own purpose map. A fourth agent, or moving a layer, means editing three files.
+- **Old instruction paths are still read.** These are the Prompts-tab extra text (`Home/prompts/agents/`) and `Home/prompts/personal/`. Both are empty on the real Home since the move to preferences (2026-11-29), but they're still read as separate layers.
+- **One prompt mixes several jobs.** `mail.md` (128 lines) mixes role, judging, output fields, writing and examples. There are also 16 run prompts in `mail/nexusai/prompts/`, half of them `-model` variants.
+- **No test records the full prompt**, so a change can alter what an agent receives without anyone seeing it.
+
+The change:
+1. **Posty is the only writer.** `save_preference` is removed from Mail and Brief. They call `propose_preference` instead, and it shows as Use it / Keep mine in Posty's chat and in Needs you (NY-6). Mail's `learned` notes stay untrusted until Posty or the person accepts them, as scoped facts already are.
+2. **One prompt shape for every agent**, always in this order: *Role* → *Know-how* (corporate noise and the §2 rules, as files shared by Mail and Brief) → *About you* → *Your preferences* → *What it learned* (memory, facts, corrections, counts, each marked how sure it is) → *This task* (mail last, inside `<untrusted>`) → *Output* (fields, how to write, examples). This is the same as §4's three parts plus the data, so the agent page shows exactly what the model gets.
+3. **Each agent's frontmatter declares what it takes**, for example `context: [noise, about, preferences, learned, mailbox]`. One builder reads it, and the `if agent == …` branches go away. Adding an agent means adding one file.
+4. **The old paths go.** Anything found in `prompts/agents/` or `prompts/personal/` is moved into preferences once, and those layers are removed.
+5. **The Mail agent's output is grouped by intent.** *What it is* (`kind`: person / automated / tool / broadcast; `addressed` from §2) · *What it wants* (`ask`: one line on what exactly they must do; `asked_by`; `due`; `status`; `next_action`) · *How much it matters* (`importance`, `notify`, `reason`, `confidence`) · *Where it goes* (`folder`, `matter`, `updates`, `finished`) · *Extras* (`draft`, tasks and reminders, `question`, and `learned`, which becomes a proposal). We check whether each of the 16 run prompts is still needed.
+6. **Matters and links.** Check `MATTERS_PLAN.md` §5–7 (certain links, validator, close one close the rest) against the code and list what's missing. Posty gets merge, split and link by chat.
+
+Easy to check:
+- **Prompt snapshots:** one test per agent builds the full prompt on a fixed fake mailbox and compares it with `backend/tests/prompts/<agent>.txt`. Every change to what an agent receives is a diff in review.
+- **Golden cases:** about 20 emails each for Mail and Brief, with the expected fields. They run on the fake model in `make check` to test the wiring, and on the real model only when the person asks.
+
 ## 7. Steps, each small and tested
 
+0. **Prompt snapshots** of Posty, Mail and Brief as they are today (§6a). This changes nothing the agents do, and every later step shows up as a diff against them.
+0b. **One builder from frontmatter, Posty as the only writer, old paths moved** (§6a 1–4). *No UI.*
 1. **How it reached them, at sync** (backend, no model): reply / named / direct / Cc-with-someone-else-addressed / forward / tool / broadcast. Unit tests per case (forward with their name on top, PLM notice vs PLM comment naming them, Swarm, GitHub, ticket, Cc where Arun is asked). *No UI.*
-2. **Corporate noise and direct involvement in the built-in prompts** (`mail.md`, `daily-prep.md`), with examples. The Mail agent gets the step-1 fact in one line.
-3. **The Brief agent chooses**: its list widens from "waiting on you or high" to all judged mail of the last day with reasons; it picks by prompt and preferences. Fake-model tests that the prompt and preferences reach it.
+2. **Corporate noise and direct involvement as a shared know-how file**, read by `mail.md` and `daily-prep.md`, with examples. The Mail agent gets the step-1 fact in one line, and its output is grouped by intent (§6a 5).
+2b. **Matters check** (§6a 6): list the gaps first, then fix them.
+3. **The Brief agent chooses**: its list widens from "waiting on you or high" to all judged mail of the last day with reasons; it picks by prompt and preferences. Fake-model tests that the prompt and preferences reach it. Then running updates (NY-10): new matters during the day go to the Brief agent in batches; code only updates or removes lines.
 4. **Preferences by meaning**: topic match through the semantic index, not the exact word. Test: "hiring" reaches a "recruitment" email.
 5. **Replies owed + drafts ready** (§5).
 6. **One page per agent with its three parts** (§4). **Mockup first.**

@@ -1,0 +1,232 @@
+# Intelligence layer blueprint
+
+How Posty, the Mail agent and the Brief agent are fed, what they save, how you see it, and how they learn. Status: **design, 2026-12-12. Not built.** Feature rows: `CORE_FEATURES.md` §17 (IL-1…IL-23), plus PM-10…PM-13 and NY-10. Order of work: `INTELLIGENCE_LAYER_PLAN.md`.
+
+Marks used below: **[have]** exists in code today · **[change]** exists, changes · **[new]** to build.
+
+---
+
+## 1. The whole picture
+
+```
+ ┌──────────────────────────────────────── YOU ─────────────────────────────────────────┐
+ │  chat with Posty     agent pages (edit any part)     corrections on mail     brief    │
+ │        │                    │                          │  reactions          lines    │
+ └────────┼────────────────────┼──────────────────────────┼─────────────────────┼───────┘
+          ▼                    ▼                          ▼                     ▼
+ ┌─────────────────┐   ┌───────────────────────────────────────────────────────────────┐
+ │      POSTY      │──▶│                     WHAT THE AGENTS KNOW                       │
+ │  the only one   │   │  ┌────────────┐ ┌────────────┐ ┌──────────────┐ ┌───────────┐  │
+ │  that writes    │   │  │ Prompt     │ │ Your       │ │ Memory and   │ │ Feedback  │  │
+ │  (you can too,  │   │  │ parts      │ │ preferences│ │ learned facts│ │ record    │  │
+ │  on a page)     │   │  │ Role, Know-│ │ scoped:    │ │ md files +   │ │ every     │  │
+ │                 │   │  │ how, Output│ │ agent,     │ │ facts table, │ │ correction│  │
+ │  settles        │   │  │ versioned  │ │ sender,    │ │ each with    │ │ + decision│  │
+ │  proposals ◀────┼───┼──┤            │ │ topic      │ │ its source   │ │ + versions│  │
+ └─────────────────┘   │  └────────────┘ └────────────┘ └──────────────┘ └───────────┘  │
+          ▲            └───────────────┬────────────────────────────┬──────────────────┘
+          │ proposals                  │ one builder, seven parts   │
+          │ (Use it / Keep mine)       ▼                            ▼
+ ┌────────┴────────┐     ┌──────────────────────┐        ┌──────────────────────┐
+ │    NEEDS YOU    │     │      MAIL AGENT      │        │     BRIEF AGENT      │
+ │  proposals,     │◀────│ judges each email:   │        │ morning brief +      │
+ │  replies owed,  │     │ what it is, what it  │        │ batched updates      │
+ │  tasks          │     │ wants, how much it   │        │ during the day       │
+ └─────────────────┘     │ matters, where it    │        └──────────▲───────────┘
+                         │ goes, which matter   │                   │ reads
+                         └──────────┬───────────┘                   │
+                                    │ links mail to                 │
+                                    ▼                               │
+                         ┌──────────────────────────────────────────┴───┐
+                         │   MATTERS: one record per real thing going on │
+                         │   emails, tasks, dates, status, why linked    │
+                         └───────────────────────────────────────────────┘
+ Every run → RUN RECORD: exactly what it was fed (part by part, with versions), what came back,
+ what it changed (with Undo). Seen in: What it was fed · Why · Activity.
+```
+
+The rule: **Posty sets things up, the other two follow.** Mail and Brief never change instructions, memory or rules. They propose, and Posty or you decide.
+
+---
+
+## 2. The seven parts every agent is fed (IL-1)
+
+Same order for all three agents. Each agent's file says which parts it takes, for example `context: [knowhow:corp, about, preferences, learned, mailbox]`.
+
+| # | Part | What's in it | Built-in source | Your edits saved in | Versions | Trust |
+|---|---|---|---|---|---|---|
+| 1 | **Role** | Who it is, its job, how to judge, safety | `builtin_plugins/<plugin>/agents/<id>.md` **[change: split out Output]** | `Home/prompts/<agent>/role.md` **[new]** | `prompt_versions` **[have]** | built in |
+| 2 | **Know-how** | Corporate noise (PLM, Swarm, GitHub/Gerrit, Jira, tickets, CI, newsletters, lists), how-mail-reached-you rules, what "direct" means | `builtin_plugins/<plugin>/knowledge/<pack>.md` **[new]** | `Home/prompts/knowledge/<pack>.md` **[new]** | `prompt_versions` | built in |
+| 3 | **About you** | Name, role, people who matter, tone, signature, your names and teams list | — | `profile` table **[have]**, `Home/system/me.json` **[have]** | `prompt_versions` **[new use]** | yours |
+| 4 | **Your preferences** | Scoped instructions: agent, sender, topic (by meaning), account | — | `preferences` table **[have]** | `preference_versions` **[have]** | yours |
+| 5 | **What it learned** | Memory notes, scoped facts, recent corrections, counts from the mailbox (who you reply to), each marked how sure | — | see §3 | per store | mixed, untrusted marked |
+| 6 | **This task** | The email (last, inside `<untrusted>`), how it reached you, its matter, or the plate for the brief | the run | — | kept per run (§5) | untrusted |
+| 7 | **Output** | The fields to return, how to write, examples | `builtin_plugins/<plugin>/agents/<id>.output.md` **[new]** | `Home/prompts/<agent>/output.md` **[new]** | `prompt_versions` | built in |
+
+Editing (IL-3, IL-4): a page edit to parts 1, 2 or 7 writes your copy to Home. The built-in file is never changed, so Reset just deletes your copy. Every save adds a row to `prompt_versions`. The page shows "Edited" with the difference from the built-in.
+
+Which agent takes what:
+
+| Part | Posty | Mail agent | Brief agent |
+|---|---|---|---|
+| Role | ✓ | ✓ | ✓ |
+| Know-how | how the team works, the app guide (as a skill) | corp, how mail reached you | corp, what is noise |
+| About you | ✓ | ✓ | ✓ |
+| Your preferences | all | for mail, matching this sender/topic | for the brief |
+| What it learned | memory | corrections for this sender, facts, counts | brief reactions |
+| This task | the chat | one email + its matter | the plate: matters and open work |
+| Output | answer + tools | judgement fields (IL-20) | `update_brief` lead / new / still_open |
+
+---
+
+## 3. Where everything is saved
+
+| What | Where | Written by | Read by | State |
+|---|---|---|---|---|
+| Built-in prompts | `backend/.../builtin_plugins/` (the repo) | us | builder | [have] |
+| Your prompt edits | `Home/prompts/<agent>/*.md`, `Home/prompts/knowledge/*.md` | you on a page, Posty | builder | [new] |
+| Prompt history | `prompt_versions` (kind, name, content, time) | every save | page history, run record | [have], wider use |
+| Profile | `profile` table, `Home/system/me.json` | you, Posty | About you | [have] |
+| Preferences | `preferences` + `preference_versions` | **Posty / you only** | Your preferences | [have] → [change] writer |
+| Proposals | `preferences` with status `proposed`, `memory_proposals` | Mail, Brief, the habit counter | Needs you, Posty chat | [have] → [change] all changes go through here |
+| Memory (yours) | `Home/memory/user/*.md` (`notes.md`, `confirmed.md`) | Posty (`remember`), you | What it learned | [have] |
+| Memory (Mail learned) | `Home/memory/agents/mail/learned.md` | Mail agent → **becomes a proposal** | What it learned (untrusted) | [change] |
+| Scoped facts | `learned_facts` + `learned_fact_versions` (status, expiry) | sync from learned notes | What it learned | [have] |
+| Corrections | `mail_feedback` (field, old, new, sender, thread) | the app, when you change a judgement | What it learned, habit counter | [have] |
+| Every action, with Undo | `interaction_events` (actor, old, new, run, version, undo_of) | the app | Activity, cases | [have], wider use |
+| Brief reactions | `brief_artifact_feedback` (per brief) → **per line** | you | brief wishes, habit counter | [change] |
+| Chat reactions | `message_feedback` | you | Posty's page | [have] |
+| Judgements | `triage_runs` + thread fields; `context_version` hash | Mail agent | lists, Why, cases | [have] → [change] intent fields |
+| Matters and links | matters tables (`matters.py`, `links.py`) | Mail agent proposes, code checks, Posty edits | Brief, matter page | [have] → check |
+| What a run was fed | `model_calls.layers` (real + masked text per call), `model_replies` (raw reply) | gateway | What it was fed | [have] → [change] add part versions |
+| Cases (mistakes) | `agent_cases` (input ref, part versions, wrong, right, last check) | made from a correction | agent page, Check | [new] |
+
+Nothing private leaves the computer. Masking stays in the gateway, as now.
+
+---
+
+## 4. Flow: one email arrives
+
+```mermaid
+flowchart TD
+  A[New email synced] --> B{Header rules / Exact folder /<br/>Hide from AI?}
+  B -- yes --> B1[Filed by rule. No model.] --> Z[Lists update by event]
+  B -- no --> C[Code works out how it reached you:<br/>reply · named · direct · cc · forward · tool · broadcast]
+  C --> D[Code finds candidate matters:<br/>same thread, same subject tag, same people]
+  D --> E[Builder makes the 7 parts for the Mail agent]
+  E --> F[Mail agent judges: what it is · what it wants ·<br/>how much it matters · where it goes · matter]
+  F --> G[Code checks the answer:<br/>valid folder, matter exists, dates real]
+  G --> H[Saved in one transaction:<br/>judgement + matter link + tasks + run record]
+  H --> I{Proposes a change?<br/>learned fact, new folder}
+  I -- yes --> I1[Proposal → Needs you / Posty]
+  H --> J{waiting on you<br/>and meant for you?}
+  J -- yes --> J1[Needs you · reply owed · draft]
+  H --> K[Matter changed → event] --> L[Brief agent batch, NY-10]
+  H --> Z
+```
+
+---
+
+## 5. Flow: the brief
+
+```mermaid
+flowchart LR
+  M[Morning schedule] --> P[Plate in code:<br/>matters + open work,<br/>gated to mail meant for you]
+  E[Matters changed during the day] --> Q[Batch: wait for quiet,<br/>at most every N minutes]
+  Q --> P
+  P --> B[Brief agent: 7 parts +<br/>the brief on Today now]
+  B --> U[update_brief: lead · new · still_open,<br/>each line cites its mail]
+  U --> T[Today]
+  T --> R[You react per line:<br/>useful · not useful · leave this kind out]
+  R --> F[(brief reactions)]
+  F --> H{Same reaction<br/>3 times?}
+  H -- yes --> P2[Proposal: preference for the brief]
+```
+
+Code only removes or updates lines between runs, for example when a matter closes. New lines come only from the Brief agent.
+
+---
+
+## 6. Flow: you tell Posty something
+
+```mermaid
+flowchart TD
+  S["You: 'Swarm mail isn't important unless it names me'"] --> P[Posty works out the scope:<br/>agent = mail, topic = Swarm]
+  P --> X{Scope clear?}
+  X -- no --> A[Posty asks one question with choices]
+  A --> P
+  X -- yes --> V[Shows it before saving: Use it / Keep mine]
+  V -- Use it --> W[(preferences + version)]
+  W --> E[Event: preferences.changed]
+  E --> R[Similar open mail judged again<br/>'12 Swarm emails moved to normal' · Undo]
+  E --> N[Next runs get it in Your preferences]
+  W --> O["Posty: 'Saved in Mail agent › Your preferences'"]
+```
+
+The same path covers editing memory ("forget that I'm interviewing"), the brief ("put people before projects"), know-how ("Gerrit is our code review") and matters ("these two are the same thing").
+
+---
+
+## 7. The learning loop: how it gets better from mistakes
+
+```mermaid
+flowchart TD
+  J[Agent decides] --> Y{You change it?}
+  Y -- no --> K[Counts as kept<br/>never read as 'you liked it']
+  Y -- yes --> C[(Correction: old, new, run,<br/>part versions)]
+  C --> CASE[(Case: email + wrong + right)]
+  C --> RJ[Similar open mail judged again · Undo]
+  C --> L[Next judgement for this sender<br/>sees the correction in What it learned]
+  C --> H{Same correction<br/>3 times?}
+  H -- yes --> PR[Proposal: lasting preference]
+  PR --> D{You decide}
+  D -- Use it --> PREF[(Preference, versioned)]
+  D -- Keep mine --> NO[Not asked again]
+  PREF --> L
+  CASE --> CHK[After any edit of a part:<br/>Check re-runs cases]
+  CHK --> RES[Shows fixed / still wrong / newly broken]
+  RES --> ED[You or Posty edit the part again, or Undo the edit]
+  ED --> CHK
+```
+
+What it learns from, strongest first:
+1. **What you said:** preferences and your edits to parts. These always win.
+2. **What you did:** corrections, replies, moves, brief reactions. Kept as facts with no model involved.
+3. **What it noticed:** learned notes from mail. These stay untrusted until accepted, and expire if not seen again.
+
+It never learns from silence: not opening mail, a read flag, or approving a tool are not taken as likes or dislikes.
+
+---
+
+## 8. What you can see, and where
+
+| Question | Where | Row |
+|---|---|---|
+| What is each agent told? | Agent page: seven parts, folded, exact text | IL-2 |
+| What did I change from the built-in? | "Edited" mark with the difference, Reset, history | IL-4 |
+| What would it do with this email? | Try it (nothing saved) | IL-6 |
+| What exactly was it fed for that decision? | What it was fed, from any judgement, brief line or answer | IL-7 |
+| Why did it decide that? | Why: reason + parts and lines, each linking to where it can be changed | IL-8 |
+| What have the agents done today? | Activity: runs, changes, Undo | IL-9 |
+| What does it remember about me, and from where? | Memory page with sources | IL-19 |
+| Where has it gone wrong, and is it fixed? | Cases on the agent page, Check | IL-18 |
+| What doesn't it know yet? | Posty asks in chat when it matters, one question a day | IL-22 |
+| How do I fix a brief line? | Say it in your own words on the line | IL-23 |
+
+---
+
+## 9. What changes in code
+
+| Area | Change | Files |
+|---|---|---|
+| Builder | One builder reads each agent's `context:` list; per-agent branches go away | `knowledge.py`, `prompts_builder.py`, `personalization.layer` |
+| Parts | Role and Output split; know-how packs; Home copies override the built-in | `builtin_plugins/*/agents/`, new `knowledge/` |
+| Writers | `save_preference` only for Posty; Mail and Brief get `propose_preference`; Mail's `learned` becomes a proposal | `tools.py`, `mail_agent.py`, `briefs.py` |
+| Old paths | Prompts-tab files and `prompts/personal` moved once, then no longer read | `personalization.move_prompt_files`, `prompts_builder` |
+| Mail output | Intent fields; reached-by computed at sync | `mail.md`, `mail_agent.py`, contracts |
+| Run record | Each call stores the part names and versions beside its text | `gateway.py` |
+| Corrections | Kept with run and versions; re-judge similar; cases | `feedback.py`, `personalization.observe` |
+| Brief | Reactions per line; batched updates | `briefs.py`, `feedback.py` |
+| Matters | Check against `MATTERS_PLAN.md` §5–7; Posty's merge/split/link tools | `matters.py`, `links.py`, `tools.py` |
+| Pages | Agent page, Try it, What it was fed, Why, Activity, cases | `frontend/ui/features/agent/` (**mockups first**) |
+| Tests | Prompt snapshot per agent (`backend/tests/prompts/<agent>.txt`); fake-model cases in `make check`; one Playwright check per IL row | `backend/tests/`, `frontend/e2e/core/intelligence.spec.ts` |
