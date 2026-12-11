@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { BACKEND } from "./ports";
+
 const CONTROL = "http://127.0.0.1:8767/";
 const USER = "tester@example.com";
 const unique = (word: string) => `${word} ${Date.now()}${Math.floor(Math.random() * 1000)}`;
@@ -529,7 +531,7 @@ test("only the app's own pages get through to the backend", async ({ page, reque
   await page.goto("/today");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
-  const direct = await request.post("http://127.0.0.1:4100/api/queries/settings.get", { data: {} });
+  const direct = await request.post(`${BACKEND}/api/queries/settings.get`, { data: {} });
   expect(direct.status()).toBe(401);
   const otherSite = await request.post("/api/queries/settings.get", { data: {}, headers: { "sec-fetch-site": "cross-site" } });
   expect(otherSite.status()).toBe(403);
