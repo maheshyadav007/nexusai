@@ -236,7 +236,6 @@ from nexusai.contracts.agent import (
     SetSkillEnabled,
     SetTopicMuted,
     SimulatePreference,
-    SinceLastLook,
     SkillList,
     SkillName,
     SourceRef,
@@ -2674,7 +2673,6 @@ def today_view(query: GetToday, ctx: Context) -> TodayView:
         prep_rating=rating,
         prep_comment=comment,
         due=due,
-        since_last_look=_since_last_look(ctx),
     )
 
 
@@ -2769,34 +2767,6 @@ def _due_items(ctx: Context) -> list[DueItem]:
         )
     items.sort(key=lambda item: (not item.overdue, item.when))
     return items[:DUE_LIMIT]
-
-
-def _since_last_look(ctx: Context) -> SinceLastLook:
-    db = ctx.bus.db
-    rows = db.fetch_all("SELECT value FROM agent_defaults WHERE key = ?", (LAST_SEEN,))
-    since = rows[0]["value"] if rows else None
-    after = since or ""
-    counted = db.fetch_all(
-        "SELECT COUNT(*) AS mail, COALESCE(SUM(json_extract(payload, '$.rule') IS NOT NULL), 0) AS filed"
-        " FROM events WHERE type = 'mail.received' AND time > ?",
-        (after,),
-    )[0]
-    judged = db.fetch_all(
-        "SELECT COUNT(DISTINCT r.thread) AS judged, COUNT(DISTINCT CASE WHEN t.importance = 'high' THEN r.thread END) AS important"
-        " FROM triage_runs r JOIN threads t ON t.id = r.thread WHERE r.status = 'done' AND r.time > ?",
-        (after,),
-    )[0]
-    proposed = db.fetch_all(
-        "SELECT (SELECT COUNT(*) FROM tasks WHERE proposed = 1 AND created > ?) AS n", (after,)
-    )[0]["n"]
-    return SinceLastLook(
-        since=since,
-        mail=counted["mail"],
-        important=judged["important"],
-        filed=counted["filed"],
-        judged=judged["judged"],
-        proposed=proposed,
-    )
 
 
 def _seen(ctx: Context) -> str | None:

@@ -199,23 +199,6 @@ def test_home_says_what_needs_you_and_whats_due(client: TestClient, script: Scri
     assert today(client)["brief"] == "Nothing needs you right now. Vendor contract is overdue."
 
 
-def test_home_counts_since_you_last_looked(
-    client: TestClient, script: Script, fake: FakeMail
-) -> None:
-    connect(client, fake)
-    script.replies = []
-    script.default = None
-    fake.state.deliver(make_mail(subject="While away"))
-    triaged(client, "While away")
-    wait(lambda: today(client)["since_last_look"]["judged"] == 1, "the count")
-    since = today(client)["since_last_look"]
-    assert since["mail"] == 1
-    assert client.post("/api/commands/today.markSeen", json={}).is_success
-    after = today(client)["since_last_look"]
-    assert (after["mail"], after["judged"]) == (0, 0)
-    assert after["since"]
-
-
 def test_quiet_conversations_say_how_long(
     client: TestClient, script: Script, fake: FakeMail
 ) -> None:
