@@ -42,10 +42,13 @@ if (mainLog && existsSync(mainLog)) {
 const MARK = { pass: "☑️", look: "🟡", skip: "🟡", fail: "❌" };
 /** The new status for a row, from its check if it has one, else from what the row said before. */
 function status(id, before) {
-  if (before.startsWith("✅ Confirmed") || before.startsWith("✅ confirmed")) return before;
+  // Your ✅ stays, however it's written.
+  if (before.startsWith("✅")) return before;
   const found = outcome.get(id);
-  if (found) return `${MARK[found]}${found === "look" ? " judge the look" : found === "skip" ? " no check yet" : ""}`;
+  // A note says what its check doesn't cover yet; it stays while the check passes.
   const note = before.replace(/^(✅|☑️|🟡|❌|⚠️|\?)\s*/u, "").trim();
+  if (found === "pass") return `☑️${note ? ` ${note}` : ""}`;
+  if (found) return `${MARK[found]}${found === "look" ? " judge the look" : found === "skip" ? " no check yet" : ""}`;
   if (before.startsWith("❌")) return `❌${note ? ` ${note}` : ""}`;
   return `🟡${note ? ` ${note}` : ""}`;
 }
