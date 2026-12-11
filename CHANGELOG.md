@@ -5,6 +5,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-11
 
 **Fixed**
+- Read by Posty's and Kept private's menus look the same: no heading, New folder and Manage folders on top, a line, then the folders. They no longer open beside a right-click menu.
+- Menu items read New folder and Manage folders, without the trailing dots.
 - New folder and Manage folders sit at the top of Read by Posty's and Kept private's menus, so a long folder list no longer hides them.
 - New folder › Inside opens folded on the group you came from, with your pick in view and clearly marked; the other group is one line you can unfold.
 - Fields in step dialogs (New folder, Hide from AI) no longer have their edges cut off.

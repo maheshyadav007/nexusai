@@ -113,7 +113,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | FO-4 | Rules by sender or subject (starts with, contains); first match wins, shown in order | ☑️ |
 | FO-5 | New mail matching a rule lands in its folder, with "filed by rule X" and "This was wrong" | ☑️ |
 | FO-6 | Posty suggests a rule after the person files the same kind of mail a few times; nothing applies until they accept | 🟡 |
-| FO-7 | Two groups in the sidebar, Read by Posty and Kept private; pointing at one says what it is and lists its folders | ☑️ |
+| FO-7 | Two groups in the sidebar, Read by Posty and Kept private; pointing at one lists its folders under New folder and Manage folders, with no heading, and never while its right-click menu is open | ☑️ |
 | FO-8 | Split inbox: a group's folders as tabs above its list (as many as fit, the rest under "N more"); a folder's own folders as a second row | ☑️ |
 | FO-9 | Move a folder between Read by Posty and Kept private from its menu in one step, with Undo; its own folders, senders and mail go with it | ☑️ |
 | FO-10 | New folder is one fixed-size sheet of steps Mail › Inside › Name, like Hide from AI: Mail is a rule (+ And / + Unless) or Posty's description; Inside lists both groups and their folders and starts on the one it was opened from; Name has the name and Show in Priority; the footer says Move N now. Editing a folder stays one form | ☑️ |

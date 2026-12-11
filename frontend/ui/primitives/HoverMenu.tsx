@@ -17,8 +17,8 @@ export function HoverMenu({ row, label, children }: { row: ReactNode; label: str
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const content = useRef<HTMLDivElement>(null);
-  // Never opened over a dialog that has the screen.
-  const free = () => !document.body.hasAttribute("data-scroll-locked");
+  // Never opened over a dialog that has the screen, nor beside a right-click menu that's open.
+  const free = () => !document.body.hasAttribute("data-scroll-locked") && !document.querySelector('[role="menu"][data-state="open"]');
   const later = (next: boolean, wait: number) => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {

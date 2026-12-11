@@ -517,7 +517,7 @@ test("mail has folders, a reading pane, and categories people make", async ({ pa
   await noViolations(page);
 
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Read by Posty", exact: true }).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "New folder…" }).click();
+  await page.getByRole("menuitem", { name: "New folder" }).click();
   const dialog = page.getByRole("dialog", { name: "New folder" });
   await noViolations(page);
   // One rule line, on who it's from; the footer says how many move (FO-10 steps).
