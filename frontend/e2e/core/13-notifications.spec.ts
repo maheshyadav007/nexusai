@@ -132,7 +132,7 @@ test("NT-5 quiet hours: no sounds or pop-ups in them, except urgent", async ({ p
   }
 });
 
-test("NT-6 mute notifications from one sender", async ({ page, request }) => {
+test("NT-6 mute notifications from one sender, older ones too", async ({ page, request }) => {
   const sender = "alerts@bank.example";
   const rules = (await post(request, "/api/queries/rules.get", {})).rules;
   const rule = { name: "NT-6 bank", conditions: [{ field: "sender", value: sender }], actions: { notify: true } };
@@ -142,6 +142,20 @@ test("NT-6 mute notifications from one sender", async ({ page, request }) => {
   try {
     await bankMail("NT-6 statement one");
     await expect.poll(count, { timeout: 60_000 }).toBe(1);
+    // One from before senders were kept has none; it's muted by its conversation's sender.
+    await page.route("**/api/queries/notifications.list", async (route) => {
+      // A request the page dropped when it moved on is already gone.
+      const real = await route.fetch().then((response) => response.json()).catch(() => null);
+      if (real) await route.fulfill({ json: { ...real, items: real.items.map((item: { about: string }) => ({ ...item, about: "" })) } }).catch(() => undefined);
+    });
+    const old = await openBell(page);
+    const oldRow = old.getByRole("listitem").filter({ hasText: "New mail matched a rule" }).first();
+    await oldRow.hover();
+    await oldRow.getByRole("button", { name: "Mute this sender" }).click();
+    await expect(page.getByText(`Muted ${sender}`)).toBeVisible();
+    await post(request, "/api/commands/notifications.mute", { about: sender, muted: false });
+    await page.unroute("**/api/queries/notifications.list");
+    await page.keyboard.press("Escape");
     const panel = await openBell(page);
     const row = panel.getByRole("listitem").filter({ hasText: "New mail matched a rule" }).first();
     await row.hover();

@@ -145,3 +145,23 @@ test("ST-9 new install reads in Bookish: Newsreader headings, Inter text", async
   await expect.poll(() => family("--type-family-sans")).toContain("inter");
   await shot(page, "ST-9");
 });
+
+test("ST-10 a link to one part of Settings opens with that part at the top, even the last one", async ({ page }) => {
+  for (const part of ["profile", "me", "rules"]) {
+    await page.goto(`/settings?section=${part}`);
+    const target = page.locator(`#part-${part}`);
+    await expect(target).toBeInViewport();
+    // At the top: nothing of the part above it shows, and it isn't left low on the screen.
+    await expect.poll(async () => (await target.boundingBox())?.y ?? 9999, { message: part }).toBeLessThan(200);
+  }
+  await shot(page, "ST-10");
+});
+
+test("ST-11 You starts filled: your name and the names people call you, found from your mail", async ({ page, request }) => {
+  const me = await post(request, "/api/queries/me.get", {});
+  expect(me.names.length, "names found without the person typing them").toBeGreaterThan(0);
+  await page.goto("/settings?section=profile");
+  await expect(page.getByTestId("profile-names")).toBeVisible();
+  await expect(page.locator("#part-profile").getByText(me.names[0], { exact: false }).first()).toBeVisible();
+  await shot(page, "ST-11");
+});

@@ -204,7 +204,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NT-3 | Notification list: newest first, grouped by source, act from the list | ☑️ |
 | NT-4 | Mark all read and Clear all, on one line | ☑️ |
 | NT-5 | Quiet hours: no sounds or pop-ups in them, except urgent | ☑️ |
-| NT-6 | Mute notifications from one room or sender | ☑️ senders; rooms wait for Messages |
+| NT-6 | Mute notifications from one room or sender, older ones too (their sender is the conversation's) | ☑️ senders; rooms wait for Messages |
 
 ## 14. Settings
 
@@ -219,6 +219,8 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | ST-7 | This computer: start with Windows, where data lives, storage used, recovery key | ☑️ start with Windows shows only in the desktop app |
 | ST-8 | Search settings by word | ☑️ |
 | ST-9 | A new install uses the Bookish fonts (Newsreader headings, Inter text); a font already picked stays | ☑️ |
+| ST-10 | A link to one part of Settings opens with that part at the top, even when it's the last part | ☑️ |
+| ST-11 | You starts filled: your name and the names people call you, from your sent mail, or the name others write beside your address when you've sent nothing | ☑️ the fallback by test_mail_organization.py |
 
 ## 15. Privacy and safety
 

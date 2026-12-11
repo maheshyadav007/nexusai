@@ -153,7 +153,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - NT-3 ☑️ Grouped, act from list
 - NT-4 ☑️ Mark all read / Clear all on one line
 - NT-5 ☑️ Quiet hours
-- NT-6 ☑️ Mute a room or sender
+- NT-6 ☑️ Mute a room or sender, older ones too
 
 ## 14. Settings
 - ST-1 ☑️ Opens on You (name, role, priorities)
@@ -165,6 +165,8 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - ST-7 ☑️ Start with Windows, storage, recovery key
 - ST-8 ☑️ Search settings
 - ST-9 ☑️ Bookish font by default
+- ST-10 ☑️ A link to a Settings part lands it at the top
+- ST-11 ☑️ You starts filled from your mail
 
 ## 15. Privacy
 - PV-1 🟡 Local, encrypted; only model calls leave

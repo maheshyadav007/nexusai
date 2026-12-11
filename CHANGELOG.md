@@ -6,6 +6,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 **Fixed**
 - The mail list no longer turns into an error after a long scroll. A refresh that fails while mail syncs keeps your mail on screen; older mail that fails to load tries again by itself, then says "Couldn't load these" with Try again.
+- Notifications from before today can be muted too: Mute this sender mutes whoever last wrote in that conversation.
+- A link to one part of Settings, such as "Reached the AI because it named you", opens with that part at the top, even when it's the last one on the page.
+- Settings › You starts with your name even when you haven't sent any mail from NexusAI yet: it uses the name people write beside your address, so replies that name you reach Posty from day one.
 
 **Changed**
 - Hide from AI is three short steps: Mail › Folder › Name. Tick the subject's tags (all of them must match, so [PLM] and [ECO] leave [Reminder] mail alone) and senders (any of them), choose Kept private itself, one of its folders or a new one, and see how many move now. A rule keeps doing it, and one Undo puts it all back. Let the AI read on hidden mail is the same dialog the other way.

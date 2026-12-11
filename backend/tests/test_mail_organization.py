@@ -1050,3 +1050,17 @@ def test_a_repair_that_cannot_read_failures_starts_anyway(
 
     monkeypatch.setattr(ctx.bus.db, "fetch_all", refuse)
     assert mail_agent.repair_failed_sends(ctx) == 0
+
+
+def test_with_no_sent_mail_the_name_comes_from_how_others_address_the_person(
+    ctx: Context,
+) -> None:
+    """Bug 2026-12-11: with nothing sent yet, the names list was empty, so no reply ever
+    counted as naming the person. People write their name beside their address."""
+    add(ctx, "Kickoff", to="Mahesh Yadav <me@example.com>")
+    add(ctx, "Review", to="Mahesh Yadav <me@example.com>")
+    add(ctx, "Lunch", to="me@example.com")
+    assert mail._name_others_use(ctx, ["me@example.com"]) == "Mahesh Yadav"
+    assert mail._name_others_use(ctx, ["nobody@example.com"]) == ""
+    found = mentions.found(mail._name_others_use(ctx, ["me@example.com"]), ["me@example.com"])
+    assert found.names == ["Mahesh Yadav", "Mahesh"]
