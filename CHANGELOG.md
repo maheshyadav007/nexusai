@@ -6,6 +6,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 **Changed**
 - The bell's panel no longer starts with "Since you last looked". The bell lights only for notifications, not for mail that came in.
+- The bell counts only what needs you: urgent mail, Posty asking, mentions, reminders, overdue items and problems. Agent progress, rule matches and usage notes still show in the list, under Earlier.
+- Notifications are grouped by kind with plain names, instead of a filter. Pointing at one shows Mark read.
+- Mark all read and Clear all are icons, so the panel's header fits on one line. Clear all closes the panel so its Undo is in reach.
+- Settings opens on You.
 
 ## 2026-12-10
 

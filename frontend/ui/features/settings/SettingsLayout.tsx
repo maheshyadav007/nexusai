@@ -17,9 +17,17 @@ import { RulesSettings } from "./RulesSettings";
 import { SectionedBody, type Section } from "./Sectioned";
 import { AboutSettings, ComputerSettings, HomeSettings, NetworkSettings, ResetSettings } from "./SystemSettings";
 
-// Seven sections a person changes things in (2026-12 look). How the agents work inside lives in
+// Seven sections a person changes things in (2026-12 look), opening on You (ST-1). How the agents work inside lives in
 // Back office; links to those old sections go there.
 const SECTIONS: readonly Section[] = [
+  {
+    id: "you",
+    label: "settings.nav.you",
+    parts: [
+      { id: "profile", title: "settings.section.profile", find: ["profile.name", "profile.role", "profile.tone", "profile.signature", "profile.vips", "profile.about", "me.names", "me.addresses", "me.ids", "me.notYou"], content: () => <ProfileSettings /> },
+      { id: "me", title: "me.named.title", content: () => <NamedLately /> },
+    ],
+  },
   {
     id: "general",
     label: "settings.nav.general",
@@ -29,14 +37,6 @@ const SECTIONS: readonly Section[] = [
       { id: "notifications", title: "notifications.title", find: ["quiet.enabled", "notifications.browser", "notifications.tokenAlerts"], content: () => <NotificationSettings /> },
       { id: "quick-ask", title: "quick.settings.title", find: ["quick.settings.enabled", "quick.settings.shortcut", "quick.settings.selection"], content: () => <QuickAskSettings /> },
       { id: "keyboard", title: "keyboard.title", find: ["shortcuts.show"], content: () => <KeyboardSettings /> },
-    ],
-  },
-  {
-    id: "you",
-    label: "settings.nav.you",
-    parts: [
-      { id: "profile", title: "settings.section.profile", find: ["profile.name", "profile.role", "profile.tone", "profile.signature", "profile.vips", "profile.about", "me.names", "me.addresses", "me.ids", "me.notYou"], content: () => <ProfileSettings /> },
-      { id: "me", title: "me.named.title", content: () => <NamedLately /> },
     ],
   },
   {

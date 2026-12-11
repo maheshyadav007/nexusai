@@ -104,6 +104,16 @@ def test_notifications_arrive_through_events_and_can_be_read(client: TestClient)
     request("First")
     first = listing()
     assert first["unread"] == 1 and first["kinds"] == ["mail"]
+    # A rule match is news: it's listed but doesn't count for the bell (NT-2).
+    assert first["needs_you"] == 0 and first["items"][0]["needs_you"] is False
+    request("Pay the bill", kind="reminder")
+    for _ in range(200):
+        if listing()["needs_you"] == 1:
+            break
+        time.sleep(0.01)
+    asked = listing()
+    assert asked["needs_you"] == 1 and asked["items"][0]["needs_you"] is True
+    client.post("/api/commands/notifications.clear", json={"kind": "reminder"})
     request("Second", kind="agent")
     for _ in range(200):
         if listing()["unread"] == 2:
@@ -130,7 +140,7 @@ def test_notifications_arrive_through_events_and_can_be_read(client: TestClient)
     cleared = client.post("/api/commands/notifications.clear", json={}).json()
     assert len(cleared["ids"]) == 2 and cleared["unread"] == 0
     gone = client.post("/api/queries/notifications.list", json={}).json()
-    assert gone == {"items": [], "unread": 0, "kinds": []}
+    assert gone == {"items": [], "unread": 0, "needs_you": 0, "kinds": []}
     # Undo brings back exactly what that click cleared, unread as it was.
     restored = client.post("/api/commands/notifications.restore", json={"ids": cleared["ids"]})
     assert restored.json()["unread"] == 1

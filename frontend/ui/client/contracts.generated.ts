@@ -3847,8 +3847,10 @@ export type Title38 = string;
 export type Detail10 = string;
 export type Link5 = string | null;
 export type Read3 = boolean;
+export type NeedsYou2 = boolean;
 export type Items11 = Notification[];
 export type Unread4 = number;
+export type NeedsYou3 = number;
 export type Kinds1 = string[];
 export type Kind40 = string;
 export type Title39 = string;
@@ -11293,6 +11295,7 @@ export interface Notification {
   detail: Detail10;
   link: Link5;
   read: Read3;
+  needs_you?: NeedsYou2;
   [k: string]: unknown;
 }
 /**
@@ -11302,6 +11305,7 @@ export interface Notification {
 export interface NotificationList {
   items: Items11;
   unread: Unread4;
+  needs_you?: NeedsYou3;
   kinds: Kinds1;
   [k: string]: unknown;
 }

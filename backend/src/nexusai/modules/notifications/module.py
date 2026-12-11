@@ -31,6 +31,9 @@ notifications_module = Module(
     ],
 )
 PAGE = 200
+# News, not asks: an agent's progress, a rule match, a usage note, a routine's run. Everything
+# else (urgent mail, Posty asking, mentions, reminders, overdue, problems) needs the person.
+NEWS_KINDS = frozenset({"agent", "interview", "mail", "routine", "usage"})
 UNREAD = "SELECT COUNT(*) FROM notifications WHERE read = 0 AND cleared IS NULL"
 
 
@@ -84,9 +87,23 @@ def list_notifications(query: ListNotifications, ctx: Context) -> NotificationLi
     kinds = ctx.bus.db.fetch_all(
         "SELECT DISTINCT kind FROM notifications WHERE cleared IS NULL ORDER BY kind"
     )
+    items = [
+        Notification(
+            **{**dict(row), "read": bool(row["read"])},
+            needs_you=not row["read"] and row["kind"] not in NEWS_KINDS,
+        )
+        for row in rows
+    ]
+    news = ", ".join("?" * len(NEWS_KINDS))
+    needs = ctx.bus.db.fetch_all(
+        f"SELECT COUNT(*) AS n FROM notifications WHERE read = 0 AND cleared IS NULL"  # noqa: S608
+        f" AND kind NOT IN ({news})",
+        tuple(NEWS_KINDS),
+    )[0]["n"]
     return NotificationList(
-        items=[Notification(**{**dict(row), "read": bool(row["read"])}) for row in rows],
+        items=items,
         unread=_unread(ctx),
+        needs_you=int(needs),
         kinds=[row["kind"] for row in kinds],
     )
 
