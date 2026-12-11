@@ -163,3 +163,38 @@ test("ML-12 an AI chip only on rows where it says something new", async ({ page 
   await expect(rows(page).first()).toBeVisible();
   await review(page, "ML-12", "Chips on rows: only where they add something (judge on the real account, where Posty has judged mail)");
 });
+
+test("ML-14 a failed reload keeps the rows; a page that fails says so and retries", async ({ page, request }) => {
+  test.setTimeout(60_000);
+  await page.goto("/mail/all");
+  await expect(rows(page).first()).toBeVisible();
+  // Every reload fails while mail changes: the rows stay and the list never turns into an error.
+  await page.route("**/api/queries/threads.list", (route) => route.fulfill({ status: 500, body: "{}" }));
+  const id = await threadId(request, answers.vendor.subject);
+  await post(request, "/api/commands/thread.setFlag", { id, flagged: false });
+  await page.waitForTimeout(9_000);
+  await expect(rows(page).first()).toBeVisible();
+  await expect(page.getByText("Couldn't load your mail")).toHaveCount(0);
+  await page.unroute("**/api/queries/threads.list");
+
+  // A folder bigger than one page: the second page fails, says so, and Try again reads it again.
+  let second = 0;
+  await page.route("**/api/queries/threads.list", async (route) => {
+    const body = route.request().postDataJSON() as { offset?: number };
+    if ((body.offset ?? 0) === 0) {
+      const real = await (await route.fetch()).json();
+      return route.fulfill({ json: { ...real, total: 250 } });
+    }
+    second += 1;
+    return route.fulfill({ status: 500, body: "{}" });
+  });
+  await page.goto("/mail/all");
+  await expect(rows(page).first()).toBeVisible();
+  await page.locator("[data-under-bar]").first().evaluate((box) => box.scrollTo(0, box.scrollHeight));
+  const failed = page.getByTestId("page-error");
+  await expect(failed).toBeInViewport({ timeout: 20_000 });
+  await shot(page, "ML-14");
+  const before = second;
+  await failed.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => second).toBeGreaterThan(before);
+});

@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-11
 
+**Fixed**
+- The mail list no longer turns into an error after a long scroll. A refresh that fails while mail syncs keeps your mail on screen; older mail that fails to load tries again by itself, then says "Couldn't load these" with Try again.
+
 **Changed**
 - An open email files through one place: its folder chips and Add to folder. The separate Category menu is gone; remove a folder with its ×.
 - New installs read in the Bookish fonts (Newsreader headings, Inter text) instead of Instrument. A font you already picked stays.

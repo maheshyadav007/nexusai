@@ -271,13 +271,25 @@ function ThreadList({ title, role, category, location, base, icon, empty, select
           <Skeleton className="h-6 w-full" />
         </div>
       ) : null}
-      {first?.isError ? <div className="p-3"><ErrorState title={t("mail.list.error")} onRetry={() => void first.refetch()} /></div> : null}
+      {first?.isError && !first.data ? <div className="p-3"><ErrorState title={t("mail.list.error")} onRetry={() => void first.refetch()} /></div> : null}
       {first?.isSuccess && count === 0 ? <div className="p-3"><EmptyState icon={icon} title={t(empty)} /></div> : null}
       <div ref={scroller} data-under-bar className="min-h-0 flex-1 overflow-y-auto">
         <ul ref={list} aria-label={title} {...{ style: total }} className="relative w-full">
           {items.map((item) => {
             const thread = rowAt(item.index);
             const place = { transform: `translateY(${item.start}px)` };
+            const at = Math.floor(item.index / PAGE_SIZE);
+            const page = pages[wanted.indexOf(at)];
+            // A page that still fails says so once, on its first row in view.
+            const firstInView = items.find((one) => Math.floor(one.index / PAGE_SIZE) === at && one.end > (virtual.scrollOffset ?? 0))?.index === item.index;
+            if (!thread && page?.isError && !page.isFetching && firstInView) {
+              return (
+                <li key={`failed-${item.index}`} {...{ style: { ...place, height: item.size } }} data-testid="page-error" className="absolute left-0 top-0 flex w-full items-center justify-between gap-2 border-b border-line-subtle p-3 text-sm text-ink-secondary">
+                  <span role="alert">{t("mail.list.pageError")}</span>
+                  <Button variant="quiet" onClick={() => void page.refetch()}>{t("error.retry")}</Button>
+                </li>
+              );
+            }
             if (!thread) {
               return (
                 <li key={`waiting-${item.index}`} {...{ style: { ...place, height: item.size } }} className="absolute left-0 top-0 flex w-full flex-col justify-center gap-2 border-b border-line-subtle p-3">
