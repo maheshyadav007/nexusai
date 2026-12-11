@@ -114,12 +114,28 @@ test("FO-5 new mail matching a rule lands in its folder, says which rule, and ca
   await expect(page.getByRole("button", { name: /wrong|Remove from Builds|Not Builds/i }).first(), "This was wrong").toBeVisible();
 });
 
-test("FO-7 two groups in the sidebar; pointing at one says what it is and lists its folders", async ({ page }) => {
+test("FO-7 two groups in the sidebar; pointing at one lists its folders, actions on top, never beside its right-click menu", async ({ page }) => {
   await page.goto("/mail/all");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await nav.getByRole("link", { name: "Kept private" }).hover();
-  await expect(page.getByText("Everything the AI never sees, filed or not, except what's archived").locator("visible=true")).toBeVisible();
+  const home = nav.getByRole("link", { name: "Kept private", exact: true });
+  const menu = page.getByRole("dialog", { name: "Kept private and its folders" });
+  await home.hover();
+  // No heading: the first things in it are its two actions, then a line, then its folders.
+  await expect(menu.locator("a, button").first()).toHaveText("New folder");
+  await expect(menu.locator("a, button").nth(1)).toHaveText("Manage folders");
+  await expect(menu.getByText("Everything the AI never sees", { exact: false })).toHaveCount(0);
   await shot(page, "FO-7");
+  // Right-click: only the row's own menu, even as the pointer keeps moving over the row.
+  await home.click({ button: "right" });
+  await expect(menu).toBeHidden();
+  const box = (await home.boundingBox())!;
+  for (let step = 0; step < 6; step++) {
+    await page.mouse.move(box.x + 10 + step * 4, box.y + box.height / 2);
+    await page.waitForTimeout(200);
+  }
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expect(menu).toBeHidden();
+  await page.keyboard.press("Escape");
 });
 
 test("FO-8 split inbox: a home's folders as tabs, a folder's own folders as a second row", async ({ page, request }) => {
@@ -177,12 +193,12 @@ test("FO-10 New folder is one fixed-size sheet of steps, opened where it was ask
   await nav.getByRole("link", { name: "Read by Posty", exact: true }).hover();
   const homeMenu = page.getByRole("dialog", { name: "Read by Posty and its folders" });
   const first = (await homeMenu.locator('[data-testid="nav-category"]').first().boundingBox())?.y ?? 0;
-  expect((await homeMenu.getByRole("button", { name: "New folder…" }).boundingBox())?.y ?? Infinity).toBeLessThan(first);
-  expect((await homeMenu.getByRole("link", { name: "Manage folders…" }).boundingBox())?.y ?? Infinity).toBeLessThan(first);
+  expect((await homeMenu.getByRole("button", { name: "New folder" }).boundingBox())?.y ?? Infinity).toBeLessThan(first);
+  expect((await homeMenu.getByRole("link", { name: "Manage folders" }).boundingBox())?.y ?? Infinity).toBeLessThan(first);
   await page.mouse.move(900, 400);
   await expect(homeMenu).toBeHidden();
   await nav.getByRole("link", { name: "Kept private", exact: true }).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "New folder…" }).click();
+  await page.getByRole("menuitem", { name: "New folder" }).click();
   const dialog = page.getByRole("dialog", { name: "New folder" });
   const height = async () => (await dialog.boundingBox())?.height ?? 0;
   // Mail: Posty can't file what it doesn't read, so only a rule here.

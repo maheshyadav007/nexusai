@@ -123,13 +123,13 @@ test("folders sit inside folders, each home holds its own side, and a parent cou
   await expect(inboxMenu.getByRole("link", { name: "Alpha", exact: true })).toBeVisible();
   // A folder's menu is short; Show in Priority and filing older mail are in Edit folder. Moving it to the other side is one step.
   await projects.click({ button: "right" });
-  await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "Edit folder…", "Move to Kept private", "Hide from sidebar", "Remove folder…", "New folder…", "Manage folders…"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "Edit folder…", "Move to Kept private", "Hide from sidebar", "Remove folder…", "New folder", "Manage folders"]);
   await page.keyboard.press("Escape");
   await page.mouse.move(900, 400);
   // A home's menu makes a folder for that side.
   await kept.getByRole("link", { name: "Kept private", exact: true }).click({ button: "right" });
-  await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "New folder…", "Manage folders…"]);
-  await page.getByRole("menuitem", { name: "New folder…" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "New folder", "Manage folders"]);
+  await page.getByRole("menuitem", { name: "New folder" }).click();
   const dialog = page.getByRole("dialog", { name: "New folder" });
   // Opened from Kept private, it starts there; the AI can't file what it doesn't read.
   await expect(dialog.getByRole("radio", { name: "Posty", exact: true })).toBeDisabled();

@@ -82,7 +82,7 @@ test("a new folder stays in its home, empty or not, after navigation", async ({ 
   const names = [`Review empty A ${Date.now()}`, `Review empty B ${Date.now()}`];
   for (const name of names) {
     await nav.getByRole("link", { name: "Read by Posty", exact: true }).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "New folder…" }).click();
+    await page.getByRole("menuitem", { name: "New folder" }).click();
     const dialog = page.getByRole("dialog", { name: "New folder" });
     await dialog.getByRole("radio", { name: "Posty", exact: true }).click();
     await dialog.getByRole("textbox", { name: "What goes here" }).fill("Reviews of empty folders");

@@ -80,7 +80,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - FO-4 ☑️ Rules by sender/subject, in order
 - FO-5 ☑️ "Filed by rule X" + "This was wrong"
 - FO-6 🟡 Posty suggests rules, you approve
-- FO-7 ☑️ Two groups; hover says what each is
+- FO-7 ☑️ Two groups; hover lists folders, actions on top
 - FO-8 ☑️ Folders as tabs above the list
 - FO-9 ☑️ Move a folder between the two groups, with Undo
 - FO-10 ☑️ New folder as steps Mail › Inside › Name, opened where asked
