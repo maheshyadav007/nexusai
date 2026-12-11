@@ -191,25 +191,25 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 
 | ID | Feature | Status |
 |---|---|---|
-| NT-1 | A desktop notification for important mail, a mention, a finished chat and a due item; clicking opens it | 🟡 |
+| NT-1 | A desktop notification for important mail, a mention, a finished chat and a due item; clicking opens it | ☑️ urgent mail, mentions and finished chats by tests/alerts.test.ts |
 | NT-2 | Bell shows the count of things that need the person now, not everything | ☑️ |
 | NT-3 | Notification list: newest first, grouped by source, act from the list | ☑️ |
 | NT-4 | Mark all read and Clear all, on one line | ☑️ |
-| NT-5 | Quiet hours: no sounds or pop-ups in them, except urgent | 🟡 |
-| NT-6 | Mute notifications from one room or sender | 🟡 |
+| NT-5 | Quiet hours: no sounds or pop-ups in them, except urgent | ☑️ |
+| NT-6 | Mute notifications from one room or sender | ☑️ senders; rooms wait for Messages |
 
 ## 14. Settings
 
 | ID | Feature | Status |
 |---|---|---|
 | ST-1 | Opens on You: name, role, signature, what matters to you (Posty's personal prompt) | ☑️ |
-| ST-2 | Accounts: mail account, Knox connection status, model sign-in; each with status and Test | 🟡 |
-| ST-3 | Posty: model, what it may do without asking (send, move, delete: Allow / Ask / Off) | 🟡 |
-| ST-4 | What Posty knows about you: see, edit and remove each item | 🟡 |
-| ST-5 | Notifications: types on/off, quiet hours, sound | 🟡 |
-| ST-6 | Appearance: light, dark, follow system | 🟡 |
-| ST-7 | This computer: start with Windows, where data lives, storage used, recovery key | 🟡 |
-| ST-8 | Search settings by word | 🟡 |
+| ST-2 | Accounts: mail account, Knox connection status, model sign-in; each with status and Test | ☑️ Knox waits for Messages |
+| ST-3 | Posty: model, what it may do without asking (send, move, delete: Allow / Ask / Off) | ☑️ |
+| ST-4 | What Posty knows about you: see, edit and remove each item | ☑️ |
+| ST-5 | Notifications: types on/off, quiet hours, sound | ☑️ |
+| ST-6 | Appearance: light, dark, follow system | ☑️ |
+| ST-7 | This computer: start with Windows, where data lives, storage used, recovery key | ☑️ start with Windows shows only in the desktop app |
+| ST-8 | Search settings by word | ☑️ |
 
 ## 15. Privacy and safety
 

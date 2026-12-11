@@ -38,6 +38,8 @@ class Diagnostics(BaseModel):
     home: str
     free_bytes: int
     database_bytes: int
+    # Everything in the Home folder: mail, documents, indexes (ST-7).
+    used_bytes: int = 0
     proxy: str | None
     event_count: int
     failed_events: int

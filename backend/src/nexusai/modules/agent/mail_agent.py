@@ -540,6 +540,13 @@ def open_work_lines(db: Database, thread: int) -> str:
     )
 
 
+def _latest_sender(ctx: Context, thread: int) -> str:
+    rows = ctx.bus.db.fetch_all(
+        "SELECT from_addr FROM messages WHERE thread_id = ? ORDER BY date DESC LIMIT 1", (thread,)
+    )
+    return str(rows[0]["from_addr"]) if rows else ""
+
+
 def _style_samples(ctx: Context, thread: int) -> str:
     """Only when a reply is possible, so the cost is only paid for mail that might need a draft."""
     rows = ctx.bus.db.fetch_all(
@@ -1335,6 +1342,7 @@ class Triage:
                     f"/mail/thread/{thread}",
                     "urgent-mail",
                     True,
+                    about=_latest_sender(ctx, thread),
                 )
                 work.emit(
                     "mail.urgent", {"thread_id": thread}, source="agent", trace_id=ctx.trace_id

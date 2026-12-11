@@ -94,7 +94,14 @@ def in_quiet_hours(settings: QuietHours, now: datetime) -> bool:
 
 
 def notify(
-    ctx: Context, work: Any, title: str, detail: str, link: str | None, kind: str, urgent: bool
+    ctx: Context,
+    work: Any,
+    title: str,
+    detail: str,
+    link: str | None,
+    kind: str,
+    urgent: bool,
+    about: str = "",
 ) -> None:
     """Quiet hours hold back everything except what's marked urgent."""
     if not urgent and in_quiet_hours(load_quiet(ctx.bus.db), datetime.now().astimezone()):
@@ -102,7 +109,7 @@ def notify(
     work.emit(
         "notification.requested",
         NotificationRequested(
-            kind=kind, title=title[:200], detail=detail[:500], link=link
+            kind=kind, title=title[:200], detail=detail[:500], link=link, about=about[:320]
         ).model_dump(),
         source="agent",
         trace_id=ctx.trace_id,

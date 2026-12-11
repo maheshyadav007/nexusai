@@ -32,3 +32,12 @@ export function useMarkRead() {
     onSuccess: () => client.invalidateQueries({ queryKey: ["notifications"] }),
   });
 }
+
+/** NT-6: notifications from a sender stop; muted false lets them through again (Undo). */
+export function useMuteNotifications() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ about, muted }: { about: string; muted: boolean }) => command("notifications.mute", { about, muted }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+}

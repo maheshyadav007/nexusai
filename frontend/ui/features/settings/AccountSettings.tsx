@@ -220,7 +220,14 @@ export function AccountSettings({ brief = false }: { brief?: boolean }) {
             {brief ? null : <p className="text-sm tabular-nums text-ink-muted">{t("accounts.count", { count: status.data?.messages ?? 0 })}</p>}
             {brief ? null : <MailSyncControls />}
             {!active.has_password ? <p className="text-md text-status-warning">{t("accounts.noPassword")}</p> : null}
+            {test.data ? (
+              <p role="status" data-testid="account-test" className={`text-md ${test.data.ok ? "text-ink-primary" : "text-status-danger"}`}>
+                {test.data.ok ? t("accounts.test.ok") : test.data.results.filter((result) => !result.ok).map((result) => result.message).join(" ")}
+              </p>
+            ) : null}
+            {test.isError ? <ErrorState title={t("accounts.testFailed")} description={messageOf(test.error)} /> : null}
             <div className="flex gap-2">
+              {brief ? null : <Button loading={test.isPending} onClick={() => test.mutate({ profile: active.profile })}>{t("accounts.test")}</Button>}
               <Button variant={brief ? "quiet" : undefined} onClick={() => setEditing(true)}>{t("accounts.change")}</Button>
               {brief ? null : <Button variant="danger" loading={remove.isPending} onClick={() => remove.mutate(active.name)}>{t("accounts.remove")}</Button>}
             </div>

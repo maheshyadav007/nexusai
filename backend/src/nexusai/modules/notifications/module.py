@@ -6,6 +6,7 @@ from nexusai.contracts.notifications import (
     ClearNotifications,
     ListNotifications,
     MarkNotificationsRead,
+    MuteNotifications,
     Notification,
     NotificationList,
     NotificationRequested,
@@ -28,6 +29,11 @@ notifications_module = Module(
         ),
         # Cleared ones are kept until Undo has passed, and then never listed again.
         Migration("notifications_002", "ALTER TABLE notifications ADD COLUMN cleared TEXT"),
+        Migration(
+            "notifications_003",
+            "ALTER TABLE notifications ADD COLUMN about TEXT NOT NULL DEFAULT '';"
+            " CREATE TABLE notification_mutes (about TEXT PRIMARY KEY)",
+        ),
     ],
 )
 PAGE = 200
@@ -55,16 +61,34 @@ def _changed(work: Any, ctx: Context) -> int:
 @notifications_module.on("notification.requested", "notifications.store")
 def store(event: AppEvent, ctx: Context) -> None:
     request = NotificationRequested.model_validate(event.payload)
+    about = request.about.casefold()
     with ctx.bus.unit_of_work() as work:
+        if (
+            about
+            and work.tx.execute(
+                "SELECT 1 FROM notification_mutes WHERE about = ?", (about,)
+            ).fetchone()
+        ):
+            return
         work.tx.execute(
-            "INSERT INTO notifications (time, kind, title, detail, link) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO notifications (time, kind, title, detail, link, about)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
             (
                 datetime.now(UTC).isoformat(),
                 request.kind,
                 request.title,
                 request.detail,
                 request.link,
+                about,
             ),
+        )
+        # What the app shows, sounds and pops up for: kept, so a muted sender never gets this far.
+        work.emit(
+            "notification.added",
+            {**request.model_dump(), "about": about},
+            source=notifications_module.name,
+            trace_id=event.trace_id,
+            cause=event,
         )
         unread = work.tx.execute(UNREAD).fetchone()[0]
         work.emit(
@@ -115,6 +139,20 @@ def mark_read(command: MarkNotificationsRead, ctx: Context) -> NotificationsChan
             work.tx.execute("UPDATE notifications SET read = 1 WHERE read = 0")
         else:
             work.tx.execute("UPDATE notifications SET read = 1 WHERE id = ?", (command.id,))
+        unread = _changed(work, ctx)
+    return NotificationsChanged(unread=unread)
+
+
+@notifications_module.command("notifications.mute")
+def mute(command: MuteNotifications, ctx: Context) -> NotificationsChanged:
+    about = command.about.casefold()
+    with ctx.bus.unit_of_work() as work:
+        if command.muted:
+            work.tx.execute("INSERT OR IGNORE INTO notification_mutes (about) VALUES (?)", (about,))
+            # What already came from them stops waiting on the person too.
+            work.tx.execute("UPDATE notifications SET read = 1 WHERE about = ?", (about,))
+        else:
+            work.tx.execute("DELETE FROM notification_mutes WHERE about = ?", (about,))
         unread = _changed(work, ctx)
     return NotificationsChanged(unread=unread)
 

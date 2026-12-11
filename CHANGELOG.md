@@ -10,6 +10,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Notifications are grouped by kind with plain names, instead of a filter. Pointing at one shows Mark read.
 - Mark all read and Clear all are icons, so the panel's header fits on one line. Clear all closes the panel so its Undo is in reach.
 - Settings opens on You.
+- Pop-ups come only for what needs you, plus a finished chat while you're in another app. Quiet hours hold back everything but urgent mail.
+- Point at a notification and choose Mute to stop notifications from that sender. Undo lets them through again.
+- The kinds under Settings › Notifications turn off the pop-up as well as the sound.
+- A connected mail account has a Test button, and each signed-in model can send a test message from its ⋯ menu.
+- This computer shows how much space NexusAI uses.
 
 ## 2026-12-10
 

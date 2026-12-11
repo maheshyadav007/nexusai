@@ -140,22 +140,22 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MG-12 🟡 New messages within 5 s
 
 ## 13. Notifications
-- NT-1 🟡 Pop-ups that open the item
+- NT-1 ☑️ Pop-ups that open the item
 - NT-2 ☑️ Count only what needs you
 - NT-3 ☑️ Grouped, act from list
 - NT-4 ☑️ Mark all read / Clear all on one line
-- NT-5 🟡 Quiet hours
-- NT-6 🟡 Mute a room or sender
+- NT-5 ☑️ Quiet hours
+- NT-6 ☑️ Mute a room or sender
 
 ## 14. Settings
 - ST-1 ☑️ Opens on You (name, role, priorities)
-- ST-2 🟡 Accounts: status + Test
-- ST-3 🟡 Posty: model, Allow/Ask/Off per action
-- ST-4 🟡 What Posty knows: edit, remove
-- ST-5 🟡 Notifications, quiet hours, sound
-- ST-6 🟡 Light / dark / system
-- ST-7 🟡 Start with Windows, storage, recovery key
-- ST-8 🟡 Search settings
+- ST-2 ☑️ Accounts: status + Test
+- ST-3 ☑️ Posty: model, Allow/Ask/Off per action
+- ST-4 ☑️ What Posty knows: edit, remove
+- ST-5 ☑️ Notifications, quiet hours, sound
+- ST-6 ☑️ Light / dark / system
+- ST-7 ☑️ Start with Windows, storage, recovery key
+- ST-8 ☑️ Search settings
 
 ## 15. Privacy
 - PV-1 🟡 Local, encrypted; only model calls leave

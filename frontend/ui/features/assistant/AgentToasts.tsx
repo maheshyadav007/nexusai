@@ -82,7 +82,7 @@ export function AgentToasts() {
     () =>
       subscribe((event) => {
         // Away from the desktop app, the system shows it instead. A browser tab keeps it for later.
-        if (event.type !== "notification.requested" || event.payload.kind === "ask" || (desktopApi() && !appInFront())) return;
+        if (event.type !== "notification.added" || event.payload.kind === "ask" || (desktopApi() && !appInFront())) return;
         const { title, detail, link } = event.payload as { title?: string; detail?: string; link?: string };
         push({
           key: `note-${event.seq}`,

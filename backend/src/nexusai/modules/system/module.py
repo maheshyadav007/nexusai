@@ -4,6 +4,7 @@ import platform
 import shutil
 import time
 from datetime import UTC, datetime
+from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
@@ -62,12 +63,25 @@ def get_trace(query: GetTrace, ctx: Context) -> TraceView:
     return TraceView(events=events, lines=list(reversed(lines)))
 
 
+def _folder_bytes(folder: Path) -> int:
+    """shortcut: walks the whole Home on each ask; cache it if Settings ever opens slowly."""
+    total = 0
+    for root, _dirs, files in os.walk(folder):
+        for name in files:
+            try:
+                total += (Path(root) / name).lstat().st_size
+            except OSError:
+                continue  # Gone between listing and asking.
+    return total
+
+
 @system_module.query("diagnostics.get")
 def get_diagnostics(query: GetDiagnostics, ctx: Context) -> Diagnostics:
     home = ctx.config.home
     database = ctx.config.database_path
     size = database.stat().st_size if database.exists() else 0
     free = shutil.disk_usage(home).free
+    used = _folder_bytes(home)
     count = int(ctx.bus.db.fetch_all("SELECT COUNT(*) AS n FROM events")[0]["n"])
     failed = len(ctx.bus.failed_events())
     proxy = _proxy_host()
@@ -91,6 +105,7 @@ def get_diagnostics(query: GetDiagnostics, ctx: Context) -> Diagnostics:
         home=str(home),
         free_bytes=free,
         database_bytes=size,
+        used_bytes=used,
         proxy=proxy,
         event_count=count,
         failed_events=failed,

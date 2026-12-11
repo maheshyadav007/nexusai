@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useDateTime } from "@/ui/client/format";
 import { useLeadName } from "@/ui/client/home";
-import { useClearNotifications, useMarkRead, useNotifications, useRestoreNotifications } from "@/ui/client/notifications";
+import { useClearNotifications, useMarkRead, useMuteNotifications, useNotifications, useRestoreNotifications } from "@/ui/client/notifications";
 import { Icon } from "@/ui/icons";
 import { useSettings, useUpdateSettings } from "@/ui/client/settings";
 import { IconButton } from "@/ui/primitives/IconButton";
@@ -52,6 +52,7 @@ export function NotificationCenter() {
   const markRead = useMarkRead();
   const clear = useClearNotifications();
   const restore = useRestoreNotifications();
+  const mute = useMuteNotifications();
   const toast = useToast();
   const format = useDateTime();
   const settings = useSettings();
@@ -115,9 +116,15 @@ export function NotificationCenter() {
                         <span className="block text-sm tabular-nums text-ink-muted">{format(item.time)}</span>
                       </span>
                     </Pressable>
-                    {item.read ? null : (
-                      <span className="opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100">
-                        <IconButton icon="check" label={t("notifications.markRead")} onClick={() => markRead.mutate(item.id)} />
+                    {item.read && !item.about ? null : (
+                      <span className="flex opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100">
+                        {item.read ? null : <IconButton icon="check" label={t("notifications.markRead")} onClick={() => markRead.mutate(item.id)} />}
+                        {item.about ? (
+                          <IconButton icon="soundOff" label={t("notifications.mute", { who: item.about })} onClick={() => mute.mutate({ about: item.about ?? "", muted: true }, {
+                            onSuccess: () => toast({ title: t("notifications.muted", { who: item.about ?? "" }), action: { label: t("matters.undo"), run: () => mute.mutate({ about: item.about ?? "", muted: false }) } }),
+                            onError: (error) => toast({ title: error.message, tone: "danger" }),
+                          })} />
+                        ) : null}
                       </span>
                     )}
                   </li>

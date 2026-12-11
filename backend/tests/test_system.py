@@ -83,6 +83,59 @@ def test_a_trace_shows_its_events_and_logs(client: TestClient) -> None:
     assert empty == {"events": [], "lines": []}
 
 
+def test_a_muted_sender_notifies_no_more(client: TestClient) -> None:
+    """NT-6: muting a sender drops what they'd raise, before the list, a sound or a pop-up."""
+
+    def request(title: str, about: str) -> None:
+        with client.app.state.bus.unit_of_work() as work:  # type: ignore[attr-defined]
+            work.emit(
+                "notification.requested",
+                {"kind": "urgent-mail", "title": title, "detail": "", "link": None, "about": about},
+                source="test",
+                trace_id="t",
+            )
+
+    def titles() -> list[str]:
+        listing = client.post("/api/queries/notifications.list", json={}).json()
+        return [item["title"] for item in listing["items"]]
+
+    def added() -> list[str]:
+        rows = client.app.state.bus.db.fetch_all(  # type: ignore[attr-defined]
+            "SELECT payload FROM events WHERE type = 'notification.added'"
+        )
+        return [json.loads(row["payload"])["title"] for row in rows]
+
+    request("First", "Boss@Example.com")
+    for _ in range(200):
+        if titles():
+            break
+        time.sleep(0.01)
+    first = client.post("/api/queries/notifications.list", json={}).json()
+    assert first["items"][0]["about"] == "boss@example.com" and first["needs_you"] == 1
+    muted = client.post(
+        "/api/commands/notifications.mute", json={"about": "boss@example.com"}
+    ).json()
+    assert muted["unread"] == 0
+    request("Second", "boss@example.com")
+    request("Other", "someone@example.com")
+    for _ in range(200):
+        if "Other" in titles():
+            break
+        time.sleep(0.01)
+    assert titles() == ["Other", "First"]
+    assert "Second" not in added()
+    # Undo lets them through again.
+    client.post(
+        "/api/commands/notifications.mute", json={"about": "boss@example.com", "muted": False}
+    )
+    request("Third", "boss@example.com")
+    for _ in range(200):
+        if "Third" in titles():
+            break
+        time.sleep(0.01)
+    assert titles()[0] == "Third"
+
+
 def test_notifications_arrive_through_events_and_can_be_read(client: TestClient) -> None:
     def request(title: str, kind: str = "mail") -> None:
         with client.app.state.bus.unit_of_work() as work:  # type: ignore[attr-defined]
@@ -183,6 +236,8 @@ def test_support_report_has_no_personal_details(
     assert str(config.home) not in result["report"]
     assert "proxy.corp" not in result["report"]
     assert result["report"].startswith("NexusAI ")
+    # ST-7: what the Home holds, the database at least.
+    assert result["used_bytes"] >= result["database_bytes"] > 0
 
 
 def test_resource_use_measures_the_backend_and_what_it_started(client: TestClient) -> None:
