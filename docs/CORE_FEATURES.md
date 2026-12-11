@@ -116,6 +116,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | FO-7 | Two groups in the sidebar, Read by Posty and Kept private; pointing at one says what it is and lists its folders | ☑️ |
 | FO-8 | Split inbox: a group's folders as tabs above its list (as many as fit, the rest under "N more"); a folder's own folders as a second row | ☑️ |
 | FO-9 | Move a folder between Read by Posty and Kept private from its menu in one step, with Undo; its own folders, senders and mail go with it | ☑️ |
+| FO-10 | The New folder dialog is compact: name, the rule as one sentence ("Tagged [PLM] or [Reminder] → PLM") with its match count, View and Edit; the full rule editor (And, Unless), where it lives (Read by Posty / Kept private) and Show in Priority appear only on Edit or when opened empty from the sidebar | ❌ mockup output/hide-tags-mockup/v3.png |
 
 ## 8. Search
 
@@ -172,7 +173,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PM-6 | A conversation with a deadline gets a to-do with the date, in Needs you | 🟡 |
 | PM-7 | "Hide from AI": Posty never reads that conversation or sender | 🟡 |
 | PM-8 | Automated mail (newsletters, notifications) never reaches the model unless it could cost the person something | 🟡 |
-| PM-9 | Right-click Hide from AI (and New folder from this) opens the New folder dialog prefilled from the email: pick one or more of its [tags] and/or its sender, which fill the rule; Hide puts the folder in Kept private, new matching mail follows, and "Only this conversation" stays as a link | ❌ mockup output/hide-tags-mockup/v2.html, waiting for approval |
+| PM-9 | Right-click Hide from AI opens the folder dialog (FO-10) prefilled from the email: pick one or more of its [tags] and its sender; put them in a new folder (named after the first tag, in Kept private) or add the rule to a folder they have (preselected when one already matches); new matching mail follows; "Only this conversation" stays as a link | ❌ mockup output/hide-tags-mockup/v3.png |
 | PM-10 | Code works out how each email reached the person from its headers and their names list: a reply in their thread, named in the new words, in To, Cc while someone else is asked, a plain forward, tool mail; the Mail agent is given it in one line | ❌ plan: docs/INTELLIGENCE_LAYER_PLAN.md |
 | PM-11 | The Mail and Brief agents' built-in prompts say direct involvement is what counts and name corporate noise (PLM, Swarm, GitHub/Gerrit, Jira and tickets, CI/build mail, automated systems, newsletters, ads, mailing lists); the Brief agent sees all judged mail, not only waiting-on-you or high, and leaves noise out unless the person's preferences say otherwise | ❌ plan: docs/INTELLIGENCE_LAYER_PLAN.md |
 | PM-12 | Each of Posty, the Mail agent and the Brief agent has one page with its three parts: the built-in prompt (read only), the person's preferences, and output style; preferences can be set there, in chat or from a brief line; a topic preference matches by meaning, not the exact word | ❌ mockup first |
