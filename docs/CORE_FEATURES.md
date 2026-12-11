@@ -171,7 +171,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PM-6 | A conversation with a deadline gets a to-do with the date, in Needs you | 🟡 |
 | PM-7 | "Hide from AI": Posty never reads that conversation or sender | 🟡 |
 | PM-8 | Automated mail (newsletters, notifications) never reaches the model unless it could cost the person something | 🟡 |
-| PM-9 | Right-click Hide from AI offers each [tag] in the subject ("Mail tagged [PLM]"), beside sender and this conversation; it makes a rule by that tag into Kept private, and new tagged mail follows | ❌ mockup output/hide-tags-mockup, waiting for approval |
+| PM-9 | Right-click Hide from AI (and New folder from this) opens the New folder dialog prefilled from the email: pick one or more of its [tags] and/or its sender, which fill the rule; Hide puts the folder in Kept private, new matching mail follows, and "Only this conversation" stays as a link | ❌ mockup output/hide-tags-mockup/v2.html, waiting for approval |
 
 ## 12. Messages (Matrix)
 

@@ -5,6 +5,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-11
 
 **Changed**
+- An open email files through one place: its folder chips and Add to folder. The separate Category menu is gone; remove a folder with its ×.
 - New installs read in the Bookish fonts (Newsreader headings, Inter text) instead of Instrument. A font you already picked stays.
 - The bell's panel no longer starts with "Since you last looked". The bell lights only for notifications, not for mail that came in.
 - The bell counts only what needs you: urgent mail, Posty asking, mentions, reminders, overdue items and problems. Agent progress, rule matches and usage notes still show in the list, under Earlier.

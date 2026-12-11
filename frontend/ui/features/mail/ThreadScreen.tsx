@@ -243,8 +243,6 @@ function MessageCard({ message, open: startsOpen, cited = false, onReply, onForw
   );
 }
 
-const NO_CATEGORY = "none";
-
 /** Move to a folder, from the header. */
 function MoveMenu({ row }: { row: ThreadRow }) {
   const categories = useCategories();
@@ -316,9 +314,7 @@ export function ThreadScreen({ id, onLeave, folder: backTo, cited }: { id: numbe
   const setFlag = useSetFlag();
   const move = useMoveThread();
   const setStatus = useSetStatus();
-  const setCategory = useSetCategory();
   const setImportance = useSetImportance();
-  const categories = useCategories();
   const replyDraft = useReplyDraft();
   const forwardDraft = useForwardDraft();
   const writeReply = useDraftReply();
@@ -380,8 +376,6 @@ export function ThreadScreen({ id, onLeave, folder: backTo, cited }: { id: numbe
   const { thread: row, messages } = thread.data;
   const forward = (message: MessageView) => forwardDraft.mutate({ message_id: message.id }, { onSuccess: (result) => setComposing({ draft: result.draft, dropped: [] }), onError: (error) => toast({ title: t("mail.forwardFailed"), description: error.message, tone: "danger" }) });
   const reply = (message: MessageView, replyAll: boolean) => replyDraft.mutate({ message_id: message.id, reply_all: replyAll }, { onSuccess: (result) => setComposing({ draft: result.draft, dropped: result.dropped }) });
-  const names = (categories.data?.categories ?? []).filter((item) => !item.proposed).map((item) => item.name);
-  const categoryOptions = [{ value: NO_CATEGORY, label: t("mail.category.none") }, ...[...new Set([...names, ...(row.category ? [row.category] : [])])].map((name) => ({ value: name, label: name }))];
   const moveAway = (to: "archive" | "trash") => move.mutate({ id, to }, { onSuccess: () => {
     toast({ title: t(to === "archive" ? "mail.moved.archive" : "mail.moved.trash"), action: { label: t("mail.undo"), run: () => move.mutate({ id, to: "inbox" }, { onError: (error) => toast({ title: error.message, tone: "danger" }) }) } });
     if (onLeave) onLeave(); else router.push(folder);
@@ -406,12 +400,11 @@ export function ThreadScreen({ id, onLeave, folder: backTo, cited }: { id: numbe
           <MoreMenu row={row} sender={messages[0]?.from_addr ?? ""} name={messages[0]?.from_name || messages[0]?.from_addr || ""} />
         </div>
         <h2 className="break-words text-xl font-medium text-ink-primary">{row.subject || t("mail.noSubject")}</h2>
-        {/* Status, importance and folder wait for the pointer, like a row's meta in the list. */}
+        {/* Status and importance wait for the pointer, like a row's meta in the list. */}
         {/* Faded, not hidden: still there for a screen reader and the Tab key. */}
         <div className="flex flex-wrap items-center gap-2 opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover/meta:opacity-100">
           <Select quiet label={t("mail.status.label")} value={row.status} options={STATUSES} onChange={(status) => setStatus.mutate({ id, status: status as ThreadStatus })} />
           <Select quiet label={t("mail.importance.label")} value={row.importance} options={IMPORTANCE} onChange={(importance) => setImportance.mutate({ id, importance: importance as Importance })} />
-          <Select quiet label={t("mail.category")} value={row.category ?? NO_CATEGORY} options={categoryOptions} onChange={(category) => setCategory.mutate({ id, category: category === NO_CATEGORY ? null : category })} />
         </div>
         <ThreadFiling thread={row} messages={messages} />
         {row.why ? <WhyHere thread={id} reason={row.why} /> : null}
