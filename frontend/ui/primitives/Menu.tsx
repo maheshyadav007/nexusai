@@ -3,7 +3,7 @@
 import * as RadixContextMenu from "@radix-ui/react-context-menu";
 import { ROW_SIZE } from "./rowSize";
 import * as RadixMenu from "@radix-ui/react-dropdown-menu";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useCallback, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/ui/icons";
 import { menuHasIcons, type MenuItem } from "./menuItems";
 
@@ -15,6 +15,41 @@ const ROW = `flex cursor-default items-center ${ROW_SIZE} rounded-sm outline-non
 
 // Dropdown and right-click menus are the same Radix parts under two names.
 type Parts = typeof RadixMenu | typeof RadixContextMenu;
+
+/** How far a side menu sits from its row, read from the panel the row is in (whatever the theme
+ *  makes its padding and border): past the padding and border, one border's width clear of the
+ *  panel, never over it; and lifted by the same, so its first row lines up with this one. */
+function useSideOffsets() {
+  const [offsets, setOffsets] = useState({ sideOffset: 0, alignOffset: 0 });
+  const measure = useCallback((row: HTMLElement | null) => {
+    const panel = row?.closest<HTMLElement>('[role="menu"]');
+    if (!panel) return;
+    const style = getComputedStyle(panel);
+    const border = parseFloat(style.borderRightWidth);
+    const next = { sideOffset: parseFloat(style.paddingRight) + border * 2, alignOffset: -(parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth)) };
+    // Radix calls this on every render: a new object each time would render again, forever.
+    setOffsets((now) => (now.sideOffset === next.sideOffset && now.alignOffset === next.alignOffset ? now : next));
+  }, []);
+  return [offsets, measure] as const;
+}
+
+function SubMenu({ parts: P, item, icons }: { parts: Parts; item: MenuItem & { items: readonly MenuItem[] }; icons: boolean }) {
+  const [offsets, measure] = useSideOffsets();
+  return (
+    <P.Sub>
+      <P.SubTrigger ref={measure} {...(item.disabled === undefined && item.items.length ? {} : { disabled: Boolean(item.disabled) || !item.items.length })} className={`${ROW} text-ink-primary`}>
+        {icons && item.icon ? <Icon name={item.icon} /> : null}
+        <span className="flex-1">{item.label}</span>
+        <Icon name="chevronRight" className="h-3 w-3 text-ink-muted" />
+      </P.SubTrigger>
+      <P.Portal>
+        <P.SubContent {...offsets} collisionPadding={16} className={MENU_PANEL}>
+          <Items parts={P} items={item.items} />
+        </P.SubContent>
+      </P.Portal>
+    </P.Sub>
+  );
+}
 
 function Items({ parts: P, items }: { parts: Parts; items: readonly MenuItem[] }) {
   const icons = menuHasIcons(items);
@@ -37,20 +72,7 @@ function Items({ parts: P, items }: { parts: Parts; items: readonly MenuItem[] }
               {icons && item.checked ? <Icon name="check" className="h-4 w-4 text-ink-primary" /> : null}
             </P.CheckboxItem>
           ) : item.items ? (
-            <P.Sub>
-              <P.SubTrigger {...(item.disabled === undefined && item.items.length ? {} : { disabled: Boolean(item.disabled) || !item.items.length })} className={`${ROW} text-ink-primary`}>
-                {icons && item.icon ? <Icon name={item.icon} /> : null}
-                <span className="flex-1">{item.label}</span>
-                <Icon name="chevronRight" className="h-3 w-3 text-ink-muted" />
-              </P.SubTrigger>
-              <P.Portal>
-                {/* Placed from the row, which sits inside the panel's padding (4) and border (1): 6 leaves
-                    1px between the two panels instead of an overlap; -5 lines its first row up with this one. */}
-                <P.SubContent sideOffset={6} alignOffset={-5} collisionPadding={16} className={MENU_PANEL}>
-                  <Items parts={P} items={item.items} />
-                </P.SubContent>
-              </P.Portal>
-            </P.Sub>
+            <SubMenu parts={P} item={{ ...item, items: item.items }} icons={icons} />
           ) : (
             <P.Item {...disabled(item)} onSelect={() => item.onSelect?.()} className={`${ROW} ${item.danger ? "text-status-danger" : "text-ink-primary"}`}>
               {icons && item.icon ? <Icon name={item.icon} /> : null}
