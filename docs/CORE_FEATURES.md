@@ -143,6 +143,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NY-7 | Add a to-do by typing one line, with an optional date | 🟡 (Tasks) |
 | NY-8 | The brief's lines open their item; the brief and the list never disagree | 🟡 |
 | NY-9 | A due item reminds the person once at its time | 🟡 |
+| NY-10 | Between morning briefs, code only updates or removes a line when its matter changes or is done; whether new mail earns a line is the Brief agent's call, in a batched run (every 30 or 60 min, to decide), and no run when nothing is new | ❌ plan: docs/INTELLIGENCE_LAYER_PLAN.md |
 
 ## 10. Posty (chat)
 
@@ -172,6 +173,10 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PM-7 | "Hide from AI": Posty never reads that conversation or sender | 🟡 |
 | PM-8 | Automated mail (newsletters, notifications) never reaches the model unless it could cost the person something | 🟡 |
 | PM-9 | Right-click Hide from AI (and New folder from this) opens the New folder dialog prefilled from the email: pick one or more of its [tags] and/or its sender, which fill the rule; Hide puts the folder in Kept private, new matching mail follows, and "Only this conversation" stays as a link | ❌ mockup output/hide-tags-mockup/v2.html, waiting for approval |
+| PM-10 | Code works out how each email reached the person from its headers and their names list: a reply in their thread, named in the new words, in To, Cc while someone else is asked, a plain forward, tool mail; the Mail agent is given it in one line | ❌ plan: docs/INTELLIGENCE_LAYER_PLAN.md |
+| PM-11 | The Mail and Brief agents' built-in prompts say direct involvement is what counts and name corporate noise (PLM, Swarm, GitHub/Gerrit, Jira and tickets, CI/build mail, automated systems, newsletters, ads, mailing lists); the Brief agent sees all judged mail, not only waiting-on-you or high, and leaves noise out unless the person's preferences say otherwise | ❌ plan: docs/INTELLIGENCE_LAYER_PLAN.md |
+| PM-12 | Each of Posty, the Mail agent and the Brief agent has one page with its three parts: the built-in prompt (read only), the person's preferences, and output style; preferences can be set there, in chat or from a brief line; a topic preference matches by meaning, not the exact word | ❌ mockup first |
+| PM-13 | Mail meant for the person that asks something is found as a reply owed (after a wait still to decide), the Mail agent drafts it, Needs you lists it oldest first with Reply opening the draft, and it clears when they reply | ❌ plan: docs/INTELLIGENCE_LAYER_PLAN.md |
 
 ## 12. Messages (Matrix)
 

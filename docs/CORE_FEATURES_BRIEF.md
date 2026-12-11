@@ -104,6 +104,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - NY-7 🟡 Add a to-do in one line
 - NY-8 🟡 Brief and list always agree
 - NY-9 🟡 Reminds once when due
+- NY-10 ❌ Brief adds new items during the day by the Brief agent, batched; code only updates or removes lines
 
 ## 10. Posty chat
 - PC-1 🟡 Opens anywhere, covers reader
@@ -127,6 +128,10 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PM-7 🟡 Hide from AI
 - PM-8 🟡 Automated mail skips the model
 - PM-9 ❌ Hide from AI = New folder prefilled: tags, sender
+- PM-10 ❌ How it reached you (reply, named, To, Cc with someone else asked, forward, tool), given to the Mail agent
+- PM-11 ❌ Brief shows only mail you're directly in; corporate noise (PLM, Swarm, GitHub, tickets, CI, newsletters, ads) stays out unless your preferences say so
+- PM-12 ❌ One page per agent: built-in prompt, your preferences, output style; topic preferences match by meaning
+- PM-13 ❌ Replies owed found by themselves, with a draft ready
 
 ## 12. Messages (Matrix)
 - MG-1 🟡 Rooms: unread, mentions, newest first
