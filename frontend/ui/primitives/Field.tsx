@@ -15,7 +15,7 @@ export interface FieldStatus {
 
 const STATUS_TONE = { ok: "text-status-success", danger: "text-status-danger" } as const;
 
-export function Field({ label, hint, error, status, aside, children }: { label: string; hint?: string; error?: string; status?: FieldStatus; aside?: ReactNode; children: (control: FieldControlProps) => ReactNode }) {
+export function Field({ label, hideLabel = false, hint, error, status, aside, children }: { label: string; hideLabel?: boolean; hint?: string; error?: string; status?: FieldStatus; aside?: ReactNode; children: (control: FieldControlProps) => ReactNode }) {
   const id = useId();
   const noteId = `${id}-note`;
   const statusId = `${id}-status`;
@@ -24,7 +24,7 @@ export function Field({ label, hint, error, status, aside, children }: { label: 
   return (
     <div data-field className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-md font-medium text-ink-primary">
+        <label htmlFor={id} className={hideLabel ? "sr-only" : "text-md font-medium text-ink-primary"}>
           {label}
         </label>
         {aside}

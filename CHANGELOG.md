@@ -5,6 +5,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-11
 
 **Fixed**
+- Mark all as read shows a double tick, so it reads as an action, not a ticked setting.
+- Tick boxes in menus (What Priority shows) are square, since you can tick several.
+- Switches look clearly off when off: a light track instead of a dark one.
+- New folder's Name step says Name once: the field shows "Folder name" inside it.
 - A menu's side menu, such as What Priority shows, opens just beside it instead of over its edge.
 - Read by Posty's and Kept private's menus look the same: no heading, New folder and Manage folders on top, a line, then the folders. They no longer open beside a right-click menu.
 - Menu items read New folder and Manage folders, without the trailing dots.

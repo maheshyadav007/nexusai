@@ -40,7 +40,7 @@ export function MailNavMenu({ href, scope, category, home, moreFolder, children 
   const view = "folder" in scope ? scope.folder : undefined;
   // Sent and Drafts have nothing to mark read or change.
   const items: MenuItem[] = !category && !home && (view === "sent" || view === "drafts") ? [] : [
-    { id: "read", label: t("menu.markFolderRead"), icon: "check", disabled: busy, onSelect: () => read.mutate() },
+    { id: "read", label: t("menu.markFolderRead"), icon: "markRead", disabled: busy, onSelect: () => read.mutate() },
   ];
   if (moreFolder) items.push({ id: "more", label: t("mail.folder.getRest"), icon: "background", disabled: busy, onSelect: () => more.mutate({ folder: moreFolder }, { onError: failed }) });
   if (view === "priority" && !category) {

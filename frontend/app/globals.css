@@ -250,7 +250,8 @@ svg.icon {
   width: var(--toggle-width);
   padding: var(--toggle-gap);
   border-radius: var(--radius-full);
-  background: theme(colors.line.strong);
+  /* Off is a light track, so it never reads as on; on is ink. */
+  background: theme(colors.line.subtle);
   transition: background-color var(--motion-normal) var(--motion-easing);
 }
 .t-toggle[data-state="checked"] {

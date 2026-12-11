@@ -112,6 +112,10 @@ test("folder and category context menus perform scoped operations", async ({ pag
   const gap = side!.x - (main!.x + main!.width);
   expect(gap).toBeGreaterThanOrEqual(0);
   expect(gap).toBeLessThanOrEqual(2);
+  // Several can be ticked, so the tick boxes are square, not round.
+  const mark = page.getByRole("menuitemcheckbox", { name: "Waiting on you", exact: true }).locator("span[aria-hidden]").first();
+  const [radius, width] = await mark.evaluate((node) => [parseFloat(getComputedStyle(node).borderTopLeftRadius), node.getBoundingClientRect().width]);
+  expect(radius).toBeLessThan(width! / 2);
   await page.getByRole("menuitemcheckbox", { name: "Mail not in any folder", exact: true }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Mail not in any folder", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect.poll(async () => (await post(request, "/api/queries/settings.get")).priority_shows).toEqual(["waiting_on_you", "waiting_on_others", "important", "unfiled"]);
