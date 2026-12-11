@@ -5,7 +5,8 @@ import { defineConfig } from "@playwright/test";
 import base from "./playwright.config";
 
 // The core feature checks (docs/CORE_FEATURES.md), one test per feature ID, on a clean mailbox of
-// their own. Same servers as the main suite, so the two can't run at the same time.
+// their own. Same servers and ports as the main suite (e2e/ports.ts), so the two can't run at the same time;
+// the person's app on 4000/4100 can stay open.
 //   npx playwright test -c playwright.core.config.ts
 //   node scripts/core-report.mjs   → output/core-report/index.html
 //   CORE_REUSE=1 E2E_HOME=… npx playwright test -c playwright.core.config.ts -g ML-4   (servers already up)

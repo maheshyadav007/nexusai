@@ -62,7 +62,8 @@ test("full screen switches chats and starts a new one without leaving full scree
   await expect(page.getByTestId("conversation-switcher")).toContainText("New chat");
 
   await page.getByTestId("conversation-switcher").click();
-  await page.getByRole("button", { name: /First of two/ }).first().click();
+  // Only the switcher's rows: the status pill at the top also says "First of two is ready" once it answers.
+  await page.getByTestId(/^conversation-(option|new)$/).filter({ hasText: "First of two" }).first().click();
   await expect(page).toHaveURL(first);
   await expect(page.getByTestId("user-message")).toContainText("First of two");
 });
