@@ -1,4 +1,4 @@
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -428,6 +428,15 @@ class HidePreview(BaseModel):
     thread: int
 
 
+class HideChoice(BaseModel):
+    """A [tag] in the conversation's subject, or someone who wrote in it, with how many
+    conversations here have it."""
+
+    value: str
+    name: str = ""
+    conversations: int = 0
+
+
 class HideFromAiPreview(BaseModel):
     # Who "everything from" means; empty when only the person wrote in the conversation.
     sender: str = ""
@@ -436,6 +445,31 @@ class HideFromAiPreview(BaseModel):
     conversation_emails: int = 0
     # The folder its mail would go to.
     folder: str = ""
+    # What the dialog offers to tick: the subject's tags, then everyone else who wrote in it.
+    tags: list[HideChoice] = Field(default_factory=list)
+    senders: list[HideChoice] = Field(default_factory=list)
+
+
+Tag = Annotated[str, Field(min_length=1, max_length=64)]
+Address = Annotated[str, Field(min_length=3, max_length=320)]
+
+
+class HideByRule(BaseModel):
+    """Hide from AI, or Let the AI read, for mail like a conversation's: every ticked tag in the
+    subject and any ticked sender. It goes to a folder, the group itself, or a new folder."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    thread: int
+    tags: list[Tag] = Field(default_factory=list, max_length=10)
+    senders: list[Address] = Field(default_factory=list, max_length=20)
+    # False: Kept private (hide from AI). True: Read by Posty (let the AI read).
+    reads: bool = False
+    # An existing folder in that group; with neither this nor new_folder, the group itself.
+    folder: str | None = Field(default=None, max_length=64)
+    new_folder: str | None = Field(default=None, max_length=64)
+    in_priority: bool = False
+    move_existing: bool = True
 
 
 class HiddenFromAi(BaseModel):

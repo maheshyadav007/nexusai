@@ -9,11 +9,19 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from nexusai.contracts.mail import HiddenFromAi, HideFromAi, HideFromAiPreview, MailRule, RuleSet
+from nexusai.contracts.mail import (
+    HiddenFromAi,
+    HideChoice,
+    HideFromAi,
+    HideFromAiPreview,
+    MailRule,
+    RuleSet,
+)
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.mail import accounts, rules, sorting
 from nexusai.modules.mail import folders as folder_tree
+from nexusai.modules.mail.parse import tags_of
 
 MIGRATION = Migration(
     "mail_hidden_undo_001",
@@ -30,15 +38,56 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-def _sender(ctx: Context, thread: int) -> tuple[str, str]:
-    """Who the conversation is from: the newest email someone else wrote, as address and name."""
+def _own(ctx: Context) -> set[str]:
     _, profiles = accounts.read_accounts(ctx.config)
-    own = {
+    return {
         address.casefold()
         for profile in profiles.values()
         for address in (profile.address or "", profile.auth.user)
         if "@" in address
     }
+
+
+def choices(ctx: Context, thread: int) -> tuple[list[HideChoice], list[HideChoice]]:
+    """The conversation's [tags] and everyone else who wrote in it, newest first, each with how
+    many conversations here have it."""
+    db = ctx.bus.db
+    account = accounts.current_account(ctx.config)
+    rows = db.fetch_all(
+        "SELECT subject, from_addr, from_name FROM messages WHERE thread_id = ?"
+        " ORDER BY date DESC, id DESC",
+        (thread,),
+    )
+    tags: dict[str, str] = {}
+    people: dict[str, str] = {}
+    own = _own(ctx)
+    for row in rows:
+        for tag in tags_of(row["subject"] or ""):
+            tags.setdefault(tag.casefold(), tag)
+        address = (row["from_addr"] or "").strip().lower()
+        if "@" in address and address not in own:
+            people.setdefault(address, (row["from_name"] or "").strip() or address)
+
+    def count(sql: str, value: str) -> int:
+        return int(db.fetch_all(sql, (account, value))[0]["n"])
+
+    # A tag is counted where its bracket opens the word: "[PLM" finds [PLM] and [PLM-1104].
+    by_tag = (
+        "SELECT COUNT(DISTINCT thread_id) AS n FROM messages WHERE account = ? AND subject LIKE ?"
+    )
+    by_sender = f"SELECT COUNT(DISTINCT thread_id) AS n {FROM_SENDER}"  # noqa: S608
+    return (
+        [HideChoice(value=tag, conversations=count(by_tag, f"%[{tag}%")) for tag in tags.values()],
+        [
+            HideChoice(value=address, name=name, conversations=count(by_sender, address))
+            for address, name in people.items()
+        ],
+    )
+
+
+def _sender(ctx: Context, thread: int) -> tuple[str, str]:
+    """Who the conversation is from: the newest email someone else wrote, as address and name."""
+    own = _own(ctx)
     rows = ctx.bus.db.fetch_all(
         "SELECT from_addr, from_name FROM messages WHERE thread_id = ? ORDER BY date DESC, id DESC",
         (thread,),
@@ -77,8 +126,9 @@ def preview(ctx: Context, thread: int) -> HideFromAiPreview:
     conversation = db.fetch_all(
         "SELECT COUNT(DISTINCT message_id) AS n FROM messages WHERE thread_id = ?", (thread,)
     )[0]["n"]
+    tags, senders = choices(ctx, thread)
     if not sender:
-        return HideFromAiPreview(conversation_emails=conversation, folder=ALONE)
+        return HideFromAiPreview(conversation_emails=conversation, folder=ALONE, tags=tags)
     emails = db.fetch_all(
         f"SELECT COUNT(DISTINCT message_id) AS n {FROM_SENDER}",  # noqa: S608
         (account, sender),
@@ -89,6 +139,8 @@ def preview(ctx: Context, thread: int) -> HideFromAiPreview:
         sender_emails=emails,
         conversation_emails=conversation,
         folder=_folder_for(ctx, sender, name),
+        tags=tags,
+        senders=senders,
     )
 
 
@@ -174,6 +226,12 @@ def undo(ctx: Context, identifier: int) -> None:
             return [*(r for r in current if not sorting._about(r, {sender})), *restored]
 
         rules.change_rules(ctx.config.home, put_back)
+    if state["scope"] == "rule":
+        added = state["rule"]
+        back = RuleSet.model_validate({"rules": state.get("replaced", [])}).rules
+        rules.change_rules(
+            ctx.config.home, lambda now: [*(r for r in now if r.name != added), *back]
+        )
     account = accounts.current_account(ctx.config)
     with ctx.bus.unit_of_work() as work:
         if state["scope"] == "sender":
@@ -220,3 +278,38 @@ def undo(ctx: Context, identifier: int) -> None:
         work.emit("mail.changed", {"reason": "categories"}, source="mail", trace_id=ctx.trace_id)
         work.emit("rules.changed", {"count": 1}, source="mail", trace_id=ctx.trace_id)
         work.emit("categories.changed", {}, source="mail", trace_id=ctx.trace_id)
+
+
+def remember(ctx: Context, state: dict[str, Any], thread_ids: list[int]) -> None:
+    """What these conversations and their emails are now, so Undo can put them back."""
+    db = ctx.bus.db
+    marks = ",".join("?" * len(thread_ids)) or "NULL"
+    state["threads"] = [
+        dict(row)
+        for row in db.fetch_all(
+            "SELECT id, category, category_source, why, latest_rule FROM threads"  # noqa: S608
+            f" WHERE id IN ({marks})",
+            thread_ids,
+        )
+    ]
+    state["messages"] = [
+        dict(row)
+        for row in db.fetch_all(
+            f"SELECT id, rule, why FROM messages WHERE thread_id IN ({marks})",  # noqa: S608
+            thread_ids,
+        )
+    ]
+
+
+def save_undo(ctx: Context, state: dict[str, Any]) -> int:
+    with ctx.bus.unit_of_work() as work:
+        undo = int(
+            work.tx.execute(
+                "INSERT INTO mail_hidden_undo (created, state) VALUES (?, ?)",
+                (_now(), json.dumps(state)),
+            ).lastrowid
+            or 0
+        )
+        work.emit("mail.changed", {"reason": "categories"}, source="mail", trace_id=ctx.trace_id)
+        work.emit("categories.changed", {}, source="mail", trace_id=ctx.trace_id)
+    return undo

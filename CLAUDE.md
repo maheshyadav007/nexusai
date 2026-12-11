@@ -100,6 +100,7 @@ Agreed with the person over iterations 2026-11 → 2026-12; `frontend/ui/DESIGN_
 - **Short words.** Concise labels, no explanatory sentences in the UI; say what happened and where ("Mail from Sara now goes to Sara", "Kept in Drafts").
 - **One system.** Spacing only from the theme scale, one control height and rounding, components only from `ui/primitives` (choice controls: Switch / Segmented / TileGroup / Select / Checkbox list), selected = neutral ink wash. Never repeat what the screen already shows; long lists go behind a link.
 - **Logical order.** Most-used first, related things side by side, one place for each thing (one home per feature, same menus everywhere), keys for the common actions.
+- **Steps, not long forms.** A dialog with several choices (Hide from AI, New folder, and any like them) is one fixed-size sheet of steps that slide sideways under their names (Mail › Folder › Name): a finished name goes back to it, the footer stays put with the action and its count, what was picked isn't repeated above, and it starts from where it was opened (the right-clicked mail, the group or folder it came from). The `StepSheet` primitive.
 - **Keep what's built.** A mockup that redraws other areas doesn't change them; only the area it's for is built.
 
 ## Working conventions

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiRequestError, command } from "@/ui/client/api";
 import type { MailCategory, MailRule, RuleCondition, RuleExample, SaveCategory } from "@/ui/client/contracts.generated";
 import { useCategories, useRuleMatches, useRules, useSaveCategory, useUpdateCategory, useWholeRulePreview } from "@/ui/client/mail";
+import { Icon } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
 import { Checkbox } from "@/ui/primitives/Checkbox";
 import { ChipInput } from "@/ui/primitives/ChipInput";
@@ -16,6 +17,8 @@ import { IconButton } from "@/ui/primitives/IconButton";
 import { Input, Textarea } from "@/ui/primitives/Input";
 import { Reveal } from "@/ui/primitives/Motion";
 import { Segmented } from "@/ui/primitives/Segmented";
+import { SheetOption, StepSheet } from "@/ui/primitives/StepSheet";
+import { Switch } from "@/ui/primitives/Switch";
 import { Select } from "@/ui/primitives/Select";
 import { Tabs } from "@/ui/primitives/Tabs";
 import { useToast } from "@/ui/primitives/Toast";
@@ -142,6 +145,8 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
   const [existing, setExisting] = useState(true);
   const [sortOld, setSortOld] = useState(false);
   const [viewing, setViewing] = useState(false);
+  // Making a folder goes Mail › Inside › Name; editing one stays one form.
+  const [step, setStep] = useState(0);
   const [counted, setCounted] = useState<{ lines: Line[]; name: string }>({ lines: [], name: "" });
   useEffect(() => {
     if (!open) return;
@@ -154,6 +159,7 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
     setExisting(true);
     setSortOld(false);
     setViewing(false);
+    setStep(0);
     writing.reset();
   }, [open, inside, category?.name, Boolean(ownRule)]);
   const parentName = place.startsWith("folder:") ? place.slice("folder:".length) : null;
@@ -237,6 +243,60 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
   const counts = preview.data;
   const named = Boolean(category || counted.name);
   const spare = Math.max(0, LINES_KEPT - lines.length);
+  if (!category) {
+    const mailReady = chosen === "smart" ? Boolean(description.trim()) : conditions.length > 0;
+    const moving = named ? counts?.to_move ?? 0 : counts?.conversations ?? 0;
+    const showMove = step > 0 && (chosen === "smart" ? mailReady : moving > 0);
+    const placeRows = (keptSide: boolean) => [
+      <SheetOption key={keptSide ? "home:kept" : "home:reads"} multiple={false} picked={place === (keptSide ? "home:kept" : "home:reads")} disabled={keptSide && chosen === "smart"} onPick={() => setPlace(keptSide ? "home:kept" : "home:reads")} lead={<Icon name={keptSide ? "keptFromAi" : "readByAi"} className="h-4 w-4 text-ink-muted" />} label={t(keptSide ? "nav.home.kept" : "nav.home.inbox", { agent: lead })} note={t("folder.new.topLevel")} />,
+      // shortcut: one indent for every depth; deeper folders are rare, set them in by depth if they aren't.
+      ...folderTree(all, keptSide).map((row) => (
+        <SheetOption key={row.item.name} indent multiple={false} picked={place === `folder:${row.item.name}`} disabled={keptSide && chosen === "smart"} onPick={() => setPlace(`folder:${row.item.name}`)} lead={<Icon name="folder" className="h-4 w-4 text-ink-muted" />} label={row.item.name} />
+      )),
+    ];
+    return (
+      <StepSheet title={t("folder.new.title")} testId="new-folder" open={open} onOpenChange={onOpenChange} step={step} onStep={setStep} steps={[
+        { name: t("folder.new.step.mail"), content: (
+          <div className="flex flex-col gap-3 px-px">
+            <Segmented label={t("folder.new.filedBy")} hideLabel value={chosen} options={[{ value: "exact", label: t("folder.new.byRule") }, { value: "smart", label: t("folder.new.byAgent", { agent: lead }), disabled: kept }]} onChange={setMode} />
+            {chosen === "exact" ? (
+              <>
+                <ul className="flex flex-col gap-2">
+                  {lines.map((item, index) => (
+                    <RuleLine key={index} item={item} first={index === 0 && step === 0} onChange={(next) => change(index, next)} onRemove={() => setLines((list) => (list.length > 1 ? list.filter((_, at) => at !== index) : [line()]))} />
+                  ))}
+                </ul>
+                <div className="flex gap-3">
+                  <Button variant="quiet" className="py-px" disabled={lines.length >= MOST_LINES} onClick={() => setLines((list) => [...list, line("subject")])}>{t("folder.new.and")}</Button>
+                  <Button variant="quiet" className="py-px" disabled={lines.length >= MOST_LINES} onClick={() => setLines((list) => [...list, line("subject", true)])}>{t("folder.new.addUnless")}</Button>
+                </div>
+              </>
+            ) : (
+              <Textarea aria-label={t("folder.new.describeLabel")} placeholder={t("folder.new.describePlaceholder")} value={description} maxLength={500} autoFocus onChange={(event) => setDescription(event.target.value)} className="h-thumb resize-none" />
+            )}
+          </div>
+        ) },
+        { name: t("folder.new.inside"), disabled: !mailReady, content: <div role="radiogroup" aria-label={t("folder.new.inside")} className="flex flex-col">{placeRows(false)}{placeRows(true)}</div> },
+        { name: t("folder.new.step.name"), disabled: !mailReady, content: (
+          <div className="flex flex-col gap-4 px-px">
+            <Field label={t("categories.name")} {...(status ? { status } : {})} {...(clash && !taken ? { error: clash } : {})}>
+              {({ invalid, ...control }) => <Input invalid={invalid} ok={status?.tone === "ok"} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && ready && !writing.isPending) submit(); }} {...control} />}
+            </Field>
+            <Switch label={t("categories.priority")} checked={priority} onChange={setPriority} />
+            {failed ? <p role="alert" className="text-sm text-status-danger">{failed}</p> : null}
+          </div>
+        ) },
+      ]} footer={(
+        <>
+          <span className={`min-w-0 flex-1 ${showMove ? "" : "invisible"}`}>
+            {chosen === "exact" ? <Checkbox label={t("folder.new.moveNow", { count: moving.toLocaleString() })} checked={existing} onChange={setExisting} /> : <Checkbox label={t("folder.new.sortExisting")} checked={sortOld} onChange={setSortOld} />}
+          </span>
+          {step > 0 ? <Button variant="quiet" onClick={() => setStep(step - 1)}>{t("steps.back")}</Button> : null}
+          {step < 2 ? <Button variant="primary" disabled={!mailReady} onClick={() => setStep(step + 1)}>{t("steps.next")}</Button> : <Button variant="primary" loading={writing.isPending} disabled={!ready} onClick={submit}>{t("folder.new.create")}</Button>}
+        </>
+      )} />
+    );
+  }
   return (
     <Dialog shape="anchored" title={t(category ? "folder.edit.title" : "folder.new.title")} open={open} onOpenChange={onOpenChange}>
       <form className="flex flex-col gap-5" onSubmit={(event) => { event.preventDefault(); if (ready && !writing.isPending) submit(); }}>

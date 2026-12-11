@@ -51,7 +51,7 @@ export function useThreadActions(thread: ThreadRow, href?: string, hidden = fals
     thread.named
       ? { id: "not-about-me", label: t("me.notAboutMe"), icon: "keptFromAi" as const, onSelect: wrongly }
       : hidden
-      ? { id: "inbox", label: t("mail.toInbox"), icon: "readByAi" as const, onSelect: backToInbox }
+      ? { id: "inbox", label: t("mail.toInbox"), icon: "readByAi" as const, onSelect: () => hide(thread.id, true) }
       : { id: "hide", label: t("menu.hideFromAi"), icon: "keptFromAi" as const, onSelect: () => hide(thread.id) },
     ...(!hidden && !thread.named && thread.category ? [{ id: "unfile", label: t("mail.unfile"), icon: "inbox" as const, onSelect: backToInbox }] : []),
     ...(folders.length ? [{ id: "move", label: t("mail.moveTo"), icon: "folder" as const, items: folders }] : []),

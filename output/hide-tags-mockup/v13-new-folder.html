@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>New folder v13</title>
+<style>
+  :root{--sheet:#fdfcfa;--ink:#1d1b18;--muted:#7a746b;--faint:#a59e93;--line:#ebe5db;--wash:#f1ece4;--sel:#e4ddd1;--ease:cubic-bezier(.22,.8,.24,1)}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:#d3ccc0;font:13px/1.4 Inter,system-ui,sans-serif;color:var(--ink);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+  .hint{font-size:12px;color:#57524a}
+  .dlg{width:360px;background:var(--sheet);border-radius:16px;box-shadow:0 1px 0 rgba(0,0,0,.04),0 18px 48px rgba(40,30,20,.22);overflow:hidden}
+  .top{padding:14px 16px 0}
+  .title{display:flex;align-items:center;justify-content:space-between}
+  .title h2{margin:0;font:500 14.5px/1.3 Inter,system-ui;display:flex;align-items:center;gap:6px}
+  .title .x{color:var(--faint);cursor:pointer;font-size:12px}
+  .where{color:var(--muted);font-size:12px;display:flex;gap:5px;align-items:center;margin-top:2px}
+  /* section labels: the trail */
+  .trail{display:flex;gap:14px;margin:12px -4px 0;position:relative}
+  .step{padding:6px 6px 9px;cursor:pointer;min-width:0;opacity:.55;transition:opacity .25s var(--ease)}
+  .step.on{opacity:1}.step.off{cursor:default;opacity:.3}
+  .step .k{font-size:12.5px;color:var(--ink);display:flex;gap:6px;align-items:center}
+  .step .n{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--faint);font-size:10px;line-height:1;font-variant-numeric:tabular-nums;display:inline-grid;place-items:center;padding-bottom:1px}
+  .step.done .n{background:var(--ink);box-shadow:none;color:#fff}
+  .step .v{display:none}
+  .bar{position:absolute;bottom:0;height:2px;background:var(--ink);border-radius:2px;transition:transform .34s var(--ease),width .34s var(--ease)}
+  .rail{height:1px;background:var(--line);margin:0 -16px}
+  /* sliding panes */
+  .view{overflow:hidden;height:300px}
+  .track{display:flex;align-items:flex-start;transition:transform .34s var(--ease)}
+  .pane{width:360px;flex:none;padding:8px 10px 6px;height:300px;overflow-y:auto}
+  .how{color:var(--faint)}
+  .grp{font-size:11px;color:var(--faint);margin:8px 8px 2px}
+  .row{display:flex;align-items:center;gap:9px;height:30px;padding:0 8px;border-radius:8px;cursor:pointer;transition:background .15s}
+  .row:hover{background:var(--wash)}
+  .row.sel{background:var(--sel)}
+  .box{width:14px;height:14px;border-radius:4px;border:1.4px solid #9a9286;flex:none;display:flex;align-items:center;justify-content:center;transition:background .15s,border-color .15s}
+  .row.ck .box{background:var(--ink);border-color:var(--ink)}
+  .box svg{opacity:0;transition:opacity .15s}.row.ck .box svg{opacity:1}
+  .cnt{margin-left:auto;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
+  .tag{background:var(--wash);border-radius:4px;padding:0 4px;font-size:12px}
+  .sm{color:var(--faint);font-size:12px}
+  .chev{margin-left:auto;color:var(--faint)}
+  .ico{width:14px;display:flex;justify-content:center;color:var(--muted)}
+  .sub{padding-left:31px}
+  .newrow{color:var(--ink)}
+  .field{margin:6px 8px 4px;border:1px solid #bfb6a8;border-radius:9px;height:32px;padding:0 10px;display:flex;align-items:center;justify-content:space-between}
+  .field input{border:0;outline:0;background:transparent;font:inherit;font-size:13.5px;flex:1}
+  .ok{color:#4d6b45;font-size:11.5px}
+  .opt{display:flex;align-items:center;justify-content:space-between;margin:6px 8px;height:30px}
+  .sw{width:28px;height:16px;border-radius:999px;background:#d5cdc0;position:relative;cursor:pointer;transition:background .2s}
+  .sw::after{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:#fff;top:2px;left:2px;transition:transform .2s var(--ease)}
+  .sw.on{background:var(--ink)}.sw.on::after{transform:translateX(12px)}
+  /* the footer stays */
+  .foot{padding:0 16px;height:54px;display:flex;align-items:center;gap:10px}
+  .say{flex:1;font-size:12px;color:var(--muted);min-width:0}
+  .say b{color:var(--ink);font-weight:500}
+  .say{display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}
+  .say .box{width:14px;height:14px}
+  .say.ck .box{background:var(--ink);border-color:var(--ink)}
+  .say .box svg{opacity:0}.say.ck .box svg{opacity:1}
+  .link{font-size:12px;color:var(--faint);text-decoration:underline;cursor:pointer}
+  button{font:inherit;font-size:12.5px;border-radius:8px;height:30px;padding:0 12px;border:0;cursor:pointer}
+  button.p{background:var(--ink);color:#fff;transition:opacity .2s}
+  button.q{background:transparent;color:var(--muted)}
+  .frames{display:flex;gap:10px}.frames button{background:#fff8;font-size:12px;height:26px}
+
+  .seg{display:inline-flex;background:var(--wash);border-radius:8px;padding:2px;margin:6px 8px 4px}
+  .seg span{font-size:12px;padding:3px 12px;border-radius:6px;cursor:pointer;color:var(--muted)}
+  .seg span.on{background:var(--sel);color:var(--ink)}
+  .cond{margin:6px 8px;display:flex;border:1px solid #bfb6a8;border-radius:9px;height:32px;overflow:hidden}
+  .cond .pick{padding:0 10px;display:flex;align-items:center;gap:6px;border-right:1px solid var(--line);font-size:12.5px;white-space:nowrap;cursor:pointer}
+  .cond input{border:0;outline:0;background:transparent;font:inherit;font-size:13px;flex:1;padding:0 10px;min-width:0}
+  .adds{display:flex;gap:14px;margin:4px 8px}.adds span{font-size:12px;color:var(--muted);cursor:pointer}
+  textarea{margin:6px 8px;width:calc(100% - 16px);height:96px;border:1px solid #bfb6a8;border-radius:9px;padding:8px 10px;font:inherit;font-size:13px;resize:none;outline:0;background:transparent}
+  .field input::placeholder,.cond input::placeholder,textarea::placeholder{color:var(--faint)}
+  .mode{display:none}.mode.on{display:block}
+</style></head><body>
+<div class="hint">Click through it: Rule or Posty, type, Next, pick where, name it.</div>
+<div class="dlg" id="dlg">
+  <div class="top">
+    <div class="title"><h2>New folder</h2><span class="x">✕</span></div>
+    <div class="trail" id="trail">
+      <div class="step on" data-i="0"><div class="k"><span class="n">1</span>Mail</div></div>
+      <div class="step" data-i="1"><div class="k"><span class="n">2</span>Inside</div></div>
+      <div class="step" data-i="2"><div class="k"><span class="n">3</span>Name</div></div>
+      <div class="bar" id="bar"></div>
+    </div>
+  </div>
+  <div class="view" id="view"><div class="track" id="track">
+    <div class="pane" id="p0">
+      <div class="seg" id="seg"><span class="on" data-m="rule">Rule</span><span data-m="posty">Posty</span></div>
+      <div class="mode on" id="m-rule">
+        <div class="cond"><span class="pick">Subject starts with <span class="sm">▾</span></span><input id="words" placeholder="words"></div>
+        <div class="adds"><span>+ And</span><span>+ Unless</span></div>
+      </div>
+      <div class="mode" id="m-posty"><textarea id="desc" placeholder="What goes here, in your words"></textarea></div>
+    </div>
+    <div class="pane" id="p1">
+      <div class="row sel" data-f="Read by Posty"><span class="ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>Read by Posty<span class="cnt">top level</span></div>
+      <div class="row sub" data-f="Engineering"><span class="ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg></span>Engineering<span class="cnt"></span></div>
+      <div class="row sub" data-f="Vendors"><span class="ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg></span>Vendors<span class="cnt"></span></div>
+      <div class="row " data-f="Kept private"><span class="ico"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>Kept private<span class="cnt">top level</span></div>
+      <div class="row sub" data-f="Engineering tools"><span class="ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg></span>Engineering tools<span class="cnt"></span></div>
+      <div class="row sub" data-f="Builds"><span class="ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg></span>Builds<span class="cnt"></span></div>
+    </div>
+    <div class="pane" id="p2">
+      <div class="grp">Name</div>
+      <div class="field"><input id="name" placeholder="Folder name"><span class="ok" id="ok"></span></div>
+      <div class="opt"><span>Show in Priority</span><span class="sw" id="sw"></span></div>
+    </div>
+  </div></div>
+  <div class="foot"><span class="say ck" id="say"><span class="box" id="mvbox"></span><span id="saytxt"></span></span><button class="q" id="back">Back</button><button class="p" id="go">Next</button></div>
+</div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let step=0,mode="rule";
+$('#mvbox').innerHTML='<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
+const count=()=>mode==="rule"?($('#words').value.trim()?23:0):0;
+function render(){
+  $$('.step').forEach((s,i)=>{s.classList.toggle('on',i===step);s.classList.toggle('done',i<step)});
+  const s=$$('.step')[step];$('#bar').style.width=s.offsetWidth+'px';$('#bar').style.transform=`translateX(${s.offsetLeft}px)`;
+  $('#track').style.transform=`translateX(${-360*step}px)`;
+  const n=count(),posty=mode==="posty"&&$('#desc').value.trim();
+  $('#saytxt').innerHTML=posty?"Sort existing mail <span class='sm'>uses your plan</span>":n?`Move <b>${n}</b> now`:"";
+  $('#say').style.visibility=step>0&&(n||posty)?'visible':'hidden';
+  $('#back').style.display=step===0?'none':'';
+  $('#go').textContent=step===2?'Create':'Next';
+  const ok=step<2||$('#name').value.trim();$('#go').style.opacity=ok?1:.35;
+}
+function go(i){step=i;render();if(i===2)setTimeout(()=>$('#name').focus(),340)}
+$$('#seg span').forEach(x=>x.onclick=()=>{$$('#seg span').forEach(y=>y.classList.remove('on'));x.classList.add('on');mode=x.dataset.m;$$('.mode').forEach(m=>m.classList.toggle('on',m.id==='m-'+mode));render()});
+$$('#p1 .row').forEach(r=>r.onclick=()=>{$$('#p1 .row').forEach(x=>x.classList.remove('sel'));r.classList.add('sel')});
+$$('.step').forEach(s=>s.onclick=()=>go(+s.dataset.i));
+$('#go').onclick=()=>{if(step<2)go(step+1)};
+$('#back').onclick=()=>go(step-1);
+$('#words').oninput=render;$('#desc').oninput=render;
+$('#name').oninput=()=>{$('#ok').textContent=$('#name').value?"Available":"";render()};
+$('#say').onclick=()=>$('#say').classList.toggle('ck');
+$('#sw').onclick=()=>$('#sw').classList.toggle('on');
+requestAnimationFrame(render);
+</script>
+</body></html>

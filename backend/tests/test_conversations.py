@@ -249,3 +249,69 @@ def test_hide_from_ai_one_conversation_leaves_the_sender_alone(
     client.post("/api/commands/mail.hide.undo", json={"undo": hidden["undo"]})
     back = thread_named(client, "Quick question")
     assert back["category"] == thread["category"]
+
+
+def test_hide_by_tags_needs_every_tag_and_undo_takes_the_rule_and_folder_away(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    """PM-9: ticked tags all have to be in the subject, so a [Reminder] alone stays out."""
+    connect(client, fake)
+    script.replies = [triage_reply(reason="Noted.")] * 3
+    fake.state.deliver(make_mail(subject="[PLM][ECO] Part 1104 changed", sender="plm@corp.example"))
+    fake.state.deliver(make_mail(subject="[PLM] Part 2200 released", sender="plm@corp.example"))
+    fake.state.deliver(make_mail(subject="[Reminder] Timesheet", sender="hr@corp.example"))
+    both = triaged(client, "[PLM][ECO] Part 1104 changed")
+    one = triaged(client, "[PLM] Part 2200 released")
+    other = triaged(client, "[Reminder] Timesheet")
+
+    def ask(kind: str, name: str, body: dict[str, Any]) -> Any:
+        response = client.post(f"/api/{kind}/{name}", json=body)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    seen = ask("queries", "mail.hide.preview", {"thread": both["id"]})
+    assert [(c["value"], c["conversations"]) for c in seen["tags"]] == [("PLM", 2), ("ECO", 1)]
+    assert [c["value"] for c in seen["senders"]] == ["plm@corp.example"]
+
+    hidden = ask(
+        "commands",
+        "mail.hide.rule",
+        {"thread": both["id"], "tags": ["PLM", "ECO"], "new_folder": "PLM", "in_priority": True},
+    )
+    assert hidden["folder"] == "PLM" and hidden["emails"] == 1
+    assert thread_named(client, "[PLM][ECO] Part 1104 changed")["category"] == "PLM"
+    assert thread_named(client, "[PLM] Part 2200 released")["category"] == one["category"]
+    assert thread_named(client, "[Reminder] Timesheet")["category"] == other["category"]
+    folders = {c["name"]: c for c in ask("queries", "categories.list", {})["categories"]}
+    assert folders["PLM"]["ai_reads"] is False and folders["PLM"]["in_priority"] is True
+
+    ask("commands", "mail.hide.undo", {"undo": hidden["undo"]})
+    assert thread_named(client, "[PLM][ECO] Part 1104 changed")["category"] == both["category"]
+    rules = ask("queries", "rules.get", {})["rules"]
+    assert not any(r["name"].startswith("Hidden:") for r in rules)
+    assert "PLM" not in {c["name"] for c in ask("queries", "categories.list", {})["categories"]}
+
+
+def test_hide_by_senders_into_kept_private_itself_and_let_it_back_in(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    """Senders are any of them; the group itself is Kept private's own place, and Let the AI
+    read with no folder brings the mail back to Read by Posty."""
+    connect(client, fake)
+    script.replies = [triage_reply(reason="Noted.")] * 2
+    fake.state.deliver(make_mail(subject="Build 41 passed", sender="ci@corp.example"))
+    thread = triaged(client, "Build 41 passed")
+    hidden = client.post(
+        "/api/commands/mail.hide.rule",
+        json={"thread": thread["id"], "senders": ["CI@corp.example"]},
+    ).json()
+    assert hidden["folder"] == "Automated" and hidden["emails"] == 1
+    assert thread_named(client, "Build 41 passed")["category"] == "Automated"
+    back = client.post(
+        "/api/commands/mail.hide.rule",
+        json={"thread": thread["id"], "senders": ["ci@corp.example"], "reads": True},
+    )
+    assert back.status_code == 200, back.text
+    assert thread_named(client, "Build 41 passed")["category"] is None
+    nothing = client.post("/api/commands/mail.hide.rule", json={"thread": thread["id"]})
+    assert nothing.status_code == 422

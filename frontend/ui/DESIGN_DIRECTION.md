@@ -94,3 +94,7 @@ Approved on the components canvas (https://claude.ai/artifact/KpPadJtAKnPN258E1g
 | A sidebar row | `NAV_ROW` / `navRowState` (`ui/primitives/navRow.ts`) | Every page, folder and home uses it; the hover covers the whole row. A folder holding others is one row: click opens and unfolds, click again folds |
 | Search | `SearchBox`, top of the sidebar | Always in view, above Today; opens the centred palette (also Cmd/Ctrl K); an icon in the rail |
 | A menu, dropdown or right-click | `Menu`, `ContextMenu` (one file) | Same panel and rows; icons on every line or none (`menuHasIcons`) |
+
+## Steps, not long forms (2026-12-11)
+
+Agreed over the Hide from AI mockups v8–v12 and the New folder mockup v13 (`output/hide-tags-mockup/`). A dialog with several choices is one fixed-size sheet: step names on top (a line slides under the current one; a finished one goes back), the steps slide sideways, the footer stays put with the count and the action, no dividing lines, nothing picked repeated in the header. It opens on what it came from: the right-clicked conversation's tags and senders, or the group or folder New folder was opened from, already selected. Built once as `ui/primitives/StepSheet.tsx`.

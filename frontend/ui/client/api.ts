@@ -3,7 +3,7 @@ import type { AgentMap, CheckId, CheckList, GetAgentMap, GetRunTree, ListChecks,
 import type { ExportData, ExportStarted, GetResources, Resources } from "./contracts.generated";
 import type { ChatEntries, ChatThings, FindChatThings, ListChatEntries } from "./contracts.generated";
 import type { EditQueued, GetSessionQueue, ListUnreadAnswers, QueueMessage, RemoveQueued, SessionQueue, UnreadAnswers } from "./contracts.generated";
-import type { HiddenFromAi, HideFromAi, HideFromAiPreview, HidePreview, UndoHide } from "./contracts.generated";
+import type { HiddenFromAi, HideByRule, HideFromAi, HideFromAiPreview, HidePreview, UndoHide } from "./contracts.generated";
 import type { AddSkill, DecideSkill, ListSkills, SkillList, SkillName } from "./contracts.generated";
 import type { AddBuiltIn, BuiltIns, CancelGitHubSignIn, GetBuiltIns, GetGitHubAccount, GitHubAccount, StartGitHubSignIn } from "./contracts.generated";
 import type { ExportedPlugin, InstallResult, InstallSomething, ListPlugins, PluginList, PluginName } from "./contracts.generated";
@@ -335,6 +335,7 @@ interface Commands {
   "thread.toInbox": [ThreadToInbox, ThreadInInbox];
   "mail.hide": [HideFromAi, HiddenFromAi];
   "mail.hide.undo": [UndoHide, MailDone];
+  "mail.hide.rule": [HideByRule, HiddenFromAi];
   "thread.setStatus": [SetThreadStatus, MailDone];
   "thread.setImportance": [SetThreadImportance, MailDone];
   "thread.setCategory": [SetThreadCategory, MailDone];

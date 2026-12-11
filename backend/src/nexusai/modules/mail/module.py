@@ -43,6 +43,7 @@ from nexusai.contracts.mail import (
     GetSendChecks,
     GetThread,
     HiddenFromAi,
+    HideByRule,
     HideFromAi,
     HideFromAiPreview,
     HidePreview,
@@ -956,6 +957,102 @@ def hide_preview(command: HidePreview, ctx: Context) -> HideFromAiPreview:
 def hide_from_ai(command: HideFromAi, ctx: Context) -> HiddenFromAi:
     """Everything from the sender, or one conversation, to Kept from the AI, with one Undo."""
     return hiding.hide(ctx, command)
+
+
+@mail_module.command("mail.hide.rule")
+def hide_by_rule(command: HideByRule, ctx: Context) -> HiddenFromAi:
+    """Mail like this conversation's, by its ticked tags (all of them) and senders (any of them),
+    to Kept private or Read by Posty: into a folder there, the group itself, or a new folder. A
+    rule keeps doing it, mail already here moves when asked, and one Undo puts it all back."""
+    tags = list(dict.fromkeys(tag.strip() for tag in command.tags if tag.strip()))
+    senders = list(dict.fromkeys(s.strip().lower() for s in command.senders if s.strip()))
+    if not tags and not senders:
+        raise CommandError("hide.nothing", "Tick a tag or a sender.", 422)
+    conditions = [RuleCondition(field="tag", value=tag) for tag in tags]
+    if senders:
+        conditions.append(RuleCondition(field="sender_exact", value=senders[0], values=senders[1:]))
+    db = ctx.bus.db
+    made = False
+    if command.new_folder:
+        folder: str | None = _real_folder(
+            ctx, folders.check_name(db, command.new_folder), reads=command.reads
+        )
+        made = True
+        with db.transaction() as tx:
+            tx.execute(
+                "UPDATE mail_categories SET in_priority = ? WHERE name = ?",
+                (int(command.in_priority), folder),
+            )
+    elif command.folder:
+        found = folders.find(db, command.folder)
+        if found is None or bool(found["ai_reads"]) != command.reads:
+            raise CommandError("hide.folder", f"There's no folder {command.folder} there.", 404)
+        folder = str(found["name"])
+    else:
+        # The group itself: Kept private's own place, or no folder at all for Read by Posty.
+        folder = None if command.reads else folders.AUTOMATED
+    label = " ".join([*(f"[{tag}]" for tag in tags), *senders])
+    taken = {rule.name for rule in rules.load_rules(ctx.config.home)}
+    base = f"{'Let in' if command.reads else 'Hidden'}: {label}"[:110]
+    name = next(n for n in (base, *(f"{base} ({i})" for i in range(2, 100))) if n not in taken)
+    rule = MailRule(
+        name=name,
+        conditions=conditions,
+        actions=RuleActions(category=folder, skip_agent=not command.reads),
+    )
+    state: dict[str, Any] = {"scope": "rule", "rule": name, "sender": "", "folder": folder or ""}
+    state["made"] = made
+    thread_ids = [int(row["thread_id"]) for row in _latest_matching(ctx, conditions)]
+    hiding.remember(
+        ctx, state, sorted({*thread_ids, command.thread}) if command.move_existing else []
+    )
+    # The person's newer choice for the same mail takes the place of the older one.
+    same = [
+        r
+        for r in rules.load_rules(ctx.config.home)
+        if r.name.startswith(("Hidden: ", "Let in: ")) and r.conditions == rule.conditions
+    ]
+    state["replaced"] = [r.model_dump(mode="json") for r in same]
+    gone = {r.name for r in same}
+    rules.change_rules(
+        ctx.config.home,
+        lambda now: [*(r for r in now if r.name not in gone), _with_folder(ctx, rule)],
+    )
+    moved = 0
+    if command.move_existing:
+        moved = (
+            _file_existing(ctx, folder, conditions)
+            if folder
+            else _let_in_existing(ctx, name, conditions)
+        )
+    undo = hiding.save_undo(ctx, state)
+    with ctx.bus.unit_of_work() as work:
+        work.emit("rules.changed", {"count": 1}, source="mail", trace_id=ctx.trace_id)
+    return HiddenFromAi(undo=undo, folder=folder or "", emails=moved)
+
+
+def _let_in_existing(ctx: Context, name: str, conditions: list[RuleCondition]) -> int:
+    """Mail already here that a rule with no folder now catches leaves Kept private for Read by
+    Posty, unless the person filed it there themselves."""
+    engine = rule_engine(ctx, _own_domain(ctx))
+    moved: set[int] = set()
+    with ctx.bus.db.transaction() as tx:
+        for row in _latest_matching(ctx, conditions):
+            raw = store.raw_of(ctx.bus.db, row["id"])
+            match = engine.match(parse_message(raw)) if raw is not None else None
+            if match is None or match.name != name:
+                continue
+            tx.execute(
+                "UPDATE messages SET rule=?,why=? WHERE id=?", (match.name, match.why, row["id"])
+            )
+            if tx.execute(
+                "UPDATE threads SET category=NULL,category_source='rule',why=?,latest_rule=?"  # noqa: S608
+                f" WHERE id=? AND category IN {store.KEPT_FOLDERS}"
+                " AND COALESCE(category_source,'')!='user'",
+                (match.why, match.name, row["thread_id"]),
+            ).rowcount:
+                moved.add(row["thread_id"])
+    return len(moved)
 
 
 @mail_module.command("mail.hide.undo")
