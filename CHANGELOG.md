@@ -4,9 +4,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-11
 
+**New**
+- A folder's filter has a Tags list: the [tags] in its subjects, such as [PLM] or [Jenkins], with how many conversations each has. Tick several to see mail with any of them; ticket numbers don't split a tag, so [PLM-1104] counts as PLM. Typing `tag:PLM` in search works too.
+
 **Fixed**
 - A folder's filter button shows a funnel, not a magnifier: it narrows the list, it doesn't search everywhere.
-- The filter field's outline no longer runs into the Unread chip beside it.
+- The filter's chips sit on their own line under its field, all one size, so nothing is squeezed or overlaps in a narrow list.
 - Mark all as read shows a double tick, so it reads as an action, not a ticked setting.
 - Tick boxes in menus (What Priority shows) are square, since you can tick several.
 - Switches look clearly off when off: a light track instead of a dark one.

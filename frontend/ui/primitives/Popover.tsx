@@ -10,6 +10,8 @@ const SIZES = {
   // Room for a whole panel, such as everything waiting for the person, scrolling inside.
   // Never taller than the room on the side it opens to, so a long list scrolls instead of running off the screen.
   panel: "w-dialog max-h-popover-fit overflow-y-auto p-3",
+  // A short list to tick from, such as a filter's tags: a menu's width, scrolling inside.
+  pick: "w-menu-min max-h-popover-fit overflow-y-auto p-1",
 } as const;
 
 /** tone "island": the black of the island it opens from, for the island's own panel. */

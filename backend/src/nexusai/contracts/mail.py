@@ -927,9 +927,33 @@ class SearchMail(BaseModel):
     location: str | None = Field(default=None, max_length=500)
     recipient: str | None = Field(default=None, max_length=320)
     subject: str | None = Field(default=None, max_length=500)
+    # Subject [tags], as tags_of reads them: mail with any of them.
+    tags: list[str] | None = Field(default=None, max_length=50)
     unread: bool | None = None
     starred: bool | None = None
     limit: int = Field(default=100, ge=1, le=500)
+
+
+class GetSubjectTags(BaseModel):
+    """The [tags] in one folder's subjects, for its filter's Tags list (ML-15)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    folder: (
+        FolderRole | Literal["priority", "important", "starred", "all", "reads", "kept"] | None
+    ) = None
+    location: str | None = Field(default=None, max_length=500)
+    category: str | None = Field(default=None, max_length=64)
+
+
+class SubjectTag(BaseModel):
+    tag: str
+    # Conversations with it.
+    count: int
+
+
+class SubjectTags(BaseModel):
+    tags: list[SubjectTag]
 
 
 class SearchHit(BaseModel):
