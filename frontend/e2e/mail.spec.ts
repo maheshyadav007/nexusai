@@ -429,10 +429,10 @@ test("search finds mail from the top bar and filters narrow it", async ({ page }
   await page.getByRole("button", { name: "Filter this folder" }).click();
   await page.getByRole("searchbox", { name: "Filter this folder" }).fill(word);
   await expect(page.getByTestId("thread-row")).toHaveCount(1);
-  // The focus ring (2px out, 2px off) stays clear of the first chip beside the field.
+  // The focus ring (2px out, 2px off) stays clear of the chips under the field.
   const field = (await page.getByRole("searchbox", { name: "Filter this folder" }).boundingBox())!;
   const chip = (await page.getByRole("button", { name: "Unread", exact: true }).boundingBox())!;
-  expect(chip.x - (field.x + field.width)).toBeGreaterThanOrEqual(5);
+  expect(chip.y - (field.y + field.height)).toBeGreaterThanOrEqual(5);
 });
 
 test("a rule files new mail, and the reason is shown", async ({ page }) => {

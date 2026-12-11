@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, command, query } from "./api";
-import type { ThreadList, ThreadRow } from "./contracts.generated";
+import type { GetSubjectTags, ThreadList, ThreadRow } from "./contracts.generated";
 import type { ApiError, Importance, Draft, DraftAttachment, ListThreads, MailMe, MailProfile, MailRule, NotAboutMe, MoveThread, PreviewCategoryRule, RuleCondition, RuleSet, SaveCategory, SearchMail, SetThreadStatus, SplitFolders, UpdateCategory } from "./contracts.generated";
 import { useHomeReady } from "./home";
 import { askAboutRest } from "./rest";
@@ -269,6 +269,12 @@ export function useSendMail() {
 export function useSearch(input: SearchMail, enabled: boolean) {
   const ready = useHomeReady();
   return useQuery({ queryKey: ["search", input], queryFn: () => query("search.run", input), enabled: ready && enabled, staleTime: 0 });
+}
+
+/** The [tags] in a folder's subjects. Asked when its list opens, so it's as fresh as the mail. */
+export function useSubjectTags(input: GetSubjectTags) {
+  const ready = useHomeReady();
+  return useQuery({ queryKey: ["search-tags", input], queryFn: () => query("search.tags", input), enabled: ready, staleTime: 0 });
 }
 
 export function useCategories() {

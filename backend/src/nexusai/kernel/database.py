@@ -1,7 +1,7 @@
 import re
 import sqlite3
 import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any, cast
@@ -73,6 +73,8 @@ class Database:
         self._readers_local = threading.local()
         self._readers: list[Any] = []
         self._readers_lock = threading.Lock()
+        # SQL functions a module gave every connection: (arguments, function) by name.
+        self._functions: dict[str, tuple[int, Callable[..., int | float | str | None]]] = {}
         self._closed = False
         # Reads in progress on their own connections. Closing waits for them: a connection closed
         # while another thread reads on it crashes the process (seen in the test run 2026-12-01).
@@ -137,9 +139,24 @@ class Database:
             found.row_factory = cast(Any, sqlcipher.Row)
             found.execute("PRAGMA query_only=ON")
             with self._readers_lock:
+                for name, (count, function) in self._functions.items():
+                    found.create_function(name, count, function, deterministic=True)
                 self._readers.append(found)
             self._readers_local.conn = found
         return found
+
+    def add_function(
+        self, name: str, count: int, function: Callable[..., int | float | str | None]
+    ) -> None:
+        """A SQL function every connection has, the open ones and those opened later. Giving the
+        same name again changes nothing, so a module can ask each time it needs it."""
+        with self._readers_lock:
+            if name in self._functions:
+                return
+            self._functions[name] = (count, function)
+            connections = [self._conn, *self._readers]
+        for connection in connections:
+            connection.create_function(name, count, function, deterministic=True)
 
     def migrate(self, migrations: Sequence[Migration]) -> None:
         with self._writer():

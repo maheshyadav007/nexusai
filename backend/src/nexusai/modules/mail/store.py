@@ -1,6 +1,7 @@
 """The mail database: one record per message, grouped into threads. Threads are the unit of work."""
 
 import difflib
+import functools
 import json
 import re
 import sqlite3
@@ -14,11 +15,14 @@ import structlog
 
 from nexusai.contracts.mail import (
     AttachmentView,
+    GetSubjectTags,
     MailFolderRef,
     MessageView,
     SearchHit,
     SearchMail,
     SearchResults,
+    SubjectTag,
+    SubjectTags,
     ThreadList,
     ThreadRow,
     ThreadView,
@@ -34,6 +38,7 @@ from nexusai.modules.mail.parse import (
     Part,
     normalize_subject,
     part_bytes,
+    tags_of,
 )
 from nexusai.modules.mail.rules import Decision
 from nexusai.modules.mail.safe_html import sanitize
@@ -457,8 +462,11 @@ STOP_WORDS = frozenset(
         "your",
     ]
 )
+# How many tags a folder's Tags list offers at most.
+SUBJECT_TAGS_SHOWN = 200
 OPERATOR = re.compile(
-    r"(?<!\S)(from|to|subject|has|is|in|before|after|category):(\"[^\"]*\"|\S+)", re.IGNORECASE
+    r"(?<!\S)(from|to|subject|has|is|in|before|after|category|tag):(\"[^\"]*\"|\S+)",
+    re.IGNORECASE,
 )
 PHRASE = re.compile(r"\"([^\"]+)\"")
 SERVER_ROLES = frozenset({"inbox", "sent", "drafts", "archive", "trash", "junk"})
@@ -1091,6 +1099,7 @@ def _whole_date(value: str) -> str | None:
 def with_operators(query: SearchMail) -> SearchMail:
     """from:priya has:attachment after:2025 and the rest, so typing them works everywhere."""
     changes: dict[str, object] = {}
+    tags: list[str] = []
 
     def apply(found: re.Match[str]) -> str:
         name, value = found[1].lower(), found[2].strip('"')
@@ -1103,6 +1112,9 @@ def with_operators(query: SearchMail) -> SearchMail:
             changes["subject"] = value
         elif name == "category":
             changes["category"] = value
+        elif name == "tag" and value:
+            # Several tag: words mean any of them, as ticking several tags does.
+            tags.append(value)
         elif name == "has" and lowered in {"attachment", "attachments"}:
             changes["has_attachment"] = True
         elif name == "is" and lowered in {"unread", "read"}:
@@ -1118,7 +1130,52 @@ def with_operators(query: SearchMail) -> SearchMail:
         return " "
 
     text = " ".join(OPERATOR.sub(apply, query.query).split())
+    if tags:
+        changes["tags"] = [*(query.tags or []), *tags]
     return query.model_copy(update={**changes, "query": text})
+
+
+@functools.lru_cache(maxsize=32)
+def _tag_set(wanted: str) -> frozenset[str]:
+    # The same list comes once per row: read it once.
+    return frozenset(json.loads(wanted))
+
+
+def _has_tag(subject: str | None, wanted: str) -> bool:
+    """Whether a subject carries any of the tags (a JSON list, folded), read as tags_of reads them."""
+    folded = _tag_set(wanted)
+    return any(tag.casefold() in folded for tag in tags_of(subject or ""))
+
+
+def _with_tags(db: Database) -> None:
+    db.add_function("subject_has_tag", 2, _has_tag)
+
+
+def subject_tags(db: Database, account: str, query: GetSubjectTags) -> SubjectTags:
+    """The [tags] in one folder's subjects, most conversations first, each once whatever its case."""
+    conditions, params = _filters(
+        account, SearchMail(folder=query.folder, location=query.location, category=query.category)
+    )
+    rows = db.fetch_all(
+        "SELECT DISTINCT m.thread_id AS thread, m.subject AS subject FROM messages m"  # noqa: S608
+        f" JOIN threads t ON t.id = m.thread_id WHERE {' AND '.join(conditions)}"
+        " AND m.subject LIKE '%[%'",
+        params,
+    )
+    threads: dict[str, set[int]] = {}
+    shown: dict[str, Counter[str]] = {}
+    for row in rows:
+        for tag in tags_of(row["subject"]):
+            key = tag.casefold()
+            threads.setdefault(key, set()).add(row["thread"])
+            shown.setdefault(key, Counter())[tag] += 1
+    ranked = sorted(threads, key=lambda key: (-len(threads[key]), key))
+    return SubjectTags(
+        tags=[
+            SubjectTag(tag=shown[key].most_common(1)[0][0], count=len(threads[key]))
+            for key in ranked[:SUBJECT_TAGS_SHOWN]
+        ]
+    )
 
 
 def plain_words(text: str) -> list[str]:
@@ -1306,11 +1363,16 @@ def _filters(account: str, query: SearchMail) -> tuple[list[str], list[object]]:
     if query.starred is not None:
         conditions.append("t.flagged = ?")
         params.append(int(query.starred))
+    if query.tags:
+        # The LIKE first, so only subjects with a [ reach the Python check.
+        conditions.append("m.subject LIKE '%[%' AND subject_has_tag(m.subject, ?)")
+        params.append(json.dumps(sorted({tag.casefold() for tag in query.tags})))
     return conditions, params
 
 
 def search(db: Database, account: str, query: SearchMail) -> SearchResults:
     query = with_operators(query)
+    _with_tags(db)
     conditions, params = _filters(account, query)
     words = plain_words(query.query)
     terms = _terms(query.query, words)
@@ -1404,6 +1466,7 @@ def merge_meaning(
     if not meaning:
         return words
     query = with_operators(query)
+    _with_tags(db)
     conditions, params = _filters(account, query)
     if query.sender:
         conditions.append("(m.from_addr LIKE ? OR m.from_name LIKE ?)")

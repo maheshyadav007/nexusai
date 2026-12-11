@@ -43,6 +43,7 @@ from nexusai.contracts.mail import (
     GetPstSearch,
     GetRules,
     GetSendChecks,
+    GetSubjectTags,
     GetThread,
     HiddenFromAi,
     HideByRule,
@@ -129,6 +130,7 @@ from nexusai.contracts.mail import (
     SplitFolders,
     StartPstUpload,
     StopHistory,
+    SubjectTags,
     SuggestRecipients,
     TestMailAccount,
     ThreadInInbox,
@@ -733,6 +735,12 @@ def get_thread(query: GetThread, ctx: Context) -> ThreadView:
                 "thread.opened", {"thread_id": query.id}, source="mail", trace_id=ctx.trace_id
             )
     return view
+
+
+@mail_module.query("search.tags")
+def subject_tags(query: GetSubjectTags, ctx: Context) -> SubjectTags:
+    """The [tags] in a folder's subjects, for its filter's Tags list (ML-15)."""
+    return store.subject_tags(ctx.bus.db, accounts.current_account(ctx.config), query)
 
 
 @mail_module.query("search.run")

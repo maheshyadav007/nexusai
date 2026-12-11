@@ -25,6 +25,7 @@ import { NoAccount, SyncNotice, SyncProblem } from "./MailList";
 import { ListOrderContext, PickedContext, usePublishOrder } from "./listOrder";
 import { useMoveWithUndo } from "./threadActions";
 import { ThreadRowView, type RowPick } from "./ThreadRowView";
+import { TagFilter, tagOperators } from "./TagFilter";
 
 const ROW_ESTIMATE = 107;
 const FIRST_PAGE = [0];
@@ -137,6 +138,8 @@ const FILTERS = [
   { id: "starred", label: "mail.filter.starred", operator: "is:starred" },
   { id: "attachments", label: "mail.filter.attachments", operator: "has:attachment" },
 ] as const satisfies readonly { id: string; label: StringKey; operator: string }[];
+// The filter's chips: compact words, one size for all of them.
+const CHIP = "shrink-0 px-2 py-1 text-sm";
 
 /** j/k move through the list, Enter opens; e, #, s, u act on the row in focus, x ticks it. */
 function useListKeys(list: RefObject<HTMLUListElement | null>, act: (key: string, row: HTMLElement) => void) {
@@ -341,8 +344,9 @@ export function MailWorkspace({ folder, category = null, location = null, childr
   // The filter waits behind an icon, so the list starts clean; it stays open while it holds words.
   const [filtering, setFiltering] = useState(false);
   const [only, setOnly] = useState<ReadonlySet<string>>(new Set());
-  const closeFilter = () => { setFilter(""); setOnly(new Set()); setFiltering(false); };
-  const query = [filter.trim(), ...FILTERS.filter((item) => only.has(item.id)).map((item) => item.operator)].filter(Boolean).join(" ");
+  const [tags, setTags] = useState<ReadonlySet<string>>(new Set());
+  const closeFilter = () => { setFilter(""); setOnly(new Set()); setTags(new Set()); setFiltering(false); };
+  const query = [filter.trim(), ...FILTERS.filter((item) => only.has(item.id)).map((item) => item.operator), ...tagOperators(tags)].filter(Boolean).join(" ");
   const selection = useSelection(base);
   const scope = useRef<Scope>(NO_SCOPE);
   const [ids, setIds] = useState<readonly number[]>([]);
@@ -376,16 +380,18 @@ export function MailWorkspace({ folder, category = null, location = null, childr
         <FolderTabs folder={folder} category={category} />
         {location ? <FolderProgress name={location} /> : null}
         {filtering ? (
-          <div className="flex shrink-0 items-center gap-1 border-b border-line-subtle px-3 py-2">
-            {/* mr-2: the field's focus ring reaches past its edge and would run into the first chip. */}
-            <div className="mr-2 min-w-0 flex-1">
-              <Input autoFocus type="search" aria-label={t("mail.filter")} placeholder={t("mail.filter.placeholder")} value={filter} onChange={(event) => setFilter(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") closeFilter(); }} />
-            </div>
+          // The field on its own line, the chips under it: a list is too narrow for both on one, and
+          // the gap leaves the field's focus ring room.
+          <div className="flex shrink-0 flex-col gap-2 border-b border-line-subtle px-3 py-2">
+            <Input autoFocus type="search" aria-label={t("mail.filter")} placeholder={t("mail.filter.placeholder")} value={filter} onChange={(event) => setFilter(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") closeFilter(); }} />
+            <div className="flex flex-wrap items-center gap-1">
+            <TagFilter scope={{ ...(category ? { category } : {}), ...(location ? { location } : { folder: role }) }} picked={tags} onChange={setTags} className={CHIP} />
             {FILTERS.map((item) => (
-              <Button key={item.id} variant="quiet" aria-pressed={only.has(item.id)} className={`shrink-0 px-2 py-1 text-sm ${only.has(item.id) ? "bg-selected text-ink-primary" : ""}`} onClick={() => setOnly((current) => { const next = new Set(current); if (!next.delete(item.id)) next.add(item.id); return next; })}>
+              <Button key={item.id} variant="quiet" aria-pressed={only.has(item.id)} className={`${CHIP} ${only.has(item.id) ? "bg-selected text-ink-primary" : ""}`} onClick={() => setOnly((current) => { const next = new Set(current); if (!next.delete(item.id)) next.add(item.id); return next; })}>
                 {t(item.label)}
               </Button>
             ))}
+            </div>
           </div>
         ) : null}
         {query ? (

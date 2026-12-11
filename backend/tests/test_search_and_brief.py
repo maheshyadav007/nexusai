@@ -75,6 +75,37 @@ def test_an_operator_that_means_nothing_stays_as_words() -> None:
     assert parsed.query == "ratio in:bananas before:soon" and parsed.folder is None
 
 
+def test_tag_words_add_up_to_any_of_them() -> None:
+    parsed = store.with_operators(SearchMail(query='budget tag:PLM tag:"Weekly Digest"'))
+    assert parsed.query == "budget" and parsed.tags == ["PLM", "Weekly Digest"]
+
+
+def test_a_folders_tags_are_counted_and_filter_by_any_of_them(
+    mailbox: TestClient, fake: FakeMail
+) -> None:
+    # ML-15: a ticket number after the tag's name is the same tag, whatever its case.
+    for subject in ("[PLM-1104] ECO due", "Re: [plm-1099][Reminder] Part release", "[ECO] Rev C"):
+        fake.state.deliver(make_mail(subject=subject, sender="plm@corp.example", body="Tagged."))
+    wait(lambda: len(subjects(search(mailbox, "tagged"))) == 3, "tagged mail")
+    tags = post(mailbox, "search.tags", folder="all").json()["tags"]
+    assert {(tag["tag"].casefold(), tag["count"]) for tag in tags} == {
+        ("plm", 2),
+        ("reminder", 1),
+        ("eco", 1),
+    }
+    assert tags[0]["count"] == 2
+    assert set(subjects(search(mailbox, "tag:plm tag:ECO", folder="all"))) == {
+        "[PLM-1104] ECO due",
+        "Re: [plm-1099][Reminder] Part release",
+        "[ECO] Rev C",
+    }
+    assert subjects(search(mailbox, "tag:Reminder", folder="all")) == [
+        "Re: [plm-1099][Reminder] Part release"
+    ]
+    # Words still narrow it.
+    assert subjects(search(mailbox, "tag:plm rev", folder="all")) == []
+
+
 def test_common_words_dont_decide_a_question() -> None:
     assert store.plain_words("who asked me to do a coding test") == ["coding", "test"]
     assert store.plain_words("who are you") == ["who", "are", "you"]

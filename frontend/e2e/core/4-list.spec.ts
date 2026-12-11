@@ -198,3 +198,38 @@ test("ML-14 a failed reload keeps the rows; a page that fails says so and retrie
   await failed.getByRole("button", { name: "Try again" }).click();
   await expect.poll(() => second).toBeGreaterThan(before);
 });
+
+test("ML-15 a folder's filter has a Tags list from its subjects; ticking tags shows mail with any of them", async ({ page }) => {
+  await page.goto("/mail/all");
+  await expect(rows(page).first()).toBeVisible();
+  await page.getByRole("button", { name: "Filter this folder" }).click();
+  const field = page.getByRole("searchbox", { name: "Filter this folder" });
+  const tags = page.getByRole("button", { name: "Tags", exact: true });
+  // Sized for a narrow list: the field keeps its line, every chip is the same height and stays inside.
+  const box = (await field.boundingBox())!;
+  const chips = await Promise.all(["Unread", "Starred", "Attachments"].map((name) => page.getByRole("button", { name, exact: true }).boundingBox()));
+  for (const chip of [(await tags.boundingBox())!, ...chips.map((chip) => chip!)]) {
+    expect(chip.y).toBeGreaterThanOrEqual(box.y + box.height + 4);
+    expect(chip.x + chip.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    expect(Math.abs(chip.height - chips[0]!.height)).toBeLessThanOrEqual(1);
+  }
+  await tags.click();
+  // "[Jenkins] Build 7" counts as the tag Jenkins, once per conversation.
+  const jenkins = page.getByRole("group", { name: "Tags" }).getByRole("checkbox", { name: new RegExp(`^Jenkins\\s*${answers.ci.count}$`) });
+  await jenkins.click();
+  await expect(jenkins).toHaveAttribute("aria-checked", "true");
+  await shot(page, "ML-15");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Tags · 1", exact: true })).toBeVisible();
+  await expect(rows(page)).toHaveCount(answers.ci.count);
+  // All the chips on one line under the field, even in a narrow list.
+  const ys = await Promise.all(["Tags · 1", "Unread", "Starred", "Attachments"].map(async (name) => (await page.getByRole("button", { name, exact: true }).boundingBox())!.y));
+  expect(new Set(ys.map(Math.round)).size).toBe(1);
+  for (const text of await rows(page).allInnerTexts()) expect(text).toContain("[Jenkins]");
+  // Clearing them brings the whole folder back.
+  await page.getByRole("button", { name: "Tags · 1", exact: true }).click();
+  await page.getByRole("dialog", { name: "Tags" }).getByRole("button", { name: "Clear", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(rows(page).filter({ hasNotText: "[Jenkins]" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tags", exact: true })).toBeVisible();
+});
