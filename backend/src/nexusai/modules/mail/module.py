@@ -413,7 +413,7 @@ def test_account(command: TestMailAccount, ctx: Context) -> MailTestResult:
     timeout = ctx.config.mail.connect_timeout_seconds
     counts: dict[Folder, int] = {}
     check = test_pop3 if profile.protocol == "pop3" else test_imap
-    imap_problem = check(profile, password, timeout, counts)
+    imap_problem = check(profile, password, timeout, counts if command.count else None)
     smtp_problem = send.test_smtp(profile, password, timeout)
     total = distinct_total(counts)
     return MailTestResult(

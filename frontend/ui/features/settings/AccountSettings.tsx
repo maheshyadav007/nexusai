@@ -227,7 +227,7 @@ export function AccountSettings({ brief = false }: { brief?: boolean }) {
             ) : null}
             {test.isError ? <ErrorState title={t("accounts.testFailed")} description={messageOf(test.error)} /> : null}
             <div className="flex gap-2">
-              {brief ? null : <Button loading={test.isPending} onClick={() => test.mutate({ profile: active.profile })}>{t("accounts.test")}</Button>}
+              {brief ? null : <Button loading={test.isPending} onClick={() => test.mutate({ profile: active.profile, count: false })}>{t("accounts.test")}</Button>}
               <Button variant={brief ? "quiet" : undefined} onClick={() => setEditing(true)}>{t("accounts.change")}</Button>
               {brief ? null : <Button variant="danger" loading={remove.isPending} onClick={() => remove.mutate(active.name)}>{t("accounts.remove")}</Button>}
             </div>

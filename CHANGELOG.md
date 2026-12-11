@@ -15,6 +15,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The kinds under Settings › Notifications turn off the pop-up as well as the sound.
 - A connected mail account has a Test button, and each signed-in model can send a test message from its ⋯ menu.
 - This computer shows how much space NexusAI uses.
+- Test on a connected mail account answers in seconds: it no longer counts every folder on the server.
+- Mute on a notification has its own bell icon, and the kinds in Settings say they cover sound and pop-up.
+
+**Fixed**
+- A link to one part of Settings, such as Notifications, lands on it even while the parts above are still loading.
 
 ## 2026-12-10
 

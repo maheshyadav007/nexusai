@@ -20,7 +20,7 @@ export const ICON_NAMES = [
   // Shows or hides the sidebar, open or closed: a window with its side pane (2026-12-05).
   "sidebar",
   "customize", "documents", "drafts", "error", "expand", "flag", "fromEmail", "grip", "inbox",
-  "loading", "logs", "memory", "moveDown", "moveUp", "notifications", "offline", "panels",
+  "loading", "logs", "memory", "moveDown", "moveUp", "notifications", "notificationsOff", "offline", "panels",
   "reminders", "schedules", "date", "time", "search", "sent", "sessions", "settings", "tasks",
   "background", "today", "uploaded",
   // Built-in integrations: the apps on this computer, and a browser.

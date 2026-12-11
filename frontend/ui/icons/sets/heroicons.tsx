@@ -1,4 +1,5 @@
 import {
+  BellSlashIcon,
   PauseIcon, ComputerDesktopIcon, GlobeAltIcon,
   AdjustmentsHorizontalIcon, ArchiveBoxIcon, ArrowDownIcon, ArrowPathIcon, ArrowTurnDownRightIcon, ArrowUpIcon,
   ArrowUpTrayIcon, ArrowUturnLeftIcon, ArrowUturnRightIcon, ArrowsPointingInIcon, ArrowsPointingOutIcon, BellAlertIcon,
@@ -91,6 +92,7 @@ export const HEROICONS = {
   chevronDown: ChevronDownIcon,
   soundOn: SpeakerWaveIcon,
   soundOff: SpeakerXMarkIcon,
+  notificationsOff: BellSlashIcon,
   chevronLeft: ChevronLeftIcon,
   info: InformationCircleIcon,
   chevronRight: ChevronRightIcon,

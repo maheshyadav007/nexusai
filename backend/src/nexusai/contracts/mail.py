@@ -74,6 +74,9 @@ class TestMailAccount(BaseModel):
 
     profile: MailProfile
     password: str | None = Field(default=None, max_length=1024)
+    # Setup counts every folder to offer how much to pull; a quick check of a connected account
+    # skips that, which on a big Gmail takes half a minute.
+    count: bool = True
 
 
 class ConnectionResult(BaseModel):

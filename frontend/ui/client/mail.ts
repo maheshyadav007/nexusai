@@ -22,7 +22,7 @@ export function useMailAccounts() {
 }
 
 export const useTestAccount = () =>
-  useMutation({ mutationFn: (input: { profile: MailProfile; password?: string | null }) => command("mail.accounts.test", input) });
+  useMutation({ mutationFn: (input: { profile: MailProfile; password?: string | null; count?: boolean }) => command("mail.accounts.test", input) });
 
 export function useSaveAccount() {
   const client = useQueryClient();

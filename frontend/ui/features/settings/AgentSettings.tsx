@@ -380,6 +380,8 @@ function SoundSettings() {
           <Switch label={t("sound.play")} hideLabel checked={!muted} onChange={(on) => update.mutate({ sound_muted: !on })} />
         </div>
       </SettingRow>
+      {/* Each kind is its sound and its pop-up together (ST-5). */}
+      <p className="pt-3 text-sm text-ink-muted">{t("notifications.kinds")}</p>
       {SOUND_KINDS.map((kind) => (
         <SettingRow key={kind.id} label={t(kind.label)}>
           <div className="flex justify-end">
