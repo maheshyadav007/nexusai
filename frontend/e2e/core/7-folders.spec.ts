@@ -172,24 +172,42 @@ test("FO-9 move a folder between Read by Posty and Kept private, with Undo", asy
 test("FO-10 New folder is one fixed-size sheet of steps, opened where it was asked for", async ({ page }) => {
   await page.goto("/mail/priority");
   await settle(page);
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Kept private", exact: true }).click({ button: "right" });
+  // Each home's menu has New folder and Manage folders above its list, so a long list never hides them.
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await nav.getByRole("link", { name: "Read by Posty", exact: true }).hover();
+  const homeMenu = page.getByRole("dialog", { name: "Read by Posty and its folders" });
+  const first = (await homeMenu.locator('[data-testid="nav-category"]').first().boundingBox())?.y ?? 0;
+  expect((await homeMenu.getByRole("button", { name: "New folder…" }).boundingBox())?.y ?? Infinity).toBeLessThan(first);
+  expect((await homeMenu.getByRole("link", { name: "Manage folders…" }).boundingBox())?.y ?? Infinity).toBeLessThan(first);
+  await page.mouse.move(900, 400);
+  await expect(homeMenu).toBeHidden();
+  await nav.getByRole("link", { name: "Kept private", exact: true }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "New folder…" }).click();
   const dialog = page.getByRole("dialog", { name: "New folder" });
   const height = async () => (await dialog.boundingBox())?.height ?? 0;
   // Mail: Posty can't file what it doesn't read, so only a rule here.
   await expect(dialog.getByRole("radio", { name: "Posty", exact: true })).toBeDisabled();
   await expect(dialog.getByRole("button", { name: "Next" })).toBeDisabled();
-  const first = await height();
+  const start = await height();
   await dialog.getByRole("textbox", { name: "Subject starts with" }).first().fill(answers.news.subjectPrefix);
   await dialog.getByRole("textbox", { name: "Subject starts with" }).first().press("Enter");
   await dialog.getByRole("button", { name: "Next" }).click();
   // Inside starts on the group it was opened from; the footer says how many move.
   await expect(dialog.getByRole("radio", { name: /^Kept private/ })).toBeChecked();
+  // Folded but the group holding the pick: the other one is a line with its folder count.
+  await expect(dialog.getByRole("button", { name: "Folders in Read by Posty" })).toHaveAttribute("aria-expanded", "false");
+  await expect(dialog.getByRole("radio", { name: /^Read by Posty \d+ folders?$/ })).toBeVisible();
   await expect(dialog.getByRole("checkbox", { name: /^Move \d+ now$/ })).toBeChecked();
-  expect(await height()).toBe(first);
+  expect(await height()).toBe(start);
   await dialog.getByRole("button", { name: "Next" }).click();
-  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Digests");
-  expect(await height()).toBe(first);
+  const field = dialog.getByRole("textbox", { name: "Name", exact: true });
+  await field.fill("Digests");
+  // The field's focus ring (2px out, 2px off) has room inside the step and isn't cut at its edges.
+  const pane = (await dialog.getByRole("region", { name: "Name" }).boundingBox())!;
+  const box = (await field.boundingBox())!;
+  expect(box.x - pane.x).toBeGreaterThanOrEqual(4);
+  expect(pane.x + pane.width - (box.x + box.width)).toBeGreaterThanOrEqual(4);
+  expect(await height()).toBe(start);
   await shot(page, "FO-10");
   // A finished step's name goes back to it.
   await dialog.getByRole("button", { name: /Mail$/ }).click();

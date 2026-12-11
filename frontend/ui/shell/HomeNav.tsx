@@ -78,6 +78,10 @@ export function HomeNav({ side, collapsed }: { side: Side; collapsed: boolean })
           <p className="text-sm font-medium text-ink-primary">{t(kept ? "nav.home.kept.folders" : "nav.home.inbox.folders", { agent: lead })}</p>
           <p className="text-sm text-ink-muted">{t(kept ? "nav.home.kept.about" : "nav.home.inbox.about")}</p>
         </div>
+        {/* Above the list, so a long one never pushes them out of sight. */}
+        <Pressable className={MENU_ROW} onClick={() => { close(); setMaking(true); }}><Icon name="add" />{t("nav.folders.new")}</Pressable>
+        <Link href={FOLDERS_HREF} className={MENU_ROW} onClick={close}><Icon name="customize" />{t("nav.folders.manage")}</Link>
+        <div className="mx-1 my-1 h-px bg-line-subtle" />
         <ul className="flex flex-col gap-px" onClick={chose}>
           {rows.map(({ item, depth, children, unread: within }) => {
             const to = categoryHref(item.name);
@@ -118,9 +122,6 @@ export function HomeNav({ side, collapsed }: { side: Side; collapsed: boolean })
             {t(showHidden ? "nav.folders.hideHidden" : "nav.folders.showHidden", { count: hiddenHere })}
           </Pressable>
         ) : null}
-        <div className="mx-1 my-1 h-px bg-line-subtle" />
-        <Pressable className={MENU_ROW} onClick={() => { close(); setMaking(true); }}><Icon name="add" />{t("nav.folders.new")}</Pressable>
-        <Link href={FOLDERS_HREF} className={MENU_ROW} onClick={close}><Icon name="customize" />{t("nav.folders.manage")}</Link>
       </>
     );
   };

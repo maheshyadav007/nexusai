@@ -5,6 +5,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-11
 
 **Fixed**
+- New folder and Manage folders sit at the top of Read by Posty's and Kept private's menus, so a long folder list no longer hides them.
+- New folder › Inside opens folded on the group you came from, with your pick in view and clearly marked; the other group is one line you can unfold.
+- Fields in step dialogs (New folder, Hide from AI) no longer have their edges cut off.
 - The mail list no longer turns into an error after a long scroll. A refresh that fails while mail syncs keeps your mail on screen; older mail that fails to load tries again by itself, then says "Couldn't load these" with Try again.
 - Notifications from before today can be muted too: Mute this sender mutes whoever last wrote in that conversation.
 - A link to one part of Settings, such as "Reached the AI because it named you", opens with that part at the top, even when it's the last one on the page.
