@@ -25,6 +25,7 @@ export type Password = string | null;
 export type MakeActive = boolean;
 export type PullLimit = number | null;
 export type Password1 = string | null;
+export type Count = boolean;
 export type Service = "imap" | "smtp";
 export type Ok = boolean;
 export type Message = string;
@@ -36,7 +37,7 @@ export type Results = ConnectionResult[];
 export type Counts = MailFolderCount[];
 export type Total = number;
 export type SuggestedPull = number;
-export type Count = number | null;
+export type Count1 = number | null;
 export type Folder = string | null;
 export type Address1 = string;
 export type Allow = boolean;
@@ -675,7 +676,7 @@ export type NeededYou = number;
 export type Why3 = string | null;
 export type Sender2 = string | null;
 export type Subject2 = string | null;
-export type Count1 = number;
+export type Count2 = number;
 export type Unread1 = number;
 export type Created = string | null;
 export type Updated = string | null;
@@ -1561,11 +1562,11 @@ export type When = string;
 export type Snippet1 = string;
 export type Tag1 = string;
 export type Words = string[];
-export type Count2 = number;
+export type Count3 = number;
 export type Examples2 = string[];
 export type Sender12 = string;
 export type Label3 = string;
-export type Count3 = number;
+export type Count4 = number;
 export type Score = number;
 export type Repeats = number;
 export type Bulk = number;
@@ -2074,7 +2075,7 @@ export type Status10 = "open" | "answered" | "dismissed";
 export type Answer1 = string | null;
 export type Time6 = string;
 export type Urgent = boolean;
-export type Count4 = number;
+export type Count5 = number;
 export type Messages4 = ChannelMessage[];
 export type Id37 = number;
 export type Answer2 = string;
@@ -2167,7 +2168,7 @@ export type Id45 = string;
 export type Paused = boolean;
 export type Id46 = string;
 export type Id47 = string;
-export type Count5 = number | null;
+export type Count6 = number | null;
 export type Id48 = number;
 export type Title9 = string;
 export type When1 = string;
@@ -2820,7 +2821,7 @@ export type Given = string;
 export type Instruction = string;
 export type ApproxTokens1 = number;
 export type Line1 = string;
-export type Count6 = number;
+export type Count7 = number;
 export type Id88 = number;
 export type Purpose1 = "all" | "lead" | "mail" | "draft" | "brief";
 export type Account2 = string | null;
@@ -4649,6 +4650,7 @@ export interface SaveMailAccount {
 export interface TestMailAccount {
   profile: MailProfile;
   password?: Password1;
+  count?: Count;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -4687,7 +4689,7 @@ export interface MailTestResult {
  * via the `definition` "GetMoreMail".
  */
 export interface GetMoreMail {
-  count?: Count;
+  count?: Count1;
   folder?: Folder;
 }
 /**
@@ -5169,7 +5171,7 @@ export interface MailCategory {
   why?: Why3;
   sender?: Sender2;
   subject?: Subject2;
-  count?: Count1;
+  count?: Count2;
   unread?: Unread1;
   created?: Created;
   updated?: Updated;
@@ -5999,7 +6001,7 @@ export interface SortEmail {
 export interface SortKind {
   tag?: Tag1;
   words: Words;
-  count: Count2;
+  count: Count3;
   examples?: Examples2;
   [k: string]: unknown;
 }
@@ -6012,7 +6014,7 @@ export interface SortKind {
 export interface SortSender {
   sender: Sender12;
   label: Label3;
-  count: Count3;
+  count: Count4;
   score: Score;
   repeats: Repeats;
   bulk: Bulk;
@@ -7023,7 +7025,7 @@ export interface ChannelMessage {
   answer: Answer1;
   time: Time6;
   urgent: Urgent;
-  count: Count4;
+  count: Count5;
   source_ref?: SourceRef | null;
   [k: string]: unknown;
 }
@@ -7296,7 +7298,7 @@ export interface RunPipeline {
  */
 export interface PipelineMore {
   id: Id47;
-  count?: Count5;
+  count?: Count6;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -8805,7 +8807,7 @@ export interface ChangeLearnedNote {
  * via the `definition` "ReadMoreMail".
  */
 export interface ReadMoreMail {
-  count: Count6;
+  count: Count7;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema

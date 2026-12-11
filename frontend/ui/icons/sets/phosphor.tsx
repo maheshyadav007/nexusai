@@ -1,4 +1,5 @@
 import {
+  BellSimpleSlash,
   Alarm, Archive, ArrowBendDoubleUpLeft, ArrowBendDownRight, ArrowBendUpLeft, ArrowBendUpRight, ArrowClockwise, ArrowDown, ArrowsClockwise,
   ArrowsIn, ArrowsOutSimple, ArrowUp, BellSimple, BookmarkSimple, CalendarBlank, CaretDoubleLeft, CaretDoubleRight, CaretDown, CaretLeft,
   CaretRight, Check, CheckCircle, CircleNotch, Clock, ClockCounterClockwise, Columns, Copy, Cpu, Desktop, DotsSixVertical, DotsThree,
@@ -90,6 +91,7 @@ export const PHOSPHOR = {
   chevronDown: CaretDown,
   soundOn: SpeakerHigh,
   soundOff: SpeakerSlash,
+  notificationsOff: BellSimpleSlash,
   chevronLeft: CaretLeft,
   info: Info,
   chevronRight: CaretRight,

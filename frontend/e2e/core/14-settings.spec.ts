@@ -91,7 +91,8 @@ test("ST-4 what Posty knows about you: see, edit and remove each item", async ({
 
 test("ST-5 notifications: kinds on or off, quiet hours, sound", async ({ page }) => {
   await page.goto("/settings?section=notifications");
-  await expect(page.getByRole("switch", { name: "Quiet hours" })).toBeVisible();
+  // A link to the part lands on it, even while the parts above it are still loading.
+  await expect(page.getByRole("switch", { name: "Quiet hours" })).toBeInViewport();
   await expect(page.getByRole("textbox", { name: "From" })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Play sounds" })).toBeVisible();
   for (const kind of ["Important mail", "Something needs you", "A chat finished", "Reminders"]) await expect(page.getByRole("switch", { name: kind })).toBeVisible();

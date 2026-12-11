@@ -1,4 +1,5 @@
 import {
+  BellOff,
   Pause, Computer, Globe, MailOut,
   Activity, Alarm, Archive, ArrowDown, ArrowDownRight, ArrowUp, Attachment, Bell, Bookmark, Brain, Calendar, CalendarRotate,
   ChatBubble, ChatLines, Check, CheckCircle, Clock, ClockRotateRight, Collapse, Copy, Cpu, DashboardSpeed, EditPencil, Expand, FilterList,
@@ -82,6 +83,7 @@ export const ICONOIR = {
   chevronDown: NavArrowDown,
   soundOn: SoundHigh,
   soundOff: SoundOff,
+  notificationsOff: BellOff,
   chevronLeft: NavArrowLeft,
   info: InfoCircle,
   chevronRight: NavArrowRight,

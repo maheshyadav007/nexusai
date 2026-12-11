@@ -256,6 +256,7 @@
   "notifications.needs": "Notifications, {count} need you",
   "notifications.needsShort": "· {count} need you",
   "notifications.markRead": "Mark read",
+  "notifications.kinds": "Sound and pop-up for",
   "notifications.mute": "Mute {who}",
   "notifications.muted": "Muted {who}",
   "notifications.earlier": "Earlier",

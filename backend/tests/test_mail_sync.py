@@ -87,6 +87,12 @@ def test_account_test_reports_each_service(client: TestClient, fake: FakeMail) -
     ).json()
     assert bad["ok"] is False
     assert all("refused" in result["message"] for result in bad["results"])
+    # A connected account's quick check signs in without counting every folder.
+    quick = client.post(
+        "/api/commands/mail.accounts.test",
+        json={"profile": fake.profile(), "password": PASSWORD, "count": False},
+    ).json()
+    assert quick["ok"] is True and quick["counts"] == [] and good.json()["counts"]
 
 
 @pytest.mark.parametrize("initial", [True, False])

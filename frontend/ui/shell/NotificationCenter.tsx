@@ -120,7 +120,7 @@ export function NotificationCenter() {
                       <span className="flex opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100">
                         {item.read ? null : <IconButton icon="check" label={t("notifications.markRead")} onClick={() => markRead.mutate(item.id)} />}
                         {item.about ? (
-                          <IconButton icon="soundOff" label={t("notifications.mute", { who: item.about })} onClick={() => mute.mutate({ about: item.about ?? "", muted: true }, {
+                          <IconButton icon="notificationsOff" label={t("notifications.mute", { who: item.about })} onClick={() => mute.mutate({ about: item.about ?? "", muted: true }, {
                             onSuccess: () => toast({ title: t("notifications.muted", { who: item.about ?? "" }), action: { label: t("matters.undo"), run: () => mute.mutate({ about: item.about ?? "", muted: false }) } }),
                             onError: (error) => toast({ title: error.message, tone: "danger" }),
                           })} />

@@ -50,7 +50,23 @@ export function SectionedBody({ sections, base, label, soon = [], moved = {}, ov
   }, [away, router]);
   // An old link to one part opens its section scrolled to it.
   useEffect(() => {
-    if (part) document.getElementById(`part-${part}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+    const target = part ? document.getElementById(`part-${part}`) : null;
+    if (!target) return;
+    const go = () => target.scrollIntoView({ block: "start" });
+    go();
+    // Parts above it still loading push it down: follow it until they settle or the person scrolls.
+    const watch = new ResizeObserver(go);
+    watch.observe(target.parentElement ?? target);
+    const stop = () => watch.disconnect();
+    const settled = window.setTimeout(stop, 2000);
+    window.addEventListener("wheel", stop, { once: true });
+    window.addEventListener("keydown", stop, { once: true });
+    return () => {
+      stop();
+      window.clearTimeout(settled);
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("keydown", stop);
+    };
   }, [part]);
   const href = (id: string) => `${base}?section=${id}`;
   // On the full page a section changes in place: a router push to the same page would be caught
