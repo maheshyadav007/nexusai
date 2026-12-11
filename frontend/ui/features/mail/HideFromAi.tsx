@@ -146,7 +146,7 @@ function HideDialog({ thread, reads, onClose }: { thread: number; reads: boolean
         </div>
       ) },
       { name: t("folder.new.step.name"), disabled: where.kind !== "new", content: (
-        <div className="flex flex-col gap-4 px-px">
+        <div className="flex flex-col gap-4">
           <Field label={t("categories.name")} {...(status ? { status } : {})} {...(clash && !taken ? { error: clash } : {})}>
             {({ invalid, ...control }) => <Input invalid={invalid} ok={status?.tone === "ok"} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} {...control} />}
           </Field>

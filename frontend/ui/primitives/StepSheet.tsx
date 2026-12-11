@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Icon } from "@/ui/icons";
 import { ChoiceMark } from "./Checkbox";
 import { Dialog } from "./Dialog";
 import { ROW_SIZE } from "./rowSize";
@@ -52,7 +53,7 @@ export function StepSheet({ title, description, open, onOpenChange, steps, step,
         <div className="h-step-pane overflow-hidden">
           <div {...{ style: slide }} className="flex h-full transition-transform duration-normal motion-reduce:transition-none">
             {steps.map((item, index) => (
-              <section key={item.name} aria-label={item.name} aria-hidden={index !== step || undefined} inert={index !== step || undefined} className="h-full w-full flex-none overflow-y-auto py-3">
+              <section key={item.name} aria-label={item.name} aria-hidden={index !== step || undefined} inert={index !== step || undefined} className="h-full w-full flex-none overflow-y-auto px-1 py-3">
                 {item.content}
               </section>
             ))}
@@ -66,19 +67,29 @@ export function StepSheet({ title, description, open, onOpenChange, steps, step,
 
 /** One row in a step: a tick (pick any) or a place (pick one, washed when picked), what it is, and
  *  a quiet count or note at the end. The whole row is the button. */
-export function SheetOption({ label, picked, multiple, onPick, lead, note, indent = false, disabled = false }: { label: ReactNode; picked: boolean; multiple: boolean; onPick: () => void; lead?: ReactNode; note?: ReactNode; indent?: boolean; disabled?: boolean }) {
-  return (
+export function SheetOption({ label, picked, multiple, onPick, lead, note, indent = false, disabled = false, fold }: { label: ReactNode; picked: boolean; multiple: boolean; onPick: () => void; lead?: ReactNode; note?: ReactNode; indent?: boolean; disabled?: boolean; fold?: { open: boolean; toggle: () => void; label: string } }) {
+  const row = (
     <button
       type="button"
       role={multiple ? "checkbox" : "radio"}
       aria-checked={picked}
       disabled={disabled}
       onClick={onPick}
-      className={`focus-ring flex w-full items-center rounded-md text-left transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-40 ${ROW_SIZE} ${indent ? "pl-7" : ""} ${picked && !multiple ? "bg-surface-sunken" : "hover:bg-surface-sunken"}`}
+      className={`focus-ring flex w-full items-center rounded-md text-left transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-40 ${ROW_SIZE} ${indent ? "pl-7" : ""} ${fold ? "pr-7" : ""} ${picked && !multiple ? "bg-selected" : "hover:bg-surface-sunken"}`}
     >
       {lead ?? <ChoiceMark multiple={multiple} checked={picked} />}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {note !== undefined ? <span className="shrink-0 text-sm tabular-nums text-ink-muted">{note}</span> : null}
     </button>
+  );
+  if (!fold) return row;
+  // A row holding others folds them with the arrow at its end, as in the sidebar.
+  return (
+    <div className="relative">
+      {row}
+      <button type="button" aria-label={fold.label} aria-expanded={fold.open} onClick={fold.toggle} className="focus-ring absolute inset-y-0 right-0 flex w-7 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary">
+        <Icon name="chevronDown" aria-hidden className={`h-3 w-3 transition-transform duration-fast ${fold.open ? "" : "-rotate-90"}`} />
+      </button>
+    </div>
   );
 }

@@ -3,7 +3,7 @@
 import { useLeadName } from "@/ui/client/home";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiRequestError, command } from "@/ui/client/api";
 import type { MailCategory, MailRule, RuleCondition, RuleExample, SaveCategory } from "@/ui/client/contracts.generated";
 import { useCategories, useRuleMatches, useRules, useSaveCategory, useUpdateCategory, useWholeRulePreview } from "@/ui/client/mail";
@@ -147,6 +147,10 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
   const [viewing, setViewing] = useState(false);
   // Making a folder goes Mail › Inside › Name; editing one stays one form.
   const [step, setStep] = useState(0);
+  // Inside opens folded: only the group and folders holding the pick are open.
+  const [openHomes, setOpenHomes] = useState<ReadonlySet<"reads" | "kept">>(new Set());
+  const [openFolders, setOpenFolders] = useState<ReadonlySet<string>>(new Set());
+  const placeList = useRef<HTMLDivElement>(null);
   const [counted, setCounted] = useState<{ lines: Line[]; name: string }>({ lines: [], name: "" });
   useEffect(() => {
     if (!open) return;
@@ -160,6 +164,11 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
     setSortOld(false);
     setViewing(false);
     setStep(0);
+    const start = category ? placeOf(category) : inside;
+    const startFolder = start.startsWith("folder:") ? start.slice("folder:".length) : null;
+    const startItem = startFolder ? all.find((item) => item.name === startFolder) : undefined;
+    setOpenHomes(new Set([start === "home:kept" || (startItem && keptFromAi(startItem)) ? "kept" : "reads"]));
+    setOpenFolders(new Set(startFolder ? ancestors(all, startFolder) : []));
     writing.reset();
   }, [open, inside, category?.name, Boolean(ownRule)]);
   const parentName = place.startsWith("folder:") ? place.slice("folder:".length) : null;
@@ -240,6 +249,15 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
       },
     });
   };
+  // On Inside, the pick is scrolled into the middle of the list; only up and down, never sideways.
+  useEffect(() => {
+    if (step !== 1) return;
+    const picked = placeList.current?.querySelector<HTMLElement>('[aria-checked="true"]');
+    const pane = picked?.closest("section");
+    if (!picked || !pane) return;
+    const at = picked.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    pane.scrollTop += at - (pane.clientHeight - picked.offsetHeight) / 2;
+  }, [step]);
   const counts = preview.data;
   const named = Boolean(category || counted.name);
   const spare = Math.max(0, LINES_KEPT - lines.length);
@@ -247,17 +265,24 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
     const mailReady = chosen === "smart" ? Boolean(description.trim()) : conditions.length > 0;
     const moving = named ? counts?.to_move ?? 0 : counts?.conversations ?? 0;
     const showMove = step > 0 && (chosen === "smart" ? mailReady : moving > 0);
-    const placeRows = (keptSide: boolean) => [
-      <SheetOption key={keptSide ? "home:kept" : "home:reads"} multiple={false} picked={place === (keptSide ? "home:kept" : "home:reads")} disabled={keptSide && chosen === "smart"} onPick={() => setPlace(keptSide ? "home:kept" : "home:reads")} lead={<Icon name={keptSide ? "keptFromAi" : "readByAi"} className="h-4 w-4 text-ink-muted" />} label={t(keptSide ? "nav.home.kept" : "nav.home.inbox", { agent: lead })} note={t("folder.new.topLevel")} />,
-      // shortcut: one indent for every depth; deeper folders are rare, set them in by depth if they aren't.
-      ...folderTree(all, keptSide).map((row) => (
-        <SheetOption key={row.item.name} indent multiple={false} picked={place === `folder:${row.item.name}`} disabled={keptSide && chosen === "smart"} onPick={() => setPlace(`folder:${row.item.name}`)} lead={<Icon name="folder" className="h-4 w-4 text-ink-muted" />} label={row.item.name} />
-      )),
-    ];
+    const flip = <T,>(set: ReadonlySet<T>, key: T) => { const next = new Set(set); if (next.has(key)) next.delete(key); else next.add(key); return next; };
+    const placeRows = (keptSide: boolean) => {
+      const home = keptSide ? "kept" : "reads";
+      const homeName = t(keptSide ? "nav.home.kept" : "nav.home.inbox", { agent: lead });
+      const open = openHomes.has(home);
+      const inHome = folderTree(all, keptSide).filter((row) => row.depth === 0).length;
+      return [
+        <SheetOption key={`home:${home}`} multiple={false} picked={place === `home:${home}`} disabled={keptSide && chosen === "smart"} onPick={() => setPlace(`home:${home}`)} lead={<Icon name={keptSide ? "keptFromAi" : "readByAi"} className="h-4 w-4 text-ink-muted" />} label={homeName} note={open || !inHome ? t("folder.new.topLevel") : tn("folder.new.folders", inHome)} {...(inHome ? { fold: { open, toggle: () => setOpenHomes(flip(openHomes, home)), label: t("folder.new.unfold", { name: homeName }) } } : {})} />,
+        // shortcut: one indent for every depth; deeper folders are rare, set them in by depth if they aren't.
+        ...(open ? folderTree(all, keptSide, openFolders) : []).map((row) => (
+          <SheetOption key={row.item.name} indent multiple={false} picked={place === `folder:${row.item.name}`} disabled={keptSide && chosen === "smart"} onPick={() => setPlace(`folder:${row.item.name}`)} lead={<Icon name="folder" className="h-4 w-4 text-ink-muted" />} label={row.item.name} {...(row.children ? { fold: { open: openFolders.has(row.item.name), toggle: () => setOpenFolders(flip(openFolders, row.item.name)), label: t("folder.new.unfold", { name: row.item.name }) } } : {})} />
+        )),
+      ];
+    };
     return (
       <StepSheet title={t("folder.new.title")} testId="new-folder" open={open} onOpenChange={onOpenChange} step={step} onStep={setStep} steps={[
         { name: t("folder.new.step.mail"), content: (
-          <div className="flex flex-col gap-3 px-px">
+          <div className="flex flex-col gap-3">
             <Segmented label={t("folder.new.filedBy")} hideLabel value={chosen} options={[{ value: "exact", label: t("folder.new.byRule") }, { value: "smart", label: t("folder.new.byAgent", { agent: lead }), disabled: kept }]} onChange={setMode} />
             {chosen === "exact" ? (
               <>
@@ -276,9 +301,9 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
             )}
           </div>
         ) },
-        { name: t("folder.new.inside"), disabled: !mailReady, content: <div role="radiogroup" aria-label={t("folder.new.inside")} className="flex flex-col">{placeRows(false)}{placeRows(true)}</div> },
+        { name: t("folder.new.inside"), disabled: !mailReady, content: <div ref={placeList} role="radiogroup" aria-label={t("folder.new.inside")} className="flex flex-col">{placeRows(false)}{placeRows(true)}</div> },
         { name: t("folder.new.step.name"), disabled: !mailReady, content: (
-          <div className="flex flex-col gap-4 px-px">
+          <div className="flex flex-col gap-4">
             <Field label={t("categories.name")} {...(status ? { status } : {})} {...(clash && !taken ? { error: clash } : {})}>
               {({ invalid, ...control }) => <Input invalid={invalid} ok={status?.tone === "ok"} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && ready && !writing.isPending) submit(); }} {...control} />}
             </Field>
