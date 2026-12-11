@@ -1,5 +1,6 @@
 import {
   DoubleCheck,
+  Filter,
   BellOff,
   Pause, Computer, Globe, MailOut,
   Activity, Alarm, Archive, ArrowDown, ArrowDownRight, ArrowUp, Attachment, Bell, Bookmark, Brain, Calendar, CalendarRotate,
@@ -82,6 +83,7 @@ export const ICONOIR = {
   channel: ChatLines,
   check: Check,
   markRead: DoubleCheck,
+  filter: Filter,
   chevronDown: NavArrowDown,
   soundOn: SoundHigh,
   soundOff: SoundOff,

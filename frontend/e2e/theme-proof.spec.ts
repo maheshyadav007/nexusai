@@ -90,8 +90,8 @@ test("overlays open, trap focus and close with Escape", async ({ page }) => {
 test("changing the theme goes through every layer, and reaches other windows", async ({ context }) => {
   const page = await context.newPage();
   const other = await context.newPage();
-  await page.goto("/settings");
-  await other.goto("/settings");
+  await page.goto("/settings?section=appearance");
+  await other.goto("/settings?section=appearance");
   await expect(page.getByRole("radio", { name: "Light" })).toBeChecked();
   const lightBackground = await background(page);
 
@@ -195,7 +195,7 @@ test("a change during a window's first load isn't lost", async ({ page, request 
 
 test("follow system matches the system, and an accent recolors the app", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/settings");
+  await page.goto("/settings?section=appearance");
   await page.getByRole("radio", { name: "Follow system" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "nexus-dark");
   await page.emulateMedia({ colorScheme: "light" });
@@ -289,7 +289,7 @@ test("the support report copies, and the network check reports each service", as
 });
 
 test("density and text size apply instantly", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?section=appearance");
   await page.getByRole("radio", { name: "Large" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-text-size", "large");
   await page.getByRole("radio", { name: "Compact" }).click();
@@ -297,7 +297,7 @@ test("density and text size apply instantly", async ({ page }) => {
 });
 
 test("the app works by keyboard", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings?section=appearance");
   await page.getByRole("radio", { name: "Light" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("html")).toHaveAttribute("data-theme", /nexus-/);
