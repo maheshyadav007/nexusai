@@ -44,7 +44,9 @@ function Items({ parts: P, items }: { parts: Parts; items: readonly MenuItem[] }
                 <Icon name="chevronRight" className="h-3 w-3 text-ink-muted" />
               </P.SubTrigger>
               <P.Portal>
-                <P.SubContent collisionPadding={16} className={MENU_PANEL}>
+                {/* Placed from the row, which sits inside the panel's padding (4) and border (1): 6 leaves
+                    1px between the two panels instead of an overlap; -5 lines its first row up with this one. */}
+                <P.SubContent sideOffset={6} alignOffset={-5} collisionPadding={16} className={MENU_PANEL}>
                   <Items parts={P} items={item.items} />
                 </P.SubContent>
               </P.Portal>

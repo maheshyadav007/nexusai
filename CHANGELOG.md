@@ -5,6 +5,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-11
 
 **Fixed**
+- A menu's side menu, such as What Priority shows, opens just beside it instead of over its edge.
 - Read by Posty's and Kept private's menus look the same: no heading, New folder and Manage folders on top, a line, then the folders. They no longer open beside a right-click menu.
 - Menu items read New folder and Manage folders, without the trailing dots.
 - New folder and Manage folders sit at the top of Read by Posty's and Kept private's menus, so a long folder list no longer hides them.
