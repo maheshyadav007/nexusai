@@ -18,6 +18,8 @@ class Notification(BaseModel):
     detail: str
     link: str | None
     read: bool
+    # Unread and of a kind that waits on the person; the rest is news (NT-2).
+    needs_you: bool = False
 
 
 class ListNotifications(BaseModel):
@@ -29,6 +31,8 @@ class ListNotifications(BaseModel):
 class NotificationList(BaseModel):
     items: list[Notification]
     unread: int
+    # What the bell counts: unread items that need the person now.
+    needs_you: int = 0
     kinds: list[str]
 
 

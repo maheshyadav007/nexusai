@@ -3,27 +3,52 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useDateTime } from "@/ui/client/format";
+import { useLeadName } from "@/ui/client/home";
 import { useClearNotifications, useMarkRead, useNotifications, useRestoreNotifications } from "@/ui/client/notifications";
 import { Icon } from "@/ui/icons";
 import { useSettings, useUpdateSettings } from "@/ui/client/settings";
-import { Button } from "@/ui/primitives/Button";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Popover } from "@/ui/primitives/Popover";
 import { Pressable } from "@/ui/primitives/Pressable";
-import { Select } from "@/ui/primitives/Select";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { useToast } from "@/ui/primitives/Toast";
 import { StatusDot } from "@/ui/primitives/StatusDot";
-import { t, tn } from "@/ui/strings";
+import { t, tn, type StringKey } from "@/ui/strings";
 
-const ALL = "all";
+type Item = NonNullable<ReturnType<typeof useNotifications>["data"]>["items"][number];
+
+// Plain names for the kinds that need the person; anything else reads as Other.
+const KIND_NAMES: Readonly<Record<string, StringKey>> = {
+  "urgent-mail": "notifications.kind.urgentMail",
+  ask: "notifications.kind.ask",
+  messages: "notifications.kind.messages",
+  reminder: "notifications.kind.reminder",
+  overdue: "notifications.kind.overdue",
+  "follow-up": "notifications.kind.followUp",
+};
+
+/** What needs the person, grouped by kind (newest group first), then everything else as Earlier. */
+export function groupNotifications(items: readonly Item[]): { key: string; title: StringKey; items: Item[] }[] {
+  const groups = new Map<string, Item[]>();
+  const earlier: Item[] = [];
+  for (const item of items) {
+    if (!item.needs_you) earlier.push(item);
+    else {
+      const key = item.kind in KIND_NAMES ? item.kind : "other";
+      groups.set(key, [...(groups.get(key) ?? []), item]);
+    }
+  }
+  const shown = [...groups].map(([key, list]) => ({ key, title: KIND_NAMES[key] ?? ("notifications.kind.other" as StringKey), items: list }));
+  return earlier.length ? [...shown, { key: "earlier", title: "notifications.earlier", items: earlier }] : shown;
+}
 
 export function NotificationCenter() {
   const router = useRouter();
-  const [kind, setKind] = useState(ALL);
-  const list = useNotifications(kind === ALL ? null : kind);
+  const [open, setOpen] = useState(false);
+  const lead = useLeadName();
+  const list = useNotifications(null);
   const markRead = useMarkRead();
   const clear = useClearNotifications();
   const restore = useRestoreNotifications();
@@ -33,66 +58,74 @@ export function NotificationCenter() {
   const update = useUpdateSettings();
   const muted = settings.data?.sound_muted ?? false;
   const unread = list.data?.unread ?? 0;
+  const needs = list.data?.needs_you ?? 0;
   const items = list.data?.items ?? [];
-  const label = unread ? t("notifications.unread", { count: unread }) : t("notifications.title");
+  const label = needs ? t("notifications.needs", { count: needs }) : t("notifications.title");
   return (
     <Popover
+      open={open}
+      onOpenChange={setOpen}
       label={t("notifications.title")}
       trigger={
         <Pressable aria-label={label} className="relative inline-flex items-center rounded-md p-2 text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary">
           <Icon name="notifications" />
-          {/* Something new is a dot on the bell; the number is inside (2026-12 look). */}
-          {unread ? <span aria-hidden data-testid="notifications-dot" className="absolute right-2 top-2 h-1 w-1 rounded-full bg-status-danger" /> : null}
+          {/* The dot is only for what needs the person; news waits in the list (NT-2). */}
+          {needs ? <span aria-hidden data-testid="notifications-dot" className="absolute right-2 top-2 h-1 w-1 rounded-full bg-status-danger" /> : null}
         </Pressable>
       }
     >
       <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
+        <div data-testid="notifications-header" className="flex items-center gap-1 whitespace-nowrap">
           <h2 className="text-md font-medium">{t("notifications.title")}</h2>
+          {needs ? <span className="text-sm text-ink-muted">{t("notifications.needsShort", { count: needs })}</span> : null}
           <span className="flex-1" />
           <IconButton icon={muted ? "soundOff" : "soundOn"} label={t(muted ? "sound.unmute" : "sound.mute")} aria-pressed={muted} onClick={() => update.mutate({ sound_muted: !muted })} />
-          {unread ? (
-            <Button variant="quiet" onClick={() => markRead.mutate(null)}>
-              {t("notifications.markAll")}
-            </Button>
-          ) : null}
+          {unread ? <IconButton icon="check" label={t("notifications.markAll")} onClick={() => markRead.mutate(null)} /> : null}
           {items.length ? (
-            <Button variant="quiet" onClick={() => clear.mutate(kind === ALL ? null : kind, {
+            <IconButton icon="trash" label={t("notifications.clearAll")} onClick={() => clear.mutate(null, {
+              // The panel would sit over the toast and its Undo, so it closes; it's empty anyway.
               onSuccess: ({ ids }) => {
-                setKind(ALL);
+                setOpen(false);
                 toast({ title: tn("notifications.cleared", ids.length), action: { label: t("matters.undo"), run: () => restore.mutate(ids) } });
               },
               onError: (error) => toast({ title: error.message, tone: "danger" }),
-            })}>
-              {t("notifications.clearAll")}
-            </Button>
+            })} />
           ) : null}
         </div>
-        {(list.data?.kinds.length ?? 0) > 1 ? (
-          <Select label={t("notifications.filter")} value={kind} options={[{ value: ALL, label: t("notifications.all") }, ...(list.data?.kinds ?? []).map((value) => ({ value, label: value }))]} onChange={setKind} />
-        ) : null}
         {list.isPending ? <Skeleton /> : null}
         {list.isError ? <ErrorState title={t("notifications.error")} onRetry={() => void list.refetch()} /> : null}
         {list.isSuccess && items.length === 0 ? <EmptyState icon="notifications" title={t("notifications.empty.title")} description={t("notifications.empty.description")} /> : null}
-        <ul className="flex max-h-popover flex-col gap-1 overflow-y-auto">
-          {items.map((item) => (
-            <li key={item.id}>
-              <Pressable className="flex w-full items-start gap-2 rounded-sm p-2 text-left transition-colors duration-fast hover:bg-hover"
-                onClick={() => {
-                  if (!item.read) markRead.mutate(item.id);
-                  if (item.link) router.push(item.link);
-                }}
-              >
-                <span className="pt-1">{item.read ? <StatusDot tone="idle" /> : <StatusDot tone="running" />}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-md text-ink-primary">{item.title}</span>
-                  {item.detail ? <span className="block text-sm text-ink-muted">{item.detail}</span> : null}
-                  <span className="block text-sm tabular-nums text-ink-muted">{format(item.time)}</span>
-                </span>
-              </Pressable>
-            </li>
+        <div className="flex max-h-popover flex-col gap-3 overflow-y-auto">
+          {groupNotifications(items).map((group) => (
+            <section key={group.key} aria-label={t(group.title, { agent: lead })} data-testid="notification-group" className="flex flex-col gap-1">
+              <h3 className="flex justify-between px-2 text-sm text-ink-muted"><span>{t(group.title, { agent: lead })}</span>{group.key === "earlier" ? null : <span className="tabular-nums">{group.items.length}</span>}</h3>
+              <ul className="flex flex-col gap-1">
+                {group.items.map((item) => (
+                  <li key={item.id} className="group flex items-start gap-1 rounded-sm transition-colors duration-fast hover:bg-hover">
+                    <Pressable className="flex min-w-0 flex-1 items-start gap-2 rounded-sm p-2 text-left"
+                      onClick={() => {
+                        if (!item.read) markRead.mutate(item.id);
+                        if (item.link) router.push(item.link);
+                      }}
+                    >
+                      <span className="pt-1">{item.read ? <StatusDot tone="idle" /> : <StatusDot tone="running" />}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block text-md ${item.needs_you ? "text-ink-primary" : "text-ink-secondary"}`}>{item.title}</span>
+                        {item.detail ? <span className="block text-sm text-ink-muted">{item.detail}</span> : null}
+                        <span className="block text-sm tabular-nums text-ink-muted">{format(item.time)}</span>
+                      </span>
+                    </Pressable>
+                    {item.read ? null : (
+                      <span className="opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100">
+                        <IconButton icon="check" label={t("notifications.markRead")} onClick={() => markRead.mutate(item.id)} />
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       </div>
     </Popover>
   );
