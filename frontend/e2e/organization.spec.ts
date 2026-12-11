@@ -107,6 +107,11 @@ test("folder and category context menus perform scoped operations", async ({ pag
   await page.locator("nav a[href='/mail/priority']").click({ button: "right" });
   await page.getByRole("menuitem", { name: "What Priority shows", exact: true }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Waiting on you", exact: true })).toHaveAttribute("aria-checked", "true");
+  // The side menu sits just beside its menu, never over it.
+  const [main, side] = await Promise.all((await page.getByRole("menu").all()).map((menu) => menu.boundingBox()));
+  const gap = side!.x - (main!.x + main!.width);
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThanOrEqual(2);
   await page.getByRole("menuitemcheckbox", { name: "Mail not in any folder", exact: true }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Mail not in any folder", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect.poll(async () => (await post(request, "/api/queries/settings.get")).priority_shows).toEqual(["waiting_on_you", "waiting_on_others", "important", "unfiled"]);
