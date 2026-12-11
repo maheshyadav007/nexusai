@@ -131,9 +131,13 @@ test("folders sit inside folders, each home holds its own side, and a parent cou
   await expect(page.getByRole("menuitem")).toHaveText(["Mark all as read", "New folder…", "Manage folders…"]);
   await page.getByRole("menuitem", { name: "New folder…" }).click();
   const dialog = page.getByRole("dialog", { name: "New folder" });
-  await expect(dialog.getByRole("combobox", { name: "Inside" })).toHaveText(/Kept private/);
-  // Kept private is away from the AI, so it can't file here.
-  await expect(dialog.getByRole("radio", { name: "Posty" })).toBeDisabled();
+  // Opened from Kept private, it starts there; the AI can't file what it doesn't read.
+  await expect(dialog.getByRole("radio", { name: "Posty", exact: true })).toBeDisabled();
+  await dialog.getByRole("textbox", { name: "Subject starts with" }).first().fill("LinkedIn");
+  await dialog.getByRole("textbox", { name: "Subject starts with" }).first().press("Enter");
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await expect(dialog.getByRole("radio", { name: /^Kept private/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "Next" }).click();
   await dialog.getByRole("textbox", { name: "Name" }).fill("LinkedIn");
   await expect(dialog).toContainText("Exists");
   await expect(dialog.getByRole("button", { name: "Create", exact: true })).toBeDisabled();

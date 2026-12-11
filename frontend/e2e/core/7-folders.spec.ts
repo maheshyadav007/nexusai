@@ -13,13 +13,13 @@ test("FO-1 make, nest, rename and delete a folder", async ({ page }) => {
   const make = async (name: string, inside?: string) => {
     await page.getByRole("button", { name: "New folder" }).first().click();
     const dialog = page.getByRole("dialog", { name: "New folder" });
-    await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(name);
-    if (inside) {
-      await dialog.getByRole("combobox", { name: "Inside" }).click();
-      await page.getByRole("option", { name: inside }).click();
-    }
-    await dialog.getByRole("radio", { name: "Posty" }).click();
+    // Steps: Mail › Inside › Name (FO-10).
+    await dialog.getByRole("radio", { name: "Posty", exact: true }).click();
     await dialog.getByRole("textbox", { name: "What goes here" }).fill(`Mail about ${name}`);
+    await dialog.getByRole("button", { name: "Next" }).click();
+    if (inside) await dialog.getByRole("radio", { name: inside }).click();
+    await dialog.getByRole("button", { name: "Next" }).click();
+    await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(name);
     await dialog.getByRole("button", { name: "Create", exact: true }).click();
     await expect(dialog).toBeHidden();
   };
@@ -168,3 +168,34 @@ test("FO-9 move a folder between Read by Posty and Kept private, with Undo", asy
   expect(await side("Side inner")).toBe(true);
 });
 
+
+test("FO-10 New folder is one fixed-size sheet of steps, opened where it was asked for", async ({ page }) => {
+  await page.goto("/mail/priority");
+  await settle(page);
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Kept private", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "New folder…" }).click();
+  const dialog = page.getByRole("dialog", { name: "New folder" });
+  const height = async () => (await dialog.boundingBox())?.height ?? 0;
+  // Mail: Posty can't file what it doesn't read, so only a rule here.
+  await expect(dialog.getByRole("radio", { name: "Posty", exact: true })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Next" })).toBeDisabled();
+  const first = await height();
+  await dialog.getByRole("textbox", { name: "Subject starts with" }).first().fill(answers.news.subjectPrefix);
+  await dialog.getByRole("textbox", { name: "Subject starts with" }).first().press("Enter");
+  await dialog.getByRole("button", { name: "Next" }).click();
+  // Inside starts on the group it was opened from; the footer says how many move.
+  await expect(dialog.getByRole("radio", { name: /^Kept private/ })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: /^Move \d+ now$/ })).toBeChecked();
+  expect(await height()).toBe(first);
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Digests");
+  expect(await height()).toBe(first);
+  await shot(page, "FO-10");
+  // A finished step's name goes back to it.
+  await dialog.getByRole("button", { name: /Mail$/ }).click();
+  await expect(dialog.getByRole("textbox", { name: "Subject starts with" }).first()).toBeVisible();
+  await dialog.getByRole("button", { name: /Name$/ }).click();
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("status").filter({ hasText: "Digests" }).first()).toBeVisible();
+});

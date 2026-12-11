@@ -83,7 +83,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - FO-7 ☑️ Two groups; hover says what each is
 - FO-8 ☑️ Folders as tabs above the list
 - FO-9 ☑️ Move a folder between the two groups, with Undo
-- FO-10 ❌ Folder dialogs short; rare rule settings on the folder's own page
+- FO-10 ☑️ New folder as steps Mail › Inside › Name, opened where asked
 
 ## 8. Search
 - SR-1 ☑️ Live results: mail, messages, attachments
@@ -128,7 +128,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PM-6 🟡 Deadlines become to-dos
 - PM-7 🟡 Hide from AI
 - PM-8 🟡 Automated mail skips the model
-- PM-9 ❌ Hide from AI / Let the AI read: sliding steps Mail › Folder › Name
+- PM-9 ☑️ Hide from AI / Let the AI read: sliding steps Mail › Folder › Name
 - PM-10 ❌ How it reached you (reply, named, To, Cc with someone else asked, forward, tool), given to the Mail agent
 - PM-11 ❌ Brief shows only mail you're directly in; corporate noise (PLM, Swarm, GitHub, tickets, CI, newsletters, ads) stays out unless your preferences say so
 - PM-12 ❌ One page per agent: built-in prompt, your preferences, output style; topic preferences match by meaning
