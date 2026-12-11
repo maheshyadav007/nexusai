@@ -1544,15 +1544,6 @@ class DueItem(BaseModel):
     source_ref: SourceRef | None = None
 
 
-class SinceLastLook(BaseModel):
-    since: str | None
-    mail: int
-    important: int
-    filed: int
-    judged: int
-    proposed: int
-
-
 class ReactToBrief(BaseModel):
     """What the person thought of a morning brief, which the next one goes by."""
 
@@ -1931,7 +1922,6 @@ class TodayView(BaseModel):
     prep_rating: str | None = None
     prep_comment: str = ""
     due: list[DueItem] = Field(default_factory=list)
-    since_last_look: SinceLastLook | None = None
 
 
 class MarkTodaySeen(BaseModel):

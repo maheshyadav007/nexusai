@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useDateTime } from "@/ui/client/format";
 import { useClearNotifications, useMarkRead, useNotifications, useRestoreNotifications } from "@/ui/client/notifications";
 import { Icon } from "@/ui/icons";
@@ -20,9 +20,7 @@ import { t, tn } from "@/ui/strings";
 
 const ALL = "all";
 
-/** `extra`: news a page adds at the top, such as what came in since you last looked; `news` puts the
- *  dot on the bell for it. */
-export function NotificationCenter({ extra, news = false }: { extra?: ReactNode; news?: boolean } = {}) {
+export function NotificationCenter() {
   const router = useRouter();
   const [kind, setKind] = useState(ALL);
   const list = useNotifications(kind === ALL ? null : kind);
@@ -44,12 +42,11 @@ export function NotificationCenter({ extra, news = false }: { extra?: ReactNode;
         <Pressable aria-label={label} className="relative inline-flex items-center rounded-md p-2 text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary">
           <Icon name="notifications" />
           {/* Something new is a dot on the bell; the number is inside (2026-12 look). */}
-          {unread || news ? <span aria-hidden data-testid="notifications-dot" className="absolute right-2 top-2 h-1 w-1 rounded-full bg-status-danger" /> : null}
+          {unread ? <span aria-hidden data-testid="notifications-dot" className="absolute right-2 top-2 h-1 w-1 rounded-full bg-status-danger" /> : null}
         </Pressable>
       }
     >
       <div className="flex flex-col gap-3">
-        {extra}
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-md font-medium">{t("notifications.title")}</h2>
           <span className="flex-1" />

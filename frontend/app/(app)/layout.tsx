@@ -8,9 +8,9 @@ import { SourcePreviewProvider } from "@/ui/features/sources/SourcePreviewProvid
 import { SearchBox } from "@/ui/features/search/SearchBox";
 import { SetupRow } from "@/ui/features/today/FinishSetup";
 import { WaitingInbox } from "@/ui/features/today/WaitingInbox";
-import { TodayNotifications } from "@/ui/features/today/SinceYouLooked";
 import { AppGate } from "@/ui/shell/AppGate";
 import { AppShell } from "@/ui/shell/AppShell";
+import { NotificationCenter } from "@/ui/shell/NotificationCenter";
 
 export default function AppLayout({ children, modal }: { children: ReactNode; modal: ReactNode }) {
   return (
@@ -18,7 +18,7 @@ export default function AppLayout({ children, modal }: { children: ReactNode; mo
       <AssistantProvider>
         <SourcePreviewProvider>
           <HideFromAiProvider>
-            <AppShell room={<AssistantRoom />} search={<SearchBox />} waiting={<WaitingInbox />} notifications={<TodayNotifications />} setup={<SetupRow />}>{children}</AppShell>
+            <AppShell room={<AssistantRoom />} search={<SearchBox />} waiting={<WaitingInbox />} notifications={<NotificationCenter />} setup={<SetupRow />}>{children}</AppShell>
             {modal}
             <AgentToasts />
             <AssistantDock />

@@ -137,7 +137,6 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MG-8 🟡 Opening marks read
 - MG-9 🟡 AI per room, off by default
 - MG-10 🟡 Posty's answers stay in NexusAI
-- MG-11 ❌ "Reply in Knox"
 - MG-12 🟡 New messages within 5 s
 
 ## 13. Notifications

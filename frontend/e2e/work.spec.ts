@@ -124,18 +124,13 @@ test("Today is the brief; matters have their own page, with a week for developer
   await deliver(page, { subject: unique(`Update on ${ticket}`), sender: "Helpdesk <helpdesk@example.com>", body: "Still looking. Could you send logs?" });
   // Today is the brief (2026-11-29): no matter lists, no Matters tab, and Week only for developers.
   await page.goto("/today");
-  // What came in since the last look is news: it's in the bell's panel, not beside the title (2026-12 look).
-  await expect(page.getByTestId("notifications-dot")).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: /^Notifications/ }).click();
-  await expect(page.getByTestId("since-changed")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("matter-row")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Matters" })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Week" })).toHaveCount(0);
   await noViolations(page);
   if (shots) await page.screenshot({ path: `${shots}/brief.png`, fullPage: true });
-  // What changed opens Matters, where the matter is new since the person last looked.
-  await page.getByTestId("since-changed").click();
-  await expect(page).toHaveURL(/\/matters/);
+  // On Matters, the matter is new since the person last looked.
+  await page.goto("/matters");
   const row = page.getByTestId("matter-list-item").filter({ hasText: first });
   await expect(row).toContainText("2 emails", { timeout: 30_000 });
   await expect(row.getByTestId("matter-changed")).toBeVisible();

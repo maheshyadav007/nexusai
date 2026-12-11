@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-11
+
+**Changed**
+- The bell's panel no longer starts with "Since you last looked". The bell lights only for notifications, not for mail that came in.
+
 ## 2026-12-10
 
 **Fixed**

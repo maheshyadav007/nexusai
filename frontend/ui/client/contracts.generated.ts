@@ -2604,12 +2604,6 @@ export type When3 = string;
 export type Overdue = boolean;
 export type Link4 = string;
 export type TaskId = number | null;
-export type Since = string | null;
-export type Mail = number;
-export type Important = number;
-export type Filed1 = number;
-export type Judged = number;
-export type Proposed1 = number;
 export type Session11 = string;
 export type Artifact = number | null;
 export type Rating = ("up" | "down") | null;
@@ -2643,7 +2637,7 @@ export type Seed = string;
 export type State11 = "idle" | "working" | "waiting" | "blocked" | "off";
 export type TaskId1 = number | null;
 export type WaitingOn = string | null;
-export type Since1 = string | null;
+export type Since = string | null;
 export type Reason4 = string | null;
 export type TokensToday = number;
 export type TokensWeek = number;
@@ -2813,7 +2807,7 @@ export type Layers2 = KnowledgeLayer[];
 export type Notes = LearnedNote[];
 export type Corrections = CorrectionRow[];
 export type Contacts = ContactRow[];
-export type Judged1 = number;
+export type Judged = number;
 export type LearningState1 = string;
 export type LearningDone1 = number;
 export type LearningTotal1 = number;
@@ -3011,7 +3005,7 @@ export type Id103 = number;
 export type Title22 = string;
 export type When6 = string | null;
 export type Thread13 = number | null;
-export type Proposed2 = boolean;
+export type Proposed1 = boolean;
 export type Parent5 = number | null;
 export type Id104 = number;
 export type Title23 = string;
@@ -3098,7 +3092,7 @@ export type Kind27 = "task" | "reminder" | "thread";
 export type Title28 = string;
 export type When8 = string | null;
 export type Suggested2 = boolean;
-export type Proposed3 = boolean;
+export type Proposed2 = boolean;
 export type Why10 = string;
 export type Ref5 = string;
 export type Matter5 = number | null;
@@ -3166,7 +3160,7 @@ export type Status26 = "todo" | "in_progress" | "done";
 export type Due3 = string | null;
 export type Thread15 = number | null;
 export type Source16 = "user" | "agent";
-export type Proposed4 = boolean;
+export type Proposed3 = boolean;
 export type Created8 = string;
 export type Updated7 = string | null;
 export type Completed = string | null;
@@ -3179,7 +3173,7 @@ export type Notes2 = string;
 export type Status27 = "todo" | "in_progress" | "done";
 export type Due4 = string | null;
 export type Thread16 = number | null;
-export type Proposed5 = boolean;
+export type Proposed4 = boolean;
 export type Id116 = number;
 export type Id117 = number;
 export type Title34 = string;
@@ -3188,7 +3182,7 @@ export type Repeat = "none" | "interval" | "day" | "week" | "month" | "year";
 export type Thread17 = number | null;
 export type Task1 = number | null;
 export type Source17 = "user" | "agent";
-export type Proposed6 = boolean;
+export type Proposed5 = boolean;
 export type Fired = boolean;
 export type Created9 = string | null;
 export type Updated8 = string | null;
@@ -3206,7 +3200,7 @@ export type When10 = string;
 export type Repeat1 = "none" | "interval" | "day" | "week" | "month" | "year";
 export type Thread18 = number | null;
 export type Task2 = number | null;
-export type Proposed7 = boolean;
+export type Proposed6 = boolean;
 export type EveryMinutes3 = number | null;
 export type Days2 = (0 | 1 | 2 | 3 | 4 | 5 | 6)[] | null;
 export type WindowStart1 = string | null;
@@ -3713,7 +3707,7 @@ export type EventType = string;
 export type Error11 = string;
 export type Time27 = string;
 export type Failed2 = FailedEvent[];
-export type Since2 = number;
+export type Since1 = number;
 export type Theme = string;
 export type Density = "compact" | "comfortable" | "spacious";
 export type TextSize = "small" | "medium" | "large";
@@ -4262,7 +4256,6 @@ export interface Contracts {
   SetDefaults?: SetDefaults;
   TodayThread?: TodayThread;
   DueItem?: DueItem;
-  SinceLastLook?: SinceLastLook;
   ReactToBrief?: ReactToBrief;
   BriefReaction?: BriefReaction;
   BriefReacted?: BriefReacted;
@@ -8225,19 +8218,6 @@ export interface DueItem {
   [k: string]: unknown;
 }
 /**
- * This interface was referenced by `Contracts`'s JSON-Schema
- * via the `definition` "SinceLastLook".
- */
-export interface SinceLastLook {
-  since: Since;
-  mail: Mail;
-  important: Important;
-  filed: Filed1;
-  judged: Judged;
-  proposed: Proposed1;
-  [k: string]: unknown;
-}
-/**
  * What the person thought of a morning brief, which the next one goes by.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -8345,7 +8325,7 @@ export interface AgentNow {
   state: State11;
   task_id?: TaskId1;
   waiting_on?: WaitingOn;
-  since?: Since1;
+  since?: Since;
   reason?: Reason4;
   [k: string]: unknown;
 }
@@ -8656,7 +8636,6 @@ export interface TodayView {
   prep_rating?: PrepRating;
   prep_comment?: PrepComment;
   due?: Due1;
-  since_last_look?: SinceLastLook | null;
   [k: string]: unknown;
 }
 /**
@@ -8764,7 +8743,7 @@ export interface AgentKnowledge {
   notes: Notes;
   corrections: Corrections;
   contacts: Contacts;
-  judged: Judged1;
+  judged: Judged;
   learning_state: LearningState1;
   learning_done: LearningDone1;
   learning_total: LearningTotal1;
@@ -9310,7 +9289,7 @@ export interface MatterWork {
   title: Title22;
   when?: When6;
   thread?: Thread13;
-  proposed?: Proposed2;
+  proposed?: Proposed1;
   parent?: Parent5;
   [k: string]: unknown;
 }
@@ -9485,7 +9464,7 @@ export interface MatterItem {
   title: Title28;
   when?: When8;
   suggested?: Suggested2;
-  proposed?: Proposed3;
+  proposed?: Proposed2;
   why?: Why10;
   [k: string]: unknown;
 }
@@ -9752,7 +9731,7 @@ export interface Task {
   due: Due3;
   thread: Thread15;
   source: Source16;
-  proposed: Proposed4;
+  proposed: Proposed3;
   created: Created8;
   updated?: Updated7;
   completed?: Completed;
@@ -9786,7 +9765,7 @@ export interface SaveTask {
   status?: Status27;
   due?: Due4;
   thread?: Thread16;
-  proposed?: Proposed5;
+  proposed?: Proposed4;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -9807,7 +9786,7 @@ export interface Reminder {
   thread: Thread17;
   task: Task1;
   source: Source17;
-  proposed: Proposed6;
+  proposed: Proposed5;
   fired: Fired;
   created?: Created9;
   source_ref?: SourceRef | null;
@@ -9847,7 +9826,7 @@ export interface SaveReminder {
   repeat?: Repeat1;
   thread?: Thread18;
   task?: Task2;
-  proposed?: Proposed7;
+  proposed?: Proposed6;
   every_minutes?: EveryMinutes3;
   days?: Days2;
   window_start?: WindowStart1;
@@ -10762,7 +10741,7 @@ export interface FailedEvent {
  * via the `definition` "EventLogQuery".
  */
 export interface EventLogQuery {
-  since?: Since2;
+  since?: Since1;
   [k: string]: unknown;
 }
 /**

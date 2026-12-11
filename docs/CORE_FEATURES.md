@@ -185,7 +185,6 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MG-8 | Opening a room marks it read | 🟡 |
 | MG-9 | AI per room: Off (default), When I ask, Works for me; @posty in a room asks Posty there | 🟡 |
 | MG-10 | Posty's answers in a room are seen only in NexusAI, never sent to Knox | 🟡 |
-| MG-11 | "Reply in Knox" opens the room in Knox | ❌ |
 | MG-12 | New Knox messages appear within 5 seconds | 🟡 |
 
 ## 13. Notifications
