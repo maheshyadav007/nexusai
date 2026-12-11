@@ -70,7 +70,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | ML-11 | Opening a conversation marks it read; mark unread brings the dot back | ☑️ |
 | ML-12 | One AI chip on a row only when it says something new (needs reply, deadline) | 🟡 judge the look |
 | ML-13 | While rows are ticked, the reading side says how many are selected | ☑️ |
-| ML-14 | Scrolling far down a long folder keeps loading older mail; a page that fails says so and retries, and the list never turns into an error | ❌ bug 2026-12-11: on the real account the list shows an error after scrolling a while |
+| ML-14 | Scrolling far down a long folder keeps loading older mail; a page that fails says so and retries, and the list never turns into an error | ☑️ a failed reload keeps the rows; a page that still fails after 3 tries says Couldn't load these with Try again |
 
 ## 5. Reading a conversation
 

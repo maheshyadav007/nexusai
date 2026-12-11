@@ -75,6 +75,8 @@ export function useRemoveAccount() {
 export const PAGE_SIZE = 100;
 
 /** One page of a list by where it starts, so a scrollbar can jump anywhere and only what's on screen reloads. */
+const PAGE_RETRIES = 3;
+
 export function useThreadPages(folder: FolderRole, category: string | null, location: string | null, pages: readonly number[]) {
   const ready = useHomeReady();
   return useQueries({
@@ -82,6 +84,8 @@ export function useThreadPages(folder: FolderRole, category: string | null, loca
       queryKey: ["threads", folder, category, location, "page", page],
       queryFn: () => query("threads.list", { folder, category, location, offset: page * PAGE_SIZE, limit: PAGE_SIZE }),
       enabled: ready,
+      // A page can fail while mail syncs in bursts; try it again, waiting longer each time (ML-14).
+      retry: PAGE_RETRIES,
     })),
   });
 }

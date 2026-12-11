@@ -351,6 +351,7 @@
   "mail.noAccount.description": "Connect an account to see your mail here.",
   "mail.noAccount.action": "Connect your mail",
   "mail.list.error": "Couldn't load your mail",
+  "mail.list.pageError": "Couldn't load these",
   "mail.empty.inbox": "Your inbox is empty",
   "mail.empty.sent": "Nothing sent yet",
   "mail.empty.drafts": "No drafts",
