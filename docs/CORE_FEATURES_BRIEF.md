@@ -46,6 +46,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - ML-11 ☑️ Opening marks read; unread brings dot back
 - ML-12 🟡 AI chip only when useful
 - ML-13 ☑️ Reading side counts what's ticked
+- ML-14 ❌ Long scroll keeps loading, no error
 
 ## 5. Reading
 - MR-1 ☑️ Thread in order, old collapsed
@@ -125,6 +126,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PM-6 🟡 Deadlines become to-dos
 - PM-7 🟡 Hide from AI
 - PM-8 🟡 Automated mail skips the model
+- PM-9 ❌ Hide from AI by subject tag: [PLM], [Swarm]…
 
 ## 12. Messages (Matrix)
 - MG-1 🟡 Rooms: unread, mentions, newest first
@@ -156,6 +158,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - ST-6 ☑️ Light / dark / system
 - ST-7 ☑️ Start with Windows, storage, recovery key
 - ST-8 ☑️ Search settings
+- ST-9 ☑️ Bookish font by default
 
 ## 15. Privacy
 - PV-1 🟡 Local, encrypted; only model calls leave

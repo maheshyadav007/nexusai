@@ -70,6 +70,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | ML-11 | Opening a conversation marks it read; mark unread brings the dot back | ☑️ |
 | ML-12 | One AI chip on a row only when it says something new (needs reply, deadline) | 🟡 judge the look |
 | ML-13 | While rows are ticked, the reading side says how many are selected | ☑️ |
+| ML-14 | Scrolling far down a long folder keeps loading older mail; a page that fails says so and retries, and the list never turns into an error | ❌ bug 2026-12-11: on the real account the list shows an error after scrolling a while |
 
 ## 5. Reading a conversation
 
@@ -170,6 +171,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PM-6 | A conversation with a deadline gets a to-do with the date, in Needs you | 🟡 |
 | PM-7 | "Hide from AI": Posty never reads that conversation or sender | 🟡 |
 | PM-8 | Automated mail (newsletters, notifications) never reaches the model unless it could cost the person something | 🟡 |
+| PM-9 | Right-click Hide from AI offers each [tag] in the subject ("Mail tagged [PLM]"), beside sender and this conversation; it makes a rule by that tag into Kept private, and new tagged mail follows | ❌ mockup output/hide-tags-mockup, waiting for approval |
 
 ## 12. Messages (Matrix)
 
@@ -210,6 +212,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | ST-6 | Appearance: light, dark, follow system | ☑️ |
 | ST-7 | This computer: start with Windows, where data lives, storage used, recovery key | ☑️ start with Windows shows only in the desktop app |
 | ST-8 | Search settings by word | ☑️ |
+| ST-9 | A new install uses the Bookish fonts (Newsreader headings, Inter text); a font already picked stays | ☑️ |
 
 ## 15. Privacy and safety
 

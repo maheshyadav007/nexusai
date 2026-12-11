@@ -108,8 +108,8 @@
       "hero": "52px"
     },
     "family": {
-      "sans": "instrument-sans",
-      "serif": "instrument-serif",
+      "sans": "inter",
+      "serif": "newsreader",
       "mono": "jetbrains-mono"
     }
   },

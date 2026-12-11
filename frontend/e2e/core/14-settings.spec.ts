@@ -136,3 +136,12 @@ test("ST-8 search settings by word", async ({ page }) => {
   await found.getByRole("button", { name: /Notifications/ }).click();
   await expect(page.getByRole("switch", { name: "Quiet hours" })).toBeInViewport();
 });
+
+test("ST-9 new install reads in Bookish: Newsreader headings, Inter text", async ({ page }) => {
+  await page.goto("/settings?section=general");
+  await expect(page.getByRole("radio", { name: /Bookish/ })).toBeChecked();
+  const family = (name: string) => page.evaluate((n) => getComputedStyle(document.body).getPropertyValue(n).toLowerCase(), name);
+  await expect.poll(() => family("--type-family-serif")).toContain("newsreader");
+  await expect.poll(() => family("--type-family-sans")).toContain("inter");
+  await shot(page, "ST-9");
+});

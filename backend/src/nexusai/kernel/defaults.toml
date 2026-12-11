@@ -224,7 +224,7 @@ theme = "nexus-light"
 density = "comfortable"
 text_size = "medium"
 accent = "rose"
-font = "one"
+font = "bookish"
 # The brief's letter font (Settings › Appearance › Brief font).
 letter_font = "playpen"
 developer_options = false
