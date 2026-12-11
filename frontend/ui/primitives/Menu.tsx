@@ -5,6 +5,7 @@ import { ROW_SIZE } from "./rowSize";
 import * as RadixMenu from "@radix-ui/react-dropdown-menu";
 import { Fragment, useCallback, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/ui/icons";
+import { ChoiceMark } from "./Checkbox";
 import { menuHasIcons, type MenuItem } from "./menuItems";
 
 export { menuHasIcons, type MenuItem } from "./menuItems";
@@ -63,11 +64,8 @@ function Items({ parts: P, items }: { parts: Parts; items: readonly MenuItem[] }
             <P.Label className="px-3 pb-1 pt-2 text-sm font-medium text-ink-muted">{item.label}</P.Label>
           ) : item.checked !== undefined ? (
             <P.CheckboxItem checked={item.checked} {...disabled(item)} onSelect={(event: Event) => { if (!icons) event.preventDefault(); item.onSelect?.(); }} className={`${ROW} text-ink-primary`}>
-              {icons && item.icon ? <Icon name={item.icon} /> : (
-                <span aria-hidden className={`grid h-4 w-4 shrink-0 place-items-center rounded-sm border ${item.checked ? "border-ink-primary bg-ink-primary text-ink-inverse" : "border-line-strong"}`}>
-                  {item.checked ? <Icon name="check" className="h-3 w-3" /> : null}
-                </span>
-              )}
+              {/* The same square tick box as everywhere: several can be ticked, so never round. */}
+              {icons && item.icon ? <Icon name={item.icon} /> : <ChoiceMark multiple checked={item.checked} />}
               <span className="flex-1">{item.label}</span>
               {icons && item.checked ? <Icon name="check" className="h-4 w-4 text-ink-primary" /> : null}
             </P.CheckboxItem>

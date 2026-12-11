@@ -16,6 +16,8 @@ export const ICON_NAMES = [
   // The two homes, what the AI reads and what it skips; mail tools send, and invitations.
   "readByAi", "keptFromAi", "automated", "calendar", "moreFolders", "allMail",
   "agent", "all", "approvals", "archive", "attachment", "categories", "channel", "check",
+  // Mark all as read: a double tick, an action, not a ticked setting (2026-12-11).
+  "markRead",
   "chevronDown", "soundOn", "soundOff", "chevronLeft", "info", "chevronRight", "close", "collapse",
   // Shows or hides the sidebar, open or closed: a window with its side pane (2026-12-05).
   "sidebar",

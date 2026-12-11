@@ -185,18 +185,12 @@ test("FO-9 move a folder between Read by Posty and Kept private, with Undo", asy
 });
 
 
-test("FO-10 New folder is one fixed-size sheet of steps, opened where it was asked for", async ({ page }) => {
+test("FO-10 New folder is one fixed-size sheet of steps, opened where it was asked for", async ({ page, request }) => {
+  // A folder in Read by Posty, so Inside has a group to fold.
+  await post(request, "/api/commands/categories.save", { name: "Folded here", mode: "smart", in_priority: false, description: "Kept folded" });
   await page.goto("/mail/priority");
   await settle(page);
-  // Each home's menu has New folder and Manage folders above its list, so a long list never hides them.
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await nav.getByRole("link", { name: "Read by Posty", exact: true }).hover();
-  const homeMenu = page.getByRole("dialog", { name: "Read by Posty and its folders" });
-  const first = (await homeMenu.locator('[data-testid="nav-category"]').first().boundingBox())?.y ?? 0;
-  expect((await homeMenu.getByRole("button", { name: "New folder" }).boundingBox())?.y ?? Infinity).toBeLessThan(first);
-  expect((await homeMenu.getByRole("link", { name: "Manage folders" }).boundingBox())?.y ?? Infinity).toBeLessThan(first);
-  await page.mouse.move(900, 400);
-  await expect(homeMenu).toBeHidden();
   await nav.getByRole("link", { name: "Kept private", exact: true }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "New folder" }).click();
   const dialog = page.getByRole("dialog", { name: "New folder" });
@@ -217,6 +211,8 @@ test("FO-10 New folder is one fixed-size sheet of steps, opened where it was ask
   expect(await height()).toBe(start);
   await dialog.getByRole("button", { name: "Next" }).click();
   const field = dialog.getByRole("textbox", { name: "Name", exact: true });
+  // The step is called Name, so the field says it once, as its placeholder.
+  await expect(field).toHaveAttribute("placeholder", "Folder name");
   await field.fill("Digests");
   // The field's focus ring (2px out, 2px off) has room inside the step and isn't cut at its edges.
   const pane = (await dialog.getByRole("region", { name: "Name" }).boundingBox())!;

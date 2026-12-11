@@ -304,8 +304,9 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
         { name: t("folder.new.inside"), disabled: !mailReady, content: <div ref={placeList} role="radiogroup" aria-label={t("folder.new.inside")} className="flex flex-col">{placeRows(false)}{placeRows(true)}</div> },
         { name: t("folder.new.step.name"), disabled: !mailReady, content: (
           <div className="flex flex-col gap-4">
-            <Field label={t("categories.name")} {...(status ? { status } : {})} {...(clash && !taken ? { error: clash } : {})}>
-              {({ invalid, ...control }) => <Input invalid={invalid} ok={status?.tone === "ok"} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && ready && !writing.isPending) submit(); }} {...control} />}
+            {/* The step is already called Name: the field says it once, as its placeholder. */}
+            <Field label={t("categories.name")} hideLabel {...(status ? { status } : {})} {...(clash && !taken ? { error: clash } : {})}>
+              {({ invalid, ...control }) => <Input invalid={invalid} ok={status?.tone === "ok"} placeholder={t("folder.new.namePlaceholder")} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && ready && !writing.isPending) submit(); }} {...control} />}
             </Field>
             <Switch label={t("categories.priority")} checked={priority} onChange={setPriority} />
             {failed ? <p role="alert" className="text-sm text-status-danger">{failed}</p> : null}

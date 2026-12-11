@@ -2846,6 +2846,7 @@
   "folder.new.folders.one": "{count} folder",
   "folder.new.folders.other": "{count} folders",
   "folder.new.unfold": "Folders in {name}",
+  "folder.new.namePlaceholder": "Folder name",
   "folder.new.inside.hint": "The AI reads what's in Read by {agent}. Choose Kept private, or a folder in it, to keep mail away from the AI.",
   "folder.new.what": "What goes in it?",
   "folder.new.ai": "The AI decides",

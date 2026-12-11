@@ -89,6 +89,8 @@ export const HEROICONS = {
   categories: RectangleStackIcon,
   channel: ChatBubbleLeftRightIcon,
   check: CheckIcon,
+  // No double tick in Heroicons: read mail is the open envelope.
+  markRead: EnvelopeOpenIcon,
   chevronDown: ChevronDownIcon,
   soundOn: SpeakerWaveIcon,
   soundOff: SpeakerXMarkIcon,

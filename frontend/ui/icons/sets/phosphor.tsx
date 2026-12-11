@@ -1,4 +1,5 @@
 import {
+  Checks,
   BellSimpleSlash,
   Alarm, Archive, ArrowBendDoubleUpLeft, ArrowBendDownRight, ArrowBendUpLeft, ArrowBendUpRight, ArrowClockwise, ArrowDown, ArrowsClockwise,
   ArrowsIn, ArrowsOutSimple, ArrowUp, BellSimple, BookmarkSimple, CalendarBlank, CaretDoubleLeft, CaretDoubleRight, CaretDown, CaretLeft,
@@ -88,6 +89,7 @@ export const PHOSPHOR = {
   categories: Stack,
   channel: UsersThree,
   check: Check,
+  markRead: Checks,
   chevronDown: CaretDown,
   soundOn: SpeakerHigh,
   soundOff: SpeakerSlash,
