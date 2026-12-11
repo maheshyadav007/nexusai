@@ -159,6 +159,7 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
   const signing = row.sign_in;
   const [help, setHelp] = useState(false);
   const [server, setServer] = useState(false);
+  const [testing, setTesting] = useState(false);
   const login = status.data?.login;
   // Sign-in finishing changes this list too, so it is asked again.
   useEffect(() => { void client.invalidateQueries({ queryKey: ["models", "providers"] }); }, [client, status.data?.connected]);
@@ -171,7 +172,10 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
     : row.id === "litellm" && !managed && row.state !== "ready" ? <Button onClick={() => setServer(true)}>{t("settings.models.setUp")}</Button>
     : usable(row) && !isDefault ? <Button loading={busy} onClick={onDefault}>{t("settings.models.makeDefault")}</Button>
     : null;
+  const tried = row.models?.[0]?.id;
   const more: MenuItem[] = [
+    // ST-2: every signed-in model can be tried, not only the default.
+    ...(usable(row) && tried ? [{ id: "test", label: t("settings.models.test.open"), onSelect: () => setTesting(true) }] : []),
     ...(row.id === "litellm" && !managed && row.state === "ready" ? [{ id: "change", label: t("settings.models.change"), onSelect: () => setServer(true) }] : []),
     ...(row.id === "claude-cli" && row.state === "signed_out" ? [{ id: "check", label: t("settings.models.checkAgain"), onSelect: recheck }] : []),
     ...(how && !usable(row) ? [{ id: "how", label: t("settings.models.howTo"), onSelect: () => setHelp(!help) }] : []),
@@ -202,6 +206,7 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
       {signIn.isError ? <ErrorState title={t("settings.models.signIn.cliFailed")} description={messageOf(signIn.error)} /> : null}
       {signOut.isError ? <ErrorState title={t("settings.models.error")} description={messageOf(signOut.error)} /> : null}
       {disconnect.isError ? <ErrorState title={t("settings.models.error")} description={messageOf(disconnect.error)} /> : null}
+      {testing && tried ? <TestDialog model={tried} open={testing} onOpenChange={setTesting} /> : null}
       {row.id === "litellm" && !managed ? <Dialog title={t("settings.models.provider.internal")} open={server} onOpenChange={(open) => { setServer(open); if (!open) recheck(); }}><InternalServer /></Dialog> : null}
     </li>
   );
@@ -210,26 +215,32 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
 const optionsOf = (list: ProviderList) => list.providers.filter(usable).flatMap((row) => (row.models ?? []).map((model) => ({ value: model.id, label: `${t(PROVIDER_LABEL[row.id])} · ${model.name}` })));
 const withChoice = (options: { value: string }[], value: string | null | undefined) => (value && !options.some((option) => option.value === value) ? [{ value, label: t("settings.models.fromFile", { model: value }) }] : []);
 
-/** A short message to the default model, in a dialog, to see it answer. */
-function TestMessage() {
+/** A short message to one provider's model (or the default), in a dialog, to see it answer. */
+function TestDialog({ model, open, onOpenChange }: { model?: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const test = useCheckModel();
-  const [open, setOpen] = useState(false);
   const [prompt, setPrompt] = useState(t("settings.models.test.default"));
+  return (
+    <Dialog title={t("settings.models.test.label")} open={open} onOpenChange={onOpenChange}>
+      <form className="flex flex-col items-start gap-3" onSubmit={(event) => { event.preventDefault(); test.mutate(model ? { prompt, model } : { prompt }); }}>
+        <div className="w-full">
+          <Field label={t("settings.models.test.label")} hint={t("settings.models.test.hint")}>
+            {({ invalid, ...control }) => <Textarea invalid={invalid} rows={2} maxLength={4000} value={prompt} onChange={(event) => setPrompt(event.target.value)} {...control} />}
+          </Field>
+        </div>
+        <Button type="submit" loading={test.isPending} disabled={!prompt.trim()}>{t("settings.models.test.send")}</Button>
+        {test.isError ? <ErrorState title={t("settings.models.test.error")} description={messageOf(test.error)} /> : null}
+        {test.isSuccess ? <div data-testid="model-reply" className="w-full whitespace-pre-wrap rounded-md bg-surface-sunken p-3 text-md text-ink-primary">{test.data.text}</div> : null}
+      </form>
+    </Dialog>
+  );
+}
+
+function TestMessage() {
+  const [open, setOpen] = useState(false);
   return (
     <>
       <Button variant="quiet" onClick={() => setOpen(true)}>{t("settings.models.test.open")}</Button>
-      <Dialog title={t("settings.models.test.label")} open={open} onOpenChange={setOpen}>
-        <form className="flex flex-col items-start gap-3" onSubmit={(event) => { event.preventDefault(); test.mutate({ prompt }); }}>
-          <div className="w-full">
-            <Field label={t("settings.models.test.label")} hint={t("settings.models.test.hint")}>
-              {({ invalid, ...control }) => <Textarea invalid={invalid} rows={2} maxLength={4000} value={prompt} onChange={(event) => setPrompt(event.target.value)} {...control} />}
-            </Field>
-          </div>
-          <Button type="submit" loading={test.isPending} disabled={!prompt.trim()}>{t("settings.models.test.send")}</Button>
-          {test.isError ? <ErrorState title={t("settings.models.test.error")} description={messageOf(test.error)} /> : null}
-          {test.isSuccess ? <div data-testid="model-reply" className="w-full whitespace-pre-wrap rounded-md bg-surface-sunken p-3 text-md text-ink-primary">{test.data.text}</div> : null}
-        </form>
-      </Dialog>
+      <TestDialog open={open} onOpenChange={setOpen} />
     </>
   );
 }

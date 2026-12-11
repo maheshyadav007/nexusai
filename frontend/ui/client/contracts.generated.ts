@@ -3840,6 +3840,8 @@ export type Fields1 = string[];
 export type Kind37 = string | null;
 export type Kind38 = string | null;
 export type Id144 = number | null;
+export type About1 = string;
+export type Muted3 = boolean;
 export type Id145 = number;
 export type Time29 = string;
 export type Kind39 = string;
@@ -3847,6 +3849,7 @@ export type Title38 = string;
 export type Detail10 = string;
 export type Link5 = string | null;
 export type Read3 = boolean;
+export type About2 = string;
 export type NeedsYou2 = boolean;
 export type Items11 = Notification[];
 export type Unread4 = number;
@@ -3856,6 +3859,7 @@ export type Kind40 = string;
 export type Title39 = string;
 export type Detail11 = string;
 export type Link6 = string | null;
+export type About3 = string;
 export type Unread5 = number;
 export type Ids1 = number[];
 export type Unread6 = number;
@@ -3878,6 +3882,7 @@ export type Python = string;
 export type Home = string;
 export type FreeBytes2 = number;
 export type DatabaseBytes = number;
+export type UsedBytes = number;
 export type Proxy = string | null;
 export type EventCount = number;
 export type FailedEvents = number;
@@ -4541,6 +4546,7 @@ export interface Contracts {
   ClearNotifications?: ClearNotifications;
   ListNotifications?: ListNotifications;
   MarkNotificationsRead?: MarkNotificationsRead;
+  MuteNotifications?: MuteNotifications;
   Notification?: Notification;
   NotificationList?: NotificationList;
   NotificationRequested?: NotificationRequested;
@@ -11284,6 +11290,16 @@ export interface MarkNotificationsRead {
   id?: Id144;
 }
 /**
+ * Notifications from this sender stop (NT-6); muted False lets them through again.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "MuteNotifications".
+ */
+export interface MuteNotifications {
+  about: About1;
+  muted?: Muted3;
+}
+/**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "Notification".
  */
@@ -11295,6 +11311,7 @@ export interface Notification {
   detail: Detail10;
   link: Link5;
   read: Read3;
+  about?: About2;
   needs_you?: NeedsYou2;
   [k: string]: unknown;
 }
@@ -11320,6 +11337,7 @@ export interface NotificationRequested {
   title: Title39;
   detail?: Detail11;
   link?: Link6;
+  about?: About3;
   [k: string]: unknown;
 }
 /**
@@ -11402,6 +11420,7 @@ export interface Diagnostics {
   home: Home;
   free_bytes: FreeBytes2;
   database_bytes: DatabaseBytes;
+  used_bytes?: UsedBytes;
   proxy: Proxy;
   event_count: EventCount;
   failed_events: FailedEvents;

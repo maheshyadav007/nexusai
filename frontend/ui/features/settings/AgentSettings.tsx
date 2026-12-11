@@ -383,7 +383,7 @@ function SoundSettings() {
       {SOUND_KINDS.map((kind) => (
         <SettingRow key={kind.id} label={t(kind.label)}>
           <div className="flex justify-end">
-            <Switch label={t(kind.label)} hideLabel disabled={muted} checked={!off.includes(kind.id)} onChange={(on) => update.mutate({ sound_off: on ? off.filter((item) => item !== kind.id) : [...off, kind.id] })} />
+            <Switch label={t(kind.label)} hideLabel checked={!off.includes(kind.id)} onChange={(on) => update.mutate({ sound_off: on ? off.filter((item) => item !== kind.id) : [...off, kind.id] })} />
           </div>
         </SettingRow>
       ))}

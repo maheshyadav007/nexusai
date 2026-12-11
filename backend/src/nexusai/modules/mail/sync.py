@@ -811,6 +811,7 @@ class MailSync:
                                 title="New mail matched a rule",
                                 detail=result.rule or "",
                                 link=f"/mail/thread/{result.thread}",
+                                about=result.sender,
                             ).model_dump(),
                             source="mail",
                             trace_id=self.ctx.trace_id,

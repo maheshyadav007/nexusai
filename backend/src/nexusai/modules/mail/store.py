@@ -487,6 +487,8 @@ class Stored:
     skip_agent: bool
     notify: bool
     is_new_thread: bool
+    # Who sent it, so a notification about it can be muted (NT-6).
+    sender: str = ""
     # Filed by its headers alone, and what it says could matter to the person.
 
 
@@ -749,6 +751,7 @@ def store_message(
         skip_agent=not decision.reaches_ai,
         notify=bool(match and match.actions.notify),
         is_new_thread=is_new,
+        sender=parsed.from_addr or "",
     )
 
 

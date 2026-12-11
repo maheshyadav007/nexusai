@@ -28,6 +28,8 @@ import { useToast } from "@/ui/primitives/Toast";
 import { t, tn, type StringKey } from "@/ui/strings";
 
 const gigabytes = (bytes: number) => new Intl.NumberFormat(undefined, { style: "unit", unit: "gigabyte", maximumFractionDigits: 0 }).format(bytes / 1024 ** 3);
+// Below a gigabyte, in megabytes, so a new Home doesn't read "0 GB".
+const used = (bytes: number) => (bytes < 1024 ** 3 ? new Intl.NumberFormat(undefined, { style: "unit", unit: "megabyte", maximumFractionDigits: 0 }).format(bytes / 1024 ** 2) : new Intl.NumberFormat(undefined, { style: "unit", unit: "gigabyte", maximumFractionDigits: 1 }).format(bytes / 1024 ** 3));
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -46,6 +48,7 @@ export function HomeSettings() {
     <Card title={t("settings.section.home")} description={t("settings.home.description")}>
       <dl className="flex flex-col gap-2">
         <Row label={t("home.location")} value={home.data?.path ?? ""} />
+        {diagnostics.data ? <Row label={t("settings.home.used")} value={used(diagnostics.data.used_bytes ?? 0)} /> : null}
         {diagnostics.data ? <Row label={t("settings.home.free")} value={gigabytes(diagnostics.data.free_bytes)} /> : null}
       </dl>
       <section aria-label={t("export.title")} className="mt-5 flex flex-col gap-3 border-t border-line-subtle pt-4">

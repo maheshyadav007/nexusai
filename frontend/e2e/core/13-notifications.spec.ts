@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { openCoreHome, post, shot } from "./mailbox";
+import { CONTROL, ME, openCoreHome, post, shot } from "./mailbox";
 
 // Section 13 of docs/CORE_FEATURES.md. Each test is one feature, named by its ID.
 
@@ -81,4 +81,78 @@ test("NT-4 Mark all read and Clear all, on one line", async ({ page, request }) 
   await expect(panel).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).last().click();
   await expect.poll(async () => (await post(request, "/api/queries/notifications.list", {})).items.length).toBeGreaterThan(0);
+});
+
+/** Pop-ups land in window.__pops; the app is made to look like it's in the background. */
+async function watchPopUps(page: Page) {
+  await page.addInitScript(() => {
+    const pops: { title: string; body: string; click: () => void }[] = [];
+    (window as unknown as { __pops: typeof pops }).__pops = pops;
+    class Stub {
+      static permission = "granted";
+      static requestPermission = async () => "granted";
+      onclick: (() => void) | null = null;
+      constructor(title: string, options?: { body?: string }) {
+        pops.push({ title, body: options?.body ?? "", click: () => this.onclick?.() });
+      }
+    }
+    (window as unknown as { Notification: unknown }).Notification = Stub;
+    document.hasFocus = () => false;
+  });
+}
+const popTitles = (page: Page) => page.evaluate(() => (window as unknown as { __pops: { title: string }[] }).__pops.map((pop) => pop.title));
+
+test("NT-1 a pop-up for a due item (and urgent mail, a mention, a finished chat); clicking opens it", async ({ page, request }) => {
+  // Urgent mail, a mention and a finished chat take the same path; tests/alerts.test.ts covers each kind.
+  await watchPopUps(page);
+  await page.goto("/today");
+  await expect(page.getByRole("button", { name: /^Notifications/ }).first()).toBeVisible();
+  await post(request, "/api/commands/reminders.save", { title: "NT-1 call the bank", when: stamp(new Date(Date.now() - 60_000)) });
+  await expect.poll(() => popTitles(page), { timeout: 30_000 }).toContain("NT-1 call the bank");
+  await page.evaluate(() => (window as unknown as { __pops: { title: string; click: () => void }[] }).__pops.find((pop) => pop.title === "NT-1 call the bank")?.click());
+  await expect(page).toHaveURL(/\/planner\/reminders/);
+});
+
+test("NT-5 quiet hours: no sounds or pop-ups in them, except urgent", async ({ page, request }) => {
+  const before = await post(request, "/api/queries/quietHours.get", {});
+  const now = new Date();
+  const hm = (date: Date) => `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  await post(request, "/api/commands/quietHours.save", { ...before, enabled: true, start: hm(new Date(now.getTime() - 60 * 60_000)), end: hm(new Date(now.getTime() + 60 * 60_000)) });
+  try {
+    await watchPopUps(page);
+    await page.goto("/settings?section=notifications");
+    await expect(page.getByRole("switch", { name: "Quiet hours" })).toBeChecked();
+    await shot(page, "NT-5");
+    await dueReminder(request, "NT-5 hushed reminder");
+    // It's in the list, but nothing popped up. (Urgent mail still would: tests/alerts.test.ts.)
+    await page.waitForTimeout(1500);
+    expect(await popTitles(page)).not.toContain("NT-5 hushed reminder");
+  } finally {
+    await post(request, "/api/commands/quietHours.save", before);
+  }
+});
+
+test("NT-6 mute notifications from one sender", async ({ page, request }) => {
+  const sender = "alerts@bank.example";
+  const rules = (await post(request, "/api/queries/rules.get", {})).rules;
+  const rule = { name: "NT-6 bank", conditions: [{ field: "sender", value: sender }], actions: { notify: true } };
+  await post(request, "/api/commands/rules.save", { rules: [...rules, rule] });
+  const bankMail = async (subject: string) => post(request, CONTROL, { subject, sender: `Bank <${sender}>`, to: ME, body: "Your statement.", date: new Date().toUTCString() });
+  const count = async () => ((await post(request, "/api/queries/notifications.list", {})).items as { about: string }[]).filter((item) => item.about === sender).length;
+  try {
+    await bankMail("NT-6 statement one");
+    await expect.poll(count, { timeout: 60_000 }).toBe(1);
+    const panel = await openBell(page);
+    const row = panel.getByRole("listitem").filter({ hasText: "New mail matched a rule" }).first();
+    await row.hover();
+    await shot(page, "NT-6");
+    await row.getByRole("button", { name: `Mute ${sender}` }).click();
+    await expect(page.getByText(`Muted ${sender}`)).toBeVisible();
+    await bankMail("NT-6 statement two");
+    await expect.poll(async () => (await post(request, "/api/queries/threads.list", { folder: "all", limit: 500 })).threads.some((row: { subject: string }) => row.subject === "NT-6 statement two"), { timeout: 60_000 }).toBe(true);
+    expect(await count(), "nothing new from the muted sender").toBe(1);
+  } finally {
+    await post(request, "/api/commands/notifications.mute", { about: sender, muted: false });
+    await post(request, "/api/commands/rules.save", { rules });
+  }
 });

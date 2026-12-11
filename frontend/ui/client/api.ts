@@ -268,6 +268,7 @@ import type {
   ClearNotifications,
   NotificationsCleared,
   RestoreNotifications,
+  MuteNotifications,
   ModelReply,
   ModelStatus,
   NetworkChecks,
@@ -309,6 +310,7 @@ interface Commands {
   "notifications.markRead": [MarkNotificationsRead, NotificationsChanged];
   "notifications.clear": [ClearNotifications, NotificationsCleared];
   "notifications.restore": [RestoreNotifications, NotificationsChanged];
+  "notifications.mute": [MuteNotifications, NotificationsChanged];
   "network.check": [CheckNetwork, NetworkChecks];
   "data.export": [ExportData, ExportStarted];
   "mail.accounts.test": [TestMailAccount, MailTestResult];
