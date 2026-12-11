@@ -47,7 +47,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - ML-12 🟡 AI chip only when useful
 - ML-13 ☑️ Reading side counts what's ticked
 - ML-14 ☑️ Long scroll keeps loading, no error
-- ML-15 ☑️ Filter by subject [tags], tick several
+- ML-15 ✅ Filter by subject [tags], tick several
 
 ## 5. Reading
 - MR-1 ☑️ Thread in order, old collapsed

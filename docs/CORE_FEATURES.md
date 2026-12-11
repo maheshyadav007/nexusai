@@ -71,7 +71,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | ML-12 | One AI chip on a row only when it says something new (needs reply, deadline) | 🟡 judge the look |
 | ML-13 | While rows are ticked, the reading side says how many are selected | ☑️ |
 | ML-14 | Scrolling far down a long folder keeps loading older mail; a page that fails says so and retries, and the list never turns into an error | ☑️ a failed reload keeps the rows; a page that still fails after 3 tries says Couldn't load these with Try again |
-| ML-15 | A folder's filter has a Tags drop-down: the [tags] in this folder's subjects with counts, tick several to show mail with any of them | ☑️ |
+| ML-15 | A folder's filter has a Tags drop-down: the [tags] in this folder's subjects with counts, tick several to show mail with any of them | ✅ |
 
 ## 5. Reading a conversation
 
