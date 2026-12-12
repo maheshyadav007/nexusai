@@ -504,8 +504,9 @@ flowchart LR
   B -. "read_memory · read_feedback" .-> MEM[(memory · feedback)]:::store
   B --> C{"Checks · code<br/>each line cites a plate item"}:::code
   C --> T["Today · lead · new · still open"]:::code
-  T --> R["You react per line<br/>useful · not useful · leave this kind out · in your words"]:::you
+  T --> R["You, per line: right-click › Not useful for me<br/>(the matter menu's Dismiss, renamed) ·<br/>or write what you want from the brief"]:::you
   R --> F[("M4 feedback row<br/>line · matter · emails · run")]:::store
+  R --> I["M3 · code<br/>what you wrote → active brief instruction"]:::code
   F -.-> CO[M10 Consolidator · round 2]:::later
   classDef code fill:#e8f0fe,stroke:#1a56db,color:#0b2a6b,text-align:left
   classDef agent fill:#e6f4ea,stroke:#137333,color:#0b3d1c,text-align:left
@@ -518,7 +519,8 @@ flowchart LR
 
 - The plate widens from "waiting on you or high" to all judged mail of the last day with reasons; the Brief agent picks by its role and your instructions **[change]**.
 - Code only removes or updates lines between runs (a matter closed); new lines come only from the Brief agent **[have]**.
-- A reaction, or a correction in your own words (IL-23), is a feedback row linked to the line's matter and emails; a lasting wish becomes a proposed row. The Brief agent no longer saves preferences as active itself: without your quoted words its writes are proposed **[change]**.
+- **Per line, one way to say "not useful":** right-click › **Not useful for me**, the matter menu's Dismiss renamed (one menu everywhere, so the Matters page gets the new name too). It closes the line and its matter as today, and is one feedback row (`dismissed`) with the line's matter, emails and the brief's run (IL-17). The whole-brief 👍/👎 goes: a verdict on the whole brief can't say which line was wrong **[change]**.
+- **What you write about the brief** ("people before projects", "Arun owns modem bugs") is your own words, so it's saved at once as an **active instruction for the Brief agent** and applies from the next brief, plus one feedback row (IL-23). No proposal, no question. The Brief agent no longer saves preferences itself **[change]**.
 
 ---
 
