@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-12
+
+**Changed**
+- Corners are a little rounder (12 and 16 pixels), and the small and large text sizes are whole pixels (12 and 16), so text stays sharp on Windows at 100% scaling.
+- Quick ask's box shows a darker edge while you're typing in it.
+
 ## 2026-12-11
 
 **New**

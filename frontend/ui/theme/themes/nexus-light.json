@@ -98,10 +98,10 @@
   "type": {
     "minSize": "11px",
     "size": {
-      "xs": "11.5px",
+      "xs": "12px",
       "sm": "13px",
       "md": "14px",
-      "lg": "15.5px",
+      "lg": "16px",
       "xl": "20px",
       "title": "28px",
       "display": "44px",
@@ -127,8 +127,8 @@
   "radius": {
     "xs": "4px",
     "sm": "8px",
-    "md": "10px",
-    "lg": "14px",
+    "md": "12px",
+    "lg": "16px",
     "sheet": "0px",
     "full": "999px"
   },
