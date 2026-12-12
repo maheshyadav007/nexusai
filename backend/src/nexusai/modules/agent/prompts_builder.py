@@ -24,6 +24,21 @@ def packaged(name: str) -> str:
     return resources.files(__package__).joinpath("prompts", name).read_text("utf-8")
 
 
+def edited(db: Database | None, kind: str, name: str) -> str | None:
+    """The person's live version of a role or know-how pack (IL-3), or None for the built-in."""
+    if db is None:
+        return None
+    try:
+        rows = db.fetch_all(
+            "SELECT content, author FROM prompt_versions WHERE kind = ? AND name = ?"
+            " ORDER BY id DESC LIMIT 1",
+            (kind, name),
+        )
+    except Exception:  # noqa: BLE001 - a database without the agent module's tables
+        return None
+    return str(rows[0]["content"]) if rows and rows[0]["author"] != "built-in" else None
+
+
 def know_how(pack: str = "corp") -> str:
     """Shared know-how, one file read by every agent that lists it (IL-5)."""
     return (
@@ -103,7 +118,7 @@ def build_layers(
     found = cards.card(db, agent) if db is not None else None
     base = found.engine if found is not None and found.engine else agent
     # Only the known fields are filled in, so braces in someone's own prompt stay as written.
-    text = agent_base(base)
+    text = edited(db, "agent-role", base) or agent_base(base)
     for name, value in values.items():
         text = text.replace(f"{{{name}}}", value)
     if db is not None:

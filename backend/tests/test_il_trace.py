@@ -79,7 +79,6 @@ def test_a_rule_said_in_chat_reaches_the_mail_agent_and_not_the_brief(
     assert "Swarm mail is low" not in agent_prompt(client, "daily-prep", "")
 
 
-@pending
 def test_a_sender_rule_reaches_that_senders_mail_only_even_when_the_person_replied_last(
     client: TestClient, script: Script, fake: FakeMail
 ) -> None:

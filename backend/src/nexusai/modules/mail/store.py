@@ -913,6 +913,9 @@ def row_of(row: sqlite3.Row) -> ThreadRow:
         importance=row["importance"],
         named=row["named"] if "named" in row.keys() else None,  # noqa: SIM118
         sender_name=row["sender_name"] if "sender_name" in row.keys() else None,  # noqa: SIM118
+        reply_owed=row["status"] == "waiting_on_you"
+        and "next_action" in row.keys()  # noqa: SIM118
+        and row["next_action"] == "reply",
     )
 
 

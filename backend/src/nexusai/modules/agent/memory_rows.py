@@ -32,6 +32,12 @@ Status = Literal["proposed", "active", "declined"]
 Answer = Literal["yes", "rule", "edit", "no"]
 
 
+# Every limit on memory work, counted in code in one table (IL-34). Past one, the tool says so and
+# does nothing. read_memory's is for a run judging mail (a chat reads as it needs); the last is
+# how many times a day Posty asks about guesses in passing (asks.py).
+LIMITS = {"write_memory": 3, "read_memory": 2, "asks_per_day": 1}
+
+
 def now() -> str:
     return datetime.now(UTC).isoformat()
 

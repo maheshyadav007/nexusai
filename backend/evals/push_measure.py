@@ -3,6 +3,9 @@
 
     cd backend && uv run python evals/push_measure.py --run "5.6 Luna:medium"
     cd backend && uv run python evals/push_measure.py --run "5.6 Luna:medium" --without top-contacts
+    cd backend && uv run python evals/push_measure.py --run "5.6 Luna:medium" --without know-how
+
+"full" has the --base parts and the --without parts; "core" has the --base parts only.
 
 About 20 cases with a wanted judgement (what the person corrected it to), each judged twice with
 today's context and twice with the core only. The pushes measured (§10, "Pushed into email
@@ -76,7 +79,16 @@ def own_corrections(persona: dict[str, str], who: str) -> str:
 
 
 # The pushes step 3 measured, by their names in an agent file's `context:` (decision 25).
-MEASURED = ("corrections", "top-contacts", "addressed-alone", "names-you", "writing-samples")
+MEASURED = (
+    "corrections",
+    "top-contacts",
+    "addressed-alone",
+    "names-you",
+    "writing-samples",
+    "know-how",
+)
+# What step 3 measured, the default for --without.
+STEP_3 = MEASURED[:5]
 
 
 def labels(case: dict[str, Any], persona: dict[str, str], on: set[str]) -> list[str]:
@@ -112,6 +124,7 @@ def layers(ctx: Any, data: dict[str, Any], case: dict[str, Any], on: set[str]) -
         if "corrections" in on
         else own_corrections(persona, sender(case)),
         mailbox=persona["mailbox"] if "top-contacts" in on else "",
+        know=prompts_builder.know_how() if "know-how" in on else "",
         db=ctx.bus.db,
         skills=skills.index(ctx, "mail"),
         tools=tools.TRIAGE_TOOLS,
@@ -170,14 +183,16 @@ def main() -> None:
     )
     parser.add_argument(
         "--without",
-        default=",".join(MEASURED),
+        default=",".join(STEP_3),
         help="Parts left out in the second variant, by name, so one can be measured alone.",
     )
+    parser.add_argument("--base", default="", help="Parts on in both variants, by name.")
     options = parser.parse_args()
     without = {part.strip() for part in options.without.split(",") if part.strip()}
-    if not without <= set(MEASURED):
-        raise SystemExit(f"--without takes some of: {', '.join(MEASURED)}")
-    variants = {"full": set(MEASURED), "core": set(MEASURED) - without}
+    base = {part.strip() for part in options.base.split(",") if part.strip()}
+    if not (without | base) <= set(MEASURED):
+        raise SystemExit(f"--without and --base take some of: {', '.join(MEASURED)}")
+    variants = {"full": base | without, "core": base}
     model, _, effort = options.run.partition(":")
     effort = effort.strip().lower() or "medium"
     if effort not in scratch.EFFORTS or effort == "high":
@@ -225,6 +240,7 @@ def main() -> None:
         "model_id": identifier,
         "effort": effort,
         "without": sorted(without),
+        "base": sorted(base),
         "stopped": stopped,
         "full": f"{full}/{total}",
         "core": f"{core}/{total}",

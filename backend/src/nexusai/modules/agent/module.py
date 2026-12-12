@@ -56,6 +56,7 @@ from nexusai.contracts.agent import (
     DraftedReply,
     DraftThreadReply,
     DueItem,
+    EditAgentPart,
     EditQueued,
     ExportedPlugin,
     FeedbackList,
@@ -80,11 +81,13 @@ from nexusai.contracts.agent import (
     GetMattersBrief,
     GetMattersWeek,
     GetModelCall,
+    GetPartVersions,
     GetPermissions,
     GetPluginFiles,
     GetQuietHours,
     GetRawReplies,
     GetRunTree,
+    GetRunView,
     GetSessionQueue,
     GetTeamTask,
     GetThreadRuns,
@@ -147,6 +150,7 @@ from nexusai.contracts.agent import (
     MergeMatters,
     ModelCallView,
     NoteOnTeamTask,
+    PartVersions,
     PausePipeline,
     PauseTeamTask,
     Permissions,
@@ -178,6 +182,7 @@ from nexusai.contracts.agent import (
     ResetAgentName,
     ResolveMemory,
     RespondChannel,
+    RestoreAgentPart,
     RestoreMemory,
     RestoreRoutine,
     ResumeTeamTask,
@@ -196,6 +201,7 @@ from nexusai.contracts.agent import (
     RunPipeline,
     RunSchedule,
     RunSpan,
+    RunView,
     SaveCheck,
     SaveMemory,
     SaveTrigger,
@@ -238,6 +244,7 @@ from nexusai.contracts.agent import (
     TriageEstimate,
     TriageExisting,
     TriggerList,
+    TryAgent,
     UndoActivity,
     UnlinkThread,
     UnreadAnswers,
@@ -264,6 +271,7 @@ from nexusai.kernel import backups
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context, Module
 from nexusai.modules.agent import (
+    agent_page,
     briefs,
     bulk_learning,
     cards,
@@ -444,6 +452,8 @@ agent_module = Module(
         gateway.RAW_REPLIES_MIGRATION,
         gateway.RUN_RECORD_MIGRATION,
         tools.TURN_MIGRATION,
+        agent_page.AUTHOR_MIGRATION,
+        agent_page.ACTIVITY_TURN_MIGRATION,
         Migration(
             "agent_switches_001",
             # An agent's own switch on its plugin's page (2026-12-02); no row means on.
@@ -2033,7 +2043,36 @@ def mail_agent_knowledge(query: GetAgentKnowledge, ctx: Context) -> AgentKnowled
 
 @agent_module.query("agent.preview")
 def agent_preview(query: PreviewAgent, ctx: Context) -> MailPreview:
-    return knowledge.agent_preview(ctx, query.agent, query.text)
+    return knowledge.agent_preview(ctx, query.agent, query.text, query.thread)
+
+
+@agent_module.command("agent.editPart")
+def edit_agent_part(command: EditAgentPart, ctx: Context) -> PartVersions:
+    if ctx.actor != "person":
+        raise CommandError("agent.edit", "Only you can change an agent's role here.", 403)
+    return agent_page.save(ctx, command.agent, command.part, command.text)
+
+
+@agent_module.query("agent.partVersions")
+def agent_part_versions(query: GetPartVersions, ctx: Context) -> PartVersions:
+    return agent_page.versions(ctx.bus.db, query.agent, query.part)
+
+
+@agent_module.command("agent.restorePart")
+def restore_agent_part(command: RestoreAgentPart, ctx: Context) -> PartVersions:
+    if ctx.actor != "person":
+        raise CommandError("agent.edit", "Only you can change an agent's role here.", 403)
+    return agent_page.restore(ctx, command.agent, command.part, command.version)
+
+
+@agent_module.query("run.view")
+def run_view(query: GetRunView, ctx: Context) -> RunView:
+    return agent_page.run_view(ctx, query.turn)
+
+
+@agent_module.command("mailAgent.tryIt")
+def try_mail_agent(command: TryAgent, ctx: Context) -> RunView:
+    return knowledge.try_it(ctx, command.thread)
 
 
 @agent_module.query("mailAgent.preview")

@@ -6,6 +6,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 **Changed**
 - Each agent is given only the memory that fits the email or message in hand: your instructions for it first (someone's own before the agent's, before everyone's), then the facts that match by word or meaning, with a line saying what matched. An agent can look up more when something seems familiar.
+- A rule about someone ("mail from Meera is always high") now applies to the whole conversation, even after you've replied, and also when you said it before connecting your mail.
+- Mail waiting on your reply is marked "reply owed" until you reply.
 - Once a day, after the morning brief, Posty may end a reply with one short question about a guess it isn't sure of. Answer in your own words and it's kept, changed or dropped; something you say no to isn't asked again.
 - The Mail agent no longer gets your corrections for every sender, your top contacts, or "addressed to you alone" and "names you" labels: measured, they changed nothing. Each is a switch in its agent file and can come back. Tool and list mail (PLM, Swarm, Jira, CI, newsletters) is judged by one shared note the Mail agent and the brief both read.
 
