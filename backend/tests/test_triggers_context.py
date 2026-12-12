@@ -58,7 +58,7 @@ def test_an_email_shows_in_the_chat_as_a_message_and_a_judgement(
     assert user["parts"][0]["text"] == "New email from Priya Nair: Budget numbers. Triage it."
     assert user["metadata"]["origin"] == "mail"
     tool = next(p for p in answer["parts"] if p["type"] == "tool-record_triage")
-    assert tool["input"]["category"] == "Action"
+    assert tool["input"]["status"] == "waiting_on_you"
     # One email, one model call: recording ends the run.
     assert len(script.requests) == 1
 
@@ -122,7 +122,7 @@ def test_a_run_with_no_judgement_says_so_and_can_be_tried_again(
     wait(lambda: "Not triaged" in (thread_named(client, "No judgement")["why"] or ""), "the note")
     settle(client)
     client.post("/api/commands/categories.save", json={"name": "Team", "mode": "smart"})
-    script.replies = [triage_reply(category="Team")]
+    script.replies = [triage_reply(smart_folders=["Team"])]
     current().dispatch(TurnRequest(mail_agent.SESSION_ID, "ignored"), retry=True)
     assert triaged(client, "No judgement")["category"] == "Team"
 

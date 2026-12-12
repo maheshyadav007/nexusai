@@ -279,6 +279,12 @@ CREATE TABLE mail_draft_uploads (
         "CREATE INDEX IF NOT EXISTS message_locations_folder"
         " ON message_locations (account, folder, message);",
     ),
+    # The Mail agent puts mail in Priority itself, apart from importance (IL-24, 2026-12-12).
+    Migration(
+        "mail_ai_priority_001",
+        "ALTER TABLE threads ADD COLUMN ai_priority INTEGER NOT NULL DEFAULT 0;"
+        "ALTER TABLE threads ADD COLUMN priority_reason TEXT;",
+    ),
 ]
 ATTACHMENTS_FROM_PARTS = (
     "UPDATE messages SET has_attachments = EXISTS (SELECT 1 FROM message_parts p WHERE p.message = ?"
@@ -352,7 +358,7 @@ def priority_filter(thread: str) -> str:
     return (
         f"({t}.in_inbox = 1 AND NOT {_closed_matter(t)} AND ("
         f"({_shows('folders')} AND {in_folder})"
-        f" OR (NOT COALESCE({t}.category, '') IN {KEPT_FOLDERS} AND ({judged}"
+        f" OR (NOT COALESCE({t}.category, '') IN {KEPT_FOLDERS} AND ({judged} OR {t}.ai_priority = 1"
         f" OR ({_shows('unfiled')} AND {t}.category IS NULL AND {t}.extra_categories = '[]')))))"
     )
 

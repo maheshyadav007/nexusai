@@ -109,7 +109,6 @@ def create_fake() -> FastAPI:
             if "call record_triage" in said:
                 urgent = "urgent" in said.lower()
                 reply = {
-                    "category": "Action",
                     "importance": "high" if urgent else "normal",
                     "status": "waiting_on_you",
                     "summary": "Someone needs a reply.",
@@ -122,7 +121,6 @@ def create_fake() -> FastAPI:
                     else [],
                     "reminders": [],
                     "draft": "Thanks, I'll look at this." if "draft" in said.lower() else None,
-                    "learned": ["Remember this person."] if "remember" in said.lower() else [],
                     "question": "Is this urgent for you?" if "question" in said.lower() else None,
                 }
                 yield event(

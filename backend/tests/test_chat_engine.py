@@ -702,8 +702,8 @@ def test_priority_inbox_is_a_filter_of_all_mail(
     )
     script.default = None
     script.replies = [
-        triage_reply(importance="high", status="waiting_on_you", category="Action"),
-        triage_reply(importance="normal", status="fyi", category="Reports"),
+        triage_reply(importance="high", status="waiting_on_you", smart_folders=["Action"]),
+        triage_reply(importance="normal", status="fyi", smart_folders=["Reports"]),
     ]
     fake.state.deliver(make_mail(subject="Needs a decision"))
     triaged(client, "Needs a decision")
@@ -730,7 +730,7 @@ def test_a_category_files_old_mail_and_new_mail(
     fake: FakeMail,
 ) -> None:
     connect(client, fake)
-    script.replies = [triage_reply(category="Action")]
+    script.replies = [triage_reply(smart_folders=["Action"])]
     fake.state.deliver(make_mail(subject="Invoice one", sender="billing@vendor.example"))
     triaged(client, "Invoice one")
     saved = client.post(

@@ -95,9 +95,9 @@ def _missed(want: dict[str, Any], got: dict[str, Any]) -> list[str]:
         noted = json.dumps([got.get("memory"), got.get("learned")]).lower()
         if not any(word in noted for word in want["memory_has"]):
             missed.append(f"didn't note {want['memory_has']}: memory={got.get('memory')}")
-    if "category_is" in want and got.get("category") not in want["category_is"]:
+    if "category_is" in want and (got.get("smart_folders") or [None])[0] not in want["category_is"]:
         missed.append(f"category={got.get('category')} wanted {want['category_is']}")
-    if got.get("category") in want.get("category_not", []):
+    if (got.get("smart_folders") or [None])[0] in want.get("category_not", []):
         missed.append(f"category={got.get('category')}")
     return missed
 

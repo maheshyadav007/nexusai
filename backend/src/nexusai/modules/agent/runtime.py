@@ -1012,7 +1012,10 @@ class SessionRuntime:
             self.ctx,
             session,
             control,
-            tools.allowed_for(engine, origin, has_email),
+            # Setup's group learning records groups, not an email's judgement.
+            tools.GROUP_TOOLS
+            if target.get("bulk_batch") is not None
+            else tools.allowed_for(engine, origin, has_email),
             tools.withheld_for(engine),
         )
         shown = tools.shown_for(engine, has_email)

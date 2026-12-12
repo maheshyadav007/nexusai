@@ -61,6 +61,21 @@ INTERVIEW_SAVE_NEW = """Then save what you learned, all in the same step:
 
 Write only what they told you or confirmed, in their words, and quote their words as the evidence. They're saved at once and the person can undo any of them. When they change or take back something already saved, pass its id as replaces."""
 MAIL_CONFIDENCE = "Record confidence and cite source_messages using IDs you actually read."
+# Intelligence layer step 4 (2026-12-12): the Mail agent answers in_priority, and keeps no notes
+# with learned; facts come back as proposed rows through write_memory (step 5).
+LEARNED_OLD = (
+    "- learned: only for a lasting fact you'd want next month, such as a new manager, project,"
+    " customer or role. One short fragment per note with no subject or gendered word, like"
+    ' "Interviewing with Recraft for a Staff ML role". It\'s kept at once, and they can remove it.'
+    " Most mail shows nothing new, so leave it empty. When you're not judging an email, use"
+    " remember for the same."
+)
+IN_PRIORITY_NEW = (
+    "- in_priority: true when it belongs in their Priority list, by their instructions (follow"
+    ' their own words, such as "mail with [x] in the subject in Priority for 20 days") or because'
+    " it needs them soon. It's apart from importance. Give priority_reason in a few words, like"
+    ' "you asked for [x] mail until Jan 1".'
+)
 PREFERENCE_PROMPT_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
     "interview": ((INTERVIEW_SAVE_OLD, INTERVIEW_SAVE_NEW),),
     "daily-prep": (
@@ -110,9 +125,27 @@ PREFERENCE_PROMPT_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
             " You may suggest a new folder using suggest_category; only the person can accept it.",
             "",
         ),
+        (LEARNED_OLD, IN_PRIORITY_NEW),
     ),
 }
 TRIGGER_PROMPT_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
+    "mail-learn-model": (
+        (
+            "\n\nUse learned for any lasting fact this shows: who they work with, what they're"
+            " working on or towards, their interests, services and accounts they use, who they"
+            " explicitly prioritize and which conversations they answer. What they wrote themselves"
+            " says the most, so read their own messages closely. One short fragment per note, with"
+            ' no subject and no gendered word, like "Interviewing with Recraft for a Staff ML'
+            ' role". Most mail shows nothing new, so leave it empty then.',
+            "",
+        ),
+    ),
+    "mail-refile-model": (
+        (
+            "create tasks/reminders/drafts, propose new folders, or add learned facts.",
+            "create tasks/reminders/drafts or propose new folders.",
+        ),
+    ),
     "mail-review-model": (
         (
             "propose_preference with the actual feedback IDs and narrow account/sender/topic scope."
@@ -392,6 +425,8 @@ def test_every_agents_tools_are_as_they_were_but_for_the_organizer_fold() -> Non
                 expected |= {"propose_task", "propose_reminder"}
             # Setting up routines is the Routines agent's job now.
             expected |= ROUTINE_TOOLS
+            # Setup's group learning has its own tool (intelligence layer step 4, 2026-12-12).
+            expected |= {"record_groups"}
             assert kept_out == expected, key
         shown = tools.shown_for(agent, has_email == "True")
         expected_shown = renamed_all(old["shown"])
@@ -409,7 +444,7 @@ def test_every_owned_job_has_one_owner_that_exists() -> None:
 
     owned = jobs.owned_tools()
     assert set(owned) == {
-        "record_triage", "save_what_i_learned", "propose_task", "propose_reminder",
+        "record_triage", "record_groups", "save_what_i_learned", "propose_task", "propose_reminder",
         "list_open_work", "update_brief", *ROUTINE_TOOLS,
     }  # fmt: skip
     for job in jobs.OWNED:
@@ -421,7 +456,7 @@ def test_a_tool_of_another_agents_job_names_who_to_hand_it_to() -> None:
     from nexusai.modules.agent import jobs
 
     assert jobs.handed_over_tools("session") == {
-        "record_triage": "mail", "save_what_i_learned": "mail",
+        "record_triage": "mail", "record_groups": "mail", "save_what_i_learned": "mail",
         "list_open_work": "daily-prep", "update_brief": "daily-prep",
         **{tool: "routines" for tool in ROUTINE_TOOLS},
     }  # fmt: skip

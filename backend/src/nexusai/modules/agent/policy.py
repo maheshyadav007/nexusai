@@ -306,6 +306,7 @@ UNLISTED_ACTIONS: dict[str, Action] = {
     # The agents' own jobs, and suggestions that wait for the person's yes.
     "update_brief": "data",
     "record_triage": "data",
+    "record_groups": "data",
     "save_what_i_learned": "data",
     "save_preference": "data",
     # A skill saved from a chat always asks with the skill approval card first.

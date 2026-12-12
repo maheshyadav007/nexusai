@@ -1237,20 +1237,22 @@ class _RecordTriage(BaseModel):
         default_factory=list,
         description="Message IDs actually read from this conversation. Never invent IDs.",
     )
-    category: str | None = Field(
-        default=None, description="An existing Smart folder name, or null."
-    )
     smart_folders: list[str] = Field(
         default_factory=list,
         max_length=100,
         description="At most one existing Smart folder name: the best fit. Never invent a folder.",
     )
-    groups: list[dict[str, Any]] = Field(
-        default_factory=list,
-        max_length=30,
-        description="For a grouped learning run only: one result per supplied group id, with id, note, importance, uncertain and optional folder {name, mode, description}.",
-    )
     importance: Literal["low", "normal", "high"] = "normal"
+    in_priority: bool = Field(
+        default=False,
+        description="True when it belongs in their Priority list: by their instructions, or it"
+        " needs them soon. Apart from importance.",
+    )
+    priority_reason: str | None = Field(
+        default=None,
+        max_length=300,
+        description="With in_priority, one short phrase why, shown to them on hover.",
+    )
     status: Literal["waiting_on_you", "waiting_on_others", "resolved", "fyi"] = "fyi"
     next_action: Literal["reply", "do", "decide", "read", "none"] = "none"
     follow_up_on: str | None = Field(
@@ -1288,11 +1290,16 @@ class _RecordTriage(BaseModel):
         ' or "reminder:12". Only what the mail says is done.',
     )
     draft: str | None = Field(default=None, description="A suggested reply as plain text.")
-    learned: list[str] = Field(
-        default_factory=list,
-        description="Short notes on anything lasting this shows about the person. Usually empty.",
-    )
     question: str | None = Field(default=None, description="Something only the person can answer.")
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+class _RecordGroups(BaseModel):
+    groups: list[dict[str, Any]] = Field(
+        max_length=30,
+        description="One result per supplied group id, with id, note, importance, uncertain and"
+        " optional folder {name, mode, description}.",
+    )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -1356,11 +1363,13 @@ TRIAGE_TOOLS = frozenset(
         "read_document",
     }
 )
+# Learning sender groups in setup takes only this: one result per group.
+GROUP_TOOLS = frozenset({"record_groups"})
 # As many as the agent can use at once. It narrows the search for more.
 # Search ranks at most this many, so pages go up to 25.
 SEARCH_MOST = 500
 # It ends a run, so judging simple mail takes one model call.
-ENDS_THE_RUN = frozenset({"record_triage", "report_run_result"})
+ENDS_THE_RUN = frozenset({"record_triage", "record_groups", "report_run_result"})
 LEARNING_ORIGIN = "mail-learn"
 # Owned by the Mail agent (jobs.py). Kept as a name, since other modules read it.
 MAIL_AGENT_ONLY = jobs.JOBS["triage"].tools
@@ -1747,7 +1756,7 @@ def allowed_for(agent: str, origin: str, has_email: bool) -> frozenset[str] | No
     # Only the run that wraps up reading past mail can rewrite what it learned.
     if origin == LEARNING_ORIGIN:
         allowed |= {"save_what_i_learned"}
-    return allowed - {"record_triage"}
+    return allowed - {"record_triage", "record_groups"}
 
 
 def _plain_words(text: str) -> str:
@@ -1902,6 +1911,11 @@ def build_tools(
             None,
             0,
         )
+        return result
+
+    def record_groups(tool_call_id: str, **fields: Any) -> str:
+        result = mail_agent.record(ctx, session, fields)
+        _log_call(ctx, session, tool_call_id, "record_groups", "", result, "done", None, 0)
         return result
 
     def save_what_i_learned(summary: str, tool_call_id: str) -> str:
@@ -3633,6 +3647,12 @@ def build_tools(
             _RecordTriage,
             "Record your judgement of the email this run was started for. Call it once, when "
             "you've decided. It finishes the run, so write nothing before it.",
+        ),
+        (
+            record_groups,
+            _RecordGroups,
+            "Record what you learned about the supplied sender groups. Call it once; it"
+            " finishes the run.",
         ),
         (
             save_what_i_learned,

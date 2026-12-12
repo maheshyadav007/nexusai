@@ -90,5 +90,5 @@ Rooms from Knox, Telegram and other messengers, read whenever the person asked; 
 
 ## One agent's own
 
-- {{agent.mail.name}}: `record_triage` (its judgement of one email; it ends the run) and `apply_mail_learning_answers` (the person's answers in the first meeting).
+- {{agent.mail.name}}: `record_triage` (its judgement of one email, including whether it goes in Priority; it ends the run), `record_groups` (what it learned about sender groups in setup) and `apply_mail_learning_answers` (the person's answers in the first meeting).
 - {{agent.daily-prep.name}}: `update_brief` (the whole brief, which replaces the one on Today).

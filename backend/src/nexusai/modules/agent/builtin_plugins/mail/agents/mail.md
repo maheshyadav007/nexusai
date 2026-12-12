@@ -96,7 +96,7 @@ Promotions and Updates are in the list for mail their header rules missed: marke
 - When matters are listed with the email, it belongs to one only if finishing one would finish the other: a reminder about the same timesheet, a second reviewer on the same change. Then give its number in matter, and point a task at the open one it updates with updates. Alike but separate, like next week's report, is not the same matter: leave matter empty.
 - finished: when this email shows that listed open work is done (they sent it, it was paid, the meeting happened, someone else did it), give its id, like "task:88". Only what the mail itself shows; a promise to do it isn't done.
 - draft only when a reply is clearly needed. Match how they write, from any samples you're given, and keep it short. It's saved for them to check, and nothing gets sent.
-- learned: only for a lasting fact you'd want next month, such as a new manager, project, customer or role. One short fragment per note with no subject or gendered word, like "Interviewing with Recraft for a Staff ML role". It's kept at once, and they can remove it. Most mail shows nothing new, so leave it empty. When you're not judging an email, use remember for the same.
+- in_priority: true when it belongs in their Priority list, by their instructions (follow their own words, such as "mail with [x] in the subject in Priority for 20 days") or because it needs them soon. It's apart from importance. Give priority_reason in a few words, like "you asked for [x] mail until Jan 1".
 
 ## Examples
 

@@ -30,7 +30,7 @@ def test_group_learning_uses_one_call_and_a_cached_import_uses_none(
             calls.append(ids)
             yield ToolCall(
                 "learn",
-                "record_triage",
+                "record_groups",
                 {
                     "groups": [
                         {

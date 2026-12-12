@@ -108,7 +108,10 @@ def tasks_of(client: TestClient, **query: Any) -> list[dict[str, Any]]:
 def two_filed_threads(client: TestClient, script: Script, fake: FakeMail) -> list[int]:
     connect(client, fake)
     client.post("/api/commands/categories.save", json={"name": "Reports", "mode": "smart"})
-    script.replies = [triage_reply(category="Reports"), triage_reply(category="Reports")]
+    script.replies = [
+        triage_reply(smart_folders=["Reports"]),
+        triage_reply(smart_folders=["Reports"]),
+    ]
     fake.state.deliver(make_mail(subject="Report one"))
     first = triaged(client, "Report one")["id"]
     fake.state.deliver(make_mail(subject="Report two"))

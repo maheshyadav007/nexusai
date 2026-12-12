@@ -199,7 +199,7 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-17 ❌ Brief line right-click › Not useful for me (Dismiss renamed) → one feedback row; whole-brief 👍/👎 gone · M4 Feedback
 - IL-18 ❌ Retrieval set scored with no model, in the checks · M5 Recall
 - IL-19 ❌ Memory page: every row with source and status; the one place to edit · M3 Memory
-- IL-20 ❌ Mail judgement grouped by intent; category, learned, groups out · M7 Mail agent
+- IL-20 🟡 Mail judgement grouped by intent; category, learned, groups out · M7 Mail agent
 - IL-21 ❌ One matter per email, with why; Posty edits matters · M2 Inputs
 - IL-22 ❌ Proposed rows never pushed; pulled only when asked, marked untrusted · M5 Recall
 - IL-23 ❌ What you write about the brief → active Brief instruction at once · M4 Feedback
@@ -211,7 +211,7 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-29 ❌ Consolidator proposes rows from grouped feedback; dashboard · M10 Consolidator
 - IL-30 ❌ Posty asks about 1–2 suggestions in passing, once a day, after the morning brief · M9 Posty
 - IL-31 ❌ Recall: exact scope, keyword + meaning by rank (hiring finds recruitment), keyword fallback · M5 Recall
-- IL-32 ❌ Every output field names its reader · M7, M8
+- IL-32 🟡 Every output field names its reader · M7, M8
 - IL-33 ❌ Each agent file says what it's fed and which memory it reads · M6 Context
 - IL-34 ❌ Per-run limits counted in code, one table · M3 Memory
 - IL-35 ❌ Disagreeing instructions: narrower scope, then newer, wins · M6 Context

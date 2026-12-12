@@ -61,7 +61,7 @@ def replying(script: Script, notes: list[str], *, uncertain: bool = False) -> No
         if ids:
             yield ToolCall(
                 "learn-groups",
-                "record_triage",
+                "record_groups",
                 {
                     "groups": [
                         {

@@ -26,7 +26,6 @@ from nexusai.modules.agent.providers import (
 
 def triage_reply(**fields: Any) -> list[Any]:
     base = {
-        "category": "Action",
         "importance": "normal",
         "status": "waiting_on_you",
         "summary": "A request.",
@@ -357,7 +356,6 @@ def test_proposals_wait_for_the_person(client: TestClient, script: Script, fake:
             tasks=[{"title": "Review the contract", "due": "2099-01-10"}],
             reminders=[{"title": "Chase legal", "when": "2099-01-09T09:00"}],
             draft="Thanks, I'll review it.",
-            learned=["Priya runs procurement."],
         )
     ]
     fake.state.deliver(make_mail(subject="Contract"))
@@ -376,15 +374,6 @@ def test_proposals_wait_for_the_person(client: TestClient, script: Script, fake:
     draft = wait(lambda: client.post("/api/queries/drafts.list").json()["drafts"], "draft")[0]
     assert draft["source"] == "agent" and draft["subject"] == "Re: Contract"
     assert fake.sent == []
-    # What it learns is kept at once, marked with the email it came from, for them to remove.
-    note = f"Priya runs procurement. [mail:{thread['id']}]"
-
-    def learned() -> dict[str, Any] | None:
-        found: dict[str, Any] = client.post("/api/queries/memory.list", json={}).json()
-        return found if any(note in file["content"] for file in found["files"]) else None
-
-    kept = wait(learned, "the learned note")
-    assert kept["proposals"] == []
 
 
 def test_a_question_gives_a_best_guess_then_updates_when_answered(
@@ -420,7 +409,6 @@ def test_an_answered_question_is_not_asked_again_and_nothing_doubles(
         "question": "Is this urgent?",
         "tasks": [{"title": "Reply", "due": None}],
         "reminders": [{"title": "Check back", "when": "2031-05-01T09:00"}],
-        "learned": ["They run payroll."],
         "draft": "Thanks.",
     }
     script.replies = [triage_reply(**same), triage_reply(**same)]
@@ -438,8 +426,6 @@ def test_an_answered_question_is_not_asked_again_and_nothing_doubles(
     assert [t["title"] for t in tasks if t["thread"] == thread["id"]] == ["Reply"]
     reminders = client.post("/api/queries/reminders.list", json={}).json()["reminders"]
     assert [r["title"] for r in reminders if r["thread"] == thread["id"]] == ["Check back"]
-    files = client.post("/api/queries/memory.list", json={"query": ""}).json()["files"]
-    assert sum(f["content"].count("They run payroll.") for f in files) == 1
     drafts = client.post("/api/queries/drafts.list", json={}).json()["drafts"]
     assert [d["body"] for d in drafts if d["thread_id"] == thread["id"]] == ["Thanks."]
 

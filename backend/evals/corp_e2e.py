@@ -262,7 +262,7 @@ def run_mail(
                         "notify",
                         "tasks",
                         "memory",
-                        "learned",
+                        "in_priority",
                         "smart_folders",
                         "question",
                         "reason",

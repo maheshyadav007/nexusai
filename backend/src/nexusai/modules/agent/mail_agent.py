@@ -1155,7 +1155,6 @@ class Triage:
             parsed.get("importance") if parsed.get("importance") in IMPORTANCE else "normal"
         )
         status = parsed.get("status") if parsed.get("status") in STATUSES else "fyi"
-        category = str(parsed["category"])[:64] if parsed.get("category") else None
         reason = str(parsed.get("reason") or "")[:500]
         summary = str(parsed.get("summary") or "")[:1000]
         action = str(parsed["suggested_action"])[:500] if parsed.get("suggested_action") else None
@@ -1173,8 +1172,8 @@ class Triage:
             )
         }
         requested = parsed.get("smart_folders")
-        if not isinstance(requested, list) or (not requested and category):
-            requested = [category] if category else []
+        if not isinstance(requested, list):
+            requested = []
         smart = list(
             dict.fromkeys(
                 allowed[name.casefold()]
@@ -1307,6 +1306,17 @@ class Triage:
                         "UPDATE threads SET importance = ? WHERE id = ? AND importance_user_message IS NULL",
                         (importance, thread),
                     )
+                    in_priority = parsed.get("in_priority") is True
+                    work.tx.execute(
+                        "UPDATE threads SET ai_priority = ?, priority_reason = ? WHERE id = ?",
+                        (
+                            int(in_priority),
+                            str(parsed.get("priority_reason") or "")[:300] or None
+                            if in_priority
+                            else None,
+                            thread,
+                        ),
+                    )
             if not filing_only:
                 work.tx.execute(
                     "UPDATE threads SET status = ?, next_action = ?, follow_up_on = ?,"
@@ -1347,9 +1357,6 @@ class Triage:
                 work.emit(
                     "mail.urgent", {"thread_id": thread}, source="agent", trace_id=ctx.trace_id
                 )
-        if filing_only:
-            parsed = {**parsed, "learned": []}
-        memory.add_learned(ctx.config.home, _strings(parsed.get("learned")), thread)
         if learning:
             return
         # Before the work, so its matter's timeline shows the email first and the task after.
