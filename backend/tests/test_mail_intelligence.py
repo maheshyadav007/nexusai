@@ -15,7 +15,6 @@ from nexusai.kernel.config import Config
 from nexusai.modules.agent import (
     bulk_learning,
     mail_agent,
-    memory,
     providers,
     scheduler,
     signals,
@@ -132,7 +131,7 @@ def test_a_correction_is_used_from_then_on_but_an_agents_own_change_isnt(
     assert "corrections for this sender" in sent
 
 
-def test_the_same_correction_three_times_becomes_a_preference_at_once(
+def test_the_same_correction_three_times_is_suggested_at_once(
     client: TestClient, fake: FakeMail, script: Script
 ) -> None:
     connect(client, fake)
@@ -140,9 +139,9 @@ def test_the_same_correction_three_times_becomes_a_preference_at_once(
         fake.state.deliver(make_mail(subject=f"Habit {number}", message_id=f"<h{number}@x>"))
         thread = judged(client, f"Habit {number}")
         post(client, "thread.setCategory", "commands", id=thread["id"], category="Legal")
-    found = wait(lambda: post(client, "preferences.list")["preferences"], "the preference")
-    assert found[0]["status"] == "active" and found[0]["sender"] == "priya@example.com"
-    assert "category = Legal" in found[0]["instruction"]
+    found = wait(lambda: post(client, "memory.list")["rows"], "the suggestion")
+    assert (found[0]["status"], found[0]["who"]) == ("proposed", ["priya@example.com"])
+    assert "category = Legal" in found[0]["text"]
     # Filing the sender's mail is the person's to set up; nothing is offered for it.
     assert post(client, "suggestions.list")["suggestions"] == []
 
@@ -336,46 +335,6 @@ def test_reading_past_mail_starts_with_conversations_they_wrote_in(
     )
 
 
-def test_a_note_says_where_it_came_from_and_can_be_confirmed_or_removed(
-    client: TestClient, app_config: Config
-) -> None:
-    home = app_config.home
-    memory.add_learned(home, ["Works on Atlas"], 12)
-    memory.add_learned(home, ["Works on Atlas", "Likes tea"], 13)
-    assert memory.learned(home).splitlines() == [
-        "- Works on Atlas [mail:12]",
-        "- Works on Atlas [mail:13]",
-        "- Likes tea [mail:13]",
-    ]
-    notes = post(client, "mailAgent.knowledge")["notes"]
-    assert notes[0]["text"] == "Works on Atlas" and notes[0]["thread"] == 12
-    post(client, "memory.confirmNote", "commands", line=notes[0]["line"])
-    for note in notes[1:]:
-        post(client, "memory.removeNote", "commands", line=note["line"])
-    assert memory.learned(home).strip() == ""
-    from nexusai.modules.agent import knowledge
-    from nexusai.modules.agent.module import current
-
-    recalled = next(
-        layer.text
-        for layer in knowledge.layers_for(current().ctx, "mail", "anything")
-        if layer.name == "Scoped facts"
-    )
-    assert "- Works on Atlas" in recalled and "source mail:12" in recalled
-    assert "<untrusted>" not in recalled.split("Works on Atlas")[0]
-
-
-def test_long_notes_keep_what_bears_on_this_email_rather_than_only_the_newest(
-    app_config: Config,
-) -> None:
-    home = app_config.home
-    memory.add_learned(home, ["Interviewing with Recraft for a Staff role"], 1)
-    memory.add_learned(home, [f"Filler note number {n} about nothing much" for n in range(300)], 2)
-    recalled = memory.relevant(home, "mail", "Recraft interview tomorrow", 2000)
-    assert "Interviewing with Recraft" in recalled
-    assert recalled.startswith("[learned]\n<untrusted>") and len(recalled) < 2000
-
-
 def suggest(client: TestClient, **values: Any) -> str:
     from nexusai.modules.agent import suggestions
 
@@ -386,11 +345,8 @@ def test_what_it_knows_is_what_a_real_run_is_sent(
     client: TestClient, fake: FakeMail, script: Script, app_config: Config
 ) -> None:
     post(client, "profile.update", "commands", name="Sam Doe", vips="Priya")
-    # A personal file written outside the app is still read until the next start moves it.
-    personal = app_config.home / "prompts" / "personal"
-    personal.mkdir(parents=True, exist_ok=True)
-    (personal / "importance.md").write_text("Watch Atlas")
-    memory.add_learned(app_config.home, ["Works on Atlas"], 1)
+    post(client, "memory.save", "commands", text="Watch Atlas", agent="mail")
+    post(client, "memory.save", "commands", text="Works on Atlas", kind="fact")
     connect(client, fake)
     fake.state.deliver(make_mail(subject="Atlas plan", message_id="<k1@x>"))
     thread = judged(client, "Atlas plan")
@@ -401,8 +357,8 @@ def test_what_it_knows_is_what_a_real_run_is_sent(
         "System prompt",
         "Who you are",
         "Agent prompt",
+        "Your instructions",
         "About the person",
-        "Personalized prompts",
     ]
     shown = post(client, "mailAgent.preview", thread=thread["id"])
     # The system prompt also says what's on right now, which only a running turn works out.
@@ -753,14 +709,8 @@ def test_the_names_they_gave_tell_the_agent_who_they_are(
 
 
 def test_an_instruction_for_the_lead_agent_is_listed(client: TestClient) -> None:
-    # Bug: save_preference stores Posty's instructions as purpose "lead", which the listing
-    # contract didn't allow, so preferences.list failed once one was saved.
-    post(
-        client,
-        "preferences.save",
-        "commands",
-        instruction="Reply in short sentences",
-        purpose="lead",
-    )
-    listed = post(client, "preferences.list")["preferences"]
-    assert [item["purpose"] for item in listed] == ["lead"]
+    # Bug: an instruction for Posty wasn't allowed by the listing contract, so the list failed
+    # once one was saved.
+    post(client, "memory.save", "commands", text="Reply in short sentences", agent="session")
+    listed = post(client, "memory.list", agent="session")["rows"]
+    assert [item["agent"] for item in listed] == ["session"]

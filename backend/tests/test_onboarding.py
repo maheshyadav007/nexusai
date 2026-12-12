@@ -50,11 +50,13 @@ def test_the_checklist_stays_hidden_once_dismissed(client: TestClient) -> None:
 
 
 def test_a_starter_set_becomes_the_mail_agents_first_instructions(client: TestClient) -> None:
-    # Since preferences step 3 the starters are instructions the person edits in Your agents.
+    # The starters are active Mail instructions from Setup (decision 21), on the Memory page.
     client.post("/api/commands/prompts.useStarters", json={})
-    rows = client.post("/api/queries/preferences.list").json()["preferences"]
-    assert rows and all(row["purpose"] == "mail" for row in rows)
-    assert any("High:" in row["instruction"] for row in rows)
+    rows = client.post("/api/queries/memory.list", json={}).json()["rows"]
+    assert rows and all(
+        (row["agent"], row["status"], row["source"]) == ("mail", "active", "Setup") for row in rows
+    )
+    assert any("High:" in row["text"] for row in rows)
     # Once there are instructions for mail, starters never add more.
     client.post("/api/commands/prompts.useStarters", json={})
-    assert len(client.post("/api/queries/preferences.list").json()["preferences"]) == len(rows)
+    assert len(client.post("/api/queries/memory.list", json={}).json()["rows"]) == len(rows)

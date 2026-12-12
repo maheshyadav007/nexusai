@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 GuardAction = Literal["mask", "block"]
 
@@ -439,94 +439,95 @@ class SessionChat(BaseModel):
     acknowledge_managed: bool = False
 
 
-MemoryLevel = Literal["user", "agent"]
+# Memory: what's believed or asked, one row each (docs/INTELLIGENCE_LAYER.md §8).
+MemoryKind = Literal["instruction", "fact"]
+MemoryStatus = Literal["proposed", "active", "declined"]
 
 
-class MemoryFile(BaseModel):
-    path: str
-    level: MemoryLevel
-    agent: str | None
-    name: str
-    content: str
-    source: str | None = None
+class MemoryRow(BaseModel):
+    id: int
+    version: int
+    kind: MemoryKind
+    text: str
+    # Who wrote it: You, Posty, Mail agent, Brief agent, Setup, or another agent's name.
+    source: str
+    status: MemoryStatus
+    # Which agent it's for, or "all".
+    agent: str
+    account: str | None = None
+    # The addresses or handles it's about; empty means anyone.
+    who: list[str] = Field(default_factory=list)
+    evidence: list[str] = Field(default_factory=list)
+    expires_at: str | None = None
+    expired: bool = False
+    created: str
     updated: str
 
 
 class ListMemory(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    query: str = Field(default="", max_length=200)
+    agent: str | None = Field(default=None, max_length=64)
+    status: MemoryStatus | None = None
+    kind: MemoryKind | None = None
 
 
 class MemoryList(BaseModel):
-    files: list[MemoryFile]
-    proposals: list[MemoryProposal]
-
-
-class MemoryProposal(BaseModel):
-    id: int
-    agent: str
-    text: str
-    source: str | None
-    time: str
+    rows: list[MemoryRow]
 
 
 class SaveMemory(BaseModel):
+    """The person's own edit or new row on the Memory page: theirs, so active."""
+
     model_config = ConfigDict(extra="forbid")
 
-    path: str | None = Field(default=None, max_length=300)
-    name: str = Field(min_length=1, max_length=100, pattern=r"^[\w .-]+$")
-    level: MemoryLevel = "user"
-    agent: str | None = Field(default=None, max_length=64)
-    content: str = Field(max_length=100000)
+    id: int | None = None
+    version: int | None = None
+    kind: MemoryKind = "instruction"
+    text: str = Field(min_length=1, max_length=4000)
+    agent: str = Field(default="all", max_length=64)
+    account: str | None = Field(default=None, max_length=128)
+    who: list[str] = Field(default_factory=list)
+
+    @field_validator("who")
+    @classmethod
+    def few_people(cls, value: list[str]) -> list[str]:
+        # A validator, not max_length, so the generated TypeScript type stays a plain array.
+        if len(value) > 20:
+            raise ValueError("at most 20 people")
+        return value
+
+    expires_at: AwareDatetime | None = None
+    # Declined stops a row being used; it stays listed, with its versions.
+    status: Literal["active", "declined"] = "active"
 
 
-class RemoveMemory(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class ResolveMemory(BaseModel):
+    """The one way a proposal is decided: yes, yes as a rule, not quite (with new text), no."""
 
-    path: str = Field(max_length=300)
-
-
-class DecideMemoryProposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: int
-    accept: bool
+    answer: Literal["yes", "rule", "edit", "no"]
+    text: str | None = Field(default=None, max_length=4000)
 
 
-class PromptLayer(BaseModel):
-    name: str
-    text: str
-
-
-class PromptFile(BaseModel):
-    name: str
-    title: str
-    kind: Literal["personal", "agent"]
-    content: str
-    base: str | None = None
-    # What it was filled with to begin with, so an edit can be told from an untouched starter.
-    starter: str | None = None
-    # An agent's whole prompt as a run sends it, part by part, with real names filled in.
-    layers: list[PromptLayer] = Field(default_factory=list)
-    # Schedules all share one agent's prompt, so they're listed apart from the team.
-    group: Literal["agents", "schedules"] | None = None
-
-
-class ListPrompts(BaseModel):
-    pass
-
-
-class PromptList(BaseModel):
-    prompts: list[PromptFile]
-
-
-class SavePrompt(BaseModel):
+class MemoryHistory(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["personal", "agent"]
-    name: str = Field(pattern=r"^[a-z0-9-]+$", max_length=64)
-    content: str = Field(max_length=100000)
+    id: int
+
+
+class MemoryVersions(BaseModel):
+    versions: list[MemoryRow]
+
+
+class RestoreMemory(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    version: int
+    to_version: int
 
 
 SourceKind = Literal["mail", "doc", "matter", "task", "reminder"]
@@ -1972,19 +1973,6 @@ class CorrectionRow(BaseModel):
     latest: str
 
 
-class LearnedNote(BaseModel):
-    account: str | None = None
-    seen_at: str | None = None
-    expires_at: str | None = None
-    revision: int = 1
-    line: str
-    text: str
-    section: str
-    thread: int | None
-    # The person said it's true, so it's always kept and treated as what they said.
-    confirmed: bool = False
-
-
 class KnowledgeLayer(BaseModel):
     name: str
     text: str
@@ -1994,7 +1982,6 @@ class KnowledgeLayer(BaseModel):
 class AgentKnowledge(BaseModel):
     brief_reactions: list[BriefReaction] = Field(default_factory=list)
     layers: list[KnowledgeLayer]
-    notes: list[LearnedNote]
     corrections: list[CorrectionRow]
     contacts: list[ContactRow]
     judged: int
@@ -2030,12 +2017,6 @@ class MailPreview(BaseModel):
     approx_tokens: int
 
 
-class ChangeLearnedNote(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    line: str = Field(min_length=1, max_length=2000)
-
-
 class ReadMoreMail(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -2049,86 +2030,29 @@ class GetToday(BaseModel):
 MemoryList.model_rebuild()
 
 
-class Preference(BaseModel):
-    id: int
-    purpose: Literal["all", "lead", "mail", "draft", "brief"]
-    account: str | None = None
-    sender: str | None = None
-    topic: str | None = None
-    instruction: str
-    status: Literal["proposed", "active", "declined", "retired", "expired"]
-    revision: int
-    evidence: list[str] = Field(default_factory=list)
-    expires_at: str | None = None
-    created: str
-    updated: str
+class PreviewMemory(BaseModel):
+    """A row before it's saved: where it would apply (preview), or what the Mail agent would decide
+    with it on a few recent conversations (simulate, a bounded model call that changes nothing)."""
 
-
-class SavePreference(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
     id: int | None = None
-    revision: int | None = None
-    # Who it's for: all agents, the lead (the agent the person chats with), mail (and its drafts),
-    # or the brief.
-    purpose: Literal["all", "lead", "mail", "draft", "brief"] = "all"
+    text: str = Field(min_length=1, max_length=4000)
+    agent: str = Field(default="all", max_length=64)
     account: str | None = Field(default=None, max_length=128)
-    sender: str | None = Field(default=None, max_length=320)
-    topic: str | None = Field(default=None, max_length=200)
-    instruction: str = Field(min_length=1, max_length=4000)
-    status: Literal["active", "declined", "retired"] = "active"
-    evidence: list[str] = Field(default_factory=list, max_length=100)
-    expires_at: str | None = None
+    who: list[str] = Field(default_factory=list)
 
-    @field_validator("expires_at")
+    @field_validator("who")
     @classmethod
-    def valid_expiry(cls, value: str | None) -> str | None:
-        if value:
-            from datetime import UTC
-
-            parsed = datetime.fromisoformat(value)
-            if parsed.tzinfo is None:
-                raise ValueError("An expiry must include its timezone.")
-            return parsed.astimezone(UTC).isoformat()
+    def few_people(cls, value: list[str]) -> list[str]:
+        # A validator, not max_length, so the generated TypeScript type stays a plain array.
+        if len(value) > 20:
+            raise ValueError("at most 20 people")
         return value
 
-    @field_validator("instruction")
-    @classmethod
-    def nonempty_instruction(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("Write an instruction before saving.")
-        return value.strip()
 
-
-class GetPreferences(BaseModel):
+class UseStarters(BaseModel):
     pass
-
-
-class PreferenceList(BaseModel):
-    preferences: list[Preference]
-
-
-class PreferenceHistory(BaseModel):
-    id: int
-
-
-class PreferenceEvidence(BaseModel):
-    time: str
-    action: str
-    artifact: str
-    artifact_id: str
-    old_value: str | None = None
-    new_value: str | None = None
-
-
-class PreferenceVersions(BaseModel):
-    versions: list[Preference]
-    evidence: list[PreferenceEvidence] = Field(default_factory=list)
-
-
-class RestorePreference(BaseModel):
-    id: int
-    revision: int
-    restore_revision: int
 
 
 class RecordInteraction(BaseModel):
@@ -2138,30 +2062,7 @@ class RecordInteraction(BaseModel):
     action: Literal["opened"]
 
 
-class PromptHistory(BaseModel):
-    kind: Literal["personal", "agent"]
-    name: str = Field(pattern=r"^[a-z0-9-]+$", max_length=64)
-
-
-class PromptVersion(BaseModel):
-    id: int
-    content: str
-    time: str
-
-
-class PromptVersions(BaseModel):
-    versions: list[PromptVersion]
-
-
-class RestorePrompt(PromptHistory):
-    version: int
-
-
-class PreviewPreference(SavePreference):
-    pass
-
-
-class PreferencePreview(BaseModel):
+class MemoryPreview(BaseModel):
     matched: int
     total: int
     examples: list[str]
@@ -2195,17 +2096,7 @@ class QueueAction(BaseModel):
     action: Literal["retry", "cancel"]
 
 
-class ExpireLearnedNote(BaseModel):
-    line: str = Field(max_length=3000)
-    revision: int
-    expires_at: datetime | None = None
-
-
-class SimulatePreference(SavePreference):
-    pass
-
-
-class PreferenceDecision(BaseModel):
+class MemoryDecision(BaseModel):
     thread: int
     subject: str
     before: str
@@ -2213,8 +2104,8 @@ class PreferenceDecision(BaseModel):
     reason: str
 
 
-class PreferenceSimulation(BaseModel):
-    decisions: list[PreferenceDecision]
+class MemorySimulation(BaseModel):
+    decisions: list[MemoryDecision]
 
 
 # Skills: know-how an agent loads when it needs it.

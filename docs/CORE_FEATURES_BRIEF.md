@@ -189,10 +189,10 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-7 ❌ Every run keeps its prompt and rows pushed/pulled/cut; What it was fed · M6 Context
 - IL-8 ❌ Why: the reason and the rows used, linked to the Memory page · M6 Context
 - IL-9 ❌ Activity: runs, what they read and changed, Undo · M6 Context
-- IL-10 ❌ One write tool, write_memory; active only with you behind it, checked by code · M3 Memory
+- IL-10 🟡 One write tool, write_memory; active only with you behind it, checked by code · M3 Memory
 - IL-11 ❌ Suggestions aren't approvals: only Posty asks; listed on the Memory page; one resolve · M3 Memory
 - IL-12 ❌ Rule said in chat → scoped instruction quoting you, says where it went · M9 Posty
-- IL-13 ❌ Nothing moved from old stores; needs a reset; never read again · M3 Memory
+- IL-13 🟡 Nothing moved from old stores; needs a reset; never read again · M3 Memory
 - IL-14 ❌ Nothing learned from silence · M4 Feedback
 - IL-15 ❌ A change applies to future runs only; judged mail stays · M3 Memory
 - IL-16 ❌ Credit per ranked row; a row behind repeated corrections is flagged · M5 Recall
@@ -204,9 +204,9 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-22 ❌ Proposed rows never pushed; pulled only when asked, marked untrusted · M5 Recall
 - IL-23 ❌ What you write about the brief → active Brief instruction at once · M4 Feedback
 - IL-24 ❌ Mail agent's own Priority flag with a reason, honours expiry · M7 Mail agent
-- IL-25 ❌ One memory table: kind, status, exact scope (agent, account, who), evidence, versions, expiry · M3 Memory
+- IL-25 🟡 One memory table: kind, status, exact scope (agent, account, who), evidence, versions, expiry · M3 Memory
 - IL-26 ❌ One feedback log: each action, old/new, refs, the deciding turn · M4 Feedback
-- IL-27 ❌ /remember → write_memory, active, says where it went · M9 Posty
+- IL-27 🟡 /remember → write_memory, active, says where it went · M9 Posty
 - IL-28 ❌ Push a small core with a header; pull more with read_memory · M5 Recall
 - IL-29 ❌ Consolidator proposes rows from grouped feedback; dashboard · M10 Consolidator
 - IL-30 ❌ Posty asks about 1–2 suggestions in passing, once a day, after the morning brief · M9 Posty

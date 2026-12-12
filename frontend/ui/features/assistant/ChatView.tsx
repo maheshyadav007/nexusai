@@ -315,7 +315,7 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
         if (name === "record_triage") return <TriageCard key={block.key} part={part} thread={thread} />;
         if (name === "team_assign") return <HandoffCard key={block.key} part={part} />;
         // Saved or suggested, it's a line; still waiting for a yes, it falls through to the approval card.
-        if (name === "save_preference" && savedPreference(part.output)) return <PreferenceLine key={block.key} part={part} />;
+        if (name === "write_memory" && savedPreference(part.output)) return <PreferenceLine key={block.key} part={part} />;
         if (installedName(part)) return <InstallCard key={block.key} part={part} />;
         // The first of a group speaks for the rest.
         const group = groups.find((items) => items.some((item) => approvalCall(item.tool_call_id) === part.toolCallId));

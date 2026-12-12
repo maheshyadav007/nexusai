@@ -503,14 +503,22 @@ def test_a_schedule_can_be_changed_paused_and_removed(client: TestClient, script
 
 
 def test_memory_can_be_changed_and_forgotten(client: TestClient, script: Script) -> None:
-    client.post("/api/commands/memory.save", json={"name": "note", "content": "Likes tea"})
-    path = client.post("/api/queries/memory.list", json={"query": ""}).json()["files"][0]["path"]
-    change = {"path": path, "content": "Likes coffee"}
-    use_tool(client, script, ToolCall("a", "update_memory", change))
-    files = client.post("/api/queries/memory.list", json={"query": ""}).json()["files"]
-    assert "Likes coffee" in files[0]["content"]
-    use_tool(client, script, ToolCall("b", "forget", {"paths": [path]}))
-    assert client.post("/api/queries/memory.list", json={"query": ""}).json()["files"] == []
+    row = client.post(
+        "/api/commands/memory.save", json={"kind": "fact", "text": "Likes tea"}
+    ).json()
+    said = "I drink coffee now, not tea"
+    change = {"text": "Likes coffee", "kind": "fact", "replaces": row["id"], "evidence": [said]}
+    session = new_session(client)
+    script.replies = [[ToolCall("a", "write_memory", change)], [TextChunk("Done.")]]
+    chat(client, session, said)
+    rows = client.post("/api/queries/memory.list", json={}).json()["rows"]
+    assert [(r["text"], r["version"]) for r in rows] == [("Likes coffee", 2)]
+    said = "Forget what I drink, it doesn't matter"
+    gone = {**change, "forget": True, "evidence": [said]}
+    script.replies = [[ToolCall("b", "write_memory", gone)], [TextChunk("Done.")]]
+    chat(client, session, said)
+    rows = client.post("/api/queries/memory.list", json={}).json()["rows"]
+    assert [r["status"] for r in rows] == ["declined"]
 
 
 def test_files_can_be_listed_moved_and_deleted_in_the_scratch_folder(
@@ -564,8 +572,7 @@ def test_every_powerful_tool_has_a_row_in_settings(client: TestClient) -> None:
         "list_skills",
         "save_skill",
         "read_feedback",
-        "save_preference",
-        "remember",
+        "write_memory",
         "find_tools",
         "propose_task",
         "propose_reminder",

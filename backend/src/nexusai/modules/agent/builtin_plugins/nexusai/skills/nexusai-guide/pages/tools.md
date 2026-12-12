@@ -49,10 +49,9 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 
 ## Memory and instructions
 
-- `remember`, `list_memory`, `update_memory`, `forget`.
-- `save_preference`: an "always / never / from now on" instruction for an agent.
+- `write_memory`: a lasting instruction or fact, for an agent or Everyone. The person's words quoted save it at once; otherwise it's a suggestion. With `replaces` it changes or stops using one.
+- `read_memory`: what's remembered, by words, id, kind or status.
 - `read_feedback`: what the person did with what the agents made. Opens are weak evidence; no reaction means unknown.
-- `save_what_i_learned`: the {{agent.mail.name}}'s tidy notes about the person, marked as coming from mail.
 
 ## Panels
 

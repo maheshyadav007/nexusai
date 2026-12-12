@@ -61,7 +61,6 @@ from nexusai.modules.agent import (
     cards,
     citations,
     clock,
-    memory,
     paging,
     results,
     routines,
@@ -544,20 +543,6 @@ class _ScheduleId(_Call):
 
 class _ScheduleIds(_Call):
     routine_ids: list[int] = Field(min_length=1, description="From list_routines. One or many.")
-
-
-class _SearchMemory(_Call):
-    query: str = Field(default="", description="Words to look for. Empty lists everything.")
-    offset: int = paging.offset_field()
-
-
-class _ChangeMemory(_Call):
-    path: str = Field(description="From list_memory.")
-    content: str = Field(description="What it should say now.")
-
-
-class _MemoryPaths(_Call):
-    paths: list[str] = Field(description="From list_memory. One or many.")
 
 
 class _ListDocuments(_Call):
@@ -2167,41 +2152,6 @@ def specs(
         summary = f"Remove routines: {_brief(titles)}"
         return guard(tool_call_id, "remove_routines", "data", summary, _lines(titles), work)
 
-    # Memory
-
-    def list_memory(tool_call_id: str, query: str = "", offset: int = 0) -> str:
-        def work() -> str:
-            found = memory.list_files(ctx.config.home, query)
-            text = "\n\n".join(f"{f.path}:\n{f.content}" for f in found)
-            how = f'query="{query}"' if query else ""
-            return wrap_untrusted(
-                paging.part(text, offset, "list_memory", how) or "Nothing remembered yet."
-            )
-
-        return guard(
-            tool_call_id, "list_memory", "read", "Read what's remembered", "", work, documents
-        )
-
-    def update_memory(path: str, content: str, tool_call_id: str) -> str:
-        def work() -> str:
-            memory.save_file(ctx.config.home, path, "", "user", None, content)
-            with ctx.bus.unit_of_work() as run:
-                run.emit("memory.changed", {}, source="agent", trace_id=ctx.trace_id)
-            return "Updated."
-
-        return guard(tool_call_id, "update_memory", "data", f"Change memory: {path}", content, work)
-
-    def forget(paths: list[str], tool_call_id: str) -> str:
-        def work() -> str:
-            for path in paths:
-                memory.remove_file(ctx.config.home, path)
-            with ctx.bus.unit_of_work() as run:
-                run.emit("memory.changed", {}, source="agent", trace_id=ctx.trace_id)
-            return f"Forgot {len(paths)} items."
-
-        summary = f"Forget: {_brief(paths)}"
-        return guard(tool_call_id, "forget", "data", summary, _lines(paths), work)
-
     # Documents
 
     def list_documents(tool_call_id: str, query: str = "", page: int = 1) -> str:
@@ -2467,9 +2417,6 @@ def specs(
             "See every routine (on a time, on mail, checks) with its id, skill, state and last result.",
         ),
         (remove_routines, _ScheduleIds, "Remove routines in one call."),
-        (list_memory, _SearchMemory, "See what's remembered about the person and their work."),
-        (update_memory, _ChangeMemory, "Change something remembered, when it's out of date."),
-        (forget, _MemoryPaths, "Forget remembered things in one call."),
         (
             list_documents,
             _ListDocuments,

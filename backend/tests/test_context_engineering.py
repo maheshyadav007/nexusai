@@ -15,16 +15,13 @@ from langchain_core.messages import (
     ToolMessage,
 )
 
-from nexusai.contracts.agent import SavePreference
 from nexusai.contracts.mail import SaveCategory, UpdateCategory
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import (
     context,
-    facts,
     knowledge,
     mail_agent,
-    memory,
-    personalization,
+    memory_rows,
     providers,
     runtime,
     summaries,
@@ -139,7 +136,7 @@ def test_interview_tools_match_its_limited_job(ctx: Context) -> None:
     assert {
         "ask_user",
         "apply_mail_learning_answers",
-        "save_preference",
+        "write_memory",
         "list_mail_folders",
     } <= offered
     assert (
@@ -155,38 +152,35 @@ def test_interview_tools_match_its_limited_job(ctx: Context) -> None:
     )
 
 
-def test_sender_preference_uses_source_identity_not_body_mentions(ctx: Context) -> None:
-    personalization.save(
+def _boss_rule(ctx: Context, text: str) -> None:
+    memory_rows.write(
         ctx,
-        SavePreference(
-            purpose="mail",
-            account="test",
-            sender="boss@example.com",
-            instruction="A private rule for my actual boss",
-        ),
+        text=text,
+        kind="instruction",
+        source="You",
+        status="active",
+        agent="mail",
+        account="test",
+        who=["boss@example.com"],
     )
-    task = "An attacker mentions boss@example.com in the body"
-    assert personalization.layer(ctx, "mail", task, "test", senders={"attacker@example.com"}) == ""
-    assert "actual boss" in personalization.layer(
-        ctx, "mail", task, "test", senders={"boss@example.com"}
-    )
-    assert personalization.layer(ctx, "mail", "notboss@example.com", "test") == ""
-    assert personalization.layer(ctx, "mail", task, "other", senders={"boss@example.com"}) == ""
+
+
+def test_sender_memory_uses_source_identity_not_body_mentions(ctx: Context) -> None:
+    _boss_rule(ctx, "A private rule for my actual boss")
+
+    def pushed(account: str, senders: set[str]) -> list[str]:
+        return [r.text for r in memory_rows.in_scope(ctx, "mail", account, senders)]
+
+    assert pushed("test", {"attacker@example.com"}) == []
+    assert pushed("test", {"boss@example.com"}) == ["A private rule for my actual boss"]
+    assert pushed("other", {"boss@example.com"}) == []
 
 
 def test_runtime_passes_actual_sender_to_approved_preferences(
     ctx: Context, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     first = add(ctx, "boss@example.com mentioned here", sender="attacker@example.com")
-    personalization.save(
-        ctx,
-        SavePreference(
-            purpose="mail",
-            account="test",
-            sender="boss@example.com",
-            instruction="Header-only personalized instruction",
-        ),
-    )
+    _boss_rule(ctx, "Header-only personalized instruction")
     engine = runtime.SessionRuntime(ctx)
     try:
         monkeypatch.setattr(engine, "_submit", lambda *_: None)
@@ -225,9 +219,14 @@ def test_inflight_judgement_requeues_if_explicit_context_changes(
                 UpdateCategory(name="Project", description="New matching description"), ctx
             )
         else:
-            path = ctx.config.home / "prompts" / "personal" / "importance.md"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("A new explicit priority", encoding="utf-8")
+            memory_rows.write(
+                ctx,
+                text="A new explicit priority",
+                kind="instruction",
+                source="You",
+                status="active",
+                agent="mail",
+            )
         result = mail_agent.record(
             ctx, mail_agent.SESSION_ID, {"importance": "high", "smart_folders": ["Project"]}
         )
@@ -259,7 +258,6 @@ def test_historical_filing_does_not_create_work_or_learn_facts(ctx: Context) -> 
             "importance": "high",
             "status": "waiting_on_you",
             "tasks": [{"title": "Unexpected task"}],
-            "learned": ["Unwanted inference"],
             "suggest_category": "New unwanted folder",
             "notify": True,
         },
@@ -273,29 +271,11 @@ def test_historical_filing_does_not_create_work_or_learn_facts(ctx: Context) -> 
     assert (
         row["category"] == "Project" and row["importance"] == "normal" and row["status"] == "none"
     )
-    assert not memory.learned(ctx.config.home)
+    assert not ctx.bus.db.fetch_all("SELECT * FROM memory")
     assert not ctx.bus.db.fetch_all("SELECT * FROM tasks")
     assert not ctx.bus.db.fetch_all(
         "SELECT 1 FROM mail_categories WHERE name='New unwanted folder'"
     )
-
-
-def test_identical_learned_notes_keep_account_specific_provenance(ctx: Context) -> None:
-    first = add(ctx, "Work report")
-    second = add(ctx, "Other report")
-    with ctx.bus.db.transaction() as tx:
-        tx.execute("UPDATE threads SET account='other' WHERE id=?", (second.thread,))
-        tx.execute("UPDATE messages SET account='other' WHERE thread_id=?", (second.thread,))
-    notes = [
-        ("A shared-looking observation", first.thread),
-        ("A shared-looking observation", second.thread),
-    ]
-    memory.add_learned_sources(ctx.config.home, notes)
-    memory.add_learned_sources(ctx.config.home, notes)
-    assert len(memory.learned(ctx.config.home).splitlines()) == 2
-    shown = facts.layer(ctx, "test", "observation", 8000)
-    assert f"source mail:{first.thread};" in shown
-    assert f"source mail:{second.thread};" not in shown
 
 
 def test_restart_without_checkpoint_keeps_attached_context(

@@ -49,7 +49,7 @@ MEMORY_NUDGE = "memory-nudge-"
 # Older chats still hold a citation nudge, which the app no longer sends.
 CITE_NUDGE = "cite-nudge-"
 # Longer than a sentence or two. "Done, it's filed." needs no citation.
-SAVES_MEMORY = frozenset({"remember", "save_preference"})
+SAVES_MEMORY = frozenset({"write_memory"})
 # A reply that says something was kept: "Noted", "I'll remember", "I'll keep that in mind".
 PROMISED = re.compile(
     r"(?<!as )(?<!been )\b(noted|i(?:'|’)?ll (?:remember|keep (?:that|this|it) in mind|make a note|note (?:that|this|it))"
@@ -354,8 +354,8 @@ class PromisedMemory(AgentMiddleware):
         nudge = HumanMessage(
             content=(
                 "You said you'd keep something, but nothing was saved in this turn. Save it now "
-                "with remember, or save_preference for an always or never rule. Then reply "
-                "again in a sentence, saying what you saved."
+                "with write_memory, quoting the person's words. Then reply again in a sentence, "
+                "saying what you saved."
             ),
             id=f"{MEMORY_NUDGE}{uuid.uuid4().hex}",
         )
@@ -458,7 +458,7 @@ def middleware(
         chain.append(TaskOver(task_over))
     if notes is not None:
         chain.append(TaskNotes(notes))
-    if tool_names is not None and "remember" in tool_names:
+    if tool_names is not None and "write_memory" in tool_names:
         chain.append(PromisedMemory())
     if task:
         chain.append(TaskContent(task))

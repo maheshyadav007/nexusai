@@ -1,0 +1,278 @@
+"""M3 Memory: what's believed or asked, one row each, with every edit kept as a version.
+
+A row is active only when the person is behind it (the caller says which); anything else is
+proposed and never pushed. Every way of deciding a proposal goes through resolve, so a decided
+row isn't asked about again (docs/INTELLIGENCE_LAYER.md §8)."""
+
+import json
+from collections.abc import Collection, Iterable
+from datetime import UTC, datetime
+from typing import Any, Literal
+
+from nexusai.contracts.agent import MemoryRow
+from nexusai.kernel import textmatch
+from nexusai.kernel.database import Migration
+from nexusai.kernel.module import CommandError, Context
+
+MIGRATION = Migration(
+    "agent_memory_rows_001",
+    """
+CREATE TABLE memory (
+ id INTEGER PRIMARY KEY, version INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL,
+ source TEXT NOT NULL, status TEXT NOT NULL, agent TEXT NOT NULL DEFAULT 'all', account TEXT,
+ who TEXT NOT NULL DEFAULT '[]', evidence TEXT NOT NULL DEFAULT '[]', expires_at TEXT,
+ created TEXT NOT NULL, updated TEXT NOT NULL);
+CREATE TABLE memory_versions (
+ memory INTEGER NOT NULL, version INTEGER NOT NULL, snapshot TEXT NOT NULL, time TEXT NOT NULL,
+ PRIMARY KEY (memory, version));
+""",
+)
+Kind = Literal["instruction", "fact"]
+Status = Literal["proposed", "active", "declined"]
+Answer = Literal["yes", "rule", "edit", "no"]
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def _row(data: Any) -> MemoryRow:
+    values = dict(data)
+    values["who"] = json.loads(values["who"])
+    values["evidence"] = json.loads(values["evidence"])
+    values["expired"] = bool(values["expires_at"] and values["expires_at"] < now())
+    return MemoryRow.model_validate(values)
+
+
+def get(ctx: Context, identifier: int) -> MemoryRow:
+    found = ctx.bus.db.fetch_all("SELECT * FROM memory WHERE id = ?", (identifier,))
+    if not found:
+        raise CommandError("memory.not_found", "That memory is no longer there.", 404)
+    return _row(found[0])
+
+
+def listing(
+    ctx: Context,
+    *,
+    agent: str | None = None,
+    status: str | None = None,
+    kind: str | None = None,
+) -> list[MemoryRow]:
+    rows = [_row(r) for r in ctx.bus.db.fetch_all("SELECT * FROM memory ORDER BY updated DESC")]
+    return [
+        row
+        for row in rows
+        if (agent is None or row.agent in {agent, "all"})
+        and (status is None or row.status == status)
+        and (kind is None or row.kind == kind)
+    ]
+
+
+def _save(ctx: Context, row_id: int | None, values: dict[str, Any], *, reason: str) -> MemoryRow:
+    """One write: the row, its version, and memory.changed, in one transaction."""
+    stamp = now()
+    columns = ("kind", "text", "source", "status", "agent", "account", "who", "evidence")
+    stored = {
+        **values,
+        "who": json.dumps(sorted({w.casefold() for w in values["who"]})),
+        "evidence": json.dumps(list(dict.fromkeys(values["evidence"]))),
+    }
+    with ctx.bus.unit_of_work() as work:
+        if row_id is None:
+            cursor = work.tx.execute(
+                "INSERT INTO memory (version, kind, text, source, status, agent, account, who,"
+                " evidence, expires_at, created, updated) VALUES (1,?,?,?,?,?,?,?,?,?,?,?)",
+                (*(stored[c] for c in columns), stored.get("expires_at"), stamp, stamp),
+            )
+            row_id = int(cursor.lastrowid or 0)
+        else:
+            work.tx.execute(
+                "UPDATE memory SET version = version + 1, kind=?, text=?, source=?, status=?,"
+                " agent=?, account=?, who=?, evidence=?, expires_at=?, updated=? WHERE id=?",
+                (*(stored[c] for c in columns), stored.get("expires_at"), stamp, row_id),
+            )
+        data = work.tx.execute("SELECT * FROM memory WHERE id = ?", (row_id,)).fetchone()
+        row = _row(data)
+        work.tx.execute(
+            "INSERT INTO memory_versions (memory, version, snapshot, time) VALUES (?,?,?,?)",
+            (row_id, row.version, row.model_dump_json(), stamp),
+        )
+        work.emit(
+            "memory.changed",
+            {"id": row_id, "reason": reason},
+            source="agent",
+            trace_id=ctx.trace_id,
+        )
+    return row
+
+
+def write(
+    ctx: Context,
+    *,
+    text: str,
+    kind: Kind,
+    source: str,
+    status: Status,
+    agent: str = "all",
+    account: str | None = None,
+    who: Iterable[str] = (),
+    evidence: Iterable[str] = (),
+    expires_at: str | None = None,
+) -> tuple[MemoryRow, bool]:
+    """Saves a row, or adds to the one that already says it. Returns the row and whether it's
+    new. The same text again adds its evidence; the person's say-so makes a proposed row active;
+    a declined row stays declined, so it isn't raised again."""
+    text = text.strip()
+    if not text:
+        raise CommandError("memory.empty", "There's nothing to save.", 422)
+    who = sorted({w.strip().casefold() for w in who if w.strip()})
+    evidence = list(evidence)
+    for row in listing(ctx, kind=kind):
+        if row.agent != agent or row.who != who or not textmatch.same(row.text, text):
+            continue
+        if row.status == "declined" and status != "active":
+            return row, False
+        merged = {
+            **row.model_dump(),
+            "evidence": [*row.evidence, *evidence],
+            "status": "active" if status == "active" else row.status,
+        }
+        return _save(ctx, row.id, merged, reason="evidence"), False
+    values = {
+        "kind": kind,
+        "text": text,
+        "source": source,
+        "status": status,
+        "agent": agent,
+        "account": account,
+        "who": who,
+        "evidence": evidence,
+        "expires_at": expires_at,
+    }
+    return _save(ctx, None, values, reason="new"), True
+
+
+def edit(ctx: Context, identifier: int, version: int, **changes: Any) -> MemoryRow:
+    """The person's own edit, on the Memory page: it's theirs, so it's active unless they set it
+    declined."""
+    row = get(ctx, identifier)
+    if row.version != version:
+        raise CommandError("memory.changed", "This memory changed. Reload before saving.", 409)
+    values = {**row.model_dump(), **changes}
+    values.setdefault("status", "active")
+    if "status" not in changes:
+        values["status"] = "active"
+    return _save(ctx, identifier, values, reason="edited")
+
+
+def resolve(ctx: Context, identifier: int, answer: Answer, text: str | None = None) -> MemoryRow:
+    """The one way a proposal is decided: Posty's question, or an edit on the Memory page.
+    Each answer is one feedback row."""
+    from nexusai.modules.agent import personalization
+
+    row = get(ctx, identifier)
+    changes: dict[str, Any] = {
+        "yes": {"status": "active"},
+        "rule": {"status": "active", "kind": "instruction"},
+        "edit": {"status": "active", "text": (text or "").strip() or row.text},
+        "no": {"status": "declined"},
+    }[answer]
+    saved = _save(ctx, identifier, {**row.model_dump(), **changes}, reason="resolved")
+    personalization.observe(
+        ctx,
+        "answered",
+        "memory",
+        str(identifier),
+        old=row.status,
+        new=saved.status,
+        version=str(saved.version),
+    )
+    return saved
+
+
+def history(ctx: Context, identifier: int) -> list[MemoryRow]:
+    return [
+        MemoryRow.model_validate_json(r["snapshot"])
+        for r in ctx.bus.db.fetch_all(
+            "SELECT snapshot FROM memory_versions WHERE memory = ? ORDER BY version DESC",
+            (identifier,),
+        )
+    ]
+
+
+def restore(ctx: Context, identifier: int, version: int, to_version: int) -> MemoryRow:
+    """Undo: a new version with an earlier one's content, so nothing is lost."""
+    row = get(ctx, identifier)
+    if row.version != version:
+        raise CommandError("memory.changed", "This memory changed. Reload before saving.", 409)
+    found = [old for old in history(ctx, identifier) if old.version == to_version]
+    if not found:
+        raise CommandError("memory.not_found", "That version is no longer there.", 404)
+    return _save(ctx, identifier, found[0].model_dump(), reason="restored")
+
+
+def in_scope(
+    ctx: Context,
+    agent: str,
+    account: str | None,
+    senders: Collection[str] | None,
+    *,
+    reads_all: bool = False,
+) -> list[MemoryRow]:
+    """Active, unexpired rows this run may be given: its agent's and everyone's, this account's
+    or any account's, and a row about someone only when the run is about them. With no senders
+    (a chat), rows about someone aren't held back. Proposed rows are never here."""
+    wanted = {s.casefold() for s in senders} if senders is not None else None
+    return [
+        row
+        for row in listing(ctx, status="active")
+        if not row.expired
+        and (reads_all or row.agent in {agent, "all"})
+        and (not row.account or not account or row.account == account)
+        and (not row.who or wanted is None or bool(wanted & set(row.who)))
+    ]
+
+
+def _narrowness(row: MemoryRow) -> int:
+    """Someone, then an agent, then everyone."""
+    return 0 if row.who else 1 if row.agent != "all" else 2
+
+
+def parts(rows: list[MemoryRow]) -> tuple[str, str]:
+    """The pushed rows as the agent reads them: the instructions, with which wins said once,
+    and the facts. Narrowest scope first, newest first within it."""
+    rows = sorted(sorted(rows, key=lambda r: r.updated, reverse=True), key=_narrowness)
+
+    def line(row: MemoryRow) -> str:
+        about = f" (about {', '.join(row.who)})" if row.who else ""
+        return f"- [memory:{row.id}]{about} {row.text}"
+
+    instructions = [line(r) for r in rows if r.kind == "instruction"]
+    facts = [line(r) for r in rows if r.kind == "fact"]
+    told = (
+        "What the person told you, narrowest first. If two disagree, the earlier one wins.\n"
+        + "\n".join(instructions)
+        if instructions
+        else ""
+    )
+    known = (
+        "What the person told you about their world. These came from a simple search, so more"
+        " may exist: read_memory.\n" + "\n".join(facts)
+        if facts
+        else ""
+    )
+    return told, known
+
+
+def layer(rows: list[MemoryRow]) -> str:
+    """Both parts as one text, for a run's task rather than its prompt."""
+    return "\n\n".join(part for part in parts(rows) if part)
+
+
+def signature(ctx: Context, account: str) -> list[dict[str, Any]]:
+    """What a judgement's context hash reads: the active instructions for this account."""
+    return [
+        {"id": r.id, "version": r.version}
+        for r in listing(ctx, status="active", kind="instruction")
+        if not r.account or r.account == account
+    ]

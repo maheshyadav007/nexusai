@@ -19,10 +19,9 @@ import type { CategoryRulePreview, ListMixedFolders, MixedFolders, PreviewCatego
 import type { AttachToMatter, CloseMatterItems, GetMatter, GetMatterEvents, GetMatterRelated, GetMattersBrief, GetMattersWeek, ListMatters, MatterAction, MatterDetail, MatterDone, MatterEvents, MatterList, MatterRelated, MattersBrief, MattersWeek, MergeMatters, ReopenMatterItems, UnlinkThread } from "./contracts.generated";
 import type { MailOrganization, FinishMailLearning, MergeCategories, SortCategory, CategorySortEstimate } from "./contracts.generated";
 import type { ApplyMailSort, FileSender, GetMailSort, MailSort, MailSortApplied, PrepareMailSort, SenderFiled, SkipMailSort } from "./contracts.generated";
-import type {SimulatePreference, PreferenceSimulation} from "./contracts.generated";
-import type {ExpireLearnedNote} from "./contracts.generated";
+import type {PreviewMemory, MemorySimulation, MemoryPreview, MemoryRow, ResolveMemory, MemoryHistory, MemoryVersions, RestoreMemory, UseStarters} from "./contracts.generated";
 import type {GetAgentQueue, AgentQueue, QueueAction} from "./contracts.generated";
-import type { GetPreferences, PreferenceList, SavePreference, PreferenceHistory, PreferenceVersions, RestorePreference, RecordInteraction, PromptHistory, PromptVersions, RestorePrompt, PreviewPreference, PreferencePreview } from "./contracts.generated";
+import type { RecordInteraction } from "./contracts.generated";
 import type {
   GetGeneration,
   GenerationState,
@@ -31,7 +30,6 @@ import type {
   ListAgents,
   ReactToBrief,
   AgentKnowledge,
-  ChangeLearnedNote,
   DecideMailSuggestion,
   GetAgentKnowledge,
   ListMailSuggestions,
@@ -70,7 +68,6 @@ import type {
   AgentChannelList,
   ChannelList,
   CheckDraft,
-  DecideMemoryProposal,
   DismissChannel,
   GetGuardRules,
   GetModelProvider,
@@ -87,7 +84,6 @@ import type {
   ListChannel,
   ListJobs,
   ListMemory,
-  ListPrompts,
   ListProviderModels,
   ListReminders,
   ListSchedules,
@@ -95,17 +91,14 @@ import type {
   MemoryList,
   ModelProviderView,
   PlannerDone,
-  PromptList,
   QuietHours,
   ReminderAction,
   ReminderList,
-  RemoveMemory,
   RemoveSchedule,
   RespondChannel,
   RunSchedule,
   SaveMemory,
   SaveModelProvider,
-  SavePrompt,
   SaveReminder,
   SaveTask,
   Schedule,
@@ -441,20 +434,15 @@ interface Commands {
   "routines.seen": [RoutineId, AgentDone];
   "routines.runNow": [RoutineId, AgentDone];
   "activity.undo": [UndoActivity, AgentDone];
-  "prompts.save": [SavePrompt, AgentDone];
   "agentQueue.act": [QueueAction, AgentDone];
-  "memory.expireNote": [ExpireLearnedNote, AgentDone];
   "mailAgent.retryLearning": [GetMailAgentSettings, AgentDone];
-  "preferences.simulate": [SimulatePreference, PreferenceSimulation];
-  "preferences.save": [SavePreference, PreferenceList];
-  "preferences.restore": [RestorePreference, PreferenceList];
-  "preferences.preview": [PreviewPreference, PreferencePreview];
   "interactions.record": [RecordInteraction, AgentDone];
-  "prompts.restore": [RestorePrompt, AgentDone];
-  "prompts.useStarters": [ListPrompts, AgentDone];
-  "memory.save": [SaveMemory, AgentDone];
-  "memory.remove": [RemoveMemory, AgentDone];
-  "memory.decide": [DecideMemoryProposal, AgentDone];
+  "prompts.useStarters": [UseStarters, AgentDone];
+  "memory.resolve": [ResolveMemory, MemoryRow];
+  "memory.restore": [RestoreMemory, MemoryRow];
+  "memory.preview": [PreviewMemory, MemoryPreview];
+  "memory.simulate": [PreviewMemory, MemorySimulation];
+  "memory.save": [SaveMemory, MemoryRow];
   "thread.summarize": [SummarizeThread, ThreadSummary];
   "triage.existing": [TriageExisting, TriageEstimate];
   "session.setContext": [SetSessionContext, AgentDone];
@@ -491,9 +479,7 @@ interface Commands {
   "mailAgent.save": [MailAgentSettings, MailAgentSettings];
   "mailAgent.runNow": [RunMailAgent, MailAgentRun];
   "mailAgent.readMore": [ReadMoreMail, AgentDone];
-  "memory.confirmNote": [ChangeLearnedNote, AgentDone];
   "brief.react": [ReactToBrief, BriefReacted];
-  "memory.removeNote": [ChangeLearnedNote, AgentDone];
   "suggestions.decide": [DecideMailSuggestion, AgentDone];
   "context.save": [ContextSettings, ContextSettings];
   "budgets.save": [BudgetSettings, BudgetSettings];
@@ -616,12 +602,9 @@ interface Queries {
   "routines.attention": [Record<string, never>, RoutineList];
   "jobs.list": [ListJobs, JobList];
   "activity.list": [ListActivity, ActivityList];
-  "prompts.list": [ListPrompts, PromptList];
   "agentQueue.get": [GetAgentQueue, AgentQueue];
-  "preferences.list": [GetPreferences, PreferenceList];
-  "preferences.history": [PreferenceHistory, PreferenceVersions];
-  "prompts.history": [PromptHistory, PromptVersions];
   "memory.list": [ListMemory, MemoryList];
+  "memory.history": [MemoryHistory, MemoryVersions];
   "thread.summary": [SummarizeThread, ThreadSummary];
   "triage.runs": [GetThreadRuns, ThreadRuns];
   "triage.estimate": [ListJobs, TriageEstimate];

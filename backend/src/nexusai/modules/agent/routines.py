@@ -76,8 +76,8 @@ RUN_TOOLS = frozenset(
         "team_close",
         "load_skill",
         "read_skill_file",
-        "remember",
-        "list_memory",
+        "write_memory",
+        "read_memory",
     }
 )
 # Where the result goes, and the tools that put it there. A "done" with none of these used in
@@ -91,7 +91,7 @@ DELIVER_TOOLS: dict[str, frozenset[str]] = {
     "email": frozenset({"send_mail"}),
 }
 # A routine never deletes anything (decided 2026-11-30), so these are never in a run.
-NEVER = frozenset({"forget", "trash_mail"})
+NEVER = frozenset({"trash_mail"})
 DELETE_PREFIXES = ("remove_", "delete_", "trash_")
 # A run whose work went to the team waits for the report before it's judged.
 WAITING = "waiting"

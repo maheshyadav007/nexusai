@@ -1877,7 +1877,8 @@ def report_text(db: Database, row: Any) -> str:
 # Tools that talk or take notes. Calling them isn't doing the task.
 NOT_THE_WORK = frozenset(
     {
-        "remember",
+        "write_memory",
+        "read_memory",
         "team_message",
         "team_close",
         "team_assign",

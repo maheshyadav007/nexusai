@@ -91,7 +91,9 @@
    "expect": [
     "forget_memory",
     "forget",
-    "list_memory"
+    "list_memory",
+    "read_memory",
+    "write_memory"
    ]
   },
   {
@@ -230,7 +232,8 @@
    "expect": [
     "propose_preference",
     "save_preference",
-    "remember"
+    "remember",
+    "write_memory"
    ]
   }
  ]

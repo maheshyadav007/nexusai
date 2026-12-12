@@ -1,6 +1,5 @@
 import json
 import re
-import shutil
 import threading
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -33,7 +32,6 @@ from nexusai.contracts.agent import (
     BuiltInRoutine,
     CancelTeamTask,
     CardList,
-    ChangeLearnedNote,
     ChannelList,
     ChatChoice,
     ChatEntries,
@@ -52,7 +50,6 @@ from nexusai.contracts.agent import (
     DecideApproval,
     DecideApprovals,
     DecideMailSuggestion,
-    DecideMemoryProposal,
     DecideSkill,
     DismissChannel,
     DoneItem,
@@ -60,7 +57,6 @@ from nexusai.contracts.agent import (
     DraftThreadReply,
     DueItem,
     EditQueued,
-    ExpireLearnedNote,
     ExportedPlugin,
     FindChatThings,
     GenerationState,
@@ -85,7 +81,6 @@ from nexusai.contracts.agent import (
     GetModelCall,
     GetPermissions,
     GetPluginFiles,
-    GetPreferences,
     GetQuietHours,
     GetRawReplies,
     GetRunTree,
@@ -119,7 +114,6 @@ from nexusai.contracts.agent import (
     ListMemory,
     ListPipelines,
     ListPlugins,
-    ListPrompts,
     ListRoutineRuns,
     ListRoutines,
     ListRuns,
@@ -141,7 +135,13 @@ from nexusai.contracts.agent import (
     MatterRelated,
     MattersBrief,
     MattersWeek,
+    MemoryDecision,
+    MemoryHistory,
     MemoryList,
+    MemoryPreview,
+    MemoryRow,
+    MemorySimulation,
+    MemoryVersions,
     MergeMatters,
     ModelCallView,
     NoteOnTeamTask,
@@ -154,21 +154,9 @@ from nexusai.contracts.agent import (
     PluginFiles,
     PluginList,
     PluginName,
-    PreferenceDecision,
-    PreferenceHistory,
-    PreferenceList,
-    PreferencePreview,
-    PreferenceSimulation,
-    PreferenceVersions,
     PreviewAgent,
     PreviewMail,
-    PreviewPreference,
-    PromptFile,
-    PromptHistory,
-    PromptLayer,
-    PromptList,
-    PromptVersion,
-    PromptVersions,
+    PreviewMemory,
     ProposePlugin,
     QueueAction,
     QueueMessage,
@@ -180,7 +168,6 @@ from nexusai.contracts.agent import (
     ReadMoreMail,
     ReadPluginFile,
     RecordInteraction,
-    RemoveMemory,
     RemoveQueued,
     RemoveSchedule,
     RemoveTrigger,
@@ -188,9 +175,9 @@ from nexusai.contracts.agent import (
     RenameSession,
     ReopenMatterItems,
     ResetAgentName,
+    ResolveMemory,
     RespondChannel,
-    RestorePreference,
-    RestorePrompt,
+    RestoreMemory,
     RestoreRoutine,
     ResumeTeamTask,
     RetryTeamTask,
@@ -210,8 +197,6 @@ from nexusai.contracts.agent import (
     RunSpan,
     SaveCheck,
     SaveMemory,
-    SavePreference,
-    SavePrompt,
     SaveTrigger,
     Schedule,
     ScheduleList,
@@ -235,7 +220,6 @@ from nexusai.contracts.agent import (
     SetSessionModel,
     SetSkillEnabled,
     SetTopicMuted,
-    SimulatePreference,
     SkillList,
     SkillName,
     SourceRef,
@@ -258,6 +242,7 @@ from nexusai.contracts.agent import (
     UnreadAnswers,
     UpcomingRun,
     UsageView,
+    UseStarters,
 )
 from nexusai.contracts.events import AppEvent
 from nexusai.contracts.mail import (
@@ -299,6 +284,7 @@ from nexusai.modules.agent import (
     mail_agent,
     matters,
     memory,
+    memory_rows,
     monitor,
     personalization,
     pipelines,
@@ -389,6 +375,7 @@ agent_module = Module(
         briefs.SECTIONS_MIGRATION,
         briefs.LIVE_MIGRATION,
         facts.MIGRATION,
+        memory_rows.MIGRATION,
         summaries.MIGRATION,
         cards.MIGRATION,
         cards.YOURS_MIGRATION,
@@ -492,11 +479,6 @@ _runtime_lock = threading.Lock()
 def _startup(ctx: Context) -> None:
     global _runtime, _triggers, _scheduler
     guard.load_rules(ctx.config.home)
-    # Prompt files written before instructions had one place move into it, once (step 3).
-    try:
-        personalization.move_prompt_files(ctx)
-    except Exception:
-        structlog.get_logger().exception("prompt_files_not_moved")
     # Installed plugins' agents join the team (PLUGIN_AGENTS_HOOKS_PLAN step 3).
     try:
         installs.load_agents(ctx)
@@ -530,7 +512,6 @@ def _startup(ctx: Context) -> None:
         # Sends whose handling failed before mail.sent carried its message.
         if mail_agent.repair_failed_sends(ctx):
             _triggers.wake.set()
-        memory.settle_proposals(ctx.bus.db, ctx.config.home)
         # Mail may have finished coming down while this wasn't running, or before it existed.
         synced = cast(MailStatus, mail.get_status(GetMailStatus(), ctx))
         _triggers.consider_learning(history_finished=synced.history_finished)
@@ -552,21 +533,16 @@ def _shutdown() -> None:
 
 @agent_module.on("data.exportRequested", "agent.export")
 def export_agent(event: AppEvent, ctx: Context) -> None:
-    """The person's instructions and what the agents remember, as Markdown."""
+    """What the agents know about you, as Markdown: each memory row with whom it's for."""
     target = Path(str(event.payload["folder"]))
-    rows = ctx.bus.db.fetch_all(
-        "SELECT purpose, sender, topic, instruction, status FROM preferences"
-        " WHERE status IN ('active', 'proposed') ORDER BY purpose, id"
-    )
-    lines = ["# Your instructions", ""]
-    for row in rows:
-        scope = ", ".join(x for x in (row["purpose"], row["sender"], row["topic"]) if x)
-        waiting = " (suggested, not kept)" if row["status"] == "proposed" else ""
-        lines.append(f"- {row['instruction']} — for {scope}{waiting}")
-    (target / "instructions.md").write_text("\n".join(lines) + "\n", "utf-8")
-    memory_root = ctx.config.home / "memory"
-    if memory_root.exists():
-        shutil.copytree(memory_root, target / "memory", dirs_exist_ok=True)
+    lines = ["# Memory", ""]
+    for row in memory_rows.listing(ctx):
+        if row.status == "declined":
+            continue
+        scope = ", ".join(x for x in (row.agent, row.account, *row.who) if x)
+        waiting = " (suggested, not kept)" if row.status == "proposed" else ""
+        lines.append(f"- {row.text} — {row.kind} for {scope}, from {row.source}{waiting}")
+    (target / "memory.md").write_text("\n".join(lines) + "\n", "utf-8")
     with ctx.bus.unit_of_work() as work:
         work.emit("data.exported", {"part": "agent"}, source="agent", trace_id=ctx.trace_id)
 
@@ -1410,115 +1386,84 @@ def set_session_context(command: SetSessionContext, ctx: Context) -> AgentDone:
     return AgentDone()
 
 
-# Memory and prompts
-
-
-@agent_module.query("prompts.list")
-def list_prompts(query: ListPrompts, ctx: Context) -> PromptList:
-    agents = []
-    folder = ctx.config.home / "prompts" / "agents"
-    for name in (*AGENT_PROMPTS, triggers.CUSTOM_AGENT):
-        title = cards.name(ctx.bus.db, name)
-        path = folder / f"{name}.md"
-        # The same parts a run would send, with the tools the agent has when you message it.
-        layers = knowledge.layers_for(
-            ctx,
-            name,
-            "",
-            "",
-            tools=tools.allowed_for(name, "person", False),
-            scratch="your scratch folder",
-        )
-        agents.append(
-            PromptFile(
-                name=name,
-                title=title,
-                kind="agent",
-                content=path.read_text("utf-8") if path.exists() else "",
-                base=prompts_builder.agent_base(name),
-                layers=[PromptLayer(name=layer.name, text=layer.text) for layer in layers],
-                group="schedules" if name == triggers.CUSTOM_AGENT else "agents",
-            )
-        )
-    # The personal files moved into instructions (preferences step 3), so only agents are listed.
-    return PromptList(prompts=agents)
-
-
-@agent_module.command("prompts.save")
-def save_prompt(command: SavePrompt, ctx: Context) -> AgentDone:
-    if command.kind == "personal" or command.name in personalization.MOVED_AGENTS:
-        # Moved into instructions (preferences step 3); a file here would no longer be read.
-        raise CommandError(
-            "prompt.moved",
-            "Instructions are kept in Settings › Your agents now. Add or change them there.",
-            409,
-        )
-    folder = ctx.config.home / "prompts" / "agents"
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{command.name}.md"
-    personalization.save_prompt_version(
-        ctx, command.kind, command.name, path.read_text("utf-8") if path.exists() else ""
-    )
-    path.write_text(command.content, "utf-8")
-    personalization.save_prompt_version(ctx, command.kind, command.name, command.content)
-    with ctx.bus.unit_of_work() as work:
-        work.emit("prompts.changed", {"name": command.name}, source="agent", trace_id=ctx.trace_id)
-    return AgentDone()
+# Memory: what the agents know about you, one row each (docs/INTELLIGENCE_LAYER.md §5).
 
 
 @agent_module.command("prompts.useStarters")
-def use_starter_prompts(command: ListPrompts, ctx: Context) -> AgentDone:
-    """Starts the Mail agent's instructions with a starter set for the person to edit, when it has
-    none. Nothing is overwritten."""
-    mail_rows = [
-        item
-        for item in personalization.listing(ctx)
-        if item.purpose in {"mail", "draft"} and item.status in {"active", "proposed"}
-    ]
-    if not mail_rows:
+def use_starter_prompts(command: UseStarters, ctx: Context) -> AgentDone:
+    """Starts the Mail agent's instructions with the starter set, when it has none: a default the
+    app ships, so active, with source Setup (decision 21). Nothing is overwritten."""
+    if not memory_rows.listing(ctx, agent="mail", kind="instruction"):
         for name in STARTER_PROMPTS:
             text = prompts_builder.packaged(f"starter-{name}.md")
-            for block in personalization.instruction_blocks(text):
-                personalization.save(ctx, SavePreference(purpose="mail", instruction=block))
-    with ctx.bus.unit_of_work() as work:
-        work.emit("prompts.changed", {}, source="agent", trace_id=ctx.trace_id)
+            for block in _blocks(text):
+                memory_rows.write(
+                    ctx,
+                    text=block[:4000],
+                    kind="instruction",
+                    source="Setup",
+                    status="active",
+                    agent="mail",
+                )
     return AgentDone()
+
+
+def _blocks(text: str) -> list[str]:
+    """A starter file as separate instructions: one per paragraph, a heading kept with what's
+    under it."""
+    blocks: list[str] = []
+    heading = ""
+    for block in (b.strip() for b in re.split(r"\n\s*\n", text.strip())):
+        lines = block.splitlines()
+        if lines and lines[0].lstrip().startswith("#"):
+            title, rest = lines[0].lstrip("# ").strip(), "\n".join(lines[1:]).strip()
+            if not rest:
+                heading = f"{heading}\n{title}".strip()
+                continue
+            block = f"{title}\n{rest}"
+        if block:
+            blocks.append(f"{heading}\n{block}" if heading else block)
+            heading = ""
+    return blocks
 
 
 @agent_module.query("memory.list")
 def list_memory(query: ListMemory, ctx: Context) -> MemoryList:
     return MemoryList(
-        files=memory.list_files(ctx.config.home, query.query),
-        proposals=memory.proposals(ctx.bus.db),
+        rows=memory_rows.listing(ctx, agent=query.agent, status=query.status, kind=query.kind)
     )
 
 
 @agent_module.command("memory.save")
-def save_memory(command: SaveMemory, ctx: Context) -> AgentDone:
-    memory.save_file(
-        ctx.config.home, command.path, command.name, command.level, command.agent, command.content
-    )
-    _memory_changed(ctx)
-    return AgentDone()
+def save_memory(command: SaveMemory, ctx: Context) -> MemoryRow:
+    """The person's own row or edit: theirs, so active (or declined, to stop it being used)."""
+    if ctx.actor != "person":
+        raise CommandError("memory.review", "Only you can save on the Memory page.", 403)
+    fields = command.model_dump(exclude={"id", "version"})
+    fields["who"] = [w.strip().casefold() for w in command.who if w.strip()]
+    if command.expires_at:
+        fields["expires_at"] = command.expires_at.astimezone(UTC).isoformat()
+    if command.id is None:
+        row, _ = memory_rows.write(ctx, source="You", **fields)
+        return row
+    return memory_rows.edit(ctx, command.id, command.version or 0, **fields)
 
 
-@agent_module.command("memory.remove")
-def remove_memory(command: RemoveMemory, ctx: Context) -> AgentDone:
-    memory.remove_file(ctx.config.home, command.path)
-    _memory_changed(ctx)
-    return AgentDone()
+@agent_module.command("memory.resolve")
+def resolve_memory(command: ResolveMemory, ctx: Context) -> MemoryRow:
+    if ctx.actor != "person":
+        raise CommandError("memory.review", "Only you can decide a suggestion.", 403)
+    return memory_rows.resolve(ctx, command.id, command.answer, command.text)
 
 
-@agent_module.command("memory.decide")
-def decide_memory(command: DecideMemoryProposal, ctx: Context) -> AgentDone:
-    memory.decide_proposal(ctx.bus.db, ctx.config.home, command.id, command.accept)
-    _memory_changed(ctx)
-    return AgentDone()
+@agent_module.query("memory.history")
+def memory_history(query: MemoryHistory, ctx: Context) -> MemoryVersions:
+    return MemoryVersions(versions=memory_rows.history(ctx, query.id))
 
 
-def _memory_changed(ctx: Context) -> None:
-    with ctx.bus.unit_of_work() as work:
-        work.emit("memory.changed", {}, source="agent", trace_id=ctx.trace_id)
+@agent_module.command("memory.restore")
+def restore_memory(command: RestoreMemory, ctx: Context) -> MemoryRow:
+    return memory_rows.restore(ctx, command.id, command.version, command.to_version)
 
 
 # Channels
@@ -2088,30 +2033,6 @@ def mail_agent_read_more(command: ReadMoreMail, ctx: Context) -> AgentDone:
     _triggers.read_more(command.count)
     with ctx.bus.unit_of_work() as work:
         work.emit("mailAgent.changed", {}, source="agent", trace_id=ctx.trace_id)
-    return AgentDone()
-
-
-@agent_module.command("memory.removeNote")
-def remove_note(command: ChangeLearnedNote, ctx: Context) -> AgentDone:
-    facts.sync(ctx)
-    managed = ctx.bus.db.fetch_all("SELECT 1 FROM learned_facts WHERE line=?", (command.line,))
-    if managed:
-        facts.change(ctx, command.line, "retired")
-    if (
-        command.line in memory.learned(ctx.config.home).splitlines()
-        or command.line in memory.confirmed(ctx.config.home).splitlines()
-    ):
-        memory.remove_learned(ctx.config.home, command.line)
-    _memory_changed(ctx)
-    return AgentDone()
-
-
-@agent_module.command("memory.confirmNote")
-def confirm_note(command: ChangeLearnedNote, ctx: Context) -> AgentDone:
-    facts.change(ctx, command.line, "confirmed")
-    if command.line in memory.learned(ctx.config.home).splitlines():
-        memory.remove_learned(ctx.config.home, command.line)
-    _memory_changed(ctx)
     return AgentDone()
 
 
@@ -2685,8 +2606,7 @@ def _waiting_for_person(ctx: Context) -> int:
             " + (SELECT COUNT(*) FROM tasks WHERE proposed = 1 AND status != 'done')"
             " + (SELECT COUNT(*) FROM reminders WHERE proposed = 1 AND fired = 0)"
             " + (SELECT COUNT(*) FROM mail_categories WHERE proposed = 1)"
-            " + (SELECT COUNT(*) FROM mail_suggestions WHERE status = 'open')"
-            " + (SELECT COUNT(*) FROM memory_proposals WHERE status = 'pending') AS n"
+            " + (SELECT COUNT(*) FROM mail_suggestions WHERE status = 'open') AS n"
         )[0]["n"]
     )
 
@@ -2893,91 +2813,26 @@ def tool_catalog(query: GetToolCatalog, ctx: Context) -> ToolCatalog:
     )
 
 
-@agent_module.query("preferences.list")
-def list_preferences(query: GetPreferences, ctx: Context) -> PreferenceList:
-    return PreferenceList(preferences=personalization.listing(ctx))
-
-
-@agent_module.command("preferences.save")
-def save_preference(command: SavePreference, ctx: Context) -> PreferenceList:
-    if ctx.actor != "person":
-        raise CommandError("preference.review", "Only the person can approve an instruction.", 403)
-    personalization.save(ctx, command)
-    return PreferenceList(preferences=personalization.listing(ctx))
-
-
-@agent_module.query("preferences.history")
-def preference_history(query: PreferenceHistory, ctx: Context) -> PreferenceVersions:
-    from nexusai.contracts.agent import Preference, PreferenceEvidence
-
-    rows = ctx.bus.db.fetch_all(
-        "SELECT snapshot FROM preference_versions WHERE preference=? ORDER BY revision DESC",
-        (query.id,),
-    )
-    versions = [Preference.model_validate_json(row["snapshot"]) for row in rows]
-    identifiers = list(
-        dict.fromkeys(identifier for version in versions for identifier in version.evidence)
-    )
-    evidence = (
-        ctx.bus.db.fetch_all(
-            "SELECT time,action,artifact,artifact_id,old_value,new_value FROM interaction_events WHERE id IN ("
-            + ",".join("?" for _ in identifiers)
-            + ") ORDER BY time DESC",
-            identifiers,
-        )
-        if identifiers
-        else []
-    )
-    return PreferenceVersions(
-        versions=versions,
-        evidence=[PreferenceEvidence.model_validate(dict(row)) for row in evidence],
-    )
-
-
-@agent_module.command("preferences.restore")
-def restore_preference(command: RestorePreference, ctx: Context) -> PreferenceList:
-    rows = ctx.bus.db.fetch_all(
-        "SELECT snapshot FROM preference_versions WHERE preference=? AND revision=?",
-        (command.id, command.restore_revision),
-    )
-    if not rows:
-        raise CommandError("preference.not_found", "That version no longer exists.", 404)
-    data = json.loads(rows[0]["snapshot"])
-    data.update(revision=command.revision, status="active")
-    for key in ("created", "updated"):
-        data.pop(key, None)
-    return cast(PreferenceList, save_preference(SavePreference.model_validate(data), ctx))
-
-
-@agent_module.command("preferences.preview")
-def preview_preference(command: PreviewPreference, ctx: Context) -> PreferencePreview:
-    # A scope preview is deterministic. It never promises a model decision changed.
-
-    account = command.account
+@agent_module.command("memory.preview")
+def preview_memory(command: PreviewMemory, ctx: Context) -> MemoryPreview:
+    """Where a row would apply, on the latest 100 conversations. Deterministic: it never claims
+    a model decision changed."""
     rows = ctx.bus.db.fetch_all(
         "SELECT id,subject FROM threads WHERE (? IS NULL OR account=?) AND in_trash=0 ORDER BY last_date DESC LIMIT 100",
-        (account, account),
+        (command.account, command.account),
     )
-    matched = []
-    for row in rows:
-        senders = ctx.bus.db.fetch_all(
-            "SELECT from_addr FROM messages WHERE thread_id=?", (row["id"],)
-        )
-        if command.sender and not any(
-            r["from_addr"].lower() == command.sender.lower() for r in senders
-        ):
-            continue
-        if command.topic:
-            _, _, task = mail_agent.task_for(ctx, row["id"])
-            if command.topic.casefold() not in task.casefold():
-                continue
-        matched.append(row)
-    return PreferencePreview(
+    who = {w.casefold() for w in command.who}
+    matched = [
+        row
+        for row in rows
+        if not who or who & {s.casefold() for s in knowledge.sender_scope(ctx, [row["id"]])}
+    ]
+    return MemoryPreview(
         matched=len(matched),
         total=len(rows),
         examples=[r["subject"] for r in matched[:5]],
-        instruction=command.instruction,
-        explanation="Scope preview of the most recent 100 conversations. It shows where this instruction could apply; it does not predict or change model decisions.",
+        instruction=command.text,
+        explanation="Where this could apply in your latest 100 conversations. It doesn't change any decision.",
     )
 
 
@@ -2998,31 +2853,6 @@ def record_interaction(command: RecordInteraction, ctx: Context) -> AgentDone:
         event_id=command.id,
     )
     return AgentDone()
-
-
-@agent_module.query("prompts.history")
-def prompt_history(query: PromptHistory, ctx: Context) -> PromptVersions:
-    rows = ctx.bus.db.fetch_all(
-        "SELECT id,content,time FROM prompt_versions WHERE kind=? AND name=? ORDER BY id DESC LIMIT 50",
-        (query.kind, query.name),
-    )
-    return PromptVersions(versions=[PromptVersion(**dict(row)) for row in rows])
-
-
-@agent_module.command("prompts.restore")
-def restore_prompt(command: RestorePrompt, ctx: Context) -> AgentDone:
-    rows = ctx.bus.db.fetch_all(
-        "SELECT content FROM prompt_versions WHERE id=? AND kind=? AND name=?",
-        (command.version, command.kind, command.name),
-    )
-    if not rows:
-        raise CommandError("prompt.not_found", "That prompt version no longer exists.", 404)
-    return cast(
-        AgentDone,
-        save_prompt(
-            SavePrompt(kind=command.kind, name=command.name, content=rows[0]["content"]), ctx
-        ),
-    )
 
 
 @agent_module.query("agentQueue.get")
@@ -3124,20 +2954,6 @@ def observe_task_outcomes(event: AppEvent, ctx: Context) -> None:
     )
 
 
-@agent_module.command("memory.expireNote")
-def expire_note(command: ExpireLearnedNote, ctx: Context) -> AgentDone:
-    if command.expires_at and command.expires_at.tzinfo is None:
-        raise CommandError("memory.expiry", "Choose an expiry with a timezone.", 422)
-    facts.change(
-        ctx,
-        command.line,
-        expires_at=command.expires_at.astimezone(UTC).isoformat() if command.expires_at else None,
-        revision=command.revision,
-    )
-    _memory_changed(ctx)
-    return AgentDone()
-
-
 @agent_module.command("mailAgent.retryLearning")
 def retry_learning(command: GetMailAgentSettings, ctx: Context) -> AgentDone:
     account = accounts.current_account(ctx.config)
@@ -3169,16 +2985,17 @@ def retry_learning(command: GetMailAgentSettings, ctx: Context) -> AgentDone:
     return AgentDone()
 
 
-@agent_module.command("preferences.simulate")
-def simulate_preference(command: SimulatePreference, ctx: Context) -> PreferenceSimulation:
+@agent_module.command("memory.simulate")
+def simulate_memory(command: PreviewMemory, ctx: Context) -> MemorySimulation:
     """Read-only, bounded model preview. It cannot execute the model's tool calls."""
 
-    if command.purpose not in {"mail", "all"}:
+    if command.agent not in {"mail", "all"}:
         raise CommandError(
-            "preference.preview_scope",
-            "Decision previews apply to mail judgement instructions.",
+            "memory.preview_scope",
+            f"Decision previews apply to the {cards.name(ctx.bus.db, 'mail')}'s memory.",
             422,
         )
+    who = {w.casefold() for w in command.who}
     account = command.account
     candidates = ctx.bus.db.fetch_all(
         "SELECT id,account,subject,status,importance,next_action,importance_user_message,status_user_message,(SELECT MAX(id) FROM messages WHERE thread_id=threads.id) latest_message FROM threads WHERE (? IS NULL OR account=?) AND in_trash=0 ORDER BY last_date DESC LIMIT 100",
@@ -3192,34 +3009,23 @@ def simulate_preference(command: SimulatePreference, ctx: Context) -> Preference
     )
     results = []
     for row in candidates:
-        senders = ctx.bus.db.fetch_all(
-            "SELECT from_addr FROM messages WHERE thread_id=?", (row["id"],)
-        )
-        if command.sender and not any(
-            sender["from_addr"].casefold() == command.sender.casefold() for sender in senders
-        ):
+        senders = knowledge.sender_scope(ctx, [row["id"]])
+        if who and not who & {s.casefold() for s in senders}:
             continue
         subject, _, task = mail_agent.task_for(ctx, row["id"])
-        if command.topic and command.topic.casefold() not in task.casefold():
-            continue
         layers = knowledge.layers_for(
-            ctx,
-            "mail",
-            task,
-            account=row["account"],
-            exclude_preference=command.id,
-            senders=knowledge.sender_scope(ctx, [row["id"]]),
+            ctx, "mail", task, account=row["account"], exclude_memory=command.id, senders=senders
         )
         layers.append(
             gateway.Layer(
                 "Candidate instruction — preview only",
-                f"Use for {command.purpose}; sender {command.sender or 'any'}; topic {command.topic or 'any'}: {command.instruction}",
+                f"About {', '.join(command.who) or 'anyone'}: {command.text}",
             )
         )
         try:
             result = gateway.call_model(
                 ctx,
-                agent="preference-preview",
+                agent="memory-preview",
                 session=None,
                 layers=layers,
                 messages=[providers.Message("user", task + "\n\n" + mail_agent.live_instruction())],
@@ -3234,7 +3040,7 @@ def simulate_preference(command: SimulatePreference, ctx: Context) -> Preference
             gateway.DailyCapReached,
             guard.GuardBlocked,
         ) as error:
-            raise CommandError("preference.preview_failed", str(error), 502) from error
+            raise CommandError("memory.preview_failed", str(error), 502) from error
         judgement = next(
             (call.arguments for call in result.tool_calls if call.name == "record_triage"), {}
         )
@@ -3261,7 +3067,7 @@ def simulate_preference(command: SimulatePreference, ctx: Context) -> Preference
         before = f"{row['importance']} · {row['status']} · {row['next_action'] or 'none'}"
         after = f"{judgement.get('importance', 'unknown')} · {judgement.get('status', 'unknown')} · {judgement.get('next_action', 'none')}"
         results.append(
-            PreferenceDecision(
+            MemoryDecision(
                 thread=row["id"],
                 subject=subject,
                 before=before,
@@ -3273,7 +3079,7 @@ def simulate_preference(command: SimulatePreference, ctx: Context) -> Preference
         )
         if len(results) == 3:
             break
-    return PreferenceSimulation(decisions=results)
+    return MemorySimulation(decisions=results)
 
 
 @agent_module.query("mail.organization")

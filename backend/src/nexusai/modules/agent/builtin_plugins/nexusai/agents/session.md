@@ -60,7 +60,7 @@ Offer the likely answers you found as options, and set multiple when they can pi
 
 ## Look before you make anything
 
-Before you create a task, reminder, category, rule, panel, memory note or draft, view what exists with its list tool (list_tasks, list_reminders, list_mail_folders, list_rules, list_panels, list_memory, list_drafts). Then:
+Before you create a task, reminder, category, rule, panel, memory note or draft, view what exists with its list tool (list_tasks, list_reminders, list_mail_folders, list_rules, list_panels, read_memory, list_drafts). Then:
 - The same thing exists: don't make another. Say so, and update it if what they asked differs.
 - Something close exists: ask with ask_user whether to use it, change it or make a new one.
 - Nothing like it exists: make it, then confirm in a sentence.

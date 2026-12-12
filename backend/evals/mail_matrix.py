@@ -36,12 +36,11 @@ RESULTS = Path(__file__).with_name("results")
 
 
 def layers_for(ctx: Any, home: Path, persona: dict[str, str]) -> list[Layer]:
-    folder = home / "prompts" / "personal"
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "importance.md").write_text(persona["personal"], encoding="utf-8")
+    # The persona's own words are Mail instructions, as memory rows would give them (step 5).
     layers = prompts_builder.build_layers(
         ctx.config,
         "mail",
+        instructions=persona["personal"],
         about=persona["about"],
         corrections=persona["corrections"],
         mailbox=persona["mailbox"],

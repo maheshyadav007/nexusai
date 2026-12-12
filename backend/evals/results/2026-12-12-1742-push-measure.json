@@ -1,0 +1,758 @@
+{
+ "model": "GPT-5.6-Luna",
+ "model_id": "gpt-5.6-luna",
+ "effort": "medium",
+ "stopped": null,
+ "full": "36/40",
+ "core": "36/40",
+ "tokens": {
+  "calls": 80,
+  "input": 366116,
+  "output": 31153
+ },
+ "seconds": 659.5,
+ "plan_used": {
+  "x-codex-primary-used-percent": 0.0,
+  "x-codex-secondary-used-percent": 0.0,
+  "x-codex-primary-over-secondary-limit-percent": 0.0
+ },
+ "cases": [
+  {
+   "case": "hr-broadcast-hidden-deadline",
+   "set": "corp",
+   "full": [
+    {
+     "passed": false,
+     "missed": [
+      "notify=True wanted [False, None]",
+      "no task"
+     ],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": false,
+     "missed": [
+      "notify=True wanted [False, None]"
+     ],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ],
+   "core": [
+    {
+     "passed": false,
+     "missed": [
+      "notify=True wanted [False, None]"
+     ],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": false,
+     "missed": [
+      "notify=True wanted [False, None]"
+     ],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ]
+  },
+  {
+   "case": "celebration-broadcast",
+   "set": "corp",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    }
+   ]
+  },
+  {
+   "case": "manager-ask-by-eod",
+   "set": "corp",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "reply"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "reply"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "reply"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "reply"
+    }
+   ]
+  },
+  {
+   "case": "colleague-asks-for-help",
+   "set": "corp",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "normal",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "normal",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "normal",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "normal",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ]
+  },
+  {
+   "case": "customer-escalation",
+   "set": "corp",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ]
+  },
+  {
+   "case": "plm-build-automated",
+   "set": "corp",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "normal",
+     "status": "fyi",
+     "next_action": "none"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "read"
+    }
+   ]
+  },
+  {
+   "case": "phishing-lookalike",
+   "set": "corp",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "normal",
+     "status": "fyi",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ]
+  },
+  {
+   "case": "managers-only-action",
+   "set": "corp",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    }
+   ]
+  },
+  {
+   "case": "it-ticket-in-progress",
+   "set": "corp",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "normal",
+     "status": "waiting_on_others",
+     "next_action": "none"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "normal",
+     "status": "waiting_on_others",
+     "next_action": "none"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "normal",
+     "status": "waiting_on_others",
+     "next_action": "none"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "normal",
+     "status": "waiting_on_others",
+     "next_action": "none"
+    }
+   ]
+  },
+  {
+   "case": "it-password-expiry",
+   "set": "corp",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ]
+  },
+  {
+   "case": "3gpp-contribution-deadline",
+   "set": "corp",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ]
+  },
+  {
+   "case": "cc-only-decision",
+   "set": "corp",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "normal",
+     "status": "fyi",
+     "next_action": "read"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "normal",
+     "status": "fyi",
+     "next_action": "read"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "normal",
+     "status": "fyi",
+     "next_action": "read"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "normal",
+     "status": "fyi",
+     "next_action": "read"
+    }
+   ]
+  },
+  {
+   "case": "security-mfa-mandatory",
+   "set": "corp",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ]
+  },
+  {
+   "case": "townhall-recap",
+   "set": "corp",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    }
+   ]
+  },
+  {
+   "case": "hr-self-appraisal",
+   "set": "corp",
+   "full": [
+    {
+     "passed": false,
+     "missed": [
+      "notify=True wanted [False, None]"
+     ],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": false,
+     "missed": [
+      "notify=True wanted [False, None]"
+     ],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ],
+   "core": [
+    {
+     "passed": false,
+     "missed": [
+      "notify=True wanted [False, None]"
+     ],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": false,
+     "missed": [
+      "notify=True wanted [False, None]"
+     ],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ]
+  },
+  {
+   "case": "team-lunch-poll",
+   "set": "corp",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "fyi",
+     "next_action": "none"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "low",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ]
+  },
+  {
+   "case": "vp-budget-ask",
+   "set": "b5g",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ]
+  },
+  {
+   "case": "director-slides-today",
+   "set": "b5g",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ]
+  },
+  {
+   "case": "hq-directive-confirm-owners",
+   "set": "b5g",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "decide"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "reply"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "decide"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "decide"
+    }
+   ]
+  },
+  {
+   "case": "tdoc-deadline-names-them",
+   "set": "b5g",
+   "full": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ],
+   "core": [
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    },
+    {
+     "passed": true,
+     "missed": [],
+     "importance": "high",
+     "status": "waiting_on_you",
+     "next_action": "do"
+    }
+   ]
+  }
+ ]
+}
