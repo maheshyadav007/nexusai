@@ -111,24 +111,48 @@ Nothing private leaves the computer. Masking stays in the gateway, as now.
 
 ```mermaid
 flowchart TD
-  A[New email synced] --> B{Header rules / Exact folder /<br/>Hide from AI?}
-  B -- yes --> B1[Filed by rule. No model.] --> Z[Lists update by event]
-  B -- no --> C[Code facts for the agent:<br/>empty for now, a place for facts<br/>the model can't see in the mail]:::later
-  C --> D[Code finds candidate matters:<br/>same thread, same subject tag, same people]
-  D --> E[Builder makes the 7 parts for the Mail agent]
-  E --> F[Mail agent judges: what it is · what it wants ·<br/>how much it matters · where it goes · matter]
-  F --> G[Code checks the answer:<br/>valid folder, matter exists, dates real]
-  G --> H[Saved in one transaction:<br/>judgement + matter link + tasks + run record]
-  H --> I{Proposes a change?<br/>learned fact, new folder}
-  I -- yes --> I1[Proposal → Needs you / Posty]
-  H --> J{Mail agent said<br/>waiting on you?}
-  J -- yes --> J1[Needs you · reply owed · draft]
-  H --> K[Matter changed → event] --> L[Brief agent batch, NY-10]
+  A[New email synced] --> R
+
+  subgraph R[1 · Rules, no model]
+    B{Header rules / Exact folder /<br/>Hide from AI?}
+    B1[Filed by rule]
+  end
+
+  subgraph P[2 · Code prepares]
+    C["Code facts for the agent<br/><i>later · empty for now</i><br/>facts the model can't see in the mail"]:::later
+    D[Candidate matters:<br/>same thread, subject tag, people]
+    E[Builder makes the 7 parts]
+  end
+
+  subgraph M[3 · Mail agent]
+    F[Judges: what it is · what it wants ·<br/>how much it matters · where it goes · matter]
+  end
+
+  subgraph S[4 · Code checks and saves]
+    G[Checks: valid folder,<br/>matter exists, dates real]
+    H[One transaction:<br/>judgement + matter + tasks + run record]
+  end
+
+  subgraph O[5 · What follows]
+    I1[Proposal → Needs you / Posty]
+    J1[Waiting on you → Needs you ·<br/>reply owed · draft]
+    L[Matter changed → Brief agent batch, NY-10]
+    Z[Lists update by event]
+  end
+
+  B -- yes --> B1 --> Z
+  B -- no --> C --> D --> E --> F --> G --> H
+  H -- proposes a change --> I1
+  H -- agent said waiting on you --> J1
+  H --> L
   H --> Z
-  classDef later stroke-dasharray: 5 4
+
+  classDef later fill:#f2f2f2,stroke:#999,stroke-width:2px,stroke-dasharray:6 4,color:#777
 ```
 
-The dashed step is kept empty on purpose. How-it-reached-you was planned there and dropped (plan §2): the agent reads From, To, Cc and the text itself. A fact goes in only when a check shows the agent misjudging without it, and only as a plain fact, never a verdict or a gate.
+Grey dashed box = planned, empty for now.
+
+It is kept empty on purpose. How-it-reached-you was planned there and dropped (plan §2): the agent reads From, To, Cc and the text itself. A fact goes in only when a check shows the agent misjudging without it, and only as a plain fact, never a verdict or a gate.
 
 ---
 
