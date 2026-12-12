@@ -130,7 +130,7 @@ flowchart TD
   end
 
   subgraph M[3 · Mail agent]
-    F[Judges: what it is · what it wants ·<br/>how much it matters · where it goes · matter]
+    F[Judges: what it is · what it wants ·<br/>how much it matters · where it goes · matter<br/>zoom below]
   end
 
   subgraph S[4 · Code checks and saves]
@@ -200,6 +200,93 @@ flowchart TD
 </details>
 
 Today the ids come from the subject and the first 600 characters of each message's new words: a capitalised prefix with 3+ digits (ECO-1104, MODEM_NR_4519) or any number of 4+ digits (88213), years left out.
+
+### 4b. Zoom: the Mail agent
+
+![The Mail agent, as built](diagrams/blueprint-mail-agent-zoom.svg)
+
+<details><summary>Diagram source</summary>
+
+```mermaid
+%%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": false, "nodeSpacing": 28, "rankSpacing": 32, "padding": 8, "wrappingWidth": 520}}}%%
+flowchart TD
+  F[Mail agent judges<br/>from the flow above]
+  subgraph FZ[Zoom · Mail agent, as built now]
+    direction TB
+    IN[Gets: its prompt mail.md · what it knows ·<br/>related matters with open work · the conversation in untrusted tags]
+    LOOK[May look further first:<br/>search_mail · read_thread · read_recipients · read_document]
+    CALL[Ends with one record_triage call]
+    OUT["record_triage fields<br/><br/>What it is: summary · facts · category · smart_folders<br/>What it wants: status · next_action · follow_up_on · deadlines · suggested_action · question<br/>How much it matters: importance · notify · reason · confidence · review_reason<br/>Where it goes: smart_folders · matter<br/>Work it makes: tasks · reminders · finished · draft<br/>What it learned: learned<br/>Evidence: source_messages"]
+    IN --> LOOK --> CALL --> OUT
+  end
+  F -. zoom .- FZ
+  style FZ fill:#fafafa,stroke:#888,stroke-width:1.5px,stroke-dasharray:6 4
+```
+
+</details>
+
+Its whole answer is one `record_triage` call (`_RecordTriage` in `modules/agent/tools.py`). Every field, as built now:
+
+```json
+{
+  "summary": "Meera asks for the RRC re-establishment status before tomorrow's steering review.",
+  "facts": ["Steering review tomorrow 10:00", "Slide deadline today"],
+  "category": "Work",
+  "smart_folders": ["Work"],
+
+  "status": "waiting_on_you",
+  "next_action": "reply",
+  "follow_up_on": null,
+  "deadlines": [{"what": "Slides to Meera", "due": "2026-12-12"}],
+  "suggested_action": "Send Meera the status and the release decision.",
+  "question": null,
+
+  "importance": "high",
+  "notify": true,
+  "reason": "Meera asks them by name, and her review is tomorrow.",
+  "confidence": "high",
+  "review_reason": null,
+
+  "matter": 3,
+
+  "tasks": [{"title": "Send RRC status to Meera", "due": "2026-12-12", "updates": "task:88"}],
+  "reminders": [{"title": "Check Meera got the slides", "when": "2026-12-12T17:00"}],
+  "finished": ["reminder:12"],
+  "draft": "Hi Meera, here's where RRC re-establishment stands: ...",
+
+  "learned": [],
+  "source_messages": [4412, 4415],
+  "groups": []
+}
+```
+
+| Group | Field | Values | What it is |
+|---|---|---|---|
+| What it is | `summary` | text | One plain sentence on what this is |
+| | `facts` | list of text | Key facts, like deadlines or amounts |
+| | `category` | folder name or null | An existing Smart folder (older field, kept beside `smart_folders`) |
+| | `smart_folders` | at most one folder name | The best-fitting existing Smart folder; never invented |
+| What it wants | `status` | `waiting_on_you` · `waiting_on_others` · `resolved` · `fyi` | Who moves next (default `fyi`) |
+| | `next_action` | `reply` · `do` · `decide` · `read` · `none` | What the person would do (default `none`) |
+| | `follow_up_on` | YYYY-MM-DD or null | With `waiting_on_others`: when to chase |
+| | `deadlines` | list of `{what, due}` | Dates the mail sets |
+| | `suggested_action` | text or null | One short sentence |
+| | `question` | text or null | Something only the person can answer |
+| How much it matters | `importance` | `low` · `normal` · `high` | Default `normal` |
+| | `notify` | true · false · null | True only when it can't wait until they next look |
+| | `reason` | text | What the judgement rests on |
+| | `confidence` | `high` · `medium` · `low` | Default `medium` |
+| | `review_reason` | text or null, ≤ 500 | Why a person should check this judgement |
+| Where it goes | `matter` | number or null | One of the listed matters (§4a); code checks it's on the list |
+| Work it makes | `tasks` | list of `{title, due, updates}` | `updates: "task:88"` changes an open task instead of adding one |
+| | `reminders` | list of `{title, when}` | `when` as YYYY-MM-DDTHH:MM |
+| | `finished` | list like `task:88`, `reminder:12` | Open work this mail shows is done |
+| | `draft` | text or null | A suggested reply; it's saved as a draft, never sent |
+| What it learned | `learned` | list of text | Lasting notes about the person; usually empty |
+| Evidence | `source_messages` | list of message ids | What it actually read; never invented |
+| Learning runs only | `groups` | list, ≤ 30 | Used when judging groups of senders at setup, not for one email |
+
+IL-20 plans to regroup these by intent and add `kind`, `ask`, `asked_by` and `due`; the table above is what's built today.
 
 It is kept empty on purpose. How-it-reached-you was planned there and dropped (plan §2): the agent reads From, To, Cc and the text itself. A fact goes in only when a check shows the agent misjudging without it, and only as a plain fact, never a verdict or a gate.
 
