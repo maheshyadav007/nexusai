@@ -39,6 +39,7 @@ from nexusai.kernel.home import scratch_folder
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import (
     approval_view,
+    asks,
     cards,
     channel,
     chat_entries,
@@ -53,6 +54,7 @@ from nexusai.modules.agent import (
     policy,
     prompts_builder,
     providers,
+    recall,
     routines,
     skills,
     team,
@@ -1036,6 +1038,16 @@ class SessionRuntime:
             tools=[t.name for t in built if shown is not None or t.name != "find_tools"],
             scratch=str(config.home / "scratch" / session),
         )
+        # Posty asks in passing (IL-30): code picks the moment and the rows; a part in its file.
+        if origin == PERSON and not subagent and "ask-in-passing" in recall.context_of(engine):
+            waiting = asks.open_in(self.ctx, session)
+            if waiting:
+                layers.append(Layer("Ask in passing", asks.waiting_layer(waiting)))
+                shown = None if shown is None else shown | {"answer_suggestions"}
+            else:
+                question, _ = asks.ask(self.ctx, session, turn["id"] if turn else None)
+                if question:
+                    layers.append(Layer("Ask in passing", question))
         # The person's connectors are sent in full while they're few; past that, by name, found
         # with find_tools like any other tool (TODO item 42).
         names = [tool.name for tool in built]

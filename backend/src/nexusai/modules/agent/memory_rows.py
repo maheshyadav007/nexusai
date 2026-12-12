@@ -165,7 +165,15 @@ def edit(ctx: Context, identifier: int, version: int, **changes: Any) -> MemoryR
     return _save(ctx, identifier, values, reason="edited")
 
 
-def resolve(ctx: Context, identifier: int, answer: Answer, text: str | None = None) -> MemoryRow:
+def resolve(
+    ctx: Context,
+    identifier: int,
+    answer: Answer,
+    text: str | None = None,
+    *,
+    actor: str | None = None,
+    origin: str = "app",
+) -> MemoryRow:
     """The one way a proposal is decided: Posty's question, or an edit on the Memory page.
     Each answer is one feedback row."""
     from nexusai.modules.agent import personalization
@@ -186,6 +194,8 @@ def resolve(ctx: Context, identifier: int, answer: Answer, text: str | None = No
         old=row.status,
         new=saved.status,
         version=str(saved.version),
+        actor=actor,
+        origin=origin,
     )
     return saved
 

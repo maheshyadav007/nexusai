@@ -190,7 +190,7 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-8 ❌ Why: the reason and the rows used, linked to the Memory page · M6 Context
 - IL-9 ❌ Activity: runs, what they read and changed, Undo · M6 Context
 - IL-10 🟡 One write tool, write_memory; active only with you behind it, checked by code · M3 Memory
-- IL-11 ❌ Suggestions aren't approvals: only Posty asks; listed on the Memory page; one resolve · M3 Memory
+- IL-11 🟡 Suggestions aren't approvals: only Posty asks; listed on the Memory page; one resolve · M3 Memory
 - IL-12 ❌ Rule said in chat → scoped instruction quoting you, says where it went · M9 Posty
 - IL-13 🟡 Nothing moved from old stores; needs a reset; never read again · M3 Memory
 - IL-14 🟡 Nothing learned from silence · M4 Feedback

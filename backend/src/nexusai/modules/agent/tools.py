@@ -1141,6 +1141,28 @@ class _WriteMemory(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
+class _ReadFeedback(BaseModel):
+    target: str | None = Field(
+        None, description="What was acted on: thread, memory, brief, matter, task or turn."
+    )
+    sender: str | None = Field(None, description="Only feedback about mail from this address.")
+    matter: int | None = Field(None, description="Only feedback about this matter.")
+    since: str | None = Field(None, description="ISO date or time to start from.")
+    until: str | None = Field(None, description="ISO date or time to stop at.")
+    offset: int = Field(0, description="Skip this many, to page on.")
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+class _AnswerSuggestions(BaseModel):
+    id: int = Field(description="The memory id you asked about.")
+    answer: Literal["yes", "rule", "edit", "no"] = Field(
+        description="yes: right; rule: right, keep it as a standing instruction; edit: right with"
+        " their changes (put them in text); no: wrong."
+    )
+    text: str | None = Field(None, description="Their corrected wording, for edit.")
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
 class _ReadMemory(BaseModel):
     query: str = Field(default="", description="Words to look for. Empty lists the latest.")
     id: int | None = Field(None, description="One memory by its id.")
@@ -3251,6 +3273,14 @@ def build_tools(
             next_move="Don't call it again; carry on with the task or answer the person.",
         )
 
+    def answer_suggestions(id: int, answer: str, tool_call_id: str, text: str | None = None) -> str:
+        from nexusai.modules.agent import asks, memory_rows
+
+        if id not in {r.id for r in asks.open_in(ctx, session)}:
+            return f"Memory {id} wasn't asked about in this chat, or it's already decided."
+        row = memory_rows.resolve(ctx, id, answer, text, actor="person", origin="chat")  # type: ignore[arg-type]  # schema limits answer
+        return f"Memory {id} is now {row.status}. Thank them in a few words; don't repeat it."
+
     def write_memory(
         text: str,
         kind: str,
@@ -3940,8 +3970,13 @@ def build_tools(
         ),
         (
             read_feedback,
-            _Nothing,
+            _ReadFeedback,
             "Read actual user-feedback observations. Opens are weak evidence; inactivity means unknown.",
+        ),
+        (
+            answer_suggestions,
+            _AnswerSuggestions,
+            "Record their answer to a guess you asked about in this chat (IL-30).",
         ),
         (
             write_memory,
