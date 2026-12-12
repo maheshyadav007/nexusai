@@ -213,7 +213,7 @@ Modules (blueprint §1): M1 Rules · M2 Inputs · M3 Memory · M4 Feedback · M5
 - IL-27 ❌ /remember → write_memory, active, says where it went · M9 Posty
 - IL-28 ❌ Push a small core with a header; pull more with read_memory · M5 Recall
 - IL-29 ❌ Consolidator proposes rows from grouped feedback; dashboard · M10 Consolidator
-- IL-30 ❌ Posty asks about 2–3 proposals or missing context, once a day · M9 Posty
+- IL-30 ❌ Posty asks in passing, at the end of another reply, once a day · M9 Posty
 - IL-31 ❌ Recall: exact scope, keyword + meaning by rank, keyword fallback · M5 Recall
 - IL-32 ❌ Every output field names its reader · M7, M8
 - IL-33 ❌ Each agent file says what it's fed and which memory it reads · M6 Context

@@ -8,6 +8,7 @@ Status: **plan v5, 2026-12-12. Not built.** For the person to approve before any
 - *Enforcement:* "active" no longer depends on the model saying "these are their words"; code checks it (decision 3). Proposed rows reach a run only when asked for, marked untrusted (5). Per-run limits are counted in code (11).
 - *Modules:* Builder and Run record merged into **Context** (the prompt is already stored per call); candidate matters, the plate and the thread became **Inputs**; credit per row moved to Recall; Pages are views, not a module. Ten modules, renumbered.
 - *Missing pieces added:* what a run is (10); every agent covered through its file (12); which instruction wins (13); the migration mapping (blueprint §4); the faults v4 couldn't trace (blueprint §3).
+- *Settled after v5 (2026-12-12):* old guesses come in as proposed, `notes.md` as active, and Posty asks in passing, tucked into replies about other things (decisions 17–19).
 - *Settled:* profile, `me.json` and Smart folders stay settings (14); `weak` is gone; each module has a pytest check beside the rows' Playwright checks (16).
 - *Corrected facts:* §3 now says what already exists (the quote check, `read_feedback`, the prompt store, the file move at start-up, the three-corrections rule, the context hash).
 
@@ -58,6 +59,9 @@ Status: **plan v5, 2026-12-12. Not built.** For the person to approve before any
 14. **Profile, `me.json` and Smart folders stay settings.** Code reads them (mention matching, filing), so they can't become free-text rows. Recall renders them as the `about` part; the Memory page links to where they're edited.
 15. **What exists keeps working until its replacement passes.** The three-corrections rule (`propose_from_correction`) stays, writing proposed rows through `write_memory`, until the consolidator (round 2) passes its check.
 16. **Two kinds of check.** Each module has one pytest file named by it (`backend/tests/test_il_<module>.py`) that a fault in that module fails. Each row keeps its one Playwright test (the project rule); a row with no screen checks through the API the page will use.
+17. **Old guesses come in as proposed** (2026-12-12). `learned_facts` guesses, Mail's `learned.md` and setup's group notes move in as `proposed`: they stop being pushed, and each waits for you to confirm it.
+18. **`notes.md` comes in as active** (2026-12-12), each row marked "saved by Posty" so you can check it on the Memory page.
+19. **Posty asks in passing** (2026-12-12). It never interrupts with a question of its own: at a random moment, once a day at most (counted in code), it adds one short question about 2–3 proposed rows to the end of a reply about something else. Code picks the rows and the moment; Posty only words it.
 
 ---
 
@@ -149,7 +153,7 @@ Each step is small, changes only what it names, and is **done when its check pas
 | 5 | **Memory.** Grow `preferences` into `memory`; move the other stores in by the mapping (blueprint §4), files kept as a backup; `write_memory` with the active-needs-the-person check; one `resolve(row, answer)` for every way a proposal is decided; `/remember` calls it; the old places stop being read; the three-corrections rule writes through it | IL-10, IL-11, IL-13, IL-25, IL-27, IL-34 | `test_il_memory.py`; migration test on a Home with every old store filled: nothing lost; old paths unread; trace tests for chat and `/remember` pass |
 | 6 | **Feedback.** Grow `interaction_events` into `feedback` (the person's rows; agent rows stay for Activity); the old feedback tables move in; the app writes one row per action, with the turn that last decided its target; Posty's rows only with your words quoted; nothing from silence | IL-14, IL-17, IL-23, IL-26 | `test_il_feedback.py`; each action in the UI makes exactly one row with its run |
 | 7 | **Recall and Context.** `memory:` and `context:` in every agent file; `recall(agent, input)` reads them: scope, always-pushed rows with the file's limit, keyword and meaning by rank; memory in the semantic index, embedded on save, keyword on timeout, embedder loaded at start; the builder with no agent names; `model_calls` gets the turn and each run records its rows (pushed, pulled, cut); the context hash reads `memory`; `read_memory`, `read_feedback`; the "what you got, when to pull, which wins" note in `system.md`; pushes removed per step 3 | IL-1, IL-5, IL-7, IL-15, IL-18, IL-22, IL-28, IL-31, IL-33, IL-35 | `test_il_recall.py`, `test_il_context.py`; retrieval score ≥ today's; snapshot diffs reviewed; all trace tests pass |
-| 8 | **Posty asks** about 2–3 proposed rows or one missing piece of context, at most once a day (counted in code) | IL-30 | Fake-model test: proposed → answer → status, never asked twice |
+| 8 | **Posty asks in passing** (decision 19): at a random moment, once a day at most (counted in code), one short question about 2–3 proposed rows or one missing piece of context, added to the end of a reply about something else | IL-30 | Fake-model test: a chat about something else → the reply ends with the question → the answer sets the status; never a message of its own, never asked twice |
 | 9 | **Agent page and Memory page** (**mockup first**): parts as fed on a sample email, edit in place with versions, its rows filtered from the Memory page, the run view | IL-2, IL-3, IL-4, IL-6, IL-8, IL-9, IL-19 | Each row's Playwright check |
 
 ### Round 2: learning, after the foundation
@@ -168,8 +172,6 @@ Each step is small, changes only what it names, and is **done when its check pas
 
 1. **When a reply counts as owed:** after 4 working hours? Next morning?
 2. **Push limits:** how many instructions, and how many characters of ranked rows, before pulling takes over? From step 3; written into each agent file's `memory:`.
-3. **Old notes from mail:** `learned_facts` guesses and setup's group notes move in as `proposed` (assumed), so they stop being pushed unless step 3 shows they help. They are pushed today, so this is a change in what the Mail agent sees.
-4. **`notes.md` today:** its facts were saved without the quote check. Assumed they move in as `active` (they're pushed today and you may rely on them), each marked "saved by Posty" so you can check them on the Memory page.
 
 ## 6. References
 

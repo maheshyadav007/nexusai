@@ -231,10 +231,10 @@ Rules:
 | `preferences` | instruction | as stored; an expired one keeps `active` and its `expires_at` | as its evidence shows | `purpose` → agent (lead → Posty, brief → Brief, mail → Mail, draft → Mail, all → all); account; sender → who; `topic` → the start of the text ("About Swarm: …") |
 | `prompts/personal/*`, `prompts/agents/*` | — | Already moved into `preferences` at every start; the builder stops reading the folders | | |
 | `memory/user/confirmed.md` and other files under `memory/user/` | fact | active | you | all |
-| `memory/user/notes.md` | fact | active (plan, open question 4) | Posty | all |
+| `memory/user/notes.md` | fact | active, marked "saved by Posty" (plan, decision 18) | Posty | all |
 | `memory/agents/<id>/*` | fact | active | that agent | that agent |
 | `learned_facts` confirmed | fact | active | Mail agent, kept by you | account |
-| `learned_facts` inferred (and Mail's `learned.md`, which they're synced from) | fact | proposed (plan, open question 3) | Mail agent | account; evidence: its email |
+| `learned_facts` inferred (and Mail's `learned.md`, which they're synced from) | fact | proposed, waiting for you (plan, decision 17) | Mail agent | account; evidence: its email |
 | `memory_proposals` declined | fact | rejected | that agent | all (pending ones are already settled at start) |
 | `mail_learning_groups` notes | fact | active if you confirmed the group's importance in setup, else proposed | setup | account; who = the group's sender |
 | Agent card instructions (a card you made) | Stay in the card: they're part of that agent, like its file | | | |
@@ -554,13 +554,14 @@ flowchart TD
   FBK["Your words about a result · agent, quoted → M4 feedback row"]:::agent
   MEM[(memory)]:::store
   PICK["<b>Which to ask</b> · code<br/>proposed rows: how often recall would push them ·<br/>evidence count · disagreeing feedback; or one missing piece of context"]:::code
-  Q["<b>Asks about 2–3</b> · agent<br/>at a natural moment · once a day, counted in code"]:::agent
+  MOM["<b>When</b> · code<br/>a random reply about something else ·<br/>once a day at most"]:::code
+  Q["<b>Asks in passing</b> · agent<br/>one short question about 2–3, at the end of that reply"]:::agent
   ANS["You: Yes · Yes, as a rule · Not quite (edit) · No"]:::you
   RES["<b>M3 resolve</b> · code<br/>active · active instruction · edited · rejected<br/>+ one M4 row: answered"]:::code
   YOU --> IN --> T
   T --> W --> ST --> MEM
   T --> FBK
-  MEM --> PICK --> Q --> ANS --> RES --> MEM
+  MEM --> PICK --> MOM --> Q --> ANS --> RES --> MEM
   classDef code fill:#e8f0fe,stroke:#1a56db,color:#0b2a6b,text-align:left
   classDef agent fill:#e6f4ea,stroke:#137333,color:#0b3d1c,text-align:left
   classDef you fill:#fef3e0,stroke:#b06000,color:#5a3200,text-align:left
@@ -569,6 +570,7 @@ flowchart TD
 
 </details>
 
+- **Posty asks in passing.** Never a message of its own: code picks the rows and a random reply about something else, once a day at most, and Posty adds one short question at the end. Unanswered, the rows stay proposed and can come up another day.
 - **Posty can't confirm for you.** Only your words, approval or answer make a row active, and code checks which it is.
 - Proposed rows also show on the Memory page with Use it / Keep mine (IL-11); both doors call the same `resolve`, so once decided they aren't asked again.
 
@@ -654,7 +656,7 @@ flowchart TD
 | What would it do with this email? | Try it: the run view on a chosen email, nothing saved | M6 | IL-6 |
 | What exactly was it fed, and why did it decide that? | The run view from any judgement, brief line or answer: rows pushed, pulled and cut, the reason, each row linking to the Memory page | M6 | IL-7, IL-8 |
 | What have the agents done today? | Activity: runs, changes, Undo | M6, M4 | IL-9 |
-| What isn't it sure of? | Posty asks, 2–3 at a time | M9, M3 | IL-30 |
+| What isn't it sure of? | Posty asks in passing, 2–3 at a time, at the end of a reply about something else | M9, M3 | IL-30 |
 | What does it keep getting wrong? | Feedback dashboard [round 2] | M10, M5 credit | IL-29, IL-16 |
 
 One run view serves Try it, What it was fed and Why.
