@@ -86,7 +86,7 @@ Which agent takes what:
 | What | Where | Written by | Read by | State |
 |---|---|---|---|---|
 | Built-in prompts | `backend/.../builtin_plugins/` (the repo) | us | builder | [have] |
-| Your prompt edits | `Home/prompts/<agent>/*.md`, `Home/prompts/knowledge/*.md` | you on a page, Posty | builder | [new] |
+| Your prompt edits | `Home/prompts/agents/<id>.md`, `Home/prompts/knowledge/*.md` | you on a page, Posty | builder | [new] |
 | Prompt history | `prompt_versions` (kind, name, content, time) | every save | page history, run record | [have], wider use |
 | Profile | `profile` table, `Home/system/me.json` | you, Posty | About you | [have] |
 | Preferences | `preferences` + `preference_versions` | **Posty / you only** | Your preferences | [have] → [change] writer |
