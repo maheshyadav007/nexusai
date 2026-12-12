@@ -2,7 +2,7 @@
 
 Status: **v6, 2026-12-12. Not built.** The one plan for how Posty, the Mail agent, the Brief agent and the other agents are fed, what they remember, how they learn and what you see. It replaces `INTELLIGENCE_LAYER_PLAN.md` and `INTELLIGENCE_BLUEPRINT.md` (merged here so nothing is said twice; their history is in git: tags `intelligence-plan-v1`, `intelligence-plan-v2`, commits `3c9cb2ad` v3, `f00ffec3` v4, `c339e6f2` last v5). The only feature list for this layer is `CORE_FEATURES.md` §17 (IL-1…IL-38), with its short form in `CORE_FEATURES_BRIEF.md` §17; rows from other sections that described the same things were moved there (§4.4).
 
-**How to read it:** §1–§2 what you asked and what's decided; §3–§4 what the code does today and every place that changes; §5–§15 the design (modules, what code enforces, where a fault shows, then each module); §16 the order of work; §17–§19 what's left out, what's still open, references.
+**How to read it:** §1–§2 what you asked and what's decided; §3–§4 what the code does today and every place that changes; §5–§15 the design (modules, what code enforces, where a fault shows, then each module); §16 the order of work, starting with how to build it; §17–§19 what's left out, the defaults chosen for what was open, references.
 
 Marks: **[have]** in code today · **[change]** exists, changes · **[new]** to build · **[later]** only when a measurement shows it helps · **[round 2]** after the foundation.
 
@@ -61,7 +61,7 @@ Marks: **[have]** in code today · **[change]** exists, changes · **[new]** to 
 16. **Two kinds of check.** Each module has one pytest file named by it (`backend/tests/test_il_<module>.py`) that a fault in that module fails. Each row keeps its one Playwright test (the project rule); a row with no screen checks through the API the page will use.
 17. **This version needs a reset.** No data is moved from the 15 old stores: you tell people, when it's released, to use Settings › Reset NexusAI, which exists, removes everything and starts setup again (`reset_everything` wipes the Home). On a Home that wasn't reset, the old stores are left as they are and nothing reads or writes them; nothing crashes, the agents simply start with no memory.
 18. **Old writers go too.** Nothing writes `learned_facts`, `notes.md`, `learned.md`, `memory_proposals`, the prompt files or the old feedback tables any more. Setup's group notes go through `write_memory` from the start: an importance you confirmed in setup is active, a note it guessed is proposed.
-19. **Posty asks in passing.** It never interrupts with a question of its own: once a day at most (counted in code), it adds one short question about 1–2 proposed rows to a reply about something else. Code picks the rows and the moment; Posty only words it. *When* is still open (a random reply, or the morning trigger; §18): the rows wait in the table, so the moment can be changed later without touching anything else.
+19. **Posty asks in passing.** It never interrupts with a question of its own: once a day at most (counted in code), it adds one short question about 1–2 proposed rows to a reply about something else. Code picks the rows and the moment; Posty only words it. *When*: by default its first reply after the morning brief (§18): the rows wait in the table, so the moment can be changed later without touching anything else.
 20. **Pages grow from the screens that exist.** The Memory page grows from today's Memory page (`MemoryScreen.tsx`) and takes in the instruction lists now in Back office › Agents (`YourAgents.tsx`, `Preferences.tsx`); the agent page grows from "What it knows" and "What it sees" (`AgentKnows.tsx`, `AgentSees`); Try it reuses `preferences.simulate`. Nothing is added beside an existing screen. The developer-only Prompts tab goes, since the files it edits are no longer read (decision 17).
 21. **Starter instructions stay instructions** (2026-12-12, your answer). Onboarding's starter set (`prompts.useStarters`, `starter-*.md`) is written as today, as active Mail instructions with source `setup`: a default the app ships, not something an agent guessed, so it's the one write besides yours that's active. They're on the Memory page like any row, to edit or delete.
 22. **Approvals are only for what an agent is waiting on** (2026-12-12, your answer). An agent's question or an action it asks to take blocks work, so it goes to Approvals. A proposed memory row, instruction or fact, blocks nothing: it never shows in Approvals or as a prompt anywhere; only Posty asks about it (decision 19). Proposed rows wait in the table and are listed on the Memory page marked proposed, so a later way to raise them needs no new data. Today's proposed preferences in Approvals go.
@@ -481,7 +481,7 @@ nexusai:
 The builder reads only this; `knowledge.layers_for` loses its `is_mail` and `daily-prep` branches and `personalization.layer`'s purpose map. The Interview agent reads `[mail, all]`, Routines and Scheduled what Posty reads, Computer `[all]`. A new agent gets memory by writing these lines.
 
 - **One function, `recall(agent, input)`**, serves the run, `read_memory` and the agent page, so the page shows exactly what a run gets.
-- **Instructions are always pushed**, up to the file's limit (open question 2, §18). Ranking only fills the rest. A row over the limit is recorded as **cut**, so "not matched" and "no room" are told apart.
+- **Instructions are always pushed**, up to the file's limit (default 2, §18). Ranking only fills the rest. A row over the limit is recorded as **cut**, so "not matched" and "no room" are told apart.
 - **Which wins** (IL-35): rows are written narrowest scope first (who, then agent, then all), newest first within a scope, and the header says "if two disagree, the earlier one wins".
 - **The header the agent reads:** "Pushed: 3 instructions, 4 facts (matched on sender Meera, RRC). These came from a simple search; more exists: read_memory." The when-to-pull note is once in `system.md`: pull when the sender, project or person seems familiar and nothing pushed is about them, when unsure of importance or a reply, or when the person refers to something earlier.
 - **One builder, stable parts first,** the input last, same text for the same rows.
@@ -566,7 +566,7 @@ flowchart TD
 
 **Who decides what:** M1 Rules take machine mail away first. The Mail agent judges every email that reaches it: importance, status, next action, folder, matter, Priority and a reason, reading To, Cc and the text. **Direct involvement** is the rule in its know-how: mail where you're addressed (To, or named in the new words) or that answers your thread. Cc with someone else addressed, plain forwards and tool mail stay low unless your instructions say otherwise. **Corporate noise** (PLM, Swarm, GitHub/Gerrit, Jira, CI, newsletters, lists, all-hands) is one shared know-how file, `prompts/knowledge/corp.md`, read by Mail and Brief (IL-5).
 
-**Replies owed and drafts:** the Mail agent sets `next_action = reply` from what it reads; for one clearly needed today it drafts a reply that waits in Drafts, nothing sent (a `draft` instruction turns this off or on per sender). Unsent after a while (open question 1), it shows under **Replies owed** in Needs you (IL-37), oldest first, draft one click away (NY-4), and clears when you reply (NY-5). Your own question with no answer becomes `waiting_on_others` with a follow-up date [have] and shows under **To chase** when due. Everything follows Allow / Ask / Off and YOLO.
+**Replies owed and drafts:** the Mail agent sets `next_action = reply` from what it reads; for one clearly needed today it drafts a reply that waits in Drafts, nothing sent (a `draft` instruction turns this off or on per sender). Unsent at the next morning brief (default 1, §18), it shows under **Replies owed** in Needs you (IL-37), oldest first, draft one click away (NY-4), and clears when you reply (NY-5). Your own question with no answer becomes `waiting_on_others` with a follow-up date [have] and shows under **To chase** when due. Everything follows Allow / Ask / Off and YOLO.
 
 ### Zoom: M2 Inputs, candidate matters [have]
 
@@ -820,6 +820,21 @@ One run view serves Try it, What it was fed and Why.
 
 ## 16. Order of work
 
+### Start here (for the session that builds it)
+
+Read this file's §2 (decisions), §4 (every place that changes) and the step you're on; `CORE_FEATURES.md` §17 is the list of rows. Everything below is decided: build without asking, one step at a time, and don't reopen a decision. If the code disagrees with this file, the code is the truth for what exists: fix the line here in the same commit.
+
+**Each step, the same way:** branch from `main` → build only what the step names and its §4 lines → its pytest file (`backend/tests/test_il_<module>.py`) and the Playwright check of each row it names (`frontend/e2e/core/17-intelligence.spec.ts`, fake model; create the file in step 2) → `make check` → the core checks and `node frontend/scripts/core-status.mjs <log>` → commit the code, the rows' new statuses and any guide page (`nexusai-guide`) that describes a changed screen → merge into `main` with a `CHANGELOG.md` line → next step.
+
+**Stop and ask the person only at these points:**
+- **Step 3** runs the real model and spends the ChatGPT allowance: ask first. Until then, every push stays (decision 7) and the defaults in §18 hold; go on to step 4.
+- **A row marked "mockup first"** (IL-2, 3, 4, 6, 7, 8, 9, 19, 24, 29, 30, 37): build its backend and API check, then show a mockup and wait for approval before its screen. Keep the design language in `CLAUDE.md`.
+- **Release:** the version needs Settings › Reset NexusAI (decision 17); the person tells users. Never move data from the old stores.
+
+**Never:** run evals or the real model without asking; delete anything on Google's server; start a scratch backend without `NEXUSAI_SECRETS_TEST_FILE`; edit `archive/`.
+
+**Order and why:** 1 → 2 make today's behaviour visible and the failing trace tests; 4 is small and stands alone; 5 (memory) before 6 (feedback), since both rewrite `personalization.py`; 7 (recall and context) needs 5; 8 needs 5 and 7; 9 is the screens, last, behind mockups. Round 2 starts only when every round-1 row is ☑️.
+
 Each step is small and changes only what it names. It is **done when every §4 line it owns is done and its check passes**. A step's check is its module's pytest file plus the Playwright test of each row it names (`frontend/e2e/core/17-intelligence.spec.ts`, fake model).
 
 ### Round 1: the foundation
@@ -892,12 +907,14 @@ The test for every piece: it fixes something seen in the code or the app, and a 
 
 ---
 
-## 18. Open questions
+## 18. Defaults for what was open
 
-1. **When a reply counts as owed:** after 4 working hours? Next morning? (IL-37)
-2. **Push limits:** how many instructions, and how many characters of ranked rows, before pulling takes over? From step 3; written into each agent file's `memory:`.
-3. **When Posty asks** (decision 19): a random reply, or the morning trigger?
-4. **How often the Brief agent runs between briefs** (IL-38): every 30 or 60 minutes of new mail?
+Chosen so the build isn't blocked (2026-12-12, by judgement, the person may change any): each is one value in one place.
+
+1. **A reply is owed** when a `next_action = reply` email is still unanswered at the next morning brief (IL-37). One rule, and it lines up with the brief.
+2. **Push limits:** 12 instructions and 2,000 characters of ranked facts per run, in each agent file's `memory:`; step 3's measurement may change them.
+3. **When Posty asks** (decision 19): in its first reply of the day after the morning brief, once a day. One function picks the moment, so a random reply is a one-line change.
+4. **The Brief agent between briefs** (IL-38): at most once an hour, only when there's newly judged mail.
 
 ## 19. References
 

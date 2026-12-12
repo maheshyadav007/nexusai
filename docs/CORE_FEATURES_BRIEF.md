@@ -209,7 +209,7 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-27 ❌ /remember → write_memory, active, says where it went · M9 Posty
 - IL-28 ❌ Push a small core with a header; pull more with read_memory · M5 Recall
 - IL-29 ❌ Consolidator proposes rows from grouped feedback; dashboard · M10 Consolidator
-- IL-30 ❌ Posty asks about 1–2 suggestions in passing, once a day; moment to decide · M9 Posty
+- IL-30 ❌ Posty asks about 1–2 suggestions in passing, once a day, after the morning brief · M9 Posty
 - IL-31 ❌ Recall: exact scope, keyword + meaning by rank (hiring finds recruitment), keyword fallback · M5 Recall
 - IL-32 ❌ Every output field names its reader · M7, M8
 - IL-33 ❌ Each agent file says what it's fed and which memory it reads · M6 Context
