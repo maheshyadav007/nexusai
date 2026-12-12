@@ -519,7 +519,7 @@ flowchart LR
 
 - The plate widens from "waiting on you or high" to all judged mail of the last day with reasons; the Brief agent picks by its role and your instructions **[change]**.
 - Code only removes or updates lines between runs (a matter closed); new lines come only from the Brief agent **[have]**.
-- **Per line, one way to say "not useful":** right-click › **Not useful for me**, the matter menu's Dismiss renamed (one menu everywhere, so the Matters page gets the new name too). It closes the line and its matter as today, and is one feedback row (`dismissed`) with the line's matter, emails and the brief's run (IL-17). The whole-brief 👍/👎 goes: a verdict on the whole brief can't say which line was wrong **[change]**.
+- **Per line, one way to say "not useful":** right-click › **Not useful for me**, the matter menu's Dismiss renamed (one menu everywhere, so the Matters page gets the new name too). It closes the line and its matter as today, and is one feedback row (`dismissed`) with the line's matter, emails and the brief's run (IL-17). The whole-brief 👍/👎 goes: a verdict on the whole brief can't say which line was wrong; the comment box beside them slides into their place **[change]**.
 - **What you write about the brief** ("people before projects", "Arun owns modem bugs") is your own words, so it's saved at once as an **active instruction for the Brief agent** and applies from the next brief, plus one feedback row (IL-23). No proposal, no question. The Brief agent no longer saves preferences itself **[change]**.
 
 ---
