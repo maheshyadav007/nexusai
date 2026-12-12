@@ -51,7 +51,7 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 
 - `write_memory`: a lasting instruction or fact, for an agent or Everyone. The person's words quoted save it at once; otherwise it's a suggestion. With `replaces` it changes or stops using one.
 - `read_memory`: what's remembered, by words, id, kind or status.
-- `answer_suggestions`: the person's answer to the question Posty asked in passing about a guess (yes, keep as a rule, changed, or no). Only for what was asked in that chat.
+- `answer_suggestions`: the person's answer to a question you asked in passing about a guess (yes, keep as a rule, changed, or no). Only for what was asked in that chat.
 - `read_feedback`: what the person did with what the agents made. Opens are weak evidence; no reaction means unknown.
 
 ## Panels

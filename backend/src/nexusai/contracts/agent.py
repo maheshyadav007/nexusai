@@ -1999,12 +1999,23 @@ class PreviewMail(BaseModel):
 
 
 class PreviewAgent(BaseModel):
-    """What the brief writer or Posty would be sent, for a message like this one."""
+    """What an agent would be sent, for a message like this one (the Mail agent: for an email)."""
 
     model_config = ConfigDict(extra="forbid")
 
-    agent: Literal["daily-prep", "session"]
+    agent: str = Field(min_length=1, max_length=120)
     text: str = Field(default="", max_length=2000)
+    thread: int | None = None
+
+
+class AgentPart(BaseModel):
+    """One named part of what an agent is sent (decision 25): on or off in its file."""
+
+    name: str
+    layer: str
+    on: bool
+    editable: bool = False
+    edited: bool = False
 
 
 class MailPreview(BaseModel):
@@ -2012,6 +2023,97 @@ class MailPreview(BaseModel):
     given: str
     instruction: str
     approx_tokens: int
+    parts: list[AgentPart] = Field(default_factory=list)
+
+
+EditablePart = Literal["role", "know-how"]
+
+
+class EditAgentPart(BaseModel):
+    """Your own words for an agent's role or the shared know-how (IL-3); the next run uses it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent: str = Field(min_length=1, max_length=120)
+    part: EditablePart
+    text: str = Field(min_length=1, max_length=40000)
+
+
+class GetPartVersions(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    agent: str = Field(min_length=1, max_length=120)
+    part: EditablePart
+
+
+class RestoreAgentPart(BaseModel):
+    """Bring back an earlier version, or the built-in one (version None). Nothing is lost."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent: str = Field(min_length=1, max_length=120)
+    part: EditablePart
+    version: int | None = None
+
+
+class PartVersion(BaseModel):
+    id: int | None
+    time: str | None
+    by: str
+    text: str
+    live: bool
+
+
+class PartVersions(BaseModel):
+    """Newest first; the built-in one always last (IL-4)."""
+
+    versions: list[PartVersion]
+
+
+class GetRunView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    turn: int
+
+
+class RunMemory(BaseModel):
+    id: int
+    kind: str
+    text: str
+    status: str
+
+
+class RunChange(BaseModel):
+    tool: str
+    detail: str
+    status: str
+    activity: int | None = None
+    undoable: bool = False
+
+
+class RunView(BaseModel):
+    """One run: what it was fed, why it decided, what it changed (IL-7, IL-8, IL-9). Try it
+    returns the same shape with nothing saved (IL-6)."""
+
+    turn: int | None
+    agent: str
+    time: str
+    decided: str = ""
+    reason: str = ""
+    layers: list[KnowledgeLayer] = Field(default_factory=list)
+    pushed: list[RunMemory] = Field(default_factory=list)
+    pulled: list[RunMemory] = Field(default_factory=list)
+    cut: list[RunMemory] = Field(default_factory=list)
+    matched: list[str] = Field(default_factory=list)
+    changes: list[RunChange] = Field(default_factory=list)
+
+
+class TryAgent(BaseModel):
+    """The Mail agent on one chosen email, nothing saved. Spends allowance, so only on request."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    thread: int
 
 
 class ReadMoreMail(BaseModel):

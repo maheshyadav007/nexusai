@@ -56,6 +56,7 @@ from nexusai.modules.agent import (
     kinds,
     mail_agent,
     matters,
+    memory_rows,
     paging,
     policy,
     prompts_builder,
@@ -580,8 +581,17 @@ def _snapshot(ctx: Context, session: str, path: Path, summary: str) -> None:
         shutil.copy2(path, stored)
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
-            "INSERT INTO activity (time, session, summary, undo_path, undo_snapshot, undo_existed) VALUES (?, ?, ?, ?, ?, ?)",
-            (datetime.now(UTC).isoformat(), session, summary, str(path), str(stored), int(existed)),
+            "INSERT INTO activity (time, session, summary, undo_path, undo_snapshot, undo_existed,"
+            " turn) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                datetime.now(UTC).isoformat(),
+                session,
+                summary,
+                str(path),
+                str(stored),
+                int(existed),
+                gateway.open_turn(work.tx, session),
+            ),
         )
         work.emit("activity.added", {"session": session}, source="agent", trace_id=ctx.trace_id)
 
@@ -590,8 +600,8 @@ def _record(ctx: Context, session: str, summary: str) -> None:
     """Something that can't be undone, such as a command."""
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
-            "INSERT INTO activity (time, session, summary) VALUES (?, ?, ?)",
-            (datetime.now(UTC).isoformat(), session, summary),
+            "INSERT INTO activity (time, session, summary, turn) VALUES (?, ?, ?, ?)",
+            (datetime.now(UTC).isoformat(), session, summary, gateway.open_turn(work.tx, session)),
         )
         work.emit("activity.added", {"session": session}, source="agent", trace_id=ctx.trace_id)
 
@@ -720,9 +730,8 @@ class _Search(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-# Per-run limits, counted in code and checked in one place (IL-34). Past one, the tool says so and
-# does nothing. read_memory's is for a run judging mail; a chat reads as it needs.
-LIMITS = {"write_memory": 3, "read_memory": 2}
+# Per-run limits: the tools' share of memory_rows.LIMITS (IL-34).
+LIMITS = {name: memory_rows.LIMITS[name] for name in ("write_memory", "read_memory")}
 # How many conversations one read_thread call takes. They share one tool output, so each gets less.
 MAX_THREADS_PER_READ = 10
 
@@ -3359,7 +3368,7 @@ def build_tools(
                 source=cards.name(ctx.bus.db, speaker) if speaker else "an agent",
                 status="active",
                 agent=target,
-                account=accounts.current_account(ctx.config) if scope.who else None,
+                account=accounts.read_accounts(ctx.config)[0] if scope.who else None,
                 who=scope.who,
                 evidence=evidence or [],
             )

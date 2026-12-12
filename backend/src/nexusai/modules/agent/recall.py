@@ -298,6 +298,7 @@ def record(found: Recalled) -> dict[str, Any]:
     return {
         "pushed": [{"id": r.id, "version": getattr(r, "version", None)} for r in found.pushed],
         "cut": [{"id": r.id, "version": getattr(r, "version", None)} for r in found.cut],
+        "matched": found.matched,
         "meaning": found.meaning,
         "seconds": found.seconds,
     }

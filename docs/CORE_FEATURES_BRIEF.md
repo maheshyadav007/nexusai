@@ -191,7 +191,7 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-9 ❌ Activity: runs, what they read and changed, Undo · M6 Context
 - IL-10 🟡 One write tool, write_memory; active only with you behind it, checked by code · M3 Memory
 - IL-11 🟡 Suggestions aren't approvals: only Posty asks; listed on the Memory page; one resolve · M3 Memory
-- IL-12 ❌ Rule said in chat → scoped instruction quoting you, says where it went · M9 Posty
+- IL-12 🟡 Rule said in chat → scoped instruction quoting you, says where it went · M9 Posty
 - IL-13 🟡 Nothing moved from old stores; needs a reset; never read again · M3 Memory
 - IL-14 🟡 Nothing learned from silence · M4 Feedback
 - IL-15 🟡 A change applies to future runs only; judged mail stays · M3 Memory
@@ -213,7 +213,7 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-31 🟡 Recall: exact scope, keyword + meaning by rank (hiring finds recruitment), keyword fallback · M5 Recall
 - IL-32 🟡 Every output field names its reader · M7, M8
 - IL-33 🟡 Each agent file says what it's fed and which memory it reads · M6 Context
-- IL-34 ❌ Per-run limits counted in code, one table · M3 Memory
+- IL-34 🟡 Per-run limits counted in code, one table · M3 Memory
 - IL-35 🟡 Disagreeing instructions: narrower scope, then newer, wins · M6 Context
 - IL-36 ❌ Brief's plate: all judged mail of the day, noise left out by its know-how · M2 Inputs, M8
 - IL-37 ❌ Replies owed found by themselves, with a draft ready · M7 Mail agent

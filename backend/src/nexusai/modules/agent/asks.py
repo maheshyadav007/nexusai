@@ -9,7 +9,7 @@ from nexusai.contracts.agent import MemoryRow
 from nexusai.kernel.module import Context
 from nexusai.modules.agent import briefs, memory_rows, personalization
 
-PER_DAY = 1
+PER_DAY = memory_rows.LIMITS["asks_per_day"]
 MOST_ROWS = 2
 ACTOR = "posty"
 

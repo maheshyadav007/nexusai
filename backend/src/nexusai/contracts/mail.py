@@ -291,6 +291,8 @@ class ThreadRow(BaseModel):
     # Kept from the AI by its folder, but a person replying named the person, so the AI reads it:
     # who, and the words that named them.
     named: str | None = None
+    # Waiting on them for a reply (IL-37, the label only); replying clears it.
+    reply_owed: bool = False
 
 
 class ThreadList(BaseModel):
