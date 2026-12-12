@@ -206,3 +206,4 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - IL-21 ❌ One matter per email, with why; Posty edits matters
 - IL-22 ❌ Posty asks for missing context in chat, when it matters, one a day
 - IL-23 ❌ Correct a brief line in your own words
+- IL-24 ❌ Mail agent's own Priority flag with a reason

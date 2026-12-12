@@ -1,6 +1,6 @@
 # Intelligence layer blueprint
 
-How Posty, the Mail agent and the Brief agent are fed, what they save, how you see it, and how they learn. Status: **design, 2026-12-12. Not built.** Feature rows: `CORE_FEATURES.md` §17 (IL-1…IL-23), plus PM-11…PM-13 and NY-10. Order of work: `INTELLIGENCE_LAYER_PLAN.md`.
+How Posty, the Mail agent and the Brief agent are fed, what they save, how you see it, and how they learn. Status: **design, 2026-12-12. Not built.** Feature rows: `CORE_FEATURES.md` §17 (IL-1…IL-24), plus PM-11…PM-13 and NY-10. Order of work: `INTELLIGENCE_LAYER_PLAN.md`.
 
 Marks used below: **[have]** exists in code today · **[change]** exists, changes · **[new]** to build.
 
@@ -216,7 +216,7 @@ flowchart TD
     IN[Gets: its prompt mail.md · what it knows ·<br/>related matters with open work · the conversation in untrusted tags]
     LOOK[May look further first:<br/>search_mail · read_thread · read_recipients · read_document]
     CALL[Ends with one record_triage call]
-    OUT["record_triage fields<br/><br/>What it is: summary · facts · category · smart_folders<br/>What it wants: status · next_action · follow_up_on · deadlines · suggested_action · question<br/>How much it matters: importance · notify · reason · confidence · review_reason<br/>Where it goes: smart_folders · matter<br/>Work it makes: tasks · reminders · finished · draft<br/>What it learned: learned<br/>Evidence: source_messages"]
+    OUT["record_triage fields<br/><br/>What it is: summary · facts · category · smart_folders<br/>What it wants: status · next_action · follow_up_on · deadlines · suggested_action · question<br/>How much it matters: importance · notify · reason · confidence · review_reason<br/>Where it goes: smart_folders · matter · in_priority + priority_reason (planned)<br/>Work it makes: tasks · reminders · finished · draft<br/>What it learned: learned<br/>Evidence: source_messages"]
     IN --> LOOK --> CALL --> OUT
   end
   F -. zoom .- FZ
@@ -278,6 +278,8 @@ Its whole answer is one `record_triage` call (`_RecordTriage` in `modules/agent/
 | | `confidence` | `high` · `medium` · `low` | Default `medium` |
 | | `review_reason` | text or null, ≤ 500 | Why a person should check this judgement |
 | Where it goes | `matter` | number or null | One of the listed matters (§4a); code checks it's on the list |
+| | `in_priority` **[planned, IL-24]** | true · false | Put it in Priority, apart from importance: what the person asked to see there |
+| | `priority_reason` **[planned, IL-24]** | text | Why it's in Priority, shown on hover ("you asked for [x] mail until Jan 1") |
 | Work it makes | `tasks` | list of `{title, due, updates}` | `updates: "task:88"` changes an open task instead of adding one |
 | | `reminders` | list of `{title, when}` | `when` as YYYY-MM-DDTHH:MM |
 | | `finished` | list like `task:88`, `reminder:12` | Open work this mail shows is done |
@@ -286,7 +288,9 @@ Its whole answer is one `record_triage` call (`_RecordTriage` in `modules/agent/
 | Evidence | `source_messages` | list of message ids | What it actually read; never invented |
 | Learning runs only | `groups` | list, ≤ 30 | Used when judging groups of senders at setup, not for one email |
 
-IL-20 plans to regroup these by intent and add `kind`, `ask`, `asked_by` and `due`; the table above is what's built today.
+IL-20 plans to regroup these by intent and add `kind`, `ask`, `asked_by` and `due`; IL-24 adds `in_priority` and `priority_reason` (marked planned). Everything else in the table is built today.
+
+**Why Priority gets its own field (agreed 2026-12-12).** The person sees a Priority list, not an importance score, so they ask in those words: "show [x] mail in Priority for 20 days". The agent answers in the same words: `in_priority` with a reason. Priority then shows mail the agent put there, plus what the What Priority shows setting brings in (waiting on you or others, important, folders shown here). The instruction lives where all instructions do, as a preference with its end date (`expires_at`); no separate rule type.
 
 It is kept empty on purpose. How-it-reached-you was planned there and dropped (plan §2): the agent reads From, To, Cc and the text itself. A fact goes in only when a check shows the agent misjudging without it, and only as a plain fact, never a verdict or a gate.
 
