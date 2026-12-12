@@ -187,7 +187,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - IL-1 ❌ One prompt in seven parts, same order for all three agents
 - IL-2 ❌ Agent page: every part, folded, exactly as fed
 - IL-3 ❌ Edit any part in place; next run uses it
-- IL-4 ❌ Edited vs built-in, Reset, versions with Undo
+- IL-4 ❌ Edited vs built-in; version picker with diff, Built-in last
 - IL-5 ❌ Corporate know-how part, shared by Mail and Brief
 - IL-6 ❌ Try it: prompt and result, nothing saved
 - IL-7 ❌ Every run keeps what it was fed
