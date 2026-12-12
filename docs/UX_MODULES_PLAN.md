@@ -107,3 +107,4 @@ Kept in the code, out of the sidebar or behind developer options, until they ear
 - Snooze for mail, schedule send, rich-text formatting
 - Calendar and meetings, people and contacts, notes, artifacts
 - The old messages core (`messages.ingest`, inbox folder): retired once Matrix works
+- One `Input` contract for every source (mail, messages, notes), with matters linking any input: when a second source is live (intelligence plan v2, tag `intelligence-plan-v2`)

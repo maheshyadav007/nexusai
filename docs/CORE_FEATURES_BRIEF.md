@@ -183,7 +183,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - DT-4 🟡 Quick-ask shortcut
 
 ## 17. Intelligence layer
-- IL-1 ❌ One prompt in seven groups of typed items, same order for all agents
+- IL-1 ❌ One prompt shape for all agents: role, know-how, pushed core, task, output
 - IL-2 ❌ Agent page: every part, folded, exactly as fed
 - IL-3 ❌ Edit any part in place; next run uses it
 - IL-4 ❌ Edited vs built-in; version picker with diff, Built-in last
@@ -198,8 +198,8 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - IL-13 ❌ Old prompt files moved into preferences
 - IL-14 ❌ Corrections kept with the decision and versions
 - IL-15 ❌ A correction re-judges similar open mail
-- IL-16 ❌ Same correction 3× → proposal
-- IL-17 ❌ Brief line reactions → proposal
+- IL-16 ❌ Repeated corrections → proposal via the consolidator
+- IL-17 ❌ Brief line reactions → feedback rows → consolidator
 - IL-18 ❌ Mistakes kept as cases; Check after an edit
 - IL-19 ❌ Memory with where it came from
 - IL-20 ❌ Mail judgement grouped by intent
@@ -207,8 +207,11 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - IL-22 ❌ Posty asks for missing context in chat, when it matters, one a day
 - IL-23 ❌ Correct a brief line in your own words
 - IL-24 ❌ Mail agent's own Priority flag with a reason
-- IL-25 ❌ Typed items from one registry, each with writer and reader
-- IL-26 ❌ One history and Undo for every item
+- IL-25 ❌ One memory table, proposed → confirmed; old stores moved in
+- IL-26 ❌ One feedback log, linked to run and rows used
 - IL-27 ❌ Agents only propose; Posty or you decide
-- IL-28 ❌ One Input for every source: mail, messages, notes
-- IL-29 ❌ One learning loop over all corrections
+- IL-28 ❌ Push a small core, pull more with recall_memory
+- IL-29 ❌ Consolidator groups feedback, proposes rows
+- IL-30 ❌ Posty asks about 2–3 proposed rows, once a day
+- IL-31 ❌ Recall by scope, keyword, meaning; retrieval score
+- IL-32 ❌ Every output field names its reader
