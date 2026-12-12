@@ -3,6 +3,12 @@ name: daily-prep
 description: 'Give it anything about the brief on Today: writing it, updating it, or changing how it''s
   written.'
 nexusai:
+  # What this agent is sent, in order; a part left out is off (INTELLIGENCE_LAYER decision 25).
+  context: [system, who-you-are, role, know-how, instructions, about, facts, brief-now]
+  memory:
+    reads: [daily-prep, all]
+    instructions: 12
+    factsChars: 2000
   displayName: Brief writer
   handle: brief
   role: Writes your morning brief from what needs you, and follows what you write about it.

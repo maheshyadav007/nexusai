@@ -34,6 +34,7 @@ test("IL-26 re-marking an email is exactly one feedback row with its old, new an
   await page.getByRole("option", { name: "High importance" }).click();
   await expect.poll(async () => (await feedback(request)).length).toBe(before + 1);
   const [row] = await feedback(request);
+  if (!row) throw new Error("no feedback row");
   expect(row.action).toBe("re-marked");
   expect(row.new).toBe("high");
   expect(row.refs).toMatchObject({ field: "importance", subject });

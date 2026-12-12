@@ -5,7 +5,7 @@ import platform
 import re
 import shutil
 import sys
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from importlib import resources
 from pathlib import Path
 
@@ -22,6 +22,16 @@ NEEDS = re.compile(r"^<!-- needs: ([a-z_, ]+) -->\n", re.M)
 
 def packaged(name: str) -> str:
     return resources.files(__package__).joinpath("prompts", name).read_text("utf-8")
+
+
+def know_how(pack: str = "corp") -> str:
+    """Shared know-how, one file read by every agent that lists it (IL-5)."""
+    return (
+        resources.files(__package__)
+        .joinpath("prompts", "knowledge", f"{pack}.md")
+        .read_text("utf-8")
+        .strip()
+    )
 
 
 def posix_shell() -> str:
@@ -80,6 +90,9 @@ def build_layers(
     about: str = "",
     corrections: str = "",
     mailbox: str = "",
+    brief_now: str = "",
+    know: str = "",
+    context: Sequence[str] | None = None,
     db: Database | None = None,
     skills: list[str] | None = None,
     tools: Collection[str] | None = None,
@@ -116,6 +129,8 @@ def build_layers(
     if team:
         layers.append(Layer("Who you are", team))
     layers.append(Layer("Agent prompt", text))
+    if know:
+        layers.append(Layer("Know-how", know))
     if found is not None and found.kind == "yours":
         # Run as the lead, with what's different about a routine: nobody is waiting on it.
         note = agent_base(cards.ROUTINE_NOTE)
@@ -144,4 +159,16 @@ def build_layers(
         layers.append(Layer("What the mailbox shows", mailbox))
     if memory:
         layers.append(Layer("Memory", memory))
-    return layers
+    if brief_now:
+        layers.append(Layer("The brief on Today now", brief_now))
+    return in_order(layers, context)
+
+
+def in_order(layers: list[Layer], context: Sequence[str] | None) -> list[Layer]:
+    """The agent file's parts, in its order; a part it doesn't list is off (decision 25)."""
+    if context is None:
+        return layers
+    from nexusai.modules.agent.recall import LAYER_OF
+
+    by_name = {layer.name: layer for layer in layers}
+    return [by_name[LAYER_OF[part]] for part in context if LAYER_OF.get(part) in by_name]

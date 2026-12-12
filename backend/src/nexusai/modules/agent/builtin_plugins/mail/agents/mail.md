@@ -4,6 +4,12 @@ description: 'Give it work that means reading mail in depth: triaging many email
   or a month of mail, or learning from past mail. Not for moving or marking one email; {{agent.session.name}}
   does that.'
 nexusai:
+  # What this agent is sent, in order; a part left out is off (INTELLIGENCE_LAYER decision 25).
+  context: [system, who-you-are, role, know-how, instructions, about, facts, starred, marked-important]
+  memory:
+    reads: [mail, all]
+    instructions: 12
+    factsChars: 2000
   displayName: Mail agent
   handle: mail
   role: 'Judges your mail: what matters, what needs a reply, what to chase and where it goes.'

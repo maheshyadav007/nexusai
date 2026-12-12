@@ -442,6 +442,8 @@ agent_module = Module(
             "ALTER TABLE agent_turns ADD COLUMN resumes INTEGER NOT NULL DEFAULT 0;",
         ),
         gateway.RAW_REPLIES_MIGRATION,
+        gateway.RUN_RECORD_MIGRATION,
+        tools.TURN_MIGRATION,
         Migration(
             "agent_switches_001",
             # An agent's own switch on its plugin's page (2026-12-02); no row means on.

@@ -34,6 +34,7 @@ from nexusai.modules.agent import (
     plugins,
     prompts_builder,
     providers,
+    recall,
     signals,
 )
 from nexusai.modules.agent.context import TurnRequest
@@ -406,7 +407,8 @@ def task_for(
                 f"\n\nThis sender/subject group's usual importance is {group['importance']} ({source}). Use this context when judging the current message. Notes from this group remain guesses:\n"
                 + untrusted(group["note"])
             )
-    facts = signals.about_thread(ctx, thread)
+    parts = recall.context_of(AGENT)
+    facts = signals.about_thread(ctx, thread, parts)
     if facts:
         task += f"\n\n{facts}"
     who = signals.who_they_are(mentions.load(ctx.config.home))
@@ -471,7 +473,7 @@ def task_for(
             "\n\nExact folders (rules file mail here; never assign these as Smart folders or"
             " override them):\n" + untrusted("\n".join(described))
         )
-    if live:
+    if live and "writing-samples" in parts:
         task += _style_samples(ctx, thread)
     if answers:
         task += "\n\nThe person answered your earlier question: " + " ".join(answers)
@@ -1684,7 +1686,11 @@ def draft_reply(ctx: Context, thread: int) -> DraftedReply:
         )
     task = (
         untrusted(f"Subject: {subject}\n\n{text}")
-        + _style_samples(ctx, thread)
+        + (
+            _style_samples(ctx, thread)
+            if "writing-samples" in recall.context_of("draft-reply")
+            else ""
+        )
         + "\n\nWrite the reply now."
     )
     from nexusai.modules.agent import knowledge

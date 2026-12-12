@@ -225,6 +225,9 @@ def test_every_agents_tools_are_as_they_were_but_for_the_organizer_fold() -> Non
         # Added since (2026-12-02 prompt audit): the Brief writer's prompt saves wishes with it.
         if agent == "daily-prep" and expected_allowed is not None:
             expected_allowed = sorted({*expected_allowed, "write_memory"})
+        # The Mail agent may pull memory while judging, at most twice (intelligence layer step 7).
+        if agent == "mail" and has_email == "True" and expected_allowed is not None:
+            expected_allowed = sorted({*expected_allowed, "read_memory"})
         assert new_allowed == expected_allowed, key
         if allowed is None:
             kept_out = set(

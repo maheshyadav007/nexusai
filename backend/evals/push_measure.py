@@ -2,6 +2,7 @@
 """Intelligence layer step 3: do the extra pushes help the Mail agent judge? (§16)
 
     cd backend && uv run python evals/push_measure.py --run "5.6 Luna:medium"
+    cd backend && uv run python evals/push_measure.py --run "5.6 Luna:medium" --without top-contacts
 
 About 20 cases with a wanted judgement (what the person corrected it to), each judged twice with
 today's context and twice with the core only. The pushes measured (§10, "Pushed into email
@@ -74,39 +75,43 @@ def own_corrections(persona: dict[str, str], who: str) -> str:
     return "\n".join([header, *mine]) if mine else ""
 
 
-def labels(case: dict[str, Any], persona: dict[str, str]) -> list[str]:
+# The pushes step 3 measured, by their names in an agent file's `context:` (decision 25).
+MEASURED = ("corrections", "top-contacts", "addressed-alone", "names-you", "writing-samples")
+
+
+def labels(case: dict[str, Any], persona: dict[str, str], on: set[str]) -> list[str]:
     me, name = own_address(persona), first_name(persona)
     to = {a.strip().lower() for a in case["to"].split(",")}
     out = []
-    if to == {me} and not case.get("cc"):
+    if "addressed-alone" in on and to == {me} and not case.get("cc"):
         out.append("- The latest incoming message is addressed to the person alone")
-    if name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", case["body"]):
+    if "names-you" in on and name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", case["body"]):
         out.append(f"- The latest incoming message names the person (“{name}”) in its text")
     return out
 
 
-def task(case: dict[str, Any], data: dict[str, Any], full: bool) -> str:
+def task(case: dict[str, Any], data: dict[str, Any], on: set[str]) -> str:
     text = mail_matrix.task_for(case, data["categories"])
-    if not full:
-        return text
-    extra = labels(case, data["persona"])
+    extra = labels(case, data["persona"], on)
     if extra:
         text += "\n\nMailbox observations, scoped to this conversation:\n" + "\n".join(extra)
-    if not NO_REPLY.search(case["from"]):
+    if "writing-samples" in on and not NO_REPLY.search(case["from"]):
         joined = "\n---\n".join(SAMPLES[data["set"]])
         text += "\n\nHow the person writes, from their sent mail:\n" + untrusted(joined)
     return text
 
 
-def layers(ctx: Any, data: dict[str, Any], case: dict[str, Any], full: bool) -> list[Layer]:
+def layers(ctx: Any, data: dict[str, Any], case: dict[str, Any], on: set[str]) -> list[Layer]:
     persona = data["persona"]
     built = prompts_builder.build_layers(
         ctx.config,
         "mail",
         instructions=persona["personal"],
         about=persona["about"],
-        corrections=persona["corrections"] if full else own_corrections(persona, sender(case)),
-        mailbox=persona["mailbox"] if full else "",
+        corrections=persona["corrections"]
+        if "corrections" in on
+        else own_corrections(persona, sender(case)),
+        mailbox=persona["mailbox"] if "top-contacts" in on else "",
         db=ctx.bus.db,
         skills=skills.index(ctx, "mail"),
         tools=tools.TRIAGE_TOOLS,
@@ -128,15 +133,15 @@ def load_cases(extra: int) -> list[tuple[dict[str, Any], dict[str, Any]]]:
     return picked + [(c, b5g) for c in judged[:extra]]
 
 
-def judge(ctx: Any, case: dict[str, Any], data: dict[str, Any], full: bool) -> dict[str, Any]:
+def judge(ctx: Any, case: dict[str, Any], data: dict[str, Any], on: set[str]) -> dict[str, Any]:
     told = mail_agent._template("mail-model")
     try:
         done = gateway.call_model(
             ctx,
             agent="mail",
             session=None,
-            layers=layers(ctx, data, case, full),
-            messages=[Message("user", f"{task(case, data, full)}\n\n{told}")],
+            layers=layers(ctx, data, case, on),
+            messages=[Message("user", f"{task(case, data, on)}\n\n{told}")],
             tools=[mail_eval._tool()],
         )
         got = done.tool_calls[0].arguments if done.tool_calls else {"no_call": done.text}
@@ -163,7 +168,16 @@ def main() -> None:
         default=25.0,
         help="Stop if the 5-hour window used passes this share.",
     )
+    parser.add_argument(
+        "--without",
+        default=",".join(MEASURED),
+        help="Parts left out in the second variant, by name, so one can be measured alone.",
+    )
     options = parser.parse_args()
+    without = {part.strip() for part in options.without.split(",") if part.strip()}
+    if not without <= set(MEASURED):
+        raise SystemExit(f"--without takes some of: {', '.join(MEASURED)}")
+    variants = {"full": set(MEASURED), "core": set(MEASURED) - without}
     model, _, effort = options.run.partition(":")
     effort = effort.strip().lower() or "medium"
     if effort not in scratch.EFFORTS or effort == "high":
@@ -182,7 +196,7 @@ def main() -> None:
             row: dict[str, Any] = {"case": case["id"], "set": data["set"]}
             for variant in ("full", "core"):
                 row[variant] = [
-                    judge(ctx, case, data, variant == "full") for _ in range(options.repeats)
+                    judge(ctx, case, data, variants[variant]) for _ in range(options.repeats)
                 ]
             if not before:
                 before = scratch.plan_usage()
@@ -210,6 +224,7 @@ def main() -> None:
         "model": name,
         "model_id": identifier,
         "effort": effort,
+        "without": sorted(without),
         "stopped": stopped,
         "full": f"{full}/{total}",
         "core": f"{core}/{total}",

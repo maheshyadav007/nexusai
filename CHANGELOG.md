@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-13
+
+**Changed**
+- Each agent is given only the memory that fits the email or message in hand: your instructions for it first (someone's own before the agent's, before everyone's), then the facts that match by word or meaning, with a line saying what matched. An agent can look up more when something seems familiar.
+- The Mail agent no longer gets your corrections for every sender, your top contacts, or "addressed to you alone" and "names you" labels: measured, they changed nothing. Each is a switch in its agent file and can come back. Tool and list mail (PLM, Swarm, Jira, CI, newsletters) is judged by one shared note the Mail agent and the brief both read.
+
 ## 2026-12-12
 
 **Changed**

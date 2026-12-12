@@ -50,6 +50,7 @@ from nexusai.modules.agent import (
     citations,
     clock,
     file_search,
+    gateway,
     installs,
     jobs,
     kinds,
@@ -78,6 +79,10 @@ from nexusai.modules.planner import module as planner
 
 log = structlog.get_logger()
 # Why each call failed, in the words of docs/TOOLS_PLAN.md §6, so the commonest causes show.
+# Each tool call knows the turn it belongs to (intelligence layer step 7, IL-7).
+TURN_MIGRATION = Migration(
+    "agent_tool_call_turn_001", "ALTER TABLE tool_calls ADD COLUMN turn INTEGER;"
+)
 CAUSE_MIGRATION = Migration(
     "agent_tools_cause_001", "ALTER TABLE tool_calls ADD COLUMN cause TEXT;"
 )
@@ -442,8 +447,8 @@ def _log_call(
             cause = "not_allowed"
     with ctx.bus.db.transaction() as tx:
         tx.execute(
-            "INSERT INTO tool_calls (session, tool_call_id, tool, input, result, status, approved_by, started, duration_ms, cause)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO tool_calls (session, tool_call_id, tool, input, result, status, approved_by, started, duration_ms, cause, turn)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 session,
                 call_id,
@@ -455,6 +460,7 @@ def _log_call(
                 datetime.now(UTC).isoformat(),
                 ms,
                 cause,
+                gateway.open_turn(tx, session),
             ),
         )
     log.info("tool_call", tool=tool, status=status, approved_by=approved_by, ms=ms, session=session)
@@ -1383,6 +1389,7 @@ TRIAGE_TOOLS = frozenset(
         "read_thread",
         "read_recipients",
         "read_document",
+        "read_memory",
     }
 )
 # Learning sender groups in setup takes only this: one result per group.
@@ -3177,15 +3184,44 @@ def build_tools(
             evidence=evidence or [],
         )
 
-    def read_feedback(tool_call_id: str) -> str:
+    def read_feedback(
+        tool_call_id: str,
+        target: str | None = None,
+        sender: str | None = None,
+        matter: int | None = None,
+        since: str | None = None,
+        until: str | None = None,
+        offset: int = 0,
+    ) -> str:
         from nexusai.modules.mail import accounts
 
         rows = ctx.bus.db.fetch_all(
-            "SELECT id,time,action,artifact,artifact_id,old_value,new_value,refs,run FROM feedback"
-            " WHERE actor='person' AND (account=? OR account IS NULL) ORDER BY rowid DESC LIMIT 30",
-            (accounts.current_account(ctx.config),),
+            "SELECT time, action, artifact AS target, artifact_id AS target_id, old_value AS old,"
+            " new_value AS new, refs, run FROM feedback WHERE actor = 'person'"
+            " AND (account = ? OR account IS NULL) AND (? IS NULL OR artifact = ?)"
+            " AND (? IS NULL OR json_extract(refs, '$.sender') = ?)"
+            " AND (? IS NULL OR json_extract(refs, '$.matter') = ? OR (artifact = 'matter'"
+            " AND artifact_id = CAST(? AS TEXT))) AND (? IS NULL OR time >= ?)"
+            " AND (? IS NULL OR time < ?) ORDER BY rowid DESC LIMIT 500",
+            (
+                accounts.current_account(ctx.config),
+                target,
+                target,
+                sender.casefold() if sender else None,
+                sender.casefold() if sender else None,
+                matter,
+                matter,
+                matter,
+                since,
+                since,
+                until,
+                until,
+            ),
         )
-        return _untrusted(json.dumps([dict(r) for r in rows]))
+        if not rows:
+            return "Nothing found."
+        text = "\n".join(json.dumps(dict(r), ensure_ascii=False) for r in rows)
+        return _untrusted(paging.part(text, offset, "read_feedback"))
 
     def _person_words() -> str:
         """The person's own messages in this chat and their answers to its questions. Mail and
@@ -3352,16 +3388,18 @@ def build_tools(
             stop = _past_limit("read_memory")
             if stop:
                 return stop
+        from nexusai.modules.agent import recall
+
+        # The same ranker a run's push uses, within this agent file's scopes (IL-28).
+        memory = recall.memory_of(cards.engine(ctx.bus.db, speaker))
         rows = [
             row
             for row in memory_rows.listing(ctx, status=status, kind=kind)
-            if (speaker == cards.ENGINE or row.agent in {speaker, "all"})
-            and (id is None or row.id == id)
+            if memory.reads_row(row) and (id is None or row.id == id)
         ]
-        words = set(_plain_words(query).split())
-        if words:
-            overlap = {r.id: len(words & set(_plain_words(r.text).split())) for r in rows}
-            rows = sorted((r for r in rows if overlap[r.id]), key=lambda r: -overlap[r.id])
+        if query.strip():
+            meaning = recall.meaning(query, 20)
+            rows = recall.rank(rows, query, None, memory, meaning).ranked
         text = "\n".join(
             f"[memory:{r.id}] {r.kind}, for {r.agent}"
             + (f", about {', '.join(r.who)}" if r.who else "")

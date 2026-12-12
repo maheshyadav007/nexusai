@@ -3,6 +3,12 @@ name: interview
 description: Runs only as its own interview after setup, to learn how the person judges mail. Not given
   other work.
 nexusai:
+  # What this agent is sent, in order; a part left out is off (INTELLIGENCE_LAYER decision 25).
+  context: [system, who-you-are, role, instructions, about, facts]
+  memory:
+    reads: [mail, all]
+    instructions: 12
+    factsChars: 2000
   displayName: First meeting
   handle: meeting
   role: Asks a few questions so the agents judge your mail the way you would.
