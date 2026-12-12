@@ -183,35 +183,36 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - DT-4 🟡 Quick-ask shortcut
 
 ## 17. Intelligence layer
-- IL-1 ❌ One prompt shape for all agents: role, know-how, pushed core, task, output
-- IL-2 ❌ Agent page: every part, folded, exactly as fed
-- IL-3 ❌ Edit any part in place; next run uses it
-- IL-4 ❌ Edited vs built-in; version picker with diff, Built-in last
-- IL-5 ❌ Corporate know-how part, shared by Mail and Brief
-- IL-6 ❌ Try it: prompt and result, nothing saved
-- IL-7 ❌ Every run keeps what it was fed
-- IL-8 ❌ Why: the parts and lines a judgement rested on
-- IL-9 ❌ Activity: runs, changes, Undo
-- IL-10 ❌ Only Posty changes things; Mail and Brief propose
-- IL-11 ❌ Proposals: Use it / Keep mine, asked once
-- IL-12 ❌ Said in chat → scoped preference, says where it went
-- IL-13 ❌ Old prompt files moved into preferences
-- IL-14 ❌ Corrections kept with the decision and versions
-- IL-15 ❌ A correction re-judges similar open mail
-- IL-16 ❌ Repeated corrections → proposal via the consolidator
-- IL-17 ❌ Brief line reactions → feedback rows → consolidator
-- IL-18 ❌ Mistakes kept as cases; Check after an edit
-- IL-19 ❌ Memory with where it came from
-- IL-20 ❌ Mail judgement grouped by intent
-- IL-21 ❌ One matter per email, with why; Posty edits matters
-- IL-22 ❌ Posty asks for missing context in chat, when it matters, one a day
-- IL-23 ❌ Correct a brief line in your own words
-- IL-24 ❌ Mail agent's own Priority flag with a reason
-- IL-25 ❌ One memory table, proposed → confirmed; old stores moved in
-- IL-26 ❌ One feedback log, linked to run and rows used
-- IL-27 ❌ Agents only propose; Posty or you decide
-- IL-28 ❌ Push a small core, pull more with recall_memory
-- IL-29 ❌ Consolidator groups feedback, proposes rows
-- IL-30 ❌ Posty asks about 2–3 proposed rows, once a day
-- IL-31 ❌ Recall by scope, keyword, meaning; retrieval score
-- IL-32 ❌ Every output field names its reader
+Modules (blueprint §1): M2 Memory · M3 Feedback · M4 Recall · M5 Builder · M6 Run record · M7 Mail agent · M8 Brief agent · M9 Posty · M10 Pages · M11 Consolidator. Round 2: IL-16, IL-29.
+- IL-1 ❌ One builder, one order: role, know-how, pushed rows, task, input, Output · M5 Builder
+- IL-2 ❌ Agent page: its parts on a sample email, exactly as fed · M10 Pages
+- IL-3 ❌ Edit role, know-how, Output in place; next run uses it · M10 Pages
+- IL-4 ❌ Edited vs built-in; version picker, Built-in last, nothing lost · M10 Pages
+- IL-5 ❌ Corporate know-how: one shared file for Mail and Brief · M5 Builder
+- IL-6 ❌ Try it: the run view on a chosen email, nothing saved · M6 Run record
+- IL-7 ❌ Every run keeps rows pushed/pulled and part versions; What it was fed · M6 Run record
+- IL-8 ❌ Why: the reason and the rows used, linked to the Memory page · M6 Run record
+- IL-9 ❌ Activity: runs, what they read and changed, Undo · M6 Run record
+- IL-10 ❌ One write tool, write_memory; code sets status by caller · M2 Memory
+- IL-11 ❌ Proposed rows: Use it / Keep mine on the Memory page, asked once · M10 Pages
+- IL-12 ❌ Rule said in chat → scoped instruction, shown first, says where it went · M9 Posty
+- IL-13 ❌ Old stores moved into memory once; never read again · M2 Memory
+- IL-14 ❌ Nothing learned from silence · M3 Feedback
+- IL-15 ❌ A change applies to future runs only; judged mail stays · M2 Memory
+- IL-16 ❌ Credit per ranked row; a row behind repeated corrections is flagged · M11 Consolidator
+- IL-17 ❌ Brief line reactions → one feedback row each, linked · M3 Feedback
+- IL-18 ❌ Retrieval set scored with no model, in the checks · M4 Recall
+- IL-19 ❌ Memory page: every row with source and status; the one place to edit · M10 Pages
+- IL-20 ❌ Mail judgement grouped by intent; category, learned, groups out · M7 Mail agent
+- IL-21 ❌ One matter per email, with why; Posty edits matters · M7 Mail agent
+- IL-22 ❌ Proposed rows never pushed, never applied · M4 Recall
+- IL-23 ❌ Correct a brief line in your words → feedback, fixed line, proposal · M3 Feedback
+- IL-24 ❌ Mail agent's own Priority flag with a reason, honours expiry · M7 Mail agent
+- IL-25 ❌ One memory table: kind, status, exact scope, evidence, versions, expiry · M2 Memory
+- IL-26 ❌ One feedback log: each action, old/new, refs, run · M3 Feedback
+- IL-27 ❌ /remember → write_memory, active, says where it went · M9 Posty
+- IL-28 ❌ Push a small core with a header; pull more with read_memory · M4 Recall
+- IL-29 ❌ Consolidator proposes rows from grouped feedback; dashboard · M11 Consolidator
+- IL-30 ❌ Posty asks about 2–3 proposals or missing context, once a day · M9 Posty
+- IL-31 ❌ Recall: exact scope, keyword + meaning by rank, keyword fallback · M4 Recall
+- IL-32 ❌ Every output field names its reader · M7, M8

@@ -1,27 +1,28 @@
 # Intelligence layer blueprint
 
-How Posty, the Mail agent and the Brief agent are fed, what they remember, how they learn, and what you see. Status: **design v3, 2026-12-12: one memory table, one feedback log, push a small core and pull the rest. Not built.** v1 and v2 are kept at git tags `intelligence-plan-v1` and `intelligence-plan-v2`; what changed and why is in `INTELLIGENCE_LAYER_PLAN.md` §1. Feature rows: `CORE_FEATURES.md` §17 (IL-1…IL-32).
+How Posty, the Mail agent and the Brief agent are fed, what they remember, how they learn, and what you see. Status: **design v4, 2026-12-12. Not built.** This file is the *design* only. Why, decisions, order of work and open questions: `INTELLIGENCE_LAYER_PLAN.md`. Rows: `CORE_FEATURES.md` §17 (IL-1…IL-32).
 
-Marks: **[have]** exists in code today · **[change]** exists, changes · **[new]** to build · **[later]** only when a check shows it's needed.
+Marks: **[have]** in code today · **[change]** exists, changes · **[new]** to build · **[later]** only when a measurement shows it helps · **[round 2]** after the foundation.
 
-**The layer in one line:** the person's words and actions are kept in two tables; code pushes a small, relevant core into every run; the agent pulls more when it needs it; agents return typed results and only *propose* memory; a consolidator turns repeated feedback into proposals, and Posty asks the person to settle them.
+**In one line:** your words and actions are kept in two tables; code pushes a small core into every run and the agent pulls more with `read_memory`; agents only propose memory; the layer is eleven modules, each with one job, one contract and one check, so a wrong answer points at one module.
 
 ## Key to every diagram
 
 | Look | Means |
 |---|---|
-| Blue box | **Code** decides or fetches. The box names the approach (rule, FTS5 keyword, meaning, scoring). No model. |
-| Green box | **An agent** (a model) decides. |
-| Amber box | **You**, the person. |
-| Grey cylinder | A table. |
-| Dashed amber box | **[later]**: planned, built only when a check shows it helps. |
-| Thick border | Has its own zoom below; click it in the viewer. |
-| `==>` thick arrow | Code **pushes** into a run. |
-| `-.->` dashed arrow | The agent **pulls** with a tool, when it decides to. |
+| Blue box | **Code** decides or fetches; the box names the approach (rule, FTS5 keyword, meaning, scoring). No model |
+| Green box | **An agent** (a model) decides |
+| Amber box | **You** |
+| Grey cylinder | A table |
+| Dashed box | **[later]** or **[round 2]** |
+| Thick border | Has its own zoom below; click it in the viewer |
+| `M1`…`M11` | The module (§1) |
+| `==>` thick arrow | Code **pushes** into a run |
+| `-.->` dashed arrow | The agent **pulls** with a tool, when it decides to |
 
 ---
 
-## 1. The whole picture
+## 1. The modules
 
 ![The whole picture](diagrams/blueprint-overview.svg)
 
@@ -30,112 +31,171 @@ Marks: **[have]** exists in code today · **[change]** exists, changes · **[new
 ```mermaid
 %%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": true, "nodeSpacing": 28, "rankSpacing": 34, "padding": 10}}}%%
 flowchart TD
-  YOU["<b>You</b><br/>• chat with Posty<br/>• accept · dismiss · re-mark<br/>• answer Posty's questions"]:::you
-  NEW[New mail]:::code
-  NEW --> RULES["<b>Rules</b> · code<br/>header rules · Exact folders ·<br/>Hide from AI"]:::code
-  RULES --> RECALL["<b>recall</b> · code · zoom §3<br/>scope filter · keyword · meaning ·<br/>a small core, logged by id"]:::codez
-  MEM[("<b>memory</b><br/>facts · instructions · about you ·<br/>patterns · proposed → confirmed")]:::store
-  FB[("<b>feedback</b><br/>every action you take,<br/>linked to mail, matter, run, rows used")]:::store
-  MEM --> RECALL
-  RECALL == pushes ==> MA["<b>Mail agent</b> · zoom §4<br/>judges each email ·<br/>Priority · matter · draft"]:::agentz
-  MA -. recall_memory · read_feedback .-> MEM
-  MA --> CHECK["<b>Checks and saves</b> · code<br/>valid folder · matter on the list ·<br/>one transaction"]:::code
-  CHECK --> MAT[("<b>Matters</b> · zoom §4a")]:::storez
-  CHECK --> PRI[Priority · Needs you]:::code
-  MAT --> PLATE["<b>Plate</b> · code<br/>open matters + judged mail with reasons"]:::code
-  PLATE == pushes ==> BA["<b>Brief agent</b> · zoom §5<br/>picks and writes Today"]:::agentz
-  RECALL == pushes ==> BA
+  YOU["<b>You</b><br/>chat · /remember · accept · dismiss · re-mark ·<br/>react · answer Posty"]:::you
+  NEW[New mail]:::code --> RULES["<b>M1 Rules</b> · code<br/>header rules · Exact folders · Hide from AI"]:::code
+  RULES --> CM["Candidate matters · code · zoom<br/>ids · sender + subject · people, scored"]:::codez
+  MEM[("<b>memory</b>")]:::store
+  FB[("<b>feedback</b>")]:::store
+  MEM --> RECALL["<b>M4 Recall</b> · code · zoom<br/>scope · keyword + meaning by rank"]:::codez
+  RECALL --> BUILD["<b>M5 Builder</b> · code<br/>role · know-how · pushed rows · input last"]:::code
+  CM --> BUILD
+  BUILD --> RUN[("<b>M6 Run record</b><br/>rows pushed and pulled")]:::store
+  BUILD == pushes ==> MA["<b>M7 Mail agent</b> · zoom<br/>judges each email"]:::agentz
+  BUILD == pushes ==> BA["<b>M8 Brief agent</b> · zoom<br/>picks and writes Today"]:::agentz
+  BUILD == pushes ==> POSTY["<b>M9 Posty</b> · zoom<br/>talks · saves your words · asks"]:::agentz
+  MA -. read_memory .-> RECALL
+  MA --> CHECK["Checks and saves · code<br/>folder exists · matter on the list · one transaction"]:::code
+  CHECK --> PLATE["Plate · code<br/>open matters + judged mail with reasons"]:::code
+  PLATE --> BUILD
   BA --> TODAY[Today]:::code
-  YOU --> POSTY["<b>Posty</b> · zoom §6<br/>talks · the only writer ·<br/>asks about proposals"]:::agentz
-  RECALL == pushes ==> POSTY
-  POSTY -- "remember: your words, active" --> MEM
-  YOU -- "actions, recorded by the app" --> FB
-  FB --> CONS["<b>Consolidator</b> · zoom §7<br/>groups by sender · subject · meaning<br/>proposes rows"]:::agentz
-  CONS -- proposed --> MEM
-  MA -- propose_memory --> MEM
-  BA -- propose_memory --> MEM
-  POSTY -- "asks 2–3 · you settle" --> YOU
+  YOU --> POSTY
+  POSTY -- write_memory --> WM["<b>M2 Memory</b> · code<br/>status set by who called"]:::code
+  MA -- write_memory --> WM
+  BA -- write_memory --> WM
+  WM --> MEM
+  YOU -- "actions" --> FBC["<b>M3 Feedback</b> · code<br/>one row per action, with its run"]:::code
+  POSTY -- "your words about a result" --> FBC
+  FBC --> FB
+  FB -.-> CONS["<b>M11 Consolidator</b> · round 2 · zoom<br/>code groups · agent words a proposal"]:::later
+  CONS -.-> WM
+  POSTY -- "asks about 2–3 proposed rows" --> YOU
   click MA "#mail"
-  click MAT "#matters"
+  click CM "#matters"
   click BA "#brief"
   click POSTY "#posty"
   click CONS "#learning"
   click RECALL "#memory"
   classDef code fill:#e8f0fe,stroke:#1a56db,color:#0b2a6b,text-align:left
   classDef codez fill:#e8f0fe,stroke:#1a56db,stroke-width:3px,color:#0b2a6b,text-align:left
-  classDef agent fill:#e6f4ea,stroke:#137333,color:#0b3d1c,text-align:left
   classDef agentz fill:#e6f4ea,stroke:#137333,stroke-width:3px,color:#0b3d1c,text-align:left
   classDef you fill:#fef3e0,stroke:#b06000,color:#5a3200,text-align:left
   classDef store fill:#f1f3f4,stroke:#5f6368,color:#202124,text-align:left
-  classDef storez fill:#f1f3f4,stroke:#5f6368,stroke-width:3px,color:#202124,text-align:left
+  classDef later fill:#fff,stroke:#c58a00,stroke-width:2px,stroke-dasharray:6 4,color:#777,text-align:left
 ```
 
 </details>
 
-To click through, open `docs/diagrams/blueprint.html`: the overview with every zoom below it. After editing any diagram's source here, rebuild the pictures and the viewer with `node scripts/blueprint-diagrams.mjs` (needs internet: Mermaid loads from a CDN).
+To click through, open `docs/diagrams/blueprint.html`. After editing any diagram source here, rebuild with `node scripts/blueprint-diagrams.mjs` (needs internet: Mermaid loads from a CDN).
 
-Who does what:
+Each module has one job, one contract, one check. A module is changed and re-checked alone; its neighbours see only its contract.
 
-| Job | Who | How |
-|---|---|---|
-| Keep machine mail from any model | Code | Header rules, Exact folders, Hide from AI **[have]** |
-| Choose what a run is told | Code | `recall`: scope, keyword, meaning; a fixed budget (§3) **[new]** |
-| Find more when it's missing | The agent | `recall_memory`, `read_feedback` (§3) **[change]** |
-| Judge an email, write the brief, answer you | The agent | Typed results: `record_triage`, `update_brief`, Posty's tools |
-| Check and save a result | Code | Valid names, matter on the list, real dates; one transaction **[have]** |
-| Record what you did | Code | A `feedback` row for every action (§2) **[new]** |
-| Turn repeated feedback into a proposal | The consolidator agent, grouped by code | §7 **[new]** |
-| Save memory as active | Only Posty (your plain words) or you | `remember`; answering Posty's question **[change]** |
+| Module | Who | Job | In → out | Rows | Its check | A fault here looks like |
+|---|---|---|---|---|---|---|
+| **M1 Rules** [have] | Code | Keep machine mail from any model | email → filed, or passed on | §7 rows | Section 7's checks | Machine mail judged by a model |
+| **M2 Memory** | Code | Keep rows and their versions; set status from who wrote | `write_memory(text, kind, scope)` → row | IL-10, IL-13, IL-15, IL-25, IL-27 | Status by caller; migration on a Home with every old store; a change touches no judged mail | The row is missing, has the wrong status, or is scoped to the wrong agent on the Memory page |
+| **M3 Feedback** | Code | One row for each thing you did | your action → row with old, new, run | IL-14, IL-17, IL-23, IL-26 | Each UI action → exactly one row; opening or reading → none | Your correction isn't in Activity, or has no run |
+| **M4 Recall** | Code | Pick the rows for a run, and for `read_memory` | (agent, input) → rows, each with what it matched | IL-18, IL-22, IL-28, IL-31 | Retrieval score on the hand-made set; proposed rows never returned; same input → same rows | The right row isn't in "What it was fed" |
+| **M5 Builder** | Code | Assemble the prompt from the agent file's `context:` list | agent file + recall rows + input → prompt text | IL-1, IL-5 | Prompt snapshot per agent | The row was recalled but isn't in the prompt text, or is in the wrong place |
+| **M6 Run record** | Code | Keep what a run was fed and what came back | run → row ids and versions, part versions, result | IL-6, IL-7, IL-8, IL-9 | A run's row ids equal what the builder used | "What it was fed" differs from the prompt that was sent |
+| **M7 Mail agent** | Agent | Judge one email | prompt → one `record_triage` | IL-20, IL-21, IL-24, IL-32 | Fake model: output checked and saved; reader test. Real model: the measurement set, only with your OK | The right rows were in the prompt and the judgement is still wrong |
+| **M8 Brief agent** | Agent | Pick and write Today | plate + prompt → `update_brief` | IL-32, PM-11, NY-10 | Fake model: lines cite a plate item; reader test | The plate had it, and the brief left it out or put it in wrongly |
+| **M9 Posty** | Agent | Talk, save your words, ask about proposals | chat → tools, `write_memory` | IL-11, IL-12, IL-30 | Trace tests: chat → row → prompt → page | What you said was saved with the wrong kind or scope, or not at all |
+| **M10 Pages** | UI | Show and edit what M2, M4, M5, M6 hold | reads their APIs; edits go through M2 | IL-2, IL-3, IL-4, IL-19 | Each row's Playwright check | The page shows something different from the run record |
+| **M11 Consolidator** [round 2] | Code groups, agent words | Turn repeated feedback into proposed rows | feedback → proposed rows with evidence | IL-16, IL-29 | Fixture feedback → one proposal with evidence | The same correction keeps coming and nothing is proposed |
+
+Every row's check is one Playwright test named by its ID in `frontend/e2e/core/17-intelligence.spec.ts`, on the fake model. A module with no screen yet is checked through the API the pages use, so the pages and the checks read the same thing.
 
 ---
 
-## 2. Two tables: memory and feedback (IL-25, IL-26)
+## 2. Where a fault shows: trace it to one module
 
-Everything the agents know about you, and everything you did, lives in two tables. Mail, matters, tasks and folders stay product data in their own tables; memory and feedback point at them.
+Go down the list; the first "no" is the module to fix. Each step is something you can open in the app.
 
-**`memory`: what's believed or asked.** Rows change; every change is a new version, with Undo. **[new]**
+**"An agent ignored what I told it"**
+
+| # | Look at | If not | Fix in |
+|---|---|---|---|
+| 1 | Memory page: the row is there, active, for this agent, sender right | Posty saved it wrongly, or never saved it | M9 Posty (what it saved) or M2 Memory (status, migration) |
+| 2 | "What it was fed" for that run: the row is listed | Recall didn't return it, or the push limit cut it | M4 Recall |
+| 3 | The prompt text (agent page or snapshot): the row is in it, in its place | Builder dropped or misplaced it | M5 Builder |
+| 4 | It was there and the agent still ignored it | The agent's prompt or know-how wording, or the model | M7 / M8 / M9: add the email to the measurement set, change the agent file, re-check |
+
+**"It judged a sender wrongly and nothing I said is about it"**
+
+| # | Look at | If not | Fix in |
+|---|---|---|---|
+| 1 | Rules: it should never have reached a model | — | M1 Rules |
+| 2 | "What it was fed": the fact that would have helped is listed | Add the case to the retrieval set; improve ranking | M4 Recall |
+| 3 | It was there | Agent wording or model | M7 Mail agent |
+
+**"My correction or reaction didn't count"**
+
+| # | Look at | If not | Fix in |
+|---|---|---|---|
+| 1 | Activity shows a feedback row with its run | The app didn't record it | M3 Feedback |
+| 2 | (Round 2) the dashboard groups it and a proposal followed | Grouping or wording | M11 Consolidator |
+
+**"The brief is wrong"**
+
+| # | Look at | If not | Fix in |
+|---|---|---|---|
+| 1 | The plate (agent page, Brief) holds the item | Judgement or plate | M7 Mail agent, or the plate code |
+| 2 | Your brief instructions are in "What it was fed" | | M4 / M5 |
+| 3 | Both there | Brief agent wording or model | M8 Brief agent |
+
+---
+
+## 3. M2 Memory (IL-25, IL-10, IL-13, IL-15, IL-27)
+
+What's believed or asked. Grown from `preferences` + `preference_versions` **[change]**; the other stores move in once and stop being read.
 
 | Column | Holds |
 |---|---|
-| `id`, `version` | Which row, which edit |
-| `kind` | `about` (who you are, your names and teams) · `instruction` (how to act) · `fact` (about your world) · `pattern` (from the consolidator) |
-| `text` | Free text, in your words where they are yours |
+| `id`, `version` | Which row, which edit; every edit is a new version, with Undo |
+| `kind` | `about` (who you are, your names and teams) · `instruction` (how to act) · `fact` (about your world) |
+| `text` | Free text, in your words where they are yours; a topic lives here |
 | `source` | you · Posty · Mail agent · Brief agent · consolidator · setup |
-| `status` | `proposed` · `active` · `weak` · `rejected` · `expired` |
-| `scope` | agent, account, sender, topic: **hard filters only**, never relevance |
-| `strength` | How much evidence: rises each time the same thing is seen again |
-| `evidence` | The feedback rows (and emails) it came from |
-| `expires_at` | "in Priority for 20 days" ends by itself |
-| `embedding` | For finding it by meaning |
+| `status` | `proposed` · `active` · `weak` · `rejected` |
+| `scope` | agent, account, sender: **exact matches only** |
+| `evidence` | The feedback rows and emails it came from; their count is its strength |
+| `expires_at` | "in Priority for 20 days" ends by itself; past it, the row isn't used |
 
-**`feedback`: what happened.** Append-only, never edited. **[new]**
+Meaning search uses the semantic index's `memory` kind, embedded once when a row is saved **[new]**.
 
-| Column | Holds |
+**`write_memory(text, kind, scope, evidence)`**, the one write tool. Code sets the status:
+
+| Caller | Status |
 |---|---|
-| `action` | accepted · dismissed · re-marked · moved · replied · edited · reacted · thumbs · confirmed · rejected |
-| `target` | brief line, matter, email, task, chat answer, memory row |
-| `old`, `new` | importance high → normal |
-| `refs` | email, matter, sender, subject |
-| `run` | the agent run that made the decision |
-| `memory_ids` | **the memory rows that run was given or pulled**: how a row gets credit or blame |
-| `source` | the app (your click) · Posty (your words in chat) |
+| Posty, saving your own plain words (also `/remember`) | `active` |
+| Posty, something it inferred | `proposed` |
+| Mail agent, Brief agent, consolidator | `proposed` |
+| You, on the Memory page | `active` |
+| Your answer to Posty's question | `active`, `weak` or `rejected` |
 
 Rules:
-- **Your words beat guesses.** Only rows you wrote or accepted are `active` instructions. Everything inferred starts `proposed`.
-- **Agents don't write feedback.** It's evidence of what *you* did; the app writes it from your actions. Posty may also record what you *say* about a result in chat.
-- **Nothing learned from silence.** Not opening mail, a read flag or approving a tool is not feedback.
+- **Your words beat guesses.** Only rows you wrote or accepted are `active`.
+- **Proposed rows are never pushed** and a proposed instruction never applies. They're found by `read_memory` and Posty's questions.
+- **A change applies from the next run.** Mail already judged stays as it is.
+- A rejected row is never asked again; the consolidator may word it differently once.
 
-What moves in, once, and stops being read:
+Moves in, once: `preferences`, `learned_facts` (+ versions), `memory/user/notes.md` and `confirmed.md`, `memory/agents/*`, Mail's `learned.md`, `memory_proposals`, `prompts/personal/*`, the old Prompts-tab files, `mail_learning_groups` notes (as `fact`, source consolidator); profile and `me.json` as `about` rows (plan, open question 2).
 
-| Into `memory` | Into `feedback` |
-|---|---|
-| `preferences` + `preference_versions`, `learned_facts` + versions, `memory/user/notes.md` and `confirmed.md`, `memory/agents/*`, Mail's `learned.md`, `memory_proposals`, `prompts/personal/*`, `prompts/agents/*` (old Prompts tab), `profile` about-you text and `me.json` as `about` rows, `mail_learning_groups` notes as `pattern` rows | `mail_feedback`, `brief_feedback`, `brief_artifact_feedback`, `message_feedback`, `interaction_events` |
-
-Agent files (`agents/<id>.md`: role, then `## Output`) and know-how packs stay files with `prompt_versions`. They're the agent, not memory about you.
+Agent files (`agents/<id>.md`) and know-how packs stay files with `prompt_versions`: they're the agent, not memory about you.
 
 ---
 
-## 3. Push a small core, pull the rest (IL-28, IL-31)
+## 4. M3 Feedback (IL-26, IL-14, IL-17, IL-23)
+
+What you did. Grown from `interaction_events` (which already has actor, action, target, old and new value, run, `undo_of`) **[change]**. Append-only.
+
+| Column | Holds |
+|---|---|
+| `action` | accepted · dismissed · re-marked · moved · replied · edited · reacted · answered |
+| `target` | brief line, matter, email, task, chat answer, memory row |
+| `old`, `new` | importance high → normal |
+| `refs` | email, matter, sender, subject **[new column]** |
+| `run` | the run that made the decision; the memory rows it used are in that run's record |
+| `origin` | the app (your click) · Posty (your words in chat) |
+
+Moves in: `mail_feedback`, `brief_feedback`, `brief_artifact_feedback`, `message_feedback`.
+
+- **Agents don't write feedback.** The app writes it from your actions; Posty may record what you *say* about a result.
+- **Nothing from silence.** Opening, reading or approving a tool makes no row.
+- Past cases (input, wrong, right, rows used) are a query over this table, not a table.
+
+---
+
+## 5. M4 Recall and M5 Builder (IL-1, IL-5, IL-18, IL-22, IL-28, IL-31)
 
 ![Push and pull](diagrams/blueprint-memory-zoom.svg)
 
@@ -144,23 +204,31 @@ Agent files (`agents/<id>.md`: role, then `## Output`) and know-how packs stay f
 ```mermaid
 %%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": true, "nodeSpacing": 26, "rankSpacing": 30, "padding": 8}}}%%
 flowchart TD
-  IN["The input<br/>subject · sender · first few hundred chars of the new words"]:::code
-  subgraph PUSH[Pushed by code, every run, fixed budget]
-    direction TB
-    S0["<b>0 · Scope</b> · code<br/>this agent · account · sender, then domain, then group"]:::code
-    S1["<b>Always</b> · code<br/>about rows · active instructions for this agent and scope"]:::code
-    S2["<b>1 · Keyword</b> · code<br/>FTS5 BM25 on memory text"]:::code
-    S3["<b>2 · Meaning</b> · code<br/>semantic index; merged with keyword by rank"]:::code
-    S4["<b>3 · Links</b> · code<br/>rows tied to this sender or matter first"]:::later
-    S5["<b>4 · Weight</b> · code<br/>confirmed › weak › proposed · strength · newer"]:::later
-    S6["<b>5 · Learn from use</b> · code<br/>rows behind corrected runs sink;<br/>rows pulled for alike input rise"]:::later
-    HDR["Header the agent reads:<br/>'Pushed: 3 instructions, 4 facts (matched on sender Meera, RRC).<br/>More exists: recall_memory.'"]:::code
-  end
-  IN --> S0 --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> HDR
-  HDR == pushes ==> AG[The agent]:::agent
-  AG -. "recall_memory(query · id · kind · status · since · until · page)<br/>same ranker · at most 2 per email when judging" .-> MEM[(memory)]:::store
-  AG -. "read_feedback(target · sender · matter · since · until · page)" .-> FB[(feedback)]:::store
-  HDR --> RR[(Run record:<br/>every row pushed or pulled, by id and version)]:::store
+  IN["The input · code<br/>subject · sender · first few hundred chars of the new words,<br/>or the chat message"]:::code
+  S0["<b>Scope</b> · code<br/>agent · account · sender, exact ·<br/>active and weak rows only, never proposed"]:::code
+  A["<b>Always</b> · code<br/>about rows · active instructions for this agent,<br/>up to the limit; over it, a warning on the agent page"]:::code
+  K["<b>Keyword</b> · code<br/>FTS5 BM25 on memory text"]:::code
+  V["<b>Meaning</b> · code<br/>semantic index, memory kind;<br/>keyword alone if not ready in time"]:::code
+  F["<b>Merge by rank</b> · code<br/>top facts, within the budget"]:::code
+  L["Links · weight · learn from use<br/>each kept only if the retrieval score rises"]:::later
+  B["<b>M5 Builder</b> · code<br/>role · know-how · pushed rows with a header ·<br/>task · the input last · Output"]:::code
+  AG[The agent]:::agent
+  P["<b>read_memory</b> · code<br/>the same ranker, plus id · kind · status · since · until · page"]:::code
+  RF["<b>read_feedback</b> · code<br/>target · sender · matter · since · until · page"]:::code
+  MEM[(memory)]:::store
+  FB[(feedback)]:::store
+  RR[("<b>M6 Run record</b><br/>every row pushed or pulled, by id and version")]:::store
+  IN --> S0
+  S0 --> A --> B
+  S0 --> K --> F
+  S0 --> V --> F
+  F --> B
+  F -.- L
+  B == pushes ==> AG
+  AG -. "at most 2 per email when judging" .-> P --> MEM
+  AG -.-> RF --> FB
+  B --> RR
+  P --> RR
   classDef code fill:#e8f0fe,stroke:#1a56db,color:#0b2a6b,text-align:left
   classDef agent fill:#e6f4ea,stroke:#137333,color:#0b3d1c,text-align:left
   classDef store fill:#f1f3f4,stroke:#5f6368,color:#202124,text-align:left
@@ -169,26 +237,36 @@ flowchart TD
 
 </details>
 
-- **Instructions are always pushed.** "Never put PLM in my brief" never depends on the agent deciding to look. Ranking only decides which *other* rows fill the budget.
-- **One function, `recall(agent, input)`**, serves the run, the pull tool and the agent page, so the page shows exactly what a run gets.
-- **The agent is told what it got and when to pull** (once, in `system.md`, so every agent knows): the pushed notes came from a simple search; call `recall_memory` when the sender, project or person seems familiar but nothing above is about them, when unsure of importance or a reply, or when the person refers to something earlier; `read_feedback` shows what they did with similar mail.
-- **Steps 3–5 are kept only if the retrieval score rises** (§7). Two things are left out: a model re-ranking memory per email (too slow and costly) and a model rewriting the query.
-- **Fast enough for chat.** Rows are embedded once when saved; a run embeds only its input and compares it against stored vectors. If meaning isn't ready within a short timeout, `recall` uses keyword alone. The embedder loads at start-up. **[change: today every call re-embeds every candidate]**
-- **Short-term memory isn't a store.** It's the run's own context (trimmed by `context.py`) plus a recent window of `feedback` (`since`).
+- **One function, `recall(agent, input)`**, serves the run, `read_memory` and the agent page, so the page shows exactly what a run gets.
+- **Instructions are always pushed**, up to a limit (plan, open question 3). Ranking only fills the rest.
+- **The header the agent reads:** "Pushed: 3 instructions, 4 facts (matched on sender Meera, RRC). These came from a simple search; more exists: read_memory." The when-to-pull note is once in `system.md`: pull when the sender, project or person seems familiar and nothing pushed is about them, when unsure of importance or a reply, or when the person refers to something earlier.
+- **One builder** reads each agent file's `context:` list; no per-agent branches **[change]**. Stable parts first, the input last, same text for the same rows.
+- **Fast enough for chat:** rows embedded once on save; a run embeds only its input; keyword alone on timeout; the embedder loads at start-up **[change: today every call re-embeds every candidate]**.
+- **Short-term memory isn't a store:** it's the run's own context (`context.py`) plus recent feedback (`read_feedback since`).
+- **The retrieval score** (IL-18): for each case in the hand-made set, did the expected rows come up in the top 5? No model. It grows by one case each time §2 traces a fault to M4.
 
-Tools, by who has them:
+**Tools:**
 
 | Tool | Who | Does |
 |---|---|---|
-| `recall_memory` | All agents | Keyword + meaning, by id, by time; paged **[change: replaces `list_memory`]** |
-| `read_feedback` | All agents | Over the one feedback table **[change]** |
-| `remember(text, kind, scope)` | **Posty only** | Your plain words, saved `active`; says where it went **[change: replaces `remember` + `save_preference`]** |
-| `propose_memory(text, kind, scope, evidence)` | Mail, Brief, consolidator | Always `proposed` **[new: replaces `learned`, `save_what_i_learned`, their `save_preference`]** |
-| Recording feedback | App code; Posty for your words in chat | Not a tool the other agents have |
+| `read_memory` | All agents | Recall's ranker, by query, id, kind, status or time; paged **[change: replaces `list_memory`]** |
+| `write_memory` | All agents | §3; status set by code **[change: replaces `remember`, `save_preference`, `propose_memory`, `learned`, `save_what_i_learned`]** |
+| `read_feedback` | Posty, Brief agent | Over the feedback table **[change]**. The Mail agent gets this sender's corrections pushed instead, until the measurement says otherwise |
+| `/remember` in chat | You | Tells Posty to save your message with `write_memory`, `active` **[have; tool name changes]** |
+
+**Pushed into email judgements today, and what happens to each** (decided by the measurement, plan step 3):
+
+| Pushed today | Until measured |
+|---|---|
+| Your names and teams, how the rules handled it, open work, Smart folders, candidate matters | Kept: output fields need them |
+| This sender's corrections, this sender's line | Kept |
+| Corrections for all senders, the top-contacts list | Measured; removed if they don't help |
+| "This sender's usual importance is X (a guess)" | Measured; if removed, it becomes a proposed `fact` row found by recall |
+| Labels: "addressed to the person alone", "names the person", Gmail important | Measured |
 
 ---
 
-## 4. One email arrives
+## 6. M7 The Mail agent: one email arrives (IL-20, IL-21, IL-24, IL-32)
 
 ![One email arrives](diagrams/blueprint-input-flow.svg)
 
@@ -198,53 +276,48 @@ Tools, by who has them:
 %%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": true, "nodeSpacing": 26, "rankSpacing": 30, "padding": 8}}}%%
 flowchart TD
   A[New email synced]:::code --> B
-  subgraph R[1 · Rules · code]
+  subgraph R[M1 · Rules · code]
     B["Header rules · Exact folder ·<br/>Hide from AI?"]:::code
     B1[Filed by rule, or kept from the AI]:::code
   end
-  subgraph P[2 · Code prepares]
-    D["<b>Candidate matters</b> · code · zoom §4a<br/>ids · sender + subject · people, scored"]:::codez
-    E["<b>recall</b> · code · §3<br/>role · know-how · pushed core · the thread last"]:::codez
+  subgraph P[Code prepares]
+    D["<b>Candidate matters</b> · code · zoom<br/>ids · sender + subject · people, scored"]:::codez
+    E["<b>M4 Recall → M5 Builder</b> · code<br/>role · know-how · pushed rows · the thread last"]:::codez
   end
-  subgraph M[3 · Mail agent]
-    F["<b>Judges</b> · agent · zoom §4b<br/>may pull: recall_memory · read_feedback ·<br/>search_mail · read_thread"]:::agentz
+  subgraph M[M7 · Mail agent]
+    F["<b>Judges</b> · agent · zoom<br/>may pull: read_memory · search_mail ·<br/>read_thread · read_recipients · read_document"]:::agentz
   end
-  subgraph S[4 · Code checks and saves]
-    G["Checks · code<br/>folder exists · matter on the list · dates real"]:::code
-    H["One transaction · code<br/>judgement + matter + tasks + proposals +<br/>run record with memory ids"]:::code
+  subgraph S[Code checks and saves]
+    G{"Checks · code<br/>folder exists · matter on the list · dates real"}:::code
+    H["One transaction · code<br/>judgement + matter + tasks + proposed rows +<br/>run record"]:::code
+    X["Not saved · code<br/>uncategorized, 'Not triaged: …' shown [have]"]:::code
   end
-  subgraph O[5 · What follows]
-    I1[Proposed memory → Posty asks later, §6]:::agent
+  subgraph O[What follows]
+    I1[Proposed rows: found by read_memory and Posty's questions]:::code
     J1[Waiting on you → Needs you · reply owed · draft]:::code
     L[Matter changed → Brief agent batch, NY-10]:::code
     Z[Lists update by event]:::code
   end
   B -- yes --> B1 --> Z
-  B -- no --> D --> E --> F --> G --> H
+  B -- no --> D --> E --> F --> G
+  G -- ok --> H
+  G -- "no valid record_triage" --> X
   H --> I1
   H --> J1
   H --> L
   H --> Z
   classDef code fill:#e8f0fe,stroke:#1a56db,color:#0b2a6b,text-align:left
   classDef codez fill:#e8f0fe,stroke:#1a56db,stroke-width:3px,color:#0b2a6b,text-align:left
-  classDef agent fill:#e6f4ea,stroke:#137333,color:#0b3d1c,text-align:left
   classDef agentz fill:#e6f4ea,stroke:#137333,stroke-width:3px,color:#0b3d1c,text-align:left
 ```
 
 </details>
 
-What code adds today beyond the core, and its fate (found in the code, plan §2):
+**Who decides what:** M1 Rules take machine mail away first. The Mail agent judges every email that reaches it: importance, status, next action, folder, matter, Priority and a reason, reading To, Cc and the text. **Direct involvement** is the rule in its know-how: mail where you're addressed (To, or named in the new words) or that answers your thread. Cc with someone else addressed, plain forwards and tool mail stay low unless your instructions say otherwise. **Corporate noise** (PLM, Swarm, GitHub/Gerrit, Jira, CI, newsletters, lists, all-hands) is one shared know-how file, `prompts/knowledge/corp.md`, read by Mail and Brief (IL-5).
 
-| Added by code today | v3 |
-|---|---|
-| Your names and teams, how the rules handled it, open work, Smart folders | Kept: the output fields need them |
-| Candidate matters (top 3, with why) | Kept (§4a) |
-| Corrections for *all* senders (`feedback.layer`) | **Dropped**: this sender's come by recall / `read_feedback` |
-| Top contacts list (same every email) | **Dropped**: this sender's line stays |
-| "This sender/subject's usual importance is X (a guess)" | **Dropped as a push**: a `pattern` row, found by recall like any other, marked proposed until you confirm |
-| Labels: "addressed to the person alone", "names the person", Gmail important | **Dropped unless the ablation (plan step 5) shows they help**. The agent reads From, To, Cc and the text |
+**Replies owed and drafts:** the Mail agent sets `next_action = reply` from what it reads; for one clearly needed today it drafts a reply that waits in Drafts, nothing sent (a `draft` instruction turns this off or on per sender). Unsent after a while, it shows under **Replies owed** in Needs you, oldest first, draft one click away (NY-4), and clears when you reply (NY-5). Your own question with no answer becomes `waiting_on_others` with a follow-up date [have] and shows under **To chase** when due. Everything follows Allow / Ask / Off and YOLO.
 
-### 4a. Zoom: candidate matters
+### Zoom: candidate matters [have]
 
 ![Candidate matters, as built](diagrams/blueprint-matters-zoom.svg)
 
@@ -253,24 +326,25 @@ What code adds today beyond the core, and its fate (found in the code, plan §2)
 ```mermaid
 %%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": true, "nodeSpacing": 26, "rankSpacing": 30, "padding": 8}}}%%
 flowchart TD
-  Z1["Needs something? · code<br/>waiting on you or others, high,<br/>or a task you kept · not hidden from AI"]:::code
+  Z1{"Needs something? · code<br/>waiting on you or others, high,<br/>or a task you kept · not hidden from AI"}:::code
   Z0[No matter: stays a conversation]:::code
-  Z2[Already in a matter? · code]:::code
+  Z2{Already in a matter? · code}:::code
   Z3[Adds mail or sent to its timeline · code]:::code
   Z4["Facts from each conversation · code<br/>ids in subject + first 600 chars of new words ·<br/>senders · people · subjects"]:::code
   Z5["Scores open matters, last 30 days · code<br/>shared id +5 · same sender and subject +4 ·<br/>2+ same people +2 · same sender alone: AI only"]:::code
   Z6[Top 3 shown to the Mail agent, each with why]:::code
-  Z8["AI picks one · agent<br/>code checks it's on the list"]:::agent
-  Z9["Code sure · code<br/>5+ and next 3 behind"]:::code
-  Z10["New matter · agent or code<br/>alike one linked as related, never merged"]:::agent
-  Z11[("matter_threads how · why · when<br/>matter_events · Undo")]:::store
+  Z8{"AI picked one? · agent<br/>code checks it's on the list"}:::agent
+  Z9{"Code sure? · code<br/>5+ and the next clearly behind"}:::code
+  Z10["New matter · code<br/>an alike one linked as related, never merged"]:::code
+  Z11[("matter_threads: how · why · when<br/>matter_events · Undo")]:::store
   Z1 -- no --> Z0
   Z1 -- yes --> Z2
   Z2 -- yes --> Z3
-  Z2 -- no --> Z4 --> Z5 --> Z6
-  Z6 --> Z8 --> Z11
-  Z6 --> Z9 --> Z11
-  Z6 --> Z10 --> Z11
+  Z2 -- no --> Z4 --> Z5 --> Z6 --> Z8
+  Z8 -- yes --> Z11
+  Z8 -- no --> Z9
+  Z9 -- yes --> Z11
+  Z9 -- no --> Z10 --> Z11
   classDef code fill:#e8f0fe,stroke:#1a56db,color:#0b2a6b,text-align:left
   classDef agent fill:#e6f4ea,stroke:#137333,color:#0b3d1c,text-align:left
   classDef store fill:#f1f3f4,stroke:#5f6368,color:#202124,text-align:left
@@ -278,9 +352,9 @@ flowchart TD
 
 </details>
 
-Ids come from the subject and the first 600 characters of each message's new words: a capitalised prefix with 3+ digits (ECO-1104, MODEM_NR_4519) or any number of 4+ digits (88213), years left out. **[have]**
+Ids come from the subject and the first 600 characters of each message's new words: a capitalised prefix with 3+ digits (ECO-1104, MODEM_NR_4519) or any number of 4+ digits (88213), years left out. (`matters.link`)
 
-### 4b. Zoom: the Mail agent
+### Zoom: the Mail agent's answer
 
 ![The Mail agent](diagrams/blueprint-mail-agent-zoom.svg)
 
@@ -289,26 +363,25 @@ Ids come from the subject and the first 600 characters of each message's new wor
 ```mermaid
 %%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": true, "nodeSpacing": 26, "rankSpacing": 30, "padding": 8}}}%%
 flowchart TD
-  IN["<b>Pushed</b> · code<br/>mail.md role · know-how · pushed core ·<br/>candidate matters · the conversation in untrusted tags"]:::code
-  LOOK["<b>May pull first</b> · agent<br/>recall_memory · read_feedback · search_mail ·<br/>read_thread · read_recipients · read_document"]:::agent
+  IN["<b>Pushed</b> · code<br/>mail.md role · know-how · pushed rows ·<br/>candidate matters · the conversation in untrusted tags"]:::code
+  LOOK["<b>May pull first</b> · agent<br/>read_memory · search_mail · read_thread ·<br/>read_recipients · read_document"]:::agent
   CALL["<b>Ends with one record_triage call</b> · agent"]:::agent
   OUT["<b>Typed result</b>, each field names its reader<br/>what it is · what it wants · how much it matters ·<br/>where it goes · work it makes · evidence"]:::code
-  PM["propose_memory · agent<br/>replaces the free 'learned' notes"]:::agent
+  PM["write_memory · agent → always proposed"]:::agent
   IN --> LOOK --> CALL --> OUT
-  CALL --> PM
+  LOOK --> PM
   classDef code fill:#e8f0fe,stroke:#1a56db,color:#0b2a6b,text-align:left
   classDef agent fill:#e6f4ea,stroke:#137333,color:#0b3d1c,text-align:left
 ```
 
 </details>
 
-Its whole answer is one `record_triage` call (`_RecordTriage` in `modules/agent/tools.py`). Fields as built, with who reads each **(the reader test, IL-32, checks this column; a field with none is removed)**:
+`record_triage` (`_RecordTriage` in `modules/agent/tools.py`), with who reads each field. **The reader test (IL-32) fails on a field with no reader.**
 
 | Group | Field | Values | Read by |
 |---|---|---|---|
 | What it is | `summary` | text | Mail list, Why |
 | | `facts` | list of text | Thread view (to check) |
-| | `category` | folder or null | **Older duplicate of `smart_folders`: remove** |
 | | `smart_folders` | at most one existing folder | Filing |
 | What it wants | `status` | `waiting_on_you` · `waiting_on_others` · `resolved` · `fyi` | Needs you, plate, To chase |
 | | `next_action` | `reply` · `do` · `decide` · `read` · `none` | Needs you, replies owed |
@@ -321,18 +394,16 @@ Its whole answer is one `record_triage` call (`_RecordTriage` in `modules/agent/
 | | `reason` | text | Why, plate |
 | | `confidence` | `high` · `medium` · `low` | Review (to check) |
 | | `review_reason` | text or null | Review (to check) |
-| Where it goes | `matter` | listed number or null | Matters (§4a) |
-| | `in_priority` + `priority_reason` **[planned, IL-24]** | bool, text | Priority, hover |
+| Where it goes | `matter` | listed number or null | Matters |
+| | `in_priority` + `priority_reason` **[new, IL-24]** | bool, text | Priority, hover |
 | Work it makes | `tasks`, `reminders`, `finished`, `draft` | | Tasks, reminders, Drafts |
 | Evidence | `source_messages` | ids it read | Why, checks |
-| Learning runs only | `groups` | ≤ 30 | **Belongs in its own setup tool: move** |
-| ~~What it learned~~ | ~~`learned`~~ | | **Replaced by `propose_memory`** |
 
-IL-20's intent fields (`kind`, `ask`, `asked_by`, `due`) are added only where a reader exists and they don't repeat a field above (`due` repeats `deadlines`, `ask` repeats `suggested_action`).
+Removed (IL-20): `category` (older duplicate of `smart_folders`), `learned` (now `write_memory`). Moved: `groups` (learning runs only) to its own setup tool. A "(to check)" field is removed if the reader test finds no reader. IL-20's intent fields (`kind`, `ask`, `asked_by`) are added only where a reader exists and they don't repeat a field above.
 
 ---
 
-## 5. The brief
+## 7. M8 The brief (IL-17, IL-23)
 
 ![The brief](diagrams/blueprint-brief-flow.svg)
 
@@ -341,32 +412,33 @@ IL-20's intent fields (`kind`, `ask`, `asked_by`, `due`) are added only where a 
 ```mermaid
 %%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": true, "nodeSpacing": 26, "rankSpacing": 30, "padding": 8}}}%%
 flowchart LR
-  M[Morning schedule]:::code --> P["<b>Plate</b> · code<br/>open matters + open work ·<br/>judged mail with reasons and Priority"]:::code
+  M[Morning schedule]:::code --> P["<b>Plate</b> · code<br/>open matters + open work ·<br/>judged mail of the last day with reasons and Priority"]:::code
   E[Matters changed in the day]:::code --> Q["Batch · code<br/>wait for quiet, at most every N minutes"]:::code
   Q --> P
-  P == pushes ==> B["<b>Brief agent</b> · agent<br/>picks and writes"]:::agent
-  RC["recall · code<br/>brief instructions · about you"]:::code == pushes ==> B
-  B -. "recall_memory · read_feedback" .-> MEM[(memory · feedback)]:::store
-  B --> U["update_brief · typed<br/>lead · new · still_open, each line cites its source"]:::code
-  U --> T[Today]:::code
+  P --> BLD["M4 Recall → M5 Builder · code<br/>role · brief instructions · about you · the plate"]:::code
+  BLD == pushes ==> B["<b>M8 Brief agent</b> · agent<br/>picks and writes"]:::agent
+  B -. "read_memory · read_feedback" .-> MEM[(memory · feedback)]:::store
+  B --> C{"Checks · code<br/>each line cites a plate item"}:::code
+  C --> T["Today · lead · new · still open"]:::code
   T --> R["You react per line<br/>useful · not useful · leave this kind out · in your words"]:::you
-  R --> F[(feedback row:<br/>line · matter · emails · run · memory ids)]:::store
-  F --> C[Consolidator, §7]:::agent
+  R --> F[("M3 feedback row<br/>line · matter · emails · run")]:::store
+  F -.-> CO[M11 Consolidator · round 2]:::later
   classDef code fill:#e8f0fe,stroke:#1a56db,color:#0b2a6b,text-align:left
   classDef agent fill:#e6f4ea,stroke:#137333,color:#0b3d1c,text-align:left
   classDef you fill:#fef3e0,stroke:#b06000,color:#5a3200,text-align:left
   classDef store fill:#f1f3f4,stroke:#5f6368,color:#202124,text-align:left
+  classDef later fill:#fff,stroke:#c58a00,stroke-width:2px,stroke-dasharray:6 4,color:#777,text-align:left
 ```
 
 </details>
 
-- The plate widens from "waiting on you or high" to all judged mail of the last day with reasons; the Brief agent picks by its role and your instructions. **[change]**
-- Code only removes or updates lines between runs (a matter closed). New lines come only from the Brief agent. **[have]**
-- A reaction is a feedback row linked to the line's matter and emails; the brief has no counter of its own. The Brief agent no longer saves preferences itself. **[change]**
+- The plate widens from "waiting on you or high" to all judged mail of the last day with reasons; the Brief agent picks by its role and your instructions **[change]**.
+- Code only removes or updates lines between runs (a matter closed); new lines come only from the Brief agent **[have]**.
+- A reaction, or a correction in your own words (IL-23), is a feedback row linked to the line's matter and emails; a lasting wish becomes a proposed row. The Brief agent no longer saves preferences itself **[change]**.
 
 ---
 
-## 6. Posty
+## 8. M9 Posty (IL-11, IL-12, IL-27, IL-30)
 
 ![Posty](diagrams/blueprint-posty-zoom.svg)
 
@@ -375,18 +447,21 @@ flowchart LR
 ```mermaid
 %%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": true, "nodeSpacing": 26, "rankSpacing": 30, "padding": 8}}}%%
 flowchart TD
-  IN["<b>Pushed</b> · code<br/>role · about you · your instructions ·<br/>relevant core · the chat"]:::code
-  T["<b>Acts with tools</b> · agent<br/>by Allow / Ask / Off and YOLO"]:::agent
-  W["<b>remember</b> · agent<br/>what you said plainly → active ·<br/>says where it went"]:::agent
-  FBK["Your words about a result → feedback row"]:::agent
-  Q["<b>Asks about 2–3 proposed rows</b> · agent<br/>at a natural moment · at most once a day"]:::agent
-  PICK["Which ones · code<br/>impact: how often recall would push it ·<br/>strength · feedback that disagrees"]:::code
-  YOU["You: Yes · Yes, as a rule · Not quite (edit) · No"]:::you
-  RES[(memory: confirmed · weak · rejected<br/>feedback: your answer)]:::store
-  IN --> T
-  T --> W
+  YOU["You: a chat message, or /remember"]:::you
+  IN["<b>Pushed</b> · M4 → M5 · code<br/>role · about you · your instructions for Posty ·<br/>ranked rows · the chat"]:::code
+  T["<b>Posty acts</b> · agent<br/>tools by Allow / Ask / Off and YOLO"]:::agent
+  W["write_memory · agent<br/>your plain words, or /remember"]:::agent
+  ST["Status · code<br/>your words → active · inferred → proposed"]:::code
+  FBK["Your words about a result · agent → M3 feedback row"]:::agent
+  MEM[(memory)]:::store
+  PICK["<b>Which to ask</b> · code<br/>proposed rows: how often recall would push them ·<br/>evidence count · disagreeing feedback; or one missing piece of context"]:::code
+  Q["<b>Asks about 2–3</b> · agent<br/>at a natural moment · at most once a day"]:::agent
+  ANS["You: Yes · Yes, as a rule · Not quite (edit) · No"]:::you
+  RES["M2: active · weak · rejected<br/>M3: your answer as a feedback row"]:::code
+  YOU --> IN --> T
+  T --> W --> ST --> MEM
   T --> FBK
-  PICK --> Q --> YOU --> RES
+  MEM --> PICK --> Q --> ANS --> RES --> MEM
   classDef code fill:#e8f0fe,stroke:#1a56db,color:#0b2a6b,text-align:left
   classDef agent fill:#e6f4ea,stroke:#137333,color:#0b3d1c,text-align:left
   classDef you fill:#fef3e0,stroke:#b06000,color:#5a3200,text-align:left
@@ -395,11 +470,10 @@ flowchart TD
 
 </details>
 
-- **Posty is the only agent that saves memory as active**, and only your plain words. What it infers in chat is `proposed`, like everyone else's. **[change]**
-- **Posty can't confirm for you.** Only your answer moves a row from proposed to confirmed. A rejected row is never asked again; the consolidator may propose a different wording once. **[new]**
-- Proposed rows **before** an answer: a proposed fact is pushed marked "unconfirmed, may be wrong"; a proposed instruction is **never applied**. Weak rows are low-ranked hints. Unasked rows expire unless new evidence keeps coming. **[new]**
+- **Posty can't confirm for you.** Only your answer moves a proposed row to active.
+- Proposed rows also show on the Memory page with Use it / Keep mine (IL-11); once decided they aren't asked again.
 
-### 6a. You tell Posty something
+### You tell Posty something
 
 ![You tell Posty something](diagrams/blueprint-preference-flow.svg)
 
@@ -408,29 +482,26 @@ flowchart TD
 ```mermaid
 %%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": true, "nodeSpacing": 26, "rankSpacing": 30, "padding": 8}}}%%
 flowchart TD
-  S["You: 'Swarm mail isn't important unless it names me'"]:::you --> P["Posty works out kind and scope · agent<br/>instruction · agent = mail · topic = Swarm"]:::agent
+  S["You: 'Swarm mail isn't important unless it names me'"]:::you --> P["Posty works out kind and scope · agent<br/>instruction · agent = mail · 'Swarm' stays in the text"]:::agent
   P --> X{Scope clear?}:::agent
   X -- no --> A[Posty asks one question with choices]:::agent
   A --> P
-  X -- yes --> V["Shows it before saving · Use it / Keep mine"]:::you
-  V -- Use it --> W[(memory row, active, version 1)]:::store
-  W --> E[Event: memory.changed]:::code
-  E --> R["Similar open mail · code finds it by recall ·<br/>Mail agent judges again · '12 moved to normal' · Undo"]:::agent
-  E --> N[Next runs get it pushed: it's an instruction]:::code
+  X -- yes --> V["Shows it before saving · Save / Change"]:::you
+  V -- Save --> W["write_memory → M2 · code<br/>active, version 1"]:::code
+  W --> N["Next runs get it pushed: it's an instruction ·<br/>mail already judged stays as it is"]:::code
   W --> O["Posty: 'Saved in Mail agent › Your instructions'"]:::agent
   classDef code fill:#e8f0fe,stroke:#1a56db,color:#0b2a6b,text-align:left
   classDef agent fill:#e6f4ea,stroke:#137333,color:#0b3d1c,text-align:left
   classDef you fill:#fef3e0,stroke:#b06000,color:#5a3200,text-align:left
-  classDef store fill:#f1f3f4,stroke:#5f6368,color:#202124,text-align:left
 ```
 
 </details>
 
-The same path covers memory ("forget that I'm interviewing"), the brief ("put people before projects") and matters ("these two are the same thing").
+The same path covers memory ("forget that I'm interviewing"), the brief ("put people before projects") and matters ("these two are the same thing"). `/remember` takes the same path.
 
 ---
 
-## 7. Learning: feedback → consolidator → proposals (IL-29, IL-31)
+## 9. M11 Learning [round 2] (IL-16, IL-29)
 
 ![Learning](diagrams/blueprint-learning-loop.svg)
 
@@ -441,18 +512,16 @@ The same path covers memory ("forget that I'm interviewing"), the brief ("put pe
 flowchart TD
   J[An agent decides]:::agent --> Y{You change it?}:::you
   Y -- no --> K["Nothing recorded<br/>silence is never a like"]:::code
-  Y -- yes --> F[("feedback row<br/>old · new · run · memory ids · refs")]:::store
-  F --> RJ["Similar open mail · code finds by recall ·<br/>agent judges again · Undo"]:::agent
-  F --> T["Trigger · code<br/>new feedback, after quiet · and nightly"]:::code
+  Y -- yes --> F[("M3 feedback row<br/>old · new · run · refs")]:::store
+  F --> T["Trigger · code<br/>new feedback after a quiet spell · nightly"]:::code
   T --> G["Group · code<br/>sender groups · subject kinds · meaning clusters"]:::code
   G --> CO["<b>Consolidator</b> · agent<br/>writes what the group shows, in a line"]:::agent
-  CO --> PR[(memory row, proposed,<br/>evidence = feedback ids)]:::store
-  PR --> ASK[Posty asks, §6]:::agent
-  F --> CR["Credit · code<br/>rows pushed into runs you corrected,<br/>counted per row"]:::code
-  CR --> CO
-  F --> CS[(Cases: input · wrong · right · rows used)]:::store
-  CS --> SC["<b>Retrieval score</b> · code, no model<br/>did the row that fixed a past mistake<br/>come up in the top 5 for that input?"]:::code
-  CS --> CHK["Check after an edit · real model, only when clicked<br/>fixed · still wrong · newly broken"]:::later
+  CO --> PR["write_memory → M2 · code<br/>proposed, evidence = feedback ids"]:::code
+  PR --> ASK[Posty asks, §8]:::agent
+  F --> CR["Credit · code<br/>ranked rows in runs you corrected, counted per row ·<br/>instructions left out: they're in every run"]:::code
+  CR --> FLAG[Flag on the Memory page]:::code
+  F --> CS["Past cases · code<br/>a query: input · wrong · right · rows used"]:::code
+  CS --> SC["Retrieval score · code, no model"]:::code
   CS -.-> EX["Corrected cases as examples in context"]:::later
   classDef code fill:#e8f0fe,stroke:#1a56db,color:#0b2a6b,text-align:left
   classDef agent fill:#e6f4ea,stroke:#137333,color:#0b3d1c,text-align:left
@@ -463,41 +532,41 @@ flowchart TD
 
 </details>
 
-- **One loop for every agent.** A mail re-mark, a brief-line reaction and a thumbs-down on Posty are all feedback rows. The fixed "3 times" counters go: the consolidator proposes when a group shows a pattern, with the feedback as evidence. **[change]**
-- **Code groups, the agent words it.** Grouping uses what exists (`grouping.py`, `mail_learning_groups`, `subject_kinds.py`, the semantic index); no new body parsing. **[change]**
-- **The consolidator never edits your rows.** It only adds or merges its own, so your instructions keep your words. **[new]**
-- **Credit per row.** `memory_ids` on feedback shows which rows were in runs you corrected; a row that keeps appearing there is proposed for a fix or retirement. **[new]**
-- **The dashboard** (mockup first) is a view over this: feedback grouped by sender, subject and matter, beside the rows it touches, with counts. **[new]**
-- **Corrected cases as examples** (the closest past cases shown in context) is **[later]**: tried once the retrieval score and a real-model check show it helps.
+- **One loop for every agent:** a mail re-mark, a brief reaction and a thumbs-down on Posty are all feedback rows.
+- **Code groups, the agent words it**, using what exists (`grouping.py`, `mail_learning_groups`, `subject_kinds.py`, the semantic index).
+- **The consolidator never edits your rows**; it only adds or merges its own.
+- **The dashboard** (mockup first): feedback grouped by sender, subject and matter, beside the rows it touches, with counts.
 
 ---
 
-## 8. What you can see, and where
+## 10. M10 What you can see, and where
 
-| Question | Where | Row |
-|---|---|---|
-| What is each agent told? | Agent page: role, pushed core (from `recall`, on a sample email), with source, status and version | IL-2 |
-| What did I change from the built-in? | "Edited" mark with the difference; version picker, Built-in last | IL-3, IL-4 |
-| What would it do with this email? | Try it (nothing saved) | IL-6 |
-| What exactly was it fed? | From any judgement, brief line or answer: rows pushed and pulled | IL-7 |
-| Why did it decide that? | Reason + the rows it used, each linking to where it's changed | IL-8 |
-| What have the agents done today? | Activity: runs, changes, Undo | IL-9 |
-| What does it know about me, and is it sure? | Memory page: every row with source, status and evidence | IL-19 |
-| What does it keep getting wrong? | Feedback dashboard, grouped | IL-29 |
-| What isn't it sure of? | Posty asks, 2–3 at a time | IL-30 |
+| Question | Where | Module | Row |
+|---|---|---|---|
+| What is each agent told? | Agent page: its parts on a sample email, exactly as fed | M5, M4 | IL-2 |
+| Can I change it? | Edit in place; "Edited" with the difference; versions, Built-in last | M5 | IL-3, IL-4 |
+| What does it know about me, and is it sure? | Memory page: every row with source, status, scope, evidence (the home; the agent page shows its rows and links here) | M2 | IL-19 |
+| What would it do with this email? | Try it: the run view on a chosen email, nothing saved | M6 | IL-6 |
+| What exactly was it fed, and why did it decide that? | The run view from any judgement, brief line or answer: rows pushed and pulled, the reason, each row linking to the Memory page | M6 | IL-7, IL-8 |
+| What have the agents done today? | Activity: runs, changes, Undo | M6 | IL-9 |
+| What isn't it sure of? | Posty asks, 2–3 at a time | M9 | IL-30 |
+| What does it keep getting wrong? | Feedback dashboard [round 2] | M11 | IL-29 |
+
+One run view (M6) serves Try it, What it was fed and Why.
 
 ---
 
-## 9. What changes in code
+## 11. What changes in code
 
-| Area | Change | Files |
+| Module | Change | Files |
 |---|---|---|
-| Tables | `memory` (+ versions, FTS5, embedding) and `feedback`; one migration moves the old stores in; their readers go | new migration, `modules/agent/memory.py`, `feedback.py`, `facts.py`, `personalization.py` |
-| recall | One function: scope, always-pushed rows, keyword + meaning, budget, header; used by runs, the tool and the page | new `modules/agent/recall.py`; `knowledge.py` and `prompts_builder.py` shrink |
-| Builder | Agent files' `context:` list; per-agent branches go; pushes from §4's table removed | `knowledge.py`, `prompts_builder.py`, `signals.py`, `mail_agent.task_for` |
-| Tools | `recall_memory`, `read_feedback`, `remember` (Posty), `propose_memory`; `save_preference`, `learned`, `save_what_i_learned` go from Mail and Brief | `tools.py`, agent files |
-| Run record | Memory row ids and versions, pushed and pulled | `gateway.py`, `model_calls` |
-| Output | Reader per field; `category` and `learned` removed, `groups` moved | `tools.py` (`_RecordTriage`), `mail.md` |
-| Consolidator | Triggered by feedback events and a nightly schedule; proposes rows | new job in `jobs.py` |
-| Posty asks | Picks 2–3 proposed rows; `ask_user` with choices | `session.md`, `tools.py` |
-| Tests | Prompt snapshot per agent; trace tests chat → row → prompt → page; reader test; retrieval score | `backend/tests/` |
+| M2 Memory | `preferences` → `memory`; the other stores move in; `write_memory` with status by caller | migration, `personalization.py`, `memory.py`, `facts.py` |
+| M3 Feedback | `interaction_events` → `feedback` + `refs`; the old feedback tables move in; one row per action | migration, `personalization.py`, `feedback.py` |
+| M4 Recall | `recall(agent, input)`; semantic index `memory` kind | new `recall.py`; `modules/semantic` |
+| M5 Builder | Agent files' `context:` list; per-agent branches go; pushes removed per the measurement | `knowledge.py`, `prompts_builder.py`, `signals.py`, `mail_agent.task_for` |
+| M6 Run record | Row ids and versions pushed and pulled | `gateway.py`, `model_calls` |
+| Tools | `read_memory`, `write_memory`, `read_feedback`; the old write tools go; `/remember`'s line names `write_memory` | `tools.py`, `chat_entries.py`, agent files |
+| M7 / M8 output | Reader per field; `category`, `learned` removed; `groups` moved; `in_priority` | `tools.py` (`_RecordTriage`), `mail.md` |
+| M9 Posty asks | Picks 2–3; `ask_user` with choices | `session.md`, `tools.py` |
+| M11 Consolidator [round 2] | Feedback events and nightly; proposes rows | `jobs.py` |
+| Checks | Snapshots, retrieval set, trace tests, reader test, migration test, one Playwright test per row | `backend/tests/`, `frontend/e2e/core/17-intelligence.spec.ts` |
