@@ -87,7 +87,7 @@ Each module has one job, one contract, one check. A module is changed and re-che
 |---|---|---|---|---|---|---|
 | **M1 Rules** [have] | Code | Keep machine mail from any model | email → filed, or passed on | §7 rows | Section 7's checks | Machine mail judged by a model |
 | **M2 Inputs** [have] | Code | Prepare what a run is about: the thread, candidate matters, the plate | trigger → input text and lists | IL-21 | `inputs`: fixed emails → their candidate matters; a fixed day → its plate | The candidate list or the plate didn't hold the right item |
-| **M3 Memory** | Code | Keep rows and their versions; decide status by who's behind a write; resolve proposals | `write_memory(text, kind, scope, evidence)`, `resolve(row, answer)` → row | IL-10, IL-11, IL-13, IL-15, IL-19, IL-25, IL-34 | `memory`: active only with you behind it; one resolve; migration on a Home with every old store; a change touches no judged mail | A row is missing, has the wrong status, or the wrong scope on the Memory page |
+| **M3 Memory** | Code | Keep rows and their versions; decide status by who's behind a write; resolve proposals | `write_memory(text, kind, scope, evidence)`, `resolve(row, answer)` → row | IL-10, IL-11, IL-13, IL-15, IL-19, IL-25, IL-34 | `memory`: active only with you behind it; one resolve; old stores unread on a Home that has them; a change touches no judged mail | A row is missing, has the wrong status, or the wrong scope on the Memory page |
 | **M4 Feedback** | Code | One row for each thing you did, with the turn that decided it | your action → row with old, new, refs, turn | IL-14, IL-17, IL-23, IL-26 | `feedback`: each action → exactly one row with its turn; reading → none; no agent tool writes one without your quoted words | Your correction isn't in Activity, or has no run |
 | **M5 Recall** | Code | Pick the rows for a run and for `read_memory`; in round 2, credit per row | (agent file, input) → rows, each with what it matched, and rows cut by the limit | IL-16, IL-18, IL-22, IL-28, IL-31 | `recall`: retrieval score on the hand-made set; proposed rows never pushed; same input → same rows | The right row isn't in "What it was fed", or is listed as cut |
 | **M6 Context** | Code | Build the prompt from the agent file and record exactly what was sent | agent file + rows + input → layers, stored per turn with the rows | IL-1, IL-2, IL-3, IL-4, IL-5, IL-6, IL-7, IL-8, IL-9, IL-33, IL-35 | `context`: snapshot per agent; the builder names no agent; recorded rows = rows in the layers | The row was recalled but isn't in its place in the prompt |
@@ -179,7 +179,7 @@ Go down the list; the first "no" is the module to fix. Each step is something yo
 
 ## 4. M3 Memory (IL-25, IL-10, IL-11, IL-13, IL-15, IL-19, IL-27, IL-34)
 
-What's believed or asked. Grown from `preferences` + `preference_versions` **[change]**; the other stores move in once and stop being read.
+What's believed or asked. A new table **[new]**; `preferences` and the other old stores stop being read (plan, decisions 4, 17).
 
 | Column | Holds |
 |---|---|
@@ -224,21 +224,11 @@ Rules:
 - A rejected row is never asked again; the consolidator may word it differently once.
 - The same text again (any wording, `textmatch.same`) adds evidence to the row instead of a new row.
 
-**Moves in, once** (one migration, tested on a Home with every old store filled; files kept as a backup in `memory/moved/<time>/`, as `move_prompt_files` already does for prompts):
+**Old stores: nothing is moved** (plan, decision 17). This version needs a reset (Settings › Reset NexusAI). On a Home that wasn't reset they're left as they are; nothing reads or writes them:
 
-| Old store | kind | status | source | scope |
-|---|---|---|---|---|
-| `preferences` | instruction | as stored; an expired one keeps `active` and its `expires_at` | as its evidence shows | `purpose` → agent (lead → Posty, brief → Brief, mail → Mail, draft → Mail, all → all); account; sender → who; `topic` → the start of the text ("About Swarm: …") |
-| `prompts/personal/*`, `prompts/agents/*` | — | Already moved into `preferences` at every start; the builder stops reading the folders | | |
-| `memory/user/confirmed.md` and other files under `memory/user/` | fact | active | you | all |
-| `memory/user/notes.md` | fact | active, marked "saved by Posty" (plan, decision 18) | Posty | all |
-| `memory/agents/<id>/*` | fact | active | that agent | that agent |
-| `learned_facts` confirmed | fact | active | Mail agent, kept by you | account |
-| `learned_facts` inferred (and Mail's `learned.md`, which they're synced from) | fact | proposed, waiting for you (plan, decision 17) | Mail agent | account; evidence: its email |
-| `memory_proposals` declined | fact | rejected | that agent | all (pending ones are already settled at start) |
-| `mail_learning_groups` notes | fact | active if you confirmed the group's importance in setup, else proposed | setup | account; who = the group's sender |
-| Agent card instructions (a card you made) | Stay in the card: they're part of that agent, like its file | | | |
-| Profile, `me.json`, Smart folder descriptions | Stay settings (decision 14) | | | |
+`preferences` (+ versions), `learned_facts` (+ versions), `memory/user/*` (`notes.md`, `confirmed.md`, accepted proposals), `memory/agents/*`, Mail's `learned.md`, `memory_proposals`, `prompts/personal/*` and `prompts/agents/*` (and `move_prompt_files`, which moved them).
+
+**Stay where they are:** agent card instructions (a card you made: they're part of that agent, like its file); profile, `me.json` and Smart folder descriptions (settings code reads, decision 14); setup's `mail_learning_groups` (its notes are also written as memory rows, decision 18).
 
 Agent files (`agents/<id>.md`) and know-how packs stay files with `prompt_versions`: they're the agent, not memory about you.
 
@@ -246,7 +236,7 @@ Agent files (`agents/<id>.md`) and know-how packs stay files with `prompt_versio
 
 ## 5. M4 Feedback (IL-26, IL-14, IL-17, IL-23)
 
-What you did. Grown from `interaction_events` (which already has actor, action, target, old and new value, run, `undo_of`) **[change]**. Append-only. Feedback is the rows whose actor is you; rows an agent wrote stay in the same table for Activity and are never read as feedback.
+What you did. `interaction_events` renamed, since it already has actor, action, target, old and new value, run and `undo_of`, plus a `refs` column **[change]**. Append-only. Feedback is the rows whose actor is you; rows an agent wrote stay in the same table for Activity and are never read as feedback.
 
 | Column | Holds |
 |---|---|
@@ -257,14 +247,7 @@ What you did. Grown from `interaction_events` (which already has actor, action, 
 | `run` | the turn that last decided the target (for an email, its latest `triage_runs.turn`; for a brief line, the brief's turn; for a chat answer, its turn); the memory rows it used are in that run's record |
 | `origin` | the app (your click) · Posty (your words in chat, quoted) |
 
-**Moves in:**
-
-| Old store | action | target | run |
-|---|---|---|---|
-| `mail_feedback` (sender, thread, field, value) | re-marked | email; refs sender | the thread's latest triage turn before it |
-| `brief_feedback` (rating, comment) | reacted | the day's brief | the brief's turn, if found |
-| `brief_artifact_feedback` | reacted | brief line | the brief's turn, if found |
-| `message_feedback` (turn, value) | reacted | chat answer | its turn |
+**Old feedback tables stop being read and written** (decision 17): `mail_feedback`, `brief_feedback`, `brief_artifact_feedback`, `message_feedback`. The app writes the same actions to `feedback` instead.
 
 - **Agents don't write feedback.** The app writes it from your actions; Posty may record what you *say* about a result only with your words quoted, checked like `write_memory`.
 - **Nothing from silence.** Opening, reading or approving a tool makes no row.
@@ -360,8 +343,8 @@ The builder reads only this; `knowledge.layers_for` loses its `is_mail` and `dai
 | Corrections for all senders, the top-contacts list | Measured; removed if they don't help |
 | Labels: "addressed to you alone", "names you", "you starred this", Gmail important | Measured |
 | Two samples of how you write | Measured; if they only help drafts, they move to the draft step |
-| The group's usual importance and notes, from setup | Decided (plan, decision 17): confirmed → an active row, pushed by recall; guessed → proposed, not pushed until you confirm. The task line goes |
-| Up to 5 guesses from mail (`learned_facts` inferred) | Decided (decision 17): proposed, not pushed until you confirm |
+| The group's usual importance and notes, from setup | Decided (plan, decision 18): setup writes them as memory rows (confirmed importance → active and pushed by recall; guessed notes → proposed, not pushed until you confirm). The task line goes |
+| Up to 5 guesses from mail (`learned_facts` inferred) | Gone (decisions 17, 18): the Mail agent's notes are proposed rows, not pushed until you confirm |
 
 ---
 
@@ -669,12 +652,12 @@ One run view serves Try it, What it was fed and Why.
 
 | Module | Change | Files |
 |---|---|---|
-| M3 Memory | `preferences` → `memory`; the other stores move in by §4's table; `write_memory` with the quote check for every kind; `resolve`; one table of per-run limits | migration, `personalization.py`, `memory.py`, `facts.py`, `tools.py` |
-| M4 Feedback | `interaction_events` → `feedback` + `refs`; the old feedback tables move in; one row per action with its turn | migration, `personalization.py`, `feedback.py`, `briefs.py`, `runtime.py` |
+| M3 Memory | A new `memory` table; the old stores' readers and writers go (§4); `write_memory` with the quote check for every kind; `resolve`; one table of per-run limits | migration, `personalization.py`, `memory.py`, `facts.py`, `tools.py` |
+| M4 Feedback | `interaction_events` renamed `feedback` + `refs`; the old feedback tables' readers and writers go; one row per action with its turn | migration, `personalization.py`, `feedback.py`, `briefs.py`, `runtime.py` |
 | M5 Recall | `recall(agent file, input)`; semantic index `memory` kind; cut rows recorded; credit [round 2] | new `recall.py`; `modules/semantic` |
 | M6 Context | Agent files' `context:` and `memory:`; no agent names in the builder; `turn` on `model_calls` and `tool_calls`, rows pushed and cut in the call's record; the "noted" guard (`PromisedMemory`) names `write_memory`; the context hash reads `memory` | `knowledge.py`, `prompts_builder.py`, `signals.py`, `mail_agent.task_for`, `gateway.py`, `context.py`, `tools.py` (`tool_calls`), `builtin_plugins/*/agents/*.md` |
 | Tools | `read_memory`, `write_memory`, `read_feedback`; the old write tools go; `/remember`'s line names `write_memory` | `tools.py`, `work_tools.py`, `chat_entries.py`, agent files |
 | M7 / M8 output | Reader per field; `category`, `learned` removed; `groups` moved; `in_priority` | `tools.py` (`_RecordTriage`), `mail.md` |
 | M9 Posty asks | Picks 2–3; `ask_user` with choices; once a day counted in code | `session.md`, `tools.py` |
 | M10 Consolidator [round 2] | Feedback events and nightly; proposes rows; then the three-corrections rule goes | `jobs.py`, `module.py` |
-| Checks | Snapshots for all seven agents, retrieval set, trace tests, reader test, migration test, one pytest file per module, one Playwright test per row | `backend/tests/`, `frontend/e2e/core/17-intelligence.spec.ts` |
+| Checks | Snapshots for all seven agents, retrieval set, trace tests, reader test, old-stores-unread test, one pytest file per module, one Playwright test per row | `backend/tests/`, `frontend/e2e/core/17-intelligence.spec.ts` |

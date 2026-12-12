@@ -196,7 +196,7 @@ Modules (blueprint §1): M1 Rules · M2 Inputs · M3 Memory · M4 Feedback · M5
 - IL-10 ❌ One write tool, write_memory; active only with you behind it, checked by code · M3 Memory
 - IL-11 ❌ Proposed rows: Use it / Keep mine, one resolve, asked once · M3 Memory
 - IL-12 ❌ Rule said in chat → scoped instruction quoting you, says where it went · M9 Posty
-- IL-13 ❌ Old stores moved into memory by the mapping; never read again · M3 Memory
+- IL-13 ❌ Nothing moved from old stores; needs a reset; never read again · M3 Memory
 - IL-14 ❌ Nothing learned from silence · M4 Feedback
 - IL-15 ❌ A change applies to future runs only; judged mail stays · M3 Memory
 - IL-16 ❌ Credit per ranked row; a row behind repeated corrections is flagged · M5 Recall
