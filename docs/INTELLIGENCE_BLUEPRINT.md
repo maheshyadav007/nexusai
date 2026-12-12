@@ -20,7 +20,7 @@ flowchart TD
   KNOW[("<b>What the agents know</b><br/>• parts<br/>• preferences<br/>• memory<br/>• corrections")]:::list
   NEW[New mail] --> RULES[Rules, no model]
   RULES --> MA["<b>Mail agent</b> · zoom §4<br/>• judges each email<br/>• links it to a matter<br/>• puts it in Priority"]:::zoom
-  MA --> MAT[(Matters)]
+  MA --> MAT[("<b>Matters</b> · zoom §4a<br/>• one record per real thing<br/>• mail, tasks, dates, why linked")]:::zoom
   MA --> PRI[Priority · Needs you]
   MAT --> BA["<b>Brief agent</b> · zoom §5<br/>• reads open matters<br/>• writes Today"]:::zoom
   BA --> TODAY[Today]
@@ -128,12 +128,12 @@ flowchart TD
 
   subgraph P[2 · Code prepares]
     C["Code facts for the agent<br/>later · empty for now<br/>facts the model can't see in the mail"]:::later
-    D[Candidate matters<br/>zoom below]
+    D[Candidate matters<br/>zoom §4a]:::zoom
     E[Builder makes the 7 parts]
   end
 
   subgraph M[3 · Mail agent]
-    F[Judges: what it is · what it wants ·<br/>how much it matters · where it goes · matter<br/>zoom below]
+    F[Judges: what it is · what it wants ·<br/>how much it matters · where it goes · matter<br/>zoom §4b]:::zoom
   end
 
   subgraph S[4 · Code checks and saves]
@@ -157,12 +157,15 @@ flowchart TD
   H --> L
   H --> Z
 
+  click D "#matters"
+  click F "#mail-agent"
   classDef later fill:#fff,stroke:#c58a00,stroke-width:2px,stroke-dasharray:6 4,color:#777
+  classDef zoom stroke-width:2.5px,stroke:#333
 ```
 
 </details>
 
-Dashed amber box = planned, empty for now. A zoom below a flow opens one of its boxes; it describes that step as built and adds no steps to the flow.
+Dashed amber box = planned, empty for now. Thick box = it has a zoom; in the viewer, click it. A zoom below a flow opens one of its boxes; it describes that step as built and adds no steps to the flow.
 
 ### 4a. Zoom: candidate matters
 

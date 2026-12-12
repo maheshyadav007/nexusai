@@ -15,6 +15,7 @@ const out = join(root, "docs/diagrams");
 const ANCHORS = {
   "blueprint-email-flow": "mail",
   "blueprint-matters-zoom": "matters",
+  "blueprint-mail-agent-zoom": "mail-agent",
   "blueprint-brief-flow": "brief",
   "blueprint-posty-zoom": "posty",
   "blueprint-learning-loop": "learning",
