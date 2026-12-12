@@ -573,6 +573,7 @@ def test_every_powerful_tool_has_a_row_in_settings(client: TestClient) -> None:
         "save_skill",
         "read_feedback",
         "write_memory",
+        "answer_suggestions",
         "find_tools",
         "propose_task",
         "propose_reminder",

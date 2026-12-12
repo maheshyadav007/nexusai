@@ -71,6 +71,7 @@ def observe(
     event_id: str | None = None,
     undo_of: str | None = None,
     refs: dict[str, Any] | None = None,
+    actor: str | None = None,
 ) -> str:
     """One feedback row. The app calls it for what the person did, never for silence."""
     identifier_event = event_id or uuid.uuid4().hex
@@ -82,7 +83,7 @@ def observe(
             (
                 identifier_event,
                 now(),
-                ctx.actor,
+                actor or ctx.actor,
                 action,
                 account,
                 artifact,

@@ -90,6 +90,7 @@ LAYER_OF = {
     "top-contacts": "What the mailbox shows",
     "facts": "Memory",
     "brief-now": "The brief on Today now",
+    "ask-in-passing": "Ask in passing",
 }
 # Parts inside the Mail agent's task rather than layers of their own.
 TASK_PARTS = frozenset(

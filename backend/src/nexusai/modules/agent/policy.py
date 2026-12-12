@@ -319,6 +319,8 @@ UNLISTED_ACTIONS: dict[str, Action] = {
     "notify_person": "data",
     # What's said to be kept; code decides whether it's active (memory_rows).
     "write_memory": "data",
+    # The person's answer to Posty's question, relayed: only rows asked in that chat (IL-30).
+    "answer_suggestions": "data",
     "team_assign": "data",
     "team_message": "data",
     "team_close": "data",
