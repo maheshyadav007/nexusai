@@ -13,32 +13,38 @@ Marks used below: **[have]** exists in code today · **[change]** exists, change
 <details><summary>Diagram source</summary>
 
 ```mermaid
-%%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": false, "nodeSpacing": 28, "rankSpacing": 32, "padding": 8}}}%%
+%%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": true, "nodeSpacing": 28, "rankSpacing": 32, "padding": 10}}}%%
 flowchart TD
-  YOU[You<br/>chat · agent pages · corrections · brief reactions]
-  POSTY[Posty<br/>talks with you · the only one that writes<br/>zoom §6]:::zoom
-  KNOW[(What the agents know<br/>parts · preferences · memory · corrections)]
+  YOU["<b>You</b><br/>• chat with Posty<br/>• agent pages<br/>• corrections on mail<br/>• brief reactions"]:::list
+  POSTY["<b>Posty</b> · zoom §6<br/>• talks with you<br/>• the only one that writes<br/>• settles proposals"]:::zoom
+  KNOW[("<b>What the agents know</b><br/>• parts<br/>• preferences<br/>• memory<br/>• corrections")]:::list
   NEW[New mail] --> RULES[Rules, no model]
-  RULES --> MA[Mail agent<br/>judges each email<br/>zoom §4 · §4a · §4b]:::zoom
+  RULES --> MA["<b>Mail agent</b> · zoom §4<br/>• judges each email<br/>• links it to a matter<br/>• puts it in Priority"]:::zoom
   MA --> MAT[(Matters)]
   MA --> PRI[Priority · Needs you]
-  MAT --> BA[Brief agent<br/>writes Today<br/>zoom §5]:::zoom
+  MAT --> BA["<b>Brief agent</b> · zoom §5<br/>• reads open matters<br/>• writes Today"]:::zoom
   BA --> TODAY[Today]
   YOU --> POSTY
   POSTY --> KNOW
   KNOW -. builder, 7 parts .-> MA
   KNOW -. builder, 7 parts .-> BA
-  YOU -- corrections · reactions --> LEARN[Learning loop<br/>zoom §7]:::zoom
+  YOU -- corrections · reactions --> LEARN["<b>Learning loop</b> · zoom §7<br/>• counts what you change<br/>• proposes lasting fixes"]:::zoom
   LEARN --> PROP[Proposals]
   MA -- proposes --> PROP
   BA -- proposes --> PROP
   PROP --> POSTY
-  classDef zoom stroke-width:2.5px,stroke:#333
+  click MA "#mail"
+  click MAT "#matters"
+  click BA "#brief"
+  click POSTY "#posty"
+  click LEARN "#learning"
+  classDef zoom stroke-width:2.5px,stroke:#333,text-align:left
+  classDef list text-align:left
 ```
 
 </details>
 
-Each thick box opens in its own section: the Mail agent in §4, Posty in §6, the Brief agent in §5, learning in §7. To click through them, open `docs/diagrams/blueprint.html` in a browser: the overview with every zoom below it. Every run also leaves a run record: what it was fed (part by part, with versions), what came back, what it changed, with Undo.
+Each thick box opens in its own section: the Mail agent in §4, Posty in §6, the Brief agent in §5, learning in §7. To click through them, open `docs/diagrams/blueprint.html` in a browser: the overview with every zoom below it. After editing any diagram's source here, rebuild the pictures and the viewer with `node scripts/blueprint-diagrams.mjs`. Every run also leaves a run record: what it was fed (part by part, with versions), what came back, what it changed, with Undo.
 
 The rule: **Posty sets things up, the other two follow.** Mail and Brief never change instructions, memory or rules. They propose, and Posty or you decide.
 
