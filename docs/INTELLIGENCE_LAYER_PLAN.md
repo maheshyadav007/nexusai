@@ -1,12 +1,60 @@
 # The intelligence layer: Posty, the Mail agent, the Brief agent
 
-Status: **plan, 2026-12-11. Not built.** For the person to approve before any of it is built. Blueprint with diagrams (what's fed, what's saved where, the learning loop): `INTELLIGENCE_BLUEPRINT.md`; rows: `CORE_FEATURES.md` §17.
+Status: **plan v2, 2026-12-12 (v1: 2026-12-11, tag `intelligence-plan-v1`). Not built.** For the person to approve before any of it is built. Blueprint with diagrams (what's fed, what's saved where, the learning loop): `INTELLIGENCE_BLUEPRINT.md`; rows: `CORE_FEATURES.md` §17.
 
-> **The idea.** Three agents carry the product: **Posty** (talks to you and acts), the **Mail agent** (judges every email) and the **Brief agent** (writes Today). All three run on **your context first**: who you are, what you told them, what you corrected. What reaches your brief and Needs you is mail **meant for you**: a reply in your thread, mail addressed to you, or mail where someone names you. Forwards, tool mail (PLM, Swarm, tickets, alerts) and broadcasts stay out unless you ask for them.
->
-> On a low-capability model, a rule the model is only *told* gets broken. So every rule that can be decided by code **is decided by code**. The model judges only what code can't.
+> **The idea (v2, 2026-12-12).** Agents carry the product: **Posty** (talks to you and acts), the **Mail agent** (judges what reaches you) and the **Brief agent** (writes Today). The whole layer is **typed input → action → typed output**: everything an agent is told is a typed item, everything it does is a typed tool call, everything it returns is typed and names who reads it. Bodies stay free text, so the model judges meaning and the harness isn't a cage. Any personal source (mail today, messages and notes next) enters as the same `Input` item, so a new source is an adapter, not a rebuild.
 
 ---
+
+## 0. v1 → v2 (2026-12-12)
+
+v1 is kept at git tag `intelligence-plan-v1` (`git show intelligence-plan-v1:docs/INTELLIGENCE_LAYER_PLAN.md`). The sections below §0 are v1's, still valid where §0 doesn't replace them.
+
+**What we found in v1 (checked in `knowledge.py` and the blueprint):**
+1. A part is only `(name, text)` (`gateway.Layer`). After building, nobody knows which preference, fact or correction is inside, who wrote it, its trust or version. "Why" can't point at a line; a part can't be turned off or measured alone.
+2. "What it learned" mixes memory, facts, corrections and signal lines in one bucket.
+3. The builder branches per agent (`if is_mail`, `if agent == "daily-prep"`), not by the `context:` list.
+4. History is kept six ways; proposals two ways; the learning loop has two "3 times" counters.
+5. Output fields don't name who reads them; `learned` writes free markdown into memory.
+6. Everything assumes email. Messages already have their own contract (`MESSAGES_CONTRACT.md`) and notes would need a third path.
+7. v1's opening rule ("on a low-capability model, every rule that can be decided by code is decided by code") is the cage we rejected on 2026-12-12.
+
+**Published designs compared (2026-12-12):** OpenAI Codex treats the prompt as a list of typed items with a lifecycle; Google ADK keeps sessions, events and memory as the source of truth and compiles a working context per call, with state changes as deltas in events; Anthropic types the envelope (skill frontmatter) and keeps the body free, loads just in time, and warns against hard-coded logic in prompts; 12-factor agents treat tools as structured outputs that code executes; Manus keeps a stable prefix and deterministic serialization. None types the meaning of instructions.
+
+**v1 and v2 side by side:**
+
+| | v1 | v2 |
+|---|---|---|
+| What an agent is fed | 7 fixed parts, each a name plus text | Items of declared kinds, in the same 7 groups and order |
+| Choosing what's fed | Code branches per agent | The agent file's `context:` kinds |
+| Add, remove, merge | Edit builder and prompts | Add or drop a kind; merge = migration + one renderer |
+| Who wrote it, how trusted | Lost after building | On every item; kept in the run record |
+| History and Undo | 6 stores, 6 ways | One event per item change, old and new value |
+| Proposals | 2 places | An item with status `proposed` |
+| Learning | Separate counters | One counter over `correction` items from mail, brief and Posty |
+| Outputs | Typed, readers unknown | Typed; each field names its reader; a test checks it |
+| Inputs | Email only | One `Input` contract for every source; mail is the first adapter |
+| Guiding rule | Code decides every rule it can | Typed headers, free bodies, typed outputs; code settles only what it acts on |
+| "Code facts" box | Empty planned part | A `signal` kind, off until a check shows it helps |
+
+**Sources (personal gateways).** Every source is a plugin that turns what it gets into one `Input` item: source, id, conversation, time, from, to, cc, participants, mentions, own text, quoted text, files, origin (from others or yours), AI level (off · when asked · on), and `meta` for the rest. From-others input is untrusted and judged by the Mail agent with that source's know-how pack; your own input (notes) is read by Posty when asked, and what it finds is proposed, never saved silently. Rules, AI level, matters and the brief work on the `Input` header, so they work for every source.
+
+**What stays outside items:** mail, messages, notes, matters, tasks and judgements are product data. They reach an agent as a run-time `input`, `matter` or `plate` item built by the builder, not stored as items.
+
+**Costs, honestly:** a builder change at the heart of all agents (needs prompt snapshots first); a migration if the stores are ever merged; header-only loading needs real-model checks (allowance) before it's turned on; corrections stay in their own tables and only appear as items.
+
+**How to proceed (replaces §7's order):**
+1. **Prompt snapshots** of Posty, Mail and Brief as they are today. Every later step shows as a diff. *(v1 step 0)*
+2. **`Item` contract and registry over today's stores.** No data moves. Head-and-leg test. The run record stores item ids and versions. *(IL-25)*
+3. **Builder reads `context:` kinds**, stable order, input last; per-agent branches go. Snapshots must match apart from the intended order. *(IL-1)*
+4. **Posty is the only writer; `propose_item` for Mail and Brief**; `memory_proposals` and free `learned` go; old prompt paths moved once. *(IL-27, v1 step 0b)*
+5. **One history:** every item change an event with old and new value; version picker and Undo read it. *(IL-26, IL-4)*
+6. **`Input` contract; mail sync as the first adapter**, messages ingest mapped to it; matters link any input; AI level and rules on the header. *(IL-28)*
+7. **One learning loop** over correction items; re-judge on the item event. *(IL-29)*
+8. Then v1's remaining steps in their order: shared know-how, matters check, the Brief agent chooses, preferences by meaning, replies owed, the agent page (**mockup first**), Needs you (**mockup first**), one real check with the person's OK.
+9. **Last, only if it still pays:** move item stores into one `items` table.
+
+
 
 ## 1. What's wrong today (seen on the real app, 2026-12-11)
 

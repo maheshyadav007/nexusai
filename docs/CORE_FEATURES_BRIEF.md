@@ -183,7 +183,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - DT-4 🟡 Quick-ask shortcut
 
 ## 17. Intelligence layer
-- IL-1 ❌ One prompt in seven parts, same order for all three agents
+- IL-1 ❌ One prompt in seven groups of typed items, same order for all agents
 - IL-2 ❌ Agent page: every part, folded, exactly as fed
 - IL-3 ❌ Edit any part in place; next run uses it
 - IL-4 ❌ Edited vs built-in; version picker with diff, Built-in last
@@ -207,3 +207,8 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - IL-22 ❌ Posty asks for missing context in chat, when it matters, one a day
 - IL-23 ❌ Correct a brief line in your own words
 - IL-24 ❌ Mail agent's own Priority flag with a reason
+- IL-25 ❌ Typed items from one registry, each with writer and reader
+- IL-26 ❌ One history and Undo for every item
+- IL-27 ❌ Agents only propose; Posty or you decide
+- IL-28 ❌ One Input for every source: mail, messages, notes
+- IL-29 ❌ One learning loop over all corrections

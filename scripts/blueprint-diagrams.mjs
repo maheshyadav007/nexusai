@@ -13,7 +13,8 @@ const doc = join(root, "docs/INTELLIGENCE_BLUEPRINT.md");
 const out = join(root, "docs/diagrams");
 // Where a click on the overview lands: the overview's `click` lines use these anchors.
 const ANCHORS = {
-  "blueprint-email-flow": "mail",
+  "blueprint-input-flow": "mail",
+  "blueprint-sources-zoom": "sources",
   "blueprint-matters-zoom": "matters",
   "blueprint-mail-agent-zoom": "mail-agent",
   "blueprint-brief-flow": "brief",
