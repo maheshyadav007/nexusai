@@ -219,4 +219,3 @@ Modules (blueprint §1): M1 Rules · M2 Inputs · M3 Memory · M4 Feedback · M5
 - IL-33 ❌ Each agent file says what it's fed and which memory it reads · M6 Context
 - IL-34 ❌ Per-run limits counted in code, one table · M3 Memory
 - IL-35 ❌ Disagreeing instructions: narrower scope, then newer, wins · M6 Context
-- IL-36 ❌ Never crashes or loses data: each failure makes a run smaller · M3–M6
