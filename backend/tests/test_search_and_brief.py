@@ -230,19 +230,14 @@ def test_a_brief_reaction_reaches_the_next_brief_and_the_person_can_see_it(
     wait(lambda: post(client, "today.view").json()["prep_text"], "brief")
     wait(lambda: status(client, session_id) == "done", "brief finished")
     today = post(client, "today.view").json()
-    assert today["prep_session"] == session_id and today["prep_rating"] is None
+    assert today["prep_session"] == session_id and today["prep_comment"] == ""
 
     said = post(
-        client,
-        "brief.react",
-        "commands",
-        session=session_id,
-        rating="down",
-        comment="Lead with recruiters.",
+        client, "brief.react", "commands", session=session_id, comment="Lead with recruiters."
     )
     assert said.status_code == 200
     today = post(client, "today.view").json()
-    assert today["prep_rating"] == "down" and today["prep_comment"] == "Lead with recruiters."
+    assert today["prep_comment"] == "Lead with recruiters."
 
     knows = post(client, "mailAgent.knowledge").json()
     assert knows["brief_reactions"][0]["comment"] == "Lead with recruiters."
@@ -254,11 +249,11 @@ def test_a_brief_reaction_reaches_the_next_brief_and_the_person_can_see_it(
         lambda: "Recruiters" in str(post(client, "today.view").json()["prep_text"]), "second brief"
     )
     told = script.requests[-1].instructions
-    assert "Lead with recruiters." in told and "liked 0 and disliked 1" in told
+    assert "Lead with recruiters." in told
 
 
 def test_a_bad_session_cant_be_rated(client: TestClient) -> None:  # noqa: F811
-    assert post(client, "brief.react", "commands", session="nope", rating="up").status_code == 404
+    assert post(client, "brief.react", "commands", session="nope", comment="x").status_code == 404
 
 
 def test_the_registry_lists_what_runs_and_when(client: TestClient) -> None:  # noqa: F811

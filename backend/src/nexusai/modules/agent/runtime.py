@@ -166,7 +166,6 @@ SUBAGENT_DROPS = {
     "What the mailbox shows": "about",
     "Memory": "memory",
     "Your day": "about",
-    "How they want the brief": "about",
 }
 RESUMABLE = {"queued", "running"}
 # Bumped when the harness changes how runs are put together, and recorded on every run.
@@ -344,8 +343,9 @@ class SessionRuntime:
     def view(self, session: str) -> SessionView:
         row = self.row(session)
         turns = self.db.fetch_all(
-            "SELECT t.*, f.value AS feedback FROM agent_turns t"
-            " LEFT JOIN message_feedback f ON f.turn = t.id"
+            "SELECT t.*, (SELECT json_extract(f.new_value, '$') FROM feedback f"
+            " WHERE f.artifact = 'turn' AND f.artifact_id = CAST(t.id AS TEXT)"
+            " AND f.action = 'reacted' ORDER BY f.rowid DESC LIMIT 1) AS feedback FROM agent_turns t"
             " WHERE t.session = ? AND t.chosen = 1 ORDER BY t.id",
             (session,),
         )
@@ -909,23 +909,14 @@ class SessionRuntime:
         """Record artifact-specific satisfaction; it is evidence, not an automatic instruction."""
         if not self.db.fetch_all("SELECT 1 FROM agent_turns WHERE id = ?", (turn,)):
             raise CommandError("session.no_message", "That answer no longer exists.", 404)
+        personalization.observe(self.ctx, "reacted", "turn", str(turn), run=turn, new=value)
         with self.ctx.bus.unit_of_work() as work:
-            if value is None:
-                work.tx.execute("DELETE FROM message_feedback WHERE turn = ?", (turn,))
-            else:
-                work.tx.execute(
-                    "INSERT INTO message_feedback (turn, value, time) VALUES (?, ?, ?)"
-                    " ON CONFLICT (turn) DO UPDATE SET value = excluded.value, time = excluded.time",
-                    (turn, value, _now()),
-                )
             work.emit(
                 "message.rated",
                 {"turn": turn, "value": value},
                 source="agent",
                 trace_id=self.ctx.trace_id,
             )
-
-        personalization.observe(self.ctx, "answer_rated", "turn", str(turn), run=turn, new=value)
 
     def answer(self, session: str, answer: str) -> None:
         """From the question's card, or typed into the message box while it waits."""

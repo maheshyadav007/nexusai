@@ -302,7 +302,9 @@ def test_undoing_a_move_puts_it_back_and_teaches_nothing(
     db = client.app.state.bus.db  # type: ignore[attr-defined]
 
     def corrections() -> int:
-        return int(db.fetch_all("SELECT COUNT(*) AS n FROM mail_feedback")[0]["n"])
+        from nexusai.modules.agent.feedback import CORRECTIONS
+
+        return int(db.fetch_all(f"SELECT COUNT(*) AS n FROM {CORRECTIONS}")[0]["n"])
 
     move = {"id": before["id"], "category": "Personal"}
     client.post("/api/commands/thread.setCategory", json=move)

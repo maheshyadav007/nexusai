@@ -9,7 +9,7 @@ import type { Importance, Draft, MessageView } from "@/ui/client/contracts.gener
 import { useDateTime } from "@/ui/client/format";
 import type { GenerationPhase } from "@/ui/client/generation";
 import { useCategories, useFileSender, useForwardDraft, useMoveThread, useReplyDraft, useSetCategory, useSetImportance, useSetFlag, useSetRead, useSetStatus, useThread, type ThreadStatus } from "@/ui/client/mail";
-import { useDraftReply, useSummarize, useThreadRuns, useThreadSummary, useRecordInteraction } from "@/ui/client/work";
+import { useDraftReply, useSummarize, useThreadRuns, useThreadSummary } from "@/ui/client/work";
 import { AskAgent } from "@/ui/features/agent/AskAgent";
 import { Icon } from "@/ui/icons";
 import { Avatar } from "@/ui/primitives/Avatar";
@@ -302,14 +302,6 @@ export function ThreadScreen({ id, onLeave, folder: backTo, cited }: { id: numbe
   const pathname = usePathname();
   const folder = backTo ?? pathname.slice(0, pathname.lastIndexOf("/"));
   const thread = useThread(id);
-  const recordInteraction = useRecordInteraction();
-  const observed = useRef<number | null>(null);
-  useEffect(() => {
-    if (thread.isSuccess && observed.current !== id) {
-      observed.current = id;
-      recordInteraction.mutate({id: newId(), thread: id, action: "opened"});
-    }
-  }, [id, thread.isSuccess, recordInteraction]);
   const setRead = useSetRead();
   const setFlag = useSetFlag();
   const move = useMoveThread();

@@ -1,6 +1,6 @@
 "use client";
 
-import type { RewriteText, ListRoutineRuns, ListMemory, PreviewMemory, QueueAction, RecordInteraction, ResolveMemory, RestoreMemory, SaveCheck } from "./contracts.generated";
+import type { RewriteText, ListRoutineRuns, ListMemory, PreviewMemory, QueueAction, ResolveMemory, RestoreMemory, SaveCheck } from "./contracts.generated";
 
 import { useCallback } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -126,7 +126,7 @@ export const useSaveMailAgent = () => useCommand(["mail-agent"], (input: MailAge
 export const useKnowledge = () => useReady(["knowledge"], () => query("mailAgent.knowledge", {}));
 export const useMailPreview = (thread: number | null) => useQuery({ queryKey: ["mail-preview", thread], queryFn: () => query("mailAgent.preview", { thread: thread as number }), enabled: thread !== null, staleTime: 0 });
 export const useReadMore = () => useCommand(["knowledge", "mail-agent", "cockpit"], (count: number) => command("mailAgent.readMore", { count }));
-export const useReactToBrief = () => useCommand(["today", "knowledge"], (input: { session: string; artifact?: number; rating: "up" | "down" | null; comment: string }) => command("brief.react", input));
+export const useReactToBrief = () => useCommand(["today", "knowledge", "memory"], (input: { session: string; artifact?: number; comment: string }) => command("brief.react", input));
 export const useAgents = () => useReady(["agents"], () => query("agents.registry", {}));
 
 // Agent cards: who each agent is. Names come only from here, never from the code.
@@ -315,7 +315,6 @@ export function useWaitingCount(): number {
   );
 }
 
-export const useRecordInteraction = () => useMutation({ mutationFn: (input: RecordInteraction) => command("interactions.record", input) });
 
 export const useAgentQueue = () => useReady(["agent-queue"], () => query("agentQueue.get", {}));
 export const useQueueAction = () => useCommand(["agent-queue", "cockpit", "jobs"], (input: QueueAction) => command("agentQueue.act", input));

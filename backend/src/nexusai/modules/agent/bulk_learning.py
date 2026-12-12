@@ -772,7 +772,7 @@ def metrics(ctx: Context) -> dict[str, int]:
         (account,),
     )[0]
     corrections = ctx.bus.db.fetch_all(
-        "SELECT COUNT(*) AS n FROM interaction_events WHERE account=? AND actor='person' AND action='corrected' AND artifact='thread'",
+        "SELECT COUNT(*) AS n FROM feedback WHERE account=? AND actor='person' AND action='re-marked' AND artifact='thread'",
         (account,),
     )[0]
     return {

@@ -129,7 +129,7 @@ def test_one_resolve_for_every_answer_and_one_feedback_row_each(
     from nexusai.modules.agent.module import current
 
     answers = current().db.fetch_all(
-        "SELECT 1 FROM interaction_events WHERE action = 'answered' AND artifact_id = ?",
+        "SELECT 1 FROM feedback WHERE action = 'answered' AND artifact_id = ?",
         (str(row["id"]),),
     )
     assert len(answers) == 1

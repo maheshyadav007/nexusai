@@ -21,7 +21,6 @@ import type { MailOrganization, FinishMailLearning, MergeCategories, SortCategor
 import type { ApplyMailSort, FileSender, GetMailSort, MailSort, MailSortApplied, PrepareMailSort, SenderFiled, SkipMailSort } from "./contracts.generated";
 import type {PreviewMemory, MemorySimulation, MemoryPreview, MemoryRow, ResolveMemory, MemoryHistory, MemoryVersions, RestoreMemory, UseStarters} from "./contracts.generated";
 import type {GetAgentQueue, AgentQueue, QueueAction} from "./contracts.generated";
-import type { RecordInteraction } from "./contracts.generated";
 import type {
   GetGeneration,
   GenerationState,
@@ -436,7 +435,6 @@ interface Commands {
   "activity.undo": [UndoActivity, AgentDone];
   "agentQueue.act": [QueueAction, AgentDone];
   "mailAgent.retryLearning": [GetMailAgentSettings, AgentDone];
-  "interactions.record": [RecordInteraction, AgentDone];
   "prompts.useStarters": [UseStarters, AgentDone];
   "memory.resolve": [ResolveMemory, MemoryRow];
   "memory.restore": [RestoreMemory, MemoryRow];

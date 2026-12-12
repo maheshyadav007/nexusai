@@ -529,10 +529,9 @@ function MorningBrief({ after }: { after: ReactNode }) {
       setDoneOpen(true);
     }
   };
-  const rating = (data?.prep_rating ?? null) as "up" | "down" | null;
   const session = data?.prep_session;
   const said = data?.prep_comment ?? "";
-  // Presentation acknowledgement belongs to this exact brief, not to a rating or a future run.
+  // Presentation acknowledgement belongs to this exact brief, not to a future run.
   const version = session && data?.prep_at ? `${session}:${data.prep_at}` : null;
   const [interacted, setInteracted] = useState<string[]>([]);
   useEffect(() => {
@@ -559,14 +558,9 @@ function MorningBrief({ after }: { after: ReactNode }) {
       </div>
     );
   }
-  const send = (next: { rating: "up" | "down" | null; comment: string }, after?: () => void) =>
-    react.mutate({ session, artifact: data.prep_artifact ?? undefined, ...next }, { onSuccess: () => { toast({ title: t("today.brief.saved") }); after?.(); }, onError: () => toast({ title: t("today.brief.failed"), tone: "danger" }) });
-  const rate = (value: "up" | "down") => {
-    const next = rating === value ? null : value;
-    send({ rating: next, comment: said });
-    // Not liking it is when there's most to say.
-    if (next === "down") setTelling(true);
-  };
+  // What they write is an instruction for the next brief, saved at once (IL-23).
+  const send = (next: string, after?: () => void) =>
+    react.mutate({ session, artifact: data.prep_artifact ?? undefined, comment: next }, { onSuccess: () => { toast({ title: t("today.brief.saved") }); after?.(); }, onError: () => toast({ title: t("today.brief.failed"), tone: "danger" }) });
   return (
     <section aria-label={t("today.prep")} data-testid="morning-brief" data-attended={attended} onClick={acknowledge} onCopy={acknowledge} onInput={acknowledge} onFocusCapture={(event) => { if (event.target.matches(":focus-visible")) acknowledge(); }} className="fill-column min-w-0 gap-3">
       {data.prep_freshness && data.prep_freshness !== "fresh" && data.prep_freshness !== "none" ? <p role="status" className="px-3 text-sm text-ink-secondary">{t(`today.brief.freshness.${data.prep_freshness}`)}</p> : null}
@@ -599,8 +593,6 @@ function MorningBrief({ after }: { after: ReactNode }) {
           {/* At the left, in reading order: what it drew on, then how it was, then what to change. */}
           <div className="flex flex-wrap items-center gap-1">
             {data.prep_sources?.length ? <MessageSources sources={data.prep_sources} quiet /> : null}
-            <IconButton icon="like" label={t("today.brief.like")} aria-pressed={rating === "up"} data-testid="brief-like" className={rating === "up" ? "bg-selected text-ink-primary" : ""} disabled={react.isPending} onClick={() => rate("up")} />
-            <IconButton icon="dislike" label={t("today.brief.dislike")} aria-pressed={rating === "down"} data-testid="brief-dislike" className={rating === "down" ? "bg-selected text-ink-primary" : ""} disabled={react.isPending} onClick={() => rate("down")} />
             <Button variant="quiet" aria-expanded={telling} data-testid="brief-tell" onClick={() => setTelling(!telling)}>{t("today.brief.tell", { agent: lead })}</Button>
           </div>
           {telling ? (
@@ -608,7 +600,7 @@ function MorningBrief({ after }: { after: ReactNode }) {
           className="flex flex-col gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            send({ rating, comment }, () => setTelling(false));
+            send(comment.trim(), () => setTelling(false));
           }}
         >
           <Textarea data-testid="brief-comment" aria-label={t("today.brief.tell", { agent: lead })} placeholder={t("today.brief.hint")} rows={2} value={comment} onChange={(event) => setComment(event.target.value)} />

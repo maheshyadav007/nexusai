@@ -1552,19 +1552,17 @@ class ReactToBrief(BaseModel):
 
     session: str = Field(max_length=64)
     artifact: int | None = None
-    rating: Literal["up", "down"] | None = None
-    comment: str = Field(default="", max_length=2000)
+    comment: str = Field(min_length=1, max_length=2000)
 
 
 class BriefReaction(BaseModel):
     day: str
-    rating: str | None = None
     comment: str = ""
 
 
 class BriefReacted(BaseModel):
-    rating: str | None = None
     comment: str = ""
+    memory: int
 
 
 class AgentEntry(BaseModel):
@@ -1920,7 +1918,6 @@ class TodayView(BaseModel):
     prep_at: str | None = None
     prep_artifact: int | None = None
     prep_freshness: Literal["fresh", "stale", "partial", "failed", "none"] = "none"
-    prep_rating: str | None = None
     prep_comment: str = ""
     due: list[DueItem] = Field(default_factory=list)
 
@@ -2053,13 +2050,6 @@ class PreviewMemory(BaseModel):
 
 class UseStarters(BaseModel):
     pass
-
-
-class RecordInteraction(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    id: str = Field(min_length=1, max_length=128)
-    thread: int
-    action: Literal["opened"]
 
 
 class MemoryPreview(BaseModel):
@@ -2644,3 +2634,28 @@ class ChatEntries(BaseModel):
 
 
 Skill.model_rebuild()
+
+
+class ListFeedback(BaseModel):
+    """What the person did, newest first (IL-26)."""
+
+    model_config = ConfigDict(extra="forbid")
+    action: str | None = None
+    limit: int = Field(default=100, ge=1, le=500)
+
+
+class FeedbackRow(BaseModel):
+    id: str
+    time: str
+    action: str
+    target: str
+    target_id: str
+    old: Any = None
+    new: Any = None
+    refs: dict[str, Any] = Field(default_factory=dict)
+    run: int | None = None
+    origin: str
+
+
+class FeedbackList(BaseModel):
+    rows: list[FeedbackRow]

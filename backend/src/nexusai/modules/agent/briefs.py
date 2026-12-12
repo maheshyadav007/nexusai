@@ -481,10 +481,6 @@ def current_layer(ctx: Context) -> str:
     if not brief:
         return "There's no brief yet. This is the first one."
     lines = [f"Written {brief['created']}."]
-    if brief["rating"]:
-        lines.append(f"They {'liked' if brief['rating'] == 'up' else 'disliked'} it.")
-    if brief["comment"]:
-        lines.append(f"They said: {brief['comment']}")
     if not brief["updated"] or not brief["sections"]:
         return " ".join(lines) + "\n" + untrusted(brief["text"])
     # The app kept it in step with the mail after it was written. Each line it touched says so,
@@ -524,7 +520,7 @@ def _annotated(ctx: Context, brief: Any) -> str:
 def latest(ctx: Context) -> Any:
     account = accounts.current_account(ctx.config)
     rows = ctx.bus.db.fetch_all(
-        "SELECT a.*,f.rating,f.comment FROM brief_artifacts a LEFT JOIN brief_artifact_feedback f ON f.artifact=a.id WHERE a.account=? ORDER BY a.created DESC,a.id DESC LIMIT 1",
+        "SELECT * FROM brief_artifacts a WHERE a.account=? ORDER BY a.created DESC,a.id DESC LIMIT 1",
         (account,),
     )
     return rows[0] if rows else None

@@ -270,14 +270,15 @@ def test_brief_runs_without_history_and_feedback_targets_immutable_artifact(
         {
             "session": first["prep_session"],
             "artifact": first["prep_artifact"],
-            "rating": "down",
             "comment": "Make the first one shorter.",
         },
     )
     current = client.post("/api/queries/today.view").json()
-    assert current["prep_rating"] is None and current["prep_comment"] == ""
+    assert current["prep_comment"] == ""
     reaction = db.fetch_all(
-        "SELECT a.text,f.comment FROM brief_artifact_feedback f JOIN brief_artifacts a ON a.id=f.artifact"
+        "SELECT a.text, json_extract(f.new_value, '$.comment') AS comment FROM feedback f"
+        " JOIN brief_artifacts a ON a.id = CAST(f.artifact_id AS INTEGER)"
+        " WHERE f.action = 'reacted' AND f.artifact = 'brief'"
     )[0]
     assert (
         reaction["text"] == "First brief." and reaction["comment"] == "Make the first one shorter."

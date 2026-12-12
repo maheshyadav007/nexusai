@@ -1008,16 +1008,12 @@ def test_sends_that_failed_before_are_handled_at_start(ctx: Context) -> None:
     assert thread(ctx, new.thread)["status"] == "waiting_on_others"
     # Only the failure this repairs is cleared.
     assert failed_ids(ctx) == {other}
-    observed = ctx.bus.db.fetch_all(
-        "SELECT COUNT(*) AS n FROM interaction_events WHERE action='sent'"
-    )
+    observed = ctx.bus.db.fetch_all("SELECT COUNT(*) AS n FROM feedback WHERE action='replied'")
     assert observed[0]["n"] == 2
     # Run again, nothing is handled twice.
     failed_send(ctx, reply.thread)
     mail_agent.repair_failed_sends(ctx)
-    observed = ctx.bus.db.fetch_all(
-        "SELECT COUNT(*) AS n FROM interaction_events WHERE action='sent'"
-    )
+    observed = ctx.bus.db.fetch_all("SELECT COUNT(*) AS n FROM feedback WHERE action='replied'")
     assert observed[0]["n"] == 2
     assert failed_ids(ctx) == {other}
 

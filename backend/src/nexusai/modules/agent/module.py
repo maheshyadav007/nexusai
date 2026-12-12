@@ -58,6 +58,7 @@ from nexusai.contracts.agent import (
     DueItem,
     EditQueued,
     ExportedPlugin,
+    FeedbackList,
     FindChatThings,
     GenerationState,
     GetAgentKnowledge,
@@ -108,6 +109,7 @@ from nexusai.contracts.agent import (
     ListChannel,
     ListChatEntries,
     ListChecks,
+    ListFeedback,
     ListJobs,
     ListMailSuggestions,
     ListMatters,
@@ -167,7 +169,6 @@ from nexusai.contracts.agent import (
     ReactToBrief,
     ReadMoreMail,
     ReadPluginFile,
-    RecordInteraction,
     RemoveQueued,
     RemoveSchedule,
     RemoveTrigger,
@@ -376,6 +377,7 @@ agent_module = Module(
         briefs.LIVE_MIGRATION,
         facts.MIGRATION,
         memory_rows.MIGRATION,
+        personalization.FEEDBACK_MIGRATION,
         summaries.MIGRATION,
         cards.MIGRATION,
         cards.YOURS_MIGRATION,
@@ -533,7 +535,7 @@ def _shutdown() -> None:
 
 @agent_module.on("data.exportRequested", "agent.export")
 def export_agent(event: AppEvent, ctx: Context) -> None:
-    """What the agents know about you, as Markdown: each memory row with whom it's for."""
+    """What the agents know about you: each memory row with whom it's for, and your feedback."""
     target = Path(str(event.payload["folder"]))
     lines = ["# Memory", ""]
     for row in memory_rows.listing(ctx):
@@ -543,6 +545,14 @@ def export_agent(event: AppEvent, ctx: Context) -> None:
         waiting = " (suggested, not kept)" if row.status == "proposed" else ""
         lines.append(f"- {row.text} — {row.kind} for {scope}, from {row.source}{waiting}")
     (target / "memory.md").write_text("\n".join(lines) + "\n", "utf-8")
+    # What you did, one line each, as the agents read it (IL-26).
+    done = ctx.bus.db.fetch_all(
+        "SELECT time, action, artifact, artifact_id, old_value, new_value, refs, run"
+        " FROM feedback WHERE actor = 'person' ORDER BY rowid"
+    )
+    (target / "feedback.jsonl").write_text(
+        "".join(json.dumps(dict(row), ensure_ascii=False) + "\n" for row in done), "utf-8"
+    )
     with ctx.bus.unit_of_work() as work:
         work.emit("data.exported", {"part": "agent"}, source="agent", trace_id=ctx.trace_id)
 
@@ -936,57 +946,60 @@ def learn_from_corrections(event: AppEvent, ctx: Context) -> None:
         return
     thread = int(event.payload["thread_id"])
     field = str(event.payload["field"])
-    if event.payload.get("undo"):
-        feedback.take_back(ctx.bus.db, thread, field, event.payload.get("old_value"))
+    action = personalization.THREAD_ACTIONS.get(field)
+    if action is None:
         return
     state = ctx.bus.db.fetch_all(
         "SELECT account,decision_version FROM threads WHERE id=?", (thread,)
     )
     if not state:
         return
+    account = state[0]["account"]
+    if event.payload.get("undo"):
+        taken = feedback.undone(ctx.bus.db, thread, field, event.payload.get("old_value"))
+        if taken:
+            personalization.observe(
+                ctx, "undone", "thread", str(thread), account=account, undo_of=taken
+            )
+        return
+    sender = feedback.sender_of(ctx.bus.db, thread, signals.own_addresses(ctx))
+    subject = ctx.bus.db.fetch_all("SELECT subject FROM threads WHERE id=?", (thread,))
     personalization.observe(
         ctx,
-        "corrected" if field in feedback.FIELDS else field,
+        action,
         "thread",
         str(thread),
-        account=state[0]["account"],
+        account=account,
         version=str(state[0]["decision_version"]),
+        run=personalization.last_turn(ctx, thread),
         old=event.payload.get("old_value"),
-        new={"field": field, "value": event.payload.get("value")},
+        new=event.payload.get("value"),
         event_id=event.id,
+        refs={
+            "field": field,
+            "email": thread,
+            "sender": sender,
+            "subject": subject[0]["subject"] if subject else None,
+        },
     )
-    feedback.note(
-        ctx.bus.db,
-        int(event.payload["thread_id"]),
-        str(event.payload["field"]),
-        event.payload.get("value"),
-        signals.own_addresses(ctx),
-        event_id=event.id,
-        old_value=event.payload.get("old_value"),
-    )
-    if field in feedback.FIELDS:
-        rows = ctx.bus.db.fetch_all(
-            "SELECT f.id,f.sender,f.value,f.thread FROM mail_feedback f JOIN threads t ON t.id=f.thread WHERE t.account=? AND f.field=? ORDER BY f.id DESC LIMIT 200",
-            (state[0]["account"], field),
-        )
-        sender = next((r["sender"] for r in rows if r["thread"] == thread), None)
-        if sender:
-            latest_by_thread: dict[int, Any] = {}
-            for row in rows:
-                if row["sender"] == sender:
-                    latest_by_thread.setdefault(row["thread"], row)
-            recent = list(latest_by_thread.values())[: feedback.HABIT]
-            if len(recent) == feedback.HABIT and all(
-                r["value"] == str(event.payload.get("value")) for r in recent
-            ):
-                personalization.propose_from_correction(
-                    ctx,
-                    sender,
-                    field,
-                    str(event.payload["value"]),
-                    state[0]["account"],
-                    [f"correction:{r['id']}" for r in recent],
-                )
+    if field in feedback.FIELDS and sender and event.payload.get("value"):
+        rows = feedback.latest_for_field(ctx.bus.db, account, field)
+        latest_by_thread: dict[int, Any] = {}
+        for row in rows:
+            if row["sender"] == sender:
+                latest_by_thread.setdefault(row["thread"], row)
+        recent = list(latest_by_thread.values())[: feedback.HABIT]
+        if len(recent) == feedback.HABIT and all(
+            r["value"] == str(event.payload.get("value")) for r in recent
+        ):
+            personalization.propose_from_correction(
+                ctx,
+                sender,
+                field,
+                str(event.payload["value"]),
+                account,
+                [f"feedback:{r['id']}" for r in recent],
+            )
 
 
 @agent_module.on("mail.changed", "agent.learn_when_enough_mail")
@@ -2104,21 +2117,27 @@ def react_to_brief(command: ReactToBrief, ctx: Context) -> BriefReacted:
             )
         artifact = [latest]
     item = artifact[0]
-    with ctx.bus.db.transaction() as tx:
-        tx.execute(
-            "INSERT INTO brief_artifact_feedback(artifact,rating,comment,updated) VALUES(?,?,?,?) ON CONFLICT(artifact) DO UPDATE SET rating=excluded.rating,comment=excluded.comment,updated=excluded.updated",
-            (item["id"], command.rating, command.comment.strip(), personalization.now()),
-        )
+    said = command.comment.strip()
+    # Their words about the brief are an instruction for it, in force from the next one (IL-23).
+    row, _ = memory_rows.write(
+        ctx,
+        text=said,
+        kind="instruction",
+        source="You",
+        status="active",
+        agent="daily-prep",
+        evidence=[said],
+    )
     personalization.observe(
         ctx,
-        "brief_rated",
+        "reacted",
         "brief",
         str(item["id"]),
         account=item["account"],
-        version=str(item["turn"]),
-        new={"rating": command.rating, "comment": command.comment},
+        run=item["turn"],
+        new={"comment": said, "memory": row.id},
     )
-    return BriefReacted(rating=command.rating, comment=command.comment.strip())
+    return BriefReacted(comment=said, memory=row.id)
 
 
 @agent_module.query("agents.registry")
@@ -2559,7 +2578,7 @@ def today_view(query: GetToday, ctx: Context) -> TodayView:
         DoneItem(title=item["title"], when=item["when"], why=item["why"])
         for item in briefs.done_since(ctx, briefs.since_yesterday())
     ]
-    rating, comment = (artifact["rating"], artifact["comment"] or "") if artifact else (None, "")
+    comment = feedback.brief_comment(db, artifact["id"]) if artifact else ""
     freshness = "none"
     if artifact:
         freshness = (
@@ -2591,7 +2610,6 @@ def today_view(query: GetToday, ctx: Context) -> TodayView:
         prep_at=prep_at,
         prep_artifact=artifact["id"] if artifact else None,
         prep_freshness=freshness,
-        prep_rating=rating,
         prep_comment=comment,
         due=due,
     )
@@ -2721,8 +2739,26 @@ def matters_done(command: MatterAction, ctx: Context) -> MatterDone:
 
 @agent_module.command("matters.dismiss")
 def matters_dismiss(command: MatterAction, ctx: Context) -> MatterDone:
-    """Not interested: closes the matter, kept apart from done (2026-11-29)."""
-    return MatterDone(closed=matters.dismiss(ctx, command.id))
+    """Not useful for me: closes the matter, kept apart from done (2026-11-29). One feedback row,
+    linked to its emails and the brief that showed it (IL-17)."""
+    threads = [
+        r["thread"]
+        for r in ctx.bus.db.fetch_all(
+            "SELECT thread FROM matter_threads WHERE matter=?", (command.id,)
+        )
+    ]
+    closed = matters.dismiss(ctx, command.id)
+    brief = briefs.latest(ctx)
+    personalization.observe(
+        ctx,
+        "dismissed",
+        "matter",
+        str(command.id),
+        account=accounts.current_account(ctx.config),
+        run=brief["turn"] if brief else None,
+        refs={"matter": command.id, "emails": threads},
+    )
+    return MatterDone(closed=closed)
 
 
 @agent_module.command("matters.undismiss")
@@ -2836,23 +2872,9 @@ def preview_memory(command: PreviewMemory, ctx: Context) -> MemoryPreview:
     )
 
 
-@agent_module.command("interactions.record")
-def record_interaction(command: RecordInteraction, ctx: Context) -> AgentDone:
-    rows = ctx.bus.db.fetch_all(
-        "SELECT account,decision_version FROM threads WHERE id=?", (command.thread,)
-    )
-    if not rows:
-        raise CommandError("thread.not_found", "That conversation no longer exists.", 404)
-    personalization.observe(
-        ctx,
-        command.action,
-        "thread",
-        str(command.thread),
-        account=rows[0]["account"],
-        version=str(rows[0]["decision_version"]),
-        event_id=command.id,
-    )
-    return AgentDone()
+@agent_module.query("feedback.list")
+def list_feedback(query: ListFeedback, ctx: Context) -> FeedbackList:
+    return FeedbackList(rows=feedback.listing(ctx.bus.db, query.action, query.limit))
 
 
 @agent_module.query("agentQueue.get")
@@ -2930,11 +2952,11 @@ def observe_task_outcomes(event: AppEvent, ctx: Context) -> None:
     changes = event.payload.get("changes", {})
     old = event.payload.get("old", {})
     if changes.get("status") == "done" and old.get("status") != "done":
-        action = "task_completed"
+        action = "completed"
     elif old.get("status") == "done" and changes.get("status") != "done":
-        action = "task_reopened"
+        action = "reopened"
     elif changes.get("proposed") is False and old.get("proposed"):
-        action = "task_accepted"
+        action = "accepted"
     else:
         return
     thread = event.payload.get("thread")
@@ -2949,8 +2971,8 @@ def observe_task_outcomes(event: AppEvent, ctx: Context) -> None:
         account=found[0]["account"] if found else None,
         old=old,
         new=changes,
-        origin="planner",
         event_id=event.id,
+        refs={"email": thread} if thread else {},
     )
 
 
