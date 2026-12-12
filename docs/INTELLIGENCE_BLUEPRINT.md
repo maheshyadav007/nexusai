@@ -56,7 +56,7 @@ Same order for all three agents. Each agent's file says which parts it takes, fo
 | # | Part | What's in it | Built-in source | Your edits saved in | Versions | Trust |
 |---|---|---|---|---|---|---|
 | 1 | **Role** | Who it is, its job, how to judge, safety | `builtin_plugins/<plugin>/agents/<id>.md`, the body above `## Output` **[have]** | `Home/prompts/agents/<id>.md` **[new]**, one file with Output | `prompt_versions` **[have]** | built in |
-| 2 | **Know-how** | Corporate noise (PLM, Swarm, GitHub/Gerrit, Jira, tickets, CI, newsletters, lists), how-mail-reached-you rules, what "direct" means | `builtin_plugins/<plugin>/knowledge/<pack>.md` **[new]** | `Home/prompts/knowledge/<pack>.md` **[new]** | `prompt_versions` | built in |
+| 2 | **Know-how** | Corporate noise (PLM, Swarm, GitHub/Gerrit, Jira, tickets, CI, newsletters, lists), how-mail-reached-you rules, what "direct" means | `modules/agent/prompts/knowledge/<pack>.md` **[new]**, shared, not in a plugin or a skill: always fed, never loaded on demand | `Home/prompts/knowledge/<pack>.md` **[new]** | `prompt_versions` | built in |
 | 3 | **About you** | Name, role, people who matter, tone, signature, your names and teams list | — | `profile` table **[have]**, `Home/system/me.json` **[have]** | `prompt_versions` **[new use]** | yours |
 | 4 | **Your preferences** | Scoped instructions: agent, sender, topic (by meaning), account | — | `preferences` table **[have]** | `preference_versions` **[have]** | yours |
 | 5 | **What it learned** | Memory notes, scoped facts, recent corrections, counts from the mailbox (who you reply to), each marked how sure | — | see §3 | per store | mixed, untrusted marked |
@@ -222,7 +222,7 @@ It never learns from silence: not opening mail, a read flag, or approving a tool
 | Area | Change | Files |
 |---|---|---|
 | Builder | One builder reads each agent's `context:` list; per-agent branches go away | `knowledge.py`, `prompts_builder.py`, `personalization.layer` |
-| Parts | `## Output` section in each agent file, sent last; know-how packs; the Home copy is the live agent and the built-in only its template, new templates offered as a difference | `builtin_plugins/*/agents/`, new `knowledge/` |
+| Parts | `## Output` section in each agent file, sent last; know-how packs in `prompts/knowledge/`; the Home copy is the live agent and the built-in only its template, new templates offered as a difference | `builtin_plugins/*/agents/`, new `prompts/knowledge/` |
 | Writers | `save_preference` only for Posty; Mail and Brief get `propose_preference`; Mail's `learned` becomes a proposal | `tools.py`, `mail_agent.py`, `briefs.py` |
 | Old paths | Prompts-tab files and `prompts/personal` moved once, then no longer read | `personalization.move_prompt_files`, `prompts_builder` |
 | Mail output | Intent fields; reached-by computed at sync | `mail.md`, `mail_agent.py`, contracts |
