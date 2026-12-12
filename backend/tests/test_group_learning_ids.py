@@ -242,7 +242,7 @@ def test_every_agent_knows_it_is_posty_and_nexusai_is_the_app(ctx: Context, agen
 
 
 def test_reworded_tasks_and_memory_are_not_suggested_twice(ctx: Context) -> None:
-    from nexusai.modules.agent import memory
+    from nexusai.modules.agent import memory_rows
     from nexusai.modules.planner import module as planner
 
     planner.add_task(ctx, "Reply to Priya about the budget", None, 7, "agent", True)
@@ -250,16 +250,20 @@ def test_reworded_tasks_and_memory_are_not_suggested_twice(ctx: Context) -> None
     assert not planner.has_task(ctx.bus.db, "Respond to Priya re budget", 8)
     assert not planner.has_task(ctx.bus.db, "Book the Pune hotel", 7)
 
-    db, home = ctx.bus.db, ctx.config.home
-    memory.propose(db, "Mail agent", "Meera Iyer is my manager.", "/mail/thread/1", home)
-    memory.propose(db, "Mail agent", "meera iyer is MY manager", "/mail/thread/2", home)
-    assert [row.text for row in memory.proposals(db)] == ["Meera Iyer is my manager."]
-    proposal = memory.proposals(db)[0].id
-    memory.decide_proposal(db, home, proposal, False)
-    memory.propose(db, "Mail agent", "Meera Iyer is my manager", "/mail/thread/3", home)
-    assert memory.proposals(db) == []  # turned down, so not asked again
-    memory.remember(home, db, "Posty", ["Prefers short replies."], False, None)
-    memory.propose(db, "Mail agent", "prefers short replies", "/mail/thread/4", home)
-    assert memory.proposals(db) == []  # already known
-    memory.propose(db, "Mail agent", "Works on the RRC launch.", "/mail/thread/5", home)
-    assert len(memory.proposals(db)) == 1
+    def guess(text: str, source: str = "Mail agent", status: str = "proposed") -> None:
+        memory_rows.write(ctx, text=text, kind="fact", source=source, status=status)  # type: ignore[arg-type]
+
+    def asked() -> list[str]:
+        return [r.text for r in memory_rows.listing(ctx, status="proposed")]
+
+    guess("Meera Iyer is my manager.")
+    guess("meera iyer is MY manager")
+    assert asked() == ["Meera Iyer is my manager."]
+    memory_rows.resolve(ctx, memory_rows.listing(ctx)[0].id, "no")
+    guess("Meera Iyer is my manager")
+    assert asked() == []  # turned down, so not asked again
+    guess("Prefers short replies.", "Posty", "active")
+    guess("prefers short replies")
+    assert asked() == []  # already known
+    guess("Works on the RRC launch.")
+    assert len(asked()) == 1

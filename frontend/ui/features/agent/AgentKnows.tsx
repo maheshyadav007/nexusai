@@ -1,14 +1,14 @@
 "use client";
 
-import { useAgentName, useExpireNote, useRetryLearning } from "@/ui/client/work";
+import { useAgentName, useMemory, useRetryLearning } from "@/ui/client/work";
 import { Field } from "@/ui/primitives/Field";
 import { Input } from "@/ui/primitives/Input";
 
 import { useState } from "react";
-import type { KnowledgeLayer, LearnedNote } from "@/ui/client/contracts.generated";
+import type { KnowledgeLayer } from "@/ui/client/contracts.generated";
 import { useShortDate } from "@/ui/client/format";
 import { useThreads } from "@/ui/client/mail";
-import { useConfirmNote, useKnowledge, useMailAgent, useMailPreview, useReadMore, useRemoveNote, useSaveMailAgent } from "@/ui/client/work";
+import { useKnowledge, useMailAgent, useMailPreview, useReadMore, useSaveMailAgent } from "@/ui/client/work";
 import { Icon } from "@/ui/icons";
 import { Badge } from "@/ui/primitives/Badge";
 import { SessionGeneration } from "@/ui/features/agent/SessionGeneration";
@@ -66,45 +66,24 @@ function Layers({ layers }: { layers: readonly KnowledgeLayer[] }) {
   );
 }
 
-function Note({ note }: { note: LearnedNote }) {
-  const confirm = useConfirmNote();
-  const remove = useRemoveNote();
-  const expire = useExpireNote();
-  const [expiry,setExpiry] = useState(note.expires_at?.slice(0,10) ?? "");
+/** What the Mail agent has in memory: its rows and everyone's. A suggestion isn't used yet. */
+function MailMemory() {
+  const memory = useMemory({ agent: "mail" });
+  const rows = (memory.data?.rows ?? []).filter((row) => row.status !== "declined" && !row.expired);
+  if (memory.isError) return <ErrorState title={t("knows.error")} onRetry={() => void memory.refetch()} />;
+  if (memory.isSuccess && !rows.length) return <EmptyState icon="memory" title={t("knows.notes.empty")} />;
   return (
-    <li data-testid="learned-note" className="group flex items-start justify-between gap-3 border-t border-line-subtle py-3 first:border-t-0">
-      <div className="min-w-0 flex-1"><p className="break-words text-md text-ink-primary">{note.text}</p>
-        {note.account ? <p className="text-sm text-ink-muted">{note.account}</p> : null}
-        {note.seen_at ? <details className="mt-2 text-sm text-ink-secondary"><summary className="focus-ring cursor-pointer">{t("knows.note.expiry")}</summary><Field label={t("knows.note.expiry")}>{({invalid,...control}) => <Input {...control} invalid={invalid} type="date" value={expiry} onChange={event => setExpiry(event.target.value)} />}</Field><Button loading={expire.isPending} onClick={() => expire.mutate({line:note.line,revision:note.revision ?? 1,expires_at:expiry ? `${expiry}T23:59:59Z` : null})}>{t("knows.note.setExpiry")}</Button></details> : null}
-        {expire.isError || confirm.isError || remove.isError ? <ErrorState title={t("knows.error")} /> : null}
-      </div>
-      {/* What a note is (confirmed, expired) always shows; what can be done with it shows on hover or focus (2026-12 look). */}
-      <span className="flex shrink-0 items-center gap-1">
-        {note.expires_at && new Date(note.expires_at).getTime() <= Date.now() ? <Badge>{t("knows.note.expired")}</Badge> : note.confirmed ? <Badge>{t("knows.note.confirmed")}</Badge> : null}
-        <span className="flex items-center gap-1 opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-within:opacity-100">
-          {note.thread ? <SourceChip source={mailSource(note.thread)} label={t("knows.note.source")} /> : null}
-          {!note.confirmed && !(note.expires_at && new Date(note.expires_at).getTime() <= Date.now()) ? <Button variant="quiet" loading={confirm.isPending} onClick={() => confirm.mutate(note.line)}>{t("knows.note.confirm")}</Button> : null}
-          <Button variant="quiet" loading={remove.isPending} onClick={() => remove.mutate(note.line)}>{t("knows.note.remove")}</Button>
-        </span>
-      </span>
-    </li>
-  );
-}
-
-function Notes({ notes }: { notes: readonly LearnedNote[] }) {
-  if (!notes.length) return <EmptyState icon="memory" title={t("knows.notes.empty")} />;
-  const sections = [...new Set(notes.map((note) => note.section))];
-  return (
-    <div className="flex flex-col gap-4">
-      {sections.map((section) => (
-        <section key={section || "notes"} aria-label={section || t("knows.notes")}>
-          {section ? <h3 className="text-sm font-medium text-ink-muted">{section}</h3> : null}
-          <ul className="flex flex-col">
-            {notes.filter((note) => note.section === section).map((note) => <Note key={note.line} note={note} />)}
-          </ul>
-        </section>
+    <ul className="flex flex-col">
+      {rows.map((row) => (
+        <li key={row.id} data-testid="learned-note" className="group flex items-start justify-between gap-3 border-t border-line-subtle py-3 first:border-t-0">
+          <p className="min-w-0 flex-1 break-words text-md text-ink-primary">{row.text}</p>
+          <span className="flex shrink-0 items-center gap-1">
+            {row.status === "proposed" ? <Badge>{t("knows.note.suggested")}</Badge> : null}
+            <span className="text-sm text-ink-muted opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-within:opacity-100">{row.source}</span>
+          </span>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -141,7 +120,7 @@ export function AgentKnows() {
           </p>
           <SessionGeneration session="mail-agent" />
           {data.learning_state === "failed" ? <ErrorState title={t("knows.learning.failed")} onRetry={() => retryLearning.mutate()} /> : null}
-          <Notes notes={data.notes} />
+          <MailMemory />
           {data.conversations_unread && !reading ? (
             <div><Button loading={readMore.isPending} onClick={() => readMore.mutate(READ_MORE_BATCH)}>{t("knows.readMore", { count: READ_MORE_BATCH })}</Button></div>
           ) : null}

@@ -162,12 +162,9 @@ ORIGIN_NOTES = {
 # nexusai.subagentContext: memory, about.
 SUBAGENT_DROPS = {
     "About the person": "about",
-    "Personalized prompts": "about",
     "What you corrected": "about",
     "What the mailbox shows": "about",
-    "Approved preferences": "about",
     "Memory": "memory",
-    "Scoped facts": "memory",
     "Your day": "about",
     "How they want the brief": "about",
 }

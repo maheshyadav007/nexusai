@@ -37,15 +37,22 @@ RENAMED: dict[str, str] = {
     "delete_documents": "remove_documents",
     "list_folder": "list_files",
     "delete_file": "remove_file",
-    "forget_memory": "forget",
     "list_schedules": "list_routines",
     "create_schedule": "create_routine",
     "update_schedule": "update_routine",
     "remove_schedules": "remove_routines",
     "run_schedule": "run_routine",
     # One place for instructions (docs/PREFERENCES_PLAN.md step 2, 2026-11-28).
-    "propose_preference": "save_preference",
-    "save_personal_prompt": "save_preference",
+    # One memory (docs/INTELLIGENCE_LAYER.md step 5, 2026-12-12): write_memory and read_memory.
+    "propose_preference": "write_memory",
+    "save_personal_prompt": "write_memory",
+    "save_preference": "write_memory",
+    "remember": "write_memory",
+    "save_what_i_learned": "write_memory",
+    "update_memory": "write_memory",
+    "forget": "write_memory",
+    "forget_memory": "write_memory",
+    "list_memory": "read_memory",
     # Search by meaning is a way of searching (TOOLS_PLAN §2): search_mail or search_documents.
     "semantic_search": "search_mail",
     # One tool for changing, merging and ordering folders (TOOLS_PLAN §2).

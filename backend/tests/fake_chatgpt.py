@@ -178,11 +178,12 @@ def create_fake() -> FastAPI:
                     item={
                         "type": "function_call",
                         "call_id": f"pref-{uuid.uuid4().hex}",
-                        "name": "save_preference",
+                        "name": "write_memory",
                         "arguments": json.dumps(
                             {
-                                "instruction": "Deadlines first",
-                                "applies_to": "brief",
+                                "text": "Deadlines first",
+                                "kind": "instruction",
+                                "scope": {"agent": "daily-prep"},
                                 "evidence": ["put deadlines first in my brief"],
                             }
                         ),

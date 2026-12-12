@@ -44,126 +44,6 @@ def renamed_all(names: list[str] | None) -> list[str] | None:
 SOURCE = Path(plugins.__file__).parent / "builtin_plugins"
 
 
-# Changed on purpose 2026-11-28, approved by the person knowing it re-judges mail: one
-# save_preference tool for every instruction (docs/PREFERENCES_PLAN.md step 2), the Mail agent told
-# that "Your instructions" come first, and the tool merges of TOOLS_PLAN §2: search by meaning into
-# search_mail, the folder changes into update_mail_folders, and the install tools into install. Each pair is (the golden text, under today's tool names; the new).
-INTERVIEW_SAVE_OLD = """Then save what you learned with save_preference, one call for each of these, all in the same step:
-- about-me: their role and what they're working towards.
-- importance: what's high and what's low for them, specifically, with names.
-- senders: people and organizations, and how to treat each.
-- categories: the areas their mail falls into, if they said.
-
-Write only what they told you or confirmed, in their words. The person sees your exact words and agrees to each save. Each save adds to what that prompt already says, so send only the new lines. Use mode replace only when they changed or took back something already there, and then send the whole prompt as it should read."""
-INTERVIEW_SAVE_NEW = """Then save what you learned, all in the same step:
-- Their role and what they're working towards: remember, in one call.
-- Each rule for their mail, one save_preference call each, for mail: what's high and what's low for them, with names; how to treat each person or organization; the areas their mail falls into, if they said.
-
-Write only what they told you or confirmed, in their words, and quote their words as the evidence. They're saved at once and the person can undo any of them. When they change or take back something already saved, pass its id as replaces."""
-MAIL_CONFIDENCE = "Record confidence and cite source_messages using IDs you actually read."
-# Intelligence layer step 4 (2026-12-12): the Mail agent answers in_priority, and keeps no notes
-# with learned; facts come back as proposed rows through write_memory (step 5).
-LEARNED_OLD = (
-    "- learned: only for a lasting fact you'd want next month, such as a new manager, project,"
-    " customer or role. One short fragment per note with no subject or gendered word, like"
-    ' "Interviewing with Recraft for a Staff ML role". It\'s kept at once, and they can remove it.'
-    " Most mail shows nothing new, so leave it empty. When you're not judging an email, use"
-    " remember for the same."
-)
-IN_PRIORITY_NEW = (
-    "- in_priority: true when it belongs in their Priority list, by their instructions (follow"
-    ' their own words, such as "mail with [x] in the subject in Priority for 20 days") or because'
-    " it needs them soon. It's apart from importance. Give priority_reason in a few words, like"
-    ' "you asked for [x] mail until Jan 1".'
-)
-PREFERENCE_PROMPT_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
-    "interview": ((INTERVIEW_SAVE_OLD, INTERVIEW_SAVE_NEW),),
-    "daily-prep": (
-        (
-            "save it with remember so every later brief follows it.",
-            "save it with save_preference for brief so every later brief follows it.",
-        ),
-    ),
-    "session": (
-        (
-            "- A skill (a SKILL.md, or a folder with one): install.\n- A plugin, or a folder or file"
-            " with MCP settings: install. Then add_servers once the person agrees.\n- One MCP server"
-            " by its address, or pasted mcpServers settings: install.",
-            "- A skill, a plugin, a folder, or pasted mcpServers settings: install, with what they"
-            " gave. Then add_servers once the person agrees, if it brings servers.\n- One MCP server"
-            " by its address: install with kind server.",
-        ),
-        (
-            "2. Search before asking: search_mail, search_mail or search_documents to find what the"
-            " person means.",
-            "2. Search before asking: search_mail or search_documents, by words or by meaning, to"
-            " find what the person means.",
-        ),
-        # 2026-12-02: asked about the guide, Posty searched the person's documents first.
-        (
-            "to find what the person means.",
-            "to find what the person means. A question about NexusAI itself (how to do something"
-            " in the app, what a setting, agent or feature does, why the app did something, a tool"
-            " that failed) goes to the nexusai-guide skill instead: search_documents only finds"
-            " the person's own files.",
-        ),
-    ),
-    "mail": (
-        (
-            "search_mail or semantic_search for history,",
-            "search_mail, by words or by meaning, for history,",
-        ),
-        (
-            MAIL_CONFIDENCE,
-            '"Your instructions" are the person\'s own: they come before everything in this'
-            " prompt and every default, and when they conflict, follow theirs.\n\n"
-            + MAIL_CONFIDENCE,
-        ),
-        # 2026-12-02 prompt audit (T3): suggest_category was never a tool. A prompt change only
-        # re-queues mail being judged at that moment (mail_agent._record_current).
-        (
-            " You may suggest a new folder using suggest_category; only the person can accept it.",
-            "",
-        ),
-        (LEARNED_OLD, IN_PRIORITY_NEW),
-    ),
-}
-TRIGGER_PROMPT_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
-    "mail-learn-model": (
-        (
-            "\n\nUse learned for any lasting fact this shows: who they work with, what they're"
-            " working on or towards, their interests, services and accounts they use, who they"
-            " explicitly prioritize and which conversations they answer. What they wrote themselves"
-            " says the most, so read their own messages closely. One short fragment per note, with"
-            ' no subject and no gendered word, like "Interviewing with Recraft for a Staff ML'
-            ' role". Most mail shows nothing new, so leave it empty then.',
-            "",
-        ),
-    ),
-    "mail-refile-model": (
-        (
-            "create tasks/reminders/drafts, propose new folders, or add learned facts.",
-            "create tasks/reminders/drafts or propose new folders.",
-        ),
-    ),
-    "mail-review-model": (
-        (
-            "propose_preference with the actual feedback IDs and narrow account/sender/topic scope."
-            " A proposal does not change prompts before approval.",
-            "save_preference for mail with the actual feedback IDs and narrow sender/topic scope."
-            " It's a suggestion: nothing changes until the person keeps it.",
-        ),
-    ),
-}
-
-
-def edited(text: str, edits: tuple[tuple[str, str], ...]) -> str:
-    for old, new in edits:
-        assert text.count(old) == 1, old[:60]
-        text = text.replace(old, new)
-    return text
-
-
 # What changed on purpose since the golden file was written: the Organizer folded into the lead
 # (docs/AGENT_OWNERS_PLAN.md), so the lead's card and prompt took over its work.
 FOLDED = "organizer"
@@ -173,63 +53,6 @@ NEW_AGENT = "routines"
 # desktop jobs to.
 NEWER_AGENT = "computer"
 LEAD_CAN_DO = "Adds, changes and clears your tasks and reminders, without duplicates"
-LEAD_PROMPT_EDITS = (
-    (
-        "Before you create a category, rule, schedule, panel, memory note or draft, view what"
-        " exists with its list tool (list_categories, list_rules, list_schedules, list_panels,"
-        " list_memory, list_drafts).",
-        "Before you create a task, reminder, category, rule, panel, memory note or draft, view what"
-        " exists with its list tool (list_tasks, list_reminders, list_categories, list_rules,"
-        " list_panels, list_memory, list_drafts).",
-    ),
-    (
-        "## Pasted conversations\n",
-        "## Tasks and reminders\n\nYou add, change, complete and remove the person's tasks and"
-        " reminders yourself.\n- A thing to do gets a task. A moment to be reminded gets a reminder."
-        " Never both for the same thing unless asked. Link it to the conversation with its thread id"
-        ' when it comes from mail.\n- Use the person\'s local time, from "This run". Write due dates'
-        ' as YYYY-MM-DD and reminder times as YYYY-MM-DDTHH:MM. Work out words like "tomorrow",'
-        ' "Thursday" or "next week" from today\'s date.\n- If a date or time you need isn\'t given'
-        " and can't be found in the mail, ask with ask_user. Don't invent one.\n- \"Remind me\" is"
-        ' always a reminder, never a schedule, however often it repeats. "Every hour from 10 to 8'
-        ' on weekdays" is one reminder: repeat interval, every_minutes 60, between 10:00-20:00,'
-        " days weekdays.\n\n## Pasted"
-        " conversations\n",
-    ),
-    (
-        "| Adding, changing, completing or removing tasks and reminders |"
-        " {{agent.organizer.handle}} |\n",
-        "",
-    ),
-    (
-        "## Pasted conversations\n",
-        "## Adding skills, plugins and MCP servers\n\nUse the tool for it straight away, with the link,"
-        " path or settings the person gave. Don't open or read the link with any other tool first:"
-        " the tool fetches it and shows the person what's in it.\n- A skill (a SKILL.md, or a folder"
-        " with one): propose_skill.\n- A plugin, or a folder or file with MCP settings:"
-        " propose_plugin. Then add_plugin_servers once the person agrees.\n- One MCP server by its"
-        " address, or pasted mcpServers settings: add_mcp_server.\n\n## Pasted conversations\n",
-    ),
-    (
-        "| Anything about the brief on Today | {{agent.daily-prep.handle}} |\n",
-        "| Anything about the brief on Today | {{agent.daily-prep.handle}} |\n| Work that should"
-        ' run by itself, later or again: "every Friday, write my status" |'
-        " {{agent.routines.handle}} |\n",
-    ),
-    (
-        # The hand-over table is generated from the agents' descriptions now (cards.handovers).
-        "| Work | Who |\n|---|---|\n| Filing or re-sorting many emails, or judging mail again |"
-        " {{agent.mail.handle}} |\n| Anything about the brief on Today | {{agent.daily-prep.handle}}"
-        ' |\n| Work that should run by itself, later or again: "every Friday, write my status" |'
-        " {{agent.routines.handle}} |\n",
-        "{{handovers}}\n",
-    ),
-    (
-        "If what's needed is unclear, such as when a reminder should go off, ask the person first,"
-        " then hand over.",
-        "If what's needed is unclear, ask the person first, then hand over.",
-    ),
-)
 
 
 def _golden_cards() -> dict[str, object]:
@@ -277,22 +100,12 @@ def test_every_card_is_as_it_was() -> None:
 
 
 def test_every_agent_prompt_is_byte_for_byte_the_same() -> None:
-    """The record was refreshed on purpose for the Routines agent and a routine run's note, and
-    for the skill-creator skill and the guide's routines page, when routines took skills
-    (SKILLS_AND_ROUTINES_PLAN, 2026-12-02)."""
+    """The prompts in the record were refreshed on purpose when memory became one store with
+    write_memory and read_memory (intelligence layer step 5, 2026-12-12). Changes since are on
+    purpose: refresh the record with them, and the snapshots in test_il_snapshots.py."""
     # The prompt text is hashed into decision_context_version: a changed byte re-queues only mail
     # being judged at that moment, so every change here is on purpose.
     for agent, text in GOLDEN["agent_prompts"].items():
-        if agent == FOLDED:
-            continue
-        if agent == "session":
-            for old, new in LEAD_PROMPT_EDITS:
-                assert text.count(old) == 1, old
-                text = text.replace(old, new)
-        # The Mail agent's prompt is hashed into its judgements, so its words never change.
-        if agent != "mail":
-            text = renamed(text)
-        text = edited(text, PREFERENCE_PROMPT_EDITS.get(agent, ()))
         assert prompts_builder.agent_base(agent) == text, agent
 
 
@@ -321,7 +134,6 @@ def test_every_shipped_skill_is_as_it_was() -> None:
 def test_every_mail_agent_run_prompt_is_as_it_was() -> None:
     assert plugins.prompt_names() == set(GOLDEN["triggers"])
     for name, text in GOLDEN["triggers"].items():
-        text = edited(text, TRIGGER_PROMPT_EDITS.get(name, ()))
         assert plugins.prompt(name) == text
         assert mail_agent._template(name) == text.strip()
 
@@ -412,7 +224,7 @@ def test_every_agents_tools_are_as_they_were_but_for_the_organizer_fold() -> Non
         expected_allowed = renamed_all(old["allowed"])
         # Added since (2026-12-02 prompt audit): the Brief writer's prompt saves wishes with it.
         if agent == "daily-prep" and expected_allowed is not None:
-            expected_allowed = sorted({*expected_allowed, "save_preference"})
+            expected_allowed = sorted({*expected_allowed, "write_memory"})
         assert new_allowed == expected_allowed, key
         if allowed is None:
             kept_out = set(
@@ -427,6 +239,8 @@ def test_every_agents_tools_are_as_they_were_but_for_the_organizer_fold() -> Non
             expected |= ROUTINE_TOOLS
             # Setup's group learning has its own tool (intelligence layer step 4, 2026-12-12).
             expected |= {"record_groups"}
+            # The Mail agent's notes tool became write_memory, which every agent has (step 5).
+            expected -= {"write_memory"}
             assert kept_out == expected, key
         shown = tools.shown_for(agent, has_email == "True")
         expected_shown = renamed_all(old["shown"])
@@ -444,7 +258,7 @@ def test_every_owned_job_has_one_owner_that_exists() -> None:
 
     owned = jobs.owned_tools()
     assert set(owned) == {
-        "record_triage", "record_groups", "save_what_i_learned", "propose_task", "propose_reminder",
+        "record_triage", "record_groups", "propose_task", "propose_reminder",
         "list_open_work", "update_brief", *ROUTINE_TOOLS,
     }  # fmt: skip
     for job in jobs.OWNED:
@@ -456,7 +270,7 @@ def test_a_tool_of_another_agents_job_names_who_to_hand_it_to() -> None:
     from nexusai.modules.agent import jobs
 
     assert jobs.handed_over_tools("session") == {
-        "record_triage": "mail", "record_groups": "mail", "save_what_i_learned": "mail",
+        "record_triage": "mail", "record_groups": "mail",
         "list_open_work": "daily-prep", "update_brief": "daily-prep",
         **{tool: "routines" for tool in ROUTINE_TOOLS},
     }  # fmt: skip
@@ -550,16 +364,12 @@ def test_each_agent_is_told_which_jobs_are_its_alone_and_whose_the_rest_are(
 def test_what_the_person_added_for_an_agent_is_their_instruction_not_its_job(
     config: Config,
 ) -> None:
-    """Preferences step 1: the person's extra text ranks above the agent's prompt, and the text
-    mail decisions are versioned by doesn't change, so nothing is judged again."""
+    """The person's instructions rank above the agent's prompt and stay apart from it, so the
+    text mail decisions are versioned by doesn't change."""
     from nexusai.modules.agent import prompts_builder
 
-    folder = config.home / "prompts" / "agents"
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "session.md").write_text("Always answer in two lines.", "utf-8")
-    layers = {layer.name: layer.text for layer in prompts_builder.build_layers(config, "session")}
-    assert "Always answer in two lines." in layers["Your instructions"]
-    assert "Always answer in two lines." not in layers["Agent prompt"]
+    told = "Always answer in two lines."
+    built = prompts_builder.build_layers(config, "session", instructions=told)
+    layers = {layer.name: layer.text for layer in built}
+    assert told in layers["Your instructions"] and told not in layers["Agent prompt"]
     assert "These come before your agent prompt and every default" in layers["System prompt"]
-    versioned = prompts_builder.agent_prompt(config.home, "session")
-    assert versioned == prompts_builder.agent_base("session") + "\n\nAlways answer in two lines."

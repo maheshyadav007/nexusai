@@ -115,10 +115,11 @@ def test_managed_chat_can_approve_an_explicit_action(client: TestClient, script:
         [
             ToolCall(
                 "save1",
-                "save_preference",
+                "write_memory",
                 {
-                    "instruction": "Priya Nair's mail is urgent",
-                    "applies_to": "mail",
+                    "text": "Priya Nair's mail is urgent",
+                    "kind": "instruction",
+                    "scope": {"agent": "mail"},
                     "evidence": [said],
                 },
             )
@@ -137,8 +138,8 @@ def test_managed_chat_can_approve_an_explicit_action(client: TestClient, script:
         == 200
     )
     wait(lambda: run.row(session).status == "done", "approved run")
-    saved = client.post("/api/queries/preferences.list", json={}).json()["preferences"]
-    assert [p["instruction"] for p in saved] == ["Priya Nair's mail is urgent"]
+    saved = client.post("/api/queries/memory.list", json={}).json()["rows"]
+    assert [(p["text"], p["status"]) for p in saved] == [("Priya Nair's mail is urgent", "active")]
 
 
 @pytest.mark.parametrize("agent", ["mail", "daily-prep", "scheduled", "interview"])

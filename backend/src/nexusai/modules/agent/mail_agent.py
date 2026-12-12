@@ -31,7 +31,6 @@ from nexusai.modules.agent import (
     guard,
     kinds,
     matters,
-    memory,
     personalization,
     plugins,
     prompts_builder,
@@ -252,34 +251,17 @@ def has_learning_waiting(ctx: Context) -> bool:
     )
 
 
-def wrap_up_turn(ctx: Context) -> TurnRequest:
-    """Turns the running notes into something the person, and the Interview, can read."""
-    notes = memory.learned(ctx.config.home)
-    task = untrusted(notes or "No notes.")
-    samples = signals.writing_samples(ctx, "")
-    if samples:
-        joined = "\n---\n".join(samples)
-        task += "\n\nHow they write, from their sent mail:\n" + untrusted(joined)
-    return TurnRequest(
-        SESSION_ID,
-        _template("mail-learned"),
-        LEARNING_ORIGIN,
-        _template("mail-learned-model"),
-        task,
-    )
-
-
 def interview_turn(ctx: Context, session: str) -> TurnRequest:
-    from nexusai.modules.agent import facts
+    from nexusai.modules.agent import memory_rows
 
     account = accounts.current_account(ctx.config)
-    notes = facts.layer(
-        ctx, account, "mail priorities and uncertainties", ctx.config.agent.memory_max_chars
+    guesses = "\n".join(
+        f"- [memory:{row.id}] {row.text}"
+        for row in memory_rows.listing(ctx, agent="mail", status="proposed")
+        if not row.account or row.account == account
     )
     task = (
-        "Learned context for this account (hypotheses remain unconfirmed):\n" + notes
-        if notes
-        else ""
+        "Guesses from reading their mail, none confirmed:\n" + untrusted(guesses) if guesses else ""
     )
     return TurnRequest(
         session,

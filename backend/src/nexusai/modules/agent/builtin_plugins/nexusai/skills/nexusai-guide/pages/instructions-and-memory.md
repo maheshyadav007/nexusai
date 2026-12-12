@@ -9,21 +9,22 @@ Two different things:
 - An **instruction** is how the person wants an agent to work: "always file invoices under Finance", "never mark mail from my manager as worth knowing".
 - **Memory** is what's known about the person and their work: who they are, the people who matter and why, their projects.
 
-## Instructions
+Both are kept the same way: one memory, a row each, with who it's for (an agent or Everyone, and the people it's about), where it came from, and every earlier version.
 
-- When the person says "always", "never" or "from now on", it's saved with `save_preference` as an instruction for the agent it's about: Everyone, {{agent.session.name}}, the {{agent.mail.name}} or the brief. It applies from the next run, and comes before the agent's built-in prompt, so it wins when the two disagree.
-- A thin line in the chat shows what was saved, with Undo and See all.
-- What an agent only infers from what the person did is suggested instead, and waits with Keep and No thanks.
-- After a chat has read mail, {{agent.session.name}} shows the exact instruction and asks before saving it, so nothing in an email can change how the agents work.
+## How things are saved
+
+- When the person says "always", "never" or "from now on", or tells a lasting fact, it's saved with `write_memory`, quoting their words. It applies from the next run. An instruction comes before the agent's built-in prompt, so it wins when the two disagree.
+- What an agent only noticed, without the person's words, is kept as a suggestion. It isn't used until the person confirms it. It never waits in Approvals.
+- After a chat has read mail, {{agent.session.name}} shows the exact words and asks before saving them, so nothing in an email can change how the agents work.
+- The {{agent.mail.name}} can only suggest. So can setup's guesses from past mail; an importance the person confirmed during setup is saved as theirs.
+- `/remember` in the chat saves what the message says.
+- A row about someone only reaches a run about them. A narrower row wins over a broader one.
+- `read_memory` looks up what's remembered, by words, id or kind. A suggestion comes back marked as unconfirmed.
+
+## Seeing and changing it
+
 - Back office › Agents › Your agents lists every instruction per agent, with where it was said, and a box to add one. Edit, History and Remove are in each one's ⋯ menu; Remove can be undone.
 - A folder's own description ("what belongs here") is set on the folder, not as an instruction.
-- The person's routines run on {{agent.session.name}}'s prompt but read only the instructions for Everyone.
-
-## Memory
-
-- Memory is kept as Markdown files in the Home's `memory` folder.
-- `remember` notes lasting facts (several at once; known ones are skipped). `list_memory` shows what's remembered, `update_memory` changes an out-of-date one, `forget` removes them.
-- What the {{agent.mail.name}} learns from mail is marked as coming from mail, and the person can read and correct it under "What it knows": confirm what's still true, set an expiry for something temporary, or remove it.
 - One email's details aren't memory; they stay with the email.
 
 ## Conversation memory

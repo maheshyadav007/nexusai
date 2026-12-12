@@ -390,7 +390,7 @@ test("what the agent knows, and is told, can be seen and it asks before moving m
   await noViolations(page);
 });
 
-test("agent screens open cleanly and what Posty learned is kept without asking", async ({ page }) => {
+test("agent screens open cleanly and what you add to memory is kept", async ({ page }) => {
   for (const path of ["/cockpit", "/agent/activity", "/agent/channel"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -398,18 +398,18 @@ test("agent screens open cleanly and what Posty learned is kept without asking",
   }
   await page.goto("/agent/memory");
   await page.getByRole("tab", { name: "Memory" }).click();
-  // Learned from mail, it's kept at once with its source, with nothing waiting to be approved.
+  // Nothing an agent only guessed waits to be approved here.
   await expect(page.getByTestId("memory-proposal")).toHaveCount(0);
-  const kept = (await (await page.request.post("/api/queries/memory.list", { data: { query: "" } })).json()) as { files: { content: string }[] };
-  expect(kept.files.some((file) => file.content.includes("Remember this person."))).toBe(true);
   await noViolations(page);
 
   const note = unique("Prefers short mails");
   await page.getByRole("textbox", { name: "Add something to remember" }).fill(note);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByTestId("memory-file").filter({ has: page.locator(`textarea:text-is("${note}")`) })).toBeVisible();
+  const kept = (await (await page.request.post("/api/queries/memory.list", { data: {} })).json()) as { rows: { text: string; status: string }[] };
+  expect(kept.rows.some((row) => row.text === note && row.status === "active")).toBe(true);
 
-  // What you tell the agents lives in Settings › Your agents now; the Prompts tab is for developers.
+  // What you tell the agents lives in Settings › Your agents; there's no Prompts tab.
   await page.request.post("/api/commands/settings.update", { data: { developer_options: false } });
   await page.reload();
   await page.getByRole("tab", { name: "Memory" }).click();

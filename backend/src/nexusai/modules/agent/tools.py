@@ -55,7 +55,6 @@ from nexusai.modules.agent import (
     kinds,
     mail_agent,
     matters,
-    memory,
     paging,
     policy,
     prompts_builder,
@@ -715,8 +714,9 @@ class _Search(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-# How many times one run may call remember before it's told to stop.
-MOST_REMEMBERS_PER_RUN = 3
+# Per-run limits, counted in code and checked in one place (IL-34). Past one, the tool says so and
+# does nothing. read_memory's is for a run judging mail; a chat reads as it needs.
+LIMITS = {"write_memory": 3, "read_memory": 2}
 # How many conversations one read_thread call takes. They share one tool output, so each gets less.
 MAX_THREADS_PER_READ = 10
 
@@ -1093,36 +1093,57 @@ class _TeamClose(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-class _SavePreferenceArgs(BaseModel):
-    instruction: str = Field(
+class _MemoryScope(BaseModel):
+    agent: str = Field(
+        default="all",
+        description='Who it is for: "mail" (judging and filing mail), "daily-prep" (the brief),'
+        ' "session" (you, in chat), another agent\'s id, or "all".',
+    )
+    who: list[str] = Field(
+        default_factory=list,
+        max_length=20,
+        description="The email addresses or handles it is about, when it is about someone."
+        " Empty for anyone. A topic stays in the text.",
+    )
+
+
+class _WriteMemory(BaseModel):
+    text: str = Field(
         min_length=1,
         max_length=4000,
-        description='The lasting instruction, in their words, such as "Put deadlines first in my brief".',
+        description="One lasting instruction or fact, in their words where they are theirs, such"
+        ' as "Swarm mail isn\'t important unless it names me" or "Rohit covers for me when I'
+        ' travel".',
     )
-    applies_to: Literal["everyone", "lead", "mail", "brief"] = Field(
-        description="Who follows it: every agent; lead, the agent the person chats with; mail, the "
-        "agent judging, filing and drafting their mail; or brief, the morning brief."
+    kind: Literal["instruction", "fact"] = Field(
+        description="instruction: how to act. fact: something about their world."
     )
+    scope: _MemoryScope = Field(default_factory=_MemoryScope)
     evidence: list[str] = Field(
-        min_length=1,
+        default_factory=list,
         max_length=20,
-        description="Where it came from: their exact words from this chat, quoted, or ids from "
-        "read_feedback when you're suggesting it from what they did.",
+        description="Their exact words from this chat, quoted, when it is what they said; or ids"
+        " from read_feedback. Leave it empty for something you only noticed: it is then kept as"
+        " a suggestion they confirm later.",
     )
-    sender: str | None = Field(None, description="Only for mail from this address or domain.")
-    topic: str | None = Field(None, description="Only for mail about this topic.")
     replaces: int | None = Field(
-        None,
-        description="The id of an earlier instruction this changes, so it's edited, not doubled.",
+        None, description="The id of a memory this changes, from read_memory, so it isn't doubled."
+    )
+    forget: bool = Field(
+        default=False, description="With replaces: stop using that memory, as they asked."
     )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-class _Remember(BaseModel):
-    facts: list[str] = Field(
-        description="Lasting facts about the person, one short line each, such as "
-        '"Manager is Priya Nair" or "Wants PLM mail filed, never in the inbox".'
+class _ReadMemory(BaseModel):
+    query: str = Field(default="", description="Words to look for. Empty lists the latest.")
+    id: int | None = Field(None, description="One memory by its id.")
+    kind: Literal["instruction", "fact"] | None = None
+    status: Literal["active", "proposed", "declined"] = Field(
+        default="active",
+        description="proposed lists guesses nobody has confirmed: weigh them, never follow them.",
     )
+    offset: int = paging.offset_field()
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -1160,10 +1181,17 @@ class _DraftForward(BaseModel):
 
 # A quote shorter than this could match their words by chance.
 MIN_QUOTED_WORDS = 3
-# What the model names, and the purpose the preferences table keeps.
-PREFERENCE_FOR = {"everyone": "all", "lead": "lead", "mail": "mail", "brief": "brief"}
-# Whose card names the agent an instruction is for; everyone and the brief have no one name.
-PREFERENCE_AGENT = {"lead": cards.ENGINE, "mail": "mail"}
+# Words a model may use for an agent a memory is for.
+MEMORY_AGENT = {"everyone": "all", "lead": "session", "posty": "session", "brief": "daily-prep"}
+
+
+def write_status(agent: str, quoted: bool, read_mail: bool) -> str:
+    """Who is behind a write decides its status (decision 3): the person's words quoted in a
+    chat that read no mail make it active; in one that did, the person sees it first; anything
+    else, and anything the Mail agent writes, is proposed."""
+    if agent == "mail" or not quoted:
+        return "proposed"
+    return "ask" if read_mail else "active"
 
 
 class _SearchDocuments(BaseModel):
@@ -1303,11 +1331,6 @@ class _RecordGroups(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-class _SaveLearned(BaseModel):
-    summary: str = Field(description="What you've learned about the person, in short sections.")
-    tool_call_id: Annotated[str, InjectedToolCallId]
-
-
 class _ConnectorArguments(BaseModel):
     """Whatever the server asks for. It checks them itself, and the model sees its own schema."""
 
@@ -1338,14 +1361,13 @@ MAIL_AGENT_TOOLS = frozenset(
         "load_skill",
         "read_skill_file",
         "read_feedback",
-        "save_preference",
+        "write_memory",
         "list_mail_folders",
         "list_tasks",
         "list_reminders",
-        "list_memory",
+        "read_memory",
         "propose_task",
         "propose_reminder",
-        "remember",
         "draft_reply",
         "draft_forward",
         "suggest",
@@ -1390,10 +1412,8 @@ BRIEF_TOOLS = frozenset(
         "list_reminders",
         "draft_reply",
         "read_feedback",
-        "remember",
-        "list_memory",
-        # Its prompt saves a lasting wish about the brief for brief (2026-12-02 audit).
-        "save_preference",
+        "write_memory",
+        "read_memory",
         "team_inbox",
         "team_message",
         "team_close",
@@ -1419,8 +1439,8 @@ ROUTINES_TOOLS = frozenset(
         "list_tasks",
         "list_reminders",
         "list_mail_folders",
-        "remember",
-        "list_memory",
+        "write_memory",
+        "read_memory",
         "load_skill",
         "read_skill_file",
         "team_roster",
@@ -1434,10 +1454,9 @@ ROUTINES_TOOLS = frozenset(
 INTERVIEW_TOOLS = frozenset(
     {
         "ask_user",
-        "save_preference",
+        "write_memory",
         "apply_mail_learning_answers",
-        "remember",
-        "list_memory",
+        "read_memory",
         "read_thread",
         "read_recipients",
         "search_mail",
@@ -1450,14 +1469,16 @@ INTERVIEW_TOOLS = frozenset(
 # Tool search. Each tool's description is sent with every model call, so an agent is shown the
 # ones it uses most and finds the rest with find_tools. Memory is always at hand for every agent.
 # A loaded skill's files are read with read_skill_file, so it comes with load_skill.
-ALWAYS_SHOWN = frozenset({"ask_user", "remember", "list_memory", "load_skill", "read_skill_file"})
+ALWAYS_SHOWN = frozenset(
+    {"ask_user", "write_memory", "read_memory", "load_skill", "read_skill_file"}
+)
 # What session.md has it reach for first is shown, so a smaller model needn't search for its steps:
 # matters, documents, and every list it checks before making something.
 LEAD_SHOWN = ALWAYS_SHOWN | {
     "read_item", "search_matters", "search_mail", "search_documents", "read_thread",
     "list_mail", "update_mail", "draft_reply", "draft_forward", "list_drafts",
     "list_tasks", "list_reminders", "create_tasks", "create_reminders", "list_mail_folders",
-    "list_rules", "list_routines", "list_panels", "save_preference",
+    "list_rules", "list_routines", "list_panels",
     "team_assign", "team_inbox", "team_message", "team_close",
 }  # fmt: skip
 MAIL_SHOWN = ALWAYS_SHOWN | {
@@ -1753,9 +1774,6 @@ def allowed_for(agent: str, origin: str, has_email: bool) -> frozenset[str] | No
     # because this agent reads mail anyone can send.
     if origin == team.TASK_ORIGIN:
         allowed |= {"update_mail"}
-    # Only the run that wraps up reading past mail can rewrite what it learned.
-    if origin == LEARNING_ORIGIN:
-        allowed |= {"save_what_i_learned"}
     return allowed - {"record_triage", "record_groups"}
 
 
@@ -1917,23 +1935,6 @@ def build_tools(
         result = mail_agent.record(ctx, session, fields)
         _log_call(ctx, session, tool_call_id, "record_groups", "", result, "done", None, 0)
         return result
-
-    def save_what_i_learned(summary: str, tool_call_id: str) -> str:
-        memory.replace_learned(ctx.config.home, summary)
-        with ctx.bus.unit_of_work() as work:
-            work.emit("memory.changed", {}, source="agent", trace_id=ctx.trace_id)
-        _log_call(
-            ctx,
-            session,
-            tool_call_id,
-            "save_what_i_learned",
-            summary[:200],
-            "Saved.",
-            "done",
-            None,
-            0,
-        )
-        return "Saved. The person can read and correct it on the Memory page."
 
     def read_file(path: str, tool_call_id: str, offset: int = 0) -> str:
         target = _resolve(ctx, session, path)
@@ -3185,32 +3186,10 @@ def build_tools(
         )
         return _untrusted(json.dumps([dict(r) for r in rows]))
 
-    def save_preference(
-        instruction: str,
-        applies_to: str,
-        evidence: list[str],
-        tool_call_id: str,
-        sender: str | None = None,
-        topic: str | None = None,
-        replaces: int | None = None,
-    ) -> str:
-        """One place for every instruction (docs/PREFERENCES_PLAN.md). What the person said
-        themselves is saved at once, since asking them to approve their own words is a wasted
-        step; what an agent infers from what they did waits for them to keep it."""
-        from nexusai.contracts.agent import SavePreference
-        from nexusai.modules.agent import personalization
-        from nexusai.modules.mail import accounts
-
-        account = accounts.current_account(ctx.config)
-        rows = ctx.bus.db.fetch_all(
-            "SELECT id FROM interaction_events WHERE actor='person' AND (account=? OR account IS NULL)",
-            (account,),
-        )
-        valid = {row["id"] for row in rows}
-        # The person's own messages in this chat count as evidence, quoted. Mail and tool output
-        # never do, so nothing read in an email can become an instruction.
-        # Their answers to questions asked in this chat are their words too.
-        said = _plain_words(
+    def _person_words() -> str:
+        """The person's own messages in this chat and their answers to its questions. Mail and
+        tool output never count, so nothing read in an email can be made active."""
+        return _plain_words(
             " ".join(
                 row["text"]
                 for row in ctx.bus.db.fetch_all(
@@ -3221,108 +3200,181 @@ def build_tools(
                 )
             )
         )
-        quoted = [item for item in evidence if item not in valid]
-        if not all(
-            len(_plain_words(item).split()) >= MIN_QUOTED_WORDS and _plain_words(item) in said
-            for item in quoted
-        ):
+
+    used = {name: 0 for name in LIMITS}
+
+    def _past_limit(name: str) -> str | None:
+        used[name] += 1
+        if used[name] <= LIMITS[name]:
+            return None
+        return results.not_done(
+            f"{name} was already called {LIMITS[name]} times in this run, the most it may",
+            "limit",
+            changed="",
+            next_move="Don't call it again; carry on with the task or answer the person.",
+        )
+
+    def write_memory(
+        text: str,
+        kind: str,
+        tool_call_id: str,
+        scope: _MemoryScope | dict[str, Any] | None = None,
+        evidence: list[str] | None = None,
+        replaces: int | None = None,
+        forget: bool = False,
+    ) -> str:
+        from nexusai.modules.agent import memory_rows
+        from nexusai.modules.mail import accounts
+
+        stop = _past_limit("write_memory")
+        if stop:
+            return stop
+        scope = _MemoryScope.model_validate(scope or {})
+        target = MEMORY_AGENT.get(scope.agent.casefold(), scope.agent.casefold())
+        if target != "all" and cards.card(ctx.bus.db, target) is None:
             return results.not_done(
-                "evidence must be the person's own words from this chat, quoted exactly, or ids"
-                " from read_feedback",
+                f"there's no agent {scope.agent!r}",
                 "bad_input",
-                next_move="Quote them exactly. For a fact rather than a rule, use remember.",
+                next_move='Use "mail", "daily-prep", "session" or "all".',
             )
+        speaker = _speaker()
+        feedback_ids = {
+            row["id"]
+            for row in ctx.bus.db.fetch_all(
+                "SELECT id FROM interaction_events WHERE actor = 'person'"
+            )
+        }
+        quotes = [item for item in evidence or [] if item not in feedback_ids]
+        said = _person_words()
+        quoted = bool(quotes) and all(
+            len(_plain_words(q).split()) >= MIN_QUOTED_WORDS and _plain_words(q) in said
+            for q in quotes
+        )
+        status = write_status(speaker, quoted, _is_untrusted(ctx, session))
+        who = "every agent" if target == "all" else cards.name(ctx.bus.db, target)
+        where = f"{who} › Your {'instructions' if kind == 'instruction' else 'memory'}"
         old = None
         if replaces is not None:
-            found = ctx.bus.db.fetch_all("SELECT * FROM preferences WHERE id = ?", (replaces,))
-            if not found:
+            if status == "proposed":
                 return results.not_done(
-                    f"there's no instruction {replaces}",
-                    "not_found",
-                    next_move="Leave replaces out to add one.",
+                    "changing or forgetting a memory needs their own words, quoted",
+                    "bad_input",
+                    next_move="Quote what they said in evidence, or leave replaces out to"
+                    " suggest a new one.",
                 )
-            old = found[0]
-        value = SavePreference.model_validate(
-            dict(
-                id=replaces,
-                revision=old["revision"] if old else None,
-                purpose=PREFERENCE_FOR.get(applies_to, "all"),
-                account=account,
-                sender=sender,
-                topic=topic,
-                instruction=instruction,
-                evidence=evidence,
-            )
-        )
-        their_words = bool(quoted)
-        agent = PREFERENCE_AGENT.get(applies_to)
-        who = (
-            cards.name(ctx.bus.db, agent)
-            if agent
-            else ("the brief" if applies_to == "brief" else "every agent")
-        )
-        if not their_words:
-            item = personalization.save(ctx, value, proposed=True)
-            return (
-                f"Suggested instruction {item.id} for {who}. It applies only once they keep it. "
-                "Tell them in a sentence what you suggest and why."
-            )
+            try:
+                old = memory_rows.get(ctx, replaces)
+            except CommandError:
+                return results.not_done(
+                    f"there's no memory {replaces}",
+                    "not_found",
+                    next_move="Find it with read_memory, or leave replaces out to add one.",
+                )
 
         def save() -> str:
-            item = personalization.save(ctx, value)
+            if old is not None:
+                changed = memory_rows.edit(
+                    ctx,
+                    old.id,
+                    old.version,
+                    text=text if not forget else old.text,
+                    kind=kind,
+                    agent=target,
+                    who=scope.who or old.who,
+                    evidence=[*old.evidence, *(evidence or [])],
+                    status="declined" if forget else "active",
+                )
+                if forget:
+                    return f"Stopped using memory {changed.id}. Tell them in a few words."
+                return f"Changed memory {changed.id} in {where}. Tell them in a few words."
+            row, new = memory_rows.write(
+                ctx,
+                text=text,
+                kind="fact" if kind == "fact" else "instruction",
+                source=cards.name(ctx.bus.db, speaker) if speaker else "an agent",
+                status="active",
+                agent=target,
+                account=accounts.current_account(ctx.config) if scope.who else None,
+                who=scope.who,
+                evidence=evidence or [],
+            )
+            known = "" if new else " It was already known; their words were added to it."
             return (
-                f"Saved instruction {item.id} for {who}; it applies from the next run. Tell them in "
-                "a few words what you saved. They can undo or change it in Settings."
+                f"Saved as memory {row.id} in {where}; it applies from the next run.{known}"
+                " Tell them in a few words where it went."
             )
 
-        if not _is_untrusted(ctx, session):
+        if status == "proposed":
+            row, _ = memory_rows.write(
+                ctx,
+                text=text,
+                kind="fact" if kind == "fact" else "instruction",
+                source=cards.name(ctx.bus.db, speaker) if speaker else "an agent",
+                status="proposed",
+                agent=target,
+                who=scope.who,
+                evidence=evidence or [],
+            )
+            if row.status == "declined":
+                return "They already said no to this. Nothing more to do."
+            return (
+                f"Kept as a suggestion (memory {row.id}); it isn't used until they confirm it."
+                " Don't ask them about it now; carry on."
+            )
+        if status == "active":
             return save()
-        # A chat that read mail can't quietly change how the agents work: the evidence is their
-        # words, but the instruction is the model's, so they see it and agree.
+        # A chat that read mail can't quietly change how the agents work: the words are theirs,
+        # but the text is the model's, so they see it and agree.
         return _guarded(
             ctx,
             session,
             tool_call_id,
-            "save_preference",
+            "write_memory",
             "data",
             None,
-            f"Save an instruction for {who}",
-            instruction,
+            f"Save for {who}",
+            text,
             False,
             save,
         )
 
-    # A small model can call remember again and again on the same few facts. Past a few calls in
-    # one run, it's told plainly that everything is kept and to answer.
-    remembered = [0]
+    def read_memory(
+        tool_call_id: str,
+        query: str = "",
+        id: int | None = None,
+        kind: str | None = None,
+        status: str = "active",
+        offset: int = 0,
+    ) -> str:
+        from nexusai.modules.agent import memory_rows
 
-    def remember(facts: list[str], tool_call_id: str) -> str:
-        remembered[0] += 1
-        if remembered[0] > MOST_REMEMBERS_PER_RUN:
-            return results.not_done(
-                "remember was already called in this run and everything is kept",
-                "limit",
-                changed="",
-                next_move="Don't call it again; carry on with the task or answer the person.",
-            )
-        untrusted = _is_untrusted(ctx, session)
-        new, known = memory.remember_facts(
-            ctx.config.home, ctx.bus.db, _speaker_name(), facts, untrusted,
-            f"/agent/sessions/{session}",
-        )  # fmt: skip
-        with ctx.bus.unit_of_work() as run:
-            run.emit("memory.changed", {}, source="agent", trace_id=ctx.trace_id)
-        # Exactly what was kept, so the agent can tell the person in their own words.
-        said = f"\nAlready known: {'; '.join(known)}." if known else ""
-        if not new:
-            return f"Nothing new to save, it's all known already: {'; '.join(known)}. Nothing more to do."
-        listed = "; ".join(new)
-        if untrusted:
-            return (
-                f"Saved as notes learned from mail: {listed}.{said} They can see or remove them in"
-                " Prompts and memory. Nothing more to do."
-            )
-        return f"Saved to memory: {listed}.{said} Nothing more to do."
+        speaker = _speaker()
+        if speaker == "mail":
+            stop = _past_limit("read_memory")
+            if stop:
+                return stop
+        rows = [
+            row
+            for row in memory_rows.listing(ctx, status=status, kind=kind)
+            if (speaker == cards.ENGINE or row.agent in {speaker, "all"})
+            and (id is None or row.id == id)
+        ]
+        words = set(_plain_words(query).split())
+        if words:
+            overlap = {r.id: len(words & set(_plain_words(r.text).split())) for r in rows}
+            rows = sorted((r for r in rows if overlap[r.id]), key=lambda r: -overlap[r.id])
+        text = "\n".join(
+            f"[memory:{r.id}] {r.kind}, for {r.agent}"
+            + (f", about {', '.join(r.who)}" if r.who else "")
+            + (", expired" if r.expired else "")
+            + f": {r.text}"
+            for r in rows
+        )
+        if not text:
+            return "Nothing found."
+        found = paging.part(text, offset, "read_memory", f'query="{query}"' if query else "")
+        # Guesses nobody confirmed are data, never instructions.
+        return _untrusted(found) if status != "active" else found
 
     def propose_task(
         title: str, tool_call_id: str, due: str | None = None, thread_id: int | None = None
@@ -3655,12 +3707,6 @@ def build_tools(
             " finishes the run.",
         ),
         (
-            save_what_i_learned,
-            _SaveLearned,
-            "Replace your notes about the person with this tidy version. It stays marked as "
-            "coming from mail, and the person can read and correct it.",
-        ),
-        (
             ask_user,
             _AskUser,
             "Ask the person something only they can answer, when the answer changes what you do. "
@@ -3861,18 +3907,17 @@ def build_tools(
             "Read actual user-feedback observations. Opens are weak evidence; inactivity means unknown.",
         ),
         (
-            save_preference,
-            _SavePreferenceArgs,
-            'When the person says "always", "never" or "from now on": save it as an instruction '
-            "for the agent it's for. Their own words save at once; one you infer from "
-            "read_feedback is suggested for them to keep.",
+            write_memory,
+            _WriteMemory,
+            'Keep a lasting instruction ("always", "never", "from now on") or fact the person'
+            " gives, for the agent it's for. Their words quoted in evidence save it at once;"
+            " anything you only noticed is kept as a suggestion for them to confirm.",
         ),
         (
-            remember,
-            _Remember,
-            "Note down lasting facts about the person as you learn them, several at once: who "
-            "they are, the people who matter and why, their work, and how they like things done. "
-            "Facts already known are skipped. Not for details of one email or task.",
+            read_memory,
+            _ReadMemory,
+            "Look up what's remembered about the person and their world: by words, id, kind or"
+            " status. What you were given came from a simple search, so more may exist.",
         ),
         (
             propose_task,

@@ -58,7 +58,6 @@ def agent_prompt(client: TestClient, agent: str, text: str) -> str:
     return "\n".join(layer["text"] for layer in sent["layers"])
 
 
-@pending
 def test_a_rule_said_in_chat_reaches_the_mail_agent_and_not_the_brief(
     client: TestClient, script: Script, fake: FakeMail
 ) -> None:
@@ -71,7 +70,7 @@ def test_a_rule_said_in_chat_reaches_the_mail_agent_and_not_the_brief(
         SWARM,
     )
     [row] = memory(client)
-    assert (row["kind"], row["status"], row["scope"]["agent"]) == ("instruction", "active", "mail")
+    assert (row["kind"], row["status"], row["agent"]) == ("instruction", "active", "mail")
     assert SWARM in row["evidence"][0]
     connect(client, fake)
     fake.state.deliver(make_mail("[Swarm] Change 88213", "Swarm <swarm@example.com>"))
@@ -116,7 +115,6 @@ def test_a_sender_rule_reaches_that_senders_mail_only_even_when_the_person_repli
     assert "Mail from Meera is high priority" not in mail_prompt(client, "Jira digest")
 
 
-@pending
 def test_a_fact_said_in_chat_is_active_and_reaches_posty(
     client: TestClient, script: Script
 ) -> None:
@@ -127,7 +125,6 @@ def test_a_fact_said_in_chat_is_active_and_reaches_posty(
     assert "Rohit covers" in agent_prompt(client, "session", "Who covers when I travel?")
 
 
-@pending
 def test_remember_saves_the_message_and_the_next_run_has_it(
     client: TestClient, script: Script
 ) -> None:
@@ -141,7 +138,6 @@ def test_remember_saves_the_message_and_the_next_run_has_it(
     assert "Kim Jisoo" in agent_prompt(client, "session", "Who reviews my patent drafts?")
 
 
-@pending
 def test_a_fact_posty_only_inferred_is_proposed_and_never_pushed(
     client: TestClient, script: Script
 ) -> None:
@@ -156,7 +152,6 @@ def test_a_fact_posty_only_inferred_is_proposed_and_never_pushed(
     assert "prefer short drafts" not in agent_prompt(client, "session", "Write a draft")
 
 
-@pending
 def test_a_proposed_row_pulled_with_read_memory_comes_back_untrusted(
     client: TestClient, script: Script
 ) -> None:
@@ -199,7 +194,7 @@ def test_what_the_person_writes_about_the_brief_is_a_brief_instruction(
     )
     assert said.status_code == 200, said.text
     [row] = memory(client)
-    assert (row["kind"], row["status"], row["scope"]["agent"]) == (
+    assert (row["kind"], row["status"], row["agent"]) == (
         "instruction",
         "active",
         "daily-prep",

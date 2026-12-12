@@ -180,10 +180,11 @@ def test_an_instruction_only_changes_from_a_session_that_read_mail_once_the_pers
             [
                 ToolCall(
                     f"c-{choice}",
-                    "save_preference",
+                    "write_memory",
                     {
-                        "instruction": "Lunch invites are low",
-                        "applies_to": "mail",
+                        "text": "Lunch invites are low",
+                        "kind": "instruction",
+                        "scope": {"agent": "mail"},
                         "evidence": [said],
                     },
                 )
@@ -196,7 +197,7 @@ def test_an_instruction_only_changes_from_a_session_that_read_mail_once_the_pers
         assert pending["detail"] == "Lunch invites are low" and pending["can_remember"] is False
         post(mailbox, "approvals.decide", "commands", id=pending["id"], choice=choice)
         wait(lambda: status(mailbox, session) == "done", "finished")
-        rows = post(mailbox, "preferences.list").json()["preferences"]
+        rows = post(mailbox, "memory.list").json()["rows"]
         assert len(rows) == saved
 
 

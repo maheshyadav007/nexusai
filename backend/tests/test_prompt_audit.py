@@ -123,12 +123,12 @@ def test_a_triage_run_is_offered_only_what_it_can_use(
 def test_the_brief_writer_has_every_tool_its_prompt_names(
     client: TestClient, script: Script
 ) -> None:
-    """BR2: its prompt saves a lasting wish with save_preference, which it didn't have."""
+    """BR2: its prompt saves a lasting wish with write_memory, which it didn't have."""
     script.replies = [[TextChunk("Nothing needs you.")]]
     session = str(current().create("Your brief", [], "daily-prep").id)
     current().dispatch(TurnRequest(session, "Brief me", "schedule"))
     sent = wait(lambda: script.requests, "brief run")[0]
-    assert "save_preference" in names(sent)
+    assert "write_memory" in names(sent)
 
 
 KNOWN_TOOL = re.compile(r"\b[a-z]+(?:_[a-z]+)+\b")

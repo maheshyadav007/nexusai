@@ -128,7 +128,13 @@ def test_a_run_starts_fresh_with_its_skill_and_only_its_tools(
     } <= names
     # Never anything that deletes, no asking (nobody is there), nothing it doesn't need.
     assert (
-        not {"remove_tasks", "remove_drafts", "trash_mail", "forget", "ask_user", "run_command"}
+        not {
+            "remove_tasks",
+            "remove_drafts",
+            "trash_mail",
+            "ask_user",
+            "run_command",
+        }
         & names
     )
     assert (

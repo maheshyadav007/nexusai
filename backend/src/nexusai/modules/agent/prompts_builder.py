@@ -15,7 +15,6 @@ from nexusai.modules.agent import cards, plugins
 from nexusai.modules.agent.gateway import Layer
 
 SH_LIKE = frozenset({"bash", "zsh", "sh", "dash", "ksh"})
-PERSONAL_ORDER = ("about-me.md", "importance.md", "categories.md", "senders.md", "topics.md")
 TOOLS_TO_REPORT = ("python3", "git", "node", "uv")
 # A section marked like this under its heading is only for an agent that has one of those tools.
 NEEDS = re.compile(r"^<!-- needs: ([a-z_, ]+) -->\n", re.M)
@@ -50,19 +49,6 @@ def system_context(config: Config) -> str:
     )
 
 
-def personal_prompts(home: Path) -> str:
-    folder = home / "prompts" / "personal"
-    if not folder.is_dir():
-        return ""
-    # Read fresh every run, so edits made outside the app are picked up.
-    names = [n for n in PERSONAL_ORDER if (folder / n).exists()]
-    names += sorted(p.name for p in folder.glob("*.md") if p.name not in PERSONAL_ORDER)
-    return "\n\n".join(
-        f"[personal prompt: {Path(name).stem}]\n{(folder / name).read_text('utf-8').strip()}"
-        for name in names
-    ).strip()
-
-
 def for_tools(text: str, tools: Collection[str] | None) -> str:
     """Leaves out "## " sections about tools this run doesn't have, so a small model isn't told to
     use what it can't. None keeps every section, for showing the whole prompt."""
@@ -85,26 +71,11 @@ def agent_base(agent: str) -> str:
     return body if body is not None else packaged(f"{agent}.md")
 
 
-def agent_extra(home: Path, agent: str) -> str:
-    """What the person added for one agent (the Prompts tab). Their words, so it's read as their
-    instructions, above the agent's own prompt, not as part of its job."""
-    added = home / "prompts" / "agents" / f"{agent}.md"
-    return added.read_text("utf-8").strip() if added.exists() else ""
-
-
-def agent_prompt(home: Path, agent: str) -> str:
-    """The built-in prompt and the person's extra text together, as they were before the extra
-    text moved to "Your instructions". Mail decisions hash this exact text, so it stays the same
-    and moving the text doesn't make the Mail agent judge everything again."""
-    base = agent_base(agent)
-    extra = agent_extra(home, agent)
-    return f"{base}\n\n{extra}" if extra else base
-
-
 def build_layers(
     config: Config,
     agent: str,
     memory: str = "",
+    instructions: str = "",
     capabilities: str = "",
     about: str = "",
     corrections: str = "",
@@ -116,7 +87,6 @@ def build_layers(
     waiting: Mapping[str, str] | None = None,
     **values: str,
 ) -> list[Layer]:
-    home = config.home
     # An agent the person made runs with its template's prompt, as itself.
     found = cards.card(db, agent) if db is not None else None
     base = found.engine if found is not None and found.engine else agent
@@ -156,22 +126,19 @@ def build_layers(
             Layer("This routine", cards.fill(db, note, agent) if db is not None else note)
         )
     # The person's words for this agent, ranked above its prompt by the system prompt's rule 2:
-    # what they added in the Prompts tab, and the instructions on a card they made.
-    instructions = [
+    # the instructions on a card they made, and their instructions from memory.
+    told = [
         part
         for part in (
-            agent_extra(home, base),
             found.instructions.strip() if found is not None and found.instructions else "",
+            instructions,
         )
         if part
     ]
-    if instructions:
-        layers.append(Layer("Your instructions", "\n\n".join(instructions)))
+    if told:
+        layers.append(Layer("Your instructions", "\n\n".join(told)))
     if about:
         layers.append(Layer("About the person", about))
-    personal = personal_prompts(home)
-    if personal:
-        layers.append(Layer("Personalized prompts", personal))
     if corrections:
         layers.append(Layer("What you corrected", corrections))
     if brief_wishes:

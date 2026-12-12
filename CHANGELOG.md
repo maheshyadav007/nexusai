@@ -8,6 +8,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Corners are a little rounder (12 and 16 pixels), and the small and large text sizes are whole pixels (12 and 16), so text stays sharp on Windows at 100% scaling.
 - Quick ask's box shows a darker edge while you're typing in it.
 - The Mail agent can put an email in Priority itself, apart from how important it is, when your instructions ask for it or it needs you soon. It no longer keeps notes about you from each email on its own; that comes back as suggestions you confirm.
+- What the agents know about you is one memory: each instruction or fact is a row saying who it's for, where it came from, with every earlier version. What you say in chat ("from now on…", "remember…", `/remember`) is saved at once; what an agent only noticed is a suggestion until you confirm it, and suggestions no longer wait in Approvals. Earlier instructions, notes and memory files aren't carried over: reset NexusAI (Settings › Reset) to start clean.
 
 ## 2026-12-11
 

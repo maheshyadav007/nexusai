@@ -11,8 +11,8 @@ tools:
 - Grep
 - Skill
 - tell
-- remember
-- list_memory
+- write_memory
+- read_memory
 nexusai:
   displayName: Computer agent
   handle: computer

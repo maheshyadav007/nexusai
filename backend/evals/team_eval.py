@@ -280,8 +280,7 @@ def grade_find_tool(client: TestClient, record: dict[str, Any]) -> list[str]:
 
 
 def grade_remember(client: TestClient, record: dict[str, Any]) -> list[str]:
-    notes = agent.current().ctx.config.home / "memory" / "user" / "notes.md"
-    text = notes.read_text("utf-8").lower() if notes.exists() else ""
+    text = _memory_text()
     return [f"not remembered: {word}" for word in ("priya", "rrc") if word not in text]
 
 
@@ -423,18 +422,8 @@ def _date_words(days: int, today: date | None = None) -> list[str]:
 
 
 def _memory_text() -> str:
-    """Everything kept about the person, approved or waiting for them: memory files, personal
-    prompts, preferences and memory proposals."""
-    home = agent.current().ctx.config.home
-    files = " ".join(
-        p.read_text("utf-8")
-        for folder in (home / "memory", home / "prompts" / "personal")
-        if folder.exists()
-        for p in folder.rglob("*.md")
-    )
-    rows = [r["instruction"] for r in _db().fetch_all("SELECT instruction FROM preferences")]
-    rows += [r["text"] for r in _db().fetch_all("SELECT text FROM memory_proposals")]
-    return (files + " " + " ".join(rows)).lower()
+    """Everything kept about the person, approved or waiting for them: every memory row."""
+    return " ".join(r["text"] for r in _db().fetch_all("SELECT text FROM memory")).lower()
 
 
 def _local(stamp: str) -> datetime:

@@ -27,6 +27,7 @@ def test_export_writes_mail_documents_tasks_and_instructions(
     thread_named(client, "Tower shutdown plan")
     client.post("/api/documents/upload", params={"name": "notes.txt"}, content=b"my notes")
     client.post("/api/commands/tasks.save", json={"title": "Send the RCA"})
+    client.post("/api/commands/memory.save", json={"text": "Copy Meera on budget mail"})
     started = client.post("/api/commands/data.export", json={})
     assert started.status_code == 200, started.text
     folder = Path(started.json()["folder"])
@@ -49,4 +50,8 @@ def test_export_writes_mail_documents_tasks_and_instructions(
     assert (folder / "documents" / "notes.txt").read_bytes() == b"my notes"
     tasks = json.loads((folder / "tasks.json").read_text("utf-8"))
     assert [task["title"] for task in tasks] == ["Send the RCA"]
-    assert (folder / "instructions.md").read_text("utf-8").startswith("# Your instructions")
+    memory = (folder / "memory.md").read_text("utf-8")
+    assert (
+        memory.startswith("# Memory")
+        and "- Copy Meera on budget mail — instruction for all" in memory
+    )

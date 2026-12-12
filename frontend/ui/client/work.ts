@@ -1,11 +1,11 @@
 "use client";
 
-import type { ExpireLearnedNote, RewriteText, ListRoutineRuns, PreviewPreference, PromptHistory, QueueAction, RecordInteraction, RestorePreference, RestorePrompt, SaveCheck, SavePreference, SimulatePreference } from "./contracts.generated";
+import type { RewriteText, ListRoutineRuns, ListMemory, PreviewMemory, QueueAction, RecordInteraction, ResolveMemory, RestoreMemory, SaveCheck } from "./contracts.generated";
 
 import { useCallback } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { command, query } from "./api";
-import type { RenameAgent, SetMascot, BudgetSettings, ContextSettings, SaveTrigger, GetCockpitEvents, MailAgentSettings, QuietHours, Schedule, SaveMemory, SavePrompt, SaveReminder, SaveTask, SendCheckSettings, SetSessionContext, GuardRules, SaveModelProvider, ListProviderModels } from "./contracts.generated";
+import type { RenameAgent, SetMascot, BudgetSettings, ContextSettings, SaveTrigger, GetCockpitEvents, MailAgentSettings, QuietHours, Schedule, SaveMemory, SaveReminder, SaveTask, SendCheckSettings, SetSessionContext, GuardRules, SaveModelProvider, ListProviderModels } from "./contracts.generated";
 import { useHomeReady } from "./home";
 import { useGenerationCommand } from "./generation";
 import { askAboutRest } from "./rest";
@@ -126,8 +126,6 @@ export const useSaveMailAgent = () => useCommand(["mail-agent"], (input: MailAge
 export const useKnowledge = () => useReady(["knowledge"], () => query("mailAgent.knowledge", {}));
 export const useMailPreview = (thread: number | null) => useQuery({ queryKey: ["mail-preview", thread], queryFn: () => query("mailAgent.preview", { thread: thread as number }), enabled: thread !== null, staleTime: 0 });
 export const useReadMore = () => useCommand(["knowledge", "mail-agent", "cockpit"], (count: number) => command("mailAgent.readMore", { count }));
-export const useConfirmNote = () => useCommand(["knowledge", "memory"], (line: string) => command("memory.confirmNote", { line }));
-export const useRemoveNote = () => useCommand(["knowledge", "memory"], (line: string) => command("memory.removeNote", { line }));
 export const useReactToBrief = () => useCommand(["today", "knowledge"], (input: { session: string; artifact?: number; rating: "up" | "down" | null; comment: string }) => command("brief.react", input));
 export const useAgents = () => useReady(["agents"], () => query("agents.registry", {}));
 
@@ -231,13 +229,15 @@ export const useRunPipeline = () => useCommand(["pipelines"], (id: string) => co
 export const useActivity = () => useReady(["activity"], () => query("activity.list", {}));
 export const useUndo = () => useCommand(["activity"], (id: number) => command("activity.undo", { id }));
 
-export const usePrompts = () => useReady(["prompts"], () => query("prompts.list", {}));
-export const useSavePrompt = () => useCommand(["prompts", "prompt-history", "knowledge"], (input: SavePrompt) => command("prompts.save", input));
-export const useStarterPrompts = () => useCommand(["prompts"], () => command("prompts.useStarters", {}));
-export const useMemory = (search: string) => useReady(["memory", search], () => query("memory.list", { query: search }));
-export const useSaveMemory = () => useCommand(["memory"], (input: SaveMemory) => command("memory.save", input));
-export const useRemoveMemory = () => useCommand(["memory"], (path: string) => command("memory.remove", { path }));
-export const useDecideMemory = () => useCommand(["memory"], (input: { id: number; accept: boolean }) => command("memory.decide", input));
+export const useStarterPrompts = () => useCommand(["memory"], () => command("prompts.useStarters", {}));
+/** What the agents know about the person: one row each (docs/INTELLIGENCE_LAYER.md §5). */
+export const useMemory = (filters: ListMemory = {}) => useReady(["memory", filters], () => query("memory.list", filters));
+export const useSaveMemory = () => useCommand(["memory", "knowledge"], (input: SaveMemory) => command("memory.save", input));
+export const useResolveMemory = () => useCommand(["memory", "knowledge"], (input: ResolveMemory) => command("memory.resolve", input));
+export const useMemoryHistory = (id: number) => useReady(["memory-history", id], () => query("memory.history", { id }));
+export const useRestoreMemory = () => useCommand(["memory", "memory-history", "knowledge"], (input: RestoreMemory) => command("memory.restore", input));
+export const useMemoryPreview = () => useCommand([], (input: PreviewMemory) => command("memory.preview", input));
+export const useSimulateMemory = () => useGenerationCommand((input: PreviewMemory, trace: string) => command("memory.simulate", input, trace));
 
 export const useThreadSummary = (id: number) => useReady(["summary", id], () => query("thread.summary", { id }));
 /** Posty's pen in the composer: their words, changed one way, offered for them to take or leave. */
@@ -295,7 +295,8 @@ export function useMatterWork(): ReadonlySet<string> {
 }
 
 /** Everything waiting for the person's yes that isn't inside a matter (2026-11-29): an agent's
- *  questions, approvals, and suggestions with no matter (to-dos, reminders, folders, preferences).
+ *  questions, approvals, and suggestions with no matter (to-dos, reminders, folders). Memory
+ *  suggestions aren't approvals: Posty asks about them in passing (decision 22).
  *  Suggestions inside a matter wait on the Matters page instead. */
 export function useWaitingCount(): number {
   const channel = useChannel();
@@ -303,7 +304,6 @@ export function useWaitingCount(): number {
   const tasks = useTasks(false);
   const reminders = useReminders();
   const categories = useCategories();
-  const preferences = usePreferences();
   const inMatter = useMatterWork();
   // Suggested work, and work a later email shows done: both wait on the person's word.
   return (
@@ -311,25 +311,15 @@ export function useWaitingCount(): number {
     (approvals.data?.approvals.length ?? 0) +
     (tasks.data?.tasks ?? []).filter((task) => (task.proposed || task.looks_done) && !inMatter.has(`task:${task.id}`)).length +
     (reminders.data?.reminders ?? []).filter((reminder) => (reminder.proposed || reminder.looks_done) && !inMatter.has(`reminder:${reminder.id}`)).length +
-    (categories.data?.categories ?? []).filter((category) => category.proposed).length +
-    (preferences.data?.preferences ?? []).filter((preference) => preference.status === "proposed").length
+    (categories.data?.categories ?? []).filter((category) => category.proposed).length
   );
 }
 
-export const usePreferences = () => useReady(["preferences"], () => query("preferences.list", {}));
-export const useSavePreference = () => useCommand(["preferences", "knowledge"], (input: SavePreference) => command("preferences.save", input));
-export const usePreferenceHistory = (id: number) => useReady(["preference-history", id], () => query("preferences.history", {id}));
-export const useRestorePreference = () => useCommand(["preferences", "preference-history", "knowledge"], (input: RestorePreference) => command("preferences.restore", input));
-export const usePreferencePreview = () => useCommand([], (input: PreviewPreference) => command("preferences.preview", input));
 export const useRecordInteraction = () => useMutation({ mutationFn: (input: RecordInteraction) => command("interactions.record", input) });
-export const usePromptHistory = (input: PromptHistory) => useReady(["prompt-history", input.kind, input.name], () => query("prompts.history", input));
-export const useRestorePrompt = () => useCommand(["prompts", "prompt-history", "knowledge"], (input: RestorePrompt) => command("prompts.restore", input));
 
 export const useAgentQueue = () => useReady(["agent-queue"], () => query("agentQueue.get", {}));
 export const useQueueAction = () => useCommand(["agent-queue", "cockpit", "jobs"], (input: QueueAction) => command("agentQueue.act", input));
 
-export const useExpireNote = () => useCommand(["knowledge"], (input: ExpireLearnedNote) => command("memory.expireNote",input));
 
 export const useRetryLearning = () => useCommand(["knowledge", "mail-agent"], () => command("mailAgent.retryLearning",{}));
 
-export const useSimulatePreference = () => useGenerationCommand((input: SimulatePreference,trace:string) => command("preferences.simulate",input,trace));

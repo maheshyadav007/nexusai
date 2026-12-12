@@ -22,7 +22,6 @@ from nexusai.modules.agent import (
     channel,
     gateway,
     mail_agent,
-    memory,
     monitor,
     providers,
     routines,
@@ -336,29 +335,9 @@ class Triggers:
             return
         if self.runtime.active_turn(mail_agent.SESSION_ID) is not None or not self._model_ready():
             return
-        if not memory.learned(ctx.config.home):
-            mail_agent.set_learning_state(ctx, "done")
-            self._catch_up_once()
-            return
-        own = self._mail_trigger()
-        request = mail_agent.wrap_up_turn(ctx)
-        limit = own["token_limit"] or self.config.triage_token_limit
-        gateway.set_run_limit(ctx.bus.db, request.session, limit)
-
-        def prepare(tx: Any, turn: int) -> None:
-            for key, value in (
-                (mail_agent.LEARNING_TURN, str(turn)),
-                (mail_agent.LEARNING_STATE, "wrapping"),
-            ):
-                tx.execute(
-                    "INSERT INTO agent_defaults (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                    (key, value),
-                )
-
-        try:
-            self.runtime.dispatch(request, prepare=prepare)
-        except CommandError:
-            return
+        # Reading past mail ends here: what it learned is in setup's memory rows (decision 18).
+        mail_agent.set_learning_state(ctx, "done")
+        self._catch_up_once()
 
     def _start_interview(self) -> None:
         """Once, after reading past mail, so its questions can be about this person's actual mail."""
@@ -1252,7 +1231,7 @@ class Triggers:
             assembled = ui_stream.assemble_messages([{"id": turn, "text": "", "parts": events}])
             parts = assembled[-1]["parts"] if assembled else []
             output = any(p.get("type") == "text" and str(p.get("text", "")).strip() for p in parts)
-            outcome_tools = {"save_preference", "tell"}
+            outcome_tools = {"write_memory", "tell"}
             output = output or any(
                 p.get("type", "").removeprefix("tool-") in outcome_tools
                 and p.get("state") == "output-available"

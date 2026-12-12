@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import category_names, facts, memory, signals
+from nexusai.modules.agent import category_names, memory_rows, signals
 from nexusai.modules.agent.context import TurnRequest
 from nexusai.modules.agent.prompt_data import untrusted
 from nexusai.modules.mail import accounts, sorting
@@ -291,11 +291,8 @@ def batch_request(
                 {
                     "groups": groups,
                     "sender_observations": signals.sender_table(ctx, batch["account"]),
-                    "known_notes": facts.layer(
-                        ctx,
-                        batch["account"],
-                        " ".join(group["sender"] + " " + group["subject"] for group in groups),
-                        ctx.config.agent.memory_max_chars,
+                    "known_notes": memory_rows.layer(
+                        memory_rows.in_scope(ctx, "mail", batch["account"], None)
                     ),
                     "folders": [
                         dict(row)
@@ -408,19 +405,45 @@ def record(ctx: Context, batch: int, fields: dict[str, Any], turn: int) -> str:
         issue = f" Problems: {'; '.join(problems[:10])}." if problems else ""
         return (
             f"Saved {len(results)} groups. Still missing: {wanted}.{issue}"
-            " Call record_triage again with one result for each missing id only."
+            " Call record_groups again with one result for each missing id only."
         )
     return f"Learned {len(results)} groups. Folder suggestions await the person."
 
 
 def _persist_group_notes(ctx: Context, account: str) -> None:
-    notes = ctx.bus.db.fetch_all(
-        "SELECT g.note,MIN(m.thread) AS thread FROM mail_learning_groups g JOIN mail_learning_members m ON m.group_id=g.id WHERE g.account=? AND g.learned=1 AND g.note!='' GROUP BY g.id",
+    """Setup's notes become memory rows for the Mail agent (decision 18): an importance the
+    person confirmed is theirs, so active; a note it only guessed is proposed, never pushed until
+    they confirm it. Writing the same note again only adds to it."""
+    groups = ctx.bus.db.fetch_all(
+        "SELECT sender,subject,importance,importance_confirmed,note FROM mail_learning_groups"
+        " WHERE account=? AND learned=1",
         (account,),
     )
-    memory.add_learned_sources(
-        ctx.config.home, [(f"Guess from mail: {row['note']}", row["thread"]) for row in notes]
-    )
+    for group in groups:
+        who = [group["sender"]] if "@" in group["sender"] else []
+        about = f'"{group["subject"]}" mail' + ("" if who else f" from {group['sender']}")
+        if group["importance_confirmed"]:
+            memory_rows.write(
+                ctx,
+                text=f"{about} is usually {group['importance']} importance",
+                kind="instruction",
+                source="Setup",
+                status="active",
+                agent="mail",
+                account=account,
+                who=who,
+            )
+        if group["note"]:
+            memory_rows.write(
+                ctx,
+                text=group["note"],
+                kind="fact",
+                source="Setup",
+                status="proposed",
+                agent="mail",
+                account=account,
+                who=who,
+            )
 
 
 def after_turn(ctx: Context, run: Any, turn: int, error: str | None) -> None:

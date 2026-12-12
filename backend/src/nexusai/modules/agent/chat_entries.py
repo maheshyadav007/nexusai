@@ -187,7 +187,7 @@ ASKED = {
     "save-as-routine": f"The person asked to make this chat's job a routine that runs by itself."
     f" Load {skills.CREATOR} with load_skill and follow it for a routine, starting with"
     " read_chat_steps.",
-    "remember": "The person asked you to remember what their message says, with remember.",
+    "remember": "The person asked you to remember what their message says: save it with write_memory, quoting their words.",
     # Named in full, with the first tool, so a small model starts the right way every time.
     "save-as-skill": f"The person asked to save how this chat did the job as a skill. Load"
     f" {skills.CREATOR} with load_skill and follow it, starting with read_chat_steps.",

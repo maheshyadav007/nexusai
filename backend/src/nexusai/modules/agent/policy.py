@@ -217,9 +217,7 @@ TOOL_ENTRIES = (
         "remove_documents", DATA, "Remove documents", "Delete uploaded documents.", "data", ASK
     ),
     ToolEntry("read_database", DATA, "Look up data", "Answer questions from your data.", "read"),
-    ToolEntry("list_memory", DATA, "See memory", "Read what's remembered.", "read"),
-    ToolEntry("update_memory", DATA, "Change memory", "Edit something remembered.", "data"),
-    ToolEntry("forget", DATA, "Forget", "Remove something remembered.", "data"),
+    ToolEntry("read_memory", DATA, "See memory", "Read what's remembered.", "read"),
     ToolEntry("list_panels", DATA, "See panels", "Read your panels.", "read"),
     ToolEntry("save_panel", DATA, "Write panels", "Create or change a panel.", "data"),
     ToolEntry("remove_panels", DATA, "Remove panels", "Delete panels.", "data"),
@@ -307,8 +305,6 @@ UNLISTED_ACTIONS: dict[str, Action] = {
     "update_brief": "data",
     "record_triage": "data",
     "record_groups": "data",
-    "save_what_i_learned": "data",
-    "save_preference": "data",
     # A skill saved from a chat always asks with the skill approval card first.
     "save_skill": "data",
     "propose_task": "data",
@@ -321,7 +317,8 @@ UNLISTED_ACTIONS: dict[str, Action] = {
     "tell": "data",
     "suggest": "data",
     "notify_person": "data",
-    "remember": "data",
+    # What's said to be kept; code decides whether it's active (memory_rows).
+    "write_memory": "data",
     "team_assign": "data",
     "team_message": "data",
     "team_close": "data",
@@ -385,7 +382,6 @@ UNDOABLE_AFTER_READING = frozenset(
         "save_draft",
         "create_mail_folders",
         "update_mail_folders",
-        "update_memory",
         "save_panel",
         "update_documents",
         "apply_mail_learning_answers",

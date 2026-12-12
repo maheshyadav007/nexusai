@@ -49,7 +49,7 @@ def test_what_changes_and_what_only_reads() -> None:
         "draft_forward",
         "propose_task",
         "propose_reminder",
-        "save_preference",
+        "write_memory",
         "record_triage",
         "notify_person",
     ]:
@@ -92,4 +92,4 @@ def test_a_task_that_only_read_or_talked_is_said_to_have_changed_nothing(
 ) -> None:
     assert "changed nothing" in _report_note(["list_open_work", "read_item", "team_close"])
     # Notes and talking aren't the work either, though they write something.
-    assert "changed nothing" in _report_note(["remember", "team_message"])
+    assert "changed nothing" in _report_note(["write_memory", "team_message"])

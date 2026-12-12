@@ -750,6 +750,7 @@
   "knows.notes.description": "Agents use these as tentative facts from mail. Confirm facts that are still true, set an expiry for temporary context, or remove them to stop using them.",
   "knows.notes.empty": "It hasn't learned anything yet",
   "knows.note.source": "Source",
+  "knows.note.suggested": "Suggested",
   "knows.note.confirm": "It's true",
   "knows.note.remove": "Remove",
   "knows.read": "Judged {judged} conversations. {left} new sender groups remain.",

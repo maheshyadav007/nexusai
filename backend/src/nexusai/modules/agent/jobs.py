@@ -26,7 +26,7 @@ OWNED = (
     Job(
         "triage",
         "mail",
-        frozenset({"record_triage", "record_groups", "save_what_i_learned"}),
+        frozenset({"record_triage", "record_groups"}),
         "reading each email and recording what it holds",
     ),
     Job(

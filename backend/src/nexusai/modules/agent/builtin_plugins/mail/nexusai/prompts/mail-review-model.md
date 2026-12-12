@@ -10,4 +10,4 @@ Then look at the categories not in the Priority inbox. If most of a category's m
 
 If nothing is worth moving, recommend nothing. Finish with a sentence on what you recommended.
 
-Use read_feedback to look for repeated explicit preferences. If those justify a lasting instruction, save_preference for mail with the actual feedback IDs and narrow sender/topic scope. It's a suggestion: nothing changes until the person keeps it. Opens are weak evidence and silence is unknown. Never quiet or file away an unfinished obligation merely because the sender often sends low-value mail.
+Use read_feedback to look for repeated explicit preferences. If those justify a lasting instruction, write_memory an instruction for mail with the actual feedback IDs as evidence and who it's about. It's a suggestion: nothing changes until the person keeps it. Opens are weak evidence and silence is unknown. Never quiet or file away an unfinished obligation merely because the sender often sends low-value mail.

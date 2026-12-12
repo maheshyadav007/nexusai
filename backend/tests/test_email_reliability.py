@@ -10,8 +10,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fake_mail import FakeMail, make_mail
-from nexusai.contracts.agent import SavePreference, Schedule
-from nexusai.modules.agent import facts, knowledge, mail_agent, personalization, scheduler
+from nexusai.contracts.agent import Schedule
+from nexusai.modules.agent import knowledge, mail_agent, memory_rows, scheduler
 from nexusai.modules.agent import module as agent
 from nexusai.modules.agent.context import TurnRequest
 from nexusai.modules.agent.providers import TextChunk, ToolCall
@@ -196,83 +196,48 @@ def test_same_thread_new_message_discards_the_old_judgement(
     )
 
 
-def test_preferences_require_review_and_remain_scoped_and_versioned(client: TestClient) -> None:
+def test_memory_stays_scoped_and_versioned(client: TestClient) -> None:
     ctx = agent.current().ctx
-    proposal = personalization.save(
+    proposal, _ = memory_rows.write(
         ctx,
-        SavePreference(
-            account="work",
-            sender="priya@example.com",
-            purpose="mail",
-            instruction="Interview requests matter while my search is active.",
-        ),
-        proposed=True,
+        text="Interview requests matter while my search is active.",
+        kind="instruction",
+        source="Mail agent",
+        status="proposed",
+        agent="mail",
+        account="work",
+        who=["priya@example.com"],
     )
-    assert personalization.layer(ctx, "mail", "priya@example.com interview", "work") == ""
-    body = {k: v for k, v in proposal.model_dump().items() if k not in {"created", "updated"}}
-    body["status"] = "active"
-    active = post(client, "preferences.save", body)["preferences"][0]
-    assert "Interview requests" in personalization.layer(
-        ctx, "mail", "priya@example.com interview", "work"
-    )
-    assert personalization.layer(ctx, "mail", "priya@example.com interview", "personal") == ""
-    assert personalization.layer(ctx, "draft-reply", "priya@example.com interview", "work") == ""
-    body.update(revision=active["revision"], instruction="My search has ended.", status="retired")
-    retired = post(client, "preferences.save", body)["preferences"][0]
-    assert personalization.layer(ctx, "mail", "priya@example.com interview", "work") == ""
-    conflict = client.post("/api/commands/preferences.save", json=body)
-    assert conflict.status_code == 409
+
+    def pushed(agent_id: str, account: str) -> list[str]:
+        return [r.text for r in memory_rows.in_scope(ctx, agent_id, account, {"priya@example.com"})]
+
+    assert pushed("mail", "work") == []
+    active = post(client, "memory.resolve", {"id": proposal.id, "answer": "yes"})
+    assert pushed("mail", "work") == [proposal.text]
+    assert pushed("mail", "personal") == [] and pushed("draft-reply", "work") == []
+    body = {"id": active["id"], "version": active["version"], "text": "My search has ended."}
+    declined = post(client, "memory.save", {**body, "status": "declined"})
+    assert pushed("mail", "work") == []
+    assert client.post("/api/commands/memory.save", json=body).status_code == 409
     restored = post(
         client,
-        "preferences.restore",
-        {
-            "id": retired["id"],
-            "revision": retired["revision"],
-            "restore_revision": active["revision"],
-        },
-    )["preferences"][0]
-    assert restored["revision"] == 4 and restored["status"] == "active"
+        "memory.restore",
+        {"id": active["id"], "version": declined["version"], "to_version": active["version"]},
+    )
+    assert restored["version"] == 4 and restored["status"] == "active"
 
 
 def test_expired_instruction_never_enters_context_and_invalid_expiry_is_rejected(
     client: TestClient,
 ) -> None:
-    post(
-        client,
-        "preferences.save",
-        {"instruction": "Expired preference", "expires_at": "2020-01-01T00:00:00Z"},
-    )
-    assert "Expired preference" not in personalization.layer(
-        agent.current().ctx, "mail", "anything", None
-    )
-    response = client.post(
-        "/api/commands/preferences.save", json={"instruction": "Bad date", "expires_at": "tomorrow"}
-    )
-    assert response.status_code == 422
-
-
-def test_scoped_fact_confirmation_and_expiry(client: TestClient) -> None:
-    ctx = agent.current().ctx
-    from nexusai.modules.agent import memory
-
-    memory.add_learned(ctx.config.home, ["Considering a new role"])
-    facts.sync(ctx)
-    row = ctx.bus.db.fetch_all("SELECT * FROM learned_facts")[0]
-    assert "<untrusted>" in facts.layer(ctx, None, "role", 4000)
-    post(client, "memory.confirmNote", {"line": row["line"]})
-    confirmed = ctx.bus.db.fetch_all("SELECT * FROM learned_facts")[0]
-    assert confirmed["status"] == "confirmed"
-    post(
-        client,
-        "memory.expireNote",
-        {
-            "line": row["line"],
-            "revision": confirmed["revision"],
-            "expires_at": "2020-01-01T00:00:00Z",
-        },
-    )
-    assert "Considering a new role" not in facts.layer(ctx, None, "role", 4000)
-    assert len(ctx.bus.db.fetch_all("SELECT * FROM learned_fact_versions")) == 3
+    post(client, "memory.save", {"text": "Expired memory", "expires_at": "2020-01-01T00:00:00Z"})
+    assert memory_rows.in_scope(agent.current().ctx, "mail", None, None) == []
+    for when in ("tomorrow", "2030-01-01T00:00:00"):
+        response = client.post(
+            "/api/commands/memory.save", json={"text": "Bad", "expires_at": when}
+        )
+        assert response.status_code == 422
 
 
 def test_brief_runs_without_history_and_feedback_targets_immutable_artifact(
@@ -390,13 +355,13 @@ def test_preview_never_applies_decisions_and_keeps_human_overrides(
     before = agent.current().db.fetch_all("SELECT COUNT(*) n FROM triage_runs")[0]["n"]
     result = post(
         client,
-        "preferences.simulate",
-        {"purpose": "mail", "instruction": "Treat this kind of request as normal importance."},
+        "memory.simulate",
+        {"agent": "mail", "text": "Treat this kind of request as normal importance."},
     )
     assert result["decisions"][0]["after"].startswith("high")
     assert thread_named(client, "Read-only preview")["importance"] == "high"
     assert agent.current().db.fetch_all("SELECT COUNT(*) n FROM triage_runs")[0]["n"] == before
-    assert agent.current().db.fetch_all("SELECT 1 FROM preferences") == []
+    assert agent.current().db.fetch_all("SELECT 1 FROM memory") == []
 
 
 def test_summary_backfill_uses_message_identity_not_message_count(
@@ -457,21 +422,6 @@ def test_large_summary_advances_partial_source_coverage_without_claiming_omitted
     assert "END_TOKEN" in script.requests[-1].messages[0].text
 
 
-def test_confirmation_preserves_fact_expiry(client: TestClient) -> None:
-    from nexusai.modules.agent import memory
-
-    ctx = agent.current().ctx
-    memory.add_learned(ctx.config.home, ["Temporary launch project"])
-    facts.sync(ctx)
-    line = ctx.bus.db.fetch_all("SELECT line FROM learned_facts")[0]["line"]
-    facts.change(ctx, line, expires_at="2030-01-01T00:00:00+00:00")
-    post(client, "memory.confirmNote", {"line": line})
-    assert (
-        ctx.bus.db.fetch_all("SELECT expires_at FROM learned_facts")[0]["expires_at"]
-        == "2030-01-01T00:00:00+00:00"
-    )
-
-
 def test_reply_rejects_a_conversation_that_changes_during_generation(
     client: TestClient, script: Script, fake: FakeMail, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -496,22 +446,6 @@ def test_reply_rejects_a_conversation_that_changes_during_generation(
     response = client.post("/api/commands/thread.draftReply", json={"id": thread["id"]})
     assert response.status_code == 409
     assert agent.current().db.fetch_all("SELECT id FROM mail_drafts") == []
-
-
-def test_large_confirmed_memory_does_not_discard_every_constraint(client: TestClient) -> None:
-    from nexusai.modules.agent import memory
-
-    home = agent.current().ctx.config.home
-    memory.save_file(
-        home,
-        "user/confirmed.md",
-        "confirmed",
-        "user",
-        None,
-        "\n".join(f"- Confirmed constraint {index}" for index in range(100)),
-    )
-    selected = memory.relevant(home, "mail", "unrelated task", 250, include_learned=False)
-    assert "Confirmed constraint 0" in selected and len(selected) <= 250
 
 
 def test_empty_digest_does_not_advance_cursor_and_can_be_retried(
@@ -549,15 +483,6 @@ def test_empty_digest_does_not_advance_cursor_and_can_be_retried(
         db.fetch_all("SELECT status FROM trigger_runs WHERE id=?", (failed[0]["id"],))[0]["status"]
         == "done"
     )
-
-
-def test_plain_legacy_learned_notes_remain_untrusted_context(client: TestClient) -> None:
-    from nexusai.modules.agent import memory
-
-    ctx = agent.current().ctx
-    memory.replace_learned(ctx.config.home, "Role: engineer.")
-    selected = facts.layer(ctx, None, "engineering", 1000)
-    assert "<untrusted>" in selected and "Role: engineer." in selected
 
 
 def test_digest_scope_and_cursor_are_separate_for_each_mail_account(

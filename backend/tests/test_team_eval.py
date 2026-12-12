@@ -101,14 +101,19 @@ def test_the_corporate_week_runs_end_to_end(
         "First meeting",
         [ToolCall("q", "ask_user", {"question": "Who matters most in your mail?"})],
         [
-            ToolCall("m", "remember", {"facts": ["Meera Iyer is my manager."]}),
+            ToolCall(
+                "m",
+                "write_memory",
+                {"text": "Meera Iyer is my manager.", "kind": "fact", "evidence": [notes]},
+            ),
             ToolCall(
                 "p",
-                "save_preference",
+                "write_memory",
                 # Their own words, quoted from their answer.
                 {
-                    "instruction": notes,
-                    "applies_to": "mail",
+                    "text": notes,
+                    "kind": "instruction",
+                    "scope": {"agent": "mail"},
                     "evidence": ["Meera Iyer is my manager"],
                 },
             ),
@@ -160,8 +165,10 @@ def test_a_b5g_case_is_graded_from_its_checks(
     script = TeamScript()
     monkeypatch.setattr(gateway, "resolve_provider", lambda ctx: (script, "script-model"))
     suite = team_eval.load_suite("b5g")
-    remember = {"facts": ["Vikram Desai is their manager", "They lead the AI-RAN part"]}
-    script.say("Posty", [ToolCall("r", "remember", remember)], [TextChunk("Saved both.")])
+    manager = {"text": "Vikram Desai is their manager", "kind": "fact"}
+    part = {"text": "They lead the AI-RAN part", "kind": "fact"}
+    saves = [ToolCall("r", "write_memory", manager), ToolCall("s", "write_memory", part)]
+    script.say("Posty", saves, [TextChunk("Saved both.")])
     case = next(c for c in suite.cases if c.name == "m-manager")
     row = team_eval.run_case(case, suite)
     assert row["thread_count"] == len(suite.mailbox)

@@ -25,7 +25,7 @@ PAGED = {
     "search_mail": "page", "list_mail": "page", 
     "search_documents": "page", "list_documents": "page", "list_files": "page",
     "list_tasks": "page", "list_reminders": "page",
-    "read_document": "offset", "read_file": "offset", "list_memory": "offset",
+    "read_document": "offset", "read_file": "offset", "read_memory": "offset",
 }  # fmt: skip
 
 
