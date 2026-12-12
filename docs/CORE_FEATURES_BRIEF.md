@@ -131,7 +131,6 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PM-7 🟡 Hide from AI
 - PM-8 🟡 Automated mail skips the model
 - PM-9 ☑️ Hide from AI / Let the AI read: sliding steps Mail › Folder › Name
-- PM-10 ❌ How it reached you (reply, named, To, Cc with someone else asked, forward, tool), given to the Mail agent
 - PM-11 ❌ Brief shows only mail you're directly in; corporate noise (PLM, Swarm, GitHub, tickets, CI, newsletters, ads) stays out unless your preferences say so
 - PM-12 ❌ Topic preferences match by meaning
 - PM-13 ❌ Replies owed found by themselves, with a draft ready

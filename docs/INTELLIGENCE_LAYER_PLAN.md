@@ -32,25 +32,11 @@ The model keeps every judgement that needs meaning: what matters, whether a repl
 
 ---
 
-## 2. One new fact per email: how it reached you
+## 2. How it reached you: dropped (2026-12-12)
 
-Code works this out at sync, **before any model runs**, and saves it on the thread as `addressed`. One value, the first that fits, in this order:
+Planned: code works out one label per email (reply / named / direct / cc / forward / tool / broadcast) and gives it to the agents. **Dropped, not left as an empty part.** The model already sees From, To and Cc with the person marked, the thread and the text; automated mail is taken away before any model reads it (PM-8); the person's names and teams are in About you; preferences cover the rest. A first-match label would only repeat that, lose facts (Cc'd *and* named) and steer a weak model (a PLM approval request labelled `tool`). Nothing in code decides by it either: Needs you, replies owed and the brief go by the agents' verdicts.
 
-| Value | When | Example |
-|---|---|---|
-| `reply` | The newest incoming message answers a thread you wrote in. | Priya replies to your question about the build. |
-| `named` | Its own new words (above the quoted part, not a greeting or signature) name you, your id, your @-tag or your team. Uses `mentions.named_in`. | "@Mahesh please check the BOM" on a PLM thread. A forward with "Mahesh, can you look at this?" on top. |
-| `direct` | From a person, you're in To, and there are only a few people on it (≤ 3 others: a setting). | Your manager writes to you and one colleague. |
-| `forward` | Subject starts `Fwd:`/`FW:`/`Fw:` (or the body is mostly a forwarded block) and the new words don't name you. | Someone forwards a release note with "FYI". |
-| `tool` | Sent by a system: bulk/list headers, no-reply sender, a sender group marked automated, an Automated or Exact tool folder (PLM, Swarm, Jira, tickets, CI), or a subject kind the sender repeats. | PLM change notice, Swarm review request, ticket update, build failure. |
-| `cc` | You're only in Cc. | |
-| `broadcast` | To a list or many people. | All-hands, team announcement. |
-
-Notes:
-- `named` and `reply` beat `tool`: a person writing in a PLM or ticket thread and naming you **is** for you. A plain PLM notice that lists you as an approver is `tool`.
-- `forward` loses to `named`: a forward with your name and an ask on top is for you.
-- This is a fact, not a judgement, so it's tested with plain unit tests and it never changes between runs.
-- The Mail agent is **given** the value in one line ("How it reached them: forward, their name isn't in it"), so it doesn't have to work it out.
+**Bring it back only if** a check shows the Mail agent misjudging who mail is for (Cc vs To, named in a forward) with these parts in place. It would then be a new part named in the agents' `context:` list, which the builder already allows, so nothing is reserved for it now.
 
 ---
 
@@ -59,8 +45,8 @@ Notes:
 Three levels, each doing what it's good at:
 
 1. **Rules (built).** Header rules, Exact folders and the Automated folder take machine mail away before any model reads it.
-2. **The Mail agent judges every email.** Importance, status, next action, folder, and a reason saying why. It's given the §2 fact ("You're in Cc; the mail asks Arun, not you") and judges with it: Cc'd while someone else is addressed is a teammate's mail, not theirs.
-3. **The Brief agent decides what's shown.** It gets the judged mail with each reason and how it reached them, and picks what's worth the person's morning, by its prompt and their preferences. Code no longer pre-cuts its list to "waiting on you or high" only.
+2. **The Mail agent judges every email.** Importance, status, next action, folder, and a reason saying why. It reads To, Cc and the text itself and judges: Cc'd while someone else is addressed is a teammate's mail, not theirs.
+3. **The Brief agent decides what's shown.** It gets the judged mail with each reason, and picks what's worth the person's morning, by its prompt and their preferences. Code no longer pre-cuts its list to "waiting on you or high" only.
 
 **Direct involvement is the key** (prompt rule for both agents): mail where they're addressed (To, or named in the new words) or that answers their own thread. Cc with someone else addressed, a plain forward, and tool mail stay out unless their preferences say otherwise.
 
@@ -78,13 +64,12 @@ Three levels, each doing what it's good at:
 
 ## 5. Knowing a reply is needed, and getting it ready
 
-Code finds the candidates, the model confirms, the app tracks them:
+The model decides, the app tracks it:
 
-1. **Candidate (code):** `addressed` is `reply`, `named` or `direct`, the last message is from someone else, and its new words ask something: a question mark, or a request ("can you", "please", "could you", "let me know", a date asked for). Plus your history: you've replied to this sender before.
-2. **Confirm (Mail agent):** `next_action = reply` as today, now with the candidate fact in its task. If the model says no reply is needed on a strong candidate, it has to give a reason (`review_reason`), so a miss can be seen.
-3. **Draft ready:** for a confirmed reply on `reply`/`named`/`direct` mail, the Mail agent drafts it (it drafts only when clearly needed today). The draft waits in Drafts; nothing is sent. Your `draft` preference can turn this off or on per sender.
-4. **Replies owed:** a confirmed reply you haven't sent after a while shows in Needs you under **Replies owed**, oldest first, with the draft one click away (NY-4: Reply opens it). It clears itself when you reply (NY-5).
-5. **Chasing:** your own message that asks something and gets no answer becomes `waiting_on_others` with a follow-up date (built); it shows under **To chase** when due.
+1. **The Mail agent decides:** `next_action = reply` as today, from what it reads. No code candidate step (§2 dropped).
+2. **Draft ready:** for a reply it decided on, the Mail agent drafts it (it drafts only when clearly needed today). The draft waits in Drafts; nothing is sent. Your `draft` preference can turn this off or on per sender.
+3. **Replies owed:** a reply you haven't sent after a while shows in Needs you under **Replies owed**, oldest first, with the draft one click away (NY-4: Reply opens it). It clears itself when you reply (NY-5).
+4. **Chasing:** your own message that asks something and gets no answer becomes `waiting_on_others` with a follow-up date (built); it shows under **To chase** when due.
 
 **Acting on it:** everything the agents do follows Allow / Ask / Off and YOLO, as now (no forced asks). Drafts, tasks and reminders are made; sending, moving and deleting go through the tool rules.
 
@@ -97,7 +82,7 @@ Code finds the candidates, the model confirms, the app tracks them:
 | 1 | Your instructions (all) | Your instructions for mail + this sender/topic | Your instructions for the brief |
 | 2 | About you, who you are (`me.json`) | About you, who you are | About you |
 | 3 | Memory | Your corrections for this sender | Your reactions to past briefs |
-| 4 | The chat and what you attached | **How it reached you** + counted facts | **The plate, already gated** (§3) |
+| 4 | The chat and what you attached | Counted facts (who you reply to) | The plate: judged mail with reasons (§3) |
 | 5 | Tools | The conversation, newest first | Matters and open work |
 
 The Brief agent never sees ungated mail, so it can't put PLM in the brief by mistake. The ranking of the plate is done in code: your important people and topics first, then who's waiting and how long, then due dates.
@@ -127,7 +112,7 @@ The change:
 2. **One prompt shape for every agent**, always in this order: *Role* → *Know-how* (corporate noise and the §2 rules, as files shared by Mail and Brief) → *About you* → *Your preferences* → *What it learned* (memory, facts, corrections, counts, each marked how sure it is) → *This task* (mail last, inside `<untrusted>`) → *Output* (fields, how to write, examples). This is the same as §4's three parts plus the data, so the agent page shows exactly what the model gets.
 3. **Each agent's frontmatter declares what it takes**, for example `context: [noise, about, preferences, learned, mailbox]`. One builder reads it, and the `if agent == …` branches go away. Adding an agent means adding one file.
 4. **The old paths go.** Anything found in `prompts/agents/` or `prompts/personal/` is moved into preferences once, and those layers are removed.
-5. **The Mail agent's output is grouped by intent.** *What it is* (`kind`: person / automated / tool / broadcast; `addressed` from §2) · *What it wants* (`ask`: one line on what exactly they must do; `asked_by`; `due`; `status`; `next_action`) · *How much it matters* (`importance`, `notify`, `reason`, `confidence`) · *Where it goes* (`folder`, `matter`, `updates`, `finished`) · *Extras* (`draft`, tasks and reminders, `question`, and `learned`, which becomes a proposal). We check whether each of the 16 run prompts is still needed.
+5. **The Mail agent's output is grouped by intent.** *What it is* (`kind`: person / automated / tool / broadcast) · *What it wants* (`ask`: one line on what exactly they must do; `asked_by`; `due`; `status`; `next_action`) · *How much it matters* (`importance`, `notify`, `reason`, `confidence`) · *Where it goes* (`folder`, `matter`, `updates`, `finished`) · *Extras* (`draft`, tasks and reminders, `question`, and `learned`, which becomes a proposal). We check whether each of the 16 run prompts is still needed.
 6. **Matters and links.** Check `MATTERS_PLAN.md` §5–7 (certain links, validator, close one close the rest) against the code and list what's missing. Posty gets merge, split and link by chat.
 
 Easy to check:
@@ -138,8 +123,8 @@ Easy to check:
 
 0. **Prompt snapshots** of Posty, Mail and Brief as they are today (§6a). This changes nothing the agents do, and every later step shows up as a diff against them.
 0b. **One builder from frontmatter, Posty as the only writer, old paths moved** (§6a 1–4). *No UI.*
-1. **How it reached them, at sync** (backend, no model): reply / named / direct / Cc-with-someone-else-addressed / forward / tool / broadcast. Unit tests per case (forward with their name on top, PLM notice vs PLM comment naming them, Swarm, GitHub, ticket, Cc where Arun is asked). *No UI.*
-2. **Corporate noise and direct involvement as a shared know-how file**, read by `mail.md` and `daily-prep.md`, with examples. The Mail agent gets the step-1 fact in one line, and its output is grouped by intent (§6a 5).
+1. ~~How it reached them, at sync~~: dropped (§2).
+2. **Corporate noise and direct involvement as a shared know-how file**, read by `mail.md` and `daily-prep.md`, with examples. Its output is grouped by intent (§6a 5).
 2b. **Matters check** (§6a 6): list the gaps first, then fix them.
 3. **The Brief agent chooses**: its list widens from "waiting on you or high" to all judged mail of the last day with reasons; it picks by prompt and preferences. Fake-model tests that the prompt and preferences reach it. Then running updates (NY-10): new matters during the day go to the Brief agent in batches; code only updates or removes lines.
 4. **Preferences by meaning**: topic match through the semantic index, not the exact word. Test: "hiring" reaches a "recruitment" email.
@@ -149,7 +134,7 @@ Easy to check:
 8. **Real check on corporate-like mail** with the real model, once, with the person's OK (it spends allowance): does the brief keep out PLM/Swarm/GitHub/forwards and keep what names them. Then PC-8 and PC-10, mockups first.
 
 New rows on the core list (added before building, in both files):
-- **PM-10** How it reached you, given to the Mail agent with each email
+- ~~PM-10 How it reached you~~: dropped 2026-12-12 and removed from the list (§2)
 - **PM-11** Brief shows mail you're directly in; corporate noise stays out unless your preferences say otherwise
 - **PM-12** Each agent's built-in prompt, your preferences and output style, on one page you can edit
 - **PM-13** Replies owed found by themselves, with a draft ready

@@ -1,6 +1,6 @@
 # Intelligence layer blueprint
 
-How Posty, the Mail agent and the Brief agent are fed, what they save, how you see it, and how they learn. Status: **design, 2026-12-12. Not built.** Feature rows: `CORE_FEATURES.md` §17 (IL-1…IL-23), plus PM-10…PM-13 and NY-10. Order of work: `INTELLIGENCE_LAYER_PLAN.md`.
+How Posty, the Mail agent and the Brief agent are fed, what they save, how you see it, and how they learn. Status: **design, 2026-12-12. Not built.** Feature rows: `CORE_FEATURES.md` §17 (IL-1…IL-23), plus PM-11…PM-13 and NY-10. Order of work: `INTELLIGENCE_LAYER_PLAN.md`.
 
 Marks used below: **[have]** exists in code today · **[change]** exists, changes · **[new]** to build.
 
@@ -56,11 +56,11 @@ Same order for all three agents. Each agent's file says which parts it takes, fo
 | # | Part | What's in it | Built-in source | Your edits saved in | Versions | Trust |
 |---|---|---|---|---|---|---|
 | 1 | **Role** | Who it is, its job, how to judge, safety | `builtin_plugins/<plugin>/agents/<id>.md`, the body above `## Output` **[have]** | `Home/prompts/agents/<id>.md` **[new]**, one file with Output | `prompt_versions` **[have]** | built in |
-| 2 | **Know-how** | Corporate noise (PLM, Swarm, GitHub/Gerrit, Jira, tickets, CI, newsletters, lists), how-mail-reached-you rules, what "direct" means | `modules/agent/prompts/knowledge/<pack>.md` **[new]**, shared, not in a plugin or a skill: always fed, never loaded on demand | `Home/prompts/knowledge/<pack>.md` **[new]** | `prompt_versions` | built in |
+| 2 | **Know-how** | Corporate noise (PLM, Swarm, GitHub/Gerrit, Jira, tickets, CI, newsletters, lists), what "direct" means (read from To, Cc and the text) | `modules/agent/prompts/knowledge/<pack>.md` **[new]**, shared, not in a plugin or a skill: always fed, never loaded on demand | `Home/prompts/knowledge/<pack>.md` **[new]** | `prompt_versions` | built in |
 | 3 | **About you** | Name, role, people who matter, tone, signature, your names and teams list | — | `profile` table **[have]**, `Home/system/me.json` **[have]** | `prompt_versions` **[new use]** | yours |
 | 4 | **Your preferences** | Scoped instructions: agent, sender, topic (by meaning), account | — | `preferences` table **[have]** | `preference_versions` **[have]** | yours |
 | 5 | **What it learned** | Memory notes, scoped facts, recent corrections, counts from the mailbox (who you reply to), each marked how sure | — | see §3 | per store | mixed, untrusted marked |
-| 6 | **This task** | The email (last, inside `<untrusted>`), how it reached you, its matter, or the plate for the brief | the run | — | kept per run (§5) | untrusted |
+| 6 | **This task** | The email with From, To and Cc (last, inside `<untrusted>`), its matter, or the plate for the brief | the run | — | kept per run (§5) | untrusted |
 | 7 | **Output** | The fields to return, how to write, examples | the same `agents/<id>.md`, its `## Output` section **[new section]** | the same Home file | `prompt_versions` | built in |
 
 Editing (IL-3, IL-4): a page edit to parts 1, 2 or 7 writes your copy to Home. The built-in file is never changed, so Reset just deletes your copy. Every save adds a row to `prompt_versions`. The page shows "Edited" with the difference from the built-in.
@@ -72,7 +72,7 @@ Which agent takes what:
 | Part | Posty | Mail agent | Brief agent |
 |---|---|---|---|
 | Role | ✓ | ✓ | ✓ |
-| Know-how | how the team works, the app guide (as a skill) | corp, how mail reached you | corp, what is noise |
+| Know-how | how the team works, the app guide (as a skill) | corp, what "direct" means | corp, what is noise |
 | About you | ✓ | ✓ | ✓ |
 | Your preferences | all | for mail, matching this sender/topic | for the brief |
 | What it learned | memory | corrections for this sender, facts, counts | brief reactions |
@@ -113,15 +113,14 @@ Nothing private leaves the computer. Masking stays in the gateway, as now.
 flowchart TD
   A[New email synced] --> B{Header rules / Exact folder /<br/>Hide from AI?}
   B -- yes --> B1[Filed by rule. No model.] --> Z[Lists update by event]
-  B -- no --> C[Code works out how it reached you:<br/>reply · named · direct · cc · forward · tool · broadcast]
-  C --> D[Code finds candidate matters:<br/>same thread, same subject tag, same people]
+  B -- no --> D[Code finds candidate matters:<br/>same thread, same subject tag, same people]
   D --> E[Builder makes the 7 parts for the Mail agent]
   E --> F[Mail agent judges: what it is · what it wants ·<br/>how much it matters · where it goes · matter]
   F --> G[Code checks the answer:<br/>valid folder, matter exists, dates real]
   G --> H[Saved in one transaction:<br/>judgement + matter link + tasks + run record]
   H --> I{Proposes a change?<br/>learned fact, new folder}
   I -- yes --> I1[Proposal → Needs you / Posty]
-  H --> J{waiting on you<br/>and meant for you?}
+  H --> J{Mail agent said<br/>waiting on you?}
   J -- yes --> J1[Needs you · reply owed · draft]
   H --> K[Matter changed → event] --> L[Brief agent batch, NY-10]
   H --> Z
@@ -133,7 +132,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-  M[Morning schedule] --> P[Plate in code:<br/>matters + open work,<br/>gated to mail meant for you]
+  M[Morning schedule] --> P[Plate in code:<br/>matters + open work,<br/>judged mail with reasons]
   E[Matters changed during the day] --> Q[Batch: wait for quiet,<br/>at most every N minutes]
   Q --> P
   P --> B[Brief agent: 7 parts +<br/>the brief on Today now]
@@ -225,7 +224,7 @@ It never learns from silence: not opening mail, a read flag, or approving a tool
 | Parts | `## Output` section in each agent file, sent last; know-how packs in `prompts/knowledge/`; the Home copy is the live agent and the built-in only its template, new templates offered as a difference | `builtin_plugins/*/agents/`, new `prompts/knowledge/` |
 | Writers | `save_preference` only for Posty; Mail and Brief get `propose_preference`; Mail's `learned` becomes a proposal | `tools.py`, `mail_agent.py`, `briefs.py` |
 | Old paths | Prompts-tab files and `prompts/personal` moved once, then no longer read | `personalization.move_prompt_files`, `prompts_builder` |
-| Mail output | Intent fields; reached-by computed at sync | `mail.md`, `mail_agent.py`, contracts |
+| Mail output | Intent fields (how-it-reached-you label dropped, plan §2) | `mail.md`, `mail_agent.py`, contracts |
 | Run record | Each call stores the part names and versions beside its text | `gateway.py` |
 | Corrections | Kept with run and versions; re-judge similar; cases | `feedback.py`, `personalization.observe` |
 | Brief | Reactions per line; batched updates | `briefs.py`, `feedback.py` |
