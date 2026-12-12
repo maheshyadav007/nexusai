@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "../frontend/node_modules/playwright/index.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const doc = join(root, "docs/INTELLIGENCE_BLUEPRINT.md");
+const doc = join(root, "docs/INTELLIGENCE_LAYER.md");
 const out = join(root, "docs/diagrams");
 // Where a click on the overview lands: the overview's `click` lines use these anchors.
 const ANCHORS = {
@@ -60,7 +60,7 @@ nav{position:sticky;top:0;background:#fff;padding:8px 0;border-bottom:1px solid 
 .d{margin:16px 0;overflow-x:auto}.d svg{max-width:100%;height:auto}section{padding-top:24px}#top+nav+p+.d svg{max-width:640px}</style></head><body>
 <h1 id="top">Intelligence blueprint: diagrams</h1>
 <nav>${nav}</nav>
-<p>Generated from docs/INTELLIGENCE_BLUEPRINT.md by scripts/blueprint-diagrams.mjs. Click a thick box to open its zoom.</p>
+<p>Generated from docs/INTELLIGENCE_LAYER.md by scripts/blueprint-diagrams.mjs. Click a thick box to open its zoom.</p>
 <div class="d">${overview.svg}</div>
 ${sections}
 </body></html>

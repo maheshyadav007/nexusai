@@ -106,7 +106,6 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - NY-7 🟡 Add a to-do in one line
 - NY-8 🟡 Brief and list always agree
 - NY-9 🟡 Reminds once when due
-- NY-10 ❌ Brief adds new items during the day by the Brief agent, batched; code only updates or removes lines
 
 ## 10. Posty chat
 - PC-1 🟡 Opens anywhere, covers reader
@@ -124,16 +123,13 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 ## 11. Posty on mail
 - PM-1 🟡 Importance, status, reason per email
 - PM-2 🟡 Important → Priority, rest in Inbox
-- PM-3 🟡 Learns from corrections
+- PM-3 🟡 Learns from corrections (→ IL-26, IL-29)
 - PM-4 🟡 Summarize, then Update when new mail
 - PM-5 🟡 Ask Posty from an email
 - PM-6 🟡 Deadlines become to-dos
 - PM-7 🟡 Hide from AI
 - PM-8 🟡 Automated mail skips the model
 - PM-9 ☑️ Hide from AI / Let the AI read: sliding steps Mail › Folder › Name
-- PM-11 ❌ Brief shows only mail you're directly in; corporate noise (PLM, Swarm, GitHub, tickets, CI, newsletters, ads) stays out unless your preferences say so
-- PM-12 ❌ Topic preferences match by meaning
-- PM-13 ❌ Replies owed found by themselves, with a draft ready
 
 ## 12. Messages (Matrix)
 - MG-1 🟡 Rooms: unread, mentions, newest first
@@ -160,7 +156,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - ST-1 ☑️ Opens on You (name, role, priorities)
 - ST-2 ☑️ Accounts: status + Test
 - ST-3 ☑️ Posty: model, Allow/Ask/Off per action
-- ST-4 ☑️ What Posty knows: edit, remove
+- ST-4 ☑️ What Posty knows: edit, remove (→ IL-19)
 - ST-5 ☑️ Notifications, quiet hours, sound
 - ST-6 ☑️ Light / dark / system
 - ST-7 ☑️ Start with Windows, storage, recovery key
@@ -172,7 +168,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 ## 15. Privacy
 - PV-1 🟡 Local, encrypted; only model calls leave
 - PV-2 🟡 Nothing done without your setting
-- PV-3 🟡 Action list with Undo
+- PV-3 🟡 Action list with Undo (→ IL-9)
 - PV-4 🟡 Sensitive data masked
 - PV-5 🟡 Reachable only from this computer
 
@@ -183,7 +179,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - DT-4 🟡 Quick-ask shortcut
 
 ## 17. Intelligence layer
-Modules (blueprint §1): M1 Rules · M2 Inputs · M3 Memory · M4 Feedback · M5 Recall · M6 Context · M7 Mail agent · M8 Brief agent · M9 Posty · M10 Consolidator. Round 2: IL-16, IL-21, IL-29.
+Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory · M4 Feedback · M5 Recall · M6 Context · M7 Mail agent · M8 Brief agent · M9 Posty · M10 Consolidator. Round 2: IL-16, IL-21, IL-29.
 - IL-1 ❌ One builder, one order from the agent file; names no agent · M6 Context
 - IL-2 ❌ Agent page: its parts on a sample email, exactly as fed · M6 Context
 - IL-3 ❌ Edit role, know-how, Output in place; next run uses it · M6 Context
@@ -194,7 +190,7 @@ Modules (blueprint §1): M1 Rules · M2 Inputs · M3 Memory · M4 Feedback · M5
 - IL-8 ❌ Why: the reason and the rows used, linked to the Memory page · M6 Context
 - IL-9 ❌ Activity: runs, what they read and changed, Undo · M6 Context
 - IL-10 ❌ One write tool, write_memory; active only with you behind it, checked by code · M3 Memory
-- IL-11 ❌ Proposed rows: Use it / Keep mine, one resolve, asked once · M3 Memory
+- IL-11 ❌ Proposed rows: Use it / Keep mine, Approvals, Posty; one resolve, asked once · M3 Memory
 - IL-12 ❌ Rule said in chat → scoped instruction quoting you, says where it went · M9 Posty
 - IL-13 ❌ Nothing moved from old stores; needs a reset; never read again · M3 Memory
 - IL-14 ❌ Nothing learned from silence · M4 Feedback
@@ -214,8 +210,11 @@ Modules (blueprint §1): M1 Rules · M2 Inputs · M3 Memory · M4 Feedback · M5
 - IL-28 ❌ Push a small core with a header; pull more with read_memory · M5 Recall
 - IL-29 ❌ Consolidator proposes rows from grouped feedback; dashboard · M10 Consolidator
 - IL-30 ❌ Posty asks in passing, at the end of another reply, once a day · M9 Posty
-- IL-31 ❌ Recall: exact scope, keyword + meaning by rank, keyword fallback · M5 Recall
+- IL-31 ❌ Recall: exact scope, keyword + meaning by rank (hiring finds recruitment), keyword fallback · M5 Recall
 - IL-32 ❌ Every output field names its reader · M7, M8
 - IL-33 ❌ Each agent file says what it's fed and which memory it reads · M6 Context
 - IL-34 ❌ Per-run limits counted in code, one table · M3 Memory
 - IL-35 ❌ Disagreeing instructions: narrower scope, then newer, wins · M6 Context
+- IL-36 ❌ Brief's plate: all judged mail of the day, noise left out by its know-how · M2 Inputs, M8
+- IL-37 ❌ Replies owed found by themselves, with a draft ready · M7 Mail agent
+- IL-38 ❌ New brief lines in the day only from the Brief agent, batched; code only updates or removes · M8 Brief agent

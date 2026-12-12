@@ -1,5 +1,7 @@
 # Memory and rules: three stores, one receipt
 
+> **Superseded 2026-12-12 by `INTELLIGENCE_LAYER.md`.** Kept for its history; build from that plan and `CORE_FEATURES.md` §17.
+
 Asked 2026-12-03: "I can't follow the memory part, can't feel confident about it, and can't verify things are in the right place." This plan replaces `MEMORY_PLAN.md` (2026-12-01, not built) and finishes what `PREFERENCES_PLAN.md` left open. It is a plan: nothing is built until the person says go.
 
 **The idea in one line:** everything an agent knows about you is one of three things (**Rules**, **Facts** or **Signals**), each saved in one table with an id, and every run keeps a **receipt** of exactly which ids it was shown. You can always answer "what did it know, where did that come from, and did it follow it?" from one screen.
