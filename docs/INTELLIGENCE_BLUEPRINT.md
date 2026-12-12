@@ -124,7 +124,7 @@ flowchart TD
 
   subgraph P[2 · Code prepares]
     C["Code facts for the agent<br/>later · empty for now<br/>facts the model can't see in the mail"]:::later
-    D[Candidate matters:<br/>same thread, subject tag, people]
+    D[Candidate matters<br/>zoom below]
     E[Builder makes the 7 parts]
   end
 
@@ -144,6 +144,8 @@ flowchart TD
     Z[Lists update by event]
   end
 
+
+
   B -- yes --> B1 --> Z
   B -- no --> C --> D --> E --> F --> G --> H
   H -- proposes a change --> I1
@@ -156,7 +158,46 @@ flowchart TD
 
 </details>
 
-Dashed amber box = planned, empty for now.
+Dashed amber box = planned, empty for now. A zoom below a flow opens one of its boxes; it describes that step as built and adds no steps to the flow.
+
+### 4a. Zoom: candidate matters
+
+![Candidate matters, as built](diagrams/blueprint-matters-zoom.svg)
+
+<details><summary>Diagram source</summary>
+
+```mermaid
+flowchart TD
+  D[Candidate matters<br/>from the flow above]
+  subgraph DZ[Zoom · candidate matters, as built now]
+    direction TB
+    Z1{Needs something?<br/>waiting on you or others, high,<br/>or a task you kept · not hidden from AI}
+    Z0[No matter: stays a conversation]
+    Z2{Already in a matter?}
+    Z3[Adds mail or sent to its timeline]
+    Z4[Facts from each conversation:<br/>ids in subject + first 600 chars of new words ·<br/>senders · people · subjects]
+    Z5[Scores open matters, last 30 days:<br/>shared id +5 · same sender and subject +4 ·<br/>2+ same people +2 · same sender alone: AI only]
+    Z6[Top 3 shown to the Mail agent, each with why]
+    Z7{After judging}
+    Z8[AI picked one, checked on the list<br/>how = ai · why = its reason]
+    Z9[Code sure: 5+ and next 3 behind<br/>how = rule · why = what matched]
+    Z10[New matter · how = start<br/>alike one linked as related, never merged]
+    Z11[Saved: matter_threads how · why · when<br/>matter_events: email · why · Undo]
+    Z1 -- no --> Z0
+    Z1 -- yes --> Z2
+    Z2 -- yes --> Z3
+    Z2 -- no --> Z4 --> Z5 --> Z6 --> Z7
+    Z7 --> Z8 --> Z11
+    Z7 --> Z9 --> Z11
+    Z7 --> Z10 --> Z11
+  end
+  D -. zoom .- DZ
+  style DZ fill:#fafafa,stroke:#888,stroke-width:1.5px,stroke-dasharray:6 4
+```
+
+</details>
+
+Today the ids come from the subject and the first 600 characters of each message's new words: a capitalised prefix with 3+ digits (ECO-1104, MODEM_NR_4519) or any number of 4+ digits (88213), years left out.
 
 It is kept empty on purpose. How-it-reached-you was planned there and dropped (plan §2): the agent reads From, To, Cc and the text itself. A fact goes in only when a check shows the agent misjudging without it, and only as a plain fact, never a verdict or a gate.
 
