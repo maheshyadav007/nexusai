@@ -662,4 +662,8 @@ One run view serves Try it, What it was fed and Why.
 | M7 / M8 output | Reader per field; `category`, `learned` removed; `groups` moved; `in_priority` | `tools.py` (`_RecordTriage`), `mail.md` |
 | M9 Posty asks | Picks 2–3; `ask_user` with choices; once a day counted in code | `session.md`, `tools.py` |
 | M10 Consolidator [round 2] | Feedback events and nightly; proposes rows; then the three-corrections rule goes | `jobs.py`, `module.py` |
+| Prompts and guide | Every mention of the old tools and of 👍/👎 on the brief: agent files, Mail's prompt files, the `nexusai-guide` pages (`instructions-and-memory.md`, `chat.md`, `basics.md`, `tools.md`) | `builtin_plugins/*` |
+| Tests, fakes, evals | Old tool names in 19 test files and the fake models' scripted calls; the eval files are updated but not run (they spend the allowance) | `backend/tests/`, `backend/evals/` |
+| Pages | Grown from what exists: `MemoryScreen.tsx` and `Preferences.tsx` → the Memory page; `AgentKnows.tsx` → the agent page; Today's 👍/👎 removed, its comment box in their place; the matter menu's Dismiss renamed and recorded | `frontend/ui/features/agent/`, `today/`, `ui/strings/en.json` |
+| Release | `CHANGELOG.md`: this version needs Settings › Reset NexusAI | `CHANGELOG.md` |
 | Checks | Snapshots for all seven agents, retrieval set, trace tests, reader test, old-stores-unread test, one pytest file per module, one Playwright test per row | `backend/tests/`, `frontend/e2e/core/17-intelligence.spec.ts` |
