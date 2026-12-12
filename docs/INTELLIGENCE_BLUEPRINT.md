@@ -109,6 +109,10 @@ Nothing private leaves the computer. Masking stays in the gateway, as now.
 
 ## 4. Flow: one email arrives
 
+![One email arrives](diagrams/blueprint-email-flow.svg)
+
+<details><summary>Diagram source</summary>
+
 ```mermaid
 flowchart TD
   A[New email synced] --> R
@@ -119,7 +123,7 @@ flowchart TD
   end
 
   subgraph P[2 · Code prepares]
-    C["Code facts for the agent<br/><i>later · empty for now</i><br/>facts the model can't see in the mail"]:::later
+    C["Code facts for the agent<br/>later · empty for now<br/>facts the model can't see in the mail"]:::later
     D[Candidate matters:<br/>same thread, subject tag, people]
     E[Builder makes the 7 parts]
   end
@@ -147,16 +151,22 @@ flowchart TD
   H --> L
   H --> Z
 
-  classDef later fill:#f2f2f2,stroke:#999,stroke-width:2px,stroke-dasharray:6 4,color:#777
+  classDef later fill:#fff,stroke:#c58a00,stroke-width:2px,stroke-dasharray:6 4,color:#777
 ```
 
-Grey dashed box = planned, empty for now.
+</details>
+
+Dashed amber box = planned, empty for now.
 
 It is kept empty on purpose. How-it-reached-you was planned there and dropped (plan §2): the agent reads From, To, Cc and the text itself. A fact goes in only when a check shows the agent misjudging without it, and only as a plain fact, never a verdict or a gate.
 
 ---
 
 ## 5. Flow: the brief
+
+![The brief](diagrams/blueprint-brief-flow.svg)
+
+<details><summary>Diagram source</summary>
 
 ```mermaid
 flowchart LR
@@ -172,11 +182,17 @@ flowchart LR
   H -- yes --> P2[Proposal: preference for the brief]
 ```
 
+</details>
+
 Code only removes or updates lines between runs, for example when a matter closes. New lines come only from the Brief agent.
 
 ---
 
 ## 6. Flow: you tell Posty something
+
+![You tell Posty something](diagrams/blueprint-preference-flow.svg)
+
+<details><summary>Diagram source</summary>
 
 ```mermaid
 flowchart TD
@@ -192,11 +208,17 @@ flowchart TD
   W --> O["Posty: 'Saved in Mail agent › Your preferences'"]
 ```
 
+</details>
+
 The same path covers editing memory ("forget that I'm interviewing"), the brief ("put people before projects"), know-how ("Gerrit is our code review") and matters ("these two are the same thing").
 
 ---
 
 ## 7. The learning loop: how it gets better from mistakes
+
+![The learning loop](diagrams/blueprint-learning-loop.svg)
+
+<details><summary>Diagram source</summary>
 
 ```mermaid
 flowchart TD
@@ -217,6 +239,8 @@ flowchart TD
   RES --> ED[You or Posty edit the part again, or Undo the edit]
   ED --> CHK
 ```
+
+</details>
 
 What it learns from, strongest first:
 1. **What you said:** preferences and your edits to parts. These always win.
