@@ -295,7 +295,7 @@ flowchart TD
   RF["<b>read_feedback</b> · code<br/>target · sender · matter · since · until · page"]:::code
   MEM[(memory)]:::store
   FB[(feedback)]:::store
-  RR[("<b>Run record</b> · per turn<br/>layers as sent (model_calls) ·<br/>rows pushed, pulled, cut, by id and version")]:::store
+  RR[("<b>Run record</b> · per turn, tables we have<br/>model_calls: layers and task as sent, rows pushed and cut ·<br/>tool_calls: read_memory results, rows pulled")]:::store
   AF --> S0
   AF --> B
   IN --> S0
@@ -335,11 +335,11 @@ The builder reads only this; `knowledge.layers_for` loses its `is_mail` and `dai
 - **Which wins** (IL-35): rows are written narrowest scope first (who, then agent, then all), newest first within a scope, and the header says "if two disagree, the earlier one wins".
 - **The header the agent reads:** "Pushed: 3 instructions, 4 facts (matched on sender Meera, RRC). These came from a simple search; more exists: read_memory." The when-to-pull note is once in `system.md`: pull when the sender, project or person seems familiar and nothing pushed is about them, when unsure of importance or a reply, or when the person refers to something earlier.
 - **One builder, stable parts first,** the input last, same text for the same rows.
-- **The run record is what's already stored** **[change]**: `model_calls.layers` keeps every layer as sent; `model_calls` gets the `turn`, and a small `turn_rows` table keeps each row's id, version and how it came in (pushed, pulled, cut), with recall's time. Why, What it was fed, Try it and Activity read this. The context hash (`decision_context_version`) reads `memory` instead of `preferences`, so a run whose rows changed mid-run is still queued again.
+- **The run record is what's already stored** **[change]**: `model_calls.layers` already keeps every layer and the task as sent, and `tool_calls` every tool call with its result. Both get a `turn` column. The call's record also lists the rows pushed and cut (id, version) and recall's time; `read_memory` returns row ids, so pulled rows are already in `tool_calls`. No new table. Why, What it was fed, Try it and Activity read this. The context hash (`decision_context_version`) reads `memory` instead of `preferences`, so a run whose rows changed mid-run is still queued again.
 - **Fast enough for chat:** rows embedded once on save; a run embeds only its input; keyword alone on timeout; the embedder loads at start-up **[change: today every call re-embeds every candidate]**.
 - **Short-term memory isn't a store:** it's the run's own context (`context.py`) plus recent feedback (`read_feedback since`).
 - **The retrieval score** (IL-18): for each case in the hand-made set, did the expected rows come up in the top 5? No model. It grows by one case each time §3 traces a fault to M5.
-- **Credit per row** [round 2] (IL-16): corrected runs counted per ranked row from `turn_rows`; a row behind repeated corrections is flagged; the same counts feed "learn from use".
+- **Credit per row** [round 2] (IL-16): corrected runs counted per ranked row from the run records; a row behind repeated corrections is flagged; the same counts feed "learn from use".
 
 **Tools:**
 
@@ -350,16 +350,18 @@ The builder reads only this; `knowledge.layers_for` loses its `is_mail` and `dai
 | `read_feedback` | Posty, Brief, Interview | Over the feedback table, by target, sender, matter and time **[have, widened: today the last 30 rows]**. The Mail agent gets this sender's corrections pushed instead, until the measurement says otherwise |
 | `/remember` in chat | You | Saves your message with `write_memory`, `active` **[have; tool name changes]** |
 
-**Pushed into email judgements today, and what happens to each** (decided by the measurement, plan step 3):
+**Pushed into email judgements today, and what happens to each** (read 2026-12-12 in `task_for`, `about_thread`, `layers_for`; plan §3 has the full list; decided by the measurement, plan step 3, unless marked):
 
 | Pushed today | Until measured |
 |---|---|
-| Your names and teams, how the rules handled it, open work, Smart folders, candidate matters | Kept: output fields need them |
-| This sender's corrections, this sender's line | Kept |
+| Your names and teams, how the rules handled it, open work, Smart folders, Exact folders, candidate matters | Kept: output fields need them |
+| This sender's corrections, this sender's line (count, read, reply rate) | Kept |
+| Where you are on it (To, Cc, list), who wrote last, message counts | Kept: they're the direct-involvement rule's facts |
 | Corrections for all senders, the top-contacts list | Measured; removed if they don't help |
-| "This sender/subject group's usual importance is X" and the group's notes | Measured; the notes are pushed once, not also as guesses |
-| Up to 5 guesses from mail (`learned_facts` inferred) | Measured; after the move they're proposed, so pushed only if the measurement says they help |
-| Labels: "addressed to the person alone", "names the person", Gmail important | Measured |
+| Labels: "addressed to you alone", "names you", "you starred this", Gmail important | Measured |
+| Two samples of how you write | Measured; if they only help drafts, they move to the draft step |
+| The group's usual importance and notes, from setup | Decided (plan, decision 17): confirmed → an active row, pushed by recall; guessed → proposed, not pushed until you confirm. The task line goes |
+| Up to 5 guesses from mail (`learned_facts` inferred) | Decided (decision 17): proposed, not pushed until you confirm |
 
 ---
 
@@ -670,7 +672,7 @@ One run view serves Try it, What it was fed and Why.
 | M3 Memory | `preferences` → `memory`; the other stores move in by §4's table; `write_memory` with the quote check for every kind; `resolve`; one table of per-run limits | migration, `personalization.py`, `memory.py`, `facts.py`, `tools.py` |
 | M4 Feedback | `interaction_events` → `feedback` + `refs`; the old feedback tables move in; one row per action with its turn | migration, `personalization.py`, `feedback.py`, `briefs.py`, `runtime.py` |
 | M5 Recall | `recall(agent file, input)`; semantic index `memory` kind; cut rows recorded; credit [round 2] | new `recall.py`; `modules/semantic` |
-| M6 Context | Agent files' `context:` and `memory:`; no agent names in the builder; `model_calls.turn` and `turn_rows`; the context hash reads `memory` | `knowledge.py`, `prompts_builder.py`, `signals.py`, `mail_agent.task_for`, `gateway.py`, `builtin_plugins/*/agents/*.md` |
+| M6 Context | Agent files' `context:` and `memory:`; no agent names in the builder; `turn` on `model_calls` and `tool_calls`, rows pushed and cut in the call's record; the "noted" guard (`PromisedMemory`) names `write_memory`; the context hash reads `memory` | `knowledge.py`, `prompts_builder.py`, `signals.py`, `mail_agent.task_for`, `gateway.py`, `context.py`, `tools.py` (`tool_calls`), `builtin_plugins/*/agents/*.md` |
 | Tools | `read_memory`, `write_memory`, `read_feedback`; the old write tools go; `/remember`'s line names `write_memory` | `tools.py`, `work_tools.py`, `chat_entries.py`, agent files |
 | M7 / M8 output | Reader per field; `category`, `learned` removed; `groups` moved; `in_priority` | `tools.py` (`_RecordTriage`), `mail.md` |
 | M9 Posty asks | Picks 2–3; `ask_user` with choices; once a day counted in code | `session.md`, `tools.py` |
