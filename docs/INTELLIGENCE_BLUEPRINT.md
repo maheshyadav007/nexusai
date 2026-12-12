@@ -60,7 +60,7 @@ Same order for all three agents. Each agent's file says which parts it takes, fo
 | 3 | **About you** | Name, role, people who matter, tone, signature, your names and teams list | — | `profile` table **[have]**, `Home/system/me.json` **[have]** | `prompt_versions` **[new use]** | yours |
 | 4 | **Your preferences** | Scoped instructions: agent, sender, topic (by meaning), account | — | `preferences` table **[have]** | `preference_versions` **[have]** | yours |
 | 5 | **What it learned** | Memory notes, scoped facts, recent corrections, counts from the mailbox (who you reply to), each marked how sure | — | see §3 | per store | mixed, untrusted marked |
-| 6 | **This task** | The email with From, To and Cc (last, inside `<untrusted>`), its matter, or the plate for the brief | the run | — | kept per run (§5) | untrusted |
+| 6 | **This task** | The email with From, To and Cc (last, inside `<untrusted>`), code facts (none yet, §4), its matter, or the plate for the brief | the run | — | kept per run (§5) | untrusted |
 | 7 | **Output** | The fields to return, how to write, examples | the same `agents/<id>.md`, its `## Output` section **[new section]** | the same Home file | `prompt_versions` | built in |
 
 Editing (IL-3, IL-4): a page edit to parts 1, 2 or 7 writes your copy to Home. The built-in file is never changed, so Reset just deletes your copy. Every save adds a row to `prompt_versions`. The page shows "Edited" with the difference from the built-in.
@@ -113,7 +113,8 @@ Nothing private leaves the computer. Masking stays in the gateway, as now.
 flowchart TD
   A[New email synced] --> B{Header rules / Exact folder /<br/>Hide from AI?}
   B -- yes --> B1[Filed by rule. No model.] --> Z[Lists update by event]
-  B -- no --> D[Code finds candidate matters:<br/>same thread, same subject tag, same people]
+  B -- no --> C[Code facts for the agent:<br/>empty for now, a place for facts<br/>the model can't see in the mail]:::later
+  C --> D[Code finds candidate matters:<br/>same thread, same subject tag, same people]
   D --> E[Builder makes the 7 parts for the Mail agent]
   E --> F[Mail agent judges: what it is · what it wants ·<br/>how much it matters · where it goes · matter]
   F --> G[Code checks the answer:<br/>valid folder, matter exists, dates real]
@@ -124,7 +125,10 @@ flowchart TD
   J -- yes --> J1[Needs you · reply owed · draft]
   H --> K[Matter changed → event] --> L[Brief agent batch, NY-10]
   H --> Z
+  classDef later stroke-dasharray: 5 4
 ```
+
+The dashed step is kept empty on purpose. How-it-reached-you was planned there and dropped (plan §2): the agent reads From, To, Cc and the text itself. A fact goes in only when a check shows the agent misjudging without it, and only as a plain fact, never a verdict or a gate.
 
 ---
 
