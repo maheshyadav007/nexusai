@@ -173,6 +173,7 @@ flowchart TD
 - **One function, `recall(agent, input)`**, serves the run, the pull tool and the agent page, so the page shows exactly what a run gets.
 - **The agent is told what it got and when to pull** (once, in `system.md`, so every agent knows): the pushed notes came from a simple search; call `recall_memory` when the sender, project or person seems familiar but nothing above is about them, when unsure of importance or a reply, or when the person refers to something earlier; `read_feedback` shows what they did with similar mail.
 - **Steps 3–5 are kept only if the retrieval score rises** (§7). Two things are left out: a model re-ranking memory per email (too slow and costly) and a model rewriting the query.
+- **Fast enough for chat.** Rows are embedded once when saved; a run embeds only its input and compares it against stored vectors. If meaning isn't ready within a short timeout, `recall` uses keyword alone. The embedder loads at start-up. **[change: today every call re-embeds every candidate]**
 - **Short-term memory isn't a store.** It's the run's own context (trimmed by `context.py`) plus a recent window of `feedback` (`since`).
 
 Tools, by who has them:
