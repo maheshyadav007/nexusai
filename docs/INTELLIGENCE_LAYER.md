@@ -19,7 +19,7 @@ Marks: **[have]** in code today · **[change]** exists, changes · **[new]** to 
 | Is personal context stored in the right place, and which agent gets it | One `memory` table with scope; each agent file says what it reads (§8, §10) | 1 |
 | One memory table with all the meta, anyone can pull from it | §8 | 1 |
 | Feedback (brief, matter, accept, dismiss) linked to the email and the memory used | §9; the run's record holds the rows used | 1 |
-| Learned facts go in as proposed; Posty asks about 2–3 and settles them | §13; step 8 | 1 |
+| Learned facts go in as proposed; Posty asks about 1–2 and settles them | §13; step 8 | 1 |
 | Short and long term, recall by keyword, id or time, no bloat | §10 | 1 |
 | Tools named `read_memory`, `write_memory`, `read_feedback`; `recall` kept as the code's name | Decision 2 | 1 |
 | `/remember` still works and calls `write_memory` | Decision 3; IL-27 | 1 |
@@ -45,7 +45,7 @@ Marks: **[have]** in code today · **[change]** exists, changes · **[new]** to 
 
 1. **Nothing is judged again.** A new instruction, a memory edit or feedback affects only mail that arrives afterwards and future runs. Mail already judged stays as it is. No re-judge job, no automatic allowance spent. (A run still *in progress* when its context changes is discarded and queued again, as today; that's not a re-judge, since nothing was saved.)
 2. **Tool names:** `read_memory`, `write_memory`, `read_feedback`, matching `read_thread`, `read_recipients`, `read_document`. `recall` stays as the code's name for the ranking function; the model never sees it.
-3. **Active needs the person.** `write_memory` replaces `remember`, `save_preference`, `save_what_i_learned` and `record_triage`'s `learned` field. A row is `active` only when code can see the person behind it: (a) their words quoted exactly from this chat, in a chat that read no mail; (b) their approval, in a chat that did; (c) their click (Memory page, Use it, an answer to Posty, `/remember`). Anything else is `proposed`, whichever agent wrote it. This is today's `save_preference` quote check, made the one rule for facts and instructions alike.
+3. **Active needs the person.** `write_memory` replaces `remember`, `save_preference`, `save_what_i_learned` and `record_triage`'s `learned` field. A row is `active` only when code can see the person behind it: (a) their words quoted exactly from this chat, in a chat that read no mail; (b) their approval, in a chat that did; (c) their click (an edit on the Memory page, an answer to Posty, `/remember`). Anything else is `proposed`, whichever agent wrote it. This is today's `save_preference` quote check, made the one rule for facts and instructions alike.
 4. **New tables, nothing moved.** `memory` (+ versions) is a new table, so it has none of `preferences`' old columns (`purpose`, `topic`). `interaction_events` already has the right shape: it's renamed `feedback` and gains `refs`. Nothing is copied from the old stores (decision 17).
 5. **Proposed rows are never pushed.** `read_memory` returns them only when asked for `status: proposed`, wrapped as untrusted text. A fact taken from an email can't steer another run unless the agent asks for guesses and is told they are guesses.
 6. **Scope is only what can be matched exactly:** agent, account, and **who** (one or more addresses or room handles, so a person with two addresses is one row). A topic is part of the row's text and found by ranking, so "hiring" finds "recruitment".
@@ -61,10 +61,10 @@ Marks: **[have]** in code today · **[change]** exists, changes · **[new]** to 
 16. **Two kinds of check.** Each module has one pytest file named by it (`backend/tests/test_il_<module>.py`) that a fault in that module fails. Each row keeps its one Playwright test (the project rule); a row with no screen checks through the API the page will use.
 17. **This version needs a reset.** No data is moved from the 15 old stores: you tell people, when it's released, to use Settings › Reset NexusAI, which exists, removes everything and starts setup again (`reset_everything` wipes the Home). On a Home that wasn't reset, the old stores are left as they are and nothing reads or writes them; nothing crashes, the agents simply start with no memory.
 18. **Old writers go too.** Nothing writes `learned_facts`, `notes.md`, `learned.md`, `memory_proposals`, the prompt files or the old feedback tables any more. Setup's group notes go through `write_memory` from the start: an importance you confirmed in setup is active, a note it guessed is proposed.
-19. **Posty asks in passing.** It never interrupts with a question of its own: at a random moment, once a day at most (counted in code), it adds one short question about 2–3 proposed rows to the end of a reply about something else. Code picks the rows and the moment; Posty only words it.
+19. **Posty asks in passing.** It never interrupts with a question of its own: once a day at most (counted in code), it adds one short question about 1–2 proposed rows to a reply about something else. Code picks the rows and the moment; Posty only words it. *When* is still open (a random reply, or the morning trigger; §18): the rows wait in the table, so the moment can be changed later without touching anything else.
 20. **Pages grow from the screens that exist.** The Memory page grows from today's Memory page (`MemoryScreen.tsx`) and takes in the instruction lists now in Back office › Agents (`YourAgents.tsx`, `Preferences.tsx`); the agent page grows from "What it knows" and "What it sees" (`AgentKnows.tsx`, `AgentSees`); Try it reuses `preferences.simulate`. Nothing is added beside an existing screen. The developer-only Prompts tab goes, since the files it edits are no longer read (decision 17).
-21. **Starter instructions are know-how, not memory** *(proposed, for you to confirm)*. Onboarding's starter set (`prompts.useStarters`, `starter-*.md`) is written today as active instructions nobody said. It becomes part of the Mail agent's built-in know-how, editable on its agent page like any part, so memory holds only what you or an agent said.
-22. **Where a proposed row reaches you** *(proposed, for you to confirm)*. All doors call the one `resolve`. Proposed **instructions** (they change how an agent acts) keep showing in Today's Approvals, as they do now (NY-6, the agreed Approvals rule). Proposed **facts** don't, or Approvals would fill with the Mail agent's guesses: they're asked by Posty in passing (decision 19) and listed on the Memory page.
+21. **Starter instructions stay instructions** (2026-12-12, your answer). Onboarding's starter set (`prompts.useStarters`, `starter-*.md`) is written as today, as active Mail instructions with source `setup`: a default the app ships, not something an agent guessed, so it's the one write besides yours that's active. They're on the Memory page like any row, to edit or delete.
+22. **Approvals are only for what an agent is waiting on** (2026-12-12, your answer). An agent's question or an action it asks to take blocks work, so it goes to Approvals. A proposed memory row, instruction or fact, blocks nothing: it never shows in Approvals or as a prompt anywhere; only Posty asks about it (decision 19). Proposed rows wait in the table and are listed on the Memory page marked proposed, so a later way to raise them needs no new data. Today's proposed preferences in Approvals go.
 23. **Statuses are `proposed`, `active`, `declined`.** `declined` is the word the code and the screens already use (Decline buttons, `memory_proposals`, the Approvals list); a declined row is never asked again.
 24. **Brief feedback is per line, and your words are instructions.** A brief line's right-click menu (the matter's menu, the same everywhere) has **Not useful for me**, the old "Dismiss: not for me" renamed; it closes the line and its matter as before and makes one feedback row. The whole-brief 👍/👎 goes, and its comment box takes their place: what you write there is saved at once as an active instruction for the Brief agent.
 
@@ -98,8 +98,7 @@ Marks: **[have]** in code today · **[change]** exists, changes · **[new]** to 
 - `me.json` reaches only the Mail agent; `learned_facts` reach every agent.
 - The agent page ("What it knows") builds with no email, so sender- and topic-scoped rows are missing from it.
 - `semantic.similarity` embeds every candidate again on every call.
-- Onboarding writes starter instructions as active rows nobody said (`prompts.useStarters`).
-- Instructions are edited in two places (Back office › Agents and the instructions editor) and proposals reach you in three (Today's Approvals, the Memory page's Suggested memories, "What it knows").
+- Instructions are edited in two places (Back office › Agents and the instructions editor) and proposals reach you in three (Today's Approvals, the Memory page's Suggested memories, "What it knows"); decision 22 leaves one, Posty.
 - Dismissing a matter records nothing (`matters.dismiss`).
 - The data export (`agent.export`) copies `preferences` and the `memory/` folder only.
 
@@ -123,7 +122,7 @@ Found by searching the whole repo (outside `archive/`) for each old table, tool,
 | `preferences`, `preference_versions` | `personalization.py` (+ 44 files mention "preferences") | New `memory`, `memory_versions`; old tables unread | 5 |
 | `learned_facts`, `memory_proposals`, memory files, `learned.md` | `facts.py`, `memory.py`, `knowledge._notes` | Unread, unwritten | 5 |
 | `prompts/personal`, `prompts/agents`, `move_prompt_files`, `personal_prompts`, `agent_extra` | `prompts_builder.py`, `personalization.py`, `module._startup` | Removed; card instructions stay | 5 |
-| `prompts.useStarters` | `module.py`, `starter-*.md` | Mail know-how (decision 21) | 5 |
+| `prompts.useStarters` | `module.py`, `starter-*.md` | Writes `memory` rows, active, source `setup` (decision 21) | 5 |
 | Commands `preferences.*` (list, save, history, restore, preview, simulate), `memory.*` (list, save, remove, decide, removeNote, confirmNote, expireNote), `prompts.*` (list, save, history, restore) | `module.py`, `contracts/agent.py` | `memory.list`, `memory.save`, `memory.resolve`, `memory.history`, `memory.restore`, `memory.preview`, `memory.simulate` (Try it); `prompts.*` removed | 5 |
 | Events `preferences.changed`, `memory.changed`, `prompts.changed` | emitters in `module.py`, `tools.py`; `invalidates.ts` | One `memory.changed`; `feedback.changed` | 5, 6 |
 | `interaction_events` | `personalization.observe` and its 7 callers | Renamed `feedback` + `refs`; callers pass refs and the turn | 6 |
@@ -153,13 +152,12 @@ Found by searching the whole repo (outside `archive/`) for each old table, tool,
 | What | Where | Becomes | Step |
 |---|---|---|---|
 | Hooks `usePreferences`, `useSavePreference`, `usePreferenceHistory`, `useRestorePreference`, `usePreferencePreview`, `useSimulatePreference`, `useMemory`, `useSaveMemory`, `useRemoveMemory`, `useDecideMemory`, `useRemoveNote`, `useConfirmNote`, `useExpireNote`, `usePrompts`, `useSavePrompt`, `usePromptHistory`, `useRestorePrompt`, `useStarterPrompts`, `useReactToBrief` | `ui/client/` | Memory hooks over the new commands; brief comment hook writes a Brief instruction | 5, 6 |
-| Today's Approvals: proposed instructions | `TodayScreen.tsx` | Same list, over `memory.resolve` (decision 22) | 5 |
+| Today's Approvals: proposed instructions (`proposedPreferences`) | `TodayScreen.tsx` | Removed: suggestions aren't approvals (decision 22) | 5 |
 | Chat's saved-instruction line with Undo | `PreferenceLine.tsx` | Over `memory` | 5 |
 | Back office › Agents instruction lists | `YourAgents.tsx`, `Preferences.tsx` | Move to the Memory page (decision 20) | 9 |
 | Memory page tabs: What it knows, Prompts (developer), Memory, What it sees | `MemoryScreen.tsx`, `AgentKnows.tsx` | Memory page + agent page (decision 20) | 9 |
 | Brief 👍/👎 and comment | `TodayScreen.tsx` | 👍/👎 removed, the comment box in their place (decision 24) | 6 |
 | Matter menu "Dismiss: not for me" | `en.json` `matters.menu.dismiss` | "Not useful for me" | 6 |
-| Onboarding starters | `OnboardingFlow.tsx` | No starter call (decision 21) | 5 |
 | Generated types | `contracts.generated.ts` (`npm run contracts`) | Regenerated after each contract change | 5, 6, 7 |
 
 ### 4.4 Tests, evals and the feature list
@@ -171,7 +169,7 @@ Found by searching the whole repo (outside `archive/`) for each old table, tool,
 | Frontend tests on preferences | `frontend/tests/preference.test.ts`; e2e `quick`, `mail`, `work`, `sidebar`, `zz-chat`, `theme-proof` | 5, 6, 9 |
 | Rows moved into `CORE_FEATURES.md` §17, unbuilt and owned by this plan | PM-11 → IL-5 (the know-how) and IL-36 (the plate); PM-12 → IL-31; PM-13 → IL-37; NY-10 → IL-38 | done in this version |
 | Rows that stay, since what they describe works today, and are replaced when the IL row's check passes (decision 15) | ST-4 → IL-19 (its check `14-settings.spec.ts` is then removed); PV-3 → IL-9; PM-3 → IL-26 and IL-29 | when the IL row passes |
-| Rows that stay, related | NY-6 (suggestions in Needs you; decision 22), MR-11 (why in a folder), ST-1 (profile, decision 14), FO-6 (mail rule suggestions, not memory) | — |
+| Rows that stay, related | NY-6 (suggestions in Needs you: tasks, reminders, folders; memory rows leave it, decision 22), MR-11 (why in a folder), ST-1 (profile, decision 14), FO-6 (mail rule suggestions, not memory) | — |
 | Older plans | `PREFERENCES_PLAN.md`, `MEMORY_AND_RULES_PLAN.md` marked superseded by this file; `KNOWN_PROBLEMS.md` rows re-pointed to the new IDs | done in this version |
 | Release note | `CHANGELOG.md`: this version needs Settings › Reset NexusAI | at release |
 
@@ -230,7 +228,7 @@ flowchart TD
   FBC --> FB
   FB -.-> CONS["<b>M10 Consolidator</b> · round 2 · zoom<br/>code groups · agent words a proposal"]:::later
   CONS -.-> WM
-  POSTY -- "asks about 2–3 proposed rows" --> YOU
+  POSTY -- "asks about 1–2 proposed rows" --> YOU
   click MA "#mail"
   click INP "#matters"
   click BA "#brief"
@@ -280,7 +278,7 @@ The harness is loose where the model is judging and strict where a mistake would
 | Rule | Enforced in | Check |
 |---|---|---|
 | A row is active only with you behind it: your words quoted exactly in a chat that read no mail, your approval in one that did, or your click | M3, `write_memory` (today's `save_preference` quote check, for every kind) | `test_il_memory`: same call quoted / not quoted / in a chat that read mail / from the Mail agent → active / proposed / asks / proposed |
-| Every way of deciding a proposal (Use it, Keep mine, Posty's question, an edit) goes through one `resolve(row, answer)` | M3 | `test_il_memory`: each door → the same status and one feedback row |
+| Posty is the only one that asks about a proposal, and every way of deciding one (Posty's question, an edit on the Memory page) goes through one `resolve(row, answer)`; nothing proposed reaches Approvals | M3 | `test_il_memory`: each path → the same status and one feedback row; Approvals has no memory rows |
 | Proposed rows are never pushed; `read_memory` returns them only when asked for `status: proposed`, wrapped as untrusted | M5 | `test_il_recall`: a matching proposed row isn't in the prompt; asked for, it comes back wrapped |
 | A run reads only the scopes its agent file lists | M5 | `test_il_recall`: a row scoped to Mail isn't in Brief's prompt |
 | Which instruction wins: the narrower scope, then the newer; the header says so | M6, the order rows are written in | `test_il_context`: two disagreeing rows come out in that order with the rule above them |
@@ -375,14 +373,14 @@ Meaning search uses the semantic index's `memory` kind, embedded once when a row
 | No quote: something Posty inferred, or any write from Mail, Brief, another agent or the consolidator | `proposed` |
 | You, on the Memory page | `active` |
 
-**`resolve(row, answer)`**, the one way a proposal is decided, from the Memory page (Use it / Keep mine), Today's Approvals (Accept / Decline, instructions only, decision 22) and Posty's questions:
+**`resolve(row, answer)`**, the one way a proposal is decided, from Posty's questions (decision 22); editing a proposed row on the Memory page is the same as Not quite:
 
 | Answer | Result |
 |---|---|
-| Yes · Use it | `active`, kind as proposed |
+| Yes | `active`, kind as proposed |
 | Yes, as a rule | `active` `instruction` |
 | Not quite | You edit the text; saved → `active` |
-| No · Keep mine · Decline | `declined`, never asked again |
+| No | `declined`, never asked again |
 
 Each answer is also one feedback row (`answered`).
 
@@ -710,8 +708,8 @@ flowchart TD
   FBK["Your words about a result · agent, quoted → M4 feedback row"]:::agent
   MEM[(memory)]:::store
   PICK["<b>Which to ask</b> · code<br/>proposed rows: how often recall would push them ·<br/>evidence count · disagreeing feedback; or one missing piece of context"]:::code
-  MOM["<b>When</b> · code<br/>a random reply about something else ·<br/>once a day at most"]:::code
-  Q["<b>Asks in passing</b> · agent<br/>one short question about 2–3, at the end of that reply"]:::agent
+  MOM["<b>When</b> · code<br/>a reply about something else ·<br/>once a day at most · moment to decide"]:::code
+  Q["<b>Asks in passing</b> · agent<br/>one short question about 1–2, in that reply"]:::agent
   ANS["You: Yes · Yes, as a rule · Not quite (edit) · No"]:::you
   RES["<b>M3 resolve</b> · code<br/>active · active instruction · edited · declined<br/>+ one M4 row: answered"]:::code
   YOU --> IN --> T
@@ -728,7 +726,7 @@ flowchart TD
 
 - **Posty asks in passing.** Never a message of its own: code picks the rows and a random reply about something else, once a day at most, and Posty adds one short question at the end. Unanswered, the rows stay proposed and can come up another day.
 - **Posty can't confirm for you.** Only your words, approval or answer make a row active, and code checks which it is.
-- Proposed rows also show on the Memory page with Use it / Keep mine (IL-11), and proposed instructions in Today's Approvals (decision 22); every door calls the same `resolve`, so once decided they aren't asked again.
+- Posty is the only one that asks (decision 22). Proposed rows are listed on the Memory page marked proposed; an edit there resolves like Not quite. Every path calls the same `resolve`, so once decided they aren't asked again.
 
 ### You tell Posty something
 
@@ -812,8 +810,8 @@ flowchart TD
 | What would it do with this email? | Try it: the run view on a chosen email, nothing saved (grown from `preferences.simulate`; it spends allowance, so it runs only when you press it) | M6 | IL-6 |
 | What exactly was it fed, and why did it decide that? | The run view from any judgement, brief line or answer: rows pushed, pulled and cut, the reason, each row linking to the Memory page | M6 | IL-7, IL-8 |
 | What have the agents done today? | Activity: runs, changes, Undo | M6, M4 | IL-9 |
-| What's waiting for my yes? | Today's Approvals: proposed instructions with Accept / Decline; every proposal on the Memory page | M3 | IL-11, NY-6 |
-| What isn't it sure of? | Posty asks in passing, 2–3 at a time, at the end of a reply about something else | M9, M3 | IL-30 |
+| What's waiting for my yes? | Approvals: only what an agent is waiting on; suggestions aren't there (decision 22) | — | NY-6 |
+| What isn't it sure of? | Posty asks in passing, 1–2 at a time, in a reply about something else; all proposals listed on the Memory page | M9, M3 | IL-30 |
 | What does it keep getting wrong? | Feedback dashboard [round 2] | M10, M5 credit | IL-29, IL-16 |
 
 One run view serves Try it, What it was fed and Why.
@@ -832,10 +830,10 @@ Each step is small and changes only what it names. It is **done when every §4 l
 | 2 | **Trace tests, failing on purpose.** Say a rule in chat → a row → in the Mail agent's prompt for a matching email and not an unrelated one → on the agent page. Same for a fact, `/remember`, a correction, a brief reaction, a sender rule where you replied last, a fact Posty only inferred (must be proposed), a proposed row pulled by `read_memory` (must come back marked untrusted). Marked expected-to-fail; they pass as steps 5–7 land | IL-12, IL-27 | The tests run and show what fails today |
 | 3 | **Measure the pushes**, once, real model, **with your OK** (spends allowance). About 20 corrected emails, each judged twice with today's context and twice with the core only. The guesses from mail and the group notes aren't measured: decision 18 makes them proposed rows. The writing samples are measured | IL-28 | A table: each push kept or removed, written into this file |
 | 4 | **Output diet.** Reader test on `record_triage` and `update_brief`; remove `category` and `learned`, move `groups` to its own setup tool; add `in_priority` | IL-20, IL-24, IL-32 | Reader test passes; snapshot diff shows only these |
-| 5 | **Memory.** A new `memory` table (+ versions); `write_memory` with the active-needs-the-person check; one `resolve(row, answer)` for every door (Memory page, Today's Approvals, Posty, chat's saved line with Undo); `/remember` calls it; setup's group notes and the three-corrections rule write through it; starters become know-how (decision 21); the old stores' readers and writers go (decisions 17, 18); the `memory.*` commands, one `memory.changed` event, the export; every §4 line marked step 5 | IL-10, IL-11, IL-13, IL-25, IL-27, IL-34 | `test_il_memory.py`; with every old store filled, no prompt changes and nothing writes them; trace tests for chat and `/remember` pass; no step-5 symbol from §4 left (grep) |
+| 5 | **Memory.** A new `memory` table (+ versions); `write_memory` with the active-needs-the-person check; one `resolve(row, answer)` for Posty's answers and edits; the proposed preferences leave Today's Approvals (decision 22); `/remember` calls it; setup's group notes and the three-corrections rule write through it; starters write active `setup` rows (decision 21); the old stores' readers and writers go (decisions 17, 18); the `memory.*` commands, one `memory.changed` event, the export; every §4 line marked step 5 | IL-10, IL-11, IL-13, IL-25, IL-27, IL-34 | `test_il_memory.py`; with every old store filled, no prompt changes and nothing writes them; trace tests for chat and `/remember` pass; no step-5 symbol from §4 left (grep) |
 | 6 | **Feedback.** Rename `interaction_events` to `feedback` and add `refs` (the person's rows; agent rows stay for Activity); the old feedback tables stop being read and written; the app writes one row per action, with the turn that last decided its target, `matters.dismiss` included; Posty's rows only with your words quoted; nothing from silence; the brief's 👍/👎 go, the comment box in their place writes a Brief instruction, the matter menu says Not useful for me (decision 24) | IL-14, IL-17, IL-23, IL-26 | `test_il_feedback.py`; each action in the UI makes exactly one row with its run |
 | 7 | **Recall and Context.** `memory:` and `context:` in every agent file (all seven); `recall(agent, input)` reads them: scope, always-pushed rows with the file's limit, keyword and meaning by rank; memory in the semantic index, embedded on save, keyword on timeout, embedder loaded at start; the builder with no agent names; `model_calls` and `tool_calls` get the turn; each call's record lists the rows pushed and cut, and `read_memory` results carry row ids, so pulled rows are in `tool_calls` already; the "noted" guard names `write_memory`; the context hash reads `memory`; `read_memory`, `read_feedback`; the "what you got, when to pull, which wins" note in `system.md`; pushes removed per step 3 | IL-1, IL-5, IL-7, IL-15, IL-18, IL-22, IL-28, IL-31, IL-33, IL-35 | `test_il_recall.py`, `test_il_context.py`; retrieval score ≥ today's; snapshot diffs reviewed; all trace tests pass |
-| 8 | **Posty asks in passing** (decision 19): at a random moment, once a day at most (counted in code), one short question about 2–3 proposed rows or one missing piece of context, added to the end of a reply about something else | IL-30 | Fake-model test: a chat about something else → the reply ends with the question → the answer sets the status; never a message of its own, never asked twice |
+| 8 | **Posty asks in passing** (decision 19): once a day at most (counted in code), one short question about 1–2 proposed rows or one missing piece of context, added to a reply about something else; the moment is one function, so a random reply or the morning trigger is a one-line change | IL-30 | Fake-model test: a chat about something else → the reply ends with the question → the answer sets the status; never a message of its own, never asked twice |
 | 9 | **Agent page and Memory page** (**mockup first**), grown from the screens that exist, not added beside them (decision 20): the Memory page from `MemoryScreen.tsx` (memory, Suggested memories) taking in Back office › Agents' instruction lists (`YourAgents.tsx`, `Preferences.tsx`); the agent page from "What it knows" and "What it sees" (`AgentKnows.tsx`); Try it from `preferences.simulate`; the developer Prompts tab goes; one home each: parts as fed on a sample email, edit in place with versions, its rows filtered from the Memory page, the run view | IL-2, IL-3, IL-4, IL-6, IL-8, IL-9, IL-19 | Each row's Playwright check |
 
 ### Round 2: learning, after the foundation
@@ -898,9 +896,8 @@ The test for every piece: it fixes something seen in the code or the app, and a 
 
 1. **When a reply counts as owed:** after 4 working hours? Next morning? (IL-37)
 2. **Push limits:** how many instructions, and how many characters of ranked rows, before pulling takes over? From step 3; written into each agent file's `memory:`.
-3. **Starter instructions** (decision 21): become Mail know-how? Proposed; yours to confirm.
-4. **Where proposals reach you** (decision 22): instructions in Today's Approvals, facts only through Posty and the Memory page? Proposed; yours to confirm.
-5. **How often the Brief agent runs between briefs** (IL-38): every 30 or 60 minutes of new mail?
+3. **When Posty asks** (decision 19): a random reply, or the morning trigger?
+4. **How often the Brief agent runs between briefs** (IL-38): every 30 or 60 minutes of new mail?
 
 ## 19. References
 

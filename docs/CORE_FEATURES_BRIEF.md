@@ -190,7 +190,7 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-8 ❌ Why: the reason and the rows used, linked to the Memory page · M6 Context
 - IL-9 ❌ Activity: runs, what they read and changed, Undo · M6 Context
 - IL-10 ❌ One write tool, write_memory; active only with you behind it, checked by code · M3 Memory
-- IL-11 ❌ Proposed rows: Use it / Keep mine, Approvals, Posty; one resolve, asked once · M3 Memory
+- IL-11 ❌ Suggestions aren't approvals: only Posty asks; listed on the Memory page; one resolve · M3 Memory
 - IL-12 ❌ Rule said in chat → scoped instruction quoting you, says where it went · M9 Posty
 - IL-13 ❌ Nothing moved from old stores; needs a reset; never read again · M3 Memory
 - IL-14 ❌ Nothing learned from silence · M4 Feedback
@@ -209,7 +209,7 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-27 ❌ /remember → write_memory, active, says where it went · M9 Posty
 - IL-28 ❌ Push a small core with a header; pull more with read_memory · M5 Recall
 - IL-29 ❌ Consolidator proposes rows from grouped feedback; dashboard · M10 Consolidator
-- IL-30 ❌ Posty asks in passing, at the end of another reply, once a day · M9 Posty
+- IL-30 ❌ Posty asks about 1–2 suggestions in passing, once a day; moment to decide · M9 Posty
 - IL-31 ❌ Recall: exact scope, keyword + meaning by rank (hiring finds recruitment), keyword fallback · M5 Recall
 - IL-32 ❌ Every output field names its reader · M7, M8
 - IL-33 ❌ Each agent file says what it's fed and which memory it reads · M6 Context
