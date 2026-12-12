@@ -292,7 +292,7 @@ export function QuickAsk() {
         <section
           ref={box}
           aria-label={t("quick.title", { agent: lead })}
-          className="quick-box mx-auto w-full max-w-quick overflow-hidden rounded-lg border border-line-subtle bg-surface-raised shadow-overlay"
+          className="quick-box mx-auto w-full max-w-quick overflow-hidden rounded-lg border border-line-subtle bg-surface-raised shadow-overlay transition-colors duration-fast focus-within:border-line-strong"
         >
           {/* flow-root, so a first child's margin is measured inside it, not outside. */}
           <div ref={inner} className="flow-root">{body}</div>
