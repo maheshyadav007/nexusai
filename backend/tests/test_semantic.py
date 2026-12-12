@@ -279,7 +279,7 @@ def test_mail_and_documents_keep_separate_files_outside_the_main_database(
     upload(client, "notes.txt", b"the budget for next year")
     wait(lambda: all_indexed(client) and status(client)["total"] == 2, "indexing")
     folder = app_config.home / "system" / "index"
-    assert {path.name for path in folder.glob("*.db")} == {"mail.db", "document.db"}
+    assert {path.name for path in folder.glob("*.db")} == {"mail.db", "document.db", "memory.db"}
     assert index(client, "mail")["indexed"] == 1
     assert index(client, "document")["indexed"] == 1
     bus = client.app.state.bus  # type: ignore[attr-defined]

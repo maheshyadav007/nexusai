@@ -8,6 +8,7 @@ from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import structlog
 
@@ -158,6 +159,32 @@ class DailyCapReached(Exception):
 class Layer:
     name: str
     text: str
+    # On the first layer of a run: the memory rows pushed and cut (recall.record), for its record.
+    record: dict[str, Any] | None = field(default=None, compare=False)
+
+
+# A run's record (IL-7): each call and tool call knows its turn, and a call the rows it was pushed.
+RUN_RECORD_MIGRATION = Migration(
+    "agent_run_record_001",
+    """
+ALTER TABLE model_calls ADD COLUMN turn INTEGER;
+ALTER TABLE model_calls ADD COLUMN memory TEXT;
+""",
+)
+
+
+def open_turn(tx: Any, session: str | None) -> int | None:
+    """The turn a session is working on now, which a call or a tool call belongs to."""
+    if not session:
+        return None
+    try:
+        row = tx.execute(
+            "SELECT id FROM agent_turns WHERE session = ? AND closed = 0 ORDER BY id DESC LIMIT 1",
+            (session,),
+        ).fetchone()
+    except Exception:  # noqa: BLE001 - a database without sessions keeps calls unattached
+        return None
+    return int(row["id"]) if row else None
 
 
 @dataclass
@@ -406,8 +433,8 @@ def stream_model(
         )
     with db.transaction() as tx:
         cursor = tx.execute(
-            "INSERT INTO model_calls (time, day, session, agent, provider, model, layers, status)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, 'running')",
+            "INSERT INTO model_calls (time, day, session, agent, provider, model, layers, status,"
+            " turn, memory) VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?, ?)",
             (
                 datetime.now(UTC).isoformat(),
                 _today(),
@@ -416,6 +443,8 @@ def stream_model(
                 provider.name,
                 model,
                 json.dumps(views),
+                open_turn(tx, session),
+                next((json.dumps(x.record) for x in layers if x.record is not None), None),
             ),
         )
         call_id = int(cursor.lastrowid or 0)

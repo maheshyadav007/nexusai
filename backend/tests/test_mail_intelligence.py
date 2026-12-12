@@ -78,6 +78,18 @@ def row(client: TestClient, thread: int) -> Any:
     )[0]
 
 
+def switch_on(monkeypatch: pytest.MonkeyPatch, *parts: str) -> None:
+    """Decision 25: a part the Mail agent's file leaves out still works when listed."""
+    from nexusai.modules.agent import recall
+
+    listed = recall.context_of
+
+    def context_of(agent: str) -> list[str]:
+        return [*listed(agent), *parts] if agent == "mail" else listed(agent)
+
+    monkeypatch.setattr(recall, "context_of", context_of)
+
+
 def test_it_sees_who_mail_is_to_and_how_the_person_behaves(
     client: TestClient, fake: FakeMail, script: Script
 ) -> None:
@@ -116,8 +128,12 @@ def test_judging_one_email_only_offers_what_it_needs(client: TestClient) -> None
 
 
 def test_a_correction_is_used_from_then_on_but_an_agents_own_change_isnt(
-    client: TestClient, fake: FakeMail, script: Script
+    client: TestClient,
+    fake: FakeMail,
+    script: Script,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    switch_on(monkeypatch, "corrections")
     connect(client, fake)
     fake.state.deliver(make_mail(subject="First one", message_id="<c1@x>"))
     first = judged(client, "First one")
@@ -357,8 +373,8 @@ def test_what_it_knows_is_what_a_real_run_is_sent(
         "System prompt",
         "Who you are",
         "Agent prompt",
+        "Know-how",
         "Your instructions",
-        "About the person",
     ]
     shown = post(client, "mailAgent.preview", thread=thread["id"])
     # The system prompt also says what's on right now, which only a running turn works out.
@@ -446,8 +462,12 @@ def crowd(count: int) -> str:
 
 
 def test_mail_for_them_alone_or_naming_them_is_pointed_out(
-    client: TestClient, fake: FakeMail, script: Script
+    client: TestClient,
+    fake: FakeMail,
+    script: Script,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    switch_on(monkeypatch, "addressed-alone", "names-you")
     connect(client, fake)
     fake.state.deliver(
         make_mail(subject="Hi", sender=f"Tess Ter <{USER}>", to="a@x.example", message_id="<n0@x>"),
@@ -688,8 +708,13 @@ def test_a_run_out_of_room_twice_is_left_unjudged_and_says_why(
 
 
 def test_the_names_they_gave_tell_the_agent_who_they_are(
-    client: TestClient, fake: FakeMail, script: Script, app_config: Config
+    client: TestClient,
+    fake: FakeMail,
+    script: Script,
+    app_config: Config,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    switch_on(monkeypatch, "addressed-alone", "names-you")
     connect(client, fake)
     mentions.save(
         app_config.home,

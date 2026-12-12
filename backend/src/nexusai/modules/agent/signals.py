@@ -3,6 +3,7 @@
 import json
 import re
 from collections import Counter
+from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -30,6 +31,10 @@ BROAD_CATEGORIES = ("Promotions", "Updates", "Social", "Forums", "Automated")
 
 # Said beside mail the person asked for that its folder keeps from the AI.
 HIDDEN_NOTE = "hidden from AI; shown only because the person asked"
+
+
+# The labels about_thread can add, each a named part of the Mail agent's `context:`.
+ALL_LABELS = frozenset({"addressed-alone", "names-you", "starred", "marked-important"})
 
 
 def asked_by_person(ctx: Context, session: str) -> bool:
@@ -229,12 +234,16 @@ def first_name(ctx: Context, own: set[str]) -> str | None:
     return words[0] if words else None
 
 
-def _addressed(row: Any, own: set[str], name: str | None, me: MailMe | None) -> list[str]:
-    """Mail for them personally, rather than for a list they're on."""
+def _addressed(
+    row: Any, own: set[str], name: str | None, me: MailMe | None, parts: Collection[str]
+) -> list[str]:
+    """Mail for them personally, rather than for a list they're on. Each label is a switch."""
     to, cc = addresses(row["to_json"]), addresses(row["cc_json"])
     others = len({*to, *cc} - own)
     lines = []
-    if own & set(to) and others == 0:
+    if "names-you" not in parts:
+        name, me = None, None
+    if "addressed-alone" in parts and own & set(to) and others == 0:
         lines.append("- The latest incoming message is addressed to the person alone")
     # Their own list of names when they gave one: not the quoted mail, not someone named alike.
     if me and (me.names or me.ids):
@@ -246,7 +255,7 @@ def _addressed(row: Any, own: set[str], name: str | None, me: MailMe | None) -> 
     return lines
 
 
-def about_thread(ctx: Context, thread: int) -> str:
+def about_thread(ctx: Context, thread: int, parts: Collection[str] = ALL_LABELS) -> str:
     """The facts the model can't see in the text: who it's addressed to, and how they've behaved."""
     db = ctx.bus.db
     own = own_addresses(ctx)
@@ -268,21 +277,23 @@ def about_thread(ctx: Context, thread: int) -> str:
         last_in = theirs[-1]
         lines.insert(0, f"- The person is {_position(last_in, own)} on the latest incoming message")
         me = mentions.load(ctx.config.home)
-        lines[1:1] = _addressed(last_in, own, None if me else first_name(ctx, own), me)
+        lines[1:1] = _addressed(last_in, own, None if me else first_name(ctx, own), me, parts)
         account = db.fetch_all("SELECT account FROM threads WHERE id=?", (thread,))[0]["account"]
         lines.append(_sender_line(ctx, last_in["from_addr"].lower(), own, account))
         corrected = feedback.for_sender(db, last_in["from_addr"].lower(), account)
         if corrected:
             lines.append(f"- The person's corrections for this sender: {corrected}")
     flagged = db.fetch_all("SELECT flagged FROM threads WHERE id = ?", (thread,))
-    if flagged and flagged[0]["flagged"]:
+    if "starred" in parts and flagged and flagged[0]["flagged"]:
         lines.append("- The person starred this conversation")
     folders = db.fetch_all(
         "SELECT DISTINCT l.folder FROM message_locations l JOIN messages m ON m.id = l.message"
         " WHERE m.thread_id = ?",
         (thread,),
     )
-    if any("important" in str(row["folder"]).lower() for row in folders):
+    if "marked-important" in parts and any(
+        "important" in str(row["folder"]).lower() for row in folders
+    ):
         lines.append("- Their mail service marks this as important")
     return (
         "Mailbox observations, scoped to this conversation. Read flags are not proof of attention:\n"

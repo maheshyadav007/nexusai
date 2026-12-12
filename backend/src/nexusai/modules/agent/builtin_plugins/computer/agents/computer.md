@@ -14,6 +14,12 @@ tools:
 - write_memory
 - read_memory
 nexusai:
+  # What this agent is sent, in order; a part left out is off (INTELLIGENCE_LAYER decision 25).
+  context: [system, who-you-are, role, instructions, about, facts]
+  memory:
+    reads: [all]
+    instructions: 12
+    factsChars: 2000
   displayName: Computer agent
   handle: computer
   role: Does longer jobs in the browser and in your Windows apps, one careful step at a time.

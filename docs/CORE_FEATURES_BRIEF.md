@@ -180,11 +180,11 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 
 ## 17. Intelligence layer
 Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory · M4 Feedback · M5 Recall · M6 Context · M7 Mail agent · M8 Brief agent · M9 Posty · M10 Consolidator. Round 2: IL-16, IL-21, IL-29.
-- IL-1 ❌ One builder, one order from the agent file; names no agent · M6 Context
+- IL-1 🟡 One builder, one order from the agent file; names no agent · M6 Context
 - IL-2 ❌ Agent page: its parts on a sample email, exactly as fed · M6 Context
 - IL-3 ❌ Edit role, know-how, Output in place; next run uses it · M6 Context
 - IL-4 ❌ Edited vs built-in; version picker, Built-in last, nothing lost · M6 Context
-- IL-5 ❌ Corporate know-how: one shared file for Mail and Brief · M6 Context
+- IL-5 🟡 Corporate know-how: one shared file for Mail and Brief · M6 Context
 - IL-6 ❌ Try it: the run view on a chosen email, nothing saved · M6 Context
 - IL-7 ❌ Every run keeps its prompt and rows pushed/pulled/cut; What it was fed · M6 Context
 - IL-8 ❌ Why: the reason and the rows used, linked to the Memory page · M6 Context
@@ -194,27 +194,27 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-12 ❌ Rule said in chat → scoped instruction quoting you, says where it went · M9 Posty
 - IL-13 🟡 Nothing moved from old stores; needs a reset; never read again · M3 Memory
 - IL-14 🟡 Nothing learned from silence · M4 Feedback
-- IL-15 ❌ A change applies to future runs only; judged mail stays · M3 Memory
+- IL-15 🟡 A change applies to future runs only; judged mail stays · M3 Memory
 - IL-16 ❌ Credit per ranked row; a row behind repeated corrections is flagged · M5 Recall
 - IL-17 🟡 Brief line right-click › Not useful for me (Dismiss renamed) → one feedback row; whole-brief 👍/👎 gone · M4 Feedback
-- IL-18 ❌ Retrieval set scored with no model, in the checks · M5 Recall
+- IL-18 🟡 Retrieval set scored with no model, in the checks · M5 Recall
 - IL-19 ❌ Memory page: every row with source and status; the one place to edit · M3 Memory
 - IL-20 🟡 Mail judgement grouped by intent; category, learned, groups out · M7 Mail agent
 - IL-21 ❌ One matter per email, with why; Posty edits matters · M2 Inputs
-- IL-22 ❌ Proposed rows never pushed; pulled only when asked, marked untrusted · M5 Recall
+- IL-22 🟡 Proposed rows never pushed; pulled only when asked, marked untrusted · M5 Recall
 - IL-23 🟡 What you write about the brief → active Brief instruction at once · M4 Feedback
 - IL-24 ❌ Mail agent's own Priority flag with a reason, honours expiry · M7 Mail agent
 - IL-25 🟡 One memory table: kind, status, exact scope (agent, account, who), evidence, versions, expiry · M3 Memory
 - IL-26 🟡 One feedback log: each action, old/new, refs, the deciding turn · M4 Feedback
 - IL-27 🟡 /remember → write_memory, active, says where it went · M9 Posty
-- IL-28 ❌ Push a small core with a header; pull more with read_memory · M5 Recall
+- IL-28 🟡 Push a small core with a header; pull more with read_memory · M5 Recall
 - IL-29 ❌ Consolidator proposes rows from grouped feedback; dashboard · M10 Consolidator
 - IL-30 ❌ Posty asks about 1–2 suggestions in passing, once a day, after the morning brief · M9 Posty
-- IL-31 ❌ Recall: exact scope, keyword + meaning by rank (hiring finds recruitment), keyword fallback · M5 Recall
+- IL-31 🟡 Recall: exact scope, keyword + meaning by rank (hiring finds recruitment), keyword fallback · M5 Recall
 - IL-32 🟡 Every output field names its reader · M7, M8
-- IL-33 ❌ Each agent file says what it's fed and which memory it reads · M6 Context
+- IL-33 🟡 Each agent file says what it's fed and which memory it reads · M6 Context
 - IL-34 ❌ Per-run limits counted in code, one table · M3 Memory
-- IL-35 ❌ Disagreeing instructions: narrower scope, then newer, wins · M6 Context
+- IL-35 🟡 Disagreeing instructions: narrower scope, then newer, wins · M6 Context
 - IL-36 ❌ Brief's plate: all judged mail of the day, noise left out by its know-how · M2 Inputs, M8
 - IL-37 ❌ Replies owed found by themselves, with a draft ready · M7 Mail agent
 - IL-38 ❌ New brief lines in the day only from the Brief agent, batched; code only updates or removes · M8 Brief agent

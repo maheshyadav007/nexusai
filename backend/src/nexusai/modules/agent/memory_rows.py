@@ -238,35 +238,28 @@ def _narrowness(row: MemoryRow) -> int:
     return 0 if row.who else 1 if row.agent != "all" else 2
 
 
-def parts(rows: list[MemoryRow]) -> tuple[str, str]:
-    """The pushed rows as the agent reads them: the instructions, with which wins said once,
-    and the facts. Narrowest scope first, newest first within it."""
-    rows = sorted(sorted(rows, key=lambda r: r.updated, reverse=True), key=_narrowness)
+def line(row: MemoryRow) -> str:
+    about = f" (about {', '.join(row.who)})" if row.who else ""
+    return f"- [memory:{row.id}]{about} {row.text}"
 
-    def line(row: MemoryRow) -> str:
-        about = f" (about {', '.join(row.who)})" if row.who else ""
-        return f"- [memory:{row.id}]{about} {row.text}"
 
-    instructions = [line(r) for r in rows if r.kind == "instruction"]
-    facts = [line(r) for r in rows if r.kind == "fact"]
+def parts(instructions: list[MemoryRow], facts: list[MemoryRow], head: str) -> tuple[str, str]:
+    """The pushed rows as the agent reads them, in recall's order: the instructions with which
+    wins said once, then the header and the facts."""
     told = (
         "What the person told you, narrowest first. If two disagree, the earlier one wins.\n"
-        + "\n".join(instructions)
+        + "\n".join(line(r) for r in instructions)
         if instructions
         else ""
     )
-    known = (
-        "What the person told you about their world. These came from a simple search, so more"
-        " may exist: read_memory.\n" + "\n".join(facts)
-        if facts
-        else ""
-    )
+    known = "\n".join([head, *(line(r) for r in facts)])
     return told, known
 
 
 def layer(rows: list[MemoryRow]) -> str:
-    """Both parts as one text, for a run's task rather than its prompt."""
-    return "\n\n".join(part for part in parts(rows) if part)
+    """Rows as one text, for a run's task rather than its prompt; narrowest first, newest first."""
+    rows = sorted(sorted(rows, key=lambda r: r.updated, reverse=True), key=_narrowness)
+    return "\n".join(line(r) for r in rows)
 
 
 def signature(ctx: Context, account: str) -> list[dict[str, Any]]:

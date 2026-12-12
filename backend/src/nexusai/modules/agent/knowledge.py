@@ -15,6 +15,7 @@ from nexusai.modules.agent import (
     mail_agent,
     memory_rows,
     prompts_builder,
+    recall,
     signals,
     skills,
 )
@@ -29,6 +30,7 @@ CHARS_PER_TOKEN = 4
 TRUST = {
     "System prompt": "built-in",
     "Agent prompt": "built-in",
+    "Know-how": "built-in",
     "Your instructions": "yours",
     "About the person": "yours",
     "What you corrected": "yours",
@@ -100,22 +102,23 @@ def layers_for(
     exclude_memory: int | None = None,
     senders: set[str] | None = None,
     tools: Collection[str] | None = None,
+    recorded: dict[str, Any] | None = None,
     **values: str,
 ) -> list[Layer]:
+    """`recorded`, when given, gets the rows pushed and cut, for the run's record (IL-7)."""
     from nexusai.modules.mail import accounts
 
     config = ctx.config
     account = account or accounts.current_account(config)
-    is_mail = agent == mail_agent.AGENT
-    # The lead reads every agent's rows (Posty has [*]); the others their own and everyone's.
-    rows = [
-        row
-        for row in memory_rows.in_scope(
-            ctx, agent, account, senders, reads_all=agent == cards.ENGINE
-        )
-        if row.id != exclude_memory
-    ]
-    instructions, known = memory_rows.parts(rows)
+    # Fed by its file alone (IL-33): an agent the person made reads its template's file.
+    own = cards.engine(ctx.bus.db, agent)
+    context = recall.context_of(own)
+    found = recall.recall(
+        ctx, own, task_text, account=account, senders=senders, exclude=exclude_memory
+    )
+    instructions, known = memory_rows.parts(found.instructions, found.facts, recall.header(found))
+    if not found.pushed and not found.cut:
+        known = ""
     layers = prompts_builder.build_layers(
         config,
         agent,
@@ -123,17 +126,23 @@ def layers_for(
         instructions=instructions,
         capabilities=capabilities,
         about=about_person(ctx),
-        corrections=feedback.layer(ctx.bus.db, account) if is_mail else "",
-        mailbox=signals.mailbox_layer(ctx, account) if is_mail else "",
+        corrections=feedback.layer(ctx.bus.db, account) if "corrections" in context else "",
+        mailbox=signals.mailbox_layer(ctx, account) if "top-contacts" in context else "",
+        brief_now=briefs.current_layer(ctx) if "brief-now" in context else "",
+        know=prompts_builder.know_how() if "know-how" in context else "",
+        context=context,
         db=ctx.bus.db,
         skills=skills.index(ctx, agent, task_text),
         tools=tools,
         waiting=_waiting(ctx, agent),
         **values,
     )
-
-    if agent == "daily-prep":
-        layers.append(Layer("The brief on Today now", briefs.current_layer(ctx)))
+    record = recall.record(found)
+    if recorded is not None:
+        recorded.update(record)
+    # The run's record keeps which rows it was pushed and which were cut (IL-7).
+    if layers:
+        layers[0] = Layer(layers[0].name, layers[0].text, record)
     return layers
 
 

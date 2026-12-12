@@ -56,6 +56,7 @@ def ctx(config: Config) -> Iterator[Context]:
             gateway.GENERATION_MIGRATION,
             gateway.RUN_LIMIT_MIGRATION,
             gateway.RUN_LIMIT_SINCE_MIGRATION,
+            gateway.RUN_RECORD_MIGRATION,
             *notifications_module.migrations,
         ]
     )

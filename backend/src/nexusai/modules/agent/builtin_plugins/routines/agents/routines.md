@@ -4,6 +4,12 @@ description: 'Give it anything that should happen by itself, later or again: "ev
   status", "every morning, list what''s due", "each month, check the invoices". Not for a reminder
   that only tells the person something; {{agent.session.name}} sets those.'
 nexusai:
+  # What this agent is sent, in order; a part left out is off (INTELLIGENCE_LAYER decision 25).
+  context: [system, who-you-are, role, instructions, about, facts]
+  memory:
+    reads: ['*']
+    instructions: 12
+    factsChars: 2000
   displayName: Routines agent
   handle: routines
   role: 'Sets up things that run by themselves, at the times you choose. Nothing runs before you

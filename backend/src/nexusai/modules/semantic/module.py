@@ -84,7 +84,11 @@ EXCERPT_CHARS = 240
 MAIL = "mail"
 DOCUMENT = "document"
 KINDS = (MAIL, DOCUMENT)
-MOST_CHUNKS = {MAIL: MAIL_CHUNKS, DOCUMENT: DOCUMENT_CHUNKS}
+# Memory rows (INTELLIGENCE_LAYER §10): a few short lines, embedded once on save, so recall
+# embeds only its input. Not shown as an index of its own.
+MEMORY = "memory"
+INDEXED = (*KINDS, MEMORY)
+MOST_CHUNKS = {MAIL: MAIL_CHUNKS, DOCUMENT: DOCUMENT_CHUNKS, MEMORY: 1}
 NAMES = {MAIL: "emails", DOCUMENT: "documents"}
 HUB_CHECK_SECONDS = 3.0
 PLACE_MARK = re.compile(
@@ -168,7 +172,9 @@ class Engine:
         self.errors: dict[str, str] = {}
         self.embedder: Embedder | None = None
         self.embedder_model: str | None = None
-        self.stores = {kind: IndexStore(self.home, kind, ctx.config.database_key) for kind in KINDS}
+        self.stores = {
+            kind: IndexStore(self.home, kind, ctx.config.database_key) for kind in INDEXED
+        }
         self.queue: deque[tuple[str, str]] = deque()
         self.queue_for: str | None = None
         self.stale_queue = True
@@ -411,6 +417,15 @@ class Engine:
 
     def _refill(self, model: str) -> None:
         """What has no vectors yet: mail, then uploads, then attachments. Nothing is read twice."""
+        # Memory first: a handful of short rows, and a run is waiting to recall them. A row's ref
+        # carries its version, so an edit is embedded again and the old text never matches.
+        done = self.stores[MEMORY].done_refs(model)
+        try:
+            kept = self.db.fetch_all("SELECT id, version FROM memory WHERE status = 'active'")
+        except Exception:  # noqa: BLE001 - no memory table in a Home without the agent module
+            kept = []
+        memory = [(MEMORY, f"{r['id']}.{r['version']}") for r in kept]
+        memory = [item for item in memory if item[1] not in done]
         # Mail waits for sorting, so what the person keeps from the AI is never embedded.
         sorted_ = self._mail_sorted()
         rows = (
@@ -438,13 +453,20 @@ class Engine:
             ref = f"m:{row['message']}:{row['part_index']}"
             if ref not in done:
                 items.append((DOCUMENT, ref))
-        self.queue = deque(items)
+        self.queue = deque(memory + items)
         self.queue_for = model
         self.stale_queue = False
         self.last_refill = time.monotonic()
 
     def _text_of(self, kind: str, ref: str) -> str | None:
         """None if the thing has gone since."""
+        if kind == MEMORY:
+            identifier, _, version = ref.partition(".")
+            rows = self.db.fetch_all(
+                "SELECT text FROM memory WHERE id = ? AND version = ? AND status = 'active'",
+                (int(identifier), int(version or 0)),
+            )
+            return str(rows[0]["text"]) if rows else None
         if kind == MAIL:
             rows = self.db.fetch_all(
                 "SELECT subject, from_name, own_text FROM messages WHERE id = ?", (int(ref),)
@@ -513,6 +535,13 @@ class Engine:
         return True
 
     def _loop(self) -> None:
+        # Loaded at start, so a run's recall needn't wait for it (it falls back to keyword then).
+        # shortcut: unloaded again after IDLE_UNLOAD_SECONDS idle; keep it loaded if recall misses.
+        if self.is_ready():
+            try:
+                self._load(self.active())
+            except Exception:
+                log.exception("semantic_load_failed")
         while not self.stopping.is_set():
             worked = False
             if self.is_ready():
@@ -592,7 +621,7 @@ class Engine:
         vector = np.asarray(self._load(model).embed([text], query=True)[0], dtype=np.float32)
         found = [
             item
-            for kind in KINDS
+            for kind in INDEXED
             if kind in kinds
             for item in self.stores[kind].vector_index(model.id).search(vector, limit)
         ]
@@ -762,6 +791,7 @@ def import_files(command: ImportModel, ctx: Context) -> SemanticStatus:
 @semantic_module.on("mail.*", "semantic.mail")
 @semantic_module.on("document.indexed", "semantic.new_document")
 @semantic_module.on("documents.changed", "semantic.changed_document")
+@semantic_module.on("memory.changed", "semantic.changed_memory")
 def something_new(event: AppEvent, ctx: Context) -> None:
     if _engine is not None:
         _engine.stale_queue = True
