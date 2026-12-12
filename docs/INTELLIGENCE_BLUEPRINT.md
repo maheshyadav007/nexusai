@@ -114,11 +114,12 @@ Nothing private leaves the computer. Masking stays in the gateway, as now.
 <details><summary>Diagram source</summary>
 
 ```mermaid
+%%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": false, "nodeSpacing": 28, "rankSpacing": 32, "padding": 8}}}%%
 flowchart TD
   A[New email synced] --> R
 
   subgraph R[1 · Rules, no model]
-    B{Header rules / Exact folder /<br/>Hide from AI?}
+    B[Header rules / Exact folder /<br/>Hide from AI?]
     B1[Filed by rule]
   end
 
@@ -167,18 +168,19 @@ Dashed amber box = planned, empty for now. A zoom below a flow opens one of its 
 <details><summary>Diagram source</summary>
 
 ```mermaid
+%%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": false, "nodeSpacing": 28, "rankSpacing": 32, "padding": 8}}}%%
 flowchart TD
   D[Candidate matters<br/>from the flow above]
   subgraph DZ[Zoom · candidate matters, as built now]
     direction TB
-    Z1{Needs something?<br/>waiting on you or others, high,<br/>or a task you kept · not hidden from AI}
+    Z1[Needs something?<br/>waiting on you or others, high,<br/>or a task you kept · not hidden from AI]
     Z0[No matter: stays a conversation]
-    Z2{Already in a matter?}
+    Z2[Already in a matter?]
     Z3[Adds mail or sent to its timeline]
     Z4[Facts from each conversation:<br/>ids in subject + first 600 chars of new words ·<br/>senders · people · subjects]
     Z5[Scores open matters, last 30 days:<br/>shared id +5 · same sender and subject +4 ·<br/>2+ same people +2 · same sender alone: AI only]
     Z6[Top 3 shown to the Mail agent, each with why]
-    Z7{After judging}
+    Z7[After judging]
     Z8[AI picked one, checked on the list<br/>how = ai · why = its reason]
     Z9[Code sure: 5+ and next 3 behind<br/>how = rule · why = what matched]
     Z10[New matter · how = start<br/>alike one linked as related, never merged]
@@ -210,6 +212,7 @@ It is kept empty on purpose. How-it-reached-you was planned there and dropped (p
 <details><summary>Diagram source</summary>
 
 ```mermaid
+%%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": false, "nodeSpacing": 28, "rankSpacing": 32, "padding": 8}}}%%
 flowchart LR
   M[Morning schedule] --> P[Plate in code:<br/>matters + open work,<br/>judged mail with reasons]
   E[Matters changed during the day] --> Q[Batch: wait for quiet,<br/>at most every N minutes]
@@ -219,7 +222,7 @@ flowchart LR
   U --> T[Today]
   T --> R[You react per line:<br/>useful · not useful · leave this kind out]
   R --> F[(brief reactions)]
-  F --> H{Same reaction<br/>3 times?}
+  F --> H[Same reaction<br/>3 times?]
   H -- yes --> P2[Proposal: preference for the brief]
 ```
 
@@ -236,9 +239,10 @@ Code only removes or updates lines between runs, for example when a matter close
 <details><summary>Diagram source</summary>
 
 ```mermaid
+%%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": false, "nodeSpacing": 28, "rankSpacing": 32, "padding": 8}}}%%
 flowchart TD
   S["You: 'Swarm mail isn't important unless it names me'"] --> P[Posty works out the scope:<br/>agent = mail, topic = Swarm]
-  P --> X{Scope clear?}
+  P --> X[Scope clear?]
   X -- no --> A[Posty asks one question with choices]
   A --> P
   X -- yes --> V[Shows it before saving: Use it / Keep mine]
@@ -262,16 +266,17 @@ The same path covers editing memory ("forget that I'm interviewing"), the brief 
 <details><summary>Diagram source</summary>
 
 ```mermaid
+%%{init: {"theme": "neutral", "themeVariables": {"fontSize": "13px"}, "flowchart": {"htmlLabels": false, "nodeSpacing": 28, "rankSpacing": 32, "padding": 8}}}%%
 flowchart TD
-  J[Agent decides] --> Y{You change it?}
+  J[Agent decides] --> Y[You change it?]
   Y -- no --> K[Counts as kept<br/>never read as 'you liked it']
   Y -- yes --> C[(Correction: old, new, run,<br/>part versions)]
   C --> CASE[(Case: email + wrong + right)]
   C --> RJ[Similar open mail judged again · Undo]
   C --> L[Next judgement for this sender<br/>sees the correction in What it learned]
-  C --> H{Same correction<br/>3 times?}
+  C --> H[Same correction<br/>3 times?]
   H -- yes --> PR[Proposal: lasting preference]
-  PR --> D{You decide}
+  PR --> D[You decide]
   D -- Use it --> PREF[(Preference, versioned)]
   D -- Keep mine --> NO[Not asked again]
   PREF --> L
