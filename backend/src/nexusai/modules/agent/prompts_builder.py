@@ -80,7 +80,6 @@ def build_layers(
     about: str = "",
     corrections: str = "",
     mailbox: str = "",
-    brief_wishes: str = "",
     db: Database | None = None,
     skills: list[str] | None = None,
     tools: Collection[str] | None = None,
@@ -141,8 +140,6 @@ def build_layers(
         layers.append(Layer("About the person", about))
     if corrections:
         layers.append(Layer("What you corrected", corrections))
-    if brief_wishes:
-        layers.append(Layer("How they want the brief", brief_wishes))
     if mailbox:
         layers.append(Layer("What the mailbox shows", mailbox))
     if memory:

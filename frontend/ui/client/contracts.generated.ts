@@ -2777,13 +2777,11 @@ export type Link4 = string;
 export type TaskId = number | null;
 export type Session11 = string;
 export type Artifact = number | null;
-export type Rating = ("up" | "down") | null;
 export type Comment = string;
 export type Day = string;
-export type Rating1 = string | null;
 export type Comment1 = string;
-export type Rating2 = string | null;
 export type Comment2 = string;
+export type Memory = number;
 export type Id74 = string;
 export type Name46 = string;
 export type Does = string;
@@ -2937,7 +2935,6 @@ export type PrepSources = SourceRef[];
 export type PrepAt = string | null;
 export type PrepArtifact = number | null;
 export type PrepFreshness = "fresh" | "stale" | "partial" | "failed" | "none";
-export type PrepRating = string | null;
 export type PrepComment = string;
 export type Due1 = DueItem[];
 export type Id89 = number;
@@ -2986,15 +2983,12 @@ export type Text22 = string;
 export type Agent10 = string;
 export type Account3 = string | null;
 export type Who2 = string[];
-export type Id92 = string;
-export type Thread11 = number;
-export type Action2 = "opened";
 export type Matched = number;
 export type Total10 = number;
 export type Examples4 = string[];
 export type Instruction1 = string;
 export type Explanation = string;
-export type Id93 = number;
+export type Id92 = number;
 export type Title20 = string;
 export type Status21 = string;
 export type Time18 = string;
@@ -3005,9 +2999,9 @@ export type Running1 = number;
 export type Failed1 = number;
 export type OldestPending = string | null;
 export type Items3 = AgentQueueItem[];
-export type Id94 = number;
-export type Action3 = "retry" | "cancel";
-export type Thread12 = number;
+export type Id93 = number;
+export type Action2 = "retry" | "cancel";
+export type Thread11 = number;
 export type Subject14 = string;
 export type Before2 = string;
 export type After = string;
@@ -3030,13 +3024,13 @@ export type LastLoaded = string | null;
 export type Name51 = string;
 export type Default1 = string;
 export type Arguments2 = SkillArgument[];
-export type Id95 = number;
+export type Id94 = number;
 export type Name52 = string;
 export type Trigger3 = string;
 export type LastResult1 = string | null;
 export type LastTime = string | null;
 export type UsedBy = SkillUse[];
-export type Id96 = number;
+export type Id95 = number;
 export type Name53 = string;
 export type Description12 = string;
 export type Agents4 = string[];
@@ -3055,10 +3049,10 @@ export type Skills4 = Skill[];
 export type Proposals = SkillProposal[];
 export type Url4 = string | null;
 export type Text24 = string | null;
-export type Id97 = number;
+export type Id96 = number;
 export type Approve = boolean;
 export type Name56 = string;
-export type Id98 = number;
+export type Id97 = number;
 export type Kind20 = string;
 export type Agent11 = string | null;
 export type TaskId3 = number | null;
@@ -3078,7 +3072,7 @@ export type Edges = MapEdge[];
 export type Cycles = string[][];
 export type Alerts = MonitorAlert[];
 export type Kind21 = "run" | "model" | "tool" | "skill" | "message";
-export type Id99 = string;
+export type Id98 = string;
 export type Name57 = string;
 export type Agent12 = string | null;
 export type Time20 = string;
@@ -3090,13 +3084,13 @@ export type Limit6 = number;
 export type Runs3 = RunSpan[];
 export type Turn3 = number;
 export type Kind22 = "task" | "reminder";
-export type Id100 = number;
+export type Id99 = number;
 export type Title21 = string;
 export type When6 = string | null;
-export type Thread13 = number | null;
+export type Thread12 = number | null;
 export type Proposed1 = boolean;
 export type Parent5 = number | null;
-export type Id101 = number;
+export type Id100 = number;
 export type Title22 = string;
 export type State14 = "waiting_on_you" | "waiting_on_others" | "fyi" | "done";
 export type Next = string | null;
@@ -3109,7 +3103,7 @@ export type Work = MatterWork[];
 export type LastDate2 = string;
 export type QuietDays1 = number;
 export type Started1 = string | null;
-export type Id102 = number;
+export type Id101 = number;
 export type Matter2 = number;
 export type Title23 = string;
 export type Time21 = string;
@@ -3152,7 +3146,7 @@ export type Label10 = string;
 export type Marks = MatterMark[];
 export type Start1 = string;
 export type Lanes = MatterLane[];
-export type Id103 = number;
+export type Id102 = number;
 export type Subject15 = string;
 export type Status24 = string;
 export type Emails7 = number;
@@ -3172,7 +3166,7 @@ export type People3 = string[];
 export type Related = MatterLinkRow[];
 export type Files2 = MatterFile[];
 export type Done3 = MatterWork[];
-export type Id104 = number;
+export type Id103 = number;
 export type Before3 = number;
 export type Events3 = MatterChange[];
 export type Earlier1 = boolean;
@@ -3200,7 +3194,7 @@ export type Keep = string[];
  * @maxItems 100
  */
 export type Refs = string[];
-export type Id105 = number;
+export type Id104 = number;
 export type Into2 = number;
 export type Matter6 = number;
 export type Ref6 = string;
@@ -3209,17 +3203,17 @@ export type Start2 = string | null;
 export type Days = number;
 export type IncludeDone = boolean;
 export type Matters = MatterRow[];
+export type Id105 = number;
 export type Id106 = number;
-export type Id107 = number;
-export type Thread14 = number;
+export type Thread13 = number;
 export type Closed = number;
 export type Session14 = string;
 export type Text26 = string;
-export type Id108 = number;
+export type Id107 = number;
 export type Text27 = string;
-export type Id109 = number;
+export type Id108 = number;
 export type Session15 = string;
-export type Id110 = number;
+export type Id109 = number;
 export type Text28 = string;
 export type Created7 = string;
 export type Items5 = QueuedMessage[];
@@ -3242,12 +3236,12 @@ export type Text29 = string;
 export type Items7 = ChatEntry[];
 export type Slash = ChatEntry[];
 export type At2 = ChatEntry[];
-export type Id111 = number;
+export type Id110 = number;
 export type Title31 = string;
 export type Notes = string;
 export type Status25 = "todo" | "in_progress" | "done";
 export type Due3 = string | null;
-export type Thread15 = number | null;
+export type Thread14 = number | null;
 export type Source15 = "user" | "agent";
 export type Proposed3 = boolean;
 export type Created8 = string;
@@ -3256,19 +3250,19 @@ export type Completed = string | null;
 export type LooksDone = string | null;
 export type IncludeDone1 = boolean;
 export type Tasks1 = Task[];
-export type Id112 = number | null;
+export type Id111 = number | null;
 export type Title32 = string;
 export type Notes1 = string;
 export type Status26 = "todo" | "in_progress" | "done";
 export type Due4 = string | null;
-export type Thread16 = number | null;
+export type Thread15 = number | null;
 export type Proposed4 = boolean;
+export type Id112 = number;
 export type Id113 = number;
-export type Id114 = number;
 export type Title33 = string;
 export type When9 = string;
 export type Repeat = "none" | "interval" | "day" | "week" | "month" | "year";
-export type Thread17 = number | null;
+export type Thread16 = number | null;
 export type Task1 = number | null;
 export type Source16 = "user" | "agent";
 export type Proposed5 = boolean;
@@ -3283,11 +3277,11 @@ export type WindowEnd = string | null;
 export type Until2 = string | null;
 export type IncludeDone2 = boolean;
 export type Reminders = Reminder[];
-export type Id115 = number | null;
+export type Id114 = number | null;
 export type Title34 = string;
 export type When10 = string;
 export type Repeat1 = "none" | "interval" | "day" | "week" | "month" | "year";
-export type Thread18 = number | null;
+export type Thread17 = number | null;
 export type Task2 = number | null;
 export type Proposed6 = boolean;
 export type EveryMinutes3 = number | null;
@@ -3295,11 +3289,11 @@ export type Days2 = (0 | 1 | 2 | 3 | 4 | 5 | 6)[] | null;
 export type WindowStart1 = string | null;
 export type WindowEnd1 = string | null;
 export type Until3 = string | null;
-export type Id116 = number;
+export type Id115 = number;
 export type Minutes = number;
-export type Id117 = number;
+export type Id116 = number;
 export type Ok5 = boolean;
-export type Id118 = string;
+export type Id117 = string;
 export type Label11 = string;
 export type Description13 = string;
 export type SizeBytes = number;
@@ -3330,20 +3324,20 @@ export type MemoryBytes = number;
 export type FreeBytes = number;
 export type Cores = number;
 export type Kind29 = "mail" | "document";
-export type Id119 = string | null;
-export type Id120 = string;
+export type Id118 = string | null;
+export type Id119 = string;
 export type Mirror1 = string | null;
-export type Id121 = string;
+export type Id120 = string;
 export type Folder19 = string;
 export type Kind30 = "mail" | "document";
 export type Ref8 = string;
 export type Score1 = number;
 export type Excerpt1 = string;
 export type Place2 = string | null;
-export type Id122 = string;
+export type Id121 = string;
 export type Name59 = string;
 export type Description14 = string;
-export type Id123 = string;
+export type Id122 = string;
 export type Name60 = string;
 export type Kind31 = "email" | "mcp";
 export type Url5 = string | null;
@@ -3382,8 +3376,8 @@ export type Command4 = string | null;
  * @maxItems 50
  */
 export type Args3 = string[];
+export type Id123 = string;
 export type Id124 = string;
-export type Id125 = string;
 export type Enabled19 = boolean;
 export type Name62 = string;
 export type Label12 = string;
@@ -3391,7 +3385,7 @@ export type Hint = string;
 export type Value8 = string;
 export type Company = string;
 export type FromCompany = boolean;
-export type Id126 = string;
+export type Id125 = string;
 export type Name63 = string;
 export type By2 = string;
 export type Description15 = string;
@@ -3399,8 +3393,8 @@ export type Note4 = string;
 export type Available1 = boolean;
 export type Fields = IntegrationField[];
 export type Integrations = BuiltInIntegration[];
+export type Id126 = string;
 export type Id127 = string;
-export type Id128 = string;
 export type State19 = "idle" | "waiting" | "failed";
 export type UserCode = string | null;
 export type VerificationUrl = string | null;
@@ -3553,7 +3547,7 @@ export type Handles =
     ];
 export type Email = string;
 export type Phone = string;
-export type Id129 = string;
+export type Id128 = string;
 export type Name64 = string;
 export type Transport4 = "inbox" | "push" | "mcp";
 export type Capabilities = (
@@ -3687,7 +3681,7 @@ export type Deleted = number;
 export type Tagged = number;
 export type Source18 = string;
 export type Sources = MessageSource[];
-export type Id130 = number;
+export type Id129 = number;
 export type Source19 = string;
 export type SourceName = string;
 export type SourceRoomId3 = string;
@@ -3705,7 +3699,7 @@ export type CanSend = boolean;
 export type Marks1 = ("from_me" | "mentions_posty" | "mentions_me" | "mentions_my_team" | "mentions_all")[];
 export type Rooms1 = RoomRow[];
 export type Active5 = number;
-export type Id131 = number;
+export type Id130 = number;
 export type Number = number;
 export type SourceMessageId2 = string;
 export type Sender21 = string;
@@ -3738,11 +3732,11 @@ export type Seen3 = boolean;
 export type Messages10 = ShownMessage[];
 export type Total13 = number;
 export type First = number;
-export type Id132 = number;
+export type Id131 = number;
 export type Before4 = number | null;
 export type Limit7 = number;
+export type Id132 = number;
 export type Id133 = number;
-export type Id134 = number;
 export type Pinned2 = boolean | null;
 export type AiLevel1 = ("off" | "when_i_ask" | "works_for_me") | null;
 export type ReplyWhere2 = ("nexusai" | "source") | null;
@@ -3752,14 +3746,14 @@ export type Limit8 = number;
 export type Room2 = number;
 export type RoomName = string;
 export type Items8 = FoundMessage[];
-export type Id135 = string;
+export type Id134 = string;
 export type Source20 = string;
 export type SourceRoomId4 = string;
 export type Text32 = string;
 export type ReplyTo2 = string | null;
 export type Created11 = string;
 export type Status27 = "waiting" | "sent" | "failed";
-export type Id136 = number;
+export type Id135 = number;
 export type Text33 = string;
 export type ReplyTo3 = string | null;
 export type Items9 = OutgoingMessage[];
@@ -3768,7 +3762,7 @@ export type Room3 = number;
 export type Session18 = string;
 export type Running2 = boolean;
 export type Items10 = RoomSession[];
-export type Id137 = number;
+export type Id136 = number;
 export type Room4 = number;
 export type Message6 = number;
 export type Tag4 = "from_me" | "mentions_posty" | "mentions_me" | "mentions_my_team" | "mentions_all";
@@ -3780,7 +3774,7 @@ export type Text34 = string;
 export type Code = string;
 export type Message7 = string;
 export type TraceId2 = string | null;
-export type Id138 = string;
+export type Id137 = string;
 export type Seq1 = number;
 export type Type2 = string;
 export type Version9 = number;
@@ -3827,7 +3821,7 @@ export type DeveloperOptions1 = boolean | null;
 export type IslandWords1 = boolean | null;
 export type SoundOff1 = string[] | null;
 export type PriorityShows1 = ("waiting_on_you" | "waiting_on_others" | "important" | "folders" | "unfiled")[] | null;
-export type Id139 = string;
+export type Id138 = string;
 export type Name68 = string;
 export type Efforts = string[];
 export type Models1 = AvailableModel[];
@@ -3853,7 +3847,7 @@ export type Provider5 = "claude-cli" | "gemini";
 export type Provider6 = "claude-cli" | "gemini";
 export type Code1 = string;
 export type Provider7 = "claude-cli" | "gemini";
-export type Id140 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
+export type Id139 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
 export type State22 = "ready" | "signed_out" | "missing" | "not_set_up";
 export type Detail9 = string | null;
 export type Models2 = AvailableModel[];
@@ -3928,10 +3922,10 @@ export type About = string;
 export type Fields1 = string[];
 export type Kind36 = string | null;
 export type Kind37 = string | null;
-export type Id141 = number | null;
+export type Id140 = number | null;
 export type About1 = string;
 export type Muted3 = boolean;
-export type Id142 = number;
+export type Id141 = number;
 export type Time26 = string;
 export type Kind38 = string;
 export type Title37 = string;
@@ -4406,7 +4400,6 @@ export interface Contracts {
   GetToday?: GetToday;
   PreviewMemory?: PreviewMemory;
   UseStarters?: UseStarters;
-  RecordInteraction?: RecordInteraction;
   MemoryPreview?: MemoryPreview;
   AgentQueueItem?: AgentQueueItem;
   GetAgentQueue?: GetAgentQueue;
@@ -8345,8 +8338,7 @@ export interface DueItem {
 export interface ReactToBrief {
   session: Session11;
   artifact?: Artifact;
-  rating?: Rating;
-  comment?: Comment;
+  comment: Comment;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -8354,7 +8346,6 @@ export interface ReactToBrief {
  */
 export interface BriefReaction {
   day: Day;
-  rating?: Rating1;
   comment?: Comment1;
   [k: string]: unknown;
 }
@@ -8363,8 +8354,8 @@ export interface BriefReaction {
  * via the `definition` "BriefReacted".
  */
 export interface BriefReacted {
-  rating?: Rating2;
   comment?: Comment2;
+  memory: Memory;
   [k: string]: unknown;
 }
 /**
@@ -8752,7 +8743,6 @@ export interface TodayView {
   prep_at?: PrepAt;
   prep_artifact?: PrepArtifact;
   prep_freshness?: PrepFreshness;
-  prep_rating?: PrepRating;
   prep_comment?: PrepComment;
   due?: Due1;
   [k: string]: unknown;
@@ -8924,15 +8914,6 @@ export interface UseStarters {
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
- * via the `definition` "RecordInteraction".
- */
-export interface RecordInteraction {
-  id: Id92;
-  thread: Thread11;
-  action: Action2;
-}
-/**
- * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "MemoryPreview".
  */
 export interface MemoryPreview {
@@ -8948,7 +8929,7 @@ export interface MemoryPreview {
  * via the `definition` "AgentQueueItem".
  */
 export interface AgentQueueItem {
-  id: Id93;
+  id: Id92;
   title: Title20;
   status: Status21;
   time: Time18;
@@ -8980,8 +8961,8 @@ export interface AgentQueue {
  * via the `definition` "QueueAction".
  */
 export interface QueueAction {
-  id: Id94;
-  action: Action3;
+  id: Id93;
+  action: Action2;
   [k: string]: unknown;
 }
 /**
@@ -8989,7 +8970,7 @@ export interface QueueAction {
  * via the `definition` "MemoryDecision".
  */
 export interface MemoryDecision {
-  thread: Thread12;
+  thread: Thread11;
   subject: Subject14;
   before: Before2;
   after: After;
@@ -9048,7 +9029,7 @@ export interface SkillArgument {
  * via the `definition` "SkillUse".
  */
 export interface SkillUse {
-  id: Id95;
+  id: Id94;
   name: Name52;
   trigger: Trigger3;
   last_result?: LastResult1;
@@ -9060,7 +9041,7 @@ export interface SkillUse {
  * via the `definition` "SkillProposal".
  */
 export interface SkillProposal {
-  id: Id96;
+  id: Id95;
   name: Name53;
   description: Description12;
   agents: Agents4;
@@ -9120,7 +9101,7 @@ export interface AddSkill {
  * via the `definition` "DecideSkill".
  */
 export interface DecideSkill {
-  id: Id97;
+  id: Id96;
   approve: Approve;
 }
 /**
@@ -9135,7 +9116,7 @@ export interface SkillName {
  * via the `definition` "MonitorAlert".
  */
 export interface MonitorAlert {
-  id: Id98;
+  id: Id97;
   kind: Kind20;
   agent?: Agent11;
   task_id?: TaskId3;
@@ -9187,7 +9168,7 @@ export interface AgentMap {
  */
 export interface RunSpan {
   kind: Kind21;
-  id: Id99;
+  id: Id98;
   name: Name57;
   agent?: Agent12;
   time: Time20;
@@ -9232,10 +9213,10 @@ export interface SeeAlerts {
  */
 export interface MatterWork {
   kind: Kind22;
-  id: Id100;
+  id: Id99;
   title: Title21;
   when?: When6;
-  thread?: Thread13;
+  thread?: Thread12;
   proposed?: Proposed1;
   parent?: Parent5;
   [k: string]: unknown;
@@ -9245,7 +9226,7 @@ export interface MatterWork {
  * via the `definition` "MatterRow".
  */
 export interface MatterRow {
-  id: Id101;
+  id: Id100;
   title: Title22;
   state: State14;
   next?: Next;
@@ -9266,7 +9247,7 @@ export interface MatterRow {
  * via the `definition` "MatterChange".
  */
 export interface MatterChange {
-  id: Id102;
+  id: Id101;
   matter: Matter2;
   title: Title23;
   time: Time21;
@@ -9335,7 +9316,7 @@ export interface MattersWeek {
  * via the `definition` "MatterThread".
  */
 export interface MatterThread {
-  id: Id103;
+  id: Id102;
   subject: Subject15;
   status: Status24;
   emails: Emails7;
@@ -9387,7 +9368,7 @@ export interface MatterDetail {
  * via the `definition` "GetMatterEvents".
  */
 export interface GetMatterEvents {
-  id: Id104;
+  id: Id103;
   before: Before3;
 }
 /**
@@ -9453,7 +9434,7 @@ export interface ReopenMatterItems {
  * via the `definition` "MergeMatters".
  */
 export interface MergeMatters {
-  id: Id105;
+  id: Id104;
   into: Into2;
 }
 /**
@@ -9498,21 +9479,21 @@ export interface MatterList {
  * via the `definition` "GetMatter".
  */
 export interface GetMatter {
-  id: Id106;
+  id: Id105;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "MatterAction".
  */
 export interface MatterAction {
-  id: Id107;
+  id: Id106;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "UnlinkThread".
  */
 export interface UnlinkThread {
-  thread: Thread14;
+  thread: Thread13;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -9537,7 +9518,7 @@ export interface QueueMessage {
  * via the `definition` "EditQueued".
  */
 export interface EditQueued {
-  id: Id108;
+  id: Id107;
   text: Text27;
 }
 /**
@@ -9545,7 +9526,7 @@ export interface EditQueued {
  * via the `definition` "RemoveQueued".
  */
 export interface RemoveQueued {
-  id: Id109;
+  id: Id108;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -9560,7 +9541,7 @@ export interface GetSessionQueue {
  * via the `definition` "QueuedMessage".
  */
 export interface QueuedMessage {
-  id: Id110;
+  id: Id109;
   text: Text28;
   created: Created7;
   [k: string]: unknown;
@@ -9671,12 +9652,12 @@ export interface ChatEntries {
  * via the `definition` "Task".
  */
 export interface Task {
-  id: Id111;
+  id: Id110;
   title: Title31;
   notes: Notes;
   status: Status25;
   due: Due3;
-  thread: Thread15;
+  thread: Thread14;
   source: Source15;
   proposed: Proposed3;
   created: Created8;
@@ -9706,12 +9687,12 @@ export interface TaskList {
  * via the `definition` "SaveTask".
  */
 export interface SaveTask {
-  id?: Id112;
+  id?: Id111;
   title: Title32;
   notes?: Notes1;
   status?: Status26;
   due?: Due4;
-  thread?: Thread16;
+  thread?: Thread15;
   proposed?: Proposed4;
 }
 /**
@@ -9719,18 +9700,18 @@ export interface SaveTask {
  * via the `definition` "TaskAction".
  */
 export interface TaskAction {
-  id: Id113;
+  id: Id112;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "Reminder".
  */
 export interface Reminder {
-  id: Id114;
+  id: Id113;
   title: Title33;
   when: When9;
   repeat: Repeat;
-  thread: Thread17;
+  thread: Thread16;
   task: Task1;
   source: Source16;
   proposed: Proposed5;
@@ -9767,11 +9748,11 @@ export interface ReminderList {
  * via the `definition` "SaveReminder".
  */
 export interface SaveReminder {
-  id?: Id115;
+  id?: Id114;
   title: Title34;
   when: When10;
   repeat?: Repeat1;
-  thread?: Thread18;
+  thread?: Thread17;
   task?: Task2;
   proposed?: Proposed6;
   every_minutes?: EveryMinutes3;
@@ -9785,7 +9766,7 @@ export interface SaveReminder {
  * via the `definition` "SnoozeReminder".
  */
 export interface SnoozeReminder {
-  id: Id116;
+  id: Id115;
   minutes?: Minutes;
 }
 /**
@@ -9793,7 +9774,7 @@ export interface SnoozeReminder {
  * via the `definition` "ReminderAction".
  */
 export interface ReminderAction {
-  id: Id117;
+  id: Id116;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -9808,7 +9789,7 @@ export interface PlannerDone {
  * via the `definition` "LocalModel".
  */
 export interface LocalModel {
-  id: Id118;
+  id: Id117;
   label: Label11;
   description: Description13;
   size_bytes: SizeBytes;
@@ -9895,14 +9876,14 @@ export interface GetSemanticStatus {
  * via the `definition` "DownloadModel".
  */
 export interface DownloadModel {
-  id?: Id119;
+  id?: Id118;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "ModelName".
  */
 export interface ModelName {
-  id: Id120;
+  id: Id119;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -9918,7 +9899,7 @@ export interface SaveSemanticSettings {
  * via the `definition` "ImportModel".
  */
 export interface ImportModel {
-  id: Id121;
+  id: Id120;
   folder: Folder19;
 }
 /**
@@ -9945,7 +9926,7 @@ export interface GetConnectors {
  * via the `definition` "ConnectorTool".
  */
 export interface ConnectorTool {
-  id: Id122;
+  id: Id121;
   name: Name59;
   description: Description14;
   parameters?: Parameters;
@@ -9961,7 +9942,7 @@ export interface Parameters {
  * via the `definition` "Connector".
  */
 export interface Connector {
-  id: Id123;
+  id: Id122;
   name: Name60;
   kind: Kind31;
   url?: Url5;
@@ -10043,14 +10024,14 @@ export interface Env2 {
  * via the `definition` "ConnectorAction".
  */
 export interface ConnectorAction {
-  id: Id124;
+  id: Id123;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "SetConnectorEnabled".
  */
 export interface SetConnectorEnabled {
-  id: Id125;
+  id: Id124;
   enabled: Enabled19;
 }
 /**
@@ -10083,7 +10064,7 @@ export interface IntegrationField {
  * via the `definition` "BuiltInIntegration".
  */
 export interface BuiltInIntegration {
-  id: Id126;
+  id: Id125;
   name: Name63;
   by: By2;
   description: Description15;
@@ -10106,7 +10087,7 @@ export interface BuiltIns {
  * via the `definition` "AddBuiltIn".
  */
 export interface AddBuiltIn {
-  id: Id127;
+  id: Id126;
 }
 /**
  * The person's own values for an integration's fields. An empty one goes back to the
@@ -10116,7 +10097,7 @@ export interface AddBuiltIn {
  * via the `definition` "SetBuiltInFields".
  */
 export interface SetBuiltInFields {
-  id: Id128;
+  id: Id127;
   values?: Values2;
 }
 export interface Values2 {
@@ -10193,7 +10174,7 @@ export interface SourceIdentity {
  * via the `definition` "MessageSource".
  */
 export interface MessageSource {
-  id: Id129;
+  id: Id128;
   name: Name64;
   transport: Transport4;
   capabilities?: Capabilities;
@@ -10412,7 +10393,7 @@ export interface ListMessageSources {
  * via the `definition` "RoomRow".
  */
 export interface RoomRow {
-  id: Id130;
+  id: Id129;
   source: Source19;
   source_name: SourceName;
   source_room_id: SourceRoomId3;
@@ -10450,7 +10431,7 @@ export interface ListRooms {
  * via the `definition` "ShownMessage".
  */
 export interface ShownMessage {
-  id: Id131;
+  id: Id130;
   number: Number;
   source_message_id: SourceMessageId2;
   sender: Sender21;
@@ -10490,7 +10471,7 @@ export interface RoomView {
  * via the `definition` "GetRoom".
  */
 export interface GetRoom {
-  id: Id132;
+  id: Id131;
   before?: Before4;
   limit?: Limit7;
 }
@@ -10499,14 +10480,14 @@ export interface GetRoom {
  * via the `definition` "MarkRoomRead".
  */
 export interface MarkRoomRead {
-  id: Id133;
+  id: Id132;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "SetRoom".
  */
 export interface SetRoom {
-  id: Id134;
+  id: Id133;
   pinned?: Pinned2;
   ai_level?: AiLevel1;
   reply_where?: ReplyWhere2;
@@ -10546,7 +10527,7 @@ export interface FoundMessages {
  * via the `definition` "OutgoingMessage".
  */
 export interface OutgoingMessage {
-  id: Id135;
+  id: Id134;
   source: Source20;
   source_room_id: SourceRoomId4;
   text: Text32;
@@ -10562,7 +10543,7 @@ export interface OutgoingMessage {
  * via the `definition` "SendRoomMessage".
  */
 export interface SendRoomMessage {
-  id: Id136;
+  id: Id135;
   text: Text33;
   reply_to?: ReplyTo3;
 }
@@ -10611,7 +10592,7 @@ export interface RoomSessionList {
  * via the `definition` "OpenRoomSession".
  */
 export interface OpenRoomSession {
-  id: Id137;
+  id: Id136;
 }
 /**
  * Event payload: one tag on one message, decided at ingest without a model.
@@ -10647,7 +10628,7 @@ export interface ApiError {
  * via the `definition` "AppEvent".
  */
 export interface AppEvent {
-  id: Id138;
+  id: Id137;
   seq: Seq1;
   type: Type2;
   version: Version9;
@@ -10759,7 +10740,7 @@ export interface UpdateSettings {
  * via the `definition` "AvailableModel".
  */
 export interface AvailableModel {
-  id: Id139;
+  id: Id138;
   name: Name68;
   efforts?: Efforts;
   [k: string]: unknown;
@@ -10914,7 +10895,7 @@ export interface ProviderList {
  * via the `definition` "ProviderRow".
  */
 export interface ProviderRow {
-  id: Id140;
+  id: Id139;
   state: State22;
   detail?: Detail9;
   models?: Models2;
@@ -11226,7 +11207,7 @@ export interface ListNotifications {
  * via the `definition` "MarkNotificationsRead".
  */
 export interface MarkNotificationsRead {
-  id?: Id141;
+  id?: Id140;
 }
 /**
  * Notifications from this sender stop (NT-6); muted False lets them through again.
@@ -11243,7 +11224,7 @@ export interface MuteNotifications {
  * via the `definition` "Notification".
  */
 export interface Notification {
-  id: Id142;
+  id: Id141;
   time: Time26;
   kind: Kind38;
   title: Title37;

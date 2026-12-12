@@ -157,7 +157,6 @@ export function AgentKnows() {
             {data.brief_reactions.map((item) => (
               <li key={item.day} data-testid="knows-brief-reaction" className="flex items-baseline gap-3 border-b border-line-subtle py-2 text-md">
                 <span className="shrink-0 text-sm tabular-nums text-ink-muted">{format(item.day)}</span>
-                {item.rating ? <Icon name={item.rating === "up" ? "like" : "dislike"} className="h-3 w-3 shrink-0 self-center text-ink-secondary" /> : null}
                 <span className="min-w-0 break-words text-ink-primary">{item.comment}</span>
               </li>
             ))}

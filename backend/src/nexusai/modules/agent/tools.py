@@ -3181,7 +3181,8 @@ def build_tools(
         from nexusai.modules.mail import accounts
 
         rows = ctx.bus.db.fetch_all(
-            "SELECT id,time,action,artifact,artifact_id,new_value FROM interaction_events WHERE actor='person' AND (account=? OR account IS NULL) ORDER BY time DESC LIMIT 30",
+            "SELECT id,time,action,artifact,artifact_id,old_value,new_value,refs,run FROM feedback"
+            " WHERE actor='person' AND (account=? OR account IS NULL) ORDER BY rowid DESC LIMIT 30",
             (accounts.current_account(ctx.config),),
         )
         return _untrusted(json.dumps([dict(r) for r in rows]))
@@ -3240,9 +3241,7 @@ def build_tools(
         speaker = _speaker()
         feedback_ids = {
             row["id"]
-            for row in ctx.bus.db.fetch_all(
-                "SELECT id FROM interaction_events WHERE actor = 'person'"
-            )
+            for row in ctx.bus.db.fetch_all("SELECT id FROM feedback WHERE actor = 'person'")
         }
         quotes = [item for item in evidence or [] if item not in feedback_ids]
         said = _person_words()

@@ -162,7 +162,6 @@ def test_a_proposed_row_pulled_with_read_memory_comes_back_untrusted(
     assert "Vendor sales mail is read" in told and "<untrusted>" in told
 
 
-@pending
 def test_a_correction_is_one_feedback_row_with_the_run_that_judged_it(
     client: TestClient, script: Script, fake: FakeMail
 ) -> None:
@@ -171,12 +170,15 @@ def test_a_correction_is_one_feedback_row_with_the_run_that_judged_it(
     fake.state.deliver(make_mail("Please review", body="Can you review by Friday?"))
     thread = triaged(client, "Please review")["id"]
     client.post("/api/commands/thread.setImportance", json={"id": thread, "importance": "high"})
-    rows = client.post("/api/queries/feedback.list", json={}).json()["rows"]
-    [row] = [r for r in rows if r["action"] == "re-marked"]
+
+    def remarked() -> list[dict[str, Any]]:
+        rows = client.post("/api/queries/feedback.list", json={"action": "re-marked"}).json()
+        return list(rows["rows"])
+
+    [row] = wait(remarked, "the correction is recorded")
     assert (row["old"], row["new"]) == ("normal", "high") and row["run"]
 
 
-@pending
 def test_what_the_person_writes_about_the_brief_is_a_brief_instruction(
     client: TestClient, script: Script
 ) -> None:
@@ -200,4 +202,6 @@ def test_what_the_person_writes_about_the_brief_is_a_brief_instruction(
         "daily-prep",
     )
     assert "people before projects" in agent_prompt(client, "daily-prep", "")
-    assert "people before projects" not in agent_prompt(client, "session", "anything")
+    # Scoped to the brief writer (checked above); Posty reads every agent's memory by design.
+    [row] = client.post("/api/queries/feedback.list", json={"action": "reacted"}).json()["rows"]
+    assert row["target"] == "brief" and row["run"]

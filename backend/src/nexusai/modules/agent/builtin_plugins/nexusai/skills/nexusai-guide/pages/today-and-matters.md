@@ -8,15 +8,15 @@ description: The brief, matters, Done and Dismiss, and the Approvals tab.
 
 - Today is the brief: what needs the person, what's due, and what came in since they looked. The counts at the top open Approvals and the matching group of matters.
 - The {{agent.daily-prep.name}} writes the brief every morning (a built-in routine), after new mail is in and judged. It saves it with `update_brief`; a reply in its chat isn't shown on Today.
-- Clicking a line of the brief opens its matter. Right-click or ⋯ on a line has Done and Dismiss.
-- The brief looks like a letter: one list numbered i., ii., iii., a P.S. for what got done since yesterday, and the envelope's red wax seal shows when it was last updated. At its foot: thumbs up, thumbs down, Tell … what to change and the sources; under it, how recent the mail it covers is and a link to overdue tasks. Its font is Settings › Appearance › Brief font.
+- Clicking a line of the brief opens its matter. Right-click or ⋯ on a line has Done and Not useful for me.
+- The brief looks like a letter: one list numbered i., ii., iii., a P.S. for what got done since yesterday, and the envelope's red wax seal shows when it was last updated. At its foot: the sources and Tell … what to change. What's written there is saved at once as an instruction for the brief, in the person's words, and the next brief follows it; under it, how recent the mail it covers is and a link to overdue tasks. Its font is Settings › Appearance › Brief font.
 - To change how the brief is written, the person tells the {{agent.daily-prep.name}} (or {{agent.session.name}}) "from now on…", which saves an instruction for it.
 
 ## Matters
 
 - A matter is one real thing going on, such as a deal, a request or a trip, with its conversations, tasks, reminders and what happened. The {{agent.mail.name}} puts mail into matters as it judges it.
 - The Matters page lists open matters in groups: waiting on the person first, then waiting on others, then worth knowing. One menu picks a group, or done and dismissed.
-- **Done** means finished. **Dismiss** means "not for me": its mail moves to worth knowing and leaves Priority. The two are kept apart.
+- **Done** means finished. **Not useful for me** (Dismiss): its mail moves to worth knowing and leaves Priority. The two are kept apart.
 - Under the open matter: Dismiss (X), where you are ("3 of 13"), Done (D), and Keep all (K) when {{agent.session.name}} has suggestions for it. After any of them the next matter opens, with Undo.
 - Agents find matters with `search_matters` and open one with `read_item` (its address, such as a matter's, comes from a search). They close, reopen, merge, link and unlink with `run_app_command`: `matters.done`, `matters.reopen`, `matters.merge`, `matters.unmerge`, `matters.attach`, `matters.unlink`, `matters.closeItems`, `matters.reopenItems`.
 - `list_open_work` gives everything on the person's plate at once.

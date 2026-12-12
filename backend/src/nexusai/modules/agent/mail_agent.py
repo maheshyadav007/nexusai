@@ -26,7 +26,6 @@ from nexusai.modules.agent import (
     channel,
     citations,
     clock,
-    feedback,
     gateway,
     guard,
     kinds,
@@ -731,9 +730,6 @@ def brief_task(ctx: Context) -> str:
     waiting = decisions(ctx)
     if waiting:
         task += "\n\nDecisions waiting for them:\n" + untrusted(waiting)
-    past = feedback.briefs_with_reactions(ctx.bus.db)
-    if past:
-        task += "\n\nEarlier briefs and how they took them:\n" + untrusted(past)
     return task
 
 
@@ -796,12 +792,13 @@ def handle_sent(ctx: Context, message: int, thread: int, event_id: str | None) -
     matters.link(ctx, thread)
     personalization.observe(
         ctx,
-        "sent",
+        "replied",
         "thread",
         str(thread),
+        run=personalization.last_turn(ctx, thread),
         new={"message": message},
-        origin="mail.sent",
         event_id=event_id,
+        refs={"email": thread},
     )
     if not newest or not enabled(ctx):
         return False
@@ -841,7 +838,7 @@ def repair_failed_sends(ctx: Context) -> int:
                 " AND (? IS NULL OR m.thread_id = ?)"
                 " AND julianday(m.date) BETWEEN julianday(?) - ? AND julianday(?) + ?"
                 # Handled already, when its copy came back from Sent.
-                " AND NOT EXISTS (SELECT 1 FROM interaction_events i WHERE i.action = 'sent'"
+                " AND NOT EXISTS (SELECT 1 FROM feedback i WHERE i.action = 'replied'"
                 " AND i.artifact = 'thread' AND json_extract(i.new_value, '$.message') = m.id)"
                 " ORDER BY m.date DESC, m.id DESC LIMIT 1",
                 (thread, thread, when, SEND_WINDOW_BEFORE_DAYS, when, SEND_WINDOW_AFTER_DAYS),

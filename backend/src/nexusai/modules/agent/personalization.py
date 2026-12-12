@@ -33,6 +33,25 @@ CREATE TABLE prompt_versions (
 )
 
 
+# What you did, one append-only row per action (IL-26). Rows an agent wrote stay for Activity and
+# are never read as feedback; nothing is copied from the old feedback tables (decision 17).
+FEEDBACK_MIGRATION = Migration(
+    "agent_feedback_table_001",
+    """
+ALTER TABLE interaction_events RENAME TO feedback;
+ALTER TABLE feedback ADD COLUMN refs TEXT NOT NULL DEFAULT '{}';
+""",
+)
+# Only these are things the person did; reading or opening mail is silence (IL-14).
+THREAD_ACTIONS = {
+    "category": "re-marked",
+    "status": "re-marked",
+    "importance": "re-marked",
+    "flagged": "re-marked",
+    "folder": "moved",
+}
+
+
 def now() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -48,14 +67,18 @@ def observe(
     run: int | None = None,
     old: Any = None,
     new: Any = None,
-    origin: str = "person",
+    origin: str = "app",
     event_id: str | None = None,
     undo_of: str | None = None,
+    refs: dict[str, Any] | None = None,
 ) -> str:
+    """One feedback row. The app calls it for what the person did, never for silence."""
     identifier_event = event_id or uuid.uuid4().hex
     with ctx.bus.db.transaction() as tx:
         tx.execute(
-            "INSERT OR IGNORE INTO interaction_events VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR IGNORE INTO feedback (id, time, actor, action, account, artifact,"
+            " artifact_id, version, run, old_value, new_value, origin, undo_of, refs)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 identifier_event,
                 now(),
@@ -70,9 +93,19 @@ def observe(
                 json.dumps(new),
                 origin,
                 undo_of,
+                json.dumps(refs or {}),
             ),
         )
     return identifier_event
+
+
+def last_turn(ctx: Context, thread: int) -> int | None:
+    """The run that last decided this email."""
+    rows = ctx.bus.db.fetch_all(
+        "SELECT turn FROM triage_runs WHERE thread = ? AND turn IS NOT NULL ORDER BY id DESC LIMIT 1",
+        (thread,),
+    )
+    return int(rows[0]["turn"]) if rows else None
 
 
 def propose_from_correction(
