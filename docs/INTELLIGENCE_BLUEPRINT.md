@@ -1,6 +1,6 @@
 # Intelligence layer blueprint
 
-How Posty, the Mail agent, the Brief agent and the other agents are fed, what they remember, how they learn, and what you see. Status: **design v5, 2026-12-12. Not built.** This file is the *design* only. Why, decisions, order of work and open questions: `INTELLIGENCE_LAYER_PLAN.md`. Rows: `CORE_FEATURES.md` §17 (IL-1…IL-35).
+How Posty, the Mail agent, the Brief agent and the other agents are fed, what they remember, how they learn, and what you see. Status: **design v5, 2026-12-12. Not built.** This file is the *design* only. Why, decisions, order of work and open questions: `INTELLIGENCE_LAYER_PLAN.md`. Rows: `CORE_FEATURES.md` §17 (IL-1…IL-36).
 
 Marks: **[have]** in code today · **[change]** exists, changes · **[new]** to build · **[later]** only when a measurement shows it helps · **[round 2]** after the foundation.
 
@@ -87,10 +87,10 @@ Each module has one job, one contract, one check. A module is changed and re-che
 |---|---|---|---|---|---|---|
 | **M1 Rules** [have] | Code | Keep machine mail from any model | email → filed, or passed on | §7 rows | Section 7's checks | Machine mail judged by a model |
 | **M2 Inputs** [have] | Code | Prepare what a run is about: the thread, candidate matters, the plate | trigger → input text and lists | IL-21 | `inputs`: fixed emails → their candidate matters; a fixed day → its plate | The candidate list or the plate didn't hold the right item |
-| **M3 Memory** | Code | Keep rows and their versions; decide status by who's behind a write; resolve proposals | `write_memory(text, kind, scope, evidence)`, `resolve(row, answer)` → row | IL-10, IL-11, IL-13, IL-15, IL-19, IL-25, IL-34 | `memory`: active only with you behind it; one resolve; migration on a Home with every old store; a change touches no judged mail | A row is missing, has the wrong status, or the wrong scope on the Memory page |
-| **M4 Feedback** | Code | One row for each thing you did, with the turn that decided it | your action → row with old, new, refs, turn | IL-14, IL-17, IL-23, IL-26 | `feedback`: each action → exactly one row with its turn; reading → none; no agent tool writes one without your quoted words | Your correction isn't in Activity, or has no run |
-| **M5 Recall** | Code | Pick the rows for a run and for `read_memory`; in round 2, credit per row | (agent file, input) → rows, each with what it matched, and rows cut by the limit | IL-16, IL-18, IL-22, IL-28, IL-31 | `recall`: retrieval score on the hand-made set; proposed rows never pushed; same input → same rows | The right row isn't in "What it was fed", or is listed as cut |
-| **M6 Context** | Code | Build the prompt from the agent file and record exactly what was sent | agent file + rows + input → layers, stored per turn with the rows | IL-1, IL-2, IL-3, IL-4, IL-5, IL-6, IL-7, IL-8, IL-9, IL-33, IL-35 | `context`: snapshot per agent; the builder names no agent; recorded rows = rows in the layers | The row was recalled but isn't in its place in the prompt |
+| **M3 Memory** | Code | Keep rows and their versions; decide status by who's behind a write; resolve proposals | `write_memory(text, kind, scope, evidence)`, `resolve(row, answer)` → row | IL-10, IL-11, IL-13, IL-15, IL-19, IL-25, IL-34, IL-36 | `memory`: active only with you behind it; one resolve; migration on a Home with every old store; a change touches no judged mail | A row is missing, has the wrong status, or the wrong scope on the Memory page |
+| **M4 Feedback** | Code | One row for each thing you did, with the turn that decided it | your action → row with old, new, refs, turn | IL-14, IL-17, IL-23, IL-26, IL-36 | `feedback`: each action → exactly one row with its turn; reading → none; no agent tool writes one without your quoted words | Your correction isn't in Activity, or has no run |
+| **M5 Recall** | Code | Pick the rows for a run and for `read_memory`; in round 2, credit per row | (agent file, input) → rows, each with what it matched, and rows cut by the limit | IL-16, IL-18, IL-22, IL-28, IL-31, IL-36 | `recall`: retrieval score on the hand-made set; proposed rows never pushed; same input → same rows | The right row isn't in "What it was fed", or is listed as cut |
+| **M6 Context** | Code | Build the prompt from the agent file and record exactly what was sent | agent file + rows + input → layers, stored per turn with the rows | IL-1, IL-2, IL-3, IL-4, IL-5, IL-6, IL-7, IL-8, IL-9, IL-33, IL-35, IL-36 | `context`: snapshot per agent; the builder names no agent; recorded rows = rows in the layers | The row was recalled but isn't in its place in the prompt |
 | **M7 Mail agent** | Agent | Judge one email | prompt → one `record_triage` | IL-20, IL-24, IL-32 | Fake model: output checked and saved; reader test. Real model: the measurement set, only with your OK | The right rows were in the prompt and the judgement is still wrong |
 | **M8 Brief agent** | Agent | Pick and write Today | plate + prompt → `update_brief` | IL-32, PM-11, NY-10 | Fake model: lines cite a plate item; reader test | The plate had it, and the brief left it out or put it in wrongly |
 | **M9 Posty** | Agent | Talk, propose what you said, ask about proposals | chat → tools, `write_memory` | IL-12, IL-27, IL-30 | Trace tests: chat → row → prompt → page | What you said was proposed with the wrong kind or scope, or not at all |
@@ -121,9 +121,27 @@ The harness is loose where the model is judging and strict where a mistake would
 | Reading, opening or approving makes no feedback | M4 | `test_il_feedback` |
 | Per-run limits: `read_memory` 2 when judging, `write_memory` 3 a run, Posty's questions once a day | One table of limits in `tools.py`, checked in one place; over it the tool returns "limit" | `test_il_memory`, `test_il_recall`: the call past the limit is refused with its reason |
 | Every output field has a reader | M7, M8 reader test | IL-32 |
+| A failure makes a run smaller, never crashes the app or loses data | Each module, by the table below | Each module's pytest has its failure cases (IL-36) |
 | A change applies from the next run; judged mail isn't touched | M3 (no job runs on a change) | IL-15 |
 
 ---
+
+### When something fails (IL-36)
+
+Nothing in the layer crashes the app or loses your data. A failure makes a run smaller and is shown in its record and in Activity; it never stops the app. Each line is a failure case in that module's pytest.
+
+| What fails | What happens | Module |
+|---|---|---|
+| The embedder isn't loaded, is slow, or the index is closing (Home switch) | Keyword alone; the record says "meaning: off" | M5 |
+| Keyword search (FTS5) fails | Rows by scope alone, newest first, within the limit; the record says so | M5 |
+| Memory can't be read at all | Chat: Posty answers without it and says it couldn't read your memory. Mail and brief runs: not judged without your instructions; the run waits and tries again on the next trigger, and Activity shows why | M5, M6 |
+| An agent file's `context:` or `memory:` is wrong | That agent uses its built-in file's values; the agent page shows the error; every other agent runs as usual | M6 |
+| `write_memory`, `read_memory` or `read_feedback` fails | The tool returns the actual error (`tool_errors.py`); the run goes on | M3, M5, M4 |
+| Saving a feedback row fails | It's in the same transaction as your action, so both roll back and you see the error; never an action without its row, never a half-saved one | M4 |
+| The table migration fails | One transaction: nothing changes, and the error is logged and shown. Tested before release on a Home with every old store filled and on a copy of the test instance's Home, since a failed migration stops start-up | M3, M4 |
+| Moving the old files fails partway | Logged, tried again at the next start; already-moved items aren't added twice (`textmatch.same`); the old places keep being read until the move is recorded done; nothing is deleted | M3 |
+| Recording a run's rows fails | The run goes on; its record says "rows not recorded" | M6 |
+| Posty's question, the consolidator or credit fails | Skipped this time, logged, tried at the next trigger; your rows are never touched | M9, M10, M5 |
 
 ## 3. Where a fault shows: trace it to one module
 
