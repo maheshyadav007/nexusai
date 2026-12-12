@@ -55,15 +55,17 @@ Same order for all three agents. Each agent's file says which parts it takes, fo
 
 | # | Part | What's in it | Built-in source | Your edits saved in | Versions | Trust |
 |---|---|---|---|---|---|---|
-| 1 | **Role** | Who it is, its job, how to judge, safety | `builtin_plugins/<plugin>/agents/<id>.md` **[change: split out Output]** | `Home/prompts/<agent>/role.md` **[new]** | `prompt_versions` **[have]** | built in |
+| 1 | **Role** | Who it is, its job, how to judge, safety | `builtin_plugins/<plugin>/agents/<id>.md`, the body above `## Output` **[have]** | `Home/prompts/agents/<id>.md` **[new]**, one file with Output | `prompt_versions` **[have]** | built in |
 | 2 | **Know-how** | Corporate noise (PLM, Swarm, GitHub/Gerrit, Jira, tickets, CI, newsletters, lists), how-mail-reached-you rules, what "direct" means | `builtin_plugins/<plugin>/knowledge/<pack>.md` **[new]** | `Home/prompts/knowledge/<pack>.md` **[new]** | `prompt_versions` | built in |
 | 3 | **About you** | Name, role, people who matter, tone, signature, your names and teams list | — | `profile` table **[have]**, `Home/system/me.json` **[have]** | `prompt_versions` **[new use]** | yours |
 | 4 | **Your preferences** | Scoped instructions: agent, sender, topic (by meaning), account | — | `preferences` table **[have]** | `preference_versions` **[have]** | yours |
 | 5 | **What it learned** | Memory notes, scoped facts, recent corrections, counts from the mailbox (who you reply to), each marked how sure | — | see §3 | per store | mixed, untrusted marked |
 | 6 | **This task** | The email (last, inside `<untrusted>`), how it reached you, its matter, or the plate for the brief | the run | — | kept per run (§5) | untrusted |
-| 7 | **Output** | The fields to return, how to write, examples | `builtin_plugins/<plugin>/agents/<id>.output.md` **[new]** | `Home/prompts/<agent>/output.md` **[new]** | `prompt_versions` | built in |
+| 7 | **Output** | The fields to return, how to write, examples | the same `agents/<id>.md`, its `## Output` section **[new section]** | the same Home file | `prompt_versions` | built in |
 
 Editing (IL-3, IL-4): a page edit to parts 1, 2 or 7 writes your copy to Home. The built-in file is never changed, so Reset just deletes your copy. Every save adds a row to `prompt_versions`. The page shows "Edited" with the difference from the built-in.
+
+**One file per agent, and it evolves (agreed 2026-12-12).** An agent is one `agents/<id>.md`: frontmatter, then the role, then a `## Output` section. No separate output file, so it stays in the Claude Code plugin layout. The builder cuts `## Output` out and sends it last, after the task, where a weak model follows it best. The built-in file is only the template the agent starts from: the agent that runs is your copy in Home, which keeps changing through your edits on the page and what you accept from Posty ("Gerrit is our code review"). Know-how packs work the same way. Your copy remembers which template version it started from; when an update ships a new template, the agent page offers the difference (Use it / Keep mine), and nothing is replaced silently.
 
 Which agent takes what:
 
@@ -220,7 +222,7 @@ It never learns from silence: not opening mail, a read flag, or approving a tool
 | Area | Change | Files |
 |---|---|---|
 | Builder | One builder reads each agent's `context:` list; per-agent branches go away | `knowledge.py`, `prompts_builder.py`, `personalization.layer` |
-| Parts | Role and Output split; know-how packs; Home copies override the built-in | `builtin_plugins/*/agents/`, new `knowledge/` |
+| Parts | `## Output` section in each agent file, sent last; know-how packs; the Home copy is the live agent and the built-in only its template, new templates offered as a difference | `builtin_plugins/*/agents/`, new `knowledge/` |
 | Writers | `save_preference` only for Posty; Mail and Brief get `propose_preference`; Mail's `learned` becomes a proposal | `tools.py`, `mail_agent.py`, `briefs.py` |
 | Old paths | Prompts-tab files and `prompts/personal` moved once, then no longer read | `personalization.move_prompt_files`, `prompts_builder` |
 | Mail output | Intent fields; reached-by computed at sync | `mail.md`, `mail_agent.py`, contracts |
