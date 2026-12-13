@@ -439,6 +439,9 @@ def _assign(
             + ", ".join(missing)
             + ". Say what to achieve, what to send back, and how you'll check it's done."
         )
+    # A daily budget too small for one run is dropped, not refused: the usual one applies.
+    if daily_budget_tokens and daily_budget_tokens < ctx.config.team.task_token_budget_min:
+        daily_budget_tokens = None
     budget, refused = _budget_for(ctx, target, budget_tokens, long_running, daily_budget_tokens)
     if refused:
         return refused
@@ -546,19 +549,13 @@ def _budget_for(
     from nexusai.modules.agent import gateway
 
     team = ctx.config.team
-    least = team.long_task_token_budget_min if long_running else team.task_token_budget_min
-    if daily and daily < team.task_token_budget_min:
-        return 0, (
-            f"Not done: a daily budget of {daily} tokens can't cover even one run (a run uses"
-            f" about 10,000-15,000). Ask for at least {team.task_token_budget_min} a day, or leave"
-            " it empty."
-        )
-    if asked is not None and asked < least:
-        return 0, (
-            f"Not done: a budget of {asked} tokens can't cover even one run (a run uses about"
-            f" 10,000-15,000). Ask for at least {least}, or leave it empty for the usual amount."
-        )
     usual = budget_settings(ctx)
+    # The person sets the usual budget; an agent can't give a task less than it. Asked-for budgets
+    # of 12,000 starved every task in a team run (2026-12-13), and the limit is only there to stop
+    # a run that loops, not to ration real work.
+    floor = usual.long_task_tokens if long_running else usual.task_tokens
+    if asked is not None and asked < floor:
+        asked = None
     if long_running:
         budget = asked or target.task_budget or usual.long_task_tokens
         if budget > team.long_task_token_budget_max:
@@ -781,6 +778,9 @@ def _assign_self(
     root = long_root(db, parent) if parent is not None else None
     if root is not None and (why := over_budget(ctx, root)):
         return f"Not done: {why}"
+    # A daily budget too small for one run is dropped, not refused: the usual one applies.
+    if daily_budget_tokens and daily_budget_tokens < ctx.config.team.task_token_budget_min:
+        daily_budget_tokens = None
     budget, refused = _budget_for(ctx, me, budget_tokens, long_running, daily_budget_tokens)
     if refused:
         return refused

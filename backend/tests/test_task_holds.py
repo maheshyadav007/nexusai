@@ -232,15 +232,15 @@ def test_a_task_cant_report_while_what_it_handed_out_is_open(ctx: Context) -> No
     assert get(ctx, root)["state"] == "working"
 
 
-def test_a_budget_too_small_for_one_run_is_refused_with_the_reason(ctx: Context) -> None:
+def test_an_agent_cant_give_a_task_less_than_the_usual_budget(ctx: Context) -> None:
+    """Asked-for budgets of 12,000 were refused and starved a whole team run (2026-12-13): the
+    usual budget, 5M unless the person changes it, is the least a task gets."""
     lead = team.cards.card(ctx.bus.db, "session")
     assert lead is not None
-    _, refused = team._budget_for(ctx, lead, 5000, True)
-    assert refused and "at least 50000" in refused
-    _, refused = team._budget_for(ctx, lead, None, True, daily=5000)
-    assert refused and "a day" in refused
-    budget, refused = team._budget_for(ctx, lead, 80000, True, daily=30000)
-    assert (budget, refused) == (80000, None)
+    usual = team.budget_settings(ctx)
+    assert (usual.task_tokens, usual.long_task_tokens) == (5_000_000, 5_000_000)
+    assert team._budget_for(ctx, lead, 12000, False) == (5_000_000, None)
+    assert team._budget_for(ctx, lead, 5000, True, daily=5000) == (5_000_000, None)
 
 
 def test_the_person_raises_a_long_tasks_daily_budget_and_it_carries_on(
@@ -283,8 +283,9 @@ def test_the_persons_usual_budgets_are_what_work_gets_when_none_is_named(ctx: Co
     )
     assert team._budget_for(ctx, lead, None, False) == (40000, None)
     assert team._budget_for(ctx, lead, None, True) == (250000, None)
-    # Named by whoever gives it, that wins.
-    assert team._budget_for(ctx, lead, 90000, True) == (90000, None)
+    # Named by whoever gives it: more than the usual wins, less is raised to it.
+    assert team._budget_for(ctx, lead, 400000, True) == (400000, None)
+    assert team._budget_for(ctx, lead, 90000, True) == (250000, None)
     assert team.budget_settings(ctx).long_task_daily_tokens == 60000
 
 

@@ -146,9 +146,10 @@ delegation_depth = 2
 # Open tasks one task may hand out at once.
 fan_out = 3
 assignments_per_run = 5
-# Tokens a task may use when the assigner doesn't say, and the most it may ask for.
-task_token_budget = 60000
-task_token_budget_max = 200000
+# Tokens a task may use, and the most it may ask for. The limit only catches a run stuck in a
+# loop: models hold a million tokens of context now, so real work never meets it (2026-12-13).
+task_token_budget = 5000000
+task_token_budget_max = 5000000
 # A report longer than this is cut, and the rest should go in an artifact passed by id.
 report_max_chars = 4000
 # When an unanswered task becomes blocked, if the assigner didn't set a due time.
@@ -182,8 +183,9 @@ assign_wait_seconds = 90
 subagent_depth = 1
 fan_out_max = 8
 # The most a long-running task may ask for, its subagents included. A daily budget is per task.
-long_task_token_budget_max = 1000000
-# The least a budget may be, a daily one included: one run alone uses 10,000-15,000 tokens.
+long_task_token_budget_max = 5000000
+# The least a budget may be, a daily one included: one run alone uses 10,000-15,000 tokens. An
+# agent can't ask for less than the usual budget anyway: a smaller one is raised to it.
 long_task_token_budget_min = 50000
 task_token_budget_min = 20000
 
