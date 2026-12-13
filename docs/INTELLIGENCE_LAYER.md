@@ -873,7 +873,7 @@ Each step is small and changes only what it names. It is **done when every §4 l
 | 11 | **The consolidator**: on new feedback after a quiet spell and nightly; code groups by sender, subject and meaning; the agent words a proposed row; never edits your rows; then the three-corrections rule is removed | IL-29 | Fixture feedback → one proposed row with evidence |
 | 12 | **The feedback dashboard** (**mockup first**): grouped by sender, subject and matter, beside the rows it touches | IL-29 | Its Playwright check |
 | 13 | **Recall steps 3–5** (links, weight, learn from use), one at a time | IL-31 | Each kept only if the retrieval score rises |
-| 14 | **The rest of v1**, measured against steps 1 and 3: the Brief agent chooses from a wider plate and adds lines in batches, matters, replies owed, Needs you (**mockup first**) | IL-36, IL-38, IL-21, IL-37 | Their rows' checks |
+| 14 | **The rest of v1**, measured against steps 1 and 3: the Brief agent chooses from a wider plate and adds lines in batches, splitting a matter (the rest of matters is built), reply drafts (the reply-owed mark is built), Needs you (**mockup first**) | IL-36, IL-38, IL-21, IL-37 | Their rows' checks |
 
 ---
 

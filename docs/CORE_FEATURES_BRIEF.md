@@ -200,7 +200,7 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-18 🟡 Retrieval set scored with no model, in the checks · M5 Recall
 - IL-19 ❌ Memory page: every row with source and status; the one place to edit · M3 Memory
 - IL-20 🟡 Mail judgement grouped by intent; category, learned, groups out · M7 Mail agent
-- IL-21 ❌ One matter per email, with why; Posty edits matters · M2 Inputs
+- IL-21 🟡 One matter per email, with why; Posty edits matters · M2 Inputs
 - IL-22 🟡 Proposed rows never pushed; pulled only when asked, marked untrusted · M5 Recall
 - IL-23 🟡 What you write about the brief → active Brief instruction at once · M4 Feedback
 - IL-24 ❌ Mail agent's own Priority flag with a reason, honours expiry · M7 Mail agent

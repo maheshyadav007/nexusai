@@ -137,9 +137,9 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | ID | Feature | Status |
 |---|---|---|
 | NY-1 | Today shows a greeting, the morning brief and the Needs you list | 🟡 brief only |
-| NY-2 | Needs you lists everything waiting on the person: replies owed, decisions, tasks, approvals, reminders, in one list | ❌ split over 5 places |
+| NY-2 | Needs you lists everything waiting on the person: replies owed, decisions, tasks, approvals, reminders, in one list | ❌ split in two: the Needs you panel (approvals, suggestions) and the brief's Needs you matters; replies owed aren't listed |
 | NY-3 | Each item shows what, from whom, due when, and why | 🟡 |
-| NY-4 | Each item has its action in place: Reply, Approve, Decline, Done, Snooze | ❌ |
+| NY-4 | Each item has its action in place: Reply, Approve, Decline, Done, Snooze | ❌ Approve, Decline and Done are in place; Reply and Snooze aren't |
 | NY-5 | Done or replied items leave the list by themselves (sending a reply clears "reply owed") | 🟡 |
 | NY-6 | Posty's suggestions appear in the list with Accept and Decline | 🟡 |
 | NY-7 | Add a to-do by typing one line, with an optional date | 🟡 (Tasks) |
@@ -157,10 +157,10 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-5 | Approvals appear in the chat with what exactly will happen, and Approve / Decline | 🟡 |
 | PC-6 | Stop a running answer | 🟡 |
 | PC-7 | The current email or room is attached as a visible chip, removable | 🟡 |
-| PC-8 | New chat; past chats listed with real titles, searchable; rename, pin, delete | ❌ raw titles |
+| PC-8 | New chat; past chats listed with real titles, searchable; rename, pin, delete | ❌ search and rename built; titles are raw, no pin or delete (only archive) |
 | PC-9 | Copy an answer; edit and resend a question | 🟡 |
-| PC-10 | Model and effort choice under an advanced option, not in the message box | ❌ |
-| PC-11 | The chat header names Posty, with its mascot, so it's clear who you're talking to | ❌ mockup first |
+| PC-10 | Model and effort choice under an advanced option, not in the message box | ❌ the picker sits in the message box |
+| PC-11 | The chat header names Posty, with its mascot, so it's clear who you're talking to | ❌ mockup first; the header has no mascot (only replies from another agent show one) |
 
 ## 11. Posty on mail
 
@@ -264,7 +264,7 @@ The plan: `docs/INTELLIGENCE_LAYER.md` (decisions, every place that changes, the
 | IL-18 | A hand-made retrieval set (an email or chat line → the rows it should get) is scored with no model: are the expected rows in the top 5; it runs in the checks and gains a case each time a fault is traced to recall | M5 Recall | The score is printed in the checks and fails if it drops below the last kept score | 🟡 scored in `test_il_recall.py` (0.80, today's ranking 0.73), printed, and fails below the kept score |
 | IL-19 | The Memory page lists every row with kind, source, status, scope, evidence and versions, untrusted sources marked; it's the one place rows are edited (agent pages link here), and an edit applies from the next run | M3 Memory (page) | Edit a row → a new version, the old one kept, the next run has the new text | ❌ mockup first |
 | IL-20 | `record_triage` is grouped by intent (what it is, what it wants, how much it matters, where it goes, work it makes, evidence); `category` and `learned` are gone and `groups` lives in its own setup tool | M7 Mail agent | The tool schema has no `category`, `learned` or `groups`; the snapshot diff shows only that | 🟡 no screen; `test_il_outputs.py` passes |
-| IL-21 | Each email belongs to at most one matter, with the reason shown; Posty can merge, split, link and unlink matters from chat, and the matter page shows each email and why it's there | M2 Inputs, M7 | An email in two candidate matters joins one, with its reason; Posty's merge shows on the matter page | ❌ round 2 |
+| IL-21 | Each email belongs to at most one matter, with the reason shown; Posty can merge, split, link and unlink matters from chat, and the matter page shows each email and why it's there | M2 Inputs, M7 | An email in two candidate matters joins one, with its reason; Posty's merge shows on the matter page | 🟡 built (`matters.py`: one matter per conversation with its reason, shown on the matter page; Posty can attach, unlink, merge and undo a merge) except split; no check yet |
 | IL-22 | Proposed rows are never pushed into a run and a proposed instruction never applies; `read_memory` returns them only when asked for proposed rows, marked untrusted, and Posty asks about them | M5 Recall | A proposed instruction matching the email isn't in the prompt; asked for, it comes back marked untrusted; after you say Yes it's pushed | 🟡 `test_il_recall.py` and the trace tests pass |
 | IL-23 | What you write about the brief ("people before projects", "not urgent, Arun owns it") is saved at once as an active instruction for the Brief agent, in your words, and applies from the next brief; it's also one feedback row | M4 Feedback, M3 | Write a line about the brief → one active Brief instruction with your words, one feedback row; the next brief's prompt has it | 🟡 the brief trace in `test_il_trace.py` passes; no brief in the core mailbox for a browser check |
 | IL-24 | The Mail agent decides Priority itself: `in_priority` with `priority_reason`, separate from importance, following your instructions in your own words ("mail with [x] in the subject in Priority for 20 days"); Priority shows it beside what the What Priority shows setting brings in, and the reason shows on hover ("In Priority: you asked for [x] mail until Jan 1") | M7 Mail agent | Instruction "[x] in Priority for 20 days" → a matching email is in Priority with that reason on hover; after expiry it isn't | ❌ mockup first; backend built (`ai_priority`, in Priority), hover and expiry left |
