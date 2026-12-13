@@ -700,7 +700,7 @@ def get_agent_map(query: GetAgentMap, ctx: Context) -> AgentMap:
 
 @agent_module.query("runs.list")
 def list_runs(query: ListRuns, ctx: Context) -> RunList:
-    return RunList(runs=trace.recent_runs(ctx, query.limit))
+    return RunList(runs=trace.recent_runs(ctx, query.limit, query.agent))
 
 
 @agent_module.query("run.tree")

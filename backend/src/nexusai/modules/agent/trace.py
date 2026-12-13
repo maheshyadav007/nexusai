@@ -219,12 +219,15 @@ def run_tree(ctx: Context, turn: int) -> RunSpan:
     return _run(db, rows[0], [MOST_SPANS])
 
 
-def recent_runs(ctx: Context, limit: int) -> list[RunSpan]:
+def recent_runs(ctx: Context, limit: int, agent: str | None = None) -> list[RunSpan]:
     """Runs that weren't started by another run, newest first, each with its own totals."""
     db = ctx.bus.db
     found = []
     for row in db.fetch_all(
-        "SELECT * FROM agent_turns WHERE parent_turn IS NULL ORDER BY id DESC LIMIT ?", (limit,)
+        "SELECT * FROM agent_turns WHERE parent_turn IS NULL AND (? IS NULL OR COALESCE(agent,"
+        " (SELECT agent FROM agent_sessions WHERE id = agent_turns.session)) = ?)"
+        " ORDER BY id DESC LIMIT ?",
+        (agent, agent, limit),
     ):
         span = _run(db, row, [MOST_SPANS])
         found.append(span.model_copy(update={"children": []}))

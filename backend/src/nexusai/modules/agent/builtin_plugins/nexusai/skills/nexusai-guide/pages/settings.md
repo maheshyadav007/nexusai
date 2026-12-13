@@ -58,7 +58,8 @@ The version and updates. Tapping the version seven times turns on Developer opti
 
 How the agents work inside, for when the person wants to look.
 
-- **Agents:** the team and what each is doing (the Agent channel), Your agents (every instruction given to each agent, with a box to add one), and when {{agent.mail.name}} looks at new mail.
+- **Agents:** the team and what each is doing (the Agent channel), and when {{agent.mail.name}} looks at new mail. Instructions and memory are on the Memory page.
+- **Feedback:** everything the person did that the agents learn from, newest first: corrections to an email, reactions to the brief, replies, answers to a question. Tabs by kind, a search, and filters by agent, sender, account and whether it led to memory; a row that became memory links to it. A changed importance, status or folder has Undo: the AI's choice comes back and nothing is learned from it.
 - **Overview:** mail sync, imports, indexing and connectors, each with its state; what's running and what's next.
 - **Activity:** what the agents changed, with Undo where it can be undone.
 - **Logs:** the app's log and its events.

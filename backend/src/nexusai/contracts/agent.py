@@ -2355,6 +2355,8 @@ class ListRuns(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     limit: int = Field(default=30, ge=1, le=200)
+    # One agent's runs, for its Runs tab.
+    agent: str | None = Field(default=None, max_length=120)
 
 
 class RunList(BaseModel):

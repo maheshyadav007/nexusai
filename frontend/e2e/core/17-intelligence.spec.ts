@@ -60,3 +60,38 @@ test("IL-19 the Memory page: one table, filtered; an edit is a new version and t
   const sent = await post(request, "/api/queries/agent.preview", { agent: "session", text: "Hi" });
   expect(sent.layers.map((layer: { text: string }) => layer.text).join("")).toContain(`${text}, then the answer`);
 });
+
+test("IL-39 Back office › Feedback lists what you did, filters it, and Undo puts the AI's choice back", async ({ page, request }) => {
+  const subject = `${answers.filler.subjectPrefix} 5`;
+  await page.goto("/mail/all");
+  await settle(page);
+  await (await findRow(page, subject)).click();
+  const importance = page.getByRole("combobox", { name: "Importance" });
+  const was = (await importance.textContent()) ?? "";
+  await importance.click();
+  await page.getByRole("option", { name: "High importance" }).click();
+  await expect.poll(async () => (await feedback(request)).filter((row) => row.refs.subject === subject).length).toBe(1);
+
+  await page.goto("/backoffice?section=feedback");
+  const row = page.getByTestId("feedback-row").filter({ hasText: subject });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Importance");
+  // Brief holds no corrections, so the row isn't there.
+  await page.getByRole("tab", { name: /^Brief/ }).click();
+  await expect(page.getByTestId("feedback-row").filter({ hasText: subject })).toHaveCount(0);
+  await page.getByRole("tab", { name: /^Corrections/ }).click();
+  await page.getByRole("textbox", { name: "Search feedback" }).fill(subject);
+  await expect(page.getByTestId("feedback-row")).toHaveCount(1);
+  await shot(page, "IL-39");
+
+  await row.hover();
+  await row.getByRole("button", { name: "Undo" }).click();
+  await expect(row).toContainText("Undone");
+  await expect(row.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  const actions = (await feedback(request)).map((item) => item.action);
+  expect(actions).toContain("undone");
+  await page.goto("/mail/all");
+  await settle(page);
+  await (await findRow(page, subject)).click();
+  await expect(page.getByRole("combobox", { name: "Importance" })).toHaveText(was);
+});

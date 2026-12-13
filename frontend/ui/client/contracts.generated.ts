@@ -172,11 +172,13 @@ export type Id7 = number;
 export type To1 = "inbox" | "sent" | "drafts" | "trash" | "archive" | "other" | "junk";
 export type Id8 = number;
 export type Importance1 = "low" | "normal" | "high";
+export type Undo = boolean;
 export type Id9 = number;
 export type Status1 = "none" | "waiting_on_you" | "waiting_on_others" | "resolved" | "fyi";
+export type Undo1 = boolean;
 export type Id10 = number;
 export type Category3 = string | null;
-export type Undo = boolean;
+export type Undo2 = boolean;
 export type Source = string | null;
 export type Why2 = string | null;
 export type Ok2 = boolean;
@@ -352,10 +354,10 @@ export type Folder6 = string | null;
 export type NewFolder = string | null;
 export type InPriority = boolean;
 export type MoveExisting = boolean;
-export type Undo1 = number;
+export type Undo3 = number;
 export type Folder7 = string;
 export type Emails = number;
-export type Undo2 = number;
+export type Undo4 = number;
 export type Sender1 = string;
 export type Field =
   | "subject"
@@ -1011,7 +1013,7 @@ export type KeptName = string;
  * @maxItems 100
  */
 export type Splits = [FolderSplit, ...FolderSplit[]];
-export type Undo3 = boolean;
+export type Undo5 = boolean;
 export type Categories2 = MailCategory[];
 export type Filed = number;
 export type Name13 = string;
@@ -1656,7 +1658,7 @@ export type ThreadId2 = number;
 export type ThreadId3 = number;
 export type Field1 = string;
 export type By = string;
-export type Undo4 = boolean;
+export type Undo6 = boolean;
 export type Id14 = number;
 export type Name19 = string;
 export type Path = string;
@@ -3125,6 +3127,7 @@ export type Detail7 = string | null;
 export type Tokens2 = number;
 export type Children1 = RunSpan[];
 export type Limit6 = number;
+export type Agent17 = string | null;
 export type Runs3 = RunSpan[];
 export type Turn5 = number;
 export type Kind23 = "task" | "reminder";
@@ -3264,7 +3267,7 @@ export type Items5 = QueuedMessage[];
 export type Session16 = string;
 export type Session17 = string;
 export type Title29 = string;
-export type Agent17 = string;
+export type Agent18 = string;
 export type Preview1 = string;
 export type At1 = string;
 export type Routine1 = number | null;
@@ -3289,6 +3292,8 @@ export type Target1 = string;
 export type TargetId = string;
 export type Run1 = number | null;
 export type Origin1 = string;
+export type Account4 = string | null;
+export type UndoOf = string | null;
 export type Rows1 = FeedbackRow[];
 export type Id113 = number;
 export type Title31 = string;
@@ -5161,6 +5166,7 @@ export interface MoveThread {
 export interface SetThreadImportance {
   id: Id8;
   importance: Importance1;
+  undo?: Undo;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -5169,6 +5175,7 @@ export interface SetThreadImportance {
 export interface SetThreadStatus {
   id: Id9;
   status: Status1;
+  undo?: Undo1;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -5177,7 +5184,7 @@ export interface SetThreadStatus {
 export interface SetThreadCategory {
   id: Id10;
   category?: Category3;
-  undo?: Undo;
+  undo?: Undo2;
   source?: Source;
   why?: Why2;
 }
@@ -5267,7 +5274,7 @@ export interface HideByRule {
  * via the `definition` "HiddenFromAi".
  */
 export interface HiddenFromAi {
-  undo: Undo1;
+  undo: Undo3;
   folder: Folder7;
   emails: Emails;
   [k: string]: unknown;
@@ -5277,7 +5284,7 @@ export interface HiddenFromAi {
  * via the `definition` "UndoHide".
  */
 export interface UndoHide {
-  undo: Undo2;
+  undo: Undo4;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -5453,7 +5460,7 @@ export interface FolderSplit {
  */
 export interface SplitFolders {
   splits: Splits;
-  undo?: Undo3;
+  undo?: Undo5;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -5900,7 +5907,7 @@ export interface ThreadUpdated {
   field: Field1;
   value?: Value3;
   by?: By;
-  undo?: Undo4;
+  undo?: Undo6;
   [k: string]: unknown;
 }
 export interface OldValue {
@@ -9381,6 +9388,7 @@ export interface RunSpan {
  */
 export interface ListRuns {
   limit?: Limit6;
+  agent?: Agent17;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -9775,7 +9783,7 @@ export interface ListUnreadAnswers {
 export interface UnreadAnswer {
   session: Session17;
   title: Title29;
-  agent: Agent17;
+  agent: Agent18;
   preview: Preview1;
   at: At1;
   routine?: Routine1;
@@ -9869,6 +9877,8 @@ export interface FeedbackRow {
   refs?: Refs1;
   run?: Run1;
   origin: Origin1;
+  account?: Account4;
+  undo_of?: UndoOf;
   [k: string]: unknown;
 }
 export interface Old {
