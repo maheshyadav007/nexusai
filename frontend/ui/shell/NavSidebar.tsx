@@ -3,7 +3,7 @@
 import { useSidebarState } from "./sidebarState";
 import { useLeadName } from "@/ui/client/home";
 import { useSessions, useUnreadAnswers } from "@/ui/client/sessions";
-import { useMatterList, usePlannerCounts } from "@/ui/client/work";
+import { useAgentCards, useMatterList, usePlannerCounts } from "@/ui/client/work";
 import { ALL_ROOMS, useRooms } from "@/ui/client/messages";
 import { MailNavMenu } from "./MailNavMenu";
 import type { MailCategory, MarkFolderRead } from "@/ui/client/contracts.generated";
@@ -33,7 +33,7 @@ const ACTIVE_ROW = "nav-active";
 const MAIL_SECTION = "mail";
 const PRIORITY = "priority";
 
-function NavRow({ item, active, collapsed, count, attention, fresh }: { item: NavItem; active: boolean; collapsed: boolean; count: number | undefined; attention: boolean; fresh: number | undefined }) {
+function NavRow({ item, active, collapsed, count, attention, fresh, live = false }: { item: NavItem; active: boolean; collapsed: boolean; count: number | undefined; attention: boolean; fresh: number | undefined; live?: boolean }) {
   const label = t(item.label);
   // The link is named by its label alone ("Tasks", not "Tasks 1"); the number is described.
   const countId = useId();
@@ -48,7 +48,7 @@ function NavRow({ item, active, collapsed, count, attention, fresh }: { item: Na
     onDragLeave: () => setOver(false),
     onDrop: (event: DragEvent) => { if (!carriesThreads(event)) return; event.preventDefault(); setOver(false); moveWithUndo(draggedThreads(event), bin); },
   } : {};
-  const describedBy = [counted ? countId : "", news ? `${countId}-new` : ""].filter(Boolean).join(" ");
+  const describedBy = [counted ? countId : "", news ? `${countId}-new` : "", live && !collapsed ? `${countId}-live` : ""].filter(Boolean).join(" ");
   const row = (
     <Link
       href={item.href}
@@ -67,6 +67,13 @@ function NavRow({ item, active, collapsed, count, attention, fresh }: { item: Na
             <span aria-hidden>{attention ? <AttentionCount value={count} /> : <CountPop value={count} className="text-sm text-ink-muted" />}</span>
             {/* Hidden, so it isn't part of the link's name, yet still read as its description. */}
             <span id={countId} hidden>{t(attention ? "nav.count.attention" : "nav.count.quiet", { count })}</span>
+          </>
+        ) : null}
+        {/* An agent working right now: one still dot, the colour its links flow in on the chart. */}
+        {live && !collapsed ? (
+          <>
+            <span aria-hidden data-testid="nav-live" className="inline-block h-2 w-2 rounded-full bg-island-running" />
+            <span id={`${countId}-live`} hidden>{t("nav.agents.running")}</span>
           </>
         ) : null}
         {/* New answers are news, not a question: their own quiet mark beside any count. */}
@@ -152,6 +159,7 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
   const waiting = useWaitingCounts();
   const unread = useUnreadCounts();
   const fresh = useNewAnswerCounts();
+  const running = (useAgentCards().data?.cards ?? []).some((card) => card.now?.state === "working");
   const drafts = useDrafts();
   const draftCount = (drafts.data?.drafts.length ?? 0) + (unread.drafts ?? 0);
   const sections = NAV_SECTIONS;
@@ -170,7 +178,7 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
     const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
     return (
       <li key={item.id}>
-        <NavRow item={item} active={active} collapsed={collapsed} count={(counts ?? { ...unread, ...waiting })[item.id]} attention={item.id in waiting} fresh={fresh[item.id]} />
+        <NavRow item={item} active={active} collapsed={collapsed} count={(counts ?? { ...unread, ...waiting })[item.id]} attention={item.id in waiting} fresh={fresh[item.id]} live={item.id === "agents" && running} />
       </li>
     );
   };

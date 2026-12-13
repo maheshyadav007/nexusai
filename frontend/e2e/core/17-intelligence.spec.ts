@@ -76,10 +76,8 @@ test("IL-39 Back office › Feedback lists what you did, filters it, and Undo pu
   const row = page.getByTestId("feedback-row").filter({ hasText: subject });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("Importance");
-  // Brief holds no corrections, so the row isn't there.
-  await page.getByRole("tab", { name: /^Brief/ }).click();
-  await expect(page.getByTestId("feedback-row").filter({ hasText: subject })).toHaveCount(0);
-  await page.getByRole("tab", { name: /^Corrections/ }).click();
+  // No tabs of zeros: a kind is offered only when it has rows.
+  await expect(page.getByRole("tab", { name: /· 0$/ })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Search feedback" }).fill(subject);
   await expect(page.getByTestId("feedback-row")).toHaveCount(1);
   await shot(page, "IL-39");
@@ -120,24 +118,47 @@ test("agent page: its parts on a sample email; opening one shows its text as sen
   await page.goto("/agent/mail");
   await expect(page.getByRole("combobox", { name: "Sample email" })).toHaveText("Latest email");
   await page.getByTestId("agent-part").filter({ hasText: "System" }).click();
-  await expect(page.getByTestId("agent-page").getByText("System", { exact: true }).last()).toBeVisible();
+  await expect(page.getByTestId("prompt-part").filter({ hasText: "System" }).first()).toBeInViewport();
+  // The whole prompt reads top to bottom; parts that are off fold under one line.
+  expect(await page.getByTestId("prompt-part").count()).toBeGreaterThan(2);
+  await page.getByText(/^\d+ off$/).click();
   await expect(page.getByRole("list", { name: "Off" })).toBeVisible();
   await page.getByRole("tab", { name: "Runs" }).click();
   await shot(page, "agent-page-runs");
 });
 
-test("IL-40 Back office › Agents is a chart: Posty under you, its agents below; a click shows its lines and its page", async ({ page }) => {
+test("IL-40 Posty › Agents is a chart: you, Posty, its agents left to right; a click shows its lines and its prompt beside it", async ({ page }) => {
+  // Old links to Back office › Agents still land on it; the sidebar has it under Posty.
   await page.goto("/backoffice?section=agents");
+  await expect(page).toHaveURL(/\/agents$/);
+  await expect(page.getByRole("navigation").getByRole("link", { name: "Agents" })).toHaveAttribute("aria-current", "page");
   const chart = page.getByTestId("agents-chart");
   await expect(chart).toBeVisible();
   await expect(chart.getByRole("button", { name: "Posty" })).toBeVisible();
   await expect(page.getByTestId("chart-dotted")).toHaveCount(0);
   await shot(page, "IL-40");
+  await expect(page.getByTestId("chart-live")).toHaveCount(0);
+  await expect(page.getByTestId("nav-live")).toHaveCount(0);
+  // While an agent works, every link from you to it flows and the sidebar shows a dot.
+  await page.route("**/api/queries/agents.cards", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.cards = body.cards.map((card: { id: string }) => (card.id === "mail" ? { ...card, now: { state: "working" } } : card));
+    await route.fulfill({ response, json: body });
+  });
+  await page.reload();
+  await expect(page.getByTestId("chart-live")).toHaveCount(2);
+  await expect(page.getByTestId("nav-live")).toBeVisible();
+  await shot(page, "IL-40-running");
+  await page.unroute("**/api/queries/agents.cards");
+  await page.reload();
+  await expect(page.getByTestId("chart-live")).toHaveCount(0);
   await chart.getByRole("button", { name: "Mail agent" }).click();
   await expect(page.getByTestId("chart-dotted")).toHaveCount(1);
   const panel = page.getByRole("complementary", { name: "Agent" });
   await expect(panel.getByRole("heading", { name: "Mail agent" })).toBeVisible();
   await expect(panel.getByTestId("agent-part").first()).toBeVisible();
+  await expect(panel.getByTestId("prompt-part").first()).toBeVisible();
   await shot(page, "IL-40-open");
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);

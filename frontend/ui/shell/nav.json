@@ -101,6 +101,12 @@
           "labelKey": "nav.memory",
           "icon": "memory",
           "href": "/agent/memory"
+        },
+        {
+          "id": "agents",
+          "labelKey": "nav.agents",
+          "icon": "agent",
+          "href": "/agents"
         }
       ]
     },

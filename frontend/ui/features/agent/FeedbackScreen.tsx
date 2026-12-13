@@ -10,15 +10,12 @@ import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Input } from "@/ui/primitives/Input";
-import { Segmented } from "@/ui/primitives/Segmented";
 import { Select } from "@/ui/primitives/Select";
 import { Skeleton } from "@/ui/primitives/Skeleton";
-import { Tabs } from "@/ui/primitives/Tabs";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { t, type StringKey } from "@/ui/strings";
 
 type Kind = "all" | "corrections" | "brief" | "replies" | "answers";
-type Led = "any" | "yes" | "no";
 const ANY = "any";
 // A re-mark of these fields can be put back exactly as the AI had it.
 export const UNDOABLE = new Set(["importance", "status", "category"]);
@@ -69,7 +66,6 @@ export function FeedbackScreen() {
   const [agent, setAgent] = useState(ANY);
   const [sender, setSender] = useState(ANY);
   const [account, setAccount] = useState(ANY);
-  const [led, setLed] = useState<Led>("any");
   const all = useMemo(() => feedback.data?.rows ?? [], [feedback.data]);
   const remembered = memory.data?.rows ?? [];
   const undone = new Set(all.map((row) => row.undo_of).filter(Boolean));
@@ -84,7 +80,6 @@ export function FeedbackScreen() {
       (agent === ANY || agentOf(row) === agent) &&
       (sender === ANY || refs.sender === sender) &&
       (account === ANY || row.account === account) &&
-      (led === "any" || (ledTo(row, remembered).length > 0) === (led === "yes")) &&
       (!lower || about(row, remembered).toLowerCase().includes(lower))
     );
   });
@@ -92,20 +87,25 @@ export function FeedbackScreen() {
   // Only worth a filter with more than one account.
   const accounts = pick(rows.map((row) => row.account), t("feedback.filter.account.any"));
   const agents = [{ value: ANY, label: t("feedback.filter.agent.any") }, ...["mail", "daily-prep", "session"].map((id) => ({ value: id, label: name(id) || id }))];
-  const list = (
+  // Kinds with nothing in them aren't offered; a filter shows only with more than one choice.
+  const kinds = (["all", "corrections", "brief", "replies", "answers"] as const).filter((value) => value === "all" || counts[value] > 0).map((value) => ({ value, label: value === "all" ? t("feedback.kind.all") : `${t(`feedback.kind.${value}` as StringKey)} · ${counts[value]}` }));
+  const senders = pick(rows.map((row) => (row.refs as Record<string, unknown>).sender), t("feedback.filter.sender.any"));
+  // Nothing to filter yet: the empty state alone, no bar of filters over it.
+  if (feedback.isSuccess && rows.length === 0) return <EmptyState icon="activity" title={t("feedback.empty")} description={t("feedback.empty.hint")} />;
+  return (
     <div className="flex flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-line-subtle pb-3">
         <div className="w-field"><Input aria-label={t("feedback.search")} placeholder={t("feedback.search")} value={words} onChange={(event) => setWords(event.target.value)} /></div>
+        {kinds.length > 2 ? <div className="w-field-narrow"><Select compact label={t("feedback.kinds")} value={kind} onChange={(value) => setKind(value as Kind)} options={kinds} /></div> : null}
         <div className="w-field-narrow"><Select compact label={t("feedback.filter.agent")} value={agent} onChange={setAgent} options={agents} /></div>
-        <div className="w-field-narrow"><Select compact label={t("feedback.filter.sender")} value={sender} onChange={setSender} options={pick(rows.map((row) => (row.refs as Record<string, unknown>).sender), t("feedback.filter.sender.any"))} /></div>
+        {senders.length > 2 ? <div className="w-field-narrow"><Select compact label={t("feedback.filter.sender")} value={sender} onChange={setSender} options={senders} /></div> : null}
         {accounts.length > 2 ? <div className="w-field-narrow"><Select compact label={t("feedback.filter.account")} value={account} onChange={setAccount} options={accounts} /></div> : null}
-        <Segmented hideLabel label={t("feedback.filter.led")} value={led} onChange={setLed} options={[{ value: "any", label: t("feedback.filter.led.any") }, { value: "yes", label: t("feedback.filter.led.yes") }, { value: "no", label: t("feedback.filter.led.no") }]} />
         <span className="ml-auto text-sm tabular-nums text-ink-muted">{t("feedback.count", { shown: shown.length, total: rows.length })}</span>
       </div>
       {feedback.isPending ? <Skeleton className="mt-3 h-6 w-full" /> : null}
       {feedback.isError ? <ErrorState title={t("feedback.error")} onRetry={() => void feedback.refetch()} /> : null}
       {undo.isError ? <ErrorState title={t("feedback.undoFailed")} description={undo.error.message} /> : null}
-      {feedback.isSuccess && shown.length === 0 ? <EmptyState icon="activity" title={t("feedback.empty")} /> : null}
+      {feedback.isSuccess && shown.length === 0 ? <EmptyState icon="activity" title={t("feedback.none.match")} /> : null}
       {shown.length ? (
         <table aria-label={t("feedback.title")} className="w-full border-collapse text-md">
           <thead>
@@ -148,6 +148,4 @@ export function FeedbackScreen() {
       ) : null}
     </div>
   );
-  const tab = (value: Kind, key: StringKey) => ({ value, label: `${t(key)} · ${counts[value]}`, content: list });
-  return <Tabs label={t("feedback.kinds")} value={kind} onValueChange={(value) => setKind(value as Kind)} tabs={[tab("all", "feedback.kind.all"), tab("corrections", "feedback.kind.corrections"), tab("brief", "feedback.kind.brief"), tab("replies", "feedback.kind.replies"), tab("answers", "feedback.kind.answers")]} />;
 }

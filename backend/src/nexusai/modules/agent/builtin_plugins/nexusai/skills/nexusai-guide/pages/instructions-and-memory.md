@@ -29,4 +29,4 @@ Both are kept the same way: one memory, a row each, with who it's for (an agent 
 
 ## Conversation memory
 
-How much of a chat the model is sent each time is Back office › Agents › How they think › Conversation memory: by default the latest messages, and older ones are left out. `/compact` in the chat makes room by summing up the older part. The chat itself always shows everything.
+How much of a chat the model is sent each time is {{agent.session.name}} › Agents › How they think › Conversation memory: by default the latest messages, and older ones are left out. `/compact` in the chat makes room by summing up the older part. The chat itself always shows everything.

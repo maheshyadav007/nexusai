@@ -181,6 +181,17 @@ def test_posty_can_hand_the_computer_agent_longer_jobs(client: TestClient) -> No
     assert "@computer" in table and "web form" in table
 
 
+def test_posty_is_told_it_can_give_parallel_work_to_itself(client: TestClient) -> None:
+    """Asked for two subagents, Posty gave a document review to @mail and @computer (2026-12-13):
+    its table named only the specialists. The last row is now itself, for anything else."""
+    from nexusai.modules.agent import cards
+
+    db = agent_module.current().db
+    last = cards.handovers(db, "session").splitlines()[-1]
+    assert "subagents" in last and last.endswith("| @posty |")
+    assert "subagents" not in cards.handovers(db, "computer")
+
+
 def test_without_chrome_or_edge_the_browser_uses_another_chromium(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

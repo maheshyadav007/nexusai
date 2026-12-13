@@ -686,7 +686,7 @@ test("several things for your decision can be done or declined together", async 
 });
 
 test("an agent's Settings tab says who it is, what starts it and what it can't do, with Talk and Rename", async ({ page }) => {
-  await page.goto("/backoffice?section=agents");
+  await page.goto("/agents");
   const chart = page.getByTestId("agents-chart");
   await chart.getByRole("button", { name: "Routines agent" }).click();
   const panel = page.getByRole("complementary", { name: "Agent" });

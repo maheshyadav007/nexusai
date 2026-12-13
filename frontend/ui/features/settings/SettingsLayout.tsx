@@ -84,7 +84,7 @@ const SECTIONS: readonly Section[] = [
 ];
 
 // Sections that moved to Back office: old links still get there.
-const MOVED: Readonly<Record<string, string>> = { ...Object.fromEntries(["agents", "usage", "resources", "developer"].map((id) => [id, `/backoffice?section=${id}`])), "mail-agent": "/agent/mail?tab=settings", context: "/backoffice?section=agents&tab=thinking" };
+const MOVED: Readonly<Record<string, string>> = { ...Object.fromEntries(["usage", "resources", "developer"].map((id) => [id, `/backoffice?section=${id}`])), "mail-agent": "/agent/mail?tab=settings", agents: "/agents", context: "/agents?tab=thinking" };
 
 function SettingsBody({ overPage = false, opening }: { overPage?: boolean; opening?: string }) {
   return <SectionedBody sections={SECTIONS} base="/settings" label={t("settings.title")} soon={["settings.nav.whatsNew"]} moved={MOVED} overPage={overPage} {...(opening ? { opening } : {})} />;
