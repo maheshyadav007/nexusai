@@ -137,6 +137,15 @@ test("IL-40 Posty › Agents is a chart: you, Posty, its agents left to right; a
   await expect(chart.getByRole("button", { name: "Posty" })).toBeVisible();
   await expect(page.getByTestId("chart-dotted")).toHaveCount(0);
   await shot(page, "IL-40");
+  // Scrolling over the chart zooms around the pointer; Fit brings the whole team back.
+  const widthOf = async () => Number((await chart.getAttribute("viewBox"))?.split(" ")[2]);
+  const fitted = await widthOf();
+  const area = await chart.boundingBox();
+  await page.mouse.move((area?.x ?? 0) + (area?.width ?? 0) / 2, (area?.y ?? 0) + (area?.height ?? 0) / 2);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(widthOf).toBeLessThan(fitted);
+  await page.getByRole("button", { name: "Fit" }).click();
+  await expect.poll(widthOf).toBe(fitted);
   await expect(page.getByTestId("chart-live")).toHaveCount(0);
   await expect(page.getByTestId("nav-live")).toHaveCount(0);
   // While an agent works, every link from you to it flows and the sidebar shows a dot.

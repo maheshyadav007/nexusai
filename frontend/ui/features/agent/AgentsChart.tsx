@@ -104,6 +104,30 @@ export function AgentsChart() {
   const [view, setView] = useState<Box>(fit);
   const drag = useRef<{ x: number; y: number; view: Box } | null>(null);
   const svg = useRef<SVGSVGElement>(null);
+  const fitWidth = useRef(width);
+  fitWidth.current = width;
+  const ready = cards.isSuccess;
+  // The wheel (or a trackpad pinch) zooms around the pointer, from a fifth to four times the fit.
+  // Added by hand: React's onWheel is passive, so it couldn't stop the page from scrolling.
+  useEffect(() => {
+    const element = svg.current;
+    if (!element) return;
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const matrix = element.getScreenCTM();
+      if (!matrix) return;
+      const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+      const by = Math.exp(event.deltaY * (event.ctrlKey ? 0.01 : 0.002));
+      setView((now) => {
+        const w = Math.min(Math.max(now.w * by, fitWidth.current / 5), fitWidth.current * 4);
+        const k = w / now.w;
+        const top = now.y - BOX_H / 2;
+        return { x: at.x - (at.x - now.x) * k, y: at.y - (at.y - top) * k + BOX_H / 2, w, h: now.h * k };
+      });
+    };
+    element.addEventListener("wheel", wheel, { passive: false });
+    return () => element.removeEventListener("wheel", wheel);
+  }, [ready]);
   useEffect(() => setView({ x: 0, y: -(tall - height) / 2, w: width, h: tall }), [width, height, tall]);
   useEffect(() => {
     const close = (event: globalThis.KeyboardEvent) => {
