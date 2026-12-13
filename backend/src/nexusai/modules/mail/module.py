@@ -785,12 +785,18 @@ def _thread_messages(ctx: Context, thread: int) -> list[dict[str, object]]:
 
 
 def _changed(
-    work: object, ctx: Context, thread: int, field: str, value: object, old_value: object = None
+    work: object,
+    ctx: Context,
+    thread: int,
+    field: str,
+    value: object,
+    old_value: object = None,
+    undo: bool = False,
 ) -> None:
     work.emit(  # type: ignore[attr-defined]
         "thread.updated",
         ThreadUpdated(
-            thread_id=thread, field=field, value=value, old_value=old_value, by=ctx.actor
+            thread_id=thread, field=field, value=value, old_value=old_value, by=ctx.actor, undo=undo
         ).model_dump(),
         source="mail",
         trace_id=ctx.trace_id,
@@ -1216,12 +1222,15 @@ def set_status(command: SetThreadStatus, ctx: Context) -> MailDone:
             "UPDATE threads SET status = ?, next_action = CASE WHEN ?='waiting_on_you' THEN next_action ELSE NULL END, follow_up_on = CASE WHEN ?='waiting_on_others' THEN follow_up_on ELSE NULL END WHERE id = ?",
             (command.status, command.status, command.status, command.id),
         )
-        if ctx.actor == "person":
+        if command.undo:
+            # Back to the AI's choice: the person's override is gone with it.
+            work.tx.execute("UPDATE threads SET status_user_message=NULL WHERE id=?", (command.id,))
+        elif ctx.actor == "person":
             work.tx.execute(
                 "UPDATE threads SET status_user_message=(SELECT MAX(id) FROM messages WHERE thread_id=?) WHERE id=?",
                 (command.id, command.id),
             )
-        _changed(work, ctx, command.id, "status", command.status, old)
+        _changed(work, ctx, command.id, "status", command.status, old, command.undo)
     return MailDone()
 
 
@@ -1235,12 +1244,17 @@ def set_importance(command: SetThreadImportance, ctx: Context) -> MailDone:
         work.tx.execute(
             "UPDATE threads SET importance = ? WHERE id = ?", (command.importance, command.id)
         )
-        if ctx.actor == "person":
+        if command.undo:
+            # Back to the AI's choice: the person's override is gone with it.
+            work.tx.execute(
+                "UPDATE threads SET importance_user_message=NULL WHERE id=?", (command.id,)
+            )
+        elif ctx.actor == "person":
             work.tx.execute(
                 "UPDATE threads SET importance_user_message=(SELECT MAX(id) FROM messages WHERE thread_id=?) WHERE id=?",
                 (command.id, command.id),
             )
-        _changed(work, ctx, command.id, "importance", command.importance, old)
+        _changed(work, ctx, command.id, "importance", command.importance, old, command.undo)
     return MailDone()
 
 

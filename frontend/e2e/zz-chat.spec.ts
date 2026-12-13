@@ -79,9 +79,9 @@ test("an instruction said in chat is saved at once, with Undo and See all", asyn
   await line.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("note").filter({ hasText: "Undone for your brief" })).toBeVisible();
   await page.getByRole("note").getByRole("link", { name: "See all" }).click();
-  await expect(page.getByTestId("your-agents")).toBeVisible();
-  // Undone, it no longer applies, so it isn't listed under the brief.
-  await expect(page.getByTestId("your-agents")).not.toContainText("Deadlines first");
+  await expect(page.getByRole("table", { name: "Memory" }).or(page.getByText("Nothing remembered yet"))).toBeVisible();
+  // Undone, it no longer applies, so it isn't among the active rows.
+  await expect(page.getByTestId("memory-row").filter({ hasText: "Deadlines first" })).toHaveCount(0);
 });
 
 test("while asked, the message box answers it instead of hanging", async ({ page }) => {

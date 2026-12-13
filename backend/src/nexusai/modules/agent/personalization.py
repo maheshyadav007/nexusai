@@ -75,7 +75,8 @@ def observe(
 ) -> str:
     """One feedback row. The app calls it for what the person did, never for silence."""
     identifier_event = event_id or uuid.uuid4().hex
-    with ctx.bus.db.transaction() as tx:
+    with ctx.bus.unit_of_work() as work:
+        tx = work.tx
         tx.execute(
             "INSERT OR IGNORE INTO feedback (id, time, actor, action, account, artifact,"
             " artifact_id, version, run, old_value, new_value, origin, undo_of, refs)"
@@ -96,6 +97,13 @@ def observe(
                 undo_of,
                 json.dumps(refs or {}),
             ),
+        )
+        # The Feedback page refreshes on it (IL-39).
+        work.emit(
+            "feedback.recorded",
+            {"id": identifier_event, "action": action},
+            source="agent",
+            trace_id=ctx.trace_id,
         )
     return identifier_event
 

@@ -23,7 +23,7 @@ Both are kept the same way: one memory, a row each, with who it's for (an agent 
 
 ## Seeing and changing it
 
-- Back office › Agents › Your agents lists every instruction per agent, with where it was said, and a box to add one. Edit, History and Remove are in each one's ⋯ menu; Remove can be undone.
+- The Memory page (sidebar › Memory) is the one place to see and change it: a table of every row, with tabs Active, Suggested and Stopped, a search, and filters for kind, agent, who it's about, source and "Expiring". New memory adds one. Opening a row shows it beside the table to edit, with its evidence and every earlier version; Stop using and Use again are on each row. A suggestion has Use it and No.
 - A folder's own description ("what belongs here") is set on the folder, not as an instruction.
 - One email's details aren't memory; they stay with the email.
 

@@ -380,6 +380,8 @@ class SetThreadImportance(BaseModel):
 
     id: int
     importance: Importance
+    # Undo puts back what the AI had and teaches nothing, like SetThreadCategory.
+    undo: bool = False
 
 
 class SetThreadStatus(BaseModel):
@@ -387,6 +389,8 @@ class SetThreadStatus(BaseModel):
 
     id: int
     status: ThreadStatus
+    # Undo puts back what the AI had and teaches nothing, like SetThreadCategory.
+    undo: bool = False
 
 
 class SetThreadCategory(BaseModel):

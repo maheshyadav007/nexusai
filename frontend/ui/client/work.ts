@@ -1,6 +1,6 @@
 "use client";
 
-import type { RewriteText, ListRoutineRuns, ListMemory, PreviewMemory, QueueAction, ResolveMemory, RestoreMemory, SaveCheck } from "./contracts.generated";
+import type { RewriteText, ListRoutineRuns, ListMemory, QueueAction, ResolveMemory, RestoreMemory, SaveCheck } from "./contracts.generated";
 
 import { useCallback } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -236,8 +236,6 @@ export const useSaveMemory = () => useCommand(["memory", "knowledge"], (input: S
 export const useResolveMemory = () => useCommand(["memory", "knowledge"], (input: ResolveMemory) => command("memory.resolve", input));
 export const useMemoryHistory = (id: number) => useReady(["memory-history", id], () => query("memory.history", { id }));
 export const useRestoreMemory = () => useCommand(["memory", "memory-history", "knowledge"], (input: RestoreMemory) => command("memory.restore", input));
-export const useMemoryPreview = () => useCommand([], (input: PreviewMemory) => command("memory.preview", input));
-export const useSimulateMemory = () => useGenerationCommand((input: PreviewMemory, trace: string) => command("memory.simulate", input, trace));
 
 export const useThreadSummary = (id: number) => useReady(["summary", id], () => query("thread.summary", { id }));
 /** Posty's pen in the composer: their words, changed one way, offered for them to take or leave. */

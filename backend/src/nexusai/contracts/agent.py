@@ -2757,6 +2757,9 @@ class FeedbackRow(BaseModel):
     refs: dict[str, Any] = Field(default_factory=dict)
     run: int | None = None
     origin: str
+    account: str | None = None
+    # The row this one takes back, when it's an undo.
+    undo_of: str | None = None
 
 
 class FeedbackList(BaseModel):

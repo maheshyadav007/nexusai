@@ -14,7 +14,6 @@ import { BudgetCard, ContextCard, MailAgentCard } from "./AgentRunSettings";
 import { LocalModelSettings } from "./LocalModelSettings";
 import { SectionedBody, type Section } from "./Sectioned";
 import { DeveloperSettings, ResourceSettings } from "./SystemSettings";
-import { YourAgents } from "./YourAgents";
 
 // A whole screen as one part: inside Back office it keeps its content and drops its own frame.
 const embed = (screen: () => ReactNode) => () => <EmbeddedPage>{screen()}</EmbeddedPage>;
@@ -27,7 +26,6 @@ const SECTIONS: readonly Section[] = [
     label: "backoffice.nav.agents",
     parts: [
       { id: "channel", title: "nav.channel", find: ["team.title", "team.tasks.title", "skills.title"], content: embed(() => <AgentChannelScreen />) },
-      { id: "your-agents", title: "settings.section.agents", content: () => <YourAgents /> },
       { id: "mail-agent", title: "backoffice.part.mailAgent", content: () => <MailAgentCard /> },
     ],
   },

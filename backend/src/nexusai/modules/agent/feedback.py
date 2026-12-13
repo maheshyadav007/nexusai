@@ -173,6 +173,8 @@ def listing(db: Database, action: str | None, limit: int) -> list[FeedbackRow]:
             refs=json.loads(r["refs"] or "{}"),
             run=r["run"],
             origin=r["origin"],
+            account=r["account"],
+            undo_of=r["undo_of"],
         )
         for r in rows
     ]

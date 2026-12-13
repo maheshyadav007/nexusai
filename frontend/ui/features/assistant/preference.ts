@@ -25,7 +25,7 @@ export function asSave(item: MemoryRow, status: SaveMemory["status"]): SaveMemor
   };
 }
 
-/** Whose instructions a row belongs with on Settings › Your agents. Drafting is mail work. */
+/** Whose instructions a row belongs with on the Memory page. Drafting is mail work. */
 export type Group = "all" | "lead" | "mail" | "brief";
 const GROUP: Record<string, Group> = { session: "lead", mail: "mail", "draft-reply": "mail", "daily-prep": "brief" };
 export const groupOf = (agent: string): Group => GROUP[agent] ?? "all";
