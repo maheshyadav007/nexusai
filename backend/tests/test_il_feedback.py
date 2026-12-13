@@ -120,3 +120,25 @@ def test_an_answer_in_chat_resolving_a_suggestion_is_one_answered_row(
     client.post("/api/commands/memory.resolve", json={"id": row["id"], "answer": "yes"})
     [answered] = feedback(client, "answered")
     assert (answered["old"], answered["new"]) == ("proposed", "active")
+
+
+def test_undoing_a_re_mark_restores_the_ai_choice_and_marks_the_row_undone(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    """IL-39: the Feedback page's Undo puts the field back as the AI had it and teaches nothing."""
+    connect(client, fake)
+    fake.state.deliver(make_mail("Budget review", body="Numbers for Q3."))
+    thread = triaged(client, "Budget review")["id"]
+    was = client.post("/api/queries/thread.get", json={"id": thread}).json()["thread"]["importance"]
+    other = "low" if was != "low" else "high"
+    client.post("/api/commands/thread.setImportance", json={"id": thread, "importance": other})
+    [row] = wait(lambda: feedback(client, "re-marked"), "the re-mark")
+    assert row["account"] and row["old"] == was and row["undo_of"] is None
+    undo = {"id": thread, "importance": was, "undo": True}
+    assert client.post("/api/commands/thread.setImportance", json=undo).is_success
+    [taken] = wait(lambda: feedback(client, "undone"), "the undo")
+    assert taken["undo_of"] == row["id"]
+    shown = client.post("/api/queries/thread.get", json={"id": thread}).json()["thread"]
+    assert shown["importance"] == was
+    # Nothing new was learned: still the one re-mark.
+    assert len(feedback(client, "re-marked")) == 1

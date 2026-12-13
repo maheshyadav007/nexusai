@@ -36,7 +36,8 @@ export function PreferenceLine({ part }: { part: ToolPart }) {
   const instruction = item?.text ?? String(input.text ?? "");
   const busy = save.isPending || resolve.isPending || restore.isPending;
   const who = forWhom(item?.agent ?? (input.scope as { agent?: string } | undefined)?.agent);
-  const seeAll = <TextLink href="/backoffice?section=agents">{t("saved.seeAll")}</TextLink>;
+  const agent = item?.agent ?? (input.scope as { agent?: string } | undefined)?.agent;
+  const seeAll = <TextLink href={agent && agent !== "all" ? `/agent/memory?agent=${encodeURIComponent(agent)}` : "/agent/memory"}>{t("saved.seeAll")}</TextLink>;
   const dot = <span aria-hidden className="text-ink-muted">·</span>;
   // An edit of an earlier instruction goes back to its last version; a new one stops applying.
   const undo = () => {

@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { answers, findRow, openCoreHome, post, settle } from "./mailbox";
+import { answers, findRow, openCoreHome, post, settle, shot } from "./mailbox";
 
 // Section 17 of docs/CORE_FEATURES.md: the intelligence layer. The core mailbox runs without a
 // model, so rows that need a brief or a judged email are proven by the backend tests
@@ -38,4 +38,25 @@ test("IL-26 re-marking an email is exactly one feedback row with its old, new an
   expect(row.action).toBe("re-marked");
   expect(row.new).toBe("high");
   expect(row.refs).toMatchObject({ field: "importance", subject });
+});
+
+test("IL-19 the Memory page: one table, filtered; an edit is a new version and the next run has it", async ({ page, request }) => {
+  const text = `Answer with the date first ${Date.now()}`;
+  await post(request, "/api/commands/memory.save", { kind: "instruction", text, agent: "all" });
+  await page.goto("/agent/memory");
+  await page.getByRole("textbox", { name: "Search memory" }).fill(text);
+  const row = page.getByRole("table", { name: "Memory" }).getByTestId("memory-row");
+  await expect(row).toHaveCount(1);
+  await page.getByRole("radiogroup", { name: "Kind" }).getByRole("radio", { name: "Facts" }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole("radiogroup", { name: "Kind" }).getByRole("radio", { name: "Instructions" }).click();
+  await row.getByRole("button", { name: text }).click();
+  const detail = page.getByTestId("memory-detail");
+  await detail.getByRole("textbox", { name: "Memory" }).first().fill(`${text}, then the answer`);
+  await detail.getByRole("button", { name: "Save" }).click();
+  await expect(detail.getByText("v1 · ")).toBeVisible();
+  await expect(detail.getByText("v2 · ")).toBeVisible();
+  await shot(page, "IL-19");
+  const sent = await post(request, "/api/queries/agent.preview", { agent: "session", text: "Hi" });
+  expect(sent.layers.map((layer: { text: string }) => layer.text).join("")).toContain(`${text}, then the answer`);
 });

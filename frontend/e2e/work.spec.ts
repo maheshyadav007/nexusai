@@ -374,7 +374,7 @@ test("a schedule is created and runs on demand", async ({ page }) => {
 
 test("what the agent knows, and is told, can be seen and it asks before moving mail", async ({ page }) => {
   await page.goto("/agent/memory");
-  await expect(page.getByRole("tab", { name: "What it knows" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "What it knows" }).click();
   await expect(page.getByRole("heading", { name: "Learned from your mail" })).toBeVisible();
   const layers = page.getByRole("list", { name: "Everything it's told, in order" });
   await expect(layers.getByTestId("knowledge-layer").first()).toContainText("System prompt");
@@ -397,22 +397,27 @@ test("agent screens open cleanly and what you add to memory is kept", async ({ p
     await noViolations(page);
   }
   await page.goto("/agent/memory");
-  await page.getByRole("tab", { name: "Memory" }).click();
-  // Nothing an agent only guessed waits to be approved here.
-  await expect(page.getByTestId("memory-proposal")).toHaveCount(0);
+  // Nothing an agent only guessed waits here.
+  await expect(page.getByRole("tab", { name: "Suggested · 0" })).toBeVisible();
   await noViolations(page);
 
   const note = unique("Prefers short mails");
-  await page.getByRole("textbox", { name: "Add something to remember" }).fill(note);
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByTestId("memory-file").filter({ has: page.locator(`textarea:text-is("${note}")`) })).toBeVisible();
+  // Long rows once spilled over the opened row and covered its Save button.
+  for (const at of [1, 2, 3]) {
+    const made = await page.request.post("/api/commands/memory.save", { data: { kind: "fact", text: unique(`A long remembered fact ${at}`), who: ["alexandra.longname@example.com", "bartholomew.other@example.com"], expires_at: "2027-06-30T00:00:00Z" } });
+    expect(made.ok(), await made.text()).toBe(true);
+  }
+  await expect(page.getByTestId("memory-row").filter({ hasText: "A long remembered fact" }).first()).toBeVisible();
+  await page.getByRole("button", { name: "New memory" }).click();
+  await page.getByTestId("memory-detail").getByRole("textbox", { name: "Memory" }).first().fill(note);
+  await page.getByTestId("memory-detail").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("memory-row").filter({ hasText: note })).toHaveCount(1);
   const kept = (await (await page.request.post("/api/queries/memory.list", { data: {} })).json()) as { rows: { text: string; status: string }[] };
   expect(kept.rows.some((row) => row.text === note && row.status === "active")).toBe(true);
 
-  // What you tell the agents lives in Settings › Your agents; there's no Prompts tab.
+  // What you tell the agents lives on the Memory page; there's no Prompts tab.
   await page.request.post("/api/commands/settings.update", { data: { developer_options: false } });
   await page.reload();
-  await page.getByRole("tab", { name: "Memory" }).click();
   await expect(page.getByRole("tab", { name: "Prompts" })).toHaveCount(0);
   await noViolations(page);
 });
@@ -610,20 +615,6 @@ test("a search result opens with the results still beside it", async ({ page }) 
   await page.getByRole("link", { name: "Back to results" }).click();
   await expect(page).toHaveURL(/\/search\?/);
   await expect(page.getByRole("searchbox", { name: "Search for" })).toHaveValue(word);
-});
-
-test("a long prompt opens large from its own box", async ({ page }) => {
-  await page.request.post("/api/commands/settings.update", { data: { developer_options: true } });
-  await page.goto("/agent/memory");
-  await page.getByRole("tab", { name: "Prompts" }).click();
-  await page.getByRole("button", { name: /open/i }).first().click();
-  // Moved agents point to where their instructions are kept now.
-  await expect(page.getByRole("link", { name: "Your agents" }).first()).toBeVisible();
-  await page.getByTestId("prompt-part").first().getByRole("button").first().click();
-  await page.getByTestId("view-expand").first().click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await noViolations(page);
-  await page.request.post("/api/commands/settings.update", { data: { developer_options: false } });
 });
 
 test("About names the team, and no third party", async ({ page }) => {

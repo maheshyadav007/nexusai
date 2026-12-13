@@ -57,36 +57,23 @@ test("ST-3 Posty: model, and what it may do without asking (Allow / Ask / Off)",
 test("ST-4 what Posty knows about you: see, edit and remove each item", async ({ page }) => {
   const fact = `Prefers calls before ten ${Date.now()}`;
   await page.goto("/agent/memory");
-  await page.getByRole("tab", { name: "Memory" }).click();
-  await page.getByLabel("Add something to remember").fill(fact);
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  // Each item is its own row: its text, Save and Forget this.
-  const mine = async () => {
-    const rows = page.getByTestId("memory-file");
-    const count = await rows.count();
-    for (let at = 0; at < count; at++) {
-      const box = rows.nth(at).getByRole("textbox").first();
-      if (((await box.inputValue().catch(() => box.innerText())) ?? "").includes(fact)) return rows.nth(at);
-    }
-    return null;
-  };
-  await expect.poll(async () => Boolean(await mine())).toBe(true);
-  const found = (await mine())!;
-  const editor = found.getByRole("textbox").first();
-  await editor.click();
-  await page.keyboard.press("ControlOrMeta+End");
-  await page.keyboard.type(" on weekdays");
-  await found.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "New memory" }).click();
+  const added = page.getByTestId("memory-detail");
+  await added.getByRole("textbox", { name: "Memory" }).first().fill(fact);
+  await added.getByRole("button", { name: "Save" }).click();
+  // Each item is its own row in the one memory table: open it, edit it, stop using it.
+  const row = page.getByTestId("memory-row").filter({ hasText: fact });
+  await expect(row).toHaveCount(1);
+  await row.getByRole("button", { name: fact }).click();
+  const editor = page.getByTestId("memory-detail").getByRole("textbox", { name: "Memory" }).first();
+  await editor.fill(`${fact} on weekdays`);
+  await page.getByTestId("memory-detail").getByRole("button", { name: "Save" }).click();
   await page.reload();
-  await page.getByRole("tab", { name: "Memory" }).click();
-  await expect.poll(async () => {
-    const again = await mine();
-    const box = again?.getByRole("textbox").first();
-    return box ? (await box.inputValue().catch(() => box.innerText())).includes("on weekdays") : false;
-  }).toBe(true);
+  await expect(page.getByTestId("memory-row").filter({ hasText: `${fact} on weekdays` })).toHaveCount(1);
   await shot(page, "ST-4");
-  await (await mine())!.getByRole("button", { name: "Forget this" }).click();
-  await expect.poll(async () => Boolean(await mine())).toBe(false);
+  await page.getByTestId("memory-row").filter({ hasText: fact }).hover();
+  await page.getByTestId("memory-row").filter({ hasText: fact }).getByRole("button", { name: "Stop using" }).click();
+  await expect(page.getByTestId("memory-row").filter({ hasText: fact })).toHaveCount(0);
 });
 
 test("ST-5 notifications: kinds on or off, quiet hours, sound", async ({ page }) => {
