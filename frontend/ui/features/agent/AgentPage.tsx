@@ -50,7 +50,7 @@ export function AgentPage({ id, onClose, opening = "parts" }: { id: string; onCl
   const samples = (threads.data?.pages.flatMap((page) => page.threads) ?? []).slice(0, 20);
   const sample = thread === LATEST ? samples[0]?.id ?? null : Number(thread);
   const tabs = [
-    { value: "parts", label: t("agentPage.tab.parts"), content: <Parts compact={Boolean(onClose)} agent={id} thread={thread === LATEST ? null : Number(thread)} picker={<Select compact label={t("agentPage.sample")} value={thread} onChange={setThread} options={[{ value: LATEST, label: t("agentPage.sample.latest") }, ...samples.map((row) => ({ value: String(row.id), label: row.subject || t("mail.noSubject") }))]} />} /> },
+    { value: "parts", label: t("agentPage.tab.prompt"), content: <Parts compact={Boolean(onClose)} agent={id} thread={thread === LATEST ? null : Number(thread)} picker={<Select compact label={t("agentPage.sample")} value={thread} onChange={setThread} options={[{ value: LATEST, label: t("agentPage.sample.latest") }, ...samples.map((row) => ({ value: String(row.id), label: row.subject || t("mail.noSubject") }))]} />} /> },
     { value: "runs", label: t("agentPage.tab.runs"), content: <Runs compact={Boolean(onClose)} agent={id} tried={tried} /> },
     { value: "memory", label: t("agentPage.tab.memory"), content: <TextLink href={`/agent/memory?agent=${encodeURIComponent(id)}`}>{t("agentPage.memory.open", { agent: card.name })}</TextLink> },
     { value: "settings", label: t("agentPage.tab.settings"), content: <div className="flex flex-col gap-6"><AgentDetail card={card} />{mail ? <><MailAgentCard /><MailLearning /></> : null}</div> },
@@ -75,44 +75,69 @@ export function AgentPage({ id, onClose, opening = "parts" }: { id: string; onCl
   );
 }
 
+// The model's rough count: about four characters to a token, shown short ("1.3k").
+const short = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
+const tokensOf = (text: string) => (text ? short.format(Math.ceil(text.length / 4)) : "");
+
+/** The Prompt tab (IL-2, IL-6): the whole prompt top to bottom, as the agent gets it, each part
+ *  under its name and size. The list beside it jumps to a part; parts that are off fold away. */
 function Parts({ agent, thread, picker, compact }: { agent: string; thread: number | null; picker: React.ReactNode; compact: boolean }) {
   const preview = useAgentPreview(agent, thread);
-  const [open, setOpen] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Editable | null>(null);
   if (preview.isPending) return <Skeleton className="h-6 w-full" />;
   if (preview.isError || !preview.data) return <ErrorState title={t("agentPage.parts.error")} onRetry={() => void preview.refetch()} />;
-  const parts = preview.data.parts ?? [];
-  const chosen = parts.find((part) => part.name === open) ?? parts.find((part) => part.on);
+  const data = preview.data;
+  const parts = data.parts ?? [];
+  const on = parts.filter((part) => part.on);
+  const off = parts.filter((part) => !part.on);
+  // Parts inside the task (starred, names you, …) travel with the email, so they share its section.
+  const layered = on.filter((part) => !IN_TASK.has(part.name));
+  const inTask = on.filter((part) => IN_TASK.has(part.name));
+  const anchor = (name: string) => `prompt-${agent}-${name}`;
+  // One level under the agent's name: h2 on its own page, h3 beside the chart.
+  const PartHeading = compact ? "h3" : "h2";
+  const jump = (name: string) => document.getElementById(anchor(name))?.scrollIntoView({ block: "start", behavior: "smooth" });
+  const size = (part: AgentPart) => (part.edited ? t("agentPage.edited") : IN_TASK.has(part.name) ? t("agentPage.part.inEmail") : tokensOf(textOf(part, data)) || t("agentPage.part.none"));
   const row = (part: AgentPart) => (
     <li key={part.name}>
-      <Pressable aria-pressed={chosen?.name === part.name} data-testid="agent-part" onClick={() => setOpen(part.name)} className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-md hover:bg-hover ${chosen?.name === part.name ? "bg-selected" : ""} ${part.on ? "text-ink-primary" : "text-ink-muted"}`}>
-        <span>{partName(part.name)}</span>
-        <span className="text-sm tabular-nums text-ink-muted">{part.edited ? t("agentPage.edited") : part.on ? textOf(part, preview.data).length || "" : t("agentPage.off")}</span>
+      <Pressable data-testid="agent-part" onClick={() => { if (part.editable && !compact) setEditing(part.name as Editable); jump(IN_TASK.has(part.name) ? "given" : part.name); }} className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-md hover:bg-hover ${part.on && (IN_TASK.has(part.name) || textOf(part, data)) ? "text-ink-primary" : "text-ink-muted"}`}>
+        <span title={partName(part.name)} className="min-w-0 truncate">{partName(part.name)}</span>
+        <span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-ink-muted">{part.on ? size(part) : t("agentPage.off")}</span>
       </Pressable>
     </li>
   );
+  const section = (key: string, title: string, text: string, part?: AgentPart) => (
+    <section key={key} id={anchor(key)} data-testid="prompt-part" className="flex scroll-mt-2 flex-col gap-1">
+      <PartHeading className="flex items-center gap-2 text-sm text-ink-muted">
+        <span>{title}</span>
+        {part?.editable && !compact ? <Button variant="quiet" className="py-0" onClick={() => setEditing(part.name as Editable)}>{t("agentPage.edit")}</Button> : null}
+        <span className="ml-auto tabular-nums">{tokensOf(text)}</span>
+      </PartHeading>
+      {editing === part?.name && part ? (
+        <PartEditor key={`${agent}:${part.name}`} agent={agent} part={part.name as Editable} />
+      ) : (
+        <p className={`whitespace-pre-wrap font-serif text-md ${text ? "text-ink-secondary" : "text-ink-muted"}`}>{text || t("agentPage.part.empty")}</p>
+      )}
+    </section>
+  );
   return (
-    <div className="flex flex-wrap items-start gap-4">
-      <div className={`flex flex-col gap-2 ${compact ? "w-full" : "w-field"}`}>
-        <ul aria-label={t("agentPage.parts.on")} className="flex flex-col">{parts.filter((part) => part.on).map(row)}</ul>
-        {parts.some((part) => !part.on) ? (
-          <>
-            <span className="px-2 text-sm text-ink-muted">{t("agentPage.parts.off")}</span>
-            <ul aria-label={t("agentPage.parts.off")} className="flex flex-col">{parts.filter((part) => !part.on).map(row)}</ul>
-          </>
+    <div className="flex items-start gap-4">
+      <div className={`flex shrink-0 flex-col gap-2 ${compact ? "w-field-narrow" : "w-field"}`}>
+        <span className="px-2 text-sm tabular-nums text-ink-muted">{t("agentPage.tokens", { count: data.approx_tokens })}</span>
+        {picker}
+        <ul aria-label={t("agentPage.parts.on")} className="flex flex-col">{on.map(row)}</ul>
+        {off.length ? (
+          <details className="group">
+            <summary className="focus-ring cursor-pointer rounded-md px-2 py-1 text-sm text-ink-muted hover:bg-hover">{tn("agentPage.parts.offCount", off.length)}</summary>
+            <ul aria-label={t("agentPage.parts.off")} className="flex flex-col">{off.map(row)}</ul>
+          </details>
         ) : null}
       </div>
-      {compact ? null : <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="w-field">{picker}</div>
-          <span className="ml-auto text-sm tabular-nums text-ink-muted">{t("agentPage.tokens", { count: preview.data.approx_tokens })}</span>
-        </div>
-        {chosen?.editable ? (
-          <PartEditor key={`${agent}:${chosen.name}`} agent={agent} part={chosen.name as Editable} />
-        ) : chosen ? (
-          <TextView title={partName(chosen.name)} text={textOf(chosen, preview.data) || t("agentPage.part.empty")} />
-        ) : null}
+      <div data-testid="agent-prompt" className={`flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto ${compact ? "max-h-chart" : ""}`}>
+        {layered.map((part) => section(part.name, partName(part.name), textOf(part, data), part))}
+        {data.given || inTask.length ? section("given", t("agentPage.part.given"), data.given) : null}
         <p className="text-sm text-ink-muted">{t("agentPage.parts.note")}</p>
-      </div>}
+      </div>
     </div>
   );
 }

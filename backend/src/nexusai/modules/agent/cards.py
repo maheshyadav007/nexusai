@@ -482,6 +482,12 @@ def handovers(db: Database, agent: str, waiting: Mapping[str, str] | None = None
         if found is None or file is None:
             continue
         rows.append(f"| {' '.join(file.description.split())} | {found.at} |")
+    if me.subagents:
+        # The specialists own their work; anything else run side by side goes to copies of itself.
+        rows.append(
+            "| Anything else worth running side by side, or when the person asks for subagents:"
+            f" a copy of you with your tools, one task per part | {me.at} |"
+        )
     return "\n".join(rows) if len(rows) > 2 else ""
 
 

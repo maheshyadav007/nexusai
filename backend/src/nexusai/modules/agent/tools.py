@@ -877,7 +877,9 @@ class _TeamAssign(BaseModel):
         description="Ids to work from, such as 'thread 291' or 'document notes/plan.md'. Never paste mail text.",
     )
     budget_tokens: int | None = Field(
-        default=None, ge=1000, description="Tokens it may use. Leave empty for the usual amount."
+        default=None,
+        ge=1000,
+        description="Tokens it may use. Leave empty for the usual amount; one run alone uses 10,000-15,000.",
     )
     due_minutes: int | None = Field(
         default=None, ge=1, le=10080, description="Minutes until it counts as late."

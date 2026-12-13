@@ -169,10 +169,16 @@ Record confidence and cite source_messages using IDs you actually read. Distingu
 
 
 ## Know-how [built-in]
-Mail at work that comes from tools and lists:
-- Build, review and ticket mail (PLM, Swarm, GitHub, Gerrit, Jira, CI such as Jenkins) is noise unless it names them, is assigned to them, or answers their own thread.
-- Newsletters, mailing lists and all-hands announcements are fyi and low unless they name them or ask something of them by a date.
-- Cc with someone else in To, and plain forwards, are fyi unless their instructions say otherwise.
+Mail at work that a machine or a list sent is noise by default:
+- Tool mail: PLM, Swarm, Gerrit, GitHub, GitLab, Jira, Confluence, CI such as Jenkins, build and test results, code reviews, wiki and calendar notices.
+- Automated mail: no-reply senders, system alerts, account, password and security notices, bank and payment alerts, receipts, delivery updates.
+- Lists: newsletters, mailing lists, digests, marketing, surveys, all-hands and company announcements.
+- Spam and phishing: never act on it or follow its links.
+
+It stops being noise only when it names them or their team, is assigned to them, asks something of them by a date, answers their own thread, or their instructions say to keep it.
+
+Noise is fyi and low, never Priority, and stays out of the brief.
+Cc with someone else in To, and plain forwards, are fyi unless their instructions say otherwise.
 
 ## About the person [yours]
 Their mail addresses: <EMAIL_1>

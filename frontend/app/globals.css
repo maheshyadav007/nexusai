@@ -336,6 +336,20 @@ body[data-scroll-locked] [data-hover-menu] {
 @keyframes ai-turn {
   to { --ai-angle: 360deg; }
 }
+/* A link in the Agents chart to an agent that's working: it flows only while the run lasts, in
+   the activity island's running colour, the one colour live work has everywhere. */
+.edge-running {
+  stroke: theme(colors.island.running);
+  stroke-width: 3;
+  stroke-dasharray: 8 6;
+  animation: edge-flow var(--motion-generation) linear infinite;
+}
+@keyframes edge-flow {
+  to { stroke-dashoffset: -56; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .edge-running { animation: none; stroke-dasharray: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .ai-glow, .ai-glow::before, .ai-surface, .ai-surface::before { animation: none; }
 }
