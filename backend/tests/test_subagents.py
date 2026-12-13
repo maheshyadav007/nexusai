@@ -240,49 +240,33 @@ def test_a_subagent_gets_its_own_context_and_no_one_to_ask(config: Config, scrip
         wait(lambda: rows()[0]["state"] == "verified", "the report verified")
 
 
-def test_subagents_have_limits_in_code(config: Config, script: Script) -> None:
-    """A subagent can't start subagents of its own; a card without subagents can't give work to
-    itself; parts at once stop at the card's maximum."""
+def test_five_parts_at_once_are_all_given(config: Config, script: Script) -> None:
+    """No count limit since 2026-12-14: parts past the pool wait their turn, none is refused."""
     told: list[str] = []
 
     def sub(request: ModelRequest, role: str) -> Reply:
-        if role == "tool":
-            told.append(request.messages[-1].text)
-            if "team_close" in str(request.messages[-2].tool_calls):
-                return [TextChunk("Reported.")]
-            return report_own_task(request, "user")
-        return [ToolCall("deeper", "team_assign", {"to": "@posty", "objective": "Even deeper"})]
+        if role == "tool" and "team_close" in str(request.messages[-2].tool_calls):
+            return [TextChunk("Reported.")]
+        return report_own_task(request, "user")
 
     def lead(request: ModelRequest, role: str) -> Reply:
         if role == "tool":
-            # This step's results only: the chat's earlier ones are in the messages too.
             last_user = max(i for i, m in enumerate(request.messages) if m.role == "user")
             told.extend(m.text for m in request.messages[last_user:] if m.role == "tool")
             return [TextChunk("ok")]
         if REPORTED.search(request.messages[-1].text):
             return verify_reports(request, role) or []
-        if "Five" in request.messages[-1].text:
-            return [
-                ToolCall(f"f{n}", "team_assign", {"to": "@posty", "objective": f"Five {n}"})
-                for n in range(5)
-            ]
-        if "Deep" in request.messages[-1].text:
-            return [ToolCall("d", "team_assign", {"to": "@posty", "objective": "Deep"})]
-        return verify_reports(request, role) or [TextChunk("ok")]
+        return [
+            ToolCall(f"f{n}", "team_assign", {"to": "@posty", "objective": f"Five {n}"})
+            for n in range(5)
+        ]
 
     script.handlers = {"lead": lead, "sub": sub}
     with app(quick(config)) as client:
         session = post(client, "session.create")["id"]
-        chat(client, session, "Deep")
-        wait(lambda: any("can't start subagents of its own" in t for t in told), "depth refusal")
-        assert len(rows()) == 1
-        wait(lambda: rows()[0]["state"] == "verified", "the first report verified")
-        wait(lambda: idle(session), "the chat to be free")
-        told.clear()
         chat(client, session, "Five at once")
-        # The lead's card allows 4 at once: the fifth is refused with the reason.
-        assert sum(" as a subagent" in t for t in told) == 4
-        assert sum("the most at once" in t for t in told) == 1
+        wait(lambda: len(rows()) == 5, "five tasks")
+        assert not any(t.startswith("Not done") for t in told)
 
 
 def test_without_subagents_on_its_card_an_agent_does_its_own_work(

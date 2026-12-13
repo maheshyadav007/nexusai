@@ -38,8 +38,6 @@ def agent_map(ctx: Context, running: Any) -> AgentMap:
         trouble = None
         if row["state"] == "blocked":
             trouble = team.FAILURES.get(row["failure"] or "", row["failure"] or "Blocked")
-        elif messages >= max(2, ctx.config.team.ping_pong_messages - 2):
-            trouble = "Many messages back and forth"
         edges.append(
             MapEdge(
                 task_id=row["id"],

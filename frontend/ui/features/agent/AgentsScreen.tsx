@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { AgentsChart } from "@/ui/features/agent/AgentsChart";
 import { TeamTasks } from "@/ui/features/agent/TeamScreens";
-import { BudgetCard, ContextCard } from "@/ui/features/settings/AgentRunSettings";
+import { ContextCard } from "@/ui/features/settings/AgentRunSettings";
 import { Page } from "@/ui/primitives/Page";
 import { Tabs } from "@/ui/primitives/Tabs";
 import { t } from "@/ui/strings";
@@ -23,7 +23,7 @@ export function AgentsScreen() {
         tabs={[
           { value: "agents", label: t("agentsChart.tab.agents"), content: <AgentsChart /> },
           { value: "tasks", label: t("agentsChart.tab.tasks"), content: <div className="quiet-scroll min-h-0 flex-1 overflow-y-auto px-6 py-4"><TeamTasks /></div> },
-          { value: "thinking", label: t("agentsChart.tab.thinking"), content: <div className="quiet-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-4"><ContextCard /><BudgetCard /></div> },
+          { value: "thinking", label: t("agentsChart.tab.thinking"), content: <div className="quiet-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-4"><ContextCard /></div> },
         ]}
       />
     </Page>

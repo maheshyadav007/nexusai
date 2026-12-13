@@ -2535,6 +2535,7 @@ export type TrimSavedHistory = boolean;
 export type TriggerTokens = number;
 export type KeepMessages3 = number;
 export type SummarizeUpToTokens = number;
+export type WorkingTokens = number;
 export type ClearAfterTokens = number;
 export type KeepRecent = number;
 export type TaskTokens = number;
@@ -7615,6 +7616,7 @@ export interface CompactSettings {
   trigger_tokens?: TriggerTokens;
   keep_messages?: KeepMessages3;
   summarize_up_to_tokens?: SummarizeUpToTokens;
+  working_tokens?: WorkingTokens;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema

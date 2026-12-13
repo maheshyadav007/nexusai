@@ -103,7 +103,6 @@ class AgentConfig:
     learn_recent_days: int
     command_timeout_seconds: float
     max_tool_output_chars: int
-    max_agent_messages_per_run: int
     max_steps: int
     # Off: no run stops at a per-run token limit. Limits are still stored for later.
     run_token_limits: bool = False
@@ -111,34 +110,22 @@ class AgentConfig:
     # it they're listed by name and found with find_tools (TODO item 42, 2026-12-01).
     connector_tools_shown: int = 15
     # Subagents run in a pool of their own, so they never take a chat's or the Mail agent's slot.
-    max_running_subagents: int = 4
+    max_running_subagents: int = 8
 
 
 @dataclass(frozen=True)
 class TeamConfig:
-    delegation_depth: int
-    fan_out: int
-    assignments_per_run: int
     task_token_budget: int
     task_token_budget_max: int
-    report_max_chars: int
     task_due_minutes: int
     lease_seconds: int
     max_attempts: int
-    ping_pong_messages: int
     sends_per_hour: int
-    refusals_in_a_row: int
-    refusals_per_run: int
     agent_tokens_per_day: int
-    messages_per_pair_per_hour: int
     spike_factor: float
     spike_min_tokens: int
     silence_minutes: int
     assign_wait_seconds: int
-    # Subagents (an agent giving work to itself): levels below the first giver, and how many open
-    # at once a card may ask for (nexusai.maxParallel), past fan_out.
-    subagent_depth: int = 1
-    fan_out_max: int = 8
     # The most a long-running task may ask for, its subagents included.
     long_task_token_budget_max: int = 5000000
     # The least a budget may be: one run alone uses 10,000-15,000 tokens, so less stops the task

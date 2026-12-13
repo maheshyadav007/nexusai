@@ -526,17 +526,19 @@ def test_only_one_turn_at_a_time_per_session(client: TestClient, script: Script)
     script.gate.set()
 
 
-def test_three_sessions_run_together_and_the_fourth_waits(
+def test_sessions_run_together_up_to_the_pool_and_the_next_waits(
     client: TestClient, script: Script
 ) -> None:
+    """A queue, not a refusal: past the pool (8 since 2026-12-14) a session waits its turn."""
     script.gate = threading.Event()
-    sessions = [new_session(client) for _ in range(4)]
+    most = client.post("/api/queries/sessions.list", json={}).json()["limit"]
+    sessions = [new_session(client) for _ in range(most + 1)]
     for session in sessions:
         start_turn(client, session, "Work")
-    wait(lambda: sum(status(client, s) == "running" for s in sessions) == 3, "three running")
-    wait(lambda: sum(status(client, s) == "queued" for s in sessions) == 1, "the fourth to wait")
+    wait(lambda: sum(status(client, s) == "running" for s in sessions) == most, "the pool full")
+    wait(lambda: sum(status(client, s) == "queued" for s in sessions) == 1, "the next to wait")
     listed = client.post("/api/queries/sessions.list", json={}).json()
-    assert (listed["running"], listed["limit"]) == (3, 3)
+    assert (listed["running"], listed["limit"]) == (most, most)
     assert script.gate
     script.gate.set()
     wait(lambda: all(status(client, s) == "done" for s in sessions), "all done")

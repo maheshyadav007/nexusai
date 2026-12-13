@@ -232,15 +232,13 @@ def test_a_task_cant_report_while_what_it_handed_out_is_open(ctx: Context) -> No
     assert get(ctx, root)["state"] == "working"
 
 
-def test_an_agent_cant_give_a_task_less_than_the_usual_budget(ctx: Context) -> None:
-    """Asked-for budgets of 12,000 were refused and starved a whole team run (2026-12-13): the
-    usual budget, 5M unless the person changes it, is the least a task gets."""
+def test_a_task_has_no_budget_of_its_own_unless_one_is_named(ctx: Context) -> None:
+    """Since 2026-12-14 only the daily limits hold work back; a named budget is kept as named."""
     lead = team.cards.card(ctx.bus.db, "session")
     assert lead is not None
-    usual = team.budget_settings(ctx)
-    assert (usual.task_tokens, usual.long_task_tokens) == (5_000_000, 5_000_000)
-    assert team._budget_for(ctx, lead, 12000, False) == (5_000_000, None)
-    assert team._budget_for(ctx, lead, 5000, True, daily=5000) == (5_000_000, None)
+    assert team._budget_for(ctx, lead, None, False) == (0, None)
+    assert team._budget_for(ctx, lead, 12000, False) == (12000, None)
+    assert team._budget_for(ctx, lead, 400000, True) == (400000, None)
 
 
 def test_the_person_raises_a_long_tasks_daily_budget_and_it_carries_on(
@@ -264,29 +262,6 @@ def test_the_person_raises_a_long_tasks_daily_budget_and_it_carries_on(
     assert get(ctx, root)["daily_budget_tokens"] == 100000
     told, _ = team.fresh_text(ctx.bus.db, get(ctx, root))
     assert "100000 tokens a day" in told
-
-
-def test_the_persons_usual_budgets_are_what_work_gets_when_none_is_named(ctx: Context) -> None:
-    lead = team.cards.card(ctx.bus.db, "session")
-    assert lead is not None
-    usual = team.budget_settings(ctx)
-    assert usual.long_task_daily_tokens is None
-    team.save_budget_settings(
-        ctx,
-        usual.model_copy(
-            update={
-                "task_tokens": 40000,
-                "long_task_tokens": 250000,
-                "long_task_daily_tokens": 60000,
-            }
-        ),
-    )
-    assert team._budget_for(ctx, lead, None, False) == (40000, None)
-    assert team._budget_for(ctx, lead, None, True) == (250000, None)
-    # Named by whoever gives it: more than the usual wins, less is raised to it.
-    assert team._budget_for(ctx, lead, 400000, True) == (400000, None)
-    assert team._budget_for(ctx, lead, 90000, True) == (250000, None)
-    assert team.budget_settings(ctx).long_task_daily_tokens == 60000
 
 
 def test_budgets_below_a_run_cant_be_saved(config: Any, monkeypatch: pytest.MonkeyPatch) -> None:

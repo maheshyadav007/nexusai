@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 import uuid
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -38,7 +39,6 @@ from nexusai.contracts.mail import (
     SearchResults,
 )
 from nexusai.kernel.database import Migration
-from nexusai.kernel.home import scratch_folder
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import (
     app_commands,
@@ -407,12 +407,11 @@ def _guarded(
         status = "failed"
     if marks_untrusted:
         _mark_untrusted(ctx, session)
-    limit = ctx.config.agent.max_tool_output_chars
+    # A long answer is kept whole in a file, never cut; the context gets its start and the file.
     clipped = (
         result
-        if len(result) <= limit
-        else f"{result[:limit]}\n[Cut off at {limit:,} of {len(result):,} characters. Use the tool's"
-        " page or offset if it has one, or ask for less.]"
+        if len(result) <= ctx.config.agent.max_tool_output_chars
+        else team.keep_whole(ctx, session, result, "results", f"{tool}-{uuid.uuid4().hex[:8]}.txt")
     )
     _log_call(
         ctx,
@@ -465,8 +464,6 @@ def _log_call(
             ),
         )
     log.info("tool_call", tool=tool, status=status, approved_by=approved_by, ms=ms, session=session)
-    if status in REFUSED:
-        _after_refusal(ctx, session)
 
 
 def record_call(
@@ -474,11 +471,13 @@ def record_call(
 ) -> None:
     """For tools that don't go through approval. Those that do are already recorded."""
     citations.shown_in_session(ctx.bus.db, session, result)
+    shown = json.dumps(args, default=str)[:2000]
+    # Every call of a run passes here, logged or not, so this is where a loop shows.
+    _after_call(ctx, session, tool, shown, result)
     if not call_id or ctx.bus.db.fetch_all(
         "SELECT 1 FROM tool_calls WHERE session = ? AND tool_call_id = ?", (session, call_id)
     ):
         return
-    shown = json.dumps(args, default=str)[:2000]
     # A tool that said it did nothing counts as refused, so a run refused again and again stops.
     # Wrong arguments are left for the model to fix, so they don't count toward stopping it.
     refused = result.startswith(NOTHING_DONE) and results.cause_of_reply(result) != "bad_input"
@@ -501,7 +500,6 @@ def _fetch_failed(error: Exception) -> str:
 SKILL_APPROVAL = "#skill"
 PLUGIN_APPROVAL = "#plugin"
 NOTHING_DONE = ("Not sent", "Not done")
-REFUSED = frozenset({"refused", "denied"})
 # What a subagent isn't given: nobody answers its questions, and steering work isn't its job.
 SUBAGENT_WITHHELD = frozenset(
     {"ask_user", "pause_work", "resume_work", "continue_work", "stop_work"}
@@ -510,64 +508,51 @@ SUBAGENT_WITHHELD = frozenset(
 RUN_CONTROLS: dict[str, RunControl] = {}
 
 
-def _after_refusal(ctx: Context, session: str) -> None:
-    """Deny and carry on, until it's clearly stuck: then the run stops and the person is told."""
-    db = ctx.bus.db
-    turn = db.fetch_all(
-        "SELECT created FROM agent_turns WHERE session = ? AND closed = 0 ORDER BY id DESC LIMIT 1",
-        (session,),
-    )
-    if not turn or not turn[0]["created"]:
-        return
-    calls = db.fetch_all(
-        "SELECT status, started FROM tool_calls WHERE session = ? AND started >= ? ORDER BY id",
-        (session, turn[0]["created"]),
-    )
-    total = sum(row["status"] in REFUSED for row in calls)
-    # "In a row" counts the model's steps, not calls: several calls in one step (run side by
-    # side) are one try. A step that gave out 5 tasks and had 3 refused isn't stuck; three steps
-    # each refused are. A step is the model call each tool call came after.
-    steps = [
-        row["time"]
-        for row in db.fetch_all(
-            "SELECT time FROM model_calls WHERE session = ? AND time >= ? ORDER BY id",
-            (session, turn[0]["created"]),
-        )
-    ]
-    by_step: dict[int, list[str]] = {}
-    for row in calls:
-        step = sum(1 for began in steps if began <= row["started"])
-        by_step.setdefault(step, []).append(row["status"])
-    refused_steps = [all(status in REFUSED for status in by_step[k]) for k in sorted(by_step)]
-    in_a_row = next(
-        (i for i, refused in enumerate(reversed(refused_steps)) if not refused),
-        len(refused_steps),
-    )
-    limits = ctx.config.team
-    if in_a_row < limits.refusals_in_a_row and total < limits.refusals_per_run:
+# A loop is the same call, with the same input and the same answer, this many times in one run.
+# Counting steps, messages or refusals stopped real long work; a repeat with nothing new doesn't.
+REPEATS = 3
+
+
+# tool_errors adds "...has now failed N times" to a repeated failure; it isn't the tool's answer.
+_FAILED_NOTE = re.compile(r"\n(?:This same call|[\w.:-]+) has now failed \d+ times.*\Z", re.S)
+
+
+def _without_notes(result: str) -> str:
+    return _FAILED_NOTE.sub("", result)
+
+
+# Calls seen in each session's current run: (its turn, how often each call and answer came).
+_SEEN: dict[str, tuple[int | None, Counter[str]]] = {}
+
+
+def _after_call(ctx: Context, session: str, tool: str, tool_input: str, result: str) -> None:
+    """Pause a run that keeps doing the same thing and getting the same answer, and ask whoever
+    gave it the work (or the person) how to go on. Counted in memory, not from the saved calls:
+    a server can reuse a call's id, and those repeats are never saved (2026-12-14)."""
+    with ctx.bus.db.transaction() as tx:
+        turn = gateway.open_turn(tx, session)
+    held = _SEEN.get(session)
+    if held is None or held[0] != turn:
+        held = (turn, Counter())
+        _SEEN[session] = held
+    key = f"{tool}\0{tool_input}\0{_without_notes(result)}"
+    held[1][key] += 1
+    if held[1][key] < REPEATS:
         return
     control = RUN_CONTROLS.get(session)
     if control is None or control.stopped.is_set():
         return
-    control.reason = "refusals"
+    control.reason = "loop"
     control.stop()
-    with ctx.bus.unit_of_work() as work:
-        channel.notify(
-            ctx,
-            work,
-            "An agent was refused too many times, so its run stopped. Check what it was trying to do.",
-            "",
-            f"/agent/sessions/{session}",
-            "agent",
-            False,
-        )
+    team.pause_for_repeat(ctx, session, f"{tool}: {tool_input[:120]}")
 
 
 def _resolve(ctx: Context, session: str, requested: str) -> Path:
-    """Relative paths start in the session's scratch folder. The policy checks the real location."""
+    """Relative paths start in the session's work folder: its task tree's shared folder, else its
+    own scratch folder. The policy checks the real location."""
     candidate = Path(requested).expanduser()
     if not candidate.is_absolute():
-        candidate = scratch_folder(ctx.config.home, session) / candidate
+        candidate = team.work_folder(ctx, session) / candidate
     return candidate.resolve()
 
 
@@ -858,17 +843,13 @@ class _FindTools(BaseModel):
 
 class _TeamAssign(BaseModel):
     to: str = Field(description="Who does it: an @handle from the team, such as @mail.")
-    objective: str = Field(
-        min_length=1, max_length=1000, description="What to achieve, in one or two sentences."
-    )
+    objective: str = Field(min_length=1, description="What to achieve, in one or two sentences.")
     expected_output: str = Field(
         default="",
-        max_length=1000,
         description="Optional. What to send back, such as 'the ids of the threads moved and where'.",
     )
     done_criteria: str = Field(
         default="",
-        max_length=1000,
         description="Optional. How you'll check it's done, using facts you can look up yourself.",
     )
     references: list[str] = Field(
@@ -879,7 +860,8 @@ class _TeamAssign(BaseModel):
     budget_tokens: int | None = Field(
         default=None,
         ge=1000,
-        description="Leave empty: the usual budget (the person sets it) is plenty. Less than it is raised to it.",
+        description="Only when the person names one: the most this task may use, in tokens. Leave empty:"
+        " tasks have no budget of their own; the app's daily limits cover them.",
     )
     due_minutes: int | None = Field(
         default=None, ge=1, le=10080, description="Minutes until it counts as late."
@@ -893,8 +875,8 @@ class _TeamAssign(BaseModel):
     daily_budget_tokens: int | None = Field(
         default=None,
         ge=1000,
-        description="Only for a long-running task: the most it may use in a day, its subagents"
-        " included. It waits for the next day past it.",
+        description="Only when the person names one, for a long-running task: the most it may use"
+        " in a day, its subagents included. It waits for the next day past it.",
     )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
@@ -918,7 +900,7 @@ class _UpdatePlan(BaseModel):
 
 class _SaveCheckpoint(BaseModel):
     summary: str = Field(
-        min_length=1, max_length=4000, description="What's done so far and what you learned."
+        min_length=1, max_length=20000, description="What's done so far and what you learned."
     )
     next_steps: list[str] = Field(
         default_factory=list, max_length=20, description="What the next run should do first."
@@ -991,7 +973,9 @@ class _TeamMessage(BaseModel):
         description="ask: you're doing the task and need something from whoever gave it. "
         "answer: you gave the task and are answering its question. note: anything else."
     )
-    text: str = Field(min_length=1, max_length=4000)
+    text: str = Field(
+        min_length=1,
+    )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -1117,7 +1101,6 @@ class _TeamClose(BaseModel):
     )
     outcome: str = Field(
         default="",
-        max_length=8000,
         description="For report: what you did and found. For verify, reject or cancel: why.",
     )
     evidence: list[str] = Field(
@@ -1930,6 +1913,8 @@ def build_tools(
     withheld: frozenset[str] = frozenset(),
 ) -> list[StructuredTool]:
     RUN_CONTROLS[session] = control
+    # A new run counts its repeats from nothing; turn ids alone can repeat after a restart.
+    _SEEN.pop(session, None)
 
     def apply_mail_learning_answers(answers: list[dict[str, str]], tool_call_id: str) -> str:
         given = {
@@ -2195,7 +2180,7 @@ def build_tools(
 
         def work() -> str:
             _record(ctx, session, f"Ran: {command[:200]}")
-            cwd = scratch_folder(ctx.config.home, session)
+            cwd = team.work_folder(ctx, session)
             return run_shell(command, cwd, ctx.config.agent.command_timeout_seconds, control)
 
         return _guarded(

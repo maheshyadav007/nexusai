@@ -195,9 +195,8 @@ def test_many_tasks_in_one_run_each_reach_their_owner_and_come_back_verified(
             assert woken.count(f"reported task {t['id']}") == 1, woken
 
 
-def test_more_tasks_than_a_run_may_give_are_refused_with_a_reason(
-    config: Config, script: Script
-) -> None:
+def test_a_run_gives_out_as_many_tasks_as_it_needs(config: Config, script: Script) -> None:
+    """No count of tasks per run (2026-12-14): eight jobs in one step are all given."""
     told: list[str] = []
     many = [f"Job {n}" for n in range(8)]
 
@@ -211,17 +210,9 @@ def test_more_tasks_than_a_run_may_give_are_refused_with_a_reason(
     with app(quick(config)) as client:
         session = post(client, "session.create")["id"]
         chat(client, session, "Go")
-        limit = config.team.assignments_per_run
         wait(lambda: told, "the tool results")
-        assert len(tasks()) == limit
-        # The same step gave out the rest and had some refused: the run isn't stopped as stuck,
-        # and the model sees both what was given and why the rest wasn't.
-        first = told[0]
-        assert first.count(" given to ") == limit and first.count("Not done") == 8 - limit
-        turn = agent.current().db.fetch_all(
-            "SELECT failure FROM agent_turns WHERE session = ? ORDER BY id LIMIT 1", (session,)
-        )[0]
-        assert turn["failure"] is None
+        assert len(tasks()) == 8
+        assert told[0].count(" given to ") == 8 and "Not done" not in told[0]
 
 
 # Runs that fail, are stopped, or are paused
@@ -465,7 +456,7 @@ def test_a_task_mid_run_when_the_app_restarts_carries_on_and_reports(
 # Subagents past the pool
 
 
-def test_six_subagents_asked_four_run_two_are_refused_and_none_is_lost(
+def test_six_subagents_asked_four_run_two_wait_and_none_is_lost(
     config: Config, script: Script
 ) -> None:
     def lead(request: ModelRequest) -> list[Any]:
@@ -489,18 +480,17 @@ def test_six_subagents_asked_four_run_two_are_refused_and_none_is_lost(
         return [report(int(found.group(1)))]
 
     settings = quick(config, max_running_subagents=4)
-    settings = replace(settings, team=replace(settings.team, assignments_per_run=6))
     script.handlers = {"lead": lead, "sub": sub}
     script.gates["sub"] = threading.Event()
     with app(settings) as client:
         session = post(client, "session.create")["id"]
         chat(client, session, "Split it six ways")
-        # The card allows 4 subagents open at once: the rest are refused with the reason.
+        # All six are given; four run at once (the pool), and two wait their turn (2026-12-14).
         wait(lambda: script.arrived.get("sub") == 4, "four at once")
         time.sleep(0.3)
-        assert script.arrived["sub"] == 4 and len(tasks()) == 4
+        assert script.arrived["sub"] == 4 and len(tasks()) == 6
         given = next(tool_result(r) for s_, r in script.seen if s_ == "lead" and is_tool(r))
-        assert given.count("subagents are already working") == 2
+        assert "Not done" not in given
         script.gates["sub"].set()
         wait(lambda: all(t["state"] == "verified" for t in tasks()), "all verified", 40)
         woken = "\n".join(script.told("lead"))

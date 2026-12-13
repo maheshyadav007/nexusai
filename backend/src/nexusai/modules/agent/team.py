@@ -11,6 +11,7 @@ import threading
 import time
 from collections import deque
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from nexusai.contracts.agent import (
@@ -28,6 +29,7 @@ from nexusai.contracts.agent import (
     TeamTaskView,
 )
 from nexusai.kernel.database import Database, Migration
+from nexusai.kernel.home import scratch_folder
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import cards, channel, clock, results
 from nexusai.modules.agent.prompt_data import untrusted
@@ -123,7 +125,7 @@ FAILURES = {
     "lease_expired": "The run stopped and didn't come back, too many times.",
     "budget": "It used its whole token budget.",
     "due": "It wasn't answered by its due time.",
-    "loop": "The two agents kept passing messages back and forth, so it was paused.",
+    "loop": "It did the same thing three times with the same answer, so it was paused.",
 }
 
 
@@ -372,7 +374,6 @@ def _assign(
     daily_budget_tokens: int | None = None,
 ) -> str:
     db = ctx.bus.db
-    team = ctx.config.team
     me = cards.card(db, sender)
     target = cards.resolve(db, to)
     if me is None:
@@ -458,35 +459,12 @@ def _assign(
     )
     if duplicate:
         return f"Already assigned: task {duplicate[0]['id']}."
-    given = db.fetch_all(
-        "SELECT COUNT(*) AS n FROM team_tasks WHERE assigner_session = ? AND assigner_turn = ?",
-        (session, run),
-    )[0]["n"]
-    if given >= team.assignments_per_run:
-        return f"Not done: a run may give out {team.assignments_per_run} tasks at most."
     parent = session_task(db, session)
     chain = [*json.loads(parent["chain"]), target.id] if parent else [me.id, target.id]
-    if parent is not None:
-        if target.id in json.loads(parent["chain"]):
-            return (
-                f"Not done: {target.name} is already part of this task's chain, so it would "
-                "come back to them. Finish it yourself, or report what's missing."
-            )
-        open_children = db.fetch_all(
-            "SELECT COUNT(*) AS n FROM team_tasks WHERE parent = ? AND state IN ('queued','working','input_required','blocked')",
-            (parent["id"],),
-        )[0]["n"]
-        if open_children >= team.fan_out:
-            return f"Not done: this task already has {team.fan_out} open tasks of its own."
-    if _hops(chain) > team.delegation_depth:
+    if parent is not None and target.id in json.loads(parent["chain"]):
         return (
-            f"Not done: tasks can be handed on {team.delegation_depth} times at most. "
-            "Do this part yourself."
-        )
-    if _pair_is_busy(ctx, me.id, target.id):
-        return (
-            f"Not done: you and {target.name} have exchanged "
-            f"{team.messages_per_pair_per_hour} messages in the last hour, the most allowed."
+            f"Not done: {target.name} is already part of this task's chain, so it would "
+            "come back to them. Finish it yourself, or report what's missing."
         )
     edges = waiting_edges(db)
     if _reaches(edges, target.id, me.id):
@@ -531,12 +509,6 @@ def short_title(objective: str) -> str:
     return f"{cut}…"
 
 
-def _hops(chain: list[str]) -> int:
-    """How many times a task was handed to another agent. A subagent is the same agent again,
-    so it isn't a hand-over (it has its own limit, subagent_depth)."""
-    return sum(1 for before, after in zip(chain, chain[1:], strict=False) if before != after)
-
-
 def _budget_for(
     ctx: Context,
     target: cards.Card,
@@ -544,30 +516,9 @@ def _budget_for(
     long_running: bool,
     daily: int | None = None,
 ) -> tuple[int, str | None]:
-    """The task's token budget, or why the one asked for is refused. A long task's budget is set
-    on purpose, so its limit always holds; an ordinary task's only when per-run limits are on."""
-    from nexusai.modules.agent import gateway
-
-    team = ctx.config.team
-    usual = budget_settings(ctx)
-    # The person sets the usual budget; an agent can't give a task less than it. Asked-for budgets
-    # of 12,000 starved every task in a team run (2026-12-13), and the limit is only there to stop
-    # a run that loops, not to ration real work.
-    floor = usual.long_task_tokens if long_running else usual.task_tokens
-    if asked is not None and asked < floor:
-        asked = None
-    if long_running:
-        budget = asked or target.task_budget or usual.long_task_tokens
-        if budget > team.long_task_token_budget_max:
-            return 0, (
-                f"Not done: the most a long task may use is {team.long_task_token_budget_max}"
-                " tokens, its subagents included."
-            )
-        return budget, None
-    budget = asked or target.task_budget or usual.task_tokens
-    if gateway.run_limits_on(ctx) and budget > team.task_token_budget_max:
-        return 0, f"Not done: the most a task may use is {team.task_token_budget_max} tokens."
-    return budget, None
+    """A task has no token budget of its own (0) unless one is named: only the app's daily
+    limits hold (2026-12-14). Per-task budgets refused or starved real team work."""
+    return (asked if asked and asked > 0 else 0), None
 
 
 BUDGETS_KEY = "budget_settings"
@@ -683,16 +634,6 @@ def _insert(
     return task
 
 
-def _subagent_level(db: Database, row: Any | None) -> int:
-    """How many subagent levels this task is below its first giver."""
-    level, seen = 0, 0
-    while row is not None and row["subagent"] and seen < 20:
-        level += 1
-        row = get(db, row["parent"]) if row["parent"] else None
-        seen += 1
-    return level
-
-
 def _assign_self(
     ctx: Context,
     *,
@@ -712,7 +653,6 @@ def _assign_self(
     context, whose report comes back to the giver (Claude Code's subagents). A long task given to
     oneself is the job's own instance, so it isn't a subagent level: its subagents are."""
     db = ctx.bus.db
-    team = ctx.config.team
     missing = [
         label
         for label, value in (
@@ -737,44 +677,11 @@ def _assign_self(
     )
     if duplicate:
         return f"Already assigned: task {duplicate[0]['id']}."
-    given = db.fetch_all(
-        "SELECT COUNT(*) AS n FROM team_tasks WHERE assigner_session = ? AND assigner_turn = ?",
-        (session, run),
-    )[0]["n"]
-    most = min(max(me.max_parallel or team.fan_out, 1), team.fan_out_max)
-    if given >= max(team.assignments_per_run, most):
-        return f"Not done: a run may give out {max(team.assignments_per_run, most)} tasks at most."
     parent = session_task(db, session)
     if parent is not None and parent["state"] in CLOSED:
         parent = None
     if long_running and parent is not None:
         return "Not done: you're doing a task already. Split it into subagents instead."
-    level = _subagent_level(db, parent) + (0 if long_running else 1)
-    if level > team.subagent_depth:
-        return (
-            f"Not done: a subagent can't start subagents of its own ({team.subagent_depth} level"
-            f"{'' if team.subagent_depth == 1 else 's'} at most). Do this part yourself."
-        )
-    if not long_running:
-        # Open subagents at once: of this task, or given from this chat when it has no task.
-        if parent is not None:
-            open_now = db.fetch_all(
-                "SELECT COUNT(*) AS n FROM team_tasks WHERE parent = ? AND subagent = 1 AND state"
-                " IN ('queued','working','input_required','blocked','paused','waiting_budget','waiting_event')",
-                (parent["id"],),
-            )[0]["n"]
-        else:
-            open_now = db.fetch_all(
-                "SELECT COUNT(*) AS n FROM team_tasks WHERE assigner_session = ? AND subagent = 1"
-                " AND parent IS NULL AND state IN"
-                " ('queued','working','input_required','blocked','paused','waiting_budget','waiting_event')",
-                (session,),
-            )[0]["n"]
-        if open_now >= most:
-            return (
-                f"Not done: {open_now} subagents are already working, the most at once. Wait for"
-                " their reports, then give out the rest."
-            )
     root = long_root(db, parent) if parent is not None else None
     if root is not None and (why := over_budget(ctx, root)):
         return f"Not done: {why}"
@@ -827,32 +734,13 @@ def _message(
     )
 
 
-def _pair_is_busy(ctx: Context, one: str, other: str) -> bool:
-    """Two agents talking too much in an hour are stuck, whatever task they talk about."""
-    since = _iso(_now() - timedelta(hours=1))
-    rows = ctx.bus.db.fetch_all(
-        "SELECT COUNT(*) AS n FROM agent_channel WHERE time >= ? AND ((sender_agent = ? AND"
-        " recipient_agent = ?) OR (sender_agent = ? AND recipient_agent = ?))",
-        (since, one, other, other, one),
-    )
-    return int(rows[0]["n"]) >= ctx.config.team.messages_per_pair_per_hour
-
-
-def _ping_pong(db: Database, task: int, limit: int) -> bool:
-    rows = db.fetch_all(
-        "SELECT COUNT(*) AS n FROM agent_channel WHERE task = ? AND kind IN ('ask','answer')",
-        (task,),
-    )
-    return int(rows[0]["n"]) >= limit
-
-
 # Budgets of long tasks (A3): tokens only, rolled up over the task's subagents
 
 
 def over_budget(ctx: Context, root: Any) -> str | None:
     """Why a long task can't spend more now, or None."""
     db = ctx.bus.db
-    if tree_tokens(db, root["id"]) >= root["budget_tokens"]:
+    if root["budget_tokens"] and tree_tokens(db, root["id"]) >= root["budget_tokens"]:
         return f"task {root['id']} used its whole budget of {root['budget_tokens']} tokens."
     daily = root["daily_budget_tokens"]
     if daily and tree_tokens(db, root["id"], today_only=True) >= daily:
@@ -864,7 +752,7 @@ def hold_if_over_budget(ctx: Context, root: Any) -> bool:
     """Holds a long task (and everything below it) that reached a budget, telling the person once
     per limit. True when it's held."""
     db = ctx.bus.db
-    if tree_tokens(db, root["id"]) >= root["budget_tokens"]:
+    if root["budget_tokens"] and tree_tokens(db, root["id"]) >= root["budget_tokens"]:
         reason = "budget_tree"
     elif root["daily_budget_tokens"] and (
         tree_tokens(db, root["id"], today_only=True) >= root["daily_budget_tokens"]
@@ -1282,6 +1170,53 @@ def checkpoint_text(row: Any) -> str:
     return "\n".join(lines)
 
 
+# The start of a long text kept in the context; the whole of it goes to a file beside it.
+PREVIEW_CHARS = 4000
+
+
+def root_task(db: Database, task: int) -> int:
+    """The task at the top of this one's tree: the one the person or a lead first gave."""
+    seen = {task}
+    while True:
+        rows = db.fetch_all("SELECT parent FROM team_tasks WHERE id = ?", (task,))
+        parent = rows[0]["parent"] if rows else None
+        if parent is None or parent in seen:
+            return task
+        seen.add(parent)
+        task = int(parent)
+
+
+def task_folder(ctx: Context, session: str) -> Path | None:
+    """The folder every agent on one task tree shares, or None for a session on no task. Before
+    it, each run had its own scratch folder, so a lead couldn't open the file a member reported
+    (task 34's debate, 2026-12-13)."""
+    rows = ctx.bus.db.fetch_all(
+        "SELECT task FROM team_task_sessions WHERE session = ? ORDER BY task DESC LIMIT 1",
+        (session,),
+    )
+    if not rows:
+        return None
+    return scratch_folder(ctx.config.home, f"task-{root_task(ctx.bus.db, int(rows[0]['task']))}")
+
+
+def work_folder(ctx: Context, session: str) -> Path:
+    """Where a session's relative paths start: its task tree's shared folder, else its own."""
+    return task_folder(ctx, session) or scratch_folder(ctx.config.home, session)
+
+
+def keep_whole(ctx: Context, session: str, text: str, kind: str, name: str) -> str:
+    """A long text saved whole in a file; what stays in the context is its start and the file.
+    Nothing is cut: the agent reads on with read_file, page by page."""
+    path = work_folder(ctx, session) / kind / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, "utf-8")
+    return (
+        f"{text[:PREVIEW_CHARS]}\n[{len(text):,} characters in all; the whole of it is in {path}."
+        f' Read on with read_file path="{path}" offset={PREVIEW_CHARS}, or search it with'
+        " run_command grep.]"
+    )
+
+
 def fresh_text(db: Database, row: Any) -> tuple[str, int]:
     """What a fresh run of a long task is sent (decision 5): the contract, the plan, the last
     checkpoint, and only what's new since the last run: reports of its subagents and notes. Not
@@ -1407,19 +1342,11 @@ def _message_on(ctx: Context, *, session: str, sender: str, task: int, kind: str
     if kind == "note" and is_assigner and row["state"] == "input_required":
         # A reply to a question is the answer, whatever it was sent as, or the asker never wakes.
         kind = "answer"
-    if _pair_is_busy(ctx, sender, row["assigner"] if is_owner else row["owner"]):
-        return (
-            f"Not done: you've exchanged {ctx.config.team.messages_per_pair_per_hour} messages "
-            "with them in the last hour, the most allowed. Report what you have instead."
-        )
     if kind == "ask":
         if not is_owner:
             return "Not done: only the agent doing the task can ask about it. Use team_assign to ask someone else."
         if row["assigner"] == PERSON:
             return "The person gave this task. Ask them with ask_user instead."
-        if _ping_pong(db, task, ctx.config.team.ping_pong_messages):
-            _pause_for_loop(ctx, row)
-            return "Not done: you've gone back and forth too often on this task, so it's paused for the person to look at."
         state, wake, recipient = "input_required", ASSIGNER, row["assigner"]
     elif kind == "answer":
         if not is_assigner:
@@ -1521,25 +1448,31 @@ def wait_for(
     )
 
 
-def _pause_for_loop(ctx: Context, row: Any) -> None:
+def pause_for_repeat(ctx: Context, session: str, what: str) -> None:
+    """A run repeated one call with the same answer (tools.REPEATS): its task waits for whoever
+    gave it, who can steer, retry or cancel. With no agent to ask, the person is asked."""
+    row = session_task(ctx.bus.db, session)
+    working = row is not None and row["state"] in {"queued", "working"}
     with ctx.bus.unit_of_work() as work:
-        work.tx.execute(
-            "UPDATE team_tasks SET state = 'blocked', failure = 'loop', wake = ?, updated = ?"
-            " WHERE id = ?",
-            (ASSIGNER, _iso(_now()), row["id"]),
-        )
-        # Paused for the person, so they're told, and the giver hears it too.
-        channel.notify(
-            ctx,
-            work,
-            f"Task {row['id']} was paused: {cards.name(ctx.bus.db, row['owner'])} and "
-            f"{cards.name(ctx.bus.db, row['assigner'])} kept passing messages back and forth.",
-            "",
-            "/agents?tab=tasks",
-            "agent",
-            False,
-        )
-        work.emit("team.changed", {"task": row["id"]}, source="agent", trace_id=ctx.trace_id)
+        if row is not None and working:
+            work.tx.execute(
+                "UPDATE team_tasks SET state = 'blocked', failure = 'loop', wake = ?, updated = ?"
+                " WHERE id = ?",
+                (ASSIGNER, _iso(_now()), row["id"]),
+            )
+            work.emit("team.changed", {"task": row["id"]}, source="agent", trace_id=ctx.trace_id)
+        if row is None or not working or row["assigner"] == PERSON:
+            who = cards.name(ctx.bus.db, row["owner"]) if row is not None else "An agent"
+            channel.notify(
+                ctx,
+                work,
+                f"{who} did the same thing three times with the same answer ({what}), so it"
+                " paused. Tell it how to go on.",
+                "",
+                "/agents?tab=tasks" if working else f"/agent/sessions/{session}",
+                "agent",
+                False,
+            )
 
 
 # Closing
@@ -1587,10 +1520,14 @@ def _close(
                 " with team_close (verify or reject), or stop what you no longer need with"
                 " team_close cancel, then report."
             )
-        limit = ctx.config.team.report_max_chars
-        cut = outcome.strip()[:limit]
-        if len(outcome.strip()) > limit:
-            cut += "\n[Cut at the report limit. Save the rest as an artifact and pass its id.]"
+        # Never cut: a long report is kept whole in the task's folder, and its giver gets the
+        # start and the file. Cut reports were rejected as unfinished (task 34, 2026-12-13).
+        cut = outcome.strip()
+        if len(cut) > ctx.config.agent.max_tool_output_chars:
+            cut = keep_whole(ctx, session, cut, "reports", f"task-{task}.md")
+        # A file named by a relative path becomes its full path, so anyone can open it.
+        folder = work_folder(ctx, session)
+        evidence = [str(folder / item) if (folder / item).is_file() else item for item in evidence]
         is_untrusted = bool(
             db.fetch_all("SELECT 1 FROM agent_sessions WHERE id = ? AND untrusted = 1", (session,))
         )
@@ -1733,7 +1670,7 @@ def budget_near_note(ctx: Context, session: str) -> str:
         return ""
     near: list[tuple[str, int, int]] = []
     spent = tree_tokens(db, root["id"])
-    if spent >= BUDGET_NEAR * root["budget_tokens"]:
+    if root["budget_tokens"] and spent >= BUDGET_NEAR * root["budget_tokens"]:
         near.append(("near_tree", spent, root["budget_tokens"]))
     daily = root["daily_budget_tokens"]
     if daily:
@@ -1810,7 +1747,13 @@ def contract_text(db: Database, row: Any, with_thread: bool = True) -> str:
         f"Send back: {row['expected_output']}",
         f"Done when: {row['done_criteria']}",
         f"References: {', '.join(refs) if refs else 'none'}",
-        f"Budget: {row['budget_tokens']} tokens, its subagents included.{daily}{due}",
+        (
+            f"Budget: {row['budget_tokens']} tokens, its subagents included.{daily}{due}"
+            if row["budget_tokens"]
+            else f"Budget: none of its own; the app's daily limits apply.{daily}{due}"
+        ),
+        "Files: relative paths start in this task's shared folder, which every agent on it"
+        " reads and writes. Save long work there and give its path in your report.",
         "When it's done, call team_close with action report, an outcome and evidence (ids). If you "
         "can't finish, report what you found and what's missing. If you need something from "
         f"{giver}, use team_message with kind ask once; the run ends there and the answer starts a "

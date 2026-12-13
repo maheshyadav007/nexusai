@@ -672,10 +672,12 @@ class Triggers:
         elif self.runtime.active_turn(session) is not None:
             return  # Delivered when this run ends.
         left = row["budget_tokens"] - team._tokens_used(db, row["owner_session"])
-        if gateway.run_limits_on(self.ctx) and left <= 0 and not row["long_running"]:
+        # A task has no budget of its own unless one was named (0); then only daily limits hold.
+        budgeted = bool(row["budget_tokens"]) and not row["long_running"]
+        if budgeted and gateway.run_limits_on(self.ctx) and left <= 0:
             self._set_task(row["id"], state="blocked", failure="budget", wake=team.ASSIGNER)
             return
-        if not row["long_running"]:
+        if budgeted:
             gateway.set_run_limit(db, session, left)
         giver = cards.name(db, row["assigner"]) if row["assigner"] != team.PERSON else "the person"
         newest = 0

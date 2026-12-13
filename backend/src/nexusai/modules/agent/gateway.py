@@ -396,9 +396,13 @@ def stream_model(
     if session and ctx.config.team.agent_tokens_per_day:
         from nexusai.modules.agent import monitor
 
-        turns = db.fetch_all(
-            "SELECT origin FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1", (session,)
-        )
+        try:
+            turns = db.fetch_all(
+                "SELECT origin FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1",
+                (session,),
+            )
+        except Exception:  # noqa: BLE001 - a database without sessions has no background work
+            turns = []
         over = monitor.over_daily_cap(ctx, agent, turns[0]["origin"] if turns else "person")
         if over:
             raise DailyCapReached(over)
