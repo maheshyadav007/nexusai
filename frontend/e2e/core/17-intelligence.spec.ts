@@ -153,10 +153,15 @@ test("IL-40 Posty › Agents is a chart: you, Posty, its agents left to right; a
   await page.reload();
   await expect(page.getByTestId("chart-live")).toHaveCount(2);
   await expect(page.getByTestId("nav-live")).toBeVisible();
+  await shot(page, "IL-40-running");
+  // Routines fold into the Routines agent's box; opening it lays them out beside it.
+  await expect(chart.getByRole("button", { name: /Friday status/ })).toHaveCount(0);
+  await expect(chart.getByRole("button", { name: /Routines agent/ })).toContainText("1 routine");
+  await chart.getByRole("button", { name: /Routines agent/ }).click();
   const routine = await chart.getByRole("button", { name: /Friday status/ }).boundingBox();
   const maker = await chart.getByRole("button", { name: /Routines agent/ }).boundingBox();
   expect(routine && maker && routine.x > maker.x + maker.width).toBe(true);
-  await shot(page, "IL-40-running");
+  await page.keyboard.press("Escape");
   await page.unroute("**/api/queries/agents.cards");
   await page.reload();
   await expect(page.getByTestId("chart-live")).toHaveCount(0);
