@@ -209,6 +209,12 @@ def test_a_run_tree_follows_work_from_cause_to_every_step(
     assert woken["agent"] == "session" and woken["detail"] == "task:1"
     roots = query(client, "runs.list")["runs"]
     assert roots[0]["id"] == f"run-{first}"
+    # An agent's Runs tab lists only its own runs.
+    assert query(client, "runs.list", {"agent": "session"})["runs"][0]["id"] == f"run-{first}"
+    assert all(
+        run["agent"] == "mail" for run in query(client, "runs.list", {"agent": "mail"})["runs"]
+    )
+    assert query(client, "runs.list", {"agent": "nobody"})["runs"] == []
 
 
 def test_the_gateway_holds_background_calls_past_an_agents_cap(

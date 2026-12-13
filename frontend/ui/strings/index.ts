@@ -2,7 +2,7 @@ import en from "./en.json";
 
 export type StringKey = keyof typeof en;
 
-type PluralKey = { [K in StringKey]: K extends `${infer Base}.one` ? Base : never }[StringKey];
+export type PluralKey = { [K in StringKey]: K extends `${infer Base}.one` ? Base : never }[StringKey];
 
 /** Picks ".one" or ".other", and writes the count with this person's digit grouping. */
 export function tn(key: PluralKey, count: number, values?: Readonly<Record<string, string | number>>): string {

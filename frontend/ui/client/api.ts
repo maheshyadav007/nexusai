@@ -1,3 +1,4 @@
+import type { PreviewAgent, GetPartVersions, PartVersions, EditAgentPart, RestoreAgentPart, GetRunView, RunView, TryAgent } from "./contracts.generated";
 import type { ListRoutines, RestoreRoutine, RoutineDetail, RoutineId, RoutineList, SetRoutineEnabled, SetRoutineInputs } from "./contracts.generated";
 import type { AgentMap, CheckId, CheckList, GetAgentMap, GetRunTree, ListChecks, ListRoutineRuns, ListRuns, RoutineRuns, RunAgain, RunList, RunSpan, SaveCheck, SeeAlerts, SetBuiltInRoutine } from "./contracts.generated";
 import type { ExportData, ExportStarted, GetResources, Resources } from "./contracts.generated";
@@ -82,7 +83,7 @@ import type {
   ListAgentChannel,
   ListChannel,
   ListJobs,
-  ListMemory,
+  ListMemory, ListFeedback, FeedbackList,
   ListProviderModels,
   ListReminders,
   ListSchedules,
@@ -475,6 +476,9 @@ interface Commands {
   "pst.uploadStart": [StartPstUpload, PstUploadStarted];
   "session.compact": [SessionAction, CompactResult];
   "mailAgent.save": [MailAgentSettings, MailAgentSettings];
+  "agent.editPart": [EditAgentPart, PartVersions];
+  "agent.restorePart": [RestoreAgentPart, PartVersions];
+  "mailAgent.tryIt": [TryAgent, RunView];
   "mailAgent.runNow": [RunMailAgent, MailAgentRun];
   "mailAgent.readMore": [ReadMoreMail, AgentDone];
   "brief.react": [ReactToBrief, BriefReacted];
@@ -589,6 +593,9 @@ interface Queries {
   "plugins.file": [ReadPluginFile, PluginFile];
   "agents.map": [GetAgentMap, AgentMap];
   "runs.list": [ListRuns, RunList];
+  "agent.preview": [PreviewAgent, MailPreview];
+  "agent.partVersions": [GetPartVersions, PartVersions];
+  "run.view": [GetRunView, RunView];
   "run.tree": [GetRunTree, RunSpan];
   "tasks.list": [ListTasks, TaskList];
   "reminders.list": [ListReminders, ReminderList];
@@ -602,6 +609,7 @@ interface Queries {
   "activity.list": [ListActivity, ActivityList];
   "agentQueue.get": [GetAgentQueue, AgentQueue];
   "memory.list": [ListMemory, MemoryList];
+  "feedback.list": [ListFeedback, FeedbackList];
   "memory.history": [MemoryHistory, MemoryVersions];
   "thread.summary": [SummarizeThread, ThreadSummary];
   "triage.runs": [GetThreadRuns, ThreadRuns];

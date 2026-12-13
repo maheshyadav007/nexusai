@@ -1,6 +1,6 @@
 "use client";
 
-import type { RewriteText, ListRoutineRuns, ListMemory, QueueAction, ResolveMemory, RestoreMemory, SaveCheck } from "./contracts.generated";
+import type { RewriteText, ListRoutineRuns, ListMemory, QueueAction, ResolveMemory, RestoreMemory, SaveCheck, FeedbackRow, EditAgentPart, RestoreAgentPart } from "./contracts.generated";
 
 import { useCallback } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -147,7 +147,15 @@ export const useContinueTask = () => useCommand(["team-task", "team-tasks", "age
 export const useRetryTask = () => useCommand(["team-task", "team-tasks", "agent-cards"], (input: { id: number }) => command("team.retry", input));
 
 export const useAgentMap = () => useReady(["agent-map"], () => query("agents.map", {}));
-export const useRuns = () => useReady(["runs"], () => query("runs.list", { limit: 30 }));
+export const useRuns = (agent?: string) => useReady(["runs", agent ?? null], () => query("runs.list", { limit: 30, agent }));
+// The agent page (IL-2 to IL-9): its parts on a sample email, a part's versions, one run.
+export const useAgentPreview = (agent: string, thread: number | null) => useReady(["agent-preview", agent, thread], () => query("agent.preview", { agent, thread }));
+export const usePartVersions = (agent: string, part: "role" | "know-how") => useReady(["part-versions", agent, part], () => query("agent.partVersions", { agent, part }));
+export const useEditPart = () => useCommand(["agent-preview", "part-versions"], (input: EditAgentPart) => command("agent.editPart", input));
+export const useRestorePart = () => useCommand(["agent-preview", "part-versions"], (input: RestoreAgentPart) => command("agent.restorePart", input));
+export const useRunView = (turn: number | null) => useQuery({ queryKey: ["run-view", turn], queryFn: () => query("run.view", { turn: turn as number }), enabled: turn !== null });
+// Spends allowance, so only on a click (IL-6).
+export const useTryAgent = () => useMutation({ mutationFn: (thread: number) => command("mailAgent.tryIt", { thread }) });
 export const useRunTree = (turn: number | null) => {
   const ready = useHomeReady();
   return useQuery({ queryKey: ["run-tree", turn], queryFn: () => query("run.tree", { turn: turn ?? 0 }), enabled: ready && turn !== null });
@@ -235,6 +243,17 @@ export const useMemory = (filters: ListMemory = {}) => useReady(["memory", filte
 export const useSaveMemory = () => useCommand(["memory", "knowledge"], (input: SaveMemory) => command("memory.save", input));
 export const useResolveMemory = () => useCommand(["memory", "knowledge"], (input: ResolveMemory) => command("memory.resolve", input));
 export const useMemoryHistory = (id: number) => useReady(["memory-history", id], () => query("memory.history", { id }));
+// shortcut: the latest 500 rows only, filtered in the page; page it in feedback.list when the log outgrows that.
+export const useFeedback = () => useReady(["feedback"], () => query("feedback.list", { limit: 500 }));
+// Undo a re-mark from the Feedback page: the field goes back as the AI had it, and nothing is learned (IL-39).
+export const useUndoFeedback = () =>
+  useCommand(["feedback", "threads", "thread"], (row: FeedbackRow) => {
+    const field = (row.refs as Record<string, unknown> | undefined)?.field;
+    const id = Number(row.target_id);
+    if (field === "importance") return command("thread.setImportance", { id, importance: row.old as never, undo: true });
+    if (field === "status") return command("thread.setStatus", { id, status: row.old as never, undo: true });
+    return command("thread.setCategory", { id, category: typeof row.old === "string" ? row.old : null, undo: true });
+  });
 export const useRestoreMemory = () => useCommand(["memory", "memory-history", "knowledge"], (input: RestoreMemory) => command("memory.restore", input));
 
 export const useThreadSummary = (id: number) => useReady(["summary", id], () => query("thread.summary", { id }));

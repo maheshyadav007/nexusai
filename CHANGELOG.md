@@ -5,6 +5,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-13
 
 **Changed**
+- Back office › Feedback lists everything you did that the agents learn from: corrections, brief reactions, replies and answers, with tabs, a search and filters, and what each led to in Memory. A changed importance, status or folder can be undone there; the AI's choice comes back and nothing is learned from it.
 - Memory is now one table: every instruction and fact, with tabs for Active, Suggested and Stopped, a search and filters (kind, agent, who it's about, source, expiring soon). Open a row to edit it beside the list and see its evidence and every earlier version. Back office › Your agents is gone; "See all" in chat opens Memory for that agent.
 - Each agent is given only the memory that fits the email or message in hand: your instructions for it first (someone's own before the agent's, before everyone's), then the facts that match by word or meaning, with a line saying what matched. An agent can look up more when something seems familiar.
 - A rule about someone ("mail from Meera is always high") now applies to the whole conversation, even after you've replied, and also when you said it before connecting your mail.

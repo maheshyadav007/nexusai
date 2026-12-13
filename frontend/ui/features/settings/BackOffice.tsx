@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { ActivityScreen, AgentChannelScreen } from "@/ui/features/agent/BackgroundScreens";
+import { FeedbackScreen } from "@/ui/features/agent/FeedbackScreen";
 import { CockpitScreen } from "@/ui/features/cockpit/CockpitScreen";
 import { LogsScreen } from "@/ui/features/logs/LogsScreen";
 import { PanelBoard } from "@/ui/features/panels/PanelBoard";
@@ -30,6 +31,7 @@ const SECTIONS: readonly Section[] = [
     ],
   },
   { id: "overview", label: "backoffice.nav.overview", parts: [{ id: "cockpit", title: "nav.cockpit", find: ["cockpit.health"], content: embed(() => <CockpitScreen />) }] },
+  { id: "feedback", label: "backoffice.nav.feedback", parts: [{ id: "feedback-log", title: "feedback.title", content: () => <FeedbackScreen /> }] },
   { id: "activity", label: "backoffice.nav.activity", parts: [{ id: "activity-log", title: "nav.activity", content: embed(() => <ActivityScreen />) }] },
   { id: "logs", label: "backoffice.nav.logs", parts: [{ id: "logs-view", title: "nav.logs", find: ["logs.tab.events"], content: embed(() => <LogsScreen />) }] },
   { id: "panels", label: "backoffice.nav.panels", parts: [{ id: "panel-board", title: "nav.panels", content: embed(() => <PanelBoard />) }] },
