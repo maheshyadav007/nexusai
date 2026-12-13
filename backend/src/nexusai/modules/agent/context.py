@@ -384,6 +384,37 @@ class Placeholders(AgentMiddleware):
         )
 
 
+UNFINISHED = "No result: the run stopped before this call finished."
+
+
+def mend(messages: list[Any]) -> list[Any]:
+    """Every tool call followed by a result. A call left without one (a Stop, or a message to
+    another agent while it ran) made the provider refuse the whole chat from then on: "No tool
+    output found for function call" (2026-12-14). The saved chat isn't changed."""
+    answered = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
+    mended: list[Any] = []
+    for message in messages:
+        mended.append(message)
+        if isinstance(message, AIMessage):
+            mended.extend(
+                ToolMessage(content=UNFINISHED, tool_call_id=call["id"], name=call["name"])
+                for call in message.tool_calls
+                if call.get("id") and call["id"] not in answered
+            )
+    return mended
+
+
+class MendCalls(AgentMiddleware):
+    def wrap_model_call(
+        self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
+    ) -> ModelResponse:
+        messages = list(request.messages)
+        mended = mend(messages)
+        return handler(
+            request if len(mended) == len(messages) else request.override(messages=mended)
+        )
+
+
 class ToolLog(AgentMiddleware):
     """Records every tool call the approval path didn't already, so the run's record is whole."""
 
@@ -412,6 +443,7 @@ def summarizer(
     *,
     trigger: Any,
     on_compacted: Callable[[int, int], None] | None = None,
+    read_up_to: int | None = None,
 ) -> AutoCompact:
     # Only the rules go with it. The agent's job and tools would just invite it to carry on working.
     writer = model.model_copy(update={"agent": "compress", "layers": model.layers[:1], "specs": []})
@@ -421,7 +453,7 @@ def summarizer(
         model=writer,
         trigger=trigger,
         summary_prompt=packaged("compress.md"),
-        trim_tokens_to_summarize=settings.compact.summarize_up_to_tokens,
+        trim_tokens_to_summarize=read_up_to or settings.compact.summarize_up_to_tokens,
     )
 
 
@@ -450,10 +482,23 @@ def middleware(
     if profile.mode == "auto_compact":
         trigger = ("tokens", settings.compact.trigger_tokens)
         chain.append(summarizer(model, settings, trigger=trigger, on_compacted=on_compacted))
-    elif profile.trim_saved_history:
-        chain.append(TrimSaved(profile.keep_messages))
     else:
-        chain.append(TrimView(profile.keep_messages))
+        chain.append(
+            TrimSaved(profile.keep_messages)
+            if profile.trim_saved_history
+            else TrimView(profile.keep_messages)
+        )
+        # Whatever the mode, a chat past the working size has its older turns summarized.
+        working = settings.compact.working_tokens
+        chain.append(
+            summarizer(
+                model,
+                settings,
+                trigger=("tokens", working),
+                on_compacted=on_compacted,
+                read_up_to=working // 2,
+            )
+        )
     if task_over is not None:
         chain.append(TaskOver(task_over))
     if notes is not None:
@@ -473,6 +518,8 @@ def middleware(
             ]
         )
     )
+    # Last, so what's mended is exactly what the model is sent.
+    chain.append(MendCalls())
     return chain
 
 

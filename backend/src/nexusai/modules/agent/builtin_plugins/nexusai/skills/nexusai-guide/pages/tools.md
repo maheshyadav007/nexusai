@@ -40,7 +40,9 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 
 - `search_documents`, `list_documents`, `read_document`, `update_documents` (folder and tags), `remove_documents`.
 - `search_files` (stops after a time or a number of files on a large folder, and says so: search a smaller folder), `list_files`, `read_file`, `write_file`, `edit_file`, `move_file`, `remove_file` (asks first).
-- `run_command`: a shell command in the agent's scratch folder, stopped after a time limit.
+- `run_command`: a shell command in the agent's work folder, stopped after a time limit.
+- **Work folder:** an agent on a task works in that task's shared folder (`scratch/task-<id>`), so the lead and every member open the same files by the same path. Otherwise it's the chat's own scratch folder.
+- **Nothing long is cut.** A tool answer or report longer than 20,000 characters is kept whole in a file in the work folder; the agent sees its start and reads on with `read_file` (by offset) or `grep`.
 
 ## The web and the data
 
@@ -72,7 +74,7 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 - `team_assign` with `long_running` (and optionally `daily_budget_tokens`) gives a **long-running task**: it keeps a plan and checkpoints and continues over many runs, each starting fresh from them.
 - `update_plan`: the task's checklist, one step in progress. `save_checkpoint`: what's done, learned and next; the next run starts from it.
 - `pause_work`, `resume_work`, `continue_work` (with a steering note), `stop_work`: for {{agent.session.name}}, or the agent that gave the task. A task the person paused only the person resumes.
-- Raising a task's budget: when the person asks, `continue_work` with the new `budget_tokens` (or `daily_budget_tokens` for a long task). It always shows the person an approval card first. Each task gets the usual budget, 5,000,000 tokens unless the person changed it in Agents › How they think; an agent can't give a task less. The limit only stops a run stuck in a loop.
+- Raising a task's budget: when the person asks, `continue_work` with the new `budget_tokens` (or `daily_budget_tokens` for a long task). It always shows the person an approval card first. Tasks have no budget of their own unless the person names one. Agents are held back only by two daily limits (50M tokens a day for all of them, 10M for each agent's background work) and by a loop check: the same call with the same answer three times in one run pauses it and asks whoever gave the work, or the person. A chat past 200,000 tokens has its older turns summarized; the chat still shows all of it.
 
 ## Messages from messengers
 

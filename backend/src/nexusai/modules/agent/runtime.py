@@ -1036,7 +1036,7 @@ class SessionRuntime:
             # A run that starts with every tool isn't sent find_tools (context.ToolSearch), so its
             # prompt doesn't speak of finding tools (prompt audit, TODO 49).
             tools=[t.name for t in built if shown is not None or t.name != "find_tools"],
-            scratch=str(config.home / "scratch" / session),
+            scratch=str(team.work_folder(self.ctx, session)),
         )
         # Posty asks in passing (IL-30): code picks the moment and the rows; a part in its file.
         if origin == PERSON and not subagent and "ask-in-passing" in recall.context_of(engine):
@@ -1248,8 +1248,9 @@ class SessionRuntime:
                 if not self.closing:
                     reason = live.control.reason
                     detail = (
-                        "It was refused too many times, so it stopped. Check what it was trying to do."
-                        if reason == "refusals"
+                        "It did the same thing three times with the same answer, so it paused."
+                        " Tell it how to go on."
+                        if reason == "loop"
                         else None
                     )
                     self._finish(

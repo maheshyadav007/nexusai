@@ -143,24 +143,6 @@ def test_an_agent_daily_cap_stops_background_work_only(config: Config) -> None:
         assert told and "waits until tomorrow" in told
 
 
-def test_two_agents_that_talk_too_much_are_cut_off(config: Config, script: TeamScript) -> None:
-    chatty = replace(config, team=replace(config.team, messages_per_pair_per_hour=1))
-    with TestClient(create_app(chatty), base_url="http://127.0.0.1:4100") as client:
-        session = post(client, "session.create")["id"]
-        script.say(
-            mail(),
-            [ToolCall("q", "team_message", {"task": 1, "kind": "ask", "text": "Which week?"})],
-            [TextChunk("ok")],
-        )
-        script.say(lead(), [ToolCall("a", "team_assign", ASSIGN)], [TextChunk("ok")])
-        chat(client, session, "Go")
-        wait(
-            lambda: any("messages with them in the last hour" in t for t in tool_results(script)),
-            "the ask refused",
-            20,
-        )
-
-
 def tool_results(script: TeamScript) -> list[str]:
     return [m.text for _, r in script.requests for m in r.messages if m.role == "tool"]
 

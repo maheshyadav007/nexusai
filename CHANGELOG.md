@@ -2,11 +2,22 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-14
+
+**Fixed**
+- Writing to an agent (like "@stark what are you doing?") while Posty was still handing work over no longer breaks the chat with "No tool output found for function call". A chat already broken this way works again on its next message.
+
+**Planned**
+- Team rooms: each agent team as a group chat with its lead as admin, so you can read the team's work as @ messages. Written up for later in docs/TEAM_ROOMS_PLAN.md (IL-41 to IL-45).
+
 ## 2026-12-13
 
 **Changed**
 - Agents is in the sidebar under Posty, after Sessions and Memory, and no longer in Back office. The chart reads left to right (you, Posty, its agents) with full names; what starts an agent shows when you point at it. While an agent works, the path from you to it flows in coral and Agents in the sidebar shows a dot.
 - Click an agent and its whole prompt opens beside the chart, top to bottom, each part with its size in tokens; the list beside it jumps to a part, and parts that are off fold under one line. Starred and Marked important no longer show the same wrong number.
+- Agents are no longer held back by counters. Gone: the 4,000-character report limit, steps per run, messages per run and per hour, tasks per run, open tasks at once, hand-on levels, back-and-forth and refusal counts, and per-task budgets. What stays: 50M tokens a day for all agents and 10M a day for each agent's background work, and a loop check: the same call with the same answer three times pauses the run and asks whoever gave the work, or you.
+- Agents on one task share one folder, so a lead opens the file a member saved by the same path. A long tool answer or report is kept whole in a file there instead of being cut; the agent reads it page by page.
+- A chat past 200,000 tokens has its older turns summarized for the model, so a long chat stays fast and cheap; you still see all of it. Up to 8 chats and 8 subagents now run at once, and a shell command may run for 10 minutes.
 - The Agents chart has more room: straight links with rounded corners, boxes without outlines until they work, a task count inside the box (hover for the task), each team in its own named lane, and agents not on the team set apart. A line at the top says how many are working or need you.
 - Each agent's task gets 5,000,000 tokens unless you change it in Agents › How they think, and an agent can no longer give a task less. Before, Posty gave tasks 12,000 tokens and they were refused before starting.
 - Open tasks on the Agents chart are a small count on the agent's corner; hover it to see the task. "Waiting on you" takes the agent's second line instead of overlapping it.

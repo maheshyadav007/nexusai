@@ -46,11 +46,11 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 
 | ID | Feature | Status |
 |---|---|---|
-| MA-1 | Add a POP3 or IMAP account with server, user and password; "Test connection" says OK or the error | ☑️ |
+| MA-1 | Add a POP3 or IMAP account with server, user and password; "Test connection" says OK or the error | 🟡 |
 | MA-2 | New mail appears within a minute of reaching the server, without reloading | ☑️ |
 | MA-3 | Sync survives sleep, network loss and restart, and catches up without duplicates | ☑️ |
 | MA-4 | Sync status: a dot by the list title says when it last checked or how far it has got; an error shows at once with Fix | ☑️ |
-| MA-5 | Import a PST archive in the background, with progress, pause and resume | ☑️ |
+| MA-5 | Import a PST archive in the background, with progress, pause and resume | 🟡 |
 | MA-6 | Nothing on the mail server is ever deleted by NexusAI | ☑️ |
 
 ## 4. Mail list
@@ -58,7 +58,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | ID | Feature | Status |
 |---|---|---|
 | ML-1 | Rows show sender name, subject, first line, date, unread dot, attachment and star marks | ☑️ |
-| ML-2 | Newest first; scrolling stays smooth with 100,000 emails | ☑️ |
+| ML-2 | Newest first; scrolling stays smooth with 100,000 emails | 🟡 |
 | ML-3 | Click anywhere on a row opens the conversation, and the row stays highlighted | ☑️ |
 | ML-4 | Select several (checkbox, x, shift-click, select all); select all takes the whole folder, not only the rows loaded | ☑️ |
 | ML-5 | Bulk bar on selected: archive, delete, read/unread, star, move to folder | ☑️ |
@@ -284,3 +284,8 @@ The plan: `docs/INTELLIGENCE_LAYER.md` (decisions, every place that changes, the
 | IL-38 | Between morning briefs, code only updates or removes a line when its matter changes or is done; whether new mail earns a line is the Brief agent's call, in a batched run (at most once an hour), and no run when nothing is new (was NY-10) | M8 Brief agent | A matter closes → its line goes with no model call; new judged mail → one batched Brief run; nothing new → no run | ❌ |
 | IL-39 | Back office › Feedback lists the one feedback log, newest first: what you did, from what to what, where, Undo for a re-mark (the AI's choice comes back, nothing learned), and the memory row it led to (linked to the Memory page); a search, and filters shown only when there is a choice: kind (corrections, brief, replies, answers; only kinds with rows), agent, sender, account; with no feedback, only the empty state; silence and opening mail never appear | M4 Feedback (page) | Re-mark an email → one row with old and new; no kind shows a zero; search filters it; Undo puts the AI's choice back and marks it Undone; a row that became memory links to it | ☑️ mockup approved 2026-12-13 (`output/feedback-page-mockup/`, filters slimmed in `output/backoffice-clean-mockup/`); the run it corrected opens from it with the run view (IL-7); moves have no Undo yet; grouping by sender, subject or matter is IL-29 |
 | IL-40 | Posty › Agents (in the sidebar after Sessions and Memory; old Back office links land there) is a full-window workspace (one header row: its name and tabs) with a chart read left to right; routines fold into the Routines agent's box ("2 routines") and open beside it when it's opened; an open agent takes half the width beside the chart, its prompt as a token bar, the parts' names and sizes, then the text: you, Posty as chief of staff, the agents Posty hands work to (solid lines from `mayAssignTo`) and the ones they hand to beside them, with full names; what starts each shows on hover, only what needs you shows at rest (needs attention, an open task on its line); while an agent works, every link from you to it flows in the running colour and the sidebar shows a dot; the chat steps aside on this page; clicking an agent shows a dotted line (you can call it) and its page beside the chart, whose Prompt tab is the whole prompt top to bottom with each part's size in tokens; tabs Team · Tasks (each task with its messages, Channel folded in) · How they think (conversation memory, budgets); Skills stays in Integrations | M6 Context (page) | The chart's lines equal the agent files' `mayAssignTo`; a working agent's path flows and the sidebar dot shows; an open task shows on its line and opens with its messages | ☑️ mockup approved 2026-12-13 (`output/backoffice-clean-mockup/v3.html`) |
+| IL-41 | Each team Posty makes has a room in Messages: a group chat with the lead as admin and its members; every hand-over, question, answer and report shows there as an @ message, each linked to its task (the room is a view; tasks stay the contract) | Team rooms | A team made by Posty → its room lists the lead first and the members; a team_assign shows as "@stark → @jarvis: …" opening its task | ❌ planned, later: docs/TEAM_ROOMS_PLAN.md |
+| IL-42 | What you write in a team room goes to its lead; @handle reaches that member; each @ hand-over makes a task underneath and its report closes it | Team rooms | A room message starts the lead's run; "@jarvis …" makes a task for JARVIS that its report closes | ❌ planned, later: docs/TEAM_ROOMS_PLAN.md |
+| IL-43 | Members of one team can @ each other in their room (an ask with an answer, a task underneath); each agent reads only what's addressed to it, its tasks and the room's summary; outside team rooms mentions stay people-only | Team rooms | JARVIS @ Ultron in Stark's room → Ultron answers, the ask is a task; Ultron's prompt holds no message not meant for it | ❌ planned, later: docs/TEAM_ROOMS_PLAN.md |
+| IL-44 | Posty can change a team (its lead, add or remove members), and so can you by hand; the Agents chart draws a lead under a lead | Team rooms | "Put Ultron under JARVIS" → JARVIS may assign to Ultron, the chart shows the nested team | ❌ planned, later: docs/TEAM_ROOMS_PLAN.md |
+| IL-45 | People join the same rooms as agents (Knox/Matrix through Messages): one timeline, mentions and admin; agents are woken, people reached through the plugin's outbox | Team rooms | A Matrix person in Stark's room sees the @ messages and can @stark | ❌ planned, later: docs/TEAM_ROOMS_PLAN.md |

@@ -25,16 +25,16 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - SH-10 ☑️ `?` shows shortcuts
 
 ## 3. Mail sync
-- MA-1 ☑️ Add POP3/IMAP, Test connection
+- MA-1 🟡 Add POP3/IMAP, Test connection
 - MA-2 ☑️ New mail within a minute
 - MA-3 ☑️ Survives sleep/restart, no duplicates
 - MA-4 ☑️ Sync status and errors shown
-- MA-5 ☑️ PST import, progress, pause/resume
+- MA-5 🟡 PST import, progress, pause/resume
 - MA-6 ☑️ Never deletes on the server
 
 ## 4. Mail list
 - ML-1 ☑️ Name, subject, preview, date, marks
-- ML-2 ☑️ Smooth at 100K emails
+- ML-2 🟡 Smooth at 100K emails
 - ML-3 ☑️ Click a row to open; row stays highlighted
 - ML-4 ☑️ Select several; select all = whole folder
 - ML-5 ☑️ Bulk: archive, delete, read, star, move
@@ -220,3 +220,8 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-38 ❌ New brief lines in the day only from the Brief agent, batched; code only updates or removes · M8 Brief agent
 - IL-39 ☑️ Back office › Feedback: the one feedback log, filters only when there is a choice, Undo, what it led to · M4 Feedback
 - IL-40 ☑️ Posty › Agents full-window, a chart left to right, routines fold into Routines, running links flow; click for its prompt beside it; tabs Team · Tasks · How they think · M6 Context
+- IL-41 ❌ Team room per team: lead as admin, every hand-over and report as an @ message · Team rooms (later)
+- IL-42 ❌ Writing in a room goes to the lead; @ reaches anyone; each hand-over is a task · Team rooms (later)
+- IL-43 ❌ Teammates @ each other; each agent reads only what's meant for it · Team rooms (later)
+- IL-44 ❌ Edit a team (lead, members) by Posty or by hand; nested teams on the chart · Team rooms (later)
+- IL-45 ❌ People join team rooms beside agents, one framework · Team rooms (later)

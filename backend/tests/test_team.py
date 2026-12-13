@@ -344,26 +344,6 @@ def test_an_objective_is_enough_and_the_recipient_must_be_allowed(
     assert "as a subagent" in script.told(lead())[-1]
 
 
-def test_a_run_can_only_give_out_so_many_tasks(config: Config, script: TeamScript) -> None:
-    limited = replace(config, team=replace(config.team, assignments_per_run=1))
-    with TestClient(create_app(limited), base_url="http://127.0.0.1:4100") as client:
-        session = post(client, "session.create")["id"]
-        second = {**ASSIGN, "objective": "Something else"}
-        script.say(
-            lead(),
-            [ToolCall("a", "team_assign", ASSIGN), ToolCall("b", "team_assign", second)],
-            [TextChunk("ok")],
-        )
-        chat(client, session, "Go")
-        # Posty's second call holds both results. The task's own run may start before it.
-        second = [request for speaker, request in script.requests if speaker == lead()][1]
-        told = [m.text for m in second.messages if m.role == "tool"]
-        # The two calls run side by side, so either may be the one that gets through.
-        assert sum(" given to " in t for t in told) == 1
-        assert sum("1 tasks at most" in t for t in told) == 1
-        assert len(agent.current().db.fetch_all("SELECT id FROM team_tasks")) == 1
-
-
 def test_specialists_are_not_offered_team_assign(client: TestClient, script: TeamScript) -> None:
     session = post(client, "session.create")["id"]
     chat(client, session, "@mail hello")
@@ -639,9 +619,10 @@ def test_sending_stops_at_the_hourly_limit(config: Config, script: TeamScript) -
         assert post(client, "approvals.list")["approvals"] == []
 
 
-def test_a_run_refused_again_and_again_stops_and_tells_the_person(
+def test_a_run_that_repeats_one_call_with_the_same_answer_pauses_and_asks_the_person(
     client: TestClient, script: TeamScript
 ) -> None:
+    """Loops are caught by repeats, not by counting steps or refusals (2026-12-14)."""
     permissions = post(client, "permissions.get")
     permissions["tools"] = {"write_file": "off"}
     post(client, "permissions.save", permissions)
@@ -659,18 +640,18 @@ def test_a_run_refused_again_and_again_stops_and_tells_the_person(
     turn = agent.current().db.fetch_all(
         "SELECT failure FROM agent_turns WHERE session = ?", (session,)
     )[0]
-    assert turn["failure"] == "refusals"
+    assert turn["failure"] == "loop"
     assert "still going" not in json.dumps(post(client, "session.get", {"id": session}))
     wait(
         lambda: any(
-            "refused too many times" in n["title"]
+            "did the same thing three times" in n["title"]
             for n in post(client, "notifications.list")["items"]
         ),
         "the person told",
     )
 
 
-def test_team_tools_refused_again_and_again_stop_the_run(
+def test_team_tools_repeated_with_the_same_answer_pause_the_run(
     client: TestClient, script: TeamScript
 ) -> None:
     session = post(client, "session.create")["id"]
@@ -703,11 +684,47 @@ def test_team_tools_refused_again_and_again_stop_the_run(
     turns = db.fetch_all(
         "SELECT failure FROM agent_turns WHERE session = ? ORDER BY id", (session,)
     )
-    assert turns[-1]["failure"] == "refusals"
+    assert turns[-1]["failure"] == "loop"
     statuses = db.fetch_all(
         "SELECT status FROM tool_calls WHERE session = ? AND tool = 'team_message'", (session,)
     )
     assert [s["status"] for s in statuses] == ["refused"] * 3
+
+
+def test_a_loop_is_caught_even_when_the_server_reuses_the_calls_id(
+    client: TestClient, script: TeamScript
+) -> None:
+    """Seen in the suite (2026-12-14): a server sending the same call id each time had its repeats
+    never saved, so a count of saved calls never saw the loop; the run went on and on."""
+    session = post(client, "session.create")["id"]
+    look = {"query": "PLM"}
+    script.say(
+        lead(), *[[ToolCall("same", "search_mail", look)] for _ in range(5)], [TextChunk("x")]
+    )
+    chat(client, session, "Find it")
+    turn = agent.current().db.fetch_all(
+        "SELECT failure FROM agent_turns WHERE session = ?", (session,)
+    )[0]
+    assert turn["failure"] == "loop"
+
+
+def test_different_calls_never_count_as_a_loop(client: TestClient, script: TeamScript) -> None:
+    """Long work makes many calls; only the same one with the same answer is a loop."""
+    session = post(client, "session.create")["id"]
+    script.say(
+        lead(),
+        *[
+            [ToolCall(f"w{i}", "write_file", {"path": f"part{i}.md", "content": "x"})]
+            for i in range(6)
+        ],
+        [TextChunk("all written")],
+    )
+    chat(client, session, "Write the parts")
+    turn = agent.current().db.fetch_all(
+        "SELECT failure FROM agent_turns WHERE session = ?", (session,)
+    )[0]
+    assert turn["failure"] is None
+    assert "all written" in json.dumps(post(client, "session.get", {"id": session}))
 
 
 def test_a_note_from_the_person_reaches_the_agent_at_its_next_step(
@@ -1081,19 +1098,21 @@ def test_an_answer_reaches_a_run_that_is_still_going(
     assert "Use PLM" in third[0]
 
 
-def test_a_loop_pause_tells_the_person_and_the_giver(client: TestClient) -> None:
+def test_a_task_run_that_repeats_itself_waits_for_its_giver(client: TestClient) -> None:
     db = agent.current().db
     ctx = agent.current().ctx
     session = post(client, "session.create")["id"]
     with db.transaction() as tx:
         tx.execute(
             "INSERT INTO team_tasks (id, objective, expected_output, done_criteria, refs, evidence,"
-            " assigner, assigner_session, owner, state, budget_tokens, created, updated)"
-            " VALUES (9, 'x', 'x', 'x', '[]', '[]', ?, ?, 'mail', 'input_required', 1000, ?, ?)",
+            " assigner, assigner_session, owner, owner_session, state, budget_tokens, created,"
+            " updated) VALUES (9, 'x', 'x', 'x', '[]', '[]', ?, ?, 'mail', 'mail-run', 'working',"
+            " 1000, ?, ?)",
             (cards.default(db).id, session, "2030-01-01", "2030-01-01"),
         )
-    team._pause_for_loop(ctx, task_row(9))
+    team.pause_for_repeat(ctx, "mail-run", "search_mail: PLM")
     assert task_row(9)["state"] == "blocked" and task_row(9)["wake"] == team.ASSIGNER
+    assert task_row(9)["failure"] == "loop"
 
 
 def test_a_call_for_another_agents_tool_shows_why_it_didnt_run(

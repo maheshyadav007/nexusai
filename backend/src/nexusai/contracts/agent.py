@@ -940,6 +940,9 @@ class CompactSettings(BaseModel):
     trigger_tokens: int = Field(default=15000, ge=1000)
     keep_messages: int = Field(default=12, ge=0, le=1000)
     summarize_up_to_tokens: int = Field(default=4000, ge=500)
+    # The working size: past it, any chat's older turns are summarized, whatever its mode. Every
+    # step resends the whole context, so a full 1M one costs 1M a step and reads worse (2026-12-14).
+    working_tokens: int = Field(default=200000, ge=10000)
 
 
 class ToolResultSettings(BaseModel):
