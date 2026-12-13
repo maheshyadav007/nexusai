@@ -1023,6 +1023,11 @@ class _NewAgent(BaseModel):
         description="One sentence: what work to give it. The lead reads this to hand it work."
     )
     instructions: str = Field(description="Its prompt: who it is, how it works, what it returns.")
+    leads: list[str] = Field(
+        default_factory=list,
+        description="For a team's lead: the names of the other agents in this plugin it gives"
+        " tasks to. You then give the team's work to the lead.",
+    )
 
 
 class _CreatePlugin(BaseModel):
@@ -2930,6 +2935,8 @@ def build_tools(
                     + ", ".join(f"{card.name} ({card.at})" for card in made)
                     + ". Give one work with team_assign; the person can @ it."
                 )
+            for lead in (card for card in made if card.may_assign_to):
+                said += f" {lead.at} leads its team: give the team's work to {lead.at}."
             return said
 
         return _guarded(

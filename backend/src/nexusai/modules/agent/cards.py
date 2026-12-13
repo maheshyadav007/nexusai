@@ -175,6 +175,10 @@ def all_cards(db: Database, *, include_hidden: bool = False) -> dict[str, Card]:
         if not cards[agent].default:
             cards[agent] = replace(cards[agent], enabled=False)
     lead = next(card for card in cards.values() if card.default)
+    # An installed agent another one leads gets its work through that one, as routines go
+    # through the Routines agent; the person can still @ it.
+    led = {member for card in installed.values() for member in card.may_assign_to}
+    installed = {key: card for key, card in installed.items() if key not in led}
     # The lead may give work to any agent the person made or installed, as well as those in its
     # file, unless it's switched off. Whether one can work now is checked when it's offered
     # (knowledge._waiting).
@@ -284,10 +288,12 @@ def _installed(taken: set[str]) -> dict[str, Card]:
     """The agents of installed plugins, as team members (PLUGIN_AGENTS_HOOKS_PLAN step 3). A file
     written for Claude Code has only name and description; ours under nexusai are optional. They
     work for the lead, as Anthropic's subagents do: they take tasks and the person may @ them,
-    but they don't start conversations with the person or hand work on."""
+    but they don't start conversations with the person. One may lead a team inside its own plugin
+    (nexusai.mayAssignTo, by name); a plugin can't give itself the app's own agents."""
     found: dict[str, Card] = {}
     used = set(taken)
-    for identifier, file in sorted(plugins.installed_agent_files().items()):
+    files = plugins.installed_agent_files()
+    for identifier, file in sorted(files.items()):
         raw: dict[str, Any] = file.ours
         mascot = raw.get("mascot", {}) if isinstance(raw.get("mascot"), dict) else {}
         short = identifier.split(":", 1)[-1]
@@ -306,7 +312,15 @@ def _installed(taken: set[str]) -> dict[str, Card]:
             role=str(raw.get("role") or first)[:200],
             can_do=tuple(str(item) for item in raw.get("canDo", ())),
             default=False,
-            may_assign_to=(),
+            may_assign_to=tuple(
+                dict.fromkeys(
+                    f"{file.plugin}:{name}"
+                    for name in (raw.get("mayAssignTo") or ())
+                    if isinstance(name, str)
+                    and f"{file.plugin}:{name}" in files
+                    and f"{file.plugin}:{name}" != identifier
+                )
+            ),
             talks_to_person=False,
             accepts=("person", "assign", "ask", "note"),
             mascot_style=str(mascot.get("style") or SHAPES[int(file.hash, 16) % 3]),
