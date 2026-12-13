@@ -1,0 +1,79 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}body{width:1440px;height:900px;background:#070D0D;color:#E9E4DA;font:13px/1.4 -apple-system,Inter,sans-serif;display:flex;overflow:hidden}
+.side{width:240px;border-right:1px solid #182020;padding:16px 12px;color:#a8a296}.side div{padding:7px 10px;border-radius:8px}.side .on{background:#182020;color:#fff}.side h6{font:12px sans-serif;color:#6f6a62;margin:16px 10px 4px}
+.serif{font-family:"Iowan Old Style",Georgia,serif}
+.main{flex:1;display:flex;flex-direction:column}
+.top{height:52px;display:flex;align-items:center;gap:16px;padding:0 24px;border-bottom:1px solid #182020}
+.top h1{font-size:20px;font-weight:400}.seg{display:flex;background:#111818;border-radius:8px;padding:3px}.seg span{padding:4px 12px;border-radius:6px;color:#8f897f}.seg .on{background:#222b2b;color:#fff}
+.legend{margin-left:auto;display:flex;gap:16px;color:#6f6a62;font-size:12px;align-items:center}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.canvas{flex:1;position:relative}
+.ctl{position:absolute;left:20px;bottom:20px;display:flex;flex-direction:column;background:#0e1515;border:1px solid #1d2626;border-radius:10px;overflow:hidden}
+.ctl span{width:32px;height:32px;display:grid;place-items:center;color:#8f897f;border-bottom:1px solid #1d2626}.ctl span:last-child{border:0}
+.tip{position:absolute;background:#E9E4DA;color:#070D0D;border-radius:10px;padding:8px 12px;font-size:12px;max-width:260px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.tip b{display:block;font-weight:600;margin-bottom:2px}
+.note{position:absolute;right:20px;bottom:20px;width:300px;color:#8f897f;font-size:12px;line-height:1.5}
+.note b{color:#E9E4DA;font-weight:500}
+</style></head><body>
+<div class="side"><div class="serif" style="font-size:16px;color:#fff">NexusAI</div><div>Today</div><div>Matters</div><div>Documents</div><div>Messages</div><h6>Mail</h6><div>Priority</div><div>Read by Posty</div><div>Kept private</div><h6>Posty</h6><div>Sessions</div><div>Memory</div><div class="on">Agents</div></div>
+<div class="main">
+<div class="top"><h1 class="serif">Agents</h1><div class="seg"><span class="on">Team</span><span>Tasks</span><span>How they think</span></div>
+<div class="legend"><span><i style="background:#F0A080"></i>3 working</span><span><i style="background:#d9b26a"></i>1 needs you</span></div></div>
+<div class="canvas">
+<svg width="1200" height="848" viewBox="0 0 1200 848" font-family="Iowan Old Style,Georgia,serif">
+ <defs><pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#151d1d"/></pattern></defs>
+ <rect width="1200" height="848" fill="url(#dots)"/>
+ <!-- Stark's team lane -->
+ <rect x="860" y="238" width="300" height="344" rx="18" fill="#0d1414" stroke="#1a2323"/>
+ <text x="880" y="262" font-family="sans-serif" font-size="11" fill="#6f6a62" letter-spacing=".3">Stark's team · 4</text>
+ <!-- spines -->
+ <g fill="none" stroke="#2a3434" stroke-width="1.5">
+  <path d="M150 330 H200"/>
+  <path d="M440 330 H480"/>
+  <path d="M480 330 V102 Q480 90 492 90 H540"/>
+  <path d="M480 330 V182 Q480 170 492 170 H540"/>
+  <path d="M480 330 V262 Q480 250 492 250 H540"/>
+  <path d="M480 330 V478 Q480 490 492 490 H540"/>
+  <path d="M800 410 H830 V442 Q830 454 842 454 H880"/>
+  <path d="M830 410 V530 Q830 542 842 542 H880" />
+ </g>
+ <!-- live paths -->
+ <g fill="none" stroke="#F0A080" stroke-width="2.5" stroke-dasharray="7 6">
+  <path d="M480 330 V398 Q480 410 492 410 H540"/>
+  <path d="M800 410 H830 V318 Q830 306 842 306 H880"/>
+  <path d="M830 410 V386 Q830 374 842 374 H880"/>
+ </g>
+ <!-- You -->
+ <circle cx="112" cy="330" r="30" fill="#111818" stroke="#2a3434"/><text x="112" y="335" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#E9E4DA">MY</text>
+ <text x="112" y="380" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#6f6a62">You</text>
+ <!-- Posty lead -->
+ <rect x="200" y="296" width="240" height="68" rx="14" fill="#141d1d" stroke="#3a4646"/>
+ <circle cx="230" cy="330" r="14" fill="#2a3434"/>
+ <text x="254" y="326" font-size="19" fill="#fff">Posty</text>
+ <text x="254" y="346" font-family="sans-serif" font-size="12" fill="#d9b26a">● Waiting on you</text>
+ <!-- team column -->
+ <g font-size="17" fill="#E9E4DA">
+  <g><rect x="540" y="66" width="260" height="48" rx="12" fill="#101717"/><circle cx="564" cy="90" r="11" fill="#243030"/><text x="584" y="95">Mail agent</text><text x="784" y="95" text-anchor="end" font-family="sans-serif" font-size="11" fill="#5f5a53">@mail</text></g>
+  <g><rect x="540" y="146" width="260" height="48" rx="12" fill="#101717"/><circle cx="564" cy="170" r="11" fill="#243030"/><text x="584" y="175">Brief writer</text><text x="784" y="175" text-anchor="end" font-family="sans-serif" font-size="11" fill="#5f5a53">@brief</text></g>
+  <g><rect x="540" y="226" width="260" height="48" rx="12" fill="#101717"/><circle cx="564" cy="250" r="11" fill="#243030"/><text x="584" y="255">Routines agent</text><rect x="726" y="240" width="60" height="20" rx="10" fill="#1a2323"/><text x="756" y="254" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#9c968c">2 ⟳</text></g>
+  <g><rect x="540" y="306" width="260" height="48" rx="12" fill="#101717"/><circle cx="564" cy="330" r="11" fill="#243030"/><text x="584" y="335">Computer agent</text><text x="784" y="335" text-anchor="end" font-family="sans-serif" font-size="11" fill="#5f5a53">@computer</text></g>
+  <g><rect x="540" y="386" width="260" height="48" rx="12" fill="#161f1f" stroke="#F0A080" stroke-width="1.2"/><circle cx="564" cy="410" r="11" fill="#3a2a24"/><text x="584" y="415">Stark</text><rect x="726" y="400" width="60" height="20" rx="10" fill="#2a1d18"/><text x="756" y="414" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#F0A080">1 task</text></g>
+  <g><rect x="540" y="466" width="260" height="48" rx="12" fill="#101717"/><circle cx="564" cy="490" r="11" fill="#243030"/><text x="584" y="495">Standup writer</text><text x="784" y="495" text-anchor="end" font-family="sans-serif" font-size="11" fill="#5f5a53">plugin</text></g>
+ </g>
+ <!-- members -->
+ <g font-size="17" fill="#E9E4DA">
+  <g><rect x="880" y="282" width="260" height="48" rx="12" fill="#161f1f" stroke="#F0A080" stroke-width="1.2"/><circle cx="904" cy="306" r="11" fill="#3a2a24"/><text x="924" y="311">JARVIS</text><rect x="1066" y="296" width="60" height="20" rx="10" fill="#2a1d18"/><text x="1096" y="310" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#F0A080">1 task</text></g>
+  <g><rect x="880" y="350" width="260" height="48" rx="12" fill="#161f1f" stroke="#F0A080" stroke-width="1.2"/><circle cx="904" cy="374" r="11" fill="#3a2a24"/><text x="924" y="379">Ultron</text><rect x="1066" y="364" width="60" height="20" rx="10" fill="#2a1d18"/><text x="1096" y="378" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#F0A080">1 task</text></g>
+  <g><rect x="880" y="430" width="260" height="48" rx="12" fill="#101717"/><circle cx="904" cy="454" r="11" fill="#243030"/><text x="924" y="459">Friday</text><rect x="1066" y="444" width="60" height="20" rx="10" fill="#1a2323"/><text x="1096" y="458" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#9c968c">1 task</text></g>
+  <g><rect x="880" y="518" width="260" height="48" rx="12" fill="#101717"/><circle cx="904" cy="542" r="11" fill="#243030"/><text x="924" y="547">Veronica</text><rect x="1066" y="532" width="60" height="20" rx="10" fill="#1a2323"/><text x="1096" y="546" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#9c968c">1 task</text></g>
+ </g>
+ <!-- not on the team -->
+ <line x1="540" y1="592" x2="800" y2="592" stroke="#161d1d"/>
+ <text x="540" y="620" font-family="sans-serif" font-size="11" fill="#5f5a53">Not on the team</text>
+ <g opacity=".5" font-size="17" fill="#E9E4DA"><rect x="540" y="632" width="260" height="48" rx="12" fill="none" stroke="#1d2626" stroke-dasharray="4 4"/><circle cx="564" cy="656" r="11" fill="#1d2626"/><text x="584" y="661">First meeting</text></g>
+</svg>
+<div class="tip" style="left:860px;top:178px;width:260px"><b>JARVIS · working · 3 min</b>Research and build a concise Avengers mission brief</div>
+<div class="ctl"><span>+</span><span>−</span><span>⤢</span></div>
+<div class="note"><b>What changed</b><br>• Twice the room: 32px between rows, 80px between columns.<br>• Orthogonal "bus" links: one spine per lead, rounded elbows; you can trace who reports to whom.<br>• Boxes rest borderless; only what's working gets a coral outline and flowing link.<br>• Task count is a chip inside the box; hover for the task (shown on JARVIS).<br>• A team is a lane with its name. Handles show on hover only.<br>• "Not on the team" sits apart. A quiet dot grid makes it feel like a canvas.</div>
+</div></div>
+</body></html>

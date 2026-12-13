@@ -157,9 +157,12 @@ test("IL-40 Posty › Agents is a chart: you, Posty, its agents left to right; a
     const routines = body.cards.find((card: { id: string }) => card.id === "routines");
     body.cards.push({ ...routines, id: "schedule-99", name: "Friday status", handle: "friday-status", kind: "yours", may_assign_to: [] });
     body.cards.find((card: { default: boolean }) => card.default).may_assign_to.push("schedule-99");
+    // An agent that leads its own team: its members sit in a lane under its name.
+    body.cards.push({ ...routines, id: "plugin:jarvis", name: "JARVIS", handle: "jarvis", kind: "installed", may_assign_to: [] });
+    body.cards.find((card: { id: string }) => card.id === "computer").may_assign_to = ["plugin:jarvis"];
     await route.fulfill({ response, json: body });
   });
-  // An open task is a small count on the agent's corner; the task itself shows on hover.
+  // An open task is a count inside the agent's box; the task itself shows on hover.
   await page.route("**/api/queries/agents.map", async (route) => {
     const response = await route.fetch();
     const body = await response.json();
@@ -168,13 +171,15 @@ test("IL-40 Posty › Agents is a chart: you, Posty, its agents left to right; a
   });
   await page.reload();
   await expect(page.getByTestId("chart-live")).toHaveCount(2);
+  await expect(page.getByTestId("chart-lane")).toHaveText("Computer agent's team · 1");
   const badge = page.getByTestId("chart-task");
-  await expect(badge.locator(":scope > text")).toHaveText("1");
-  const detail = badge.locator(":scope > g");
+  const count = badge.locator("text").first();
+  await expect(count).toHaveText("1 task");
+  const detail = badge.locator(":scope > g").nth(1);
   await expect(detail).toHaveCSS("opacity", "0");
-  await badge.locator(":scope > text").hover({ timeout: 10_000 });
+  await count.hover({ timeout: 10_000 });
   await expect(detail).toHaveCSS("opacity", "1");
-  await expect(detail).toContainText("1 task: Sort the newsletters");
+  await expect(detail).toContainText("Sort the newsletters");
   await page.unroute("**/api/queries/agents.map");
   await expect(page.getByTestId("nav-live")).toBeVisible();
   await shot(page, "IL-40-running");

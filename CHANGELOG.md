@@ -7,6 +7,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **Changed**
 - Agents is in the sidebar under Posty, after Sessions and Memory, and no longer in Back office. The chart reads left to right (you, Posty, its agents) with full names; what starts an agent shows when you point at it. While an agent works, the path from you to it flows in coral and Agents in the sidebar shows a dot.
 - Click an agent and its whole prompt opens beside the chart, top to bottom, each part with its size in tokens; the list beside it jumps to a part, and parts that are off fold under one line. Starred and Marked important no longer show the same wrong number.
+- The Agents chart has more room: straight links with rounded corners, boxes without outlines until they work, a task count inside the box (hover for the task), each team in its own named lane, and agents not on the team set apart. A line at the top says how many are working or need you.
 - Each agent's task gets 5,000,000 tokens unless you change it in Agents › How they think, and an agent can no longer give a task less. Before, Posty gave tasks 12,000 tokens and they were refused before starting.
 - Open tasks on the Agents chart are a small count on the agent's corner; hover it to see the task. "Waiting on you" takes the agent's second line instead of overlapping it.
 - An open agent on the Agents page now takes half the width, and the chart starts a step smaller. Try it sits next to the sample email it runs on.
