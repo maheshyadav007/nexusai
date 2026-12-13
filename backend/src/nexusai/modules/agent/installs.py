@@ -1092,7 +1092,7 @@ def create(
     description: str,
     new_skills: list[dict[str, str]],
     settings: str | None,
-    new_agents: list[dict[str, str]] | None = None,
+    new_agents: list[dict[str, Any]] | None = None,
 ) -> tuple[Path, dict[str, str]]:
     """Writes a plugin folder in the person's Home from what they described: its agents, its
     skills and its MCP settings. An agent is a file Claude Code reads too (name, description, the
@@ -1131,8 +1131,16 @@ def create(
         files[f"skills/{skill_name}/SKILL.md"] = (
             f"---\nname: {skill_name}\ndescription: {json.dumps(about)}\n---\n{body}\n"
         )
+    names = {_slug(" ".join(str(agent.get("name", "")).split())) for agent in new_agents or []}
     for agent in new_agents or []:
-        shown = " ".join(agent.get("name", "").split())
+        unknown = [m for m in agent.get("leads") or [] if _slug(str(m)) not in names]
+        if unknown:
+            raise CommandError(
+                "plugin.agent",
+                f"An agent can lead only agents in this plugin; not here: {', '.join(map(str, unknown))}.",
+                422,
+            )
+        shown = " ".join(str(agent.get("name", "")).split())
         agent_name = _slug(shown)
         body = agent.get("instructions", "").strip()
         about = " ".join(agent.get("description", "").split())
@@ -1142,9 +1150,12 @@ def create(
                 f"The agent {shown or '?'} needs a name, a description and instructions.",
                 422,
             )
+        # Its team: other agents of this plugin, by name.
+        leads = [_slug(str(member)) for member in agent.get("leads") or []]
+        team = f"  mayAssignTo: {json.dumps(leads)}\n" if leads else ""
         files[f"agents/{agent_name}.md"] = (
             f"---\nname: {agent_name}\ndescription: {json.dumps(about)}\nnexusai:\n"
-            f"  displayName: {json.dumps(shown)}\n  handle: {agent_name}\n---\n{body}\n"
+            f"  displayName: {json.dumps(shown)}\n  handle: {agent_name}\n{team}---\n{body}\n"
         )
     values: dict[str, str] = {}
     if settings:

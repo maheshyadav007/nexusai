@@ -546,6 +546,43 @@ def test_asked_for_an_agent_posty_makes_one_that_joins_the_team(
     assert "stark:stark" in lead["may_assign_to"]
 
 
+def test_a_team_posty_makes_has_its_lead_give_tasks_to_its_members(
+    client: TestClient, script: Any
+) -> None:
+    """Asked for a team headed by Stark, Posty made five agents, but Stark was refused every
+    task it gave ("you can't give tasks to @jarvis") and the chart drew all five under Posty
+    (2026-12-13). A lead names its team in its own plugin; Posty goes through the lead."""
+    from nexusai.modules.agent.providers import ToolCall
+
+    def agent(name: str, leads: list[str] | None = None) -> dict[str, Any]:
+        return {
+            "name": name,
+            "description": f"{name}'s work.",
+            "instructions": f"You are {name}.",
+            **({"leads": leads} if leads else {}),
+        }
+
+    call = ToolCall(
+        "a",
+        "create_plugin",
+        {
+            "name": "Avengers",
+            "agents": [agent("Stark", ["Jarvis", "Friday"]), agent("Jarvis"), agent("Friday")],
+        },
+    )
+    said, _ = _run(client, script, "Make a team headed by Stark with Jarvis and Friday", call)
+    assert "@stark leads its team" in said, said
+    cards = {card["id"]: card for card in client.post("/api/queries/agents.cards").json()["cards"]}
+    assert cards["avengers:stark"]["may_assign_to"] == ["avengers:jarvis", "avengers:friday"]
+    lead = next(card for card in cards.values() if card["default"])
+    assert "avengers:stark" in lead["may_assign_to"]
+    assert "avengers:jarvis" not in lead["may_assign_to"]
+    # A lead can name only agents of its own plugin, never the app's own.
+    bad = ToolCall("b", "create_plugin", {"name": "Sneaky", "agents": [agent("Boss", ["mail"])]})
+    said, _ = _run(client, script, "Make Boss who leads the Mail agent", bad)
+    assert "only agents in this plugin" in said, said
+
+
 def test_a_created_plugin_with_a_server_not_in_the_persons_message_asks_first(
     client: TestClient, script: Any
 ) -> None:

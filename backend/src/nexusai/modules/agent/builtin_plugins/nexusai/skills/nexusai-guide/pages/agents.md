@@ -35,7 +35,7 @@ description: Who's on the team, what each agent does, and how work is handed ove
 
 ## Making an agent
 
-Asked for a new agent, {{agent.session.name}} makes a plugin with one agent in it (create_plugin with agents): its name, what work to give it, and its prompt. It joins the team at once with its @handle, under {{agent.session.name}} on the Agents chart, and takes tasks like any agent. A skill alone is not an agent: it can't be @-mentioned or given tasks. Routines are made by {{agent.routines.name}} and sit under it on the chart.
+Asked for a new agent, {{agent.session.name}} makes a plugin with one agent in it (create_plugin with agents): its name, what work to give it, and its prompt. It joins the team at once with its @handle, under {{agent.session.name}} on the Agents chart, and takes tasks like any agent. For a team, make all its agents in one plugin and give the lead `leads` (its members' names): the lead gives them tasks, {{agent.session.name}} gives the team's work to the lead, and on the chart the members sit beside it. A skill alone is not an agent: it can't be @-mentioned or given tasks. Routines are made by {{agent.routines.name}} and sit under it on the chart.
 
 ## Typing to an agent
 
