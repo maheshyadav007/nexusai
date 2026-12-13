@@ -3604,5 +3604,11 @@
   "mail.next": "Next conversation",
   "mail.moreActions": "More",
   "mail.always": "Always put mail from {sender} in {folder}",
-  "mail.always.done": "Mail from {sender} now goes to {folder}"
+  "mail.always.done": "Mail from {sender} now goes to {folder}",
+  "agentsChart.team": "{name}'s team · {count}",
+  "agentsChart.notOnTeam": "Not on the team",
+  "agentsChart.working.one": "{count} working",
+  "agentsChart.working.other": "{count} working",
+  "agentsChart.needsYou.one": "{count} needs you",
+  "agentsChart.needsYou.other": "{count} need you"
 }
