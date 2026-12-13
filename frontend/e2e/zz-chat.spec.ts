@@ -123,6 +123,22 @@ test("a reply shows formatted, with copy, a time and clickable next steps", asyn
   await expect(page.getByRole("list", { name: "Suggested next steps" }).first()).toContainText("Tell me more");
 });
 
+test("a chat answer is a run on Posty's page, and the run view shows the prompt it was sent", async ({ page }) => {
+  await openFresh(page);
+  const asked = unique("offer next steps");
+  await say(page, asked);
+  await expect(page.getByTestId("agent-message").last()).toBeVisible();
+  await page.goto("/agent/session");
+  await page.getByRole("tab", { name: "Runs" }).click();
+  const run = page.getByTestId("agent-run").filter({ hasText: asked });
+  await expect(run).toHaveCount(1);
+  await run.click();
+  const view = page.getByTestId("run-view");
+  await view.getByRole("button", { name: "Prompt" }).click();
+  await expect(view).toContainText(asked);
+  await noViolations(page);
+});
+
 test("a message can be copied, and Edit puts it back in the box as a new message", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await openFresh(page);

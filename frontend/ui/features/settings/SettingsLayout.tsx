@@ -10,6 +10,7 @@ import { CategorySettings } from "./CategorySettings";
 import { GuardSettings, NotificationSettings, PermissionsSettings, SendCheckSettingsCard } from "./AgentSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { ModelSettings } from "./ModelSettings";
+import { LocalModelSettings } from "./LocalModelSettings";
 import { KeyboardSettings, PreferencesSettings } from "./PreferencesSettings";
 import { QuickAskSettings } from "./QuickAskSettings";
 import { NamedLately, ProfileSettings } from "./ProfileSettings";
@@ -61,7 +62,10 @@ const SECTIONS: readonly Section[] = [
   {
     id: "models",
     label: "settings.nav.models",
-    parts: [{ id: "models", title: "settings.models.title", content: () => <ModelSettings /> }],
+    parts: [
+      { id: "models", title: "settings.models.title", content: () => <ModelSettings /> },
+      { id: "local-models", title: "semantic.title", find: ["semantic.choose"], content: () => <LocalModelSettings /> },
+    ],
   },
   {
     id: "computer",
@@ -80,7 +84,7 @@ const SECTIONS: readonly Section[] = [
 ];
 
 // Sections that moved to Back office: old links still get there.
-const MOVED: Readonly<Record<string, string>> = Object.fromEntries(["agents", "mail-agent", "context", "local-models", "usage", "resources", "developer"].map((id) => [id, `/backoffice?section=${id}`]));
+const MOVED: Readonly<Record<string, string>> = Object.fromEntries(["agents", "mail-agent", "context", "usage", "resources", "developer"].map((id) => [id, `/backoffice?section=${id}`]));
 
 function SettingsBody({ overPage = false, opening }: { overPage?: boolean; opening?: string }) {
   return <SectionedBody sections={SECTIONS} base="/settings" label={t("settings.title")} soon={["settings.nav.whatsNew"]} moved={MOVED} overPage={overPage} {...(opening ? { opening } : {})} />;

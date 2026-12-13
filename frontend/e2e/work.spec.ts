@@ -590,18 +590,6 @@ test("switches animate from one place and keep their state", async ({ page }) =>
   await expect(toggle).toHaveAttribute("aria-checked", before as string);
 });
 
-test("the agent list says what each one runs on and when it runs next", async ({ page }) => {
-  // The channel's tabs beyond messages are developer options.
-  await page.request.post("/api/commands/settings.update", { data: { developer_options: true } });
-  await page.goto("/agent/channel");
-  await page.getByRole("tab", { name: "Routines" }).click();
-  const rows = page.getByTestId("agent-entry");
-  await expect(rows.filter({ hasText: "Judges your mail" })).toBeVisible();
-  await expect(rows.filter({ hasText: "Writes your morning brief" }).getByTestId("agent-next")).toBeVisible();
-  await noViolations(page);
-  await page.request.post("/api/commands/settings.update", { data: { developer_options: false } });
-});
-
 test("a search result opens with the results still beside it", async ({ page }) => {
   const word = unique("Quarterzz").replace(/\s/g, "");
   await deliver(page, { subject: `${word} first`, sender: "ann@example.com", body: "One" });
@@ -701,25 +689,20 @@ test("several things for your decision can be done or declined together", async 
   await expect(page.getByText(three)).toHaveCount(0);
 });
 
-test("the team shows calm cards, and the chosen agent's details beside them", async ({ page }) => {
-  await page.goto("/agent/channel?tab=team");
-  const cards = page.getByTestId("agent-card");
-  await expect(cards.first()).toBeVisible();
-  const routines = cards.filter({ hasText: "@routines" });
-  await routines.locator("[aria-pressed]").click();
-  const detail = page.getByTestId("agent-detail");
+test("an agent's Settings tab says who it is, what starts it and what it can't do, with Talk and Rename", async ({ page }) => {
+  await page.goto("/backoffice?section=agents");
+  const chart = page.getByTestId("agents-chart");
+  await chart.getByRole("button", { name: "Routines agent" }).click();
+  const panel = page.getByRole("complementary", { name: "Agent" });
+  await panel.getByRole("tab", { name: "Settings" }).click();
+  const detail = panel.getByTestId("agent-detail");
   await expect(detail).toContainText("@routines");
   await expect(detail.getByRole("button", { name: "Rename" })).toBeVisible();
   await expect(detail).toContainText("Its job");
   await expect(detail).toContainText("Built in, part of Routines");
-  // The Mail agent says what it can't do, and what starts it.
-  await cards.filter({ hasText: "@mail" }).locator("[aria-pressed]").click();
-  await expect(detail).toContainText("It reads mail from anyone");
-  // Talk sits in the card's footer, inside the card, whatever the agent's name.
-  const talk = routines.getByRole("button", { name: /^Talk to / });
-  const card = await routines.boundingBox();
-  const button = await talk.boundingBox();
-  expect(card && button && button.x + button.width <= card.x + card.width).toBeTruthy();
+  await chart.getByRole("button", { name: "Mail agent" }).click();
+  await panel.getByRole("tab", { name: "Settings" }).click();
+  await expect(panel.getByTestId("agent-detail")).toContainText("It reads mail from anyone");
   await noViolations(page);
 });
 

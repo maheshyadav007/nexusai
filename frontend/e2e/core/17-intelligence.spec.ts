@@ -95,3 +95,54 @@ test("IL-39 Back office › Feedback lists what you did, filters it, and Undo pu
   await (await findRow(page, subject)).click();
   await expect(page.getByRole("combobox", { name: "Importance" })).toHaveText(was);
 });
+
+test("agent page: the role is edited on the Parts tab; the next run has it, and Built-in brings the old one back", async ({ page, request }) => {
+  await page.goto("/agent/mail");
+  const parts = page.getByTestId("agent-part");
+  await expect(parts.first()).toBeVisible();
+  await parts.filter({ hasText: "Role" }).click();
+  const editor = page.getByTestId("agent-page").getByRole("textbox", { name: "Role" });
+  const before = await editor.inputValue();
+  const added = `Always say which project an email is about ${Date.now()}.`;
+  await editor.fill(`${before}\n\n${added}`);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("agent-part").filter({ hasText: "Role" })).toContainText("Edited");
+  await shot(page, "agent-page-parts");
+  const sent = async () => JSON.stringify((await post(request, "/api/queries/agent.preview", { agent: "mail" })).layers);
+  expect(await sent()).toContain(added);
+  await page.getByRole("combobox", { name: "Version" }).click();
+  await page.getByRole("option", { name: "Built-in" }).click();
+  await expect(editor).not.toHaveValue(new RegExp(added));
+  expect(await sent()).not.toContain(added);
+});
+
+test("agent page: its parts on a sample email; opening one shows its text as sent", async ({ page }) => {
+  await page.goto("/agent/mail");
+  await expect(page.getByRole("combobox", { name: "Sample email" })).toHaveText("Latest email");
+  await page.getByTestId("agent-part").filter({ hasText: "System" }).click();
+  await expect(page.getByTestId("agent-page").getByText("System", { exact: true }).last()).toBeVisible();
+  await expect(page.getByRole("list", { name: "Off" })).toBeVisible();
+  await page.getByRole("tab", { name: "Runs" }).click();
+  await shot(page, "agent-page-runs");
+});
+
+test("IL-40 Back office › Agents is a chart: Posty under you, its agents below; a click shows its lines and its page", async ({ page }) => {
+  await page.goto("/backoffice?section=agents");
+  const chart = page.getByTestId("agents-chart");
+  await expect(chart).toBeVisible();
+  await expect(chart.getByRole("button", { name: "Posty" })).toBeVisible();
+  await expect(page.getByTestId("chart-dotted")).toHaveCount(0);
+  await shot(page, "IL-40");
+  await chart.getByRole("button", { name: "Mail agent" }).click();
+  await expect(page.getByTestId("chart-dotted")).toHaveCount(1);
+  const panel = page.getByRole("complementary", { name: "Agent" });
+  await expect(panel.getByRole("heading", { name: "Mail agent" })).toBeVisible();
+  await expect(panel.getByTestId("agent-part").first()).toBeVisible();
+  await shot(page, "IL-40-open");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await page.getByRole("tab", { name: "Tasks" }).click();
+  await expect(page.getByRole("list", { name: "Tasks" })).toBeAttached();
+  await page.getByRole("tab", { name: "How they think" }).click();
+  await expect(page.getByRole("heading", { name: /Conversation memory/ })).toBeVisible();
+});

@@ -605,37 +605,6 @@ class DismissChannel(BaseModel):
     id: int
 
 
-class AgentChannelMessage(BaseModel):
-    purpose: str | None = None
-    expected_output: str | None = None
-    state: str = "note"
-    outcome: str | None = None
-    evidence: list[str] = Field(default_factory=list)
-    id: int
-    sender: str
-    recipient: str | None
-    topic: str | None
-    text: str
-    time: str
-    untrusted: bool
-
-
-class ListAgentChannel(BaseModel):
-    pass
-
-
-class AgentChannelList(BaseModel):
-    messages: list[AgentChannelMessage]
-    muted: list[str]
-
-
-class SetTopicMuted(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    topic: str = Field(max_length=64)
-    muted: bool
-
-
 class TriageRun(BaseModel):
     id: int
     message: int

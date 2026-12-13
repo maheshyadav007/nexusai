@@ -58,12 +58,11 @@ The version and updates. Tapping the version seven times turns on Developer opti
 
 How the agents work inside, for when the person wants to look.
 
-- **Agents:** the team and what each is doing (the Agent channel), and when {{agent.mail.name}} looks at new mail. Instructions and memory are on the Memory page.
+- **Agents:** a chart of the team: the person on top, {{agent.session.name}} under them, and the agents it hands work to below, each with what starts it and whether it's running or needs the person. Clicking an agent shows who can call it and opens its page: Parts (everything it's sent, in order, on a chosen email; its role and know-how can be changed, with every version and Built-in), Runs (each run with what it decided, the memory it had, what it changed with Undo, and its prompt), Memory, and Settings (name, face, what it does; for {{agent.mail.name}}, when it runs). Tabs: Agents, Tasks (work the agents gave each other, with their messages) and How they think (conversation memory and budgets). Instructions and memory are on the Memory page.
 - **Feedback:** everything the person did that the agents learn from, newest first: corrections to an email, reactions to the brief, replies, answers to a question. Tabs by kind, a search, and filters by agent, sender, account and whether it led to memory; a row that became memory links to it. A changed importance, status or folder has Undo: the AI's choice comes back and nothing is learned from it.
 - **Overview:** mail sync, imports, indexing and connectors, each with its state; what's running and what's next.
 - **Activity:** what the agents changed, with Undo where it can be undone.
 - **Logs:** the app's log and its events.
 - **Panels:** saved views of mail, documents, tasks or reminders.
 - **Usage:** Model use (how much the model was used, by agent and routine, and the daily limit, off by default) and Resource use (the memory and processor the app uses now).
-- **How {{agent.session.name}} thinks:** Conversation memory (how much of a chat the model is sent) and Search by meaning (the small model on this computer that finds things by what they're about).
-- **For developers:** shown once Developer options are on: the agents' map and runs, what each agent is told, and `/prompt` in the chat.
+- **For developers:** shown once Developer options are on: `/prompt` in the chat.

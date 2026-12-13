@@ -20,7 +20,7 @@ export const ICON_NAMES = [
   "markRead",
   // Narrow what a list shows (Unread, Starred, words): a funnel, not search (2026-12-11).
   "filter",
-  "chevronDown", "soundOn", "soundOff", "chevronLeft", "info", "chevronRight", "close", "collapse",
+  "chevronDown", "soundOn", "soundOff", "chevronLeft", "info", "chevronRight", "close", "collapse", "zoomIn", "zoomOut", "fit",
   // Shows or hides the sidebar, open or closed: a window with its side pane (2026-12-05).
   "sidebar",
   "customize", "documents", "drafts", "error", "expand", "flag", "fromEmail", "grip", "inbox",

@@ -12,7 +12,8 @@ import {
   MagnifyingGlassIcon, MinusIcon, PaperAirplaneIcon, PaperClipIcon, PencilIcon, PencilSquareIcon, PlusIcon,
   PresentationChartLineIcon, PuzzlePieceIcon, QueueListIcon, RectangleGroupIcon, RectangleStackIcon, ShieldCheckIcon,
   SignalIcon, SignalSlashIcon, SpeakerWaveIcon, SpeakerXMarkIcon, StarIcon, StopIcon, SunIcon, TagIcon, TrashIcon,
-  UsersIcon, ViewColumnsIcon, WindowIcon, XMarkIcon, PhotoIcon, TableCellsIcon, CodeBracketIcon, QuestionMarkCircleIcon, MoonIcon
+  UsersIcon, ViewColumnsIcon, WindowIcon, XMarkIcon, PhotoIcon, TableCellsIcon, CodeBracketIcon, QuestionMarkCircleIcon, MoonIcon,
+  MagnifyingGlassPlusIcon, MagnifyingGlassMinusIcon,
 } from "@heroicons/react/24/outline";
 import type { Glyph, IconSet } from "../names";
 
@@ -107,6 +108,9 @@ export const HEROICONS = {
   drafts: PencilSquareIcon,
   error: ExclamationCircleIcon,
   expand: ChevronDoubleRightIcon,
+  zoomIn: MagnifyingGlassPlusIcon,
+  zoomOut: MagnifyingGlassMinusIcon,
+  fit: ArrowsPointingOutIcon,
   flag: FlagIcon,
   fromEmail: EnvelopeIcon,
   grip: EllipsisVerticalIcon,

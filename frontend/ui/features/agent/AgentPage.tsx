@@ -5,6 +5,7 @@ import type { AgentPart, MailPreview, RunView } from "@/ui/client/contracts.gene
 import { useDateTime } from "@/ui/client/format";
 import { useThreads } from "@/ui/client/mail";
 import { useAgentCards, useAgentPreview, useEditPart, usePartVersions, useRestorePart, useRuns, useRunView, useTryAgent, useUndo } from "@/ui/client/work";
+import { AgentDetail } from "@/ui/features/agent/TeamScreens";
 import { MailAgentCard } from "@/ui/features/settings/AgentRunSettings";
 import { Badge } from "@/ui/primitives/Badge";
 import { Button } from "@/ui/primitives/Button";
@@ -21,7 +22,7 @@ import { TextLink } from "@/ui/primitives/TextLink";
 import { TextEditor, TextView } from "@/ui/primitives/TextView";
 import { t, tn, type PluralKey, type StringKey } from "@/ui/strings";
 
-const LATEST = "";
+const LATEST = "latest";
 const BUILT_IN = "built-in";
 // Parts inside the Mail agent's task, shown with the email rather than as a layer of their own.
 const IN_TASK = new Set(["addressed-alone", "names-you", "starred", "marked-important", "writing-samples"]);
@@ -41,23 +42,25 @@ export function AgentPage({ id, onClose }: { id: string; onClose?: () => void })
   const [tried, setTried] = useState<RunView | null>(null);
   const tryIt = useTryAgent();
   const mail = card?.id === "mail";
+  // The page's own title on the full page; a heading inside the Agents chart.
+  const Heading = onClose ? "h2" : "h1";
   if (cards.isPending) return <Skeleton className="h-6 w-full" />;
   if (!card) return <EmptyState icon="agent" title={t("agentPage.unknown")} />;
   const samples = (threads.data?.pages.flatMap((page) => page.threads) ?? []).slice(0, 20);
   const sample = thread === LATEST ? samples[0]?.id ?? null : Number(thread);
   const tabs = [
-    { value: "parts", label: t("agentPage.tab.parts"), content: <Parts agent={id} thread={thread === LATEST ? null : Number(thread)} picker={<Select compact label={t("agentPage.sample")} value={thread} onChange={setThread} options={[{ value: LATEST, label: t("agentPage.sample.latest") }, ...samples.map((row) => ({ value: String(row.id), label: row.subject || t("mail.noSubject") }))]} />} /> },
-    { value: "runs", label: t("agentPage.tab.runs"), content: <Runs agent={id} tried={tried} /> },
+    { value: "parts", label: t("agentPage.tab.parts"), content: <Parts compact={Boolean(onClose)} agent={id} thread={thread === LATEST ? null : Number(thread)} picker={<Select compact label={t("agentPage.sample")} value={thread} onChange={setThread} options={[{ value: LATEST, label: t("agentPage.sample.latest") }, ...samples.map((row) => ({ value: String(row.id), label: row.subject || t("mail.noSubject") }))]} />} /> },
+    { value: "runs", label: t("agentPage.tab.runs"), content: <Runs compact={Boolean(onClose)} agent={id} tried={tried} /> },
     { value: "memory", label: t("agentPage.tab.memory"), content: <TextLink href={`/agent/memory?agent=${encodeURIComponent(id)}`}>{t("agentPage.memory.open", { agent: card.name })}</TextLink> },
-    ...(mail ? [{ value: "settings", label: t("agentPage.tab.settings"), content: <MailAgentCard /> }] : []),
+    { value: "settings", label: t("agentPage.tab.settings"), content: <div className="flex flex-col gap-6"><AgentDetail card={card} />{mail ? <MailAgentCard /> : null}</div> },
   ];
   return (
-    <section aria-label={card.name} data-testid="agent-page" className="flex min-w-0 flex-col gap-4">
+    <div data-testid="agent-page" className="flex min-w-0 flex-col gap-4">
       <header className="flex items-start gap-3">
         <Mascot seed={card.mascot.seed} shape={card.mascot.style} name={card.name} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <h2 className="font-serif text-xl text-ink-primary">{card.name}</h2>
-          <span className="text-sm text-ink-muted">{[`@${card.handle}`, card.role].filter(Boolean).join(" · ")}</span>
+          <Heading className="font-serif text-xl text-ink-primary">{card.name}</Heading>
+          <span className="text-sm text-ink-muted">{onClose ? `@${card.handle}` : [`@${card.handle}`, card.role].filter(Boolean).join(" · ")}</span>
         </div>
         {mail && sample !== null ? (
           <Button loading={tryIt.isPending} onClick={() => tryIt.mutate(sample, { onSuccess: (view) => { setTried(view); setTab("runs"); } })}>{t("agentPage.tryIt")}</Button>
@@ -67,11 +70,11 @@ export function AgentPage({ id, onClose }: { id: string; onClose?: () => void })
       {tryIt.isError ? <ErrorState title={t("agentPage.tryFailed")} description={tryIt.error.message} /> : null}
       <Tabs label={t("agentPage.tabs")} value={tab} onValueChange={setTab} tabs={tabs} />
       {onClose ? <TextLink href={`/agent/${encodeURIComponent(id)}`}>{t("agentPage.openFull")}</TextLink> : null}
-    </section>
+    </div>
   );
 }
 
-function Parts({ agent, thread, picker }: { agent: string; thread: number | null; picker: React.ReactNode }) {
+function Parts({ agent, thread, picker, compact }: { agent: string; thread: number | null; picker: React.ReactNode; compact: boolean }) {
   const preview = useAgentPreview(agent, thread);
   const [open, setOpen] = useState<string | null>(null);
   if (preview.isPending) return <Skeleton className="h-6 w-full" />;
@@ -88,7 +91,7 @@ function Parts({ agent, thread, picker }: { agent: string; thread: number | null
   );
   return (
     <div className="flex flex-wrap items-start gap-4">
-      <div className="flex w-field flex-col gap-2">
+      <div className={`flex flex-col gap-2 ${compact ? "w-full" : "w-field"}`}>
         <ul aria-label={t("agentPage.parts.on")} className="flex flex-col">{parts.filter((part) => part.on).map(row)}</ul>
         {parts.some((part) => !part.on) ? (
           <>
@@ -97,7 +100,7 @@ function Parts({ agent, thread, picker }: { agent: string; thread: number | null
           </>
         ) : null}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
+      {compact ? null : <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="w-field">{picker}</div>
           <span className="ml-auto text-sm tabular-nums text-ink-muted">{t("agentPage.tokens", { count: preview.data.approx_tokens })}</span>
@@ -108,7 +111,7 @@ function Parts({ agent, thread, picker }: { agent: string; thread: number | null
           <TextView title={partName(chosen.name)} text={textOf(chosen, preview.data) || t("agentPage.part.empty")} />
         ) : null}
         <p className="text-sm text-ink-muted">{t("agentPage.parts.note")}</p>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -144,7 +147,7 @@ function PartEditor({ agent, part }: { agent: string; part: Editable }) {
   );
 }
 
-function Runs({ agent, tried }: { agent: string; tried: RunView | null }) {
+function Runs({ agent, tried, compact }: { agent: string; tried: RunView | null; compact: boolean }) {
   const runs = useRuns(agent);
   const format = useDateTime();
   const [open, setOpen] = useState<number | null>(null);
@@ -154,8 +157,8 @@ function Runs({ agent, tried }: { agent: string; tried: RunView | null }) {
   if (runs.isError) return <ErrorState title={t("agentPage.runs.error")} onRetry={() => void runs.refetch()} />;
   if (!runs.data.runs.length && !tried) return <EmptyState icon="activity" title={t("agentPage.runs.empty")} />;
   return (
-    <div className="flex flex-wrap items-start gap-4">
-      <ul aria-label={t("agentPage.tab.runs")} className="flex w-field flex-col">
+    <div className={compact ? "flex flex-col gap-4" : "flex flex-wrap items-start gap-4"}>
+      <ul aria-label={t("agentPage.tab.runs")} className={`flex flex-col ${compact ? "w-full" : "w-field"}`}>
         {tried ? (
           <li>
             <Pressable aria-pressed={open === null} onClick={() => setOpen(null)} className={`flex w-full flex-col rounded-md px-2 py-1 text-left hover:bg-hover ${open === null ? "bg-selected" : ""}`}>
@@ -189,7 +192,7 @@ export function RunDetail({ view }: { view: RunView }) {
   const rows = (key: PluralKey, items: RunView["pushed"] = [], muted = false) =>
     items.length ? (
       <section className="flex flex-col gap-1">
-        <h3 className="text-sm text-ink-muted">{tn(key, items.length)}</h3>
+        <h2 className="text-sm text-ink-muted">{tn(key, items.length)}</h2>
         <ul className="flex flex-col gap-1">
           {items.map((item) => (
             <li key={item.id} className={`flex items-baseline gap-2 text-md ${muted ? "text-ink-muted" : "text-ink-primary"}`}>
@@ -212,7 +215,7 @@ export function RunDetail({ view }: { view: RunView }) {
       {rows("agentPage.run.cut", view.cut, true)}
       {view.changes?.length ? (
         <section className="flex flex-col gap-1">
-          <h3 className="text-sm text-ink-muted">{t("agentPage.run.changed")}</h3>
+          <h2 className="text-sm text-ink-muted">{t("agentPage.run.changed")}</h2>
           <ul className="flex flex-col gap-1">
             {view.changes.map((change, index) => (
               <li key={`${change.tool}-${index}`} className="flex items-center gap-2 text-md text-ink-primary">
