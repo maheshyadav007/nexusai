@@ -513,6 +513,39 @@ def test_posty_creates_a_plugin_from_a_description_and_it_is_on_at_once(
         next(server, None)
 
 
+def test_asked_for_an_agent_posty_makes_one_that_joins_the_team(
+    client: TestClient, script: Any, app_config: Any
+) -> None:
+    """Asked to "create an agent" called Stark, Posty made a plugin with only a skill and said
+    "call it with @stark", but no agent existed (2026-12-13). create_plugin now writes agents."""
+    from nexusai.modules.agent.providers import ToolCall
+
+    call = ToolCall(
+        "a",
+        "create_plugin",
+        {
+            "name": "Stark",
+            "agents": [
+                {
+                    "name": "Stark",
+                    "description": "Give it research questions that need the web or arXiv.",
+                    "instructions": "Search the web and arXiv, read the best sources, answer with links.",
+                }
+            ],
+        },
+    )
+    said, waiting = _run(client, script, "Create an agent called Stark for research", call)
+    assert said.startswith("Created it in") and waiting == [], said
+    assert "New agents on the team: Stark (@stark)" in said, said
+    file = (app_config.home / "plugins" / "stark" / "agents" / "stark.md").read_text()
+    assert file.startswith("---\nname: stark\n") and "handle: stark" in file
+    cards = client.post("/api/queries/agents.cards").json()["cards"]
+    stark = next(card for card in cards if card["id"] == "stark:stark")
+    assert (stark["name"], stark["handle"], stark["kind"]) == ("Stark", "stark", "plugin")
+    lead = next(card for card in cards if card["default"])
+    assert "stark:stark" in lead["may_assign_to"]
+
+
 def test_a_created_plugin_with_a_server_not_in_the_persons_message_asks_first(
     client: TestClient, script: Any
 ) -> None:

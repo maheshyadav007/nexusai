@@ -1092,9 +1092,11 @@ def create(
     description: str,
     new_skills: list[dict[str, str]],
     settings: str | None,
+    new_agents: list[dict[str, str]] | None = None,
 ) -> tuple[Path, dict[str, str]]:
-    """Writes a plugin folder in the person's Home from what they described: its skills and its
-    MCP settings. A key given for a server is never written: its header becomes a placeholder and
+    """Writes a plugin folder in the person's Home from what they described: its agents, its
+    skills and its MCP settings. An agent is a file Claude Code reads too (name, description, the
+    prompt), with its display name and @handle under nexusai. A key given for a server is never written: its header becomes a placeholder and
     the value comes back to be kept as a secret when the servers are added."""
     slug = _slug(name)
     if not NAME.match(slug):
@@ -1129,6 +1131,21 @@ def create(
         files[f"skills/{skill_name}/SKILL.md"] = (
             f"---\nname: {skill_name}\ndescription: {json.dumps(about)}\n---\n{body}\n"
         )
+    for agent in new_agents or []:
+        shown = " ".join(agent.get("name", "").split())
+        agent_name = _slug(shown)
+        body = agent.get("instructions", "").strip()
+        about = " ".join(agent.get("description", "").split())
+        if not agent_name or not body or not about:
+            raise CommandError(
+                "plugin.agent",
+                f"The agent {shown or '?'} needs a name, a description and instructions.",
+                422,
+            )
+        files[f"agents/{agent_name}.md"] = (
+            f"---\nname: {agent_name}\ndescription: {json.dumps(about)}\nnexusai:\n"
+            f"  displayName: {json.dumps(shown)}\n  handle: {agent_name}\n---\n{body}\n"
+        )
     values: dict[str, str] = {}
     if settings:
         servers: dict[str, Any] = {}
@@ -1151,7 +1168,9 @@ def create(
             servers[str(server_name)] = clean
         files[".mcp.json"] = json.dumps({"mcpServers": servers}, indent=2) + "\n"
     if len(files) == 1:
-        raise CommandError("plugin.empty", "A plugin needs at least one skill or one server.", 422)
+        raise CommandError(
+            "plugin.empty", "A plugin needs at least one agent, skill or server.", 422
+        )
     for path, text in files.items():
         target = folder / path
         target.parent.mkdir(parents=True, exist_ok=True)

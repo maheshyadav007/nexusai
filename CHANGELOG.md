@@ -7,6 +7,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **Changed**
 - Agents is in the sidebar under Posty, after Sessions and Memory, and no longer in Back office. The chart reads left to right (you, Posty, its agents) with full names; what starts an agent shows when you point at it. While an agent works, the path from you to it flows in coral and Agents in the sidebar shows a dot.
 - Click an agent and its whole prompt opens beside the chart, top to bottom, each part with its size in tokens; the list beside it jumps to a part, and parts that are off fold under one line. Starred and Marked important no longer show the same wrong number.
+- Routines you made sit beside the Routines agent on the Agents chart, and agents Posty made sit under Posty.
+- Ask Posty for a new agent and it makes a real one: a plugin with the agent in it, on the team at once with its @handle. Before, it made only a skill and said you could @ it, which you couldn't.
 - The chat steps aside on Agents and Back office, so the chart and prompts get the room; the Chat button brings it back.
 - Back office › Feedback shows only "No feedback yet" until there is some, then one search and only the filters that have a choice.
 - Posty gives side-by-side work and "start subagents" to copies of itself; Mail, Brief, Routines and Computer get only their own kind of work. It passes a file's path instead of retelling it, and checks a report by its evidence instead of doing the job again.

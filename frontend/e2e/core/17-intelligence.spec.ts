@@ -144,11 +144,18 @@ test("IL-40 Posty › Agents is a chart: you, Posty, its agents left to right; a
     const response = await route.fetch();
     const body = await response.json();
     body.cards = body.cards.map((card: { id: string }) => (card.id === "mail" ? { ...card, now: { state: "working" } } : card));
+    // A routine the person made: it sits beside the Routines agent, which makes routines.
+    const routines = body.cards.find((card: { id: string }) => card.id === "routines");
+    body.cards.push({ ...routines, id: "schedule-99", name: "Friday status", handle: "friday-status", kind: "yours", may_assign_to: [] });
+    body.cards.find((card: { default: boolean }) => card.default).may_assign_to.push("schedule-99");
     await route.fulfill({ response, json: body });
   });
   await page.reload();
   await expect(page.getByTestId("chart-live")).toHaveCount(2);
   await expect(page.getByTestId("nav-live")).toBeVisible();
+  const routine = await chart.getByRole("button", { name: /Friday status/ }).boundingBox();
+  const maker = await chart.getByRole("button", { name: /Routines agent/ }).boundingBox();
+  expect(routine && maker && routine.x > maker.x + maker.width).toBe(true);
   await shot(page, "IL-40-running");
   await page.unroute("**/api/queries/agents.cards");
   await page.reload();

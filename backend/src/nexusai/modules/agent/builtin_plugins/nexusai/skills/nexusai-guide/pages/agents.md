@@ -33,6 +33,10 @@ description: Who's on the team, what each agent does, and how work is handed ove
 - **Budgets, in tokens.** A long task's budget covers its subagents too. Two different holds: past its **daily** budget it waits and carries on by itself the next day; past its **whole** budget it waits until the person raises it. The person is told once. The task shows what it used today and in all.
 - **The usual budgets** are the person's, in {{agent.session.name}} › Agents › How they think › Budgets: for a task, a long task in all, and a long task per day (empty: no daily cap). Work gets them when whoever gives it names none. Raising them there lets every long task waiting for its budget carry on at once, and so does pressing Resume on one. This is not the model's usage limit (Back office › Usage).
 
+## Making an agent
+
+Asked for a new agent, {{agent.session.name}} makes a plugin with one agent in it (create_plugin with agents): its name, what work to give it, and its prompt. It joins the team at once with its @handle, under {{agent.session.name}} on the Agents chart, and takes tasks like any agent. A skill alone is not an agent: it can't be @-mentioned or given tasks. Routines are made by {{agent.routines.name}} and sit under it on the chart.
+
 ## Typing to an agent
 
 `@` in the chat picks an agent to ask directly, or points at an email, matter, task, document or person. An agent picked at the start of a message stays: the chat's next messages go to it too, until the person writes `@{{agent.session.handle}}` or starts a new chat. The input shows who it's talking to.
