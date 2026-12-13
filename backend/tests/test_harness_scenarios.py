@@ -773,6 +773,12 @@ def test_raising_a_budget_set_to_ask_waits_for_the_person(config: Config, script
 
     script.handlers = {"lead": lead}
     with app(quick(config)) as client:
+        # The person's usual long-task budget is small, so there's something to raise.
+        post(
+            client,
+            "budgets.save",
+            {**client.post("/api/queries/budgets.get").json(), "long_task_tokens": 50000},
+        )
         session = post(client, "session.create")["id"]
         chat(client, session, "Research it")
         identifier = wait(lambda: tasks(), "the long task")[0]["id"]

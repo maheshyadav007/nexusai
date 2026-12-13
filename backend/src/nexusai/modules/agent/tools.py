@@ -879,7 +879,7 @@ class _TeamAssign(BaseModel):
     budget_tokens: int | None = Field(
         default=None,
         ge=1000,
-        description="Tokens it may use. Leave empty for the usual amount; one run alone uses 10,000-15,000.",
+        description="Leave empty: the usual budget (the person sets it) is plenty. Less than it is raised to it.",
     )
     due_minutes: int | None = Field(
         default=None, ge=1, le=10080, description="Minutes until it counts as late."

@@ -159,14 +159,29 @@ test("IL-40 Posty › Agents is a chart: you, Posty, its agents left to right; a
     body.cards.find((card: { default: boolean }) => card.default).may_assign_to.push("schedule-99");
     await route.fulfill({ response, json: body });
   });
+  // An open task is a small count on the agent's corner; the task itself shows on hover.
+  await page.route("**/api/queries/agents.map", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.edges = [{ task_id: 1, source: "session", target: "mail", state: "working", objective: "Sort the newsletters into Reading", messages: 0, waiting: "", trouble: null }];
+    await route.fulfill({ response, json: body });
+  });
   await page.reload();
   await expect(page.getByTestId("chart-live")).toHaveCount(2);
+  const badge = page.getByTestId("chart-task");
+  await expect(badge.locator(":scope > text")).toHaveText("1");
+  const detail = badge.locator(":scope > g");
+  await expect(detail).toHaveCSS("opacity", "0");
+  await badge.locator(":scope > text").hover({ timeout: 10_000 });
+  await expect(detail).toHaveCSS("opacity", "1");
+  await expect(detail).toContainText("1 task: Sort the newsletters");
+  await page.unroute("**/api/queries/agents.map");
   await expect(page.getByTestId("nav-live")).toBeVisible();
   await shot(page, "IL-40-running");
   // Routines fold into the Routines agent's box; opening it lays them out beside it.
   await expect(chart.getByRole("button", { name: /Friday status/ })).toHaveCount(0);
   await expect(chart.getByRole("button", { name: /Routines agent/ })).toContainText("1 routine");
-  await chart.getByRole("button", { name: /Routines agent/ }).click();
+  await chart.getByRole("button", { name: /Routines agent/ }).click({ timeout: 10_000 });
   const routine = await chart.getByRole("button", { name: /Friday status/ }).boundingBox();
   const maker = await chart.getByRole("button", { name: /Routines agent/ }).boundingBox();
   expect(routine && maker && routine.x > maker.x + maker.width).toBe(true);

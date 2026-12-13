@@ -614,6 +614,12 @@ def test_a_long_task_over_its_whole_budget_waits_until_the_person_raises_it(
     script.handlers["lead"] = small_budget
     script.tokens = 60000
     with app(quick(config)) as client:
+        # Only the person can make a budget this small: their usual one for long tasks.
+        post(
+            client,
+            "budgets.save",
+            {**client.post("/api/queries/budgets.get").json(), "long_task_tokens": 50000},
+        )
         session = post(client, "session.create")["id"]
         chat(client, session, "Research KV cache eviction, 4 in parallel")
         long = wait(lambda: [r for r in rows() if r["long_running"]], "the long task")[0]

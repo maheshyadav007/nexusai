@@ -970,9 +970,9 @@ class BudgetSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # An ordinary task, in tokens.
-    task_tokens: int = Field(ge=20000, le=200000)
+    task_tokens: int = Field(ge=20000, le=5000000)
     # A long-running task in all, its subagents included.
-    long_task_tokens: int = Field(ge=50000, le=1000000)
+    long_task_tokens: int = Field(ge=50000, le=5000000)
     # A long-running task in a day; none means no daily cap.
     long_task_daily_tokens: int | None = Field(default=None, ge=20000, le=1000000)
 

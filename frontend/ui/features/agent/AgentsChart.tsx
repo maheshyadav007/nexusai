@@ -186,15 +186,6 @@ export function AgentsChart() {
             const to = placed.get(child);
             return from && to ? <path key={child} data-testid={live.has(child) ? "chart-live" : undefined} d={curve(from, to)} fill="none" strokeWidth={2} className={live.has(child) ? "edge-running" : "stroke-line-strong"} /> : null;
           })}
-          {[...parent].map(([child, above]) => {
-            const open = edges.filter((edge) => (edge.source === above && edge.target === child) || (edge.source === child && edge.target === above));
-            const from = placed.get(above);
-            const to = placed.get(child);
-            if (!open.length || !from || !to) return null;
-            const first = open[0] as MapEdge;
-            const text = open.length === 1 ? t("agentsChart.task", { objective: first.objective.slice(0, 26) }) : tn("agentsChart.tasks", open.length);
-            return <Pill key={`task-${child}`} at={{ x: to.x + to.w / 2, y: to.y + BOX_H / 2 + 2 }} text={text} tone={open.some((edge) => edge.trouble) ? "danger" : "plain"} />;
-          })}
           {selected && chosenSpot && selected.id !== lead.id ? (
             <g data-testid="chart-dotted">
               <path d={dotted(youSpot, chosenSpot)} fill="none" strokeWidth={2} strokeDasharray="6 5" className="stroke-ink-muted" />
@@ -217,12 +208,31 @@ export function AgentsChart() {
                 <rect {...box(spot)} rx={12} strokeWidth={1.5} className={`${isChosen ? "fill-surface-raised stroke-ink-primary" : state === "working" ? "fill-surface-page stroke-island-running" : "fill-surface-page stroke-line-subtle"} transition-colors duration-fast hover:stroke-line-strong`} />
                 <Mascot seed={card.mascot.seed} shape={card.mascot.style} name={card.name} place={{ x: spot.x + 12, y: spot.y - FACE / 2, size: FACE }} />
                 <text x={spot.x + 50} y={spot.y - 2} className="fill-ink-primary font-serif text-xl">{card.name.length > 24 ? `${card.name.slice(0, 23)}…` : card.name}</text>
-                <text x={spot.x + 50} y={spot.y + 18} className="fill-ink-muted text-md">{card.id === lead.id ? t("agentsChart.chief") : card.id === ROUTINES_AGENT && folded.length ? `@${card.handle} · ${tn("agentsChart.routines", folded.length)}` : `@${card.handle}`}</text>
+                {/* What needs you takes the second line, so it never sits on top of it. */}
+                <text x={spot.x + 50} y={spot.y + 18} className={`text-md ${state === "blocked" ? "fill-status-danger" : state === "waiting" ? "fill-ink-secondary" : "fill-ink-muted"}`}>{state === "blocked" || state === "waiting" ? t(state === "blocked" ? "agentsChart.attention" : "agentsChart.waiting") : card.id === lead.id ? t("agentsChart.chief") : card.id === ROUTINES_AGENT && folded.length ? `@${card.handle} · ${tn("agentsChart.routines", folded.length)}` : `@${card.handle}`}</text>
                 {state === "working" ? <circle cx={spot.x + spot.w - 12} cy={spot.y - BOX_H / 2 + 12} r={5} className="fill-island-running" /> : null}
                 {label ? <g className="opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus:opacity-100"><Pill at={{ x: spot.x + spot.w / 2, y: spot.y - BOX_H / 2 }} text={label} /></g> : null}
-                {state === "blocked" || state === "waiting" ? (
-                  <text x={spot.x + spot.w - 10} y={spot.y + 18} textAnchor="end" className={state === "blocked" ? "fill-status-danger text-md" : "fill-ink-secondary text-md"}>{t(state === "blocked" ? "agentsChart.attention" : "agentsChart.waiting")}</text>
-                ) : null}
+              </g>
+            );
+          })}
+          {/* Open tasks: a small count on the agent's corner; the task shows on hover or focus.
+              Drawn last, so no box covers it. */}
+          {[...parent].map(([child, above]) => {
+            const open = edges.filter((edge) => (edge.source === above && edge.target === child) || (edge.source === child && edge.target === above));
+            const to = placed.get(child);
+            if (!open.length || !to) return null;
+            const first = open[0] as MapEdge;
+            const trouble = open.some((edge) => edge.trouble);
+            const at = { x: to.x + to.w - 16, y: to.y + BOX_H / 2 };
+            const text = open.length === 1 ? t("agentsChart.task", { objective: first.objective.slice(0, 40) }) : tn("agentsChart.tasks", open.length);
+            return (
+              <g key={`task-${child}`} data-testid="chart-task" tabIndex={0} className="group focus-ring cursor-default outline-none">
+                <title>{open.map((edge) => edge.objective).join("\n")}</title>
+                <circle cx={at.x} cy={at.y} r={11} strokeWidth={1.5} className={trouble ? "fill-surface-page stroke-status-danger" : "fill-surface-page stroke-line-strong"} />
+                <text x={at.x} y={at.y + 5} textAnchor="middle" className={trouble ? "fill-status-danger text-md" : "fill-ink-secondary text-md"}>{open.length}</text>
+                <g className="pointer-events-none opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus:opacity-100">
+                  <Pill at={{ x: at.x - 60, y: at.y + 26 }} text={text} tone={trouble ? "danger" : "plain"} />
+                </g>
               </g>
             );
           })}
