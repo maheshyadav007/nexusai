@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Agents as a chart (mockup)</title>
+<style>
+  :root{--sheet:#fdfcfa;--ink:#1d1b18;--muted:#7a746b;--faint:#a59e93;--line:#ebe5db;--wash:#f1ece4;--sel:#e4ddd1;--desk:#d3ccc0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--desk);font:13px/1.45 Inter,system-ui,sans-serif;color:var(--ink);padding:32px;display:flex;flex-direction:column;gap:28px;align-items:center}
+  .cap{font-size:12.5px;color:#4a463f;width:1180px}
+  .cap b{font-weight:500;color:var(--ink)}
+  .sheet{display:grid;grid-template-columns:180px 1fr;width:1180px;background:var(--sheet);border-radius:16px;box-shadow:0 18px 48px rgba(40,30,20,.18);overflow:hidden}
+  .head{display:flex;align-items:center;gap:12px;padding:22px 28px 6px}
+  .h1{font:400 26px Georgia,serif}
+  .sp{flex:1}
+  .ib{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#4f4a45;font-size:15px}
+  .seg{display:inline-flex;gap:2px;background:var(--wash);border-radius:10px;padding:3px;margin:8px 28px 0}
+  .seg span{padding:4px 12px;border-radius:8px;color:#4f4a45}
+  .seg span.on{background:var(--sel);color:var(--ink)}
+  .seg .c{color:var(--muted);margin-left:4px}
+  .stage{display:grid;grid-template-columns:1fr;border-top:1px solid var(--line);margin-top:14px;height:600px}
+  .stage.open{grid-template-columns:1fr 400px}
+  .canvas{position:relative;background-color:#faf8f4;background-image:radial-gradient(#e2dbcf 1px,transparent 1px);background-size:22px 22px;overflow:hidden}
+  .canvas svg{width:100%;height:100%;display:block}
+  .zoom{position:absolute;right:16px;bottom:16px;display:flex;gap:2px;background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:3px}
+  .zoom span{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:#4f4a45}
+  .legend{position:absolute;left:16px;bottom:16px;display:flex;gap:16px;background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:7px 12px;color:var(--muted);font-size:12px;align-items:center}
+  .legend i{display:inline-block;width:26px;border-top:1.5px solid #8d857a;vertical-align:middle;margin-right:6px}
+  .legend i.d{border-top-style:dashed}
+  /* side */
+  .side{border-left:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+  .sh{display:flex;align-items:center;gap:10px;padding:18px 20px 8px}
+  .face{width:36px;height:36px;border-radius:50%;background:var(--wash);display:grid;place-items:center;font-size:16px}
+  .sh b{font:400 20px Georgia,serif;display:block}
+  .sh .hd{color:var(--muted);font-size:12px}
+  .word{height:28px;padding:0 11px;border-radius:9px;background:var(--sel);display:flex;align-items:center;font-weight:500}
+  .side .seg{margin:6px 20px 0}
+  .sb{padding:14px 20px;display:flex;flex-direction:column;gap:14px;overflow:hidden}
+  .sb h4{margin:0 0 4px;font:500 12px Inter,system-ui,sans-serif;color:var(--muted)}
+  .part{display:flex;align-items:center;gap:10px;height:30px;padding:0 8px;border-radius:8px}
+  .part .n{flex:1}
+  .part .t{color:var(--faint);font-size:11.5px}
+  .sw{width:26px;height:15px;border-radius:9px;background:var(--ink);position:relative;flex:none}
+  .sw::after{content:"";position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:#fff}
+  .sw.off{background:#cfc8bc}.sw.off::after{right:auto;left:2px}
+  .run{display:flex;justify-content:space-between;height:30px;align-items:center;padding:0 8px;border-radius:8px}
+  .run .w{color:var(--muted);font-size:12px}
+  .more{color:var(--ink);text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px;font-size:12.5px;padding:0 8px}
+  .tl{display:grid;grid-template-columns:420px 1fr;border-top:1px solid var(--line);margin-top:14px;min-height:300px}
+  .tasks{border-right:1px solid var(--line);padding:10px 8px}
+  .task{padding:10px 12px;border-radius:9px;display:flex;flex-direction:column;gap:2px}
+  .task.on{background:var(--sel)}
+  .task .w{color:var(--muted);font-size:12px}
+  .task .st{font-size:12px;color:#4f4a45}
+  .thread{padding:18px 24px;display:flex;flex-direction:column;gap:12px}
+  .thread .ttl{font:400 18px Georgia,serif}
+  .msg{display:grid;grid-template-columns:110px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .msg .who{color:var(--muted);font-size:12px}
+  .msg .k{font-size:11px;padding:1px 6px;border-radius:5px;background:var(--wash);color:#4f4a45;margin-right:6px}
+  .tb{display:flex;gap:8px;margin-top:6px}
+  .btn{height:30px;padding:0 12px;border-radius:9px;display:flex;align-items:center;background:var(--wash)}
+  .note{height:30px;border:1px solid #c9c1b5;border-radius:9px;padding:0 10px;display:flex;align-items:center;color:var(--faint);flex:1}
+  .nav{border-right:1px solid var(--line);padding:22px 10px;display:flex;flex-direction:column;gap:2px}
+  .nav .t{font:400 18px Georgia,serif;padding:0 10px 12px}
+  .nav span{padding:6px 10px;border-radius:8px;color:#4f4a45}
+  .nav span.on{background:var(--sel);color:var(--ink)}
+  .main{min-width:0}
+</style></head><body>
+
+<div class="cap"><b>1 · Back office › Agents, as a chart, at rest.</b> Replaces the list drawn before. You at the top, Posty as chief of staff, the agents Posty hands work to below (solid lines, from <code>mayAssignTo</code>). What starts each one sits on its box (new mail, 08:00). Only what needs you shows: Running now, Needs attention, and an open task on its line. The canvas drags and zooms (bottom right: −, +, Fit); it opens fitted, so 7 agents need no panning.</div>
+<div class="sheet"><div class="nav"><div class="t">Back office</div><span class="on">Agents</span><span>Overview</span><span>Activity</span><span>Feedback</span><span>Logs</span><span>Panels</span><span>Usage</span></div><div class="main">
+  <div class="head"><div class="h1">Agents</div><div class="sp"></div><div class="ib">⋯</div></div>
+  <div class="seg"><span class="on">Agents<span class="c">7</span></span><span>Tasks<span class="c">2</span></span><span>How they think</span></div>
+  <div class="stage"><div class="canvas" id="c1"></div></div>
+</div></div>
+
+<div class="cap"><b>2 · Mail agent clicked.</b> Its box is selected and its dotted lines appear: you can @mail it directly, and it reports back to Posty. Lines for the other agents stay hidden (rest clean, reveal where you look). Its page opens beside the chart, in short: Parts, Runs, Memory, Settings, the same tabs as before; "Open full page" for the wide view. Settings holds only what the agent has: for the Mail agent, when it runs with Run now, learn from bulk mail, and the morning brief (no per-agent model or on/off exists). Esc or clicking the canvas closes it.</div>
+<div class="sheet"><div class="nav"><div class="t">Back office</div><span class="on">Agents</span><span>Overview</span><span>Activity</span><span>Feedback</span><span>Logs</span><span>Panels</span><span>Usage</span></div><div class="main">
+  <div class="head"><div class="h1">Agents</div><div class="sp"></div><div class="ib">⋯</div></div>
+  <div class="seg"><span class="on">Agents<span class="c">7</span></span><span>Tasks<span class="c">2</span></span><span>How they think</span></div>
+  <div class="stage open">
+    <div class="canvas" id="c2"></div>
+    <div class="side">
+      <div class="sh"><div class="face">✉︎</div><div><b>Mail agent</b><span class="hd">@mail · reports to Posty</span></div><div class="sp"></div><div class="word">Try it</div><div class="ib">✕</div></div>
+      <div class="seg"><span class="on">Parts</span><span>Runs</span><span>Memory<span class="c">14 ↗</span></span><span>Settings</span></div>
+      <div class="sb">
+        <div><h4>What it's sent, in order · ≈ 2,915 tokens</h4>
+          <div class="part"><span class="n">System</span><span class="t">410</span><span class="sw"></span></div>
+          <div class="part"><span class="n">Role</span><span class="t">1,180 · edited</span><span class="sw"></span></div>
+          <div class="part"><span class="n">Know-how</span><span class="t">95</span><span class="sw"></span></div>
+          <div class="part"><span class="n">Your instructions</span><span class="t">3</span><span class="sw"></span></div>
+          <div class="part"><span class="n">Memory</span><span class="t">2</span><span class="sw"></span></div>
+          <div class="part"><span class="n" style="color:var(--faint)">What you corrected</span><span class="t">off</span><span class="sw off"></span></div>
+        </div>
+        <div><h4>Last runs</h4>
+          <div class="run"><span>Budget review, Sara Kim</span><span class="w">10:42 · high</span></div>
+          <div class="run"><span>Swarm: review 4417 ready</span><span class="w">10:31 · low</span></div>
+          <div class="run"><span>Team lunch Friday</span><span class="w">10:05 · fyi</span></div>
+        </div>
+        <span class="more">Open full page</span>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<div class="cap"><b>3 · Tasks.</b> Work the agents gave each other, open first (the label on a chart line opens its task here). Channel is folded in: every message between agents belongs to a task, so opening a task shows its messages in order: the hand-off, notes, the report, and the check. Skills isn't here: it lives in Integrations, and each agent's Settings lists the skills it uses.</div>
+<div class="sheet"><div class="nav"><div class="t">Back office</div><span class="on">Agents</span><span>Overview</span><span>Activity</span><span>Feedback</span><span>Logs</span><span>Panels</span><span>Usage</span></div><div class="main">
+  <div class="head"><div class="h1">Agents</div><div class="sp"></div><div class="ib">⋯</div></div>
+  <div class="seg"><span>Agents<span class="c">7</span></span><span class="on">Tasks<span class="c">2</span></span><span>How they think</span></div>
+  <div class="tl">
+    <div class="tasks">
+      <div class="task on"><span>Sort the Q3 budget mail</span><span class="w">Posty → Mail agent · 10:40</span><span class="st">Working · 3 messages</span></div>
+      <div class="task"><span>Fill the travel claim on the portal</span><span class="w">Posty → Computer · 09:15</span><span class="st">Waiting on you: sign in</span></div>
+      <div class="task"><span>Weekly status every Friday 17:00</span><span class="w">Posty → Routines · 12 Dec</span><span class="st" style="color:var(--muted)">Done, checked by Posty</span></div>
+    </div>
+    <div class="thread">
+      <div class="ttl">Sort the Q3 budget mail</div>
+      <div class="msg"><span class="who">Posty · 10:40</span><span><span class="k">hand-off</span>Find this week's Q3 budget mail, put it in Finance, and list what still needs a reply.</span></div>
+      <div class="msg"><span class="who">Mail agent · 10:41</span><span><span class="k">note</span>12 emails found; 3 are in Priority and stay there (your instruction).</span></div>
+      <div class="msg"><span class="who">You · 10:43</span><span><span class="k">note</span>Leave Sara's thread in Inbox.</span></div>
+      <div class="tb"><div class="note">Add a note…</div><div class="btn">Stop</div></div>
+    </div>
+  </div>
+</div></div>
+
+<script>
+// One drawing for both panels; panel 2 shows the Mail agent's dotted lines and selection.
+const N = {
+  you:{x:500,y:56,name:"You",face:"●",me:true},
+  posty:{x:500,y:190,name:"Posty",h:"@posty",face:"✦",note:"chief of staff"},
+  mail:{x:170,y:360,name:"Mail agent",h:"@mail",face:"✉︎",trig:"new mail",state:"run"},
+  brief:{x:390,y:360,name:"Brief",h:"@brief",face:"☀︎",trig:"08:00"},
+  routines:{x:610,y:360,name:"Routines",h:"@routines",face:"⟳",state:"bad"},
+  computer:{x:830,y:360,name:"Computer",h:"@computer",face:"⌘"},
+  scheduled:{x:610,y:500,name:"Scheduled",h:"@scheduled",face:"◷",trig:"on schedule"},
+  meeting:{x:830,y:190,name:"First meeting",h:"@meeting",face:"?",faded:true,note:"finished"}
+};
+const W=170,H=58;
+function box(id,sel){const n=N[id];const x=n.x-W/2,y=n.y-H/2;
+  const fill=sel?"#e4ddd1":"#fdfcfa", stroke=sel?"#b3aa9c":"#e2dbcf", op=n.faded?0.5:1;
+  let s=`<g opacity="${op}"><rect x="${x}" y="${y}" width="${W}" height="${H}" rx="12" fill="${fill}" stroke="${stroke}"/>`;
+  s+=`<circle cx="${x+26}" cy="${n.y}" r="15" fill="${sel?'#fdfcfa':'#f1ece4'}"/><text x="${x+26}" y="${n.y+5}" text-anchor="middle" font-size="14">${n.face}</text>`;
+  s+=`<text x="${x+50}" y="${n.h||n.note?n.y-3:n.y+5}" font-family="Georgia,serif" font-size="15" fill="#1d1b18">${n.name}</text>`;
+  if(n.h||n.note) s+=`<text x="${x+50}" y="${n.y+14}" font-size="11.5" fill="#7a746b">${n.note||n.h}</text>`;
+  if(n.trig) s+=`<g><rect x="${n.x-38}" y="${y-11}" width="76" height="20" rx="6" fill="#f1ece4" stroke="#e2dbcf"/><text x="${n.x}" y="${y+3}" text-anchor="middle" font-size="11" fill="#4f4a45">${n.trig}</text></g>`;
+  if(n.state==="run") s+=`<circle cx="${x+W-14}" cy="${y+14}" r="4" fill="#6f8f6a"/>`;
+  if(n.state==="bad") s+=`<text x="${n.x}" y="${y+H+16}" text-anchor="middle" font-size="11.5" fill="#9b3b2a">Needs attention</text>`;
+  return s+"</g>";}
+function line(a,b,dash,label,curve){const A=N[a],B=N[b];
+  const y1=A.y+H/2,y2=B.y-H/2-(B.trig?11:0);
+  let d;
+  if(curve){d=`M${A.x-W/2} ${A.y} C ${A.x-260} ${A.y}, ${B.x} ${B.y-150}, ${B.x} ${y2}`;}
+  else{const my=(y1+y2)/2;d=`M${A.x} ${y1} C ${A.x} ${my}, ${B.x} ${my}, ${B.x} ${y2}`;}
+  let s=`<path d="${d}" fill="none" stroke="${dash?'#8d857a':'#b9b0a2'}" stroke-width="1.5" ${dash?'stroke-dasharray="5 5"':''}/>`;
+  if(label){const lx=curve?A.x-250:(label.startsWith("1 task")?A.x*0.3+B.x*0.7:(A.x+B.x)/2), ly=curve?A.y+70:(label.startsWith("1 task")?y1+(y2-y1)*0.78:(y1+y2)/2);
+    s+=`<rect x="${lx-label.length*3.4-8}" y="${ly-11}" width="${label.length*6.8+16}" height="22" rx="7" fill="#fdfcfa" stroke="#e2dbcf"/><text x="${lx}" y="${ly+4}" text-anchor="middle" font-size="11.5" fill="#4f4a45">${label}</text>`;}
+  return s;}
+function draw(el,sel){
+  let s=`<svg viewBox="0 0 1000 580" preserveAspectRatio="xMidYMid meet" font-family="Inter,system-ui,sans-serif">`;
+  s+=line("you","posty");
+  for(const k of ["mail","brief","routines","computer"]) s+=line("posty",k,false,k==="mail"?"1 task: sort Q3 mail":null);
+  s+=line("routines","scheduled",false,"sets up");
+  s+=`<path d="M${N.you.x+W/2} ${N.you.y} C 760 ${N.you.y}, 830 100, 830 ${N.meeting.y-H/2}" fill="none" stroke="#d6cfc3" stroke-width="1.5" stroke-dasharray="5 5"/>`;
+  if(sel==="mail"){ s+=line("you","mail",true,"you can @mail it",true);
+    s+=`<path d="M${N.mail.x+W/2} ${N.mail.y-8} C 330 300, 400 230, ${N.posty.x-W/2} ${N.posty.y+10}" fill="none" stroke="#8d857a" stroke-width="1.5" stroke-dasharray="5 5"/>`;
+    s+=`<rect x="308" y="236" width="100" height="22" rx="7" fill="#fdfcfa" stroke="#e2dbcf"/><text x="358" y="251" text-anchor="middle" font-size="11.5" fill="#4f4a45">reports back</text>`;}
+  for(const k in N) s+=box(k,k===sel);
+  el.innerHTML=s+`</svg><div class="legend"><span><i></i>hands work to</span><span><i class="d"></i>can call directly</span></div><div class="zoom"><span>−</span><span>+</span><span>⤢</span></div>`;}
+draw(document.getElementById("c1"),null);
+draw(document.getElementById("c2"),"mail");
+</script>
+</body></html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Feedback page (mockup)</title>
+<style>
+  :root{--sheet:#fdfcfa;--ink:#1d1b18;--muted:#7a746b;--faint:#a59e93;--line:#ebe5db;--wash:#f1ece4;--sel:#e4ddd1;--desk:#d3ccc0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--desk);font:13px/1.45 Inter,system-ui,sans-serif;color:var(--ink);padding:32px;display:flex;flex-direction:column;gap:28px;align-items:center}
+  .cap{font-size:12.5px;color:#4a463f;width:1180px}
+  .cap b{font-weight:500;color:var(--ink)}
+  .sheet{width:1180px;background:var(--sheet);border-radius:16px;box-shadow:0 18px 48px rgba(40,30,20,.18);overflow:hidden;display:grid;grid-template-columns:200px 1fr}
+  .nav{border-right:1px solid var(--line);padding:22px 10px;display:flex;flex-direction:column;gap:2px}
+  .nav .t{font:400 18px Georgia,serif;padding:0 10px 12px}
+  .nav span{padding:6px 10px;border-radius:8px;color:#4f4a45}
+  .nav span.on{background:var(--sel);color:var(--ink)}
+  .main{min-width:0}
+  .head{display:flex;align-items:center;gap:12px;padding:22px 28px 6px}
+  .h1{font:400 26px Georgia,serif}
+  .sp{flex:1}
+  .ib{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#4f4a45;font-size:15px}
+  .tabs{display:flex;gap:2px;padding:8px 24px 0}
+  .tabs span{padding:6px 12px;border-radius:8px;color:#4f4a45}
+  .tabs span.on{background:var(--sel);color:var(--ink)}
+  .tabs .c{color:var(--muted);margin-left:4px}
+  .filters{display:flex;align-items:center;gap:8px;padding:12px 28px;border-bottom:1px solid var(--line)}
+  .search{height:30px;border:1px solid #c9c1b5;border-radius:9px;padding:0 10px;display:flex;align-items:center;width:240px;color:var(--faint)}
+  .seg{display:inline-flex;gap:2px;background:var(--wash);border-radius:10px;padding:3px}
+  .seg span{padding:3px 11px;border-radius:8px;color:#4f4a45}
+  .seg span.on{background:var(--sel);color:var(--ink)}
+  .pick{height:30px;border:1px solid #c9c1b5;border-radius:9px;padding:0 10px;display:flex;align-items:center;gap:6px;color:#4f4a45;white-space:nowrap}
+  .pick.set{background:var(--sel);border-color:var(--sel);color:var(--ink)}
+  .pick .c,.pick .x{color:var(--muted)}
+  .count{color:var(--muted);margin-left:auto;white-space:nowrap}
+  table{width:100%;border-collapse:collapse}
+  th{font:500 12px Inter,system-ui,sans-serif;color:var(--muted);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{padding-left:28px}
+  td{padding:0 12px;height:46px;border-bottom:1px solid var(--line);vertical-align:middle}
+  tr:hover td,tr.hov td{background:var(--wash)}
+  .what{font:14px Georgia,serif;color:#2b2824}
+  .ch{color:var(--muted);font-size:12.5px;white-space:nowrap}
+  .ch b{font-weight:400;color:var(--ink)}
+  .m{color:var(--muted);font-size:12.5px;white-space:nowrap}
+  .meta{opacity:0}
+  tr:hover .meta,tr.hov .meta{opacity:1}
+  .led{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--wash);color:#4f4a45;white-space:nowrap}
+  tr:hover .led,tr.hov .led{background:var(--sheet)}
+  .acts{display:flex;gap:4px;justify-content:flex-end;opacity:0}
+  tr.hov .acts{opacity:1}
+  .acts span{height:26px;padding:0 9px;border-radius:7px;display:flex;align-items:center;color:#4f4a45;background:var(--sheet);border:1px solid var(--line);white-space:nowrap}
+  .grp td{height:54px}
+  .bar{height:6px;border-radius:3px;background:var(--sel);display:inline-block;vertical-align:middle;margin-right:8px}
+  .later{border:1.5px dashed #b9b0a2;border-radius:12px;margin:14px 28px 22px;padding:2px 0}
+</style></head><body>
+
+<div class="cap"><b>1 · Back office › Feedback: the one feedback log, with filters.</b> Every thing you did that teaches the agents, newest first: a mark you changed, a brief line you called not useful, a reply you sent, an answer to Posty. Silence and opening mail aren't here (nothing is learned from them). Each row: what you did, from what to what, and, on hover, where you did it and the run it corrected (ⓘ opens the run view; ↶ undoes). "Led to" shows the memory row it became, linked to the Memory page. Tabs by kind; filters: agent, sender, account, and whether it led to memory yet.</div>
+
+<div class="sheet">
+  <div class="nav"><div class="t">Back office</div><span>Agents</span><span>Overview</span><span>Activity</span><span class="on">Feedback</span><span>Logs</span><span>Panels</span><span>Usage</span></div>
+  <div class="main">
+    <div class="head"><div class="h1">Feedback</div><div class="sp"></div><div class="ib">⋯</div></div>
+    <div class="tabs"><span class="on">All<span class="c">63</span></span><span>Corrections<span class="c">41</span></span><span>Brief<span class="c">9</span></span><span>Replies<span class="c">8</span></span><span>Answers<span class="c">5</span></span></div>
+    <div class="filters">
+      <div class="search">⌕ Search feedback</div>
+      <div class="pick set">Mail agent<span class="x">✕</span></div>
+      <div class="pick">Sender <span class="c">⌄</span></div>
+      <div class="pick">Account <span class="c">⌄</span></div>
+      <div class="seg"><span class="on">Any</span><span>Led to memory</span><span>Not yet</span></div>
+      <div class="count">41 this week</div>
+    </div>
+    <table>
+      <tr><th style="width:36%">What you did</th><th>Change</th><th>Where</th><th>Led to</th><th></th></tr>
+      <tr><td class="what">Budget review, Sara Kim</td><td class="ch">importance <b>normal → high</b></td><td class="m meta">mail list · today 10:44</td><td><span class="led">Mail from Sara is always high ↗</span></td><td><div class="acts"><span title="Why: the run it corrected">ⓘ</span><span title="Undo">↶</span></div></td></tr>
+      <tr class="hov"><td class="what">Jira: CI build 4417 failed</td><td class="ch">folder <b>Inbox → Updates</b></td><td class="m meta">right-click › Move · 10:31</td><td class="m">—</td><td><div class="acts"><span title="Why: the run it corrected">ⓘ</span><span title="Undo">↶</span></div></td></tr>
+      <tr><td class="what">Jira: CI build 4412 failed</td><td class="ch">folder <b>Inbox → Updates</b></td><td class="m meta">drag · 09:12</td><td class="m">—</td><td><div class="acts"><span title="Why: the run it corrected">ⓘ</span><span title="Undo">↶</span></div></td></tr>
+      <tr><td class="what">Team lunch Friday</td><td class="ch">status <b>waiting on you → fyi</b></td><td class="m meta">reading pane · yesterday</td><td class="m">—</td><td><div class="acts"><span title="Why: the run it corrected">ⓘ</span><span title="Undo">↶</span></div></td></tr>
+      <tr><td class="what">Brief: “All-hands notes are out”</td><td class="ch"><b>Not useful for me</b></td><td class="m meta">Today › brief · yesterday</td><td><span class="led">Suggested: leave all-hands notes out ↗</span></td><td><div class="acts"><span title="Why: the run it corrected">ⓘ</span><span title="Undo">↶</span></div></td></tr>
+      <tr><td class="what">PLM-2291 assigned to you</td><td class="ch"><b>replied</b> · reply owed cleared</td><td class="m meta">compose · 12 Dec</td><td class="m">—</td><td><div class="acts"><span title="Why: the run it corrected">ⓘ</span></div></td></tr>
+      <tr><td class="what">Posty: “Does Arun lead the RF team?”</td><td class="ch">answered <b>Yes</b></td><td class="m meta">chat · 12 Dec</td><td><span class="led">Arun leads the RF team ↗</span></td><td><div class="acts"><span title="Open the chat">💬</span></div></td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="cap"><b>2 · Grouped (round 2, IL-29).</b> The same page, switched from List to By sender, subject or matter: repeated feedback side by side with counts, and the consolidator's proposal for each group, which goes to Memory › Suggested. Shown dashed because it's round 2; the list above is round 1.</div>
+
+<div class="sheet">
+  <div class="nav"><div class="t">Back office</div><span>Agents</span><span>Overview</span><span>Activity</span><span class="on">Feedback</span><span>Logs</span><span>Panels</span><span>Usage</span></div>
+  <div class="main">
+    <div class="head"><div class="h1">Feedback</div><div class="sp"></div><div class="ib">⋯</div></div>
+    <div class="tabs"><span>All<span class="c">63</span></span><span class="on">Corrections<span class="c">41</span></span><span>Brief<span class="c">9</span></span><span>Replies<span class="c">8</span></span><span>Answers<span class="c">5</span></span></div>
+    <div class="filters"><div class="seg"><span>List</span><span class="on">By sender</span><span>By subject</span><span>By matter</span></div><div class="count">5 groups</div></div>
+    <div class="later">
+    <table>
+      <tr><th style="width:34%">Group</th><th>Times</th><th>What you keep doing</th><th>Proposed</th></tr>
+      <tr class="grp"><td class="what">ci-bot@jira</td><td class="m"><span class="bar" style="width:64px"></span>4</td><td class="ch">folder <b>Inbox → Updates</b></td><td><span class="led">Jira mail from the CI bot goes to Updates ↗</span></td></tr>
+      <tr class="grp"><td class="what">Sara Kim</td><td class="m"><span class="bar" style="width:48px"></span>3</td><td class="ch">importance <b>→ high</b></td><td><span class="led">Active: Mail from Sara is always high ↗</span></td></tr>
+      <tr class="grp"><td class="what">all-hands@</td><td class="m"><span class="bar" style="width:32px"></span>2</td><td class="ch">brief line <b>not useful</b></td><td><span class="led">Leave the all-hands notes out of the brief ↗</span></td></tr>
+    </table>
+    </div>
+  </div>
+</div>
+
+</body></html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Memory page (mockup)</title>
+<style>
+  :root{--sheet:#fdfcfa;--ink:#1d1b18;--muted:#7a746b;--faint:#a59e93;--line:#ebe5db;--wash:#f1ece4;--sel:#e4ddd1;--desk:#d3ccc0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--desk);font:13px/1.45 Inter,system-ui,sans-serif;color:var(--ink);padding:32px;display:flex;flex-direction:column;gap:28px;align-items:center}
+  .cap{font-size:12.5px;color:#4a463f;width:1180px}
+  .cap b{font-weight:500;color:var(--ink)}
+  .sheet{width:1180px;background:var(--sheet);border-radius:16px;box-shadow:0 18px 48px rgba(40,30,20,.18);overflow:hidden}
+  .head{display:flex;align-items:center;gap:12px;padding:22px 28px 6px}
+  .h1{font:400 26px Georgia,serif}
+  .sp{flex:1}
+  .word{height:30px;padding:0 12px;border-radius:9px;background:var(--sel);display:flex;align-items:center;font-weight:500}
+  .ib{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#4f4a45;font-size:15px}
+  .tabs{display:flex;gap:2px;padding:8px 24px 0}
+  .tabs span{padding:6px 12px;border-radius:8px;color:#4f4a45}
+  .tabs span.on{background:var(--sel);color:var(--ink)}
+  .tabs .c{color:var(--muted);margin-left:4px;font-variant-numeric:tabular-nums}
+  .filters{display:flex;align-items:center;gap:8px;padding:12px 28px;border-bottom:1px solid var(--line)}
+  .search{height:30px;border:1px solid #c9c1b5;border-radius:9px;padding:0 10px;display:flex;align-items:center;gap:8px;width:300px;color:var(--faint)}
+  .seg{display:inline-flex;gap:2px;background:var(--wash);border-radius:10px;padding:3px}
+  .seg span{padding:3px 11px;border-radius:8px;color:#4f4a45}
+  .seg span.on{background:var(--sel);color:var(--ink)}
+  .pick{height:30px;border:1px solid #c9c1b5;border-radius:9px;padding:0 10px;display:flex;align-items:center;gap:6px;color:#4f4a45}
+  .pick.set{background:var(--sel);border-color:var(--sel);color:var(--ink)}
+  .pick .x{color:var(--muted);margin-left:2px}
+  .pick .c{color:var(--muted)}
+  .count{color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+  .wrap{display:grid;grid-template-columns:1fr;align-items:start}
+  .wrap.open{grid-template-columns:1fr 380px}
+  table{width:100%;border-collapse:collapse}
+  th{font:500 12px Inter,system-ui,sans-serif;color:var(--muted);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{padding-left:28px}
+  td{padding:0 12px;height:44px;border-bottom:1px solid var(--line);vertical-align:middle}
+  tr:hover td,tr.hov td{background:var(--wash)}
+  tr.on td{background:var(--sel)}
+  .t{font:14px Georgia,serif;color:#2b2824}
+  .k{font-size:11.5px;padding:1px 7px;border-radius:6px;background:var(--wash);color:#4f4a45}
+  tr:hover .k,tr.hov .k,tr.on .k{background:var(--sheet)}
+  .m{color:var(--muted);font-size:12.5px;white-space:nowrap}
+  .meta{opacity:0}
+  tr:hover .meta,tr.hov .meta,tr.on .meta{opacity:1}
+  .acts{display:flex;gap:2px;justify-content:flex-end;opacity:0}
+  tr.hov .acts{opacity:1}
+  .acts span{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#4f4a45}
+  .exp{color:#8a5a2b}
+  .dim .t{color:var(--faint)}
+  .pend .t::after{content:" · suggested";font:12px Inter,system-ui,sans-serif;color:var(--muted)}
+  .yn{display:flex;gap:6px;justify-content:flex-end}
+  .yn span{height:26px;padding:0 10px;border-radius:8px;display:flex;align-items:center;background:var(--sheet);border:1px solid var(--line)}
+  .yn span.y{background:var(--sel);border-color:var(--sel)}
+  /* detail */
+  .side{border-left:1px solid var(--line);padding:20px 22px;display:flex;flex-direction:column;gap:16px}
+  .side .big{font:16px/1.5 Georgia,serif;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .sec h4{margin:0 0 6px;font:500 12px Inter,system-ui,sans-serif;color:var(--muted)}
+  .kv{display:grid;grid-template-columns:90px 1fr;row-gap:6px}
+  .kv .l{color:var(--muted)}
+  .ev{display:flex;gap:8px;align-items:center;height:30px;padding:0 8px;border-radius:8px}
+  .ev:hover{background:var(--wash)}
+  .ev .w{margin-left:auto;color:var(--faint);font-size:11.5px}
+  .ver{display:flex;justify-content:space-between;height:28px;align-items:center;padding:0 8px;border-radius:8px}
+  .ver.on{background:var(--wash)}
+  .ver .w{color:var(--muted);font-size:12px}
+  .foot{display:flex;gap:8px;margin-top:auto}
+  .btn{height:30px;padding:0 12px;border-radius:9px;display:flex;align-items:center}
+  .btn.p{background:var(--sel);font-weight:500}
+</style></head><body>
+
+<div class="cap"><b>1 · Memory page (IL-19): the one memory table, with filters.</b> Every row the agents use is here and nowhere else; agent pages and the run view link here. Tabs by status, most-used first. Filters: search, kind, which agent, who it's about, where it came from, and expiring. Source, version and date show on hover with the row's actions (Edit, Versions, Stop using). Suggested rows carry Use it / No in place.</div>
+
+<div class="sheet">
+  <div class="head"><div class="h1">Memory</div><div class="sp"></div><div class="ib" title="New memory">＋</div><div class="ib">⋯</div></div>
+  <div class="tabs"><span class="on">Active<span class="c">42</span></span><span>Suggested<span class="c">3</span></span><span>Stopped<span class="c">5</span></span></div>
+  <div class="filters">
+    <div class="search">⌕ Search memory</div>
+    <div class="seg"><span class="on">All</span><span>Instructions</span><span>Facts</span></div>
+    <div class="pick set">Mail agent<span class="x">✕</span></div>
+    <div class="pick">About <span class="c">⌄</span></div>
+    <div class="pick">From <span class="c">⌄</span></div>
+    <div class="pick">Expiring</div>
+    <div class="count">14 of 42</div>
+  </div>
+  <div class="wrap">
+    <table>
+      <tr><th style="width:52%">Memory</th><th>Kind</th><th>For</th><th>From</th><th>Changed</th><th></th></tr>
+      <tr><td class="t">Mail from Sara is always high</td><td><span class="k">instruction</span></td><td class="m">Mail · Sara Kim</td><td class="m meta">You, in chat</td><td class="m meta">today · v2</td><td><div class="acts"><span>✎</span><span>⟲</span><span>⋯</span></div></td></tr>
+      <tr class="hov"><td class="t">Mail with [PLM] in the subject goes in Priority</td><td><span class="k">instruction</span></td><td class="m">Mail</td><td class="m meta">You, on the Memory page</td><td class="m meta"><span class="exp">until 1 Jan</span> · v1</td><td><div class="acts"><span>✎</span><span>⟲</span><span>⋯</span></div></td></tr>
+      <tr><td class="t">Never move finance mail out of Inbox</td><td><span class="k">instruction</span></td><td class="m">Mail</td><td class="m meta">You, /remember</td><td class="m meta">10 Dec · v1</td><td><div class="acts"><span>✎</span><span>⟲</span><span>⋯</span></div></td></tr>
+      <tr><td class="t">Sara Kim runs finance for the modem team</td><td><span class="k">fact</span></td><td class="m">All agents · Sara Kim</td><td class="m meta">Posty, from your words</td><td class="m meta">9 Dec · v1</td><td><div class="acts"><span>✎</span><span>⟲</span><span>⋯</span></div></td></tr>
+      <tr><td class="t">Q3 budget closes 20 Dec</td><td><span class="k">fact</span></td><td class="m">All agents</td><td class="m meta">Mail agent, from an email</td><td class="m meta"><span class="exp">until 20 Dec</span> · v1</td><td><div class="acts"><span>✎</span><span>⟲</span><span>⋯</span></div></td></tr>
+      <tr><td class="t">Swarm reviews that name me are mine to look at today</td><td><span class="k">instruction</span></td><td class="m">Mail · work account</td><td class="m meta">You, in chat</td><td class="m meta">8 Dec · v3</td><td><div class="acts"><span>✎</span><span>⟲</span><span>⋯</span></div></td></tr>
+      <tr><td class="t">Keep newsletters out of Priority</td><td><span class="k">instruction</span></td><td class="m">Mail</td><td class="m meta">You, in chat</td><td class="m meta">2 Dec · v1</td><td><div class="acts"><span>✎</span><span>⟲</span><span>⋯</span></div></td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="cap"><b>2 · A row opened.</b> The same table, the row's details beside it: its text edited in place (saving makes a new version; the next run uses it), what it applies to, the evidence it came from (each opens the email or chat), and every version with when and who. Stop using keeps it, under Stopped.</div>
+
+<div class="sheet">
+  <div class="head"><div class="h1">Memory</div><div class="sp"></div><div class="ib" title="New memory">＋</div><div class="ib">⋯</div></div>
+  <div class="tabs"><span class="on">Active<span class="c">42</span></span><span>Suggested<span class="c">3</span></span><span>Stopped<span class="c">5</span></span></div>
+  <div class="filters">
+    <div class="search">⌕ Search memory</div>
+    <div class="seg"><span class="on">All</span><span>Instructions</span><span>Facts</span></div>
+    <div class="pick set">Mail agent<span class="x">✕</span></div>
+    <div class="pick set">About Sara Kim<span class="x">✕</span></div>
+    <div class="pick">From <span class="c">⌄</span></div>
+    <div class="pick">Expiring</div>
+    <div class="count">2 of 42</div>
+  </div>
+  <div class="wrap open">
+    <table>
+      <tr><th style="width:62%">Memory</th><th>Kind</th><th>For</th></tr>
+      <tr class="on"><td class="t">Mail from Sara is always high</td><td><span class="k">instruction</span></td><td class="m">Mail · Sara Kim</td></tr>
+      <tr><td class="t">Sara Kim runs finance for the modem team</td><td><span class="k">fact</span></td><td class="m">All · Sara Kim</td></tr>
+    </table>
+    <div class="side">
+      <div class="big">Mail from Sara is always high</div>
+      <div class="sec kv">
+        <span class="l">Kind</span><span>Instruction</span>
+        <span class="l">For</span><span>Mail agent</span>
+        <span class="l">About</span><span>Sara Kim · the whole conversation</span>
+        <span class="l">Account</span><span>All accounts</span>
+        <span class="l">Until</span><span>No end</span>
+      </div>
+      <div class="sec"><h4>From</h4>
+        <div class="ev">💬 “Sara's mail is always important”<span class="w">chat · today</span></div>
+        <div class="ev">✉︎ Budget review, Sara Kim<span class="w">marked high · 10 Dec</span></div>
+      </div>
+      <div class="sec"><h4>Versions</h4>
+        <div class="ver on"><span>v2 · “always high”</span><span class="w">You · today 10:42</span></div>
+        <div class="ver"><span>v1 · “usually important”</span><span class="w">Posty · 10 Dec</span></div>
+      </div>
+      <div class="foot"><span class="btn p">Save</span><span class="btn">Stop using</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="cap"><b>3 · Suggested.</b> What the agents guessed, not used until you say so. Posty asks about one or two in passing; all of them wait here. Use it / No in place; open one to edit it first.</div>
+
+<div class="sheet">
+  <div class="head"><div class="h1">Memory</div><div class="sp"></div><div class="ib" title="New memory">＋</div><div class="ib">⋯</div></div>
+  <div class="tabs"><span>Active<span class="c">42</span></span><span class="on">Suggested<span class="c">3</span></span><span>Stopped<span class="c">5</span></span></div>
+  <div class="filters">
+    <div class="search">⌕ Search memory</div>
+    <div class="seg"><span class="on">All</span><span>Instructions</span><span>Facts</span></div>
+    <div class="pick">Agent <span class="c">⌄</span></div>
+    <div class="pick">About <span class="c">⌄</span></div>
+    <div class="pick">From <span class="c">⌄</span></div>
+    <div class="count">3</div>
+  </div>
+  <table>
+    <tr><th style="width:52%">Memory</th><th>Kind</th><th>For</th><th>Why</th><th></th></tr>
+    <tr><td class="t">Jira mail from the CI bot goes to Updates</td><td><span class="k">instruction</span></td><td class="m">Mail</td><td class="m">You moved 4 like it</td><td><div class="yn"><span class="y">Use it</span><span>No</span></div></td></tr>
+    <tr><td class="t">Arun leads the RF team</td><td><span class="k">fact</span></td><td class="m">All agents · Arun</td><td class="m">From his signature</td><td><div class="yn"><span class="y">Use it</span><span>No</span></div></td></tr>
+    <tr><td class="t">Leave the all-hands notes out of the brief</td><td><span class="k">instruction</span></td><td class="m">Brief</td><td class="m">Not useful for me, twice</td><td><div class="yn"><span class="y">Use it</span><span>No</span></div></td></tr>
+  </table>
+</div>
+
+</body></html>

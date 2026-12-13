@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Agent page and run view (mockup)</title>
+<style>
+  :root{--sheet:#fdfcfa;--ink:#1d1b18;--muted:#7a746b;--faint:#a59e93;--line:#ebe5db;--wash:#f1ece4;--sel:#e4ddd1;--desk:#d3ccc0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--desk);font:13px/1.45 Inter,system-ui,sans-serif;color:var(--ink);padding:32px;display:flex;flex-direction:column;gap:28px;align-items:center}
+  .cap{font-size:12.5px;color:#4a463f;width:1180px}
+  .cap b{font-weight:500;color:var(--ink)}
+  .sheet{width:1180px;background:var(--sheet);border-radius:16px;box-shadow:0 18px 48px rgba(40,30,20,.18);overflow:hidden}
+  .head{display:flex;align-items:center;gap:12px;padding:22px 28px 14px}
+  .face{width:40px;height:40px;border-radius:50%;background:var(--wash);display:grid;place-items:center;font-size:18px}
+  .h1{font:400 26px Georgia,serif}
+  .handle{color:var(--muted);font-size:12.5px}
+  .sp{flex:1}
+  .word{height:30px;padding:0 12px;border-radius:9px;background:var(--sel);display:flex;align-items:center;font-weight:500}
+  .ib{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#4f4a45;font-size:15px;position:relative}
+  .ib:hover{background:var(--wash)}
+  .tip{position:absolute;top:34px;right:0;background:var(--ink);color:#fff;font-size:11.5px;padding:3px 7px;border-radius:6px;white-space:nowrap}
+  .seg{display:inline-flex;gap:2px;background:var(--wash);border-radius:10px;padding:3px;margin:0 28px}
+  .seg span{padding:4px 12px;border-radius:8px;color:#4f4a45}
+  .seg span.on{background:var(--sel);color:var(--ink)}
+  .body{display:grid;grid-template-columns:300px 1fr;gap:0;border-top:1px solid var(--line);margin-top:14px;min-height:520px}
+  .parts{border-right:1px solid var(--line);padding:10px 8px}
+  .part{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:9px}
+  .part.on{background:var(--sel)}
+  .part .n{flex:1}
+  .part .t{color:var(--faint);font-size:11.5px;opacity:0;font-variant-numeric:tabular-nums}
+  .part:hover .t,.part.on .t{opacity:1}
+  .sw{width:28px;height:16px;border-radius:9px;background:var(--ink);position:relative;flex:none}
+  .sw::after{content:"";position:absolute;top:2px;right:2px;width:12px;height:12px;border-radius:50%;background:#fff}
+  .sw.off{background:#cfc8bc}.sw.off::after{right:auto;left:2px}
+  .part.offrow .n{color:var(--faint)}
+  .grp{font-size:11.5px;color:var(--muted);padding:12px 10px 4px}
+  .fed{padding:16px 24px}
+  .bar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .sel{height:30px;border:1px solid #c9c1b5;border-radius:9px;padding:0 10px;display:flex;align-items:center;gap:8px;min-width:320px}
+  .sel .c{margin-left:auto;color:var(--muted)}
+  .badge{font-size:11.5px;padding:2px 7px;border-radius:6px;background:var(--wash);color:#4f4a45}
+  .doc{border:1px solid var(--line);border-radius:12px;padding:16px 18px;font:14px/1.6 Georgia,serif;color:#2b2824;min-height:300px;position:relative}
+  .doc .lbl{font:500 12px Inter;color:var(--muted);margin-bottom:6px;display:flex;gap:8px;align-items:center}
+  .doc ins{background:#e7efe2;text-decoration:none;border-radius:3px}
+  .doc del{color:var(--faint)}
+  .foot{display:flex;align-items:center;gap:8px;margin-top:12px}
+  .ghost{height:30px;padding:0 12px;border-radius:9px;display:flex;align-items:center;color:#4f4a45}
+  .ghost:hover{background:var(--wash)}
+  .muted{color:var(--muted)}
+  .menu{position:absolute;top:40px;right:14px;width:230px;background:var(--sheet);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 48px rgba(40,30,20,.22);padding:4px;font:13px Inter;color:var(--ink)}
+  .menu div{height:32px;display:flex;align-items:center;padding:0 10px;border-radius:7px;gap:8px}
+  .menu div.on{background:var(--sel)}
+  .menu .s{margin-left:auto;color:var(--muted);font-size:11.5px}
+  /* run view */
+  .runs{border-right:1px solid var(--line);padding:10px 8px}
+  .run{padding:9px 10px;border-radius:9px}
+  .run.on{background:var(--sel)}
+  .run .w{color:var(--muted);font-size:11.5px}
+  .rv{padding:18px 24px;display:flex;flex-direction:column;gap:16px}
+  .what{font:15px/1.5 Georgia,serif}
+  .why{border-left:2px solid var(--sel);padding-left:12px;color:#3d3934}
+  .sec{display:flex;flex-direction:column;gap:4px}
+  .sec h4{margin:0;font:500 12px Inter;color:var(--muted)}
+  .rowm{display:flex;align-items:center;gap:10px;height:30px;padding:0 8px;border-radius:8px}
+  .rowm:hover{background:var(--wash)}
+  .rowm .k{font-size:11px;padding:1px 6px;border-radius:5px;background:var(--wash);color:#4f4a45}
+  .rowm .go{margin-left:auto;color:var(--faint);opacity:0}
+  .rowm:hover .go{opacity:1}
+  .cut .rowm{color:var(--faint)}
+  .changes .rowm b{font-weight:500}
+  .undo{margin-left:auto;height:26px;padding:0 10px;border-radius:8px;background:var(--wash);display:flex;align-items:center}
+</style></head><body>
+
+<div class="cap"><b>1 · Agent page</b> (IL-2, IL-3, IL-4, IL-6). One page per agent, opened from Back office › Agents. Its parts in the order they're sent, each a switch (decision 25). Pick a part to see it exactly as fed on a sample email; Role, Know-how and Output are edited in place. Rows from memory aren't edited here: they link to the Memory page.</div>
+<div class="sheet">
+  <div class="head">
+    <div class="face">✉︎</div>
+    <div><div class="h1">Mail agent</div><div class="handle">@mail · reads each email as it arrives</div></div>
+    <div class="sp"></div>
+    <div class="word">Try it</div>
+    <div class="ib">⟲</div>
+    <div class="ib">⋯</div>
+  </div>
+  <div class="seg"><span class="on">Parts</span><span>Runs</span><span>Memory 14</span></div>
+  <div class="body">
+    <div class="parts">
+      <div class="part"><span class="n">System</span><span class="t">410</span><span class="sw"></span></div>
+      <div class="part"><span class="n">Who you are</span><span class="t">60</span><span class="sw"></span></div>
+      <div class="part on"><span class="n">Role</span><span class="t">1,180</span><span class="sw"></span></div>
+      <div class="part"><span class="n">Know-how</span><span class="t">95</span><span class="sw"></span></div>
+      <div class="part"><span class="n">Your instructions</span><span class="t">3 · 140</span><span class="sw"></span></div>
+      <div class="part"><span class="n">About you</span><span class="t">70</span><span class="sw"></span></div>
+      <div class="part"><span class="n">Memory</span><span class="t">2 · 90</span><span class="sw"></span></div>
+      <div class="part"><span class="n">Starred, marked important</span><span class="t">20</span><span class="sw"></span></div>
+      <div class="grp">Off</div>
+      <div class="part offrow"><span class="n">What you corrected</span><span class="t">0</span><span class="sw off"></span></div>
+      <div class="part offrow"><span class="n">Addressed to you alone</span><span class="t">0</span><span class="sw off"></span></div>
+      <div class="part offrow"><span class="n">Top contacts</span><span class="t">0</span><span class="sw off"></span></div>
+      <div class="grp">Last</div>
+      <div class="part"><span class="n">The email</span><span class="t">640</span><span class="sw" style="opacity:.35"></span></div>
+      <div class="part"><span class="n">Output</span><span class="t">210</span><span class="sw" style="opacity:.35"></span></div>
+    </div>
+    <div class="fed">
+      <div class="bar">
+        <div class="sel">Budget review, Sara Kim <span class="c">⌄</span></div>
+        <span class="badge">Edited</span>
+        <div class="sp"></div>
+        <span class="muted">≈ 2,915 tokens</span>
+      </div>
+      <div class="doc">
+        <div class="lbl">Role</div>
+        You read one new email for the person and record what it holds: importance, status, next action, folder and matter.<br><br>
+        Mail from a real person that's addressed to them alone, or names them or their team in its text, is meant for them personally. <ins>A Swarm or PLM review that names them is theirs to look at today.</ins> Read it closely for an ask, a question or a decision…<br><br>
+        <del>Only when it clearly needs nothing from them is it fyi.</del>
+        <div class="menu">
+          <div class="on">Yours <span class="s">today 10:42</span></div>
+          <div>Yours <span class="s">12 Dec</span></div>
+          <div>Yours <span class="s">10 Dec</span></div>
+          <div>Built-in <span class="s">v 2026.12</span></div>
+        </div>
+      </div>
+      <div class="foot"><div class="word">Save</div><div class="ghost">Keep built-in</div><div class="sp"></div><span class="muted">Next run uses it</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="cap"><b>2 · Run view</b> (IL-7, IL-8, IL-9). The same view serves Try it, What it was fed and Why, opened from any judgement, brief line or answer. What it decided, why, which rows were pushed, pulled and cut (each linking to the Memory page), what it changed, with Undo. "Prompt" shows the whole text it was sent.</div>
+<div class="sheet">
+  <div class="head">
+    <div class="face">✉︎</div>
+    <div><div class="h1">Mail agent</div><div class="handle">@mail</div></div>
+    <div class="sp"></div>
+    <div class="word">Try it</div>
+    <div class="ib">⟲</div>
+    <div class="ib">⋯</div>
+  </div>
+  <div class="seg"><span>Parts</span><span class="on">Runs</span><span>Memory 14</span></div>
+  <div class="body">
+    <div class="runs">
+      <div class="run on">Budget review, Sara Kim<div class="w">10:42 · high, waiting on you</div></div>
+      <div class="run">Swarm: review 4417 ready<div class="w">10:31 · low, Updates</div></div>
+      <div class="run">Team lunch Friday<div class="w">10:05 · normal, fyi</div></div>
+      <div class="run">PLM-2291 assigned to you<div class="w">09:58 · high, waiting on you</div></div>
+      <div class="run">Weekly all-hands notes<div class="w">09:40 · low, fyi</div></div>
+    </div>
+    <div class="rv">
+      <div>
+        <div class="what">High importance · waiting on you · reply · in Priority</div>
+        <div class="why">Sara asks you to approve the Q3 numbers by Friday; you're the only one in To.</div>
+      </div>
+      <div class="sec">
+        <h4>Pushed: 2 instructions, 1 fact · matched on "budget", sender Sara</h4>
+        <div class="rowm"><span class="k">instruction</span> Mail from Sara is always high <span class="go">Memory ›</span></div>
+        <div class="rowm"><span class="k">instruction</span> Never move finance mail out of Inbox <span class="go">Memory ›</span></div>
+        <div class="rowm"><span class="k">fact</span> Sara Kim runs finance for the modem team <span class="go">Memory ›</span></div>
+      </div>
+      <div class="sec">
+        <h4>Pulled with read_memory</h4>
+        <div class="rowm"><span class="k">fact</span> Q3 budget closes 20 Dec <span class="go">Memory ›</span></div>
+      </div>
+      <div class="sec cut">
+        <h4>Cut for room: 1</h4>
+        <div class="rowm"><span class="k">instruction</span> Keep newsletters out of Priority <span class="go">Memory ›</span></div>
+      </div>
+      <div class="sec changes">
+        <h4>Changed</h4>
+        <div class="rowm"><b>Importance</b>&nbsp;normal → high · <b>Folder</b>&nbsp;Inbox → Priority <span class="undo">Undo</span></div>
+      </div>
+      <div class="foot"><div class="ghost">Prompt</div><div class="ghost">Not right…</div></div>
+    </div>
+  </div>
+</div>
+</body></html>

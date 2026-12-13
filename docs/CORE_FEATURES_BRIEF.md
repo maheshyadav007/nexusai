@@ -218,3 +218,5 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-36 ❌ Brief's plate: all judged mail of the day, noise left out by its know-how · M2 Inputs, M8
 - IL-37 ❌ Replies owed found by themselves, with a draft ready · M7 Mail agent
 - IL-38 ❌ New brief lines in the day only from the Brief agent, batched; code only updates or removes · M8 Brief agent
+- IL-39 ❌ Back office › Feedback: the one feedback log with filters, run, Undo, what it led to · M4 Feedback
+- IL-40 ❌ Back office › Agents as a chart: Posty and its agents, click for its page; tabs Agents · Tasks · How they think · M6 Context
