@@ -178,7 +178,13 @@ def run_view(ctx: Context, turn: int) -> RunView:
     decided, reason = "", ""
     for call in tool_calls:
         if call["tool"] == "record_triage":
-            judged = json.loads(call["input"])
+            # Runs before 2026-12-13 logged only the summary text.
+            try:
+                judged = json.loads(call["input"] or "{}")
+            except json.JSONDecodeError:
+                judged = {"reason": call["input"]}
+            if not isinstance(judged, dict):
+                judged = {}
             decided = " · ".join(
                 str(judged[key])
                 for key in ("importance", "status", "next_action")

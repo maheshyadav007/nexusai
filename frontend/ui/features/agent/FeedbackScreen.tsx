@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { FeedbackRow, MemoryRow } from "@/ui/client/contracts.generated";
 import { useAgentName, useFeedback, useMemory, useUndoFeedback } from "@/ui/client/work";
@@ -60,6 +61,7 @@ export function FeedbackScreen() {
   const feedback = useFeedback();
   const memory = useMemory();
   const undo = useUndoFeedback();
+  const router = useRouter();
   const format = useDateTime();
   const name = useAgentName();
   const [kind, setKind] = useState<Kind>("all");
@@ -134,6 +136,7 @@ export function FeedbackScreen() {
                   </td>
                   <td className="px-3 py-2">
                     <div className="flex justify-end opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100">
+                      {row.run ? <IconButton icon="memory" label={t("run.open")} onClick={() => router.push(`/run/${row.run}`)} /> : null}
                       {canUndo ? <IconButton icon="retry" label={t("feedback.undo")} onClick={() => undo.mutate(row)} /> : null}
                     </div>
                   </td>

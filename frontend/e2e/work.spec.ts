@@ -96,6 +96,7 @@ test("new mail is judged, and reaches Today, the thread and the channel", async 
   await expect(page.getByRole("heading", { name: subject })).toBeVisible();
   await page.getByRole("button", { name: "Details" }).click();
   await expect(page.getByTestId("triage-run").first()).toContainText("Someone needs a reply.");
+  await expect(page.getByTestId("triage-run").first().getByRole("link", { name: "What it was fed" })).toHaveAttribute("href", /^\/run\/\d+$/);
   await noViolations(page);
   await page.keyboard.press("Escape");
 
@@ -372,21 +373,16 @@ test("a schedule is created and runs on demand", async ({ page }) => {
   await page.getByRole("switch", { name: "Time check for reminders and deadlines" }).click();
 });
 
-test("what the agent knows, and is told, can be seen and it asks before moving mail", async ({ page }) => {
-  await page.goto("/agent/memory");
-  await page.getByRole("tab", { name: "What it knows" }).click();
-  await expect(page.getByRole("heading", { name: "Learned from your mail" })).toBeVisible();
-  const layers = page.getByRole("list", { name: "Everything it's told, in order" });
-  await expect(layers.getByTestId("knowledge-layer").first()).toContainText("System prompt");
-  await layers.getByRole("button", { name: "Open Mail agent's instructions" }).click();
-  await expect(layers.getByText("You look after the person's email")).toBeVisible();
+test("what the Mail agent is told is on its page, and how far it learned is in its Settings", async ({ page }) => {
+  await page.goto("/agent/mail");
+  const parts = page.getByTestId("agent-part");
+  await expect(parts.filter({ hasText: "System" })).toBeVisible();
+  await parts.filter({ hasText: "Role" }).click();
+  await expect(page.getByTestId("agent-page").getByRole("textbox", { name: "Role" })).toHaveValue(/You look after the person's email/);
   await noViolations(page);
-  await page.getByRole("switch", { name: "Your brief" }).click();
-  await expect(page.getByRole("switch", { name: "Your brief" })).not.toBeChecked();
-  await page.getByRole("switch", { name: "Your brief" }).click();
-  await expect(page.getByRole("switch", { name: "Your brief" })).toBeChecked();
-  await page.getByRole("tab", { name: "What it sees" }).click();
-  await expect(page.getByText("calls no model")).toBeVisible();
+  await page.getByRole("tab", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Learned from your mail" })).toBeVisible();
+  await expect(page.getByTestId("knows-reading")).toBeVisible();
   await noViolations(page);
 });
 
@@ -696,7 +692,7 @@ test("an agent's Settings tab says who it is, what starts it and what it can't d
   const panel = page.getByRole("complementary", { name: "Agent" });
   await panel.getByRole("tab", { name: "Settings" }).click();
   const detail = panel.getByTestId("agent-detail");
-  await expect(detail).toContainText("@routines");
+  await expect(panel).toContainText("@routines");
   await expect(detail.getByRole("button", { name: "Rename" })).toBeVisible();
   await expect(detail).toContainText("Its job");
   await expect(detail).toContainText("Built in, part of Routines");

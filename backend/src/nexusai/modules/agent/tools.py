@@ -1961,7 +1961,7 @@ def build_tools(
             session,
             tool_call_id,
             "record_triage",
-            fields.get("summary") or "",
+            json.dumps(fields, default=str)[:2000],
             result,
             "done",
             None,

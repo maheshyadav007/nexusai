@@ -111,6 +111,26 @@ def test_the_run_view_shows_what_was_fed_why_and_what_changed(
     assert "modem" in shown["matched"]
 
 
+def test_what_it_was_fed_opens_from_an_email_and_from_activity(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    """IL-7, IL-9: an email and an Activity row each know the run that made them."""
+    connect(client, fake)
+    fake.state.deliver(make_mail("Fed check", body="Numbers."))
+    thread = triaged(client, "Fed check")["id"]
+    turn = post(client, "queries", "triage.runs", thread=thread)["runs"][0]["turn"]
+    shown = post(client, "queries", "run.view", turn=turn)
+    # A judgement's tool input was logged as plain text, which broke this view (2026-12-13).
+    assert shown["agent"] == "mail" and shown["decided"]
+    client.post("/api/commands/permissions.save", json={"command": "allow"})
+    session, _ = run_tool(client, script, ToolCall("c", "run_command", {"command": "echo hi"}))
+    from test_chat_engine import view
+
+    ran = view(client, session)["messages"][-1]["metadata"]["turn"]
+    items = post(client, "queries", "activity.list")["items"]
+    assert any(item["turn"] == ran for item in items)
+
+
 def test_try_it_judges_one_email_and_saves_nothing(
     client: TestClient, script: Script, fake: FakeMail
 ) -> None:

@@ -122,7 +122,6 @@ export const useSetDefaults = () => useCommand(["schedules"], (input: { time_che
 export const useMailAgent = () => useReady(["mail-agent"], () => query("mailAgent.get", {}));
 export const useSaveMailAgent = () => useCommand(["mail-agent"], (input: MailAgentSettings) => command("mailAgent.save", input));
 export const useKnowledge = () => useReady(["knowledge"], () => query("mailAgent.knowledge", {}));
-export const useMailPreview = (thread: number | null) => useQuery({ queryKey: ["mail-preview", thread], queryFn: () => query("mailAgent.preview", { thread: thread as number }), enabled: thread !== null, staleTime: 0 });
 export const useReadMore = () => useCommand(["knowledge", "mail-agent", "cockpit"], (count: number) => command("mailAgent.readMore", { count }));
 export const useReactToBrief = () => useCommand(["today", "knowledge", "memory"], (input: { session: string; artifact?: number; comment: string }) => command("brief.react", input));
 export const useAgents = () => useReady(["agents"], () => query("agents.registry", {}));

@@ -9,6 +9,7 @@ import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Page } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Skeleton } from "@/ui/primitives/Skeleton";
+import { TextLink } from "@/ui/primitives/TextLink";
 import { t } from "@/ui/strings";
 
 export function ActivityScreen() {
@@ -28,6 +29,7 @@ export function ActivityScreen() {
             <span className="min-w-0">
               <span className="block break-words text-md text-ink-primary">{item.summary}</span>
               <span className="text-sm tabular-nums text-ink-muted">{format(item.time)}</span>
+              {item.turn ? <> · <TextLink className="text-sm" href={`/run/${item.turn}`}>{t("run.open")}</TextLink></> : null}
             </span>
             {item.undoable ? <Button loading={undo.isPending} onClick={() => undo.mutate(item.id)}>{t("activity.undo")}</Button> : <span className="shrink-0 text-sm text-ink-muted">{t(item.undone ? "activity.undone" : "activity.notUndoable")}</span>}
           </li>
