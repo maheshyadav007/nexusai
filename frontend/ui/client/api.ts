@@ -20,7 +20,7 @@ import type { CategoryRulePreview, ListMixedFolders, MixedFolders, PreviewCatego
 import type { AttachToMatter, CloseMatterItems, GetMatter, GetMatterEvents, GetMatterRelated, GetMattersBrief, GetMattersWeek, ListMatters, MatterAction, MatterDetail, MatterDone, MatterEvents, MatterList, MatterRelated, MattersBrief, MattersWeek, MergeMatters, ReopenMatterItems, UnlinkThread } from "./contracts.generated";
 import type { MailOrganization, FinishMailLearning, MergeCategories, SortCategory, CategorySortEstimate } from "./contracts.generated";
 import type { ApplyMailSort, FileSender, GetMailSort, MailSort, MailSortApplied, PrepareMailSort, SenderFiled, SkipMailSort } from "./contracts.generated";
-import type {PreviewMemory, MemorySimulation, MemoryPreview, MemoryRow, ResolveMemory, MemoryHistory, MemoryVersions, RestoreMemory, UseStarters} from "./contracts.generated";
+import type {MemoryRow, ResolveMemory, MemoryHistory, MemoryVersions, RestoreMemory, UseStarters} from "./contracts.generated";
 import type {GetAgentQueue, AgentQueue, QueueAction} from "./contracts.generated";
 import type {
   GetGeneration,
@@ -435,8 +435,6 @@ interface Commands {
   "prompts.useStarters": [UseStarters, AgentDone];
   "memory.resolve": [ResolveMemory, MemoryRow];
   "memory.restore": [RestoreMemory, MemoryRow];
-  "memory.preview": [PreviewMemory, MemoryPreview];
-  "memory.simulate": [PreviewMemory, MemorySimulation];
   "memory.save": [SaveMemory, MemoryRow];
   "thread.summarize": [SummarizeThread, ThreadSummary];
   "triage.existing": [TriageExisting, TriageEstimate];

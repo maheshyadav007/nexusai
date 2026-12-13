@@ -411,6 +411,8 @@ class ActivityRow(BaseModel):
     summary: str
     undoable: bool
     undone: bool
+    # The run that made the change, for "What it was fed" (IL-9).
+    turn: int | None = None
 
 
 class ListActivity(BaseModel):
@@ -618,6 +620,8 @@ class TriageRun(BaseModel):
     provisional: bool
     error: str | None
     call_id: int | None
+    # The run that judged it, for "What it was fed" (IL-7).
+    turn: int | None = None
 
 
 class GetThreadRuns(BaseModel):
@@ -1886,6 +1890,8 @@ class TodayView(BaseModel):
     prep_sources: list[SourceRef] = Field(default_factory=list)
     prep_at: str | None = None
     prep_artifact: int | None = None
+    # The run that wrote it, for "What it was fed" (IL-7).
+    prep_run: int | None = None
     prep_freshness: Literal["fresh", "stale", "partial", "failed", "none"] = "none"
     prep_comment: str = ""
     due: list[DueItem] = Field(default_factory=list)
@@ -2098,37 +2104,8 @@ class GetToday(BaseModel):
 MemoryList.model_rebuild()
 
 
-class PreviewMemory(BaseModel):
-    """A row before it's saved: where it would apply (preview), or what the Mail agent would decide
-    with it on a few recent conversations (simulate, a bounded model call that changes nothing)."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    id: int | None = None
-    text: str = Field(min_length=1, max_length=4000)
-    agent: str = Field(default="all", max_length=64)
-    account: str | None = Field(default=None, max_length=128)
-    who: list[str] = Field(default_factory=list)
-
-    @field_validator("who")
-    @classmethod
-    def few_people(cls, value: list[str]) -> list[str]:
-        # A validator, not max_length, so the generated TypeScript type stays a plain array.
-        if len(value) > 20:
-            raise ValueError("at most 20 people")
-        return value
-
-
 class UseStarters(BaseModel):
     pass
-
-
-class MemoryPreview(BaseModel):
-    matched: int
-    total: int
-    examples: list[str]
-    instruction: str
-    explanation: str
 
 
 class AgentQueueItem(BaseModel):
@@ -2155,18 +2132,6 @@ class AgentQueue(BaseModel):
 class QueueAction(BaseModel):
     id: int
     action: Literal["retry", "cancel"]
-
-
-class MemoryDecision(BaseModel):
-    thread: int
-    subject: str
-    before: str
-    after: str
-    reason: str
-
-
-class MemorySimulation(BaseModel):
-    decisions: list[MemoryDecision]
 
 
 # Skills: know-how an agent loads when it needs it.

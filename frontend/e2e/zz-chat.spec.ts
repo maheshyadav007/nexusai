@@ -137,6 +137,18 @@ test("a chat answer is a run on Posty's page, and the run view shows the prompt 
   await view.getByRole("button", { name: "Prompt" }).click();
   await expect(view).toContainText(asked);
   await noViolations(page);
+
+  // "What it was fed" on the answer opens the same run on its own page.
+  await openFresh(page);
+  await say(page, asked);
+  const answer = page.getByTestId("agent-message").last();
+  await answer.hover();
+  await answer.getByRole("button", { name: "What it was fed" }).click();
+  await expect(page).toHaveURL(/\/run\/\d+$/);
+  await expect(page.getByRole("heading", { level: 1, name: "What it was fed" })).toBeVisible();
+  await page.getByTestId("run-view").getByRole("button", { name: "Prompt" }).click();
+  await expect(page.getByTestId("run-view")).toContainText(asked);
+  await noViolations(page);
 });
 
 test("a message can be copied, and Edit puts it back in the box as a new message", async ({ page, context }) => {
@@ -507,10 +519,10 @@ test("a trigger can be added from the Schedules page, and runs in its own chat",
 });
 
 test("the Mail agent's timing and how much a chat remembers are set in Back office", async ({ page }) => {
-  // Moved to Back office › Agents (2026-12 look); the old address still gets there, to its part.
+  // Moved to the Mail agent's page, Settings (2026-12-13); the old address still gets there.
   await page.goto("/settings?section=mail-agent");
-  await expect(page).toHaveURL(/\/backoffice\?section=mail-agent$/);
-  await expect(page.locator("#part-mail-agent").getByRole("heading", { name: "Mail agent" })).toBeVisible();
+  await expect(page).toHaveURL(/\/agent\/mail\?tab=settings$/);
+  await expect(page.getByRole("tab", { name: "Settings", selected: true })).toBeVisible();
   await page.getByRole("button", { name: "Run now" }).click();
   await expect(page.getByText(/Nothing new|is running/).first()).toBeVisible();
   await page.goto("/settings?section=context");

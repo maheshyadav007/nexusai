@@ -178,6 +178,7 @@ function WhyHere({ thread, reason }: { thread: number; reason: string }) {
               {run.error ? <p className="text-status-danger">{run.error}</p> : null}
               {(run.facts ?? []).map((fact) => <p key={fact} className="text-sm">{fact}</p>)}
               {run.suggested_action ? <p className="text-sm">{t("runs.action", { action: run.suggested_action })}</p> : null}
+              {run.turn ? <TextLink className="text-sm" href={`/run/${run.turn}`}>{t("run.open")}</TextLink> : null}
             </li>
           ))}
           {runs.isSuccess && !runs.data.runs.length ? <li className="text-md text-ink-muted">{t("runs.none")}</li> : null}

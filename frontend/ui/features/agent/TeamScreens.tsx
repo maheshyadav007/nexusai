@@ -14,7 +14,6 @@ import { ErrorState } from "@/ui/primitives/ErrorState";
 import { ExpandRow } from "@/ui/primitives/ExpandRow";
 import { Field } from "@/ui/primitives/Field";
 import { Input } from "@/ui/primitives/Input";
-import { Mascot } from "@/ui/primitives/Mascot";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { LiveDot } from "@/ui/primitives/LiveDot";
@@ -176,14 +175,8 @@ export function AgentDetail({ card }: { card: AgentCard }) {
   const lead = (useAgentCards().data?.cards ?? []).find((item) => item.default);
   return (
     <div data-testid="agent-detail" className="flex flex-col gap-6">
-      <div className="flex items-center gap-4">
-        <Mascot seed={card.mascot.seed} shape={card.mascot.style} name={card.name} size="lg" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h3 className="truncate text-xl font-medium text-ink-primary">{card.name}</h3>
-          <span className="text-sm text-ink-muted">@{card.handle}</span>
-          <NowLine card={card} />
-        </div>
-      </div>
+      {/* The agent page's header shows its face, name and handle. */}
+      <NowLine card={card} />
       <p className="text-md text-ink-secondary">{card.role}</p>
       <div className="flex flex-wrap items-center gap-2">
         {talkable ? <Button variant="primary" onClick={() => talk(card, assistant)}><Icon name="chat" className="h-4 w-4" />{t("team.talk", { agent: card.name })}</Button> : null}
@@ -213,7 +206,7 @@ export function AgentDetail({ card }: { card: AgentCard }) {
         <DetailRow label={t("team.detail.from")}>{card.plugin ? t("team.detail.builtIn", { plugin: card.plugin }) : t("team.detail.yours")}</DetailRow>
       </dl>
       <section className="flex flex-col gap-2">
-        <h4 className="text-sm font-medium text-ink-muted">{t("team.work")}</h4>
+        <h2 className="text-sm font-medium text-ink-muted">{t("team.work")}</h2>
         <p className="text-md text-ink-secondary">{t("team.usage.recordLine", { verified: usage.tasks_verified, rejected: usage.tasks_rejected, blocked: usage.tasks_blocked })}</p>
         <p className="text-md text-ink-secondary">{gives.length ? t("team.givesTo", { agents: gives.join(", ") }) : t("team.givesNone")}</p>
         {usage.tokens_usual_day ? <p className="text-sm text-ink-muted">{t("team.usage.usual", { count: usage.tokens_usual_day.toLocaleString() })}</p> : null}

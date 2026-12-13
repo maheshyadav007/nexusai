@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useAssistantIfAny } from "@/ui/features/assistant/AssistantProvider";
 import { RoutineProposals } from "@/ui/features/agent/RoutineProposals";
 import { copyText } from "@/ui/client/browser";
@@ -92,6 +93,16 @@ function CopyAction({ text, label }: { text: string; label: string }) {
       <Swap value={copied}>
         <Icon name={copied ? "check" : "copy"} className="h-3 w-3" />
       </Swap>
+    </ActionButton>
+  );
+}
+
+/** "What it was fed": this answer's run, its prompt, memory and changes (IL-7). */
+function FedAction({ turn }: { turn: number }) {
+  const router = useRouter();
+  return (
+    <ActionButton label={t("run.open")} onClick={() => router.push(`/run/${turn}`)}>
+      <Icon name="memory" className="h-3 w-3" />
     </ActionButton>
   );
 }
@@ -330,6 +341,7 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
           {text ? <CopyAction text={text} label={t("chat.copy")} /> : null}
           {developer && turn !== undefined ? <CopyRawAction session={session} turn={turn} /> : null}
           {turn !== undefined ? <Rating turn={turn} initial={feedback} /> : null}
+          {turn !== undefined ? <FedAction turn={turn} /> : null}
           {canRetry ? (
             <ActionButton label={t("chat.retry")} hint={t("chat.retry.hint")} onClick={onRetry}>
               <Icon name="retry" className="h-3 w-3" />

@@ -5,6 +5,7 @@ import type { AgentPart, MailPreview, RunView } from "@/ui/client/contracts.gene
 import { useDateTime } from "@/ui/client/format";
 import { useThreads } from "@/ui/client/mail";
 import { useAgentCards, useAgentPreview, useEditPart, usePartVersions, useRestorePart, useRuns, useRunView, useTryAgent, useUndo } from "@/ui/client/work";
+import { MailLearning } from "@/ui/features/agent/AgentKnows";
 import { AgentDetail } from "@/ui/features/agent/TeamScreens";
 import { MailAgentCard } from "@/ui/features/settings/AgentRunSettings";
 import { Badge } from "@/ui/primitives/Badge";
@@ -33,12 +34,12 @@ const textOf = (part: AgentPart, preview: MailPreview) => (IN_TASK.has(part.name
 
 /** One agent's page (IL-2, 3, 4, 6, 7, 8, 9): its parts as fed, its runs, its memory, its settings.
  *  Full page at /agent/<id>, or beside the Agents chart with onClose. */
-export function AgentPage({ id, onClose }: { id: string; onClose?: () => void }) {
+export function AgentPage({ id, onClose, opening = "parts" }: { id: string; onClose?: () => void; opening?: string }) {
   const cards = useAgentCards();
   const card = cards.data?.cards.find((item) => item.id === id);
   const threads = useThreads("inbox", null);
   const [thread, setThread] = useState(LATEST);
-  const [tab, setTab] = useState("parts");
+  const [tab, setTab] = useState(opening);
   const [tried, setTried] = useState<RunView | null>(null);
   const tryIt = useTryAgent();
   const mail = card?.id === "mail";
@@ -52,7 +53,7 @@ export function AgentPage({ id, onClose }: { id: string; onClose?: () => void })
     { value: "parts", label: t("agentPage.tab.parts"), content: <Parts compact={Boolean(onClose)} agent={id} thread={thread === LATEST ? null : Number(thread)} picker={<Select compact label={t("agentPage.sample")} value={thread} onChange={setThread} options={[{ value: LATEST, label: t("agentPage.sample.latest") }, ...samples.map((row) => ({ value: String(row.id), label: row.subject || t("mail.noSubject") }))]} />} /> },
     { value: "runs", label: t("agentPage.tab.runs"), content: <Runs compact={Boolean(onClose)} agent={id} tried={tried} /> },
     { value: "memory", label: t("agentPage.tab.memory"), content: <TextLink href={`/agent/memory?agent=${encodeURIComponent(id)}`}>{t("agentPage.memory.open", { agent: card.name })}</TextLink> },
-    { value: "settings", label: t("agentPage.tab.settings"), content: <div className="flex flex-col gap-6"><AgentDetail card={card} />{mail ? <MailAgentCard /> : null}</div> },
+    { value: "settings", label: t("agentPage.tab.settings"), content: <div className="flex flex-col gap-6"><AgentDetail card={card} />{mail ? <><MailAgentCard /><MailLearning /></> : null}</div> },
   ];
   return (
     <div data-testid="agent-page" className="flex min-w-0 flex-col gap-4">

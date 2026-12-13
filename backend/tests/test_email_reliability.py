@@ -354,12 +354,9 @@ def test_preview_never_applies_decisions_and_keeps_human_overrides(
     thread = thread_named(client, "Read-only preview")
     post(client, "thread.setImportance", {"id": thread["id"], "importance": "high"})
     before = agent.current().db.fetch_all("SELECT COUNT(*) n FROM triage_runs")[0]["n"]
-    result = post(
-        client,
-        "memory.simulate",
-        {"agent": "mail", "text": "Treat this kind of request as normal importance."},
-    )
-    assert result["decisions"][0]["after"].startswith("high")
+    # Try it on the agent page runs the Mail agent on one email and saves nothing (IL-6).
+    result = post(client, "mailAgent.tryIt", {"thread": thread["id"]})
+    assert result["turn"] is None and result["agent"] == "mail"
     assert thread_named(client, "Read-only preview")["importance"] == "high"
     assert agent.current().db.fetch_all("SELECT COUNT(*) n FROM triage_runs")[0]["n"] == before
     assert agent.current().db.fetch_all("SELECT 1 FROM memory") == []

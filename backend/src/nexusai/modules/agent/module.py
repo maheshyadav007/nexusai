@@ -138,12 +138,9 @@ from nexusai.contracts.agent import (
     MatterRelated,
     MattersBrief,
     MattersWeek,
-    MemoryDecision,
     MemoryHistory,
     MemoryList,
-    MemoryPreview,
     MemoryRow,
-    MemorySimulation,
     MemoryVersions,
     MergeMatters,
     ModelCallView,
@@ -160,7 +157,6 @@ from nexusai.contracts.agent import (
     PluginName,
     PreviewAgent,
     PreviewMail,
-    PreviewMemory,
     ProposePlugin,
     QueueAction,
     QueueMessage,
@@ -1339,6 +1335,7 @@ def list_activity(query: ListActivity, ctx: Context) -> ActivityList:
                 summary=row["summary"],
                 undoable=bool(row["undo_path"]) and not row["undone"],
                 undone=bool(row["undone"]),
+                turn=row["turn"],
             )
             for row in rows
         ]
@@ -2634,6 +2631,7 @@ def today_view(query: GetToday, ctx: Context) -> TodayView:
         prep_sources=prep_sources,
         prep_at=prep_at,
         prep_artifact=artifact["id"] if artifact else None,
+        prep_run=artifact["turn"] if artifact else None,
         prep_freshness=freshness,
         prep_comment=comment,
         due=due,
@@ -2874,29 +2872,6 @@ def tool_catalog(query: GetToolCatalog, ctx: Context) -> ToolCatalog:
     )
 
 
-@agent_module.command("memory.preview")
-def preview_memory(command: PreviewMemory, ctx: Context) -> MemoryPreview:
-    """Where a row would apply, on the latest 100 conversations. Deterministic: it never claims
-    a model decision changed."""
-    rows = ctx.bus.db.fetch_all(
-        "SELECT id,subject FROM threads WHERE (? IS NULL OR account=?) AND in_trash=0 ORDER BY last_date DESC LIMIT 100",
-        (command.account, command.account),
-    )
-    who = {w.casefold() for w in command.who}
-    matched = [
-        row
-        for row in rows
-        if not who or who & {s.casefold() for s in knowledge.sender_scope(ctx, [row["id"]])}
-    ]
-    return MemoryPreview(
-        matched=len(matched),
-        total=len(rows),
-        examples=[r["subject"] for r in matched[:5]],
-        instruction=command.text,
-        explanation="Where this could apply in your latest 100 conversations. It doesn't change any decision.",
-    )
-
-
 @agent_module.query("feedback.list")
 def list_feedback(query: ListFeedback, ctx: Context) -> FeedbackList:
     return FeedbackList(rows=feedback.listing(ctx.bus.db, query.action, query.limit))
@@ -3030,103 +3005,6 @@ def retry_learning(command: GetMailAgentSettings, ctx: Context) -> AgentDone:
     if _triggers:
         _triggers.wake.set()
     return AgentDone()
-
-
-@agent_module.command("memory.simulate")
-def simulate_memory(command: PreviewMemory, ctx: Context) -> MemorySimulation:
-    """Read-only, bounded model preview. It cannot execute the model's tool calls."""
-
-    if command.agent not in {"mail", "all"}:
-        raise CommandError(
-            "memory.preview_scope",
-            f"Decision previews apply to the {cards.name(ctx.bus.db, 'mail')}'s memory.",
-            422,
-        )
-    who = {w.casefold() for w in command.who}
-    account = command.account
-    candidates = ctx.bus.db.fetch_all(
-        "SELECT id,account,subject,status,importance,next_action,importance_user_message,status_user_message,(SELECT MAX(id) FROM messages WHERE thread_id=threads.id) latest_message FROM threads WHERE (? IS NULL OR account=?) AND in_trash=0 ORDER BY last_date DESC LIMIT 100",
-        (account, account),
-    )
-    schema = tools._RecordTriage.model_json_schema()
-    schema["properties"].pop("tool_call_id", None)
-    schema["required"] = [field for field in schema.get("required", []) if field != "tool_call_id"]
-    specification = providers.ToolSpec(
-        "record_triage", "Return a preview judgement. This is not applied.", schema
-    )
-    results = []
-    for row in candidates:
-        senders = knowledge.sender_scope(ctx, [row["id"]])
-        if who and not who & {s.casefold() for s in senders}:
-            continue
-        subject, _, task = mail_agent.task_for(ctx, row["id"])
-        layers = knowledge.layers_for(
-            ctx, "mail", task, account=row["account"], exclude_memory=command.id, senders=senders
-        )
-        layers.append(
-            gateway.Layer(
-                "Candidate instruction — preview only",
-                f"About {', '.join(command.who) or 'anyone'}: {command.text}",
-            )
-        )
-        try:
-            result = gateway.call_model(
-                ctx,
-                agent="memory-preview",
-                session=None,
-                layers=layers,
-                messages=[providers.Message("user", task + "\n\n" + mail_agent.live_instruction())],
-                tools=[specification],
-            )
-        except (
-            providers.ModelUnavailable,
-            providers.ModelContextExceeded,
-            providers.ModelResponseInvalid,
-            providers.ModelNotConfigured,
-            providers.ModelFlagged,
-            gateway.DailyCapReached,
-            guard.GuardBlocked,
-        ) as error:
-            raise CommandError("memory.preview_failed", str(error), 502) from error
-        judgement = next(
-            (call.arguments for call in result.tool_calls if call.name == "record_triage"), {}
-        )
-        protected = []
-        if (
-            row["importance_user_message"] is not None
-            and row["importance_user_message"] >= row["latest_message"]
-        ):
-            judgement["importance"] = row["importance"]
-            protected.append("importance")
-        if (
-            row["status_user_message"] is not None
-            and row["status_user_message"] >= row["latest_message"]
-        ):
-            judgement.update(status=row["status"], next_action=row["next_action"])
-            protected.append("status")
-        if protected:
-            judgement["reason"] = (
-                str(judgement.get("reason") or "")
-                + " Your explicit choices remain protected: "
-                + ", ".join(protected)
-                + "."
-            )
-        before = f"{row['importance']} · {row['status']} · {row['next_action'] or 'none'}"
-        after = f"{judgement.get('importance', 'unknown')} · {judgement.get('status', 'unknown')} · {judgement.get('next_action', 'none')}"
-        results.append(
-            MemoryDecision(
-                thread=row["id"],
-                subject=subject,
-                before=before,
-                after=after,
-                reason=str(
-                    judgement.get("reason") or "The model did not return a structured judgement."
-                ),
-            )
-        )
-        if len(results) == 3:
-            break
-    return MemorySimulation(decisions=results)
 
 
 @agent_module.query("mail.organization")

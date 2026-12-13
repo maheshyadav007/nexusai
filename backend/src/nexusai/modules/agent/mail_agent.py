@@ -1591,7 +1591,7 @@ def thread_runs(ctx: Context, thread: int) -> ThreadRuns:
             TriageRun(
                 id=r["id"], message=r["message"], thread=r["thread"], time=r["time"], status=r["status"],
                 summary=r["summary"], reason=r["reason"], facts=json.loads(r["facts"]), suggested_action=r["suggested_action"],
-                provisional=bool(r["provisional"]), error=r["error"], call_id=r["call_id"],
+                provisional=bool(r["provisional"]), error=r["error"], call_id=r["call_id"], turn=r["turn"],
             )
             for r in rows
         ]
