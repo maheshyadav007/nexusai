@@ -33,6 +33,17 @@ export function Page({ children, wide = false, fill = false, workspace = false, 
   );
 }
 
+/** A workspace's one header row: its name small, what goes beside it, actions at the end, a rule under. */
+export function PageBar({ title, children, end }: { title?: ReactNode; children?: ReactNode; end?: ReactNode }) {
+  return (
+    <div className="flex shrink-0 items-center gap-4 border-b border-line-subtle px-6 py-2">
+      {typeof title === "string" ? <h1 className="font-serif text-xl text-ink-primary">{title}</h1> : title}
+      {children}
+      {end ? <div className="ml-auto flex shrink-0 items-center gap-2">{end}</div> : null}
+    </div>
+  );
+}
+
 /** Search on the left, one filter switcher on the right, at most one quiet extra beside it. */
 export function PageToolbar({ search, filters, extra }: { search?: ReactNode; filters?: ReactNode; extra?: ReactNode }) {
   return (

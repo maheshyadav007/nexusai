@@ -34,7 +34,9 @@ export interface MemoryFilters {
  *  opened beside the table. The only place rows are edited (IL-19).
  *  shortcut: filters run in the page on the whole list; move them into memory.list if memory
  *  grows past a few thousand rows. */
-export function MemoryTable({ initial = {} }: { initial?: MemoryFilters }) {
+/** The whole window (Posty › Memory): one header row with `title`, the status tabs and Add; the
+ *  filters under it; the table fills the rest and scrolls, the open row's detail beside it. */
+export function MemoryTable({ initial = {}, title }: { initial?: MemoryFilters; title: ReactNode }) {
   const memory = useMemory();
   const cards = useAgentCards();
   const [status, setStatus] = useState<Status>("active");
@@ -65,9 +67,9 @@ export function MemoryTable({ initial = {} }: { initial?: MemoryFilters }) {
   const picked = typeof open === "number" ? rows.find((row) => row.id === open) ?? null : null;
   const detail = open === "new" ? <Detail key="new" row={null} onClose={() => setOpen(null)} /> : picked ? <Detail key={picked.id} row={picked} onClose={() => setOpen(null)} /> : null;
   const table = (
-    <div className="flex items-start gap-4">
-    <div className="flex min-w-0 flex-1 flex-col overflow-x-auto">
-      <div className="flex flex-wrap items-center gap-2 border-b border-line-subtle pb-3">
+    <div className="flex min-h-0 flex-1">
+    <div className="fill-column min-w-0">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line-subtle px-6 py-2">
         <div className="w-field"><Input aria-label={t("memory.search")} placeholder={t("memory.search")} value={words} onChange={(event) => setWords(event.target.value)} /></div>
         <Segmented hideLabel label={t("memory.filter.kind")} value={kind} onChange={setKind} options={[{ value: "all", label: t("memory.filter.kind.all") }, { value: "instruction", label: t("memory.kind.instructions") }, { value: "fact", label: t("memory.kind.facts") }]} />
         <div className="w-field-narrow"><Select compact label={t("memory.filter.agent")} value={agent} onChange={setAgent} options={options(rows.map((row) => row.agent), name, t("memory.filter.agent.any"))} /></div>
@@ -76,13 +78,14 @@ export function MemoryTable({ initial = {} }: { initial?: MemoryFilters }) {
         <Switch label={t("memory.filter.expiring")} checked={expiring} onChange={setExpiring} />
         <span className="ml-auto text-sm tabular-nums text-ink-muted">{t("memory.count", { shown: shown.length, total: counts[status] })}</span>
       </div>
+      <div className="quiet-scroll min-h-0 flex-1 overflow-auto px-6">
       {memory.isPending ? <Skeleton className="mt-3 h-6 w-full" /> : null}
       {memory.isError ? <ErrorState title={t("memory.error")} onRetry={() => void memory.refetch()} /> : null}
       {memory.isSuccess && shown.length === 0 ? <EmptyState icon="memory" title={t(status === "proposed" ? "memory.empty.proposed" : "memory.empty")} /> : null}
       {shown.length ? (
         <table aria-label={t("memory.title")} className="w-full border-collapse text-md">
           <thead>
-            <tr className="text-left text-sm text-ink-muted">
+            <tr className="sticky top-0 bg-surface-page text-left text-sm text-ink-muted">
               <th scope="col" className="py-2 pr-3 font-normal">{t("memory.col.text")}</th>
               <th scope="col" className="px-3 py-2 font-normal">{t("memory.col.kind")}</th>
               <th scope="col" className="px-3 py-2 font-normal">{t("memory.col.for")}</th>
@@ -97,20 +100,21 @@ export function MemoryTable({ initial = {} }: { initial?: MemoryFilters }) {
           </tbody>
         </table>
       ) : null}
+      </div>
     </div>
     {detail}
     </div>
   );
   const tab = (value: Status, label: string) => ({ value, label: `${label} · ${counts[value]}`, content: table });
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <Tabs label={t("memory.status")} value={status} onValueChange={(value) => { setStatus(value as Status); setOpen(null); }} tabs={[tab("active", t("memory.status.active")), tab("proposed", t("memory.status.proposed")), tab("declined", t("memory.status.declined"))]} />
-        </div>
-        <IconButton icon="add" label={t("memory.new")} onClick={() => setOpen("new")} />
-      </div>
-    </div>
+    <Tabs
+      fill
+      label={t("memory.status")}
+      value={status}
+      onValueChange={(value) => { setStatus(value as Status); setOpen(null); }}
+      tabs={[tab("active", t("memory.status.active")), tab("proposed", t("memory.status.proposed")), tab("declined", t("memory.status.declined"))]}
+      bar={{ lead: title, end: <IconButton icon="add" label={t("memory.new")} onClick={() => setOpen("new")} /> }}
+    />
   );
 }
 
@@ -165,7 +169,7 @@ function Detail({ row, onClose }: { row: MemoryRow | null; onClose: () => void }
     save.mutate(row ? keepAs(row, { text, kind, agent }) : { text, kind, agent }, { onSuccess: () => (row ? undefined : onClose()) });
   const agents = [{ value: "all", label: t("memory.agent.all") }, ...(cards.data?.cards ?? []).filter((card) => card.kind !== "yours").map((card) => ({ value: card.id, label: card.name }))];
   return (
-    <section data-testid="memory-detail" aria-label={row ? t("memory.detail") : t("memory.new")} className="flex w-drawer shrink-0 flex-col gap-4 rounded-lg border border-line-subtle bg-surface-raised p-4">
+    <section data-testid="memory-detail" aria-label={row ? t("memory.detail") : t("memory.new")} className="quiet-scroll flex w-drawer shrink-0 flex-col gap-4 overflow-y-auto border-l border-line-subtle p-4">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1"><TextEditor rows={3} label={t("memory.col.text")} value={text} onChange={setText} /></div>
         <IconButton icon="close" label={t("memory.close")} onClick={onClose} />
