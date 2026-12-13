@@ -15,9 +15,11 @@ const BOX_W = 236;
 const BOX_H = 56;
 const FACE = 28;
 const STEP = 78;
-const GAP = 64;
-const COLUMN = [20, 20 + BOX_W * 0.6 + GAP, 20 + BOX_W * 1.6 + GAP * 2, 20 + BOX_W * 2.6 + GAP * 3];
-const YOU_W = BOX_W * 0.6;
+const GAP = 40;
+const YOU_W = 100;
+const COLUMN = [20, 20 + YOU_W + GAP, 20 + YOU_W + BOX_W + GAP * 2, 20 + YOU_W + BOX_W * 2 + GAP * 3];
+// Never drawn taller than this, so a small team isn't blown up to fill a tall window.
+const MIN_H = 700;
 const YOU = "person";
 const ROUTINES_AGENT = "routines";
 type Spot = { x: number; y: number; w: number };
@@ -29,14 +31,16 @@ const START: Record<string, string> = { "on-new-mail": "agentsChart.start.newMai
  *  column, and beside one of them what it made or hands work to: the routines the person made go
  *  beside the Routines agent, which makes them. Agents outside the team follow the team in its
  *  column, faded. Spots are the boxes' left-middle points. */
-function layout(cards: readonly AgentCard[]) {
+function layout(cards: readonly AgentCard[], open: (routines: readonly string[]) => boolean) {
   const lead = cards.find((card) => card.default) ?? cards[0];
   const placed = new Map<string, Spot>();
   const parent = new Map<string, string>();
-  if (!lead) return { lead, placed, parent, faded: new Set<string>(), width: 400, height: 160 };
+  if (!lead) return { lead, placed, parent, faded: new Set<string>(), folded: [] as string[], width: 400, height: 160 };
   // Routines (schedules and triggers the person made) belong beside the agent that makes them.
   const maker = cards.find((card) => card.id === ROUTINES_AGENT);
   const routines = maker ? cards.filter((card) => card.kind === "yours").map((card) => card.id) : [];
+  // Folded into their maker's box until it's opened, or one of them runs, so the chart stays short.
+  const folded = open(routines) ? [] : routines;
   const team = lead.may_assign_to.filter((id) => cards.some((card) => card.id === id) && !routines.includes(id));
   const faded = cards.filter((card) => card.id !== lead.id && !team.includes(card.id));
   let row = 0;
@@ -44,7 +48,7 @@ function layout(cards: readonly AgentCard[]) {
   for (const id of team) {
     placed.set(id, { x: COLUMN[2] as number, y: 40 + row * STEP, w: BOX_W });
     parent.set(id, lead.id);
-    const helpers = (id === ROUTINES_AGENT ? routines : (cards.find((card) => card.id === id)?.may_assign_to ?? [])).filter((other) => cards.some((card) => card.id === other) && !team.includes(other) && other !== lead.id && !below.has(other));
+    const helpers = (id === ROUTINES_AGENT ? routines.filter((other) => !folded.includes(other)) : (cards.find((card) => card.id === id)?.may_assign_to ?? [])).filter((other) => cards.some((card) => card.id === other) && !team.includes(other) && other !== lead.id && !below.has(other));
     helpers.forEach((other, index) => {
       placed.set(other, { x: COLUMN[3] as number, y: 40 + (row + index) * STEP, w: BOX_W });
       parent.set(other, id);
@@ -52,7 +56,7 @@ function layout(cards: readonly AgentCard[]) {
     });
     row += Math.max(1, helpers.length);
   }
-  const loose = faded.filter((card) => !below.has(card.id));
+  const loose = faded.filter((card) => !below.has(card.id) && !folded.includes(card.id));
   loose.forEach((card, index) => placed.set(card.id, { x: COLUMN[2] as number, y: 40 + (row + index) * STEP, w: BOX_W }));
   row += loose.length;
   const middle = 40 + ((Math.max(row, 1) - 1) * STEP) / 2;
@@ -60,7 +64,7 @@ function layout(cards: readonly AgentCard[]) {
   placed.set(lead.id, { x: COLUMN[1] as number, y: middle, w: BOX_W });
   parent.set(lead.id, YOU);
   const right = Math.max(...[...placed.values()].map((spot) => spot.x + spot.w));
-  return { lead, placed, parent, faded: new Set(loose.map((card) => card.id)), width: right + 20, height: 40 + Math.max(row, 1) * STEP };
+  return { lead, placed, parent, faded: new Set(loose.map((card) => card.id)), folded, width: right + 20, height: 40 + Math.max(row, 1) * STEP };
 }
 
 const curve = (from: Spot, to: Spot) => {
@@ -94,12 +98,13 @@ export function AgentsChart() {
   const map = useAgentMap();
   const [chosen, setChosen] = useState<string | null>(null);
   const all = cards.data?.cards ?? [];
-  const { lead, placed, parent, faded, width, height } = layout(all);
-  const fit: Box = { x: 0, y: 0, w: width, h: height };
+  const { lead, placed, parent, faded, folded, width, height } = layout(all, (routines) => routines.some((id) => id === chosen || all.find((card) => card.id === id)?.now?.state === "working") || chosen === ROUTINES_AGENT);
+  const tall = Math.max(height, MIN_H);
+  const fit: Box = { x: 0, y: -(tall - height) / 2, w: width, h: tall };
   const [view, setView] = useState<Box>(fit);
   const drag = useRef<{ x: number; y: number; view: Box } | null>(null);
   const svg = useRef<SVGSVGElement>(null);
-  useEffect(() => setView({ x: 0, y: 0, w: width, h: height }), [width, height]);
+  useEffect(() => setView({ x: 0, y: -(tall - height) / 2, w: width, h: tall }), [width, height, tall]);
   useEffect(() => {
     const close = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") setChosen(null);
@@ -147,8 +152,8 @@ export function AgentsChart() {
   const youSpot = placed.get(YOU) as Spot;
   const box = (spot: Spot) => ({ x: spot.x, y: spot.y - BOX_H / 2, width: spot.w, height: BOX_H });
   return (
-    <div className="flex h-chart gap-0 overflow-hidden rounded-lg border border-line-subtle bg-surface-sunken">
-      <div className="relative min-w-0 flex-1">
+    <div className="flex min-h-0 flex-1 overflow-hidden bg-surface-sunken">
+      <div className={`relative min-w-0 ${chosen ? "basis-2/5 shrink-0" : "flex-1"}`}>
         <svg ref={svg} role="group" aria-label={t("agentsChart.label")} data-testid="agents-chart" viewBox={`${view.x} ${view.y - BOX_H / 2} ${view.w} ${view.h}`} preserveAspectRatio="xMidYMid meet" className="h-full w-full cursor-grab touch-none select-none" onPointerDown={down} onPointerMove={move} onPointerUp={up}>
           {[...parent].map(([child, above]) => {
             const from = placed.get(above);
@@ -186,7 +191,7 @@ export function AgentsChart() {
                 <rect {...box(spot)} rx={12} strokeWidth={1.5} className={`${isChosen ? "fill-surface-raised stroke-ink-primary" : state === "working" ? "fill-surface-page stroke-island-running" : "fill-surface-page stroke-line-subtle"} transition-colors duration-fast hover:stroke-line-strong`} />
                 <Mascot seed={card.mascot.seed} shape={card.mascot.style} name={card.name} place={{ x: spot.x + 12, y: spot.y - FACE / 2, size: FACE }} />
                 <text x={spot.x + 50} y={spot.y - 2} className="fill-ink-primary font-serif text-xl">{card.name.length > 24 ? `${card.name.slice(0, 23)}…` : card.name}</text>
-                <text x={spot.x + 50} y={spot.y + 18} className="fill-ink-muted text-md">{card.id === lead.id ? t("agentsChart.chief") : `@${card.handle}`}</text>
+                <text x={spot.x + 50} y={spot.y + 18} className="fill-ink-muted text-md">{card.id === lead.id ? t("agentsChart.chief") : card.id === ROUTINES_AGENT && folded.length ? `@${card.handle} · ${tn("agentsChart.routines", folded.length)}` : `@${card.handle}`}</text>
                 {state === "working" ? <circle cx={spot.x + spot.w - 12} cy={spot.y - BOX_H / 2 + 12} r={5} className="fill-island-running" /> : null}
                 {label ? <g className="opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus:opacity-100"><Pill at={{ x: spot.x + spot.w / 2, y: spot.y - BOX_H / 2 }} text={label} /></g> : null}
                 {state === "blocked" || state === "waiting" ? (
@@ -205,7 +210,7 @@ export function AgentsChart() {
         </div>
       </div>
       {chosen ? (
-        <aside aria-label={t("agentsChart.page")} className="min-w-0 flex-1 overflow-y-auto border-l border-line-subtle bg-surface-page p-4">
+        <aside aria-label={t("agentsChart.page")} className="fill-column min-w-0 border-l border-line-subtle bg-surface-page">
           <AgentPage key={chosen} id={chosen} onClose={() => setChosen(null)} />
         </aside>
       ) : null}

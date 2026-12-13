@@ -219,4 +219,4 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-37 ❌ Replies owed found by themselves, with a draft ready · M7 Mail agent
 - IL-38 ❌ New brief lines in the day only from the Brief agent, batched; code only updates or removes · M8 Brief agent
 - IL-39 ☑️ Back office › Feedback: the one feedback log, filters only when there is a choice, Undo, what it led to · M4 Feedback
-- IL-40 ☑️ Posty › Agents as a chart, left to right, running links flow; click for its prompt beside it; tabs Team · Tasks · How they think · M6 Context
+- IL-40 ☑️ Posty › Agents full-window, a chart left to right, routines fold into Routines, running links flow; click for its prompt beside it; tabs Team · Tasks · How they think · M6 Context

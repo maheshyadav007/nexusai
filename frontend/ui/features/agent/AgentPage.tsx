@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { AgentPart, MailPreview, RunView } from "@/ui/client/contracts.generated";
 import { useDateTime } from "@/ui/client/format";
@@ -42,6 +43,7 @@ export function AgentPage({ id, onClose, opening = "parts" }: { id: string; onCl
   const [tab, setTab] = useState(opening);
   const [tried, setTried] = useState<RunView | null>(null);
   const tryIt = useTryAgent();
+  const router = useRouter();
   const mail = card?.id === "mail";
   // The page's own title on the full page; a heading inside the Agents chart.
   const Heading = onClose ? "h2" : "h1";
@@ -49,28 +51,58 @@ export function AgentPage({ id, onClose, opening = "parts" }: { id: string; onCl
   if (!card) return <EmptyState icon="agent" title={t("agentPage.unknown")} />;
   const samples = (threads.data?.pages.flatMap((page) => page.threads) ?? []).slice(0, 20);
   const sample = thread === LATEST ? samples[0]?.id ?? null : Number(thread);
+  const compact = Boolean(onClose);
+  // Beside the chart each tab pads and scrolls itself under the one header row.
+  const pane = (content: React.ReactNode, scroll = true) => (compact ? <div className={scroll ? "quiet-scroll min-h-0 flex-1 overflow-y-auto px-6 py-4" : "fill-column px-6 pt-3"}>{content}</div> : content);
   const tabs = [
-    { value: "parts", label: t("agentPage.tab.prompt"), content: <Parts compact={Boolean(onClose)} agent={id} thread={thread === LATEST ? null : Number(thread)} picker={<Select compact label={t("agentPage.sample")} value={thread} onChange={setThread} options={[{ value: LATEST, label: t("agentPage.sample.latest") }, ...samples.map((row) => ({ value: String(row.id), label: row.subject || t("mail.noSubject") }))]} />} /> },
-    { value: "runs", label: t("agentPage.tab.runs"), content: <Runs compact={Boolean(onClose)} agent={id} tried={tried} /> },
-    { value: "memory", label: t("agentPage.tab.memory"), content: <TextLink href={`/agent/memory?agent=${encodeURIComponent(id)}`}>{t("agentPage.memory.open", { agent: card.name })}</TextLink> },
-    { value: "settings", label: t("agentPage.tab.settings"), content: <div className="flex flex-col gap-6"><AgentDetail card={card} />{mail ? <><MailAgentCard /><MailLearning /></> : null}</div> },
+    { value: "parts", label: t("agentPage.tab.prompt"), content: pane(<Parts compact={compact} agent={id} thread={thread === LATEST ? null : Number(thread)} picker={<Select compact label={t("agentPage.sample")} value={thread} onChange={setThread} options={[{ value: LATEST, label: t("agentPage.sample.latest") }, ...samples.map((row) => ({ value: String(row.id), label: row.subject || t("mail.noSubject") }))]} />} />, false) },
+    { value: "runs", label: t("agentPage.tab.runs"), content: pane(<Runs compact={compact} agent={id} tried={tried} />) },
+    { value: "memory", label: t("agentPage.tab.memory"), content: pane(<TextLink href={`/agent/memory?agent=${encodeURIComponent(id)}`}>{t("agentPage.memory.open", { agent: card.name })}</TextLink>) },
+    { value: "settings", label: t("agentPage.tab.settings"), content: pane(<div className="flex flex-col gap-6"><AgentDetail card={card} />{mail ? <><MailAgentCard /><MailLearning /></> : null}</div>) },
   ];
+  const tryButton = mail && sample !== null ? <Button loading={tryIt.isPending} onClick={() => tryIt.mutate(sample, { onSuccess: (view) => { setTried(view); setTab("runs"); } })}>{t("agentPage.tryIt")}</Button> : null;
+  const failed = tryIt.isError ? <ErrorState title={t("agentPage.tryFailed")} description={tryIt.error.message} /> : null;
+  if (compact) {
+    return (
+      <div data-testid="agent-page" className="fill-column min-w-0">
+        <Tabs
+          fill
+          label={t("agentPage.tabs")}
+          value={tab}
+          onValueChange={setTab}
+          tabs={tabs}
+          bar={{
+            lead: (
+              <div className="flex min-w-0 items-baseline gap-2">
+                <Heading className="truncate font-serif text-xl text-ink-primary">{card.name}</Heading>
+                <span className="truncate text-sm text-ink-muted">@{card.handle}</span>
+              </div>
+            ),
+            end: (
+              <>
+                {tryButton}
+                <IconButton icon="openFull" label={t("agentPage.openFull")} onClick={() => router.push(`/agent/${encodeURIComponent(id)}`)} />
+                <IconButton icon="close" label={t("agentPage.close")} onClick={onClose} />
+              </>
+            ),
+          }}
+        />
+        {failed}
+      </div>
+    );
+  }
   return (
     <div data-testid="agent-page" className="flex min-w-0 flex-col gap-4">
       <header className="flex items-start gap-3">
         <Mascot seed={card.mascot.seed} shape={card.mascot.style} name={card.name} />
         <div className="flex min-w-0 flex-1 flex-col">
           <Heading className="font-serif text-xl text-ink-primary">{card.name}</Heading>
-          <span className="text-sm text-ink-muted">{onClose ? `@${card.handle}` : [`@${card.handle}`, card.role].filter(Boolean).join(" · ")}</span>
+          <span className="text-sm text-ink-muted">{[`@${card.handle}`, card.role].filter(Boolean).join(" · ")}</span>
         </div>
-        {mail && sample !== null ? (
-          <Button loading={tryIt.isPending} onClick={() => tryIt.mutate(sample, { onSuccess: (view) => { setTried(view); setTab("runs"); } })}>{t("agentPage.tryIt")}</Button>
-        ) : null}
-        {onClose ? <IconButton icon="close" label={t("agentPage.close")} onClick={onClose} /> : null}
+        {tryButton}
       </header>
-      {tryIt.isError ? <ErrorState title={t("agentPage.tryFailed")} description={tryIt.error.message} /> : null}
+      {failed}
       <Tabs label={t("agentPage.tabs")} value={tab} onValueChange={setTab} tabs={tabs} />
-      {onClose ? <TextLink href={`/agent/${encodeURIComponent(id)}`}>{t("agentPage.openFull")}</TextLink> : null}
     </div>
   );
 }
@@ -84,6 +116,7 @@ const tokensOf = (text: string) => (text ? short.format(Math.ceil(text.length / 
 function Parts({ agent, thread, picker, compact }: { agent: string; thread: number | null; picker: React.ReactNode; compact: boolean }) {
   const preview = useAgentPreview(agent, thread);
   const [editing, setEditing] = useState<Editable | null>(null);
+  const [hot, setHot] = useState<string | null>(null);
   if (preview.isPending) return <Skeleton className="h-6 w-full" />;
   if (preview.isError || !preview.data) return <ErrorState title={t("agentPage.parts.error")} onRetry={() => void preview.refetch()} />;
   const data = preview.data;
@@ -98,45 +131,65 @@ function Parts({ agent, thread, picker, compact }: { agent: string; thread: numb
   const PartHeading = compact ? "h3" : "h2";
   const jump = (name: string) => document.getElementById(anchor(name))?.scrollIntoView({ block: "start", behavior: "smooth" });
   const size = (part: AgentPart) => (part.edited ? t("agentPage.edited") : IN_TASK.has(part.name) ? t("agentPage.part.inEmail") : tokensOf(textOf(part, data)) || t("agentPage.part.none"));
-  const row = (part: AgentPart) => (
-    <li key={part.name}>
-      <Pressable data-testid="agent-part" onClick={() => { if (part.editable && !compact) setEditing(part.name as Editable); jump(IN_TASK.has(part.name) ? "given" : part.name); }} className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-md hover:bg-hover ${part.on && (IN_TASK.has(part.name) || textOf(part, data)) ? "text-ink-primary" : "text-ink-muted"}`}>
-        <span title={partName(part.name)} className="min-w-0 truncate">{partName(part.name)}</span>
-        <span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-ink-muted">{part.on ? size(part) : t("agentPage.off")}</span>
-      </Pressable>
-    </li>
-  );
+  // Parts with something in them get a name in the list and a section; empty ones share one line.
+  const filled = on.filter((part) => IN_TASK.has(part.name) || textOf(part, data) || part.edited);
+  const empty = on.filter((part) => !filled.includes(part));
+  const weight = (part: AgentPart) => (IN_TASK.has(part.name) ? 0 : textOf(part, data).length);
+  const total = filled.reduce((sum, part) => sum + weight(part), 0) || 1;
+  // Each part's share of the prompt, left to right, with a hair between them.
+  const bars = filled.filter((part) => weight(part) > 0).reduce<{ part: AgentPart; x: number; w: number }[]>((out, part) => [...out, { part, x: out.reduce((sum, bar) => sum + bar.w, 0), w: weight(part) }], []);
+  const pick = (part: AgentPart) => {
+    if (part.editable && !compact) setEditing(part.name as Editable);
+    jump(IN_TASK.has(part.name) ? "given" : part.name);
+  };
   const section = (key: string, title: string, text: string, part?: AgentPart) => (
-    <section key={key} id={anchor(key)} data-testid="prompt-part" className="flex scroll-mt-2 flex-col gap-1">
-      <PartHeading className="flex items-center gap-2 text-sm text-ink-muted">
+    <section key={key} id={anchor(key)} data-testid="prompt-part" className="flex scroll-mt-2 flex-col gap-1 border-b border-line-subtle py-4 last:border-b-0">
+      <PartHeading className="group flex items-center gap-2 text-sm font-medium text-ink-primary">
         <span>{title}</span>
-        {part?.editable && !compact ? <Button variant="quiet" className="py-0" onClick={() => setEditing(part.name as Editable)}>{t("agentPage.edit")}</Button> : null}
-        <span className="ml-auto tabular-nums">{tokensOf(text)}</span>
+        <span className="font-normal tabular-nums text-ink-muted">{tokensOf(text)}</span>
+        {part?.editable && !compact ? <Button variant="quiet" className="py-0 opacity-0 transition-opacity duration-fast focus-visible:opacity-100 group-hover:opacity-100" onClick={() => setEditing(part.name as Editable)}>{t("agentPage.edit")}</Button> : null}
       </PartHeading>
       {editing === part?.name && part ? (
         <PartEditor key={`${agent}:${part.name}`} agent={agent} part={part.name as Editable} />
       ) : (
-        <p className={`whitespace-pre-wrap font-serif text-md ${text ? "text-ink-secondary" : "text-ink-muted"}`}>{text || t("agentPage.part.empty")}</p>
+        <p className="max-w-prose whitespace-pre-wrap font-serif text-md text-ink-secondary">{text}</p>
       )}
     </section>
   );
   return (
-    <div className="flex items-start gap-4">
-      <div className={`flex shrink-0 flex-col gap-2 ${compact ? "w-field-narrow" : "w-field"}`}>
-        <span className="px-2 text-sm tabular-nums text-ink-muted">{t("agentPage.tokens", { count: data.approx_tokens })}</span>
-        {picker}
-        <ul aria-label={t("agentPage.parts.on")} className="flex flex-col">{on.map(row)}</ul>
-        {off.length ? (
-          <details className="group">
-            <summary className="focus-ring cursor-pointer rounded-md px-2 py-1 text-sm text-ink-muted hover:bg-hover">{tn("agentPage.parts.offCount", off.length)}</summary>
-            <ul aria-label={t("agentPage.parts.off")} className="flex flex-col">{off.map(row)}</ul>
-          </details>
-        ) : null}
+    <div className="fill-column">
+      <div className="flex flex-col gap-3 border-b border-line-subtle pb-3">
+        <div className="flex items-center gap-4">
+          <span className="shrink-0 text-md font-medium tabular-nums text-ink-primary">{t("agentPage.tokens", { count: data.approx_tokens })}</span>
+          <svg aria-hidden viewBox={`0 0 ${total} 1`} preserveAspectRatio="none" className="h-2 min-w-0 flex-1 overflow-hidden rounded-full">
+            {bars.map(({ part, x, w }) => <rect key={part.name} x={x} y={0} width={Math.max(w - total / 400, 0)} height={1} className={`transition-colors duration-fast ${hot === part.name ? "fill-ink-secondary" : "fill-line-strong"}`} />)}
+          </svg>
+          <div className="w-field shrink-0">{picker}</div>
+        </div>
+        <ul aria-label={t("agentPage.parts.on")} className="flex flex-wrap items-center gap-x-1 gap-y-1">
+          {filled.map((part) => (
+            <li key={part.name}>
+              <Pressable data-testid="agent-part" onClick={() => pick(part)} onMouseEnter={() => setHot(part.name)} onMouseLeave={() => setHot(null)} onFocus={() => setHot(part.name)} onBlur={() => setHot(null)} className="flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-md text-ink-primary hover:bg-hover">
+                <span>{partName(part.name)}</span>
+                <span className="text-sm tabular-nums text-ink-muted">{size(part)}</span>
+              </Pressable>
+            </li>
+          ))}
+          {empty.length ? <li className="px-2 text-sm text-ink-muted">{t("agentPage.parts.emptyList", { names: empty.map((part) => partName(part.name)).join(", ") })}</li> : null}
+          {off.length ? (
+            <li>
+              <details className="group">
+                <summary className="focus-ring cursor-pointer rounded-md px-2 py-1 text-sm text-ink-muted hover:bg-hover">{tn("agentPage.parts.offCount", off.length)}</summary>
+                <ul aria-label={t("agentPage.parts.off")} className="flex flex-wrap gap-x-3 px-2 text-sm text-ink-muted">{off.map((part) => <li key={part.name}>{partName(part.name)}</li>)}</ul>
+              </details>
+            </li>
+          ) : null}
+        </ul>
       </div>
-      <div data-testid="agent-prompt" className={`flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto ${compact ? "max-h-chart" : ""}`}>
-        {layered.map((part) => section(part.name, partName(part.name), textOf(part, data), part))}
+      <div data-testid="agent-prompt" className="quiet-scroll min-h-0 flex-1 overflow-y-auto">
+        {layered.filter((part) => filled.includes(part)).map((part) => section(part.name, partName(part.name), textOf(part, data), part))}
         {data.given || inTask.length ? section("given", t("agentPage.part.given"), data.given) : null}
-        <p className="text-sm text-ink-muted">{t("agentPage.parts.note")}</p>
+        <p className="mb-5 pb-7 pt-4 text-sm text-ink-muted">{t("agentPage.parts.note")}</p>
       </div>
     </div>
   );

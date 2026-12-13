@@ -18,11 +18,14 @@ export function useEmbedded(): boolean {
 /** Every page's column: one width, centred, the same space around it (2026-12 look: one template).
  *  `fill` makes it the window's height with no scroll of its own: a part inside scrolls instead,
  *  so what's above and below it stays put (Today, 2026-12-05). */
-export function Page({ children, wide = false, fill = false, label, className = "" }: { children: ReactNode; wide?: boolean; fill?: boolean; label?: string; className?: string }) {
+/** `workspace` is a tool, not a read: the whole window, edge to edge, no title block; its one header
+ *  row is the Tabs `bar` (Agents, 2026-12-13). */
+export function Page({ children, wide = false, fill = false, workspace = false, label, className = "" }: { children: ReactNode; wide?: boolean; fill?: boolean; workspace?: boolean; label?: string; className?: string }) {
   const embedded = useEmbedded();
   // A named page is a region, so its name means something to a screen reader; unnamed, a plain box.
   const Box = label ? "section" : "div";
   if (embedded) return <Box aria-label={label} className={`flex min-w-0 flex-col gap-6 ${className}`}>{children}</Box>;
+  if (workspace) return <Box data-page aria-label={label} className={`flex h-full min-h-0 w-full flex-col overflow-hidden ${className}`}>{children}</Box>;
   return (
     <Box data-page aria-label={label} className={`mx-auto flex w-full flex-col gap-6 px-7 pt-7 ${fill ? "h-full min-h-0 overflow-hidden" : "pb-7"} ${wide ? "max-w-page" : "max-w-content"} ${className}`}>
       {children}
