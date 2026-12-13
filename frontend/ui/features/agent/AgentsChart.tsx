@@ -11,7 +11,7 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { t, tn, type StringKey } from "@/ui/strings";
 
 // The drawing's own units. It scales to its box, so these never reach the page as sizes.
-const BOX_W = 200;
+const BOX_W = 236;
 const BOX_H = 56;
 const FACE = 28;
 const STEP = 78;
@@ -19,27 +19,32 @@ const GAP = 64;
 const COLUMN = [20, 20 + BOX_W * 0.6 + GAP, 20 + BOX_W * 1.6 + GAP * 2, 20 + BOX_W * 2.6 + GAP * 3];
 const YOU_W = BOX_W * 0.6;
 const YOU = "person";
+const ROUTINES_AGENT = "routines";
 type Spot = { x: number; y: number; w: number };
 type Box = { x: number; y: number; w: number; h: number };
 
 const START: Record<string, string> = { "on-new-mail": "agentsChart.start.newMail", "every-hour": "agentsChart.start.hourly", "every-morning": "agentsChart.start.morning" };
 
 /** Where each box sits, read left to right: you, the lead, the agents it hands work to in a
- *  column, and the agents one of them hands work to beside it. Agents outside the team follow the
- *  team in its column, faded. Spots are the boxes' left-middle points. */
+ *  column, and beside one of them what it made or hands work to: the routines the person made go
+ *  beside the Routines agent, which makes them. Agents outside the team follow the team in its
+ *  column, faded. Spots are the boxes' left-middle points. */
 function layout(cards: readonly AgentCard[]) {
   const lead = cards.find((card) => card.default) ?? cards[0];
   const placed = new Map<string, Spot>();
   const parent = new Map<string, string>();
   if (!lead) return { lead, placed, parent, faded: new Set<string>(), width: 400, height: 160 };
-  const team = lead.may_assign_to.filter((id) => cards.some((card) => card.id === id));
+  // Routines (schedules and triggers the person made) belong beside the agent that makes them.
+  const maker = cards.find((card) => card.id === ROUTINES_AGENT);
+  const routines = maker ? cards.filter((card) => card.kind === "yours").map((card) => card.id) : [];
+  const team = lead.may_assign_to.filter((id) => cards.some((card) => card.id === id) && !routines.includes(id));
   const faded = cards.filter((card) => card.id !== lead.id && !team.includes(card.id));
   let row = 0;
   const below = new Set<string>();
   for (const id of team) {
     placed.set(id, { x: COLUMN[2] as number, y: 40 + row * STEP, w: BOX_W });
     parent.set(id, lead.id);
-    const helpers = (cards.find((card) => card.id === id)?.may_assign_to ?? []).filter((other) => cards.some((card) => card.id === other) && !team.includes(other) && other !== lead.id);
+    const helpers = (id === ROUTINES_AGENT ? routines : (cards.find((card) => card.id === id)?.may_assign_to ?? [])).filter((other) => cards.some((card) => card.id === other) && !team.includes(other) && other !== lead.id && !below.has(other));
     helpers.forEach((other, index) => {
       placed.set(other, { x: COLUMN[3] as number, y: 40 + (row + index) * STEP, w: BOX_W });
       parent.set(other, id);
@@ -180,7 +185,7 @@ export function AgentsChart() {
                 <title>{[card.name, label, state === "working" ? t("agentsChart.running") : null].filter(Boolean).join(" · ")}</title>
                 <rect {...box(spot)} rx={12} strokeWidth={1.5} className={`${isChosen ? "fill-surface-raised stroke-ink-primary" : state === "working" ? "fill-surface-page stroke-island-running" : "fill-surface-page stroke-line-subtle"} transition-colors duration-fast hover:stroke-line-strong`} />
                 <Mascot seed={card.mascot.seed} shape={card.mascot.style} name={card.name} place={{ x: spot.x + 12, y: spot.y - FACE / 2, size: FACE }} />
-                <text x={spot.x + 50} y={spot.y - 2} className="fill-ink-primary font-serif text-xl">{card.name.length > 19 ? `${card.name.slice(0, 18)}…` : card.name}</text>
+                <text x={spot.x + 50} y={spot.y - 2} className="fill-ink-primary font-serif text-xl">{card.name.length > 24 ? `${card.name.slice(0, 23)}…` : card.name}</text>
                 <text x={spot.x + 50} y={spot.y + 18} className="fill-ink-muted text-md">{card.id === lead.id ? t("agentsChart.chief") : `@${card.handle}`}</text>
                 {state === "working" ? <circle cx={spot.x + spot.w - 12} cy={spot.y - BOX_H / 2 + 12} r={5} className="fill-island-running" /> : null}
                 {label ? <g className="opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus:opacity-100"><Pill at={{ x: spot.x + spot.w / 2, y: spot.y - BOX_H / 2 }} text={label} /></g> : null}

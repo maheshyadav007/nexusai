@@ -1017,9 +1017,22 @@ class _NewSkill(BaseModel):
     instructions: str = Field(description="The skill itself, as steps the agent follows.")
 
 
+class _NewAgent(BaseModel):
+    name: str = Field(description="What the person called the agent, such as Stark.")
+    description: str = Field(
+        description="One sentence: what work to give it. The lead reads this to hand it work."
+    )
+    instructions: str = Field(description="Its prompt: who it is, how it works, what it returns.")
+
+
 class _CreatePlugin(BaseModel):
     name: str = Field(description="What the person called it.")
     description: str = Field(default="", description="One sentence on what it's for.")
+    agents: list[_NewAgent] = Field(
+        default_factory=list,
+        description="The agents it brings. When the person asks for an agent, put it here: a skill"
+        " alone is not an agent and can't be @-mentioned or given tasks.",
+    )
     skills: list[_NewSkill] = Field(default_factory=list, description="The skills it brings.")
     mcp_settings: str | None = Field(
         default=None,
@@ -2876,10 +2889,12 @@ def build_tools(
         name: str,
         tool_call_id: str,
         description: str = "",
+        agents: list[_NewAgent] | None = None,
         skills: list[_NewSkill] | None = None,
         mcp_settings: str | None = None,
     ) -> str:
         new_skills = [skill.model_dump() for skill in skills or []]
+        new_agents = [agent.model_dump() for agent in agents or []]
         try:
             given = installs.servers_in(mcp_settings) if mcp_settings else {}
             addresses = []
@@ -2894,11 +2909,28 @@ def build_tools(
 
         def work() -> str:
             try:
-                folder, values = installs.create(ctx, name, description, new_skills, mcp_settings)
+                folder, values = installs.create(
+                    ctx, name, description, new_skills, mcp_settings, new_agents
+                )
                 found = installs.propose(ctx, str(folder), _speaker())
             except CommandError as error:
                 return results.refused(error)
-            return f"Created it in {folder}. " + _installed_in_one_step(found, values)
+            said = f"Created it in {folder}. " + _installed_in_one_step(found, values)
+            plugin = folder.name
+            # Its agents load on the plugins event too; loaded now, the reply can name them.
+            installs.load_agents(ctx)
+            made = [
+                found_card
+                for found_card in cards.all_cards(ctx.bus.db).values()
+                if found_card.kind == "plugin" and found_card.id.startswith(f"{plugin}:")
+            ]
+            if made:
+                said += (
+                    " New agents on the team: "
+                    + ", ".join(f"{card.name} ({card.at})" for card in made)
+                    + ". Give one work with team_assign; the person can @ it."
+                )
+            return said
 
         return _guarded(
             ctx,
@@ -2910,7 +2942,8 @@ def build_tools(
             None,
             f"Create the plugin {name}",
             "\n".join(
-                [f"Skill: {s['name']}: {s['description']}" for s in new_skills]
+                [f"Agent: {a['name']}: {a['description']}" for a in new_agents]
+                + [f"Skill: {s['name']}: {s['description']}" for s in new_skills]
                 + [f"Server: {address}" for address in addresses]
             ),
             False,
@@ -3886,8 +3919,9 @@ def build_tools(
         (
             create_plugin,
             _CreatePlugin,
-            "Make a plugin from what the person described: its skills and MCP servers. It's saved"
-            " as a folder in their Home and installed at once.",
+            "Make a plugin from what the person described: its agents, skills and MCP servers."
+            " Asked for a new agent, give it one agent: it joins the team with its @handle. It's"
+            " saved as a folder in their Home and installed at once.",
         ),
         (export_plugin, _PluginName, "Save one of the person's own plugins as a zip to share."),
         (uninstall, _PluginName, "Remove a plugin with its skills and connectors."),
