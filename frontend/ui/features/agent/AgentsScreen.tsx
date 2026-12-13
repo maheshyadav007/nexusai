@@ -19,7 +19,7 @@ export function AgentsScreen() {
         fill
         {...(tab === "tasks" || tab === "thinking" ? { defaultValue: tab } : {})}
         label={t("agentsChart.tabs")}
-        bar={{ lead: <h1 className="font-serif text-xl text-ink-primary">{t("nav.agents")}</h1> }}
+        bar={{ lead: t("nav.agents") }}
         tabs={[
           { value: "agents", label: t("agentsChart.tab.agents"), content: <AgentsChart /> },
           { value: "tasks", label: t("agentsChart.tab.tasks"), content: <div className="quiet-scroll min-h-0 flex-1 overflow-y-auto px-6 py-4"><TeamTasks /></div> },

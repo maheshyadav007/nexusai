@@ -7,8 +7,7 @@ import { FeedbackScreen } from "@/ui/features/agent/FeedbackScreen";
 import { CockpitScreen } from "@/ui/features/cockpit/CockpitScreen";
 import { LogsScreen } from "@/ui/features/logs/LogsScreen";
 import { PanelBoard } from "@/ui/features/panels/PanelBoard";
-import { EmbeddedPage, Page } from "@/ui/primitives/Page";
-import { PageHeader } from "@/ui/primitives/PageHeader";
+import { EmbeddedPage, Page, PageBar } from "@/ui/primitives/Page";
 import { t } from "@/ui/strings";
 import { UsageSettings } from "./AgentSettings";
 import { SectionedBody, type Section } from "./Sectioned";
@@ -39,9 +38,11 @@ const SECTIONS: readonly Section[] = [
 
 export function BackOffice() {
   return (
-    <Page wide label={t("backoffice.title")}>
-      <PageHeader title={t("backoffice.title")} />
-      <SectionedBody sections={SECTIONS} base="/backoffice" label={t("backoffice.title")} />
+    <Page workspace label={t("backoffice.title")}>
+      <PageBar title={t("backoffice.title")} />
+      <div className="quiet-scroll min-h-0 flex-1 overflow-y-auto px-6 py-4">
+        <SectionedBody sections={SECTIONS} base="/backoffice" label={t("backoffice.title")} />
+      </div>
     </Page>
   );
 }

@@ -7,6 +7,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **Changed**
 - Agents is in the sidebar under Posty, after Sessions and Memory, and no longer in Back office. The chart reads left to right (you, Posty, its agents) with full names; what starts an agent shows when you point at it. While an agent works, the path from you to it flows in coral and Agents in the sidebar shows a dot.
 - Click an agent and its whole prompt opens beside the chart, top to bottom, each part with its size in tokens; the list beside it jumps to a part, and parts that are off fold under one line. Starred and Marked important no longer show the same wrong number.
+- Memory and Back office fill the window too: a slim header row instead of a big title, and the table or section uses the whole width and height. Memory's filters stay put while the table scrolls, and an open row's details sit beside it.
 - Agents fills the window: its name and tabs share one row, the chart uses the whole height, and an open agent takes the wider side with its prompt as one bar of parts and their sizes. Routines fold into the Routines agent's box until you open it.
 - Routines you made sit beside the Routines agent on the Agents chart, and agents Posty made sit under Posty.
 - Ask Posty for a new agent and it makes a real one: a plugin with the agent in it, on the team at once with its @handle. Before, it made only a skill and said you could @ it, which you couldn't.

@@ -3,6 +3,7 @@
 import * as RadixTabs from "@radix-ui/react-tabs";
 import { useId, useState, type ReactNode } from "react";
 import { ActiveMark } from "./Motion";
+import { PageBar } from "./Page";
 
 export interface TabItem {
   value: string;
@@ -34,13 +35,7 @@ export function Tabs({ label, tabs, defaultValue, value, onValueChange, fill = f
   );
   return (
     <RadixTabs.Root value={current} onValueChange={setCurrent} className={fill ? "fill-column" : undefined}>
-      {bar ? (
-        <div className="flex shrink-0 items-center gap-4 border-b border-line-subtle px-6 py-2">
-          {bar.lead}
-          {list}
-          <div className="ml-auto flex shrink-0 items-center gap-2">{bar.end}</div>
-        </div>
-      ) : list}
+      {bar ? <PageBar title={bar.lead} end={bar.end}>{list}</PageBar> : list}
       {tabs.map((tab) => (
         <RadixTabs.Content key={tab.value} value={tab.value} className={`focus-ring text-md text-ink-secondary ${bar ? "" : "pt-4"} ${fill ? "fill-column data-[state=inactive]:hidden" : ""}`}>
           {tab.content}
