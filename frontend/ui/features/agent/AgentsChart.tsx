@@ -20,6 +20,8 @@ const YOU_W = 100;
 const COLUMN = [20, 20 + YOU_W + GAP, 20 + YOU_W + BOX_W + GAP * 2, 20 + YOU_W + BOX_W * 2 + GAP * 3];
 // Never drawn taller than this, so a small team isn't blown up to fill a tall window.
 const MIN_H = 700;
+// The fitted view leaves this much room around the team, so it opens a step smaller than its box.
+const ROOM = 1.25;
 const YOU = "person";
 const ROUTINES_AGENT = "routines";
 type Spot = { x: number; y: number; w: number };
@@ -99,8 +101,8 @@ export function AgentsChart() {
   const [chosen, setChosen] = useState<string | null>(null);
   const all = cards.data?.cards ?? [];
   const { lead, placed, parent, faded, folded, width, height } = layout(all, (routines) => routines.some((id) => id === chosen || all.find((card) => card.id === id)?.now?.state === "working") || chosen === ROUTINES_AGENT);
-  const tall = Math.max(height, MIN_H);
-  const fit: Box = { x: 0, y: -(tall - height) / 2, w: width, h: tall };
+  const tall = Math.max(height, MIN_H) * ROOM;
+  const fit: Box = { x: -(width * (ROOM - 1)) / 2, y: -(tall - height) / 2, w: width * ROOM, h: tall };
   const [view, setView] = useState<Box>(fit);
   const drag = useRef<{ x: number; y: number; view: Box } | null>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -128,7 +130,7 @@ export function AgentsChart() {
     element.addEventListener("wheel", wheel, { passive: false });
     return () => element.removeEventListener("wheel", wheel);
   }, [ready]);
-  useEffect(() => setView({ x: 0, y: -(tall - height) / 2, w: width, h: tall }), [width, height, tall]);
+  useEffect(() => setView({ x: -(width * (ROOM - 1)) / 2, y: -(tall - height) / 2, w: width * ROOM, h: tall }), [width, height, tall]);
   useEffect(() => {
     const close = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") setChosen(null);
@@ -177,7 +179,7 @@ export function AgentsChart() {
   const box = (spot: Spot) => ({ x: spot.x, y: spot.y - BOX_H / 2, width: spot.w, height: BOX_H });
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden bg-surface-sunken">
-      <div className={`relative min-w-0 ${chosen ? "basis-2/5 shrink-0" : "flex-1"}`}>
+      <div className={`relative min-w-0 ${chosen ? "basis-1/2 shrink-0" : "flex-1"}`}>
         <svg ref={svg} role="group" aria-label={t("agentsChart.label")} data-testid="agents-chart" viewBox={`${view.x} ${view.y - BOX_H / 2} ${view.w} ${view.h}`} preserveAspectRatio="xMidYMid meet" className="h-full w-full cursor-grab touch-none select-none" onPointerDown={down} onPointerMove={move} onPointerUp={up}>
           {[...parent].map(([child, above]) => {
             const from = placed.get(above);

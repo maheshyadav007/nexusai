@@ -54,13 +54,13 @@ export function AgentPage({ id, onClose, opening = "parts" }: { id: string; onCl
   const compact = Boolean(onClose);
   // Beside the chart each tab pads and scrolls itself under the one header row.
   const pane = (content: React.ReactNode, scroll = true) => (compact ? <div className={scroll ? "quiet-scroll min-h-0 flex-1 overflow-y-auto px-6 py-4" : "fill-column px-6 pt-3"}>{content}</div> : content);
+  const tryButton = mail && sample !== null ? <Button loading={tryIt.isPending} onClick={() => tryIt.mutate(sample, { onSuccess: (view) => { setTried(view); setTab("runs"); } })}>{t("agentPage.tryIt")}</Button> : null;
   const tabs = [
-    { value: "parts", label: t("agentPage.tab.prompt"), content: pane(<Parts compact={compact} agent={id} thread={thread === LATEST ? null : Number(thread)} picker={<Select compact label={t("agentPage.sample")} value={thread} onChange={setThread} options={[{ value: LATEST, label: t("agentPage.sample.latest") }, ...samples.map((row) => ({ value: String(row.id), label: row.subject || t("mail.noSubject") }))]} />} />, false) },
+    { value: "parts", label: t("agentPage.tab.prompt"), content: pane(<Parts compact={compact} action={compact ? tryButton : null} agent={id} thread={thread === LATEST ? null : Number(thread)} picker={<Select compact label={t("agentPage.sample")} value={thread} onChange={setThread} options={[{ value: LATEST, label: t("agentPage.sample.latest") }, ...samples.map((row) => ({ value: String(row.id), label: row.subject || t("mail.noSubject") }))]} />} />, false) },
     { value: "runs", label: t("agentPage.tab.runs"), content: pane(<Runs compact={compact} agent={id} tried={tried} />) },
     { value: "memory", label: t("agentPage.tab.memory"), content: pane(<TextLink href={`/agent/memory?agent=${encodeURIComponent(id)}`}>{t("agentPage.memory.open", { agent: card.name })}</TextLink>) },
     { value: "settings", label: t("agentPage.tab.settings"), content: pane(<div className="flex flex-col gap-6"><AgentDetail card={card} />{mail ? <><MailAgentCard /><MailLearning /></> : null}</div>) },
   ];
-  const tryButton = mail && sample !== null ? <Button loading={tryIt.isPending} onClick={() => tryIt.mutate(sample, { onSuccess: (view) => { setTried(view); setTab("runs"); } })}>{t("agentPage.tryIt")}</Button> : null;
   const failed = tryIt.isError ? <ErrorState title={t("agentPage.tryFailed")} description={tryIt.error.message} /> : null;
   if (compact) {
     return (
@@ -73,14 +73,11 @@ export function AgentPage({ id, onClose, opening = "parts" }: { id: string; onCl
           tabs={tabs}
           bar={{
             lead: (
-              <div className="flex min-w-0 items-baseline gap-2">
-                <Heading className="truncate font-serif text-xl text-ink-primary">{card.name}</Heading>
-                <span className="truncate text-sm text-ink-muted">@{card.handle}</span>
-              </div>
+              // The chart beside it shows the @handle, so the name has the room.
+              <Heading title={card.name} className="min-w-0 truncate font-serif text-xl text-ink-primary">{card.name}</Heading>
             ),
             end: (
               <>
-                {tryButton}
                 <IconButton icon="openFull" label={t("agentPage.openFull")} onClick={() => router.push(`/agent/${encodeURIComponent(id)}`)} />
                 <IconButton icon="close" label={t("agentPage.close")} onClick={onClose} />
               </>
@@ -113,7 +110,8 @@ const tokensOf = (text: string) => (text ? short.format(Math.ceil(text.length / 
 
 /** The Prompt tab (IL-2, IL-6): the whole prompt top to bottom, as the agent gets it, each part
  *  under its name and size. The list beside it jumps to a part; parts that are off fold away. */
-function Parts({ agent, thread, picker, compact }: { agent: string; thread: number | null; picker: React.ReactNode; compact: boolean }) {
+// Beside the chart, Try it sits with the sample email it runs on.
+function Parts({ agent, thread, picker, compact, action = null }: { agent: string; thread: number | null; picker: React.ReactNode; compact: boolean; action?: React.ReactNode }) {
   const preview = useAgentPreview(agent, thread);
   const [editing, setEditing] = useState<Editable | null>(null);
   const [hot, setHot] = useState<string | null>(null);
@@ -165,6 +163,7 @@ function Parts({ agent, thread, picker, compact }: { agent: string; thread: numb
             {bars.map(({ part, x, w }) => <rect key={part.name} x={x} y={0} width={Math.max(w - total / 400, 0)} height={1} className={`transition-colors duration-fast ${hot === part.name ? "fill-ink-secondary" : "fill-line-strong"}`} />)}
           </svg>
           <div className="w-field shrink-0">{picker}</div>
+          {action}
         </div>
         <ul aria-label={t("agentPage.parts.on")} className="flex flex-wrap items-center gap-x-1 gap-y-1">
           {filled.map((part) => (

@@ -692,7 +692,8 @@ test("an agent's Settings tab says who it is, what starts it and what it can't d
   const panel = page.getByRole("complementary", { name: "Agent" });
   await panel.getByRole("tab", { name: "Settings" }).click();
   const detail = panel.getByTestId("agent-detail");
-  await expect(panel).toContainText("@routines");
+  // The @handle is on its box in the chart, beside the panel.
+  await expect(chart.getByRole("button", { name: /Routines agent/ })).toContainText("@routines");
   await expect(detail.getByRole("button", { name: "Rename" })).toBeVisible();
   await expect(detail).toContainText("Its job");
   await expect(detail).toContainText("Built in, part of Routines");

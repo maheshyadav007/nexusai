@@ -7,6 +7,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **Changed**
 - Agents is in the sidebar under Posty, after Sessions and Memory, and no longer in Back office. The chart reads left to right (you, Posty, its agents) with full names; what starts an agent shows when you point at it. While an agent works, the path from you to it flows in coral and Agents in the sidebar shows a dot.
 - Click an agent and its whole prompt opens beside the chart, top to bottom, each part with its size in tokens; the list beside it jumps to a part, and parts that are off fold under one line. Starred and Marked important no longer show the same wrong number.
+- An open agent on the Agents page now takes half the width, and the chart starts a step smaller. Try it sits next to the sample email it runs on.
 - Scroll or pinch over the Agents chart to zoom around the pointer; Fit shows the whole team again.
 - Ask Posty for a team and its lead can really give the others tasks. Posty gives the team's work to the lead, the members sit beside the lead on the chart, and a lead reaches only its own team, never your Mail or Computer agents. Before, the lead was refused every task it gave.
 - Memory and Back office fill the window too: a slim header row instead of a big title, and the table or section uses the whole width and height. Memory's filters stay put while the table scrolls, and an open row's details sit beside it.
