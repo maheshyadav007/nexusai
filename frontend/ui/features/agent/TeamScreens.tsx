@@ -18,8 +18,6 @@ import { Mascot } from "@/ui/primitives/Mascot";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { LiveDot } from "@/ui/primitives/LiveDot";
-import { Pressable } from "@/ui/primitives/Pressable";
-import { TextLink } from "@/ui/primitives/TextLink";
 import { Icon } from "@/ui/icons";
 import { t, tn, type StringKey } from "@/ui/strings";
 import { plainText } from "@/ui/client/plainText";
@@ -131,7 +129,6 @@ function RenameDialog({ card }: { card: AgentCard }) {
   );
 }
 
-const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
 const usageOf = (card: AgentCard) => ({ tokens_today: 0, tokens_week: 0, tokens_usual_day: 0, messages_today: 0, tasks_verified: 0, tasks_rejected: 0, tasks_blocked: 0, ...card.usage });
 
 /** What the agent is doing now, with the live signal when it's really working. */
@@ -152,38 +149,6 @@ function talk(card: AgentCard, assistant: ReturnType<typeof useAssistant>) {
   else assistant.talkTo(card.handle);
 }
 
-/** One agent at a glance: who it is, what it's doing, and one way to talk to it. The rest opens beside. */
-function ProfileCard({ card, selected, onSelect }: { card: AgentCard; selected: boolean; onSelect: () => void }) {
-  const assistant = useAssistant();
-  const usage = usageOf(card);
-  const talkable = card.accepts.includes("person");
-  return (
-    <li data-testid="agent-card" data-agent={card.id} className={`flex flex-col overflow-hidden rounded-lg border bg-surface-raised transition-colors duration-fast ${selected ? "border-ink-primary" : "border-line-subtle hover:border-line-strong"}`}>
-      <Pressable aria-pressed={selected} onClick={onSelect} className="focus-ring flex flex-1 flex-col gap-3 rounded-lg p-4 text-left">
-        <span className="flex items-center gap-3">
-          <Mascot seed={card.mascot.seed} shape={card.mascot.style} name={card.name} size="md" />
-          <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="flex min-w-0 items-baseline gap-2">
-              <span className="truncate text-lg font-medium text-ink-primary">{card.name}</span>
-              <span className="shrink-0 text-sm text-ink-muted">@{card.handle}</span>
-            </span>
-            <NowLine card={card} />
-          </span>
-          {card.default ? <Badge tone="accent">{t("team.default")}</Badge> : card.kind === "yours" ? <Badge>{t("team.yours")}</Badge> : null}
-        </span>
-        <span className="line-clamp-2 text-md text-ink-secondary">{card.role}</span>
-      </Pressable>
-      <div className="flex items-center gap-3 border-t border-line-subtle py-2 pl-4 pr-2 text-sm text-ink-muted">
-        {/* One line at any width: the numbers give way, Talk keeps its place. */}
-        <span className="flex min-w-0 flex-1 items-center gap-3 truncate">
-          <span className="truncate"><strong className="font-medium tabular-nums text-ink-primary">{compact.format(usage.tokens_today)}</strong> {t("team.card.tokens")}</span>
-          <span className="shrink-0"><strong className="font-medium tabular-nums text-ink-primary">{usage.tasks_verified}</strong> {t("team.card.tasks")}</span>
-        </span>
-        {talkable ? <Button variant="quiet" aria-label={t("team.talk", { agent: card.name })} onClick={() => talk(card, assistant)}><Icon name="chat" className="h-4 w-4" />{t("team.card.talk")}</Button> : <span className="min-w-0 truncate text-ink-muted">{t("team.ownChatOnly")}</span>}
-      </div>
-    </li>
-  );
-}
 
 function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -194,34 +159,11 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
   );
 }
 
-const RECENT_SHOWN = 3;
 
-/** The last few things handed to this agent, newest first, with how each ended. */
-function RecentWork({ agent }: { agent: string }) {
-  const tasks = useTeamTasks(false);
-  const relative = useRelativeTime();
-  const mine = (tasks.data?.tasks ?? []).filter((task) => task.owner === agent).sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, RECENT_SHOWN);
-  return (
-    <section className="flex flex-col gap-2">
-      <h4 className="text-sm font-medium text-ink-muted">{t("team.recent")}</h4>
-      {mine.length ? (
-        <ul className="flex flex-col">
-          {mine.map((task) => (
-            <li key={task.id} className="grid grid-cols-4 gap-3 border-t border-line-subtle py-2 text-md">
-              <span className="col-span-1 text-sm text-ink-muted">{relative(task.updated)}</span>
-              <span className="col-span-3 min-w-0 text-ink-secondary">{task.objective} · {t(`team.state.${task.state}` as StringKey)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-md text-ink-muted">{t("team.recent.none")}</p>
-      )}
-    </section>
-  );
-}
 
 /** Everything about the chosen agent, beside the cards, so the cards themselves stay calm. */
-function AgentDetail({ card }: { card: AgentCard }) {
+/** Who the agent is and what it does; the agent page's Settings tab. */
+export function AgentDetail({ card }: { card: AgentCard }) {
   const name = useAgentName();
   const assistant = useAssistant();
   const mascot = useSetMascot();
@@ -233,7 +175,7 @@ function AgentDetail({ card }: { card: AgentCard }) {
   const talkable = card.accepts.includes("person");
   const lead = (useAgentCards().data?.cards ?? []).find((item) => item.default);
   return (
-    <aside aria-label={t("team.detail", { agent: card.name })} data-testid="agent-detail" className="flex flex-col gap-6 rounded-lg bg-surface-sunken p-6">
+    <div data-testid="agent-detail" className="flex flex-col gap-6">
       <div className="flex items-center gap-4">
         <Mascot seed={card.mascot.seed} shape={card.mascot.style} name={card.name} size="lg" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -270,51 +212,16 @@ function AgentDetail({ card }: { card: AgentCard }) {
         </DetailRow>
         <DetailRow label={t("team.detail.from")}>{card.plugin ? t("team.detail.builtIn", { plugin: card.plugin }) : t("team.detail.yours")}</DetailRow>
       </dl>
-      <div className="grid gap-6 md:grid-cols-2">
-        <section className="flex flex-col gap-2">
-          <h4 className="text-sm font-medium text-ink-muted">{t("team.work")}</h4>
-          <p className="text-md text-ink-secondary">{t("team.usage.recordLine", { verified: usage.tasks_verified, rejected: usage.tasks_rejected, blocked: usage.tasks_blocked })}</p>
-          <p className="text-md text-ink-secondary">{gives.length ? t("team.givesTo", { agents: gives.join(", ") }) : t("team.givesNone")}</p>
-          {usage.tokens_usual_day ? <p className="text-sm text-ink-muted">{t("team.usage.usual", { count: usage.tokens_usual_day.toLocaleString() })}</p> : null}
-        </section>
-        <section className="flex flex-col gap-2">
-          <h4 className="text-sm font-medium text-ink-muted">{t("team.detail.told")}</h4>
-          <p className="text-md text-ink-secondary">{t("team.detail.toldLine")}</p>
-          <TextLink href="/agent/memory">{t("team.detail.toldLink")}</TextLink>
-        </section>
-      </div>
-      <RecentWork agent={card.id} />
-      <TextLink href="/backoffice?section=channel&tab=runs">{t("team.seeRuns")}</TextLink>
-    </aside>
-  );
-}
-
-export function TeamCards() {
-  const cards = useAgentCards();
-  const all = cards.data?.cards ?? [];
-  // The person's schedules and triggers are routines, on the Routines page, not agents here.
-  const rows = all.filter((card) => card.kind !== "yours");
-  const [chosen, setChosen] = useState<string | null>(null);
-  if (cards.isPending) return <Skeleton className="h-6 w-full" />;
-  if (cards.isError) return <ErrorState title={t("team.error")} onRetry={() => void cards.refetch()} />;
-  const selected = rows.find((card) => card.id === chosen) ?? rows.find((card) => card.default) ?? rows[0];
-  const working = rows.filter((card) => card.now?.state === "working").length;
-  return (
-    <div className="flex flex-col gap-4">
-      {/* Each card's name is in a button, so the list needs its h2 for screen-reader navigation. */}
-      <h2 className="sr-only">{t("team.title")}</h2>
-      <p className="text-md text-ink-muted">{t("team.summary", { count: rows.length, working, lead: rows.find((card) => card.default)?.name ?? "" })}</p>
-      <div className="team-container">
-      <div className="team-layout">
-        <ul aria-label={t("team.title")} className="team-cards grid min-w-0 gap-3">
-          {rows.map((card) => <ProfileCard key={card.id} card={card} selected={card.id === selected?.id} onSelect={() => setChosen(card.id)} />)}
-        </ul>
-        {selected ? <AgentDetail card={selected} /> : null}
-      </div>
-      </div>
+      <section className="flex flex-col gap-2">
+        <h4 className="text-sm font-medium text-ink-muted">{t("team.work")}</h4>
+        <p className="text-md text-ink-secondary">{t("team.usage.recordLine", { verified: usage.tasks_verified, rejected: usage.tasks_rejected, blocked: usage.tasks_blocked })}</p>
+        <p className="text-md text-ink-secondary">{gives.length ? t("team.givesTo", { agents: gives.join(", ") }) : t("team.givesNone")}</p>
+        {usage.tokens_usual_day ? <p className="text-sm text-ink-muted">{t("team.usage.usual", { count: usage.tokens_usual_day.toLocaleString() })}</p> : null}
+      </section>
     </div>
   );
 }
+
 
 function TaskDetail({ task }: { task: TeamTask }) {
   const view = useTeamTask(task.id);

@@ -52,7 +52,6 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   "suggestions.changed": ["suggestions", "today"],
   "brief.ready": ["today"],
   "matters.changed": ["matters"],
-  "agentChannel.posted": ["agent-channel"],
   "skills.changed": ["skills", "plugins"],
   // An agent's switch or a plugin's change also changes the team and who can work (2026-12-02).
   "plugins.changed": ["plugins", "skills", "connectors", "cockpit", "built-ins", "builtin-plugins", "agent-cards"],

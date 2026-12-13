@@ -65,7 +65,6 @@ import type {
   SaveCategory,
   ToolCatalog,
   ActivityList,
-  AgentChannelList,
   ChannelList,
   CheckDraft,
   DismissChannel,
@@ -80,7 +79,6 @@ import type {
   GuardTestResult,
   JobList,
   ListActivity,
-  ListAgentChannel,
   ListChannel,
   ListJobs,
   ListMemory, ListFeedback, FeedbackList,
@@ -155,7 +153,6 @@ import type {
   SetSessionModel,
   ChatChoice,
   GetChatChoice,
-  SetTopicMuted,
   SnoozeReminder,
   SummarizeThread,
   TaskAction,
@@ -388,7 +385,6 @@ interface Commands {
   "text.rewrite": [RewriteText, RewrittenText];
   "channel.respond": [RespondChannel, AgentDone];
   "channel.dismiss": [DismissChannel, AgentDone];
-  "agentChannel.setMuted": [SetTopicMuted, AgentDone];
   "agent.rename": [RenameAgent, CardList];
   "agent.resetName": [ResetAgentName, CardList];
   "agent.setMascot": [SetMascot, CardList];
@@ -576,7 +572,6 @@ interface Queries {
   "matters.events": [GetMatterEvents, MatterEvents];
   "matters.related": [GetMatterRelated, MatterRelated];
   "channel.list": [ListChannel, ChannelList];
-  "agentChannel.list": [ListAgentChannel, AgentChannelList];
   "agents.registry": [ListAgents, AgentRegistry];
   "agents.cards": [ListCards, CardList];
   "team.tasks": [ListTeamTasks, TeamTaskList];

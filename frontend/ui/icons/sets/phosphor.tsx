@@ -8,7 +8,8 @@ import {
   Envelope, EnvelopeOpen, EnvelopeSimple, Eye, EyeSlash, File, Flag, Folder, FolderOpen, Folders, Gauge, Globe, House, Info, Lightbulb,
   ListBullets, LockSimple, MagnifyingGlass, Minus, Notebook, NotePencil, PaperPlaneRight, Paperclip, Pause, PencilSimple, Plug, Plus,
   Pulse, PuzzlePiece, ShieldCheck, SidebarSimple, SlidersHorizontal, SpeakerHigh, SpeakerSlash, Stack, Stop, Tag, TerminalWindow,
-  Star, ThumbsDown, ThumbsUp, Trash, Tray, UploadSimple, UserCircle, UsersThree, WarningCircle, WifiSlash, X, FileText, FileImage, FileXls, FileCode, FileZip, Question, Moon
+  Star, ThumbsDown, ThumbsUp, Trash, Tray, UploadSimple, UserCircle, UsersThree, WarningCircle, WifiSlash, X, FileText, FileImage, FileXls, FileCode, FileZip, Question, Moon,
+  MagnifyingGlassPlus, MagnifyingGlassMinus, CornersOut,
 } from "@phosphor-icons/react";
 import type { Glyph, IconSet } from "../names";
 
@@ -107,6 +108,9 @@ export const PHOSPHOR = {
   drafts: NotePencil,
   error: WarningCircle,
   expand: CaretDoubleRight,
+  zoomIn: MagnifyingGlassPlus,
+  zoomOut: MagnifyingGlassMinus,
+  fit: CornersOut,
   flag: Flag,
   fromEmail: Envelope,
   grip: DotsSixVertical,

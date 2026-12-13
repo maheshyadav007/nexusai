@@ -36,9 +36,9 @@ DAY_QUESTION = re.compile(
 )
 MAIL_SEARCHES = frozenset({"search_mail"})
 LINKS = {
-    "spike": "/backoffice?section=channel&tab=team",
-    "silence": "/backoffice?section=channel&tab=tasks",
-    "cap": "/backoffice?section=channel&tab=team",
+    "spike": "/backoffice?section=agents",
+    "silence": "/backoffice?section=agents&tab=tasks",
+    "cap": "/backoffice?section=agents",
 }
 
 
@@ -72,7 +72,7 @@ def raise_alert(
                 work,
                 detail,
                 "",
-                LINKS.get(kind, "/backoffice?section=channel"),
+                LINKS.get(kind, "/backoffice?section=agents"),
                 "agent",
                 False,
             )

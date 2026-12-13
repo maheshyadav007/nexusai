@@ -1,4 +1,5 @@
 import {
+  ZoomIn, ZoomOut, FrameSimple,
   DoubleCheck,
   Filter,
   BellOff,
@@ -99,6 +100,9 @@ export const ICONOIR = {
   drafts: EditPencil,
   error: WarningCircle,
   expand: FastArrowRight,
+  zoomIn: ZoomIn,
+  zoomOut: ZoomOut,
+  fit: FrameSimple,
   flag: TriangleFlag,
   fromEmail: Mail,
   grip: MoreVert,

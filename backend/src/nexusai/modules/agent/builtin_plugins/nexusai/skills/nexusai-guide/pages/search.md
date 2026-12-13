@@ -15,7 +15,7 @@ description: Searching mail, documents, files and the web, and the search words 
   - `in:inbox`, `in:sent`, `in:drafts`, `in:archive`, `in:trash`, `in:junk`
   - `after:2026-01-01`, `before:2026-03`
 - `search_mail` also takes sender, after, before, has_attachment and folder as their own fields.
-- **By meaning** (`by` meaning) finds what an email is about when the words differ. It runs on this computer (Back office › How {{agent.session.name}} thinks › Search by meaning). Mail hidden from the AI, Automated and Calendar are never found by meaning; words still find them.
+- **By meaning** (`by` meaning) finds what an email is about when the words differ. It runs on this computer (Settings › Models › Search by meaning). Mail hidden from the AI, Automated and Calendar are never found by meaning; words still find them.
 - With the box empty, ⌘K shows recent searches (kept only on this computer; × removes one, Clear removes all) and a Try line of search words to add with one click. A search is remembered once it has results, not while it's being typed.
 - When nothing matches, the page says so and offers looser searches, one click each: without the filters, just the words (without `from:` and the rest), or the other tab (mail or documents).
 - Inside a folder, the funnel at the top opens its filter: words, then Tags (the [tags] in that folder's subjects with counts; tick several for mail with any of them), Unread, Starred and Attachments.

@@ -6,8 +6,6 @@ from datetime import UTC, datetime, time
 from typing import Any
 
 from nexusai.contracts.agent import (
-    AgentChannelList,
-    AgentChannelMessage,
     ChannelList,
     ChannelMessage,
     ChannelQuestion,
@@ -226,69 +224,6 @@ def close(ctx: Context, identifier: int, status: str, answer: str | None) -> Non
             (status, answer, identifier),
         )
         work.emit("channel.posted", {"id": identifier}, source="agent", trace_id=ctx.trace_id)
-
-
-def agent_post(
-    ctx: Context, sender: str, recipient: str | None, topic: str | None, text: str, untrusted: bool
-) -> None:
-    """Between agents. It's data for the receiver, never an instruction."""
-    with ctx.bus.unit_of_work() as work:
-        work.tx.execute(
-            "INSERT INTO agent_channel (sender, recipient, topic, text, time, untrusted) VALUES (?, ?, ?, ?, ?, ?)",
-            (sender, recipient, topic, text, _now(), int(untrusted)),
-        )
-        work.emit("agentChannel.posted", {"topic": topic}, source="agent", trace_id=ctx.trace_id)
-
-
-def agent_inbox(db: Database, session: str) -> list[Any]:
-    rows = db.fetch_all(
-        "SELECT * FROM agent_channel WHERE sender != ? AND (recipient = ? OR recipient IS NULL) ORDER BY id",
-        (session, session),
-    )
-    unread = [row for row in rows if session not in json.loads(row["read_by"])]
-    with db.transaction() as tx:
-        for row in unread:
-            tx.execute(
-                "UPDATE agent_channel SET read_by = ? WHERE id = ?",
-                (json.dumps([*json.loads(row["read_by"]), session]), row["id"]),
-            )
-    return unread
-
-
-def agent_messages(db: Database) -> AgentChannelList:
-    muted = [
-        row["topic"] for row in db.fetch_all("SELECT topic FROM agent_channel_muted ORDER BY topic")
-    ]
-    rows = db.fetch_all("SELECT * FROM agent_channel ORDER BY id DESC LIMIT 200")
-    shown = [row for row in rows if row["topic"] not in muted]
-    return AgentChannelList(
-        messages=[
-            AgentChannelMessage(
-                id=r["id"],
-                sender=r["sender"],
-                recipient=r["recipient"],
-                topic=r["topic"],
-                text=r["text"],
-                time=r["time"],
-                untrusted=bool(r["untrusted"]),
-                purpose=r["purpose"],
-                expected_output=r["expected_output"],
-                state=r["state"],
-                outcome=r["outcome"],
-                evidence=json.loads(r["evidence"]),
-            )
-            for r in shown
-        ],
-        muted=muted,
-    )
-
-
-def set_muted(db: Database, topic: str, muted: bool) -> None:
-    with db.transaction() as tx:
-        if muted:
-            tx.execute("INSERT OR IGNORE INTO agent_channel_muted (topic) VALUES (?)", (topic,))
-        else:
-            tx.execute("DELETE FROM agent_channel_muted WHERE topic = ?", (topic,))
 
 
 def open_ask(db: Database, session: str) -> Any:

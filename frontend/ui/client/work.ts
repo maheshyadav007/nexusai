@@ -62,8 +62,6 @@ export const useUnmergeMatter = () => useCommand(MATTER_KEYS, (id: number) => co
 export const useChannel = () => useReady(["channel"], () => query("channel.list", {}));
 export const useRespondChannel = () => useCommand(["channel"], (input: { id: number; answer: string }) => command("channel.respond", input));
 export const useDismissChannel = () => useCommand(["channel"], (id: number) => command("channel.dismiss", { id }));
-export const useAgentChannel = () => useReady(["agent-channel"], () => query("agentChannel.list", {}));
-export const useMuteTopic = () => useCommand(["agent-channel"], (input: { topic: string; muted: boolean }) => command("agentChannel.setMuted", input));
 
 export const useTasks = (includeDone: boolean) => useReady(["tasks", includeDone], () => query("tasks.list", { include_done: includeDone }));
 export function useSaveTask() {
@@ -156,11 +154,6 @@ export const useRestorePart = () => useCommand(["agent-preview", "part-versions"
 export const useRunView = (turn: number | null) => useQuery({ queryKey: ["run-view", turn], queryFn: () => query("run.view", { turn: turn as number }), enabled: turn !== null });
 // Spends allowance, so only on a click (IL-6).
 export const useTryAgent = () => useMutation({ mutationFn: (thread: number) => command("mailAgent.tryIt", { thread }) });
-export const useRunTree = (turn: number | null) => {
-  const ready = useHomeReady();
-  return useQuery({ queryKey: ["run-tree", turn], queryFn: () => query("run.tree", { turn: turn ?? 0 }), enabled: ready && turn !== null });
-};
-export const useSeeAlerts = () => useCommand(["agent-map"], () => command("monitor.seen", {}));
 export const useSkills = () => useReady(["skills"], () => query("skills.list", {}));
 export const useAddSkill = () => useCommand(["skills"], (input: { url?: string; text?: string }) => command("skills.add", input));
 export const useDecideSkill = () => useCommand(["skills", "agent-cards"], (input: { id: number; approve: boolean }) => command("skills.decide", input));

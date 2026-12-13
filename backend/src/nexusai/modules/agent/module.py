@@ -14,7 +14,6 @@ from nexusai.contracts.agent import (
     ActivityRow,
     AddPluginServers,
     AddSkill,
-    AgentChannelList,
     AgentDone,
     AgentKnowledge,
     AgentMap,
@@ -105,7 +104,6 @@ from nexusai.contracts.agent import (
     Job,
     JobList,
     ListActivity,
-    ListAgentChannel,
     ListAgents,
     ListApprovals,
     ListCards,
@@ -226,7 +224,6 @@ from nexusai.contracts.agent import (
     SetSessionContext,
     SetSessionModel,
     SetSkillEnabled,
-    SetTopicMuted,
     SkillList,
     SkillName,
     SourceRef,
@@ -1519,19 +1516,6 @@ def dismiss_channel(command: DismissChannel, ctx: Context) -> AgentDone:
     channel.close(ctx, command.id, "dismissed", None)
     if row["session"] and row["session"] != mail_agent.SESSION_ID and row["kind"] == "ask":
         current().answered(row["session"])
-    return AgentDone()
-
-
-@agent_module.query("agentChannel.list")
-def list_agent_channel(query: ListAgentChannel, ctx: Context) -> AgentChannelList:
-    return channel.agent_messages(ctx.bus.db)
-
-
-@agent_module.command("agentChannel.setMuted")
-def set_topic_muted(command: SetTopicMuted, ctx: Context) -> AgentDone:
-    channel.set_muted(ctx.bus.db, command.topic, command.muted)
-    with ctx.bus.unit_of_work() as work:
-        work.emit("agentChannel.posted", {}, source="agent", trace_id=ctx.trace_id)
     return AgentDone()
 
 
