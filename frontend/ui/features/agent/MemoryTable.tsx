@@ -11,6 +11,7 @@ import { ErrorState } from "@/ui/primitives/ErrorState";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Input } from "@/ui/primitives/Input";
 import { Pressable } from "@/ui/primitives/Pressable";
+import { Popover } from "@/ui/primitives/Popover";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Select } from "@/ui/primitives/Select";
 import { Skeleton } from "@/ui/primitives/Skeleton";
@@ -66,18 +67,28 @@ export function MemoryTable({ initial = {}, title }: { initial?: MemoryFilters; 
   const options = (values: Iterable<string>, label: (value: string) => string, all: string) => [{ value: ANY, label: all }, ...[...new Set(values)].sort().map((value) => ({ value, label: label(value) }))];
   const picked = typeof open === "number" ? rows.find((row) => row.id === open) ?? null : null;
   const detail = open === "new" ? <Detail key="new" row={null} onClose={() => setOpen(null)} /> : picked ? <Detail key={picked.id} row={picked} onClose={() => setOpen(null)} /> : null;
+  const filtered = kind !== "all" || agent !== ANY || who !== ANY || source !== ANY || expiring;
+  // Search, then the rest of the filters behind one button, as the mail list does: the header stays
+  // one row (2026-12-14). The button looks pressed while any filter is on.
+  const tools = (
+    <>
+      <div className="w-field"><Input aria-label={t("memory.search")} placeholder={t("memory.search")} value={words} onChange={(event) => setWords(event.target.value)} /></div>
+      <Popover label={t("memory.filter")} trigger={<IconButton icon="filter" label={t("memory.filter")} className={filtered ? "bg-selected text-ink-primary" : ""} />}>
+        <div className="flex flex-col gap-3 p-3">
+          <Segmented hideLabel label={t("memory.filter.kind")} value={kind} onChange={setKind} options={[{ value: "all", label: t("memory.filter.kind.all") }, { value: "instruction", label: t("memory.kind.instructions") }, { value: "fact", label: t("memory.kind.facts") }]} />
+          <Select label={t("memory.filter.agent")} value={agent} onChange={setAgent} options={options(rows.map((row) => row.agent), name, t("memory.filter.agent.any"))} />
+          <Select label={t("memory.filter.who")} value={who} onChange={setWho} options={options(rows.flatMap((row) => row.who ?? []), (value) => value, t("memory.filter.who.any"))} />
+          <Select label={t("memory.filter.source")} value={source} onChange={setSource} options={options(rows.map((row) => row.source), (value) => value, t("memory.filter.source.any"))} />
+          <Switch label={t("memory.filter.expiring")} checked={expiring} onChange={setExpiring} />
+          <p className="text-sm tabular-nums text-ink-muted">{t("memory.count", { shown: shown.length, total: counts[status] })}</p>
+        </div>
+      </Popover>
+      <IconButton icon="add" label={t("memory.new")} onClick={() => setOpen("new")} />
+    </>
+  );
   const table = (
     <div className="flex min-h-0 flex-1">
     <div className="fill-column min-w-0">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line-subtle px-6 py-2">
-        <div className="w-field"><Input aria-label={t("memory.search")} placeholder={t("memory.search")} value={words} onChange={(event) => setWords(event.target.value)} /></div>
-        <Segmented hideLabel label={t("memory.filter.kind")} value={kind} onChange={setKind} options={[{ value: "all", label: t("memory.filter.kind.all") }, { value: "instruction", label: t("memory.kind.instructions") }, { value: "fact", label: t("memory.kind.facts") }]} />
-        <div className="w-field-narrow"><Select compact label={t("memory.filter.agent")} value={agent} onChange={setAgent} options={options(rows.map((row) => row.agent), name, t("memory.filter.agent.any"))} /></div>
-        <div className="w-field-narrow"><Select compact label={t("memory.filter.who")} value={who} onChange={setWho} options={options(rows.flatMap((row) => row.who ?? []), (value) => value, t("memory.filter.who.any"))} /></div>
-        <div className="w-field-narrow"><Select compact label={t("memory.filter.source")} value={source} onChange={setSource} options={options(rows.map((row) => row.source), (value) => value, t("memory.filter.source.any"))} /></div>
-        <Switch label={t("memory.filter.expiring")} checked={expiring} onChange={setExpiring} />
-        <span className="ml-auto text-sm tabular-nums text-ink-muted">{t("memory.count", { shown: shown.length, total: counts[status] })}</span>
-      </div>
       <div className="quiet-scroll min-h-0 flex-1 overflow-auto px-6">
       {memory.isPending ? <Skeleton className="mt-3 h-6 w-full" /> : null}
       {memory.isError ? <ErrorState title={t("memory.error")} onRetry={() => void memory.refetch()} /> : null}
@@ -113,7 +124,7 @@ export function MemoryTable({ initial = {}, title }: { initial?: MemoryFilters; 
       value={status}
       onValueChange={(value) => { setStatus(value as Status); setOpen(null); }}
       tabs={[tab("active", t("memory.status.active")), tab("proposed", t("memory.status.proposed")), tab("declined", t("memory.status.declined"))]}
-      bar={{ lead: title, end: <IconButton icon="add" label={t("memory.new")} onClick={() => setOpen("new")} /> }}
+      bar={{ lead: title, end: tools }}
     />
   );
 }
@@ -176,7 +187,7 @@ function Detail({ row, onClose }: { row: MemoryRow | null; onClose: () => void }
       </div>
       <div className="flex flex-col gap-2 text-md">
         <Fact label={t("memory.col.kind")}><Segmented hideLabel label={t("memory.col.kind")} value={kind} onChange={setKind} options={[{ value: "instruction", label: t("memory.kind.instruction") }, { value: "fact", label: t("memory.kind.fact") }]} /></Fact>
-        <Fact label={t("memory.col.for")}><div className="w-field-narrow"><Select compact label={t("memory.col.for")} value={agent} onChange={setAgent} options={agents} /></div></Fact>
+        <Fact label={t("memory.col.for")}><div className="w-field-narrow"><Select label={t("memory.col.for")} value={agent} onChange={setAgent} options={agents} /></div></Fact>
         {row?.who?.length ? <Fact label={t("memory.about")}>{row.who.join(", ")}</Fact> : null}
         {row?.account ? <Fact label={t("memory.account")}>{row.account}</Fact> : null}
         {row?.expires_at ? <Fact label={t("memory.until.label")}>{new Date(row.expires_at).toLocaleDateString()}</Fact> : null}

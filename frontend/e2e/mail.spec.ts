@@ -372,7 +372,7 @@ test("a forward keeps the files, takes a suggested address, a new file and the s
 
 test("a bad address blocks sending, and a saved draft can be reopened", async ({ page }) => {
   await page.goto("/mail/all");
-  await page.getByRole("button", { name: "New message" }).click();
+  await page.getByRole("button", { name: "Compose", exact: true }).click();
   await page.getByRole("combobox", { name: "To", exact: true }).fill("not-an-address");
   await expect(page.getByText("isn't a valid address")).toBeVisible();
   await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();

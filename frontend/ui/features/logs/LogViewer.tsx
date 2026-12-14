@@ -126,7 +126,7 @@ export function LogViewer() {
                 <td className="break-words border-b border-line-subtle py-1 pr-3 font-mono">{details(line)}</td>
                 <td className="border-b border-line-subtle py-1">
                   {line.trace_id ? (
-                    <Button variant="quiet" className="px-1 py-px" onClick={() => setTraceId(String(line.trace_id))}>
+                    <Button variant="quiet" size="inline" className="px-1" onClick={() => setTraceId(String(line.trace_id))}>
                       {t("logs.trace.open")}
                     </Button>
                   ) : null}

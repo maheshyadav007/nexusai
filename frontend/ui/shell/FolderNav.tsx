@@ -99,7 +99,7 @@ export function FolderNav({ collapsed }: { collapsed: boolean }) {
   return (
     <section aria-label={t("nav.folders")} className="flex flex-col">
       <FolderRows rows={shown} />
-      {top.length > CUSTOM_MAIL_PREVIEW ? <Button variant="quiet" aria-expanded={all} className="self-start px-2 py-1 text-sm" onClick={() => setAll(!all)}>{t(all ? "nav.folders.showLess" : "nav.folders.showAll", { count: top.length })}</Button> : null}
+      {top.length > CUSTOM_MAIL_PREVIEW ? <Button variant="quiet" aria-expanded={all} size="inline" className="self-start text-sm" onClick={() => setAll(!all)}>{t(all ? "nav.folders.showLess" : "nav.folders.showAll", { count: top.length })}</Button> : null}
     </section>
   );
 }

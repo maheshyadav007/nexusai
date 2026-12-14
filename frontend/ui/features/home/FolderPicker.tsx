@@ -49,8 +49,8 @@ export function FolderPicker({ start, trigger, extension, onPick }: { start: str
         {listing?.path ?? path}
       </p>
       <div role="group" aria-label={t("home.picker.places")} className="mb-3 flex flex-wrap gap-1">
-        <Button variant="quiet" className="py-px" data-testid="picker-home" onClick={() => go(HOME_FOLDER)}>{t("home.picker.home")}</Button>
-        <Button variant="quiet" className="py-px" data-testid="picker-current" onClick={() => go(CURRENT_FOLDER)}>{t("home.picker.current")}</Button>
+        <Button variant="quiet" size="inline" data-testid="picker-home" onClick={() => go(HOME_FOLDER)}>{t("home.picker.home")}</Button>
+        <Button variant="quiet" size="inline" data-testid="picker-current" onClick={() => go(CURRENT_FOLDER)}>{t("home.picker.current")}</Button>
       </div>
       <form
         className="mb-3"
@@ -63,7 +63,7 @@ export function FolderPicker({ start, trigger, extension, onPick }: { start: str
       </form>
       {listing?.drives?.length ? (
         <div role="group" aria-label={t("home.picker.drives")} className="mb-3 flex flex-wrap gap-1">
-          {listing.drives.map((drive) => <Button key={drive} variant="quiet" className="py-px" onClick={() => setPath(drive)}>{drive}</Button>)}
+          {listing.drives.map((drive) => <Button key={drive} variant="quiet" size="inline" onClick={() => setPath(drive)}>{drive}</Button>)}
         </div>
       ) : null}
       {folders.isError ? <ErrorState title={t("home.picker.error")} onRetry={() => void folders.refetch()} /> : null}

@@ -413,22 +413,18 @@ test("a session waiting on you is first in the list and says so at the top", asy
   await expect(dock.getByTestId("answered-question")).toContainText("Monday");
 });
 
-test("agents' chats fold into one row at the top of Sessions, and the picker leaves them out", async ({ page }) => {
+test("agents' chats live on the Agents page, not in Sessions, and the picker leaves them out", async ({ page }) => {
   const own = unique("Mine");
   await page.request.post("/api/commands/session.create", { data: { title: own } });
   await page.goto("/agent/sessions");
-  const fold = page.getByTestId("agent-chats");
-  // The Mail agent's own chat is always there, folded away until opened.
-  await expect(fold).toContainText("Agents’ chats");
-  await expect(fold.getByTestId("session-row")).toHaveCount(0);
   await expect(page.getByTestId("session-row").filter({ hasText: own })).toBeVisible();
-  await fold.getByRole("button", { name: /Agents’ chats/ }).click();
-  await expect(fold.getByTestId("session-row").filter({ hasText: "Mail agent" })).toBeVisible();
+  await expect(page.getByTestId("agent-chats")).toHaveCount(0);
+  await expect(page.getByTestId("session-row").filter({ hasText: "Mail agent" })).toHaveCount(0);
   await noViolations(page);
-  // Remembered: it stays open after a reload.
-  await page.reload();
-  await expect(page.getByTestId("agent-chats").getByTestId("session-row").first()).toBeVisible();
-  await page.getByTestId("agent-chats").getByRole("button", { name: /Agents’ chats/ }).click();
+  // The Mail agent's own chat is always there, on the Agents page's tab.
+  await page.goto("/agents?tab=chats");
+  await expect(page.getByTestId("agent-chats").getByTestId("session-row").filter({ hasText: "Mail agent" })).toBeVisible();
+  await noViolations(page);
   // The chat's picker offers the person's own chats and a way to the rest.
   await page.getByTestId("assistant-pill").click();
   const dock = page.getByTestId("assistant-dock");

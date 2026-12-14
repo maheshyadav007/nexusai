@@ -24,7 +24,7 @@ function Chip({ label, onRemove, removeLabel }: { label: string; onRemove?: (() 
     <li data-testid="filed-in" className="flex items-center gap-1 rounded-md bg-surface-sunken py-px pl-2 pr-1 text-sm text-ink-secondary">
       <Icon name="folder" className="h-3 w-3 shrink-0 text-ink-muted" />
       <span className="max-w-popover truncate">{label}</span>
-      {onRemove ? <IconButton icon="close" label={removeLabel} tooltip={false} className="p-px" onClick={onRemove} /> : <span className="w-1" />}
+      {onRemove ? <IconButton icon="close" label={removeLabel} tooltip={false} size="inline" onClick={onRemove} /> : <span className="w-1" />}
     </li>
   );
 }
@@ -58,7 +58,7 @@ export function ThreadFiling({ thread, messages }: { thread: ThreadRow; messages
       {named.map((name) => <Chip key={`c-${name}`} label={name} removeLabel={t("mail.removeFromFolder", { name })} onRemove={() => removeCategory.mutate({ id: thread.id, name })} />)}
       {items.length ? (
         <li>
-          <Menu trigger={<Button variant="quiet" className="py-px">{t("mail.addToFolder")}</Button>} items={items} />
+          <Menu trigger={<Button variant="quiet" size="inline">{t("mail.addToFolder")}</Button>} items={items} />
         </li>
       ) : null}
     </ul>

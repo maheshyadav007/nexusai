@@ -100,7 +100,7 @@ function ReminderRow({ reminder }: { reminder: Reminder }) {
         <Field label={t("reminders.what")}>{({ invalid, ...control }) => <Input invalid={invalid} value={title} onChange={(event) => setTitle(event.target.value)} onBlur={() => title.trim() && title !== reminder.title && update({ title: title.trim() })} {...control} />}</Field>
         <div className="grid gap-3 md:grid-cols-2">
           <Field label={t("reminders.when")}>{({ invalid, ...control }) => <Input className="py-1" type="datetime-local" invalid={invalid} value={localMoment(new Date(reminder.when))} onChange={(event) => event.target.value && update({ when: event.target.value })} {...control} />}</Field>
-          <Field label={t("reminders.repeat")}>{({ id }) => <Select compact id={id} value={reminder.repeat} options={options} onChange={(repeat) => update({ repeat: repeat as Repeat })} />}</Field>
+          <Field label={t("reminders.repeat")}>{({ id }) => <Select id={id} value={reminder.repeat} options={options} onChange={(repeat) => update({ repeat: repeat as Repeat })} />}</Field>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p data-testid="reminder-times" className="text-sm tabular-nums text-ink-muted">

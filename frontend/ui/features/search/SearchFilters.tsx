@@ -116,7 +116,7 @@ export function SearchFilters({ chosen, onChange, folders, categories, fileTypes
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap gap-1">
               {PRESETS.map((item) => (
-                <Button key={item.days} variant="quiet" className="py-px" aria-pressed={chosen.days === item.days} onClick={() => set({ days: item.days, from: undefined, to: undefined })}>{t(item.label)}</Button>
+                <Button key={item.days} variant="quiet" size="inline" aria-pressed={chosen.days === item.days} onClick={() => set({ days: item.days, from: undefined, to: undefined })}>{t(item.label)}</Button>
               ))}
             </div>
             <div className="flex items-center gap-2">

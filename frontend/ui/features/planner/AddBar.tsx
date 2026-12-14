@@ -142,7 +142,7 @@ export function WhenPicker({ value, repeat, onChange, onRepeat }: { value: strin
           <Field label={t("reminders.time")}>{({ invalid, ...control }) => <Input type="time" invalid={invalid} value={time ?? ""} onChange={(event) => event.target.value && onChange(`${date || localDay(new Date())}T${event.target.value}`)} {...control} />}</Field>
         </div>
         <div className="px-3 pb-2 pt-2">
-          <Field label={t("reminders.repeat")}>{({ id }) => <Select compact id={id} value={repeat} options={REPEATS} onChange={(next) => onRepeat(next as Reminder["repeat"])} />}</Field>
+          <Field label={t("reminders.repeat")}>{({ id }) => <Select id={id} value={repeat} options={REPEATS} onChange={(next) => onRepeat(next as Reminder["repeat"])} />}</Field>
         </div>
       </div>
     </Popover>

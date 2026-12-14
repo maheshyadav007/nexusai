@@ -105,8 +105,8 @@ function WorkItem({ item, onLast }: { item: MatterWork; onLast?: (() => void) | 
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-1">
-          <Button variant="quiet" className="py-px" disabled={!task || remove.isPending} onClick={() => remove.mutate(item.id, { onSuccess: () => onLast?.() })}>{t("memory.decline")}</Button>
-          <Button variant="primary" className="py-px" disabled={!task || save.isPending} onClick={() => task && save.mutate({ id: task.id, title: task.title, notes: task.notes, status: task.status, due: task.due ?? null, thread: task.thread ?? null, proposed: false }, { onSuccess: () => onLast?.() })}>{t("tasks.accept")}</Button>
+          <Button variant="quiet" size="inline" disabled={!task || remove.isPending} onClick={() => remove.mutate(item.id, { onSuccess: () => onLast?.() })}>{t("memory.decline")}</Button>
+          <Button variant="primary" size="inline" disabled={!task || save.isPending} onClick={() => task && save.mutate({ id: task.id, title: task.title, notes: task.notes, status: task.status, due: task.due ?? null, thread: task.thread ?? null, proposed: false }, { onSuccess: () => onLast?.() })}>{t("tasks.accept")}</Button>
         </span>
       </li>
     );
@@ -233,7 +233,7 @@ function Timeline({ detail, startRef }: { detail: MatterDetail; startRef: { curr
         className="flex flex-col"
       >
         <li className="pb-3 text-sm text-ink-muted">
-          {more ? <Button variant="quiet" className="-ml-3 py-px" loading={loading} onClick={() => void loadEarlier()}>{t("matters.timeline.loading")}</Button> : t("matters.timeline.start")}
+          {more ? <Button variant="quiet" size="inline" className="-ml-3" loading={loading} onClick={() => void loadEarlier()}>{t("matters.timeline.loading")}</Button> : t("matters.timeline.start")}
         </li>
         {events.map((event, index) => {
           const day = new Date(event.time).toDateString();
@@ -365,7 +365,7 @@ function Detail({ detail, position, onNext }: { detail: MatterDetail; position: 
         </section>
       ) : null}
       <section aria-label={t("matters.together")} className="flex flex-col gap-3 border-t border-line-subtle pt-4">
-        <Button variant="quiet" className="-ml-3 self-start py-px" aria-expanded={together} onClick={() => setTogether(!together)}>{tn("matters.together.fold", detail.threads.length)}</Button>
+        <Button variant="quiet" size="inline" className="-ml-3 self-start" aria-expanded={together} onClick={() => setTogether(!together)}>{tn("matters.together.fold", detail.threads.length)}</Button>
         {together ? (
           <ul className="flex flex-col gap-3">
             {detail.threads.map((thread) => (

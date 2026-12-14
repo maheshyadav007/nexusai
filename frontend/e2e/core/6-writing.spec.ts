@@ -33,7 +33,7 @@ test("MW-1 reply, reply all and forward open with the right people, subject and 
 
 test("MW-2 To, Cc and Bcc suggest people from past mail", async ({ page }) => {
   await page.goto("/mail/all");
-  await page.getByRole("button", { name: "New message" }).click();
+  await page.getByRole("button", { name: "Compose", exact: true }).click();
   await to(page).fill("pn44");
   await expect(page.getByTestId("recipient-suggestion").first()).toContainText(people.priya.address);
   await expect(page.getByTestId("recipient-suggestion").first(), "with the person's name").toContainText(people.priya.name);
@@ -43,7 +43,7 @@ test("MW-2 To, Cc and Bcc suggest people from past mail", async ({ page }) => {
 
 test("MW-3 attach by button and by drag-and-drop, remove one, and too big is warned before sending", async ({ page }) => {
   await page.goto("/mail/all");
-  await page.getByRole("button", { name: "New message" }).click();
+  await page.getByRole("button", { name: "Compose", exact: true }).click();
   await page.getByTestId("mail-attach-input").setInputFiles({ name: "by-button.txt", mimeType: "text/plain", buffer: Buffer.from("one") });
   const files = page.getByTestId("draft-attachment");
   await expect(files).toHaveCount(1);
@@ -74,7 +74,7 @@ test("MW-4 the signature is added by itself", async ({ page, request }) => {
   const profile = await post(request, "/api/queries/profile.get");
   await post(request, "/api/commands/profile.update", { ...profile, signature: "Tester\nCore team" });
   await page.goto("/mail/all");
-  await page.getByRole("button", { name: "New message" }).click();
+  await page.getByRole("button", { name: "Compose", exact: true }).click();
   await expect(body(page)).toHaveValue(/Core team/);
   await shot(page, "MW-4");
   await page.getByRole("button", { name: "Discard" }).click();
@@ -83,7 +83,7 @@ test("MW-4 the signature is added by itself", async ({ page, request }) => {
 test("MW-5 drafts save by themselves and reopen", async ({ page }) => {
   const subject = `Unsaved thought ${Date.now()}`;
   await page.goto("/mail/all");
-  await page.getByRole("button", { name: "New message" }).click();
+  await page.getByRole("button", { name: "Compose", exact: true }).click();
   await page.getByRole("textbox", { name: "Subject" }).fill(subject);
   await body(page).fill("Half a sentence");
   await page.waitForTimeout(4000);
@@ -95,7 +95,7 @@ test("MW-5 drafts save by themselves and reopen", async ({ page }) => {
 test("MW-6 send has Undo, and Undo stops it", async ({ page }) => {
   const subject = `Second thoughts ${Date.now()}`;
   await page.goto("/mail/all");
-  await page.getByRole("button", { name: "New message" }).click();
+  await page.getByRole("button", { name: "Compose", exact: true }).click();
   await to(page).fill(people.sara.address);
   await page.getByRole("textbox", { name: "Subject" }).fill(subject);
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -109,7 +109,7 @@ test("MW-7 a failed send stays as a draft with the error", async ({ page }) => {
   const subject = `Will fail ${Date.now()}`;
   await page.route("**/api/commands/mail.send", (route) => route.fulfill({ status: 502, body: JSON.stringify({ code: "smtp", message: "The mail server refused the message" }) }));
   await page.goto("/mail/all");
-  await page.getByRole("button", { name: "New message" }).click();
+  await page.getByRole("button", { name: "Compose", exact: true }).click();
   await to(page).fill(people.sara.address);
   await page.getByRole("textbox", { name: "Subject" }).fill(subject);
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -131,7 +131,7 @@ test("MW-8 Posty drafts a reply; nothing goes until Send", async ({ page, reques
 
 test("MW-9 Posty improves, shortens or changes tone in place", async ({ page }) => {
   await page.goto("/mail/all");
-  await page.getByRole("button", { name: "New message" }).click();
+  await page.getByRole("button", { name: "Compose", exact: true }).click();
   const rough = "hey can u send me the numbers by friday thx";
   // The model's side is tested in the backend (test_posty_rewrites_only_the_persons_words…); the
   // made-up mailbox has no model, so its answer stands in here.
@@ -151,7 +151,7 @@ test("MW-9 Posty improves, shortens or changes tone in place", async ({ page }) 
 
 test("MW-10 the composer looks like an email, not a form", async ({ page }) => {
   await page.goto("/mail/all");
-  await page.getByRole("button", { name: "New message" }).click();
+  await page.getByRole("button", { name: "Compose", exact: true }).click();
   await expect(to(page)).toBeVisible();
   await review(page, "MW-10", "Fields as lines, like an email; not boxed form fields with labels above");
 });

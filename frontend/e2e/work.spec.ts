@@ -294,7 +294,7 @@ test("a reminder is added and snoozed", async ({ page }) => {
   await expect(row).toHaveCount(0);
 });
 
-test("Today names overdue tasks and the next reminder, each linking to its page", async ({ page }) => {
+test("Today names overdue tasks, linking to Tasks, and leaves the next reminder to Reminders", async ({ page }) => {
   // The Due panel went in the 2026-12 look and nothing on Today said a task was late (2026-12-05).
   const task = unique("Send the signed lease");
   const reminder = unique("Call the landlord");
@@ -303,7 +303,8 @@ test("Today names overdue tasks and the next reminder, each linking to its page"
   await page.goto("/today");
   const line = page.getByTestId("today-due");
   await expect(line.getByTestId("today-due-tasks")).toContainText(/\d+ overdue tasks?/);
-  await expect(line.getByTestId("today-due-reminder")).toContainText(reminder);
+  // Reminders has its own page, count and notifications; Today doesn't repeat it (2026-12-14).
+  await expect(page.getByTestId("today-due-reminder")).toHaveCount(0);
   await expect(page.getByTestId("today-clear")).toHaveCount(0);
   await noViolations(page);
   await line.getByTestId("today-due-tasks").click();
@@ -500,7 +501,7 @@ test("a send warns about a missing attachment, and can be undone", async ({ page
   await expect(page.getByRole("spinbutton", { name: "Seconds to undo a send" })).toHaveValue("3");
 
   await page.goto("/mail/all");
-  await page.getByRole("button", { name: "New message" }).click();
+  await page.getByRole("button", { name: "Compose", exact: true }).click();
   await page.getByRole("combobox", { name: "To", exact: true }).fill("someone@example.com");
   await page.getByRole("textbox", { name: "Subject" }).fill(unique("Report"));
   await page.getByRole("textbox", { name: "Message" }).fill("See the attached report.");

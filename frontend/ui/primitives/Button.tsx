@@ -19,16 +19,21 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode;
   /** Other labels this button switches between, so it keeps the widest one's size and doesn't move. */
   sizedFor?: readonly string[];
+  /** control: the theme's one control height, so it lines up with fields and tabs on its row.
+   *  inline: as tall as the text around it, for an action inside a line ("Undo", "Try again"). */
+  size?: keyof typeof SIZES;
   ref?: Ref<HTMLButtonElement>;
 }
 
-export function Button({ variant = "secondary", loading = false, thinking: _thinking = false, disabled, className = "", children, sizedFor, ...props }: ButtonProps) {
+const SIZES = { control: "h-control px-3", inline: "px-2 py-px" } as const;
+
+export function Button({ variant = "secondary", size = "control", loading = false, thinking: _thinking = false, disabled, className = "", children, sizedFor, ...props }: ButtonProps) {
   return (
     <button
       type="button"
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`focus-ring press inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-md font-medium disabled:cursor-not-allowed disabled:opacity-60 ${VARIANTS[variant]} ${className}`}
+      className={`focus-ring press inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-md font-medium disabled:cursor-not-allowed disabled:opacity-60 ${SIZES[size]} ${VARIANTS[variant]} ${className}`}
       {...props}
     >
       {loading ? <Icon name="loading" className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" /> : null}
@@ -44,5 +49,5 @@ export function Button({ variant = "secondary", loading = false, thinking: _thin
 
 /** Goes somewhere, so it's a link, styled like a button: opens in a new tab, reads as a link. */
 export function ButtonLink({ variant = "secondary", className = "", ...props }: ComponentProps<typeof NextLink> & { variant?: keyof typeof VARIANTS }) {
-  return <NextLink className={`focus-ring press inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-md font-medium ${VARIANTS[variant]} ${className}`} {...props} />;
+  return <NextLink className={`focus-ring press inline-flex h-control shrink-0 items-center justify-center gap-2 rounded-md px-3 text-md font-medium ${VARIANTS[variant]} ${className}`} {...props} />;
 }

@@ -274,7 +274,7 @@ export function Composer({ initial, dropped = [], onDone, generation, generated,
               <Icon name="attachment" className="h-3 w-3 shrink-0" />
               <span className="min-w-0 truncate text-ink-primary">{file.name}</span>
               {file.size ? <span className="shrink-0 tabular-nums text-ink-muted">{sizeOf(file.size)}</span> : null}
-              <IconButton icon="close" label={t("mail.attachment.remove", { name: file.name })} className="p-1" onClick={() => edit(setFiles)(files.filter((_, at) => at !== index))} />
+              <IconButton icon="close" label={t("mail.attachment.remove", { name: file.name })} size="inline" onClick={() => edit(setFiles)(files.filter((_, at) => at !== index))} />
             </li>
           ))}
         </ul>

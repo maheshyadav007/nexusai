@@ -83,13 +83,15 @@ export function ThreadRowView({ thread, excerpt, href, active = false, highlight
   return (
     <ContextMenu items={actions}>
     <div className="group relative">
-    <Link href={href ?? `/mail/all/${thread.id}`} draggable onDragStart={(event) => startDrag(event, (picked?.has(thread.id) ? [...picked.values()] : [thread]).map((row) => ({ id: row.id, subject: row.subject, category: row.category ?? null, category_source: row.category_source ?? null, why: row.why ?? null })))} aria-current={active ? "page" : undefined} className={`focus-ring flex items-start gap-2 border-b border-line-subtle px-3 py-3 transition-colors duration-fast ${active || pick?.checked ? "bg-selected" : "group-hover:bg-hover"}`}>
+    <Link href={href ?? `/mail/all/${thread.id}`} draggable onDragStart={(event) => startDrag(event, (picked?.has(thread.id) ? [...picked.values()] : [thread]).map((row) => ({ id: row.id, subject: row.subject, category: row.category ?? null, category_source: row.category_source ?? null, why: row.why ?? null })))} aria-current={active ? "page" : undefined} className={`focus-ring flex items-start gap-2 border-b border-line-subtle px-3 py-2 transition-colors duration-fast ${active || pick?.checked ? "bg-selected" : "group-hover:bg-hover"}`}>
       <span aria-hidden className={`mt-1 h-2 w-2 shrink-0 rounded-full ${unread ? "bg-accent-default" : ""} ${pick ? (pick.selecting ? "invisible" : "group-hover:invisible group-focus-within:invisible") : ""}`} />
       <span className="flex min-w-0 flex-1 flex-col gap-px">
+        {/* Two lines (2026-12-14): what it's about, then who, as a reader scans; the body's first
+            words only for a search, where they show the match. */}
         <span className="flex items-baseline justify-between gap-3">
           <span className={`min-w-0 truncate text-md ${unread ? "font-medium text-ink-primary" : "text-ink-secondary"}`}>
-            {people || BLANK_LINE}
-            {thread.message_count > 1 ? <span className="ml-1 text-sm tabular-nums text-ink-muted">{thread.message_count}</span> : null}
+            {subject}
+            {thread.message_count > 1 ? <span className="ml-1 text-sm font-normal tabular-nums text-ink-muted">{thread.message_count}</span> : null}
           </span>
           <span className="flex shrink-0 items-center gap-2 text-sm tabular-nums text-ink-muted">
             {thread.flagged ? (
@@ -105,9 +107,8 @@ export function ThreadRowView({ thread, excerpt, href, active = false, highlight
             {format(thread.last_date)}
           </span>
         </span>
-        <span className={`block truncate text-md ${unread ? "text-ink-primary" : "text-ink-secondary"}`}>{subject}</span>
         <span className="flex min-w-0 items-center gap-2 text-sm text-ink-muted">
-          <span className="min-w-0 flex-1 truncate">{highlight ? <Highlight text={excerpt ?? thread.snippet} words={highlight} /> : (excerpt || thread.snippet || BLANK_LINE)}</span>
+          <span className="min-w-0 flex-1 truncate">{people || BLANK_LINE}</span>
           {/* Why it's here, and whether the AI reads it, shows when the row is pointed at. */}
           <span className="invisible flex shrink-0 items-center gap-2 group-hover:visible group-focus-within:visible">
             <span role="img" aria-label={t(why.hidden ? "mail.why.side.hidden" : "mail.why.side.reads", { agent: lead })} className={why.hidden ? "text-ink-faint" : "text-accent-default"}>
@@ -124,6 +125,7 @@ export function ThreadRowView({ thread, excerpt, href, active = false, highlight
             ))}
           </span>
         </span>
+        {highlight || excerpt ? <span className="block truncate text-sm text-ink-muted">{highlight ? <Highlight text={excerpt ?? thread.snippet} words={highlight} /> : excerpt}</span> : null}
         {reason ? <span data-testid="priority-why" className="sr-only">{reason}</span> : null}
       </span>
     </Link>

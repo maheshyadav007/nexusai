@@ -225,6 +225,32 @@ function FilteredList({ text, words, role, category, location, base, title, sele
   );
 }
 
+const DAYS = ["today", "yesterday", "earlier"] as const;
+type DayName = (typeof DAYS)[number];
+
+/** Which of the list's days a date falls on, by the person's own calendar. */
+function dayName(iso: string): DayName {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const at = new Date(iso).getTime();
+  if (at >= start.getTime()) return "today";
+  start.setDate(start.getDate() - 1);
+  return at >= start.getTime() ? "yesterday" : "earlier";
+}
+
+/** The theme's control height in pixels, as the density setting makes it. */
+function useControlHeight(): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const read = () => setHeight(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--space-control")) || 0);
+    read();
+    const watch = new MutationObserver(read);
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-density"] });
+    return () => watch.disconnect();
+  }, []);
+  return height;
+}
+
 /** Why a conversation is in Priority, in a few words, so the view never seems random. */
 function priorityReason(thread: ThreadRow, inPriority: ReadonlySet<string>): string {
   if (thread.status === "waiting_on_you") return t("mail.priority.why.waiting");
@@ -247,11 +273,29 @@ function ThreadList({ title, role, category, location, base, icon, empty, select
   const count = first?.data?.total ?? 0;
   // Rows are all one height and never measured one by one. Measuring moves the list under a
   // scrollbar being dragged, so the thumb would stop following the mouse.
-  const virtual = useVirtualizer({ count, getScrollElement: () => scroller.current, estimateSize: () => rowHeight, overscan: 10 });
+  // A day's heading (Today, Yesterday, Earlier) sits on the first row of its day, one control
+  // tall, so a row with one is that much taller and every other row stays one height (2026-12-14).
+  const dayHeight = useControlHeight();
+  const pagesRef = useRef<ReturnType<typeof useThreadPages>>([]);
+  const wantedRef = useRef<number[]>([]);
+  const loadedAt = (index: number) => pagesRef.current[wantedRef.current.indexOf(Math.floor(index / PAGE_SIZE))]?.data?.threads[index % PAGE_SIZE];
+  const opensDay = (index: number): DayName | null => {
+    const thread = loadedAt(index);
+    if (!thread) return null;
+    const day = dayName(thread.last_date);
+    const before = index ? loadedAt(index - 1) : null;
+    if (index && !before) return null;
+    return !before || DAYS.indexOf(dayName(before.last_date)) < DAYS.indexOf(day) ? day : null;
+  };
+  const virtual = useVirtualizer({ count, getScrollElement: () => scroller.current, estimateSize: (index) => rowHeight + (opensDay(index) ? dayHeight : 0), overscan: 10 });
   const items = virtual.getVirtualItems();
   const wanted = [...new Set(items.map((item) => Math.floor(item.index / PAGE_SIZE)))];
   const pages = useThreadPages(role, category, location, wanted);
-  const rowAt = (index: number) => pages[wanted.indexOf(Math.floor(index / PAGE_SIZE))]?.data?.threads[index % PAGE_SIZE];
+  pagesRef.current = pages;
+  wantedRef.current = wanted;
+  const rowAt = loadedAt;
+  // Where the headings fall changes as pages load; the list is placed again only then.
+  const days = items.map((item) => opensDay(item.index) ?? "").join(",");
   // Every row loaded, at its place in the list, for shift-click, select all and the keys.
   const rows: ThreadRow[] = [];
   pages.forEach((page, at) => page?.data?.threads.forEach((thread, offset) => { rows[(wanted[at] ?? 0) * PAGE_SIZE + offset] = thread; }));
@@ -259,9 +303,10 @@ function ThreadList({ title, role, category, location, base, icon, empty, select
   usePublish(rows);
   useListKeys(list, useRowKeys(() => rows, selection, from));
   // The real height comes from text size, so it's read from one row, and only when it changes.
-  useEffect(() => virtual.measure(), [rowHeight, virtual]);
+  useEffect(() => virtual.measure(), [rowHeight, dayHeight, days, virtual]);
   const measureOne = useCallback((row: HTMLLIElement | null) => {
-    const height = row?.getBoundingClientRect().height;
+    // The row itself, without a day's heading above it.
+    const height = row?.querySelector("[data-row]")?.getBoundingClientRect().height;
     if (height) setRowHeight(height);
   }, []);
   // Virtual rows are placed by live measurements, which only a style can carry.
@@ -302,9 +347,11 @@ function ThreadList({ title, role, category, location, base, icon, empty, select
               );
             }
             const href = `${base}/${thread.id}`;
+            const day = opensDay(item.index);
             return (
               <li key={thread.id} data-index={item.index} ref={item.index === items[0]?.index ? measureOne : null} {...{ style: place }} data-testid="thread-row" className="absolute left-0 top-0 w-full">
-                <ThreadRowView thread={thread} href={href} active={pathname === href} pick={rowPick(selection, rows, item.index, thread)} from={from} {...(role === "priority" ? { reason: priorityReason(thread, inPriority) } : {})} />
+                {day ? <h3 data-testid="mail-day" className="flex h-control items-end border-b border-line-subtle px-4 pb-1 text-sm text-ink-muted">{t(`mail.day.${day}`)}</h3> : null}
+                <div data-row><ThreadRowView thread={thread} href={href} active={pathname === href} pick={rowPick(selection, rows, item.index, thread)} from={from} {...(role === "priority" ? { reason: priorityReason(thread, inPriority) } : {})} /></div>
               </li>
             );
           })}
@@ -325,7 +372,7 @@ function FolderProgress({ name }: { name: string }) {
   return (
     <div data-testid="folder-progress" className="flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle px-4 py-2 text-sm text-ink-secondary">
       <span className="tabular-nums">{t("mail.folder.here", { here: (row.here ?? 0).toLocaleString(), total: (row.on_server ?? 0).toLocaleString() })}</span>
-      <Button variant="quiet" className="py-px" loading={more.isPending} onClick={() => more.mutate({ folder: name })}>{t("mail.folder.getRest")}</Button>
+      <Button variant="quiet" size="inline" loading={more.isPending} onClick={() => more.mutate({ folder: name })}>{t("mail.folder.getRest")}</Button>
     </div>
   );
 }
@@ -366,9 +413,10 @@ export function MailWorkspace({ folder, category = null, location = null, childr
     <div className="flex h-full">
       <section aria-label={title} className={`min-h-0 w-full shrink-0 flex-col border-r border-line-subtle md:flex md:w-mail-list ${reading ? "hidden" : "flex"}`}>
         {selection.picked.size ? <BulkBar picked={selection.picked} scope={scope} from={from} onSet={selection.set} onClear={selection.clear} /> : (
-        <header className={`flex h-topbar shrink-0 items-center justify-between gap-3 px-4 ${folder === "inbox" || folder === "kept" || category ? "" : "border-b border-line-subtle"}`}>
+        <header className={`flex h-header shrink-0 items-center justify-between gap-3 px-4 ${folder === "inbox" || folder === "kept" || category ? "" : "border-b border-line-subtle"}`}>
           <div className="flex min-w-0 items-center gap-1">
-            <h1 className="truncate text-lg font-medium text-ink-primary">{title}</h1>
+            {/* The one header row's title, as on every page (2026-12-14). */}
+            <h1 className="truncate font-serif text-xl text-ink-primary">{title}</h1>
             <SyncNotice />
           </div>
           <div className="flex shrink-0 items-center gap-1">

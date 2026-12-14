@@ -5,8 +5,11 @@ import { Icon } from "@/ui/icons";
 import { t } from "@/ui/strings";
 import type { InputHTMLAttributes, Ref, TextareaHTMLAttributes } from "react";
 
-export const controlClass = (invalid: boolean, ok = false) =>
-  `focus-ring w-full rounded-md border bg-surface-raised px-3 py-2 text-md text-ink-primary transition-colors duration-fast placeholder:text-ink-muted disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-ink-muted ${invalid ? "border-status-danger" : ok ? "border-status-success" : "border-line-strong"}`;
+const fieldClass = (invalid: boolean, ok = false) =>
+  `focus-ring w-full rounded-md border bg-surface-raised px-3 text-md text-ink-primary transition-colors duration-fast placeholder:text-ink-muted disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-ink-muted ${invalid ? "border-status-danger" : ok ? "border-status-success" : "border-line-strong"}`;
+
+/** A one-line field: the theme's control height, like the buttons and tabs beside it. */
+export const controlClass = (invalid: boolean, ok = false) => `${fieldClass(invalid, ok)} h-control`;
 
 /** ok: the value is good to go, shown on the border (a name that's free). */
 export function Input({ invalid = false, ok = false, className = "", ...props }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean; ok?: boolean; ref?: Ref<HTMLInputElement> }) {
@@ -19,5 +22,5 @@ export function Input({ invalid = false, ok = false, className = "", ...props }:
 }
 
 export function Textarea({ invalid = false, className = "", ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean; ref?: Ref<HTMLTextAreaElement> }) {
-  return <textarea aria-invalid={invalid || undefined} className={`${controlClass(invalid)} ${className}`} {...props} />;
+  return <textarea aria-invalid={invalid || undefined} className={`${fieldClass(invalid)} py-2 ${className}`} {...props} />;
 }

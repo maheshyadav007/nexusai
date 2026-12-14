@@ -298,7 +298,7 @@ function Sorter({ senders, owner, total, calendar, alreadySorted, lead, onDone, 
     moved && moved.from === side ? (
       <div data-testid="sort-moved-note" role="status" className="flex items-center justify-between gap-3 rounded-md border border-dashed border-line-strong p-3 text-sm text-ink-muted">
         <span className="min-w-0">{t("mail.sort.movedHere", { name: moved.name, side: moved.to })}</span>
-        <Button variant="quiet" className="py-px" onClick={() => { setChoices((current) => ({ ...current, ...moved.before })); setMoved(null); }}>{t("mail.sort.undo")}</Button>
+        <Button variant="quiet" size="inline" onClick={() => { setChoices((current) => ({ ...current, ...moved.before })); setMoved(null); }}>{t("mail.sort.undo")}</Button>
       </div>
     ) : null;
   const other = (card: Card) => (!noFolder(card.place) && !card.group ? found.get(cardKey(card.side === "reads" ? "ignores" : "reads", card.place))?.members.length ?? 0 : 0);
@@ -401,7 +401,7 @@ function Sorter({ senders, owner, total, calendar, alreadySorted, lead, onDone, 
                   return (
                     <li key={first.sender} className="flex items-center justify-between gap-3 text-md">
                       <span className="min-w-0 truncate">{t("mail.sort.change", { name: members.length === 1 ? first.label : tn("mail.sort.senderCount", members.length), side: cardName(choice(first).place) })}</span>
-                      <Button variant="quiet" className="py-px" onClick={() => undo(members)}>{t("mail.sort.undo")}</Button>
+                      <Button variant="quiet" size="inline" onClick={() => undo(members)}>{t("mail.sort.undo")}</Button>
                     </li>
                   );
                 })}
@@ -582,7 +582,7 @@ function useMoves(members: readonly SortSender[], name: string): MenuItem[] {
 
 /** The one Move to button, on folder cards and on the rows of a card's window alike. */
 function MoveMenu({ name, items }: { name: string; items: readonly MenuItem[] }) {
-  return <Menu label={t("mail.sort.move", { name })} items={items} trigger={<Button variant="quiet" aria-label={t("mail.sort.move", { name })} className="shrink-0 gap-1 border border-line-subtle px-2 py-px text-sm">{t("mail.sort.moveButton")}<Icon name="chevronDown" className="h-3 w-3" /></Button>} />;
+  return <Menu label={t("mail.sort.move", { name })} items={items} trigger={<Button variant="quiet" aria-label={t("mail.sort.move", { name })} size="inline" className="shrink-0 gap-1 border border-line-subtle text-sm">{t("mail.sort.moveButton")}<Icon name="chevronDown" className="h-3 w-3" /></Button>} />;
 }
 
 /** One group: its name, size and Move to, and its senders under it when opened. A group of one

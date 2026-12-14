@@ -24,7 +24,7 @@ function GetMore({ row }: { row: Pipeline }) {
   const left = row.left ?? 0;
   const close = { onSuccess: () => setOpen(false) };
   return (
-    <Dialog title={t("pipelines.more.title")} description={t("pipelines.more.description", { left: left.toLocaleString() })} open={open} onOpenChange={setOpen} trigger={<Button variant="quiet" className="py-px">{t("pipelines.more")}</Button>}>
+    <Dialog title={t("pipelines.more.title")} description={t("pipelines.more.description", { left: left.toLocaleString() })} open={open} onOpenChange={setOpen} trigger={<Button variant="quiet" size="inline">{t("pipelines.more")}</Button>}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -57,10 +57,10 @@ export function PipelineRow({ row }: { row: Pipeline }) {
         </span>
         {row.available ? (
           <span className="flex shrink-0 items-center gap-2">
-            {stopped ? null : <Button variant="quiet" className="py-px" loading={run.isPending} onClick={() => run.mutate(row.id)}>{t("pipelines.run")}</Button>}
-            {row.history_open && !stopped ? <Button variant="quiet" className="py-px" loading={stop.isPending} onClick={() => stop.mutate(row.id)}>{t("pipelines.stop")}</Button> : null}
+            {stopped ? null : <Button variant="quiet" size="inline" loading={run.isPending} onClick={() => run.mutate(row.id)}>{t("pipelines.run")}</Button>}
+            {row.history_open && !stopped ? <Button variant="quiet" size="inline" loading={stop.isPending} onClick={() => stop.mutate(row.id)}>{t("pipelines.stop")}</Button> : null}
             {row.history_open || !row.left ? null : <GetMore row={row} />}
-            <Button variant="quiet" className="py-px" loading={pause.isPending} onClick={() => pause.mutate({ id: row.id, paused: !stopped })}>{t(stopped ? "pipelines.resume" : "pipelines.pause")}</Button>
+            <Button variant="quiet" size="inline" loading={pause.isPending} onClick={() => pause.mutate({ id: row.id, paused: !stopped })}>{t(stopped ? "pipelines.resume" : "pipelines.pause")}</Button>
           </span>
         ) : null}
       </div>

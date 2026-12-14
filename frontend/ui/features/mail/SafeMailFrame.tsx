@@ -60,11 +60,11 @@ export function SafeMailFrame({ html, title, showImages = true, sender }: { html
       {hasRemote && !showRemote ? (
         <div className="flex flex-wrap items-center gap-3 rounded-md bg-surface-sunken px-3 py-2 text-sm text-ink-secondary">
           {t("mail.remoteBlocked")}
-          <Button variant="quiet" className="py-px" onClick={() => setShowRemote(true)}>
+          <Button variant="quiet" size="inline" onClick={() => setShowRemote(true)}>
             {t("mail.remoteShow")}
           </Button>
           {sender ? (
-            <Button variant="quiet" className="py-px" onClick={() => setSender.mutate({ address: sender, allow: true })}>
+            <Button variant="quiet" size="inline" onClick={() => setSender.mutate({ address: sender, allow: true })}>
               {t("mail.remoteAlways")}
             </Button>
           ) : null}
@@ -73,11 +73,11 @@ export function SafeMailFrame({ html, title, showImages = true, sender }: { html
       {/* allow-same-origin only lets this page measure the frame. Without allow-scripts, nothing inside can run. */}
       <iframe ref={frame} title={title} sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={document(html, showRemote, !showQuotes)} onLoad={follow} className="w-full rounded-md border-0 bg-surface-raised" />
       <div className="flex flex-wrap gap-1">
-        <Button variant="quiet" className="py-px" onClick={() => setShowQuotes((current) => !current)}>
+        <Button variant="quiet" size="inline" onClick={() => setShowQuotes((current) => !current)}>
           {t(showQuotes ? "mail.quotes.hide" : "mail.quotes.show")}
         </Button>
         {hasRemote && showRemote && sender ? (
-          <Button variant="quiet" className="py-px" onClick={() => setSender.mutate({ address: sender, allow: false })}>
+          <Button variant="quiet" size="inline" onClick={() => setSender.mutate({ address: sender, allow: false })}>
             {t("mail.remoteNever")}
           </Button>
         ) : null}

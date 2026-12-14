@@ -96,10 +96,10 @@ export function FeedbackScreen() {
     <div className="flex flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-line-subtle pb-3">
         <div className="w-field"><Input aria-label={t("feedback.search")} placeholder={t("feedback.search")} value={words} onChange={(event) => setWords(event.target.value)} /></div>
-        {kinds.length > 2 ? <div className="w-field-narrow"><Select compact label={t("feedback.kinds")} value={kind} onChange={(value) => setKind(value as Kind)} options={kinds} /></div> : null}
-        <div className="w-field-narrow"><Select compact label={t("feedback.filter.agent")} value={agent} onChange={setAgent} options={agents} /></div>
-        {senders.length > 2 ? <div className="w-field-narrow"><Select compact label={t("feedback.filter.sender")} value={sender} onChange={setSender} options={senders} /></div> : null}
-        {accounts.length > 2 ? <div className="w-field-narrow"><Select compact label={t("feedback.filter.account")} value={account} onChange={setAccount} options={accounts} /></div> : null}
+        {kinds.length > 2 ? <div className="w-field-narrow"><Select label={t("feedback.kinds")} value={kind} onChange={(value) => setKind(value as Kind)} options={kinds} /></div> : null}
+        <div className="w-field-narrow"><Select label={t("feedback.filter.agent")} value={agent} onChange={setAgent} options={agents} /></div>
+        {senders.length > 2 ? <div className="w-field-narrow"><Select label={t("feedback.filter.sender")} value={sender} onChange={setSender} options={senders} /></div> : null}
+        {accounts.length > 2 ? <div className="w-field-narrow"><Select label={t("feedback.filter.account")} value={account} onChange={setAccount} options={accounts} /></div> : null}
         <span className="ml-auto text-sm tabular-nums text-ink-muted">{t("feedback.count", { shown: shown.length, total: rows.length })}</span>
       </div>
       {feedback.isPending ? <Skeleton className="mt-3 h-6 w-full" /> : null}

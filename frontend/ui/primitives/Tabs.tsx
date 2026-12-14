@@ -24,9 +24,9 @@ export function Tabs({ label, tabs, defaultValue, value, onValueChange, fill = f
   };
   const group = useId();
   const list = (
-    <RadixTabs.List aria-label={label} className="inline-flex shrink-0 flex-wrap gap-px rounded-md bg-surface-sunken p-px">
+    <RadixTabs.List aria-label={label} className="inline-flex h-control shrink-0 items-stretch gap-px rounded-md bg-surface-sunken p-px">
       {tabs.map((tab) => (
-        <RadixTabs.Trigger key={tab.value} value={tab.value} className="focus-ring relative rounded-md px-3 py-1 text-md text-ink-secondary transition-colors duration-fast hover:text-ink-primary data-[state=active]:font-medium data-[state=active]:text-ink-primary">
+        <RadixTabs.Trigger key={tab.value} value={tab.value} className="focus-ring relative flex items-center whitespace-nowrap rounded-md px-3 text-md text-ink-secondary transition-colors duration-fast hover:text-ink-primary data-[state=active]:font-medium data-[state=active]:text-ink-primary">
           {current === tab.value ? <ActiveMark group={group} /> : null}
           <span className="relative">{tab.label}</span>
         </RadixTabs.Trigger>

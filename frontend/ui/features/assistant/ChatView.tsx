@@ -754,7 +754,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             trailing={!managed ? <ModelPicker value={{ model: session.data?.session.model ?? null, effort: session.data?.session.effort ?? null }} onChange={(choice) => setModel.mutate({ id, ...choice })} /> : null}
             notice={managed && !asking ? <div data-testid="managed-chat-notice" className="flex items-start justify-between gap-3 px-1">
             <p className="text-sm text-ink-muted">{t(acknowledged ? "chat.managed.unlocked" : "chat.managed.warning")}</p>
-            <Button variant="quiet" className="shrink-0 py-px" disabled={!acknowledged} onClick={() => { setAcknowledged(!acknowledged); if (!acknowledged) requestAnimationFrame(() => editor.current?.focus()); }}>{t(acknowledged ? "chat.managed.lock" : "chat.managed.proceed")}</Button>
+            <Button variant="quiet" size="inline" className="shrink-0" disabled={!acknowledged} onClick={() => { setAcknowledged(!acknowledged); if (!acknowledged) requestAnimationFrame(() => editor.current?.focus()); }}>{t(acknowledged ? "chat.managed.lock" : "chat.managed.proceed")}</Button>
           </div> : null}
           />
 

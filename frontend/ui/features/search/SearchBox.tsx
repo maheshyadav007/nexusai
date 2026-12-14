@@ -71,7 +71,7 @@ function Palette({ onClose }: { onClose: () => void }) {
               <span className="min-w-0 flex-1 truncate text-md text-ink-primary"><Highlight text={row.label} words={settled} /></span>
               {row.detail ? <span className="w-1/4 shrink-0 truncate text-right text-sm text-ink-muted">{row.detail}</span> : null}
             </Pressable>
-            {row.forget ? <IconButton icon="close" label={t("search.recent.remove", { search: row.label })} onClick={row.forget} className="absolute right-1 top-1 p-1 opacity-0 transition-opacity duration-fast focus-visible:opacity-100 group-hover/row:opacity-100" /> : null}
+            {row.forget ? <IconButton icon="close" label={t("search.recent.remove", { search: row.label })} onClick={row.forget} size="inline" className="absolute right-1 top-1 opacity-0 transition-opacity duration-fast focus-visible:opacity-100 group-hover/row:opacity-100" /> : null}
           </li>
         ))}
       </ul>
@@ -149,7 +149,7 @@ export function SearchBox() {
           <Icon name="search" />
         </Pressable>
       ) : (
-        <Pressable data-testid="search-open" onClick={() => setOpen(true)} className="focus-ring flex w-full items-center gap-2 rounded-md border border-line-subtle bg-surface-page px-3 py-2 text-left text-md text-ink-muted transition-colors duration-fast hover:bg-hover">
+        <Pressable data-testid="search-open" onClick={() => setOpen(true)} className="focus-ring flex h-control w-full items-center gap-2 rounded-md border border-line-subtle bg-surface-page px-3 text-left text-md text-ink-muted transition-colors duration-fast hover:bg-hover">
           <Icon name="search" className="h-4 w-4 shrink-0" />
           <span className="min-w-0 flex-1 truncate">{t("search.box")}</span>
           <Kbd>{t(onMac ? "search.shortcut.mac" : "search.shortcut")}</Kbd>

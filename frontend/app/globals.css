@@ -593,3 +593,9 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
   background-color: theme(colors.surface.shade);
 }
 
+/* Under a letter's foot: a third of the sheet while there's room, the first thing given up when
+   the brief is long, so a short brief ends a third of the way up and a long one ends at the bottom. */
+.letter-rest {
+  flex: 0 999 33.333%;
+  min-height: 0;
+}

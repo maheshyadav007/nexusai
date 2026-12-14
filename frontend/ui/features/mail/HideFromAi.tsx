@@ -156,7 +156,7 @@ function HideDialog({ thread, reads, onClose }: { thread: number; reads: boolean
     ]} footer={(
       <>
         {step === 0 ? (
-          <span className="min-w-0 flex-1"><Button variant="quiet" className="py-px underline" loading={alone.isPending} onClick={() => alone.mutate()}>{t("hide.only")}</Button></span>
+          <span className="min-w-0 flex-1"><Button variant="quiet" size="inline" className="underline" loading={alone.isPending} onClick={() => alone.mutate()}>{t("hide.only")}</Button></span>
         ) : (
           <span className={`min-w-0 flex-1 ${moving > 0 ? "" : "invisible"}`}><Checkbox label={t("folder.new.moveNow", { count: moving.toLocaleString() })} checked={existing} onChange={setExisting} /></span>
         )}

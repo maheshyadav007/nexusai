@@ -55,11 +55,11 @@ function JobRow({ job }: { job: Job }) {
         </Link>
         <span className="flex shrink-0 items-center gap-2 text-sm text-ink-secondary">
           {job.status}
-          {session ? <Button variant="quiet" className="py-px" loading={stop.isPending} onClick={() => stop.mutate(session)}>{t("sessions.stop")}</Button> : null}
-          {job.kind === "sync" ? <Button variant="quiet" className="py-px" loading={stopSync.isPending} onClick={() => stopSync.mutate(MAIL_PIPELINE)}>{t("pipelines.stop")}</Button> : null}
-          {importing !== null ? <Button variant="quiet" className="py-px" onClick={() => pausePst.mutate(importing)}>{t("pst.pause")}</Button> : null}
-          {job.kind === "pst-search" ? <Button variant="quiet" className="py-px" onClick={() => stopLooking.mutate(undefined)}>{t("pst.find.stop")}</Button> : null}
-          {model ? <Button variant="quiet" className="py-px" onClick={() => cancelModel.mutate(model)}>{t("semantic.cancel")}</Button> : null}
+          {session ? <Button variant="quiet" size="inline" loading={stop.isPending} onClick={() => stop.mutate(session)}>{t("sessions.stop")}</Button> : null}
+          {job.kind === "sync" ? <Button variant="quiet" size="inline" loading={stopSync.isPending} onClick={() => stopSync.mutate(MAIL_PIPELINE)}>{t("pipelines.stop")}</Button> : null}
+          {importing !== null ? <Button variant="quiet" size="inline" onClick={() => pausePst.mutate(importing)}>{t("pst.pause")}</Button> : null}
+          {job.kind === "pst-search" ? <Button variant="quiet" size="inline" onClick={() => stopLooking.mutate(undefined)}>{t("pst.find.stop")}</Button> : null}
+          {model ? <Button variant="quiet" size="inline" onClick={() => cancelModel.mutate(model)}>{t("semantic.cancel")}</Button> : null}
         </span>
       </div>
       {job.progress != null && job.total ? <Progress label={job.title} value={job.progress} max={job.total} /> : null}

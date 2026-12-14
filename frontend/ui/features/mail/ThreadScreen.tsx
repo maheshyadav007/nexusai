@@ -104,7 +104,7 @@ function Attachments({ message, onOpen }: { message: MessageView; onOpen: (index
         </ul>
       ) : null}
       {message.hidden_attachments > 0 ? (
-        <Button variant="quiet" className="py-px" onClick={() => setShowHidden((current) => !current)}>
+        <Button variant="quiet" size="inline" onClick={() => setShowHidden((current) => !current)}>
           {t(showHidden ? "mail.hidden.hide" : "mail.hidden.show", { count: message.hidden_attachments })}
         </Button>
       ) : null}
@@ -121,7 +121,7 @@ function Body({ message }: { message: MessageView }) {
     <div className="flex flex-col items-start gap-2">
       <div className="whitespace-pre-wrap break-words text-md text-ink-primary">{showAll ? message.text : message.own_text || message.text}</div>
       {hasQuoted ? (
-        <Button variant="quiet" className="py-px" onClick={() => setShowAll((current) => !current)}>
+        <Button variant="quiet" size="inline" onClick={() => setShowAll((current) => !current)}>
           {t(showAll ? "mail.quotes.hide" : "mail.quotes.show")}
         </Button>
       ) : null}
@@ -168,7 +168,7 @@ function WhyHere({ thread, reason }: { thread: number; reason: string }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
       <span>{t("mail.why", { reason })}</span>
-      <Dialog title={t("runs.title")} shape="drawer" open={open} onOpenChange={setOpen} trigger={<Button variant="quiet" className="py-px">{t("runs.open")}</Button>}>
+      <Dialog title={t("runs.title")} shape="drawer" open={open} onOpenChange={setOpen} trigger={<Button variant="quiet" size="inline">{t("runs.open")}</Button>}>
         <ul className="flex flex-col gap-3 overflow-y-auto">
           {(runs.data?.runs ?? []).map((run) => (
             <li key={run.id} data-testid="triage-run" className="flex flex-col gap-1 rounded-md border border-line-subtle p-3 text-md text-ink-secondary">

@@ -110,7 +110,7 @@ function TaskRow({ task }: { task: Task }) {
           <div className="md:col-span-2">
             <Field label={t("tasks.title")}>{({ invalid, ...control }) => <Input invalid={invalid} value={title} onChange={(event) => setTitle(event.target.value)} onBlur={() => title.trim() && title !== task.title && update({ title: title.trim() })} {...control} />}</Field>
           </div>
-          <Field label={t("tasks.statusLabel")}>{({ id }) => <Select compact id={id} value={task.status} options={STATUSES} onChange={(status) => update({ status: status as Task["status"] })} />}</Field>
+          <Field label={t("tasks.statusLabel")}>{({ id }) => <Select id={id} value={task.status} options={STATUSES} onChange={(status) => update({ status: status as Task["status"] })} />}</Field>
           <Field label={t("tasks.due")}>{({ invalid, ...control }) => <Input className="py-1" type="date" invalid={invalid} value={task.due ?? ""} onChange={(event) => update({ due: event.target.value || null })} {...control} />}</Field>
           <div className="md:col-span-2">
             <Field label={t("tasks.notes")}>{({ invalid, ...control }) => <Textarea invalid={invalid} rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} onBlur={() => notes !== task.notes && update({ notes })} {...control} />}</Field>

@@ -131,7 +131,7 @@ export function LocalModelSettings({ brief = false, bare = false }: { brief?: bo
           // Keyed on failing, so a download that fails while you watch opens the other ways to get it too.
           <ExpandRow key={model.state === "failed" ? "failed" : "fine"} label={t("semantic.more")} title={t("semantic.more")} defaultOpen={model.state === "failed"}>
             <SettingRow label={t("semantic.choose")} description={t("semantic.choose.note")}>
-              <Select compact label={t("semantic.choose")} value={model.id} options={status.models.map((row) => ({ value: row.id, label: row.label }))} onChange={(id) => choose.mutate(id)} />
+              <Select label={t("semantic.choose")} value={model.id} options={status.models.map((row) => ({ value: row.id, label: row.label }))} onChange={(id) => choose.mutate(id)} />
             </SettingRow>
             <form
               className="flex flex-col gap-2"

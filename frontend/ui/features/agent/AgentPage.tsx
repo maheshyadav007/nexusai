@@ -56,7 +56,7 @@ export function AgentPage({ id, onClose, opening = "parts" }: { id: string; onCl
   const compact = Boolean(onClose);
   // Beside the chart each tab pads and scrolls itself under the one header row.
   const pane = (content: React.ReactNode, scroll = true) => (compact ? <div className={scroll ? "quiet-scroll min-h-0 flex-1 overflow-y-auto px-6 py-4" : "fill-column px-6 pt-3"}>{content}</div> : content);
-  const picker = <Select compact label={t("agentPage.sample")} value={thread} onChange={setThread} options={[{ value: PROMPT_ONLY, label: t("agentPage.sample.promptOnly") }, { value: LATEST, label: t("agentPage.sample.latest") }, ...samples.map((row) => ({ value: String(row.id), label: row.subject || t("mail.noSubject") }))]} />;
+  const picker = <Select label={t("agentPage.sample")} value={thread} onChange={setThread} options={[{ value: PROMPT_ONLY, label: t("agentPage.sample.promptOnly") }, { value: LATEST, label: t("agentPage.sample.latest") }, ...samples.map((row) => ({ value: String(row.id), label: row.subject || t("mail.noSubject") }))]} />;
   const tabs = [
     { value: "parts", label: t("agentPage.tab.prompt"), content: pane(<Parts compact={compact} agent={id} only={thread === PROMPT_ONLY} thread={thread === PROMPT_ONLY || thread === LATEST ? null : Number(thread)} picker={picker} />, false) },
     { value: "runs", label: t("agentPage.tab.runs"), content: pane(<Runs compact={compact} agent={id} />) },
@@ -220,7 +220,7 @@ function PartEditor({ agent, part }: { agent: string; part: Editable }) {
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="w-field">
-          <Select compact label={t("agentPage.versions")} value={live.id === null ? BUILT_IN : String(live.id)} onChange={(value) => restore.mutate({ agent, part, version: value === BUILT_IN ? null : Number(value) })} options={versions.data.versions.map((version) => ({ value: version.id === null ? BUILT_IN : String(version.id), label: label(version) }))} />
+          <Select label={t("agentPage.versions")} value={live.id === null ? BUILT_IN : String(live.id)} onChange={(value) => restore.mutate({ agent, part, version: value === BUILT_IN ? null : Number(value) })} options={versions.data.versions.map((version) => ({ value: version.id === null ? BUILT_IN : String(version.id), label: label(version) }))} />
         </div>
         {live.id !== null ? <Badge>{t("agentPage.edited")}</Badge> : null}
       </div>

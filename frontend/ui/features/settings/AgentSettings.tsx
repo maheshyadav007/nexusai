@@ -90,7 +90,7 @@ function PermissionSection({ section, tools, value, update }: { section: ToolSec
     >
       {tools.map((tool) => (
         <SettingRow key={tool.name} label={tool.label} description={tool.description}>
-          <Select compact label={tool.label} value={tool.level} options={LEVEL_OPTIONS} onChange={(level) => update({ tools: { ...value.tools, [tool.name]: level as Level } })} />
+          <Select label={tool.label} value={tool.level} options={LEVEL_OPTIONS} onChange={(level) => update({ tools: { ...value.tools, [tool.name]: level as Level } })} />
         </SettingRow>
       ))}
     </ExpandRow>
@@ -217,16 +217,16 @@ export function SendCheckSettingsCard() {
   return (
     <Card title={t("checks.title")} description={t("checks.description")}>
       <SettingRow label={t("checks.external")}>
-        <Select compact label={t("checks.external")} value={value.external_recipient ?? "warn"} options={CHECK_OPTIONS} onChange={(level) => update({ external_recipient: level as CheckLevel })} />
+        <Select label={t("checks.external")} value={value.external_recipient ?? "warn"} options={CHECK_OPTIONS} onChange={(level) => update({ external_recipient: level as CheckLevel })} />
       </SettingRow>
       <SettingRow label={t("checks.attachment")}>
-        <Select compact label={t("checks.attachment")} value={value.missing_attachment ?? "warn"} options={CHECK_OPTIONS} onChange={(level) => update({ missing_attachment: level as CheckLevel })} />
+        <Select label={t("checks.attachment")} value={value.missing_attachment ?? "warn"} options={CHECK_OPTIONS} onChange={(level) => update({ missing_attachment: level as CheckLevel })} />
       </SettingRow>
       <SettingRow label={t("checks.tooBig")}>
-        <Select compact label={t("checks.tooBig")} value={value.too_big ?? "block"} options={CHECK_OPTIONS} onChange={(level) => update({ too_big: level as CheckLevel })} />
+        <Select label={t("checks.tooBig")} value={value.too_big ?? "block"} options={CHECK_OPTIONS} onChange={(level) => update({ too_big: level as CheckLevel })} />
       </SettingRow>
       <SettingRow label={t("checks.newer")}>
-        <Select compact label={t("checks.newer")} value={value.newer_reply ?? "warn"} options={CHECK_OPTIONS} onChange={(level) => update({ newer_reply: level as CheckLevel })} />
+        <Select label={t("checks.newer")} value={value.newer_reply ?? "warn"} options={CHECK_OPTIONS} onChange={(level) => update({ newer_reply: level as CheckLevel })} />
       </SettingRow>
       <SettingRow label={t("checks.undo")}>
         <Input className="py-1" aria-label={t("checks.undo")} type="number" min={0} max={60} value={value.undo_seconds ?? 5} onChange={(event) => update({ undo_seconds: Number(event.target.value) })} />
@@ -260,7 +260,7 @@ export function GuardSettings() {
             <div className="flex items-center gap-3">
               <span className="min-w-0 flex-1 text-md text-ink-primary">{rule.name}</span>
               <div className="w-rail-wide shrink-0">
-                <Select compact label={t("guard.action")} value={rule.action ?? "mask"} options={ACTION_OPTIONS} onChange={(action) => change(index, { action: action as GuardRule["action"] })} />
+                <Select label={t("guard.action")} value={rule.action ?? "mask"} options={ACTION_OPTIONS} onChange={(action) => change(index, { action: action as GuardRule["action"] })} />
               </div>
               <Switch label={rule.name} hideLabel checked={rule.enabled ?? true} onChange={(enabled) => change(index, { enabled })} />
             </div>
@@ -376,7 +376,7 @@ function SoundSettings() {
     <>
       <SettingRow label={t("sound.play")} description={t("sound.play.description")}>
         <div className="flex items-center justify-end gap-2">
-          <Button variant="quiet" className="py-px" onClick={playChime}>{t("sound.try")}</Button>
+          <Button variant="quiet" size="inline" onClick={playChime}>{t("sound.try")}</Button>
           <Switch label={t("sound.play")} hideLabel checked={!muted} onChange={(on) => update.mutate({ sound_muted: !on })} />
         </div>
       </SettingRow>

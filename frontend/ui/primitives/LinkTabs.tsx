@@ -15,7 +15,7 @@ export interface LinkTab {
 }
 
 const TAB = {
-  md: "h-6 px-3 text-md",
+  md: "h-control px-3 text-md",
   sm: "h-5 px-2 text-sm",
 } as const;
 

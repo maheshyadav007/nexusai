@@ -292,8 +292,8 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
                   ))}
                 </ul>
                 <div className="flex gap-3">
-                  <Button variant="quiet" className="py-px" disabled={lines.length >= MOST_LINES} onClick={() => setLines((list) => [...list, line("subject")])}>{t("folder.new.and")}</Button>
-                  <Button variant="quiet" className="py-px" disabled={lines.length >= MOST_LINES} onClick={() => setLines((list) => [...list, line("subject", true)])}>{t("folder.new.addUnless")}</Button>
+                  <Button variant="quiet" size="inline" disabled={lines.length >= MOST_LINES} onClick={() => setLines((list) => [...list, line("subject")])}>{t("folder.new.and")}</Button>
+                  <Button variant="quiet" size="inline" disabled={lines.length >= MOST_LINES} onClick={() => setLines((list) => [...list, line("subject", true)])}>{t("folder.new.addUnless")}</Button>
                 </div>
               </>
             ) : (
@@ -349,8 +349,8 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
                 {Array.from({ length: spare }, (_, index) => <RuleLine key={`spare-${index}`} item={line()} first={false} hidden onChange={() => undefined} onRemove={() => undefined} />)}
               </ul>
               <div className="flex gap-3">
-                <Button variant="quiet" className="py-px" disabled={lines.length >= MOST_LINES} onClick={() => setLines((list) => [...list, line("subject")])}>{t("folder.new.and")}</Button>
-                <Button variant="quiet" className="py-px" disabled={lines.length >= MOST_LINES} onClick={() => setLines((list) => [...list, line("subject", true)])}>{t("folder.new.addUnless")}</Button>
+                <Button variant="quiet" size="inline" disabled={lines.length >= MOST_LINES} onClick={() => setLines((list) => [...list, line("subject")])}>{t("folder.new.and")}</Button>
+                <Button variant="quiet" size="inline" disabled={lines.length >= MOST_LINES} onClick={() => setLines((list) => [...list, line("subject", true)])}>{t("folder.new.addUnless")}</Button>
               </div>
             </div>
             {chosen === "smart" ? (
@@ -373,7 +373,7 @@ export function NewFolder({ open, onOpenChange, inside = "home:reads", onMade, c
                   </>
                 )}
               </span>
-              {counts?.conversations ? <Button variant="quiet" className="py-px underline" aria-expanded={viewing} onClick={() => setViewing(!viewing)}>{t(viewing ? "folder.new.hide" : "folder.new.view")}</Button> : null}
+              {counts?.conversations ? <Button variant="quiet" size="inline" className="underline" aria-expanded={viewing} onClick={() => setViewing(!viewing)}>{t(viewing ? "folder.new.hide" : "folder.new.view")}</Button> : null}
             </div>
             {/* The list opens here, at one height for every tab, and scrolls inside. */}
             <Reveal open={viewing && Boolean(counts?.conversations)}>
