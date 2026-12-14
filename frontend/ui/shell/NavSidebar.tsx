@@ -64,7 +64,7 @@ function NavRow({ item, active, collapsed, count, attention, fresh, live = false
         {collapsed ? null : <span className="min-w-0 flex-1 truncate">{label}</span>}
         {counted && count ? (
           <>
-            <span aria-hidden>{attention ? <AttentionCount value={count} /> : <CountPop value={count} className="text-sm text-ink-muted" />}</span>
+            <span aria-hidden>{attention ? <AttentionCount value={count} /> : <CountPop value={count} className="text-xs text-ink-muted" />}</span>
             {/* Hidden, so it isn't part of the link's name, yet still read as its description. */}
             <span id={countId} hidden>{t(attention ? "nav.count.attention" : "nav.count.quiet", { count })}</span>
           </>

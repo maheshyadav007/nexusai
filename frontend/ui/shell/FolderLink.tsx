@@ -58,7 +58,7 @@ export function FolderLink({ href, icon, tone, label, unread, active, depth = 0,
           <span aria-hidden className={`relative flex shrink-0 ${TONE_ICON[tone]}`}><Icon name={icon} filled={active} /></span>
         </Tooltip>
         <span className="relative min-w-0 flex-1 truncate">{label}</span>
-        {unread ? <span aria-hidden className="relative"><CountPop value={unread} className="text-sm text-ink-muted" /></span> : null}
+        {unread ? <span aria-hidden className="relative"><CountPop value={unread} className="text-xs text-ink-muted" /></span> : null}
         {fold ? <Icon name="chevronDown" aria-hidden className={`relative h-3 w-3 shrink-0 text-ink-muted transition-transform duration-fast ${fold.open ? "" : "-rotate-90"}`} /> : null}
         {opens ? <Icon name="chevronRight" className="relative h-3 w-3 shrink-0 text-ink-muted" /> : null}
       </Link>)}
