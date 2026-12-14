@@ -5,6 +5,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-14
 
 **Fixed**
+- Default folders set in the config (like `[PLM]` and `[Swarm]`) now always win: a subject starting with `[PLM]` goes to PLM, kept from the AI, whoever sent it, even from a sender you sorted elsewhere. A default folder added to the config later reaches Homes that already exist, and one with the name of a folder you have (in any case) uses that folder instead of making a second.
 - Writing to an agent (like "@stark what are you doing?") while Posty was still handing work over no longer breaks the chat with "No tool output found for function call". A chat already broken this way works again on its next message.
 
 **Planned**

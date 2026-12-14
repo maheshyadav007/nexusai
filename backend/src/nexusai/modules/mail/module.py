@@ -1827,60 +1827,60 @@ def _file_existing(ctx: Context, name: str, conditions: list[RuleCondition]) -> 
     return len(changed_threads)
 
 
-SUBJECT_REPLY_PREFIXES = ("",)
-
-
 def _add_starter_categories(ctx: Context) -> None:
-    """Once for each Home, with what's already here filed too. An empty one stays out of the sidebar."""
+    """Each default folder once per Home, older Homes too, with the mail already here filed.
+    A folder of that name in any case is the one used; one the person removed isn't brought back."""
     db = ctx.bus.db
-    if not ctx.config.mail.starter_categories or db.fetch_all(
-        "SELECT 1 FROM mail_starter_categories LIMIT 1"
-    ):
-        return
+    added = db.fetch_all("SELECT name FROM mail_starter_categories")
+    done = {row["name"].casefold() for row in added if row["name"]}
+    # Added before names were kept: what's still there counts as added.
+    legacy = any(row["name"] is None for row in added)
+    changed_any = False
     for starter in ctx.config.mail.starter_categories:
-        name, prefix = starter["name"], starter["subject_prefix"]
-        rule_name = CATEGORY_RULE_PREFIX + name
+        key = starter["name"].casefold()
+        existing = folders.find(db, starter["name"])
+        if key in done or (legacy and existing is not None):
+            continue
+        done.add(key)
+        name = existing["name"] if existing else " ".join(starter["name"].split())
+        condition = RuleCondition(field="subject_prefix", value=starter["subject_prefix"])
+        canonical = CATEGORY_RULE_PREFIX + name
 
-        def changed(
-            existing: list[MailRule],
-            rule_name: str = rule_name,
+        def change(
+            current: list[MailRule],
             name: str = name,
-            prefix: str = prefix,
+            condition: RuleCondition = condition,
+            canonical: str = canonical,
+            fresh: bool = existing is None,
         ) -> list[MailRule]:
-            if any(rule.name == rule_name for rule in existing):
-                return existing
-            condition = RuleCondition(field="subject_prefix", value=prefix)
-            return [
-                *existing,
-                MailRule(
-                    name=rule_name,
-                    conditions=[condition],
-                    actions=RuleActions(category=name, skip_agent=True, read_replies=False),
-                ),
-            ]
+            if any(r.actions.category == name and r.conditions == [condition] for r in current):
+                return current
+            # A folder that was there keeps its own rule; this one goes beside it.
+            rule_name = canonical if fresh else f"{canonical}: {condition.value}"
+            actions = RuleActions(category=name, skip_agent=True, read_replies=False)
+            return [*current, MailRule(name=rule_name, conditions=[condition], actions=actions)]
 
-        rules.change_rules(ctx.config.home, changed)
-        patterns = [f"{reply}{prefix}%" for reply in SUBJECT_REPLY_PREFIXES]
-        marks = " OR ".join("m.subject LIKE ?" for _ in patterns)
+        rules.change_rules(ctx.config.home, change)
+        now = datetime.now(UTC).isoformat()
         with db.transaction() as tx:
             tx.execute(
                 # Automated mail, kept to itself, so it's never suggested for the Priority inbox.
-                "INSERT OR IGNORE INTO mail_categories (name, source, priority_suggested, created)"
-                " VALUES (?, 'rule', ?, ?)",
-                (name, PRIORITY_DECLINED, datetime.now(UTC).isoformat()),
+                "INSERT OR IGNORE INTO mail_categories (name, source, mode, description, ai_reads,"
+                " priority_suggested, created) VALUES (?, 'rule', 'exact', ?, 0, ?, ?)",
+                (name, name, PRIORITY_DECLINED, now),
+            )
+            # Asked for as hidden from the AI, so a folder that was there already becomes so.
+            tx.execute(
+                "UPDATE mail_categories SET mode = 'exact', ai_reads = 0 WHERE name = ?",
+                (name,),
             )
             tx.execute(
-                "UPDATE threads AS t SET category = ?, category_source = 'rule', why = ? WHERE"  # noqa: S608
-                " COALESCE(t.category_source, '') != 'user' AND EXISTS"
-                f" (SELECT 1 FROM messages m WHERE m.thread_id = t.id AND ({marks}))",
-                (name, f"Matched the category “{name}”", *patterns),
+                "INSERT INTO mail_starter_categories (added, name) VALUES (?, ?)", (now, name)
             )
-    with db.transaction() as tx:
-        tx.execute(
-            "INSERT INTO mail_starter_categories (added) VALUES (?)",
-            (datetime.now(UTC).isoformat(),),
-        )
-    _categories_changed(ctx)
+        _file_existing(ctx, name, [condition])
+        changed_any = True
+    if changed_any:
+        _categories_changed(ctx)
 
 
 def _automated_folder(ctx: Context) -> None:
