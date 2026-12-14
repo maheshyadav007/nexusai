@@ -145,7 +145,7 @@ function Parts({ agent, thread, only, picker, compact }: { agent: string; thread
     const key = IN_TASK.has(part.name) ? "given" : part.name;
     return (
       <li key={part.name}>
-        <Pressable data-testid="agent-part" aria-current={current === key && !IN_TASK.has(part.name) ? "location" : undefined} onClick={() => pick(part)} className={`flex w-full flex-wrap items-baseline gap-x-1 rounded-md px-2 py-1 text-left text-sm leading-snug ${current === key && !IN_TASK.has(part.name) ? "bg-surface-raised font-medium text-ink-primary shadow-raised" : "text-ink-secondary hover:bg-hover"}`}>
+        <Pressable data-testid="agent-part" aria-current={current === key && !IN_TASK.has(part.name) ? "location" : undefined} onClick={() => pick(part)} className={`flex w-full flex-wrap items-baseline gap-x-1 rounded-md px-2 py-1 text-left text-sm ${current === key && !IN_TASK.has(part.name) ? "bg-surface-raised font-medium text-ink-primary shadow-raised" : "text-ink-secondary hover:bg-hover"}`}>
           <span>{partName(part.name)}</span>
           {part.edited ? <span className="text-xs font-normal text-ink-muted">{t("agentPage.edited")}</span> : null}
         </Pressable>

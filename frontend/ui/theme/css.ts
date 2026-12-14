@@ -31,6 +31,18 @@ const GROUPS: Readonly<Record<"panel" | "aside", readonly string[]>> = {
   ],
 };
 
+function typeVars(type: { size: Record<string, string>; line: Record<string, string>; reading: string }): string[] {
+  return [
+    ...Object.entries(type.size).map(([name, value]) => `--type-size-${name}: ${value};`),
+    ...Object.entries(type.line).map(([name, value]) => `--type-line-${name}: ${value};`),
+    `--type-line-reading: ${type.reading};`,
+  ];
+}
+
+function spaceVars(space: Record<string, string>): string[] {
+  return Object.entries(space).map(([name, value]) => `--space-${name}: ${value};`);
+}
+
 export function themeToCss(theme: Theme, isDefault: boolean): string {
   const lines: string[] = [`color-scheme: ${theme.mode};`];
   for (const [group, values] of Object.entries(theme.color)) {
@@ -38,11 +50,9 @@ export function themeToCss(theme: Theme, isDefault: boolean): string {
       lines.push(`--color-${group}-${name}: ${channels(value)};`);
     }
   }
-  for (const [name, value] of Object.entries(theme.type.size)) {
-    lines.push(`--type-size-${name}: max(${theme.type.minSize}, calc(${value} * var(--text-scale)));`);
-  }
+  lines.push(...typeVars(theme.type));
   for (const [name, value] of Object.entries(theme.type.family)) lines.push(`--type-family-${name}: var(--font-${value});`);
-  for (const [name, value] of Object.entries(theme.space)) lines.push(`--space-${name}: calc(${value} * var(--density-scale));`);
+  lines.push(...spaceVars(theme.space));
   for (const [name, value] of Object.entries(theme.radius)) lines.push(`--radius-${name}: ${value};`);
   for (const [name, value] of Object.entries(theme.shadow)) lines.push(`--shadow-${name}: ${value};`);
   for (const [name, value] of Object.entries(theme.motion)) lines.push(`--motion-${name}: ${value};`);
@@ -62,9 +72,11 @@ export function themeToCss(theme: Theme, isDefault: boolean): string {
   // :where() has no specificity, so the default never overrides a selected theme.
   const selector = `${isDefault ? ":where(:root), " : ""}[data-theme="${theme.id}"]`;
   const body = lines.map((line) => `  ${line}`).join("\n");
+  const step = (attribute: string, key: string, vars: string[]) =>
+    `${selector.split(", ").map((s) => `${s}[${attribute}="${key}"]`).join(", ")} { ${vars.join(" ")} }`;
   const scales = [
-    ...Object.entries(theme.scale.density).map(([k, v]) => `${selector.split(", ").map((s) => `${s}[data-density="${k}"]`).join(", ")} { --density-scale: ${v}; }`),
-    ...Object.entries(theme.scale.text).map(([k, v]) => `${selector.split(", ").map((s) => `${s}[data-text-size="${k}"]`).join(", ")} { --text-scale: ${v}; }`),
+    ...Object.entries(theme.scale.text).map(([key, value]) => step("data-text-size", key, typeVars(value))),
+    ...Object.entries(theme.scale.density).map(([key, value]) => step("data-density", key, spaceVars(value))),
   ];
   const accents = Object.entries(theme.accents).map(([name, values]) => {
     const scoped = selector.split(", ").map((s) => `${s}[data-accent="${name}"]`).join(", ");
@@ -72,7 +84,7 @@ export function themeToCss(theme: Theme, isDefault: boolean): string {
     // What's running shows in the accent, so it follows the person's choice.
     return `${scoped} {\n${body}\n  --color-agent-running: ${channels(values.default)};\n}`;
   });
-  return `${selector} {\n  --density-scale: 1;\n  --text-scale: 1;\n${body}\n}\n${scales.join("\n")}\n${accents.join("\n")}\n`;
+  return `${selector} {\n${body}\n}\n${scales.join("\n")}\n${accents.join("\n")}\n`;
 }
 
 /** The font pair a person picked, over whichever theme is on (:root raises it above the theme),

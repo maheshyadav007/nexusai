@@ -181,7 +181,7 @@ function UserMessage({ message, onEdit, note, side = "right", name, extra, names
       {name ? <span className={`text-sm font-medium ${inkFor(name)}`}>{name}</span> : null}
       {/* Yours in the accent's fill, theirs on raised paper, and one that names you edged in wax,
           so who said what reads at a glance (2026-12-08). */}
-      <div data-names-me={namesMe || undefined} className={`max-w-full whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-md leading-relaxed ${side === "left" ? `border border-line-subtle bg-surface-raised text-ink-primary shadow-raised ${namesMe ? "border-l-2 border-l-seal-wax" : ""}` : "bg-accent-fill text-accent-fillOn"}`}>
+      <div data-names-me={namesMe || undefined} className={`max-w-full whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-md ${side === "left" ? `border border-line-subtle bg-surface-raised text-ink-primary shadow-raised ${namesMe ? "border-l-2 border-l-seal-wax" : ""}` : "bg-accent-fill text-accent-fillOn"}`}>
         {quote ? <blockquote className={`border-l-2 border-line-strong pl-3 text-ink-secondary ${rest ? "mb-2" : ""}`}>{quote}</blockquote> : null}
         {splitMentions(rest).map((part, at) => (part.mention ? <mark key={at} className="rounded-sm bg-chat-mention px-1 font-medium text-chat-mentionInk">{part.text}</mark> : part.text))}
       </div>

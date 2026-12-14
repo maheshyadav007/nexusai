@@ -3,7 +3,12 @@ import { FONT_CATALOG } from "./font-catalog";
 
 const hex = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
 const size = z.string().regex(/^\d+(\.\d+)?(px|rem)$/);
-const scale = z.number().positive();
+// A size in whole pixels: a fraction lands text and lines between pixels, and they blur or jitter.
+const pixels = z.string().regex(/^\d+px$/, "Whole pixels only, like 13px");
+const typeSizes = z.strictObject({ xs: pixels, sm: pixels, md: pixels, lg: pixels, xl: pixels, title: pixels, display: pixels, hero: pixels });
+// One step of type: each size with its own line, and the line long text is read on.
+const typeStep = z.strictObject({ size: typeSizes, line: typeSizes, reading: pixels });
+const spaceStep = z.record(z.string(), pixels).refine((space) => "heading" in space && "closing" in space, "A theme needs the heading and closing spaces");
 const layer = z.string().regex(/^\d+$/);
 // default: accent as text and marks. fill: buttons and other things you press, with fillOn on them.
 const accent = z.strictObject({ default: hex, hover: hex, bright: hex, on: hex, fill: hex, fillHover: hex, fillOn: hex });
@@ -47,15 +52,17 @@ export const themeSchema = z
     texture: z.strictObject({ grain: z.string(), blend: z.enum(["multiply", "soft-light", "overlay"]) }),
     // The colours offered in Settings, in order. Every theme lists the same ids; the first is the default.
     accents: z.record(z.string().regex(/^[a-z0-9-]+$/), namedAccent).refine((all) => Object.keys(all).length > 0, "A theme needs at least one accent"),
+    // Medium text and comfortable spacing; the other steps are under scale.
     type: z.strictObject({
-      minSize: size,
-      size: z.strictObject({ xs: size, sm: size, md: size, lg: size, xl: size, title: size, display: size, hero: size }),
+      size: typeSizes,
+      line: typeSizes,
+      reading: pixels,
       family: z.strictObject({ sans: z.enum(FONT_CATALOG.sans), serif: z.enum(FONT_CATALOG.serif), mono: z.enum(FONT_CATALOG.mono) }),
     }),
     // The scale (1–7), and named spaces reused wherever the same gap is meant (2026-12-05):
     // heading, the extra room under a page's heading before its content; closing, the room above
     // a closing note such as the brief's P.S.
-    space: z.record(z.string(), size).refine((space) => "heading" in space && "closing" in space, "A theme needs the heading and closing spaces"),
+    space: spaceStep,
     // Corners nest: a card's radius minus its padding is the radius of a control inside it.
     radius: z.strictObject({ xs: size, sm: size, md: size, lg: size, sheet: size, full: size }),
     shadow: z.strictObject({ raised: z.string(), overlay: z.string(), sheet: z.string() }),
@@ -69,9 +76,11 @@ export const themeSchema = z
     // How a page's titled groups sit, for Settings and Back office alike. panel: each group on its
     // own soft panel with its name on top. aside: the name on the left, one line between groups.
     template: z.strictObject({ groups: z.enum(["panel", "aside"]) }),
+    // The steps either side of the defaults, written out rather than multiplied (2026-12-14), so
+    // every size stays a whole pixel. Medium is type, comfortable is space.
     scale: z.strictObject({
-      density: z.strictObject({ compact: scale, comfortable: scale, spacious: scale }),
-      text: z.strictObject({ small: scale, medium: scale, large: scale }),
+      text: z.strictObject({ small: typeStep, large: typeStep }),
+      density: z.strictObject({ compact: spaceStep, spacious: spaceStep }),
     }),
   })
   .strict();

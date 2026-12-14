@@ -18,6 +18,20 @@ describe("themes", () => {
     expect(themes.map((theme) => theme.mode).sort()).toEqual(["dark", "light"]);
   });
 
+  it("every size, line and space is a whole pixel at every step, so nothing blurs or jitters", () => {
+    for (const theme of themes) {
+      const css = themeToCss(theme, false);
+      expect(css).not.toMatch(/\d\.\d+px|calc\(/);
+      // Text steps go one rung along the same ladder: small below medium below large, never equal at md.
+      const md = [theme.scale.text.small.size.md, theme.type.size.md, theme.scale.text.large.size.md].map((v) => parseInt(v));
+      expect(md).toEqual([12, 13, 14]);
+      for (const step of [theme.type, theme.scale.text.small, theme.scale.text.large]) {
+        for (const [name, size] of Object.entries(step.size)) expect(parseInt(step.line[name as keyof typeof step.line])).toBeGreaterThan(parseInt(size));
+      }
+    }
+    expect(themeSchema.safeParse({ ...light, space: { ...light.space, 2: "6.8px" } }).success).toBe(false);
+  });
+
   it("all meet contrast targets", () => {
     expect(themes.flatMap(contrastFailures)).toEqual([]);
   });

@@ -5,6 +5,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-14
 
 **Changed**
+- Text and spacing follow the sizes of everyday work apps: 13px for most text and controls, 18px page titles, and fixed line heights, so pages feel tighter. Small/Compact and Large/Spacious are one step either side, and every size is a whole pixel, so text stays sharp on any screen.
 - An agent's Prompt tab opens on the prompt every run gets; pick an email to see the whole prompt as sent for it. The prompt reads as formatted text (or as written, with the code icon), and a short outline beside it jumps to each part. Try it and the Memory tab are gone from agent pages.
 - The left sidebar's text is smaller (12px) with tighter rows, so more fits without scrolling.
 - Today's brief no longer shows "What it was fed", and the box for telling Posty what to change has no example text.

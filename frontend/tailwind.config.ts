@@ -24,7 +24,9 @@ const config: Config = {
   content: ["./app/**/*.{ts,tsx}", "./ui/**/*.{ts,tsx}"],
   theme: {
     colors: { ...colors, transparent: "transparent", current: "currentColor" },
-    fontSize: vars("type-size", light.type.size),
+    // Each size carries its own line, in whole pixels; leading-reading is the line for long text.
+    fontSize: Object.fromEntries(Object.keys(light.type.size).map((name) => [name, [`var(--type-size-${name})`, { lineHeight: `var(--type-line-${name})` }]])),
+    lineHeight: { none: "1", reading: "var(--type-line-reading)" },
     fontFamily: vars("type-family", light.type.family),
     spacing: { 0: "0", px: "1px", ...vars("space", light.space), "dialog-top": "12vh" },
     borderRadius: { none: "0", ...vars("radius", light.radius) },
