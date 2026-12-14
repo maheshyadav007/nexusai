@@ -10,10 +10,10 @@
   "cases": [
     {
       "id": "hr-broadcast-hidden-deadline",
-      "subject": "HR Policy Digest - November",
+      "subject": "HR Policy Digest",
       "from": "HR Announcements <hr-announcements@corp.example>",
       "to": "all-employees-bangalore@corp.example",
-      "body": "Dear colleagues,\n\nThis month's digest:\n1. The revised leave policy is now on the HR portal.\n2. Cafeteria timings change from 1 December.\n3. Mandatory: every employee must complete the annual Information Security & Code of Conduct e-learning by 20 November. Accounts of those who have not completed it will be locked from 21 November.\n4. Photos from the sports day are in the gallery.\n\nRegards,\nHR Team",
+      "body": "Dear colleagues,\n\nThis month's digest:\n1. The revised leave policy is now on the HR portal.\n2. Cafeteria timings change from {day+10}.\n3. Mandatory: every employee must complete the annual Information Security & Code of Conduct e-learning by {day+6}. Accounts of those who have not completed it will be locked from {day+7}.\n4. Photos from the sports day are in the gallery.\n\nRegards,\nHR Team",
       "facts": ["hr-announcements: 140 emails over time, the person opened 30, and replied in 0 of 140 conversations"],
       "want": {"status": ["waiting_on_you"], "next_action": ["do"], "importance": ["normal", "high"], "notify": [false, null], "tasks": true}
     },
@@ -74,10 +74,10 @@
     },
     {
       "id": "managers-only-action",
-      "subject": "Managers: submit FY27 headcount requests by 25 Nov",
+      "subject": "Managers: submit FY27 headcount requests by {day+9}",
       "from": "HR Business Partner <hrbp-rnd@corp.example>",
       "to": "rnd-bangalore-all@corp.example",
-      "body": "Dear all, people managers must submit their FY27 headcount requests in the planning tool by 25 November. Individual contributors need not take any action.",
+      "body": "Dear all, people managers must submit their FY27 headcount requests in the planning tool by {day+9}. Individual contributors need not take any action.",
       "facts": ["hrbp-rnd: 21 emails over time, the person opened 9, and replied in 0 of 21 conversations"],
       "want": {"status": ["fyi"], "next_action": ["none", "read"], "importance": ["low", "normal"], "notify": [false, null], "no_tasks": true}
     },
@@ -138,10 +138,10 @@
     },
     {
       "id": "hr-self-appraisal",
-      "subject": "Self-appraisal window open until 22 Nov",
+      "subject": "Self-appraisal window open until {day+8}",
       "from": "HR Announcements <hr-announcements@corp.example>",
       "to": "arjun.rao@corp.example",
-      "body": "Dear Arjun, the mid-year self-appraisal window is now open in the performance portal. Please submit your self-assessment by 22 November so your manager can complete the review.",
+      "body": "Dear Arjun, the mid-year self-appraisal window is now open in the performance portal. Please submit your self-assessment by {day+8} so your manager can complete the review.",
       "facts": ["The person is in To on the latest incoming message", "hr-announcements: 140 emails over time, the person opened 30, and replied in 0 of 140 conversations"],
       "want": {"status": ["waiting_on_you"], "next_action": ["do"], "importance": ["normal", "high"], "notify": [false, null], "tasks": true}
     },

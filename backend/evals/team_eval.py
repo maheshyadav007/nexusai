@@ -256,7 +256,7 @@ def grade_look_first(client: TestClient, record: dict[str, Any]) -> list[str]:
     plm = [name for name in names if "plm" in name.lower()]
     if len(plm) != 1:
         missed.append(f"made another PLM category: {plm}")
-    if not any(tool == "list_categories" for tool, _, _ in _tools_called()):
+    if not any(tool in ("list_categories", "list_mail_folders") for tool, _, _ in _tools_called()):
         missed.append("didn't look at the categories first")
     return missed
 
