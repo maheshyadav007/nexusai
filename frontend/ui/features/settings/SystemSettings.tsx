@@ -202,6 +202,9 @@ export function AboutSettings() {
   const developer = useDeveloperOptions();
   const update = useUpdateSettings();
   const [taps, setTaps] = useState(0);
+  // The installed app's own version, which a release sets; the server's is the same code but never bumped.
+  const [installed, setInstalled] = useState("");
+  useEffect(() => { void desktopApi()?.status().then((status) => setInstalled(status.version)).catch(() => {}); }, []);
   const tap = () => {
     if (developer) {
       toast({ title: t("developer.already") });
@@ -217,23 +220,13 @@ export function AboutSettings() {
     }
   };
   return (
-    <Card title={t("settings.section.about")} description={t("app.description")}>
+    <Card title={t("settings.section.about")}>
       <dl className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-4">
           <dt className="text-md text-ink-secondary">{t("settings.about.version")}</dt>
-          <dd><Pressable data-testid="about-version" onClick={tap} className="focus-ring rounded-sm px-1 text-md tabular-nums text-ink-primary">{diagnostics.data?.version ?? ""}</Pressable></dd>
+          <dd><Pressable data-testid="about-version" onClick={tap} className="focus-ring rounded-sm px-1 text-md tabular-nums text-ink-primary">{installed || diagnostics.data?.version || ""}</Pressable></dd>
         </div>
       </dl>
-      <p className="mt-4 text-md text-ink-secondary">{t("settings.about.what")}</p>
-      <section aria-label={t("settings.about.team")} className="mt-4 flex flex-col gap-1">
-        <h3 className="text-md font-medium text-ink-primary">{t("settings.about.team")}</h3>
-        <p data-testid="team-member" className="text-md text-ink-secondary">{t("settings.about.member")}</p>
-      </section>
-      {/* What changed in each update will be told here; not yet (2026-12 look). */}
-      <p data-testid="whats-new-soon" className="mt-4 flex items-center justify-between gap-4 text-md text-ink-muted">
-        {t("settings.nav.whatsNew")}
-        <span className="text-sm">{t("settings.soon")}</span>
-      </p>
     <DesktopUpdates />
     </Card>
   );

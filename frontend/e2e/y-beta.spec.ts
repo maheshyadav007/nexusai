@@ -33,6 +33,13 @@ test("desktop header integrates actions and exposes staged update controls", asy
   await expect(page.locator(".desktop-caption")).toBeVisible();
   await expect(page.locator("#nexus-window-tools")).not.toBeEmpty();
   await expect(page.locator("header.h-topbar")).toHaveCount(0);
+  // The app's name is the sidebar's; the caption holds Back, the island and the window's buttons.
+  await expect(page.locator(".desktop-caption")).not.toContainText("NexusAI");
+  await expect(page.locator(".desktop-caption .window-nav")).toHaveCSS("app-region", "no-drag");
+  // A dialog opens below the caption, not under it.
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.locator(".dialog-overlay")).toHaveCSS("top", "44px");
+  await page.keyboard.press("Escape");
   await expect(page.getByTestId("nav-home-reads")).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await nav.getByRole("link", { name: "Tasks", exact: true }).scrollIntoViewIfNeeded();
@@ -48,7 +55,7 @@ test("desktop header integrates actions and exposes staged update controls", asy
   await page.getByTestId("account-menu-trigger").click();
   await expect(page.getByRole("menuitem", { name: "Restart NexusAI" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Quit NexusAI" })).toBeVisible();
-  await page.getByRole("menuitem", { name: /^About and updates/ }).click();
+  await page.getByRole("menuitem", { name: /^Updates/ }).click();
   await page.getByRole("button", { name: "Check for updates", exact: true }).click();
   await expect(page.getByRole("button", { name: "Download update", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Download update", exact: true }).click();

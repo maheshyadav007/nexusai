@@ -1362,6 +1362,15 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 **Open questions:** which of the three tests to use (probably all: any one makes it history); the age; whether a history mention of the person should still show as unread or as a marker in the room.
 **Done when:** a test with the fake messenger imports a room's history containing the person's @posty and mentions of them: no run starts, no notification is sent, each tag has its "from history" decision, and a new @posty after the import still runs. The contract doc says how a plugin marks history.
 
+## 74. Posty says "nothing needs you" without searching (eval, 2026-12-14)
+
+**What:** asked "What needs my attention today?", Posty answers from the list of waiting matters alone; when that's empty it says nothing needs the person, and never searches recent mail.
+**Why:** the team eval's route-default case misses the customer escalation in 3 of 3 runs on 6 Luna, at today's prompts and at the two commits before them (`backend/evals/results/2026-12-14-*-team-core.json`). In real use an unjudged email (new, or kept from the AI's judging) is missed the same way.
+**Today:** the lead's prompt (`builtin_plugins/nexusai/agents/session.md`) gives it the matters summary; nothing says an empty list isn't the whole picture.
+**Approach:** before saying nothing needs them, look at mail since the last brief (search_mail by date), and say what was found or that the search came up empty. Prompt first; a tool-side hint only if the prompt alone doesn't hold.
+**Open questions:** how far back to look (since the last brief, or today).
+**Done when:** route-default passes 3 of 3 on 6 Luna and 6.1 Terra, and a fake-model test shows the search happens when matters are empty.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).

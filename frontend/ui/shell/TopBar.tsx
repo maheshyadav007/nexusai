@@ -29,7 +29,7 @@ export function TopBar({ jobs, waiting, notifications }: { jobs?: readonly Job[]
   }, []);
   const content = <>
       {/* With the sidebar put away, its button waits here, where it was. */}
-      <div className="-ml-3 flex items-center gap-1">
+      <div className="window-nav -ml-3 flex items-center gap-1">
         {sidebar.pinned ? null : <IconButton icon="sidebar" label={t("nav.expand")} aria-expanded={false} onClick={sidebar.toggle} onPointerEnter={sidebar.startPeek} onPointerLeave={sidebar.endPeek} />}
         <BackButton />
       </div>

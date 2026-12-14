@@ -451,6 +451,8 @@ html[data-desktop] .sidebar-peek, html[data-desktop] .sidebar-edge { top: 44px; 
 /* Native Windows caption buttons occupy the right side of this single app header. */
 .desktop-caption { @apply fixed inset-x-0 top-0 z-float flex items-center gap-2 bg-surface-desk text-sm text-ink-primary; height: 44px; padding: 0 150px 0 12px; app-region: drag; }
 html[data-desktop] body { padding-top: 44px; }
+/* The caption is over dialogs (it holds the window buttons), so a dialog opens below it, not under it. */
+html[data-desktop] .dialog-overlay { top: 44px; }
 /* The quick-ask window is see-through around its box. */
 html[data-quick], html[data-quick] body { background: transparent; overflow: hidden; padding-top: 0; }
 /* It glides to the height of what's in it. */
@@ -489,6 +491,10 @@ html[data-desktop] .min-h-screen { min-height: calc(100dvh - 44px); }
 .island-anchor { height: var(--layout-topbar); }
 .desktop-caption .island-anchor { height: 44px; }
 .desktop-tools button, .desktop-tools input, .desktop-tools a, .desktop-tools [role="button"] { app-region: no-drag; }
+/* Back and the sidebar button, as one block: on Windows a button alone in a drag bar wasn't clickable. */
+.desktop-tools .window-nav { app-region: no-drag; }
+/* In the caption, Back lines up with the sidebar's icons below it. */
+.desktop-caption .window-nav { margin-left: 0; }
 
 /* The workspace stays still; only its individual content regions scroll. */
 .app-shell { height: 100dvh; }

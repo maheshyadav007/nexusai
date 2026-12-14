@@ -3,8 +3,6 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { desktopApi } from "@/ui/client/desktop";
-import { Icon } from "@/ui/icons";
-import { t } from "@/ui/strings";
 
 /** Windows draws its own caption buttons over the reserved right-hand area. */
 export function DesktopFrame() {
@@ -24,5 +22,5 @@ export function DesktopFrame() {
     return () => observer.disconnect();
   }, [desktop]);
   if (!desktop) return null;
-  return <header className="desktop-caption"><Icon name="agent" className="h-4 w-4" /><span>{t("app.name")}</span><span className="text-ink-muted">{t("desktop.beta")}</span><div id="nexus-window-tools" className="desktop-tools flex min-w-0 flex-1 items-center justify-between gap-3" /></header>;
+  return <header className="desktop-caption"><div id="nexus-window-tools" className="desktop-tools flex min-w-0 flex-1 items-center justify-between gap-3" /></header>;
 }

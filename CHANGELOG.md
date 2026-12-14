@@ -13,6 +13,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Agent prompts read cleaner: each agent is told plainly what it does, in one voice; the Mail agent and Brief writer no longer list your routines as their teammates; the chat-only rules are their own part ("Talking with the person"), which the Mail agent doesn't get; and Brief writer sees its last brief with the emails it cited, not bare numbers.
 
 **Fixed**
+- Windows app: Back in the title bar is clickable again, and Back (Alt+Left, the mouse's back button) never returns to the startup screen. Search and other popups open below the title bar instead of under it, and the app's name shows once.
+- Settings: "About and updates" is now "Updates": the installed version and the update controls, nothing else. The Sort step's time estimate comes from your own mail count.
 - Agent pages no longer hang on a big mailbox, and the Mail agent reads each email much faster: counting how you answered a sender took up to 35 seconds per email.
 - PLM and Swarm now come as default folders: mail whose subject starts with `[PLM]` or `[Swarm]` goes there, kept from the AI. The Sort step sorts the rest as before.
 - Default folders set in the config (like `[PLM]` and `[Swarm]`) now always win: a subject starting with `[PLM]` goes to PLM, kept from the AI, whoever sent it, even from a sender you sorted elsewhere. A default folder added to the config later reaches Homes that already exist, and one with the name of a folder you have (in any case) uses that folder instead of making a second.

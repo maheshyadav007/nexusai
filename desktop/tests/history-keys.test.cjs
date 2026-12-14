@@ -18,3 +18,10 @@ test('anything else is left to the page', () => {
   assert.equal(historyKey(key('k', { meta: true }), 'darwin'), null);
   assert.equal(historyKey({ ...key('[', { meta: true }), type: 'keyUp' }, 'darwin'), null);
 });
+
+test('Back never returns to the startup screen: history is cleared once the app has loaded', () => {
+  const main = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'main.cjs'), 'utf8');
+  const loaded = main.indexOf('await window.loadURL(origin);');
+  const cleared = main.indexOf('window.webContents.navigationHistory.clear();', loaded);
+  assert.ok(loaded > 0 && cleared > loaded && cleared - loaded < 200);
+});

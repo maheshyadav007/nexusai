@@ -591,6 +591,8 @@ async function start() {
   });
   await startupStage('Workspace ready. Opening NexusAI…');
   await window.loadURL(origin);
+  // The startup screen came first; Back (Alt+Left, the mouse's back button) must never return to it.
+  window.webContents.navigationHistory.clear();
   log(`Startup complete: ${Date.now() - startedAt}ms`);
   startupComplete = true;
   // Opened by the computer, it stays on the taskbar until the person opens it.

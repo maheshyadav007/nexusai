@@ -601,9 +601,10 @@ test("a search result opens with the results still beside it", async ({ page }) 
   await expect(page.getByRole("searchbox", { name: "Search for" })).toHaveValue(word);
 });
 
-test("About names the team, and no third party", async ({ page }) => {
+test("Updates shows the version and nothing about the team", async ({ page }) => {
   await page.goto("/settings?section=about");
-  await expect(page.getByTestId("team-member")).toHaveText("Mahesh Yadav");
+  await expect(page.getByTestId("about-version")).toBeVisible();
+  await expect(page.getByText("Mahesh Yadav")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /unslop/i })).toHaveCount(0);
 });
 
