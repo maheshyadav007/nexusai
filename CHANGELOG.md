@@ -4,7 +4,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-14
 
+**Changed**
+- An agent's Prompt tab opens on the prompt every run gets; pick an email to see the whole prompt as sent for it. The prompt reads as formatted text (or as written, with the code icon), and a short outline beside it jumps to each part. Try it and the Memory tab are gone from agent pages.
+- The left sidebar's text is smaller (12px) with tighter rows, so more fits without scrolling.
+- Today's brief no longer shows "What it was fed", and the box for telling Posty what to change has no example text.
+
 **Fixed**
+- Agent pages no longer hang on a big mailbox, and the Mail agent reads each email much faster: counting how you answered a sender took up to 35 seconds per email.
 - PLM and Swarm now come as default folders: mail whose subject starts with `[PLM]` or `[Swarm]` goes there, kept from the AI. The Sort step sorts the rest as before.
 - Default folders set in the config (like `[PLM]` and `[Swarm]`) now always win: a subject starting with `[PLM]` goes to PLM, kept from the AI, whoever sent it, even from a sender you sorted elsewhere. A default folder added to the config later reaches Homes that already exist, and one with the name of a folder you have (in any case) uses that folder instead of making a second.
 - Writing to an agent (like "@stark what are you doing?") while Posty was still handing work over no longer breaks the chat with "No tool output found for function call". A chat already broken this way works again on its next message.
