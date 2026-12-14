@@ -308,9 +308,10 @@ def _sender_line(ctx: Context, sender: str, own: set[str], account: str | None =
         "SELECT COUNT(*) n, COALESCE(SUM(read),0) marked_read FROM messages WHERE LOWER(from_addr)=? AND account=?",
         (sender, account),
     )[0]
+    # "+o.account" keeps SQLite on the per-thread index; on the account index this took 35 s.
     replied = db.fetch_all(
         "SELECT COUNT(DISTINCT m.thread_id) n FROM messages m WHERE LOWER(m.from_addr)=? AND m.account=?"
-        " AND EXISTS(SELECT 1 FROM messages o WHERE o.thread_id=m.thread_id AND o.account=m.account AND o.date>m.date"
+        " AND EXISTS(SELECT 1 FROM messages o WHERE o.thread_id=m.thread_id AND +o.account=m.account AND o.date>m.date"
         f" AND LOWER(o.from_addr) IN ({_placeholders(own)}))",
         (sender, account, *own),
     )[0]["n"]

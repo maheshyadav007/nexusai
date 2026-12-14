@@ -213,6 +213,26 @@ def mail_context(client: TestClient) -> Any:
     return _triggers().ctx
 
 
+def test_how_they_answered_a_sender_is_counted_per_conversation(
+    client: TestClient, fake: FakeMail, script: Script, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On the account index this count scanned every later email per message (35 s on 18K)."""
+    connect(client, fake)
+    fake.state.deliver(make_mail(subject="Budget", message_id="<p1@x>", to=USER))
+    judged(client, "Budget")
+    ctx = mail_context(client)
+    db = ctx.bus.db
+    asked: list[tuple[str, tuple[Any, ...]]] = []
+    real = db.fetch_all
+    monkeypatch.setattr(
+        db, "fetch_all", lambda sql, args=(): asked.append((sql, tuple(args))) or real(sql, args)
+    )
+    signals._sender_line(ctx, "someone@x.com", {USER.lower()}, "acct")
+    sql, args = next(item for item in asked if "EXISTS" in item[0])
+    plan = " ".join(str(row["detail"]) for row in real("EXPLAIN QUERY PLAN " + sql, args))
+    assert "messages_thread" in plan
+
+
 def test_automated_mail_is_never_read_whatever_its_subject_says(
     client: TestClient, fake: FakeMail, script: Script
 ) -> None:
