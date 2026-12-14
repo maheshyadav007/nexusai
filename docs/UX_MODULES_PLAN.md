@@ -99,6 +99,7 @@ Kept in the code, out of the sidebar or behind developer options, until they ear
 - Panels, Cockpit, Back office, Logs
 - Routines and Schedules screens, Agent channel, agents map
 - Memory and "What it knows" pages (one link from Settings stays)
+- Try it on an agent page (was IL-6; `mailAgent.tryIt` stays in the backend), 2026-12-14
 - Documents library (the reader stays, for attachments and links)
 - Matters page and its scrolling wheel (merged into Needs you)
 - Planner Reminders as a page (a reminder becomes a date on an item)

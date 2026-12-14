@@ -185,7 +185,6 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-3 ❌ Edit role, know-how, Output in place; next run uses it · M6 Context
 - IL-4 ❌ Edited vs built-in; version picker, Built-in last, nothing lost · M6 Context
 - IL-5 🟡 Corporate know-how: one shared file for Mail and Brief · M6 Context
-- IL-6 ❌ Try it: the run view on a chosen email, nothing saved · M6 Context
 - IL-7 ❌ Every run keeps its prompt and rows pushed/pulled/cut; What it was fed · M6 Context
 - IL-8 ❌ Why: the reason and the rows used, linked to the Memory page · M6 Context
 - IL-9 ❌ Activity: runs, what they read and changed, Undo · M6 Context

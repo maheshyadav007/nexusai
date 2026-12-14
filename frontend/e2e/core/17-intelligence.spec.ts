@@ -114,22 +114,29 @@ test("agent page: the role is edited on the Parts tab; the next run has it, and 
   expect(await sent()).not.toContain(added);
 });
 
-test("agent page: its parts on a sample email; opening one shows its text as sent", async ({ page }) => {
+test("agent page: it opens on the prompt every run gets; an email adds its parts; the outline jumps", async ({ page }) => {
   await page.goto("/agent/mail");
-  await expect(page.getByRole("combobox", { name: "Sample email" })).toHaveText("Latest email");
-  await page.getByTestId("agent-part").filter({ hasText: "System" }).click();
-  await expect(page.getByTestId("prompt-part").filter({ hasText: "System" }).first()).toBeInViewport();
-  // The whole prompt reads top to bottom; parts that are off fold under one line.
-  expect(await page.getByTestId("prompt-part").count()).toBeGreaterThan(2);
-  await page.getByText(/^\d+ off$/).click();
-  await expect(page.getByRole("list", { name: "Off" })).toBeVisible();
-  // Preview renders the prompt's Markdown; Code shows it as written.
+  const sample = page.getByRole("combobox", { name: "Sample email" });
+  await expect(sample).toHaveText("Prompt only");
   const prompt = page.getByTestId("agent-prompt");
+  await page.getByTestId("agent-part").filter({ hasText: "Know-how" }).click();
+  await expect(prompt.locator('[data-part="know-how"]')).toBeInViewport();
+  // Prompt only: the fixed parts and nothing from an email.
+  await expect(prompt.locator('[data-part="given"]')).toHaveCount(0);
+  // Preview renders the prompt's Markdown; Code shows it as written.
   await expect(prompt.locator("pre")).toHaveCount(0);
   await shot(page, "agent-page-preview");
   await page.getByRole("radio", { name: "Code" }).click();
   await expect(prompt.locator("pre").first()).toBeVisible();
-  await shot(page, "agent-page-code");
+  await page.getByRole("radio", { name: "Preview" }).click();
+  // An email: its parts join, and what isn't sent folds under one line.
+  await sample.click();
+  await page.getByRole("option", { name: "Latest email" }).click();
+  await expect(prompt.locator('[data-part="given"]')).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "This email" })).toBeVisible();
+  await page.getByText(/\d+ off$/).click();
+  await expect(page.getByRole("list", { name: "Off" })).toBeVisible();
+  await shot(page, "agent-page-email");
   await page.getByRole("tab", { name: "Runs" }).click();
   await shot(page, "agent-page-runs");
 });
