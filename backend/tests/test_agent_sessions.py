@@ -735,7 +735,7 @@ def test_final_prompt_is_viewable_by_session_with_each_layer(
     call = client.post("/api/queries/modelCall.get", json={"session": session}).json()
     names = [layer["name"] for layer in call["layers"]]
     assert (
-        names[:3] == ["System prompt", "Who you are", "Agent prompt"]
+        names[:4] == ["System prompt", "Talking with the person", "Who you are", "Agent prompt"]
         and names[-1] == "Task content"
     )
     assert SECRET in call["layers"][-1]["real"] and SECRET not in call["layers"][-1]["masked"]
@@ -915,8 +915,9 @@ def test_a_chat_knows_its_other_tools_and_how_to_save_what_it_learns(
     # Tasks and reminders are the lead's own: making them is shown up front, the rest listed here.
     assert "remove_tasks" in listed and "create_reminders" not in listed
     system = layers["System prompt"]
-    assert "## Saving what you learn" in system and "## Finding tools" in system
-    assert "unless you saved it in this same step" in system
+    talk = layers["Talking with the person"]
+    assert "## Saving what you learn" in talk and "## Finding tools" in system
+    assert "unless you saved it in this same step" in talk
 
 
 def test_other_tools_are_grouped_by_what_they_act_on() -> None:

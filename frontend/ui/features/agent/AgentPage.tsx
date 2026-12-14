@@ -32,7 +32,7 @@ const BUILT_IN = "built-in";
 // Parts inside the Mail agent's task, shown with the email rather than as a layer of their own.
 const IN_TASK = new Set(["addressed-alone", "names-you", "starred", "marked-important", "writing-samples"]);
 // What every run gets, whatever the email: all that "Prompt only" shows.
-const FIXED = new Set(["system", "who-you-are", "role", "routine", "know-how", "instructions"]);
+const FIXED = new Set(["system", "conversation", "who-you-are", "role", "routine", "know-how", "instructions"]);
 type Editable = "role" | "know-how";
 
 const partName = (name: string) => t(`agentPage.part.${name}` as StringKey);

@@ -136,6 +136,11 @@ def build_layers(
             system.format(system_context=system_context(config), capabilities=capabilities).strip(),
         )
     ]
+    # How to talk with the person: for every agent that writes to them, not the Mail agent.
+    talk = for_tools(packaged("conversation.md"), tools)
+    if db is not None:
+        talk = cards.fill(db, talk, agent)
+    layers.append(Layer("Talking with the person", talk.strip()))
     # Second, and stable: it changes only when a card does, so the model server can cache it.
     # Skills are offered only to a run that can load them (a triage run can't).
     if tools is not None and "load_skill" not in tools:

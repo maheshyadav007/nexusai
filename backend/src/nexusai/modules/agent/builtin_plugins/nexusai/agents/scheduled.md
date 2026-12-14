@@ -3,7 +3,7 @@ name: scheduled
 description: The template the person's own schedules and triggers run with. Not a member of the team.
 nexusai:
   # What this agent is sent, in order; a part left out is off (INTELLIGENCE_LAYER decision 25).
-  context: [system, who-you-are, role, instructions, about, facts]
+  context: [system, conversation, who-you-are, role, instructions, about, facts]
   memory:
     reads: ['*']
     instructions: 12
@@ -11,6 +11,7 @@ nexusai:
   displayName: Scheduled agent
   handle: scheduled
   role: Runs the instructions you gave it, on your schedule.
+  youAre: "You run the person's own instructions, on their schedule."
   canDo:
   - Runs a prompt you set up, on a schedule or when something happens
   hidden: true

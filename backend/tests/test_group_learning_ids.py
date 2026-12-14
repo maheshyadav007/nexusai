@@ -229,13 +229,12 @@ def test_every_agent_knows_it_is_posty_and_nexusai_is_the_app(ctx: Context, agen
 
     layers = prompts_builder.build_layers(ctx.config, agent, db=ctx.bus.db)
     text = "\n".join(layer.text for layer in layers)
-    system = layers[0].text
     assert "You are NexusAI" not in text
-    assert "Posty, their chief of staff in NexusAI" in system
+    assert "Posty, their chief of staff in NexusAI" in text
     if agent == "session":
-        assert "You are Posty (@posty). Your chief of staff." in text
+        assert "Your name is Posty (@posty). You're the person's chief of staff" in text
     else:
-        assert "on Posty's team" in system
+        assert "on Posty's team" in text
 
 
 # The same suggestion isn't asked twice

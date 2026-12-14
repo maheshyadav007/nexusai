@@ -526,8 +526,9 @@ def test_memory_joins_every_run_for_its_agent(client: TestClient, script: Script
         list(response.iter_lines())
     call = client.post("/api/queries/modelCall.get", json={"session": session}).json()
     layers = {layer["name"]: layer["real"] for layer in call["layers"]}
-    assert list(layers)[:6] == [
+    assert list(layers)[:7] == [
         "System prompt",
+        "Talking with the person",
         "Who you are",
         "Agent prompt",
         "Know-how",

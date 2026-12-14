@@ -481,7 +481,7 @@ def test_waiting_asks_for_different_agents_go_to_each_agent(
     asked: list[tuple[str, str]] = []
 
     def reply(request: ModelRequest) -> list[Any]:
-        speaking = re.search(r"You are .+? \(@([a-z-]+)", request.instructions)
+        speaking = re.search(r"Your name is .+? \(@([a-z-]+)", request.instructions)
         who = speaking.group(1) if speaking else "?"
         asked.append((who, request.messages[-1].text))
         if len(asked) == 1:

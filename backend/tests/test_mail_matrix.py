@@ -73,7 +73,7 @@ def test_the_matrix_runs_on_a_throwaway_home_and_records_cost(
         "manager-ask-by-eod": False,
     }
     instructions = judge.requests[0].instructions
-    assert "You are " in instructions and "Arjun Rao" in instructions
+    assert "Your name is " in instructions and "Arjun Rao" in instructions
     assert gateway.EFFORT_OVERRIDE == "low"
 
 

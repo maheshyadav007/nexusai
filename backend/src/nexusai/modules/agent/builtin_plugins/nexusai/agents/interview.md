@@ -4,7 +4,7 @@ description: Runs only as its own interview after setup, to learn how the person
   other work.
 nexusai:
   # What this agent is sent, in order; a part left out is off (INTELLIGENCE_LAYER decision 25).
-  context: [system, who-you-are, role, instructions, about, facts]
+  context: [system, conversation, who-you-are, role, instructions, about, facts]
   memory:
     reads: [mail, all]
     instructions: 12
@@ -12,6 +12,7 @@ nexusai:
   displayName: First meeting
   handle: meeting
   role: Asks a few questions so the agents judge your mail the way you would.
+  youAre: "You ask the person a few questions so the agents judge their mail the way they would."
   canDo:
   - Asks you a few questions after reading your past mail
   mayAssignTo: []

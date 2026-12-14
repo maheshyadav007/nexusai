@@ -21,7 +21,7 @@ from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
 from nexusai.modules.mail import folders
 
 SOURCE = Path(__file__).parents[1] / "src" / "nexusai"
-SPEAKER = re.compile(r"You are (.+?) \(@")
+SPEAKER = re.compile(r"Your name is (.+?) \(@")
 
 
 class TeamScript:
@@ -307,7 +307,7 @@ def test_the_team_block_is_stable_and_live_state_comes_last(
     session = post(client, "session.create")["id"]
     chat(client, session, "Hello")
     instructions = script.requests[-1][1].instructions
-    assert instructions.index("You are ") < instructions.index("Now: ")
+    assert instructions.index("Your name is ") < instructions.index("Now: ")
 
 
 # Tasks

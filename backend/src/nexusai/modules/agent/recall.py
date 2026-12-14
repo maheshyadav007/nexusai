@@ -70,6 +70,7 @@ DEFAULT_MEMORY = {"reads": ["all"], "instructions": 12, "factsChars": 2000}
 # switch). An agent whose file lists none gets these.
 DEFAULT_CONTEXT = (
     "system",
+    "conversation",
     "who-you-are",
     "role",
     "routine",
@@ -80,6 +81,7 @@ DEFAULT_CONTEXT = (
 )
 LAYER_OF = {
     "system": "System prompt",
+    "conversation": "Talking with the person",
     "who-you-are": "Who you are",
     "role": "Agent prompt",
     "routine": "This routine",

@@ -8,6 +8,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - An agent's Prompt tab opens on the prompt every run gets; pick an email to see the whole prompt as sent for it. The prompt reads as formatted text (or as written, with the code icon), and a short outline beside it jumps to each part. Try it and the Memory tab are gone from agent pages.
 - The left sidebar's text is smaller (12px) with tighter rows, so more fits without scrolling.
 - Today's brief no longer shows "What it was fed", and the box for telling Posty what to change has no example text.
+- Agents judge work mail the way you would at work: tool alerts, company-wide mail and records are noise unless they name you or ask you by a date, and "high" is kept for what needs you today or tomorrow. Posty knows this too.
+- Agent prompts read cleaner: each agent is told plainly what it does, in one voice; the Mail agent and Brief writer no longer list your routines as their teammates; the chat-only rules are their own part ("Talking with the person"), which the Mail agent doesn't get; and Brief writer sees its last brief with the emails it cited, not bare numbers.
 
 **Fixed**
 - Agent pages no longer hang on a big mailbox, and the Mail agent reads each email much faster: counting how you answered a sender took up to 35 seconds per email.

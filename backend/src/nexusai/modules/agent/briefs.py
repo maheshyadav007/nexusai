@@ -480,16 +480,40 @@ def current_layer(ctx: Context) -> str:
     brief = latest(ctx)
     if not brief:
         return "There's no brief yet. This is the first one."
-    lines = [f"Written {brief['created']}."]
+    lines = [f"Written {_in_words(brief['created'])}."]
     if not brief["updated"] or not brief["sections"]:
-        return " ".join(lines) + "\n" + untrusted(brief["text"])
+        return " ".join(lines) + "\n" + untrusted(with_markers(brief["text"], brief["sources"]))
     # The app kept it in step with the mail after it was written. Each line it touched says so,
     # so the next brief doesn't mistake them for its own words or its own order.
     lines.append(
-        f"The app kept it in step with new mail after that, last at {brief['updated']}, with no"
+        f"The app kept it in step with new mail after that, last on {_in_words(brief['updated'])}, with no"
         " model: lines marked so were filled in by the app."
     )
-    return " ".join(lines) + "\n" + untrusted(_annotated(ctx, brief))
+    return (
+        " ".join(lines) + "\n" + untrusted(with_markers(_annotated(ctx, brief), brief["sources"]))
+    )
+
+
+CITED_NUMBER = re.compile(r"\[(\d+)\]\(#cite-\1\)")
+
+
+def with_markers(text: str, sources: str | None) -> str:
+    """The brief as the model writes it: [mail:123] where Today shows a numbered citation, so
+    the next brief copies markers, not numbers it can't use. A number with no source goes."""
+    marks = {
+        int(source["n"]): citations.mark(source["kind"], source["ref"])
+        for source in json.loads(sources or "[]")
+        if source.get("n") is not None
+    }
+    return CITED_NUMBER.sub(lambda match: marks.get(int(match.group(1)), ""), text)
+
+
+def _in_words(moment: str) -> str:
+    """ "Monday 14 December, 11:45 AM" in this computer's time, as the prompts write dates."""
+    with suppress(ValueError):
+        local = datetime.fromisoformat(moment).astimezone()
+        return f"{local:%A} {local.day} {local:%B}, {local:%I:%M %p}".replace(" 0", " ")
+    return moment
 
 
 def _annotated(ctx: Context, brief: Any) -> str:

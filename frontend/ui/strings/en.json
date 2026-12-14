@@ -1076,6 +1076,7 @@
   "agentPage.run.undo": "Undo",
   "agentPage.run.prompt": "Prompt",
   "agentPage.part.system": "System",
+  "agentPage.part.conversation": "Talking with the person",
   "agentPage.part.who-you-are": "Who you are",
   "agentPage.part.role": "Role",
   "agentPage.part.routine": "This routine",

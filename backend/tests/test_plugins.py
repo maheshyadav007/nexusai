@@ -87,6 +87,8 @@ def test_every_card_is_as_it_was() -> None:
         assert data.pop("subagents") is lead_card
         assert data.pop("max_parallel") == (4 if lead_card else 0)
         assert (data.pop("task_budget"), data.pop("subagent_context")) == (0, ())
+        # Added since (2026-12-14): what it does, said to itself, in the prompt's "Who you are".
+        assert data.pop("you_are").startswith("You")
         loaded[card.id] = json.loads(json.dumps(data))
     assert loaded.pop(NEW_AGENT)["default"] is False
     newer = loaded.pop(NEWER_AGENT)

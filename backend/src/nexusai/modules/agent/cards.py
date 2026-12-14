@@ -78,6 +78,9 @@ class Card:
     model_chosen: bool = False
     # Its own switch on its plugin's page (2026-12-02). Off: not offered work, @ doesn't reach it.
     enabled: bool = True
+    # What it does, said to the agent itself ("You judge the person's mail…"). role is the same
+    # thing said to the person, for the Agents page; the prompt never uses that.
+    you_are: str = ""
     # It may give work to itself, run as subagents: new instances in child sessions
     # (SUBAGENTS_RESEARCH_MESSAGES_PLAN A1). How many open at once, its tasks' default budget, and
     # which of the person's layers a subagent of it still gets (memory, about).
@@ -135,6 +138,7 @@ def _files() -> dict[str, Card]:
             name=str(raw["displayName"]),
             handle=str(raw["handle"]),
             role=str(raw["role"]),
+            you_are=" ".join(str(raw.get("youAre", "")).split()),
             can_do=tuple(str(item) for item in raw.get("canDo", ())),
             default=bool(raw.get("lead", False)),
             may_assign_to=tuple(str(item) for item in raw.get("mayAssignTo", ())),
@@ -427,29 +431,40 @@ def who_you_are(
     me = cards.get(agent)
     if me is None:
         return ""
-    others = [c for c in cards.values() if c.id != me.id and c.enabled]
-    lines = [f"You are {me.name} ({me.at}). {me.role}"]
-    if others:
-        team = " ".join(f"{c.name} ({c.at}): {c.role}" for c in others)
-        lines.append(f"Your team: {team}")
+    lead = next(c for c in cards.values() if c.default)
+    if me.kind == "yours":
+        # What it does is the person's own words, under "Your instructions".
+        lines = [f"Your name is {me.name} ({me.at}): a routine the person set up."]
+    else:
+        lines = [f"Your name is {me.name} ({me.at})." + (f" {me.you_are}" if me.you_are else "")]
     assignable = [
-        cards[a].at
+        cards[a]
         for a in me.may_assign_to
         if a in cards and cards[a].enabled and not (waiting and a in waiting)
     ]
     if assignable:
-        lines.append(
-            "You may give tasks to: "
-            + ", ".join(assignable)
-            + ". Do the work yourself unless it stands on its own, with its own inputs and output."
-        )
+        # What each one does is in the hand-over table; here only who is there.
+        agents = [c.at for c in assignable if c.kind != "yours"]
+        routines = [f"{c.name} ({c.at})" for c in assignable if c.kind == "yours"]
+        if agents:
+            lines.append(
+                f"You may give tasks to: {', '.join(agents)}. Do the work yourself unless it"
+                " stands on its own, with its own inputs and output."
+            )
+        if routines:
+            lines.append(
+                f"Routines the person set up, which run by themselves: {', '.join(routines)}."
+                " Give one a task only to run it now."
+            )
     else:
-        lines.append("You don't give tasks to other agents. Do your own work, and report it.")
+        lines.append(
+            f"You're on {lead.name}'s team. You don't give tasks to other agents: do your own"
+            " work, and report it."
+        )
     if not me.talks_to_person:
-        default_card = next(c for c in cards.values() if c.default)
         lines.append(
             f"You don't talk to the person directly unless they write to you. "
-            f"{default_card.name} ({default_card.at}) tells them what matters."
+            f"{lead.name} ({lead.at}) tells them what matters."
         )
     lines += _jobs_lines(cards, me)
     if skills:
@@ -492,6 +507,10 @@ def handovers(db: Database, agent: str, waiting: Mapping[str, str] | None = None
         if waiting and other in waiting:
             continue
         found = cards.get(other)
+        if found is not None and found.kind == "yours":
+            # It runs on the lead's prompt, so the lead's description would say it's the lead.
+            rows.append(f"| Run the person's routine now: {found.role} | {found.at} |")
+            continue
         file = plugins.agent_files().get(found.engine or other) if found else None
         if found is None or file is None:
             continue
