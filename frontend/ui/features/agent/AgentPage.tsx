@@ -7,6 +7,7 @@ import { useDateTime } from "@/ui/client/format";
 import { useThreads } from "@/ui/client/mail";
 import { useAgentCards, useAgentPreview, useEditPart, usePartVersions, useRestorePart, useRuns, useRunView, useTryAgent, useUndo } from "@/ui/client/work";
 import { MailLearning } from "@/ui/features/agent/AgentKnows";
+import { Markdown } from "@/ui/features/assistant/Markdown";
 import { AgentDetail } from "@/ui/features/agent/TeamScreens";
 import { MailAgentCard } from "@/ui/features/settings/AgentRunSettings";
 import { Badge } from "@/ui/primitives/Badge";
@@ -17,6 +18,7 @@ import { ExpandRow } from "@/ui/primitives/ExpandRow";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Mascot } from "@/ui/primitives/Mascot";
 import { Pressable } from "@/ui/primitives/Pressable";
+import { Segmented } from "@/ui/primitives/Segmented";
 import { Select } from "@/ui/primitives/Select";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { Tabs } from "@/ui/primitives/Tabs";
@@ -115,6 +117,7 @@ function Parts({ agent, thread, picker, compact, action = null }: { agent: strin
   const preview = useAgentPreview(agent, thread);
   const [editing, setEditing] = useState<Editable | null>(null);
   const [hot, setHot] = useState<string | null>(null);
+  const [view, setView] = useState<"preview" | "code">("preview");
   if (preview.isPending) return <Skeleton className="h-6 w-full" />;
   if (preview.isError || !preview.data) return <ErrorState title={t("agentPage.parts.error")} onRetry={() => void preview.refetch()} />;
   const data = preview.data;
@@ -150,7 +153,7 @@ function Parts({ agent, thread, picker, compact, action = null }: { agent: strin
       {editing === part?.name && part ? (
         <PartEditor key={`${agent}:${part.name}`} agent={agent} part={part.name as Editable} />
       ) : (
-        <p className="max-w-prose whitespace-pre-wrap font-serif text-md text-ink-secondary">{text}</p>
+        view === "preview" ? <div className="max-w-prose"><Markdown text={text} /></div> : <pre className="max-w-prose whitespace-pre-wrap font-mono text-sm text-ink-secondary">{text}</pre>
       )}
     </section>
   );
@@ -162,6 +165,7 @@ function Parts({ agent, thread, picker, compact, action = null }: { agent: strin
           <svg aria-hidden viewBox={`0 0 ${total} 1`} preserveAspectRatio="none" className="h-2 min-w-0 flex-1 overflow-hidden rounded-full">
             {bars.map(({ part, x, w }) => <rect key={part.name} x={x} y={0} width={Math.max(w - total / 400, 0)} height={1} className={`transition-colors duration-fast ${hot === part.name ? "fill-ink-secondary" : "fill-line-strong"}`} />)}
           </svg>
+          <Segmented label={t("agentPage.view")} hideLabel value={view} onChange={setView} options={[{ value: "preview", label: t("agentPage.view.preview") }, { value: "code", label: t("agentPage.view.code") }]} />
           <div className="w-field shrink-0">{picker}</div>
           {action}
         </div>

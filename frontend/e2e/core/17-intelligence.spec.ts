@@ -123,6 +123,13 @@ test("agent page: its parts on a sample email; opening one shows its text as sen
   expect(await page.getByTestId("prompt-part").count()).toBeGreaterThan(2);
   await page.getByText(/^\d+ off$/).click();
   await expect(page.getByRole("list", { name: "Off" })).toBeVisible();
+  // Preview renders the prompt's Markdown; Code shows it as written.
+  const prompt = page.getByTestId("agent-prompt");
+  await expect(prompt.locator("pre")).toHaveCount(0);
+  await shot(page, "agent-page-preview");
+  await page.getByRole("radio", { name: "Code" }).click();
+  await expect(prompt.locator("pre").first()).toBeVisible();
+  await shot(page, "agent-page-code");
   await page.getByRole("tab", { name: "Runs" }).click();
   await shot(page, "agent-page-runs");
 });
