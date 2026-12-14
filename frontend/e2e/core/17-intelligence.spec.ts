@@ -47,9 +47,12 @@ test("IL-19 the Memory page: one table, filtered; an edit is a new version and t
   await page.getByRole("textbox", { name: "Search memory" }).fill(text);
   const row = page.getByRole("table", { name: "Memory" }).getByTestId("memory-row");
   await expect(row).toHaveCount(1);
+  // The other filters are behind one Filter button beside the search (2026-12-14).
+  await page.getByRole("button", { name: "Filter" }).click();
   await page.getByRole("radiogroup", { name: "Kind" }).getByRole("radio", { name: "Facts" }).click();
   await expect(row).toHaveCount(0);
   await page.getByRole("radiogroup", { name: "Kind" }).getByRole("radio", { name: "Instructions" }).click();
+  await page.keyboard.press("Escape");
   await row.getByRole("button", { name: text }).click();
   const detail = page.getByTestId("memory-detail");
   await detail.getByRole("textbox", { name: "Memory" }).first().fill(`${text}, then the answer`);

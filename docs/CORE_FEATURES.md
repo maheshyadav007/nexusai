@@ -57,7 +57,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 
 | ID | Feature | Status |
 |---|---|---|
-| ML-1 | Rows show sender name, subject, first line, date, unread dot, attachment and star marks | ☑️ |
+| ML-1 | Rows show the subject, then the sender name, with date, unread dot, attachment and star marks; the first line of the body only in search results | ☑️ |
 | ML-2 | Newest first; scrolling stays smooth with 100,000 emails | 🟡 |
 | ML-3 | Click anywhere on a row opens the conversation, and the row stays highlighted | ☑️ |
 | ML-4 | Select several (checkbox, x, shift-click, select all); select all takes the whole folder, not only the rows loaded | ☑️ |

@@ -154,7 +154,9 @@ test("Today is the brief; matters have their own page, with a week for developer
   await page.request.post("/api/commands/settings.update", { data: { developer_options: false } });
   const header = page.getByTestId("matter-header");
   await expect(header).toContainText(first);
-  await expect(page.getByTestId("matter-timeline")).toContainText(`Both mention ${ticket.replace("-", "")}`);
+  // Why it joined shows on pointing at the change (2026-12-14: one line a change).
+  await page.getByTestId("matter-timeline").getByText("Linked", { exact: true }).hover();
+  await expect(page.getByRole("tooltip")).toContainText(`Both mention ${ticket.replace("-", "")}`);
   // The timeline reads top to bottom as it happened: it starts with the first email.
   const timeline = page.getByTestId("matter-timeline");
   await expect(timeline.getByText("Started").first()).toBeVisible();
@@ -902,19 +904,19 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
   for (const text of await page.getByTestId("matter-list-item").allInnerTexts()) expect(text).toContain("Waiting on you");
   await page.goto("/matters");
 
-  // Scrolling the list opens the next matter with no click, like a date picker (2026-11-29).
-  // Once the list is there and its first matter open, or the turn lands on nothing.
+  // The list is a plain list from the top (2026-12-14): ↓ opens the next matter, and its row is
+  // the one marked.
   await expect(header).toContainText(top.split("\n")[0]!);
-  await page.getByTestId("matter-list").hover();
-  await page.mouse.wheel(0, 120);
+  await page.keyboard.press("ArrowDown");
   await expect(header).toContainText(next.split("\n")[0]!);
+  await expect(items.nth(1).getByRole("button").first()).toHaveAttribute("aria-current", "true");
   await expect(bar).toContainText("2 of");
   // The page itself stays put: the list and the matter each scroll on their own. (A short
   // window keeps them at least half its height, so this is checked on a tall one.)
   await page.setViewportSize({ width: 1280, height: 1100 });
   await expect.poll(() => page.locator("#main").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
 
-  // Done matters get the same wheel, with Reopen where Done was.
+  // Done matters get the same list, with Reopen where Done was.
   await page.request.post("/api/commands/matters.done", { data: { id: second } });
   await page.goto(`/matters?matter=${second}`);
   await expect(page.getByRole("combobox", { name: "Which matters" })).toContainText("Done");

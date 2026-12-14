@@ -10,18 +10,24 @@ test.beforeAll(async ({ request }) => {
 const rows = (page: Page) => page.getByTestId("thread-row");
 const row = (page: Page, subject: string) => rows(page).filter({ hasText: subject });
 
-test("ML-1 rows show sender name, subject, first line, date, unread, attachment and star", async ({ page, request }) => {
+test("ML-1 rows show subject, then sender name, date, unread, attachment and star; the first line only in a search", async ({ page, request }) => {
   const id = await threadId(request, answers.vendor.subject);
   await post(request, "/api/commands/thread.setFlag", { id, flagged: true });
   await page.goto("/mail/all");
   const vendor = await findRow(page, answers.vendor.subject);
   await expect(vendor).toContainText(people.priya.name);
   await expect(vendor).toContainText(answers.vendor.subject);
-  // Filtered, a row's line is from the message that matched.
+  // Two lines (2026-12-14): the subject, then who it's from; no first line of the body.
+  const words = (await vendor.innerText()).trim();
+  expect(words.indexOf(answers.vendor.subject)).toBeLessThan(words.indexOf(people.priya.name));
+  // Found by the folder's filter, a search, so the line from the message that matched shows.
   await expect(vendor).toContainText(/Message \d/);
   await expect(vendor.getByRole("img", { name: "Has attachments" })).toBeVisible();
   await expect(vendor.getByRole("img", { name: "Starred" })).toBeVisible();
   await expect(vendor).toContainText(/\d/);
+  // Outside a search, no row carries a line of its body.
+  await page.getByRole("searchbox", { name: "Filter this folder" }).fill("");
+  await expect(page.getByTestId("thread-row").filter({ hasText: answers.vendor.subject })).not.toContainText(/Message \d/);
   const unopened = await findRow(page, `${answers.filler.subjectPrefix} 29`);
   await expect(unopened.locator("span.bg-accent-default"), "unread dot").toHaveCount(1);
   await shot(page, "ML-1");

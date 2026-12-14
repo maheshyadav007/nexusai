@@ -5,6 +5,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-14
 
 **Changed**
+- Every page has the same header row: its name and tabs on the left, search and actions on the right, lined up with the sidebar's Search box. Every button, field, tab and menu on a row is the same height (32px; 28 Compact, 36 Spacious).
+- Memory's filters (kind, agent, person, source, expiring) open from one Filter button beside its search.
+- Mail lists show the subject first and the sender under it, two lines a mail, under Today, Yesterday and Earlier headings. The preview line shows only in search results. "New message" is now "Compose".
+- Sessions: search sits in the header; Today and Earlier show their counts, and each chat has a marker (black when it has an answer you haven't read). The agents' own chats moved to a tab on the Agents page, and messenger rooms stay on Messages.
+- Today's brief no longer repeats the next reminder, and a short brief ends a third of the way up the page instead of right under its last line.
+- Matters: the list starts at the top, beside a wider matter. Each matter shows its title (two lines at most) and one line about it, with the rest under ⋯. Its tasks, reminders and dates are one "Suggested" block, and Draft sits on the reply. "What happened" is one line per change, coloured by who moved, with each email as a chip.
 - Text and spacing follow the sizes of everyday work apps: 13px for most text and controls, 18px page titles, and fixed line heights, so pages feel tighter. Small/Compact and Large/Spacious are one step either side, and every size is a whole pixel, so text stays sharp on any screen.
 - An agent's Prompt tab opens on the prompt every run gets; pick an email to see the whole prompt as sent for it. The prompt reads as formatted text (or as written, with the code icon), and a short outline beside it jumps to each part. Try it and the Memory tab are gone from agent pages.
 - The left sidebar's text is smaller (12px) with tighter rows, so more fits without scrolling.

@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Tooltip } from "./Tooltip";
 
 export type MarkShape = "dot" | "ring" | "diamond" | "diamondRing" | "diamondDashed";
-export type MarkTone = "ink" | "accent" | "warning" | "danger" | "success" | "muted";
+export type MarkTone = "ink" | "accent" | "warning" | "danger" | "success" | "muted" | "incoming" | "agent";
 
 const clamp = (value: number) => `${Math.min(Math.max(value, 0), 1) * 100}%`;
 
@@ -28,6 +28,9 @@ const TONES: Record<MarkTone, { fill: string; ring: string }> = {
   danger: { fill: "bg-status-danger", ring: "border-status-danger" },
   success: { fill: "bg-status-success", ring: "border-status-success" },
   muted: { fill: "bg-ink-faint", ring: "border-ink-faint" },
+  // Mail that came in, and what an agent did: two of the chat's people colours (2026-12-14).
+  incoming: { fill: "bg-chat-three", ring: "border-chat-three" },
+  agent: { fill: "bg-chat-five", ring: "border-chat-five" },
 };
 
 /** The look of a mark on its own, for a key that explains a track. */

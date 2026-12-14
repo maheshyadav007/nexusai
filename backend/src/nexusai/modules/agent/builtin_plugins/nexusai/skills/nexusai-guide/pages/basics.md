@@ -27,7 +27,7 @@ NexusAI is a work app for mail, documents and notes that runs on the person's ow
 - The island in the middle of the top bar shows what's running; click it for "What's running".
 - Back (the arrow at the top left, or ⌘[ / Ctrl+[) returns to the last page where the person was, with the list scrolled as it was; ⌘] / Ctrl+] goes forward again.
 - On the mail and search pages the chat opens over the reading side rather than squeezing a fourth column in; elsewhere it sits beside the page.
-- Sessions lists every chat, the agents' own included.
+- Sessions lists the person's chats, under Today and Earlier; the agents' own chats are on Agents › Agents' chats.
 
 ## The model
 

@@ -23,10 +23,13 @@ import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Pressable, RowButton } from "@/ui/primitives/Pressable";
 import { Tabs } from "@/ui/primitives/Tabs";
+import { IconButton } from "@/ui/primitives/IconButton";
+import { Menu } from "@/ui/primitives/Menu";
+import { Page } from "@/ui/primitives/Page";
+import { Tooltip } from "@/ui/primitives/Tooltip";
 import { WaitingOnYou } from "@/ui/features/today/TodayScreen";
 import { Select } from "@/ui/primitives/Select";
 import { Skeleton } from "@/ui/primitives/Skeleton";
-import { Wheel } from "@/ui/primitives/Wheel";
 import { useToast } from "@/ui/primitives/Toast";
 import { MarkGlyph } from "@/ui/primitives/Track";
 import { t, tn, type StringKey } from "@/ui/strings";
@@ -47,7 +50,7 @@ function ListItem({ matter, selected, onlySuggested, changed, onPick }: { matter
   return (
     <ContextMenu items={actions}>
     <div data-testid="matter-list-item">
-      <RowButton aria-current={selected ? "true" : undefined} onClick={onPick} className="flex-col items-stretch gap-1 py-3 hover:bg-transparent">
+      <RowButton aria-current={selected ? "true" : undefined} onClick={onPick} className={`flex-col items-stretch gap-1 ${selected ? "bg-selected hover:bg-selected" : ""}`}>
         <span className="flex items-baseline justify-between gap-2">
           <span className={`truncate text-md ${selected ? "font-medium text-ink-primary" : "text-ink-primary"}`}>{matter.title}</span>
           {when ? <span className={`shrink-0 text-sm tabular-nums ${when.overdue ? "text-status-danger" : "text-status-warning"}`}>{when.text}</span> : null}
@@ -84,7 +87,7 @@ function ListItem({ matter, selected, onlySuggested, changed, onPick }: { matter
 
 /** `onLast` runs after the matter's last suggestion is accepted or declined: nothing is left to
  * decide there, so the next matter rolls in, as after Done or Dismiss (2026-11-29). */
-function WorkItem({ item, onLast }: { item: MatterWork; onLast?: (() => void) | undefined }) {
+function WorkItem({ item, onLast, draft }: { item: MatterWork; onLast?: (() => void) | undefined; draft?: ReactNode }) {
   const due = useDue();
   const lead = useLeadName();
   const tasks = useTasks(false);
@@ -105,6 +108,7 @@ function WorkItem({ item, onLast }: { item: MatterWork; onLast?: (() => void) | 
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-1">
+          {draft}
           <Button variant="quiet" size="inline" disabled={!task || remove.isPending} onClick={() => remove.mutate(item.id, { onSuccess: () => onLast?.() })}>{t("memory.decline")}</Button>
           <Button variant="primary" size="inline" disabled={!task || save.isPending} onClick={() => task && save.mutate({ id: task.id, title: task.title, notes: task.notes, status: task.status, due: task.due ?? null, thread: task.thread ?? null, proposed: false }, { onSuccess: () => onLast?.() })}>{t("tasks.accept")}</Button>
         </span>
@@ -114,9 +118,12 @@ function WorkItem({ item, onLast }: { item: MatterWork; onLast?: (() => void) | 
   if (item.kind === "task") {
     const task = tasks.data?.tasks.find((row) => row.id === item.id);
     return (
-      <li className="flex flex-col gap-1">
-        <Checkbox label={item.title} checked={false} disabled={!task || save.isPending} onChange={() => task && save.mutate({ id: task.id, title: task.title, notes: task.notes, status: "done", due: task.due ?? null, thread: task.thread ?? null, proposed: false })} />
-        <span className={`pl-5 text-sm tabular-nums ${when?.overdue ? "text-status-danger" : "text-ink-muted"}`}>{meta}{item.proposed ? ` · ${t("matters.work.suggested")}` : ""}</span>
+      <li className="flex items-start justify-between gap-3">
+        <span className="flex min-w-0 flex-col gap-1">
+          <Checkbox label={item.title} checked={false} disabled={!task || save.isPending} onChange={() => task && save.mutate({ id: task.id, title: task.title, notes: task.notes, status: "done", due: task.due ?? null, thread: task.thread ?? null, proposed: false })} />
+          <span className={`pl-5 text-sm tabular-nums ${when?.overdue ? "text-status-danger" : "text-ink-muted"}`}>{meta}</span>
+        </span>
+        {draft ? <span className="shrink-0">{draft}</span> : null}
       </li>
     );
   }
@@ -131,19 +138,21 @@ function WorkItem({ item, onLast }: { item: MatterWork; onLast?: (() => void) | 
   );
 }
 
-function WorkList({ work, onNext }: { work: readonly MatterWork[]; onNext: () => void }) {
+function WorkList({ work, onNext, draft }: { work: readonly MatterWork[]; onNext: () => void; draft?: ReactNode }) {
   // Only the last suggestion waiting moves on; with others left, the matter stays open.
   const onLast = work.filter((item) => item.proposed).length === 1 ? onNext : undefined;
   const ids = new Set(work.filter((item) => item.kind === "task").map((item) => item.id));
   // A reminder that belongs to a to-do is listed under it: it finishes and moves with it.
   const top = work.filter((item) => !(item.kind === "reminder" && item.parent != null && ids.has(item.parent)));
+  // Draft sits on the first to-do: in a matter waiting on the person, that's the reply (2026-12-14).
+  const replyTask = top.find((item) => item.kind === "task");
   return (
     <ul className="flex flex-col gap-3">
       {top.map((item) => {
         const under = item.kind === "task" ? work.filter((child) => child.kind === "reminder" && child.parent === item.id) : [];
         return (
           <li key={`${item.kind}-${item.id}`} className="flex flex-col gap-2">
-            <ul className="flex flex-col"><WorkItem item={item} onLast={item.proposed ? onLast : undefined} /></ul>
+            <ul className="flex flex-col"><WorkItem item={item} onLast={item.proposed ? onLast : undefined} {...(draft && item === replyTask ? { draft } : {})} /></ul>
             {under.length ? (
               <ul aria-label={t("matters.work.under")} className="ml-5 flex flex-col gap-2 border-l border-line-subtle pl-3">
                 {under.map((child) => <WorkItem key={`reminder-${child.id}`} item={child} onLast={child.proposed ? onLast : undefined} />)}
@@ -217,11 +226,8 @@ function Timeline({ detail, startRef }: { detail: MatterDetail; startRef: { curr
     }
   };
   return (
-    <section aria-label={t("matters.timeline")} className="flex flex-col gap-3 border-t border-line-subtle pt-4">
-      <header className="flex items-baseline justify-between gap-2">
-        <h3 className="text-md font-medium text-ink-primary">{t("matters.timeline")}</h3>
-        <span className="text-sm text-ink-muted">{t("matters.timeline.newest")}</span>
-      </header>
+    <section aria-label={t("matters.timeline")} className="flex flex-col gap-2">
+      <h3 className="text-sm font-medium text-ink-secondary">{t("matters.timeline")}</h3>
       <ol
         ref={box}
         data-testid="matter-timeline"
@@ -232,27 +238,32 @@ function Timeline({ detail, startRef }: { detail: MatterDetail; startRef: { curr
         // Part of the matter's one scroll (2026-11-29); earlier changes come with the button.
         className="flex flex-col"
       >
-        <li className="pb-3 text-sm text-ink-muted">
-          {more ? <Button variant="quiet" size="inline" className="-ml-3" loading={loading} onClick={() => void loadEarlier()}>{t("matters.timeline.loading")}</Button> : t("matters.timeline.start")}
-        </li>
+        {more ? (
+          <li className="pb-2 text-sm text-ink-muted">
+            <Button variant="quiet" size="inline" className="-ml-2" loading={loading} onClick={() => void loadEarlier()}>{t("matters.timeline.loading")}</Button>
+          </li>
+        ) : null}
         {events.map((event, index) => {
           const day = new Date(event.time).toDateString();
           const newDay = index === 0 || new Date(events[index - 1]!.time).toDateString() !== day;
           return (
             <Entry key={event.id} event={event} toStart={() => void toStart()}>
             <li data-testid="timeline-entry" className="flex flex-col">
-              {newDay ? <p className="pb-2 pt-1 text-sm font-medium tabular-nums text-ink-secondary">{dayOf(event.time)}</p> : null}
-              <div className="grid grid-cols-timeline gap-3">
-                <span className="pt-px text-sm tabular-nums text-ink-muted">{time(event.time)}</span>
-                <span aria-hidden className="flex flex-col items-center">
-                  <span className="pt-1"><MarkGlyph {...KIND_MARK[event.kind]} /></span>
-                  {index < events.length - 1 ? <span className="w-px flex-1 bg-line-subtle" /> : null}
+              {/* One line a change (2026-12-14): the day on its first change, then times; its mark
+                  on one unbroken line; what happened; and the email as a pill. Why it joined shows
+                  on pointing at it. */}
+              <div className="grid grid-cols-timeline items-center gap-3">
+                <span className={`text-sm tabular-nums ${newDay ? "text-ink-secondary" : "text-ink-muted"}`}>{newDay ? dayOf(event.time) : time(event.time)}</span>
+                <span aria-hidden className="relative flex h-full items-center justify-center">
+                  {index < events.length - 1 ? <span className="absolute bottom-0 top-1/2 w-px bg-line-subtle" /> : null}
+                  {index > 0 ? <span className="absolute bottom-1/2 top-0 w-px bg-line-subtle" /> : null}
+                  <span className="relative"><MarkGlyph {...KIND_MARK[event.kind]} /></span>
                 </span>
-                <div className="flex min-w-0 flex-col gap-1 pb-4">
-                  <p className="text-md text-ink-primary"><span className="font-medium">{kindLabel(event.kind)}</span><span className="text-ink-secondary"> · {event.text}</span></p>
-                  {/* Why matters where a conversation joined or left; elsewhere the line says it. */}
-                  {event.why && (event.kind === "joined" || event.kind === "moved" || event.kind === "linked") ? <p className="text-sm text-ink-muted">{t("matters.why", { why: event.why })}</p> : null}
-                  {event.source ? <div><SourceChip source={event.source} /></div> : null}
+                <div className="flex min-h-control min-w-0 items-center gap-2 text-md">
+                  {event.why && (event.kind === "joined" || event.kind === "moved" || event.kind === "linked") ? (
+                    <Tooltip content={t("matters.why", { why: event.why })}><span tabIndex={0} className="focus-ring shrink-0 rounded-sm text-ink-primary">{kindLabel(event.kind)}</span></Tooltip>
+                  ) : <span className="shrink-0 text-ink-primary">{kindLabel(event.kind)}</span>}
+                  {event.source ? <span className="min-w-0"><SourceChip source={event.source} /></span> : <span className="min-w-0 truncate text-ink-secondary">{event.text}</span>}
                 </div>
               </div>
             </li>
@@ -269,7 +280,6 @@ function Timeline({ detail, startRef }: { detail: MatterDetail; startRef: { curr
 function Detail({ detail, position, onNext }: { detail: MatterDetail; position: string; onNext: () => void }) {
   const matter = detail.matter;
   const short = useShortDate();
-  const due = useDue();
   const unlink = useUnlinkThread();
   const merge = useMergeMatter();
   const unmerge = useUnmergeMatter();
@@ -281,54 +291,54 @@ function Detail({ detail, position, onNext }: { detail: MatterDetail; position: 
   // The timeline knows how to go to its start; the header's menu asks it to.
   const startRef = useRef<(() => void) | null>(null);
   const actions = useMatterActions(matter, { open: false, toStart: () => startRef.current?.() });
-  const when = matter.due ? due(matter.due) : null;
   const done = matter.state === "done";
   const thread = matter.latest ? Number(matter.latest.ref) : null;
   const people = detail.people.slice(0, 3);
+  // What was on its card on Today: a reply to write, or a nudge when it's gone quiet.
+  const draft = thread && !done && matter.state === "waiting_on_you" ? <Link href={`${fullHref(mailSource(thread))}?draft`} data-testid="matter-draft" className="focus-ring press ai-glow relative inline-flex h-control shrink-0 items-center rounded-md px-3 text-md font-medium text-ink-primary">{t("matters.draft")}</Link> : null;
+  const nudge = thread && !done && chasing(matter) ? <AskAgent context={[`mail:${thread}`]} title={t("today.chase.title")} label={t("today.chase.draft")} text={t("today.chase.ask")} /> : null;
   return (
-    <article className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface-sunken">
+    <article className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Its own scroll: reading a long matter never moves the list beside it. */}
-      <div data-testid="matter-body" className="category-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-5">
+      <div data-testid="matter-body" className="category-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-6 py-5">
       <div className="flex max-w-reading flex-col gap-5">
       <ContextMenu items={actions}>
-      <header data-testid="matter-header" className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
+      {/* The title, then one line about it (2026-12-14): who it waits on, who's in it, since when,
+          how much; the rest of what can be done to it under ⋯. */}
+      <header data-testid="matter-header" className="flex flex-col gap-2">
+        <h2 className="line-clamp-2 font-serif text-title text-ink-primary">{matter.title}</h2>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
           <StateText state={matter.state} />
-          <h2 className="text-xl font-medium text-ink-primary">{matter.title}</h2>
-          {matter.next || when ? (
-            <p className="text-md text-ink-secondary">
-              {matter.next ? t("matters.next", { next: matter.next }) : null}
-              {when ? <span className={`ml-2 tabular-nums ${when.overdue ? "font-medium text-status-danger" : "text-status-warning"}`}>{when.text}</span> : null}
-            </p>
-          ) : null}
-          <p className="flex flex-wrap items-center gap-2 text-sm tabular-nums text-ink-muted">
-            {people.length ? <span className="flex items-center gap-1">{people.map((name) => <Avatar key={name} name={name} />)}<span className="ml-1">{[...people, ...(detail.people.length > people.length ? [t("matters.people.more", { count: detail.people.length - people.length })] : [])].join(", ")}</span></span> : null}
-            {matter.started ? <span>{t("matters.started", { when: short(matter.started) })}</span> : null}
-            <span>{countsOf(matter)}</span>
-          </p>
-          {/* What was on its card on Today: a reply to write, or a nudge when it's gone quiet. */}
-          {thread && !done ? (
-            <span className="flex flex-wrap items-center gap-2 empty:hidden">
-              {chasing(matter) ? <AskAgent context={[`mail:${thread}`]} title={t("today.chase.title")} label={t("today.chase.draft")} text={t("today.chase.ask")} /> : null}
-              {matter.state === "waiting_on_you" ? <Link href={`${fullHref(mailSource(thread))}?draft`} data-testid="matter-draft" className="focus-ring press ai-glow relative inline-flex items-center self-start rounded-md px-3 py-2 text-md font-medium text-ink-primary">{t("mail.draftReply")}</Link> : null}
-            </span>
-          ) : null}
+          {people.length ? <><span aria-hidden>·</span><span className="min-w-0 truncate">{[...people, ...(detail.people.length > people.length ? [t("matters.people.more", { count: detail.people.length - people.length })] : [])].join(", ")}</span></> : null}
+          <span aria-hidden>·</span>
+          <span className="tabular-nums">{countsOf(matter)}</span>
+          {matter.started ? <><span aria-hidden>·</span><span className="tabular-nums">{t("matters.started", { when: short(matter.started) })}</span></> : null}
+          <Menu label={t("matters.more")} trigger={<IconButton icon="more" size="inline" label={t("matters.more")} />} items={[...actions, { id: "together", label: tn("matters.together.fold", detail.threads.length), divider: true, onSelect: () => setTogether(true) }]} />
         </div>
       </header>
       </ContextMenu>
-      {matter.work?.length || detail.done?.length ? (
-        <section aria-label={t("matters.work")} className="flex flex-col gap-3 border-t border-line-subtle pt-4">
-          <h3 className="text-md font-medium text-ink-primary">{t("matters.work")}</h3>
-          {matter.work?.length ? <WorkList work={matter.work} onNext={onNext} /> : null}
-          <DoneGroup label={t("done.label")} count={detail.done?.length ?? 0} testid="matter-work-done">
-            {(detail.done ?? []).map((item) => <DoneRow key={`${item.kind}-${item.id}`} testid="work-done" title={item.title} meta={[t(`matters.work.${item.kind}` as StringKey), item.when ? short(item.when) : null].filter(Boolean).join(" · ")} />)}
-          </DoneGroup>
+      {matter.work?.length || detail.done?.length || draft || nudge ? (
+        <section aria-label={t("matters.work")} className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium text-ink-secondary">{t("matters.work")}</h3>
+          {/* Every kind in one block: to-dos, reminders, dates, and the reply or nudge it needs. */}
+          <div className="flex flex-col gap-3 rounded-lg border border-line-subtle bg-surface-raised p-3">
+            {matter.work?.some((item) => item.kind === "task") ? null : draft || nudge ? (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-md text-ink-primary">{t(draft ? "matters.reply" : "matters.nudge")}</span>
+                {draft ?? nudge}
+              </div>
+            ) : null}
+            {matter.work?.length ? <WorkList work={matter.work} onNext={onNext} {...(draft ? { draft } : {})} /> : null}
+            <DoneGroup label={t("done.label")} count={detail.done?.length ?? 0} testid="matter-work-done">
+              {(detail.done ?? []).map((item) => <DoneRow key={`${item.kind}-${item.id}`} testid="work-done" title={item.title} meta={[t(`matters.work.${item.kind}` as StringKey), item.when ? short(item.when) : null].filter(Boolean).join(" · ")} />)}
+            </DoneGroup>
+          </div>
         </section>
       ) : null}
       <Timeline detail={detail} startRef={startRef} />
       {(detail.related ?? []).length ? (
-        <section aria-label={t("matters.related")} className="flex flex-col gap-3 border-t border-line-subtle pt-4">
-          <h3 className="text-md font-medium text-ink-primary">{t("matters.related")}</h3>
+        <section aria-label={t("matters.related")} className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium text-ink-secondary">{t("matters.related")}</h3>
           <p className="text-sm text-ink-muted">{t("matters.related.hint")}</p>
           <ul className="flex flex-col gap-3">
             {(detail.related ?? []).map((other) => (
@@ -351,8 +361,8 @@ function Detail({ detail, position, onNext }: { detail: MatterDetail; position: 
         </section>
       ) : null}
       {(detail.files ?? []).length ? (
-        <section aria-label={t("matters.files")} className="flex flex-col gap-3 border-t border-line-subtle pt-4">
-          <h3 className="text-md font-medium text-ink-primary">{t("matters.files")}</h3>
+        <section aria-label={t("matters.files")} className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium text-ink-secondary">{t("matters.files")}</h3>
           <ul className="flex flex-col gap-2">
             {(detail.files ?? []).map((file) => (
               <li key={file.ref} className="flex min-w-0 flex-wrap items-center gap-2 text-md text-ink-primary">
@@ -364,9 +374,13 @@ function Detail({ detail, position, onNext }: { detail: MatterDetail; position: 
           </ul>
         </section>
       ) : null}
+      {together ? (
       <section aria-label={t("matters.together")} className="flex flex-col gap-3 border-t border-line-subtle pt-4">
-        <Button variant="quiet" size="inline" className="-ml-3 self-start" aria-expanded={together} onClick={() => setTogether(!together)}>{tn("matters.together.fold", detail.threads.length)}</Button>
-        {together ? (
+        <header className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-medium text-ink-secondary">{tn("matters.together.fold", detail.threads.length)}</h3>
+          <IconButton icon="close" size="inline" label={t("matters.together.close")} onClick={() => setTogether(false)} />
+        </header>
+        {(
           <ul className="flex flex-col gap-3">
             {detail.threads.map((thread) => (
               <ContextMenu key={thread.id} items={[
@@ -381,41 +395,14 @@ function Detail({ detail, position, onNext }: { detail: MatterDetail; position: 
               </ContextMenu>
             ))}
           </ul>
-        ) : null}
+        )}
       </section>
+      ) : null}
       </div>
       </div>
       {done ? <DoneBar matter={matter} position={position} /> : <DecisionBar matter={matter} position={position} onNext={onNext} />}
     </article>
   );
-}
-
-/** How tall the matters can be so the page itself never scrolls: from where they start down to
- * the bottom of the sheet, stopping above the minimised chat where it sits over them. Only
- * when the list and the matter sit side by side; stacked, the page scrolls as usual. */
-function useFillHeight(box: { current: HTMLElement | null }): number | undefined {
-  const [height, setHeight] = useState<number>();
-  useLayoutEffect(() => {
-    const el = box.current;
-    const page = el?.closest("main");
-    if (!el || !page) return;
-    const measure = () => {
-      if (getComputedStyle(el).gridTemplateColumns.split(" ").length < 2) return setHeight(undefined);
-      let below = 0;
-      for (let up: HTMLElement | null = el.parentElement; up && up !== page; up = up.parentElement) below += parseFloat(getComputedStyle(up).paddingBottom) || 0;
-      const box = el.getBoundingClientRect();
-      const sheet = page.getBoundingClientRect();
-      const bottom = sheet.bottom - below;
-      const top = box.top - sheet.top + page.scrollTop;
-      setHeight(Math.max(Math.floor(bottom - sheet.top - top), Math.floor(page.clientHeight / 2)));
-    };
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(page);
-    if (el.parentElement) watch.observe(el.parentElement.parentElement ?? el.parentElement);
-    return () => watch.disconnect();
-  }, [box]);
-  return height;
 }
 
 // Open matters by who moves next: the person first, then others, then what's only worth knowing.
@@ -429,24 +416,26 @@ export function MattersScreen() {
   const { tab, setTab } = useMattersView();
   const open = useMatterList(false).data?.matters.length ?? 0;
   const waiting = useWaitingCount();
+  // A workspace: the one header row, then the list and the matter side by side to the bottom.
   return (
-    <div className="mx-auto flex max-w-page flex-col gap-4 p-6">
-      <h1 className="sr-only">{t("nav.matters")}</h1>
+    <Page workspace label={t("nav.matters")}>
       <Tabs
+        fill
         label={t("matters.tabs.label")}
         value={tab}
         onValueChange={(next) => setTab(next as MattersTabName)}
+        bar={{ lead: t("nav.matters") }}
         tabs={[
           { value: "matters", label: t("matters.tab.list", { count: open }), content: <MattersList /> },
           { value: "approvals", label: t("matters.tab.approvals", { count: waiting }), content: <ApprovalsList count={waiting} /> },
         ]}
       />
-    </div>
+    </Page>
   );
 }
 
 function ApprovalsList({ count }: { count: number }) {
-  return <div className="max-w-reading">{count ? <WaitingOnYou bare /> : <EmptyState done icon="approvals" title={t("approvals.empty.title")} description={t("approvals.empty.description")} />}</div>;
+  return <div className="quiet-scroll min-h-0 flex-1 overflow-y-auto px-6 py-4"><div className="max-w-reading">{count ? <WaitingOnYou bare /> : <EmptyState done icon="approvals" title={t("approvals.empty.title")} description={t("approvals.empty.description")} />}</div></div>;
 }
 
 /** The matters: one list picked from a menu, all open by default, and the
@@ -496,11 +485,11 @@ function MattersList() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const box = useRef<HTMLDivElement>(null);
-  const height = useFillHeight(box);
-  useLayoutEffect(() => {
-    if (height) box.current?.style.setProperty("--matters-fill", `${height}px`);
-  }, [height]);
+  // The open matter's row stays in view as ↑↓ move through the list.
+  const listBox = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    listBox.current?.querySelector("[aria-current=true]")?.scrollIntoView({ block: "nearest" });
+  }, [id]);
   // Each group that has matters, and always the one showing; an empty one isn't offered.
   const counts: Record<MattersShow, number> = {
     open: open.length,
@@ -512,27 +501,17 @@ function MattersList() {
   const options = MATTERS_SHOW.filter((key) => key === "open" || key === show || counts[key] > 0).map((key) => ({ value: key, label: t(`matters.show.${key}` as StringKey, { count: counts[key] }) }));
   if (list.isError) return <ErrorState title={t("matters.error")} onRetry={() => void list.refetch()} />;
   return (
-      <div ref={box} className={`grid gap-4 md:grid-cols-matters ${height ? "h-matters-fill" : "items-start"}`}>
-        <aside aria-label={t("matters.list.label")} className="flex min-h-0 flex-col gap-2 rounded-lg bg-surface-sunken p-2">
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        {/* The list starts at the top and scrolls on its own; ↑↓ move through it (2026-12-14). */}
+        <aside aria-label={t("matters.list.label")} className="flex min-h-0 shrink-0 flex-col gap-2 border-line-subtle p-2 md:w-matters-list md:border-r">
           <div className="px-1 pt-1">
             <Select quiet label={t("matters.list.which")} value={show} options={options} onChange={(next) => choose(next as MattersShow)} />
           </div>
           {list.isPending ? <Skeleton className="h-6 w-full" /> : null}
           {list.isSuccess && !rows.length ? <p className="p-3 text-md text-ink-muted">{t(show === "done" ? "matters.done.empty" : "matters.group.empty")}</p> : null}
-          <Wheel
-            label={t("matters.list.label")}
-            testid={show === "done" ? "matters-done" : "matter-list"}
-            items={rows}
-            keyOf={(row) => row.id}
-            current={at}
-            onSettle={(index) => {
-              const row = rows[index];
-              if (row) openMatter(row.id);
-            }}
-          >
-            {(row, selected) => <ListItem matter={row} selected={selected} onlySuggested={onlySuggested.has(row.id)} changed={changed.has(row.id)} onPick={() => openMatter(row.id)} />}
-          </Wheel>
-          {rows.length > 1 ? <p className="px-2 pb-1 text-sm text-ink-muted">{t("matters.list.hint")}</p> : null}
+          <ul ref={listBox} aria-label={t("matters.list.label")} data-testid={show === "done" ? "matters-done" : "matter-list"} className="quiet-scroll flex min-h-0 flex-1 flex-col gap-px overflow-y-auto">
+            {rows.map((row) => <li key={row.id}><ListItem matter={row} selected={row.id === id} onlySuggested={onlySuggested.has(row.id)} changed={changed.has(row.id)} onPick={() => openMatter(row.id)} /></li>)}
+          </ul>
         </aside>
         <div className="flex min-h-0 min-w-0 flex-col">
           {id === null ? <EmptyState icon="tasks" title={t("matters.pick")} /> : null}

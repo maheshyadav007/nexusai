@@ -350,7 +350,7 @@ function ThreadList({ title, role, category, location, base, icon, empty, select
             const day = opensDay(item.index);
             return (
               <li key={thread.id} data-index={item.index} ref={item.index === items[0]?.index ? measureOne : null} {...{ style: place }} data-testid="thread-row" className="absolute left-0 top-0 w-full">
-                {day ? <h3 data-testid="mail-day" className="flex h-control items-end border-b border-line-subtle px-4 pb-1 text-sm text-ink-muted">{t(`mail.day.${day}`)}</h3> : null}
+                {day ? <h2 data-testid="mail-day" className="flex h-control items-end border-b border-line-subtle px-4 pb-1 text-sm text-ink-muted">{t(`mail.day.${day}`)}</h2> : null}
                 <div data-row><ThreadRowView thread={thread} href={href} active={pathname === href} pick={rowPick(selection, rows, item.index, thread)} from={from} {...(role === "priority" ? { reason: priorityReason(thread, inPriority) } : {})} /></div>
               </li>
             );

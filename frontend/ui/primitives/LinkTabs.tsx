@@ -5,6 +5,7 @@ import { type DragEvent, useId, useLayoutEffect, useRef, useState } from "react"
 import { Icon } from "../icons";
 import { Menu, type MenuItem } from "./Menu";
 import { ActiveMark } from "./Motion";
+import { t } from "@/ui/strings";
 
 export interface LinkTab {
   href: string;
@@ -73,7 +74,8 @@ export function LinkTabs({ label, tabs, more, extra = [], onPick, size = "md", e
           label={more(rest.length)}
           items={items}
           trigger={
-            <button type="button" className={`focus-ring inline-flex shrink-0 items-center gap-1 rounded-md ${TAB[size]} text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary`}>
+            // With every tab in view it's only a chevron, so it says what it is.
+            <button type="button" {...(rest.length ? {} : { "aria-label": t("nav.more") })} className={`focus-ring inline-flex shrink-0 items-center gap-1 rounded-md ${TAB[size]} text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary`}>
               {rest.length ? more(rest.length) : null}
               <Icon name="chevronDown" className="h-3 w-3" />
             </button>

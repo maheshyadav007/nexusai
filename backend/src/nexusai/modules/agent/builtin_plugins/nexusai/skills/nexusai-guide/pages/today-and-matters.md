@@ -15,7 +15,8 @@ description: The brief, matters, Done and Dismiss, and the Approvals tab.
 ## Matters
 
 - A matter is one real thing going on, such as a deal, a request or a trip, with its conversations, tasks, reminders and what happened. The {{agent.mail.name}} puts mail into matters as it judges it.
-- The Matters page lists open matters in groups: waiting on the person first, then waiting on others, then worth knowing. One menu picks a group, or done and dismissed.
+- The Matters page lists open matters in groups: waiting on the person first, then waiting on others, then worth knowing. One menu picks a group, or done and dismissed. ↑ and ↓ move through the list.
+- An open matter shows its title, one line about it (who it waits on, who is in it, how many emails, since when) and ⋯ for what can be done to it, including which conversations are in it and why. Its tasks, reminders and dates are one Suggested block; Draft on the reply opens a reply. What happened is one line per change, coloured by who moved: mail in blue, the person's replies green, to-dos amber, what an agent suggested purple.
 - **Done** means finished. **Not useful for me** (Dismiss): its mail moves to worth knowing and leaves Priority. The two are kept apart.
 - Under the open matter: Dismiss (X), where you are ("3 of 13"), Done (D), and Keep all (K) when {{agent.session.name}} has suggestions for it. After any of them the next matter opens, with Undo.
 - Agents find matters with `search_matters` and open one with `read_item` (its address, such as a matter's, comes from a search). They close, reopen, merge, link and unlink with `run_app_command`: `matters.done`, `matters.reopen`, `matters.merge`, `matters.unmerge`, `matters.attach`, `matters.unlink`, `matters.closeItems`, `matters.reopenItems`.

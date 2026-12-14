@@ -185,7 +185,7 @@
     "dock": "480px",
     "dockHeight": "720px",
     "reading": "760px",
-    "mailList": "380px",
+    "mailList": "380px", "mattersList": "320px",
     "quick": "720px",
     "quickHeight": "460px",
     "wheel": "360px",

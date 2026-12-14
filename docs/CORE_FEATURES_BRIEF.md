@@ -33,7 +33,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MA-6 ☑️ Never deletes on the server
 
 ## 4. Mail list
-- ML-1 ☑️ Name, subject, preview, date, marks
+- ML-1 ☑️ Subject, then name, date, marks
 - ML-2 🟡 Smooth at 100K emails
 - ML-3 ☑️ Click a row to open; row stays highlighted
 - ML-4 ☑️ Select several; select all = whole folder

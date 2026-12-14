@@ -31,25 +31,26 @@ export function StateText({ state }: { state: MatterState }) {
 
 /** Each kind of change has a look, the same on the brief, the timeline and the week. */
 export const KIND_MARK: Record<MatterEventKind, { shape: MarkShape; tone: MarkTone }> = {
-  // The accent is kept for now and for what's unseen, so emails and replies stay in ink.
-  started: { shape: "dot", tone: "ink" },
-  joined: { shape: "ring", tone: "ink" },
-  mail: { shape: "dot", tone: "ink" },
-  sent: { shape: "ring", tone: "ink" },
+  // Coloured by who moved (2026-12-14): mail in blue, the person's own replies green, to-dos amber,
+  // what an agent suggested purple, where it started and what was set aside grey.
+  started: { shape: "dot", tone: "muted" },
+  joined: { shape: "ring", tone: "incoming" },
+  mail: { shape: "dot", tone: "incoming" },
+  sent: { shape: "dot", tone: "success" },
   task: { shape: "diamond", tone: "warning" },
   due: { shape: "diamondRing", tone: "warning" },
   closed: { shape: "dot", tone: "success" },
   done: { shape: "dot", tone: "success" },
   dismissed: { shape: "ring", tone: "muted" },
   reopened: { shape: "ring", tone: "warning" },
-  moved: { shape: "ring", tone: "ink" },
-  merged: { shape: "ring", tone: "ink" },
-  linked: { shape: "ring", tone: "ink" },
+  moved: { shape: "ring", tone: "muted" },
+  merged: { shape: "ring", tone: "muted" },
+  linked: { shape: "ring", tone: "muted" },
   kept: { shape: "ring", tone: "warning" },
   looks_done: { shape: "ring", tone: "success" },
   // A suggestion is dashed until it's accepted; a declined one is left grey.
-  suggested: { shape: "diamondDashed", tone: "muted" },
-  accepted: { shape: "diamond", tone: "warning" },
+  suggested: { shape: "diamondDashed", tone: "agent" },
+  accepted: { shape: "diamond", tone: "agent" },
   declined: { shape: "diamondRing", tone: "muted" },
 };
 

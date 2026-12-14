@@ -91,7 +91,8 @@ export function ThreadRowView({ thread, excerpt, href, active = false, highlight
         <span className="flex items-baseline justify-between gap-3">
           <span className={`min-w-0 truncate text-md ${unread ? "font-medium text-ink-primary" : "text-ink-secondary"}`}>
             {subject}
-            {thread.message_count > 1 ? <span className="ml-1 text-sm font-normal tabular-nums text-ink-muted">{thread.message_count}</span> : null}
+            {/* A real space, so the subject and the count never read as one word. */}
+            {thread.message_count > 1 ? <>{" "}<span className="text-sm font-normal tabular-nums text-ink-muted">{thread.message_count}</span></> : null}
           </span>
           <span className="flex shrink-0 items-center gap-2 text-sm tabular-nums text-ink-muted">
             {thread.flagged ? (
