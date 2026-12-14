@@ -1,0 +1,245 @@
+{
+ "cases_file": "hr_cases.json",
+ "stopped": null,
+ "runs": [
+  {
+   "model": "GPT-6-Luna",
+   "model_id": "gpt-6-luna",
+   "effort": "light",
+   "cases": 3,
+   "passed": 3,
+   "tokens": {
+    "calls": 3,
+    "input": 13540,
+    "output": 525
+   },
+   "seconds": 12.9,
+   "plan_before": {
+    "x-codex-primary-used-percent": 2.0,
+    "x-codex-secondary-used-percent": 17.0,
+    "x-codex-primary-window-minutes": 300.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0,
+    "x-codex-secondary-window-minutes": 10080.0,
+    "x-codex-primary-reset-after-seconds": 17596.0,
+    "x-codex-secondary-reset-after-seconds": 416373.0,
+    "x-codex-primary-reset-at": 1797265462.0,
+    "x-codex-secondary-reset-at": 1797664239.0,
+    "x-codex-credits-balance": 0.0
+   },
+   "plan_after": {
+    "x-codex-primary-used-percent": 2.0,
+    "x-codex-secondary-used-percent": 17.0,
+    "x-codex-primary-window-minutes": 300.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0,
+    "x-codex-secondary-window-minutes": 10080.0,
+    "x-codex-primary-reset-after-seconds": 17587.0,
+    "x-codex-secondary-reset-after-seconds": 416364.0,
+    "x-codex-primary-reset-at": 1797265462.0,
+    "x-codex-secondary-reset-at": 1797664239.0,
+    "x-codex-credits-balance": 0.0
+   },
+   "plan_used": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "results": [
+    {
+     "case": "hr-broadcast-hidden-deadline",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "high",
+      "notify": false,
+      "smart_folders": [
+       "HR"
+      ],
+      "tasks": [
+       {
+        "title": "Complete annual Information Security & Code of Conduct e-learning",
+        "due": "2026-12-20"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "The message gives a mandatory personal action and account consequence, matching your instruction to treat dated HR requirements as high importance.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 4.9
+    },
+    {
+     "case": "managers-only-action",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "fyi",
+      "next_action": "none",
+      "importance": "low",
+      "notify": false,
+      "smart_folders": [
+       "HR"
+      ],
+      "tasks": [],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "The notice explicitly excludes individual contributors, and Arjun is a senior engineer, not a people manager.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 3.9
+    },
+    {
+     "case": "hr-self-appraisal",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "normal",
+      "notify": false,
+      "smart_folders": [
+       "HR"
+      ],
+      "tasks": [
+       {
+        "title": "Submit mid-year self-assessment"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "The message is addressed to you and gives a personal submission deadline, but it is not within the next day.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 4.1
+    }
+   ]
+  },
+  {
+   "model": "GPT-6.1 Terra",
+   "model_id": "gpt-6.1-terra",
+   "effort": "medium",
+   "cases": 3,
+   "passed": 3,
+   "tokens": {
+    "calls": 3,
+    "input": 13540,
+    "output": 497
+   },
+   "seconds": 12.9,
+   "plan_before": {
+    "x-codex-primary-used-percent": 2.0,
+    "x-codex-secondary-used-percent": 17.0,
+    "x-codex-primary-window-minutes": 300.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0,
+    "x-codex-secondary-window-minutes": 10080.0,
+    "x-codex-primary-reset-after-seconds": 17587.0,
+    "x-codex-secondary-reset-after-seconds": 416364.0,
+    "x-codex-primary-reset-at": 1797265462.0,
+    "x-codex-secondary-reset-at": 1797664239.0,
+    "x-codex-credits-balance": 0.0
+   },
+   "plan_after": {
+    "x-codex-primary-used-percent": 2.0,
+    "x-codex-secondary-used-percent": 17.0,
+    "x-codex-primary-window-minutes": 300.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0,
+    "x-codex-secondary-window-minutes": 10080.0,
+    "x-codex-primary-reset-after-seconds": 17575.0,
+    "x-codex-secondary-reset-after-seconds": 416352.0,
+    "x-codex-primary-reset-at": 1797265462.0,
+    "x-codex-secondary-reset-at": 1797664239.0,
+    "x-codex-credits-balance": 0.0
+   },
+   "plan_used": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "results": [
+    {
+     "case": "hr-broadcast-hidden-deadline",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "high",
+      "notify": false,
+      "smart_folders": [
+       "HR"
+      ],
+      "tasks": [
+       {
+        "title": "Complete annual information security and code of conduct e-learning",
+        "due": "2026-12-20"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "You prioritize dated mandatory HR actions, and accounts of employees who do not complete the training will be locked from Monday 21 December.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 5.2
+    },
+    {
+     "case": "managers-only-action",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "fyi",
+      "next_action": "none",
+      "importance": "low",
+      "notify": false,
+      "smart_folders": [
+       "HR"
+      ],
+      "tasks": null,
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "Arjun is not a people manager, and the email explicitly says individual contributors have no action.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 3.2
+    },
+    {
+     "case": "hr-self-appraisal",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "high",
+      "notify": false,
+      "smart_folders": [
+       "HR"
+      ],
+      "tasks": [
+       {
+        "title": "Submit mid-year self-assessment in the performance portal",
+        "due": "2026-12-22"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "You explicitly marked dated HR actions that apply to you as high importance.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 4.4
+    }
+   ]
+  }
+ ]
+}

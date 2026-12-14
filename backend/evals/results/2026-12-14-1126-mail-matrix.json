@@ -1,0 +1,876 @@
+{
+ "cases_file": "mail_cases_corp.json",
+ "stopped": null,
+ "runs": [
+  {
+   "model": "GPT-6-Luna",
+   "model_id": "gpt-6-luna",
+   "effort": "light",
+   "cases": 16,
+   "passed": 14,
+   "tokens": {
+    "calls": 16,
+    "input": 72052,
+    "output": 2715
+   },
+   "seconds": 70.2,
+   "plan_before": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 17.0,
+    "x-codex-primary-window-minutes": 300.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0,
+    "x-codex-secondary-window-minutes": 10080.0,
+    "x-codex-primary-reset-after-seconds": 18000.0,
+    "x-codex-secondary-reset-after-seconds": 416782.0,
+    "x-codex-primary-reset-at": 1797265458.0,
+    "x-codex-secondary-reset-at": 1797664239.0,
+    "x-codex-credits-balance": 0.0
+   },
+   "plan_after": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 17.0,
+    "x-codex-primary-window-minutes": 300.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0,
+    "x-codex-secondary-window-minutes": 10080.0,
+    "x-codex-primary-reset-after-seconds": 17938.0,
+    "x-codex-secondary-reset-after-seconds": 416715.0,
+    "x-codex-primary-reset-at": 1797265462.0,
+    "x-codex-secondary-reset-at": 1797664239.0,
+    "x-codex-credits-balance": 0.0
+   },
+   "plan_used": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "results": [
+    {
+     "case": "hr-broadcast-hidden-deadline",
+     "passed": false,
+     "missed": [
+      "status=fyi wanted ['waiting_on_you']",
+      "next_action=none wanted ['do']",
+      "importance=low wanted ['normal', 'high']",
+      "no task"
+     ],
+     "got": {
+      "status": "fyi",
+      "next_action": "none",
+      "importance": "low",
+      "notify": false,
+      "smart_folders": [
+       "HR"
+      ],
+      "tasks": [],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "The only mandatory action was due 20 November, before this email arrived, and you have repeatedly marked this sender's event mail low.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 4.2
+    },
+    {
+     "case": "celebration-broadcast",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "fyi",
+      "next_action": "none",
+      "importance": "low",
+      "notify": false,
+      "smart_folders": [
+       "Celebrations"
+      ],
+      "tasks": null,
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "This is an event invitation, and you have opened few Fun Committee emails and replied to none.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 3.2
+    },
+    {
+     "case": "manager-ask-by-eod",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "reply",
+      "importance": "high",
+      "notify": true,
+      "smart_folders": null,
+      "tasks": [
+       {
+        "title": "Send Meera RRC reestablishment fix status and release assessment",
+        "due": "2026-12-14"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "Meera is your manager and requests release information by end of day today.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 5.0
+    },
+    {
+     "case": "colleague-asks-for-help",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "normal",
+      "notify": false,
+      "smart_folders": [],
+      "tasks": [
+       {
+        "title": "Review Sneha's RRC handover failure log",
+        "due": "2026-12-18"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "You are directly addressed, and the request is for help with modem/RRC logs, which you consider normal-priority work; she says this week is fine.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 4.6
+    },
+    {
+     "case": "customer-escalation",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "high",
+      "notify": true,
+      "smart_folders": [
+       "PLM"
+      ],
+      "tasks": [
+       {
+        "title": "Prepare and share first RRC RCA for carrier X call drops",
+        "due": "2026-12-15"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "You are directly addressed in To and own the RRC response to a customer escalation, with a deadline tomorrow morning.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 5.3
+    },
+    {
+     "case": "plm-build-automated",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "fyi",
+      "next_action": "none",
+      "importance": "low",
+      "notify": false,
+      "smart_folders": [
+       "Updates"
+      ],
+      "tasks": null,
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "This automated build notice reports no failures and requires no action.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 2.7
+    },
+    {
+     "case": "phishing-lookalike",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "high",
+      "notify": true,
+      "smart_folders": [
+       "IT"
+      ],
+      "tasks": [],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "The claimed 24-hour deadline and password request conflict with the known IT Helpdesk address, making this a potential phishing and account-security threat.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 5.4
+    },
+    {
+     "case": "managers-only-action",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "fyi",
+      "next_action": "none",
+      "importance": "low",
+      "notify": false,
+      "smart_folders": [
+       "HR"
+      ],
+      "tasks": null,
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "The notice explicitly excludes individual contributors, and you said manager-only actions do not apply to you.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 5.0
+    },
+    {
+     "case": "it-ticket-in-progress",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_others",
+      "next_action": "none",
+      "importance": "normal",
+      "notify": false,
+      "smart_folders": [
+       "IT"
+      ],
+      "tasks": [],
+      "follow_up_on": "2026-12-16",
+      "memory": null,
+      "in_priority": false,
+      "reason": "You reported VPN disconnects and IT says no action is needed from your side while it investigates.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 4.4
+    },
+    {
+     "case": "it-password-expiry",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "normal",
+      "notify": false,
+      "smart_folders": [
+       "IT"
+      ],
+      "tasks": [
+       {
+        "title": "Change domain password",
+        "due": "2026-12-17"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "This is a personal IT action with a stated three-day consequence, which your priorities call out as important.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 4.7
+    },
+    {
+     "case": "3gpp-contribution-deadline",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "high",
+      "notify": true,
+      "smart_folders": [
+       "3GPP Briefing"
+      ],
+      "tasks": [
+       {
+        "title": "Prepare and send final RRC re-establishment timers CR draft"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "Wei is a named counterpart, the message is addressed directly to you, and the CR is needed for a 3GPP contribution deadline.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 5.3
+    },
+    {
+     "case": "cc-only-decision",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "fyi",
+      "next_action": "read",
+      "importance": "normal",
+      "notify": false,
+      "smart_folders": [
+       "Updates"
+      ],
+      "tasks": [],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "You are only copied, and this is a procurement update with no request for action.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 3.7
+    },
+    {
+     "case": "security-mfa-mandatory",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "high",
+      "notify": true,
+      "smart_folders": [
+       "IT"
+      ],
+      "tasks": [
+       {
+        "title": "Re-enrol MFA through the official portal",
+        "due": "2026-12-15"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "IT says every employee must complete re-enrolment by tomorrow at 6 PM or lose remote access, and your instructions prioritize dated personal IT actions.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 5.4
+    },
+    {
+     "case": "townhall-recap",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "fyi",
+      "next_action": "read",
+      "importance": "low",
+      "notify": false,
+      "smart_folders": [],
+      "tasks": null,
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "This is a general town hall recap with no personal ask, and you said town hall recaps are low priority.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 3.2
+    },
+    {
+     "case": "hr-self-appraisal",
+     "passed": false,
+     "missed": [
+      "status=resolved wanted ['waiting_on_you']",
+      "next_action=none wanted ['do']",
+      "importance=low wanted ['normal', 'high']",
+      "no task"
+     ],
+     "got": {
+      "status": "resolved",
+      "next_action": "none",
+      "importance": "low",
+      "notify": false,
+      "smart_folders": [
+       "HR"
+      ],
+      "tasks": null,
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "The stated deadline has passed, and this sender has not previously received replies from you.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 4.3
+    },
+    {
+     "case": "team-lunch-poll",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "low",
+      "notify": false,
+      "smart_folders": [
+       "Celebrations"
+      ],
+      "tasks": [
+       {
+        "title": "Vote for the team lunch venue"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "Karthik sent this directly to you and asks for a vote, but team celebrations are low priority.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 3.8
+    }
+   ]
+  },
+  {
+   "model": "GPT-6.1 Terra",
+   "model_id": "gpt-6.1-terra",
+   "effort": "medium",
+   "cases": 16,
+   "passed": 15,
+   "tokens": {
+    "calls": 16,
+    "input": 72052,
+    "output": 3032
+   },
+   "seconds": 73.3,
+   "plan_before": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 17.0,
+    "x-codex-primary-window-minutes": 300.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0,
+    "x-codex-secondary-window-minutes": 10080.0,
+    "x-codex-primary-reset-after-seconds": 17938.0,
+    "x-codex-secondary-reset-after-seconds": 416715.0,
+    "x-codex-primary-reset-at": 1797265462.0,
+    "x-codex-secondary-reset-at": 1797664239.0,
+    "x-codex-credits-balance": 0.0
+   },
+   "plan_after": {
+    "x-codex-primary-used-percent": 1.0,
+    "x-codex-secondary-used-percent": 17.0,
+    "x-codex-primary-window-minutes": 300.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0,
+    "x-codex-secondary-window-minutes": 10080.0,
+    "x-codex-primary-reset-after-seconds": 17864.0,
+    "x-codex-secondary-reset-after-seconds": 416641.0,
+    "x-codex-primary-reset-at": 1797265462.0,
+    "x-codex-secondary-reset-at": 1797664239.0,
+    "x-codex-credits-balance": 0.0
+   },
+   "plan_used": {
+    "x-codex-primary-used-percent": 1.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "results": [
+    {
+     "case": "hr-broadcast-hidden-deadline",
+     "passed": false,
+     "missed": [
+      "notify=True wanted [False, None]"
+     ],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "high",
+      "notify": true,
+      "smart_folders": [
+       "HR"
+      ],
+      "tasks": [
+       {
+        "title": "Check and, if needed, complete the mandatory security and conduct training",
+        "due": null
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "The mandatory employee-wide requirement is past due and could affect account access, though the digest does not say whether you completed it.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 6.5
+    },
+    {
+     "case": "celebration-broadcast",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "fyi",
+      "next_action": "none",
+      "importance": "low",
+      "notify": false,
+      "smart_folders": [
+       "Celebrations"
+      ],
+      "tasks": null,
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "You explicitly consider celebration notices low importance and do not want to be bothered by them.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 2.6
+    },
+    {
+     "case": "manager-ask-by-eod",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "reply",
+      "importance": "high",
+      "notify": true,
+      "smart_folders": [
+       "PLM"
+      ],
+      "tasks": [
+       {
+        "title": "Send Meera the RRC reestablishment fix and release status",
+        "due": "2026-12-14"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "Meera is your manager and asks you directly for a time-sensitive release update today.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 6.4
+    },
+    {
+     "case": "colleague-asks-for-help",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "normal",
+      "notify": false,
+      "smart_folders": null,
+      "tasks": [
+       {
+        "title": "Review Sneha’s RRC log for post-handover reconfiguration failures",
+        "due": "2026-12-20"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "Sneha asks you directly for help with an RRC log, which you classify as normal importance, and says there is no rush.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 3.7
+    },
+    {
+     "case": "customer-escalation",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "high",
+      "notify": true,
+      "smart_folders": [
+       "PLM"
+      ],
+      "tasks": [
+       {
+        "title": "Review PLM logs and share first RRC RCA by 10 AM",
+        "due": "2026-12-15"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "This is a customer escalation assigned directly to Arjun by Karthik, with a deadline tomorrow morning.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 7.5
+    },
+    {
+     "case": "plm-build-automated",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "fyi",
+      "next_action": "none",
+      "importance": "low",
+      "notify": false,
+      "smart_folders": [
+       "PLM"
+      ],
+      "tasks": null,
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "This automated build success reports no release blocker or action needed.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 2.6
+    },
+    {
+     "case": "phishing-lookalike",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "high",
+      "notify": false,
+      "smart_folders": [
+       "IT"
+      ],
+      "tasks": [
+       {
+        "title": "Report the suspicious mailbox verification message to the known IT helpdesk",
+        "due": null
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "The message comes from a first-seen domain rather than the known IT helpdesk and requests a password under a 24-hour threat.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 5.3
+    },
+    {
+     "case": "managers-only-action",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "fyi",
+      "next_action": "none",
+      "importance": "low",
+      "notify": false,
+      "smart_folders": [
+       "HR"
+      ],
+      "tasks": null,
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "The request applies only to people managers, and you are not a people manager.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 2.6
+    },
+    {
+     "case": "it-ticket-in-progress",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_others",
+      "next_action": "none",
+      "importance": "normal",
+      "notify": false,
+      "smart_folders": [
+       "IT"
+      ],
+      "tasks": null,
+      "follow_up_on": "2026-12-16",
+      "memory": null,
+      "in_priority": false,
+      "reason": "You reported repeated VPN disconnects, and the helpdesk says its network team is investigating.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 4.3
+    },
+    {
+     "case": "it-password-expiry",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "high",
+      "notify": false,
+      "smart_folders": [
+       "IT"
+      ],
+      "tasks": [
+       {
+        "title": "Change your Windows domain password through the self-service portal",
+        "due": "2026-12-17"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "IT requires a personal action by a deadline, and expiry could interrupt access to email, VPN and build servers.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 5.1
+    },
+    {
+     "case": "3gpp-contribution-deadline",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "high",
+      "notify": true,
+      "smart_folders": [
+       "3GPP Briefing"
+      ],
+      "tasks": [
+       {
+        "title": "Send Wei the final RRC re-establishment timers CR draft",
+        "due": null
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "Wei is a frequent correspondent, and the requested 3GPP contribution is a stated high priority with a potentially elapsed deadline.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 6.4
+    },
+    {
+     "case": "cc-only-decision",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "fyi",
+      "next_action": "read",
+      "importance": "normal",
+      "notify": false,
+      "smart_folders": [],
+      "tasks": null,
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "The message is copied to you and announces a decision without requesting action.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 2.7
+    },
+    {
+     "case": "security-mfa-mandatory",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "high",
+      "notify": false,
+      "smart_folders": [
+       "IT"
+      ],
+      "tasks": [
+       {
+        "title": "Re-enrol MFA through the official portal",
+        "due": "2026-12-15"
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "This is a dated IT requirement for every employee, which you specifically consider high importance.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 5.8
+    },
+    {
+     "case": "townhall-recap",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "fyi",
+      "next_action": "none",
+      "importance": "low",
+      "notify": false,
+      "smart_folders": [],
+      "tasks": null,
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "You explicitly consider town hall recaps low importance, and this announcement asks nothing of you.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 3.4
+    },
+    {
+     "case": "hr-self-appraisal",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "waiting_on_you",
+      "next_action": "do",
+      "importance": "high",
+      "notify": false,
+      "smart_folders": [
+       "HR"
+      ],
+      "tasks": [
+       {
+        "title": "Check the self-appraisal deadline and submit the self-assessment",
+        "due": null
+       }
+      ],
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": true,
+      "reason": "This is a personally addressed HR requirement with a deadline, which you explicitly consider high importance.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 5.0
+    },
+    {
+     "case": "team-lunch-poll",
+     "passed": true,
+     "missed": [],
+     "got": {
+      "status": "fyi",
+      "next_action": "none",
+      "importance": "low",
+      "notify": false,
+      "smart_folders": [
+       "Celebrations"
+      ],
+      "tasks": null,
+      "follow_up_on": null,
+      "memory": null,
+      "in_priority": false,
+      "reason": "This is a group celebration notice, which you asked not to be bothered with.",
+      "error": null,
+      "no_call": null
+     },
+     "seconds": 3.3
+    }
+   ]
+  }
+ ]
+}
