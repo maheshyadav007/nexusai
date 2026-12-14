@@ -114,6 +114,9 @@ def test_the_timeline_tells_it_in_date_order_when_the_older_half_joins_later(
     assert [e["kind"] for e in mail] == ["started", "joined"]
     assert mail[0]["text"].startswith("Please review change 88213")
     assert mail[1]["why"] == "Both mention 88213"
+    # Each email says who wrote it and how it begins, so the timeline reads as what was said.
+    assert mail[0]["who"] == "Divya"
+    assert mail[0]["excerpt"]
     times = [e["time"] for e in detail["events"]]
     assert times == sorted(times)
     assert detail["matter"]["started"].startswith("2026-11-09")

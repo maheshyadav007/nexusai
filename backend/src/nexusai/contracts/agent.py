@@ -2374,6 +2374,9 @@ class MatterChange(BaseModel):
     text: str
     why: str = ""
     source: SourceRef | None = None
+    # An email's sender and its first line, so the timeline reads as what was said (2026-12-14).
+    who: str = ""
+    excerpt: str = ""
 
 
 class MatterDue(BaseModel):

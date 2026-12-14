@@ -31,14 +31,14 @@ export function StateText({ state }: { state: MatterState }) {
 
 /** Each kind of change has a look, the same on the brief, the timeline and the week. */
 export const KIND_MARK: Record<MatterEventKind, { shape: MarkShape; tone: MarkTone }> = {
-  // Coloured by who moved (2026-12-14): mail in blue, the person's own replies green, to-dos amber,
-  // what an agent suggested purple, where it started and what was set aside grey.
-  started: { shape: "dot", tone: "muted" },
-  joined: { shape: "ring", tone: "incoming" },
-  mail: { shape: "dot", tone: "incoming" },
+  // By who moved (2026-12-14): a ring for others (mail blue), a dot for the person (green, dates
+  // amber), a diamond for an agent (purple); what was set aside grey.
+  started: { shape: "ring", tone: "incoming" },
+  joined: { shape: "diamond", tone: "agent" },
+  mail: { shape: "ring", tone: "incoming" },
   sent: { shape: "dot", tone: "success" },
-  task: { shape: "diamond", tone: "warning" },
-  due: { shape: "diamondRing", tone: "warning" },
+  task: { shape: "dot", tone: "warning" },
+  due: { shape: "ring", tone: "warning" },
   closed: { shape: "dot", tone: "success" },
   done: { shape: "dot", tone: "success" },
   dismissed: { shape: "ring", tone: "muted" },
@@ -50,8 +50,8 @@ export const KIND_MARK: Record<MatterEventKind, { shape: MarkShape; tone: MarkTo
   looks_done: { shape: "ring", tone: "success" },
   // A suggestion is dashed until it's accepted; a declined one is left grey.
   suggested: { shape: "diamondDashed", tone: "agent" },
-  accepted: { shape: "diamond", tone: "agent" },
-  declined: { shape: "diamondRing", tone: "muted" },
+  accepted: { shape: "dot", tone: "success" },
+  declined: { shape: "ring", tone: "muted" },
 };
 
 export const kindLabel = (kind: MatterEventKind) => t(`matters.kind.${kind}` as StringKey);

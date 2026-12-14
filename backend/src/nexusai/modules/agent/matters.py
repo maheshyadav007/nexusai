@@ -767,7 +767,7 @@ def _story(db: Database, matter: int, titles: dict[int, str], own: set[str]) -> 
     if threads:
         places = ",".join("?" * len(threads))
         emails = db.fetch_all(
-            "SELECT MIN(id) AS id, thread_id, subject, from_addr, date FROM messages"  # noqa: S608
+            "SELECT MIN(id) AS id, thread_id, subject, from_name, from_addr, snippet, date FROM messages"  # noqa: S608
             f" WHERE thread_id IN ({places}) GROUP BY message_id ORDER BY date, id",
             list(threads),
         )
@@ -808,6 +808,8 @@ def _story(db: Database, matter: int, titles: dict[int, str], own: set[str]) -> 
                     if kind == "joined"
                     else "",
                     source=thread_source(db, thread, int(email["id"])),
+                    who="" if kind == "sent" else (email["from_name"] or email["from_addr"]),
+                    excerpt=email["snippet"] or "",
                 )
             )
     actions = db.fetch_all(

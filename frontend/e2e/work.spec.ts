@@ -85,7 +85,8 @@ test("new mail is judged, and reaches Today, the thread and the channel", async 
   await page.goto("/matters");
   await page.getByTestId("matter-list-item").filter({ hasText: subject }).click({ timeout: 30_000 });
   await expect(page.getByTestId("matter-header")).toContainText(subject);
-  const row = page.getByTestId("matter-timeline").getByTestId("source-ref").filter({ hasText: subject }).first();
+  // What an email said opens it (2026-12-14: the timeline quotes each email).
+  const row = page.getByTestId("matter-timeline").getByTestId("timeline-email").first();
   await row.click();
   const preview = page.getByTestId("thread-preview");
   await expect(preview.getByRole("heading", { name: subject })).toBeVisible();
@@ -154,15 +155,13 @@ test("Today is the brief; matters have their own page, with a week for developer
   await page.request.post("/api/commands/settings.update", { data: { developer_options: false } });
   const header = page.getByTestId("matter-header");
   await expect(header).toContainText(first);
-  // Why it joined shows on pointing at the change (2026-12-14: one line a change).
-  await page.getByTestId("matter-timeline").getByText("Linked", { exact: true }).hover();
-  await expect(page.getByRole("tooltip")).toContainText(`Both mention ${ticket.replace("-", "")}`);
-  // The timeline reads top to bottom as it happened: it starts with the first email.
+  // One rail of sentences (2026-12-14): who wrote first, then the conversation linked, why under it.
   const timeline = page.getByTestId("matter-timeline");
-  await expect(timeline.getByText("Started").first()).toBeVisible();
+  await expect(timeline).toContainText(`Both mention ${ticket.replace("-", "")}`);
+  await expect(timeline.getByTestId("source-ref").first()).toBeVisible();
   const order = await timeline.evaluate((list) => list.textContent ?? "");
-  expect(order.indexOf("Started")).toBeGreaterThan(-1);
-  expect(order.indexOf("Started")).toBeLessThan(order.indexOf("Linked"));
+  expect(order.indexOf(" wrote")).toBeGreaterThan(-1);
+  expect(order.indexOf(" wrote")).toBeLessThan(order.indexOf("linked a conversation"));
 
   // Two to-dos in one matter. Finishing one asks about the other, which had its own ask.
   const id = Number(new URL(page.url()).searchParams.get("matter"));
@@ -461,7 +460,8 @@ test("the new settings sections save, and the guard masks a sample", async ({ pa
   await noViolations(page);
 
   await page.goto("/settings?section=notifications");
-  await page.getByRole("switch", { name: "Quiet hours" }).click();
+  // Reload only once it's saved: on a busy run the save can still be on its way.
+  await Promise.all([page.waitForResponse((response) => response.url().includes("/api/commands/") && response.request().method() === "POST"), page.getByRole("switch", { name: "Quiet hours" }).click()]);
   await page.reload();
   await expect(page.getByRole("switch", { name: "Quiet hours" })).toBeChecked();
   await noViolations(page);
@@ -579,6 +579,8 @@ test("the page itself never scrolls, so the sidebar stays put", async ({ page })
 
 test("switches animate from one place and keep their state", async ({ page }) => {
   await page.goto("/agent/memory");
+  // Memory's switch is in its Filter popover (2026-12-14).
+  await page.getByRole("button", { name: "Filter" }).click();
   const toggle = page.getByRole("switch").first();
   await expect(toggle).toBeVisible();
   const before = await toggle.getAttribute("aria-checked");
@@ -849,7 +851,9 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
 
   await page.goto(`/matters?matter=${first}`);
   const bar = page.getByTestId("decision-bar");
-  await expect(bar.getByRole("button", { name: /Keep all/ })).toBeVisible();
+  // Keep all lives with the suggestions now, not in the bar (2026-12-14); K still keeps them.
+  await expect(page.getByTestId("matter-suggested").first()).toBeVisible();
+  await expect(bar.getByRole("button", { name: /Keep all/ })).toHaveCount(0);
   await noViolations(page);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/matters-zip.png` });
   // K keeps it and the next matter opens.
@@ -865,17 +869,17 @@ test("matters can be zipped through: K keeps, X sets aside, the next opens, and 
   const suggested = page.getByTestId("matter-suggested");
   await expect(suggested.first()).toBeVisible();
   for (let left = await suggested.count(); left > 1; left--) {
-    await suggested.first().getByRole("button", { name: "Accept" }).click();
+    await suggested.first().getByRole("button", { name: "Keep", exact: true }).click();
     await expect(suggested).toHaveCount(left - 1);
     await expect(page).toHaveURL(new RegExp(`matter=${first}(&|$)`));
   }
-  await suggested.getByRole("button", { name: "Accept" }).click();
+  await suggested.getByRole("button", { name: "Keep", exact: true }).click();
   await expect(page).not.toHaveURL(new RegExp(`matter=${first}(&|$)`));
   await expect.poll(() => proposed(keepTitle)).toBe(false);
 
   // X sets the other matter's suggestion aside; Undo brings it back.
   await page.goto(`/matters?matter=${second}`);
-  await expect(bar.getByRole("button", { name: /Keep all/ })).toBeVisible();
+  await expect(page.getByTestId("matter-suggested").first()).toBeVisible();
   await page.keyboard.press("x");
   await expect(page.getByText(/^Dismissed “.*”: not for you/).first()).toBeVisible();
   await expect.poll(() => proposed(asideTitle)).toBeUndefined();

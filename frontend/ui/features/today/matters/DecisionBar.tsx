@@ -16,12 +16,9 @@ const asReminder = (reminder: Reminder, proposed: boolean): SaveReminder => ({
 });
 const fresh = <T extends { id?: number | null }>(saved: T): T => ({ ...saved, id: null });
 
-/** At the bottom of a matter, where Skip and Done sit on the Sort screen (2026-11-29): the ways
- * through it,
- * each then on to the next matter, with Undo. Keep all (K) keeps what Posty suggests from its
- * mail; Done (D) closes it, interested and finished; Dismiss (X) closes it as not for you, kept
- * apart from done so the agents can learn the difference (2026-11-29). */
-export function DecisionBar({ matter, position, onNext }: { matter: MatterRow; position: string; onNext: () => void }) {
+/** What Posty suggests on a matter, kept or turned down all at once, each with Undo. The
+ * Suggested block's foot and the K key use the same (2026-12-14). */
+function useSuggestions(matter: MatterRow, onNext: () => void) {
   const toast = useToast();
   const tasks = useTasks(false);
   const reminders = useReminders();
@@ -29,15 +26,11 @@ export function DecisionBar({ matter, position, onNext }: { matter: MatterRow; p
   const removeTask = useRemoveTask();
   const saveReminder = useSaveReminder();
   const removeReminder = useRemoveReminder();
-  const dismiss = useMatterDismiss();
-  const undismiss = useMatterUndismiss();
-  const finish = useMatterDone();
-  const reopen = useMatterReopen();
   const pending = (matter.work ?? []).filter((item) => item.proposed);
   const pendingTasks = pending.flatMap((item) => (item.kind === "task" ? (tasks.data?.tasks ?? []).filter((row) => row.id === item.id) : []));
   const pendingReminders = pending.flatMap((item) => (item.kind === "reminder" ? (reminders.data?.reminders ?? []).filter((row) => row.id === item.id) : []));
   const ready = pendingTasks.length + pendingReminders.length === pending.length;
-  const busy = saveTask.isPending || removeTask.isPending || saveReminder.isPending || removeReminder.isPending || dismiss.isPending || finish.isPending;
+  const busy = saveTask.isPending || removeTask.isPending || saveReminder.isPending || removeReminder.isPending;
 
   const keep = async () => {
     const keptTasks = [...pendingTasks];
@@ -49,6 +42,47 @@ export function DecisionBar({ matter, position, onNext }: { matter: MatterRow; p
     });
     onNext();
   };
+
+  // Turn every suggestion down; the matter stays open. Undo brings them back.
+  const declineAll = async () => {
+    const goneTasks = pendingTasks.map((task) => asTask(task, true));
+    const goneReminders = pendingReminders.map((reminder) => asReminder(reminder, true));
+    await Promise.all([...pendingTasks.map((task) => removeTask.mutateAsync(task.id)), ...pendingReminders.map((reminder) => removeReminder.mutateAsync(reminder.id))]);
+    toast({
+      title: tn("matters.decide.declined", goneTasks.length + goneReminders.length),
+      action: { label: t("matters.decide.undo"), run: () => void Promise.all([...goneTasks.map((task) => saveTask.mutateAsync(fresh(task))), ...goneReminders.map((reminder) => saveReminder.mutateAsync(fresh(reminder)))]) },
+    });
+    onNext();
+  };
+  return { toast, pending, pendingTasks, pendingReminders, ready, busy, keep, declineAll, saveTask, removeTask, saveReminder, removeReminder };
+}
+
+/** The foot of the Suggested block: Dismiss all and Keep all, while anything waits. */
+export function SuggestedFoot({ matter, onNext }: { matter: MatterRow; onNext: () => void }) {
+  const { pending, ready, busy, keep, declineAll } = useSuggestions(matter, onNext);
+  if (pending.length < 2) return null;
+  return (
+    <div className="flex items-center justify-end gap-2 border-t border-line-subtle bg-surface-page px-3 py-2">
+      <Button variant="quiet" disabled={!ready || busy} onClick={() => void declineAll()}>{t("matters.decide.dismissAll")}</Button>
+      <Button disabled={!ready || busy} onClick={() => void keep()}>
+        {t("matters.decide.keepAll")} <Kbd>{t("matters.decide.keepAll.key")}</Kbd>
+      </Button>
+    </div>
+  );
+}
+
+/** At the bottom of a matter, where Skip and Done sit on the Sort screen (2026-11-29): the ways
+ * through it,
+ * each then on to the next matter, with Undo. Keep all (K) keeps what Posty suggests from its
+ * mail; Done (D) closes it, interested and finished; Dismiss (X) closes it as not for you, kept
+ * apart from done so the agents can learn the difference (2026-11-29). */
+export function DecisionBar({ matter, position, onNext }: { matter: MatterRow; position: string; onNext: () => void }) {
+  const { toast, pending, pendingTasks, pendingReminders, ready, busy: deciding, keep, saveTask, removeTask, saveReminder, removeReminder } = useSuggestions(matter, onNext);
+  const dismiss = useMatterDismiss();
+  const undismiss = useMatterUndismiss();
+  const finish = useMatterDone();
+  const reopen = useMatterReopen();
+  const busy = deciding || dismiss.isPending || finish.isPending;
 
   // Dismiss: not for you. Its suggestions go and the matter closes, kept apart from done. Undo
   // puts both back.
@@ -92,18 +126,14 @@ export function DecisionBar({ matter, position, onNext }: { matter: MatterRow; p
 
   return (
     <div data-testid="decision-bar" className="flex items-center gap-2 border-t border-line-subtle px-4 py-3">
+      {/* All at the left: the right end is where the Ask pill floats (2026-12-14). */}
       <Button variant="quiet" disabled={!ready || busy} onClick={() => void notForMe()}>
         {t("matters.decide.notForMe")} <Kbd>{t("matters.decide.notForMe.key")}</Kbd>
       </Button>
-      <p className="min-w-0 flex-1 text-center text-sm tabular-nums text-ink-muted">{position}</p>
-      <Button variant={pending.length ? "secondary" : "primary"} data-testid="matter-done" disabled={!ready || busy} onClick={() => void done()}>
+      <Button variant="primary" data-testid="matter-done" disabled={!ready || busy} onClick={() => void done()}>
         {t("matters.decide.doneButton")} <Kbd>{t("matters.decide.done.key")}</Kbd>
       </Button>
-      {pending.length ? (
-        <Button variant="primary" disabled={!ready || busy} onClick={() => void keep()}>
-          {t("matters.decide.keepAll")} <Kbd>{t("matters.decide.keepAll.key")}</Kbd>
-        </Button>
-      ) : null}
+      <p className="ml-2 min-w-0 text-sm tabular-nums text-ink-muted">{position}</p>
     </div>
   );
 }
@@ -112,9 +142,9 @@ export function DecisionBar({ matter, position, onNext }: { matter: MatterRow; p
 export function DoneBar({ matter, position }: { matter: MatterRow; position: string }) {
   const reopen = useMatterReopen();
   return (
-    <div data-testid="decision-bar" className="flex items-center gap-3 border-t border-line-subtle px-5 py-3">
-      <p className="min-w-0 flex-1 text-sm tabular-nums text-ink-muted">{position}</p>
+    <div data-testid="decision-bar" className="flex items-center gap-2 border-t border-line-subtle px-4 py-3">
       <Button onClick={() => reopen.mutate(matter.id)} loading={reopen.isPending}>{t("matters.reopen")}</Button>
+      <p className="ml-2 min-w-0 text-sm tabular-nums text-ink-muted">{position}</p>
     </div>
   );
 }

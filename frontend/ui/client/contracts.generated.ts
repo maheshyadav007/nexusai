@@ -3147,6 +3147,8 @@ export type Kind24 =
   | "declined";
 export type Text26 = string;
 export type Why7 = string;
+export type Who2 = string;
+export type Excerpt1 = string;
 export type Matter3 = number;
 export type Title24 = string;
 export type What = string;
@@ -3363,7 +3365,7 @@ export type Folder19 = string;
 export type Kind31 = "mail" | "document";
 export type Ref8 = string;
 export type Score1 = number;
-export type Excerpt1 = string;
+export type Excerpt2 = string;
 export type Place2 = string | null;
 export type Id122 = string;
 export type Name60 = string;
@@ -9339,6 +9341,8 @@ export interface MatterChange {
   text: Text26;
   why?: Why7;
   source?: SourceRef | null;
+  who?: Who2;
+  excerpt?: Excerpt1;
   [k: string]: unknown;
 }
 /**
@@ -10040,7 +10044,7 @@ export interface SemanticHit {
   kind: Kind31;
   ref: Ref8;
   score: Score1;
-  excerpt: Excerpt1;
+  excerpt: Excerpt2;
   place?: Place2;
   [k: string]: unknown;
 }

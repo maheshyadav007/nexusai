@@ -4,20 +4,20 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { query } from "@/ui/client/api";
 import type { MatterChange, MatterDetail, MatterRow, MatterWork } from "@/ui/client/contracts.generated";
 import { useDateOnly, useShortDate, useTimeOnly } from "@/ui/client/format";
-import { useMatter, useMatterList, useMattersBrief, usePrefetchMatter, useWaitingCount, useMergeMatter, useRemoveTask, useSaveTask, useTasks, useUnlinkThread, useUnmergeMatter } from "@/ui/client/work";
+import { useMatter, useMatterList, useMattersBrief, usePrefetchMatter, useWaitingCount, useMergeMatter, useReminders, useRemoveReminder, useRemoveTask, useSaveReminder, useSaveTask, useTasks, useUnlinkThread, useUnmergeMatter } from "@/ui/client/work";
 import { useLeadName } from "@/ui/client/home";
 import { useHideFromAi } from "@/ui/features/mail/HideFromAi";
-import { useOpenSource } from "@/ui/features/sources/context";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import Link from "next/link";
 import { AskAgent } from "@/ui/features/agent/AskAgent";
 import { fullHref, mailSource } from "@/ui/features/sources/kinds";
 import { QUIET_DAYS, useChangedMatters } from "./BriefTab";
 import { SourceChip } from "@/ui/features/sources/SourceChip";
+import { useOpenSource } from "@/ui/features/sources/context";
 import { Icon } from "@/ui/icons";
 import { Avatar } from "@/ui/primitives/Avatar";
 import { Button } from "@/ui/primitives/Button";
-import { Checkbox, SuggestedCheck } from "@/ui/primitives/Checkbox";
+import { Checkbox } from "@/ui/primitives/Checkbox";
 import { DoneGroup, DoneRow } from "@/ui/primitives/DoneGroup";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
@@ -34,7 +34,7 @@ import { useToast } from "@/ui/primitives/Toast";
 import { MarkGlyph } from "@/ui/primitives/Track";
 import { t, tn, type StringKey } from "@/ui/strings";
 import { useMatterActions, useTimelineActions } from "./matterActions";
-import { DecisionBar, DoneBar } from "./DecisionBar";
+import { DecisionBar, DoneBar, SuggestedFoot } from "./DecisionBar";
 import { typing } from "@/ui/features/assistant/Shortcuts";
 import { KIND_MARK, MATTERS_SHOW, StateText, countsOf, kindLabel, useDue, useMattersView, useTodayView, type MattersShow, type MattersTabName } from "./parts";
 
@@ -89,28 +89,37 @@ function ListItem({ matter, selected, onlySuggested, changed, onPick }: { matter
  * decide there, so the next matter rolls in, as after Done or Dismiss (2026-11-29). */
 function WorkItem({ item, onLast, draft }: { item: MatterWork; onLast?: (() => void) | undefined; draft?: ReactNode }) {
   const due = useDue();
-  const lead = useLeadName();
   const tasks = useTasks(false);
   const save = useSaveTask();
   const remove = useRemoveTask();
+  const reminders = useReminders();
+  const saveReminder = useSaveReminder();
+  const removeReminder = useRemoveReminder();
   const when = item.when ? due(item.when) : null;
   const meta = [t(`matters.work.${item.kind}` as StringKey), when?.text].filter(Boolean).join(" · ");
-  // Suggested by the AI: the same edge as everywhere, accepted or declined right here.
-  if (item.kind === "task" && item.proposed) {
-    const task = tasks.data?.tasks.find((row) => row.id === item.id);
+  // Suggested by the AI: kept or turned down right here, each on its own (2026-12-14).
+  if (item.proposed && (item.kind === "task" || item.kind === "reminder")) {
+    const task = item.kind === "task" ? tasks.data?.tasks.find((row) => row.id === item.id) : undefined;
+    const reminder = item.kind === "reminder" ? reminders.data?.reminders.find((row) => row.id === item.id) : undefined;
+    const busy = save.isPending || remove.isPending || saveReminder.isPending || removeReminder.isPending;
+    const keep = () => {
+      if (task) save.mutate({ id: task.id, title: task.title, notes: task.notes, status: task.status, due: task.due ?? null, thread: task.thread ?? null, proposed: false }, { onSuccess: () => onLast?.() });
+      if (reminder) saveReminder.mutate({ id: reminder.id, title: reminder.title, when: reminder.when, repeat: reminder.repeat, thread: reminder.thread ?? null, task: reminder.task ?? null, proposed: false, every_minutes: reminder.every_minutes ?? null, days: reminder.days ?? null, window_start: reminder.window_start ?? null, window_end: reminder.window_end ?? null, until: reminder.until ?? null }, { onSuccess: () => onLast?.() });
+    };
+    const decline = () => {
+      if (task) remove.mutate(task.id, { onSuccess: () => onLast?.() });
+      if (reminder) removeReminder.mutate(reminder.id, { onSuccess: () => onLast?.() });
+    };
     return (
-      <li data-testid="matter-suggested" className="ai-edge flex flex-wrap items-center justify-between gap-3 rounded-md p-3">
-        <span className="flex min-w-0 items-start gap-2">
-          <span className="pt-px"><SuggestedCheck label={t("tasks.suggested.check")} /></span>
-          <span className="flex min-w-0 flex-col gap-1">
-            <span className="text-md text-ink-secondary">{item.title}</span>
-            <span className="text-sm text-ink-muted">{[t("tasks.proposed", { name: lead }), when?.text].filter(Boolean).join(" · ")}</span>
-          </span>
+      <li data-testid="matter-suggested" className="flex items-center justify-between gap-3">
+        <span className="flex min-w-0 flex-col">
+          <span className="text-md text-ink-primary">{item.title}</span>
+          <span className={`text-sm tabular-nums ${when?.overdue ? "text-status-danger" : "text-ink-muted"}`}>{meta}</span>
         </span>
         <span className="flex shrink-0 items-center gap-1">
           {draft}
-          <Button variant="quiet" size="inline" disabled={!task || remove.isPending} onClick={() => remove.mutate(item.id, { onSuccess: () => onLast?.() })}>{t("memory.decline")}</Button>
-          <Button variant="primary" size="inline" disabled={!task || save.isPending} onClick={() => task && save.mutate({ id: task.id, title: task.title, notes: task.notes, status: task.status, due: task.due ?? null, thread: task.thread ?? null, proposed: false }, { onSuccess: () => onLast?.() })}>{t("tasks.accept")}</Button>
+          <Button disabled={(!task && !reminder) || busy} onClick={keep}>{t("matters.keep")}</Button>
+          <IconButton icon="close" label={t("matters.decline")} disabled={(!task && !reminder) || busy} onClick={decline} />
         </span>
       </li>
     );
@@ -147,11 +156,11 @@ function WorkList({ work, onNext, draft }: { work: readonly MatterWork[]; onNext
   // Draft sits on the first to-do: in a matter waiting on the person, that's the reply (2026-12-14).
   const replyTask = top.find((item) => item.kind === "task");
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className="flex flex-col divide-y divide-line-subtle">
       {top.map((item) => {
         const under = item.kind === "task" ? work.filter((child) => child.kind === "reminder" && child.parent === item.id) : [];
         return (
-          <li key={`${item.kind}-${item.id}`} className="flex flex-col gap-2">
+          <li key={`${item.kind}-${item.id}`} className="flex flex-col gap-2 px-3 py-2">
             <ul className="flex flex-col"><WorkItem item={item} onLast={item.proposed ? onLast : undefined} {...(draft && item === replyTask ? { draft } : {})} /></ul>
             {under.length ? (
               <ul aria-label={t("matters.work.under")} className="ml-5 flex flex-col gap-2 border-l border-line-subtle pl-3">
@@ -173,9 +182,25 @@ function Entry({ event, toStart, children }: { event: MatterChange; toStart: () 
   return <ContextMenu items={useTimelineActions(event, { toStart })}>{children}</ContextMenu>;
 }
 
+/** Who moved and what they did, as a sentence: "Priya wrote", "You replied", "Posty linked a
+ *  conversation"; anything else is its kind and what it was about. */
+function Said({ event, lead }: { event: MatterChange; lead: string }) {
+  const who = (name: string, verb: string) => <span><span className="font-medium text-ink-primary">{name}</span> <span className="text-ink-secondary">{verb}</span></span>;
+  if ((event.kind === "started" || event.kind === "mail") && event.who) return who(event.who, t("matters.wrote"));
+  if (event.kind === "sent") return who(t("matters.you"), t("matters.replied"));
+  if (event.kind === "joined") return who(lead, t("matters.linkedThread"));
+  return (
+    <span className="min-w-0 truncate">
+      <span className="font-medium text-ink-primary">{kindLabel(event.kind)}</span> <span className="text-ink-secondary">{event.text}</span>
+    </span>
+  );
+}
+
 function Timeline({ detail, startRef }: { detail: MatterDetail; startRef: { current: (() => void) | null } }) {
   const dateOnly = useDateOnly();
   const time = useTimeOnly();
+  const lead = useLeadName();
+  const preview = useOpenSource();
   // Each day once, above its changes: "Today", or the date.
   const dayOf = (when: string) => {
     const date = new Date(when);
@@ -248,23 +273,28 @@ function Timeline({ detail, startRef }: { detail: MatterDetail; startRef: { curr
           const newDay = index === 0 || new Date(events[index - 1]!.time).toDateString() !== day;
           return (
             <Entry key={event.id} event={event} toStart={() => void toStart()}>
-            <li data-testid="timeline-entry" className="flex flex-col">
-              {/* One line a change (2026-12-14): the day on its first change, then times; its mark
-                  on one unbroken line; what happened; and the email as a pill. Why it joined shows
-                  on pointing at it. */}
-              <div className="grid grid-cols-timeline items-center gap-3">
-                <span className={`text-sm tabular-nums ${newDay ? "text-ink-secondary" : "text-ink-muted"}`}>{newDay ? dayOf(event.time) : time(event.time)}</span>
-                <span aria-hidden className="relative flex h-full items-center justify-center">
-                  {index < events.length - 1 ? <span className="absolute bottom-0 top-1/2 w-px bg-line-subtle" /> : null}
-                  {index > 0 ? <span className="absolute bottom-1/2 top-0 w-px bg-line-subtle" /> : null}
-                  <span className="relative"><MarkGlyph {...KIND_MARK[event.kind]} /></span>
-                </span>
-                <div className="flex min-h-control min-w-0 items-center gap-2 text-md">
-                  {event.why && (event.kind === "joined" || event.kind === "moved" || event.kind === "linked") ? (
-                    <Tooltip content={t("matters.why", { why: event.why })}><span tabIndex={0} className="focus-ring shrink-0 rounded-sm text-ink-primary">{kindLabel(event.kind)}</span></Tooltip>
-                  ) : <span className="shrink-0 text-ink-primary">{kindLabel(event.kind)}</span>}
-                  {event.source ? <span className="min-w-0"><SourceChip source={event.source} /></span> : <span className="min-w-0 truncate text-ink-secondary">{event.text}</span>}
+            <li data-testid="timeline-entry" className="grid grid-cols-timeline gap-3">
+              {/* One rail through every change (2026-12-14): the day in the margin on its first
+                  change, a mark by who moved (ring them, dot you, diamond an agent), a sentence,
+                  and what the email said or the conversation that was linked. */}
+              <span className={`text-sm tabular-nums ${newDay ? "text-ink-muted" : "invisible"}`}>{dayOf(event.time)}</span>
+              <span aria-hidden className="relative flex justify-center">
+                <span className={`absolute w-px bg-line-subtle ${index === 0 ? "top-2" : "top-0"} ${index === events.length - 1 ? "h-2" : "bottom-0"}`} />
+                <span className="relative mt-1"><MarkGlyph {...KIND_MARK[event.kind]} /></span>
+              </span>
+              <div className="flex min-w-0 gap-3 pb-4">
+                <div className="flex min-w-0 flex-1 flex-col gap-1 text-md">
+                  <Said event={event} lead={lead} />
+                  {event.excerpt && event.source && (event.kind === "started" || event.kind === "mail" || event.kind === "sent") ? (
+                    // What the email said opens it, as its chip did.
+                    <Pressable data-testid="timeline-email" onClick={(click) => (click.metaKey || click.ctrlKey ? preview.openFull(event.source!) : preview.open(event.source!))} className="rounded-sm text-left">
+                      <q className="line-clamp-2 font-serif text-lg italic text-ink-primary decoration-line-strong underline-offset-4 hover:underline">{event.excerpt}</q>
+                    </Pressable>
+                  ) : null}
+                  {event.kind === "joined" && event.source ? <span className="min-w-0"><SourceChip source={event.source} look="link" /></span> : null}
+                  {event.why && (event.kind === "joined" || event.kind === "moved" || event.kind === "linked") ? <span className="text-sm text-ink-muted">{event.why}</span> : null}
                 </div>
+                <span className="shrink-0 text-sm tabular-nums text-ink-faint">{time(event.time)}</span>
               </div>
             </li>
             </Entry>
@@ -321,17 +351,22 @@ function Detail({ detail, position, onNext }: { detail: MatterDetail; position: 
         <section aria-label={t("matters.work")} className="flex flex-col gap-2">
           <h3 className="text-sm font-medium text-ink-secondary">{t("matters.work")}</h3>
           {/* Every kind in one block: to-dos, reminders, dates, and the reply or nudge it needs. */}
-          <div className="flex flex-col gap-3 rounded-lg border border-line-subtle bg-surface-raised p-3">
+          <div className="flex flex-col overflow-hidden rounded-lg border border-line-subtle bg-surface-raised">
             {matter.work?.some((item) => item.kind === "task") ? null : draft || nudge ? (
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-3 border-b border-line-subtle px-3 py-2 last:border-b-0">
                 <span className="text-md text-ink-primary">{t(draft ? "matters.reply" : "matters.nudge")}</span>
                 {draft ?? nudge}
               </div>
             ) : null}
             {matter.work?.length ? <WorkList work={matter.work} onNext={onNext} {...(draft ? { draft } : {})} /> : null}
-            <DoneGroup label={t("done.label")} count={detail.done?.length ?? 0} testid="matter-work-done">
-              {(detail.done ?? []).map((item) => <DoneRow key={`${item.kind}-${item.id}`} testid="work-done" title={item.title} meta={[t(`matters.work.${item.kind}` as StringKey), item.when ? short(item.when) : null].filter(Boolean).join(" · ")} />)}
-            </DoneGroup>
+            {detail.done?.length ? (
+              <div className="border-t border-line-subtle px-3 py-2">
+                <DoneGroup label={t("done.label")} count={detail.done.length} testid="matter-work-done">
+                  {detail.done.map((item) => <DoneRow key={`${item.kind}-${item.id}`} testid="work-done" title={item.title} meta={[t(`matters.work.${item.kind}` as StringKey), item.when ? short(item.when) : null].filter(Boolean).join(" · ")} />)}
+                </DoneGroup>
+              </div>
+            ) : null}
+            {done ? null : <SuggestedFoot matter={matter} onNext={onNext} />}
           </div>
         </section>
       ) : null}

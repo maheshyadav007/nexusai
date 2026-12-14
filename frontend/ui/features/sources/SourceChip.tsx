@@ -6,7 +6,7 @@ import { useOpenSource } from "./context";
 import { fullHref, SOURCE_ICONS, type PreviewSource } from "./kinds";
 
 /** Where something came from, as one chip that opens the quick preview. Used everywhere a source shows. */
-export function SourceChip({ source, list, label, look = "chip" }: { source: PreviewSource; list?: readonly PreviewSource[]; label?: string; look?: "chip" | "inline" }) {
+export function SourceChip({ source, list, label, look = "chip" }: { source: PreviewSource; list?: readonly PreviewSource[]; label?: string; look?: "chip" | "inline" | "link" }) {
   const preview = useOpenSource();
   const format = useDateTime();
   const detail = [source.detail, source.date ? format(source.date) : ""].filter(Boolean).join(" · ");
