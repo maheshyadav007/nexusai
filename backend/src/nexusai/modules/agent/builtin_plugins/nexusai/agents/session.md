@@ -5,7 +5,7 @@ description: 'The lead. Talks with the person everywhere and does any small job 
   and rules. Hands bigger jobs to the agent that owns them.'
 nexusai:
   # What this agent is sent, in order; a part left out is off (INTELLIGENCE_LAYER decision 25).
-  context: [system, who-you-are, role, routine, instructions, about, facts, ask-in-passing]
+  context: [system, who-you-are, role, routine, know-how, instructions, about, facts, ask-in-passing]
   memory:
     reads: ['*']
     instructions: 12
