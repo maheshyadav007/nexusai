@@ -551,3 +551,81 @@ def test_always_put_a_senders_mail_in_a_folder_from_a_conversation(
     assert (rule.actions.category, rule.actions.skip_agent) == ("Friends", False)
     with pytest.raises(Exception, match="no folder"):
         file_sender(FileSender(sender="kim@else.example", folder="Nowhere"), ctx)
+
+
+def with_starters(ctx: Context, *names: str) -> Context:  # noqa: F811
+    from dataclasses import replace
+
+    from nexusai.modules.mail import module as mail
+
+    starters = tuple({"name": name, "subject_prefix": f"[{name}]"} for name in names)
+    seeded = Context(
+        bus=ctx.bus,
+        config=replace(ctx.config, mail=replace(ctx.config.mail, starter_categories=starters)),
+        trace_id=ctx.trace_id,
+    )
+    mail._add_starter_categories(seeded)
+    return seeded
+
+
+def decide(ctx: Context, subject: str, sender: str) -> Any:  # noqa: F811
+    from nexusai.modules.mail import module as mail
+
+    raw = make_mail(subject=subject, sender=sender, to=OWNER)
+    return mail.rule_engine(ctx, None).decide([parse_message(raw)])[0]
+
+
+def folder_of(ctx: Context, thread: int) -> str | None:  # noqa: F811
+    rows = ctx.bus.db.fetch_all("SELECT category FROM threads WHERE id = ?", (thread,))
+    return rows[0]["category"]
+
+
+def test_a_default_folder_wins_over_a_sorted_senders_rule(ctx: Context) -> None:  # noqa: F811
+    for n in range(8):
+        stored(ctx, f"Build {n} passed", "ci@tools.example")
+    plm = stored(ctx, "[PLM] Release 1", "ci@tools.example")
+    ctx = with_starters(ctx, "PLM", "Swarm")
+    assert folder_of(ctx, plm.thread) == "PLM"
+    ready(ctx)
+    sorting.apply(ctx, named("Builds"))
+    assert folder_of(ctx, plm.thread) == "PLM"
+    # Sorting gave the sender a rule, but [PLM] still goes to PLM, from anyone.
+    for sender in ("ci@tools.example", "new@else.example"):
+        decision = decide(ctx, "[PLM] Release 2", sender)
+        assert decision.category == "PLM" and decision.match.actions.skip_agent
+    assert decide(ctx, "[Swarm] Sync", "ci@tools.example").category == "Swarm"
+
+
+def test_a_default_folder_added_later_reaches_an_older_home(ctx: Context) -> None:  # noqa: F811
+    swarm = stored(ctx, "[Swarm] Sync 1", "bot@swarm.example")
+    ctx = with_starters(ctx, "PLM")
+    # The person removes PLM; Swarm joins the config later.
+    from nexusai.modules.mail import module as mail
+
+    with ctx.bus.db.transaction() as tx:
+        tx.execute("DELETE FROM mail_categories WHERE name = 'PLM'")
+    rules.change_rules(ctx.config.home, lambda now: [r for r in now if r.actions.category != "PLM"])
+    ctx = with_starters(ctx, "PLM", "Swarm")
+    names = {row["name"] for row in ctx.bus.db.fetch_all("SELECT name FROM mail_categories")}
+    assert "Swarm" in names and "PLM" not in names
+    assert folder_of(ctx, swarm.thread) == "Swarm"
+    assert decide(ctx, "[Swarm] Sync 2", "bot@swarm.example").category == "Swarm"
+    # Running again changes nothing.
+    before = rules.load_rules(ctx.config.home)
+    mail._add_starter_categories(ctx)
+    assert rules.load_rules(ctx.config.home) == before
+
+
+def test_a_default_folder_uses_a_folder_of_the_same_name(ctx: Context) -> None:  # noqa: F811
+    from nexusai.contracts.mail import SaveCategory
+    from nexusai.modules.mail import module as mail
+
+    mail.save_category(SaveCategory(name="plm", mode="exact", sender="jira@tools.example"), ctx)
+    ctx = with_starters(ctx, "PLM", "PLM")
+    rows = ctx.bus.db.fetch_all("SELECT * FROM mail_categories WHERE name LIKE 'plm'")
+    assert [row["name"] for row in rows] == ["plm"] and not rows[0]["ai_reads"]
+    # One rule for [PLM], beside the folder's own sender rule, which still files Jira's mail.
+    starter = [r for r in rules.load_rules(ctx.config.home) if r.name.endswith(": [PLM]")]
+    assert len(starter) == 1
+    assert decide(ctx, "Ticket 4", "jira@tools.example").category == "plm"
+    assert decide(ctx, "[PLM] Release", "anyone@else.example").category == "plm"

@@ -397,9 +397,10 @@ def kind_of(rule: MailRule) -> int:
 
 
 def for_folders(rules: list[MailRule], folders: list[Any], starters: set[str]) -> list[MailRule]:
-    """Personal rules precede starter/header rules; then subject rules before sender rules before
-    the rest; ties follow sidebar position, then the order they were written."""
+    """Default folders' rules (`starters`, like [PLM]) win over everything; then subject rules
+    before sender rules before the rest; ties follow sidebar position, then the order written."""
     settings = {row["name"]: row for row in folders}
+    starters = {name.casefold() for name in starters}
     indexed = []
     for index, rule in enumerate(rules):
         category = rule.actions.category
@@ -418,7 +419,7 @@ def for_folders(rules: list[MailRule], folders: list[Any], starters: set[str]) -
             )
         indexed.append(
             (
-                category in starters,
+                (category or "").casefold() not in starters,
                 kind_of(rule),
                 (folder["position"] or 1_000_000) if folder else index,
                 index,

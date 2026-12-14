@@ -285,6 +285,10 @@ CREATE TABLE mail_draft_uploads (
         "ALTER TABLE threads ADD COLUMN ai_priority INTEGER NOT NULL DEFAULT 0;"
         "ALTER TABLE threads ADD COLUMN priority_reason TEXT;",
     ),
+    # Each default folder is added once by name, so one added to the config later reaches older Homes.
+    Migration(
+        "mail_starter_names_001", "ALTER TABLE mail_starter_categories ADD COLUMN name TEXT;"
+    ),
 ]
 ATTACHMENTS_FROM_PARTS = (
     "UPDATE messages SET has_attachments = EXISTS (SELECT 1 FROM message_parts p WHERE p.message = ?"
