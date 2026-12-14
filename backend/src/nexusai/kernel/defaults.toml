@@ -39,9 +39,12 @@ model_list_client_versions = ["99.0.0", "0.0.0"]
 test_instructions = "You are NexusAI's connection test. Reply briefly."
 
 [mail]
-# Filed by rule on every Home, without a model, as { name, subject_prefix }. None ship: the
-# Sort step learns each mailbox's own tools, tags and senders.
-starter_categories = []
+# Filed by rule on every Home, kept from the AI, ahead of every other rule, as
+# { name, subject_prefix }. The Sort step learns the rest of each mailbox.
+starter_categories = [
+  { name = "PLM", subject_prefix = "[PLM]" },
+  { name = "Swarm", subject_prefix = "[Swarm]" },
+]
 # The rule engine every email passes before the AI. Off, the AI reads everything.
 rules_on = true
 connect_timeout_seconds = 30

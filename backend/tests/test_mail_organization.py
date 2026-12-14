@@ -640,10 +640,13 @@ def test_personalized_folder_settings_reach_mail_context(ctx: Context) -> None:
     assert "never assign these as Smart folders" in task
 
 
-def test_no_starter_categories_ship(ctx: Context) -> None:
+def test_plm_and_swarm_ship_as_default_folders(ctx: Context) -> None:
     from nexusai.kernel.config import load_config
 
-    assert load_config(ctx.config.home).mail.starter_categories == ()
+    assert load_config(ctx.config.home).mail.starter_categories == (
+        {"name": "PLM", "subject_prefix": "[PLM]"},
+        {"name": "Swarm", "subject_prefix": "[Swarm]"},
+    )
 
 
 def test_starter_categories_are_exact_and_out_of_priority(ctx: Context) -> None:
