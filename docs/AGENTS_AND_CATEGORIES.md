@@ -68,7 +68,7 @@ A conversation has one main category, and can have more added by hand. Each cate
 
 | Source | Example | Created by |
 |---|---|---|
-| Starter categories | PLM, Swarm, 3GPP Briefing | `mail.starter_categories`, once for each Home |
+| Starter categories | PLM, Swarm (subject starts with `[PLM]`, `[Swarm]`; kept from the AI; checked before every other rule) | `mail.starter_categories`, each once by name for each Home |
 | Mail headers | Promotions, Updates, Forums, Social | `_builtin` in `modules/mail/rules.py`, with no model |
 | The person | Anything | The sidebar, Settings or chat |
 | The Mail agent | Job search, Finance | Filing mail, up to 12 of its own |
