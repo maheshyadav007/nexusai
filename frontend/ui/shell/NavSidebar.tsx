@@ -135,7 +135,7 @@ function MoreNav({ items, row }: { items: NavItem[]; row: (item: NavItem) => Rea
     <SidebarFold id="more" label={t("nav.more")} remember={false} holdsActive={holdsActive}>
       <ul className="flex flex-col gap-px">{items.map(row)}</ul>
       <SpamNav />
-      {labels.length ? <div className="mt-2 flex flex-col gap-1"><h3 className="px-2 text-sm text-ink-muted">{t("nav.labels")}</h3><FolderNav collapsed={false} /></div> : null}
+      {labels.length ? <div className="mt-2 flex flex-col gap-1"><h3 className="px-2 text-xs text-ink-muted">{t("nav.labels")}</h3><FolderNav collapsed={false} /></div> : null}
     </SidebarFold>
   );
 }
@@ -216,7 +216,7 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
             return (
               <section key={section.id} aria-label={t(section.label, { agent: lead })} className={mail ? "flex shrink-0 flex-col gap-1" : "shrink-0 pt-3"}>
                 {/* A heading sits closer to its own rows than to the group above. */}
-                {collapsed || !section.heading ? null : <h2 className="press-text mb-1 mt-2 px-2 font-sans text-sm text-ink-muted">{t(section.label, { agent: lead })}</h2>}
+                {collapsed || !section.heading ? null : <h2 className="press-text mb-1 mt-2 px-2 font-sans text-xs text-ink-muted">{t(section.label, { agent: lead })}</h2>}
                 <ul className="flex flex-col gap-px">{mail ? withHomes(daily, row, collapsed) : daily.map(row)}</ul>
                 {mail && !collapsed ? <div className="mt-2 flex flex-col gap-3"><MoreNav items={items.filter((item) => item.more)} row={row} /></div> : null}
               </section>

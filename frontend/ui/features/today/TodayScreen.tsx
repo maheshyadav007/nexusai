@@ -594,7 +594,6 @@ function MorningBrief({ after }: { after: ReactNode }) {
           <div className="flex flex-wrap items-center gap-1">
             {data.prep_sources?.length ? <MessageSources sources={data.prep_sources} quiet /> : null}
             <Button variant="quiet" aria-expanded={telling} data-testid="brief-tell" onClick={() => setTelling(!telling)}>{t("today.brief.tell", { agent: lead })}</Button>
-            {data.prep_run ? <TextLink className="px-2 text-sm" href={`/run/${data.prep_run}`}>{t("run.open")}</TextLink> : null}
           </div>
           {telling ? (
         <form
