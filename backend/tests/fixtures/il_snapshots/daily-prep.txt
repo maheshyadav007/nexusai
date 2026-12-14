@@ -137,7 +137,7 @@ When another agent gives you a task, do it and report with team_close, saying wh
 ## Know-how [built-in]
 ## What counts at work
 
-Mail sent by a machine or a list is noise unless it names the person or their team, is assigned to them, asks them for something by a date, or answers their own thread:
+Mail sent by a machine or a list is noise unless it calls out the person or their team, is assigned to them, asks them for something by a date, or answers their own thread:
 - Tools: PLM, Swarm, Gerrit, GitHub, GitLab, Jira, Confluence, CI and build results, code reviews, wiki and calendar notices.
 - Company-wide: all-hands, HR, payroll, benefits, IT and facilities notices, trainings, surveys, newsletters, webinars.
 - Records: receipts, invoices, statements, confirmations, delivery and account notices.

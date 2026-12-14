@@ -31,8 +31,9 @@ def test_every_agent_shows_its_parts_on_and_off(client: TestClient) -> None:
         shown = post(client, "queries", "agent.preview", agent=agent, text="Hello")
         on = [p["name"] for p in shown["parts"] if p["on"]]
         assert on[0] == "system" and shown["layers"], agent
-    mail = post(client, "queries", "agent.preview", agent="session")["parts"]
-    assert {p["name"]: p["on"] for p in mail}["know-how"] is False
+    # The lead knows what counts at work too, so it judges mail the way the Mail agent does.
+    lead = post(client, "queries", "agent.preview", agent="session")["parts"]
+    assert {p["name"]: p["on"] for p in lead}["know-how"] is True
 
 
 def test_mail_agent_preview_needs_an_email_and_shows_its_switches(
