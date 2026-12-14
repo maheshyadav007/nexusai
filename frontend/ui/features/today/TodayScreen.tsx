@@ -604,7 +604,7 @@ function MorningBrief({ after }: { after: ReactNode }) {
             send(comment.trim(), () => setTelling(false));
           }}
         >
-          <Textarea data-testid="brief-comment" aria-label={t("today.brief.tell", { agent: lead })} placeholder={t("today.brief.hint")} rows={2} value={comment} onChange={(event) => setComment(event.target.value)} />
+          <Textarea data-testid="brief-comment" aria-label={t("today.brief.tell", { agent: lead })} rows={2} value={comment} onChange={(event) => setComment(event.target.value)} />
           <div><Button type="submit" thinking loading={react.isPending} disabled={!comment.trim() || comment.trim() === said}>{t("today.brief.send")}</Button></div>
         </form>
         ) : said ? <p data-testid="brief-said" className="text-sm text-ink-secondary">{said}</p> : null}

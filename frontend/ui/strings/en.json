@@ -2048,7 +2048,6 @@
   "today.brief.ps.hide": "Hide them",
   "today.brief.done": "Done since yesterday",
   "today.brief.sign": "— {agent}",
-  "today.brief.hint": "For example: lead with recruiters, and leave out shipping updates. Your next brief will follow this.",
   "today.brief.send": "Save for tomorrow",
   "today.brief.saved": "Saved for your next brief",
   "today.brief.failed": "That didn't save. Try again.",
