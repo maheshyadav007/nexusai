@@ -196,12 +196,12 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
       onPointerLeave={pinned ? undefined : endPeek}
       className={`flex h-full w-sidebar shrink-0 flex-col ${pinned ? "" : `sidebar-peek fixed bottom-0 left-0 z-dialog bg-surface-desk ${ready ? "transition-transform duration-normal" : ""} ${peek ? "shadow-overlay" : "-translate-x-full"}`}`}
     >
-      {/* The button first, at the top bar's height, so it's where the top bar's button is while the
-          sidebar is put away: pointing there slides it in, and a click pins it in place. */}
-      <div className="flex h-topbar shrink-0 items-center gap-2 px-3">
+      {/* The name, then the button at the sidebar's right edge (asked 2026-12-14). Put away, the
+          sidebar's button waits in the top bar; pointing there slides it in, a click pins it. */}
+      <div className="flex h-topbar shrink-0 items-center justify-between gap-2 pl-4 pr-3">
+        <span className="press-text font-sans text-lg font-semibold text-ink-primary">{t("app.name")}</span>
         {/* Pinned: put it away. Peeking: pin it, so it stays. */}
         <IconButton icon="sidebar" label={t(pinned ? "nav.collapse" : "nav.pin")} aria-expanded={pinned} onClick={toggle} />
-        <span className="press-text font-sans text-lg font-semibold text-ink-primary">{t("app.name")}</span>
       </div>
       {search ? <div className="shrink-0 px-2 pt-2"><Collapsed.Provider value={collapsed}>{search}</Collapsed.Provider></div> : null}
       <ul className="flex shrink-0 flex-col gap-px px-2 pb-4 pt-2">{NAV_TOP.map(row)}<Collapsed.Provider value={collapsed}>{setup}</Collapsed.Provider></ul>
