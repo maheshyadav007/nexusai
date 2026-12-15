@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-15
+
+**Fixed**
+- Scrolling a long mail list no longer stops with "This section hit a problem". It happened when some rows were a pixel or two taller than the rest, as emoji can make them on Linux.
+
 ## 2026-12-14
 
 **Changed**

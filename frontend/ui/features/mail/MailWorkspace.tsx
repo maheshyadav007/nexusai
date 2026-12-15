@@ -304,11 +304,26 @@ function ThreadList({ title, role, category, location, base, icon, empty, select
   useListKeys(list, useRowKeys(() => rows, selection, from));
   // The real height comes from text size, so it's read from one row, and only when it changes.
   useEffect(() => virtual.measure(), [rowHeight, dayHeight, days, virtual]);
-  const measureOne = useCallback((row: HTMLLIElement | null) => {
+  // Rows can differ by a pixel or two (an emoji's fallback font on Linux), so the smallest is kept.
+  // Taking whichever row is on top re-placed the list on every scroll, until React gave up (error 185).
+  const smallest = useRef(Infinity);
+  const measureOne = useCallback((row: Element | null) => {
     // The row itself, without a day's heading above it.
     const height = row?.querySelector("[data-row]")?.getBoundingClientRect().height;
-    if (height) setRowHeight(height);
+    if (height && height < smallest.current) {
+      smallest.current = height;
+      setRowHeight(height);
+    }
   }, []);
+  // A new text size or density makes every row a new height: measure again from scratch.
+  useEffect(() => {
+    const watch = new MutationObserver(() => {
+      smallest.current = Infinity;
+      measureOne(list.current);
+    });
+    watch.observe(document.documentElement, { attributes: true });
+    return () => watch.disconnect();
+  }, [measureOne]);
   // Virtual rows are placed by live measurements, which only a style can carry.
   const total = { height: virtual.getTotalSize() };
   return (

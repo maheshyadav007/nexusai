@@ -239,3 +239,25 @@ test("ML-15 a folder's filter has a Tags list from its subjects; ticking tags sh
   await expect(rows(page).filter({ hasNotText: "[Jenkins]" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Tags", exact: true })).toBeVisible();
 });
+
+test("scrolling a big folder with rows of uneven height never breaks the list (React #185)", async ({ page }) => {
+  // A thousand rows from the mailbox's first page, and some rows a few pixels taller, as an
+  // emoji's fallback font makes them on Linux. Measuring whichever row was on top looped.
+  await page.route("**/api/queries/threads.list", async (route) => {
+    const body = route.request().postDataJSON() as { offset?: number };
+    const real = await (await route.fetch({ postData: { ...body, offset: 0 } })).json();
+    const offset = body.offset ?? 0;
+    const threads = Array.from({ length: 100 }, (_, at) => ({ ...real.threads[at % real.threads.length], id: `${real.threads[at % real.threads.length].id}-${offset + at}` }));
+    return route.fulfill({ json: { ...real, threads, total: 1000 } });
+  });
+  await page.goto("/mail/all");
+  await expect(rows(page).first()).toBeVisible();
+  await page.addStyleTag({ content: 'li[data-index$="7"] [data-row] { padding-bottom: 3px }' });
+  const list = page.locator("[data-under-bar]").first();
+  for (let step = 0; step < 60; step += 1) {
+    await list.evaluate((box) => box.scrollBy(0, 700));
+    await page.waitForTimeout(50);
+  }
+  await expect(page.getByText("This section hit a problem")).toHaveCount(0);
+  await expect(rows(page).first()).toBeVisible();
+});
