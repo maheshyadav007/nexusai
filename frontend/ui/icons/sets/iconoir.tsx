@@ -1,4 +1,4 @@
-import {
+import { Pin, PinSlash,
   ZoomIn, ZoomOut, FrameSimple,
   DoubleCheck,
   Filter,
@@ -16,6 +16,8 @@ import type { IconSet } from "../names";
 
 /** Iconoir, in its regular weight; the stroke comes from the theme. */
 export const ICONOIR = {
+  roomPin: Pin,
+  roomUnpin: PinSlash,
   eye: Eye,
   eyeOff: EyeClosed,
   activity: Activity,

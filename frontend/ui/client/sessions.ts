@@ -113,13 +113,18 @@ export function usePermissions() {
   return useQuery({ queryKey: ["permissions"], queryFn: () => query("permissions.get", {}), enabled: ready });
 }
 
+export function usePermissionModes() {
+  const ready = useHomeReady();
+  return useQuery({ queryKey: ["permissions", "modes"], queryFn: () => query("permissions.modes", {}), enabled: ready });
+}
+
 export function useSavePermissions() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (permissions: Permissions) => command("permissions.save", permissions),
     onSuccess: (permissions) => {
       client.setQueryData(["permissions"], permissions);
-      void client.invalidateQueries({ queryKey: ["permissions", "catalog"] });
+      void client.invalidateQueries({ queryKey: ["permissions"] });
     },
   });
 }

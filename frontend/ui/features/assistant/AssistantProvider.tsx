@@ -19,7 +19,8 @@ interface Start {
 
 // Every page that makes the chat step aside, in one place: opening an email, from any list or
 // from search. Each fires once, when the page changes to it, so it never fights the person
-// opening the chat again. Everything else, previews included, opens over the chat instead.
+// opening the chat again. Leaving restores their open/closed preference. Everything else,
+// previews included, opens over the chat instead.
 // Integrations is a wide list with its own pages, so the chat steps aside there too (2026-12-02),
 // and Messages, whose rooms are chats of their own (2026-12-08). Agents and Back office are wide
 // charts and prompts to read (2026-12-13).
@@ -86,16 +87,21 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const [returnTo, setReturnTo] = useState("/today");
   const lastPath = useRef(pathname);
   const keepOpen = useRef(false);
-  const open = wanted;
-  const setOpen = useCallback((next: boolean) => setWanted(next), []);
-  // Opening a page that needs the room closes the chat. Explicitly docking from full page wins once.
+  // Automatic layout changes never overwrite the person's saved open/closed preference.
+  const [temporarilyHidden, setTemporarilyHidden] = useState(() => needsRoom(pathname));
+  const open = wanted && !temporarilyHidden;
+  const setOpen = useCallback((next: boolean) => {
+    setWanted(next);
+    setTemporarilyHidden(false);
+  }, []);
+  // Make space on entry; restore on exit. Explicitly opening the panel always wins.
   useEffect(() => {
     if (pathname.startsWith("/agent/sessions/")) return;
     // Settings opens over the page (app/(app)/@modal), so it's never the page to go back to: the
     // full chat's Dock went to /settings, and closing it went back to the full chat (2026-12-02).
     if (OVERLAYS.some((overlay) => pathname === overlay || pathname.startsWith(`${overlay}/`))) return;
     setReturnTo(pathname);
-    if (pathname !== lastPath.current && needsRoom(pathname) && !keepOpen.current) setWanted(false);
+    if (pathname !== lastPath.current) setTemporarilyHidden(needsRoom(pathname) && !keepOpen.current);
     keepOpen.current = false;
     lastPath.current = pathname;
   }, [pathname]);
@@ -116,7 +122,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const [restored, setRestored] = useState(false);
   useEffect(() => {
     const saved = remembered();
-    setWanted(saved.open && !needsRoom(pathname));
+    setWanted(saved.open);
     setSession(saved.session);
     setRestored(true);
   }, []);

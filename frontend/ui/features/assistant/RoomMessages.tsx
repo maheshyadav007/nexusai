@@ -4,6 +4,7 @@ import type { UIMessage } from "ai";
 import { useEffect, useMemo, useState } from "react";
 import type { AiLevel, ShownMessage } from "@/ui/client/contracts.generated";
 import { useMarkRoomRead, useRoom, useSetRoom } from "@/ui/client/messages";
+import { ErrorState } from "@/ui/primitives/ErrorState";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { MarkLine } from "@/ui/primitives/Divider";
 import { Select } from "@/ui/primitives/Select";
@@ -79,10 +80,13 @@ export function RoomBar({ room }: { room: number }) {
   const shown = view.data?.room;
   if (!shown) return null;
   return (
+    <div className="flex flex-col gap-2">
     <div data-testid="room-bar" className="flex items-center gap-2 border-b border-line-subtle px-4 py-2 text-sm text-ink-muted">
       <span className="min-w-0 flex-1 truncate">{t("rooms.source", { source: shown.source_name })}</span>
-      <Select quiet label={t("rooms.ai")} value={shown.ai_level} onChange={(value) => setRoom.mutate({ id: room, ai_level: value as AiLevel })} options={LEVELS.map((value) => ({ value, label: t("rooms.ai.chip", { level: t(`rooms.ai.${value}` as StringKey) }) }))} />
-      <IconButton icon={shown.pinned ? "unpin" : "pin"} label={t(shown.pinned ? "rooms.unpin" : "rooms.pin")} onClick={() => setRoom.mutate({ id: room, pinned: !shown.pinned })} />
+      <Select quiet label={t("rooms.ai")} disabled={setRoom.isPending} value={shown.ai_level} onChange={(value) => setRoom.mutate({ id: room, ai_level: value as AiLevel })} options={LEVELS.map((value) => ({ value, label: t("rooms.ai.chip", { level: t(`rooms.ai.${value}` as StringKey) }) }))} />
+      <IconButton icon={shown.pinned ? "roomUnpin" : "roomPin"} label={t(shown.pinned ? "rooms.unpin" : "rooms.pin")} disabled={setRoom.isPending} onClick={() => setRoom.mutate({ id: room, pinned: !shown.pinned })} />
+    </div>
+    {setRoom.isError ? <ErrorState title={t("rooms.saveError")} onRetry={() => { if (setRoom.variables) setRoom.mutate(setRoom.variables); }} /> : null}
     </div>
   );
 }

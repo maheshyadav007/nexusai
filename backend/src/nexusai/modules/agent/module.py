@@ -81,6 +81,7 @@ from nexusai.contracts.agent import (
     GetMattersWeek,
     GetModelCall,
     GetPartVersions,
+    GetPermissionModes,
     GetPermissions,
     GetPluginFiles,
     GetQuietHours,
@@ -148,6 +149,7 @@ from nexusai.contracts.agent import (
     PartVersions,
     PausePipeline,
     PauseTeamTask,
+    PermissionModes,
     Permissions,
     PipelineList,
     PipelineMore,
@@ -622,8 +624,12 @@ def room_sessions(query: ListRoomSessions, ctx: Context) -> RoomSessionList:
                 room=row["room"],
                 session=row["session"],
                 running=runtime.active_turn(row["session"]) is not None,
+                status=row["status"],
             )
-            for row in ctx.bus.db.fetch_all("SELECT room, session FROM agent_room_sessions")
+            for row in ctx.bus.db.fetch_all(
+                "SELECT r.room, r.session, s.status FROM agent_room_sessions r"
+                " JOIN agent_sessions s ON s.id = r.session"
+            )
         ]
     )
 
@@ -1242,7 +1248,16 @@ def decide_approvals(command: DecideApprovals, ctx: Context) -> AgentDone:
 
 @agent_module.query("permissions.get")
 def get_permissions(query: GetPermissions, ctx: Context) -> Permissions:
-    return policy.load_permissions(ctx.bus.db)
+    saved = policy.load_permissions(ctx.bus.db)
+    return saved.model_copy(update={"mode": policy.active_mode_id(saved)})
+
+
+@agent_module.query("permissions.modes")
+def get_permission_modes(query: GetPermissionModes, ctx: Context) -> PermissionModes:
+    return PermissionModes(
+        modes=list(policy.PERMISSION_MODES),
+        active=policy.active_mode_id(policy.load_permissions(ctx.bus.db)),
+    )
 
 
 @agent_module.command("permissions.save")

@@ -1,7 +1,9 @@
 "use client";
 
+import { inlineMentions } from "@/ui/client/messageIdentity";
 import { useRouter } from "next/navigation";
 import { useAssistantIfAny } from "@/ui/features/assistant/AssistantProvider";
+import { RoomPostyReply } from "./RoomPostyReply";
 import { RoutineProposals } from "@/ui/features/agent/RoutineProposals";
 import { copyText } from "@/ui/client/browser";
 import { useChat } from "@ai-sdk/react";
@@ -44,7 +46,7 @@ import { QueuedMessages } from "./QueuedMessages";
 import { Markdown } from "./Markdown";
 import { useAgentCards } from "@/ui/client/work";
 import { Mascot } from "@/ui/primitives/Mascot";
-import { factsOf, failureOf, followUpsOf, sourcesOf, isFinished, mergeResults, showsItsWork, splitQuote, textOf, timeOf, toBlocks, toolName, type ToolPart, type Versions, installedName, approvalCall } from "./parts";
+import { factsOf, failureOf, roomReplyNeedsAttention, followUpsOf, sourcesOf, isFinished, mergeResults, showsItsWork, splitQuote, textOf, timeOf, toBlocks, toolName, type ToolPart, type Versions, installedName, approvalCall } from "./parts";
 import { ThinkingTrace } from "./ThinkingTrace";
 import { inkFor, splitMentions } from "./people";
 import { askAbout, NewLine, placeRoomMessages, RoomBar, roomAsChat, startedInRoom, useRoomLines } from "./RoomMessages";
@@ -163,7 +165,7 @@ function inWords(text: string): string {
 
 /** What a person wrote: the person's own on the right; in a messenger room, everyone else's on the
  *  left under their name, with the same bubble and the same actions (2026-12-06). */
-function UserMessage({ message, onEdit, note, side = "right", name, extra, namesMe = false }: { message: UIMessage; onEdit?: (text: string) => void; note?: string; side?: "right" | "left"; name?: string; extra?: React.ReactNode; namesMe?: boolean }) {
+function UserMessage({ message, onEdit, note, side = "right", name, extra, namesMe = false, persistentTime = false, verifiedMentions }: { verifiedMentions?: readonly { source_person_id: string; display_name?: string }[]; persistentTime?: boolean; message: UIMessage; onEdit?: (text: string) => void; note?: string; side?: "right" | "left"; name?: string; extra?: React.ReactNode; namesMe?: boolean }) {
   const text = textOf(message);
   const { quote, rest } = splitQuote(text);
   const { origin } = factsOf(message);
@@ -181,13 +183,13 @@ function UserMessage({ message, onEdit, note, side = "right", name, extra, names
       {name ? <span className={`text-sm font-medium ${inkFor(name)}`}>{name}</span> : null}
       {/* Yours in the accent's fill, theirs on raised paper, and one that names you edged in wax,
           so who said what reads at a glance (2026-12-08). */}
-      <div data-names-me={namesMe || undefined} className={`max-w-full whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-md ${side === "left" ? `border border-line-subtle bg-surface-raised text-ink-primary shadow-raised ${namesMe ? "border-l-2 border-l-seal-wax" : ""}` : "bg-accent-fill text-accent-fillOn"}`}>
+      <div data-names-me={namesMe || undefined} className={`max-w-full whitespace-pre-wrap break-words rounded-sm px-3 py-2 text-md ${side === "left" ? `border border-line-subtle bg-surface-raised text-ink-primary shadow-raised ${namesMe ? "border-l-2 border-l-seal-wax" : ""}` : "bg-accent-fill text-accent-fillOn"}`}>
         {quote ? <blockquote className={`border-l-2 border-line-strong pl-3 text-ink-secondary ${rest ? "mb-2" : ""}`}>{quote}</blockquote> : null}
-        {splitMentions(rest).map((part, at) => (part.mention ? <mark key={at} className="rounded-sm bg-chat-mention px-1 font-medium text-chat-mentionInk">{part.text}</mark> : part.text))}
+        {verifiedMentions ? inlineMentions(rest, verifiedMentions).map((part, at) => part.userId ? <mark key={at} data-mention-id={part.userId} title={part.userId} className="rounded-sm bg-chat-mention px-1 font-medium text-chat-mentionInk">{part.text}</mark> : part.text) : splitMentions(rest).map((part, at) => (part.mention ? <mark key={at} className="rounded-sm bg-chat-mention px-1 font-medium text-chat-mentionInk">{part.text}</mark> : part.text))}
       </div>
       {source ? <p data-testid="message-origin" className="text-sm text-ink-muted">{t(source)}</p> : null}
       {note ? <p data-testid="message-note" className="text-sm text-ink-muted">{note}</p> : null}
-      <div className="flex items-center gap-1 opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100">
+      <div className={`flex items-center gap-1 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100 ${persistentTime ? "" : "opacity-0"}`}>
         <MessageTime value={timeOf(message)} />
         <CopyAction text={text} label={t("chat.copy")} />
         {onEdit ? <ActionButton label={t("chat.edit")} onClick={() => onEdit(text)}>
@@ -294,7 +296,7 @@ function Byline({ agent }: { agent: string }) {
   );
 }
 
-function AssistantMessage({ message, session, ownAgent, running, isLast, onFollowUp, followUpsDisabled, canRetry, onRetry, onChooseVersion }: { message: UIMessage; session: string; ownAgent: string | undefined; running: boolean; isLast: boolean; onFollowUp: (text: string) => void; followUpsDisabled: boolean; canRetry: boolean; onRetry: () => void; onChooseVersion: (turn: number) => void }) {
+function AssistantMessage({ message, session, ownAgent, running, isLast, onFollowUp, followUpsDisabled, canRetry, onRetry, onChooseVersion, roomAgent }: { roomAgent?: string; message: UIMessage; session: string; ownAgent: string | undefined; running: boolean; isLast: boolean; onFollowUp: (text: string) => void; followUpsDisabled: boolean; canRetry: boolean; onRetry: () => void; onChooseVersion: (turn: number) => void }) {
   const approvals = useApprovals();
   const developer = useDeveloperOptions();
   const pending = useMemo(() => new Map((approvals.data?.approvals ?? []).filter((item) => item.session === session).map((item) => [approvalCall(item.tool_call_id), item])), [approvals.data, session]);
@@ -311,7 +313,7 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
     ...(text ? [{ id: "copy", label: t("menu.copy"), onSelect: () => void copyText(text) }] : []),
     ...(canRetry ? [{ id: "retry", label: t("menu.retry"), icon: "retry" as const, onSelect: onRetry }] : []),
   ];
-  return (
+  const answer = (
     <ContextMenu items={settled ? menu : []}>
     <article data-testid="agent-message" className="group flex flex-col gap-3">
       {agent && ownAgent && agent !== ownAgent ? <Byline agent={agent} /> : null}
@@ -368,6 +370,8 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
     </article>
     </ContextMenu>
   );
+  if (!roomAgent) return answer;
+  return <RoomPostyReply agent={roomAgent} preview={text} mustShow={!settled || pending.size > 0 || roomReplyNeedsAttention(message)}>{answer}</RoomPostyReply>;
 }
 
 /** What the model was sent for this chat's last answer, opened with /prompt. */
@@ -625,11 +629,17 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
     (list ?? []).map((message, at, all) => (
       <Fragment key={`room-${message.id}`}>
         {message.id === roomLines.firstNew ? <NewLine /> : null}
+        <ContextMenu items={message.deleted ? [] : [
+          { id: "copy", label: t("menu.copy"), icon: "copy", onSelect: () => void copyText(message.text) },
+          { id: "ask", label: t("rooms.askAbout", { agent: agentName }), icon: "chat", onSelect: () => askRoom(message) },
+        ]}>
         <div data-testid="room-message" data-mine={message.from_me || undefined} className="flex flex-col">
           <UserMessage
             message={roomAsChat(message, message.reply_to ? bySourceId.get(message.reply_to) : undefined)}
             side={message.from_me ? "right" : "left"}
             // The name once per run of messages from the same person, as messengers show it.
+            persistentTime
+            verifiedMentions={message.mentions ?? []}
             namesMe={message.tags.includes("mentions_me")}
             {...(!message.from_me && (at === 0 || all[at - 1]!.sender_id !== message.sender_id || message.id === roomLines.firstNew) ? { name: message.sender } : {})}
             extra={message.deleted ? null : (
@@ -641,6 +651,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             )}
           />
         </div>
+        </ContextMenu>
       </Fragment>
     ));
 
@@ -656,11 +667,11 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   const chatRow = (message: UIMessage, index: number) =>
     message.role === "user" ? (
       <div key={message.id} data-message={message.id} className="flex flex-col">
-        <UserMessage message={message} {...(!managed ? { onEdit: edit } : {})} {...(room ? { note: t("rooms.toAgent", { agent: agentName }) } : {})} />
+        <UserMessage message={message} persistentTime={Boolean(room)} {...(!managed ? { onEdit: edit } : {})} {...(room ? { note: t("rooms.toAgent", { agent: agentName }) } : {})} />
       </div>
     ) : (
       <Fragment key={message.id}>
-        <AssistantMessage message={message} session={id} ownAgent={session.data?.session.agent} running={working && !waiting} isLast={index === messages.length - 1} followUpsDisabled={working || managed} onFollowUp={say} canRetry={!managed && index === lastAssistant && !working} onRetry={() => void regenerate()} onChooseVersion={(turn) => chooseVersion.mutate({ id, turn }, { onSuccess: (view) => setMessages(view.messages as unknown as UIMessage[]) })} />
+        <AssistantMessage message={message} {...(room ? { roomAgent: agentName } : {})} session={id} ownAgent={session.data?.session.agent} running={working && !waiting} isLast={index === messages.length - 1} followUpsDisabled={working || managed} onFollowUp={say} canRetry={!managed && index === lastAssistant && !working} onRetry={() => void regenerate()} onChooseVersion={(turn) => chooseVersion.mutate({ id, turn }, { onSuccess: (view) => setMessages(view.messages as unknown as UIMessage[]) })} />
         {(session.data?.compactions ?? []).filter((entry) => entry.after_turn === factsOf(message).turn).map((entry) => (
           <WavyDivider key={entry.time}>{t("chat.compacted", { when: format(entry.time), before: tokensOf(entry.before_tokens), after: tokensOf(entry.after_tokens) })}</WavyDivider>
         ))}

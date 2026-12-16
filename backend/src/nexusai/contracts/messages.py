@@ -7,6 +7,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from nexusai.contracts.agent import SessionStatus
+
 Transport = Literal["inbox", "push", "mcp"]
 Capability = Literal[
     "threads",
@@ -225,6 +227,8 @@ class IngestResult(BaseModel):
     unchanged: int
     deleted: int
     tagged: int
+    mentions_me: int = 0
+    mentions_posty: int = 0
 
 
 class SaveMessageSource(BaseModel):
@@ -250,6 +254,15 @@ class ListMessageSources(BaseModel):
     pass
 
 
+class RoomPostyRules(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    on_posty: bool = True
+    on_me: bool = False
+    direct_mode: str = Field(default="auto", min_length=1, max_length=64)
+    behalf_mode: str = Field(default="plan", min_length=1, max_length=64)
+
+
 class RoomRow(BaseModel):
     id: int
     source: str
@@ -261,10 +274,13 @@ class RoomRow(BaseModel):
     unread: int
     # Tags for the person or an agent not yet seen.
     tagged: int
+    mentions_me: int = 0
+    mentions_posty: int = 0
     last_at: str | None
     last_text: str | None
     pinned: bool
     ai_level: AiLevel
+    posty: RoomPostyRules = Field(default_factory=RoomPostyRules)
     reply_where: ReplyWhere
     can_send: bool
     # What others' messages since the person last wrote in the room were about them: shown on its
@@ -305,10 +321,13 @@ class ShownMessage(BaseModel):
     meta: dict[str, Any]
     # Read in NexusAI: the first one that isn't is where "New" goes when the room opens.
     seen: bool = True
+    mentions: list[PersonRef] = Field(default_factory=list)
 
 
 class RoomView(BaseModel):
     room: RoomRow
+    members: list[PersonRef] = Field(default_factory=list)
+    topic: str = ""
     messages: list[ShownMessage]
     total: int
     # The number of the first message shown.
@@ -336,6 +355,7 @@ class SetRoom(BaseModel):
     id: int
     pinned: bool | None = None
     ai_level: AiLevel | None = None
+    posty: RoomPostyRules | None = None
     reply_where: ReplyWhere | None = None
 
 
@@ -395,6 +415,7 @@ class RoomSession(BaseModel):
     session: str
     # An agent is working in the room's chat right now.
     running: bool = False
+    status: SessionStatus | None = None
 
 
 class ListRoomSessions(BaseModel):
@@ -424,3 +445,13 @@ class MessageTagged(BaseModel):
     source: str
     sender: str
     text: str
+
+
+class MessageSummary(BaseModel):
+    mentions: int
+    mentions_me: int
+    mentions_posty: int
+
+
+class GetMessageSummary(BaseModel):
+    pass

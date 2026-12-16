@@ -2,6 +2,10 @@
 
 Status: planned, not started. Agreed 2026-12-14; to be taken up later. Rows IL-41 to IL-45 in `CORE_FEATURES.md` §17.
 
+Scope split proposed 2026-12-15: Part 1 is Matrix-backed human messaging, verified mentions,
+Posty's execution modes and room activity (`MATRIX_MESSAGING_PLAN.md`). This document covers
+Part 2, agent-team collaboration, after that messaging foundation. Nothing is marked built.
+
 ## The idea
 
 NexusAI's agents work like an organisation. Posty is the chief of staff (the "CEO" of the team); it makes teams, each with a lead and members (Stark leads JARVIS, Ultron, Friday and Veronica). Each team gets a **room**: a group chat like a human team's, where the lead is the admin.

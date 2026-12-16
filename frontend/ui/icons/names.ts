@@ -3,7 +3,7 @@ import type { ComponentType } from "react";
 // Features name an icon by what it's for. Every icon set in ./sets draws each of these, and
 // TypeScript refuses a set that misses one, so a set can be swapped in whole.
 export const ICON_NAMES = [
-  "eye", "eyeOff", "activity", "lockedChat", "pin", "unpin", "repeat", "more", "thinking", "copy",
+  "roomPin", "roomUnpin", "eye", "eyeOff", "activity", "lockedChat", "pin", "unpin", "repeat", "more", "thinking", "copy",
   "skipped", "connectors", "cockpit", "compact", "like", "dislike", "retry", "previous", "edit",
   "stop", "pause", "minimize", "fewer", "openFull", "newChat", "chat", "followUp", "file", "priority", "important",
   // The Priority view: a folder with settings, since it's chosen by what each folder says.

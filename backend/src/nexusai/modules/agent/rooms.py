@@ -140,6 +140,17 @@ def on_tagged(ctx: Context, runtime: Any, payload: dict[str, Any]) -> None:
         (event.message, event.tag),
     ):
         return
+    room = store.get_room(db, event.room)
+    if room["posty_rules"]:
+        rules = store.posty_rules(room)
+        enabled = (event.tag == "mentions_posty" and rules.on_posty) or (
+            event.tag == "mentions_me" and rules.on_me
+        )
+        if enabled:
+            _start(ctx, runtime, event)
+        else:
+            _decide(db, event, "not_run", "This mention trigger is off for this room.")
+        return
     # The level now, not when it was tagged: switched off since means nothing runs.
     level = store.get_room(db, event.room)["ai_level"]
     if event.tag == "mentions_posty":
@@ -170,6 +181,14 @@ def on_tagged(ctx: Context, runtime: Any, payload: dict[str, Any]) -> None:
     _decide(db, event, "noted", "Mentions everyone: shown, nothing runs.")
 
 
+def mode_for(db: Database, room: int, tag: str = "mentions_posty") -> str | None:
+    found = store.get_room(db, room)
+    if not found["posty_rules"]:
+        return None
+    rules = store.posty_rules(found)
+    return rules.behalf_mode if tag == "mentions_me" else rules.direct_mode
+
+
 def _request(db: Database, session: str, events: list[MessageTagged]) -> TurnRequest:
     """One run for one or more asks in a room: as typed, with the room up to the last of them."""
     last = events[-1]
@@ -189,7 +208,7 @@ def _request(db: Database, session: str, events: list[MessageTagged]) -> TurnReq
         context_text(db, last.room, last.message),
         agent=agent,
         cause=f"message:{last.message}",
-        context={"room": last.room},
+        context={"room": last.room, "permission_mode": mode_for(db, last.room, last.tag)},
     )
 
 
@@ -231,9 +250,28 @@ def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
     if not rows or runtime.active_turn(session) is not None:
         return False
     first: str | None = None
+    first_mode: str | None = None
     taken: list[Any] = []
     for row in rows:
         event = MessageTagged.model_validate_json(row["waiting"])
+        room = store.get_room(db, event.room)
+        if room["posty_rules"]:
+            rules = store.posty_rules(room)
+            enabled = (event.tag == "mentions_posty" and rules.on_posty) or (
+                event.tag == "mentions_me" and rules.on_me
+            )
+            if not enabled:
+                with db.transaction() as tx:
+                    tx.execute(
+                        "UPDATE agent_room_decisions SET decision = 'not_run', reason = 'This mention trigger is off for this room.', waiting = NULL WHERE id = ?",
+                        (row["id"],),
+                    )
+                continue
+        mode = mode_for(db, event.room, event.tag)
+        if taken and mode != first_mode:
+            break
+        if not taken:
+            first_mode = mode
         found = cards.addressed(db, event.text)[0]
         target = found.id if found is not None else None
         if taken and target is not None and target != first:
@@ -241,6 +279,8 @@ def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
         if first is None:
             first = target
         taken.append((row["id"], event))
+    if not taken:
+        return False
     ids = [item[0] for item in taken]
     marks = ",".join("?" * len(ids))
 

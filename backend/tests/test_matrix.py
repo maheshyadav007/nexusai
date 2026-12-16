@@ -1,0 +1,329 @@
+"""Matrix wire-format events, persisted source DB, exact identities, cursors and live deltas."""
+
+import json
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+import matrix_demo
+from nexusai.api.app import create_app
+from nexusai.kernel.config import Config
+from nexusai.modules.agent import module as agent
+from nexusai.modules.messages import matrix, store
+
+
+class MatrixTransport(httpx.BaseTransport):
+    """HTTP transport into the standalone Matrix service, never into NexusAI's ingest API."""
+
+    def __init__(self, server: TestClient):
+        self.server = server
+        self.paths: list[str] = []
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        self.paths.append(str(request.url.path))
+        response = self.server.request(
+            request.method, str(request.url), headers=request.headers, content=request.content
+        )
+        return httpx.Response(
+            response.status_code,
+            headers=response.headers,
+            content=response.content,
+            request=request,
+        )
+
+
+@pytest.fixture
+def matrix_fixture(tmp_path: Path) -> Iterator[Any]:
+    root = tmp_path / "matrix-source"
+    database = matrix_demo.MatrixDB(root / "matrix.db")
+    scenarios = matrix_demo.seed(database, root, "mahesh.yadav", 8462)
+    handoff = matrix.Handoff.read(root / "handoff.json")
+    with TestClient(matrix_demo.create_matrix_app(database)) as server:
+        transport = MatrixTransport(server)
+        yield database, scenarios, handoff, transport
+    database.db.close()
+
+
+def reader_for(config: Config, fixture: Any) -> matrix.MatrixReader:
+    return matrix.MatrixReader(agent.current().ctx, fixture[2], fixture[3])
+
+
+def test_matrix_service_uses_database_and_bearer_identity(matrix_fixture: Any) -> None:
+    database, scenarios, handoff, transport = matrix_fixture
+    assert len(scenarios["rooms"]) == 22
+    assert scenarios["messages"] == 1099
+    assert transport.server.get("/_matrix/client/v3/account/whoami").status_code == 401
+    token = Path(handoff.person_access_token_file).read_text()
+    response = transport.server.get(
+        "/_matrix/client/v3/account/whoami", headers={"authorization": f"Bearer {token}"}
+    )
+    assert response.json()["user_id"] == "@mahesh.yadav:nexus.local"
+    assert database.rows("SELECT COUNT(*) FROM events")[0][0] > 1099
+    # Token text is absent from the persistent token table.
+    assert token not in database.rows("SELECT hash FROM tokens")[0][0]
+
+
+def test_initial_sync_backfills_all_rooms_and_uses_exact_ids(
+    config: Config, matrix_fixture: Any
+) -> None:
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100") as app_client:
+        reader = reader_for(config, matrix_fixture)
+        try:
+            reader.sync_once()
+            refused = app_client.post(
+                "/api/commands/messages.ingest", json={"source": reader.source, "messages": []}
+            )
+            assert refused.status_code == 409
+            db = agent.current().db
+            assert db.fetch_all("SELECT COUNT(*) FROM chat_rooms")[0][0] == 22
+            assert db.fetch_all("SELECT COUNT(*) FROM chat_messages")[0][0] == 1099
+            assert any(path.endswith("/messages") for path in matrix_fixture[3].paths)
+            rows = db.fetch_all(
+                "SELECT m.* FROM chat_messages m JOIN chat_rooms r ON r.id=m.room WHERE r.source_room_id = ? ORDER BY m.id",
+                (matrix_fixture[1]["rooms"]["identity/checks"],),
+            )
+            assert len(rows) == 3
+            assert all(not row["from_me"] for row in rows)
+            assert "mentions_me" not in json.loads(rows[0]["tags"])
+            assert "mentions_me" not in json.loads(rows[1]["tags"])
+            assert rows[1]["sender_name"] == "Mahesh Yadav"
+            assert rows[1]["sender_id"] == "@mahesh.kumar:nexus.local"
+            assert json.loads(rows[2]["tags"]) == ["mentions_me"]
+            mine = db.fetch_all("SELECT sender_id FROM chat_messages WHERE from_me=1")
+            assert len(mine) > 100
+            assert {row[0] for row in mine} == {"@mahesh.yadav:nexus.local"}
+            # Replaying an initial sync does not create any duplicated messages.
+            with db.transaction() as tx:
+                tx.execute("UPDATE matrix_sync SET next_batch=NULL")
+            reader.sync_once()
+            assert db.fetch_all("SELECT COUNT(*) FROM chat_messages")[0][0] == 1099
+        finally:
+            reader.http.close()
+
+
+def test_incremental_send_edit_reactions_redaction_and_restart(
+    config: Config, matrix_fixture: Any
+) -> None:
+    database, scenarios, _, _ = matrix_fixture
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100"):
+        reader = reader_for(config, matrix_fixture)
+        room = scenarios["rooms"]["identity/checks"]
+        path = f"/_matrix/client/v3/rooms/{quote(room, safe='')}/send/m.room.message/one"
+        try:
+            reader.sync_once()
+            first = reader.http.put(
+                path,
+                json={"msgtype": "m.text", "body": "A new DB-backed request", "m.mentions": {}},
+            ).json()["event_id"]
+            assert (
+                reader.http.put(
+                    path, json={"msgtype": "m.text", "body": "Duplicate transaction"}
+                ).json()["event_id"]
+                == first
+            )
+            reader.sync_once()
+            db = agent.current().db
+            row = db.fetch_all("SELECT * FROM chat_messages WHERE source_message_id=?", (first,))[0]
+            assert row["from_me"] == 1 and row["text"] == "A new DB-backed request"
+            sender = "@mahesh.yadav:nexus.local"
+            edit = database.add(
+                room,
+                sender,
+                "m.room.message",
+                {
+                    "msgtype": "m.text",
+                    "body": "* revised",
+                    "m.new_content": {
+                        "msgtype": "m.text",
+                        "body": "Revised in Matrix",
+                        "m.mentions": {},
+                    },
+                    "m.relates_to": {"rel_type": "m.replace", "event_id": first},
+                },
+            )
+            reaction = database.add(
+                room,
+                "@ana.kim:nexus.local",
+                "m.reaction",
+                {"m.relates_to": {"rel_type": "m.annotation", "event_id": first, "key": "👍"}},
+            )
+            reader.sync_once()
+            row = db.fetch_all("SELECT * FROM chat_messages WHERE source_message_id=?", (first,))[0]
+            assert row["text"] == "Revised in Matrix"
+            assert (
+                json.loads(row["reactions"])[0]["by"]["source_person_id"] == "@ana.kim:nexus.local"
+            )
+            # Another user cannot replace the owner's message, even if a malformed bridge emits it.
+            database.add(
+                room,
+                "@mahesh.kumar:nexus.local",
+                "m.room.message",
+                {
+                    "m.new_content": {"body": "Forged"},
+                    "m.relates_to": {"rel_type": "m.replace", "event_id": first},
+                },
+            )
+            database.add(room, sender, "m.room.redaction", {"redacts": reaction})
+            database.add(room, sender, "m.room.redaction", {"redacts": edit})
+            reader.sync_once()
+            row = db.fetch_all("SELECT * FROM chat_messages WHERE source_message_id=?", (first,))[0]
+            assert row["text"] == "A new DB-backed request"
+            assert json.loads(row["reactions"]) == []
+            reader.mark_read(room, first)
+            reader.sync_once()
+            assert (
+                db.fetch_all("SELECT seen FROM chat_messages WHERE source_message_id=?", (first,))[
+                    0
+                ][0]
+                == 1
+            )
+            cursor = db.fetch_all("SELECT next_batch FROM matrix_sync")[0][0]
+            reader.http.close()
+            reader = reader_for(config, matrix_fixture)
+            assert reader.sync_once() == cursor
+            database.add(room, sender, "m.room.redaction", {"redacts": first})
+            reader.sync_once()
+            assert db.fetch_all(
+                "SELECT deleted_at FROM chat_messages WHERE source_message_id=?", (first,)
+            )[0][0]
+            assert db.fetch_all("SELECT COUNT(*) FROM chat_messages")[0][0] == 1100
+        finally:
+            reader.http.close()
+
+
+def test_failed_import_does_not_advance_sync_cursor(
+    config: Config, matrix_fixture: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100"):
+        reader = reader_for(config, matrix_fixture)
+        try:
+            original = store.ingest
+
+            def failed(*args: Any, **kwargs: Any) -> Any:
+                raise RuntimeError("Interrupted before cursor commit")
+
+            monkeypatch.setattr(store, "ingest", failed)
+            with pytest.raises(RuntimeError):
+                reader.sync_once()
+            assert agent.current().db.fetch_all("SELECT next_batch FROM matrix_sync")[0][0] is None
+            monkeypatch.setattr(store, "ingest", original)
+            reader.sync_once()
+            assert agent.current().db.fetch_all("SELECT COUNT(*) FROM chat_messages")[0][0] == 1099
+        finally:
+            reader.http.close()
+
+
+def test_token_identity_mismatch_and_nonlocal_handoffs_are_rejected(
+    config: Config, matrix_fixture: Any, tmp_path: Path
+) -> None:
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100"):
+        _, _, handoff, transport = matrix_fixture
+        impostor = handoff.model_copy(update={"person_user_id": "@mahesh.kumar:nexus.local"})
+        reader = matrix.MatrixReader(agent.current().ctx, impostor, transport)
+        try:
+            with pytest.raises(ValueError, match="does not belong"):
+                reader.sync_once()
+            assert not agent.current().db.fetch_all("SELECT 1 FROM chat_sources")
+        finally:
+            reader.http.close()
+    for url in (
+        "https://example.com",
+        "http://127.0.0.1@evil.example",
+        "http://127.0.0.1:8462/path",
+    ):
+        path = tmp_path / "bad-handoff.json"
+        path.write_text(handoff.model_copy(update={"homeserver_url": url}).model_dump_json())
+        with pytest.raises(ValueError, match="loopback"):
+            matrix.Handoff.read(path)
+
+
+def test_members_and_verified_mention_counts(config: Config, matrix_fixture: Any) -> None:
+    database, scenarios, _, _ = matrix_fixture
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100") as client:
+        reader = reader_for(config, matrix_fixture)
+        try:
+            reader.sync_once()
+            db = agent.current().db
+            for room in db.fetch_all("SELECT id FROM chat_rooms"):
+                store.mark_read(agent.current().ctx, room["id"])
+            matrix_room = scenarios["rooms"]["identity/checks"]
+            owner = "@mahesh.yadav:nexus.local"
+            posty = "@posty:nexus.local"
+            other = "@mahesh.kumar:nexus.local"
+            both = database.add(
+                matrix_room,
+                other,
+                "m.room.message",
+                {
+                    "msgtype": "m.text",
+                    "body": f"{owner} {posty} please check",
+                    "m.mentions": {"user_ids": [owner, posty, owner]},
+                },
+            )
+            database.add(
+                matrix_room,
+                other,
+                "m.room.message",
+                {
+                    "msgtype": "m.text",
+                    "body": f"{posty} review this",
+                    "m.mentions": {"user_ids": [posty]},
+                },
+            )
+            database.add(
+                matrix_room,
+                other,
+                "m.room.message",
+                {
+                    "msgtype": "m.text",
+                    "body": "@mahesh.yadav @posty Mahesh Yadav",
+                    "m.mentions": {},
+                },
+            )
+            database.add(
+                matrix_room,
+                owner,
+                "m.room.message",
+                {
+                    "msgtype": "m.text",
+                    "body": "My own message",
+                    "m.mentions": {"user_ids": [owner]},
+                },
+            )
+            reader.sync_once()
+            response = client.post("/api/queries/messages.summary", json={})
+            assert response.status_code == 200
+            assert response.json() == {"mentions": 2, "mentions_me": 1, "mentions_posty": 2}
+            room_id = db.fetch_all(
+                "SELECT id FROM chat_rooms WHERE source_room_id = ?", (matrix_room,)
+            )[0][0]
+            view = client.post("/api/queries/messages.room", json={"id": room_id}).json()
+            members = {member["source_person_id"]: member for member in view["members"]}
+            assert owner in members and other in members
+            assert members[other]["display_name"] == "Mahesh Yadav"
+            message = next(
+                message for message in view["messages"] if message["source_message_id"] == both
+            )
+            assert {ref["source_person_id"] for ref in message["mentions"]} == {owner, posty}
+            assert len(message["mentions"]) == 2
+            assert view["room"]["mentions_posty"] == 2
+            database.add(matrix_room, other, "m.room.redaction", {"redacts": both})
+            reader.sync_once()
+            assert client.post("/api/queries/messages.summary", json={}).json() == {
+                "mentions": 1,
+                "mentions_me": 0,
+                "mentions_posty": 1,
+            }
+            client.post("/api/commands/messages.read", json={"id": room_id})
+            assert client.post("/api/queries/messages.summary", json={}).json() == {
+                "mentions": 0,
+                "mentions_me": 0,
+                "mentions_posty": 0,
+            }
+        finally:
+            reader.http.close()

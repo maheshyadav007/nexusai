@@ -309,6 +309,7 @@ def _guarded(
         "SELECT target,context FROM agent_turns WHERE session=? AND closed=0 ORDER BY id DESC LIMIT 1",
         (session,),
     )
+    run_context: dict[str, Any] = {}
     if source:
         target = json.loads(source[0]["target"] or "{}")
         run_context = json.loads(source[0]["context"] or "{}")
@@ -319,13 +320,18 @@ def _guarded(
                 "conflict",
                 next_move="Switch back to its account, then try again.",
             )
+    mode = policy.mode_for_context(db, run_context)
+    if mode.read_only and action != "read":
+        reason = "Plan mode only reads and proposes; this action was not performed."
+        _log_call(ctx, session, call_id, tool, detail or summary, reason, "refused", None, 0)
+        return f"Not allowed: {reason}"
     kind = f"{tool}:{path.parent if path else ''}"
     # A tool restarts from the top after a decision. A no stands, whatever was allowed since.
     decided = _approval_row(ctx, session, call_id)
     if decided is not None and decided["status"] == "denied":
         _log_call(ctx, session, call_id, tool, detail or summary, DENIED, "denied", "person", 0)
         return DENIED
-    permissions = policy.load_permissions(db)
+    permissions = policy.permissions_for_mode(policy.load_permissions(db), mode)
     if permissions.tools.get(tool) == "off":
         reason = "This tool is turned off in Settings."
         _log_call(ctx, session, call_id, tool, detail or summary, reason, "refused", None, 0)
@@ -341,11 +347,11 @@ def _guarded(
         said = f"Not done, because this is a try: nothing is changed. It would: {summary}."
         _log_call(ctx, session, call_id, tool, detail or summary, said, "tried", None, 0)
         return said
-    if routine_run is not None:
+    if routine_run is not None and not mode.confirm_actions:
         approved_by = "routine"
     else:
         untrusted = _is_untrusted(ctx, session)
-        granted = policy.allowed_for_session(db, session, kind)
+        granted = policy.allowed_for_session(db, session, kind) and not mode.confirm_actions
         if permissions.yolo:
             permissions = permissions.model_copy(update={"full_computer_access": True})
         if (
@@ -378,7 +384,7 @@ def _guarded(
         approved_by = "settings"
         if permissions.yolo and decision.verdict == "ask":
             decision = policy.Decision("allow", "YOLO is on in Settings.")
-        if asked_by_person and decision.verdict == "ask":
+        if asked_by_person and decision.verdict == "ask" and not mode.confirm_actions:
             # What it acts on is in the person's own message, so their asking is the approval.
             decision = policy.Decision("allow", "You asked for this in your message.")
             approved_by = "person"
@@ -935,6 +941,11 @@ class _TaskContinue(BaseModel):
         ge=1000,
         description="Only when the person asks: a long task's new daily budget. They approve it.",
     )
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+class _RoomParticipants(BaseModel):
+    room: int = Field(description="The room id, from messages_rooms.")
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -3054,6 +3065,26 @@ def build_tools(
 
         return rooms.rooms_text(ctx.bus.db, rooms.by_hand(ctx.bus.db, session))
 
+    def messages_participants(room: int, tool_call_id: str) -> str:
+        from nexusai.modules.agent import rooms
+        from nexusai.modules.messages import store as messages_store
+
+        refused = rooms.readable(ctx.bus.db, room, rooms.by_hand(ctx.bus.db, session))
+        if refused:
+            return refused
+        _mark_untrusted(ctx, session)
+        found = messages_store.view(ctx.bus.db, room, None, 1)
+        return _untrusted(
+            json.dumps(
+                {
+                    "room_id": found.room.source_room_id,
+                    "participant_count": len(found.members),
+                    "participants": [member.model_dump() for member in found.members],
+                },
+                ensure_ascii=False,
+            )
+        )
+
     def messages_recent(room: int, tool_call_id: str, limit: int = 30) -> str:
         from nexusai.modules.agent import rooms
         from nexusai.modules.messages import store as messages_store
@@ -3957,6 +3988,11 @@ def build_tools(
             messages_rooms,
             _Nothing,
             "List the message rooms (Knox, Telegram and others) you may read, with their ids.",
+        ),
+        (
+            messages_participants,
+            _RoomParticipants,
+            "Read all current room participants: their display names and exact source user IDs. Names are not identity proof.",
         ),
         (
             messages_recent,

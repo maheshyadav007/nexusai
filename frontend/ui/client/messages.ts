@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AiLevel } from "./contracts.generated";
+import type { AiLevel, RoomPostyRules } from "./contracts.generated";
 import { command, query } from "./api";
 import { useHomeReady } from "./home";
 
@@ -30,13 +30,19 @@ function useRoomCommand<T>(run: (input: T) => Promise<unknown>) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: run,
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ["message-rooms"] });
-      void client.invalidateQueries({ queryKey: ["message-room"] });
-    },
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: ["message-rooms"] }),
+      client.invalidateQueries({ queryKey: ["message-room"] }),
+    ]),
   });
 }
 
 export const useMarkRoomRead = () => useRoomCommand((id: number) => command("messages.read", { id }));
-export const useSetRoom = () => useRoomCommand((input: { id: number; pinned?: boolean; ai_level?: AiLevel }) => command("messages.room.set", input));
+export const useSetRoom = () => useRoomCommand((input: { id: number; pinned?: boolean; ai_level?: AiLevel; posty?: RoomPostyRules }) => command("messages.room.set", input));
 export const useOpenRoomSession = () => useMutation({ mutationFn: (id: number) => command("messages.roomSession", { id }) });
+
+
+export function useMessageSummary() {
+  const ready = useHomeReady();
+  return useQuery({ queryKey: ["message-rooms", "summary"], queryFn: () => query("messages.summary", {}), enabled: ready });
+}

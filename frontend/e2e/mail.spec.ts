@@ -272,7 +272,7 @@ test("right-clicking a conversation offers what can be done to it", async ({ pag
   await page.keyboard.press("Escape");
 });
 
-test("the chat makes room while reading, and opens again from its button", async ({ page }) => {
+test("the chat makes room temporarily and restores the person's panel state", async ({ page }) => {
   await page.goto("/mail/all");
   const subject = unique("Needs the room");
   await deliver(page, { subject });
@@ -289,12 +289,21 @@ test("the chat makes room while reading, and opens again from its button", async
   await expect(page.getByTestId("assistant-pill")).toBeVisible();
   await noViolations(page);
 
-  // Leaving keeps it minimized; the person opens it again when they want it.
+  // Leaving restores the panel: making room did not change the person's preference.
   await page.goBack();
   await expect(page).toHaveURL(/\/mail\/all$/);
-  await expect(dock).toHaveCount(0);
-  await page.getByTestId("assistant-pill").click();
   await expect(dock).toBeVisible();
+
+  await page.getByRole("link", { name: /^Messages(?:\s|$)/ }).click();
+  await expect(dock).toHaveCount(0);
+  await page.getByRole("link", { name: "Today", exact: true }).click();
+  await expect(dock).toBeVisible();
+
+  // An explicit minimize is remembered, unlike an automatic layout adjustment.
+  await dock.getByRole("button", { name: "Minimize", exact: true }).click();
+  await page.getByRole("link", { name: /^Messages(?:\s|$)/ }).click();
+  await page.getByRole("link", { name: "Today", exact: true }).click();
+  await expect(dock).toHaveCount(0);
 });
 
 test("replying goes out with the right people and joins the conversation", async ({ page }) => {

@@ -1,4 +1,4 @@
-import {
+import { PushPin, PushPinSlash,
   Checks,
   Funnel,
   BellSimpleSlash,
@@ -25,6 +25,8 @@ const PostyMark: Glyph = ({ className, weight, ...rest }) => (
 
 /** Phosphor, regular weight; a chosen row asks for the fill weight. Picked with the person on 2026-12-05. */
 export const PHOSPHOR = {
+  roomPin: PushPin,
+  roomUnpin: PushPinSlash,
   eye: Eye,
   eyeOff: EyeSlash,
   activity: Pulse,

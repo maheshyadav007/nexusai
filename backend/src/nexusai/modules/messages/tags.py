@@ -30,10 +30,21 @@ class Who:
     own_words: tuple[str, ...]
     team_words: tuple[str, ...]
     me: MailMe | None
+    exact: bool = False
+    agent_ids: frozenset[str] = frozenset()
 
 
 def who(source: MessageSource, me: MailMe | None) -> Who:
     identity = source.identity
+    if source.settings.get("identity_mode") == "exact":
+        return Who(
+            frozenset({identity.person_id}),
+            (),
+            (),
+            None,
+            True,
+            frozenset(source.settings.get("agent_user_ids", [])),
+        )
     ids = {identity.person_id, identity.email, identity.phone, *identity.handles} - {""}
     own: set[str] = {identity.display_name, *identity.handles, identity.email} - {""}
     own |= {f"@{handle.lstrip('@')}" for handle in identity.handles if handle}
@@ -60,7 +71,7 @@ def tags_for(
     found: list[Tag] = []
     sender = message.sender.source_person_id
     from_me = sender in person.ids or (
-        message.sender.handle != "" and message.sender.handle in person.ids
+        not person.exact and message.sender.handle != "" and message.sender.handle in person.ids
     )
     if message.kind == "system" or message.deleted_at:
         return ["from_me"] if from_me else []
@@ -72,13 +83,20 @@ def tags_for(
         # in a bot room it would otherwise answer itself forever.
         if message.client_id:
             return found
-        if room_kind == "bot" or (start and start.group(1).casefold() in agent_handles):
+        named_agent = (
+            bool({ref.source_person_id for ref in message.mentions} & person.agent_ids)
+            if person.exact
+            else bool(start and start.group(1).casefold() in agent_handles)
+        )
+        if room_kind == "bot" or named_agent:
             found.append("mentions_posty")
         return found
     resolved = {ref.source_person_id for ref in message.mentions} | {
-        ref.handle for ref in message.mentions if ref.handle
+        ref.handle for ref in message.mentions if ref.handle and not person.exact
     }
-    if resolved & person.ids or mentions.words_named(text, list(person.own_words), person.me):
+    if resolved & person.ids or (
+        not person.exact and mentions.words_named(text, list(person.own_words), person.me)
+    ):
         found.append("mentions_me")
     groups = {group.casefold().lstrip("@") for group in message.mentioned_groups}
     if person.team_words and (
@@ -86,6 +104,6 @@ def tags_for(
         or mentions.words_named(text, list(person.team_words), person.me)
     ):
         found.append("mentions_my_team")
-    if message.mentions_all or EVERYONE.search(text):
+    if message.mentions_all or (not person.exact and EVERYONE.search(text)):
         found.append("mentions_all")
     return found

@@ -17,6 +17,7 @@ from watchdog.observers import Observer
 from nexusai.contracts.messages import (
     ForgetMessageSource,
     FoundMessages,
+    GetMessageSummary,
     GetRoom,
     IngestBatch,
     IngestResult,
@@ -25,6 +26,7 @@ from nexusai.contracts.messages import (
     ListRooms,
     MarkRoomRead,
     MessageSourceList,
+    MessageSummary,
     OutboxList,
     RoomList,
     RoomView,
@@ -33,10 +35,12 @@ from nexusai.contracts.messages import (
     SetRoom,
 )
 from nexusai.kernel.module import CommandError, Context, Module
-from nexusai.modules.messages import store
+from nexusai.modules.messages import matrix, store
 
 log = structlog.get_logger()
-messages_module = Module(name="messages", migrations=[store.MIGRATION])
+messages_module = Module(
+    name="messages", migrations=[store.MIGRATION, store.ROOM_RULES_MIGRATION, matrix.MIGRATION]
+)
 INBOX_SUFFIXES = {".json", ".jsonl"}
 _watcher: InboxWatcher | None = None
 
@@ -63,6 +67,15 @@ def list_sources(query: ListMessageSources, ctx: Context) -> MessageSourceList:
 @messages_module.command("messages.ingest")
 def ingest(command: IngestBatch, ctx: Context) -> IngestResult:
     """The push transport: a plugin's own process calls this on the local API."""
+    if any(
+        source.id == command.source and source.settings.get("matrix")
+        for source in store.sources(ctx.bus.db)
+    ):
+        raise CommandError(
+            "matrix.pull_only",
+            "Matrix sources are imported from the authenticated sync connection.",
+            409,
+        )
     return store.ingest(ctx, command, "push")
 
 
@@ -78,13 +91,21 @@ def get_room(query: GetRoom, ctx: Context) -> RoomView:
 
 @messages_module.command("messages.read")
 def mark_read(command: MarkRoomRead, ctx: Context) -> RoomView:
+    matrix.mark_read(ctx, command.id)
     store.mark_read(ctx, command.id)
     return store.view(ctx.bus.db, command.id, None, 200)
 
 
 @messages_module.command("messages.room.set")
 def set_room(command: SetRoom, ctx: Context) -> RoomView:
-    store.set_room(ctx, command.id, command.pinned, command.ai_level, command.reply_where)
+    if command.posty is not None:
+        from nexusai.modules.agent.policy import permission_mode
+
+        permission_mode(command.posty.direct_mode)
+        permission_mode(command.posty.behalf_mode)
+    store.set_room(
+        ctx, command.id, command.pinned, command.ai_level, command.reply_where, command.posty
+    )
     return store.view(ctx.bus.db, command.id, None, 200)
 
 
@@ -208,3 +229,11 @@ def stop() -> None:
 
 messages_module.on_start.append(start)
 messages_module.on_stop.append(stop)
+
+messages_module.on_start.append(matrix.start)
+messages_module.on_stop.append(matrix.stop)
+
+
+@messages_module.query("messages.summary")
+def message_summary(query: GetMessageSummary, ctx: Context) -> MessageSummary:
+    return store.summary(ctx.bus.db)
