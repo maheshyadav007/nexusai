@@ -22,13 +22,18 @@ from pydantic import BaseModel, Field
 
 from nexusai.contracts.events import AppEvent
 from nexusai.contracts.messages import (
+    CustomRoom,
+    FailedSend,
     IngestBatch,
     MessageSource,
+    Messenger,
+    MessengerPage,
     OutgoingMessage,
+    SetMessenger,
     SourceIdentity,
 )
 from nexusai.kernel.database import Migration
-from nexusai.kernel.module import Context
+from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.messages import store
 
 log = structlog.get_logger()
@@ -153,8 +158,9 @@ class MatrixReader:
             identity=SourceIdentity(person_id=identity["user_id"]),
             reply_where=kept.reply_where if kept else "nexusai",
             settings={
+                # The person's choices (Via line, room defaults) are kept as they are.
+                **(kept.settings if kept else {}),
                 "matrix": True,
-                "posty_tag": kept.settings.get("posty_tag", True) if kept else True,
                 "identity_mode": "exact",
                 "agent_user_ids": self.config.agent_user_ids,
             },
@@ -535,3 +541,72 @@ def deliver(ctx: Context, event: AppEvent) -> None:
 
 def active_reader() -> MatrixReader | None:
     return _reader
+
+
+def messenger_source(db: Any) -> MessageSource | None:
+    return next((source for source in store.sources(db) if source.settings.get("matrix")), None)
+
+
+def page(db: Any) -> MessengerPage:
+    """Settings › Messenger, read from where each thing lives: the source for the switches and
+    room defaults, the rooms for their own choices, the outbox for what didn't send."""
+    found = messenger_source(db)
+    if found is None:
+        return MessengerPage()
+    sync = db.fetch_all("SELECT state, error FROM matrix_sync WHERE source = ?", (found.id,))
+    rooms = db.fetch_all(
+        "SELECT id, name, posty_rules, reply_where FROM chat_rooms"
+        " WHERE source = ? AND archived = 0 ORDER BY name COLLATE NOCASE",
+        (found.id,),
+    )
+    failed = db.fetch_all(
+        "SELECT o.id, o.room, r.name, o.text, o.created FROM chat_outbox o"
+        " JOIN chat_rooms r ON r.id = o.room WHERE o.source = ? AND o.status = 'failed'"
+        " ORDER BY o.created",
+        (found.id,),
+    )
+    defaults = store.defaults_of(found)
+    assert defaults is not None  # a Matrix source always has room defaults
+    return MessengerPage(
+        messenger=Messenger(
+            source=found.id,
+            name=found.name,
+            person_id=found.identity.person_id,
+            state=sync[0]["state"] if sync else "starting",
+            error=sync[0]["error"] if sync else None,
+            rooms=len(rooms),
+            send=found.reply_where == "source",
+            posty_tag=bool(found.settings.get("posty_tag", True)),
+            defaults=defaults,
+            custom_rooms=[
+                CustomRoom(id=row["id"], name=row["name"])
+                for row in rooms
+                if row["posty_rules"] is not None or row["reply_where"] is not None
+            ],
+            failed=[
+                FailedSend(
+                    id=row["id"],
+                    room=row["room"],
+                    room_name=row["name"],
+                    text=row["text"],
+                    created=row["created"],
+                )
+                for row in failed
+            ],
+        )
+    )
+
+
+def set_messenger(ctx: Context, command: SetMessenger) -> None:
+    found = store.source_of(ctx.bus.db, command.source)
+    if found is None or not found.settings.get("matrix"):
+        raise CommandError("messages.no_messenger", "That messenger isn't connected.", 404)
+    settings = dict(found.settings)
+    if command.posty_tag is not None:
+        settings["posty_tag"] = command.posty_tag
+    if command.defaults is not None:
+        settings["posty_defaults"] = command.defaults.model_dump()
+    reply = found.reply_where
+    if command.send is not None:
+        reply = "source" if command.send else "nexusai"
+    store.save_source(ctx, found.model_copy(update={"settings": settings, "reply_where": reply}))

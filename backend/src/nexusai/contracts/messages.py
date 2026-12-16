@@ -280,8 +280,13 @@ class RoomRow(BaseModel):
     last_text: str | None
     pinned: bool
     ai_level: AiLevel
-    posty: RoomPostyRules = Field(default_factory=RoomPostyRules)
+    # What starts Posty here: the room's own choice, else its messenger's defaults. None: this
+    # source uses the AI level instead.
+    posty: RoomPostyRules | None = None
+    posty_custom: bool = False
     reply_where: ReplyWhere
+    # The room set where answers go itself, instead of following its messenger.
+    reply_custom: bool = False
     can_send: bool
     # What others' messages since the person last wrote in the room were about them: shown on its
     # row until they write there again, read or not.
@@ -357,6 +362,8 @@ class SetRoom(BaseModel):
     ai_level: AiLevel | None = None
     posty: RoomPostyRules | None = None
     reply_where: ReplyWhere | None = None
+    # Back to following the messenger's defaults.
+    reset: list[Literal["posty", "reply_where"]] = Field(default_factory=list)
 
 
 class SearchMessages(BaseModel):
@@ -455,3 +462,57 @@ class MessageSummary(BaseModel):
 
 class GetMessageSummary(BaseModel):
     pass
+
+
+class CustomRoom(BaseModel):
+    id: int
+    name: str
+
+
+class FailedSend(BaseModel):
+    id: str
+    room: int
+    room_name: str
+    text: str
+    created: str
+
+
+class Messenger(BaseModel):
+    """Settings › Messenger: the Matrix source, its sending switches and its rooms' defaults."""
+
+    source: str
+    name: str
+    person_id: str
+    state: str
+    error: str | None = None
+    rooms: int
+    send: bool
+    posty_tag: bool
+    defaults: RoomPostyRules
+    custom_rooms: list[CustomRoom]
+    failed: list[FailedSend]
+
+
+class MessengerPage(BaseModel):
+    messenger: Messenger | None = None
+
+
+class GetMessenger(BaseModel):
+    pass
+
+
+class SetMessenger(BaseModel):
+    """Only the fields present change."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source: str
+    send: bool | None = None
+    posty_tag: bool | None = None
+    defaults: RoomPostyRules | None = None
+
+
+class RetrySend(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=64)

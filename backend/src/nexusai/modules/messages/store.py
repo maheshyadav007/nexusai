@@ -6,6 +6,7 @@ import json
 import secrets
 import uuid
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -98,12 +99,33 @@ WHERE source IN (SELECT id FROM chat_sources WHERE json_extract(manifest, '$.set
 )
 
 
-def posty_rules(room: Any) -> RoomPostyRules:
-    return (
-        RoomPostyRules.model_validate_json(room["posty_rules"])
-        if room["posty_rules"]
-        else RoomPostyRules()
-    )
+# Rooms that kept the first built-in rules weren't a choice: they follow the source's defaults.
+ROOM_DEFAULTS_MIGRATION = Migration(
+    "chat_room_posty_002",
+    """
+UPDATE chat_rooms SET posty_rules = NULL
+WHERE json_extract(posty_rules, '$.on_posty') = 1 AND json_extract(posty_rules, '$.on_me') = 0
+  AND json_extract(posty_rules, '$.direct_mode') = 'auto'
+  AND json_extract(posty_rules, '$.behalf_mode') = 'plan';
+""",
+)
+
+
+def defaults_of(manifest: MessageSource | None) -> RoomPostyRules | None:
+    """The one place a messenger's room defaults live: its source's settings. None: the source
+    has no per-room Posty rules (it uses the AI level)."""
+    if manifest is None or not manifest.settings.get("matrix"):
+        return None
+    return RoomPostyRules.model_validate(manifest.settings.get("posty_defaults", {}))
+
+
+def rules_of(
+    db: Database, room: Any, manifest: MessageSource | None = None
+) -> RoomPostyRules | None:
+    """A room's own rules if it chose them, else its messenger's defaults (None: the AI level)."""
+    if room["posty_rules"]:
+        return RoomPostyRules.model_validate_json(room["posty_rules"])
+    return defaults_of(manifest or source_of(db, room["source"]))
 
 
 MARKED = ("mentions_posty", "mentions_me", "mentions_my_team", "mentions_all")
@@ -251,8 +273,8 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
         for room in batch.rooms:
             tx.execute(
                 "INSERT INTO chat_rooms (source, source_room_id, name, kind, topic, members,"
-                " muted, archived, meta, ai_level, created, posty_rules)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                " muted, archived, meta, ai_level, created)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                 " ON CONFLICT(source, source_room_id) DO UPDATE SET name = excluded.name,"
                 " kind = excluded.kind, topic = excluded.topic, members = excluded.members,"
                 " muted = excluded.muted, archived = excluded.archived, meta = excluded.meta",
@@ -269,7 +291,6 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
                     # A chat with the person's own bot is where they talk to it.
                     "when_i_ask" if room.kind == "bot" else "off",
                     received,
-                    RoomPostyRules().model_dump_json() if source.settings.get("matrix") else None,
                 ),
             )
         for message in batch.messages:
@@ -496,7 +517,6 @@ def _events(
             message=identifier,
             tag=tag,
             ai_level=room["ai_level"],
-            posty=posty_rules(room),
             room_kind=room["kind"],
             source=source,
             sender=message.sender.display_name or message.sender.source_person_id,
@@ -609,8 +629,10 @@ def room_row(db: Database, room: Any, manifests: dict[str, MessageSource]) -> Ro
         last_text=(None if last[0]["deleted_at"] else last[0]["text"][:200]) if last else None,
         pinned=bool(room["pinned"]),
         ai_level=room["ai_level"],
-        posty=posty_rules(room),
+        posty=rules_of(db, room, manifest),
+        posty_custom=room["posty_rules"] is not None,
         reply_where=reply if can_send else "nexusai",
+        reply_custom=room["reply_where"] is not None,
         can_send=can_send,
         marks=marks,
     )
@@ -740,14 +762,17 @@ def set_room(
     ai_level: AiLevel | None,
     reply_where: str | None,
     posty: RoomPostyRules | None = None,
+    reset: Sequence[str] = (),
 ) -> None:
-    get_room(ctx.bus.db, room)
+    found = get_room(ctx.bus.db, room)
+    defaults = defaults_of(source_of(ctx.bus.db, found["source"]))
     with ctx.bus.unit_of_work() as work:
-        if posty is not None:
-            work.tx.execute(
-                "UPDATE chat_rooms SET posty_rules = ? WHERE id = ?",
-                (posty.model_dump_json(), room),
-            )
+        if posty is not None or "posty" in reset:
+            # The same as the defaults is no choice of its own: it keeps following them.
+            own = posty.model_dump_json() if posty is not None and posty != defaults else None
+            work.tx.execute("UPDATE chat_rooms SET posty_rules = ? WHERE id = ?", (own, room))
+        if "reply_where" in reset:
+            work.tx.execute("UPDATE chat_rooms SET reply_where = NULL WHERE id = ?", (room,))
         if pinned is not None:
             work.tx.execute("UPDATE chat_rooms SET pinned = ? WHERE id = ?", (int(pinned), room))
         if ai_level is not None:
@@ -832,6 +857,30 @@ def queue_send(ctx: Context, room: int, text: str, reply_to: str | None) -> Outg
     temporary.write_text(outgoing.model_dump_json(), encoding="utf-8")
     temporary.replace(folder / f"{outgoing.id}.json")
     return outgoing
+
+
+def retry_send(ctx: Context, outgoing: str) -> None:
+    """Sends a failed message again, as the same message: its plugin sees the same id."""
+    rows = ctx.bus.db.fetch_all(
+        "SELECT o.*, r.source_room_id FROM chat_outbox o JOIN chat_rooms r ON r.id = o.room"
+        " WHERE o.id = ? AND o.status = 'failed'",
+        (outgoing,),
+    )
+    if not rows:
+        raise CommandError("messages.not_failed", "That message isn't waiting for a retry.", 404)
+    row = rows[0]
+    again = OutgoingMessage(
+        id=row["id"],
+        source=row["source"],
+        source_room_id=row["source_room_id"],
+        text=row["text"],
+        reply_to=row["reply_to"],
+        created=row["created"],
+    )
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute("UPDATE chat_outbox SET status = 'waiting' WHERE id = ?", (outgoing,))
+        work.emit("message.outgoing", again.model_dump(), source=SOURCE, trace_id=ctx.trace_id)
+        work.emit("messages.changed", {"outbox": outgoing}, source=SOURCE, trace_id=ctx.trace_id)
 
 
 def set_outbox_status(ctx: Context, outgoing: str, status: str) -> None:

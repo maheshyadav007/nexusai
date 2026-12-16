@@ -15,6 +15,7 @@ from nexusai.api.app import create_app
 from nexusai.kernel.config import Config
 from nexusai.modules.agent import module as agent
 from nexusai.modules.messages import matrix, store
+from test_messages import script as script  # the fake model, as a fixture
 
 
 class MatrixTransport(httpx.BaseTransport):
@@ -436,7 +437,7 @@ def test_switches_survive_restart_and_opening_a_room_survives_matrix_down(
             ctx = agent.current().ctx
             saved = store.source_of(ctx.bus.db, reader.source)
             assert saved is not None and saved.reply_where == "nexusai"
-            assert saved.settings["posty_tag"] is True and "send" in saved.capabilities
+            assert saved.settings.get("posty_tag", True) is True and "send" in saved.capabilities
             store.save_source(
                 ctx,
                 saved.model_copy(
@@ -467,3 +468,210 @@ def test_switches_survive_restart_and_opening_a_room_survives_matrix_down(
             )
         finally:
             reader.http.close()
+
+
+@pytest.mark.parametrize("mode", ["auto", "confirm", "plan"])
+def test_a_mention_in_a_matrix_room_sends_as_the_mode_allows(
+    config: Config,
+    matrix_fixture: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    script: Any,  # noqa: F811
+    mode: str,
+) -> None:
+    """The whole path: @posty in the room → a run in the room's default mode → messages_reply
+    → (approval in Confirm) → Matrix → its echo marks it sent. Plan sends nothing."""
+    import re
+
+    from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
+
+    database, scenarios, _, transport = matrix_fixture
+    matrix_room = scenarios["rooms"]["identity/checks"]
+
+    def reply(request: ModelRequest) -> list[object]:
+        if request.messages[-1].role == "tool":
+            return [TextChunk("Done.")]
+        room = int(re.search(r"Message room (\d+)", request.messages[-1].text).group(1))  # type: ignore[union-attr]
+        return [ToolCall("r", "messages_reply", {"room": room, "text": "BOM due Friday."})]
+
+    script.reply = reply
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100") as client:
+        reader = reader_for(config, matrix_fixture)
+        monkeypatch.setattr(matrix, "_reader", reader)
+        try:
+            reader.sync_once()
+            db = agent.current().db
+            page = client.post(
+                "/api/commands/messages.messenger.set",
+                json={
+                    "source": reader.source,
+                    "send": True,
+                    "defaults": {
+                        "on_posty": True,
+                        "on_me": False,
+                        "direct_mode": mode,
+                        "behalf_mode": "plan",
+                    },
+                },
+            ).json()["messenger"]
+            assert page["send"] and page["defaults"]["direct_mode"] == mode
+            database.add(
+                matrix_room,
+                "@mahesh.yadav:nexus.local",
+                "m.room.message",
+                {
+                    "msgtype": "m.text",
+                    "body": "@posty tell them the BOM date",
+                    "m.mentions": {"user_ids": ["@posty:nexus.local"]},
+                },
+            )
+            reader.sync_once()
+            room = db.fetch_all("SELECT id FROM chat_rooms WHERE source_room_id=?", (matrix_room,))[
+                0
+            ]["id"]
+            session = wait_for_value(
+                lambda: db.fetch_all(
+                    "SELECT session FROM agent_room_sessions WHERE room=?", (room,)
+                )
+            )[0]["session"]
+            runtime = agent.current()
+            if mode == "confirm":
+                approval = wait_for_value(
+                    lambda: client.post("/api/queries/approvals.list", json={}).json()["approvals"]
+                )[0]
+                assert approval["detail"].startswith("Via Posty · ")
+                assert not store.outbox(db, reader.source)  # nothing goes before the yes
+                client.post(
+                    "/api/commands/approvals.decide", json={"id": approval["id"], "choice": "once"}
+                ).raise_for_status()
+            wait_for(
+                lambda: (
+                    runtime.active_turn(session) is None
+                    and bool(
+                        db.fetch_all(
+                            "SELECT 1 FROM agent_turns WHERE session=? AND closed=1", (session,)
+                        )
+                    )
+                )
+            )
+            sent = store.outbox(db, reader.source)
+            if mode == "plan":
+                assert sent == []
+                assert not any("/send/" in path for path in transport.paths)
+                assert client.post("/api/queries/approvals.list", json={}).json()["approvals"] == []
+                return
+            wait_for(
+                lambda: any("/send/m.room.message/" + sent[0].id in p for p in transport.paths)
+            )
+            reader.sync_once()
+            assert store.outbox(db, reader.source)[0].status == "sent"
+            echo = db.fetch_all("SELECT text FROM chat_messages WHERE client_id=?", (sent[0].id,))
+            assert echo[0]["text"].endswith("\nBOM due Friday.")
+            if mode == "auto":
+                assert client.post("/api/queries/approvals.list", json={}).json()["approvals"] == []
+        finally:
+            reader.http.close()
+
+
+def test_room_defaults_live_in_one_place_and_rooms_keep_only_their_own_choice(
+    config: Config, matrix_fixture: Any
+) -> None:
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100") as client:
+        reader = reader_for(config, matrix_fixture)
+        try:
+            reader.sync_once()
+            db = agent.current().db
+            rows = db.fetch_all(
+                "SELECT id FROM chat_rooms WHERE source=? ORDER BY id", (reader.source,)
+            )
+            first, second = rows[0]["id"], rows[1]["id"]
+            assert (
+                db.fetch_all("SELECT COUNT(*) FROM chat_rooms WHERE posty_rules IS NOT NULL")[0][0]
+                == 0
+            )
+            own = {"on_posty": False, "on_me": True, "direct_mode": "plan", "behalf_mode": "plan"}
+            room = client.post(
+                "/api/commands/messages.room.set", json={"id": first, "posty": own}
+            ).json()["room"]
+            assert room["posty"] == own and room["posty_custom"]
+            changed = {
+                "on_posty": True,
+                "on_me": True,
+                "direct_mode": "confirm",
+                "behalf_mode": "plan",
+            }
+            page = client.post(
+                "/api/commands/messages.messenger.set",
+                json={"source": reader.source, "defaults": changed},
+            ).json()["messenger"]
+            assert [r["id"] for r in page["custom_rooms"]] == [first]
+
+            def view(r: int) -> Any:
+                return client.post("/api/queries/messages.room", json={"id": r}).json()["room"]
+
+            assert view(second)["posty"] == changed and not view(second)["posty_custom"]
+            assert view(first)["posty"] == own
+            # Choosing what the defaults say is no choice of its own; so is Reset.
+            client.post("/api/commands/messages.room.set", json={"id": second, "posty": changed})
+            assert not view(second)["posty_custom"]
+            client.post(
+                "/api/commands/messages.room.set", json={"id": first, "reply_where": "source"}
+            )
+            client.post(
+                "/api/commands/messages.room.set",
+                json={"id": first, "reset": ["posty", "reply_where"]},
+            )
+            assert view(first)["posty"] == changed and not view(first)["reply_custom"]
+            # A restart keeps the person's choices on the source.
+            reader.http.close()
+            reader = reader_for(config, matrix_fixture)
+            reader.sync_once()
+            page = client.post("/api/queries/messages.messenger", json={}).json()["messenger"]
+            assert page["defaults"] == changed and page["custom_rooms"] == []
+            bad = client.post(
+                "/api/commands/messages.messenger.set",
+                json={"source": reader.source, "defaults": {**changed, "direct_mode": "nope"}},
+            )
+            assert bad.status_code == 422
+        finally:
+            reader.http.close()
+
+
+def test_retry_sends_a_failed_message_again_as_the_same_message(
+    config: Config, matrix_fixture: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, scenarios, _, transport = matrix_fixture
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100") as client:
+        reader = reader_for(config, matrix_fixture)
+        try:
+            reader.sync_once()
+            ctx = agent.current().ctx
+            room = ctx.bus.db.fetch_all(
+                "SELECT id FROM chat_rooms WHERE source_room_id=?",
+                (scenarios["rooms"]["identity/checks"],),
+            )[0]["id"]
+            monkeypatch.setattr(matrix, "_reader", None)
+            outgoing = store.queue_send(ctx, room, "Hello again", None)
+            with pytest.raises(RuntimeError):
+                matrix.deliver(ctx, matrix.AppEvent.model_construct(payload=outgoing.model_dump()))
+            page = client.post("/api/queries/messages.messenger", json={}).json()["messenger"]
+            assert [f["id"] for f in page["failed"]] == [outgoing.id]
+            monkeypatch.setattr(matrix, "_reader", reader)
+            page = client.post(
+                "/api/commands/messages.outbox.retry", json={"id": outgoing.id}
+            ).json()
+            assert page["messenger"]["failed"] == []
+            wait_for(
+                lambda: any("/send/m.room.message/" + outgoing.id in p for p in transport.paths)
+            )
+            reader.sync_once()
+            assert store.outbox(ctx.bus.db, reader.source)[0].status == "sent"
+            again = client.post("/api/commands/messages.outbox.retry", json={"id": outgoing.id})
+            assert again.status_code == 404
+        finally:
+            reader.http.close()
+
+
+def wait_for_value(get: Any, seconds: float = 10) -> Any:
+    found: list[Any] = []
+    wait_for(lambda: found.append(get()) or found[-1], seconds)
+    return found[-1]

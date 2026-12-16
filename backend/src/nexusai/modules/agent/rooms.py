@@ -141,9 +141,9 @@ def on_tagged(ctx: Context, runtime: Any, payload: dict[str, Any]) -> None:
         (event.message, event.tag),
     ):
         return
-    room = store.get_room(db, event.room)
-    if room["posty_rules"]:
-        if trigger_on(store.posty_rules(room), event.tag):
+    rules = store.rules_of(db, store.get_room(db, event.room))
+    if rules is not None:
+        if trigger_on(rules, event.tag):
             _start(ctx, runtime, event)
         else:
             _decide(db, event, "not_run", "This mention trigger is off for this room.")
@@ -183,10 +183,9 @@ def trigger_on(rules: RoomPostyRules, tag: str) -> bool:
 
 
 def mode_for(db: Database, room: int, tag: str = "mentions_posty") -> str | None:
-    found = store.get_room(db, room)
-    if not found["posty_rules"]:
+    rules = store.rules_of(db, store.get_room(db, room))
+    if rules is None:
         return None
-    rules = store.posty_rules(found)
     return rules.behalf_mode if tag == "mentions_me" else rules.direct_mode
 
 
@@ -255,8 +254,8 @@ def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
     taken: list[Any] = []
     for row in rows:
         event = MessageTagged.model_validate_json(row["waiting"])
-        room = store.get_room(db, event.room)
-        if room["posty_rules"] and not trigger_on(store.posty_rules(room), event.tag):
+        rules = store.rules_of(db, store.get_room(db, event.room))
+        if rules is not None and not trigger_on(rules, event.tag):
             with db.transaction() as tx:
                 tx.execute(
                     "UPDATE agent_room_decisions SET decision = 'not_run', reason = 'This mention trigger is off for this room.', waiting = NULL WHERE id = ?",
