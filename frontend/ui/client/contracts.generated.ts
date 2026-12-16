@@ -3745,7 +3745,9 @@ export type LastAt = string | null;
 export type LastText = string | null;
 export type Pinned1 = boolean;
 export type AiLevel = "off" | "when_i_ask" | "works_for_me";
+export type PostyCustom = boolean;
 export type ReplyWhere1 = "nexusai" | "source";
+export type ReplyCustom = boolean;
 export type CanSend = boolean;
 export type Marks1 = ("from_me" | "mentions_posty" | "mentions_me" | "mentions_my_team" | "mentions_all")[];
 export type Rooms1 = RoomRow[];
@@ -3794,6 +3796,7 @@ export type Id135 = number;
 export type Pinned2 = boolean | null;
 export type AiLevel1 = ("off" | "when_i_ask" | "works_for_me") | null;
 export type ReplyWhere2 = ("nexusai" | "source") | null;
+export type Reset = ("posty" | "reply_where")[];
 export type Query4 = string;
 export type Room1 = number | null;
 export type Limit9 = number;
@@ -3829,15 +3832,36 @@ export type Text35 = string;
 export type Mentions3 = number;
 export type MentionsMe2 = number;
 export type MentionsPosty2 = number;
+export type Id139 = number;
+export type Name70 = string;
+export type Id140 = string;
+export type Room5 = number;
+export type RoomName1 = string;
+export type Text36 = string;
+export type Created12 = string;
+export type Source23 = string;
+export type Name71 = string;
+export type PersonId1 = string;
+export type State20 = string;
+export type Error11 = string | null;
+export type Rooms2 = number;
+export type Send1 = boolean;
+export type PostyTag = boolean;
+export type CustomRooms = CustomRoom[];
+export type Failed2 = FailedSend[];
+export type Source24 = string;
+export type Send2 = boolean | null;
+export type PostyTag1 = boolean | null;
+export type Id141 = string;
 export type Code = string;
 export type Message7 = string;
 export type TraceId2 = string | null;
-export type Id139 = string;
+export type Id142 = string;
 export type Seq1 = number;
 export type Type2 = string;
 export type Version10 = number;
 export type Time25 = string;
-export type Source23 = string;
+export type Source25 = string;
 export type TraceId3 = string;
 export type CauseId = string | null;
 export type Depth = number;
@@ -3845,9 +3869,9 @@ export type Events4 = AppEvent[];
 export type Listener = string;
 export type EventSeq = number;
 export type EventType = string;
-export type Error11 = string;
+export type Error12 = string;
 export type Time26 = string;
-export type Failed2 = FailedEvent[];
+export type Failed3 = FailedEvent[];
 export type Since1 = number;
 export type Theme = string;
 export type Density = "compact" | "comfortable" | "spacious";
@@ -3879,8 +3903,8 @@ export type DeveloperOptions1 = boolean | null;
 export type IslandWords1 = boolean | null;
 export type SoundOff1 = string[] | null;
 export type PriorityShows1 = ("waiting_on_you" | "waiting_on_others" | "important" | "folders" | "unfiled")[] | null;
-export type Id140 = string;
-export type Name70 = string;
+export type Id143 = string;
+export type Name72 = string;
 export type Efforts = string[];
 export type Models1 = AvailableModel[];
 export type BaseUrl = string;
@@ -3896,17 +3920,17 @@ export type ApiKey1 = string | null;
 export type Model9 = string | null;
 export type SupportsTools1 = boolean;
 export type Provider3 = "claude-cli" | "gemini";
-export type State20 = "waiting" | "done" | "failed";
+export type State21 = "waiting" | "done" | "failed";
 export type Url10 = string | null;
-export type Error12 = string | null;
+export type Error13 = string | null;
 export type AsksCode = boolean;
 export type Provider4 = "claude-cli" | "gemini";
 export type Provider5 = "claude-cli" | "gemini";
 export type Provider6 = "claude-cli" | "gemini";
 export type Code1 = string;
 export type Provider7 = "claude-cli" | "gemini";
-export type Id141 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
-export type State21 = "ready" | "signed_out" | "missing" | "not_set_up";
+export type Id144 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
+export type State22 = "ready" | "signed_out" | "missing" | "not_set_up";
 export type Detail10 = string | null;
 export type Models2 = AvailableModel[];
 export type DefaultEffort = string | null;
@@ -3917,12 +3941,12 @@ export type Managed = boolean;
 export type Provider8 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
 export type Model10 = string | null;
 export type Effort4 = string | null;
-export type State22 = "idle" | "waiting" | "failed";
+export type State23 = "idle" | "waiting" | "failed";
 export type UserCode1 = string | null;
 export type VerificationUrl1 = string | null;
-export type Error13 = string | null;
+export type Error14 = string | null;
 export type Model11 = string;
-export type Text36 = string;
+export type Text37 = string;
 export type Change = "login_started" | "login_failed" | "login_cancelled" | "connected" | "disconnected" | "selected";
 export type Connected = boolean;
 export type AccountEmail = string | null;
@@ -3949,7 +3973,7 @@ export type Problems1 = string[];
 export type Warnings = string[];
 export type FreeBytes1 = number | null;
 export type IsExistingHome = boolean;
-export type Name71 = string;
+export type Name73 = string;
 export type Reason8 = string;
 export type Time27 = string;
 export type Size9 = number;
@@ -3957,9 +3981,9 @@ export type Backups = BackupRow[];
 export type Pending1 = string | null;
 export type Confirm2 = string;
 export type KeepModels = boolean;
-export type Name72 = string;
+export type Name74 = string;
 export type RecoveryKey = string;
-export type State23 = "ready" | "unset" | "missing" | "locked" | "damaged";
+export type State24 = "ready" | "unset" | "missing" | "locked" | "damaged";
 export type Path18 = string | null;
 export type DefaultPath = string;
 export type Message8 = string | null;
@@ -3971,7 +3995,7 @@ export type CurrentStep = string | null;
 export type ChecklistDismissed = boolean;
 export type Back = boolean;
 export type Step2 = string;
-export type Name73 = string;
+export type Name75 = string;
 export type Role4 = string;
 export type Signature = string;
 export type Tone = "formal" | "friendly" | "brief";
@@ -3980,10 +4004,10 @@ export type About = string;
 export type Fields1 = string[];
 export type Kind37 = string | null;
 export type Kind38 = string | null;
-export type Id142 = number | null;
+export type Id145 = number | null;
 export type About1 = string;
 export type Muted1 = boolean;
-export type Id143 = number;
+export type Id146 = number;
 export type Time28 = string;
 export type Kind39 = string;
 export type Title37 = string;
@@ -4008,7 +4032,7 @@ export type Unread6 = number;
  * @maxItems 1000
  */
 export type Ids2 = number[];
-export type Reset = boolean;
+export type Reset1 = boolean;
 /**
  * @maxItems 64
  */
@@ -4040,13 +4064,13 @@ export type TraceId4 = string;
 export type Lines = {
   [k: string]: unknown;
 }[];
-export type Name74 = string;
+export type Name76 = string;
 export type Host2 = string;
 export type Ok8 = boolean;
 export type Detail13 = string;
 export type Checks1 = NetworkCheck[];
 export type Level2 = string | null;
-export type Text37 = string | null;
+export type Text38 = string | null;
 export type Events5 = {
   [k: string]: unknown;
 }[];
@@ -4624,6 +4648,13 @@ export interface Contracts {
   MessageTagged?: MessageTagged;
   MessageSummary?: MessageSummary;
   GetMessageSummary?: GetMessageSummary;
+  CustomRoom?: CustomRoom;
+  FailedSend?: FailedSend;
+  Messenger?: Messenger;
+  MessengerPage?: MessengerPage;
+  GetMessenger?: GetMessenger;
+  SetMessenger?: SetMessenger;
+  RetrySend?: RetrySend;
   ApiError?: ApiError;
   AppEvent?: AppEvent;
   EventLog?: EventLog;
@@ -10619,8 +10650,10 @@ export interface RoomRow {
   last_text: LastText;
   pinned: Pinned1;
   ai_level: AiLevel;
-  posty?: RoomPostyRules;
+  posty?: RoomPostyRules | null;
+  posty_custom?: PostyCustom;
   reply_where: ReplyWhere1;
+  reply_custom?: ReplyCustom;
   can_send: CanSend;
   marks?: Marks1;
   [k: string]: unknown;
@@ -10709,6 +10742,7 @@ export interface SetRoom {
   ai_level?: AiLevel1;
   posty?: RoomPostyRules | null;
   reply_where?: ReplyWhere2;
+  reset?: Reset;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -10849,6 +10883,81 @@ export interface GetMessageSummary {
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CustomRoom".
+ */
+export interface CustomRoom {
+  id: Id139;
+  name: Name70;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FailedSend".
+ */
+export interface FailedSend {
+  id: Id140;
+  room: Room5;
+  room_name: RoomName1;
+  text: Text36;
+  created: Created12;
+  [k: string]: unknown;
+}
+/**
+ * Settings › Messenger: the Matrix source, its sending switches and its rooms' defaults.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "Messenger".
+ */
+export interface Messenger {
+  source: Source23;
+  name: Name71;
+  person_id: PersonId1;
+  state: State20;
+  error?: Error11;
+  rooms: Rooms2;
+  send: Send1;
+  posty_tag: PostyTag;
+  defaults: RoomPostyRules;
+  custom_rooms: CustomRooms;
+  failed: Failed2;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "MessengerPage".
+ */
+export interface MessengerPage {
+  messenger?: Messenger | null;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "GetMessenger".
+ */
+export interface GetMessenger {
+  [k: string]: unknown;
+}
+/**
+ * Only the fields present change.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SetMessenger".
+ */
+export interface SetMessenger {
+  source: Source24;
+  send?: Send2;
+  posty_tag?: PostyTag1;
+  defaults?: RoomPostyRules | null;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "RetrySend".
+ */
+export interface RetrySend {
+  id: Id141;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "ApiError".
  */
 export interface ApiError {
@@ -10864,12 +10973,12 @@ export interface ApiError {
  * via the `definition` "AppEvent".
  */
 export interface AppEvent {
-  id: Id139;
+  id: Id142;
   seq: Seq1;
   type: Type2;
   version: Version10;
   time: Time25;
-  source: Source23;
+  source: Source25;
   trace_id: TraceId3;
   cause_id?: CauseId;
   depth?: Depth;
@@ -10885,7 +10994,7 @@ export interface Payload {
  */
 export interface EventLog {
   events: Events4;
-  failed: Failed2;
+  failed: Failed3;
   [k: string]: unknown;
 }
 /**
@@ -10896,7 +11005,7 @@ export interface FailedEvent {
   listener: Listener;
   event_seq: EventSeq;
   event_type: EventType;
-  error: Error11;
+  error: Error12;
   time: Time26;
   [k: string]: unknown;
 }
@@ -10976,8 +11085,8 @@ export interface UpdateSettings {
  * via the `definition` "AvailableModel".
  */
 export interface AvailableModel {
-  id: Id140;
-  name: Name70;
+  id: Id143;
+  name: Name72;
   efforts?: Efforts;
   [k: string]: unknown;
 }
@@ -11072,9 +11181,9 @@ export interface CancelCliSignIn {
  * via the `definition` "CliSignIn".
  */
 export interface CliSignIn {
-  state: State20;
+  state: State21;
   url?: Url10;
-  error?: Error12;
+  error?: Error13;
   asks_code?: AsksCode;
   [k: string]: unknown;
 }
@@ -11131,8 +11240,8 @@ export interface ProviderList {
  * via the `definition` "ProviderRow".
  */
 export interface ProviderRow {
-  id: Id141;
-  state: State21;
+  id: Id144;
+  state: State22;
   detail?: Detail10;
   models?: Models2;
   sign_in?: CliSignIn | null;
@@ -11165,10 +11274,10 @@ export interface ListModels {
  * via the `definition` "ModelLogin".
  */
 export interface ModelLogin {
-  state: State22;
+  state: State23;
   user_code?: UserCode1;
   verification_url?: VerificationUrl1;
-  error?: Error13;
+  error?: Error14;
   [k: string]: unknown;
 }
 /**
@@ -11177,7 +11286,7 @@ export interface ModelLogin {
  */
 export interface ModelReply {
   model: Model11;
-  text: Text36;
+  text: Text37;
   [k: string]: unknown;
 }
 /**
@@ -11291,7 +11400,7 @@ export interface BackupList {
  * via the `definition` "BackupRow".
  */
 export interface BackupRow {
-  name: Name71;
+  name: Name73;
   reason: Reason8;
   time: Time27;
   size: Size9;
@@ -11320,7 +11429,7 @@ export interface ResetHome {
  * via the `definition` "RestoreBackup".
  */
 export interface RestoreBackup {
-  name: Name72;
+  name: Name74;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -11334,7 +11443,7 @@ export interface UnlockHome {
  * via the `definition` "HomeStatus".
  */
 export interface HomeStatus {
-  state: State23;
+  state: State24;
   path?: Path18;
   default_path: DefaultPath;
   message?: Message8;
@@ -11402,7 +11511,7 @@ export interface GetProfile {
  * via the `definition` "Profile".
  */
 export interface Profile {
-  name?: Name73;
+  name?: Name75;
   role?: Role4;
   signature?: Signature;
   tone?: Tone;
@@ -11443,7 +11552,7 @@ export interface ListNotifications {
  * via the `definition` "MarkNotificationsRead".
  */
 export interface MarkNotificationsRead {
-  id?: Id142;
+  id?: Id145;
 }
 /**
  * Notifications from this sender stop (NT-6); muted False lets them through again.
@@ -11460,7 +11569,7 @@ export interface MuteNotifications {
  * via the `definition` "Notification".
  */
 export interface Notification {
-  id: Id143;
+  id: Id146;
   time: Time28;
   kind: Kind39;
   title: Title37;
@@ -11541,7 +11650,7 @@ export interface ResetSidebar {
  * via the `definition` "SidebarChanged".
  */
 export interface SidebarChanged {
-  reset: Reset;
+  reset: Reset1;
   [k: string]: unknown;
 }
 /**
@@ -11655,7 +11764,7 @@ export interface LogLines {
  * via the `definition` "NetworkCheck".
  */
 export interface NetworkCheck {
-  name: Name74;
+  name: Name76;
   host: Host2;
   ok: Ok8;
   detail: Detail13;
@@ -11675,7 +11784,7 @@ export interface NetworkChecks {
  */
 export interface SearchLogs {
   level?: Level2;
-  text?: Text37;
+  text?: Text38;
 }
 /**
  * Everything that happened under one trace ID, oldest first.

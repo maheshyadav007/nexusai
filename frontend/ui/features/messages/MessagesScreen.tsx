@@ -73,6 +73,12 @@ function useRoomMenu(room: number, onChoose: (id: number) => void): MenuFor {
       { id: "on_me", label: t("rooms.posty.behalf"), checked: !!rules?.on_me, disabled, hint: modeName(rules?.behalf_mode), onSelect: () => save({ on_me: !rules?.on_me }) },
       { id: "direct_mode", label: t("rooms.posty.directMode"), divider: true, items: modes("direct_mode") },
       { id: "behalf_mode", label: t("rooms.posty.behalfMode"), items: modes("behalf_mode") },
+      ...(row.can_send ? [{ id: "send", label: t("rooms.posty.sendToRoom"), items: [
+        { id: "send-default", label: t("rooms.posty.sendDefault"), checked: !row.reply_custom, ...(row.reply_custom ? {} : { hint: t(row.reply_where === "source" ? "rooms.posty.sendOn" : "rooms.posty.sendOff") }), disabled: setRoom.isPending, onSelect: () => setRoom.mutate({ id: row.id, reset: ["reply_where"] }) },
+        { id: "send-on", label: t("rooms.posty.sendOn"), checked: row.reply_custom && row.reply_where === "source", disabled: setRoom.isPending, onSelect: () => setRoom.mutate({ id: row.id, reply_where: "source" }) },
+        { id: "send-off", label: t("rooms.posty.sendOff"), checked: row.reply_custom && row.reply_where === "nexusai", disabled: setRoom.isPending, onSelect: () => setRoom.mutate({ id: row.id, reply_where: "nexusai" }) },
+      ] }] : []),
+      ...(row.posty_custom ? [{ id: "use_defaults", label: t("rooms.posty.useDefaults"), disabled, onSelect: () => setRoom.mutate({ id: row.id, reset: ["posty"] }) }] : []),
       { id: "manage_modes", label: t("permissions.manageModes"), divider: true, onSelect: () => router.push("/settings?section=permissions") },
     ] },
     {

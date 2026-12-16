@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AiLevel, RoomPostyRules } from "./contracts.generated";
+import type { AiLevel, ReplyWhere, RoomPostyRules } from "./contracts.generated";
 import { command, query } from "./api";
 import { useHomeReady } from "./home";
 
@@ -33,12 +33,13 @@ function useRoomCommand<T>(run: (input: T) => Promise<unknown>) {
     onSuccess: () => Promise.all([
       client.invalidateQueries({ queryKey: ["message-rooms"] }),
       client.invalidateQueries({ queryKey: ["message-room"] }),
+      client.invalidateQueries({ queryKey: ["messenger"] }),
     ]),
   });
 }
 
 export const useMarkRoomRead = () => useRoomCommand((id: number) => command("messages.read", { id }));
-export const useSetRoom = () => useRoomCommand((input: { id: number; pinned?: boolean; ai_level?: AiLevel; posty?: RoomPostyRules }) => command("messages.room.set", input));
+export const useSetRoom = () => useRoomCommand((input: { id: number; pinned?: boolean; ai_level?: AiLevel; posty?: RoomPostyRules; reply_where?: ReplyWhere; reset?: ("posty" | "reply_where")[] }) => command("messages.room.set", input));
 export const useOpenRoomSession = () => useMutation({ mutationFn: (id: number) => command("messages.roomSession", { id }) });
 
 
@@ -46,3 +47,12 @@ export function useMessageSummary() {
   const ready = useHomeReady();
   return useQuery({ queryKey: ["message-rooms", "summary"], queryFn: () => query("messages.summary", {}), enabled: ready });
 }
+
+/** Settings › Messenger: its connection, sending switches, room defaults and failed sends. */
+export function useMessenger() {
+  const ready = useHomeReady();
+  return useQuery({ queryKey: ["messenger"], queryFn: () => query("messages.messenger", {}), enabled: ready });
+}
+
+export const useSetMessenger = () => useRoomCommand((input: { source: string; send?: boolean; posty_tag?: boolean; defaults?: RoomPostyRules }) => command("messages.messenger.set", input));
+export const useRetrySend = () => useRoomCommand((id: string) => command("messages.outbox.retry", { id }));

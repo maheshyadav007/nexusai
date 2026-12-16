@@ -13,7 +13,7 @@ import type { GetGuide, GetPluginFiles, Guide, PluginFile, PluginFiles, ReadPlug
 import type { CancelCliSignIn, GetProviders, OpenCliTerminal, ProviderList, SignOutCli, SaveDefaultModel, SendCliCode, SetAgentModel, StartCliSignIn } from "./contracts.generated";
 import type { CancelTeamTask, CardList, GetTeamTask, ListCards, ListTeamTasks, NoteOnTeamTask, RenameAgent, ResetAgentName, RetryTeamTask, SetMascot, TeamTaskList, TeamTaskView } from "./contracts.generated";
 import type { ContinueTeamTask, PauseTeamTask, ResumeTeamTask } from "./contracts.generated";
-import type { GetMessageSummary, MessageSummary, FoundMessages, GetRoom, ListRoomSessions, ListRooms, MarkRoomRead, OpenRoomSession, RoomList, RoomSession, RoomSessionList, RoomView, SearchMessages, SetRoom } from "./contracts.generated";
+import type { GetMessageSummary, GetMessenger, MessengerPage, RetrySend, SetMessenger, MessageSummary, FoundMessages, GetRoom, ListRoomSessions, ListRooms, MarkRoomRead, OpenRoomSession, RoomList, RoomSession, RoomSessionList, RoomView, SearchMessages, SetRoom } from "./contracts.generated";
 import type { MarkFolderRead } from "./contracts.generated";
 import type { GetMailMe, GetNamedYou, MailMe, MePreview, NamedYouList, NotAboutMe, PreviewMe, PreviewRule, RuleMatches, RulePreview } from "./contracts.generated";
 import type { CategoryRulePreview, ListMixedFolders, MixedFolders, PreviewCategoryRule, SplitFolders } from "./contracts.generated";
@@ -398,6 +398,8 @@ interface Commands {
   "team.continue": [ContinueTeamTask, TeamTaskView];
   "messages.read": [MarkRoomRead, RoomView];
   "messages.room.set": [SetRoom, RoomView];
+  "messages.messenger.set": [SetMessenger, MessengerPage];
+  "messages.outbox.retry": [RetrySend, MessengerPage];
   "messages.roomSession": [OpenRoomSession, RoomSession];
   "skills.add": [AddSkill, SkillList];
   "skills.decide": [DecideSkill, SkillList];
@@ -579,6 +581,7 @@ interface Queries {
   "team.task": [GetTeamTask, TeamTaskView];
   "messages.rooms": [ListRooms, RoomList];
   "messages.summary": [GetMessageSummary, MessageSummary];
+  "messages.messenger": [GetMessenger, MessengerPage];
   "messages.roomSessions": [ListRoomSessions, RoomSessionList];
   "messages.room": [GetRoom, RoomView];
   "messages.search": [SearchMessages, FoundMessages];

@@ -191,7 +191,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MG-9 | AI per room: Off (default), When I ask, Works for me; @posty in a room asks Posty there | 🟡 |
 | MG-10 | Posty's answers in a room are seen only in NexusAI while sending is off (the default) | 🟡 |
 | MG-12 | New Knox messages appear within 5 seconds | 🟡 |
-| MG-13 | Sending switch in Settings (and per room): on, Posty's final answer goes to the messenger as the room's mode allows, starting with "Via Posty · <subtle line>" (its own switch); never its thinking; failed sends show | ❌ backend built (matrix.py send, tag, echo), Settings and room UI after mockup |
+| MG-13 | Settings › Messenger holds every room's defaults (Posty triggers and modes, sending, the "Via Posty · <subtle line>" switch) with a live preview; a room's right-click menu overrides them (Send to room › Default/On/Off, Use defaults); Posty's final answer goes to the messenger as the mode allows (Auto sends, Confirm asks, Plan sends nothing), never its thinking; failed sends show with Retry | 🟡 no Playwright check yet (no Matrix server in the core suite); backend tests in test_matrix.py cover Auto/Confirm/Plan, defaults and Retry |
 
 ## 13. Notifications
 

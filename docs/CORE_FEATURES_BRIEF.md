@@ -143,7 +143,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MG-9 🟡 AI per room, off by default
 - MG-10 🟡 Posty's answers stay in NexusAI while sending is off
 - MG-12 🟡 New messages within 5 s
-- MG-13 ❌ Send to messenger, Via Posty tag, switches
+- MG-13 🟡 Settings › Messenger: defaults, sending, Via line, Retry
 
 ## 13. Notifications
 - NT-1 ☑️ Pop-ups that open the item

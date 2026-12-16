@@ -58,7 +58,7 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   "monitor.alerted": ["agent-map", "notifications"],
   "team.changed": ["team-tasks", "team-task", "agent-cards", "agent-channel", "agent-map", "runs", "run-tree", "jobs"],
   // Messages from any messenger (SUBAGENTS_RESEARCH_MESSAGES_PLAN Part C).
-  "messages.changed": ["message-rooms", "message-room", "message-sources", "message-search"],
+  "messages.changed": ["message-rooms", "message-room", "message-sources", "message-search", "messenger"],
   "message.received": ["message-rooms", "message-room", "message-search"],
   "message.outgoing": ["message-rooms", "message-room"],
   "agents.changed": ["agent-cards", "sessions", "session", "agents", "schedules", "triggers", "prompts", "home"],
