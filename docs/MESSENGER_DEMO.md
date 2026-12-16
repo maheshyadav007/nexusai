@@ -71,7 +71,8 @@ NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4062 \
 npx next dev -p 4062
 ```
 
-Open http://127.0.0.1:4062/messages. All imported rooms show **Matrix · Corporate Demo**.
+Open http://127.0.0.1:4062/messages. Imported rooms show their names; internal source labels are omitted.
+For an external bridge, see [the setup and endpoint README](MATRIX_BRIDGE_README.md).
 The standard backend also supports a handoff: set `NEXUSAI_MATRIX_HANDOFF` before starting it.
 Changing to another server or owner requires a new `source_id`, preventing cursor/cache mixing.
 
