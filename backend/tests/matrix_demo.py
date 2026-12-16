@@ -428,6 +428,15 @@ def create_matrix_app(db: MatrixDB) -> FastAPI:
     def whoami(request: Request) -> Any:
         return {"user_id": db.authenticate(request), "device_id": "NEXUS_DEMO", "is_guest": False}
 
+    def echo(event: dict[str, Any], user: str) -> dict[str, Any]:
+        """Like a real homeserver: the sender's own events carry their transaction id."""
+        found = db.rows(
+            "SELECT txn FROM transactions WHERE user_id=? AND event_id=?", (user, event["event_id"])
+        )
+        if found:
+            event["unsigned"] = {**event.get("unsigned", {}), "transaction_id": found[0][0]}
+        return event
+
     @app.get("/_matrix/client/v3/sync")
     async def sync(
         request: Request, since: str | None = None, timeout: int = 0, filter: str | None = None
@@ -510,7 +519,7 @@ def create_matrix_app(db: MatrixDB) -> FastAPI:
             joined[room] = {
                 "state": {"events": db.state(room)},
                 "timeline": {
-                    "events": [json.loads(row["event"]) for row in tail],
+                    "events": [echo(json.loads(row["event"]), user) for row in tail],
                     "limited": len(events) > limit,
                     "prev_batch": f"p{tail[0]['seq']}" if tail else f"p{high + 1}",
                 },

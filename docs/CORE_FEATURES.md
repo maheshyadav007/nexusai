@@ -189,8 +189,9 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MG-7 | Mentions of the person, their team and @all are marked, and counted in the rooms list | 🟡 |
 | MG-8 | Opening a room marks it read | 🟡 |
 | MG-9 | AI per room: Off (default), When I ask, Works for me; @posty in a room asks Posty there | 🟡 |
-| MG-10 | Posty's answers in a room are seen only in NexusAI, never sent to Knox | 🟡 |
+| MG-10 | Posty's answers in a room are seen only in NexusAI while sending is off (the default) | 🟡 |
 | MG-12 | New Knox messages appear within 5 seconds | 🟡 |
+| MG-13 | Sending switch in Settings (and per room): on, Posty's final answer goes to the messenger as the room's mode allows, starting with "Via Posty · <subtle line>" (its own switch); never its thinking; failed sends show | ❌ backend built (matrix.py send, tag, echo), Settings and room UI after mockup |
 
 ## 13. Notifications
 

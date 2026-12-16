@@ -3,6 +3,7 @@
 isn't modelled is kept in `meta`."""
 
 import json
+import secrets
 import uuid
 from collections import defaultdict
 from datetime import UTC, datetime
@@ -636,7 +637,7 @@ def get_room(db: Database, room: int) -> Any:
     return rows[0]
 
 
-def _shown(db: Database, row: Any) -> ShownMessage:
+def _shown(row: Any) -> ShownMessage:
     return ShownMessage(
         id=row["id"],
         number=row["number"],
@@ -646,15 +647,10 @@ def _shown(db: Database, row: Any) -> ShownMessage:
         mentions=[
             PersonRef(
                 source_person_id=ref["person"],
-                display_name=ref["display_name"] or ref["person"],
+                display_name=ref["name"] or ref["person"],
                 handle=ref["person"],
             )
-            for ref in db.fetch_all(
-                "SELECT DISTINCT m.person, p.display_name FROM chat_mentions m"
-                " LEFT JOIN chat_people p ON p.source = m.source AND p.source_person_id = m.person"
-                " WHERE m.message = ?",
-                (row["id"],),
-            )
+            for ref in json.loads(row["mention_refs"])
         ]
         if row["deleted_at"] is None
         else [],
@@ -677,7 +673,12 @@ def _shown(db: Database, row: Any) -> ShownMessage:
 
 NUMBERED = (
     "SELECT m.*, ROW_NUMBER() OVER (ORDER BY m.sent_at, m.source_message_id) AS number,"
-    " (SELECT COUNT(*) FROM chat_versions v WHERE v.message = m.id) AS versions"
+    " (SELECT COUNT(*) FROM chat_versions v WHERE v.message = m.id) AS versions,"
+    # Mentions come with the page, not one query per message.
+    " (SELECT json_group_array(json_object('person', x.person, 'name', x.display_name)) FROM"
+    " (SELECT DISTINCT cm.person, p.display_name FROM chat_mentions cm LEFT JOIN chat_people p"
+    " ON p.source = cm.source AND p.source_person_id = cm.person WHERE cm.message = m.id) x)"
+    " AS mention_refs"
     " FROM chat_messages m WHERE m.room = ?"
 )
 
@@ -698,7 +699,7 @@ def view(db: Database, room: int, before: int | None, limit: int) -> RoomView:
         room=room_row(db, found, manifests),
         topic=found["topic"],
         members=[PersonRef.model_validate(member) for member in json.loads(found["members"])],
-        messages=[_shown(db, row) for row in rows],
+        messages=[_shown(row) for row in rows],
         total=total,
         first=first if rows else 0,
     )
@@ -709,7 +710,7 @@ def around(db: Database, room: int, number: int, before: int, after: int) -> lis
         f"SELECT * FROM ({NUMBERED}) WHERE number BETWEEN ? AND ? ORDER BY number",  # noqa: S608
         (room, number - before, number + after),
     )
-    return [_shown(db, row) for row in rows]
+    return [_shown(row) for row in rows]
 
 
 def number_of(db: Database, message: int) -> tuple[int, int] | None:
@@ -831,6 +832,39 @@ def queue_send(ctx: Context, room: int, text: str, reply_to: str | None) -> Outg
     temporary.write_text(outgoing.model_dump_json(), encoding="utf-8")
     temporary.replace(folder / f"{outgoing.id}.json")
     return outgoing
+
+
+def set_outbox_status(ctx: Context, outgoing: str, status: str) -> None:
+    """A send failed, or went through after failing. Sent stays sent: the echo can come first."""
+    with ctx.bus.unit_of_work() as work:
+        changed = work.tx.execute(
+            "UPDATE chat_outbox SET status = ? WHERE id = ? AND status NOT IN ('sent', ?)",
+            (status, outgoing, status),
+        ).rowcount
+        if changed:
+            work.emit(
+                "messages.changed", {"outbox": outgoing}, source=SOURCE, trace_id=ctx.trace_id
+            )
+
+
+# What the assistant's messages start with, so everyone in the room knows who wrote it.
+POSTY_LINES = (
+    "Quick reply, carefully checked.",
+    "Thread read, reply ready.",
+    "On it, as promised.",
+    "Fresh off the thread.",
+    "Sorted, with your human's nod.",
+    "Replying while the kettle boils.",
+    "Short reply, long thread.",
+    "Reviewed and sent with care.",
+    "Prompt, as in prompt reply.",
+    "Done before the follow-up.",
+)
+
+
+def posty_tagged(text: str, agent: str) -> str:
+    """`agent` is the name on Posty's card: the person may have renamed it."""
+    return f"Via {agent} · {secrets.choice(POSTY_LINES)}\n{text}"
 
 
 def outbox(db: Database, source: str) -> list[OutgoingMessage]:

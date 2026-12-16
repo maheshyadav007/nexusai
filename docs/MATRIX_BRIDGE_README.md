@@ -145,10 +145,33 @@ redactions via `m.room.redaction`, and reactions via `m.reaction`. Supply `m.rec
 and/or `m.fully_read` account-data events for read state. Only joined members should appear in
 the current participant list. Attachments currently import metadata; media downloading is absent.
 
-`/versions`, room state/event lookups and message-send endpoints exist in the fixture service
-for its own use; they are not called by the current message reader. This integration does not
-send Posty's answers back into the source messenger. Read receipts are the supported outbound
-request. Encrypted rooms are rejected: this reader has no Matrix E2EE/decryption support.
+Encrypted rooms are skipped (logged, the other rooms still sync): this reader has no Matrix
+E2EE/decryption support.
+
+### Sending (the runner's part)
+
+NexusAI sends only when the person turned sending on (the source's `reply_where` is `source`, or
+a room's own setting), and only what the person or Posty's mode allowed. Posty's messages start
+with a `Via Posty · …` line unless that switch is off; Posty's thinking never goes out.
+
+```
+PUT /_matrix/client/v3/rooms/{roomId}/send/m.room.message/{txnId}
+{"msgtype": "m.text", "body": "…", "m.relates_to": {"m.in_reply_to": {"event_id": "$…"}}}
+→ 200 {"event_id": "$…"}
+```
+
+The runner must:
+
+1. Send through the messenger's `sendMessage` action, as the token's owner.
+2. Treat `txnId` as once-only: the same `txnId` again returns the first `event_id` and sends
+   nothing. NexusAI retries with the same `txnId` after a failure.
+3. Answer with an error status (4xx/5xx) when the messenger refused or failed; NexusAI marks the
+   message failed.
+4. Put the sent message in the next `/sync` like any other, with
+   `"unsigned": {"transaction_id": "<txnId>"}` on it. That marks it sent in NexusAI and keeps it
+   from being stored twice.
+
+Read receipts (`POST …/receipt/m.read/{eventId}`) are the other outbound request.
 
 ## 5. Verify the connection
 

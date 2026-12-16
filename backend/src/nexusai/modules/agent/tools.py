@@ -347,7 +347,8 @@ def _guarded(
         said = f"Not done, because this is a try: nothing is changed. It would: {summary}."
         _log_call(ctx, session, call_id, tool, detail or summary, said, "tried", None, 0)
         return said
-    if routine_run is not None and not mode.confirm_actions:
+    # Routine runs stay pre-approved in every preset (decided 2026-11-30); Plan still only reads.
+    if routine_run is not None:
         approved_by = "routine"
     else:
         untrusted = _is_untrusted(ctx, session)
@@ -3151,6 +3152,11 @@ def build_tools(
                 f"Not done: the person set {found['name']} to be answered here, not in the room."
                 " Give your answer in this chat."
             )
+
+        if found["kind"] != "bot" and manifest.settings.get("posty_tag", True):
+            # Tagged before approval: the person approves exactly what goes out. Not in a chat
+            # with the person's own bot: there every message is already Posty's.
+            text = messages_store.posty_tagged(text, cards.name(ctx.bus.db, "session"))
 
         def work() -> str:
             sent = messages_store.queue_send(ctx, room, text, reply_to)

@@ -588,6 +588,7 @@ def test_every_powerful_tool_has_a_row_in_settings(client: TestClient) -> None:
         "stop_work",
         # Reading message rooms: switched per room, by its AI level (2026-12-06).
         "messages_rooms",
+        "messages_participants",
         "messages_recent",
         "messages_thread",
         "messages_search",

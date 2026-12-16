@@ -327,3 +327,143 @@ def test_members_and_verified_mention_counts(config: Config, matrix_fixture: Any
             }
         finally:
             reader.http.close()
+
+
+def wait_for(check: Any, seconds: float = 5) -> None:
+    import time
+
+    deadline = time.monotonic() + seconds
+    while not check():
+        assert time.monotonic() < deadline, "timed out"
+        time.sleep(0.05)
+
+
+def test_encrypted_room_is_skipped_and_the_rest_still_sync(
+    config: Config, matrix_fixture: Any
+) -> None:
+    database, scenarios, _, _ = matrix_fixture
+    room = scenarios["rooms"]["identity/checks"]
+    database.add(
+        room,
+        "@mahesh.yadav:nexus.local",
+        "m.room.encryption",
+        {"algorithm": "m.megolm.v1.aes-sha2"},
+        state_key="",
+    )
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100"):
+        reader = reader_for(config, matrix_fixture)
+        try:
+            assert reader.sync_once()
+            db = agent.current().db
+            assert db.fetch_all("SELECT next_batch FROM matrix_sync")[0][0]
+            assert not db.fetch_all("SELECT 1 FROM chat_rooms WHERE source_room_id=?", (room,))
+            assert db.fetch_all("SELECT COUNT(*) FROM chat_rooms")[0][0] == 21
+        finally:
+            reader.http.close()
+
+
+def test_send_goes_to_matrix_once_and_its_echo_marks_it_sent(
+    config: Config, matrix_fixture: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, scenarios, _, transport = matrix_fixture
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100"):
+        reader = reader_for(config, matrix_fixture)
+        monkeypatch.setattr(matrix, "_reader", reader)
+        try:
+            reader.sync_once()
+            ctx = agent.current().ctx
+            db = ctx.bus.db
+            room = db.fetch_all(
+                "SELECT id FROM chat_rooms WHERE source_room_id=?",
+                (scenarios["rooms"]["identity/checks"],),
+            )[0]["id"]
+            before = db.fetch_all("SELECT COUNT(*) FROM chat_messages")[0][0]
+            outgoing = store.queue_send(
+                ctx, room, store.posty_tagged("Build passed.", "Posty"), None
+            )
+            wait_for(
+                lambda: any("/send/m.room.message/" + outgoing.id in p for p in transport.paths)
+            )
+            reader.sync_once()
+            row = db.fetch_all("SELECT * FROM chat_messages WHERE client_id=?", (outgoing.id,))[0]
+            assert row["from_me"] == 1
+            assert row["text"].startswith("Via Posty · ") and row["text"].endswith(
+                "\nBuild passed."
+            )
+            assert json.loads(row["tags"]) == ["from_me"]  # its own echo never asks Posty
+            assert store.outbox(db, reader.source)[0].status == "sent"
+            # A retry is the same Matrix transaction: still one message.
+            reader.send(outgoing)
+            reader.sync_once()
+            assert db.fetch_all("SELECT COUNT(*) FROM chat_messages")[0][0] == before + 1
+        finally:
+            reader.http.close()
+
+
+def test_send_without_a_connection_is_marked_failed(
+    config: Config, matrix_fixture: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, scenarios, _, _ = matrix_fixture
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100"):
+        reader = reader_for(config, matrix_fixture)
+        try:
+            reader.sync_once()
+            ctx = agent.current().ctx
+            room = ctx.bus.db.fetch_all(
+                "SELECT id FROM chat_rooms WHERE source_room_id=?",
+                (scenarios["rooms"]["identity/checks"],),
+            )[0]["id"]
+            monkeypatch.setattr(matrix, "_reader", None)
+            outgoing = store.queue_send(ctx, room, "Hello", None)
+            event = matrix.AppEvent.model_construct(payload=outgoing.model_dump())
+            with pytest.raises(RuntimeError):
+                matrix.deliver(ctx, event)
+            assert store.outbox(ctx.bus.db, reader.source)[0].status == "failed"
+        finally:
+            reader.http.close()
+
+
+def test_switches_survive_restart_and_opening_a_room_survives_matrix_down(
+    config: Config, matrix_fixture: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nexusai.contracts.messages import MarkRoomRead
+    from nexusai.modules.messages import module as messages
+
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100"):
+        reader = reader_for(config, matrix_fixture)
+        try:
+            reader.sync_once()
+            ctx = agent.current().ctx
+            saved = store.source_of(ctx.bus.db, reader.source)
+            assert saved is not None and saved.reply_where == "nexusai"
+            assert saved.settings["posty_tag"] is True and "send" in saved.capabilities
+            store.save_source(
+                ctx,
+                saved.model_copy(
+                    update={
+                        "reply_where": "source",
+                        "settings": {**saved.settings, "posty_tag": False},
+                    }
+                ),
+            )
+            reader.http.close()
+            reader = reader_for(config, matrix_fixture)
+            reader.sync_once()
+            kept = store.source_of(ctx.bus.db, reader.source)
+            assert kept is not None and kept.reply_where == "source"
+            assert kept.settings["posty_tag"] is False
+
+            def down(*_: Any) -> None:
+                raise httpx.ConnectError("homeserver down")
+
+            monkeypatch.setattr(matrix, "mark_read", down)
+            room = ctx.bus.db.fetch_all("SELECT id FROM chat_rooms LIMIT 1")[0]["id"]
+            messages.mark_read(MarkRoomRead(id=room), ctx)
+            assert (
+                ctx.bus.db.fetch_all(
+                    "SELECT COUNT(*) FROM chat_messages WHERE room=? AND seen=0", (room,)
+                )[0][0]
+                == 0
+            )
+        finally:
+            reader.http.close()

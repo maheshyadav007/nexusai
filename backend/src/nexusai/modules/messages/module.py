@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
+from nexusai.contracts.events import AppEvent
 from nexusai.contracts.messages import (
     ForgetMessageSource,
     FoundMessages,
@@ -91,8 +92,12 @@ def get_room(query: GetRoom, ctx: Context) -> RoomView:
 
 @messages_module.command("messages.read")
 def mark_read(command: MarkRoomRead, ctx: Context) -> RoomView:
-    matrix.mark_read(ctx, command.id)
     store.mark_read(ctx, command.id)
+    try:
+        matrix.mark_read(ctx, command.id)
+    except Exception as error:
+        # Read here either way; Matrix hears it next time the room opens.
+        log.warning("matrix_mark_read_failed", room=command.id, reason=type(error).__name__)
     return store.view(ctx.bus.db, command.id, None, 200)
 
 
@@ -229,6 +234,12 @@ def stop() -> None:
 
 messages_module.on_start.append(start)
 messages_module.on_stop.append(stop)
+
+
+@messages_module.on("message.outgoing", "messages.matrix_send")
+def matrix_send(event: AppEvent, ctx: Context) -> None:
+    matrix.deliver(ctx, event)
+
 
 messages_module.on_start.append(matrix.start)
 messages_module.on_stop.append(matrix.stop)

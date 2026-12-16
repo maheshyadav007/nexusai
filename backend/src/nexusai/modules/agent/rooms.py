@@ -11,7 +11,7 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from nexusai.contracts.messages import MessageTagged, RoomSession
+from nexusai.contracts.messages import MessageTagged, RoomPostyRules, RoomSession
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import cards
@@ -142,11 +142,7 @@ def on_tagged(ctx: Context, runtime: Any, payload: dict[str, Any]) -> None:
         return
     room = store.get_room(db, event.room)
     if room["posty_rules"]:
-        rules = store.posty_rules(room)
-        enabled = (event.tag == "mentions_posty" and rules.on_posty) or (
-            event.tag == "mentions_me" and rules.on_me
-        )
-        if enabled:
+        if trigger_on(store.posty_rules(room), event.tag):
             _start(ctx, runtime, event)
         else:
             _decide(db, event, "not_run", "This mention trigger is off for this room.")
@@ -179,6 +175,10 @@ def on_tagged(ctx: Context, runtime: Any, payload: dict[str, Any]) -> None:
             )
         return
     _decide(db, event, "noted", "Mentions everyone: shown, nothing runs.")
+
+
+def trigger_on(rules: RoomPostyRules, tag: str) -> bool:
+    return (tag == "mentions_posty" and rules.on_posty) or (tag == "mentions_me" and rules.on_me)
 
 
 def mode_for(db: Database, room: int, tag: str = "mentions_posty") -> str | None:
@@ -255,18 +255,13 @@ def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
     for row in rows:
         event = MessageTagged.model_validate_json(row["waiting"])
         room = store.get_room(db, event.room)
-        if room["posty_rules"]:
-            rules = store.posty_rules(room)
-            enabled = (event.tag == "mentions_posty" and rules.on_posty) or (
-                event.tag == "mentions_me" and rules.on_me
-            )
-            if not enabled:
-                with db.transaction() as tx:
-                    tx.execute(
-                        "UPDATE agent_room_decisions SET decision = 'not_run', reason = 'This mention trigger is off for this room.', waiting = NULL WHERE id = ?",
-                        (row["id"],),
-                    )
-                continue
+        if room["posty_rules"] and not trigger_on(store.posty_rules(room), event.tag):
+            with db.transaction() as tx:
+                tx.execute(
+                    "UPDATE agent_room_decisions SET decision = 'not_run', reason = 'This mention trigger is off for this room.', waiting = NULL WHERE id = ?",
+                    (row["id"],),
+                )
+            continue
         mode = mode_for(db, event.room, event.tag)
         if taken and mode != first_mode:
             break

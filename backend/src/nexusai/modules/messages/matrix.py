@@ -2,7 +2,8 @@
 
 A handoff file supplies the loopback URL, exact owner MXID and token-file location. State,
 raw events and the sync cursor survive restarts; ingestion is replay-safe before the cursor
-advances. No discovery, remote media fetching, encryption or source-messenger sending.
+advances. Sends go out by Matrix's own send endpoint, with the outbox id as the transaction id.
+No discovery, remote media fetching or encryption.
 """
 
 import hashlib
@@ -19,7 +20,13 @@ import httpx
 import structlog
 from pydantic import BaseModel, Field
 
-from nexusai.contracts.messages import IngestBatch, MessageSource, SourceIdentity
+from nexusai.contracts.events import AppEvent
+from nexusai.contracts.messages import (
+    IngestBatch,
+    MessageSource,
+    OutgoingMessage,
+    SourceIdentity,
+)
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import Context
 from nexusai.modules.messages import store
@@ -126,6 +133,8 @@ class MatrixReader:
         if identity.get("user_id") != self.config.person_user_id:
             raise ValueError("Matrix access token does not belong to the configured person_user_id")
         # Exact source identity is established by the server, not a fixture name or app profile.
+        # The person's switches (send to Matrix, the Posty tag) outlive restarts.
+        kept = store.source_of(self.ctx.bus.db, self.source)
         source = MessageSource(
             id=self.source,
             name=self.config.source_name,
@@ -139,11 +148,13 @@ class MatrixReader:
                 "reactions",
                 "attachments",
                 "read_receipts",
+                "send",
             ],
             identity=SourceIdentity(person_id=identity["user_id"]),
-            reply_where="nexusai",
+            reply_where=kept.reply_where if kept else "nexusai",
             settings={
                 "matrix": True,
+                "posty_tag": kept.settings.get("posty_tag", True) if kept else True,
                 "identity_mode": "exact",
                 "agent_user_ids": self.config.agent_user_ids,
             },
@@ -178,7 +189,9 @@ class MatrixReader:
                         seen.add(token)
                         page = self.get(
                             f"/_matrix/client/v3/rooms/{quote(room_id, safe='')}/messages",
-                            **{"from": token, "dir": "b", "limit": 100},
+                            # Back to the last sync only, not to the room's first message.
+                            **{"from": token, "dir": "b", "limit": 100}
+                            | ({"to": previous} if previous else {}),
                         )
                         chunk = page.get("chunk", [])
                         events = list(reversed(chunk)) + events
@@ -227,10 +240,9 @@ class MatrixReader:
             )
         ]
         if any(event["type"] == "m.room.encryption" for event in states):
-            raise ValueError(
-                "Encrypted Matrix rooms require a decrypting client; "
-                "no plaintext import was attempted"
-            )
+            # No decryption here: skip this room so the others still sync.
+            log.warning("matrix_room_encrypted", source=self.source, room=room)
+            return
         members = {
             event["state_key"]: event.get("content", {})
             for event in states
@@ -270,15 +282,40 @@ class MatrixReader:
                 (self.source, room),
             )
         ]
+        by_id = {event["event_id"]: event for event in raw}
         redacted = {
             event.get("redacts", event.get("content", {}).get("redacts")): event
             for event in raw
             if event["type"] == "m.room.redaction"
         }
+        # One pass over the history: edits and reactions by the message they point at.
+        edits: dict[str, list[dict[str, Any]]] = {}
+        reacted: dict[str, list[dict[str, Any]]] = {}
+        for event in raw:
+            relation = event.get("content", {}).get("m.relates_to", {})
+            if not relation.get("event_id"):
+                continue
+            if event["type"] == "m.room.message" and relation.get("rel_type") == "m.replace":
+                edits.setdefault(relation["event_id"], []).append(event)
+            elif event["type"] == "m.reaction":
+                reacted.setdefault(relation["event_id"], []).append(event)
+        # Only messages this sync touched: new ones, and what new edits, reactions and
+        # redactions point at. The rest are already stored as they are.
+        touched: set[str] = set()
+        for event in events:
+            content = event.get("content", {})
+            gone = by_id.get(event.get("redacts", content.get("redacts")), {})
+            touched |= {
+                event.get("event_id"),
+                content.get("m.relates_to", {}).get("event_id"),
+                gone.get("event_id"),
+                gone.get("content", {}).get("m.relates_to", {}).get("event_id"),
+            } - {None}
         messages: list[dict[str, Any]] = []
         for original in raw:
             if (
-                original["type"] != "m.room.message"
+                original["event_id"] not in touched
+                or original["type"] != "m.room.message"
                 or original.get("content", {}).get("m.relates_to", {}).get("rel_type")
                 == "m.replace"
             ):
@@ -286,23 +323,13 @@ class MatrixReader:
             event_id = original["event_id"]
             content = original.get("content", {})
             edited_at = None
-            for edit in raw:
-                relation = edit.get("content", {}).get("m.relates_to", {})
-                if (
-                    edit["event_id"] not in redacted
-                    and edit["type"] == "m.room.message"
-                    and relation.get("rel_type") == "m.replace"
-                    and relation.get("event_id") == event_id
-                    and edit["sender"] == original["sender"]
-                ):
+            for edit in edits.get(event_id, []):
+                if edit["event_id"] not in redacted and edit["sender"] == original["sender"]:
                     content = edit.get("content", {}).get("m.new_content", content)
                     edited_at = iso(edit["origin_server_ts"])
             # A redaction of an edit can restore an earlier revision, at the redaction's time.
-            for edit in raw:
-                if (
-                    edit["event_id"] in redacted
-                    and edit.get("content", {}).get("m.relates_to", {}).get("event_id") == event_id
-                ):
+            for edit in edits.get(event_id, []) + reacted.get(event_id, []):
+                if edit["event_id"] in redacted:
                     edited_at = iso(redacted[edit["event_id"]]["origin_server_ts"])
             relation = content.get("m.relates_to", {})
             mentions = content.get("m.mentions", {})
@@ -315,10 +342,8 @@ class MatrixReader:
                     "emoji": event.get("content", {}).get("m.relates_to", {}).get("key", ""),
                     "by": person(event["sender"]),
                 }
-                for event in raw
-                if event["type"] == "m.reaction"
-                and event["event_id"] not in redacted
-                and event.get("content", {}).get("m.relates_to", {}).get("event_id") == event_id
+                for event in reacted.get(event_id, [])
+                if event["event_id"] not in redacted
             ]
             attachments = []
             msgtype = content.get("msgtype", "m.text")
@@ -362,6 +387,8 @@ class MatrixReader:
                     "reactions": reactions,
                     "attachments": attachments,
                     "meta": {"matrix_sender": original["sender"], "matrix_event_id": event_id},
+                    # Matrix hands our own send back with its transaction id: the outbox id.
+                    "client_id": original.get("unsigned", {}).get("transaction_id"),
                 }
             )
         batch = IngestBatch.model_validate(
@@ -402,7 +429,7 @@ class MatrixReader:
                     if self.config.person_user_id in receipt.get("m.read", {}):
                         read_event = event_id
         if read_event:
-            matching = next((event for event in raw if event["event_id"] == read_event), None)
+            matching = by_id.get(read_event)
             if matching:
                 with db.transaction() as tx:
                     tx.execute(
@@ -417,6 +444,18 @@ class MatrixReader:
             f"/_matrix/client/v3/rooms/{quote(room, safe='')}/receipt/m.read/"
             f"{quote(event_id, safe='')}",
             json={},
+        )
+        response.raise_for_status()
+
+    def send(self, outgoing: OutgoingMessage) -> None:
+        content: dict[str, Any] = {"msgtype": "m.text", "body": outgoing.text}
+        if outgoing.reply_to:
+            content["m.relates_to"] = {"m.in_reply_to": {"event_id": outgoing.reply_to}}
+        # The outbox id as transaction id: a retry is the same message, never a second one.
+        response = self.http.put(
+            f"/_matrix/client/v3/rooms/{quote(outgoing.source_room_id, safe='')}/send/"
+            f"m.room.message/{quote(outgoing.id, safe='')}",
+            json=content,
         )
         response.raise_for_status()
 
@@ -476,6 +515,22 @@ def mark_read(ctx: Context, room_id: int) -> None:
         )
         if messages:
             _reader.mark_read(rows[0]["source_room_id"], messages[0]["source_message_id"])
+
+
+def deliver(ctx: Context, event: AppEvent) -> None:
+    """Sends an outbox message of a Matrix source. Its echo in the next sync marks it sent."""
+    outgoing = OutgoingMessage.model_validate(event.payload)
+    source = store.source_of(ctx.bus.db, outgoing.source)
+    if source is None or not source.settings.get("matrix"):
+        return
+    try:
+        if _reader is None or _reader.source != outgoing.source:
+            raise RuntimeError("Matrix isn't connected")
+        _reader.send(outgoing)
+    except Exception:
+        store.set_outbox_status(ctx, outgoing.id, "failed")
+        raise
+    store.set_outbox_status(ctx, outgoing.id, "waiting")
 
 
 def active_reader() -> MatrixReader | None:

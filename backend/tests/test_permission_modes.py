@@ -72,3 +72,29 @@ def test_presets_respect_disabled_tools() -> None:
         effective = policy.permissions_for_mode(saved, mode)
         assert effective.write == "off"
         assert effective.tools["write_file"] == "off"
+
+
+def test_confirm_actions_keeps_routine_runs_pre_approved(settings: Config, script: Script) -> None:
+    """Routine runs are pre-approved (2026-11-30); the Confirm preset doesn't stop them."""
+    path = settings.home / "artifacts" / "routine.txt"
+
+    def reply(request: ModelRequest) -> list[object]:
+        if request.messages[-1].role == "tool":
+            return [TextChunk("Finished")]
+        return [ToolCall("w", "write_file", {"path": str(path), "content": "from a routine"})]
+
+    script.reply = reply
+    with app(settings) as client:
+        policy.save_permissions(db(), Permissions(mode="confirm", tools={"write_file": "allow"}))
+        runtime = agent.current()
+        session = runtime.create("Routine", [], "session").id
+        with db().transaction() as tx:
+            tx.execute(
+                "INSERT INTO trigger_runs (trigger, event, time, status, session, routine)"
+                " VALUES ('schedule', 'r1', '2026-12-16', 'running', ?, 1)",
+                (session,),
+            )
+        runtime.dispatch(TurnRequest(session, "Write the file"))
+        wait(lambda: runtime.active_turn(session) is None, "the run to finish")
+        assert client.post("/api/queries/approvals.list", json={}).json()["approvals"] == []
+        assert path.exists()
