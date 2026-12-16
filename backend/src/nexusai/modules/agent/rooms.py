@@ -82,8 +82,9 @@ def context_text(db: Database, room: int, upto_message: int | None = None) -> st
         upto = placed[1] if placed else None
     recent = store.recent_text(db, room, RECENT, upto)
     answer = (
-        f"Your answer is sent into the room: call messages_reply with room {room} and the text;"
-        " the person approves it first. Say in the chat what you sent."
+        f"You can send into the room: call messages_reply with room {room} and your final answer"
+        " only, short and plain unless the person asked for more. Your notes and steps stay"
+        " here. Say in the chat what you sent."
         if row.reply_where == "source" and row.can_send
         else "Answer here, in this chat. Nothing you write is sent into the room."
     )

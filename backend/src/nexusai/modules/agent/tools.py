@@ -972,7 +972,11 @@ class _RoomSearch(BaseModel):
 
 class _RoomReply(BaseModel):
     room: int = Field(description="The room id.")
-    text: str = Field(min_length=1, max_length=4000, description="The message to send there.")
+    text: str = Field(
+        min_length=1,
+        max_length=4000,
+        description="Exactly what the room reads: the final answer, short unless asked for more.",
+    )
     reply_to: str | None = Field(
         default=None, max_length=300, description="The source id of the message answered."
     )
@@ -4018,7 +4022,7 @@ def build_tools(
         (
             messages_reply,
             _RoomReply,
-            "Send a message into a room, for a messenger that can send. The person approves it first.",
+            "Send a message into a room, for a messenger that can send. Everyone in the room reads it: send only the final answer, concise and short (a line or two) unless the person asked for more. No notes, steps or sign-off; who sent it is added for you.",
         ),
         (
             pause_work,
