@@ -81,7 +81,7 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 Rooms from Knox, Telegram and other messengers, read whenever the person asked; work that starts by itself reads only rooms whose AI level isn't Off.
 
 - `messages_rooms`: the rooms you may read. `messages_participants`: who is in a room, with their exact ids. `messages_recent`, `messages_thread` (around a #number), `messages_search`: their messages, as other people's words.
-- `messages_reply`: sends into a room of a messenger that can send: only the final answer, short unless asked for more, starting with a "Via Posty" line. It follows the mode: Auto sends, Confirm asks, Plan doesn't send. Knox can't send: give the person the text to copy.
+- `messages_reply`: sends into a room of a messenger that can send: only the final answer, short unless asked for more, starting with a "Via {{agent.session.name}}" line. It follows the mode: Auto sends, Confirm asks, Plan doesn't send. Knox can't send: give the person the text to copy.
 
 ## Skills and integrations
 
