@@ -140,7 +140,10 @@ Example message event:
 ```
 
 Populate `m.mentions.user_ids` from verified source-messenger mention IDs mapped to Matrix IDs.
-Never infer a mention from a matching display name. NexusAI uses these full IDs internally and
+Never infer a mention from a matching display name. The one exception is a DM, where people rarely add a structured mention: there
+NexusAI itself reads `@` + one of the owner's names or ids (their Matrix name, and the names and ids
+on their mention list, minus "Not you") as a mention, since only two people are in the room. A plain
+name without `@` isn't one. NexusAI uses these full IDs internally and
 renders the member's display name inline, for example **@Mahesh Yadav**.
 
 Preserve replies/threads via `m.relates_to`, edit replacements via `m.replace` and `m.new_content`,

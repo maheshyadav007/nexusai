@@ -200,7 +200,13 @@ class MatrixReader:
                 "read_receipts",
                 "send",
             ],
-            identity=SourceIdentity(person_id=identity["user_id"]),
+            identity=SourceIdentity(
+                person_id=identity["user_id"],
+                # Learnt from the rooms (keep_owner_name); kept across restarts.
+                display_name=kept.identity.display_name
+                if kept and kept.identity.person_id == identity["user_id"]
+                else "",
+            ),
             reply_where=kept.reply_where if kept else "nexusai",
             settings={
                 # The person's choices (Via line, room defaults) are kept as they are.
@@ -269,6 +275,7 @@ class MatrixReader:
                         "= ?",
                         (self.source, room_id),
                     )
+            self.keep_owner_name()
             with self.ctx.bus.db.transaction() as tx:
                 tx.execute(
                     "UPDATE matrix_sync SET next_batch = ?, state = 'live', error = NULL WHERE "
@@ -276,6 +283,23 @@ class MatrixReader:
                     (next_batch, self.source),
                 )
             return next_batch
+
+    def keep_owner_name(self) -> None:
+        """The person's name as Matrix shows it, on the source's identity (the DM mention words)."""
+        source = store.source_of(self.ctx.bus.db, self.source)
+        rows = self.ctx.bus.db.fetch_all(
+            "SELECT display_name FROM chat_people WHERE source = ? AND source_person_id = ?",
+            (self.source, self.config.person_user_id),
+        )
+        name = rows[0]["display_name"] if rows else ""
+        if (
+            source
+            and name
+            and name != self.config.person_user_id
+            and name != source.identity.display_name
+        ):
+            identity = source.identity.model_copy(update={"display_name": name[:200]})
+            store.save_source(self.ctx, source.model_copy(update={"identity": identity}))
 
     def import_room(self, room: str, joined: dict[str, Any], events: list[dict[str, Any]]) -> None:
         db = self.ctx.bus.db

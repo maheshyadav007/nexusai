@@ -908,3 +908,46 @@ def test_handoff_folder_connects_reconnects_and_disconnects_live(
         finally:
             for one in list(matrix._files):
                 matrix.disconnect(one)
+
+
+def test_in_a_dm_an_at_name_from_the_mention_list_is_a_mention(
+    config: Config, matrix_fixture: Any
+) -> None:
+    from nexusai.contracts.mail import MailMe
+    from nexusai.contracts.messages import IngestMessage, PersonRef
+    from nexusai.modules.messages import tags
+
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100"):
+        reader = reader_for(config, matrix_fixture)
+        try:
+            reader.sync_once()
+            db = agent.current().db
+            source = store.source_of(db, reader.source)
+            assert source is not None
+            assert source.identity.display_name == "Mahesh Yadav"  # learnt from the rooms
+            me = MailMe(
+                names=["Mahesh Yadav", "Mahesh", "PLM team"],
+                ids=["myadav01"],
+                not_you=["Mahesh Kumar"],
+            )
+            person = tags.who(source, me)
+
+            def mentions_me(text: str, kind: str = "direct") -> bool:
+                message = IngestMessage(
+                    source_message_id="$x",
+                    source_room_id="!r",
+                    sender=PersonRef(source_person_id="@arjun.mehta:nexus.local"),
+                    sent_at="2026-12-17T10:00:00+00:00",
+                    text=text,
+                )
+                return "mentions_me" in tags.tags_for(message, kind, person, set())  # type: ignore[arg-type]
+
+            assert mentions_me("@mahesh can you check the build?")
+            assert mentions_me("ping @myadav01")  # an id from the mention list
+            assert mentions_me("@mahesh.yadav please look")  # the Matrix name
+            assert not mentions_me("thanks Mahesh")  # a plain name, in passing
+            assert not mentions_me("@Mahesh Kumar said so")  # Not you
+            assert not mentions_me("@PLM team update")  # a team, not the person
+            assert not mentions_me("@mahesh can you check?", "group")  # groups: the id only
+        finally:
+            reader.http.close()

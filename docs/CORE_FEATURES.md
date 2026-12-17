@@ -197,6 +197,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MG-16 | Each Matrix room is a DM, group or channel (bridge's room_kind, m.direct, who may post, public join rule, two members); a room the person can't post in is read only and nothing is sent there | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
 | MG-17 | Bridges connect by handoff files in Home/messengers/, one per bridge: adding, changing or removing one takes effect at once, without a restart | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
 | MG-18 | People's profile (email, department, dept code, role, company, location, time zone, employee ID, nickname, human or bot) comes from the bridge's member events | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
+| MG-19 | In a Matrix DM, "@" + one of the person's names or ids from the mention list (not Not you, not a team) counts as mentioning them; a plain name doesn't, and groups still need the exact id | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
 
 ## 13. Notifications
 

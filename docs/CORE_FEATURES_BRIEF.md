@@ -149,6 +149,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MG-16 🟡 Room kind; read-only rooms
 - MG-17 🟡 Handoff folder read live
 - MG-18 🟡 Profile fields from the bridge
+- MG-19 🟡 DMs: @name from the mention list
 
 ## 13. Notifications
 - NT-1 ☑️ Pop-ups that open the item

@@ -6,7 +6,9 @@
   of the source's trigger words ("@posty", "posty") at the start. Only the person's own messages:
   someone else's "@posty" is for their own Posty, never this one.
 - mentions_me: someone else names the person: a resolved mention of their id, or one of their
-  names, handles or addresses in the text.
+  names, handles or addresses in the text. With exact identities only the id counts, except in
+  a DM: there "@" and one of their names or ids from the mention list (not "Not you") is them,
+  as only two people are in it. A plain name ("thanks Mahesh") isn't.
 - mentions_my_team: someone else names one of their teams (a name on the Reach list that isn't
   the person's own).
 - mentions_all: @all, @here, @everyone.
@@ -37,6 +39,8 @@ class Who:
     exact: bool = False
     agent_ids: frozenset[str] = frozenset()
     agent_words: tuple[str, ...] = ()
+    # Exact identities, in a DM: "@" + a name or id from the mention list.
+    dm_words: tuple[str, ...] = ()
 
 
 def says_first(text: str, words: tuple[str, ...]) -> bool:
@@ -49,14 +53,28 @@ def says_first(text: str, words: tuple[str, ...]) -> bool:
 def who(source: MessageSource, me: MailMe | None) -> Who:
     identity = source.identity
     if source.settings.get("identity_mode") == "exact":
+        local = identity.person_id.split(":", 1)[0].lstrip("@")
+        named = {identity.display_name, local}
+        first = identity.display_name.split()[0] if identity.display_name.split() else ""
+        named.add(first)
+        if me is not None:
+            named |= set(me.ids)
+            shown = identity.display_name.casefold()
+            # Team names on the Reach list aren't the person.
+            named |= {
+                name
+                for name in me.names
+                if not shown or name.casefold() in shown or shown in name.casefold()
+            }
         return Who(
             frozenset({identity.person_id}),
             (),
             (),
-            None,
+            me,
             True,
             frozenset(source.settings.get("agent_user_ids", [])),
             tuple(source.settings.get("posty_words", POSTY_WORDS)),
+            tuple(sorted(f"@{word.lstrip('@')}" for word in named if word.strip())),
         )
     ids = {identity.person_id, identity.email, identity.phone, *identity.handles} - {""}
     own: set[str] = {identity.display_name, *identity.handles, identity.email} - {""}
@@ -108,8 +126,14 @@ def tags_for(
     resolved = {ref.source_person_id for ref in message.mentions} | {
         ref.handle for ref in message.mentions if ref.handle and not person.exact
     }
-    if resolved & person.ids or (
-        not person.exact and mentions.words_named(text, list(person.own_words), person.me)
+    if (
+        resolved & person.ids
+        or (not person.exact and mentions.words_named(text, list(person.own_words), person.me))
+        or (
+            person.exact
+            and room_kind == "direct"
+            and mentions.words_named(text, list(person.dm_words), person.me)
+        )
     ):
         found.append("mentions_me")
     groups = {group.casefold().lstrip("@") for group in message.mentioned_groups}
