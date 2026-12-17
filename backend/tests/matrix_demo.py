@@ -171,6 +171,7 @@ def seed(db: MatrixDB, root: Path, username: str, port: int) -> dict[str, Any]:
 
     now = datetime.now(UTC)
     scenarios: dict[str, str] = {}
+    direct: dict[str, list[str]] = {}
     count = 0
     with db.lock:
         db.db.execute(
@@ -206,6 +207,25 @@ def seed(db: MatrixDB, root: Path, username: str, port: int) -> dict[str, Any]:
                     "m.room.member",
                     {"membership": "join", "displayname": member["display_name"]},
                     state_key=mxid(member),
+                )
+            # How Matrix says what a room is: m.direct for a DM, a public join rule for a
+            # channel, power levels for a room only its bots post in (read only for the owner).
+            others = [mxid(member) for member in room["members"] if mxid(member) != owner]
+            if room["kind"] == "direct" and others:
+                direct.setdefault(others[0], []).append(rid)
+            elif room["kind"] == "channel":
+                db.add(rid, owner, "m.room.join_rules", {"join_rule": "public"}, state_key="")
+            elif room["kind"] == "notice":
+                db.add(
+                    rid,
+                    owner,
+                    "m.room.power_levels",
+                    {
+                        "users": {user: 50 for user in others},
+                        "users_default": 0,
+                        "events": {"m.room.message": 50},
+                    },
+                    state_key="",
                 )
         last_read: dict[str, str] = {}
         for message in sorted(messages, key=lambda item: item["sent_at"]):
@@ -396,6 +416,7 @@ def seed(db: MatrixDB, root: Path, username: str, port: int) -> dict[str, Any]:
     }
     (root / "scenarios.json").write_text(json.dumps(result, indent=2))
     with db.lock:
+        db.db.execute("INSERT INTO settings VALUES ('m.direct',?)", (json.dumps(direct),))
         db.db.execute("INSERT INTO settings VALUES ('seeded','true')")
     return result
 
@@ -540,7 +561,12 @@ def create_matrix_app(db: MatrixDB) -> FastAPI:
         return {
             "next_batch": f"s{high}",
             "rooms": {"join": joined, "leave": left, "invite": {}},
-            "account_data": {"events": []},
+            "account_data": {
+                "events": [
+                    {"type": "m.direct", "content": json.loads(row[0])}
+                    for row in db.rows("SELECT value FROM settings WHERE key='m.direct'")
+                ]
+            },
             "to_device": {"events": []},
             "presence": {"events": []},
         }

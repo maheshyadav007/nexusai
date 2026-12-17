@@ -111,6 +111,12 @@ WHERE json_extract(posty_rules, '$.on_posty') = 1 AND json_extract(posty_rules, 
 )
 
 
+# When the server took a send: its echo is due from then (matrix.CONFIRM_WITHIN).
+OUTBOX_WAIT_MIGRATION = Migration(
+    "chat_outbox_wait_001", "ALTER TABLE chat_outbox ADD COLUMN waiting_since TEXT;"
+)
+
+
 def defaults_of(manifest: MessageSource | None) -> RoomPostyRules | None:
     """The one place a messenger's room defaults live: its source's settings. None: the source
     has no per-room Posty rules (it uses the AI level)."""
@@ -611,7 +617,7 @@ def room_row(db: Database, room: Any, manifests: dict[str, MessageSource]) -> Ro
     ]
     mention_counts = summary(db, room["id"])
     manifest = manifests.get(room["source"])
-    can_send = manifest is not None and "send" in manifest.capabilities
+    can_send = room_can_send(room, manifest)
     reply = room["reply_where"] or (manifest.reply_where if manifest else "nexusai")
     return RoomRow(
         id=room["id"],
@@ -636,6 +642,27 @@ def room_row(db: Database, room: Any, manifests: dict[str, MessageSource]) -> Ro
         can_send=can_send,
         marks=marks,
     )
+
+
+def room_can_send(room: Any, manifest: MessageSource | None) -> bool:
+    """The source can send, and the room lets the person post (a Matrix read-only room doesn't)."""
+    return (
+        manifest is not None
+        and "send" in manifest.capabilities
+        and json.loads(room["meta"] or "{}").get("matrix_can_send", True) is not False
+    )
+
+
+def owner_name(db: Database, source: str) -> tuple[str, str]:
+    """The person's id in a source and the name the source shows for them."""
+    manifest = source_of(db, source)
+    person = manifest.identity.person_id if manifest else ""
+    rows = db.fetch_all(
+        "SELECT display_name FROM chat_people WHERE source = ? AND source_person_id = ?",
+        (source, person),
+    )
+    shown = rows[0]["display_name"] if rows else ""
+    return person, shown or (manifest.identity.display_name if manifest else "") or person
 
 
 def rooms(db: Database, active: int) -> list[RoomRow]:
@@ -829,6 +856,14 @@ def queue_send(ctx: Context, room: int, text: str, reply_to: str | None) -> Outg
     db = ctx.bus.db
     found = get_room(db, room)
     manifest = source_of(db, found["source"])
+    if (
+        manifest is not None
+        and "send" in manifest.capabilities
+        and not room_can_send(found, manifest)
+    ):
+        raise CommandError(
+            "messages.read_only", f"{found['name']} is read only: you can't post there.", 409
+        )
     if manifest is None or "send" not in manifest.capabilities:
         raise CommandError(
             "messages.cant_send",
@@ -878,7 +913,10 @@ def retry_send(ctx: Context, outgoing: str) -> None:
         created=row["created"],
     )
     with ctx.bus.unit_of_work() as work:
-        work.tx.execute("UPDATE chat_outbox SET status = 'waiting' WHERE id = ?", (outgoing,))
+        work.tx.execute(
+            "UPDATE chat_outbox SET status = 'waiting', waiting_since = NULL WHERE id = ?",
+            (outgoing,),
+        )
         work.emit("message.outgoing", again.model_dump(), source=SOURCE, trace_id=ctx.trace_id)
         work.emit("messages.changed", {"outbox": outgoing}, source=SOURCE, trace_id=ctx.trace_id)
 
@@ -894,6 +932,15 @@ def set_outbox_status(ctx: Context, outgoing: str, status: str) -> None:
             work.emit(
                 "messages.changed", {"outbox": outgoing}, source=SOURCE, trace_id=ctx.trace_id
             )
+
+
+def handed_over(ctx: Context, outgoing: str) -> None:
+    """The source took the message: its echo is due from now (unless it already came)."""
+    with ctx.bus.db.transaction() as tx:
+        tx.execute(
+            "UPDATE chat_outbox SET waiting_since = ? WHERE id = ? AND status = 'waiting'",
+            (_now(), outgoing),
+        )
 
 
 # What the assistant's messages start with, so everyone in the room knows who wrote it.

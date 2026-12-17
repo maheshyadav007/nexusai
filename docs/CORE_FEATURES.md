@@ -192,6 +192,11 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MG-10 | Posty's answers in a room are seen only in NexusAI while sending is off (the default) | 🟡 |
 | MG-12 | New Knox messages appear within 5 seconds | 🟡 |
 | MG-13 | Settings › Messenger holds every room's defaults (Posty triggers and modes, sending, the "Via Posty · <subtle line>" switch) with a live preview; a room's right-click menu overrides them (Send to room › Default/On/Off, Use defaults); Posty's final answer goes to the messenger as the mode allows (Auto sends, Confirm asks, Plan sends nothing), never its thinking; failed sends show with Retry | 🟡 no Playwright check yet (no Matrix server in the core suite); backend tests in test_matrix.py cover Auto/Confirm/Plan, defaults and Retry |
+| MG-14 | A message Matrix took but never echoed back within 5 minutes shows as failed, with Retry | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
+| MG-15 | Only the person's own message starting with @posty or posty (or a structured mention of their agent) calls their Posty; another member's never does, and Posty's room prompt works for its person alone; its messages say whose it is ("Via Mahesh's Posty") | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
+| MG-16 | Each Matrix room is a DM, group or channel (bridge's room_kind, m.direct, who may post, public join rule, two members); a room the person can't post in is read only and nothing is sent there | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
+| MG-17 | Bridges connect by handoff files in Home/messengers/, one per bridge: adding, changing or removing one takes effect at once, without a restart | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
+| MG-18 | People's profile (email, department, dept code, role, company, location, time zone, employee ID, nickname, human or bot) comes from the bridge's member events | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
 
 ## 13. Notifications
 

@@ -31,7 +31,8 @@ Both open from the account menu at the bottom of the sidebar (Settings also with
 
 ### Messenger
 
-- **Connected messenger:** whether it's connected (hover for who and how many rooms), and any message that didn't send, with **Retry** (it goes again as the same message, never twice).
+- **Connected messenger:** whether it's connected (hover for who and how many rooms), and any message that didn't send, with **Retry** (it goes again as the same message, never twice). A message the messenger took but never showed back within 5 minutes counts as not sent. Bridges connect by a handoff file in `Home/messengers/` (one per bridge): adding, changing or removing it takes effect at once, no restart.
+- **Calling {{agent.session.name}} in a room:** your own message starting with `@posty` or `posty` asks your {{agent.session.name}}. Someone else writing it asks their own, never yours.
 - **{{agent.session.name}} in rooms:** the defaults for every room that hasn't chosen its own: when the person names `@{{agent.session.handle}}`, and when someone names the person, each with its switch and its mode.
 - **Sending:** whether {{agent.session.name}}'s answers go to the rooms (off by default; then they're seen only in NexusAI), and whether each starts with a "Via {{agent.session.name}}" line. A preview shows what a room would see.
 - **Rooms with their own choice:** the rooms whose right-click menu overrode these, each with Use defaults. In a room's right-click menu, {{agent.session.name}} › Send to room picks Default, On or Off for that room, and Use defaults clears its own choices.

@@ -369,7 +369,7 @@ def test_send_goes_to_matrix_once_and_its_echo_marks_it_sent(
     _, scenarios, _, transport = matrix_fixture
     with TestClient(create_app(config), base_url="http://127.0.0.1:4100"):
         reader = reader_for(config, matrix_fixture)
-        monkeypatch.setattr(matrix, "_reader", reader)
+        monkeypatch.setitem(matrix._readers, reader.source, reader)
         try:
             reader.sync_once()
             ctx = agent.current().ctx
@@ -414,7 +414,7 @@ def test_send_without_a_connection_is_marked_failed(
                 "SELECT id FROM chat_rooms WHERE source_room_id=?",
                 (scenarios["rooms"]["identity/checks"],),
             )[0]["id"]
-            monkeypatch.setattr(matrix, "_reader", None)
+            monkeypatch.setattr(matrix, "_readers", {})
             outgoing = store.queue_send(ctx, room, "Hello", None)
             event = matrix.AppEvent.model_construct(payload=outgoing.model_dump())
             with pytest.raises(RuntimeError):
@@ -496,7 +496,7 @@ def test_a_mention_in_a_matrix_room_sends_as_the_mode_allows(
     script.reply = reply
     with TestClient(create_app(config), base_url="http://127.0.0.1:4100") as client:
         reader = reader_for(config, matrix_fixture)
-        monkeypatch.setattr(matrix, "_reader", reader)
+        monkeypatch.setitem(matrix._readers, reader.source, reader)
         try:
             reader.sync_once()
             db = agent.current().db
@@ -538,7 +538,7 @@ def test_a_mention_in_a_matrix_room_sends_as_the_mode_allows(
                 approval = wait_for_value(
                     lambda: client.post("/api/queries/approvals.list", json={}).json()["approvals"]
                 )[0]
-                assert approval["detail"].startswith("Via Posty · ")
+                assert approval["detail"].startswith("Via Mahesh's Posty · ")
                 assert not store.outbox(db, reader.source)  # nothing goes before the yes
                 client.post(
                     "/api/commands/approvals.decide", json={"id": approval["id"], "choice": "once"}
@@ -649,13 +649,13 @@ def test_retry_sends_a_failed_message_again_as_the_same_message(
                 "SELECT id FROM chat_rooms WHERE source_room_id=?",
                 (scenarios["rooms"]["identity/checks"],),
             )[0]["id"]
-            monkeypatch.setattr(matrix, "_reader", None)
+            monkeypatch.setattr(matrix, "_readers", {})
             outgoing = store.queue_send(ctx, room, "Hello again", None)
             with pytest.raises(RuntimeError):
                 matrix.deliver(ctx, matrix.AppEvent.model_construct(payload=outgoing.model_dump()))
             page = client.post("/api/queries/messages.messenger", json={}).json()["messenger"]
             assert [f["id"] for f in page["failed"]] == [outgoing.id]
-            monkeypatch.setattr(matrix, "_reader", reader)
+            monkeypatch.setitem(matrix._readers, reader.source, reader)
             page = client.post(
                 "/api/commands/messages.outbox.retry", json={"id": outgoing.id}
             ).json()
@@ -675,3 +675,236 @@ def wait_for_value(get: Any, seconds: float = 10) -> Any:
     found: list[Any] = []
     wait_for(lambda: found.append(get()) or found[-1], seconds)
     return found[-1]
+
+
+def room_row_of(db: Any, matrix_room: str) -> Any:
+    found = db.fetch_all("SELECT * FROM chat_rooms WHERE source_room_id=?", (matrix_room,))[0]
+    return store.room_row(db, found, {s.id: s for s in store.sources(db)})
+
+
+def test_room_kind_read_only_rooms_and_profiles_come_from_matrix_state(
+    config: Config, matrix_fixture: Any
+) -> None:
+    database, scenarios, handoff, _ = matrix_fixture
+    rooms = scenarios["rooms"]
+    owner = handoff.person_user_id
+    # A DM without a name, known only by having two members: called by the other person.
+    database.db.execute("INSERT INTO rooms VALUES ('!pair:nexus.local')")
+    for user, name in ((owner, "Mahesh Yadav"), ("@ana:nexus.local", "Ana Silva")):
+        content: dict[str, Any] = {"membership": "join", "displayname": name}
+        if user != owner:
+            content[matrix.PROFILE] = {
+                "email": "ana@company.example",
+                "department": "Sync platform",
+                "dept_code": "SP-42",
+                "role": "Lead",
+                "company": "Company",
+                "location": "Bangalore",
+                "employee_id": "E1234",
+                "nickname": "Ana",
+                "user_type": "human",
+                "unknown": "dropped",
+            }
+            content["m.tz"] = "Asia/Kolkata"
+        database.add("!pair:nexus.local", owner, "m.room.member", content, state_key=user)
+    # The bridge saying it outright wins over everything else.
+    database.add(
+        rooms["developer/sync-dev"],
+        owner,
+        "com.nexusai.room_kind",
+        {"kind": "channel"},
+        state_key="",
+    )
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100"):
+        reader = reader_for(config, matrix_fixture)
+        try:
+            reader.sync_once()
+            ctx = agent.current().ctx
+            db = ctx.bus.db
+            dm = room_row_of(db, rooms["developer/dm-arjun"])
+            assert (dm.kind, dm.can_send) == ("direct", True)
+            assert room_row_of(db, rooms["developer/release-42"]).kind == "channel"
+            assert room_row_of(db, rooms["developer/sync-dev"]).kind == "channel"
+            assert room_row_of(db, rooms["developer/incident"]).kind == "group"
+            pair = room_row_of(db, "!pair:nexus.local")
+            assert (pair.kind, pair.name) == ("direct", "Ana Silva")
+            # Bots post in CI notifications, the person can't: read only, a channel.
+            ci = room_row_of(db, rooms["developer/ci"])
+            assert (ci.kind, ci.can_send, ci.reply_where) == ("channel", False, "nexusai")
+            with pytest.raises(matrix.CommandError) as refused:
+                store.queue_send(ctx, ci.id, "Hello", None)
+            assert refused.value.code == "messages.read_only"
+            assert "read only" in __import__(
+                "nexusai.modules.agent.rooms", fromlist=["context_text"]
+            ).context_text(db, ci.id)
+            ana = db.fetch_all(
+                "SELECT * FROM chat_people WHERE source=? AND source_person_id='@ana:nexus.local'",
+                (reader.source,),
+            )[0]
+            assert (ana["email"], ana["department"], ana["title"], ana["is_bot"]) == (
+                "ana@company.example",
+                "Sync platform",
+                "Lead",
+                0,
+            )
+            assert json.loads(ana["meta"]) == {
+                "dept_code": "SP-42",
+                "company": "Company",
+                "location": "Bangalore",
+                "employee_id": "E1234",
+                "nickname": "Ana",
+                "timezone": "Asia/Kolkata",
+            }
+        finally:
+            reader.http.close()
+
+
+def test_a_send_with_no_echo_fails_after_five_minutes_and_retry_waits_again(
+    config: Config, matrix_fixture: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, scenarios, _, _ = matrix_fixture
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100"):
+        reader = reader_for(config, matrix_fixture)
+        monkeypatch.setitem(matrix._readers, reader.source, reader)
+        try:
+            reader.sync_once()
+            ctx = agent.current().ctx
+            db = ctx.bus.db
+            room = room_row_of(db, scenarios["rooms"]["identity/checks"]).id
+            # The server takes it, but no sync brings the echo back.
+            old = store.queue_send(ctx, room, "Old", None)
+            fresh = store.queue_send(ctx, room, "Fresh", None)
+            wait_for(
+                lambda: (
+                    db.fetch_all(
+                        "SELECT COUNT(*) FROM chat_outbox WHERE waiting_since IS NOT NULL"
+                    )[0][0]
+                    == 2
+                )
+            )
+            with db.transaction() as tx:
+                tx.execute(
+                    "UPDATE chat_outbox SET waiting_since = '2000-01-01T00:00:00+00:00' WHERE id=?",
+                    (old.id,),
+                )
+            matrix.expire_sends(ctx, reader.source)
+            status = {item.id: item.status for item in store.outbox(db, reader.source)}
+            assert status == {old.id: "failed", fresh.id: "waiting"}
+            # Retry: waiting again, with a new five minutes from when the server takes it.
+            store.retry_send(ctx, old.id)
+            matrix.expire_sends(ctx, reader.source)
+            assert {item.id: item.status for item in store.outbox(db, reader.source)}[
+                old.id
+            ] == "waiting"
+        finally:
+            reader.http.close()
+
+
+def test_posty_answers_only_its_own_person_and_says_whose_it_is(
+    config: Config, matrix_fixture: Any
+) -> None:
+    from nexusai.contracts.messages import IngestMessage, PersonRef
+    from nexusai.modules.agent import rooms
+    from nexusai.modules.messages import tags
+
+    _, scenarios, handoff, _ = matrix_fixture
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100") as client:
+        reader = reader_for(config, matrix_fixture)
+        try:
+            reader.sync_once()
+            db = agent.current().db
+            source = store.source_of(db, reader.source)
+            assert source is not None
+            person = tags.who(source, None)
+
+            def tagged(sender: str, text: str) -> list[str]:
+                return list(
+                    tags.tags_for(
+                        IngestMessage(
+                            source_message_id="$x",
+                            source_room_id="!r",
+                            sender=PersonRef(source_person_id=sender),
+                            sent_at="2026-12-17T10:00:00+00:00",
+                            text=text,
+                        ),
+                        "group",
+                        person,
+                        set(),
+                    )
+                )
+
+            me, ana = handoff.person_user_id, "@ana:nexus.local"
+            assert "mentions_posty" in tagged(me, "Posty, add my todo")
+            assert "mentions_posty" in tagged(me, "@posty what's due?")
+            assert "mentions_posty" not in tagged(me, "postyard sale")
+            assert "mentions_posty" not in tagged(ana, "Posty, add my todo")  # her own Posty's
+            # The person's own words, set in Settings › Messenger.
+            client.post(
+                "/api/commands/messages.messenger.set",
+                json={"source": reader.source, "posty_words": ["hey nexus"]},
+            ).raise_for_status()
+            source = store.source_of(db, reader.source)
+            assert source is not None
+            person = tags.who(source, None)
+            assert "mentions_posty" in tagged(me, "Hey Nexus: summarize")
+            assert "mentions_posty" not in tagged(me, "Posty, add my todo")
+            room = room_row_of(db, scenarios["rooms"]["identity/checks"]).id
+            told = rooms.context_text(db, room)
+            assert f"You work only for Mahesh Yadav ({me})" in told
+        finally:
+            reader.http.close()
+
+
+def test_handoff_folder_connects_reconnects_and_disconnects_live(
+    config: Config, matrix_fixture: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, _, handoff, transport = matrix_fixture
+    monkeypatch.setattr(matrix, "_transport", transport)
+    monkeypatch.setattr(matrix, "_readers", {})
+    monkeypatch.setattr(matrix, "_files", {})
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100"):
+        ctx = agent.current().ctx
+        folder = matrix.handoff_folder(ctx)
+        written = handoff.model_dump() | {"source_id": "company"}
+        path = folder / "company.json"
+        try:
+            path.write_text(json.dumps(written))
+            matrix.changed(ctx, path)
+            reader = matrix.reader_of("company")
+            assert reader is not None
+            wait_for(lambda: store.source_of(ctx.bus.db, "company") is not None)
+            # A new agent id: picked up without a restart.
+            written["agent_user_ids"] = ["@posty:nexus.local", "@research:nexus.local"]
+            path.write_text(json.dumps(written))
+            matrix.changed(ctx, path)
+            assert matrix.reader_of("company") is not reader
+            wait_for(
+                lambda: (
+                    "@research:nexus.local"
+                    in (store.source_of(ctx.bus.db, "company") or reader.config)
+                    .model_dump()
+                    .get("settings", {})
+                    .get("agent_user_ids", [])
+                )
+            )
+            # The same file written again changes nothing.
+            again = matrix.reader_of("company")
+            matrix.changed(ctx, path)
+            assert matrix.reader_of("company") is again
+            # A broken file disconnects that bridge, and the app carries on.
+            path.write_text("{not json")
+            matrix.changed(ctx, path)
+            assert matrix.reader_of("company") is None
+            path.write_text(json.dumps(written))
+            matrix.changed(ctx, path)
+            assert matrix.reader_of("company") is not None
+            path.unlink()
+            matrix.changed(ctx, path)
+            assert matrix.reader_of("company") is None
+            assert (
+                ctx.bus.db.fetch_all("SELECT COUNT(*) FROM chat_rooms WHERE source='company'")[0][0]
+                > 0
+            )  # history stays
+        finally:
+            for one in list(matrix._files):
+                matrix.disconnect(one)

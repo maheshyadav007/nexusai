@@ -3847,11 +3847,25 @@ export type Error11 = string | null;
 export type Rooms2 = number;
 export type Send1 = boolean;
 export type PostyTag = boolean;
+export type PostyWords = string[];
 export type CustomRooms = CustomRoom[];
 export type Failed2 = FailedSend[];
 export type Source24 = string;
 export type Send2 = boolean | null;
 export type PostyTag1 = boolean | null;
+export type PostyWords1 =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string]
+  | null;
 export type Id141 = string;
 export type Code = string;
 export type Message7 = string;
@@ -10917,6 +10931,7 @@ export interface Messenger {
   rooms: Rooms2;
   send: Send1;
   posty_tag: PostyTag;
+  posty_words: PostyWords;
   defaults: RoomPostyRules;
   custom_rooms: CustomRooms;
   failed: Failed2;
@@ -10947,6 +10962,7 @@ export interface SetMessenger {
   source: Source24;
   send?: Send2;
   posty_tag?: PostyTag1;
+  posty_words?: PostyWords1;
   defaults?: RoomPostyRules | null;
 }
 /**

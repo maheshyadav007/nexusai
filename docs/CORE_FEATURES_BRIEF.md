@@ -144,6 +144,11 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MG-10 🟡 Posty's answers stay in NexusAI while sending is off
 - MG-12 🟡 New messages within 5 s
 - MG-13 🟡 Settings › Messenger: defaults, sending, Via line, Retry
+- MG-14 🟡 Unconfirmed sends fail after 5 min
+- MG-15 🟡 Posty answers only its person
+- MG-16 🟡 Room kind; read-only rooms
+- MG-17 🟡 Handoff folder read live
+- MG-18 🟡 Profile fields from the bridge
 
 ## 13. Notifications
 - NT-1 ☑️ Pop-ups that open the item

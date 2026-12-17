@@ -2,7 +2,9 @@
 
 - from_me: the sender is the person, by the source's identity, whatever the plugin said.
 - mentions_posty: the person wrote an agent's @handle at the start; in a `bot` room, everything
-  the person writes.
+  the person writes. With exact identities (Matrix): a structured mention of an agent id, or one
+  of the source's trigger words ("@posty", "posty") at the start. Only the person's own messages:
+  someone else's "@posty" is for their own Posty, never this one.
 - mentions_me: someone else names the person: a resolved mention of their id, or one of their
   names, handles or addresses in the text.
 - mentions_my_team: someone else names one of their teams (a name on the Reach list that isn't
@@ -19,6 +21,8 @@ from nexusai.modules.mail import mentions
 
 # "@posty", "@research" at the very start, as the chat's router reads it.
 AT_START = re.compile(r"^\s*@([a-z][a-z0-9-]{1,40})\b", re.IGNORECASE)
+# The source's trigger words when the person hasn't set any (Settings › Messenger).
+POSTY_WORDS = ("@posty", "posty")
 EVERYONE = re.compile(r"(?<![\w.])@(all|here|everyone|channel)\b", re.IGNORECASE)
 
 
@@ -32,6 +36,14 @@ class Who:
     me: MailMe | None
     exact: bool = False
     agent_ids: frozenset[str] = frozenset()
+    agent_words: tuple[str, ...] = ()
+
+
+def says_first(text: str, words: tuple[str, ...]) -> bool:
+    """One of the words starts the text as a word of its own ("posty," yes, "postyard" no)."""
+    return any(
+        re.match(rf"\s*{re.escape(word)}(?![\w-])", text, re.IGNORECASE) for word in words if word
+    )
 
 
 def who(source: MessageSource, me: MailMe | None) -> Who:
@@ -44,6 +56,7 @@ def who(source: MessageSource, me: MailMe | None) -> Who:
             None,
             True,
             frozenset(source.settings.get("agent_user_ids", [])),
+            tuple(source.settings.get("posty_words", POSTY_WORDS)),
         )
     ids = {identity.person_id, identity.email, identity.phone, *identity.handles} - {""}
     own: set[str] = {identity.display_name, *identity.handles, identity.email} - {""}
@@ -85,6 +98,7 @@ def tags_for(
             return found
         named_agent = (
             bool({ref.source_person_id for ref in message.mentions} & person.agent_ids)
+            or says_first(text, person.agent_words)
             if person.exact
             else bool(start and start.group(1).casefold() in agent_handles)
         )

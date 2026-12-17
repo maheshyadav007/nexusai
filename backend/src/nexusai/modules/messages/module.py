@@ -50,6 +50,7 @@ messages_module = Module(
         store.ROOM_RULES_MIGRATION,
         matrix.MIGRATION,
         store.ROOM_DEFAULTS_MIGRATION,
+        store.OUTBOX_WAIT_MIGRATION,
     ],
 )
 INBOX_SUFFIXES = {".json", ".jsonl"}

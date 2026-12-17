@@ -3151,6 +3151,11 @@ def build_tools(
         placed = messages_store.room_row(
             ctx.bus.db, found, {s.id: s for s in messages_store.sources(ctx.bus.db)}
         )
+        if not placed.can_send:
+            return (
+                f"Not done: {found['name']} is read only, the person can't post there. Give"
+                " your answer in this chat."
+            )
         if placed.reply_where != "source":
             return (
                 f"Not done: the person set {found['name']} to be answered here, not in the room."
@@ -3160,7 +3165,12 @@ def build_tools(
         if found["kind"] != "bot" and manifest.settings.get("posty_tag", True):
             # Tagged before approval: the person approves exactly what goes out. Not in a chat
             # with the person's own bot: there every message is already Posty's.
-            text = messages_store.posty_tagged(text, cards.name(ctx.bus.db, "session"))
+            agent = cards.name(ctx.bus.db, "session")
+            # Others in the room may have a Posty too: say whose this is.
+            first = messages_store.owner_name(ctx.bus.db, found["source"])[1].split(" ")[0]
+            if first and not first.startswith("@"):
+                agent = f"{first}'s {agent}"
+            text = messages_store.posty_tagged(text, agent)
 
         def work() -> str:
             sent = messages_store.queue_send(ctx, room, text, reply_to)

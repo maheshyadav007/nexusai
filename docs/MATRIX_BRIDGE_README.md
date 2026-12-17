@@ -58,23 +58,26 @@ NexusAI sends it as `Authorization: Bearer <token>` to the local API, verifies `
 
 ## 3. Connect NexusAI
 
-Set this environment variable in the process that starts the NexusAI backend, then start or
-restart that backend using your usual launcher:
+Put the handoff file in the `messengers` folder of the NexusAI Home, one file per bridge, e.g.
+`Home/messengers/company.json`. NexusAI watches that folder (file events, no polling):
+
+- **New file:** that bridge connects.
+- **File changed** (new agent IDs, token path or port), or its token file changed: it reconnects
+  with the new values. Writing the same content again changes nothing.
+- **File removed:** that bridge disconnects. Its rooms and history stay.
+- **Bad file:** logged, that bridge stays disconnected, the others carry on.
+
+Write the file as `<name>.tmp` and rename it, so it's never read half written. Each file needs
+its own `source_id`. Several bridges can be connected at once.
+
+The older environment variable still works for one handoff, read at startup:
 
 ```sh
 export NEXUSAI_MATRIX_HANDOFF="/absolute/path/to/bridge/handoff.json"
 ```
 
-On PowerShell:
-
-```powershell
-$env:NEXUSAI_MATRIX_HANDOFF = 'C:\path\to\bridge\handoff.json'
-```
-
-Setting it only for the frontend does not connect the reader. Changing the handoff requires a
-backend restart. The current runtime supports one configured handoff/reader per backend instance.
 Open Messages after startup. NexusAI verifies identity, syncs rooms and history, then continues
-incremental polling. The UI reads NexusAI's database/API; it does not contact the bridge directly.
+incremental syncing. The UI reads NexusAI's database/API; it does not contact the bridge directly.
 
 ## 4. Required Matrix endpoints
 
@@ -145,6 +148,36 @@ redactions via `m.room.redaction`, and reactions via `m.reaction`. Supply `m.rec
 and/or `m.fully_read` account-data events for read state. Only joined members should appear in
 the current participant list. Attachments currently import metadata; media downloading is absent.
 
+### Room kind, read-only rooms and profiles
+
+NexusAI works out each room's kind, in this order:
+
+1. A `com.nexusai.room_kind` state event (`state_key` `""`, content `{"kind": "direct" | "group" |
+   "channel"}`): the bridge saying it outright wins.
+2. **Direct:** the room is in the owner's `m.direct` account data (global `account_data` in
+   `/sync`, `{user_id: [room_ids]}`), or the owner's member event has `"is_direct": true`.
+3. **Channel:** the owner can't post (below), or `m.room.join_rules` is `public`.
+4. **Direct:** no `m.room.name` and exactly two joined members. Its name is the other person's.
+5. Otherwise **group**.
+
+**Read only:** from `m.room.power_levels`. The owner can post when their level (`users[owner]`,
+else `users_default`, default 0) is at least the level for `m.room.message` (`events`, else
+`events_default`, default 0). A read-only room keeps everything local: nothing is sent, and
+Posty answers in NexusAI.
+
+**Profiles:** put a block in each `m.room.member` event's content. Every field is optional:
+
+```json
+"com.nexusai.profile": {
+  "email": "ana@company.example", "department": "Sync platform", "dept_code": "SP-42",
+  "role": "Lead", "company": "Company", "location": "Bangalore", "timezone": "Asia/Kolkata",
+  "employee_id": "E1234", "nickname": "Ana", "user_type": "human"
+}
+```
+
+`user_type` is `human` or `bot`; IDs in the handoff's `agent_user_ids` are always bots. The
+standard `m.tz` in the member content is read as the time zone when `timezone` is missing.
+
 Encrypted rooms are skipped (logged, the other rooms still sync): this reader has no Matrix
 E2EE/decryption support.
 
@@ -170,6 +203,8 @@ The runner must:
 4. Put the sent message in the next `/sync` like any other, with
    `"unsigned": {"transaction_id": "<txnId>"}` on it. That marks it sent in NexusAI and keeps it
    from being stored twice.
+   If that echo hasn't come within 5 minutes of the `200`, NexusAI marks the message failed
+   (with Retry, as the same `txnId`).
 
 Read receipts (`POST …/receipt/m.read/{eventId}`) are the other outbound request.
 

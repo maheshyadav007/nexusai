@@ -3,7 +3,7 @@ source plugin that meets NexusAI only here: `messages.ingest` in, `messages.send
 namespaced by its source, and every record keeps `meta` for whatever a source has that isn't
 modelled, so nothing a source sends is dropped."""
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -488,6 +488,8 @@ class Messenger(BaseModel):
     rooms: int
     send: bool
     posty_tag: bool
+    # Words at the start of the person's own message that call their Posty.
+    posty_words: list[str]
     defaults: RoomPostyRules
     custom_rooms: list[CustomRoom]
     failed: list[FailedSend]
@@ -509,6 +511,9 @@ class SetMessenger(BaseModel):
     source: str
     send: bool | None = None
     posty_tag: bool | None = None
+    posty_words: list[Annotated[str, Field(min_length=2, max_length=40)]] | None = Field(
+        default=None, max_length=10
+    )
     defaults: RoomPostyRules | None = None
 
 

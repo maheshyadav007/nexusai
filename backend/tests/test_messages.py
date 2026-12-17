@@ -761,7 +761,7 @@ def test_posty_messages_in_a_group_start_with_the_via_posty_line(
         )
         approval = wait(lambda: post(client, "approvals.list")["approvals"], "the approval")[0]
         first, rest = approval["detail"].split("\n", 1)
-        assert first.startswith("Via Posty · ") and first.removeprefix("Via Posty · ") in (
-            messages_store.POSTY_LINES
-        )
+        assert first.startswith("Via Mahesh's Posty · ") and first.removeprefix(
+            "Via Mahesh's Posty · "
+        ) in (messages_store.POSTY_LINES)
         assert rest == "BOM due Friday."
