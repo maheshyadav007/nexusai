@@ -10,6 +10,7 @@ import { ALL_ROOMS, useMarkRoomRead, useOpenRoomSession, useRoomSessions, useRoo
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { RoomConversation } from "./RoomConversation";
 import { Icon } from "@/ui/icons";
+import { roomIcon } from "@/ui/features/messages/roomIcon";
 import { LiveDot } from "@/ui/primitives/LiveDot";
 import { Avatar } from "@/ui/primitives/Avatar";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
@@ -77,7 +78,7 @@ function useRoomMenu(room: number, onChoose: (id: number) => void): MenuFor {
         { id: "send-default", label: t("rooms.posty.sendDefault"), checked: !row.reply_custom, ...(row.reply_custom ? {} : { hint: t(row.reply_where === "source" ? "rooms.posty.sendOn" : "rooms.posty.sendOff") }), disabled: setRoom.isPending, onSelect: () => setRoom.mutate({ id: row.id, reset: ["reply_where"] }) },
         { id: "send-on", label: t("rooms.posty.sendOn"), checked: row.reply_custom && row.reply_where === "source", disabled: setRoom.isPending, onSelect: () => setRoom.mutate({ id: row.id, reply_where: "source" }) },
         { id: "send-off", label: t("rooms.posty.sendOff"), checked: row.reply_custom && row.reply_where === "nexusai", disabled: setRoom.isPending, onSelect: () => setRoom.mutate({ id: row.id, reply_where: "nexusai" }) },
-      ] }] : []),
+      ] }] : row.read_only ? [{ id: "send", label: t("rooms.posty.sendToRoom"), hint: t("rooms.readOnly.cantPost"), disabled: true }] : []),
       ...(row.posty_custom ? [{ id: "use_defaults", label: t("rooms.posty.useDefaults"), disabled, onSelect: () => setRoom.mutate({ id: row.id, reset: ["posty"] }) }] : []),
       { id: "manage_modes", label: t("permissions.manageModes"), divider: true, onSelect: () => router.push("/settings?section=permissions") },
     ] },
@@ -192,7 +193,7 @@ function RoomList({ rows, room, onChoose, menu }: { rows: readonly RoomRow[]; ro
           <li key={row.id}>
             <ContextMenu items={menu(row)}>
             <Pressable data-testid="messages-room" aria-current={row.id === room || undefined} onClick={() => onChoose(row.id)} className={`focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-fast ${row.id === room ? "bg-selected" : "hover:bg-hover"}`}>
-              <span className="relative shrink-0"><Avatar name={row.name} size="md" />{running.has(row.id) ? <span className="absolute bottom-0 right-0"><LiveDot tone={running.get(row.id) === "waiting" ? "waiting" : "running"} label={t(running.get(row.id) === "waiting" ? "rooms.waiting" : "rooms.busy", { agent })} /></span> : null}</span>
+              <span className="relative shrink-0"><Avatar name={row.name} icon={roomIcon(row.kind)} size="md" />{running.has(row.id) ? <span className="absolute bottom-0 right-0"><LiveDot tone={running.get(row.id) === "waiting" ? "waiting" : "running"} label={t(running.get(row.id) === "waiting" ? "rooms.waiting" : "rooms.busy", { agent })} /></span> : null}</span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex items-baseline gap-2">
                   {row.pinned ? <Icon name="roomPin" className="h-3 w-3 shrink-0 self-center text-ink-faint" /> : null}
@@ -225,7 +226,7 @@ function Faces({ rows, room, onChoose, menu }: { rows: readonly RoomRow[]; room:
           <ContextMenu items={menu(row)}>
           <Tooltip content={row.unread ? `${row.name} · ${t("rooms.unread", { count: row.unread })}` : row.name} side="right">
             <Pressable data-testid="messages-room" aria-label={row.name} aria-current={row.id === room || undefined} onClick={() => onChoose(row.id)} className={`focus-ring relative flex rounded-full p-1 ${row.id === room ? "bg-selected" : "hover:bg-hover"}`}>
-              <Avatar name={row.name} size="md" />
+              <Avatar name={row.name} icon={roomIcon(row.kind)} size="md" />
               {row.unread ? <span aria-hidden className="absolute right-0 top-0 h-2 w-2 rounded-full bg-seal-wax" /> : null}
             </Pressable>
           </Tooltip>

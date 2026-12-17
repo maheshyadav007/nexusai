@@ -6,6 +6,7 @@ import { useLeadName } from "@/ui/client/home";
 import { useMessenger, useRetrySend, useSetMessenger, useSetRoom } from "@/ui/client/messages";
 import { usePermissionModes } from "@/ui/client/sessions";
 import { Button } from "@/ui/primitives/Button";
+import { ChipInput } from "@/ui/primitives/ChipInput";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Popover } from "@/ui/primitives/Popover";
@@ -35,7 +36,7 @@ function Sheet({ messenger }: { messenger: Messenger }) {
   const modes = usePermissionModes();
   const options = (modes.data?.modes ?? []).map((mode) => ({ value: mode.id, label: mode.name }));
   const busy = set.isPending;
-  const save = (change: { send?: boolean; posty_tag?: boolean; defaults?: RoomPostyRules }) => set.mutate({ source: messenger.source, ...change });
+  const save = (change: { send?: boolean; posty_tag?: boolean; posty_words?: string[]; defaults?: RoomPostyRules }) => set.mutate({ source: messenger.source, ...change });
   const rules = messenger.defaults;
   const rule = (change: Partial<RoomPostyRules>) => save({ defaults: { ...rules, ...change } });
   const broken = messenger.state === "error";
@@ -54,7 +55,7 @@ function Sheet({ messenger }: { messenger: Messenger }) {
         <ul aria-label={t("messenger.failed", { count: messenger.failed.length })} className="flex flex-col gap-1 rounded-lg bg-status-danger/10 p-2">
           {messenger.failed.map((item) => (
             <li key={item.id} className="flex items-center gap-3 rounded-md px-2 py-1 text-md">
-              <span className="text-status-danger">{t("messenger.failed", { count: 1 })}</span>
+              <span className="text-status-danger">{t("messenger.failed", { count: 1 })}{item.unconfirmed ? ` · ${t("messenger.unconfirmed")}` : ""}</span>
               <span className="min-w-0 flex-1 truncate text-ink-secondary">{item.room_name} · {item.text}</span>
               <Button size="inline" loading={retry.isPending} onClick={() => retry.mutate(item.id)}>{t("messenger.retry")}</Button>
             </li>
@@ -73,6 +74,11 @@ function Sheet({ messenger }: { messenger: Messenger }) {
             <Row label={t("messenger.posty.behalf")}>
               <Select quiet label={t("rooms.posty.behalfMode")} value={rules.behalf_mode} options={options} disabled={busy} onChange={(behalf_mode) => rule({ behalf_mode })} />
               <Switch hideLabel label={t("messenger.posty.behalf")} checked={!!rules.on_me} disabled={busy} onChange={(on_me) => rule({ on_me })} />
+            </Row>
+            <Row label={t("messenger.words", { agent })}>
+              <span className="w-1/2 rounded-md border border-line-subtle bg-surface-page">
+                <ChipInput label={t("messenger.words", { agent })} values={messenger.posty_words} onChange={(posty_words) => save({ posty_words })} placeholder={t("messenger.words.add")} more={t("messenger.words.add")} />
+              </span>
             </Row>
           </Group>
           <Label>{t("messenger.sending")}</Label>

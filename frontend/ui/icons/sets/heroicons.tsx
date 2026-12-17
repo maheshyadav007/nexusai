@@ -101,6 +101,11 @@ export const HEROICONS = {
   filter: FunnelIcon,
   chevronDown: ChevronDownIcon,
   soundOn: SpeakerWaveIcon,
+  // A message room by kind: a group, a channel or announcements; read only; a bot.
+  roomGroup: UsersIcon,
+  roomChannel: SpeakerWaveIcon,
+  readOnly: LockClosedIcon,
+  bot: CpuChipIcon,
   soundOff: SpeakerXMarkIcon,
   notificationsOff: BellSlashIcon,
   chevronLeft: ChevronLeftIcon,

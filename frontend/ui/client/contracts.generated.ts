@@ -3749,6 +3749,8 @@ export type PostyCustom = boolean;
 export type ReplyWhere1 = "nexusai" | "source";
 export type ReplyCustom = boolean;
 export type CanSend = boolean;
+export type ReadOnly1 = boolean;
+export type Person = string | null;
 export type Marks1 = ("from_me" | "mentions_posty" | "mentions_me" | "mentions_my_team" | "mentions_all")[];
 export type Rooms1 = RoomRow[];
 export type Active6 = number;
@@ -3784,6 +3786,7 @@ export type Versions3 = number;
 export type Seen3 = boolean;
 export type Mentions2 = PersonRef[];
 export type Members1 = PersonRef[];
+export type People5 = MessagePerson[];
 export type Topic1 = string;
 export type Messages9 = ShownMessage[];
 export type Total12 = number;
@@ -3839,6 +3842,7 @@ export type Room5 = number;
 export type RoomName1 = string;
 export type Text36 = string;
 export type Created12 = string;
+export type Unconfirmed = boolean;
 export type Source23 = string;
 export type Name71 = string;
 export type PersonId1 = string;
@@ -10669,6 +10673,8 @@ export interface RoomRow {
   reply_where: ReplyWhere1;
   reply_custom?: ReplyCustom;
   can_send: CanSend;
+  read_only?: ReadOnly1;
+  person?: Person;
   marks?: Marks1;
   [k: string]: unknown;
 }
@@ -10724,6 +10730,7 @@ export interface Meta3 {
 export interface RoomView {
   room: RoomRow;
   members?: Members1;
+  people?: People5;
   topic?: Topic1;
   messages: Messages9;
   total: Total12;
@@ -10914,6 +10921,7 @@ export interface FailedSend {
   room_name: RoomName1;
   text: Text36;
   created: Created12;
+  unconfirmed?: Unconfirmed;
   [k: string]: unknown;
 }
 /**

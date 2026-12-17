@@ -385,6 +385,13 @@ def test_send_goes_to_matrix_once_and_its_echo_marks_it_sent(
             wait_for(
                 lambda: any("/send/m.room.message/" + outgoing.id in p for p in transport.paths)
             )
+            # The server answered (not just got the request): its echo is in the next sync.
+            wait_for(
+                lambda: db.fetch_all(
+                    "SELECT 1 FROM chat_outbox WHERE id=? AND waiting_since IS NOT NULL",
+                    (outgoing.id,),
+                )
+            )
             reader.sync_once()
             row = db.fetch_all("SELECT * FROM chat_messages WHERE client_id=?", (outgoing.id,))[0]
             assert row["from_me"] == 1

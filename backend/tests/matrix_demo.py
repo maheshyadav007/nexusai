@@ -193,6 +193,14 @@ def seed(db: MatrixDB, root: Path, username: str, port: int) -> dict[str, Any]:
                     "INSERT OR REPLACE INTO users VALUES (?,?)",
                     (mxid(person), person["display_name"]),
                 )
+
+        def known(member: dict[str, Any], people: dict[str, Any] = world.people) -> dict[str, Any]:
+            """A room member with everything the world knows about them."""
+            return next(
+                (p for p in people.values() if p["source_person_id"] == member["source_person_id"]),
+                member,
+            )
+
         for room in rooms:
             rid = room_id(room["source_room_id"])
             scenarios[f"{world.name}/{room['source_room_id']}"] = rid
@@ -205,7 +213,24 @@ def seed(db: MatrixDB, root: Path, username: str, port: int) -> dict[str, Any]:
                     rid,
                     owner,
                     "m.room.member",
-                    {"membership": "join", "displayname": member["display_name"]},
+                    {
+                        "membership": "join",
+                        "displayname": member["display_name"],
+                        # What a company bridge knows about people, for their card.
+                        "com.nexusai.profile": {
+                            key: value
+                            for key, value in {
+                                "role": known(member).get("title", ""),
+                                "department": known(member).get("department", ""),
+                                "email": known(member).get("email", ""),
+                                "company": "Korvia",
+                                "location": "Bangalore",
+                                "timezone": "Asia/Kolkata",
+                                "user_type": "bot" if known(member).get("is_bot") else "human",
+                            }.items()
+                            if value
+                        },
+                    },
                     state_key=mxid(member),
                 )
             # How Matrix says what a room is: m.direct for a DM, a public join rule for a

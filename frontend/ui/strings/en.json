@@ -3676,5 +3676,18 @@
   "rooms.posty.sendDefault": "Default",
   "rooms.posty.sendOn": "On",
   "rooms.posty.sendOff": "Off",
-  "rooms.posty.useDefaults": "Use defaults"
+  "rooms.posty.useDefaults": "Use defaults",
+  "rooms.readOnly": "Read only",
+  "rooms.readOnly.cantPost": "Can't post here",
+  "person.localTime": "Local time",
+  "person.company": "Company",
+  "person.email": "Email",
+  "person.employeeId": "Employee ID",
+  "person.id": "Matrix ID",
+  "person.bot": "Bot",
+  "person.message": "Message",
+  "person.copyId": "Copy ID",
+  "messenger.words": "Call {agent} with",
+  "messenger.words.add": "Add a word",
+  "messenger.unconfirmed": "not confirmed in 5 min"
 }

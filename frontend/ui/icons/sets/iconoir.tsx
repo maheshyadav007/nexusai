@@ -10,7 +10,8 @@ import { Pin, PinSlash,
   MailIn, MailOpen, Minus, MoreHoriz, MoreVert, MultiplePages, NavArrowDown, NavArrowLeft, NavArrowRight, Page, Plus, Puzzle,
   Refresh, RefreshDouble, Repeat, Reply, ReplyToMessage, Search, Send, Settings, ShieldCheck, SidebarCollapse, SidebarExpand,
   SoundHigh, SoundOff, Square, Star, SunLight, Terminal, ThumbsDown, ThumbsUp, Trash, TriangleFlag, Upload, ViewColumns3,
-  ViewGrid, WarningCircle, WifiOff, Xmark, MediaImage, Table, Code, HelpCircle, HalfMoon
+  ViewGrid, WarningCircle, WifiOff, Xmark, MediaImage, Table, Code, HelpCircle, HalfMoon,
+  Group,
 } from "iconoir-react";
 import type { IconSet } from "../names";
 
@@ -89,6 +90,11 @@ export const ICONOIR = {
   filter: Filter,
   chevronDown: NavArrowDown,
   soundOn: SoundHigh,
+  // A message room by kind: a group, a channel or announcements; read only; a bot.
+  roomGroup: Group,
+  roomChannel: SoundHigh,
+  readOnly: Lock,
+  bot: Cpu,
   soundOff: SoundOff,
   notificationsOff: BellOff,
   chevronLeft: NavArrowLeft,

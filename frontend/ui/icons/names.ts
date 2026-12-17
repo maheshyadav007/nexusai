@@ -35,6 +35,8 @@ export const ICON_NAMES = [
   "fileText", "fileImage", "fileTable", "fileCode", "fileArchive",
   // Help and guide, and the dark theme's switch in the account menu.
   "help", "darkMode",
+  // Message rooms: a group, a channel or announcements, read only, and a bot (2026-12-17).
+  "roomGroup", "roomChannel", "readOnly", "bot",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

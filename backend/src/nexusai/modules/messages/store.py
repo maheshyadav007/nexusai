@@ -16,6 +16,7 @@ from nexusai.contracts.messages import (
     IngestBatch,
     IngestMessage,
     IngestResult,
+    MessagePerson,
     MessageSource,
     MessageSummary,
     MessageTagged,
@@ -640,6 +641,17 @@ def room_row(db: Database, room: Any, manifests: dict[str, MessageSource]) -> Ro
         reply_where=reply if can_send else "nexusai",
         reply_custom=room["reply_where"] is not None,
         can_send=can_send,
+        person=next(
+            (
+                member["source_person_id"]
+                for member in json.loads(room["members"])
+                if member["source_person_id"] != (manifest.identity.person_id if manifest else "")
+            ),
+            None,
+        )
+        if room["kind"] == "direct"
+        else None,
+        read_only=manifest is not None and "send" in manifest.capabilities and not can_send,
         marks=marks,
     )
 
@@ -744,10 +756,35 @@ def view(db: Database, room: int, before: int | None, limit: int) -> RoomView:
         f"SELECT * FROM ({NUMBERED}) WHERE number BETWEEN ? AND ? ORDER BY number",  # noqa: S608
         (room, first, upto),
     )
+    members = [PersonRef.model_validate(member) for member in json.loads(found["members"])]
+    ids = [member.source_person_id for member in members]
+    people = (
+        db.fetch_all(
+            "SELECT * FROM chat_people WHERE source = ? AND source_person_id IN"  # noqa: S608
+            f" ({', '.join('?' * len(ids))})",
+            (found["source"], *ids),
+        )
+        if ids
+        else []
+    )
     return RoomView(
         room=room_row(db, found, manifests),
         topic=found["topic"],
-        members=[PersonRef.model_validate(member) for member in json.loads(found["members"])],
+        members=members,
+        people=[
+            MessagePerson(
+                source_person_id=row["source_person_id"],
+                display_name=row["display_name"],
+                handle=row["handle"],
+                email=row["email"],
+                phone=row["phone"],
+                department=row["department"],
+                title=row["title"],
+                is_bot=bool(row["is_bot"]),
+                meta=json.loads(row["meta"]),
+            )
+            for row in people
+        ],
         messages=[_shown(row) for row in rows],
         total=total,
         first=first if rows else 0,

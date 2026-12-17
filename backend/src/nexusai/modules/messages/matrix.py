@@ -791,7 +791,7 @@ def page(db: Any) -> MessengerPage:
         (found.id,),
     )
     failed = db.fetch_all(
-        "SELECT o.id, o.room, r.name, o.text, o.created FROM chat_outbox o"
+        "SELECT o.id, o.room, r.name, o.text, o.created, o.waiting_since FROM chat_outbox o"
         " JOIN chat_rooms r ON r.id = o.room WHERE o.source = ? AND o.status = 'failed'"
         " ORDER BY o.created",
         (found.id,),
@@ -822,6 +822,7 @@ def page(db: Any) -> MessengerPage:
                     room_name=row["name"],
                     text=row["text"],
                     created=row["created"],
+                    unconfirmed=row["waiting_since"] is not None,
                 )
                 for row in failed
             ],

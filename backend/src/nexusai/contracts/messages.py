@@ -288,6 +288,10 @@ class RoomRow(BaseModel):
     # The room set where answers go itself, instead of following its messenger.
     reply_custom: bool = False
     can_send: bool
+    # The messenger can send but this room won't let the person post (Matrix power levels).
+    read_only: bool = False
+    # A DM: the other person's id, so their card can open this room.
+    person: str | None = None
     # What others' messages since the person last wrote in the room were about them: shown on its
     # row until they write there again, read or not.
     marks: list[Tag] = Field(default_factory=list)
@@ -332,6 +336,8 @@ class ShownMessage(BaseModel):
 class RoomView(BaseModel):
     room: RoomRow
     members: list[PersonRef] = Field(default_factory=list)
+    # What the source knows about each member (email, department, time zone...), for their card.
+    people: list[MessagePerson] = Field(default_factory=list)
     topic: str = ""
     messages: list[ShownMessage]
     total: int
@@ -475,6 +481,8 @@ class FailedSend(BaseModel):
     room_name: str
     text: str
     created: str
+    # The messenger took it but never showed it back in time, rather than refusing it.
+    unconfirmed: bool = False
 
 
 class Messenger(BaseModel):

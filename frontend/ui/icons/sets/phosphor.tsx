@@ -10,6 +10,7 @@ import { PushPin, PushPinSlash,
   Pulse, PuzzlePiece, ShieldCheck, SidebarSimple, SlidersHorizontal, SpeakerHigh, SpeakerSlash, Stack, Stop, Tag, TerminalWindow,
   Star, ThumbsDown, ThumbsUp, Trash, Tray, UploadSimple, UserCircle, UsersThree, WarningCircle, WifiSlash, X, FileText, FileImage, FileXls, FileCode, FileZip, Question, Moon,
   MagnifyingGlassPlus, MagnifyingGlassMinus, CornersOut,
+  Robot,
 } from "@phosphor-icons/react";
 import type { Glyph, IconSet } from "../names";
 
@@ -97,6 +98,11 @@ export const PHOSPHOR = {
   filter: Funnel,
   chevronDown: CaretDown,
   soundOn: SpeakerHigh,
+  // A message room by kind: a group, a channel or announcements; read only; a bot.
+  roomGroup: UsersThree,
+  roomChannel: SpeakerHigh,
+  readOnly: LockSimple,
+  bot: Robot,
   soundOff: SpeakerSlash,
   notificationsOff: BellSimpleSlash,
   chevronLeft: CaretLeft,
