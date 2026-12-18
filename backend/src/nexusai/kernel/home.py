@@ -24,6 +24,7 @@ SUBFOLDERS = (
     "scratch",
     "skills",
     "messages",
+    "messengers",
 )
 NETWORK_FILESYSTEMS = {"nfs", "nfs4", "smbfs", "smb", "cifs", "afpfs", "webdav", "fuse.sshfs"}
 CLOUD_MARKERS = (

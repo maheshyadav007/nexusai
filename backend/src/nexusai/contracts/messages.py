@@ -3,9 +3,11 @@ source plugin that meets NexusAI only here: `messages.ingest` in, `messages.send
 namespaced by its source, and every record keeps `meta` for whatever a source has that isn't
 modelled, so nothing a source sends is dropped."""
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from nexusai.contracts.agent import SessionStatus
 
 Transport = Literal["inbox", "push", "mcp"]
 Capability = Literal[
@@ -225,6 +227,8 @@ class IngestResult(BaseModel):
     unchanged: int
     deleted: int
     tagged: int
+    mentions_me: int = 0
+    mentions_posty: int = 0
 
 
 class SaveMessageSource(BaseModel):
@@ -250,6 +254,15 @@ class ListMessageSources(BaseModel):
     pass
 
 
+class RoomPostyRules(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    on_posty: bool = True
+    on_me: bool = False
+    direct_mode: str = Field(default="auto", min_length=1, max_length=64)
+    behalf_mode: str = Field(default="plan", min_length=1, max_length=64)
+
+
 class RoomRow(BaseModel):
     id: int
     source: str
@@ -261,12 +274,24 @@ class RoomRow(BaseModel):
     unread: int
     # Tags for the person or an agent not yet seen.
     tagged: int
+    mentions_me: int = 0
+    mentions_posty: int = 0
     last_at: str | None
     last_text: str | None
     pinned: bool
     ai_level: AiLevel
+    # What starts Posty here: the room's own choice, else its messenger's defaults. None: this
+    # source uses the AI level instead.
+    posty: RoomPostyRules | None = None
+    posty_custom: bool = False
     reply_where: ReplyWhere
+    # The room set where answers go itself, instead of following its messenger.
+    reply_custom: bool = False
     can_send: bool
+    # The messenger can send but this room won't let the person post (Matrix power levels).
+    read_only: bool = False
+    # A DM: the other person's id, so their card can open this room.
+    person: str | None = None
     # What others' messages since the person last wrote in the room were about them: shown on its
     # row until they write there again, read or not.
     marks: list[Tag] = Field(default_factory=list)
@@ -305,10 +330,15 @@ class ShownMessage(BaseModel):
     meta: dict[str, Any]
     # Read in NexusAI: the first one that isn't is where "New" goes when the room opens.
     seen: bool = True
+    mentions: list[PersonRef] = Field(default_factory=list)
 
 
 class RoomView(BaseModel):
     room: RoomRow
+    members: list[PersonRef] = Field(default_factory=list)
+    # What the source knows about each member (email, department, time zone...), for their card.
+    people: list[MessagePerson] = Field(default_factory=list)
+    topic: str = ""
     messages: list[ShownMessage]
     total: int
     # The number of the first message shown.
@@ -336,7 +366,10 @@ class SetRoom(BaseModel):
     id: int
     pinned: bool | None = None
     ai_level: AiLevel | None = None
+    posty: RoomPostyRules | None = None
     reply_where: ReplyWhere | None = None
+    # Back to following the messenger's defaults.
+    reset: list[Literal["posty", "reply_where"]] = Field(default_factory=list)
 
 
 class SearchMessages(BaseModel):
@@ -395,6 +428,7 @@ class RoomSession(BaseModel):
     session: str
     # An agent is working in the room's chat right now.
     running: bool = False
+    status: SessionStatus | None = None
 
 
 class ListRoomSessions(BaseModel):
@@ -424,3 +458,74 @@ class MessageTagged(BaseModel):
     source: str
     sender: str
     text: str
+
+
+class MessageSummary(BaseModel):
+    mentions: int
+    mentions_me: int
+    mentions_posty: int
+
+
+class GetMessageSummary(BaseModel):
+    pass
+
+
+class CustomRoom(BaseModel):
+    id: int
+    name: str
+
+
+class FailedSend(BaseModel):
+    id: str
+    room: int
+    room_name: str
+    text: str
+    created: str
+    # The messenger took it but never showed it back in time, rather than refusing it.
+    unconfirmed: bool = False
+
+
+class Messenger(BaseModel):
+    """Settings › Messenger: the Matrix source, its sending switches and its rooms' defaults."""
+
+    source: str
+    name: str
+    person_id: str
+    state: str
+    error: str | None = None
+    rooms: int
+    send: bool
+    posty_tag: bool
+    # Words at the start of the person's own message that call their Posty.
+    posty_words: list[str]
+    defaults: RoomPostyRules
+    custom_rooms: list[CustomRoom]
+    failed: list[FailedSend]
+
+
+class MessengerPage(BaseModel):
+    messenger: Messenger | None = None
+
+
+class GetMessenger(BaseModel):
+    pass
+
+
+class SetMessenger(BaseModel):
+    """Only the fields present change."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source: str
+    send: bool | None = None
+    posty_tag: bool | None = None
+    posty_words: list[Annotated[str, Field(min_length=2, max_length=40)]] | None = Field(
+        default=None, max_length=10
+    )
+    defaults: RoomPostyRules | None = None
+
+
+class RetrySend(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=64)

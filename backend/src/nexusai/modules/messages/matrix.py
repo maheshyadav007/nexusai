@@ -1,0 +1,847 @@
+"""Local Matrix Client-Server reader. The homeserver database is never opened by NexusAI.
+
+A handoff file supplies the loopback URL, exact owner MXID and token-file location. State,
+raw events and the sync cursor survive restarts; ingestion is replay-safe before the cursor
+advances. Sends go out by Matrix's own send endpoint, with the outbox id as the transaction id.
+No discovery, remote media fetching or encryption.
+
+Bridges connect by handoff files in Home/messengers/ (one per bridge), watched without polling:
+a new file connects, a change reconnects with its new IDs or token, a removed one disconnects.
+"""
+
+import hashlib
+import ipaddress
+import json
+import os
+import threading
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote, urlsplit
+
+import httpx
+import structlog
+from pydantic import BaseModel, Field
+from watchdog.events import FileSystemEvent, FileSystemEventHandler
+from watchdog.observers import Observer
+
+from nexusai.contracts.events import AppEvent
+from nexusai.contracts.messages import (
+    CustomRoom,
+    FailedSend,
+    IngestBatch,
+    MessageSource,
+    Messenger,
+    MessengerPage,
+    OutgoingMessage,
+    RoomKind,
+    SetMessenger,
+    SourceIdentity,
+)
+from nexusai.kernel.database import Migration
+from nexusai.kernel.module import CommandError, Context
+from nexusai.modules.messages import store
+from nexusai.modules.messages import tags as tagging
+
+log = structlog.get_logger()
+MIGRATION = Migration(
+    "matrix_sync_001",
+    """
+CREATE TABLE matrix_sync (
+ source TEXT PRIMARY KEY, homeserver TEXT NOT NULL, user_id TEXT NOT NULL,
+ next_batch TEXT, state TEXT NOT NULL DEFAULT 'starting', error TEXT);
+CREATE TABLE matrix_state (
+ source TEXT NOT NULL, room TEXT NOT NULL, type TEXT NOT NULL, state_key TEXT NOT NULL,
+ event TEXT NOT NULL, PRIMARY KEY(source, room, type, state_key));
+CREATE TABLE matrix_events (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, room TEXT NOT NULL,
+ event_id TEXT NOT NULL, event TEXT NOT NULL, UNIQUE(source, event_id));
+CREATE INDEX matrix_events_room ON matrix_events(source, room, id);
+""",
+)
+
+
+class Handoff(BaseModel):
+    homeserver_url: str
+    person_user_id: str = Field(pattern=r"^@[^:]+:.+$")
+    person_access_token_file: str
+    source_id: str = Field(default="matrix", pattern=r"^[a-z][a-z0-9-]{1,39}$")
+    source_name: str = "Matrix"
+    agent_user_ids: list[str] = Field(default_factory=list)
+
+    @classmethod
+    def read(cls, path: Path) -> Handoff:
+        result = cls.model_validate_json(path.read_text(encoding="utf-8"))
+        url = urlsplit(result.homeserver_url)
+        try:
+            local = ipaddress.ip_address(url.hostname or "").is_loopback
+        except ValueError:
+            local = False
+        if (
+            not local
+            or url.scheme not in {"http", "https"}
+            or url.username
+            or url.password
+            or url.query
+            or url.fragment
+            or url.path not in {"", "/"}
+        ):
+            raise ValueError("Matrix homeserver_url must be a loopback HTTP(S) origin")
+        token = Path(result.person_access_token_file)
+        if not token.is_absolute():
+            result.person_access_token_file = str((path.parent / token).resolve())
+        return result
+
+
+def iso(timestamp: int | float) -> str:
+    return datetime.fromtimestamp(timestamp / 1000, UTC).isoformat()
+
+
+# A send the server took but whose echo never came is failed after this, so nobody waits forever.
+# Long enough for a bridge that passes messages on every few seconds and syncs every minute.
+CONFIRM_WITHIN = timedelta(minutes=5)
+# What the bridge may put in a member event about a person (a namespaced block of its own).
+PROFILE = "com.nexusai.profile"
+PROFILE_META = ("dept_code", "company", "location", "employee_id", "nickname")
+
+
+def room_kind(
+    states: list[dict[str, Any]], me: str, room: str, direct: set[str]
+) -> tuple[RoomKind, bool]:
+    """A room's kind and whether the person may post in it, from its state. The bridge's own
+    `com.nexusai.room_kind` wins; then m.direct, then who may post, then a public join rule."""
+    state = {(event["type"], event.get("state_key")): event.get("content", {}) for event in states}
+    levels = state.get(("m.room.power_levels", ""))
+    can_send = True
+    if levels is not None:
+        mine = levels.get("users", {}).get(me, levels.get("users_default", 0))
+        need = levels.get("events", {}).get("m.room.message", levels.get("events_default", 0))
+        can_send = int(mine) >= int(need)
+    said = state.get(("com.nexusai.room_kind", ""), {}).get("kind")
+    if said in ("direct", "group", "channel"):
+        return said, can_send
+    if room in direct or state.get(("m.room.member", me), {}).get("is_direct") is True:
+        return "direct", can_send
+    if not can_send or state.get(("m.room.join_rules", ""), {}).get("join_rule") == "public":
+        return "channel", can_send
+    joined = [
+        key
+        for (kind, key), content in state.items()
+        if kind == "m.room.member" and content.get("membership") == "join"
+    ]
+    if ("m.room.name", "") not in state and len(joined) == 2:
+        return "direct", can_send
+    return "group", can_send
+
+
+class MatrixReader:
+    def __init__(
+        self, ctx: Context, handoff: Handoff, transport: httpx.BaseTransport | None = None
+    ):
+        self.ctx = ctx
+        self.config = handoff
+        self.source = handoff.source_id
+        token = Path(handoff.person_access_token_file).read_text(encoding="utf-8").strip()
+        if not token:
+            raise ValueError("Matrix token file is empty")
+        self.token = token
+        self.http = httpx.Client(
+            base_url=handoff.homeserver_url.rstrip("/"),
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=20,
+            follow_redirects=False,
+            trust_env=False,
+            transport=transport,
+        )
+        self.halt = threading.Event()
+        self.thread: threading.Thread | None = None
+        self.verified = False
+        self.lock = threading.Lock()
+        with ctx.bus.db.transaction() as tx:
+            existing = tx.execute(
+                "SELECT homeserver, user_id FROM matrix_sync WHERE source = ?", (self.source,)
+            ).fetchone()
+            if existing and (
+                existing["homeserver"] != handoff.homeserver_url
+                or existing["user_id"] != handoff.person_user_id
+            ):
+                self.http.close()
+                raise ValueError("Use a new source_id when switching Matrix server or identity")
+            tx.execute(
+                "INSERT INTO matrix_sync(source, homeserver, user_id) VALUES (?, ?, ?) ON "
+                "CONFLICT(source) DO NOTHING",
+                (self.source, handoff.homeserver_url, handoff.person_user_id),
+            )
+
+    def get(self, path: str, **params: Any) -> dict[str, Any]:
+        response = self.http.get(path, params=params)
+        response.raise_for_status()
+        return dict(response.json())
+
+    def verify(self) -> None:
+        identity = self.get("/_matrix/client/v3/account/whoami")
+        if identity.get("user_id") != self.config.person_user_id:
+            raise ValueError("Matrix access token does not belong to the configured person_user_id")
+        # Exact source identity is established by the server, not a fixture name or app profile.
+        # The person's switches (send to Matrix, the Posty tag) outlive restarts.
+        kept = store.source_of(self.ctx.bus.db, self.source)
+        source = MessageSource(
+            id=self.source,
+            name=self.config.source_name,
+            transport="push",
+            capabilities=[
+                "threads",
+                "replies",
+                "edits",
+                "deletes",
+                "mentions",
+                "reactions",
+                "attachments",
+                "read_receipts",
+                "send",
+            ],
+            identity=SourceIdentity(
+                person_id=identity["user_id"],
+                # Learnt from the rooms (keep_owner_name); kept across restarts.
+                display_name=kept.identity.display_name
+                if kept and kept.identity.person_id == identity["user_id"]
+                else "",
+            ),
+            reply_where=kept.reply_where if kept else "nexusai",
+            settings={
+                # The person's choices (Via line, room defaults) are kept as they are.
+                **(kept.settings if kept else {}),
+                "matrix": True,
+                "identity_mode": "exact",
+                "agent_user_ids": self.config.agent_user_ids,
+            },
+        )
+        store.save_source(self.ctx, source)
+        self.verified = True
+
+    def sync_once(self, timeout_ms: int = 0) -> str:
+        with self.lock:
+            if not self.verified:
+                self.verify()
+            previous = self.ctx.bus.db.fetch_all(
+                "SELECT next_batch FROM matrix_sync WHERE source = ?", (self.source,)
+            )[0]["next_batch"]
+            params: dict[str, Any] = {
+                "timeout": timeout_ms,
+                "filter": json.dumps({"room": {"timeline": {"limit": 100}}}),
+            }
+            if previous:
+                params["since"] = previous
+            data = self.get("/_matrix/client/v3/sync", **params)
+            next_batch = data.get("next_batch")
+            if not isinstance(next_batch, str) or not next_batch:
+                raise ValueError("Matrix /sync did not return next_batch")
+            for event in data.get("account_data", {}).get("events", []):
+                if event.get("type") == "m.direct":
+                    # Comes only when it changes, so it's kept like room state.
+                    with self.ctx.bus.db.transaction() as tx:
+                        tx.execute(
+                            "INSERT INTO matrix_state VALUES (?, '', 'm.direct', '', ?) ON "
+                            "CONFLICT(source, room, type, state_key) DO UPDATE SET event = "
+                            "excluded.event",
+                            (self.source, json.dumps(event)),
+                        )
+            for room_id, joined in data.get("rooms", {}).get("join", {}).items():
+                timeline = joined.get("timeline", {})
+                events = list(timeline.get("events", []))
+                if timeline.get("limited"):
+                    token = timeline.get("prev_batch")
+                    seen: set[str] = set()
+                    while token and token not in seen:
+                        seen.add(token)
+                        page = self.get(
+                            f"/_matrix/client/v3/rooms/{quote(room_id, safe='')}/messages",
+                            # Back to the last sync only, not to the room's first message.
+                            **{"from": token, "dir": "b", "limit": 100}
+                            | ({"to": previous} if previous else {}),
+                        )
+                        chunk = page.get("chunk", [])
+                        events = list(reversed(chunk)) + events
+                        end = page.get("end")
+                        if not chunk or not end or end == token:
+                            break
+                        token = end
+                self.import_room(room_id, joined, events)
+            # Leaving a room removes it from the live list, retaining its local history.
+            for room_id in data.get("rooms", {}).get("leave", {}):
+                with self.ctx.bus.db.transaction() as tx:
+                    tx.execute(
+                        "UPDATE chat_rooms SET archived = 1 WHERE source = ? AND source_room_id "
+                        "= ?",
+                        (self.source, room_id),
+                    )
+            self.keep_owner_name()
+            with self.ctx.bus.db.transaction() as tx:
+                tx.execute(
+                    "UPDATE matrix_sync SET next_batch = ?, state = 'live', error = NULL WHERE "
+                    "source = ?",
+                    (next_batch, self.source),
+                )
+            return next_batch
+
+    def keep_owner_name(self) -> None:
+        """The person's name as Matrix shows it, on the source's identity (the DM mention words)."""
+        source = store.source_of(self.ctx.bus.db, self.source)
+        rows = self.ctx.bus.db.fetch_all(
+            "SELECT display_name FROM chat_people WHERE source = ? AND source_person_id = ?",
+            (self.source, self.config.person_user_id),
+        )
+        name = rows[0]["display_name"] if rows else ""
+        if (
+            source
+            and name
+            and name != self.config.person_user_id
+            and name != source.identity.display_name
+        ):
+            identity = source.identity.model_copy(update={"display_name": name[:200]})
+            store.save_source(self.ctx, source.model_copy(update={"identity": identity}))
+
+    def import_room(self, room: str, joined: dict[str, Any], events: list[dict[str, Any]]) -> None:
+        db = self.ctx.bus.db
+        state = joined.get("state", {}).get("events", [])
+        with db.transaction() as tx:
+            for event in [*state, *events]:
+                if "state_key" in event:
+                    tx.execute(
+                        "INSERT INTO matrix_state VALUES (?, ?, ?, ?, ?) ON CONFLICT(source, "
+                        "room, type, state_key) DO UPDATE SET event = excluded.event",
+                        (self.source, room, event["type"], event["state_key"], json.dumps(event)),
+                    )
+                if event.get("event_id") and "state_key" not in event:
+                    tx.execute(
+                        "INSERT INTO matrix_events(source, room, event_id, event) VALUES (?, ?, "
+                        "?, ?) ON CONFLICT(source, event_id) DO UPDATE SET event = excluded.event",
+                        (self.source, room, event["event_id"], json.dumps(event)),
+                    )
+        states = [
+            json.loads(row["event"])
+            for row in db.fetch_all(
+                "SELECT event FROM matrix_state WHERE source = ? AND room = ?", (self.source, room)
+            )
+        ]
+        if any(event["type"] == "m.room.encryption" for event in states):
+            # No decryption here: skip this room so the others still sync.
+            log.warning("matrix_room_encrypted", source=self.source, room=room)
+            return
+        members = {
+            event["state_key"]: event.get("content", {})
+            for event in states
+            if event["type"] == "m.room.member"
+        }
+
+        def person(user: str) -> dict[str, str]:
+            return {
+                "source_person_id": user,
+                "display_name": str(members.get(user, {}).get("displayname", user)),
+                "handle": user,
+            }
+
+        def profile(user: str) -> dict[str, Any]:
+            content = members.get(user, {})
+            extra = content.get(PROFILE, {})
+            extra = extra if isinstance(extra, dict) else {}
+            meta = {key: str(extra[key])[:200] for key in PROFILE_META if extra.get(key)}
+            timezone = extra.get("timezone") or content.get("m.tz")
+            if timezone:
+                meta["timezone"] = str(timezone)[:100]
+            return {
+                **person(user),
+                "email": str(extra.get("email", ""))[:300],
+                "department": str(extra.get("department", ""))[:200],
+                "title": str(extra.get("role", ""))[:200],
+                "is_bot": extra.get("user_type") == "bot" or user in self.config.agent_user_ids,
+                "meta": meta,
+            }
+
+        direct = db.fetch_all(
+            "SELECT event FROM matrix_state WHERE source = ? AND room = '' AND type = 'm.direct'",
+            (self.source,),
+        )
+        direct_rooms = {
+            listed
+            for rooms in (
+                json.loads(direct[0]["event"]).get("content", {}) if direct else {}
+            ).values()
+            for listed in (rooms if isinstance(rooms, list) else [])
+        }
+        shape, can_send = room_kind(states, self.config.person_user_id, room, direct_rooms)
+
+        name = (
+            next(
+                (
+                    event.get("content", {}).get("name")
+                    for event in states
+                    if event["type"] == "m.room.name"
+                ),
+                None,
+            )
+            # A DM without a name is called by the other person.
+            or next(
+                (
+                    person(user)["display_name"]
+                    for user, member in members.items()
+                    if shape == "direct"
+                    and user != self.config.person_user_id
+                    and member.get("membership") == "join"
+                ),
+                None,
+            )
+            or room
+        )
+        topic = next(
+            (
+                event.get("content", {}).get("topic", "")
+                for event in states
+                if event["type"] == "m.room.topic"
+            ),
+            "",
+        )
+        raw = [
+            json.loads(row["event"])
+            for row in db.fetch_all(
+                "SELECT event FROM matrix_events WHERE source = ? AND room = ? ORDER BY id",
+                (self.source, room),
+            )
+        ]
+        by_id = {event["event_id"]: event for event in raw}
+        redacted = {
+            event.get("redacts", event.get("content", {}).get("redacts")): event
+            for event in raw
+            if event["type"] == "m.room.redaction"
+        }
+        # One pass over the history: edits and reactions by the message they point at.
+        edits: dict[str, list[dict[str, Any]]] = {}
+        reacted: dict[str, list[dict[str, Any]]] = {}
+        for event in raw:
+            relation = event.get("content", {}).get("m.relates_to", {})
+            if not relation.get("event_id"):
+                continue
+            if event["type"] == "m.room.message" and relation.get("rel_type") == "m.replace":
+                edits.setdefault(relation["event_id"], []).append(event)
+            elif event["type"] == "m.reaction":
+                reacted.setdefault(relation["event_id"], []).append(event)
+        # Only messages this sync touched: new ones, and what new edits, reactions and
+        # redactions point at. The rest are already stored as they are.
+        touched: set[str] = set()
+        for event in events:
+            content = event.get("content", {})
+            gone = by_id.get(event.get("redacts", content.get("redacts")), {})
+            touched |= {
+                event.get("event_id"),
+                content.get("m.relates_to", {}).get("event_id"),
+                gone.get("event_id"),
+                gone.get("content", {}).get("m.relates_to", {}).get("event_id"),
+            } - {None}
+        messages: list[dict[str, Any]] = []
+        for original in raw:
+            if (
+                original["event_id"] not in touched
+                or original["type"] != "m.room.message"
+                or original.get("content", {}).get("m.relates_to", {}).get("rel_type")
+                == "m.replace"
+            ):
+                continue
+            event_id = original["event_id"]
+            content = original.get("content", {})
+            edited_at = None
+            for edit in edits.get(event_id, []):
+                if edit["event_id"] not in redacted and edit["sender"] == original["sender"]:
+                    content = edit.get("content", {}).get("m.new_content", content)
+                    edited_at = iso(edit["origin_server_ts"])
+            # A redaction of an edit can restore an earlier revision, at the redaction's time.
+            for edit in edits.get(event_id, []) + reacted.get(event_id, []):
+                if edit["event_id"] in redacted:
+                    edited_at = iso(redacted[edit["event_id"]]["origin_server_ts"])
+            relation = content.get("m.relates_to", {})
+            mentions = content.get("m.mentions", {})
+            text = str(content.get("body", ""))
+            reply_to = relation.get("m.in_reply_to", {}).get("event_id")
+            if reply_to and text.startswith("> ") and "\n\n" in text:
+                text = text.split("\n\n", 1)[1]
+            reactions = [
+                {
+                    "emoji": event.get("content", {}).get("m.relates_to", {}).get("key", ""),
+                    "by": person(event["sender"]),
+                }
+                for event in reacted.get(event_id, [])
+                if event["event_id"] not in redacted
+            ]
+            attachments = []
+            msgtype = content.get("msgtype", "m.text")
+            kind = {
+                "m.file": "file",
+                "m.image": "image",
+                "m.video": "video",
+                "m.audio": "audio",
+            }.get(msgtype, "text")
+            if kind != "text":
+                info = content.get("info", {})
+                attachments = [
+                    {
+                        "name": content.get("filename", content.get("body", "")),
+                        "mime": info.get("mimetype", ""),
+                        "size": info.get("size"),
+                        "url": content.get("url", ""),
+                    }
+                ]
+            version = hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
+            messages.append(
+                {
+                    "source_message_id": event_id,
+                    "source_room_id": room,
+                    "sender": person(original["sender"]),
+                    "sent_at": iso(original["origin_server_ts"]),
+                    "edited_at": edited_at,
+                    "deleted_at": iso(redacted[event_id]["origin_server_ts"])
+                    if event_id in redacted
+                    else None,
+                    "version": version,
+                    "text": text,
+                    "raw": json.dumps(original),
+                    "kind": kind,
+                    "reply_to": reply_to,
+                    "thread_root": relation.get("event_id")
+                    if relation.get("rel_type") == "m.thread"
+                    else None,
+                    "mentions": [person(user) for user in mentions.get("user_ids", [])],
+                    "mentions_all": mentions.get("room") is True,
+                    "reactions": reactions,
+                    "attachments": attachments,
+                    "meta": {"matrix_sender": original["sender"], "matrix_event_id": event_id},
+                    # Matrix hands our own send back with its transaction id: the outbox id.
+                    "client_id": original.get("unsigned", {}).get("transaction_id"),
+                }
+            )
+        batch = IngestBatch.model_validate(
+            {
+                "source": self.source,
+                "rooms": [
+                    {
+                        "source_room_id": room,
+                        "name": name,
+                        "kind": shape,
+                        "topic": topic,
+                        "members": [
+                            person(user)
+                            for user, member in members.items()
+                            if member.get("membership") == "join"
+                        ],
+                        "meta": {
+                            "matrix": True,
+                            "matrix_unread": joined.get("unread_notifications", {}),
+                            # Matrix power levels: False is a read-only room.
+                            "matrix_can_send": can_send,
+                        },
+                    }
+                ],
+                "people": [profile(user) for user in members],
+                "messages": messages,
+            }
+        )
+        store.ingest(self.ctx, batch, "matrix/sync")
+        read_event = next(
+            (
+                event.get("content", {}).get("event_id")
+                for event in joined.get("account_data", {}).get("events", [])
+                if event["type"] == "m.fully_read"
+            ),
+            None,
+        )
+        for event in joined.get("ephemeral", {}).get("events", []):
+            if event["type"] == "m.receipt":
+                for event_id, receipt in event.get("content", {}).items():
+                    if self.config.person_user_id in receipt.get("m.read", {}):
+                        read_event = event_id
+        if read_event:
+            matching = by_id.get(read_event)
+            if matching:
+                with db.transaction() as tx:
+                    tx.execute(
+                        "UPDATE chat_messages SET seen = 1 WHERE source = ? AND room = (SELECT "
+                        "id FROM chat_rooms WHERE source = ? AND source_room_id = ?) AND sent_at "
+                        "<= ?",
+                        (self.source, self.source, room, iso(matching["origin_server_ts"])),
+                    )
+
+    def mark_read(self, room: str, event_id: str) -> None:
+        response = self.http.post(
+            f"/_matrix/client/v3/rooms/{quote(room, safe='')}/receipt/m.read/"
+            f"{quote(event_id, safe='')}",
+            json={},
+        )
+        response.raise_for_status()
+
+    def send(self, outgoing: OutgoingMessage) -> None:
+        content: dict[str, Any] = {"msgtype": "m.text", "body": outgoing.text}
+        if outgoing.reply_to:
+            content["m.relates_to"] = {"m.in_reply_to": {"event_id": outgoing.reply_to}}
+        # The outbox id as transaction id: a retry is the same message, never a second one.
+        response = self.http.put(
+            f"/_matrix/client/v3/rooms/{quote(outgoing.source_room_id, safe='')}/send/"
+            f"m.room.message/{quote(outgoing.id, safe='')}",
+            json=content,
+        )
+        response.raise_for_status()
+
+    def run(self) -> None:
+        while not self.halt.is_set():
+            try:
+                self.sync_once(10000)
+            except Exception as error:
+                with self.ctx.bus.db.transaction() as tx:
+                    tx.execute(
+                        "UPDATE matrix_sync SET state = 'error', error = ? WHERE source = ?",
+                        (type(error).__name__, self.source),
+                    )
+                log.warning("matrix_sync_failed", source=self.source, reason=type(error).__name__)
+                self.halt.wait(2)
+            expire_sends(self.ctx, self.source)
+
+    def start(self) -> None:
+        self.thread = threading.Thread(
+            target=self.run, name=f"matrix-sync-{self.source}", daemon=True
+        )
+        self.thread.start()
+
+    def stop(self) -> None:
+        self.halt.set()
+        if self.thread:
+            self.thread.join(timeout=22)
+        self.http.close()
+
+
+# One reader per connected bridge, by source; and which handoff file started each.
+_readers: dict[str, MatrixReader] = {}
+_files: dict[Path, str] = {}
+_lock = threading.RLock()
+_observer: Any = None
+# Tests pass a transport into the fake homeserver; the app uses real HTTP.
+_transport: httpx.BaseTransport | None = None
+
+
+def handoff_folder(ctx: Context) -> Path:
+    return ctx.config.home / "messengers"
+
+
+def connect(ctx: Context, path: Path) -> None:
+    """Connects the bridge a handoff file names, or reconnects it when the file or its token
+    changed. A bad file is logged and leaves that bridge disconnected; the others carry on."""
+    path = path.resolve()
+    with _lock:
+        try:
+            handoff = Handoff.read(path)
+            token = Path(handoff.person_access_token_file).read_text(encoding="utf-8").strip()
+        except (OSError, ValueError) as error:
+            log.warning("matrix_handoff_failed", file=path.name, reason=str(error)[:200])
+            disconnect(path)
+            return
+        current = _readers.get(_files.get(path, ""))
+        if current and current.config == handoff and current.token == token:
+            return  # the same file written again: nothing to do
+        disconnect(path)
+        if handoff.source_id in _readers:
+            log.warning("matrix_handoff_failed", file=path.name, reason="source_id in use")
+            return
+        try:
+            reader = MatrixReader(ctx, handoff, _transport)
+        except (OSError, ValueError) as error:
+            log.warning("matrix_handoff_failed", file=path.name, reason=str(error)[:200])
+            return
+        _readers[reader.source] = reader
+        _files[path] = reader.source
+        reader.start()
+        log.info("matrix_connected", source=reader.source, file=path.name)
+
+
+def disconnect(path: Path) -> None:
+    """Stops a bridge's reader. Its rooms and history stay."""
+    with _lock:
+        source = _files.pop(path.resolve(), None)
+        reader = _readers.pop(source, None) if source else None
+    if reader:
+        reader.stop()
+
+
+def changed(ctx: Context, path: Path) -> None:
+    """A file in the handoff folder was added, changed or removed."""
+    path = path.resolve()
+    if path.suffix == ".json":
+        if path.exists():
+            connect(ctx, path)
+        else:
+            disconnect(path)
+        return
+    # A token file: reconnect whichever handoff points at it.
+    for handoff, source in list(_files.items()):
+        reader = _readers.get(source)
+        if reader and Path(reader.config.person_access_token_file).resolve() == path:
+            connect(ctx, handoff)
+
+
+class HandoffWatcher(FileSystemEventHandler):
+    def __init__(self, ctx: Context) -> None:
+        self.ctx = ctx
+
+    def on_any_event(self, event: FileSystemEvent) -> None:
+        if event.is_directory or event.event_type in ("opened", "closed", "closed_no_write"):
+            return
+        for raw in (event.src_path, getattr(event, "dest_path", "")):
+            if raw:
+                changed(self.ctx, Path(os.fsdecode(raw)))
+
+
+def start(ctx: Context) -> None:
+    global _observer
+    folder = handoff_folder(ctx)
+    folder.mkdir(parents=True, exist_ok=True)
+    # The older single handoff, kept so existing setups still connect.
+    path = os.environ.get("NEXUSAI_MATRIX_HANDOFF")
+    if path:
+        connect(ctx, Path(path))
+    for found in sorted(folder.glob("*.json")):
+        connect(ctx, found)
+    _observer = Observer()
+    _observer.schedule(HandoffWatcher(ctx), str(folder), recursive=False)
+    _observer.daemon = True
+    _observer.start()
+
+
+def stop() -> None:
+    global _observer
+    if _observer is not None:
+        _observer.stop()
+        _observer.join(timeout=5)
+        _observer = None
+    for path in list(_files):
+        disconnect(path)
+
+
+def reader_of(source: str) -> MatrixReader | None:
+    return _readers.get(source)
+
+
+def mark_read(ctx: Context, room_id: int) -> None:
+    rows = ctx.bus.db.fetch_all(
+        "SELECT source, source_room_id FROM chat_rooms WHERE id = ?", (room_id,)
+    )
+    reader = reader_of(rows[0]["source"]) if rows else None
+    if reader is None:
+        return
+    messages = ctx.bus.db.fetch_all(
+        "SELECT source_message_id FROM chat_messages WHERE room = ? ORDER BY sent_at DESC, "
+        "id DESC LIMIT 1",
+        (room_id,),
+    )
+    if messages:
+        reader.mark_read(rows[0]["source_room_id"], messages[0]["source_message_id"])
+
+
+def deliver(ctx: Context, event: AppEvent) -> None:
+    """Sends an outbox message of a Matrix source. Its echo in the next sync marks it sent."""
+    outgoing = OutgoingMessage.model_validate(event.payload)
+    source = store.source_of(ctx.bus.db, outgoing.source)
+    if source is None or not source.settings.get("matrix"):
+        return
+    try:
+        reader = reader_of(outgoing.source)
+        if reader is None:
+            raise RuntimeError("Matrix isn't connected")
+        reader.send(outgoing)
+    except Exception:
+        store.set_outbox_status(ctx, outgoing.id, "failed")
+        raise
+    store.handed_over(ctx, outgoing.id)
+
+
+def expire_sends(ctx: Context, source: str) -> None:
+    """Sends the server took but never echoed back within CONFIRM_WITHIN are failed (Retry)."""
+    cutoff = (datetime.now(UTC) - CONFIRM_WITHIN).isoformat()
+    for row in ctx.bus.db.fetch_all(
+        "SELECT id FROM chat_outbox WHERE source = ? AND status = 'waiting'"
+        " AND waiting_since IS NOT NULL AND waiting_since < ?",
+        (source, cutoff),
+    ):
+        store.set_outbox_status(ctx, row["id"], "failed")
+
+
+def active_reader() -> MatrixReader | None:
+    """Any connected reader (the demo scripts connect one)."""
+    return next(iter(_readers.values()), None)
+
+
+def messenger_source(db: Any) -> MessageSource | None:
+    return next((source for source in store.sources(db) if source.settings.get("matrix")), None)
+
+
+def page(db: Any) -> MessengerPage:
+    """Settings › Messenger, read from where each thing lives: the source for the switches and
+    room defaults, the rooms for their own choices, the outbox for what didn't send."""
+    found = messenger_source(db)
+    if found is None:
+        return MessengerPage()
+    sync = db.fetch_all("SELECT state, error FROM matrix_sync WHERE source = ?", (found.id,))
+    rooms = db.fetch_all(
+        "SELECT id, name, posty_rules, reply_where FROM chat_rooms"
+        " WHERE source = ? AND archived = 0 ORDER BY name COLLATE NOCASE",
+        (found.id,),
+    )
+    failed = db.fetch_all(
+        "SELECT o.id, o.room, r.name, o.text, o.created, o.waiting_since FROM chat_outbox o"
+        " JOIN chat_rooms r ON r.id = o.room WHERE o.source = ? AND o.status = 'failed'"
+        " ORDER BY o.created",
+        (found.id,),
+    )
+    defaults = store.defaults_of(found)
+    assert defaults is not None  # a Matrix source always has room defaults
+    return MessengerPage(
+        messenger=Messenger(
+            source=found.id,
+            name=found.name,
+            person_id=found.identity.person_id,
+            state=sync[0]["state"] if sync else "starting",
+            error=sync[0]["error"] if sync else None,
+            rooms=len(rooms),
+            send=found.reply_where == "source",
+            posty_tag=bool(found.settings.get("posty_tag", True)),
+            posty_words=list(found.settings.get("posty_words", tagging.POSTY_WORDS)),
+            defaults=defaults,
+            custom_rooms=[
+                CustomRoom(id=row["id"], name=row["name"])
+                for row in rooms
+                if row["posty_rules"] is not None or row["reply_where"] is not None
+            ],
+            failed=[
+                FailedSend(
+                    id=row["id"],
+                    room=row["room"],
+                    room_name=row["name"],
+                    text=row["text"],
+                    created=row["created"],
+                    unconfirmed=row["waiting_since"] is not None,
+                )
+                for row in failed
+            ],
+        )
+    )
+
+
+def set_messenger(ctx: Context, command: SetMessenger) -> None:
+    found = store.source_of(ctx.bus.db, command.source)
+    if found is None or not found.settings.get("matrix"):
+        raise CommandError("messages.no_messenger", "That messenger isn't connected.", 404)
+    settings = dict(found.settings)
+    if command.posty_tag is not None:
+        settings["posty_tag"] = command.posty_tag
+    if command.posty_words is not None:
+        settings["posty_words"] = [word.strip() for word in command.posty_words if word.strip()]
+    if command.defaults is not None:
+        settings["posty_defaults"] = command.defaults.model_dump()
+    reply = found.reply_where
+    if command.send is not None:
+        reply = "source" if command.send else "nexusai"
+    store.save_source(ctx, found.model_copy(update={"settings": settings, "reply_where": reply}))

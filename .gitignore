@@ -3,6 +3,8 @@ node_modules/
 .next/
 .next-test/
 .next-e2e/
+.next-messages/
+.next-messages-e2e/
 out/
 *.tsbuildinfo
 next-env.d.ts
@@ -44,3 +46,6 @@ desktop/node_modules/
 desktop/release.local.json
 desktop/resources/
 desktop/dist/
+
+# Local development server logs
+output/server-logs/

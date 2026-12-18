@@ -21,8 +21,14 @@ import type { Glyph, IconSet } from "../names";
 // edges: the AI, not a rule, draws where it ends.
 const SmartFolder: Glyph = ({ className = "", ...props }) => <FolderIcon {...props} className={`${className} icon-dashed`} />;
 
+// A pushpin for saved rooms; Heroicons' map marker has a different meaning.
+const RoomPin: Glyph = ({ className, ...props }) => <svg {...props} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m16 3 5 5-4 1-4 4-1 4-5-5 4-1 4-4Z M7 17l-4 4" /></svg>;
+const RoomUnpin: Glyph = ({ className, ...props }) => <svg {...props} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m16 3 5 5-4 1-2 2 M11 11l-4 1 5 5 1-4 M7 17l-4 4 M3 3l18 18" /></svg>;
+
 /** Heroicons outline. */
 export const HEROICONS = {
+  roomPin: RoomPin,
+  roomUnpin: RoomUnpin,
   eye: EyeIcon,
   eyeOff: EyeSlashIcon,
   activity: SignalIcon,
@@ -95,6 +101,11 @@ export const HEROICONS = {
   filter: FunnelIcon,
   chevronDown: ChevronDownIcon,
   soundOn: SpeakerWaveIcon,
+  // A message room by kind: a group, a channel or announcements; read only; a bot.
+  roomGroup: UsersIcon,
+  roomChannel: SpeakerWaveIcon,
+  readOnly: LockClosedIcon,
+  bot: CpuChipIcon,
   soundOff: SpeakerXMarkIcon,
   notificationsOff: BellSlashIcon,
   chevronLeft: ChevronLeftIcon,

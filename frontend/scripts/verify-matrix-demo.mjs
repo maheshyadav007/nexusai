@@ -1,0 +1,44 @@
+// Write to Matrix HTTP, then observe the real NexusAI UI change without reloading it.
+import { chromium } from "@playwright/test";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { resolve, dirname } from "node:path";
+const backend = "http://127.0.0.1:4162";
+const handoffPath = resolve(process.env.NEXUSAI_MATRIX_HANDOFF ?? "../.test-instance/matrix-demo/handoff.json");
+const handoff = JSON.parse(await readFile(handoffPath, "utf8"));
+const token = (await readFile(resolve(dirname(handoffPath), handoff.person_access_token_file), "utf8")).trim();
+const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+const info = await fetch(`${backend}/api/demo/scenarios`).then((r) => r.json());
+const who = await fetch(`${handoff.homeserver_url}/_matrix/client/v3/account/whoami`, { headers }).then((r) => r.json());
+if (who.user_id !== handoff.person_user_id) throw new Error("Matrix identity mismatch");
+const room = info.rooms["identity/checks"];
+const matrixRoom = JSON.parse(await readFile(resolve(dirname(handoffPath), "scenarios.json"), "utf8")).rooms["identity/checks"];
+const folder = resolve("../.test-instance/messenger-demo/screenshots");
+await mkdir(folder, { recursive: true });
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
+const errors = [];
+page.on("pageerror", (error) => errors.push(error.message));
+try {
+  await page.goto(`http://127.0.0.1:4062/messages?room=${room}`);
+  await page.getByRole("heading", { name: "Identity verification", exact: true }).waitFor();
+  await page.getByRole("textbox", { name: "Message the agent" }).waitFor();
+  const lookalike = page.getByTestId("room-message").filter({ hasText: "I also display as Mahesh Yadav" });
+  await lookalike.waitFor();
+  if (await lookalike.getAttribute("data-mine")) throw new Error("Lookalike treated as owner");
+  const text = `Live Matrix update ${new Date().toISOString()}: received through /sync as mahesh.yadav.`;
+  const response = await fetch(`${handoff.homeserver_url}/_matrix/client/v3/rooms/${encodeURIComponent(matrixRoom)}/send/m.room.message/proof-${Date.now()}`, { method: "PUT", headers, body: JSON.stringify({ msgtype: "m.text", body: text, "m.mentions": {} }) });
+  if (!response.ok) throw new Error(`Matrix send failed: ${response.status}`);
+  const sent = await response.json();
+  const observed = page.getByTestId("room-message").filter({ hasText: text });
+  await observed.waitFor({ timeout: 20000 });
+  if (await observed.getAttribute("data-mine") !== "true") throw new Error("Matrix owner not identified");
+  const view = await fetch(`${backend}/api/queries/messages.room`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: room }) }).then((r) => r.json());
+  const stored = view.messages.find((message) => message.source_message_id === sent.event_id);
+  if (!stored?.from_me || stored.sender_id !== who.user_id) throw new Error("Cache sender differs from Matrix");
+  await page.getByRole("log", { name: "Conversation" }).evaluate((log) => { log.scrollTop = log.scrollHeight; });
+  await page.screenshot({ path: `${folder}/matrix-live-update.png`, animations: "disabled" });
+  const proof = { matrixUser: who.user_id, matrixRoom, matrixEvent: sent.event_id, nexusRoom: room, nexusSender: stored.sender_id, fromMe: stored.from_me, tags: stored.tags, observedWithoutReload: true, lookalikeRejected: true, browserErrors: errors };
+  await writeFile(`${folder}/matrix-proof.json`, JSON.stringify(proof, null, 2));
+  console.log(JSON.stringify(proof, null, 2));
+  if (errors.length) process.exitCode = 1;
+} finally { await browser.close(); }

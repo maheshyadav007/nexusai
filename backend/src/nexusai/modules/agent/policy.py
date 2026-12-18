@@ -3,11 +3,12 @@
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from nexusai.contracts.agent import Permissions
+from nexusai.contracts.agent import PermissionMode, Permissions
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.home import AGENT_READABLE, AGENT_WRITABLE
+from nexusai.kernel.module import CommandError
 
 MIGRATION = Migration(
     "agent_policy_001",
@@ -39,7 +40,94 @@ def load_permissions(db: Database) -> Permissions:
     return Permissions.model_validate(saved)
 
 
+# The only preset definitions. Tool Permissions, room selectors and the runtime read this catalog.
+PERMISSION_MODES = (
+    PermissionMode(
+        id="auto",
+        name="Auto / YOLO",
+        description="Carry out requests without confirmation for enabled tools, including sending and full computer access.",
+        instructions="Carry out the person's request using enabled tools. Auto / YOLO is selected.",
+        yolo=True,
+    ),
+    PermissionMode(
+        id="plan",
+        name="Plan",
+        description="Read, research and propose findings. No changes, commands, sends or action delegation.",
+        instructions="Read, research and propose findings only. Do not change data, run commands, send messages or delegate actions.",
+        read_only=True,
+        levels={"write": "off", "command": "off", "data": "off", "send": "off"},
+    ),
+    PermissionMode(
+        id="confirm",
+        name="Confirm actions",
+        description="Read and research freely. Ask before each change, command or send.",
+        instructions="Read and research; request confirmation before making changes, running commands or sending.",
+        confirm_actions=True,
+        levels={"write": "ask", "command": "ask", "data": "ask", "send": "ask"},
+    ),
+    PermissionMode(
+        id="custom",
+        name="Custom",
+        description="Use the granular tool, folder and approval settings configured below.",
+        instructions="Follow the person's configured tool and folder permissions.",
+    ),
+)
+
+
+def permission_mode(mode_id: str) -> PermissionMode:
+    for mode in PERMISSION_MODES:
+        if mode.id == mode_id:
+            return mode
+    raise CommandError("permissions.unknown_mode", "That permission preset does not exist.", 422)
+
+
+def active_mode_id(permissions: Permissions) -> str:
+    return permissions.mode or ("auto" if permissions.yolo else "custom")
+
+
+def mode_for_context(db: Database, context: dict[str, Any]) -> PermissionMode:
+    if snapshot := context.get("permission_preset"):
+        return PermissionMode.model_validate(snapshot)
+    # Read old room turns without inventing a second definition or changing their behavior.
+    mode_id = context.get("permission_mode") or context.get("room_mode")
+    return permission_mode(mode_id or active_mode_id(load_permissions(db)))
+
+
+def bind_mode(
+    db: Database, context: dict[str, Any] | None, parent_turn: int | None
+) -> dict[str, Any]:
+    bound = dict(context or {})
+    if parent_turn:
+        parent = db.fetch_all("SELECT context FROM agent_turns WHERE id = ?", (parent_turn,))
+        inherited = json.loads(parent[0]["context"] or "{}") if parent else {}
+        mode = mode_for_context(db, inherited)
+    else:
+        mode = mode_for_context(db, bound)
+    bound.pop("room_mode", None)
+    bound.update(permission_mode=mode.id, permission_preset=mode.model_dump())
+    return bound
+
+
+def mode_allows_tool(mode: PermissionMode, name: str) -> bool:
+    return not mode.read_only or action_of(name) == "read" or name == "ask_user"
+
+
+def permissions_for_mode(permissions: Permissions, mode: PermissionMode) -> Permissions:
+    changes: dict[str, Any] = {"yolo": mode.yolo}
+    # Off remains off. Presets do not re-enable a tool or group the person disabled.
+    changes.update(
+        {key: value for key, value in mode.levels.items() if getattr(permissions, key) != "off"}
+    )
+    if mode.confirm_actions:
+        changes["tools"] = {
+            name: "ask" if level != "off" and action_of(name) != "read" else level
+            for name, level in permissions.tools.items()
+        }
+    return permissions.model_copy(update=changes)
+
+
 def save_permissions(db: Database, permissions: Permissions) -> None:
+    permission_mode(active_mode_id(permissions))
     with db.transaction() as tx:
         tx.execute(
             "INSERT INTO tool_permissions (id, value) VALUES (1, ?)"
@@ -298,6 +386,7 @@ UNLISTED_ACTIONS: dict[str, Action] = {
     "team_inbox": "read",
     "team_roster": "read",
     "messages_rooms": "read",
+    "messages_participants": "read",
     "messages_recent": "read",
     "messages_thread": "read",
     "messages_search": "read",

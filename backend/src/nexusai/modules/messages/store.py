@@ -3,8 +3,10 @@
 isn't modelled is kept in `meta`."""
 
 import json
+import secrets
 import uuid
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -14,10 +16,14 @@ from nexusai.contracts.messages import (
     IngestBatch,
     IngestMessage,
     IngestResult,
+    MessagePerson,
     MessageSource,
+    MessageSummary,
     MessageTagged,
     OutgoingMessage,
+    PersonRef,
     Reaction,
+    RoomPostyRules,
     RoomRow,
     RoomView,
     ShownMessage,
@@ -83,6 +89,52 @@ SOURCE = "messages"
 # Tags that set something off, saved as events; from_me only marks the message.
 EVENT_TAGS: tuple[Tag, ...] = ("mentions_posty", "mentions_me", "mentions_my_team", "mentions_all")
 # Shown to the person with a marker on the room.
+ROOM_RULES_MIGRATION = Migration(
+    "chat_room_posty_001",
+    """
+ALTER TABLE chat_rooms ADD COLUMN posty_rules TEXT;
+UPDATE chat_rooms
+SET posty_rules = '{"on_posty":true,"on_me":false,"direct_mode":"auto","behalf_mode":"plan"}'
+WHERE source IN (SELECT id FROM chat_sources WHERE json_extract(manifest, '$.settings.matrix') = 1);
+""",
+)
+
+
+# Rooms that kept the first built-in rules weren't a choice: they follow the source's defaults.
+ROOM_DEFAULTS_MIGRATION = Migration(
+    "chat_room_posty_002",
+    """
+UPDATE chat_rooms SET posty_rules = NULL
+WHERE json_extract(posty_rules, '$.on_posty') = 1 AND json_extract(posty_rules, '$.on_me') = 0
+  AND json_extract(posty_rules, '$.direct_mode') = 'auto'
+  AND json_extract(posty_rules, '$.behalf_mode') = 'plan';
+""",
+)
+
+
+# When the server took a send: its echo is due from then (matrix.CONFIRM_WITHIN).
+OUTBOX_WAIT_MIGRATION = Migration(
+    "chat_outbox_wait_001", "ALTER TABLE chat_outbox ADD COLUMN waiting_since TEXT;"
+)
+
+
+def defaults_of(manifest: MessageSource | None) -> RoomPostyRules | None:
+    """The one place a messenger's room defaults live: its source's settings. None: the source
+    has no per-room Posty rules (it uses the AI level)."""
+    if manifest is None or not manifest.settings.get("matrix"):
+        return None
+    return RoomPostyRules.model_validate(manifest.settings.get("posty_defaults", {}))
+
+
+def rules_of(
+    db: Database, room: Any, manifest: MessageSource | None = None
+) -> RoomPostyRules | None:
+    """A room's own rules if it chose them, else its messenger's defaults (None: the AI level)."""
+    if room["posty_rules"]:
+        return RoomPostyRules.model_validate_json(room["posty_rules"])
+    return defaults_of(manifest or source_of(db, room["source"]))
+
+
 MARKED = ("mentions_posty", "mentions_me", "mentions_my_team", "mentions_all")
 
 
@@ -554,14 +606,19 @@ def room_row(db: Database, room: Any, manifests: dict[str, MessageSource]) -> Ro
         (room["id"],),
     )[0]["at"]
     since = db.fetch_all(
-        "SELECT tags FROM chat_messages WHERE room = ? AND from_me = 0 AND deleted_at IS NULL"
-        " AND tags != '[]' AND sent_at > ?",
-        (room["id"], mine or ""),
+        "SELECT tags FROM chat_messages WHERE room = ? AND deleted_at IS NULL"
+        " AND tags != '[]' AND ((from_me = 0 AND sent_at > ?) OR (from_me = 1 AND sent_at = ?))",
+        (room["id"], mine or "", mine or ""),
     )
     found = {tag for row in since for tag in json.loads(row["tags"])}
-    marks = [tag for tag in ("mentions_me", "mentions_my_team", "mentions_all") if tag in found]
+    marks = [
+        tag
+        for tag in ("mentions_me", "mentions_posty", "mentions_my_team", "mentions_all")
+        if tag in found
+    ]
+    mention_counts = summary(db, room["id"])
     manifest = manifests.get(room["source"])
-    can_send = manifest is not None and "send" in manifest.capabilities
+    can_send = room_can_send(room, manifest)
     reply = room["reply_where"] or (manifest.reply_where if manifest else "nexusai")
     return RoomRow(
         id=room["id"],
@@ -573,14 +630,51 @@ def room_row(db: Database, room: Any, manifests: dict[str, MessageSource]) -> Ro
         messages=int(counts["total"] or 0),
         unread=int(counts["unread"] or 0),
         tagged=int(counts["tagged"] or 0),
+        mentions_me=mention_counts.mentions_me,
+        mentions_posty=mention_counts.mentions_posty,
         last_at=room["last_at"],
         last_text=(None if last[0]["deleted_at"] else last[0]["text"][:200]) if last else None,
         pinned=bool(room["pinned"]),
         ai_level=room["ai_level"],
+        posty=rules_of(db, room, manifest),
+        posty_custom=room["posty_rules"] is not None,
         reply_where=reply if can_send else "nexusai",
+        reply_custom=room["reply_where"] is not None,
         can_send=can_send,
+        person=next(
+            (
+                member["source_person_id"]
+                for member in json.loads(room["members"])
+                if member["source_person_id"] != (manifest.identity.person_id if manifest else "")
+            ),
+            None,
+        )
+        if room["kind"] == "direct"
+        else None,
+        read_only=manifest is not None and "send" in manifest.capabilities and not can_send,
         marks=marks,
     )
+
+
+def room_can_send(room: Any, manifest: MessageSource | None) -> bool:
+    """The source can send, and the room lets the person post (a Matrix read-only room doesn't)."""
+    return (
+        manifest is not None
+        and "send" in manifest.capabilities
+        and json.loads(room["meta"] or "{}").get("matrix_can_send", True) is not False
+    )
+
+
+def owner_name(db: Database, source: str) -> tuple[str, str]:
+    """The person's id in a source and the name the source shows for them."""
+    manifest = source_of(db, source)
+    person = manifest.identity.person_id if manifest else ""
+    rows = db.fetch_all(
+        "SELECT display_name FROM chat_people WHERE source = ? AND source_person_id = ?",
+        (source, person),
+    )
+    shown = rows[0]["display_name"] if rows else ""
+    return person, shown or (manifest.identity.display_name if manifest else "") or person
 
 
 def rooms(db: Database, active: int) -> list[RoomRow]:
@@ -611,6 +705,16 @@ def _shown(row: Any) -> ShownMessage:
         source_message_id=row["source_message_id"],
         sender=row["sender_name"] or row["sender_id"],
         sender_id=row["sender_id"],
+        mentions=[
+            PersonRef(
+                source_person_id=ref["person"],
+                display_name=ref["name"] or ref["person"],
+                handle=ref["person"],
+            )
+            for ref in json.loads(row["mention_refs"])
+        ]
+        if row["deleted_at"] is None
+        else [],
         from_me=bool(row["from_me"]),
         sent_at=row["sent_at"],
         edited_at=row["edited_at"],
@@ -630,7 +734,12 @@ def _shown(row: Any) -> ShownMessage:
 
 NUMBERED = (
     "SELECT m.*, ROW_NUMBER() OVER (ORDER BY m.sent_at, m.source_message_id) AS number,"
-    " (SELECT COUNT(*) FROM chat_versions v WHERE v.message = m.id) AS versions"
+    " (SELECT COUNT(*) FROM chat_versions v WHERE v.message = m.id) AS versions,"
+    # Mentions come with the page, not one query per message.
+    " (SELECT json_group_array(json_object('person', x.person, 'name', x.display_name)) FROM"
+    " (SELECT DISTINCT cm.person, p.display_name FROM chat_mentions cm LEFT JOIN chat_people p"
+    " ON p.source = cm.source AND p.source_person_id = cm.person WHERE cm.message = m.id) x)"
+    " AS mention_refs"
     " FROM chat_messages m WHERE m.room = ?"
 )
 
@@ -647,8 +756,35 @@ def view(db: Database, room: int, before: int | None, limit: int) -> RoomView:
         f"SELECT * FROM ({NUMBERED}) WHERE number BETWEEN ? AND ? ORDER BY number",  # noqa: S608
         (room, first, upto),
     )
+    members = [PersonRef.model_validate(member) for member in json.loads(found["members"])]
+    ids = [member.source_person_id for member in members]
+    people = (
+        db.fetch_all(
+            "SELECT * FROM chat_people WHERE source = ? AND source_person_id IN"  # noqa: S608
+            f" ({', '.join('?' * len(ids))})",
+            (found["source"], *ids),
+        )
+        if ids
+        else []
+    )
     return RoomView(
         room=room_row(db, found, manifests),
+        topic=found["topic"],
+        members=members,
+        people=[
+            MessagePerson(
+                source_person_id=row["source_person_id"],
+                display_name=row["display_name"],
+                handle=row["handle"],
+                email=row["email"],
+                phone=row["phone"],
+                department=row["department"],
+                title=row["title"],
+                is_bot=bool(row["is_bot"]),
+                meta=json.loads(row["meta"]),
+            )
+            for row in people
+        ],
         messages=[_shown(row) for row in rows],
         total=total,
         first=first if rows else 0,
@@ -689,9 +825,18 @@ def set_room(
     pinned: bool | None,
     ai_level: AiLevel | None,
     reply_where: str | None,
+    posty: RoomPostyRules | None = None,
+    reset: Sequence[str] = (),
 ) -> None:
-    get_room(ctx.bus.db, room)
+    found = get_room(ctx.bus.db, room)
+    defaults = defaults_of(source_of(ctx.bus.db, found["source"]))
     with ctx.bus.unit_of_work() as work:
+        if posty is not None or "posty" in reset:
+            # The same as the defaults is no choice of its own: it keeps following them.
+            own = posty.model_dump_json() if posty is not None and posty != defaults else None
+            work.tx.execute("UPDATE chat_rooms SET posty_rules = ? WHERE id = ?", (own, room))
+        if "reply_where" in reset:
+            work.tx.execute("UPDATE chat_rooms SET reply_where = NULL WHERE id = ?", (room,))
         if pinned is not None:
             work.tx.execute("UPDATE chat_rooms SET pinned = ? WHERE id = ?", (int(pinned), room))
         if ai_level is not None:
@@ -748,6 +893,14 @@ def queue_send(ctx: Context, room: int, text: str, reply_to: str | None) -> Outg
     db = ctx.bus.db
     found = get_room(db, room)
     manifest = source_of(db, found["source"])
+    if (
+        manifest is not None
+        and "send" in manifest.capabilities
+        and not room_can_send(found, manifest)
+    ):
+        raise CommandError(
+            "messages.read_only", f"{found['name']} is read only: you can't post there.", 409
+        )
     if manifest is None or "send" not in manifest.capabilities:
         raise CommandError(
             "messages.cant_send",
@@ -776,6 +929,75 @@ def queue_send(ctx: Context, room: int, text: str, reply_to: str | None) -> Outg
     temporary.write_text(outgoing.model_dump_json(), encoding="utf-8")
     temporary.replace(folder / f"{outgoing.id}.json")
     return outgoing
+
+
+def retry_send(ctx: Context, outgoing: str) -> None:
+    """Sends a failed message again, as the same message: its plugin sees the same id."""
+    rows = ctx.bus.db.fetch_all(
+        "SELECT o.*, r.source_room_id FROM chat_outbox o JOIN chat_rooms r ON r.id = o.room"
+        " WHERE o.id = ? AND o.status = 'failed'",
+        (outgoing,),
+    )
+    if not rows:
+        raise CommandError("messages.not_failed", "That message isn't waiting for a retry.", 404)
+    row = rows[0]
+    again = OutgoingMessage(
+        id=row["id"],
+        source=row["source"],
+        source_room_id=row["source_room_id"],
+        text=row["text"],
+        reply_to=row["reply_to"],
+        created=row["created"],
+    )
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "UPDATE chat_outbox SET status = 'waiting', waiting_since = NULL WHERE id = ?",
+            (outgoing,),
+        )
+        work.emit("message.outgoing", again.model_dump(), source=SOURCE, trace_id=ctx.trace_id)
+        work.emit("messages.changed", {"outbox": outgoing}, source=SOURCE, trace_id=ctx.trace_id)
+
+
+def set_outbox_status(ctx: Context, outgoing: str, status: str) -> None:
+    """A send failed, or went through after failing. Sent stays sent: the echo can come first."""
+    with ctx.bus.unit_of_work() as work:
+        changed = work.tx.execute(
+            "UPDATE chat_outbox SET status = ? WHERE id = ? AND status NOT IN ('sent', ?)",
+            (status, outgoing, status),
+        ).rowcount
+        if changed:
+            work.emit(
+                "messages.changed", {"outbox": outgoing}, source=SOURCE, trace_id=ctx.trace_id
+            )
+
+
+def handed_over(ctx: Context, outgoing: str) -> None:
+    """The source took the message: its echo is due from now (unless it already came)."""
+    with ctx.bus.db.transaction() as tx:
+        tx.execute(
+            "UPDATE chat_outbox SET waiting_since = ? WHERE id = ? AND status = 'waiting'",
+            (_now(), outgoing),
+        )
+
+
+# What the assistant's messages start with, so everyone in the room knows who wrote it.
+POSTY_LINES = (
+    "Quick reply, carefully checked.",
+    "Thread read, reply ready.",
+    "On it, as promised.",
+    "Fresh off the thread.",
+    "Sorted, with your human's nod.",
+    "Replying while the kettle boils.",
+    "Short reply, long thread.",
+    "Reviewed and sent with care.",
+    "Prompt, as in prompt reply.",
+    "Done before the follow-up.",
+)
+
+
+def posty_tagged(text: str, agent: str) -> str:
+    """`agent` is the name on Posty's card: the person may have renamed it."""
+    return f"Via {agent} · {secrets.choice(POSTY_LINES)}\n{text}"
 
 
 def outbox(db: Database, source: str) -> list[OutgoingMessage]:
@@ -810,7 +1032,33 @@ def recent_text(db: Database, room: int, limit: int, upto: int | None = None) ->
 
 
 def line(message: ShownMessage) -> str:
-    who = "You" if message.from_me else message.sender
+    name = "You" if message.from_me else message.sender
+    who = f"{name} ({message.sender_id})"
     body = "(deleted)" if message.deleted else message.text
     edited = " (edited)" if message.edited_at else ""
-    return f"#{message.number} [{message.sent_at[:16].replace('T', ' ')}] {who}: {body}{edited}"
+    mentions = (
+        (" [mentions: " + ", ".join(ref.source_person_id for ref in message.mentions) + "]")
+        if message.mentions
+        else ""
+    )
+    timestamp = message.sent_at[:16].replace("T", " ")
+    return f"#{message.number} [{timestamp}] {who}: {body}{edited}{mentions}"
+
+
+def summary(db: Database, room: int | None = None) -> MessageSummary:
+    """Unread explicit user/agent mentions, counting a message only once in the total."""
+    row = db.fetch_all(
+        "SELECT COALESCE(SUM(me OR posty), 0) AS mentions,"
+        " COALESCE(SUM(me), 0) AS mentions_me, COALESCE(SUM(posty), 0) AS mentions_posty"
+        " FROM (SELECT EXISTS (SELECT 1 FROM json_each(m.tags) WHERE value = 'mentions_me') AS me,"
+        " (EXISTS (SELECT 1 FROM json_each(m.tags) WHERE value = 'mentions_posty')"
+        " OR EXISTS (SELECT 1 FROM chat_mentions cm JOIN chat_sources cs ON cs.id = cm.source,"
+        " json_each(cs.manifest, '$.settings.agent_user_ids') ai"
+        " WHERE cm.message = m.id AND cm.person = ai.value)) AS posty"
+        " FROM chat_messages m JOIN chat_rooms r ON r.id = m.room"
+        " WHERE m.seen = 0 AND m.from_me = 0 AND m.deleted_at IS NULL AND r.archived = 0"
+        + (" AND m.room = ?" if room is not None else "")
+        + ")",
+        (room,) if room is not None else (),
+    )[0]
+    return MessageSummary.model_validate(dict(row))

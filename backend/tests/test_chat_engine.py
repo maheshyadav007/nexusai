@@ -449,7 +449,9 @@ def test_sending_mail_asks_by_default(
 
 
 @pytest.mark.parametrize(
-    "permissions", [{"tools": {"send_mail": "allow"}}, {"send": "allow"}, {"yolo": True}]
+    "permissions",
+    # YOLO is the Auto preset now; a bare yolo under Custom stays Custom.
+    [{"tools": {"send_mail": "allow"}}, {"send": "allow"}, {"mode": "auto", "yolo": True}],
 )
 def test_sending_mail_set_to_allow_sends_without_asking(
     client: TestClient,

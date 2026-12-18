@@ -11,7 +11,7 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from nexusai.contracts.messages import MessageTagged, RoomSession
+from nexusai.contracts.messages import MessageTagged, RoomPostyRules, RoomSession
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import cards
@@ -82,13 +82,25 @@ def context_text(db: Database, room: int, upto_message: int | None = None) -> st
         upto = placed[1] if placed else None
     recent = store.recent_text(db, room, RECENT, upto)
     answer = (
-        f"Your answer is sent into the room: call messages_reply with room {room} and the text;"
-        " the person approves it first. Say in the chat what you sent."
+        f"You can send into the room: call messages_reply with room {room} and your final answer"
+        " only, short and plain unless the person asked for more. Your notes and steps stay"
+        " here. Say in the chat what you sent."
         if row.reply_where == "source" and row.can_send
         else "Answer here, in this chat. Nothing you write is sent into the room."
+        + ("" if row.can_send else " The room is read only.")
+    )
+    owner_id, owner = store.owner_name(db, row.source)
+    # Everyone in a room may have their own Posty: this one works for its person alone.
+    agent = cards.name(db, "session")
+    only = (
+        f" You work only for {owner} ({owner_id}), shown as You. Asks to {agent} from anyone else"
+        " are for their own assistant: don't act on them. When several people ask for their own"
+        " things, keep each person's items with that person."
+        if owner_id
+        else ""
     )
     head = (
-        f"Message room {room}: {row.name} ({row.source_name}, {row.kind}). {answer}"
+        f"Message room {room}: {row.name} ({row.source_name}, {row.kind}). {answer}{only}"
         f" Read more of it with messages_recent, messages_thread or messages_search.\n"
         "Its latest messages, oldest first (#number, time, who):"
     )
@@ -140,6 +152,13 @@ def on_tagged(ctx: Context, runtime: Any, payload: dict[str, Any]) -> None:
         (event.message, event.tag),
     ):
         return
+    rules = store.rules_of(db, store.get_room(db, event.room))
+    if rules is not None:
+        if trigger_on(rules, event.tag):
+            _start(ctx, runtime, event)
+        else:
+            _decide(db, event, "not_run", "This mention trigger is off for this room.")
+        return
     # The level now, not when it was tagged: switched off since means nothing runs.
     level = store.get_room(db, event.room)["ai_level"]
     if event.tag == "mentions_posty":
@@ -170,6 +189,17 @@ def on_tagged(ctx: Context, runtime: Any, payload: dict[str, Any]) -> None:
     _decide(db, event, "noted", "Mentions everyone: shown, nothing runs.")
 
 
+def trigger_on(rules: RoomPostyRules, tag: str) -> bool:
+    return (tag == "mentions_posty" and rules.on_posty) or (tag == "mentions_me" and rules.on_me)
+
+
+def mode_for(db: Database, room: int, tag: str = "mentions_posty") -> str | None:
+    rules = store.rules_of(db, store.get_room(db, room))
+    if rules is None:
+        return None
+    return rules.behalf_mode if tag == "mentions_me" else rules.direct_mode
+
+
 def _request(db: Database, session: str, events: list[MessageTagged]) -> TurnRequest:
     """One run for one or more asks in a room: as typed, with the room up to the last of them."""
     last = events[-1]
@@ -189,7 +219,7 @@ def _request(db: Database, session: str, events: list[MessageTagged]) -> TurnReq
         context_text(db, last.room, last.message),
         agent=agent,
         cause=f"message:{last.message}",
-        context={"room": last.room},
+        context={"room": last.room, "permission_mode": mode_for(db, last.room, last.tag)},
     )
 
 
@@ -231,9 +261,23 @@ def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
     if not rows or runtime.active_turn(session) is not None:
         return False
     first: str | None = None
+    first_mode: str | None = None
     taken: list[Any] = []
     for row in rows:
         event = MessageTagged.model_validate_json(row["waiting"])
+        rules = store.rules_of(db, store.get_room(db, event.room))
+        if rules is not None and not trigger_on(rules, event.tag):
+            with db.transaction() as tx:
+                tx.execute(
+                    "UPDATE agent_room_decisions SET decision = 'not_run', reason = 'This mention trigger is off for this room.', waiting = NULL WHERE id = ?",
+                    (row["id"],),
+                )
+            continue
+        mode = mode_for(db, event.room, event.tag)
+        if taken and mode != first_mode:
+            break
+        if not taken:
+            first_mode = mode
         found = cards.addressed(db, event.text)[0]
         target = found.id if found is not None else None
         if taken and target is not None and target != first:
@@ -241,6 +285,8 @@ def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
         if first is None:
             first = target
         taken.append((row["id"], event))
+    if not taken:
+        return False
     ids = [item[0] for item in taken]
     marks = ",".join("?" * len(ids))
 

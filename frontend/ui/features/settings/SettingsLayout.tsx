@@ -9,6 +9,7 @@ import { ConnectorsContent } from "@/ui/features/connectors/ConnectorsScreen";
 import { CategorySettings } from "./CategorySettings";
 import { GuardSettings, NotificationSettings, PermissionsSettings, SendCheckSettingsCard } from "./AgentSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
+import { MessengerSettings } from "./MessengerSettings";
 import { ModelSettings } from "./ModelSettings";
 import { LocalModelSettings } from "./LocalModelSettings";
 import { KeyboardSettings, PreferencesSettings } from "./PreferencesSettings";
@@ -18,7 +19,7 @@ import { RulesSettings } from "./RulesSettings";
 import { SectionedBody, type Section } from "./Sectioned";
 import { AboutSettings, ComputerSettings, HomeSettings, NetworkSettings, ResetSettings } from "./SystemSettings";
 
-// Seven sections a person changes things in (2026-12 look), opening on You (ST-1). How the agents work inside lives in
+// Eight sections a person changes things in (2026-12 look), opening on You (ST-1). How the agents work inside lives in
 // Back office; links to those old sections go there.
 const SECTIONS: readonly Section[] = [
   {
@@ -49,6 +50,11 @@ const SECTIONS: readonly Section[] = [
       { id: "rules", title: "settings.section.rules", content: () => <RulesSettings /> },
       { id: "send-checks", title: "checks.title", find: ["checks.external", "checks.attachment", "checks.undo"], content: () => <SendCheckSettingsCard /> },
     ],
+  },
+  {
+    id: "messenger",
+    label: "settings.nav.messenger",
+    parts: [{ id: "messenger", title: "messenger.title", find: ["messenger.posty.behalf", "messenger.sending", "messenger.ownRooms"], content: () => <MessengerSettings /> }],
   },
   {
     id: "privacy",

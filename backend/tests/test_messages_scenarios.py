@@ -558,4 +558,5 @@ def test_a_rooms_marks_stay_until_the_person_writes_there(settings: Config, scri
             "room": room_of(client, "plm")["id"],
             "session": session,
             "running": False,
+            "status": "done",
         } in listed

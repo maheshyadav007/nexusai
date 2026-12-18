@@ -493,7 +493,9 @@ class SessionRuntime:
                 task=rooms.context_text(self.db, room) if room is not None else "",
                 agent=agent,
                 cause="gateway:app",
-                context={"room": room} if room is not None else None,
+                context={"room": room, "permission_mode": rooms.mode_for(self.db, room)}
+                if room is not None
+                else None,
             ),
             retry,
         )
@@ -771,6 +773,9 @@ class SessionRuntime:
                 elif request.fresh and checkpoint is not None:
                     # Continues the chat, but the model starts from this run's message alone.
                     messages.append(RemoveMessage(id=REMOVE_ALL_MESSAGES))
+            request = replace(
+                request, context=policy.bind_mode(self.db, request.context, request.parent_turn)
+            )
             with self.db.transaction() as tx:
                 if retry_of is not None:
                     tx.execute(
@@ -1008,6 +1013,8 @@ class SessionRuntime:
             else tools.allowed_for(engine, origin, has_email),
             tools.withheld_for(engine),
         )
+        mode = policy.mode_for_context(self.db, own_context)
+        built[:] = [tool for tool in built if policy.mode_allows_tool(mode, tool.name)]
         shown = tools.shown_for(engine, has_email)
         if subagent:
             # Nobody answers a subagent's questions: it reports what's missing instead. Nor does it
@@ -1102,6 +1109,9 @@ class SessionRuntime:
             # Stable for this agent and kind of run, so it sits with the cached layers.
             layers.append(Layer("Your other tools", others))
         layers += rules_layers
+        layers.append(
+            Layer("Permission mode", f"PERMISSION MODE: {mode.name}. {mode.instructions}")
+        )
         stable = list(layers)
         if engine == "session":
             from nexusai.modules.agent import mail_agent

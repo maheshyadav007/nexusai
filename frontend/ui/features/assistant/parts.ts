@@ -113,6 +113,16 @@ export const failureOf = (message: UIMessage): string | null => {
   return part?.data?.text ?? null;
 };
 
+/** A room can fold a settled answer only after every decision and failure is visible. */
+export function roomReplyNeedsAttention(message: UIMessage): boolean {
+  if (failureOf(message)) return true;
+  return message.parts.some((raw) => {
+    if (!raw.type.startsWith("tool-")) return false;
+    const part = raw as unknown as ToolPart;
+    return !isFinished(part) || part.state === "output-error" || part.state === "output-denied" || saidNotDone(part.output);
+  });
+}
+
 // Numbers mean nothing outside this chat, so copying leaves them behind.
 export const textOf = (message: UIMessage) =>
   plainText(message.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n\n"));

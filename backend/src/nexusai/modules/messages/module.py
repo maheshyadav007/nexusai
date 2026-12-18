@@ -14,9 +14,12 @@ from pydantic import ValidationError
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
+from nexusai.contracts.events import AppEvent
 from nexusai.contracts.messages import (
     ForgetMessageSource,
     FoundMessages,
+    GetMessageSummary,
+    GetMessenger,
     GetRoom,
     IngestBatch,
     IngestResult,
@@ -25,18 +28,31 @@ from nexusai.contracts.messages import (
     ListRooms,
     MarkRoomRead,
     MessageSourceList,
+    MessageSummary,
+    MessengerPage,
     OutboxList,
+    RetrySend,
     RoomList,
     RoomView,
     SaveMessageSource,
     SearchMessages,
+    SetMessenger,
     SetRoom,
 )
 from nexusai.kernel.module import CommandError, Context, Module
-from nexusai.modules.messages import store
+from nexusai.modules.messages import matrix, store
 
 log = structlog.get_logger()
-messages_module = Module(name="messages", migrations=[store.MIGRATION])
+messages_module = Module(
+    name="messages",
+    migrations=[
+        store.MIGRATION,
+        store.ROOM_RULES_MIGRATION,
+        matrix.MIGRATION,
+        store.ROOM_DEFAULTS_MIGRATION,
+        store.OUTBOX_WAIT_MIGRATION,
+    ],
+)
 INBOX_SUFFIXES = {".json", ".jsonl"}
 _watcher: InboxWatcher | None = None
 
@@ -63,6 +79,15 @@ def list_sources(query: ListMessageSources, ctx: Context) -> MessageSourceList:
 @messages_module.command("messages.ingest")
 def ingest(command: IngestBatch, ctx: Context) -> IngestResult:
     """The push transport: a plugin's own process calls this on the local API."""
+    if any(
+        source.id == command.source and source.settings.get("matrix")
+        for source in store.sources(ctx.bus.db)
+    ):
+        raise CommandError(
+            "matrix.pull_only",
+            "Matrix sources are imported from the authenticated sync connection.",
+            409,
+        )
     return store.ingest(ctx, command, "push")
 
 
@@ -79,12 +104,30 @@ def get_room(query: GetRoom, ctx: Context) -> RoomView:
 @messages_module.command("messages.read")
 def mark_read(command: MarkRoomRead, ctx: Context) -> RoomView:
     store.mark_read(ctx, command.id)
+    try:
+        matrix.mark_read(ctx, command.id)
+    except Exception as error:
+        # Read here either way; Matrix hears it next time the room opens.
+        log.warning("matrix_mark_read_failed", room=command.id, reason=type(error).__name__)
     return store.view(ctx.bus.db, command.id, None, 200)
 
 
 @messages_module.command("messages.room.set")
 def set_room(command: SetRoom, ctx: Context) -> RoomView:
-    store.set_room(ctx, command.id, command.pinned, command.ai_level, command.reply_where)
+    if command.posty is not None:
+        from nexusai.modules.agent.policy import permission_mode
+
+        permission_mode(command.posty.direct_mode)
+        permission_mode(command.posty.behalf_mode)
+    store.set_room(
+        ctx,
+        command.id,
+        command.pinned,
+        command.ai_level,
+        command.reply_where,
+        command.posty,
+        command.reset,
+    )
     return store.view(ctx.bus.db, command.id, None, 200)
 
 
@@ -208,3 +251,39 @@ def stop() -> None:
 
 messages_module.on_start.append(start)
 messages_module.on_stop.append(stop)
+
+
+@messages_module.on("message.outgoing", "messages.matrix_send")
+def matrix_send(event: AppEvent, ctx: Context) -> None:
+    matrix.deliver(ctx, event)
+
+
+messages_module.on_start.append(matrix.start)
+messages_module.on_stop.append(matrix.stop)
+
+
+@messages_module.query("messages.messenger")
+def get_messenger(query: GetMessenger, ctx: Context) -> MessengerPage:
+    return matrix.page(ctx.bus.db)
+
+
+@messages_module.command("messages.messenger.set")
+def set_messenger(command: SetMessenger, ctx: Context) -> MessengerPage:
+    if command.defaults is not None:
+        from nexusai.modules.agent.policy import permission_mode
+
+        permission_mode(command.defaults.direct_mode)
+        permission_mode(command.defaults.behalf_mode)
+    matrix.set_messenger(ctx, command)
+    return matrix.page(ctx.bus.db)
+
+
+@messages_module.command("messages.outbox.retry")
+def retry_send(command: RetrySend, ctx: Context) -> MessengerPage:
+    store.retry_send(ctx, command.id)
+    return matrix.page(ctx.bus.db)
+
+
+@messages_module.query("messages.summary")
+def message_summary(query: GetMessageSummary, ctx: Context) -> MessageSummary:
+    return store.summary(ctx.bus.db)

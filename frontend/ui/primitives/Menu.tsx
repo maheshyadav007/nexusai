@@ -67,6 +67,7 @@ function Items({ parts: P, items }: { parts: Parts; items: readonly MenuItem[] }
               {/* The same square tick box as everywhere: several can be ticked, so never round. */}
               {icons && item.icon ? <Icon name={item.icon} /> : <ChoiceMark multiple checked={item.checked} />}
               <span className="flex-1">{item.label}</span>
+              {item.hint ? <span aria-hidden className="text-sm text-ink-muted">{item.hint}</span> : null}
               {icons && item.checked ? <Icon name="check" className="h-4 w-4 text-ink-primary" /> : null}
             </P.CheckboxItem>
           ) : item.items ? (

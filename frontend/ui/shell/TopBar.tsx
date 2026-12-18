@@ -1,5 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { useLeadName } from "@/ui/client/home";
+import { useMessageSummary } from "@/ui/client/messages";
+import { Pressable } from "@/ui/primitives/Pressable";
+import { Tooltip } from "@/ui/primitives/Tooltip";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { desktopApi } from "@/ui/client/desktop";
@@ -18,6 +23,9 @@ import { BackButton } from "./BackButton";
  *  lives at the top of the sidebar. */
 export function TopBar({ jobs, waiting, notifications }: { jobs?: readonly Job[]; waiting?: ReactNode; notifications?: ReactNode }) {
   const live = useJobs();
+  const router = useRouter();
+  const mentions = useMessageSummary().data;
+  const agent = useLeadName();
   const sidebar = useSidebarState();
   const shown = jobs ?? live.data?.jobs ?? [];
   const [caption, setCaption] = useState<HTMLElement | null>(null);
@@ -38,7 +46,8 @@ export function TopBar({ jobs, waiting, notifications }: { jobs?: readonly Job[]
           text on a half pixel whenever that width was odd, and the text went soft (2026-12-03).
           On a narrow window it takes the bar's middle and shrinks, so it never covers Back. */}
       <div className="island-anchor pointer-events-none z-float flex min-w-0 items-center justify-center lg:fixed lg:inset-x-0 lg:top-0"><div className="pointer-events-auto min-w-0 max-w-full"><ActivityIsland jobs={shown} /></div></div>
-      <div className="col-start-3 flex items-center justify-end gap-1">{waiting ?? <ApprovalQueue />}{notifications ?? <NotificationCenter />}</div>
+      <div className="col-start-3 flex items-center justify-end gap-1">
+        <Tooltip content={t("messages.mention.breakdown", { agent, you: mentions?.mentions_me ?? 0, posty: mentions?.mentions_posty ?? 0 })}><Pressable aria-label={t("messages.mention.total", { count: mentions?.mentions ?? 0 })} onClick={() => router.push("/messages?mentions=1")} className={`rounded-md px-2 py-1 text-sm tabular-nums hover:bg-hover ${mentions?.mentions ? "text-chat-mentionInk" : "text-ink-muted"}`}>@ {mentions?.mentions ?? 0}</Pressable></Tooltip>{waiting ?? <ApprovalQueue />}{notifications ?? <NotificationCenter />}</div>
   </>;
   if (caption) return createPortal(content, caption);
   return (

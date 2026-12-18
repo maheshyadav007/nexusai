@@ -309,6 +309,7 @@ def _guarded(
         "SELECT target,context FROM agent_turns WHERE session=? AND closed=0 ORDER BY id DESC LIMIT 1",
         (session,),
     )
+    run_context: dict[str, Any] = {}
     if source:
         target = json.loads(source[0]["target"] or "{}")
         run_context = json.loads(source[0]["context"] or "{}")
@@ -319,13 +320,18 @@ def _guarded(
                 "conflict",
                 next_move="Switch back to its account, then try again.",
             )
+    mode = policy.mode_for_context(db, run_context)
+    if mode.read_only and action != "read":
+        reason = "Plan mode only reads and proposes; this action was not performed."
+        _log_call(ctx, session, call_id, tool, detail or summary, reason, "refused", None, 0)
+        return f"Not allowed: {reason}"
     kind = f"{tool}:{path.parent if path else ''}"
     # A tool restarts from the top after a decision. A no stands, whatever was allowed since.
     decided = _approval_row(ctx, session, call_id)
     if decided is not None and decided["status"] == "denied":
         _log_call(ctx, session, call_id, tool, detail or summary, DENIED, "denied", "person", 0)
         return DENIED
-    permissions = policy.load_permissions(db)
+    permissions = policy.permissions_for_mode(policy.load_permissions(db), mode)
     if permissions.tools.get(tool) == "off":
         reason = "This tool is turned off in Settings."
         _log_call(ctx, session, call_id, tool, detail or summary, reason, "refused", None, 0)
@@ -341,11 +347,12 @@ def _guarded(
         said = f"Not done, because this is a try: nothing is changed. It would: {summary}."
         _log_call(ctx, session, call_id, tool, detail or summary, said, "tried", None, 0)
         return said
+    # Routine runs stay pre-approved in every preset (decided 2026-11-30); Plan still only reads.
     if routine_run is not None:
         approved_by = "routine"
     else:
         untrusted = _is_untrusted(ctx, session)
-        granted = policy.allowed_for_session(db, session, kind)
+        granted = policy.allowed_for_session(db, session, kind) and not mode.confirm_actions
         if permissions.yolo:
             permissions = permissions.model_copy(update={"full_computer_access": True})
         if (
@@ -378,7 +385,7 @@ def _guarded(
         approved_by = "settings"
         if permissions.yolo and decision.verdict == "ask":
             decision = policy.Decision("allow", "YOLO is on in Settings.")
-        if asked_by_person and decision.verdict == "ask":
+        if asked_by_person and decision.verdict == "ask" and not mode.confirm_actions:
             # What it acts on is in the person's own message, so their asking is the approval.
             decision = policy.Decision("allow", "You asked for this in your message.")
             approved_by = "person"
@@ -938,6 +945,11 @@ class _TaskContinue(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
+class _RoomParticipants(BaseModel):
+    room: int = Field(description="The room id, from messages_rooms.")
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
 class _RoomRecent(BaseModel):
     room: int = Field(description="The room id, from messages_rooms.")
     limit: int = Field(default=30, ge=1, le=200, description="How many of its latest messages.")
@@ -960,7 +972,11 @@ class _RoomSearch(BaseModel):
 
 class _RoomReply(BaseModel):
     room: int = Field(description="The room id.")
-    text: str = Field(min_length=1, max_length=4000, description="The message to send there.")
+    text: str = Field(
+        min_length=1,
+        max_length=4000,
+        description="Exactly what the room reads: the final answer, short unless asked for more.",
+    )
     reply_to: str | None = Field(
         default=None, max_length=300, description="The source id of the message answered."
     )
@@ -3054,6 +3070,26 @@ def build_tools(
 
         return rooms.rooms_text(ctx.bus.db, rooms.by_hand(ctx.bus.db, session))
 
+    def messages_participants(room: int, tool_call_id: str) -> str:
+        from nexusai.modules.agent import rooms
+        from nexusai.modules.messages import store as messages_store
+
+        refused = rooms.readable(ctx.bus.db, room, rooms.by_hand(ctx.bus.db, session))
+        if refused:
+            return refused
+        _mark_untrusted(ctx, session)
+        found = messages_store.view(ctx.bus.db, room, None, 1)
+        return _untrusted(
+            json.dumps(
+                {
+                    "room_id": found.room.source_room_id,
+                    "participant_count": len(found.members),
+                    "participants": [member.model_dump() for member in found.members],
+                },
+                ensure_ascii=False,
+            )
+        )
+
     def messages_recent(room: int, tool_call_id: str, limit: int = 30) -> str:
         from nexusai.modules.agent import rooms
         from nexusai.modules.messages import store as messages_store
@@ -3115,11 +3151,26 @@ def build_tools(
         placed = messages_store.room_row(
             ctx.bus.db, found, {s.id: s for s in messages_store.sources(ctx.bus.db)}
         )
+        if not placed.can_send:
+            return (
+                f"Not done: {found['name']} is read only, the person can't post there. Give"
+                " your answer in this chat."
+            )
         if placed.reply_where != "source":
             return (
                 f"Not done: the person set {found['name']} to be answered here, not in the room."
                 " Give your answer in this chat."
             )
+
+        if found["kind"] != "bot" and manifest.settings.get("posty_tag", True):
+            # Tagged before approval: the person approves exactly what goes out. Not in a chat
+            # with the person's own bot: there every message is already Posty's.
+            agent = cards.name(ctx.bus.db, "session")
+            # Others in the room may have a Posty too: say whose this is.
+            first = messages_store.owner_name(ctx.bus.db, found["source"])[1].split(" ")[0]
+            if first and not first.startswith("@"):
+                agent = f"{first}'s {agent}"
+            text = messages_store.posty_tagged(text, agent)
 
         def work() -> str:
             sent = messages_store.queue_send(ctx, room, text, reply_to)
@@ -3959,6 +4010,11 @@ def build_tools(
             "List the message rooms (Knox, Telegram and others) you may read, with their ids.",
         ),
         (
+            messages_participants,
+            _RoomParticipants,
+            "Read all current room participants: their display names and exact source user IDs. Names are not identity proof.",
+        ),
+        (
             messages_recent,
             _RoomRecent,
             "Read a message room's latest messages, numbered, oldest first.",
@@ -3976,7 +4032,7 @@ def build_tools(
         (
             messages_reply,
             _RoomReply,
-            "Send a message into a room, for a messenger that can send. The person approves it first.",
+            "Send a message into a room, for a messenger that can send. Everyone in the room reads it: send only the final answer, concise and short (a line or two) unless the person asked for more. No notes, steps or sign-off; who sent it is added for you.",
         ),
         (
             pause_work,

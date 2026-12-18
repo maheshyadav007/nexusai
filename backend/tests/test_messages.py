@@ -24,6 +24,7 @@ from nexusai.modules.agent import module as agent
 from nexusai.modules.agent import rooms as agent_rooms
 from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
 from nexusai.modules.mail import mentions
+from nexusai.modules.messages import store as messages_store
 
 KNOX, TELEGRAM = "knox-fake", "telegram-fake"
 QUERIES = {
@@ -732,3 +733,35 @@ def test_a_plugin_cant_take_another_sources_id_and_its_source_follows_its_switch
         post(client, "plugins.remove", {"name": "sneaky"})
         assert "sneaky" not in {s["id"] for s in post(client, "messages.sources")["sources"]}
         assert TELEGRAM in {s["id"] for s in post(client, "messages.sources")["sources"]}
+
+
+def test_posty_messages_in_a_group_start_with_the_via_posty_line(
+    settings: Config, script: Script
+) -> None:
+    """Everyone in a shared room sees who wrote it; the approval shows exactly that text."""
+
+    def reply(request: ModelRequest) -> list[Any]:
+        if request.messages[-1].role == "tool":
+            return [TextChunk("Sent.")]
+        room = int(
+            re.search(r"Message room (\d+)", "\n".join(m.text for m in request.messages)).group(1)
+        )  # type: ignore[union-attr]
+        return [ToolCall("s", "messages_reply", {"room": room, "text": "BOM due Friday."})]
+
+    script.reply = reply
+    with app(settings) as client:
+        install(client)
+        post(client, "messages.ingest", fake.batch(TELEGRAM, [fake.room("g", "PLM group")], []))
+        room = rooms_by_name(client, "PLM group")
+        post(client, "messages.room.set", {"id": room, "ai_level": "when_i_ask"})
+        post(
+            client,
+            "messages.ingest",
+            fake.batch(TELEGRAM, [], [fake.message("g1", "g", fake.ME, "@posty tell them", 0)]),
+        )
+        approval = wait(lambda: post(client, "approvals.list")["approvals"], "the approval")[0]
+        first, rest = approval["detail"].split("\n", 1)
+        assert first.startswith("Via Mahesh's Posty · ") and first.removeprefix(
+            "Via Mahesh's Posty · "
+        ) in (messages_store.POSTY_LINES)
+        assert rest == "BOM due Friday."
