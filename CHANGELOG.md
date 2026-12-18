@@ -2,6 +2,15 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-18
+
+**New**
+- Matrix rooms in Messages: room pictures by kind, read-only rooms, a person's card on their avatar, and Call Posty. Posty can send into a room with a "Via Posty" line, answers only its own person, and a send nobody confirms fails after 5 minutes with Retry.
+- Settings › Messenger: room defaults, sending and the Via line in one sheet with a live preview. Rooms keep only what you changed for them.
+
+**Fixed**
+- "Background handlers: N failed" in the island and at the top of the brief now goes away once the handler works again, instead of staying for good.
+
 ## 2026-12-15
 
 **Fixed**
