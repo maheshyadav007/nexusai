@@ -64,6 +64,23 @@ def test_failing_listener_does_not_affect_others_and_is_recorded(bus: EventBus) 
     assert [(f.listener, f.event_seq, f.error) for f in failed] == [("broken", event.seq, "broken")]
 
 
+def test_failures_clear_once_the_listener_works_again(bus: EventBus) -> None:
+    broken = True
+
+    def handler(_: AppEvent) -> None:
+        if broken:
+            raise ValueError("down")
+
+    bus.subscribe("flaky", "*", handler)
+    emit(bus)
+    bus.deliver_pending()
+    assert len(bus.failed_events()) == 1
+    broken = False
+    emit(bus)
+    bus.deliver_pending()
+    assert bus.failed_events() == []
+
+
 def test_retry_succeeds_without_recording_failure(bus: EventBus) -> None:
     calls: list[int] = []
 

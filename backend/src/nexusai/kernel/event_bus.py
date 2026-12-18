@@ -146,6 +146,10 @@ class EventBus:
         self._stopping = False
         self._worker: threading.Thread | None = None
         db.migrate(MIGRATIONS)
+        # Listeners with failures on record; the record goes once one handles an event again.
+        self._failing = {
+            row["listener"] for row in db.fetch_all("SELECT DISTINCT listener FROM failed_events")
+        }
 
     @contextmanager
     def unit_of_work(self) -> Iterator[UnitOfWork]:
@@ -223,6 +227,11 @@ class EventBus:
         for attempt in range(1, self.config.handler_max_attempts + 1):
             try:
                 listener.handler(event)
+                if listener.name in self._failing:
+                    # Working again, so the old failures no longer need the person (2026-12-18).
+                    with self.db.transaction() as tx:
+                        tx.execute("DELETE FROM failed_events WHERE listener = ?", (listener.name,))
+                    self._failing.discard(listener.name)
                 return
             except Exception as error:
                 log.warning(
@@ -247,6 +256,7 @@ class EventBus:
                                 datetime.now(UTC).isoformat(),
                             ),
                         )
+                    self._failing.add(listener.name)
                 else:
                     time.sleep(self.config.handler_retry_delay_seconds)
 
