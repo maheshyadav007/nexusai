@@ -353,8 +353,15 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
                 "SELECT * FROM chat_messages WHERE source = ? AND source_message_id = ?",
                 (batch.source, message.source_message_id),
             ).fetchone()
-            # Before any tag: what NexusAI sent is its own, whoever the sender seems to be.
-            own = echoes.own_send(tx, batch.source, room_row["id"], message, sent_at)
+            # Before any tag: what NexusAI sent is its own, even under another sender.
+            own = echoes.own_send(
+                tx,
+                batch.source,
+                room_row["id"],
+                message,
+                sent_at,
+                tagging.from_person(message, person),
+            )
             found = tagging.tags_for(message, room_row["kind"], person, handles, own is not None)
             if existing is None:
                 identifier = _insert(

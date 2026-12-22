@@ -97,6 +97,14 @@ def who(source: MessageSource, me: MailMe | None) -> Who:
     return Who(frozenset(ids), tuple(sorted(own - {""})), tuple(sorted(team - {""})), me)
 
 
+def from_person(message: IngestMessage, person: Who) -> bool:
+    """Whether its sender is the person, by the source's identity."""
+    handle = message.sender.handle
+    return message.sender.source_person_id in person.ids or (
+        not person.exact and handle != "" and handle in person.ids
+    )
+
+
 def tags_for(
     message: IngestMessage,
     room_kind: RoomKind,
@@ -109,10 +117,7 @@ def tags_for(
     if own_send:
         return ["from_me"]
     found: list[Tag] = []
-    sender = message.sender.source_person_id
-    from_me = sender in person.ids or (
-        not person.exact and message.sender.handle != "" and message.sender.handle in person.ids
-    )
+    from_me = from_person(message, person)
     if message.kind == "system" or message.deleted_at:
         return ["from_me"] if from_me else []
     text = message.text or ""

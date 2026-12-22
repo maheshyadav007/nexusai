@@ -1390,7 +1390,7 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 
 ## 75. Posty acts on its own reply when it comes back from the messenger (bug, reported 2026-12-22)
 
-**Status, 2026-12-22: the guard is built** (step 1 of `WAKEUPS_AND_TODOS_PLAN.md`; `modules/messages/echoes.py`), for shapes (a) and (b), whoever the sender seems to be. **Still open:** the cause on the real messenger, and (c), the bridge handing the original ask over again under a new event id, which this doesn't cover. Known limit: an echo whose text the messenger changed, with neither id, isn't recognised.
+**Status, 2026-12-22: the guard is built** (step 1 of `WAKEUPS_AND_TODOS_PLAN.md`; `modules/messages/echoes.py`), for shapes (a) and (b). Under another sender, text alone counts only from 40 characters and with no new words around it but a quote, so someone's own "Thanks" stays theirs. **Still open:** the cause on the real messenger, and (c), the bridge handing the original ask over again under a new event id, which this doesn't cover. Known limits, both only without the transaction id or the send's `event_id`: an echo whose text the messenger changed, and a short one (under 40 characters) under another sender. Either can start Posty if it names the person and that switch is on.
 
 **What:** a message Posty sent into a room must never start Posty when the messenger hands it back.
 **Why:** reported by the person from the real messenger, in a **group**: Posty replied, the reply came back through the sync, and Posty started acting on it (they cancelled the run; the send wasn't seen as failed). It can loop, send again into a shared room and spend the allowance.

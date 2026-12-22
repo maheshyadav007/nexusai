@@ -210,7 +210,7 @@ The runner must:
    `"unsigned": {"transaction_id": "<txnId>"}` on it. That marks it sent in NexusAI and keeps it
    from being stored twice. NexusAI also recognises its message by the returned `event_id` or by
    its text, so an echo without the transaction id doesn't start Posty; still send the id, as text
-   that the messenger changed can't be matched.
+   that the messenger changed, or a short text under another sender, can't be matched.
    If that echo hasn't come within 5 minutes of the `200`, NexusAI marks the message failed
    (with Retry, as the same `txnId`).
 

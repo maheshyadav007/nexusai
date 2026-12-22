@@ -157,6 +157,65 @@ def test_a_sent_reply_never_starts_posty_whatever_its_echo_looks_like(
             reader.http.close()
 
 
+@pytest.mark.parametrize("words", ["Thanks", "Thanks Mahesh", "@Mahesh done"])
+def test_someone_elses_same_short_words_stay_theirs(
+    settings: Config, script: Script, words: str
+) -> None:
+    """Before and after the real echo, alone or under a quote: they're Ana's, and only the real
+    echo settles the send."""
+    with app(settings) as client:
+        install(client)
+        ask = said("ask", "g", fake.ME, "all good now?", ago(minutes=5))
+        post(client, "messages.ingest", fake.batch(TELEGRAM, [fake.room("g", "Team")], [ask]))
+        room = rooms(client)["g"]["id"]
+        sent = store.queue_send(agent.current().ctx, room, words, None)
+
+        def row(identifier: str) -> Any:
+            return db().fetch_all(
+                "SELECT * FROM chat_messages WHERE source_message_id = ?", (identifier,)
+            )[0]
+
+        def outbox() -> Any:
+            return db().fetch_all("SELECT * FROM chat_outbox WHERE id = ?", (sent.id,))[0]
+
+        def theirs(*identifiers: str) -> None:
+            for identifier in identifiers:
+                assert not row(identifier)["from_me"]
+                named = "mentions_me" in json.loads(row(identifier)["tags"])
+                assert named is ("Mahesh" in words), identifier
+
+        def ana(identifier: str, text: str) -> None:
+            hears(client, said(identifier, "g", fake.ANA, text, ago(seconds=0)))
+
+        ana("before", words)
+        ana("quoted", f"all good now?\n{words}")
+        ana("within", f"sure\n{words}\nsee you")
+        theirs("before", "quoted", "within")
+        assert (outbox()["status"], outbox()["message"]) == ("waiting", None)
+        hears(client, said("echo", "g", fake.ME, words, ago(seconds=0)))
+        assert (outbox()["status"], outbox()["message"]) == ("sent", row("echo")["id"])
+        assert json.loads(row("echo")["tags"]) == ["from_me"]
+        ana("after", words)
+        theirs("after")
+        assert outbox()["message"] == row("echo")["id"]
+
+
+def test_someone_quoting_a_long_reply_in_words_of_their_own_is_heard(
+    settings: Config, script: Script
+) -> None:
+    text = "The test plan is in Documents, version 4, changed last Tuesday by Jin."
+    with app(settings) as client:
+        install(client)
+        post(client, "messages.ingest", fake.batch(TELEGRAM, [fake.room("g", "Team")], []))
+        room = rooms(client)["g"]["id"]
+        store.queue_send(agent.current().ctx, room, text, None)
+        quoting = f"{text}\n@Mahesh is that the latest?"
+        hears(client, said("q", "g", fake.ANA, quoting, ago(seconds=0)))
+        tags = db().fetch_all("SELECT tags FROM chat_messages WHERE source_message_id = 'q'")
+        assert "mentions_me" in json.loads(tags[0]["tags"])
+        assert store.outbox(db(), TELEGRAM)[0].status == "waiting"
+
+
 def test_an_echo_before_the_sends_answer_starts_nothing(
     config: Config, matrix_fixture: Any, monkeypatch: pytest.MonkeyPatch, script: Script
 ) -> None:
