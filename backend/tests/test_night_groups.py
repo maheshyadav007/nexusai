@@ -10,8 +10,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fake_mail import FakeMail, make_mail
-from nexusai.modules.agent import gateway, memory_rows, night_shift, personalization
-from nexusai.modules.agent.providers import ModelRequest, ToolCall
+from nexusai.modules.agent import (
+    drafts,
+    gateway,
+    mail_agent,
+    memory_rows,
+    night_shift,
+    personalization,
+)
+from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
 from test_agent_work import (  # noqa: F401
     Script,
     app_config,
@@ -445,3 +452,157 @@ def test_habits_have_their_own_switch(client: TestClient, script: Wording) -> No
     switch(client, habits=True)
     night()
     assert len(rows()) == 1
+
+
+# Step 5: drafts
+
+LONG = (
+    "Hi Dan,\n\nThank you for sending the numbers over. I have gone through all of them and they"
+    " look right to me, so please go ahead and share the report with the team when you can.\n\n"
+    "Best regards,\nMe"
+)
+SHORT = "Hi Dan,\n\nThe numbers look right, please share the report.\n\nBest regards,\nMe"
+SHORTER = "Wants replies kept to a sentence or two"
+
+
+def reply(drafted: str | None, sent: str, category: str | None = None) -> int:
+    """Posty drafts a reply and the person sends this instead."""
+    thread = email(category=category)
+    if drafted:
+        drafts.remember(ctx(), thread, drafted)
+    with ctx().bus.db.transaction() as tx:
+        cursor = tx.execute(
+            "INSERT INTO messages (account, folder, folder_role, uid, message_id, thread_id,"
+            " subject, from_name, from_addr, to_json, cc_json, date, snippet, own_text, clean_text,"
+            " text, read, flagged, signed) VALUES ('me', 'Sent', 'sent', ?, ?, ?, 'Re: Weekly',"
+            " 'Me', 'me@x.example', '[]', '[]', ?, '', ?, ?, ?, 1, 0, 0)",
+            (thread, f"<{thread}@x>", thread, ago(0), sent, sent, sent),
+        )
+        message = int(cursor.lastrowid or 0)
+    mail_agent.handle_sent(ctx(), message, thread, f"sent-{message}")
+    return thread
+
+
+def asked(script: Wording) -> list[ModelRequest]:
+    """Night shift's own calls. The Mail agent looks at what they sent too."""
+    return [request for request in script.requests if GROUPS in request.instructions]
+
+
+def edited() -> list[Any]:
+    return sql("SELECT * FROM feedback WHERE action = 'edited' ORDER BY rowid")
+
+
+def test_five_replies_shortened_the_same_way_are_one_style_note(
+    client: TestClient, script: Wording
+) -> None:
+    script.says = [("made shorter: 5 of 5", SHORTER)]
+    for _ in range(4):
+        reply(LONG, SHORT)
+    assert night() == "skipped" and rows() == []
+    reply(LONG, SHORT)
+    assert night() == "done"
+    [row] = rows()
+    assert (row.text, row.status, row.kind, row.topic, row.agent) == (
+        SHORTER,
+        "proposed",
+        "instruction",
+        "style",
+        "all",
+    )
+    assert row.evidence == [f"feedback:{f['id']}" for f in edited()] and len(row.evidence) == 5
+    assert "greeting" not in asked(script)[0].messages[0].text
+    # A sixth adds itself with no call.
+    reply(LONG, SHORT)
+    night()
+    assert len(rows()[0].evidence) == 6 and len(asked(script)) == 1
+
+
+def test_one_off_edits_and_replies_sent_as_drafted_teach_nothing(
+    client: TestClient, script: Wording
+) -> None:
+    for _ in range(5):
+        reply(LONG, LONG + "\n\n-- \nMe, PLM\n")
+        reply(None, SHORT)
+        # Their own reply, not Posty's.
+        reply(LONG, "Let's talk about this on Thursday instead, I'm away until then")
+    assert not edited()
+    reply(LONG, SHORT)
+    reply(LONG, LONG.replace("Hi Dan,\n\n", ""))
+    reply(LONG, LONG.replace("right", "good"))
+    assert len(edited()) == 3
+    assert night() == "skipped" and rows() == [] and not asked(script)
+
+
+def test_a_new_kind_of_edit_rewords_the_suggestion(client: TestClient, script: Wording) -> None:
+    both = f"{SHORTER}, with no greeting"
+    script.says = [("greeting taken out", both), ("made shorter", SHORTER)]
+    for _ in range(5):
+        reply(LONG, SHORT)
+    night()
+    [first] = rows()
+    for _ in range(6):
+        reply(LONG, SHORT.replace("Hi Dan,\n\n", ""))
+    night()
+    [row] = rows()
+    assert (row.id, row.text, row.status) == (first.id, both, "proposed")
+    assert len(asked(script)) == 2
+
+
+def test_edits_in_mail_kept_from_the_ai_stay_out(client: TestClient, script: Wording) -> None:
+    for _ in range(5):
+        reply(LONG, SHORT, category="Automated")
+    assert night() == "skipped" and not asked(script)
+
+
+def test_drafts_have_their_own_switch(client: TestClient, script: Wording) -> None:
+    assert switch(client, drafts=False)["drafts"] is False
+    for _ in range(5):
+        reply(LONG, SHORT)
+    assert not edited() and not sql("SELECT 1 FROM agent_drafts")
+    switch(client, drafts=True)
+    night()
+    assert rows() == [] and not asked(script)
+
+
+@pytest.mark.parametrize(
+    ("new", "kinds"),
+    [
+        (SHORT, {"made shorter"}),
+        (LONG.replace("Hi Dan,\n\n", ""), {"greeting taken out"}),
+        (LONG.replace("Best regards,\nMe", "").strip(), {"sign-off taken out"}),
+        (LONG.replace("right", "good"), set()),
+    ],
+)
+def test_the_kinds_of_change(new: str, kinds: set[str]) -> None:
+    assert drafts.changes(LONG, new) == kinds
+    back = {"shorter": "longer", "taken out": "added"}
+    turned = {k.replace(a, b) for k in kinds for a, b in back.items() if a in k}
+    assert drafts.changes(new, LONG) == turned
+
+
+def test_posty_remembers_what_it_drafted(
+    client: TestClient, script: Wording, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    fake.state.deliver(make_mail(subject="Numbers", body="Do these look right?"))
+    thread = triaged(client, "Numbers")["id"]
+    script.replies = [[TextChunk("Yes, they do.")]]
+    answer = client.post("/api/commands/thread.draftReply", json={"id": thread})
+    assert answer.is_success, answer.text
+    assert sql("SELECT thread, body FROM agent_drafts") == [
+        {"thread": thread, "body": answer.json()["body"]}
+    ]
+
+
+def test_a_draft_posty_changes_or_sends_itself_is_posty_wording(client: TestClient) -> None:
+    thread = email()
+    with ctx().bus.db.transaction() as tx:
+        cursor = tx.execute(
+            "INSERT INTO mail_drafts (body, updated) VALUES (?, ?)",
+            (f'{{"thread_id": {thread}, "body": "old"}}', ago(0)),
+        )
+        draft = cursor.lastrowid
+    drafts.remember(ctx(), thread, LONG)
+    drafts.remember(ctx(), None, SHORT, draft)
+    drafts.remember(ctx(), None, "A new email that answers nothing")
+    assert sql("SELECT thread, body FROM agent_drafts") == [{"thread": thread, "body": SHORT}]

@@ -5,7 +5,7 @@ that belong together, and night_shift.py has the model word each group and saves
 Each collector gives its groups oldest first and how far it looked. A group is only given when
 something in it is newer than the part's cursor, so nothing new means no model call."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
@@ -14,7 +14,7 @@ from nexusai.contracts.agent import NightPart
 from nexusai.kernel import textmatch
 from nexusai.kernel.database import Database
 from nexusai.kernel.module import Context
-from nexusai.modules.agent import clock, feedback, guard, recall
+from nexusai.modules.agent import clock, drafts, feedback, guard, recall
 from nexusai.modules.agent.night_shift import (
     LOOK_BACK,
     Group,
@@ -36,6 +36,11 @@ MOST_REQUESTS = 400
 REQUEST_CHARS = 300
 # Fewer words of their own than this is a thank-you or a go-ahead.
 REQUEST_WORDS = 3
+# How many of their last edited replies show the same change before it's how they like them.
+SAME_EDITS = 5
+LAST_EDITS = 20
+MOST_REPLIES = 5
+REPLY_CHARS = 600
 
 
 def _cursor(db: Database, source: str) -> str:
@@ -169,6 +174,44 @@ def habits(ctx: Context) -> Found:
     return sorted(found, key=lambda g: int(str(g.cursors["habits"]))), rows[0]["id"]
 
 
+def edits(ctx: Context) -> Found:
+    """The same change to enough of the replies Posty drafted, and to most of those they changed
+    lately. One suggestion for all of it, reworded when another kind of change joins."""
+    db = ctx.bus.db
+    after = int(_cursor(db, "drafts") or 0)
+    rows = db.fetch_all(
+        "SELECT f.rowid AS seq, f.id, json_extract(f.old_value, '$') AS old,"  # noqa: S608
+        " json_extract(f.new_value, '$') AS new"
+        " FROM feedback f JOIN threads t ON t.id = CAST(f.artifact_id AS INTEGER)"
+        " WHERE f.actor = 'person' AND f.artifact = 'draft' AND f.action = ? AND f.time >= ?"
+        f" AND NOT {hidden_from_ai('t.category')} ORDER BY f.rowid DESC LIMIT ?",
+        (drafts.EDITED, looked_from(db), LAST_EDITS),
+    )
+    if not rows or rows[0]["seq"] <= after:
+        return [], 0
+    changed = [(row, drafts.changes(row["old"], row["new"])) for row in reversed(rows)]
+    counts = Counter(kind for _, kinds in changed for kind in kinds)
+    often = {k for k, n in counts.items() if n >= SAME_EDITS and 2 * n > len(changed)}
+    ours = [row for row, kinds in changed if kinds & often]
+    if not ours or ours[-1]["seq"] <= after:
+        return [], rows[0]["seq"]
+    known = set(filter(None, _cursor(db, "drafts:kinds").split(", ")))
+    evidence = [f"feedback:{row['id']}" for row in ours]
+    said = "\n".join(f"- {kind}: {counts[kind]} of {len(changed)}" for kind in sorted(often))
+    shown = "\n\n".join(
+        f"Drafted:\n{row['old'][:REPLY_CHARS]}\nSent:\n{row['new'][:REPLY_CHARS]}"
+        for row in ours[-MOST_REPLIES:]
+    )
+    group = Group(
+        part="drafts",
+        material=f"What they changed, in how many of the replies:\n{said}\n\n{shown}",
+        evidence=evidence,
+        cursors={"drafts": ours[-1]["seq"], "drafts:kinds": ", ".join(sorted(known | often))},
+        reworded=bool(known and often - known),
+    )
+    return [group], rows[0]["seq"]
+
+
 def _day(moment: str) -> str:
     return datetime.fromisoformat(moment).astimezone().date().isoformat()
 
@@ -176,4 +219,5 @@ def _day(moment: str) -> str:
 COLLECT: dict[NightPart, Callable[[Context], Found]] = {
     "corrections": corrections,
     "habits": habits,
+    "drafts": edits,
 }

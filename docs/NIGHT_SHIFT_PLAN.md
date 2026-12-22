@@ -1,6 +1,6 @@
 # Night shift: learning about the person
 
-Status, 2026-12-22: **steps 1 to 4 built, tested with the fake model only; steps 5 and 6 not started.** Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
+Status, 2026-12-22: **steps 1 to 5 built, tested with the fake model only; step 6 not started.** Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
 
 **Parked by the person:** where and how Posty asks about what it guessed. This plan is the learning only.
 
@@ -281,6 +281,15 @@ Each ships alone on its own branch, passes `make check` with the fake model, and
 
 - Record what changed between Posty's draft and what was sent, then read it as feedback.
 - **Done when:** five replies shortened the same way give one proposed style note.
+
+**Built 2026-12-22. What was settled while building:**
+
+- **Posty's wording of a reply is kept until it's sent** (`agent_drafts`, one for each conversation, 60 days at most), since the draft is overwritten as they type. What was sent is compared without the quoted mail and the signature.
+- **Changed and sent is one feedback row**, `edited`. Sent as drafted, nothing is recorded: silence teaches nothing. With less than half the words in common it's their own reply, not an edit.
+- **Code names the kinds of change:** shorter or longer by a quarter or more, greeting or sign-off added or taken out. A kind counts with 5 replies, and more than half of the last 20 they changed. Anything else about the wording isn't grouped yet.
+- **One note covers every kind that counts**, and is reworded when another joins.
+- **Posty's own sends** don't count, nor do agents read whole replies through `read_feedback`.
+- **Not recorded:** new emails that answer nothing, and forwards.
 
 ### Step 6. Weekly tidying (4.6)
 

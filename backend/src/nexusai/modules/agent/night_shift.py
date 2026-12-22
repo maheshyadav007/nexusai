@@ -755,6 +755,8 @@ class Group:
     who: list[str] = field(default_factory=list)
     # What showed something different before: a suggestion made from it is reworded, not joined.
     before: list[str] = field(default_factory=list)
+    # The same things now show more than they did, so what was made from them is reworded too.
+    reworded: bool = False
 
 
 CHAT_REF = re.compile(r"chat:[^#]+#(\d+)")
@@ -777,7 +779,8 @@ def _made_from(rows: list[MemoryRow], evidence: list[str], topic: str) -> list[M
 
 def needs_words(ctx: Context, group: Group) -> bool:
     """Whether the model is asked. More of what a row already says is only added to it."""
-    return not _made_from(memory_rows.listing(ctx), group.evidence, group.topic)
+    behind = _made_from(memory_rows.listing(ctx), group.evidence, group.topic)
+    return group.reworded or not behind
 
 
 def word(ctx: Context, group: Group) -> str:
@@ -855,6 +858,9 @@ def _save_group(ctx: Context, work: Any, group: Group, text: str, room: bool) ->
             return "dropped"  # A chat of these was deleted meanwhile: nothing may point at it.
     rows = memory_rows.listing(ctx)
     behind = _made_from(rows, group.evidence, group.topic)
+    earlier = _made_from(rows, group.before, group.topic)
+    if group.reworded and text:
+        behind, earlier = [], behind
     if not behind and text:
         behind = sorted(
             (
@@ -880,7 +886,7 @@ def _save_group(ctx: Context, work: Any, group: Group, text: str, room: bool) ->
         return "same"
     if not text:
         return "dropped"
-    for old in _made_from(rows, group.before, group.topic):
+    for old in earlier:
         if old.status == "proposed" and _authors(db, old) == {AGENT}:
             memory_rows.edit(
                 ctx, old.id, old.version, author=AGENT, work=work,

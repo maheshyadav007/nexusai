@@ -280,6 +280,7 @@ from nexusai.modules.agent import (
     context,
     conversations,
     delete_chat,
+    drafts,
     facts,
     feedback,
     gateway,
@@ -465,6 +466,7 @@ agent_module = Module(
         rooms.WAITING_MIGRATION,
         memory_rows.TOPIC_MIGRATION,
         night_shift.MIGRATION,
+        drafts.MIGRATION,
         Migration(
             "agent_sessions_effort_001",
             # How much the chat's model thinks, chosen beside its model (2026-12-09).

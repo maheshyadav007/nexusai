@@ -28,7 +28,7 @@ Everything open, in groups that can be taken up together. Each is planned first;
 | # | Category | Plan | Status |
 |---|---|---|---|
 | 1 | Wake-ups, and to-dos from messages (with items 28, 73, 75) | `WAKEUPS_AND_TODOS_PLAN.md` | steps 1 and 2 built 2026-12-22; steps 3 to 5 planned (4 and the chat marker need mockups) |
-| 2 | Night shift: learning about the person overnight (takes over the consolidator, IL-29). How Posty asks is parked | `NIGHT_SHIFT_PLAN.md` | steps 1 to 4 (topics; the nightly run from chats; corrections; repeated work) built 2026-12-22, not measured on a real model; 5 and 6 left |
+| 2 | Night shift: learning about the person overnight (takes over the consolidator, IL-29). How Posty asks is parked | `NIGHT_SHIFT_PLAN.md` | steps 1 to 5 (topics; the nightly run from chats; corrections; repeated work; drafts) built 2026-12-22, not measured on a real model; 6 left |
 | 3 | Brief: a wider plate, and new lines during the day (IL-36, IL-38) | `BRIEF_PLAN.md` | parked (the person, 2026-12-22); its step 1 moved to category 1. The rest of the Mail agent and agent pages is mostly built |
 | 4 | Messages: team rooms (media later; encryption not needed, the Knox rooms aren't encrypted) | `TEAM_ROOMS_PLAN.md` | planned, later |
 | 5 | Posty chat, and finding what Posty makes (PC-8, PC-11; items 3, 58, 64). Item 55 is separate; the rest was left out by the person | `CHAT_AND_FILES_PLAN.md` | steps 1 and 2 built 2026-12-22; left: wake-ups go with a deleted chat once they exist (category 1), and item 55 |

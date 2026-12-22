@@ -240,3 +240,4 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-48 ☑️ Learning overnight has one switch in Settings › Privacy › Learning · M10 Consolidator (Night shift)
 - IL-49 🟡 Each thing it learns from besides chats has its own switch · M10 Consolidator (Night shift)
 - IL-50 🟡 Work you ask for again and again becomes a proposed habit · M10 Consolidator (Night shift)
+- IL-51 🟡 What you change in Posty's drafts becomes a proposed style note · M10 Consolidator (Night shift)
