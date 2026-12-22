@@ -459,6 +459,7 @@ agent_module = Module(
         rooms.MIGRATION,
         team.SESSIONS_MIGRATION,
         rooms.WAITING_MIGRATION,
+        memory_rows.TOPIC_MIGRATION,
         Migration(
             "agent_sessions_effort_001",
             # How much the chat's model thinks, chosen beside its model (2026-12-09).

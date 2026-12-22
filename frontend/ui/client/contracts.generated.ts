@@ -2201,6 +2201,7 @@ export type Id35 = number;
 export type Version = number;
 export type Kind5 = "instruction" | "fact";
 export type Text6 = string;
+export type Topic = "me" | "person" | "project" | "style" | "habit" | "";
 export type Source7 = string;
 export type Status10 = "proposed" | "active" | "declined";
 export type Agent4 = string;
@@ -3627,7 +3628,7 @@ export type Kind33 = "direct" | "group" | "channel" | "notice" | "bot";
  * @maxItems 5000
  */
 export type Members = PersonRef[];
-export type Topic = string;
+export type Topic1 = string;
 export type Created10 = string | null;
 export type Muted = boolean;
 export type Archived2 = boolean;
@@ -3787,7 +3788,7 @@ export type Seen3 = boolean;
 export type Mentions2 = PersonRef[];
 export type Members1 = PersonRef[];
 export type People5 = MessagePerson[];
-export type Topic1 = string;
+export type Topic2 = string;
 export type Messages9 = ShownMessage[];
 export type Total12 = number;
 export type First = number;
@@ -7152,6 +7153,7 @@ export interface MemoryRow {
   version: Version;
   kind: Kind5;
   text: Text6;
+  topic?: Topic;
   source: Source7;
   status: Status10;
   agent: Agent4;
@@ -10472,7 +10474,7 @@ export interface MessageRoom {
   name?: Name67;
   kind?: Kind33;
   members?: Members;
-  topic?: Topic;
+  topic?: Topic1;
   created?: Created10;
   muted?: Muted;
   archived?: Archived2;
@@ -10731,7 +10733,7 @@ export interface RoomView {
   room: RoomRow;
   members?: Members1;
   people?: People5;
-  topic?: Topic1;
+  topic?: Topic2;
   messages: Messages9;
   total: Total12;
   first: First;

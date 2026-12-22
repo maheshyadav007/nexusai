@@ -1,6 +1,7 @@
 """M5 Recall: which memory rows a run is given. One function serves the run, `read_memory` and the
 agent page, so the page shows exactly what a run gets (INTELLIGENCE_LAYER §10)."""
 
+import calendar
 import concurrent.futures
 import math
 import re
@@ -65,6 +66,15 @@ STOP = frozenset(
 # Merging two rankings by place, not score (reciprocal rank fusion).
 FUSION = 60
 MEANING_SECONDS = 1.0
+# NIGHT_SHIFT_PLAN §6. Who the person is and how they like things matter in every run, so they go
+# first, within this share of the facts (600 of 2,000 characters).
+BASICS = frozenset({"me", "style"})
+BASICS_SHARE = 0.3
+# Given only when the request is about them; a habit is for offering a routine, never pushed.
+WHEN_NAMED = frozenset({"person", "project"})
+NEVER_PUSHED = frozenset({"habit"})
+NAME = re.compile(r"\b[A-Z][A-Za-z0-9]*")
+DATES = frozenset(name.lower() for name in (*calendar.month_name, *calendar.day_name) if name)
 DEFAULT_MEMORY = {"reads": ["all"], "instructions": 12, "factsChars": 2000}
 # The parts of a prompt, by name, in the order an agent file lists them (decision 25: each is a
 # switch). An agent whose file lists none gets these.
@@ -189,6 +199,17 @@ def keyword(text: str, rows: Sequence[Row]) -> list[tuple[Any, float]]:
     return sorted(scored, key=lambda item: -item[1])
 
 
+def named(text: str, row: Row) -> bool:
+    """Whether the request names what a row is about: one of the names in it, or, in a row with
+    none, any of its words."""
+    names = {w.lower() for w in NAME.findall(row.text)} - DATES - STOP
+    return bool(set(words(text)) & (names or set(words(row.text))))
+
+
+def _topic(row: Row) -> str:
+    return getattr(row, "topic", "")
+
+
 def fuse(*rankings: list[Any]) -> list[Any]:
     """Ids ranked by their places in each ranking."""
     total: dict[Any, float] = {}
@@ -204,10 +225,12 @@ def rank(
     senders: Collection[str] | None,
     memory: Memory,
     meaning: list[Any] | None = None,
+    close: Collection[Any] = (),
 ) -> Recalled:
     """The pure part: rows already active and unexpired. Scope is exact: the file's scopes, and a
     row about someone only when the run is about them (a chat, with no senders, holds none back).
-    Instructions are always pushed up to the limit; facts are ranked into what's left."""
+    Instructions are always pushed up to the limit; facts are ranked into what's left, the basics
+    first. `close` are the rows whose meaning stands out for this text, not merely the nearest."""
     wanted = {s.casefold() for s in senders} if senders is not None else None
     scoped = [
         row
@@ -224,11 +247,21 @@ def rank(
     ids = fuse(about, [i for i, _ in keyed], [i for i in meaning or [] if i in by_id])
     found.ranked = [by_id[i] for i in ids]
     spent = 0
+    for row in sorted(ordered, key=lambda r: r.updated, reverse=True):
+        fits = spent + len(row.text) <= memory.facts_chars * BASICS_SHARE
+        if fits and row.kind == "fact" and _topic(row) in BASICS:
+            spent += len(row.text)
+            found.facts.append(row)
+    given = {row.id for row in found.facts}
     # Matched facts first, then the newest of the rest while there's room: a small memory is
     # sent whole, and a large one keeps what fits the input.
     rest = [row for row in ordered if row.id not in set(ids)]
     for row in found.ranked + sorted(rest, key=lambda r: r.updated, reverse=True):
-        if row.kind != "fact":
+        if row.kind != "fact" or row.id in given or _topic(row) in NEVER_PUSHED:
+            continue
+        if _topic(row) in WHEN_NAMED and not (
+            row.id in about or row.id in close or named(text, row)
+        ):
             continue
         if spent + len(row.text) > memory.facts_chars:
             continue
@@ -243,8 +276,9 @@ def rank(
     return found
 
 
-def meaning(text: str, limit: int) -> list[Any] | None:
-    """Row ids close in meaning, or None if the index isn't ready in time (keyword alone)."""
+def meaning(text: str, limit: int, *, stands_out: bool = False) -> list[Any] | None:
+    """Row ids nearest in meaning, or only those that stand out from what this text usually gets;
+    None if the index isn't ready in time (keyword alone)."""
     from nexusai.modules.semantic import module as semantic
 
     engine = semantic.engine()
@@ -255,7 +289,7 @@ def meaning(text: str, limit: int) -> list[Any] | None:
         return None
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
     try:
-        hits = pool.submit(engine.search, text, {"memory"}, limit, closest_anyway=True)
+        hits = pool.submit(engine.search, text, {"memory"}, limit, closest_anyway=not stands_out)
         return [int(hit.ref.split(".")[0]) for hit in hits.result(timeout=MEANING_SECONDS)]
     except Exception:  # noqa: BLE001 - a slow or failed index falls back to keyword
         return None
@@ -282,7 +316,11 @@ def recall(
         and row.id != exclude
         and (not row.account or not account or row.account == account)
     ]
-    found = rank(rows, text, senders, memory_of(agent), meaning(text, 20))
+    near = meaning(text, 20)
+    # Nearest alone would bring every project into every chat, so those need to stand out.
+    topical = near and any(row.topic in WHEN_NAMED for row in rows)
+    close = (meaning(text, 20, stands_out=True) or []) if topical else []
+    found = rank(rows, text, senders, memory_of(agent), near, close)
     found.seconds = round(time.monotonic() - started, 3)
     return found
 

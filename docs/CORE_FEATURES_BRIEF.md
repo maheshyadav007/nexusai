@@ -230,3 +230,4 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-43 ❌ Teammates @ each other; each agent reads only what's meant for it · Team rooms (later)
 - IL-44 ❌ Edit a team (lead, members) by Posty or by hand; nested teams on the chart · Team rooms (later)
 - IL-45 ❌ People join team rooms beside agents, one framework · Team rooms (later)
+- IL-46 🟡 Memory topics: who you are and your style in every run, a project or person when named, habits never · M3 Memory, M5 Recall

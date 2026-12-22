@@ -469,6 +469,8 @@ class SessionChat(BaseModel):
 # Memory: what's believed or asked, one row each (docs/INTELLIGENCE_LAYER.md §8).
 MemoryKind = Literal["instruction", "fact"]
 MemoryStatus = Literal["proposed", "active", "declined"]
+# What a row is about; empty is a row with none (docs/NIGHT_SHIFT_PLAN.md §2).
+MemoryTopic = Literal["me", "person", "project", "style", "habit", ""]
 
 
 class MemoryRow(BaseModel):
@@ -476,6 +478,7 @@ class MemoryRow(BaseModel):
     version: int
     kind: MemoryKind
     text: str
+    topic: MemoryTopic = ""
     # Who wrote it: You, Posty, Mail agent, Brief agent, Setup, or another agent's name.
     source: str
     status: MemoryStatus
