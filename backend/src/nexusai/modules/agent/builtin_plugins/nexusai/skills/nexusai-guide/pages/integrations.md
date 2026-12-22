@@ -1,6 +1,6 @@
 ---
 title: Integrations
-description: Plugins, skills, connectors (MCP servers), marketplaces and the built-in integrations.
+description: Plugins, skills, connectors (MCP servers), marketplaces and the built-in integrations; letting other agents read mail and tasks through NexusAI.
 ---
 # Integrations
 
@@ -43,6 +43,19 @@ Every plugin, skill and connector has a switch; off keeps it installed but unuse
 ## Many tools
 
 Once connectors bring more than 15 tools, the agents are told their names only, and find the ones a task needs with `find_tools` (by a few words, or the connector's name). What's found is theirs from the next step.
+
+## Other agents reading through NexusAI
+
+This is the other way round: an agent outside NexusAI, on this computer, reads the person's mail and tasks through it.
+
+- It works over MCP with the program `nexusai-mcp`, and NexusAI has to be open. There's no screen for it yet: the person connects an agent in a terminal (from `backend/`, `uv run nexusai-mcp …`), and {{agent.session.name}} can't do it for them. The installed Windows app doesn't have the command yet.
+- `nexusai-mcp add "Research agent"` makes a connection and shows the lines to paste into the other agent's MCP settings, with its key. The key is shown only that once; if it's lost, remove the connection and add it again.
+- Each connection starts with everything {{agent.session.name}} reads, in the inbox and archived. It can be narrowed: `--folder Projects` (with the folders in it), `--days 30`, `90` or `365`. More can be shared: `--kept HR` or `--all-kept` for Kept private, `--place sent`, `archive`, `drafts`, `spam` or `trash`, `--attachments on` for attachment names.
+- Kept private wins: a conversation in a Kept private folder that isn't shared stays hidden, wherever else it is, and so do its tasks.
+- It also lists tasks, each marked as accepted by the person or only suggested. One that came from mail the agent can't read isn't shown, nor one from a room or one an agent made without a source. `--mail off` or `--tasks off` turns one of the two off.
+- `nexusai-mcp list` shows the connections, `change` changes one (`--switch off` stops it at once), `remove` ends its key, and `log` shows what each asked for, kept 30 days.
+- They only read. They can't send, move, delete, mark as read, or add, accept or finish a task. Sensitive details are masked as they are for the model.
+- A folder that's renamed stays shared. One that's deleted or moved to Kept private stops being shared.
 
 ## When a connector changes
 

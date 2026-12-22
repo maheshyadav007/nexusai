@@ -15,7 +15,7 @@ from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import ValidationError
 
-from nexusai.api.security import LocalOnlyMiddleware, install_token
+from nexusai.api.security import MCP_PATH, LocalOnlyMiddleware, install_token
 from nexusai.api.sse import sse_stream
 from nexusai.contracts.agent import SessionChat
 from nexusai.contracts.documents import DocumentRow
@@ -37,6 +37,7 @@ from nexusai.contracts.home import (
     UnlockHome,
 )
 from nexusai.contracts.mail import DraftAttachment, PstUploadStatus
+from nexusai.contracts.mcp import CallMcpTool
 from nexusai.contracts.notifications import NotificationRequested
 from nexusai.kernel import backups, vault
 from nexusai.kernel import home as homes
@@ -56,6 +57,8 @@ from nexusai.modules.documents.module import documents_module
 from nexusai.modules.mail import outgoing, pst_upload
 from nexusai.modules.mail import store as mail_store
 from nexusai.modules.mail.module import FOLDER_TREE_UPGRADE, KINDS_SORTED, mail_module
+from nexusai.modules.mcp_server import module as mcp_server
+from nexusai.modules.mcp_server.module import mcp_server_module
 from nexusai.modules.messages.module import messages_module
 from nexusai.modules.models.module import models_module, reset_login
 from nexusai.modules.notifications.module import notifications_module
@@ -80,11 +83,14 @@ MODULES: list[Module] = [
     connectors_module,
     messages_module,
     agent_module,
+    mcp_server_module,
 ]
 log = structlog.get_logger()
 # Present while the app runs, so one left behind means the last exit wasn't clean.
 RUNNING_FILE = "running"
 RESET_WORD = "RESET"
+# A tool call from another agent is a few words.
+MOST_MCP_BYTES = 64 * 1024
 
 
 def _error(status: int, code: str, message: str, trace_id: str | None = None) -> JSONResponse:
@@ -266,9 +272,14 @@ def create_app(config: Config | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # The desktop app takes a new port each time it starts, and nexusai-mcp has to find it.
+        port_file = data_dir / homes.PORT_FILE
+        data_dir.mkdir(parents=True, exist_ok=True)
+        port_file.write_text(str(cfg.port), encoding="utf-8")
         if home := startup_home():
             open_home(home)
         yield
+        port_file.unlink(missing_ok=True)
         close_home()
 
     app = FastAPI(title="NexusAI", lifespan=lifespan)
@@ -613,6 +624,33 @@ def create_app(config: Config | None = None) -> FastAPI:
     @app.post("/api/queries/{name}")
     async def query(name: str, request: Request) -> JSONResponse:
         return await run(queries.get(name), name, request)
+
+    @app.api_route(MCP_PATH, methods=["GET", "POST"])
+    async def mcp(request: Request) -> JSONResponse:
+        """Another agent's tools (GET) and calls (POST), by its own key, through nexusai-mcp."""
+        ctx = bare_context()
+        if ctx is None:
+            return _error(409, "home.not_ready", "NexusAI isn't set up or unlocked yet.")
+        scheme, _, key = request.headers.get("authorization", "").partition(" ")
+        if scheme.lower() != "bearer":
+            key = ""
+        try:
+            # Before the body is read, so only a key that's accepted gets that far.
+            found = await asyncio.to_thread(mcp_server.tools, ctx, key)
+            if request.method == "GET":
+                return JSONResponse(found.model_dump(mode="json"))
+            body = bytearray()
+            async for chunk in request.stream():
+                body += chunk
+                if len(body) > MOST_MCP_BYTES:
+                    return _error(413, "request.too_large", "That call is too large.")
+            asked = CallMcpTool.model_validate_json(bytes(body))
+            answer = await asyncio.to_thread(mcp_server.call, ctx, key, asked)
+        except ValidationError:
+            return _error(422, "request.invalid", "That request wasn't valid.")
+        except CommandError as error:
+            return _error(error.status, error.code, error.message)
+        return JSONResponse(answer.model_dump(mode="json"))
 
     @app.get("/api/logs/stream")
     async def log_stream(request: Request) -> StreamingResponse:

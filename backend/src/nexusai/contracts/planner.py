@@ -21,6 +21,9 @@ class Task(BaseModel):
     completed: str | None = None
     # The email it came from, named from the database.
     source_ref: SourceRef | None = None
+    # The email in that conversation it came from, and the matter it belongs to, when known.
+    source_message: int | None = None
+    matter: int | None = None
     # Why a later email shows it done, until the person closes it or keeps it.
     looks_done: str | None = None
     # The messenger room and message that asked, and who did: filled by code, never by a model.

@@ -51,6 +51,10 @@ class PathNotAllowed(Exception):
     pass
 
 
+# The port the running app answers on.
+PORT_FILE = "backend-port"
+
+
 def app_data_dir() -> Path:
     if override := os.environ.get("NEXUSAI_APP_DATA"):
         return Path(override)

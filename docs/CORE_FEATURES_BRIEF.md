@@ -182,6 +182,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PV-3 🟡 Action list with Undo (→ IL-9)
 - PV-4 🟡 Sensitive data masked
 - PV-5 🟡 Reachable only from this computer
+- PV-6 ❌ Other agents read shared mail and its tasks only, by key, logged
 
 ## 16. Desktop
 - DT-1 🟡 No-admin install, self-update

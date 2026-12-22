@@ -1320,7 +1320,9 @@ def _excerpt(text: str, words: list[str]) -> str:
     return f"{'…' if first else ''}{body}{'…' if first + EXCERPT_WORDS < len(tokens) else ''}"
 
 
-def _excerpts(db: Database, words: list[str], messages: list[int]) -> dict[int, tuple[str, bool]]:
+def _excerpts(
+    db: Database, words: list[str], messages: list[int], attachments: bool = True
+) -> dict[int, tuple[str, bool]]:
     """Written here because FTS5's snippet() re-runs a prefix search for each row, taking seconds."""
     if not messages:
         return {}
@@ -1329,16 +1331,30 @@ def _excerpts(db: Database, words: list[str], messages: list[int]) -> dict[int, 
         f"SELECT rowid AS id, body, attachments FROM mail_search WHERE rowid IN ({marks})",  # noqa: S608
         messages,
     )
+    files = {row["id"]: (row["attachments"] or "") if attachments else "" for row in rows}
     return {
         row["id"]: (
-            _excerpt(row["body"] or row["attachments"] or "", words),
-            _first_match(row["attachments"] or "", words) is not None,
+            _excerpt(row["body"] or files[row["id"]], words),
+            _first_match(files[row["id"]], words) is not None,
         )
         for row in rows
     }
 
 
-def _filters(account: str, query: SearchMail) -> tuple[list[str], list[object]]:
+@dataclass(frozen=True)
+class Within:
+    """The only mail a search may find, as a condition on messages m and threads t. Its answers
+    must say nothing about other mail, so typing mistakes aren't corrected (the words come from the
+    whole mailbox), and what's inside attachments is searched only when they may be seen."""
+
+    sql: str
+    params: tuple[object, ...]
+    attachments: bool
+
+
+def _filters(
+    account: str, query: SearchMail, within: Within | None = None
+) -> tuple[list[str], list[object]]:
     conditions = ["m.account = ?"]
     params: list[object] = [account]
     if query.date_from:
@@ -1360,7 +1376,7 @@ def _filters(account: str, query: SearchMail) -> tuple[list[str], list[object]]:
             conditions.append(FOLDER_FILTERS[query.folder])
         else:
             conditions.append(f"t.{THREAD_COLUMNS[query.folder]} = 1")
-    else:
+    elif within is None:
         conditions.append(f"m.folder_role NOT IN {SET_APART}")
     if query.location:
         conditions.append(
@@ -1383,24 +1399,35 @@ def _filters(account: str, query: SearchMail) -> tuple[list[str], list[object]]:
     return conditions, params
 
 
-def search(db: Database, account: str, query: SearchMail) -> SearchResults:
+def search(
+    db: Database, account: str, query: SearchMail, within: Within | None = None
+) -> SearchResults:
     query = with_operators(query)
     _with_tags(db)
-    conditions, params = _filters(account, query)
+    conditions, params = _filters(account, query, within)
+    files = within is None or within.attachments
+    if within is not None:
+        conditions.append(within.sql)
+        params += within.params
+
+    def matching(terms: list[str], *, any_word: bool = False) -> str:
+        made = _fts_query(terms, query, any_word=any_word)
+        return made if files or not made else f"{{subject sender body}} : ({made})"
+
     words = plain_words(query.query)
     terms = _terms(query.query, words)
-    match = _fts_query(terms, query)
+    match = matching(terms)
     corrected: str | None = None
     whole: set[int] = set()
     if match:
         rows = _ranked_matches(db, match, conditions, params, by_relevance=bool(terms))
-        if not rows and words:
+        if not rows and words and within is None:
             fixes = {word: _corrected_word(db, word) for word in words}
             if any(fixes.values()):
                 words = [fixes[word] or word for word in words]
                 corrected = " ".join(words)
                 terms = _terms(query.query, words)
-                match = _fts_query(terms, query)
+                match = matching(terms)
                 rows = _ranked_matches(db, match, conditions, params, by_relevance=True)
         # Fewer than a page with every word: what has some of them still beats nothing.
         whole = {row["thread"] for row in rows}
@@ -1409,7 +1436,7 @@ def search(db: Database, account: str, query: SearchMail) -> SearchResults:
                 *rows,
                 *_ranked_matches(
                     db,
-                    _fts_query(terms, query, any_word=True),
+                    matching(terms, any_word=True),
                     conditions,
                     params,
                     by_relevance=True,
@@ -1439,7 +1466,7 @@ def search(db: Database, account: str, query: SearchMail) -> SearchResults:
     else:
         ranked = list(pool)
     chosen = {thread: pool[thread] for thread in ranked[: query.limit]}
-    excerpts = _excerpts(db, words, list(chosen.values())) if words else {}
+    excerpts = _excerpts(db, words, list(chosen.values()), files) if words else {}
     snippets = (
         {}
         if words or not chosen
