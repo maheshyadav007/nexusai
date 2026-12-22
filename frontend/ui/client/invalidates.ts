@@ -22,11 +22,15 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   "routines.changed": ["routines", "routine", "routine-attention", "skills", "routine-runs"],
   // The health line on Today and in the island counts connectors that need a look.
   "connectors.changed": ["connectors", "cockpit", "built-ins", "builtin-plugins", "plugins", "github-account"],
+  // Other agents reading through NexusAI: a limit changed, or one asked for something.
+  "mcp.changed": ["mcp-connections"],
+  "mcp.called": ["mcp-connections", "mcp-calls"],
   "mail.accountsChanged": ["mail-accounts", "mail-status", "threads", "connectors", "pipelines"],
   "thread.updated": ["threads", "thread", "mail-folders"],
   "drafts.changed": ["drafts"],
   "rules.changed": ["rules", "mixed-folders", "rule-preview"],
-  "categories.changed": ["mixed-folders", "mail-folders"],
+  // A shared folder follows its folder: renamed with it, gone with it.
+  "categories.changed": ["mixed-folders", "mail-folders", "mcp-connections"],
   "documents.changed": ["documents", "document", "panel-results"],
   "document.indexed": ["documents", "document", "search"],
   "pst.progress": ["pst", "mail-status", "jobs"],

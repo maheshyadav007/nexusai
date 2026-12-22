@@ -1,5 +1,5 @@
 """`nexusai-mcp`: what another agent starts to read through NexusAI, and the terminal command that
-makes and changes connections until there's a screen (docs/NEXUSAI_MCP_PLAN.md).
+makes and changes connections, as Integrations does (docs/NEXUSAI_MCP_PLAN.md).
 
 It holds no logic and never opens the database: it passes each call to the running app, which
 decides. As an MCP server it has only its connection's key. The terminal commands are the person's
@@ -8,10 +8,8 @@ own, so they use the app's install token, as the app's window does.
 
 import argparse
 import asyncio
-import json
 import os
 import sys
-from pathlib import Path
 from typing import Any, get_args
 
 import httpx
@@ -24,10 +22,8 @@ from nexusai.api.security import MCP_PATH, TOKEN_FILE, TOKEN_HEADER
 from nexusai.contracts.mcp import Place
 from nexusai.kernel.config import load_config
 from nexusai.kernel.home import PORT_FILE, app_data_dir
+from nexusai.modules.mcp_server.setup import KEY_NAME
 
-KEY_NAME = "NEXUSAI_MCP_KEY"
-# Given on to the other agent when set here, so its program finds the same NexusAI.
-FOUND_BY = ("NEXUSAI_APP_DATA", "NEXUSAI_PORT")
 CALL_SECONDS = 60.0
 GROUPS = ("mail", "tasks")
 NOT_RUNNING = "NexusAI isn't running. Open it, then try again."
@@ -166,20 +162,6 @@ def _show(connection: dict[str, Any]) -> None:
     print(f"{connection['name']} ({state}): {_reads(connection)}. Last used: {used}")
 
 
-def setup(key: str) -> dict[str, Any]:
-    """The lines another agent needs, in the shape most of them take."""
-    script = Path(sys.executable).with_name(
-        "nexusai-mcp.exe" if sys.platform == "win32" else "nexusai-mcp"
-    )
-    started = (
-        {"command": str(script), "args": []}
-        if script.exists()
-        else {"command": sys.executable, "args": ["-m", "nexusai.api.mcp_program"]}
-    )
-    env = {KEY_NAME: key, **{name: os.environ[name] for name in FOUND_BY if name in os.environ}}
-    return {"mcpServers": {"nexusai": {**started, "env": env}}}
-
-
 def _limits(args: argparse.Namespace) -> dict[str, Any]:
     """Only what was typed, so a change leaves the rest as it is."""
     body: dict[str, Any] = {}
@@ -207,7 +189,7 @@ def _add(args: argparse.Namespace) -> None:
     added = _app("commands", "mcp.add", {"name": args.name, **_limits(args)})
     _show(added["connection"])
     print("\nIts key is shown this once. Paste these lines into the other agent's MCP settings:\n")
-    print(json.dumps(setup(added["key"]), indent=2))
+    print(added["setup"])
 
 
 def _change(args: argparse.Namespace) -> None:

@@ -399,6 +399,15 @@ def sources(db: Database, within: Reach, threads: Collection[int]) -> Sources:
     )
 
 
+def subjects(db: Database, threads: Collection[int]) -> dict[int, str]:
+    """For the person's own screen, so nothing is checked: never for another agent."""
+    rows = db.fetch_all(
+        f"SELECT id, subject FROM threads WHERE id IN {NAMES}",  # noqa: S608
+        (json.dumps(sorted(threads)),),
+    )
+    return {row["id"]: row["subject"] for row in rows}
+
+
 def file_names(db: Database, message: int) -> list[str]:
     return [
         row["filename"]

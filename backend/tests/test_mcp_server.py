@@ -614,7 +614,7 @@ def test_pages_and_totals_count_only_what_may_be_read(app: App) -> None:
     assert first.count("Open ") == 20 and "Showing 1–20 of 25" in first
     second = app.ask(key, "list_mail", page=2)
     assert second.count("Open ") == 5 and "the last of them" in second
-    assert "50" not in second and "No more mail" in app.ask(key, "list_mail", page=3)
+    assert "of 50" not in first + second and "No more mail" in app.ask(key, "list_mail", page=3)
     found = app.ask(key, "search_mail", query="budget")
     more = app.ask(key, "search_mail", query="budget", page=2)
     assert found.count("Open ") == 20 and more.count("Open ") == 5
@@ -727,9 +727,26 @@ def test_the_log_says_what_was_asked_and_opened_and_never_the_mail(app: App) -> 
     ]
     assert calls[2]["asked"] == '{"query": "launch"}' and calls[0]["error"]
     assert calls[0]["name"] == "Research"
-    assert SECRET not in str(calls) and "Launch plan" not in str(calls)
+    # What's kept has no mail in it; the subject is looked up for the person's screen.
+    assert [c["subject"] for c in calls] == [None, "Launch plan", None]
+    kept = str([dict(row) for row in app.ctx.bus.db.fetch_all("SELECT * FROM mcp_calls")])
+    assert SECRET not in str(calls) + kept and "Launch plan" not in kept
     used = app.person("queries", "mcp.connections")["connections"][0]["last_used"]
     assert used == calls[0]["time"]
+
+
+def test_the_setup_finds_this_nexusai_and_never_names_a_port(
+    app: App, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("NEXUSAI_PORT", "4999")
+    monkeypatch.setenv("NEXUSAI_APP_DATA", str(tmp_path / "app-data"))
+    added = app.person("commands", "mcp.add", name="Research")
+    server = json.loads(added["setup"])["mcpServers"]["nexusai"]
+    assert server["env"] == {
+        "NEXUSAI_MCP_KEY": added["key"],
+        "NEXUSAI_APP_DATA": str(tmp_path / "app-data"),
+    }
+    assert Path(server["command"]).exists()
 
 
 def test_a_name_is_taken_once_and_a_failed_add_leaves_nothing(app: App) -> None:
