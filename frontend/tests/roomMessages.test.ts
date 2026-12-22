@@ -51,6 +51,7 @@ describe("placeRoomMessages", () => {
 
   it("knows a turn a tag in the room started", () => {
     expect(startedInRoom(chat("tag", "user", "2026-12-06T09:00:00Z", "room"))).toBe(true);
+    expect(startedInRoom(chat("named", "user", "2026-12-06T09:00:00Z", "mention"))).toBe(true);
     expect(startedInRoom(chat("typed", "user", "2026-12-06T09:00:00Z"))).toBe(false);
   });
 });

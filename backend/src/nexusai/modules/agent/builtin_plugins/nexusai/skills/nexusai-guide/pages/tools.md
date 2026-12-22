@@ -32,7 +32,7 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 
 ## Tasks, reminders and routines
 
-- `list_tasks`, `create_tasks`, `update_tasks`, `remove_tasks`, `propose_task`.
+- `list_tasks`, `create_tasks`, `update_tasks`, `remove_tasks`, `propose_task`. In Plan mode {{agent.session.name}} can only suggest: `propose_task` and `propose_reminder` work there, nothing else that changes something does.
 - `list_reminders`, `create_reminders`, `update_reminders`, `remove_reminders`, `propose_reminder`.
 - `list_routines`, `create_routine`, `update_routine`, `remove_routines`, `run_routine`.
 

@@ -757,6 +757,7 @@ def specs(
                         )
                         + f", due {r['due']}, added {r['created'][:10]})"
                         f"{' from ' + citations.mark(citations.MAIL, r['thread']) if r['thread'] else ''}"
+                        f"{planner.asked_text(db, r)}"
                         for r in shown
                     ],
                     note,
@@ -930,6 +931,7 @@ def specs(
                         f"{', went off' if r['fired'] else ''}"
                         f"{', suggested, not kept yet' if r['proposed'] else ''}"
                         f"{' from ' + citations.mark(citations.MAIL, r['thread']) if r['thread'] else ''}"
+                        f"{planner.asked_text(db, r)}"
                         for r in shown
                     ],
                     note,

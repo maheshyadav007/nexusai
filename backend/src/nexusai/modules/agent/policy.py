@@ -52,8 +52,8 @@ PERMISSION_MODES = (
     PermissionMode(
         id="plan",
         name="Plan",
-        description="Read, research and propose findings. No changes, commands, sends or action delegation.",
-        instructions="Read, research and propose findings only. Do not change data, run commands, send messages or delegate actions.",
+        description="Read, research, propose findings, and suggest tasks and reminders. No changes, commands, sends or action delegation.",
+        instructions="Read, research, propose findings, and suggest tasks and reminders only. Do not change data, run commands, send messages or delegate actions.",
         read_only=True,
         levels={"write": "off", "command": "off", "data": "off", "send": "off"},
     ),
@@ -108,8 +108,14 @@ def bind_mode(
     return bound
 
 
+# What they add waits for the person to keep it, so a read-only mode allows them too.
+SUGGESTING = frozenset({"propose_task", "propose_reminder"})
+
+
 def mode_allows_tool(mode: PermissionMode, name: str) -> bool:
-    return not mode.read_only or action_of(name) == "read" or name == "ask_user"
+    return (
+        not mode.read_only or action_of(name) == "read" or name == "ask_user" or name in SUGGESTING
+    )
 
 
 def permissions_for_mode(permissions: Permissions, mode: PermissionMode) -> Permissions:

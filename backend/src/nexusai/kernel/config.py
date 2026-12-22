@@ -48,6 +48,12 @@ class MailConfig:
 
 
 @dataclass(frozen=True)
+class MessagesConfig:
+    # A message older than this starts nothing and notifies nobody.
+    wake_within_hours: float
+
+
+@dataclass(frozen=True)
 class SystemMail:
     """The company's server, set once for everyone. People only give a login and password."""
 
@@ -156,6 +162,7 @@ class Config:
     network_check_timeout_seconds: float
     chatgpt: ChatGptConfig
     mail: MailConfig
+    messages: MessagesConfig
     agent: AgentConfig
     team: TeamConfig
     # What the model sees of a conversation. Settings can change it, so it's checked there.
@@ -299,6 +306,7 @@ def load_config(home_dir: Path | None = None) -> Config:
         mail=MailConfig(
             **{**raw["mail"], "starter_categories": tuple(raw["mail"]["starter_categories"])}
         ),
+        messages=MessagesConfig(**raw["messages"]),
         agent=AgentConfig(
             **{
                 **raw["agent"],

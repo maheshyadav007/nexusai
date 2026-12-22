@@ -42,14 +42,16 @@ alone into a private file, and write a JSON handoff alongside it. Example `hando
   "person_access_token_file": "person.token",
   "source_id": "company-messenger",
   "source_name": "Company messages",
-  "agent_user_ids": ["@posty:company.example"]
+  "agent_user_ids": []
 }
 ```
 
 These identities are examples: use the IDs supplied by the real bridge. `source_id` must match
 `^[a-z][a-z0-9-]{1,39}$`. Keep it stable on restart. Use a new source ID when switching the
 homeserver URL or owner identity, so existing cursors and history cannot be mixed.
-`agent_user_ids` is optional; list only actual agent identities.
+`agent_user_ids` is optional; list only accounts that belong to an agent. Posty sends as the
+person, so with no separate Posty account the list stays empty. Never put the person's own id in
+it: NexusAI ignores it there and logs a warning.
 
 A relative token path resolves against the handoff file's directory. Use owner-only access
 (for example mode `0600` on macOS/Linux, equivalent ACLs on Windows). Never commit the token.
@@ -76,7 +78,8 @@ The older environment variable still works for one handoff, read at startup:
 export NEXUSAI_MATRIX_HANDOFF="/absolute/path/to/bridge/handoff.json"
 ```
 
-Open Messages after startup. NexusAI verifies identity, syncs rooms and history, then continues
+Open Messages after startup. The first sync starts nothing and notifies nobody, however new its
+messages; after it, only messages sent less than a day ago do. NexusAI verifies identity, syncs rooms and history, then continues
 incremental syncing. The UI reads NexusAI's database/API; it does not contact the bridge directly.
 
 ## 4. Required Matrix endpoints
@@ -205,7 +208,9 @@ The runner must:
    message failed.
 4. Put the sent message in the next `/sync` like any other, with
    `"unsigned": {"transaction_id": "<txnId>"}` on it. That marks it sent in NexusAI and keeps it
-   from being stored twice.
+   from being stored twice. NexusAI also recognises its message by the returned `event_id` or by
+   its text, so an echo without the transaction id doesn't start Posty; still send the id, as text
+   that the messenger changed, or a short text under another sender, can't be matched.
    If that echo hasn't come within 5 minutes of the `200`, NexusAI marks the message failed
    (with Retry, as the same `txnId`).
 

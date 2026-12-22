@@ -69,8 +69,9 @@ once.
 | Replies, threads | `reply_to` and `thread_root` are other messages' `source_message_id`. |
 | Mentions | Resolve them to person refs in `mentions`; `mentions_all` for @all/@here/@everyone; `mentioned_groups` for team names. NexusAI also reads names in the text. |
 | Rooms | Describe a room in `rooms` (name, `kind`: `direct`, `group`, `channel`, `notice`, `bot`). A message for a room not described yet makes it, named by its id; describe it later to rename it. A `bot` room is the person's chat with Posty's own bot: everything they write there asks Posty. |
+| History | While you bring in what was there before the source was connected, set **`first_import: true`** on each batch. Its messages are stored and tagged, but start nothing and notify nobody, however new they are. Leave it out once you're live. |
 | Anything else | Put it in `meta`. It's kept and shown, never dropped. |
-| What NexusAI sent | When you ingest back a message NexusAI asked you to send, set **`client_id`** to the outbox item's id. It's marked sent, and it's never read as the person asking Posty (in a `bot` room that would make Posty answer itself). |
+| What NexusAI sent | When you ingest back a message NexusAI asked you to send, set **`client_id`** to the outbox item's id. It's marked sent, and it's never read as the person asking Posty (in a `bot` room that would make Posty answer itself). If you can't, NexusAI recognises it by the id the send returned or by its text (a quote may come first), but `client_id` is the sure way. A `client_id` that isn't one of the outbox's counts for nothing. |
 
 ## 4. What NexusAI does with it (so you know what not to do yourself)
 
@@ -83,6 +84,10 @@ once.
   `@posty`, or asking in a chat, still works), **When I ask** (the person's own `@posty`, or
   typing in the room's chat, starts Posty with the room's latest messages), **Works for me**
   (someone naming the person is assigned to Posty to prepare; later).
+- **What's old starts nothing.** A message from a first import, or sent before the source was first
+  connected, or sent more than a day ago (`messages.wake_within_hours`) keeps its tags and unread
+  mark, but starts no run and sends no notification. Several mentions of the person in one room in
+  the same batch are one run. Sending a message again starts nothing again.
 - **Notifications:** one per room per batch for mentions of the person or their team, never for a
   muted room.
 - **The room's chat:** each room is a chat in NexusAI, titled after it, with the room's messages
@@ -107,6 +112,7 @@ once.
 - [ ] Every edit has a new `version` and an `edited_at`.
 - [ ] Deletes use `deleted_at`, not removal from your feed.
 - [ ] Messages NexusAI sent come back with `client_id`.
+- [ ] Batches of history have `first_import: true`; live ones don't.
 - [ ] Mentions are resolved to person refs where the messenger knows them.
 - [ ] No polling or connection inside NexusAI: it lives in your process.
 - [ ] Without `send`, you never send anything.

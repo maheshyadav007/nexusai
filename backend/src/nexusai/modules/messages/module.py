@@ -51,6 +51,8 @@ messages_module = Module(
         matrix.MIGRATION,
         store.ROOM_DEFAULTS_MIGRATION,
         store.OUTBOX_WAIT_MIGRATION,
+        store.OUTBOX_ECHO_MIGRATION,
+        store.CONNECTED_MIGRATION,
     ],
 )
 INBOX_SUFFIXES = {".json", ".jsonl"}

@@ -51,7 +51,7 @@ export function placeRoomMessages(roomMessages: readonly ShownMessage[], chat: r
 }
 
 export function startedInRoom(message: UIMessage): boolean {
-  return message.role === "user" && factsOf(message).origin === "room";
+  return message.role === "user" && ["room", "mention"].includes(factsOf(message).origin ?? "");
 }
 
 /** A room's message in the shape the chat shows any message in: a reply is its quote, a deleted

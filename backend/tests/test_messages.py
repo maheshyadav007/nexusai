@@ -104,6 +104,13 @@ def install(client: TestClient) -> None:
         "messages.sources.save",
         {"source": fake.source(TELEGRAM, "push", fake.TELEGRAM_LIKE, reply_where="source")},
     )
+    long_connected()
+
+
+def long_connected() -> None:
+    """The sources were set up last week, so what they bring now isn't their first import."""
+    with db().transaction() as tx:
+        tx.execute("UPDATE chat_connected SET at = '2000-01-01T00:00:00+00:00'")
 
 
 def rooms(client: TestClient) -> dict[str, Any]:

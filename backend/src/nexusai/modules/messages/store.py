@@ -7,12 +7,13 @@ import secrets
 import uuid
 from collections import defaultdict
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from nexusai.contracts.messages import (
     AiLevel,
     FoundMessage,
+    Held,
     IngestBatch,
     IngestMessage,
     IngestResult,
@@ -33,6 +34,7 @@ from nexusai.contracts.notifications import NotificationRequested
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.mail import mentions
+from nexusai.modules.messages import echoes
 from nexusai.modules.messages import tags as tagging
 
 MIGRATION = Migration(
@@ -118,6 +120,28 @@ OUTBOX_WAIT_MIGRATION = Migration(
 )
 
 
+# What recognises a returning send (echoes.py): the id the messenger gave it, and when it was
+# last tried.
+OUTBOX_ECHO_MIGRATION = Migration(
+    "chat_outbox_echo_001",
+    """
+ALTER TABLE chat_outbox ADD COLUMN sent_id TEXT;
+ALTER TABLE chat_outbox ADD COLUMN tried TEXT;
+UPDATE chat_outbox SET tried = COALESCE(waiting_since, created);
+""",
+)
+# When each source was first connected. Its own table: it outlasts a source switched off and on.
+# Sources from before this are long connected.
+CONNECTED_MIGRATION = Migration(
+    "chat_connected_001",
+    """
+CREATE TABLE chat_connected (source TEXT PRIMARY KEY, at TEXT NOT NULL);
+INSERT INTO chat_connected (source, at)
+  SELECT id, '' FROM chat_sources UNION SELECT source, '' FROM chat_rooms;
+""",
+)
+
+
 def defaults_of(manifest: MessageSource | None) -> RoomPostyRules | None:
     """The one place a messenger's room defaults live: its source's settings. None: the source
     has no per-room Posty rules (it uses the AI level)."""
@@ -164,6 +188,9 @@ def save_source(ctx: Context, source: MessageSource) -> None:
             " updated = excluded.updated",
             (source.id, source.model_dump_json(), _now()),
         )
+        work.tx.execute(
+            "INSERT OR IGNORE INTO chat_connected (source, at) VALUES (?, ?)", (source.id, _now())
+        )
         work.emit("messages.changed", {"source": source.id}, source=SOURCE, trace_id=ctx.trace_id)
 
 
@@ -191,6 +218,7 @@ def forget_source(ctx: Context, source: str) -> None:
             "chat_rooms",
             "chat_people",
             "chat_ingest_log",
+            "chat_connected",
         ):
             tx.execute(f"DELETE FROM {table} WHERE source = ?", (source,))  # noqa: S608
         tx.execute("DELETE FROM chat_sources WHERE id = ?", (source,))
@@ -216,6 +244,12 @@ def _agent_handles(db: Database) -> set[str]:
 
 
 # Ingest
+
+
+def too_old(ctx: Context, sent_at: str) -> bool:
+    """Sent too long ago to start Posty or notify anyone (WAKEUPS_AND_TODOS_PLAN §6)."""
+    limit = timedelta(hours=ctx.config.messages.wake_within_hours)
+    return bool(sent_at) and sent_at < (datetime.now(UTC) - limit).isoformat()
 
 
 def check(
@@ -253,8 +287,20 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
     received = _now()
     touched: dict[int, int] = defaultdict(int)
     tagged: list[MessageTagged] = []
+
+    def held(sent_at: str) -> Held | None:
+        """Why this message is only stored and tagged. A first import is what the source says is
+        one, and anything sent before the source was connected, however it arrives."""
+        if batch.first_import or sent_at < connected:
+            return "first_import"
+        return "old" if too_old(ctx, sent_at) else None
+
     with db.serialized(), ctx.bus.unit_of_work() as work:
         tx = work.tx
+        row = tx.execute(
+            "SELECT at FROM chat_connected WHERE source = ?", (batch.source,)
+        ).fetchone()
+        connected = row["at"] if row else ""
         for one in batch.people:
             tx.execute(
                 "INSERT INTO chat_people (source, source_person_id, display_name, handle, email,"
@@ -307,15 +353,25 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
                 "SELECT * FROM chat_messages WHERE source = ? AND source_message_id = ?",
                 (batch.source, message.source_message_id),
             ).fetchone()
-            found = tagging.tags_for(message, room_row["kind"], person, handles)
-            from_me = "from_me" in found
+            # Before any tag: what NexusAI sent is its own, even under another sender.
+            own = echoes.own_send(
+                tx,
+                batch.source,
+                room_row["id"],
+                message,
+                sent_at,
+                tagging.from_person(message, person),
+            )
+            found = tagging.tags_for(message, room_row["kind"], person, handles, own is not None)
             if existing is None:
                 identifier = _insert(
                     tx, batch.source, room_row["id"], message, found, received, times
                 )
                 counts["added"] += 1
                 touched[room_row["id"]] += 1
-                tagged += _events(identifier, room_row, batch.source, message, found)
+                tagged += _events(
+                    identifier, room_row, batch.source, message, found, sent_at, held(sent_at)
+                )
             elif deleted_at and not existing["deleted_at"]:
                 tx.execute(
                     # Read or not stays as it was: a deletion is never news to read.
@@ -368,7 +424,9 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
                 touched[room_row["id"]] += 1
                 # An edit that adds a tag sets it off once; one already there doesn't again.
                 fresh = [tag for tag in found if tag not in before]
-                tagged += _events(existing["id"], room_row, batch.source, message, fresh)
+                tagged += _events(
+                    existing["id"], room_row, batch.source, message, fresh, sent_at, held(sent_at)
+                )
             else:
                 # Reactions and read counts change without a new version.
                 tx.execute(
@@ -382,11 +440,12 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
                     ),
                 )
                 counts["unchanged"] += 1
-            if from_me and message.client_id:
+            if own is not None:
                 tx.execute(
-                    "UPDATE chat_outbox SET status = 'sent', message = (SELECT id"
-                    " FROM chat_messages WHERE source = ? AND source_message_id = ?) WHERE id = ?",
-                    (batch.source, message.source_message_id, message.client_id),
+                    # Sent once: a second copy leaves the first as the message it became.
+                    "UPDATE chat_outbox SET status = 'sent', message = COALESCE(message, (SELECT id"
+                    " FROM chat_messages WHERE source = ? AND source_message_id = ?)) WHERE id = ?",
+                    (batch.source, message.source_message_id, own),
                 )
         for room_id in touched:
             tx.execute(
@@ -415,7 +474,10 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
                 source=SOURCE,
                 trace_id=ctx.trace_id,
             )
+        # Those of one room that came together say so, to be one run: only the last one starts it.
+        last = {event.room: event for event in tagged if event.held is None}
         for event in tagged:
+            event.more = event.held is None and event is not last[event.room]
             work.emit("message.tagged", event.model_dump(), source=SOURCE, trace_id=ctx.trace_id)
         counts["tagged"] = len(tagged)
         _notify(ctx, work, tx, tagged)
@@ -516,7 +578,13 @@ def _insert(
 
 
 def _events(
-    identifier: int, room: Any, source: str, message: IngestMessage, found: list[Tag]
+    identifier: int,
+    room: Any,
+    source: str,
+    message: IngestMessage,
+    found: list[Tag],
+    sent_at: str,
+    held: Held | None,
 ) -> list[MessageTagged]:
     return [
         MessageTagged(
@@ -528,6 +596,8 @@ def _events(
             source=source,
             sender=message.sender.display_name or message.sender.source_person_id,
             text=message.text[:4000],
+            sent_at=sent_at,
+            held=held,
         )
         for tag in found
         if tag in EVENT_TAGS
@@ -539,7 +609,7 @@ def _notify(ctx: Context, work: Any, tx: Any, tagged: list[MessageTagged]) -> No
     the room is muted. A tag for an agent is answered by the agent instead."""
     by_room: dict[int, list[MessageTagged]] = defaultdict(list)
     for event in tagged:
-        if event.tag in {"mentions_me", "mentions_my_team"}:
+        if event.held is None and event.tag in {"mentions_me", "mentions_my_team"}:
             by_room[event.room].append(event)
     for room_id, events in by_room.items():
         room = tx.execute("SELECT name, muted FROM chat_rooms WHERE id = ?", (room_id,)).fetchone()
@@ -920,9 +990,17 @@ def queue_send(ctx: Context, room: int, text: str, reply_to: str | None) -> Outg
     folder.mkdir(parents=True, exist_ok=True)
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
-            "INSERT INTO chat_outbox (id, source, room, text, reply_to, created, status)"
-            " VALUES (?, ?, ?, ?, ?, ?, 'waiting')",
-            (outgoing.id, outgoing.source, room, outgoing.text, reply_to, outgoing.created),
+            "INSERT INTO chat_outbox (id, source, room, text, reply_to, created, tried,"
+            " status) VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting')",
+            (
+                outgoing.id,
+                outgoing.source,
+                room,
+                outgoing.text,
+                reply_to,
+                outgoing.created,
+                outgoing.created,
+            ),
         )
         work.emit("message.outgoing", outgoing.model_dump(), source=SOURCE, trace_id=ctx.trace_id)
     temporary = folder / f"{outgoing.id}.tmp"
@@ -951,8 +1029,9 @@ def retry_send(ctx: Context, outgoing: str) -> None:
     )
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
-            "UPDATE chat_outbox SET status = 'waiting', waiting_since = NULL WHERE id = ?",
-            (outgoing,),
+            "UPDATE chat_outbox SET status = 'waiting', waiting_since = NULL, tried = ?"
+            " WHERE id = ?",
+            (_now(), outgoing),
         )
         work.emit("message.outgoing", again.model_dump(), source=SOURCE, trace_id=ctx.trace_id)
         work.emit("messages.changed", {"outbox": outgoing}, source=SOURCE, trace_id=ctx.trace_id)
@@ -971,9 +1050,11 @@ def set_outbox_status(ctx: Context, outgoing: str, status: str) -> None:
             )
 
 
-def handed_over(ctx: Context, outgoing: str) -> None:
-    """The source took the message: its echo is due from now (unless it already came)."""
+def handed_over(ctx: Context, outgoing: str, sent_id: str | None = None) -> None:
+    """The source took the message, perhaps giving it an id: its echo is due from now (unless it
+    already came)."""
     with ctx.bus.db.transaction() as tx:
+        tx.execute("UPDATE chat_outbox SET sent_id = ? WHERE id = ?", (sent_id, outgoing))
         tx.execute(
             "UPDATE chat_outbox SET waiting_since = ? WHERE id = ? AND status = 'waiting'",
             (_now(), outgoing),

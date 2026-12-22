@@ -1217,6 +1217,28 @@ class _ReminderProposal(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
+# In a run started by mentions in a room: which message it's about, which code checks and turns
+# into where it came from and who asked.
+_ABOUT = Field(
+    default=None,
+    description="The #number of the message that asked, needed when several started this run.",
+)
+
+
+class _MentionTask(BaseModel):
+    title: str = Field(description="What needs doing, starting with a verb.")
+    due: str | None = Field(default=None, description="YYYY-MM-DD, if it has a date.")
+    message: int | None = _ABOUT
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+class _MentionReminder(BaseModel):
+    title: str = Field(description="What to remind the person about.")
+    when: str = Field(description="YYYY-MM-DDTHH:MM")
+    message: int | None = _ABOUT
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
 class _DraftReply(BaseModel):
     thread_id: int = Field(description="The conversation to reply in.")
     body: str = Field(description="The reply, as plain text.")
@@ -1659,11 +1681,12 @@ def find(catalog: list[StructuredTool], query: str, shown: int = FOUND_SHOWN) ->
     return "You can use these from your next step:\n" + "\n".join(lines)
 
 
-def withheld_for(agent: str) -> frozenset[str]:
+def withheld_for(agent: str, suggests: bool = False) -> frozenset[str]:
     """Tools another agent owns (jobs.py), kept from one that would otherwise have them all, and
-    what its file's disallowedTools names."""
+    what its file's disallowedTools names. A run that suggests to-dos has those two tools."""
     spec = file_tools(agent)
-    return jobs.withheld_for(agent) | (spec.withheld if spec is not None else frozenset())
+    owned = jobs.withheld_for(agent) - (policy.SUGGESTING if suggests else frozenset())
+    return owned | (spec.withheld if spec is not None else frozenset())
 
 
 def owners_of_withheld(db: Any, agent: str) -> dict[str, str]:
@@ -3074,7 +3097,7 @@ def build_tools(
         from nexusai.modules.agent import rooms
         from nexusai.modules.messages import store as messages_store
 
-        refused = rooms.readable(ctx.bus.db, room, rooms.by_hand(ctx.bus.db, session))
+        refused = rooms.readable(ctx.bus.db, room, rooms.by_hand(ctx.bus.db, session, room))
         if refused:
             return refused
         _mark_untrusted(ctx, session)
@@ -3094,7 +3117,7 @@ def build_tools(
         from nexusai.modules.agent import rooms
         from nexusai.modules.messages import store as messages_store
 
-        refused = rooms.readable(ctx.bus.db, room, rooms.by_hand(ctx.bus.db, session))
+        refused = rooms.readable(ctx.bus.db, room, rooms.by_hand(ctx.bus.db, session, room))
         if refused:
             return refused
         _mark_untrusted(ctx, session)
@@ -3107,7 +3130,7 @@ def build_tools(
         from nexusai.modules.agent import rooms
         from nexusai.modules.messages import store as messages_store
 
-        refused = rooms.readable(ctx.bus.db, room, rooms.by_hand(ctx.bus.db, session))
+        refused = rooms.readable(ctx.bus.db, room, rooms.by_hand(ctx.bus.db, session, room))
         if refused:
             return refused
         _mark_untrusted(ctx, session)
@@ -3120,7 +3143,7 @@ def build_tools(
         from nexusai.modules.agent import rooms
         from nexusai.modules.messages import store as messages_store
 
-        by_person = rooms.by_hand(ctx.bus.db, session)
+        by_person = rooms.by_hand(ctx.bus.db, session, room)
         if room is not None and (refused := rooms.readable(ctx.bus.db, room, by_person)):
             return refused
         found = messages_store.search(ctx.bus.db, query, room, 30, agents_only=not by_person)
@@ -3138,7 +3161,7 @@ def build_tools(
         from nexusai.modules.agent import rooms
         from nexusai.modules.messages import store as messages_store
 
-        refused = rooms.readable(ctx.bus.db, room, rooms.by_hand(ctx.bus.db, session))
+        refused = rooms.readable(ctx.bus.db, room, rooms.by_hand(ctx.bus.db, session, room))
         if refused:
             return refused
         found = messages_store.get_room(ctx.bus.db, room)
@@ -3554,6 +3577,70 @@ def build_tools(
             return results.refused(error)
         return "Proposed. The person accepts it in Reminders."
 
+    def _suggest_from_room(message: int | None, title: str, add: Callable[[Any], int]) -> str:
+        """A to-do from the message that mentioned the person: one a message at most."""
+        from nexusai.modules.agent import rooms
+
+        try:
+            asked = rooms.asked(ctx.bus.db, session, message)
+        except CommandError as error:
+            return results.refused(error)
+        with ctx.bus.db.serialized():
+            made = planner.from_message(ctx.bus.db, asked.message)
+            if made is not None:
+                kind, identifier, name = made
+                return f'Message already covered by [{kind}:{identifier}] "{name}". Nothing added.'
+            same = planner.in_room(ctx.bus.db, title, asked.room)
+            if same is not None:
+                return results.not_done(
+                    f"[task:{same}] from this room already covers it",
+                    "conflict",
+                    next_move="Say which task covers it.",
+                )
+            try:
+                add(asked)
+            except CommandError as error:
+                return results.refused(error)
+        return "Suggested. The person accepts it in NexusAI. Now prepare the work."
+
+    def _suggesting_from_room() -> list[tuple[Callable[..., str], type[BaseModel], str]]:
+        """The two suggesting tools as a run started by a mention has them."""
+
+        def propose_task(
+            title: str, tool_call_id: str, due: str | None = None, message: int | None = None
+        ) -> str:
+            return _suggest_from_room(
+                message,
+                title,
+                lambda asked: planner.add_task(ctx, title, due, None, "agent", True, asked=asked),
+            )
+
+        def propose_reminder(
+            title: str, when: str, tool_call_id: str, message: int | None = None
+        ) -> str:
+            return _suggest_from_room(
+                message,
+                title,
+                lambda asked: planner.add_reminder(
+                    ctx, title, when, "none", None, None, "agent", True, asked=asked
+                ),
+            )
+
+        return [
+            (
+                propose_task,
+                _MentionTask,
+                "Suggest a task for what a message asks the person to do. It waits for them to"
+                " accept it. Who asked and where are added for you.",
+            ),
+            (
+                propose_reminder,
+                _MentionReminder,
+                "Suggest a reminder for what a message asks the person to be told at a time. It"
+                " waits for them to accept it. Who asked and where are added for you.",
+            ),
+        ]
+
     def _keep_draft(draft: Draft) -> None:
         with ctx.bus.unit_of_work() as work:
             work.tx.execute(
@@ -3836,6 +3923,26 @@ def build_tools(
     def report_run_result(result: str, summary: str, tool_call_id: str) -> str:
         return routines.report(ctx, session, result, summary)
 
+    from nexusai.modules.agent import rooms
+
+    suggesting: list[tuple[Callable[..., str], type[BaseModel], str]] = (
+        _suggesting_from_room()
+        if rooms.mentioned(ctx.bus.db, session)
+        else [
+            (
+                propose_task,
+                _TaskProposal,
+                "Suggest a task the person didn't ask for. It waits for them to accept it. If they "
+                "asked for it, use create_tasks.",
+            ),
+            (
+                propose_reminder,
+                _ReminderProposal,
+                "Suggest a reminder the person didn't ask for. It waits for them to accept it. If "
+                "they asked for it, use create_reminders.",
+            ),
+        ]
+    )
     specs: list[tuple[Callable[..., str], type[BaseModel], str]] = [
         (
             find_tools,
@@ -4084,18 +4191,7 @@ def build_tools(
             "Look up what's remembered about the person and their world: by words, id, kind or"
             " status. What you were given came from a simple search, so more may exist.",
         ),
-        (
-            propose_task,
-            _TaskProposal,
-            "Suggest a task the person didn't ask for. It waits for them to accept it. If they "
-            "asked for it, use create_tasks.",
-        ),
-        (
-            propose_reminder,
-            _ReminderProposal,
-            "Suggest a reminder the person didn't ask for. It waits for them to accept it. If "
-            "they asked for it, use create_reminders.",
-        ),
+        *suggesting,
         (
             draft_reply,
             _DraftReply,

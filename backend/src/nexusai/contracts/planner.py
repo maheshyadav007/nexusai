@@ -23,6 +23,14 @@ class Task(BaseModel):
     source_ref: SourceRef | None = None
     # Why a later email shows it done, until the person closes it or keeps it.
     looks_done: str | None = None
+    # The messenger room and message that asked, and who did: filled by code, never by a model.
+    room: int | None = None
+    room_name: str | None = None
+    room_message: int | None = None
+    asked_by: str | None = None
+    asked_by_id: str | None = None
+    # The run that prepared the work.
+    prepared_in: int | None = None
 
 
 class ListTasks(BaseModel):
@@ -81,6 +89,14 @@ class Reminder(BaseModel):
     window_end: str | None = None
     # The last day it goes off, YYYY-MM-DD.
     until: str | None = None
+    # The messenger room and message that asked, and who did: filled by code, never by a model.
+    room: int | None = None
+    room_name: str | None = None
+    room_message: int | None = None
+    asked_by: str | None = None
+    asked_by_id: str | None = None
+    # The run that prepared the work.
+    prepared_in: int | None = None
 
 
 class ListReminders(BaseModel):

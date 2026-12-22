@@ -8,6 +8,7 @@ words: they reach a run as data, marked untrusted, never as instructions.
 """
 
 import json
+import threading
 from datetime import UTC, datetime
 from typing import Any
 
@@ -18,6 +19,7 @@ from nexusai.modules.agent import cards
 from nexusai.modules.agent.context import TurnRequest
 from nexusai.modules.agent.prompt_data import untrusted
 from nexusai.modules.messages import store
+from nexusai.modules.planner import module as planner
 
 MIGRATION = Migration(
     "agent_rooms_001",
@@ -34,6 +36,11 @@ WAITING_MIGRATION = Migration(
     "agent_rooms_002", "ALTER TABLE agent_room_decisions ADD COLUMN waiting TEXT;"
 )
 ORIGIN = "room"
+# Someone else named the person: they're asked, not Posty (WAKEUPS_AND_TODOS_PLAN §5.2).
+MENTION = "mention"
+# These runs in trigger_runs, the one record of what started by itself. Its `message` column is
+# for emails, so the room message is in the event's name only.
+MENTION_TRIGGER = "room-mention"
 # What a run in a room reads of it to start with; it reads more with its tools.
 RECENT = 30
 
@@ -71,7 +78,13 @@ def open_session(ctx: Context, runtime: Any, room: int) -> RoomSession:
     return RoomSession(room=room, session=session)
 
 
-def context_text(db: Database, room: int, upto_message: int | None = None) -> str:
+def _event_name(message: int) -> str:
+    return f"message:{message}"
+
+
+def context_text(
+    db: Database, room: int, upto_message: int | None = None, mention: bool = False
+) -> str:
     """What a run in a room is told about it: where it is, how to answer, and its latest
     messages as data."""
     found = store.get_room(db, room)
@@ -84,10 +97,11 @@ def context_text(db: Database, room: int, upto_message: int | None = None) -> st
     answer = (
         f"You can send into the room: call messages_reply with room {room} and your final answer"
         " only, short and plain unless the person asked for more. Your notes and steps stay"
-        " here. Say in the chat what you sent."
-        if row.reply_where == "source" and row.can_send
+        " here. Say in the chat what you sent. Write people's names without @ unless the person"
+        " asked you to tag them: an @ notifies them."
+        if row.reply_where == "source" and row.can_send and not mention
         else "Answer here, in this chat. Nothing you write is sent into the room."
-        + ("" if row.can_send else " The room is read only.")
+        + ("" if row.can_send or mention else " The room is read only.")
     )
     owner_id, owner = store.owner_name(db, row.source)
     # Everyone in a room may have their own Posty: this one works for its person alone.
@@ -132,6 +146,12 @@ def _decide(
                 waiting,
             ),
         )
+        if decision == "queued" and event.tag == "mentions_me":
+            tx.execute(
+                "INSERT OR IGNORE INTO trigger_runs (trigger, event, time, status)"
+                " VALUES (?, ?, ?, 'pending')",
+                (MENTION_TRIGGER, _event_name(event.message), _now()),
+            )
 
 
 def decided(db: Database, message: int) -> list[dict[str, Any]]:
@@ -147,15 +167,33 @@ def on_tagged(ctx: Context, runtime: Any, payload: dict[str, Any]) -> None:
     """Posty Tag. Replayed events change nothing: each message and tag is decided once."""
     event = MessageTagged.model_validate(payload)
     db = ctx.bus.db
-    if db.fetch_all(
+    if not db.fetch_all(
         "SELECT 1 FROM agent_room_decisions WHERE message = ? AND tag = ?",
         (event.message, event.tag),
     ):
+        _decide_tag(ctx, runtime, event)
+    if event.held is None and not event.more:
+        session = session_of(db, event.room)
+        if session is not None:
+            run_waiting(ctx, runtime, session)
+
+
+def _decide_tag(ctx: Context, runtime: Any, event: MessageTagged) -> None:
+    db = ctx.bus.db
+    if event.held is not None or store.too_old(ctx, event.sent_at):
+        _decide(
+            db,
+            event,
+            "not_run",
+            "From history: shown, nothing runs."
+            if event.held == "first_import"
+            else "Sent too long ago: shown, nothing runs.",
+        )
         return
     rules = store.rules_of(db, store.get_room(db, event.room))
     if rules is not None:
         if trigger_on(rules, event.tag):
-            _start(ctx, runtime, event)
+            _queue(ctx, runtime, event)
         else:
             _decide(db, event, "not_run", "This mention trigger is off for this room.")
         return
@@ -164,7 +202,7 @@ def on_tagged(ctx: Context, runtime: Any, payload: dict[str, Any]) -> None:
     if event.tag == "mentions_posty":
         # Only the person's own messages get this tag: asking by hand always runs, whatever the
         # level. "Off" stops the AI acting by itself, not the person asking (2026-12-07).
-        _start(ctx, runtime, event)
+        _queue(ctx, runtime, event)
         return
     if event.tag in {"mentions_me", "mentions_my_team"}:
         if level == "works_for_me":
@@ -204,6 +242,8 @@ def _request(db: Database, session: str, events: list[MessageTagged]) -> TurnReq
     """One run for one or more asks in a room: as typed, with the room up to the last of them."""
     last = events[-1]
     text = "\n\n".join(event.text for event in events)
+    if last.tag == "mentions_me":
+        return _mention_request(db, session, text, events)
     found, cleaned, _ = cards.addressed(db, events[0].text)
     agent = found.id if found is not None and found.id != cards.default(db).id else None
     if found is not None and cards.PERSON not in found.accepts:
@@ -223,35 +263,119 @@ def _request(db: Database, session: str, events: list[MessageTagged]) -> TurnReq
     )
 
 
-def _start(ctx: Context, runtime: Any, event: MessageTagged) -> None:
+def _mention_request(
+    db: Database, session: str, text: str, events: list[MessageTagged]
+) -> TurnRequest:
+    """What others wrote is never sent to an agent by its @, nor given as the person's words."""
+    room = events[-1].room
+    # Their numbers as they are now: what the model names by number stays the same message.
+    numbers: dict[str, int] = {}
+    lines: list[str] = []
+    for event in events:
+        placed = store.number_of(db, event.message)
+        if placed is None:
+            continue
+        numbers[str(placed[1])] = event.message
+        lines += [store.line(m) for m in store.around(db, room, placed[1], 0, 0)]
+    named = ", ".join(f"#{number}" for number in numbers)
+    words = (
+        f"Message {named} mentions the person."
+        if len(numbers) == 1
+        else f"Messages {named} mention the person. Take each by itself, and give its number when"
+        " you suggest a task or reminder for it."
+    )
+    return TurnRequest(
+        session,
+        text,
+        MENTION,
+        f"{words}\n{untrusted(chr(10).join(lines))}",
+        context_text(db, room, events[-1].message, mention=True),
+        cause=_event_name(events[-1].message),
+        context={
+            "room": room,
+            "permission_mode": mode_for(db, room, "mentions_me"),
+            "mentions": numbers,
+        },
+    )
+
+
+def _run(db: Database, session: str) -> Any:
+    rows = db.fetch_all(
+        "SELECT id, origin, context FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1",
+        (session,),
+    )
+    return rows[0] if rows else None
+
+
+def mentioned(db: Database, session: str) -> bool:
+    """Whether this chat's current run was started by someone naming the person."""
+    run = _run(db, session)
+    return run is not None and run["origin"] == MENTION
+
+
+def asked(db: Database, session: str, number: int | None) -> planner.Asked:
+    """The message a to-do from this mention run is for, by its #number: one of those that
+    started the run, and no other."""
+    turn = _run(db, session)
+    numbers: dict[str, int] = json.loads(turn["context"] or "{}").get("mentions", {})
+    if number is None and len(numbers) == 1:
+        number = int(next(iter(numbers)))
+    message = numbers.get(str(number))
+    found = (
+        db.fetch_all(
+            "SELECT room, sender_name, sender_id FROM chat_messages WHERE id = ?",
+            (message,),
+        )
+        if message is not None
+        else []
+    )
+    if message is None or not found:
+        raise CommandError(
+            "mention.message",
+            "Say which message this is for. Give message as one of: "
+            + ", ".join(numbers)
+            + ". Only the messages that started this run can lead to a task or reminder.",
+            422,
+        )
+    row = found[0]
+    name = row["sender_name"] or row["sender_id"]
+    return planner.Asked(int(row["room"]), message, name, row["sender_id"], int(turn["id"]))
+
+
+def _queue(ctx: Context, runtime: Any, event: MessageTagged) -> None:
+    """Every ask waits as itself, and starts at once unless the chat is busy or others came with
+    it (start_waiting)."""
     db = ctx.bus.db
     session = open_session(ctx, runtime, event.room).session
     with db.transaction() as tx:
         # Room text is other people's words: the chat reads as untrusted from here, before any
         # run (now or queued) can call a tool.
         tx.execute("UPDATE agent_sessions SET untrusted = 1 WHERE id = ?", (session,))
-    if runtime.active_turn(session) is not None:
-        # The chat is busy: the ask waits as itself, and starts when this run ends (run_waiting).
-        _decide(
-            db,
-            event,
-            "queued",
-            "The room's chat was busy; it goes next.",
-            session,
-            waiting=event.model_dump_json(),
-        )
-        return
-    try:
-        turn = runtime.dispatch(_request(db, session, [event]))
-    except CommandError as error:
-        _decide(db, event, "not_run", error.message, session)
-        return
-    _decide(db, event, "run", "Started in the room's chat.", session, turn)
+    _decide(
+        db,
+        event,
+        "queued",
+        "The room's chat was busy; it goes next."
+        if runtime.active_turn(session) is not None
+        else "It starts with what came with it.",
+        session,
+        waiting=event.model_dump_json(),
+    )
+
+
+# A sync and the end of a run can both find the same asks waiting: one of them starts them.
+_starting = threading.Lock()
 
 
 def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
-    """Start the asks that waited for this room chat, together while they're for the same agent,
-    as queued chat messages go. True when a run started, so the chat's own queue waits for it."""
+    """Start what waits for this room chat: what others said about the person together, or the
+    person's own asks, together while they're for the same agent, as queued chat messages go.
+    True when a run started, so the chat's own queue waits for it."""
+    with _starting:
+        return _run_waiting(ctx, runtime, session)
+
+
+def _run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
     db = ctx.bus.db
     rows = db.fetch_all(
         "SELECT id, waiting FROM agent_room_decisions WHERE session = ? AND decision = 'queued'"
@@ -260,51 +384,126 @@ def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
     )
     if not rows or runtime.active_turn(session) is not None:
         return False
+
+    def settle(
+        tx: Any, ids: list[int], decision: str, reason: str, turn: int | None = None
+    ) -> None:
+        marks = ",".join("?" * len(ids))
+        tx.execute(
+            f"UPDATE agent_room_decisions SET decision = ?, reason = ?, turn = ?, time = ?"  # noqa: S608
+            f" WHERE id IN ({marks})",
+            [decision, reason, turn, _now(), *ids],
+        )
+        # The mentions among them, in the one record of what starts by itself.
+        tx.execute(
+            "UPDATE trigger_runs SET status = ?, error = ?, session = ?, turn = ?"  # noqa: S608
+            " WHERE trigger = ? AND status = 'pending' AND event IN"
+            f" (SELECT 'message:' || message FROM agent_room_decisions WHERE id IN ({marks})"
+            " AND tag = 'mentions_me')",
+            [
+                "running" if turn is not None else "skipped",
+                None if turn is not None else reason,
+                session if turn is not None else None,
+                turn,
+                MENTION_TRIGGER,
+                *ids,
+            ],
+        )
+
     first: str | None = None
-    first_mode: str | None = None
-    taken: list[Any] = []
+    taken: list[tuple[int, MessageTagged]] = []
     for row in rows:
         event = MessageTagged.model_validate_json(row["waiting"])
-        rules = store.rules_of(db, store.get_room(db, event.room))
-        if rules is not None and not trigger_on(rules, event.tag):
+        refused = _refusal(ctx, event)
+        if refused:
             with db.transaction() as tx:
-                tx.execute(
-                    "UPDATE agent_room_decisions SET decision = 'not_run', reason = 'This mention trigger is off for this room.', waiting = NULL WHERE id = ?",
-                    (row["id"],),
-                )
+                settle(tx, [row["id"]], "not_run", refused)
             continue
-        mode = mode_for(db, event.room, event.tag)
-        if taken and mode != first_mode:
-            break
-        if not taken:
-            first_mode = mode
-        found = cards.addressed(db, event.text)[0]
-        target = found.id if found is not None else None
-        if taken and target is not None and target != first:
-            break
-        if first is None:
-            first = target
+        if taken and event.tag != taken[0][1].tag:
+            # The person's own ask and what others said are different work: it goes next.
+            continue
+        if event.tag == "mentions_posty":
+            found = cards.addressed(db, event.text)[0]
+            target = found.id if found is not None else None
+            if taken and target is not None and target != first:
+                break
+            if first is None:
+                first = target
         taken.append((row["id"], event))
     if not taken:
         return False
     ids = [item[0] for item in taken]
-    marks = ",".join("?" * len(ids))
-
-    def settle(decision: str, reason: str, turn: int | None) -> None:
-        with db.transaction() as tx:
-            tx.execute(
-                f"UPDATE agent_room_decisions SET decision = ?, reason = ?, turn = ?,"
-                f" waiting = NULL, time = ? WHERE id IN ({marks})",
-                [decision, reason, turn, _now(), *ids],
-            )
-
     try:
-        turn = runtime.dispatch(_request(db, session, [event for _, event in taken]))
+        # Settled with the run itself, so a crash in between can't start them twice.
+        runtime.dispatch(
+            _request(db, session, [event for _, event in taken]),
+            prepare=lambda tx, turn: settle(tx, ids, "run", "Started in the room's chat.", turn),
+        )
     except CommandError as error:
-        settle("not_run", error.message, None)
+        if error.code != "session.busy":  # busy: something else started first, and they go next
+            with db.transaction() as tx:
+                settle(tx, ids, "not_run", error.message)
         return False
-    settle("run", "Started in the room's chat once the run before it ended.", turn)
     return True
+
+
+def _refusal(ctx: Context, event: MessageTagged) -> str | None:
+    """Why something that waited no longer starts."""
+    db = ctx.bus.db
+    asked_again = False
+    if event.tag == "mentions_me":
+        run = db.fetch_all(
+            "SELECT status, manual FROM trigger_runs WHERE trigger = ? AND event = ?",
+            (MENTION_TRIGGER, _event_name(event.message)),
+        )
+        if run and run[0]["status"] == "skipped":
+            return "Cancelled by the person."
+        asked_again = bool(run and run[0]["manual"])
+    if not asked_again and store.too_old(ctx, event.sent_at):
+        return "Too old by the time it could start: nothing runs."
+    rules = store.rules_of(db, store.get_room(db, event.room))
+    if rules is not None and not trigger_on(rules, event.tag):
+        return "This mention trigger is off for this room."
+    return None
+
+
+def carry_on(ctx: Context, runtime: Any) -> None:
+    """After a restart, or once the model is back: what still waits in each room starts."""
+    for session in waiting_sessions(ctx.bus.db):
+        run_waiting(ctx, runtime, session)
+
+
+def waiting_sessions(db: Database) -> list[str]:
+    return [
+        str(row["session"])
+        for row in db.fetch_all(
+            "SELECT DISTINCT session FROM agent_room_decisions WHERE decision = 'queued'"
+            " AND waiting IS NOT NULL"
+        )
+    ]
+
+
+def queue_again(ctx: Context) -> bool:
+    """Mention runs put back in line (Retry in the agents' queue) wait in their room again."""
+    with ctx.bus.db.transaction() as tx:
+        return bool(
+            tx.execute(
+                "UPDATE agent_room_decisions SET decision = 'queued', turn = NULL,"
+                " reason = 'Asked to run again.' WHERE tag = 'mentions_me' AND decision != 'queued'"
+                " AND waiting IS NOT NULL AND message IN (SELECT CAST(SUBSTR(event, 9) AS INTEGER)"
+                " FROM trigger_runs WHERE trigger = ? AND status = 'pending')",
+                (MENTION_TRIGGER,),
+            ).rowcount
+        )
+
+
+def take_back(tx: Any, turn: int) -> None:
+    """A run that found no model leaves no trace: what it was for waits again."""
+    tx.execute(
+        "UPDATE agent_room_decisions SET decision = 'queued', turn = NULL,"
+        " reason = 'Waiting for the model.' WHERE turn = ? AND waiting IS NOT NULL",
+        (turn,),
+    )
 
 
 # Runs the person started: typed in a chat, or an @ in a room. Their subagents and long tasks
@@ -313,19 +512,24 @@ def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
 _BY_HAND = {"person", ORIGIN}
 
 
-def by_hand(db: Database, session: str) -> bool:
-    """Whether this chat's current run goes back to something the person asked."""
+def by_hand(db: Database, session: str, room: int | None = None) -> bool:
+    """Whether this chat's current run goes back to something the person asked. A run started by
+    a mention may read the room it's for as well: the person switched that on there."""
     rows = db.fetch_all(
-        "SELECT origin, parent_turn FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1",
+        "SELECT origin, parent_turn, context FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1",
         (session,),
     )
     for _ in range(50):  # a tree is never this deep; stops a loop in bad data
         if not rows:
             return False
         if rows[0]["parent_turn"] is None:
-            return str(rows[0]["origin"]) in _BY_HAND
+            origin = str(rows[0]["origin"])
+            if origin == MENTION and room is not None:
+                return bool(json.loads(rows[0]["context"] or "{}").get("room") == room)
+            return origin in _BY_HAND
         rows = db.fetch_all(
-            "SELECT origin, parent_turn FROM agent_turns WHERE id = ?", (rows[0]["parent_turn"],)
+            "SELECT origin, parent_turn, context FROM agent_turns WHERE id = ?",
+            (rows[0]["parent_turn"],),
         )
     return False
 

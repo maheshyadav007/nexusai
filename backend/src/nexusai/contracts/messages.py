@@ -44,6 +44,9 @@ AiLevel = Literal["off", "when_i_ask", "works_for_me"]
 ReplyWhere = Literal["nexusai", "source"]
 Install = Literal["company", "personal"]
 Tag = Literal["from_me", "mentions_posty", "mentions_me", "mentions_my_team", "mentions_all"]
+# Why a message only gets its tags, starting nothing and notifying nobody: it came with its
+# source's first import, or it was sent too long ago.
+Held = Literal["first_import", "old"]
 ID = Field(min_length=1, max_length=300)
 
 
@@ -215,6 +218,9 @@ class IngestBatch(BaseModel):
 
     source: str = Field(pattern=r"^[a-z][a-z0-9-]{1,39}$")
     batch_id: str = Field(default="", max_length=200)
+    # Part of the source's first import (its history): stored and tagged, and nothing more. What
+    # was sent before the source was connected is treated so anyway.
+    first_import: bool = False
     rooms: list[MessageRoom] = Field(default_factory=list, max_length=5000)
     people: list[MessagePerson] = Field(default_factory=list, max_length=20000)
     messages: list[IngestMessage] = Field(default_factory=list, max_length=20000)
@@ -458,6 +464,10 @@ class MessageTagged(BaseModel):
     source: str
     sender: str
     text: str
+    sent_at: str = ""
+    held: Held | None = None
+    # Others of the same room came with it and follow: they start together, with the last one.
+    more: bool = False
 
 
 class MessageSummary(BaseModel):

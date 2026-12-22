@@ -1,6 +1,7 @@
 """Tags decided at ingest, without a model (SUBAGENTS_RESEARCH_MESSAGES_PLAN C4).
 
-- from_me: the sender is the person, by the source's identity, whatever the plugin said.
+- from_me: the sender is the person, by the source's identity, whatever the plugin said. What
+  NexusAI sent for them is theirs too, and gets no other tag, whoever its sender seems to be.
 - mentions_posty: the person wrote an agent's @handle at the start; in a `bot` room, everything
   the person writes. With exact identities (Matrix): a structured mention of an agent id, or one
   of the source's trigger words ("@posty", "posty") at the start. Only the person's own messages:
@@ -96,24 +97,33 @@ def who(source: MessageSource, me: MailMe | None) -> Who:
     return Who(frozenset(ids), tuple(sorted(own - {""})), tuple(sorted(team - {""})), me)
 
 
-def tags_for(
-    message: IngestMessage, room_kind: RoomKind, person: Who, agent_handles: set[str]
-) -> list[Tag]:
-    found: list[Tag] = []
-    sender = message.sender.source_person_id
-    from_me = sender in person.ids or (
-        not person.exact and message.sender.handle != "" and message.sender.handle in person.ids
+def from_person(message: IngestMessage, person: Who) -> bool:
+    """Whether its sender is the person, by the source's identity."""
+    handle = message.sender.handle
+    return message.sender.source_person_id in person.ids or (
+        not person.exact and handle != "" and handle in person.ids
     )
+
+
+def tags_for(
+    message: IngestMessage,
+    room_kind: RoomKind,
+    person: Who,
+    agent_handles: set[str],
+    own_send: bool = False,
+) -> list[Tag]:
+    """`own_send`: NexusAI sent it (echoes.py). It's a reply of its own, never an ask or a
+    mention: in a bot room it would otherwise answer itself forever."""
+    if own_send:
+        return ["from_me"]
+    found: list[Tag] = []
+    from_me = from_person(message, person)
     if message.kind == "system" or message.deleted_at:
         return ["from_me"] if from_me else []
     text = message.text or ""
     if from_me:
         found.append("from_me")
         start = AT_START.match(text)
-        # A message NexusAI sent (handed back with its outbox id) is its own reply, never an ask:
-        # in a bot room it would otherwise answer itself forever.
-        if message.client_id:
-            return found
         named_agent = (
             bool({ref.source_person_id for ref in message.mentions} & person.agent_ids)
             or says_first(text, person.agent_words)

@@ -2,6 +2,20 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-22
+
+**New**
+- When someone names you in a room (with that switch on for the room), Posty suggests a task or reminder for what they asked, then prepares the work and a reply you could send. The suggestion remembers who asked, the room and the message, and waits for you to keep it. A thank-you makes nothing.
+
+**Changed**
+- Plan mode can now suggest tasks and reminders. It still changes nothing else.
+- The brief lists suggested tasks apart from your own, with who asked and where.
+
+**Fixed**
+- Messages: Posty no longer starts on its own reply when the messenger hands it back.
+- Messages: connecting a messenger no longer starts Posty or sends notifications for its old messages. After that, only messages from the last day do: a night away is caught up in the morning, with one run for all the mentions in a room.
+- Messages: an ask that was waiting when the app closed, or when the model wasn't available, now runs afterwards instead of being lost.
+
 ## 2026-12-18
 
 **New**

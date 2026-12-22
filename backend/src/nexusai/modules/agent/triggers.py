@@ -100,6 +100,9 @@ class Triggers:
         self.retry_at = 0.0
         # Set when an hourly run comes due, so mail that's been held can go.
         self.release_mail = False
+        # What waits in message rooms is looked at after a restart or a hold, not on every tick:
+        # what the person stopped stays stopped.
+        self.rooms_waiting = True
         self.thread = threading.Thread(target=self._loop, daemon=True, name="triggers")
 
     def start(self) -> None:
@@ -249,6 +252,7 @@ class Triggers:
     def tick(self) -> None:
         with self.lock:
             self._start_mail()
+            self._start_rooms()
             self._start_pending_digests()
             # Live mail has priority; background categories age by their oldest pending input.
             waiting = []
@@ -489,6 +493,7 @@ class Triggers:
     def hold_for_model(self, why: str) -> None:
         """Mail keeps working, and what's queued carries on when the model is back."""
         self.waiting_for_model = why
+        self.rooms_waiting = True
         self.retry_at = time.monotonic() + self.config.triage_retry_seconds
         log.info("triggers_waiting_for_model")
         self.wake.set()
@@ -498,6 +503,19 @@ class Triggers:
         self.waiting_for_model = None
         self.retry_at = 0.0
         self.wake.set()
+
+    def _start_rooms(self) -> None:
+        from nexusai.modules.agent import rooms
+
+        if rooms.queue_again(self.ctx):
+            self.rooms_waiting = True
+        if not self.rooms_waiting:
+            return
+        if not rooms.waiting_sessions(self.ctx.bus.db):
+            self.rooms_waiting = False
+        elif self._model_ready():
+            self.rooms_waiting = False
+            rooms.carry_on(self.ctx, self.runtime)
 
     def _start_mail(self) -> None:
         if not mail_agent.enabled(self.ctx):
