@@ -1406,6 +1406,15 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Open questions:** which of (a), (b) or (c) it was; what the real echo looks like: its sender, `transaction_id`, `m.mentions` and first line (the stored message's `raw` has all of them).
 **Done when:** fake-homeserver tests get a sent reply back in each shape above, one of them a participant list with the person's own id, in a group and in a `bot` room, before the send's answer and twice: no run starts and it's marked sent once. The person asking Posty in their own words afterwards still starts it.
 
+## 76. Models see images: Gemini first, then browser use
+
+**What:** pictures reach the model as pictures. First on Gemini, for images the person attaches or that are in mail and documents. Then for browser use, so the Computer agent sees a screenshot of the page and not only its text.
+**Why:** asked by the person 2026-12-22. Seeing the page should improve navigation where the text alone isn't enough: icons with no name, canvases, maps, charts, pop-ups in the way.
+**Today:** no image is sent to any model. `modules/agent/providers.py` and `gateway.py` carry text only, the browser server's image answers are set by `--image-responses` in `modules/connectors/local.py`, and the browser-use skill is written for no vision.
+**Approach, to plan:** one image part in the model request, sent only by models that can see, with Gemini first and the text way kept for the rest. In the browser, text first and a screenshot when it's needed, since images cost more tokens.
+**Open questions:** masking works on text, so a picture could carry sensitive data out unmasked: what may be sent, and does it ask? Which other models come after Gemini? How long are pictures kept, and do old ones leave the context?
+**Done when:** Gemini answers about an attached picture; browser tasks that fail on text alone pass with a screenshot; a model that can't see works as before.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
