@@ -1,6 +1,6 @@
 ---
 title: Integrations
-description: Plugins, skills, connectors (MCP servers), marketplaces and the built-in integrations.
+description: Plugins, skills, connectors (MCP servers), marketplaces and the built-in integrations; letting other agents read mail through NexusAI.
 ---
 # Integrations
 
@@ -43,6 +43,17 @@ Every plugin, skill and connector has a switch; off keeps it installed but unuse
 ## Many tools
 
 Once connectors bring more than 15 tools, the agents are told their names only, and find the ones a task needs with `find_tools` (by a few words, or the connector's name). What's found is theirs from the next step.
+
+## Other agents reading through NexusAI
+
+This is the other way round: an agent outside NexusAI, on this computer, reads the person's mail through it.
+
+- It works over MCP with the program `nexusai-mcp`, and NexusAI has to be open. There's no screen for it yet: the person connects an agent in a terminal (from `backend/`, `uv run nexusai-mcp …`), and {{agent.session.name}} can't do it for them. The installed Windows app doesn't have the command yet.
+- `nexusai-mcp add "Research agent"` makes a connection and shows the lines to paste into the other agent's MCP settings, with its key. The key is shown only that once; if it's lost, remove the connection and add it again.
+- Each connection reads everything {{agent.session.name}} reads, in the inbox and archived, unless it's narrowed: `--folder Projects` (with the folders in it), `--days 30`, `90` or `365`, `--attachments on` for attachment names. A Kept private folder is shared only by naming it: `--kept HR`.
+- `nexusai-mcp list` shows the connections, `change` changes one (`--switch off` stops it at once), `remove` ends its key, and `log` shows what each asked for, kept 30 days.
+- They only read: list folders, list mail, search and open a conversation. They can't send, move, delete or mark as read. Sensitive details are masked as they are for the model. Junk, Trash and drafts are never shown.
+- A folder that's renamed stays shared. One that's deleted or moved to Kept private stops being shared.
 
 ## When a connector changes
 
