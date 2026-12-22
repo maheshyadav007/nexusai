@@ -110,6 +110,8 @@ def _spikes(ctx: Context) -> None:
     now = _now()
     hour = now.replace(minute=0, second=0, microsecond=0)
     for agent in cards.all_cards(db, include_hidden=True):
+        if agent == "night-shift":
+            continue  # One hour a night is all it has, so that hour is never "unusual".
         used = tokens_since(db, agent, hour)
         usual = usual_hour(db, agent)
         if used < settings.spike_min_tokens or used < usual * settings.spike_factor:

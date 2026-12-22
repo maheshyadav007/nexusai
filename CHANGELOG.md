@@ -6,10 +6,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 **New**
 - When someone names you in a room (with that switch on for the room), Posty suggests a task or reminder for what they asked, then prepares the work and a reply you could send. The suggestion remembers who asked, the room and the message, and waits for you to keep it. A thank-you makes nothing.
+- Night shift: Posty goes over your chats at 02:00, or when you next open the app, so you explain less. What you said about yourself, your people and your projects is used from the next chat on; guesses, and anything from a chat that read mail or files, wait as suggestions on the Memory page. Each note shows your words and opens the chat they're from. It never notes health, pay, family, beliefs, passwords or opinions about colleagues, and never changes what you wrote. The first run looks back 30 days. Turn it off in Settings › Privacy › Learning.
 
 **Changed**
 - Plan mode can now suggest tasks and reminders. It still changes nothing else.
 - The brief lists suggested tasks apart from your own, with who asked and where.
+- Who you are and how you like things done now go into every chat first. Notes about a project or a person come when you mention them.
 
 **Fixed**
 - Messages: Posty no longer starts on its own reply when the messenger hands it back.

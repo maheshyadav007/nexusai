@@ -21,6 +21,20 @@ Both are kept the same way: one memory, a row each, with who it's for (an agent 
 - A row about someone only reaches a run about them. A narrower row wins over a broader one.
 - `read_memory` looks up what's remembered, by words, id or kind. A suggestion comes back marked as unconfirmed.
 
+## Learned overnight
+
+Once a day, at 02:00 or when the app is next opened, the person's own messages in chats with the agents are gone over for what's worth remembering. The first time looks back 30 days.
+
+- What they said outright about themselves, their people or their projects is used from the next run. Its source on the Memory page is "{{agent.night-shift.name}}", with their words, which open the chat they're from. Stop using turns one off.
+- A guess, how they like things done, a habit, and anything from a chat that read mail, files or a room is only a suggestion.
+- It never changes what they wrote or edited, never brings back what they said no to, and never notes health, pay, family, beliefs, passwords or opinions about colleagues. Pasted text and mail kept from the AI are left out.
+- It stops while they're in a chat, makes no model call when there's nothing new, and saves at most 10 new notes a run. The morning brief waits for it, 10 minutes at most.
+- Learn about you overnight, in Settings › Privacy › Learning, turns it off. What it learned stays.
+
+## What a run is given
+
+Who the person is and how they like things done go into every run first. A project or a person comes when the request is about them. The rest is found by words and meaning, and `read_memory` finds more.
+
 ## Seeing and changing it
 
 - The Memory page (sidebar › Memory) is the one place to see and change it: a table of every row, with tabs Active, Suggested and Stopped, a search, and filters for kind, agent, who it's about, source and "Expiring". New memory adds one. Opening a row shows it beside the table to edit, with its evidence and every earlier version; Stop using and Use again are on each row. A suggestion has Use it and No.

@@ -1,6 +1,6 @@
 # Night shift: learning about the person
 
-Status, 2026-12-22: **plan, agreed, not built.** Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
+Status, 2026-12-22: **steps 1 and 2 built, tested with the fake model only; steps 3 to 6 not started.** Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
 
 **Parked by the person:** where and how Posty asks about what it guessed. This plan is the learning only.
 
@@ -236,6 +236,18 @@ Each ships alone on its own branch, passes `make check` with the fake model, and
 
 - Collect, read, check and save, the cursors, the schedule and the switch.
 - **Done when, on a made-up fortnight of chats with known answers:** the facts said in the person's words are active, with the right quote; guesses are proposed; what's in mail or quoted from others teaches nothing; a second run makes no model call; a crash midway loses and doubles nothing; closed at 02:00, it runs at the next start; starting a chat pauses it; a declined note never returns.
+
+**Built 2026-12-22. What was settled while building:**
+
+- **Cursors are one for each chat** (`chat:<session>`), since a batch is one chat's; `since` holds how far back the first run looked.
+- **A project or person counts as fitting the request** when it's named, or when its meaning stands out, not merely when it's nearest.
+- **`memory_versions.author`** says who wrote each version. That's how a row the person edited is told from Night shift's own.
+- **Own words:** code, quoted lines, pasted emails and chats, letters and long blocks are cut before the model sees a message, and what's left of such a message only proposes.
+- **Active needs more than a quote:** every name and number in the note must be in the sentence, most of its words too, with no maybe, no "today", no opposite. Otherwise it's proposed.
+- **A chat is clean** only if every tool it used is on a short list that shows nobody else's words, so a new tool is unsafe until it's added.
+- **A suggestion of Night shift's own becomes active** when the person later says it outright in a clean chat. Seen again and again as a guess, it never does.
+- **At 10 new notes** the run stops without moving that chat's cursor, and the next night carries on there.
+- **The switch** has its own Learning card in Settings › Privacy.
 
 ### Step 3. From corrections
 

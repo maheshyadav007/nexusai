@@ -776,6 +776,8 @@ The same path covers memory ("forget that I'm interviewing"), the brief ("put pe
 
 ## 14. M10 Consolidator [round 2] (IL-29), and credit per row (IL-16, part of M5)
 
+> The consolidator is now part of Night shift (`NIGHT_SHIFT_PLAN.md`), so there's one learner. Its first two steps are built (IL-46 to IL-48); learning from corrections (IL-29) is its step 3. What follows is the earlier design.
+
 ![Learning](diagrams/blueprint-learning-loop.svg)
 
 <details><summary>Diagram source</summary>

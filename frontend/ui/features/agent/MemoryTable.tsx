@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MemoryRow, SaveMemory } from "@/ui/client/contracts.generated";
 import { useAgentCards, useMemory, useMemoryHistory, useResolveMemory, useSaveMemory } from "@/ui/client/work";
@@ -217,7 +218,15 @@ function Evidence({ items }: { items: readonly string[] }) {
     <div className="flex flex-col gap-1">
       <h3 className="text-sm text-ink-muted">{t("memory.from")}</h3>
       <ul className="flex flex-col gap-1 text-md text-ink-secondary">
-        {items.map((item) => <li key={item}>{/^feedback:\d+$/.test(item) ? t("memory.from.feedback") : `“${item}”`}</li>)}
+        {items.map((item) => {
+          // Night shift names the chat the words are from, so they open it.
+          const [, session, words] = /^chat:([\w-]+)#\d+ ([\s\S]+)$/.exec(item) ?? [];
+          return (
+            <li key={item}>
+              {session ? <Link href={`/agent/sessions/${session}`} className="underline underline-offset-2">“{words}”</Link> : /^feedback:\d+$/.test(item) ? t("memory.from.feedback") : `“${item}”`}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

@@ -5,7 +5,7 @@ import threading
 import time
 import uuid
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import structlog
@@ -23,6 +23,7 @@ from nexusai.modules.agent import (
     gateway,
     mail_agent,
     monitor,
+    night_shift,
     providers,
     routines,
     scheduler,
@@ -73,6 +74,8 @@ TASK_CHECK_SECONDS = 60
 SCHEDULE_TRIGGER = "schedule"
 HOURLY_KIND = "mail-hourly"
 BRIEF_KIND = scheduler.BRIEF_KIND
+# How long the morning brief waits for Night shift, so it can use what was learned.
+BRIEF_WAITS = timedelta(minutes=10)
 LOOPS_CHECKED = "mail_loops_checked"
 FIRST_BRIEF = "mail_first_brief_queued"
 CATEGORIES_TIDIED = "mail_categories_tidied"
@@ -104,6 +107,9 @@ class Triggers:
         # what the person stopped stays stopped.
         self.rooms_waiting = True
         self.thread = threading.Thread(target=self._loop, daemon=True, name="triggers")
+        self.night = night_shift.NightShift(
+            ctx, model_ready=self._model_ready, hold=self.hold_for_model, settle=self._night_settled
+        )
 
     def start(self) -> None:
         mail_agent.ensure_session(self.ctx)
@@ -119,6 +125,7 @@ class Triggers:
         self.stopping.set()
         self.wake.set()
         self.thread.join(timeout=10)
+        self.night.stop()
         self.runtime.on_turn_end = None
         self.runtime.on_hold = None
 
@@ -973,7 +980,7 @@ class Triggers:
     def _start_schedules(self) -> None:
         db = self.ctx.bus.db
         rows = db.fetch_all(
-            "SELECT id, schedule, manual FROM trigger_runs WHERE trigger = ? AND status = 'pending' ORDER BY id",
+            "SELECT id, time, schedule, manual FROM trigger_runs WHERE trigger = ? AND status = 'pending' ORDER BY id",
             (SCHEDULE_TRIGGER,),
         )
         for run in rows:
@@ -987,12 +994,36 @@ class Triggers:
                 mail_agent.settle(self.ctx, [run["id"]], "skipped")
             elif found[0]["kind"] == HOURLY_KIND:
                 self._hourly(run["id"])
+            elif found[0]["kind"] == scheduler.NIGHT_KIND:
+                self.night.start(run["id"], bool(run["manual"]))
+            elif found[0]["kind"] == BRIEF_KIND and self._night_first(run):
+                continue
             elif found[0]["kind"] == BRIEF_KIND and not self._mail_settled():
                 # The brief waits, pending, for the mail to be in and judged, and starts on the
                 # wake that follows the last of it. Written earlier it would only say it's partial.
                 continue
             else:
                 self._start_schedule(run["id"], found[0])
+
+    def _night_first(self, run: Any) -> bool:
+        """Whether the brief waits for Night shift: ten minutes at most, and not when the person
+        asked for it themselves."""
+        queued = datetime.fromisoformat(run["time"])
+        waited = datetime.now(UTC) - (queued if queued.tzinfo else queued.replace(tzinfo=UTC))
+        if run["manual"] or waited >= BRIEF_WAITS:
+            return False
+        return bool(
+            self.ctx.bus.db.fetch_all(
+                "SELECT 1 FROM trigger_runs r JOIN schedules s ON s.id = r.schedule"
+                " WHERE s.kind = ? AND r.status IN ('pending', 'running') LIMIT 1",
+                (scheduler.NIGHT_KIND,),
+            )
+        )
+
+    def _night_settled(self, run: int, status: str, error: str | None) -> None:
+        mail_agent.settle(self.ctx, [run], status, error)
+        if status != "pending":
+            self.wake.set()  # The brief may be waiting for it.
 
     def _mail_settled(self) -> bool:
         """Whether the mail is all in and judged: the download done, the first read of past mail

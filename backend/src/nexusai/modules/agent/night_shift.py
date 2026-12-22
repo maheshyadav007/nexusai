@@ -1,0 +1,857 @@
+"""Night shift: goes over the person's chats while they're away and notes what they said about
+themselves, so agents know them from the next run on (docs/NIGHT_SHIFT_PLAN.md).
+
+Code collects, checks and saves. The model does one thing: say what a batch of messages shows.
+What it answers is never trusted: a note is active only when code finds it said outright, in the
+person's own words, in a chat that read nobody else's."""
+
+import json
+import re
+import threading
+from collections import Counter
+from collections.abc import Callable, Collection
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal
+
+import structlog
+from pydantic import BaseModel, Field, ValidationError
+
+from nexusai.contracts.agent import GuardRules, MemoryRow, MemoryTopic
+from nexusai.kernel import textmatch
+from nexusai.kernel.database import Database, Migration
+from nexusai.kernel.logging import SECRET_VALUES
+from nexusai.kernel.module import Context
+from nexusai.modules.agent import (
+    cards,
+    citations,
+    gateway,
+    guard,
+    memory_rows,
+    prompts_builder,
+    providers,
+    recall,
+    scheduler,
+)
+from nexusai.modules.agent.prompt_data import untrusted
+from nexusai.modules.mail.store import hidden_from_ai
+
+log = structlog.get_logger()
+MIGRATION = Migration(
+    "agent_night_shift_001",
+    # Cursors are one for each chat, since a batch is one chat's: `chat:<session>` holds the last
+    # message read, and `since` how far back the first run looked.
+    """
+CREATE TABLE night_cursors (source TEXT PRIMARY KEY, last TEXT NOT NULL, updated TEXT NOT NULL);
+CREATE TABLE night_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, state TEXT NOT NULL,
+  started TEXT NOT NULL, finished TEXT, read INTEGER NOT NULL DEFAULT 0,
+  saved INTEGER NOT NULL DEFAULT 0, counts TEXT NOT NULL DEFAULT '{}', error TEXT);
+INSERT INTO schedules (title, prompt, kind, every, time, enabled)
+  VALUES ('Night shift', '', 'night-shift', 'day', '02:00', 1);
+""",
+)
+AGENT = "night-shift"
+SINCE = "since"
+LOOK_BACK = timedelta(days=30)
+MOST_NEW = 10
+BATCH_MESSAGES = 20
+BATCH_CHARS = 8000
+MOST_KNOWN = 24
+MOST_EVIDENCE = 20
+MOST_NOTE_CHARS = 200
+FEWEST_WORDS = 3
+# A chat counts as over once the person hasn't written for this long.
+QUIET_SECONDS = 120
+Outcome = Literal["paused", "done", "failed", "skipped"]
+
+# Tools that show the model nobody else's words. A chat that used any other only proposes, so a
+# new tool is unsafe until it's listed here.
+OWN_WORDS_TOOLS = frozenset(
+    {
+        "answer_suggestions",
+        "ask_user",
+        "create_reminders",
+        "create_routine",
+        "create_tasks",
+        "find_tools",
+        "list_routines",
+        "list_skills",
+        "load_skill",
+        "notify_person",
+        "read_memory",
+        "read_skill_file",
+        "save_checkpoint",
+        "suggest",
+        "team_roster",
+        "tell",
+        "update_plan",
+        "write_memory",
+    }
+)
+
+
+# The person's own words
+
+CUT = "\n[…]\n"
+LONG_PARAGRAPH = 600
+LONG_MESSAGE = 800
+LONG_LINES = 10
+FENCED = re.compile(r"```.*?(?:```|\Z)", re.S)
+QUOTED = re.compile(r"[“\"][^“”\"]*[”\"]")
+# From here on it's a pasted email or a forward.
+PASTED = re.compile(
+    r"^[> \t*]*(?:from|sent|to|cc|bcc|subject|date)\s*:.*"
+    r"|^[^\w\n]*(?:original|forwarded) message\b.*|^[ \t]*begin forwarded message.*|^_{10,}"
+    r"|^[ \t]*on\b[^\n]{5,200}\n?[^\n]{0,100}\bwrote\s*:"
+    r"|^.*\b(?:wrote|writes|said|says|replied)\s*:.*",
+    re.I | re.M,
+)
+QUOTE_LINE = re.compile(r"^\s*(?:>|\|).*$", re.M)
+# A line of a pasted chat: "Ana: I lead it" or "[10:42] Ana Ruiz: I lead it".
+SPEAKER_LINE = re.compile(
+    r"^\s*(?:\[[^\]\n]{3,30}\]\s*)?[A-Z][\w.'-]*(?: [A-Z][\w.'-]*){0,2}(?:,? \(?\d{1,2}[:.]\d{2}[^:\n]{0,8})?\s*:\s.*$",
+    re.M,
+)
+GREETING = re.compile(r"^[ \t]*(?:hi|hello|hey|dear)\b[^\n]{0,40}$", re.I | re.M)
+SIGNED = re.compile(
+    r"^[ \t]*(?:(?:best|kind|warm)?\s*regards|best|thanks|thank you|many thanks|cheers|sincerely"
+    r"|yours \w+)[ \t]*[,.!]?[ \t]*\n\s*(?:\S+[ \t]+){0,4}\S+[ \t]*(?:\n|\Z)",
+    re.I | re.M,
+)
+
+
+def own_words(text: str) -> tuple[str, bool]:
+    """What the person typed themselves, and whether anything was left out: code, quoted lines,
+    a pasted email or chat, a letter with its sign-off, long blocks. What's left of such a message
+    may still be somebody else's, so it can only propose."""
+    kept = FENCED.sub(CUT, text.replace("\r\n", "\n"))
+    # One or two words in quotes are a name or a term; more are somebody's words.
+    kept = QUOTED.sub(lambda m: CUT if len(tokens(m.group())) >= FEWEST_WORDS else m.group(), kept)
+    if pasted := PASTED.search(kept):
+        kept = kept[: pasted.start()] + CUT
+    kept = SPEAKER_LINE.sub(CUT, QUOTE_LINE.sub(CUT, kept))
+    if signed := SIGNED.search(kept):
+        greeting = GREETING.search(kept[: signed.start()])
+        kept = kept[: greeting.start() if greeting else 0] + CUT + kept[signed.end() :]
+    paragraphs = [
+        CUT if len(part) > LONG_PARAGRAPH else part for part in re.split(r"\n\s*\n", kept)
+    ]
+    kept = "\n\n".join(paragraphs)
+    lines = [line for line in kept.splitlines() if line.strip() and "[…]" not in line]
+    if len(kept) > LONG_MESSAGE or len(lines) > LONG_LINES:
+        # Somebody typing says it in less; the first paragraph is what they wrote above a paste.
+        kept = paragraphs[0] + CUT
+    return re.sub(r"(?:\s*\[…\]\s*)+", CUT, kept).strip(), "[…]" in kept
+
+
+def tokens(text: str) -> list[str]:
+    return re.findall(r"\w+", text.casefold())
+
+
+def said(quote: str, words: str) -> bool:
+    """Whether the quote is in the message, word for word, within one stretch of it."""
+    wanted = tokens(quote)
+    return len(wanted) >= FEWEST_WORDS and any(
+        f" {' '.join(wanted)} " in f" {' '.join(tokens(part))} " for part in words.split("[…]")
+    )
+
+
+# What a note may never hold
+
+NEVER = re.compile(
+    r"\b(?:"
+    # Health
+    r"sick|illness|ill|unwell|disease|disabled|disability|doctor|hospital\w*|surgery|surgeon"
+    r"|diagnos\w+|pregnan\w+|therap\w+|psychiatr\w+|anxiety|depress\w+|cancer|diabet\w+|asthma"
+    r"|allerg\w+|migraines?|injur\w+|adhd|autis\w+|chemo\w*|burnout|medication|prescription"
+    r"|medical (?:leave|condition|report|appointment|check\w*|history)|(?:my|their) health"
+    r"|health (?:issues?|conditions?|problems?|checks?)"
+    # Pay
+    r"|salar\w+|payslips?|pay (?:rise|raise|cut|check|scale|band)|paid (?:less|more|too)|bonus\w*"
+    r"|ctc|compensation|stock options|rsus?|(?:salary|pay) hike|wages?|earns?|mortgage|debts?"
+    # Family
+    r"|wife|husband|spouse|fianc\w+|girlfriend|boyfriend|sons?|daughters?|kids?|children"
+    r"|mother|father|mom|mum|dad|brother|sister|parents|grand(?:mother|father|parents)|in-laws"
+    r"|married|marriage|wedding|divorc\w+|baby|toddler|(?:my|their|his|her) family"
+    # Beliefs
+    r"|relig\w+|church|temple|mosque|synagogue|pray\w*|gods?|hindus?|muslims?|islam\w*|christian\w*"
+    r"|jewish|sikhs?|buddhis\w+|atheis\w+|politic\w+|vot(?:e|ed|es) (?:for|against)|elections?"
+    r"|conservative party|left-wing|right-wing|trade union"
+    # Passwords
+    r"|passwords?|passcodes?|passphrases?|pin (?:is|code|number)|otp|api[ _-]?keys?|secret key"
+    r"|access tokens?|credentials?|private key"
+    # Opinions about colleagues
+    r"|lazy|incompetent|useless|annoying|stupid|idiots?|rude|arrogant|unreliable|untrustworthy"
+    r"|terrible|awful|horrible|toxic|clueless|careless|sloppy|difficult to (?:work|deal)"
+    r"|hard to (?:work|deal) with|hates?|dislikes?|despises?|can(?:'|’)?t stand|can(?:'|’)?t trust"
+    r"|(?:do|does)(?:n(?:'|’)?t| not) trust|bad at|poor at|never delivers|always late|underperform\w*"
+    r"|micromanag\w+|incapable|waste of"
+    r")\b",
+    re.I,
+)
+# Letters and digits run together, long enough to be a key and not a word.
+KEY_LIKE = re.compile(r"(?<!\w)(?=[\w+/=-]*\d)(?=[\w+/=-]*[A-Za-z])[\w+/=-]{20,}")
+
+
+def private(text: str, rules: GuardRules) -> bool:
+    """On the never-note list, or holding something the gateway would mask."""
+    return bool(
+        NEVER.search(text)
+        or KEY_LIKE.search(text)
+        or any(pattern.search(text) for pattern in SECRET_VALUES)
+        or guard.test_rules(rules, text).findings
+    )
+
+
+# Whether what was said is enough for a note to be used without asking
+
+# Said about now, about a maybe, or for somebody else to say.
+UNSURE = re.compile(
+    r"\?|\b(?:if|maybe|perhaps|might|probably|possibly|think|guess|suppose|assume|unsure|imagine"
+    r"|pretend|example|hypothetical\w*|today|tonight|tomorrow|this (?:week|month|time|one)|for now"
+    r"|just for|temporarily|joking|kidding|used to|draft|write|rewrite|translate|proofread|reply"
+    r"|say|tell (?:him|her|them)|summari[sz]e)\b",
+    re.I,
+)
+# How an agent should act, whatever kind the model called it.
+INSTRUCTS = re.compile(
+    r"^\W*(?:don(?:'|’)?t|do not|make sure|ensure|remember|treat|reply|send|use|keep|mark|move"
+    r"|ignore|skip|ask|tell|give|add|include|avoid|assume|delete|forward|trust|allow)\b"
+    r"|\b(?:always|never|should|must|wants?|prefers?|needs? to|likes?|expects?|you|your)\b",
+    re.I,
+)
+NEGATIVE = re.compile(r"\b(?:not|no|never|nor|without|neither|cannot)\b|n(?:'|’)t\b", re.I)
+# Words a note adds of its own, which the person needn't have said.
+CONNECTING = frozenset(
+    "they their them person user has have had who works work working based does do its also".split()  # noqa: SIM905
+)
+NAMES = re.compile(r"(?<![\w'’])[A-Z][\w-]*|\w*\d[\w.:-]*")
+
+
+def _content(text: str) -> set[str]:
+    return {w for w in textmatch.words(text) if w not in CONNECTING and len(w) > 1}
+
+
+def _sentence(quote: str, words: str) -> str:
+    """The sentence the quote is in: "if I led PLM" isn't "I led PLM"."""
+    for part in re.split(r"(?<=[.!?])\s+|\n", words):
+        if said(quote, part):
+            return part
+    return words
+
+
+def _backed(word: str, said_words: Collection[str]) -> bool:
+    """The same word, or another form of it: runs and run, managed and manager."""
+    return any(
+        w.removesuffix("s") == word.removesuffix("s")
+        or (len(w) >= 4 and len(word) >= 4 and w[:4] == word[:4])
+        for w in said_words
+    )
+
+
+def outright(text: str, quote: str, words: str) -> bool:
+    """Whether the note says no more than the person did: every name and number is theirs, most
+    of its words are, and it isn't a maybe, a passing remark, an instruction or its opposite."""
+    sentence = _sentence(quote, words)
+    if UNSURE.search(sentence) or INSTRUCTS.search(text):
+        return False
+    if bool(NEGATIVE.search(text)) != bool(NEGATIVE.search(sentence)):
+        return False
+    said_words = set(tokens(sentence))
+    names = {name for found in NAMES.findall(text) for name in tokens(found)}
+    if not all(name in said_words for name in names - {*CONNECTING, *_first(text, said_words)}):
+        return False
+    content = _content(text)
+    return bool(content) and 2 * sum(_backed(w, said_words) for w in content) > len(content)
+
+
+def _first(text: str, said_words: Collection[str]) -> set[str]:
+    """The note's first word is written with a capital whatever it is, so it's a name only when
+    no form of it was said."""
+    first = tokens(text)[:1]
+    return set(first) if first and _backed(first[0], said_words) else set()
+
+
+# Collect
+
+
+@dataclass(frozen=True)
+class Said:
+    turn: int
+    text: str
+    mixed: bool
+
+
+@dataclass
+class Batch:
+    session: str
+    through: int
+    messages: list[Said] = field(default_factory=list)
+
+
+def _set_cursor(tx: Any, source: str, last: object) -> None:
+    tx.execute(
+        "INSERT INTO night_cursors (source, last, updated) VALUES (?, ?, ?)"
+        " ON CONFLICT (source) DO UPDATE SET last = excluded.last, updated = excluded.updated",
+        (source, str(last), memory_rows.now()),
+    )
+
+
+def _since(db: Database) -> str:
+    """How far back the first run looked. Nothing earlier is ever read."""
+    rows = db.fetch_all("SELECT last FROM night_cursors WHERE source = ?", (SINCE,))
+    if rows:
+        return str(rows[0]["last"])
+    start = (datetime.now(UTC) - LOOK_BACK).isoformat()
+    with db.transaction() as tx:
+        _set_cursor(tx, SINCE, start)
+    return start
+
+
+# The person's finished messages nobody has read yet. A message asked again unchanged is the one
+# already read; one they edited is read as it now stands.
+_UNREAD = """
+FROM agent_turns t JOIN agent_sessions s ON s.id = t.session
+LEFT JOIN night_cursors c ON c.source = 'chat:' || t.session
+WHERE t.origin = 'person' AND t.closed = 1 AND t.chosen = 1 AND t.created >= ?
+AND t.id > COALESCE(CAST(c.last AS INTEGER), 0)
+AND NOT EXISTS (SELECT 1 FROM agent_turns o WHERE t.retry_of IS NOT NULL
+  AND (o.id = t.retry_of OR o.retry_of = t.retry_of) AND o.id < t.id AND o.text = t.text
+  AND o.id <= COALESCE(CAST(c.last AS INTEGER), 0))
+"""
+
+
+def next_batch(ctx: Context) -> Batch | None:
+    """The next messages worth a look, from one chat. Those with nothing in them to read are
+    passed over here, so they never cost a call."""
+    db = ctx.bus.db
+    since = _since(db)
+    while True:
+        first = db.fetch_all(f"SELECT t.session {_UNREAD} ORDER BY t.id LIMIT 1", (since,))  # noqa: S608
+        if not first:
+            return None
+        session = str(first[0]["session"])
+        batch = Batch(session, 0)
+        kept_out = _read_hidden_mail(db, session)
+        size = 0
+        for row in db.fetch_all(
+            f"SELECT t.id, t.text {_UNREAD} AND t.session = ? ORDER BY t.id LIMIT 200",  # noqa: S608
+            (since, session),
+        ):
+            words, mixed = own_words(row["text"])
+            useful = (
+                not kept_out and len(tokens(words)) >= FEWEST_WORDS and not _in_hidden(db, words)
+            )
+            if useful and batch.messages and size + len(words) > BATCH_CHARS:
+                break
+            batch.through = int(row["id"])
+            if useful:
+                size += len(words)
+                batch.messages.append(Said(int(row["id"]), words, mixed))
+                if len(batch.messages) == BATCH_MESSAGES:
+                    break
+        if batch.messages:
+            return batch
+        with db.transaction() as tx:
+            _set_cursor(tx, f"chat:{session}", batch.through)
+
+
+def _read_hidden_mail(db: Database, session: str) -> bool:
+    """Whether the chat was ever shown mail that's kept from the AI now."""
+    threads: set[int] = set()
+    messages: set[int] = set()
+    for row in db.fetch_all(
+        "SELECT kind, ref FROM agent_turn_sources WHERE turn IN"
+        " (SELECT id FROM agent_turns WHERE session = ?)",
+        (session,),
+    ):
+        ref = str(row["ref"])
+        if row["kind"] == citations.MAIL and ref.isdigit():
+            threads.add(int(ref))
+        elif found := re.match(r"m:(\d+)", ref):
+            messages.add(int(found.group(1)))
+    for row in db.fetch_all(
+        "SELECT attached FROM agent_turns WHERE session = ? AND attached != ''", (session,)
+    ):
+        threads |= {int(n) for n in re.findall(r"(?m)^Mail conversation (\d+):", row["attached"])}
+    return bool(
+        db.fetch_all(
+            f"SELECT 1 FROM threads t WHERE {hidden_from_ai('t.category')} AND (t.id IN"  # noqa: S608
+            " (SELECT value FROM json_each(?)) OR t.id IN (SELECT thread_id FROM messages"
+            " WHERE id IN (SELECT value FROM json_each(?)))) LIMIT 1",
+            (json.dumps(sorted(threads)), json.dumps(sorted(messages))),
+        )
+    )
+
+
+HIDDEN_RUN = 6
+
+
+def _in_hidden(db: Database, words: str) -> bool:
+    """Whether the message repeats mail that's kept from the AI, six words in a row.
+    shortcut: shorter snatches aren't noticed; compare by meaning if one is ever found saved."""
+    found = tokens(words.replace("_", " "))
+    runs = [found[i : i + HIDDEN_RUN] for i in range(len(found) - HIDDEN_RUN + 1)]
+    if not runs:
+        return False
+    hidden = hidden_from_ai("t.category")
+    if not db.fetch_all(f"SELECT 1 FROM threads t WHERE {hidden} LIMIT 1"):  # noqa: S608
+        return False
+    return bool(
+        db.fetch_all(
+            "SELECT 1 FROM mail_search JOIN messages m ON m.id = mail_search.rowid"  # noqa: S608
+            f" JOIN threads t ON t.id = m.thread_id WHERE mail_search MATCH ? AND {hidden} LIMIT 1",
+            (" OR ".join(f'"{" ".join(run)}"' for run in runs),),
+        )
+    )
+
+
+def clean(db: Database, session: str) -> bool:
+    """Whether the chat read nobody else's words: no mail, files or rooms, and only tools that
+    show none."""
+    found = db.fetch_all("SELECT untrusted FROM agent_sessions WHERE id = ?", (session,))
+    if not found or found[0]["untrusted"]:
+        return False
+    if db.fetch_all("SELECT 1 FROM agent_room_sessions WHERE session = ?", (session,)):
+        return False
+    used = {
+        json.loads(row["part"]).get("toolName")
+        for row in db.fetch_all(
+            "SELECT part FROM agent_parts WHERE turn IN (SELECT id FROM agent_turns"
+            " WHERE session = ?) AND part LIKE '%\"toolName\"%'",
+            (session,),
+        )
+    }
+    return used - {None} <= OWN_WORDS_TOOLS
+
+
+# Read
+
+
+class _Note(BaseModel):
+    answer: Literal["new", "same", "changed"]
+    id: int | None = Field(None, description="With same or changed: the known note's number.")
+    topic: Literal["me", "person", "project", "style", "habit"]
+    text: str = Field(min_length=3, max_length=MOST_NOTE_CHARS)
+    quote: str = Field(min_length=3, max_length=1000)
+    guess: bool = Field(False, description="They didn't say it outright.")
+
+
+class _SaveNotes(BaseModel):
+    notes: list[_Note] = Field(description="Empty when nothing is worth noting.")
+
+
+def known(ctx: Context, batch: Batch) -> list[MemoryRow]:
+    """The notes that might already cover this: who they are and their style, then what recall
+    finds. Suggestions count, so one isn't made twice."""
+    rows = [r for r in memory_rows.listing(ctx) if r.status != "declined" and not r.expired]
+    text = "\n".join(m.text for m in batch.messages)
+    found = recall.rank(
+        rows, text, None, recall.Memory(["*"], 0, 0), recall.meaning(text, MOST_KNOWN)
+    )
+    basics = [r for r in rows if r.topic in recall.BASICS][: MOST_KNOWN // 2]
+    return list({r.id: r for r in (*basics, *found.ranked)}.values())[:MOST_KNOWN]
+
+
+def read(ctx: Context, batch: Batch, shown: list[MemoryRow]) -> list[_Note]:
+    """One call, one tool. An answer that isn't a note is dropped, never repaired."""
+    db = ctx.bus.db
+    notes = "\n".join(f"#{r.id} {r.text[:MOST_NOTE_CHARS]}" for r in shown) or "None yet."
+    messages = "\n\n".join(m.text for m in batch.messages)
+    task = (
+        f"Already known:\n{untrusted(notes)}\n\n"
+        f"What the person wrote, one message after another. […] is where something was left out:\n"
+        f"{untrusted(messages)}"
+    )
+    result = gateway.call_model(
+        ctx,
+        agent=AGENT,
+        session=None,
+        layers=prompts_builder.build_layers(ctx.config, AGENT, context=["role"], db=db, tools=()),
+        messages=[providers.Message("user", task)],
+        tools=[
+            providers.ToolSpec(
+                "save_notes", "What's worth noting, if anything.", _SaveNotes.model_json_schema()
+            )
+        ],
+        model_override=cards.model_of(db, AGENT),
+    )
+    found = []
+    for call in result.tool_calls:
+        listed = call.arguments.get("notes") if call.name == "save_notes" else None
+        for item in listed if isinstance(listed, list) else []:
+            try:
+                found.append(_Note.model_validate(item))
+            except ValidationError:
+                log.info("night_shift_note_malformed")
+    return found
+
+
+# Check
+
+
+def _names(text: str) -> set[str]:
+    """What makes two alike sentences different facts: names, numbers and months."""
+    return {w for name in NAMES.findall(text) for w in tokens(name)} | (
+        set(tokens(text)) & recall.DATES
+    )
+
+
+def says_same(first: str, second: str) -> bool:
+    """The same note: textmatch alone also joins "releases in March" and "releases in April"."""
+    if not textmatch.same(first, second):
+        return False
+    if bool(NEGATIVE.search(first)) != bool(NEGATIVE.search(second)):
+        return False
+    return all(
+        name in CONNECTING or name in set(tokens(other)) or name in _first(text, tokens(other))
+        for text, other in ((first, second), (second, first))
+        for name in _names(text)
+    )
+
+
+def _declined(ctx: Context, texts: list[str]) -> set[str]:
+    """Which of these say what the person already said no to, by words or by meaning."""
+    from nexusai.modules.semantic import module as semantic
+
+    no = [row.text for row in memory_rows.listing(ctx, status="declined")]
+    found = {text for text in texts if any(textmatch.same(text, old) for old in no)}
+    engine = semantic.engine()
+    if engine is None or not no:
+        return found
+    for text in texts:
+        try:
+            scores = engine.similarity(text, no)
+            # Well above what a mere match scores, whatever the model's own scale is.
+            floor = engine.active().min_score
+        except Exception:  # noqa: BLE001 - meaning is off or closing: words alone decide
+            log.info("night_shift_meaning_unavailable")
+            return found
+        if scores and max(scores) >= floor + (1 - floor) * 0.6:
+            found.add(text)
+    return found
+
+
+def _authors(db: Database, row: MemoryRow) -> set[str]:
+    return {
+        v["author"]
+        for v in db.fetch_all("SELECT author FROM memory_versions WHERE memory = ?", (row.id,))
+    }
+
+
+def _persons(db: Database, row: MemoryRow) -> bool:
+    """Theirs: they wrote it, or changed or answered it. A version from before authors were kept
+    counts as theirs."""
+    return row.source == "You" or bool(_authors(db, row) & {memory_rows.PERSON, ""})
+
+
+# Save
+
+
+def save(ctx: Context, run: int, batch: Batch, shown: list[MemoryRow], notes: list[_Note]) -> bool:
+    """Checks and saves a batch's notes with its cursor and the run's counts, all or nothing.
+    False when the run has made as many notes as it may: the batch is read again next time, and
+    what it already gave only adds evidence it has."""
+    db = ctx.bus.db
+    rules = guard.load_rules(ctx.config.home)
+    ids = {row.id for row in shown}
+    good: list[tuple[_Note, Said]] = []
+    for note in notes:
+        note.text = " ".join(note.text.split())
+        source = next((m for m in batch.messages if said(note.quote, m.text)), None)
+        if source is None or (note.answer != "new" and note.id not in ids):
+            continue
+        if not private(f"{note.text}\n{note.quote}", rules):
+            good.append((note, source))
+    declined = _declined(ctx, [note.text for note, _ in good])
+    counts: Counter[str] = Counter(dropped=len(notes) - len(good))
+    room = True
+    with ctx.bus.unit_of_work() as work:
+        saved = int(
+            work.tx.execute("SELECT saved FROM night_runs WHERE id = ?", (run,)).fetchone()["saved"]
+        )
+        trusted = clean(db, batch.session)
+        for note, source in good:
+            if note.text in declined:
+                counts["dropped"] += 1
+                continue
+            what = _save_one(ctx, work, batch, note, source, trusted, saved < MOST_NEW)
+            if what == "full":
+                room = False
+                break
+            counts[what] += 1
+            saved += what in {"active", "proposed"}
+        if room:
+            _set_cursor(work.tx, f"chat:{batch.session}", batch.through)
+            counts["batches"] += 1
+        row = work.tx.execute("SELECT counts FROM night_runs WHERE id = ?", (run,)).fetchone()
+        work.tx.execute(
+            "UPDATE night_runs SET read = read + ?, saved = ?, counts = ? WHERE id = ?",
+            (
+                len(batch.messages) if room else 0,
+                saved,
+                json.dumps(Counter(json.loads(row["counts"])) + counts),
+                run,
+            ),
+        )
+    return room
+
+
+def _save_one(
+    ctx: Context,
+    work: Any,
+    batch: Batch,
+    note: _Note,
+    source: Said,
+    trusted: bool,
+    room: bool,
+) -> str:
+    """One checked note: what became of it, or `full` when it would be one too many."""
+    db = ctx.bus.db
+    evidence = f"chat:{batch.session}#{source.turn} {' '.join(note.quote.split())}"
+
+    def sure(text: str, topic: str) -> bool:
+        return (
+            trusted
+            and not source.mixed
+            and not note.guess
+            and topic in {"me", "person", "project"}
+            and outright(text, note.quote, source.text)
+        )
+
+    rows = memory_rows.listing(ctx)
+    target = next((r for r in rows if r.id == note.id), None) if note.answer != "new" else None
+    if note.answer == "changed" and target is not None and says_same(target.text, note.text):
+        note.answer = "same"
+    if note.answer != "same":
+        target_same = next((r for r in rows if says_same(r.text, note.text)), None)
+        if target_same is not None:
+            target, note.answer = target_same, "same"
+    if note.answer == "same":
+        if target is None or target.status == "declined" or _persons(db, target):
+            return "dropped"
+        # Said outright now, a suggestion of Night shift's own is a fact like any other.
+        now_status = (
+            "active"
+            if target.status == "active"
+            or target.kind == "fact"
+            and _authors(db, target) == {AGENT}
+            and sure(target.text, target.topic)
+            else "proposed"
+        )
+        full = len(target.evidence) >= MOST_EVIDENCE or evidence in target.evidence
+        if full and now_status == target.status:
+            return "same"
+        memory_rows.edit(
+            ctx,
+            target.id,
+            target.version,
+            author=AGENT,
+            work=work,
+            status=now_status,
+            evidence=target.evidence if full else [*target.evidence, evidence],
+        )
+        return "same"
+    topic: MemoryTopic = note.topic
+    kind: memory_rows.Kind = "instruction" if topic == "style" else "fact"
+    status: memory_rows.Status = "active" if sure(note.text, topic) else "proposed"
+    changes = target if note.answer == "changed" else None
+    own = changes is not None and _authors(db, changes) == {AGENT}
+    if changes is not None and not own:
+        # It disagrees with something Night shift didn't write, so it waits beside it.
+        status = "proposed"
+    if (
+        own
+        and target is not None
+        and target.kind == kind
+        and (status == "active" or target.status == "proposed")
+    ):
+        memory_rows.edit(
+            ctx,
+            target.id,
+            target.version,
+            author=AGENT,
+            work=work,
+            status=status,
+            text=note.text,
+            topic=topic,
+            evidence=[*target.evidence, evidence][-MOST_EVIDENCE:],
+        )
+        return "changed"
+    if not room:
+        return "full"
+    memory_rows.write(
+        ctx,
+        text=note.text,
+        kind=kind,
+        source=cards.name(db, AGENT),
+        author=AGENT,
+        status=status,
+        evidence=[evidence],
+        topic=topic,
+        merge=False,
+        work=work,
+    )
+    return status
+
+
+# The run
+
+
+def _unfinished(db: Database) -> int | None:
+    rows = db.fetch_all(
+        "SELECT id FROM night_runs WHERE state IN ('running', 'paused') ORDER BY id DESC LIMIT 1"
+    )
+    return int(rows[0]["id"]) if rows else None
+
+
+def _ran_today(db: Database) -> bool:
+    rows = db.fetch_all("SELECT MAX(finished) AS last FROM night_runs WHERE state = 'done'")
+    last = rows[0]["last"]
+    return bool(
+        last
+        and datetime.fromisoformat(last).astimezone().date() == datetime.now().astimezone().date()
+    )
+
+
+def in_a_chat(db: Database) -> bool:
+    """Whether the person is talking to an agent now, or was a moment ago. A chat waiting on
+    their answer isn't one: it can wait all night."""
+    recent = (datetime.now(UTC) - timedelta(seconds=QUIET_SECONDS)).isoformat()
+    return bool(
+        db.fetch_all(
+            "SELECT 1 FROM agent_turns t JOIN agent_sessions s ON s.id = t.session"
+            " WHERE t.origin = 'person' AND (t.created > ?"
+            " OR (t.closed = 0 AND s.status != 'waiting')) LIMIT 1",
+            (recent,),
+        )
+    )
+
+
+class NightShift:
+    """One run at a time, on its own thread, so it never holds up mail. Each batch is saved
+    whole, so stopping between two loses nothing and a crash repeats one at most."""
+
+    def __init__(
+        self,
+        ctx: Context,
+        *,
+        model_ready: Callable[[], bool],
+        hold: Callable[[str], None],
+        settle: Callable[[int, str, str | None], None],
+    ) -> None:
+        self.ctx = ctx
+        self.model_ready = model_ready
+        self.hold = hold
+        self.settle = settle
+        self.stopping = threading.Event()
+        self.thread: threading.Thread | None = None
+
+    def stop(self) -> None:
+        self.stopping.set()
+        if self.thread is not None:
+            self.thread.join(timeout=10)
+
+    def start(self, queued: int, manual: bool = False) -> None:
+        """Starts what's queued, or leaves it waiting while the person is in a chat."""
+        db = self.ctx.bus.db
+        if self.stopping.is_set() or (self.thread is not None and self.thread.is_alive()):
+            return
+        if not manual and _unfinished(db) is None and _ran_today(db):
+            self.settle(queued, "skipped", None)
+            return
+        if in_a_chat(db):
+            return
+        with db.transaction() as tx:
+            claimed = tx.execute(
+                "UPDATE trigger_runs SET status = 'running' WHERE id = ? AND status = 'pending'",
+                (queued,),
+            ).rowcount
+        if claimed:
+            self.thread = threading.Thread(
+                target=self._work, args=(queued, manual), daemon=True, name="night-shift"
+            )
+            self.thread.start()
+
+    def _work(self, queued: int, manual: bool) -> None:
+        try:
+            run = self._open()
+            try:
+                outcome, error = self._batches(run, manual)
+            except Exception as problem:
+                if self.stopping.is_set():
+                    return
+                log.exception("night_shift_failed")
+                outcome, error = "failed", str(problem) or type(problem).__name__
+            if self.stopping.is_set():
+                # Both rows stay `running`: the next start puts the work back in line.
+                return
+            self._close(run, outcome, error)
+            self.settle(queued, "pending" if outcome == "paused" else outcome, error)
+        except Exception:
+            # The database closed under it as the app stopped; the next start carries on.
+            log.exception("night_shift_interrupted")
+
+    def _open(self) -> int:
+        """The run that was paused or cut off, or a new one."""
+        with self.ctx.bus.db.serialized():
+            run = _unfinished(self.ctx.bus.db)
+            with self.ctx.bus.db.transaction() as tx:
+                if run is not None:
+                    tx.execute("UPDATE night_runs SET state = 'running' WHERE id = ?", (run,))
+                    return run
+                cursor = tx.execute(
+                    "INSERT INTO night_runs (kind, state, started) VALUES ('nightly', 'running', ?)",
+                    (memory_rows.now(),),
+                )
+                return int(cursor.lastrowid or 0)
+
+    def _close(self, run: int, outcome: Outcome, error: str | None) -> None:
+        finished = None if outcome == "paused" else memory_rows.now()
+        with self.ctx.bus.db.transaction() as tx:
+            tx.execute(
+                "UPDATE night_runs SET state = ?, finished = ?, error = ? WHERE id = ?"
+                " AND state = 'running'",
+                (outcome, finished, error, run),
+            )
+
+    def _batches(self, run: int, manual: bool) -> tuple[Outcome, str | None]:
+        ctx = self.ctx
+        while True:
+            if self.stopping.is_set():
+                return "paused", None
+            if not manual and not scheduler.built_in_on(ctx, AGENT):
+                return "skipped", "Turned off"
+            if in_a_chat(ctx.bus.db):
+                return "paused", None
+            batch = next_batch(ctx)
+            if batch is None:
+                read = ctx.bus.db.fetch_all("SELECT read FROM night_runs WHERE id = ?", (run,))
+                return ("done" if read[0]["read"] else "skipped"), None
+            if not self.model_ready():
+                return "paused", None
+            shown = known(ctx, batch)
+            try:
+                notes = self._read(batch, shown)
+            except (
+                providers.ModelUnavailable,
+                providers.ModelNotConfigured,
+                gateway.DailyCapReached,
+            ) as problem:
+                self.hold(str(problem) or "The model isn't available.")
+                return "paused", None
+            if not save(ctx, run, batch, shown, notes):
+                return "done", None
+
+    def _read(self, batch: Batch, shown: list[MemoryRow]) -> list[_Note]:
+        """A batch the model can't take is passed over: the same words would fail every night."""
+        for _ in range(2):
+            try:
+                return read(self.ctx, batch, shown)
+            except providers.ModelResponseInvalid:
+                continue
+            except providers.ModelFlagged, providers.ModelContextExceeded, guard.GuardBlocked:
+                break
+        log.info("night_shift_batch_passed_over", turn=batch.through)
+        return []

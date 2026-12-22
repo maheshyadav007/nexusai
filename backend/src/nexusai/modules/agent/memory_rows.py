@@ -6,12 +6,14 @@ row isn't asked about again (docs/INTELLIGENCE_LAYER.md §8)."""
 
 import json
 from collections.abc import Collection, Iterable
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from nexusai.contracts.agent import MemoryRow
+from nexusai.contracts.agent import MemoryRow, MemoryTopic
 from nexusai.kernel import textmatch
 from nexusai.kernel.database import Migration
+from nexusai.kernel.event_bus import UnitOfWork
 from nexusai.kernel.module import CommandError, Context
 
 MIGRATION = Migration(
@@ -27,9 +29,17 @@ CREATE TABLE memory_versions (
  PRIMARY KEY (memory, version));
 """,
 )
+# `topic` decides what a run is always given (recall.py). `author` is who wrote each version, so
+# Night shift can tell its own rows from those the person wrote or edited.
+TOPIC_MIGRATION = Migration(
+    "agent_memory_topic_001",
+    "ALTER TABLE memory ADD COLUMN topic TEXT NOT NULL DEFAULT '';"
+    "ALTER TABLE memory_versions ADD COLUMN author TEXT NOT NULL DEFAULT '';",
+)
 Kind = Literal["instruction", "fact"]
 Status = Literal["proposed", "active", "declined"]
 Answer = Literal["yes", "rule", "edit", "no"]
+PERSON = "person"
 
 
 # Every limit on memory work, counted in code in one table (IL-34). Past one, the tool says so and
@@ -74,34 +84,44 @@ def listing(
     ]
 
 
-def _save(ctx: Context, row_id: int | None, values: dict[str, Any], *, reason: str) -> MemoryRow:
-    """One write: the row, its version, and memory.changed, in one transaction."""
+def _save(
+    ctx: Context,
+    row_id: int | None,
+    values: dict[str, Any],
+    *,
+    reason: str,
+    author: str = PERSON,
+    work: UnitOfWork | None = None,
+) -> MemoryRow:
+    """One write: the row, its version, and memory.changed, in one transaction (`work`'s, when
+    it's part of a larger change)."""
     stamp = now()
-    columns = ("kind", "text", "source", "status", "agent", "account", "who", "evidence")
+    columns = ("kind", "text", "source", "status", "agent", "account", "who", "evidence", "topic")
     stored = {
         **values,
         "who": json.dumps(sorted({w.casefold() for w in values["who"]})),
         "evidence": json.dumps(list(dict.fromkeys(values["evidence"]))),
     }
-    with ctx.bus.unit_of_work() as work:
+    with nullcontext(work) if work else ctx.bus.unit_of_work() as work:
         if row_id is None:
             cursor = work.tx.execute(
                 "INSERT INTO memory (version, kind, text, source, status, agent, account, who,"
-                " evidence, expires_at, created, updated) VALUES (1,?,?,?,?,?,?,?,?,?,?,?)",
+                " evidence, topic, expires_at, created, updated) VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (*(stored[c] for c in columns), stored.get("expires_at"), stamp, stamp),
             )
             row_id = int(cursor.lastrowid or 0)
         else:
             work.tx.execute(
                 "UPDATE memory SET version = version + 1, kind=?, text=?, source=?, status=?,"
-                " agent=?, account=?, who=?, evidence=?, expires_at=?, updated=? WHERE id=?",
+                " agent=?, account=?, who=?, evidence=?, topic=?, expires_at=?, updated=? WHERE id=?",
                 (*(stored[c] for c in columns), stored.get("expires_at"), stamp, row_id),
             )
         data = work.tx.execute("SELECT * FROM memory WHERE id = ?", (row_id,)).fetchone()
         row = _row(data)
         work.tx.execute(
-            "INSERT INTO memory_versions (memory, version, snapshot, time) VALUES (?,?,?,?)",
-            (row_id, row.version, row.model_dump_json(), stamp),
+            "INSERT INTO memory_versions (memory, version, snapshot, time, author)"
+            " VALUES (?,?,?,?,?)",
+            (row_id, row.version, row.model_dump_json(), stamp, author),
         )
         work.emit(
             "memory.changed",
@@ -124,16 +144,21 @@ def write(
     who: Iterable[str] = (),
     evidence: Iterable[str] = (),
     expires_at: str | None = None,
+    topic: MemoryTopic = "",
+    merge: bool = True,
+    author: str | None = None,
+    work: UnitOfWork | None = None,
 ) -> tuple[MemoryRow, bool]:
-    """Saves a row, or adds to the one that already says it. Returns the row and whether it's
-    new. The same text again adds its evidence; the person's say-so makes a proposed row active;
+    """Saves a row, or (`merge`) adds to the one that already says it. Returns the row and whether
+    it's new. The same text again adds its evidence; the person's say-so makes a proposed row active;
     a declined row stays declined, so it isn't raised again."""
     text = text.strip()
     if not text:
         raise CommandError("memory.empty", "There's nothing to save.", 422)
     who = sorted({w.strip().casefold() for w in who if w.strip()})
     evidence = list(evidence)
-    for row in listing(ctx, kind=kind):
+    author = author or (PERSON if source == "You" else source)
+    for row in listing(ctx, kind=kind) if merge else ():
         if row.agent != agent or row.who != who or not textmatch.same(row.text, text):
             continue
         if row.status == "declined" and status != "active":
@@ -142,8 +167,9 @@ def write(
             **row.model_dump(),
             "evidence": [*row.evidence, *evidence],
             "status": "active" if status == "active" else row.status,
+            "topic": row.topic or topic,
         }
-        return _save(ctx, row.id, merged, reason="evidence"), False
+        return _save(ctx, row.id, merged, reason="evidence", author=author, work=work), False
     values = {
         "kind": kind,
         "text": text,
@@ -154,13 +180,22 @@ def write(
         "who": who,
         "evidence": evidence,
         "expires_at": expires_at,
+        "topic": topic,
     }
-    return _save(ctx, None, values, reason="new"), True
+    return _save(ctx, None, values, reason="new", author=author, work=work), True
 
 
-def edit(ctx: Context, identifier: int, version: int, **changes: Any) -> MemoryRow:
+def edit(
+    ctx: Context,
+    identifier: int,
+    version: int,
+    *,
+    author: str = PERSON,
+    work: UnitOfWork | None = None,
+    **changes: Any,
+) -> MemoryRow:
     """The person's own edit, on the Memory page: it's theirs, so it's active unless they set it
-    declined."""
+    declined. Night shift edits as itself and says the status."""
     row = get(ctx, identifier)
     if row.version != version:
         raise CommandError("memory.changed", "This memory changed. Reload before saving.", 409)
@@ -168,7 +203,7 @@ def edit(ctx: Context, identifier: int, version: int, **changes: Any) -> MemoryR
     values.setdefault("status", "active")
     if "status" not in changes:
         values["status"] = "active"
-    return _save(ctx, identifier, values, reason="edited")
+    return _save(ctx, identifier, values, reason="edited", author=author, work=work)
 
 
 def resolve(

@@ -29,6 +29,7 @@ from langchain_core.tools import InjectedToolCallId, StructuredTool
 from langgraph.types import interrupt
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from nexusai.contracts.agent import MemoryTopic
 from nexusai.contracts.documents import DocumentLibrary, DocumentPreview, GetDocument, ListDocuments
 from nexusai.contracts.mail import (
     Draft,
@@ -1151,6 +1152,11 @@ class _WriteMemory(BaseModel):
     )
     kind: Literal["instruction", "fact"] = Field(
         description="instruction: how to act. fact: something about their world."
+    )
+    topic: MemoryTopic = Field(
+        default="",
+        description="What it's about. me: who they are. person: someone they work with. project:"
+        " what it is, who's in it. style: how they like things done. Empty if none fits.",
     )
     scope: _MemoryScope = Field(default_factory=_MemoryScope)
     evidence: list[str] = Field(
@@ -3399,6 +3405,7 @@ def build_tools(
         evidence: list[str] | None = None,
         replaces: int | None = None,
         forget: bool = False,
+        topic: MemoryTopic = "",
     ) -> str:
         from nexusai.modules.agent import memory_rows
         from nexusai.modules.mail import accounts
@@ -3458,6 +3465,7 @@ def build_tools(
                     who=scope.who or old.who,
                     evidence=[*old.evidence, *(evidence or [])],
                     status="declined" if forget else "active",
+                    topic=topic or old.topic,
                 )
                 if forget:
                     return f"Stopped using memory {changed.id}. Tell them in a few words."
@@ -3472,6 +3480,7 @@ def build_tools(
                 account=accounts.read_accounts(ctx.config)[0] if scope.who else None,
                 who=scope.who,
                 evidence=evidence or [],
+                topic=topic,
             )
             known = "" if new else " It was already known; their words were added to it."
             return (
@@ -3489,6 +3498,7 @@ def build_tools(
                 agent=target,
                 who=scope.who,
                 evidence=evidence or [],
+                topic=topic,
             )
             if row.status == "declined":
                 return "They already said no to this. Nothing more to do."

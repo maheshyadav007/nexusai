@@ -2201,6 +2201,7 @@ export type Id35 = number;
 export type Version = number;
 export type Kind5 = "instruction" | "fact";
 export type Text6 = string;
+export type Topic = "me" | "person" | "project" | "style" | "habit" | "";
 export type Source7 = string;
 export type Status10 = "proposed" | "active" | "declined";
 export type Agent4 = string;
@@ -2564,7 +2565,7 @@ export type Timezone = string | null;
 export type Id57 = number | null;
 export type Title12 = string;
 export type Prompt2 = string;
-export type Kind12 = "prompt" | "daily-prep" | "mail-hourly" | "mail-brief";
+export type Kind12 = "prompt" | "daily-prep" | "mail-hourly" | "mail-brief" | "night-shift";
 export type Every = "once" | "hour" | "day" | "weekdays" | "week" | "month" | "year";
 export type Time8 = string;
 export type Weekday = number;
@@ -2580,7 +2581,7 @@ export type Timezone1 = string | null;
 export type Id58 = number | null;
 export type Title13 = string;
 export type Prompt3 = string;
-export type Kind13 = "prompt" | "daily-prep" | "mail-hourly" | "mail-brief";
+export type Kind13 = "prompt" | "daily-prep" | "mail-hourly" | "mail-brief" | "night-shift";
 export type Every1 = "once" | "hour" | "day" | "weekdays" | "week" | "month" | "year";
 export type Time9 = string;
 export type Weekday1 = number;
@@ -2753,11 +2754,13 @@ export type LiveMailEnabled = boolean;
 export type MorningBriefEnabled = boolean;
 export type MorningBriefTime = string | null;
 export type MorningBriefNext = string | null;
+export type NightShiftEnabled = boolean;
 export type Id71 = number;
 export type Id72 = number;
 export type TimeCheckEnabled1 = boolean | null;
 export type LiveMailEnabled1 = boolean | null;
 export type MorningBriefEnabled1 = boolean | null;
+export type NightShiftEnabled1 = boolean | null;
 export type Id73 = number;
 export type Subject13 = string;
 export type People1 = string[];
@@ -3639,7 +3642,7 @@ export type Kind33 = "direct" | "group" | "channel" | "notice" | "bot";
  * @maxItems 5000
  */
 export type Members = PersonRef[];
-export type Topic = string;
+export type Topic1 = string;
 export type Created10 = string | null;
 export type Muted = boolean;
 export type Archived2 = boolean;
@@ -3800,7 +3803,7 @@ export type Seen3 = boolean;
 export type Mentions2 = PersonRef[];
 export type Members1 = PersonRef[];
 export type People5 = MessagePerson[];
-export type Topic1 = string;
+export type Topic2 = string;
 export type Messages9 = ShownMessage[];
 export type Total12 = number;
 export type First = number;
@@ -7168,6 +7171,7 @@ export interface MemoryRow {
   version: Version;
   kind: Kind5;
   text: Text6;
+  topic?: Topic;
   source: Source7;
   status: Status10;
   agent: Agent4;
@@ -8404,6 +8408,7 @@ export interface ScheduleList {
   morning_brief_enabled?: MorningBriefEnabled;
   morning_brief_time?: MorningBriefTime;
   morning_brief_next?: MorningBriefNext;
+  night_shift_enabled?: NightShiftEnabled;
   [k: string]: unknown;
 }
 /**
@@ -8428,6 +8433,7 @@ export interface SetDefaults {
   time_check_enabled?: TimeCheckEnabled1;
   live_mail_enabled?: LiveMailEnabled1;
   morning_brief_enabled?: MorningBriefEnabled1;
+  night_shift_enabled?: NightShiftEnabled1;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -10500,7 +10506,7 @@ export interface MessageRoom {
   name?: Name67;
   kind?: Kind33;
   members?: Members;
-  topic?: Topic;
+  topic?: Topic1;
   created?: Created10;
   muted?: Muted;
   archived?: Archived2;
@@ -10760,7 +10766,7 @@ export interface RoomView {
   room: RoomRow;
   members?: Members1;
   people?: People5;
-  topic?: Topic1;
+  topic?: Topic2;
   messages: Messages9;
   total: Total12;
   first: First;

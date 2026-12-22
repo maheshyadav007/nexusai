@@ -28,10 +28,10 @@ Everything open, in groups that can be taken up together. Each is planned first;
 | # | Category | Plan | Status |
 |---|---|---|---|
 | 1 | Wake-ups, and to-dos from messages (with items 28, 73, 75) | `WAKEUPS_AND_TODOS_PLAN.md` | steps 1 and 2 built 2026-12-22; steps 3 to 5 planned (4 and the chat marker need mockups) |
-| 2 | Night shift: learning about the person overnight (takes over the consolidator, IL-29). How Posty asks is parked | `NIGHT_SHIFT_PLAN.md` | planned and agreed |
+| 2 | Night shift: learning about the person overnight (takes over the consolidator, IL-29). How Posty asks is parked | `NIGHT_SHIFT_PLAN.md` | steps 1 and 2 (topics; the nightly run from chats) built 2026-12-22, not measured on a real model; 3 to 6 left |
 | 3 | Brief: a wider plate, and new lines during the day (IL-36, IL-38) | `BRIEF_PLAN.md` | parked (the person, 2026-12-22); its step 1 moved to category 1. The rest of the Mail agent and agent pages is mostly built |
 | 4 | Messages: team rooms (media later; encryption not needed, the Knox rooms aren't encrypted) | `TEAM_ROOMS_PLAN.md` | planned, later |
-| 5 | Posty chat, and finding what Posty makes (PC-8, PC-11; items 3, 58, 64). Item 55 is separate; the rest was left out by the person | `CHAT_AND_FILES_PLAN.md` | planned; mockup waiting on the person |
+| 5 | Posty chat, and finding what Posty makes (PC-8, PC-11; items 3, 58, 64). Item 55 is separate; the rest was left out by the person | `CHAT_AND_FILES_PLAN.md` | planned; mockup approved 2026-12-22 |
 | 6 | Checks: 🟡 rows without a passing check, and the company PC list | `CORE_FEATURES.md`; section B below | to plan |
 | 7 | Housekeeping: push `main`, loose files and worktrees, how modules call each other (72) | none | to plan |
 

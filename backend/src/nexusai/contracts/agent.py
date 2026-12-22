@@ -469,6 +469,8 @@ class SessionChat(BaseModel):
 # Memory: what's believed or asked, one row each (docs/INTELLIGENCE_LAYER.md §8).
 MemoryKind = Literal["instruction", "fact"]
 MemoryStatus = Literal["proposed", "active", "declined"]
+# What a row is about; empty is a row with none (docs/NIGHT_SHIFT_PLAN.md §2).
+MemoryTopic = Literal["me", "person", "project", "style", "habit", ""]
 
 
 class MemoryRow(BaseModel):
@@ -476,6 +478,7 @@ class MemoryRow(BaseModel):
     version: int
     kind: MemoryKind
     text: str
+    topic: MemoryTopic = ""
     # Who wrote it: You, Posty, Mail agent, Brief agent, Setup, or another agent's name.
     source: str
     status: MemoryStatus
@@ -1065,7 +1068,7 @@ class Schedule(BaseModel):
     id: int | None = None
     title: str = Field(min_length=1, max_length=200)
     prompt: str = Field(default="", max_length=20000)
-    kind: Literal["prompt", "daily-prep", "mail-hourly", "mail-brief"] = "prompt"
+    kind: Literal["prompt", "daily-prep", "mail-hourly", "mail-brief", "night-shift"] = "prompt"
     # Weekdays are Monday to Friday. A month day past the month's end runs on its last day.
     every: Literal["once", "hour", "day", "weekdays", "week", "month", "year"] = "day"
     time: str = Field(default="08:00", pattern=r"^\d{2}:\d{2}$")
@@ -1498,6 +1501,8 @@ class ScheduleList(BaseModel):
     morning_brief_enabled: bool = False
     morning_brief_time: str | None = None
     morning_brief_next: str | None = None
+    # Learning about the person from their chats overnight.
+    night_shift_enabled: bool = False
 
 
 class RemoveSchedule(BaseModel):
@@ -1518,6 +1523,7 @@ class SetDefaults(BaseModel):
     time_check_enabled: bool | None = None
     live_mail_enabled: bool | None = None
     morning_brief_enabled: bool | None = None
+    night_shift_enabled: bool | None = None
 
 
 class TodayThread(BaseModel):

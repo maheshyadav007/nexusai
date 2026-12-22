@@ -115,3 +115,85 @@ def test_unmatched_facts_fill_the_room_left_newest_first() -> None:
     rows = [row(1, "Lunch is at noon"), row(2, "Arun owns the modem bugs")]
     found = recall.rank(rows, "modem", None, recall.Memory(["all"], 12, 2000))
     assert [r.id for r in found.facts] == [2, 1] and found.matched == ["modem"]
+
+
+# Topics (IL-46, NIGHT_SHIFT_PLAN §6): the basics always, a project when it's named, habits never.
+MEMORY = recall.Memory(["all"], 12, 2000)
+
+
+def topical(identifier: Any, text: str, topic: str, updated: str = "") -> Any:
+    found = row(identifier, text, updated=updated)
+    found.topic = topic
+    return found
+
+
+def crowd(count: int = 200) -> list[Any]:
+    return [
+        row(f"n{n}", f"Status note {n} about the weekly report and the cafeteria", updated="9")
+        for n in range(count)
+    ]
+
+
+def test_with_200_facts_who_they_are_is_in_every_request() -> None:
+    rows = [
+        *crowd(),
+        topical("me", "Leads the PLM team in Bangalore", "me", updated="1"),
+        topical("style", "Likes replies in three lines", "style", updated="1"),
+    ]
+    for text in ("", "Draft the weekly status report", "What's for lunch in the cafeteria?"):
+        found = recall.rank(rows, text, None, MEMORY)
+        assert {r.id for r in found.facts[:2]} == {"me", "style"}, text
+        assert sum(len(r.text) for r in found.facts) <= 2000
+
+
+def test_the_basics_keep_to_their_share() -> None:
+    """Up to 600 of the 2,000 characters; what's over takes its chance with the rest."""
+    basics = [topical(n, f"{n} " + "x" * 190, "me") for n in range(5)]
+    found = recall.rank([*basics, *crowd()], "weekly report", None, MEMORY)
+    assert [r.id for r in found.facts[:3]] == [0, 1, 2]
+    assert found.facts[3].id not in {3, 4}
+
+
+def test_a_project_comes_when_named_and_not_otherwise() -> None:
+    rows = [
+        topical("plm", "PLM: release in March, with Ravi and Ana", "project"),
+        topical("ravi", "Ravi is their manager", "person"),
+        topical("habit", "Asks for a PLM status report most Fridays", "habit"),
+    ]
+
+    def given(text: str, **more: Any) -> set[Any]:
+        return {r.id for r in recall.rank(rows, text, None, MEMORY, **more).facts}
+
+    assert given("Prepare the PLM status") == {"plm"}
+    assert given("What did Ravi say?") == {"plm", "ravi"}
+    # Sharing a common word or a month isn't naming it, and nor is merely being nearest in meaning.
+    assert given("Write release notes for the March picnic") == set()
+    assert given("Book a room", meaning=["plm", "ravi", "habit"]) == set()
+    assert given("The product launch", meaning=["plm"], close=["plm"]) == {"plm"}
+
+
+def test_a_persons_note_comes_with_mail_from_them() -> None:
+    note = topical("ravi", "Is their manager", "person")
+    note.who = ["ravi@x.com"]
+    assert recall.rank([note], "Lunch?", ["ravi@x.com"], MEMORY).facts == [note]
+
+
+def test_write_memory_keeps_the_topic_and_an_edit_keeps_it_too(
+    client: TestClient, script: Script
+) -> None:
+    said = "I lead the PLM team in Bangalore."
+    call = {"text": "Leads the PLM team in Bangalore", "kind": "fact", "topic": "me"}
+    run_tool(client, script, ToolCall("w", "write_memory", {**call, "evidence": [said]}), said)
+    [saved] = client.post("/api/queries/memory.list", json={}).json()["rows"]
+    assert (saved["topic"], saved["status"]) == ("me", "active")
+    edited = client.post(
+        "/api/commands/memory.save",
+        json={
+            "id": saved["id"],
+            "version": saved["version"],
+            "kind": "fact",
+            "text": "Leads PLM in Bangalore",
+            "agent": "all",
+        },
+    ).json()
+    assert edited["topic"] == "me"

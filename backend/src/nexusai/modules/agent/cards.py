@@ -406,7 +406,7 @@ def addressed(db: Database, text: str) -> tuple[Card | None, str, str | None]:
 
 def fill(db: Database, text: str, agent: str) -> str:
     """Puts names into a prompt: {{self.name}}, {{self.handle}}, {{agent.mail.name}}."""
-    cards = all_cards(db)
+    cards = all_cards(db, include_hidden=True)
 
     def value(match: re.Match[str]) -> str:
         target = cards.get(agent if match.group(1) == "self" else match.group(2) or "")
