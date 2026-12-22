@@ -168,7 +168,7 @@ Every data source is a connector: an MCP server with its own tools, skills and r
 | MOD-4 | Add an MCP server by web address on the Connectors page or in Settings, with a token in the OS credential store, a test that lists its tools first, and a public or internal label. Local command servers and OAuth come later | Done (by address) |
 | MOD-7 | (Built, except the allowlist.) Connector safety: new tools start as Ask; results count as untrusted content (TOL-5); re-approve if tools or descriptions change; warning that public connectors receive real values, since masking applies only to model calls; company policy file can limit connectors to an approved list | Next |
 | MOD-9 | Manage skills: turn off a connector's skills, or add your own | Next |
-| MOD-5 | NexusAI as an MCP server for other agents (`nexusai-mcp`, stdio): each has its own key, folders, dates and switch. Reading email and tasks built 2026-12-22, set up from the terminal; the screen and other groups follow. Plan: `docs/NEXUSAI_MCP_PLAN.md` | Next (reading done) |
+| MOD-5 | NexusAI as an MCP server for other agents (`nexusai-mcp`, stdio): each has its own key, folders, dates and switch. Reading email and tasks, and its screen in Integrations, built 2026-12-22; other groups follow. Plan: `docs/NEXUSAI_MCP_PLAN.md` | Next (reading done) |
 
 ## B2. Mail: accounts & sync
 

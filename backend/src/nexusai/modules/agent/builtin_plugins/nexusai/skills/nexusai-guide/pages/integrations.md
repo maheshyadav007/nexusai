@@ -4,7 +4,7 @@ description: Plugins, skills, connectors (MCP servers), marketplaces and the bui
 ---
 # Integrations
 
-The Integrations page lists every plugin, connector and skill as one row with its own switch and a ⋯ menu, under Active and Not active. Search and the All, Connectors and Skills filters narrow it; the button on the right adds one. Each row opens its own page.
+The Integrations page lists every plugin, connector and skill as one row with its own switch and a ⋯ menu, under Active and Not active. Search and the All, Connectors and Skills filters narrow it; the button on the right adds one. Each row opens its own page. Agents outside NexusAI that read through it are in a group of their own, Uses NexusAI.
 
 ## What each kind is
 
@@ -48,12 +48,13 @@ Once connectors bring more than 15 tools, the agents are told their names only, 
 
 This is the other way round: an agent outside NexusAI, on this computer, reads the person's mail and tasks through it.
 
-- It works over MCP with the program `nexusai-mcp`, and NexusAI has to be open. There's no screen for it yet: the person connects an agent in a terminal (from `backend/`, `uv run nexusai-mcp …`), and {{agent.session.name}} can't do it for them. The installed Windows app doesn't have the command yet.
-- `nexusai-mcp add "Research agent"` makes a connection and shows the lines to paste into the other agent's MCP settings, with its key. The key is shown only that once; if it's lost, remove the connection and add it again.
-- Each connection starts with everything {{agent.session.name}} reads, in the inbox and archived. It can be narrowed: `--folder Projects` (with the folders in it), `--days 30`, `90` or `365`. More can be shared: `--kept HR` or `--all-kept` for Kept private, `--place sent`, `archive`, `drafts`, `spam` or `trash`, `--attachments on` for attachment names.
+- It works over MCP with the program `nexusai-mcp`, and NexusAI has to be open. The person connects one in Integrations: Add, then "Agent that uses NexusAI". {{agent.session.name}} can't do it for them.
+- The steps are Name, Access and Connect. Access starts with everything {{agent.session.name}} reads and tasks; any folder can be ticked instead or as well, Kept private, Sent, Drafts, Archive, Spam and Trash too. A ticked folder brings the ones inside it. Connect shows the lines to paste into the other agent's MCP settings, with its key; Copy setup copies them. The key is shown only that once; if it's lost, remove the agent and connect it again.
+- Connected agents are listed under Uses NexusAI, each with a switch; off stops it at once. Its page has switches for Mail and Tasks, its folders, how far back (30 days, 90 days, a year or everything), attachment names (off at first), and Recent: what it asked for, kept 30 days. Remove, under ⋯, ends its key for good.
+- With Mail off, the folders and dates still decide which tasks it sees.
 - Kept private wins: a conversation in a Kept private folder that isn't shared stays hidden, wherever else it is, and so do its tasks.
-- It also lists tasks, each marked as accepted by the person or only suggested. One that came from mail the agent can't read isn't shown, nor one from a room or one an agent made without a source. `--mail off` or `--tasks off` turns one of the two off.
-- `nexusai-mcp list` shows the connections, `change` changes one (`--switch off` stops it at once), `remove` ends its key, and `log` shows what each asked for, kept 30 days.
+- It also lists tasks, each marked as accepted by the person or only suggested. One that came from mail the agent can't read isn't shown, nor one from a room or one an agent made without a source.
+- The same can be done in a terminal with `nexusai-mcp add`, `list`, `change`, `remove` and `log` (from a checkout, `uv run nexusai-mcp …` in `backend/`). The installed Windows app doesn't have that command, and an update there can break the setup: connect the agent again if it stops working.
 - They only read. They can't send, move, delete, mark as read, or add, accept or finish a task. Sensitive details are masked as they are for the model.
 - A folder that's renamed stays shared. One that's deleted or moved to Kept private stops being shared.
 
