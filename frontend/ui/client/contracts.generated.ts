@@ -3942,6 +3942,7 @@ export type Places1 = ("sent" | "archive" | "drafts" | "spam" | "trash")[];
 export type Days4 = (30 | 90 | 365) | null;
 export type Attachments5 = boolean;
 export type Key9 = string;
+export type Setup = string;
 export type Id146 = number;
 export type Name74 = string | null;
 export type On3 = boolean | null;
@@ -3965,6 +3966,7 @@ export type Tool3 = string;
 export type Asked = string;
 export type Results1 = number;
 export type Opened1 = number[];
+export type Subject15 = string | null;
 export type Error13 = string | null;
 export type Calls3 = McpCall[];
 export type Name76 = string;
@@ -11234,6 +11236,7 @@ export interface AddMcpConnection {
 export interface McpConnectionAdded {
   connection: McpConnection;
   key: Key9;
+  setup: Setup;
   [k: string]: unknown;
 }
 /**
@@ -11286,6 +11289,7 @@ export interface McpCall {
   asked: Asked;
   results: Results1;
   opened: Opened1;
+  subject?: Subject15;
   error: Error13;
   [k: string]: unknown;
 }

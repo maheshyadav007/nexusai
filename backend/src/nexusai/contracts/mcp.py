@@ -61,6 +61,8 @@ class McpConnectionAdded(BaseModel):
     connection: McpConnection
     # Shown this once. It can't be read back.
     key: str
+    # What to paste into the other agent, the key in it.
+    setup: str
 
 
 class UpdateMcpConnection(BaseModel):
@@ -108,6 +110,8 @@ class McpCall(BaseModel):
     results: int
     # The conversations it opened.
     opened: list[int]
+    # The first one's subject as it is now, for the person's own screen. It isn't in the log.
+    subject: str | None = None
     error: str | None
 
 

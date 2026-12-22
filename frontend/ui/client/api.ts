@@ -6,6 +6,7 @@ import type { ChatEntries, ChatThings, FindChatThings, ListChatEntries } from ".
 import type { EditQueued, GetSessionQueue, ListUnreadAnswers, QueueMessage, RemoveQueued, SessionQueue, UnreadAnswers } from "./contracts.generated";
 import type { GetSubjectTags, SubjectTags } from "./contracts.generated";
 import type { HiddenFromAi, HideByRule, HideFromAi, HideFromAiPreview, HidePreview, UndoHide } from "./contracts.generated";
+import type { AddMcpConnection, ListMcpCalls, ListMcpConnections, McpCalls, McpConnection, McpConnectionAdded, McpConnections, RemoveMcpConnection, UpdateMcpConnection } from "./contracts.generated";
 import type { AddSkill, DecideSkill, ListSkills, SkillList, SkillName } from "./contracts.generated";
 import type { AddBuiltIn, BuiltIns, CancelGitHubSignIn, GetBuiltIns, GetGitHubAccount, GitHubAccount, StartGitHubSignIn } from "./contracts.generated";
 import type { ExportedPlugin, InstallResult, InstallSomething, ListPlugins, PluginList, PluginName } from "./contracts.generated";
@@ -464,6 +465,9 @@ interface Commands {
   "matters.attach": [AttachToMatter, MatterDone];
   "semantic.rebuild": [RebuildIndex, SemanticStatus];
   "connectors.test": [TestConnector, ConnectorTest];
+  "mcp.add": [AddMcpConnection, McpConnectionAdded];
+  "mcp.update": [UpdateMcpConnection, McpConnection];
+  "mcp.remove": [RemoveMcpConnection, McpConnections];
   "connectors.add": [AddConnector, Connectors];
   "integrations.addBuiltIn": [AddBuiltIn, BuiltIns];
   "integrations.githubSignIn.start": [StartGitHubSignIn, GitHubAccount];
@@ -540,6 +544,8 @@ interface Queries {
   "homeFiles.list": [ListHomeFolder, HomeFolder];
   "documents.read": [ReadDocument, DocumentReader];
   "triggers.list": [GetTriggers, TriggerList];
+  "mcp.connections": [ListMcpConnections, McpConnections];
+  "mcp.calls": [ListMcpCalls, McpCalls];
   "connectors.list": [GetConnectors, Connectors];
   "integrations.builtIns": [GetBuiltIns, BuiltIns];
   "integrations.githubAccount": [GetGitHubAccount, GitHubAccount];

@@ -84,9 +84,9 @@ export function PageToolbar({ search, filters, extra }: { search?: ReactNode; fi
 }
 
 /** The toolbar's search box: a field with its icon, as every page has it. */
-export function SearchField({ value, onChange, label, placeholder }: { value: string; onChange: (value: string) => void; label: string; placeholder?: string }) {
+export function SearchField({ value, onChange, label, placeholder, wide = false }: { wide?: boolean; value: string; onChange: (value: string) => void; label: string; placeholder?: string }) {
   return (
-    <label className="flex h-control w-field max-w-full items-center gap-2 rounded-md border border-line-subtle focus-within:border-line-strong bg-surface-raised px-3 text-md text-ink-muted focus-within:text-ink-primary">
+    <label className={`flex h-control ${wide ? "w-full" : "w-field"} max-w-full items-center gap-2 rounded-md border border-line-subtle focus-within:border-line-strong bg-surface-raised px-3 text-md text-ink-muted focus-within:text-ink-primary`}>
       <Icon name="search" />
       <span className="sr-only">{label}</span>
       <input type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder ?? label} className="min-w-0 flex-1 bg-transparent text-ink-primary outline-none placeholder:text-ink-muted" />

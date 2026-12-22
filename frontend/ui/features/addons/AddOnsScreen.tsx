@@ -10,6 +10,7 @@ import { useLeadName } from "@/ui/client/home";
 import { useBuiltInPlugins, useInstall, usePlugins, useSetAgentEnabled, useSetPluginEnabled, useSetSkillEnabled, useSkills } from "@/ui/client/work";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { AddSkill, Proposal } from "@/ui/features/agent/SkillsScreen";
+import { ConnectAgent, useOutsideAgents } from "@/ui/features/addons/ConnectAgent";
 import { AddServer } from "@/ui/features/connectors/ConnectorsScreen";
 import { Icon, type IconName } from "@/ui/icons";
 import { Badge } from "@/ui/primitives/Badge";
@@ -99,9 +100,10 @@ function Mark({ name, icon }: { name: string; icon?: IconName }) {
 
 type Kind = "connector" | "plugin" | "skill";
 
-interface Item {
+export interface Item {
   key: string;
-  kind: Kind;
+  // outside: an agent that uses NexusAI, in a group of its own.
+  kind: Kind | "outside";
   title: string;
   sub: string;
   badges: string[];
@@ -353,9 +355,11 @@ export function AddOnsScreen() {
   const assistant = useAssistant();
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
-  const [adding, setAdding] = useState<"link" | "connector" | "skill" | "upload" | null>(null);
+  const [adding, setAdding] = useState<"agent" | "link" | "connector" | "skill" | "upload" | null>(null);
   const [uploaded, setUploaded] = useState<InstallResult | null>(null);
   const words = search.trim().toLowerCase();
+  // Neither a connector nor a skill, so those two filters leave it out.
+  const outside = useOutsideAgents().filter((item) => filter === "all" && (!words || item.title.toLowerCase().includes(words)));
   // Connectors: connectors and plugins that bring servers. Skills: your skills and plugins that
   // bring skills. NexusAI's own skills fold into one Included line under All and Skills.
   const fits = (item: Item) =>
@@ -378,6 +382,7 @@ export function AddOnsScreen() {
     { id: "connector", label: t("addons.add.connector"), onSelect: () => setAdding("connector") },
     { id: "skill", label: t("addons.add.skill"), onSelect: () => setAdding("skill") },
     { id: "upload", label: t("addons.add.upload"), onSelect: () => void upload() },
+    { id: "agent", label: t("outside.add"), divider: true, onSelect: () => setAdding("agent") },
     { id: "make", label: t("addons.install.make", { name: lead }), divider: true, onSelect: () => assistant.start({ text: t("addons.install.makePrompt"), title: t("addons.install.makePrompt") }) },
   ];
   return (
@@ -394,13 +399,20 @@ export function AddOnsScreen() {
           <ul className="flex flex-col gap-3">{proposals.map((item) => <Proposal key={item.id} proposal={item} />)}</ul>
         </section>
       ) : null}
+      {outside.length ? (
+        <section aria-label={t("outside.group")} className="flex flex-col">
+          <h2 className="text-md font-medium text-ink-primary">{t("outside.group")}</h2>
+          <ul className="flex flex-col pt-1">{outside.map((item) => <Row key={item.key} item={item} />)}</ul>
+        </section>
+      ) : null}
       {loading ? <Skeleton className="h-7 w-full" /> : shown.length || included.length ? (
         <div className="flex flex-col gap-6">
           <Group title={t("addons.active")} items={shown.filter((item) => item.active)} after={included.length ? <Included items={included} /> : undefined} />
           <Group title={t("addons.notActive")} items={shown.filter((item) => !item.active)} />
         </div>
-      ) : <EmptyState icon="connectors" title={t(words ? "addons.noMatch" : "addons.empty")} />}
+      ) : outside.length ? null : <EmptyState icon="connectors" title={t(words ? "addons.noMatch" : "addons.empty")} />}
       <Dialog title={t("addons.add.link")} description={t("addons.install.label")} open={adding === "link"} onOpenChange={(open) => setAdding(open ? "link" : null)}><InstallBox /></Dialog>
+      <ConnectAgent open={adding === "agent"} onOpenChange={(open) => setAdding(open ? "agent" : null)} />
       <AddServer open={adding === "connector"} onOpenChange={(open) => setAdding(open ? "connector" : null)} />
       <Dialog title={t("skills.add")} open={adding === "skill"} onOpenChange={(open) => setAdding(open ? "skill" : null)}><AddSkill /></Dialog>
       <Dialog title={t("addons.add.upload")} description={t("addons.upload.hint")} open={adding === "upload"} onOpenChange={(open) => setAdding(open ? "upload" : null)}><InstallBox /></Dialog>

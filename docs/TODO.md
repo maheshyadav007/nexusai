@@ -34,7 +34,7 @@ Everything open, in groups that can be taken up together. Each is planned first;
 | 5 | Posty chat, and finding what Posty makes (PC-8, PC-11; items 3, 58, 64). Item 55 is separate; the rest was left out by the person | `CHAT_AND_FILES_PLAN.md` | steps 1 and 2 built 2026-12-22; wake-ups go with a deleted chat too; left: item 55 |
 | 6 | Checks: 🟡 rows without a passing check, and the company PC list | `CORE_FEATURES.md`; section B below | to plan |
 | 7 | Housekeeping: push `main`, loose files and worktrees, how modules call each other (72) | none | to plan |
-| 8 | NexusAI for other agents, over MCP (MOD-5, PV-6) | `NEXUSAI_MCP_PLAN.md` | step 1 (email reading and tasks) built 2026-12-22; step 2 (the screen) has an approved mockup; the next group is for the person to pick. The security review noted on 2026-11-25 for company agents is still to do |
+| 8 | NexusAI for other agents, over MCP (MOD-5, PV-6) | `NEXUSAI_MCP_PLAN.md` | step 1 (email reading and tasks) and step 2 (the screen) built 2026-12-22; the installed Windows app needs a launcher whose path stays when it updates; the next group is for the person to pick. The security review noted on 2026-11-25 for company agents is still to do |
 
 ## Next: a better harness, then research and messages on it (agreed 2026-12-06)
 

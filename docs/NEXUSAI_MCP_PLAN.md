@@ -1,6 +1,6 @@
 # NexusAI for other agents: one MCP server
 
-Status, 2026-12-22: **step 1 is built; step 2 has an approved mockup (`output/nexusai-mcp-mockup/v1.png`); the rest is a list to pick from.** This is MOD-5 in `FEATURES.md` and PV-6 in `CORE_FEATURES.md`.
+Status, 2026-12-22: **steps 1 and 2 are built; the rest is a list to pick from.** This is MOD-5 in `FEATURES.md` and PV-6 in `CORE_FEATURES.md`.
 
 **Asked by the person:** internal agents should be able to connect to NexusAI's data and intelligence, over stdio, with the person choosing what each may read. Email reading comes first, and by default covers the mail Read by Posty. NexusAI will be running.
 
@@ -87,7 +87,7 @@ Not given: a task's notes, and why it looks done, which can quote mail.
 
 ## 6. Setting one up
 
-With NexusAI open:
+With NexusAI open, in Integrations: Add, then **Agent that uses NexusAI**. Or from a terminal:
 
 ```sh
 nexusai-mcp add "Research agent" --folder Projects --days 90
@@ -100,7 +100,6 @@ From a checkout, that's `uv run nexusai-mcp …` in `backend/`. It prints what t
   "mcpServers": {
     "nexusai": {
       "command": "/path/to/backend/.venv/bin/nexusai-mcp",
-      "args": [],
       "env": { "NEXUSAI_MCP_KEY": "nxa_…" }
     }
   }
@@ -139,17 +138,19 @@ Each is a group of its own, off until switched on. **Anything worked out from ma
 ### Step 1. The server, email reading and tasks (no screen): built 2026-12-22
 
 - Connections, keys, the MCP route, the permission check, the tools, masking, the log, and the stdio program.
-- Until step 2, a connection is made and changed with a command from the terminal.
+- A connection is made and changed with a command from the terminal, or on the screen (step 2).
 - **Done when** a real MCP client over stdio, against a made-up mailbox, reads what's allowed; and tests that try to reach the rest all fail to: search, counts, folder names, guessed ids, a moved conversation, a Kept private one that names the person, too old, attachments off, a switched-off connection, a wrong key, and the key on the app's other API.
 - **For folders:** each side as a whole and by folder, each place alone, and Kept private winning over all of them.
 - **For tasks:** accepted and suggested told apart; each switch alone; and none shown or counted from a private, old, unchosen or deleted email, through a matter, from a room or from an unknown source.
 
-### Step 2. The screen (mockup first)
+### Step 2. The screen: built 2026-12-22
 
-- Under Integrations: the connected agents, their limits, switch and log, and "Copy setup" with the lines to paste into the other agent.
-- **The mockup** is `output/nexusai-mcp-mockup/v1.png`, approved 2026-12-22.
-- **Backend still needed for it:** the subjects of the conversations opened, for Recent; and a command that replaces a key, if a lost one shouldn't mean connecting again.
-- **The installed Windows app** (not a checkout) has the program but no `nexusai-mcp` command: it's `resources\python\python.exe -m nexusai.api.mcp_program`, with `NEXUSAI_APP_DATA` set to the app's data folder for the Beta build. That path has the version in it, so an update would break the other agent's setup. The screen's setup needs a path that stays, such as a small launcher beside NexusAI's own, before this is given to people on installed builds. It must not hand on `NEXUSAI_PORT`, which is new at each start there.
+- In Integrations: the **Uses NexusAI** group, an agent's page (Mail, Tasks, folders, how far back, attachments, Recent, Remove) and the sheet that connects one, as drawn in `output/nexusai-mcp-mockup/v1.png`.
+- **Unticking one folder inside a ticked one** leaves the others ticked by name, so folders added later aren't shared. Nothing ticked but tasks connects it with Mail off.
+- **Recent** shows the subject of a conversation it opened, looked up when the page is shown. The log itself still holds no mail.
+- **Done when** an agent can be connected, narrowed to some folders, switched off and removed on the screen, and its key reads only what's ticked at each step (`PV-6` in `e2e/core/15-privacy.spec.ts`).
+- **Left: the installed Windows app.** Its setup is `resources\python\python.exe -m nexusai.api.mcp_program`, and that path has the version in it, so an update breaks the other agent's setup until it's connected again. It needs a small launcher beside NexusAI's own, whose path stays, checked on Windows.
+- **Not built:** replacing a lost key. Remove the agent and connect it again.
 
 ### Step 3. The next group
 

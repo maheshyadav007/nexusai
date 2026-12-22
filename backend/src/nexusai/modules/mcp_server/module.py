@@ -45,6 +45,7 @@ from nexusai.modules.agent.prompt_data import untrusted
 from nexusai.modules.mail import accounts, folders, scope
 from nexusai.modules.mcp_server import mail_tools, task_tools
 from nexusai.modules.mcp_server.mail_tools import Answer, Refused, Tool
+from nexusai.modules.mcp_server.setup import setup
 
 log = structlog.get_logger()
 mcp_server_module = Module(
@@ -206,7 +207,7 @@ def add_connection(command: AddMcpConnection, ctx: Context) -> McpConnectionAdde
         _share(work.tx, identifier, [] if command.all_read else command.folders, False)
         _share(work.tx, identifier, [] if command.all_kept else command.kept_folders, True)
         work.emit("mcp.changed", {"id": identifier}, source="mcp_server", trace_id=ctx.trace_id)
-    return McpConnectionAdded(connection=_view(ctx, identifier), key=key)
+    return McpConnectionAdded(connection=_view(ctx, identifier), key=key, setup=setup(key))
 
 
 @mcp_server_module.command("mcp.update")
@@ -263,8 +264,16 @@ def list_calls(query: ListMcpCalls, ctx: Context) -> McpCalls:
         "SELECT * FROM mcp_calls WHERE ? IS NULL OR connection = ? ORDER BY id DESC LIMIT ?",
         (query.connection, query.connection, query.limit),
     )
+    opened = {row["id"]: json.loads(row["opened"]) for row in rows}
+    subjects = scope.subjects(ctx.bus.db, {ids[0] for ids in opened.values() if ids})
     return McpCalls(
-        calls=[McpCall(**{**dict(row), "opened": json.loads(row["opened"])}) for row in rows]
+        calls=[
+            McpCall(
+                **{**dict(row), "opened": opened[row["id"]]},
+                subject=subjects.get(opened[row["id"]][0]) if opened[row["id"]] else None,
+            )
+            for row in rows
+        ]
     )
 
 
@@ -296,9 +305,9 @@ def _keep_pace(key: str, per_minute: int) -> None:
 
 def _record(ctx: Context, connection: McpConnection, asked: CallMcpTool, **outcome: Any) -> None:
     oldest = datetime.now(UTC) - timedelta(days=ctx.config.log_retention_days)
-    with ctx.bus.db.transaction() as tx:
-        tx.execute("DELETE FROM mcp_calls WHERE time < ?", (oldest.isoformat(),))
-        tx.execute(
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute("DELETE FROM mcp_calls WHERE time < ?", (oldest.isoformat(),))
+        work.tx.execute(
             "INSERT INTO mcp_calls (connection, name, time, tool, asked, results, opened, error)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (
@@ -312,6 +321,7 @@ def _record(ctx: Context, connection: McpConnection, asked: CallMcpTool, **outco
                 outcome.get("error"),
             ),
         )
+        work.emit("mcp.called", {"id": connection.id}, source="mcp_server", trace_id=ctx.trace_id)
 
 
 def _outgoing(guard: DataGuard, answer: Answer) -> str:
