@@ -24,5 +24,9 @@ export default defineConfig({
   use: { ...base.use, viewport: { width: 1440, height: 900 } },
   metadata: { home },
   // CORE_REUSE=1: use servers already running (for working on the checks one at a time).
-  ...(process.env.CORE_REUSE ? { webServer: undefined } : {}),
+  // A Matrix server with made-up rooms, for the Messages checks (section 12), on a port of its own.
+  webServer: process.env.CORE_REUSE ? undefined : [
+    { command: `uv run --quiet python tests/matrix_demo.py --port 8463 --data ${join(home, "matrix")}`, cwd: "../backend", url: "http://127.0.0.1:8463/_matrix/client/versions", env: { VIRTUAL_ENV: "" }, reuseExistingServer: false },
+    ...[base.webServer ?? []].flat(),
+  ],
 });

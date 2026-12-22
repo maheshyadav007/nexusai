@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
@@ -169,4 +169,68 @@ export async function findRow(page: Page, subject: string) {
   const row = page.getByTestId("thread-row").filter({ hasText: new RegExp(`${subject.replace(/[[\]#]/g, "\\$&")}(?!\\d)`) });
   await expect(row).toHaveCount(1);
   return row;
+}
+
+/** The fake model signed in (with-model/), for the checks that need Posty to answer or judge mail.
+ *  "use tool <name> {…}" in a chat, or TRIAGE {…} in an email, says what it does
+ *  (backend/tests/fake_chatgpt.py). */
+export async function signIn(request: APIRequestContext) {
+  const connected = async () => (await post(request, "/api/queries/models.status")).connected;
+  if (!(await connected())) await post(request, "/api/commands/models.login.start");
+  await expect.poll(connected, { timeout: 20_000 }).toBe(true);
+  await post(request, "/api/commands/models.select", { model: "gpt-best" });
+}
+
+/** Every request the fake model has had, as text. */
+export const sentToModel = async (request: APIRequestContext) => ((await (await request.get("http://127.0.0.1:8766/__sent")).json()) as unknown[]).map((body) => JSON.stringify(body));
+
+/** What Posty may do: a preset, and in Custom each tool's own level. */
+export async function setPreset(request: APIRequestContext, mode: "auto" | "plan" | "confirm" | "custom", tools: Record<string, "allow" | "ask" | "off"> = {}) {
+  const now = await post(request, "/api/queries/permissions.get");
+  await post(request, "/api/commands/permissions.save", { ...now, mode, yolo: mode === "auto", tools: { ...now.tools, ...tools } });
+}
+
+/** A new chat on its own page, with this said in it. */
+export async function ask(page: Page, text: string) {
+  await page.goto("/agent/sessions/new?view=full");
+  await settle(page);
+  await page.getByRole("textbox", { name: "Message the agent" }).fill(text);
+  await page.getByRole("button", { name: "Send" }).click();
+}
+
+/** The made-up Matrix server (backend/tests/matrix_demo.py), and who's in it. */
+export const MATRIX = "http://127.0.0.1:8463";
+export const matrixUser = (name: string) => `@${name}:nexus.local`;
+const handoffs = () => join(process.env.E2E_HOME ?? "", "Core", "messengers");
+
+/** Connects the Matrix server as a bridge does: by putting its handoff file in the Home. */
+export async function connectMatrix(request: APIRequestContext) {
+  mkdirSync(handoffs(), { recursive: true });
+  const from = join(process.env.E2E_HOME ?? "", "matrix");
+  writeFileSync(join(handoffs(), "matrix.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(from, "handoff.json"), "utf8")), person_access_token_file: join(from, "person.token") }));
+  await expect.poll(async () => (await post(request, "/api/queries/messages.rooms", { active: 200 })).rooms.length, { timeout: 60_000 }).toBeGreaterThan(10);
+}
+
+/** An event in a Matrix room from anyone; returns its id. */
+export async function matrixSay(request: APIRequestContext, room: string, sender: string, content: Record<string, unknown> | string, more: Record<string, unknown> = {}): Promise<string> {
+  return (await post(request, `${MATRIX}/__say`, { room, sender: matrixUser(sender), content: typeof content === "string" ? { msgtype: "m.text", body: content, "m.mentions": {} } : content, ...more })).event_id;
+}
+
+export interface Thread { id: number; subject: string; importance: string; status: string; why: string | null; reply_owed: boolean; category: string | null }
+
+/** An email that arrives now, judged by the made-up model as `triage` says; returns its conversation. */
+export async function judged(request: APIRequestContext, mail: { subject: string; body?: string; sender?: string } & Record<string, unknown>, triage: Record<string, unknown> = {}): Promise<Thread> {
+  await post(request, CONTROL, { sender: from("sara"), ...mail, body: `${mail.body ?? "Could you look at this?"}\n\n${"Thanks for your help with this. ".repeat(12)}\n\nTRIAGE ${JSON.stringify(triage)}` });
+  const id = await threadId(request, mail.subject);
+  await expect.poll(async () => ((await post(request, "/api/queries/triage.runs", { thread: id })).runs as unknown[]).length, { timeout: 30_000 }).toBeGreaterThan(0);
+  return threadRow(request, id);
+}
+
+export const threadRow = async (request: APIRequestContext, id: number): Promise<Thread> =>
+  ((await post(request, "/api/queries/threads.list", { folder: "all", limit: 500 })).threads as Thread[]).find((row) => row.id === id) as Thread;
+
+/** Gives one agent these words in a chat of its own ("@brief …"), and waits until it's done. */
+export async function runAgent(page: Page, handle: string, text: string): Promise<void> {
+  await ask(page, `@${handle} ${text}`);
+  await expect(page.getByTestId("session-status")).toContainText("Done", { timeout: 20_000 });
 }

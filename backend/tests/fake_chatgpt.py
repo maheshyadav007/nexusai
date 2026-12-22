@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 import time
 import uuid
 from typing import Any
@@ -102,6 +103,11 @@ def create_fake() -> FastAPI:
         last = body["input"][-1]
         said = "".join(p.get("text", "") for p in last.get("content", []) if isinstance(p, dict))
 
+        # "use tool … then fail": the model goes away once the tool has answered.
+        asks = [m for m in body["input"] if m.get("role") == "user"]
+        if last.get("type") == "function_call_output" and "then fail" in str(asks[-1:]):
+            return Response(status_code=400)
+
         async def stream() -> Any:
             def event(kind: str, **fields: Any) -> str:
                 return f"data: {json.dumps({'type': kind, **fields})}\n\n"
@@ -123,6 +129,9 @@ def create_fake() -> FastAPI:
                     "draft": "Thanks, I'll look at this." if "draft" in said.lower() else None,
                     "question": "Is this urgent for you?" if "question" in said.lower() else None,
                 }
+                # An email can carry the judgement a check needs: TRIAGE {"importance": "low"}.
+                if chosen := re.search(r"TRIAGE (\{.*\})", said):
+                    reply |= json.loads(chosen.group(1))
                 yield event(
                     "response.output_item.done",
                     item={
@@ -136,8 +145,23 @@ def create_fake() -> FastAPI:
                 "instructions", ""
             ) or "Summarize a mail conversation" in body.get("instructions", ""):
                 yield event("response.output_text.delta", delta="They want the numbers by Friday.")
+            elif last.get("type") == "function_call_output" and (
+                says := re.findall(r"then say ([^\"\\]+)", str(asks[-1:]))
+            ):
+                yield event("response.output_text.delta", delta=says[-1])
             elif last.get("type") == "function_call_output":
                 yield event("response.output_text.delta", delta=f"Tool said: {last['output'][:60]}")
+            elif asked := re.search(r"use tool (\w+) (\{.*\})", said):
+                # A check says which tool the model should call, and with what.
+                yield event(
+                    "response.output_item.done",
+                    item={
+                        "type": "function_call",
+                        "call_id": f"asked-{uuid.uuid4().hex}",
+                        "name": asked.group(1),
+                        "arguments": asked.group(2),
+                    },
+                )
             elif "remind me" in said:
                 yield event(
                     "response.output_item.done",

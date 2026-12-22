@@ -446,8 +446,9 @@ def seed(db: MatrixDB, root: Path, username: str, port: int) -> dict[str, Any]:
     return result
 
 
-def create_matrix_app(db: MatrixDB) -> FastAPI:
+def create_matrix_app(db: MatrixDB, root: Path = DEFAULT_ROOT) -> FastAPI:
     app = FastAPI()
+    refused: set[str] = set()
 
     @app.exception_handler(HTTPException)
     async def matrix_error(request: Request, error: HTTPException) -> JSONResponse:
@@ -465,6 +466,34 @@ def create_matrix_app(db: MatrixDB) -> FastAPI:
                 403, detail={"errcode": "M_FORBIDDEN", "error": "Not joined to this room"}
             )
         return user
+
+    @app.post("/__say")
+    async def say(request: Request) -> Any:
+        """For checks: any event from anyone, in a room by its name in scenarios.json or its id."""
+        asked = await request.json()
+        rooms = json.loads((root / "scenarios.json").read_text())["rooms"]
+        room = rooms.get(asked["room"], asked["room"])
+        with db.lock:
+            db.db.execute("INSERT OR IGNORE INTO rooms VALUES (?)", (room,))
+        return {
+            "event_id": db.add(
+                room,
+                asked["sender"],
+                asked.get("type", "m.room.message"),
+                asked["content"],
+                asked.get("timestamp"),
+                state_key=asked.get("state_key"),
+            )
+        }
+
+    @app.get("/__room/{name:path}")
+    def said(name: str) -> Any:
+        """For checks: everything in a room, as the server holds it."""
+        room = json.loads((root / "scenarios.json").read_text())["rooms"].get(name, name)
+        return [
+            json.loads(row[0])
+            for row in db.rows("SELECT event FROM events WHERE room_id=? ORDER BY seq", (room,))
+        ]
 
     @app.get("/_matrix/client/versions")
     def versions() -> Any:
@@ -646,6 +675,13 @@ def create_matrix_app(db: MatrixDB) -> FastAPI:
             raise HTTPException(
                 400, detail={"errcode": "M_UNRECOGNIZED", "error": "Unsupported event type"}
             )
+        # For checks: a message can ask to be refused the first time, or taken and never echoed.
+        body = str(content.get("body", ""))
+        if "[refuse once]" in body and txn not in refused:
+            refused.add(txn)
+            raise HTTPException(503, detail={"errcode": "M_UNKNOWN", "error": "Not now"})
+        if "[never echoed]" in body:
+            return {"event_id": "$" + secrets.token_hex(16)}
         relation = content.get("m.relates_to", {})
         if relation.get("rel_type") == "m.replace":
             original = db.rows(
@@ -694,4 +730,4 @@ if __name__ == "__main__":
         f"Matrix fixture: {result['user_id']}, {len(result['rooms'])} rooms, {result['messages']} messages. Handoff: {args.data / 'handoff.json'}",
         flush=True,
     )
-    uvicorn.run(create_matrix_app(database), host="127.0.0.1", port=args.port)
+    uvicorn.run(create_matrix_app(database, args.data), host="127.0.0.1", port=args.port)
