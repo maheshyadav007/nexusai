@@ -14,7 +14,7 @@ Last reviewed: 2026-11-18. See [implementation evidence and limits](EMAIL_AGENT_
 
 | Problem | What happens | How we'll solve it |
 |---|---|---|
-| No login, and open to the network | For testing, any machine on a private network can open the app by IP and use everything, including mail and agents. Must be fixed before real use | Add a login and HTTPS, and listen only on this computer by default |
+| No login | Since 2026-12-22 only this computer can open the app. Started by hand with `-H 0.0.0.0` for testing, any machine on the network can use everything, including mail and agents | Add a login and HTTPS before offering it to other machines |
 | New Beta Homes share the recovery key `admin` | First run no longer pauses to display a key. Anyone who copies a Beta Home can try the documented default and unlock its encrypted data | Before broader distribution, provision a unique key per Home or restore the setup key ceremony. Until then, replace the key in Settings before moving or sharing a Home |
 | Secrets are in a plain file | A missing keyring blocked opening a Home on Linux, so the Home's key and sign-ins now go in `secrets.json`, readable only by this user but not encrypted. Anything running as this user can read them, and the database is only as safe as this file | Once things are stable, go back to the OS credential store, with a clear fallback when none exists, and move these secrets across |
 | Folder-watch limit on Linux | If Linux runs out of file watches, opening a Home may fail with an error. Not reproduced | Catch it, and carry on without watching for file changes |

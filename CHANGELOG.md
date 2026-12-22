@@ -18,6 +18,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Who you are and how you like things done now go into every chat first. Notes about a project or a person come when you mention them.
 - Approval cards, Activity and the steps in a chat name things by title ("Read “Budget review”") instead of numbers.
 - Documents › Home › scratch lists only the chats that have files.
+- Started with `make`, NexusAI now opens only on this computer. Before, others on the same network could open it without signing in. The desktop app already worked this way.
 
 **Fixed**
 - Messages: Posty no longer starts on its own reply when the messenger hands it back.
