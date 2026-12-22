@@ -199,6 +199,9 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MG-19 | In a Matrix DM, "@" + one of the person's names or ids from the mention list (not Not you, not a team) counts as mentioning them; a plain name doesn't, and groups still need the exact id | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
 | MG-20 | A message Posty sent never starts Posty when the messenger hands it back, whatever its sender, ids or a quote above it, in a group or a bot room; it's marked sent once, and the person's next ask still works | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_message_wakeups.py |
 | MG-21 | A messenger's first import starts and notifies nothing; after it, only messages sent less than a day ago do, several mentions waiting in a room are one run, and nothing runs twice after a restart or a second sync | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_message_wakeups.py |
+| MG-22 | Someone naming the person in a room with that switch on makes at most one suggested task or reminder a message, with who asked, the room and the message; a thank-you makes none, and Posty sends nothing | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_message_todos.py |
+| MG-23 | A room in Plan mode can suggest tasks and reminders and changes nothing else; the suggestion stays if preparing the work fails | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_message_todos.py |
+| MG-24 | The brief and Posty's "your day" list suggested tasks as "Suggested, not kept yet", with who asked and the room, never among the person's own tasks | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_message_todos.py |
 
 ## 13. Notifications
 

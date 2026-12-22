@@ -30,6 +30,7 @@ from nexusai.kernel import textmatch
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context, Module
 from nexusai.modules.mail.source import thread_source
+from nexusai.modules.messages.source import room_name
 
 planner_module = Module(
     name="planner",
@@ -115,6 +116,26 @@ ALTER TABLE tasks ADD COLUMN looks_done TEXT;
 ALTER TABLE reminders ADD COLUMN looks_done TEXT;
 """,
         ),
+        Migration(
+            "planner_rooms_001",
+            # Where a to-do from a messenger room came from: the room, the message that asked,
+            # who sent it, and the run that prepared the work.
+            """
+ALTER TABLE tasks ADD COLUMN room INTEGER;
+ALTER TABLE tasks ADD COLUMN room_message INTEGER;
+ALTER TABLE tasks ADD COLUMN asked_by TEXT;
+ALTER TABLE tasks ADD COLUMN asked_by_id TEXT;
+ALTER TABLE tasks ADD COLUMN prepared_in INTEGER;
+ALTER TABLE reminders ADD COLUMN room INTEGER;
+ALTER TABLE reminders ADD COLUMN room_message INTEGER;
+ALTER TABLE reminders ADD COLUMN asked_by TEXT;
+ALTER TABLE reminders ADD COLUMN asked_by_id TEXT;
+ALTER TABLE reminders ADD COLUMN prepared_in INTEGER;
+CREATE UNIQUE INDEX tasks_room_message ON tasks (room_message) WHERE room_message IS NOT NULL;
+CREATE UNIQUE INDEX reminders_room_message ON reminders (room_message)
+  WHERE room_message IS NOT NULL;
+""",
+        ),
     ],
 )
 REPEATS = {"day": timedelta(days=1), "week": timedelta(weeks=1)}
@@ -153,6 +174,27 @@ class Rule:
     window_start: str | None = None
     window_end: str | None = None
     until: str | None = None
+
+
+@dataclass(frozen=True)
+class Asked:
+    """The room message a to-do came from. Code fills it, never a model."""
+
+    room: int
+    message: int
+    by: str
+    by_id: str
+    # The run that prepared the work.
+    turn: int | None = None
+
+
+ASKED_COLUMNS = ("room", "room_message", "asked_by", "asked_by_id", "prepared_in")
+
+
+def _asked_values(asked: Asked | None) -> tuple[int | str | None, ...]:
+    if asked is None:
+        return (None,) * len(ASKED_COLUMNS)
+    return asked.room, asked.message, asked.by, asked.by_id, asked.turn
 
 
 def interval_of(value: str | None) -> int | None:
@@ -419,6 +461,7 @@ def _task(db: Database, row: object) -> Task:
             "proposed": bool(data["proposed"]),
             "updated": data["updated"] or data["created"],
             "source_ref": thread_source(db, data["thread"]),
+            "room_name": room_name(db, data["room"]),
         }
     )
 
@@ -445,6 +488,8 @@ def _reminder(db: Database, row: object) -> Reminder:
         window_start=data.get("window_start"),
         window_end=data.get("window_end"),
         until=data.get("until"),
+        room_name=room_name(db, data["room"]),
+        **{name: data[name] for name in ASKED_COLUMNS},
     )
 
 
@@ -586,6 +631,32 @@ def has_task(db: Database, title: str, thread: int | None) -> bool:
     return any(row["title"] == title or textmatch.same(row["title"], title) for row in rows)
 
 
+def from_message(db: Database, message: int) -> tuple[str, int, str] | None:
+    """The to-do a room message already led to: its kind, id and title."""
+    for kind, table in (("task", "tasks"), ("reminder", "reminders")):
+        rows = db.fetch_all(f"SELECT id, title FROM {table} WHERE room_message = ?", (message,))  # noqa: S608
+        if rows:
+            return kind, int(rows[0]["id"]), str(rows[0]["title"])
+    return None
+
+
+def asked_text(db: Database, row: Any) -> str:
+    """Who asked for it and where, for lists an agent reads: ", asked by Ana in PLM"."""
+    if not row["room"]:
+        return ""
+    where = room_name(db, row["room"])
+    return f", asked by {row['asked_by']}" + (f" in {where}" if where else "")
+
+
+def in_room(db: Database, title: str, room: int) -> int | None:
+    """The open task from this room that says the same, in any wording. A finished one doesn't
+    count: a room goes on for years, and the same thing is asked again."""
+    rows = db.fetch_all(
+        "SELECT id, title FROM tasks WHERE room = ? AND status != 'done' ORDER BY id", (room,)
+    )
+    return next((int(r["id"]) for r in rows if textmatch.same(r["title"], title)), None)
+
+
 def has_reminder(db: Database, title: str, thread: int | None) -> bool:
     return bool(
         db.fetch_all("SELECT id FROM reminders WHERE title = ? AND thread IS ?", (title, thread))
@@ -602,12 +673,14 @@ def add_task(
     notes: str = "",
     matter: int | None = None,
     source_message: int | None = None,
+    asked: Asked | None = None,
 ) -> int:
     due = due_of(due)
     with ctx.bus.unit_of_work() as work:
         cursor = work.tx.execute(
             "INSERT INTO tasks (title, notes, status, due, thread, source, proposed, created, updated,"
-            " matter, source_message) VALUES (?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?)",
+            f" matter, source_message, {', '.join(ASKED_COLUMNS)})"  # noqa: S608
+            " VALUES (?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 title,
                 notes,
@@ -619,6 +692,7 @@ def add_task(
                 _now(),
                 matter,
                 source_message,
+                *_asked_values(asked),
             ),
         )
         # Which conversation it's for, so whatever follows that conversation can follow this.
@@ -642,6 +716,7 @@ def add_reminder(
     proposed: bool,
     matter: int | None = None,
     rule: Rule | None = None,
+    asked: Asked | None = None,
 ) -> int:
     rule = rule or Rule()
     repeat = "interval" if rule.every_minutes else repeat_of(repeat)
@@ -650,7 +725,8 @@ def add_reminder(
         cursor = work.tx.execute(
             "INSERT INTO reminders (title, due_at, repeat, repeat_day, thread, task, source,"
             " proposed, created, updated, matter, every_minutes, days, window_start, window_end,"
-            " until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            f" until, {', '.join(ASKED_COLUMNS)})"  # noqa: S608
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 title,
                 when,
@@ -664,6 +740,7 @@ def add_reminder(
                 _now(),
                 None if task else matter,
                 *rule_columns(rule),
+                *_asked_values(asked),
             ),
         )
         work.emit("reminders.changed", {}, source="planner", trace_id=ctx.trace_id)

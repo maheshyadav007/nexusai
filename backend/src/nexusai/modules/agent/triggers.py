@@ -507,6 +507,8 @@ class Triggers:
     def _start_rooms(self) -> None:
         from nexusai.modules.agent import rooms
 
+        if rooms.queue_again(self.ctx):
+            self.rooms_waiting = True
         if not self.rooms_waiting:
             return
         if not rooms.waiting_sessions(self.ctx.bus.db):

@@ -1,6 +1,6 @@
 # Wake-ups and to-dos from messages
 
-Status, 2026-12-22: **step 1 built** (nothing wakes Posty by mistake); the rest is planned. Agreed with the person, who decided §10 the same day. It replaces `PERSONAL_LAYER_AND_TODOS_PLAN.md` as the plan to build from. That document stays as background for what §9 leaves for later.
+Status, 2026-12-22: **steps 1 and 2 built** (nothing wakes Posty by mistake; mentions make to-dos), tested on the fake model only; step 2 on real mentions with the real model is the person's call. Steps 3 to 5 are planned. Agreed with the person, who decided §10 the same day. It replaces `PERSONAL_LAYER_AND_TODOS_PLAN.md` as the plan to build from. That document stays as background for what §9 leaves for later.
 
 ---
 

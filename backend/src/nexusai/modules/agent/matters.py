@@ -1662,17 +1662,24 @@ def plate(ctx: Context) -> str:
         )
     account = accounts.current_account(ctx.config)
     loose = db.fetch_all(
-        "SELECT id, title, due FROM tasks WHERE status != 'done' AND matter IS NULL"
+        "SELECT * FROM tasks WHERE status != 'done' AND matter IS NULL"
         " AND (thread IS NULL OR thread NOT IN (SELECT thread FROM matter_threads)) ORDER BY due IS NULL, due, id"
     )
-    if loose:
+    for heading, shown_tasks in (
+        ("Their own tasks, not part of a matter", [t for t in loose if not t["proposed"]]),
+        ("Suggested, not kept yet", [t for t in loose if t["proposed"]]),
+    ):
+        if not shown_tasks:
+            continue
         listed = [
-            f"[task:{t['id']}] {_short(t['title'], 80)}" + (f" due {t['due']}" if t["due"] else "")
-            for t in loose[:PLATE_LOOSE]
+            f"[task:{t['id']}] {_short(t['title'], 80)}"
+            + (f" due {t['due']}" if t["due"] else "")
+            + _short(planner.asked_text(db, t), 80)
+            for t in shown_tasks[:PLATE_LOOSE]
         ]
-        more = len(loose) - len(listed)
+        more = len(shown_tasks) - len(listed)
         parts.append(
-            "Their own tasks, not part of a matter:\n"
+            f"{heading}:\n"
             + "\n".join(f"- {line}" for line in listed)
             + (f"\n- and {more} more" if more > 0 else "")
         )

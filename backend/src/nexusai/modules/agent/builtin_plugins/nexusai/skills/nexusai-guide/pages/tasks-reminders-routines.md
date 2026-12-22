@@ -9,7 +9,7 @@ description: Tasks and reminders, and routines that run by themselves on a time,
 - A **task** is something to do, with an optional due date. A **reminder** tells the person something at a time; it does no work.
 - {{agent.session.name}} adds, changes and clears them: `create_tasks`, `update_tasks` (title, due date, notes, done), `remove_tasks`; `create_reminders`, `update_reminders` (change, reschedule, snooze), `remove_reminders`. List first with `list_tasks` and `list_reminders`, so nothing is added twice.
 - A reminder can repeat every few minutes (5 at the least) or hours, on chosen days, between two times, until a date: "every hour, 10:00 to 20:00, weekdays" is one reminder.
-- What the person didn't ask for is suggested instead (`propose_task`, `propose_reminder`) and waits for them to keep it.
+- What the person didn't ask for is suggested instead (`propose_task`, `propose_reminder`) and waits for them to keep it. One from a message in a room also keeps who asked, the room, the message and the run that prepared the work; `list_tasks` and `list_reminders` say who asked and where.
 - They show under Planner › Tasks and Reminders, and on their matter.
 
 ## Routines

@@ -151,6 +151,9 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MG-19 🟡 DMs: @name from the mention list
 - MG-20 🟡 Posty's own replies never start it
 - MG-21 🟡 History starts nothing; then a day back, once
+- MG-22 🟡 A mention suggests one to-do, with who and where
+- MG-23 🟡 Plan mode suggests, changes nothing else
+- MG-24 🟡 Brief: suggested apart from their own tasks
 
 ## 13. Notifications
 - NT-1 ☑️ Pop-ups that open the item

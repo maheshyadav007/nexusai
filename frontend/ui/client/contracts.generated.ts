@@ -3291,6 +3291,12 @@ export type Created8 = string;
 export type Updated6 = string | null;
 export type Completed = string | null;
 export type LooksDone = string | null;
+export type Room1 = number | null;
+export type RoomName = string | null;
+export type RoomMessage = number | null;
+export type AskedBy = string | null;
+export type AskedById = string | null;
+export type PreparedIn = number | null;
 export type IncludeDone1 = boolean;
 export type Tasks1 = Task[];
 export type Id113 = number | null;
@@ -3318,6 +3324,12 @@ export type Days1 = (0 | 1 | 2 | 3 | 4 | 5 | 6)[] | null;
 export type WindowStart = string | null;
 export type WindowEnd = string | null;
 export type Until2 = string | null;
+export type Room2 = number | null;
+export type RoomName1 = string | null;
+export type RoomMessage1 = number | null;
+export type AskedBy1 = string | null;
+export type AskedById1 = string | null;
+export type PreparedIn1 = number | null;
 export type IncludeDone2 = boolean;
 export type Reminders = Reminder[];
 export type Id116 = number | null;
@@ -3704,6 +3716,7 @@ export type ReadByMe = boolean | null;
 export type Links = LinkPreview[];
 export type Source17 = string;
 export type BatchId = string;
+export type FirstImport = boolean;
 /**
  * @maxItems 5000
  */
@@ -3801,10 +3814,10 @@ export type AiLevel1 = ("off" | "when_i_ask" | "works_for_me") | null;
 export type ReplyWhere2 = ("nexusai" | "source") | null;
 export type Reset = ("posty" | "reply_where")[];
 export type Query4 = string;
-export type Room1 = number | null;
+export type Room3 = number | null;
 export type Limit9 = number;
-export type Room2 = number;
-export type RoomName = string;
+export type Room4 = number;
+export type RoomName2 = string;
 export type Items8 = FoundMessage[];
 export type Id136 = string;
 export type Source20 = string;
@@ -3818,13 +3831,13 @@ export type Text34 = string;
 export type ReplyTo3 = string | null;
 export type Items9 = OutgoingMessage[];
 export type Source21 = string;
-export type Room3 = number;
+export type Room5 = number;
 export type Session18 = string;
 export type Running2 = boolean;
 export type Status30 = ("queued" | "running" | "waiting" | "done" | "failed" | "stopped") | null;
 export type Items10 = RoomSession[];
 export type Id138 = number;
-export type Room4 = number;
+export type Room6 = number;
 export type Message6 = number;
 export type Tag4 = "from_me" | "mentions_posty" | "mentions_me" | "mentions_my_team" | "mentions_all";
 export type AiLevel2 = "off" | "when_i_ask" | "works_for_me";
@@ -3832,14 +3845,17 @@ export type RoomKind = "direct" | "group" | "channel" | "notice" | "bot";
 export type Source22 = string;
 export type Sender21 = string;
 export type Text35 = string;
+export type SentAt3 = string;
+export type Held = ("first_import" | "old") | null;
+export type More = boolean;
 export type Mentions3 = number;
 export type MentionsMe2 = number;
 export type MentionsPosty2 = number;
 export type Id139 = number;
 export type Name70 = string;
 export type Id140 = string;
-export type Room5 = number;
-export type RoomName1 = string;
+export type Room7 = number;
+export type RoomName3 = string;
 export type Text36 = string;
 export type Created12 = string;
 export type Unconfirmed = boolean;
@@ -9913,6 +9929,12 @@ export interface Task {
   completed?: Completed;
   source_ref?: SourceRef | null;
   looks_done?: LooksDone;
+  room?: Room1;
+  room_name?: RoomName;
+  room_message?: RoomMessage;
+  asked_by?: AskedBy;
+  asked_by_id?: AskedById;
+  prepared_in?: PreparedIn;
   [k: string]: unknown;
 }
 /**
@@ -9973,6 +9995,12 @@ export interface Reminder {
   window_start?: WindowStart;
   window_end?: WindowEnd;
   until?: Until2;
+  room?: Room2;
+  room_name?: RoomName1;
+  room_message?: RoomMessage1;
+  asked_by?: AskedBy1;
+  asked_by_id?: AskedById1;
+  prepared_in?: PreparedIn1;
   [k: string]: unknown;
 }
 /**
@@ -10587,6 +10615,7 @@ export interface Meta2 {
 export interface IngestBatch {
   source: Source17;
   batch_id?: BatchId;
+  first_import?: FirstImport;
   rooms?: Rooms;
   people?: People4;
   messages?: Messages7;
@@ -10771,7 +10800,7 @@ export interface SetRoom {
  */
 export interface SearchMessages {
   query: Query4;
-  room?: Room1;
+  room?: Room3;
   limit?: Limit9;
 }
 /**
@@ -10779,8 +10808,8 @@ export interface SearchMessages {
  * via the `definition` "FoundMessage".
  */
 export interface FoundMessage {
-  room: Room2;
-  room_name: RoomName;
+  room: Room4;
+  room_name: RoomName2;
   message: ShownMessage;
   [k: string]: unknown;
 }
@@ -10840,7 +10869,7 @@ export interface ListOutbox {
  * via the `definition` "RoomSession".
  */
 export interface RoomSession {
-  room: Room3;
+  room: Room5;
   session: Session18;
   running?: Running2;
   status?: Status30;
@@ -10875,7 +10904,7 @@ export interface OpenRoomSession {
  * via the `definition` "MessageTagged".
  */
 export interface MessageTagged {
-  room: Room4;
+  room: Room6;
   message: Message6;
   tag: Tag4;
   ai_level: AiLevel2;
@@ -10883,6 +10912,9 @@ export interface MessageTagged {
   source: Source22;
   sender: Sender21;
   text: Text35;
+  sent_at?: SentAt3;
+  held?: Held;
+  more?: More;
   [k: string]: unknown;
 }
 /**
@@ -10917,8 +10949,8 @@ export interface CustomRoom {
  */
 export interface FailedSend {
   id: Id140;
-  room: Room5;
-  room_name: RoomName1;
+  room: Room7;
+  room_name: RoomName3;
   text: Text36;
   created: Created12;
   unconfirmed?: Unconfirmed;
