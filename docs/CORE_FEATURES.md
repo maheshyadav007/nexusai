@@ -239,7 +239,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PV-3 | Every action Posty took is listed with Undo where possible (replaced by IL-9 when it passes) | 🟡 |
 | PV-4 | Sensitive data (passwords, IDs, numbers) is masked before going to the model | 🟡 |
 | PV-5 | The app is reachable only from this computer | 🟡 |
-| PV-6 | Another agent on this computer can read mail through NexusAI (`nexusai-mcp`) with a key of its own: only the folders shared with it (all that Posty reads, unless narrowed), back to the date set, masked, with every call in a log; switched off or removed, it reads nothing | ❌ the reading, limits and log are built and checked by `test_mcp_server.py`; missing: the screen (`NEXUSAI_MCP_PLAN.md` step 2) |
+| PV-6 | Another agent on this computer can read mail and tasks through NexusAI (`nexusai-mcp`) with a key of its own: only the folders shared with it (at first all that Posty reads), back to the date set, and only tasks that came from mail it may read, each marked accepted or suggested; masked, with every call in a log; switched off or removed, it reads nothing | ❌ the reading, limits and log are built and checked by `test_mcp_server.py`; missing: the screen (`NEXUSAI_MCP_PLAN.md` step 2) |
 
 ## 16. Desktop app (Windows)
 
