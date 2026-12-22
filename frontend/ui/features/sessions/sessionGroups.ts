@@ -4,6 +4,7 @@ import { isManagedSession } from "@/ui/client/sessions";
 export interface SessionGroups {
   waiting: SessionRow[];
   agents: SessionRow[];
+  pinned: SessionRow[];
   today: SessionRow[];
   earlier: SessionRow[];
   /** Subagents' chats and long tasks' own chats, by the chat that gave them the work. They're
@@ -12,18 +13,19 @@ export interface SessionGroups {
 }
 
 /** One way to sort conversations, for the switcher and the Sessions page alike: what waits on
- * the person first, then the agents' own chats, then the rest by day. Newest first within each.
+ * the person first, then the agents' own chats, the pinned ones, then the rest by day. Newest first within each.
  * A chat that waits on the person stays on top even when it belongs under another. */
 export function groupSessions(rows: readonly SessionRow[], now = new Date()): SessionGroups {
   const dayStart = new Date(now);
   dayStart.setHours(0, 0, 0, 0);
-  const groups: SessionGroups = { waiting: [], agents: [], today: [], earlier: [], children: {} };
+  const groups: SessionGroups = { waiting: [], agents: [], pinned: [], today: [], earlier: [], children: {} };
   const shown = new Set(rows.map((row) => row.id));
   for (const row of rows) {
     const parent = row.parent_session;
     if (row.status === "waiting") groups.waiting.push(row);
     else if (parent && shown.has(parent)) (groups.children[parent] ??= []).push(row);
     else if (isManagedSession(row)) groups.agents.push(row);
+    else if (row.pinned) groups.pinned.push(row);
     else if (new Date(row.updated) >= dayStart) groups.today.push(row);
     else groups.earlier.push(row);
   }

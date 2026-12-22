@@ -364,6 +364,7 @@ def _assemble_parts(stream: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "toolCallId": part["toolCallId"],
                 "state": "input-available",
                 "input": part["input"],
+                **({"title": part["title"]} if part.get("title") else {}),
             }
             tools[part["toolCallId"]] = tool
             parts.append(tool)

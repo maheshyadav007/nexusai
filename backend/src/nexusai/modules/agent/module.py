@@ -151,6 +151,7 @@ from nexusai.contracts.agent import (
     PauseTeamTask,
     PermissionModes,
     Permissions,
+    PinSession,
     PipelineList,
     PipelineMore,
     PluginFile,
@@ -277,6 +278,7 @@ from nexusai.modules.agent import (
     cockpit,
     context,
     conversations,
+    delete_chat,
     facts,
     feedback,
     gateway,
@@ -479,6 +481,10 @@ agent_module = Module(
             "agent_chat_choice_001",
             "CREATE TABLE agent_chat_choice (id INTEGER PRIMARY KEY CHECK (id = 1), model TEXT,"
             " effort TEXT);",
+        ),
+        Migration(
+            "agent_sessions_pinned_001",
+            "ALTER TABLE agent_sessions ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;",
         ),
     ],
 )
@@ -1102,9 +1108,11 @@ def create_session(command: CreateSession, ctx: Context) -> SessionRow:
 def list_sessions(query: ListSessions, ctx: Context) -> SessionList:
     rows = ctx.bus.db.fetch_all(
         # A room's chat is listed with its room, not here.
-        "SELECT * FROM agent_sessions WHERE archived = ? AND title LIKE ?"
-        " AND id NOT IN (SELECT session FROM agent_room_sessions)"
-        " ORDER BY updated DESC LIMIT 200",
+        f"SELECT s.*, ({delete_chat.OWN}) AS own FROM agent_sessions s"  # noqa: S608
+        " WHERE s.archived = ? AND s.title LIKE ?"
+        " AND s.id NOT IN (SELECT session FROM agent_room_sessions)"
+        # Pinned ones first, so an old one isn't among those left out.
+        " ORDER BY s.pinned DESC, s.updated DESC LIMIT 200",
         (int(query.archived), f"%{query.query}%"),
     )
     running = ctx.bus.db.fetch_all(
@@ -1113,7 +1121,9 @@ def list_sessions(query: ListSessions, ctx: Context) -> SessionList:
     previews = _previews(ctx.bus.db, [row["id"] for row in rows])
     return SessionList(
         sessions=[
-            runtime._row(row).model_copy(update={"preview": previews.get(row["id"])})
+            runtime._row(row).model_copy(
+                update={"preview": previews.get(row["id"]), "own": bool(row["own"])}
+            )
             for row in rows
         ],
         running=running,
@@ -1221,8 +1231,28 @@ def send_queue_now(command: SessionAction, ctx: Context) -> AgentDone:
 @agent_module.command("session.rename")
 def rename_session(command: RenameSession, ctx: Context) -> AgentDone:
     current().require_personal(command.id)
-    current()._set(command.id, title=command.title)
+    current()._set(command.id, said=False, title=command.title)
     return AgentDone()
+
+
+@agent_module.command("session.pin")
+def pin_session(command: PinSession, ctx: Context) -> AgentDone:
+    delete_chat.require_own(ctx.bus.db, command.id)
+    current()._set(command.id, said=False, pinned=int(command.pinned))
+    return AgentDone()
+
+
+@agent_module.command("session.delete")
+def delete_session(command: SessionAction, ctx: Context) -> AgentDone:
+    """Not one agents may run (app_commands.py): it can't be undone."""
+    current().delete(command.id)
+    return AgentDone()
+
+
+@agent_module.on("session.deleted", "agent.chat_files_go")
+def chat_files_go(event: AppEvent, ctx: Context) -> None:
+    """Again after the command's own clean-up, in case the app stopped before it was done."""
+    delete_chat.clean_up(current(), event.payload["chats"], event.payload["tasks"])
 
 
 @agent_module.command("session.archive")

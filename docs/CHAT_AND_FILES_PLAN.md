@@ -1,6 +1,6 @@
 # Posty chat, and finding what Posty makes
 
-Status, 2026-12-22: **plan, not built.** Category 5 on the planning board (`TODO.md`). Part A waits for the person's yes on the mockup: `output/chat-header-mockup/v1.png`.
+Status, 2026-12-22: **steps 1 and 2 built.** Category 5 on the planning board (`TODO.md`). The approved mockup is `output/chat-header-mockup/v1.png`; the real screens are beside it (`real-*.png`). Deleting is in `modules/agent/delete_chat.py`, which says table by table what goes and what stays.
 
 **Goal:** it's clear who you're talking to, chats are easy to keep or throw away, and what Posty makes is one click away.
 

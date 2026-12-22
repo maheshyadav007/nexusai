@@ -17,7 +17,15 @@ from nexusai.contracts.agent import (
 )
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import cards, memory_rows, plugins, policy, prompts_builder, recall
+from nexusai.modules.agent import (
+    cards,
+    memory_rows,
+    plugins,
+    policy,
+    prompts_builder,
+    recall,
+    sources,
+)
 
 # Who made each version (IL-4): You, an agent's name, or built-in when it was put back.
 AUTHOR_MIGRATION = Migration(
@@ -149,6 +157,15 @@ def _ids(record: dict[str, Any], key: str) -> list[int]:
     return [int(item["id"]) for item in record.get(key, [])]
 
 
+def _said(ctx: Context, logged: str) -> str:
+    """A call as it was logged: its summary, or its arguments, with ids by title."""
+    try:
+        given = json.loads(logged)
+    except json.JSONDecodeError:
+        return logged
+    return sources.fields(ctx, given) if isinstance(given, dict) else logged
+
+
 def run_view(ctx: Context, turn: int) -> RunView:
     db = ctx.bus.db
     turns = db.fetch_all("SELECT id, session, created FROM agent_turns WHERE id = ?", (turn,))
@@ -195,7 +212,11 @@ def run_view(ctx: Context, turn: int) -> RunView:
         "SELECT id, summary, undo_path, undone FROM activity WHERE turn = ? ORDER BY id", (turn,)
     )
     changes = [
-        RunChange(tool=call["tool"], detail=call["input"][:DETAIL_CHARS], status=call["status"])
+        RunChange(
+            tool=call["tool"],
+            detail=_said(ctx, call["input"])[:DETAIL_CHARS],
+            status=call["status"],
+        )
         for call in tool_calls
         if policy.changes_something(call["tool"]) and call["tool"] != "record_triage"
     ] + [

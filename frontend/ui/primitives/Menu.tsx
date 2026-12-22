@@ -86,10 +86,10 @@ function Items({ parts: P, items }: { parts: Parts; items: readonly MenuItem[] }
   );
 }
 
-export function Menu({ trigger, items, side = "bottom", variant = "default", label }: { trigger: ReactNode; items: readonly MenuItem[]; side?: "top" | "bottom"; variant?: "default" | "account"; label?: string }) {
+export function Menu({ trigger, items, side = "bottom", variant = "default", label, onOpenChange }: { trigger: ReactNode; items: readonly MenuItem[]; side?: "top" | "bottom"; variant?: "default" | "account"; label?: string; onOpenChange?: (open: boolean) => void }) {
   const account = variant === "account";
   return (
-    <RadixMenu.Root>
+    <RadixMenu.Root {...(onOpenChange ? { onOpenChange } : {})}>
       <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
       <RadixMenu.Portal>
         <RadixMenu.Content side={side} align="start" sideOffset={account ? 8 : 4} collisionPadding={account ? 8 : 16} aria-label={label} className={`${MENU_PANEL} ${account ? "account-menu" : ""}`}>

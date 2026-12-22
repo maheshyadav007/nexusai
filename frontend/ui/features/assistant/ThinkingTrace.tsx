@@ -12,24 +12,26 @@ type Step = ToolPart | { type: "reasoning"; text: string };
 
 const isTool = (step: Step): step is ToolPart => step.type !== "reasoning";
 
+// `chip` is an argument worth reading as it is. What a call names by id comes from the backend, by
+// title (`part.title`, `acts_on` in sources.py).
 const TOOL_SHOWN: Readonly<Record<string, { label: StringKey; icon: IconName; chip?: string }>> = {
-  list_folder: { label: "tool.list_folder", icon: "folder", chip: "path" },
-  list_files: { label: "tool.list_folder", icon: "folder", chip: "path" },
-  read_file: { label: "tool.read_file", icon: "file", chip: "path" },
-  write_file: { label: "tool.write_file", icon: "drafts", chip: "path" },
-  edit_file: { label: "tool.edit_file", icon: "drafts", chip: "path" },
-  move_file: { label: "tool.move_file", icon: "drafts", chip: "destination" },
-  delete_file: { label: "tool.delete_file", icon: "trash", chip: "path" },
-  remove_file: { label: "tool.delete_file", icon: "trash", chip: "path" },
+  list_folder: { label: "tool.list_folder", icon: "folder" },
+  list_files: { label: "tool.list_folder", icon: "folder" },
+  read_file: { label: "tool.read_file", icon: "file" },
+  write_file: { label: "tool.write_file", icon: "drafts" },
+  edit_file: { label: "tool.edit_file", icon: "drafts" },
+  move_file: { label: "tool.move_file", icon: "drafts" },
+  delete_file: { label: "tool.delete_file", icon: "trash" },
+  remove_file: { label: "tool.delete_file", icon: "trash" },
   run_command: { label: "tool.run_command", icon: "sessions", chip: "command" },
   search_mail: { label: "tool.search_mail", icon: "search", chip: "query" },
-  read_thread: { label: "tool.read_thread", icon: "inbox", chip: "thread_ids" },
+  read_thread: { label: "tool.read_thread", icon: "inbox" },
   list_mail: { label: "tool.list_mail", icon: "inbox", chip: "folder" },
-  update_mail: { label: "tool.update_mail", icon: "inbox", chip: "thread_ids" },
-  trash_mail: { label: "tool.trash_mail", icon: "trash", chip: "thread_ids" },
+  update_mail: { label: "tool.update_mail", icon: "inbox" },
+  trash_mail: { label: "tool.trash_mail", icon: "trash" },
   list_drafts: { label: "tool.list_drafts", icon: "drafts" },
-  delete_drafts: { label: "tool.delete_drafts", icon: "drafts", chip: "draft_ids" },
-  remove_drafts: { label: "tool.delete_drafts", icon: "drafts", chip: "draft_ids" },
+  delete_drafts: { label: "tool.delete_drafts", icon: "drafts" },
+  remove_drafts: { label: "tool.delete_drafts", icon: "drafts" },
   list_categories: { label: "tool.list_categories", icon: "categories" },
   list_mail_folders: { label: "tool.list_categories", icon: "categories" },
   update_category: { label: "tool.update_category", icon: "categories", chip: "name" },
@@ -43,34 +45,34 @@ const TOOL_SHOWN: Readonly<Record<string, { label: StringKey; icon: IconName; ch
   remove_rules: { label: "tool.delete_rules", icon: "categories", chip: "names" },
   search_documents: { label: "tool.search_documents", icon: "documents", chip: "query" },
   list_documents: { label: "tool.list_documents", icon: "documents" },
-  read_document: { label: "tool.read_document", icon: "documents", chip: "key" },
-  update_documents: { label: "tool.update_documents", icon: "documents", chip: "keys" },
-  delete_documents: { label: "tool.delete_documents", icon: "documents", chip: "keys" },
-  remove_documents: { label: "tool.delete_documents", icon: "documents", chip: "keys" },
+  read_document: { label: "tool.read_document", icon: "documents" },
+  update_documents: { label: "tool.update_documents", icon: "documents" },
+  delete_documents: { label: "tool.delete_documents", icon: "documents" },
+  remove_documents: { label: "tool.delete_documents", icon: "documents" },
   read_database: { label: "tool.read_database", icon: "search", chip: "sql" },
   list_tasks: { label: "tool.list_tasks", icon: "tasks" },
-  update_tasks: { label: "tool.update_tasks", icon: "tasks", chip: "changes" },
-  delete_tasks: { label: "tool.delete_tasks", icon: "tasks", chip: "task_ids" },
-  remove_tasks: { label: "tool.delete_tasks", icon: "tasks", chip: "task_ids" },
+  update_tasks: { label: "tool.update_tasks", icon: "tasks" },
+  delete_tasks: { label: "tool.delete_tasks", icon: "tasks" },
+  remove_tasks: { label: "tool.delete_tasks", icon: "tasks" },
   list_reminders: { label: "tool.list_reminders", icon: "reminders" },
-  update_reminders: { label: "tool.update_reminders", icon: "reminders", chip: "changes" },
-  delete_reminders: { label: "tool.delete_reminders", icon: "reminders", chip: "reminder_ids" },
-  remove_reminders: { label: "tool.delete_reminders", icon: "reminders", chip: "reminder_ids" },
+  update_reminders: { label: "tool.update_reminders", icon: "reminders" },
+  delete_reminders: { label: "tool.delete_reminders", icon: "reminders" },
+  remove_reminders: { label: "tool.delete_reminders", icon: "reminders" },
   list_schedules: { label: "tool.list_schedules", icon: "schedules" },
   list_routines: { label: "tool.list_schedules", icon: "schedules" },
   update_schedule: { label: "tool.update_schedule", icon: "schedules", chip: "name" },
   update_routine: { label: "tool.update_schedule", icon: "schedules", chip: "name" },
-  run_schedule: { label: "tool.run_schedule", icon: "schedules", chip: "schedule_id" },
-  run_routine: { label: "tool.run_schedule", icon: "schedules", chip: "schedule_id" },
-  remove_schedules: { label: "tool.remove_schedules", icon: "schedules", chip: "schedule_ids" },
-  remove_routines: { label: "tool.remove_schedules", icon: "schedules", chip: "schedule_ids" },
+  run_schedule: { label: "tool.run_schedule", icon: "schedules" },
+  run_routine: { label: "tool.run_schedule", icon: "schedules" },
+  remove_schedules: { label: "tool.remove_schedules", icon: "schedules" },
+  remove_routines: { label: "tool.remove_schedules", icon: "schedules" },
   read_memory: { label: "tool.list_memory", icon: "memory" },
   update_memory: { label: "tool.update_memory", icon: "memory", chip: "path" },
   forget_memory: { label: "tool.forget_memory", icon: "memory", chip: "paths" },
   forget: { label: "tool.forget_memory", icon: "memory", chip: "paths" },
   list_panels: { label: "tool.list_panels", icon: "panels" },
   save_panel: { label: "tool.save_panel", icon: "panels", chip: "title" },
-  remove_panels: { label: "tool.remove_panels", icon: "panels", chip: "panel_ids" },
+  remove_panels: { label: "tool.remove_panels", icon: "panels" },
   post_to_agents: { label: "tool.post_to_agents", icon: "channel", chip: "topic" },
   read_agent_messages: { label: "tool.read_agent_messages", icon: "channel" },
   team_roster: { label: "tool.team_roster", icon: "agent" },
@@ -100,10 +102,10 @@ const chipText = (value: unknown) => (Array.isArray(value) ? tn("tool.items", va
 
 const asText = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value, null, 2));
 
-/** How a tool call reads wherever it's listed: in the trace, and in a hand-over's steps. */
-export function toolStep(name: string, input?: Readonly<Record<string, unknown>> | null): { label: string; icon: IconName; chip: string | null } {
+/** How a tool call reads in the trace. */
+function toolStep(name: string, input?: Readonly<Record<string, unknown>> | null, title?: string): { label: string; icon: IconName; chip: string | null } {
   const shown = TOOL_SHOWN[name];
-  const chip = shown?.chip ? input?.[shown.chip] : undefined;
+  const chip = title ?? (shown?.chip ? input?.[shown.chip] : undefined);
   return {
     label: shown ? t(shown.label) : name.replaceAll("_", " "),
     icon: shown?.icon ?? "customize",
@@ -127,16 +129,15 @@ function useElapsed(running: boolean) {
 
 function ToolRow({ part }: { part: ToolPart }) {
   const [open, setOpen] = useState(false);
-  const shown = TOOL_SHOWN[toolName(part)];
-  const chip = shown?.chip ? part.input?.[shown.chip] : undefined;
+  const { label, icon, chip } = toolStep(toolName(part), part.input, part.title);
   const failed = part.state === "output-error";
   const denied = part.state === "output-denied";
   return (
     <li data-testid="tool-call">
       <Pressable aria-expanded={open} onClick={() => setOpen((current) => !current)} className="focus-ring group flex w-full items-center gap-2 rounded-sm py-1 text-left text-md text-ink-secondary transition-colors duration-fast hover:text-ink-primary">
-        <Icon name={failed ? "error" : (shown?.icon ?? "customize")} className={`h-3 w-3 shrink-0 ${failed ? "text-status-danger" : "text-ink-muted"}`} />
-        <span className="shrink-0">{stepLabel(part)}</span>
-        {chip !== undefined && chip !== null && chip !== "" ? <span className="min-w-0 truncate rounded-sm bg-surface-sunken px-1 font-mono text-sm text-ink-muted">{chipText(chip)}</span> : null}
+        <Icon name={failed ? "error" : icon} className={`h-3 w-3 shrink-0 ${failed ? "text-status-danger" : "text-ink-muted"}`} />
+        <span className="shrink-0">{label}</span>
+        {chip ? <span className="min-w-0 truncate rounded-sm bg-surface-sunken px-1 font-mono text-sm text-ink-muted">{chip}</span> : null}
         {denied ? <span className="shrink-0 text-sm text-ink-muted">{t("tools.state.denied")}</span> : null}
         {!isFinished(part) ? <span className="h-1 w-1 shrink-0 animate-working rounded-full bg-agent-running motion-reduce:animate-none" /> : null}
       </Pressable>

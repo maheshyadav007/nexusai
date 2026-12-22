@@ -46,11 +46,11 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 
 | ID | Feature | Status |
 |---|---|---|
-| MA-1 | Add a POP3 or IMAP account with server, user and password; "Test connection" says OK or the error | 🟡 |
+| MA-1 | Add a POP3 or IMAP account with server, user and password; "Test connection" says OK or the error | ☑️ |
 | MA-2 | New mail appears within a minute of reaching the server, without reloading | ☑️ |
 | MA-3 | Sync survives sleep, network loss and restart, and catches up without duplicates | ☑️ |
 | MA-4 | Sync status: a dot by the list title says when it last checked or how far it has got; an error shows at once with Fix | ☑️ |
-| MA-5 | Import a PST archive in the background, with progress, pause and resume | 🟡 |
+| MA-5 | Import a PST archive in the background, with progress, pause and resume | ☑️ |
 | MA-6 | Nothing on the mail server is ever deleted by NexusAI | ☑️ |
 
 ## 4. Mail list
@@ -58,7 +58,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | ID | Feature | Status |
 |---|---|---|
 | ML-1 | Rows show the subject, then the sender name, with date, unread dot, attachment and star marks; the first line of the body only in search results | ☑️ |
-| ML-2 | Newest first; scrolling stays smooth with 100,000 emails | 🟡 |
+| ML-2 | Newest first; scrolling stays smooth with 100,000 emails | ☑️ |
 | ML-3 | Click anywhere on a row opens the conversation, and the row stays highlighted | ☑️ |
 | ML-4 | Select several (checkbox, x, shift-click, select all); select all takes the whole folder, not only the rows loaded | ☑️ |
 | ML-5 | Bulk bar on selected: archive, delete, read/unread, star, move to folder | ☑️ |
@@ -157,9 +157,9 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-5 | Approvals appear in the chat with what exactly will happen, and Approve / Decline | 🟡 |
 | PC-6 | Stop a running answer | 🟡 |
 | PC-7 | The current email or room is attached as a visible chip, removable | 🟡 |
-| PC-8 | New chat; past chats listed, searchable; rename, pin, delete | ❌ search built; pin, rename and delete planned (`CHAT_AND_FILES_PLAN.md`); titles left as they are (the person, 2026-12-22) |
+| PC-8 | New chat; past chats listed, searchable; rename, pin, delete | ☑️ |
 | PC-9 | Copy an answer; edit and resend a question | 🟡 |
-| PC-11 | The chat header names Posty, with its mascot, so it's clear who you're talking to | ❌ mockup first; the header has no mascot (only replies from another agent show one) |
+| PC-11 | The chat header names Posty, with its mascot, so it's clear who you're talking to | ☑️ |
 
 ## 11. Posty on mail
 
@@ -220,7 +220,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 |---|---|---|
 | ST-1 | Opens on You: name, role, signature, what matters to you (Posty's personal prompt) | ☑️ |
 | ST-2 | Accounts: mail account, Knox connection status, model sign-in; each with status and Test | ☑️ Knox waits for Messages |
-| ST-3 | Posty: model, what it may do without asking (send, move, delete: Allow / Ask / Off) | ☑️ |
+| ST-3 | Posty: model, what it may do without asking (send, move, delete: Allow / Ask / Off) | ❌ |
 | ST-4 | What Posty knows about you: see, edit and remove each item (replaced by IL-19 when it passes) | ☑️ |
 | ST-5 | Notifications: types on/off, quiet hours, sound | ☑️ |
 | ST-6 | Appearance: light, dark, follow system | ☑️ |

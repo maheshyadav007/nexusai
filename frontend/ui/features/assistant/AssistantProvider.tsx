@@ -45,6 +45,8 @@ interface Assistant {
   openSession: (id: string) => void;
   /** A fresh, empty chat. inPanel false only clears the draft, for the full page. */
   newChat: (inPanel?: boolean) => void;
+  /** The chat is gone: a new one takes its place, if it was the one shown here. */
+  leave: (id: string) => void;
   /** A new chat with "@handle " already typed, so the message goes to that agent. */
   talkTo: (handle: string) => void;
   /** Words typed into a chat's box for the person to finish, such as "Change the routine …: ". */
@@ -204,6 +206,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         setSession(null);
         setOpen(true);
       },
+      leave: (id) => setSession((current) => (current === id ? null : current)),
       fill: (id, text) => {
         // A new chat keeps its draft with its model and files; an open chat keeps only words.
         setChatDraft(id, id === "new" ? { text, model: null, attached: [] } : text);

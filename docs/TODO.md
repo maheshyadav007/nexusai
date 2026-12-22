@@ -31,7 +31,7 @@ Everything open, in groups that can be taken up together. Each is planned first;
 | 2 | Night shift: learning about the person overnight (takes over the consolidator, IL-29). How Posty asks is parked | `NIGHT_SHIFT_PLAN.md` | steps 1 and 2 (topics; the nightly run from chats) built 2026-12-22, not measured on a real model; 3 to 6 left |
 | 3 | Brief: a wider plate, and new lines during the day (IL-36, IL-38) | `BRIEF_PLAN.md` | parked (the person, 2026-12-22); its step 1 moved to category 1. The rest of the Mail agent and agent pages is mostly built |
 | 4 | Messages: team rooms (media later; encryption not needed, the Knox rooms aren't encrypted) | `TEAM_ROOMS_PLAN.md` | planned, later |
-| 5 | Posty chat, and finding what Posty makes (PC-8, PC-11; items 3, 58, 64). Item 55 is separate; the rest was left out by the person | `CHAT_AND_FILES_PLAN.md` | planned; mockup approved 2026-12-22 |
+| 5 | Posty chat, and finding what Posty makes (PC-8, PC-11; items 3, 58, 64). Item 55 is separate; the rest was left out by the person | `CHAT_AND_FILES_PLAN.md` | steps 1 and 2 built 2026-12-22; left: wake-ups go with a deleted chat once they exist (category 1), and item 55 |
 | 6 | Checks: 🟡 rows without a passing check, and the company PC list | `CORE_FEATURES.md`; section B below | to plan |
 | 7 | Housekeeping: push `main`, loose files and worktrees, how modules call each other (72) | none | to plan |
 
@@ -49,7 +49,7 @@ Order changed by the person 2026-12-06: **68** a better harness and **70** messa
 The person's running notes (about 75, gathered since 2026-11-25), checked one by one against this file and the code. **Most are built**; they're listed at the end of this section so nothing is asked twice. What's left:
 
 **A. Bugs to find and fix (no screen design needed)**
-1. Documents › Home › scratch lists a folder for every chat, nearly all empty (58). Still true 2026-12-05: 39 of 40 sampled on the person's Mac are empty.
+1. ~~Documents › Home › scratch lists a folder for every chat, nearly all empty (58).~~ Fixed 2026-12-22.
 2. Try `/remember` once more: the double save without asking was most likely the replayed approval fixed 2026-11-29 (`2ab4df0`) (60).
 
 Checked against the history 2026-12-05 and already fixed, though still in the person's notes: full screen `+` and `/new` (61, `75889e7`, 12-02); "Permission denied (errno 13)", a folder read as a file (62, `c84b341`, 12-01); Stop for a paused job on the island (57, `c177e6d`, 12-01); approved tools asking again (54, `cbd2859`, 12-01: YOLO, and Allow no longer asks after reading mail); a routine stopping on its second approval (56, `a336194`, 12-03).
@@ -70,12 +70,12 @@ Checked against the history 2026-12-05 and already fixed, though still in the pe
 
 **D. Screen changes, mockup first**
 18. Notifications: Mark all read and Clear all wrap onto two lines (67).
-19. Files Posty makes are links in its answer (64).
+19. ~~Files Posty makes are links in its answer (64).~~ Built 2026-12-22.
 20. Say in the chat when an approval setting changes mid-chat (66).
 21. Interactive charts and dashboards kept as local artifacts (65).
 22. DOCX and HTML read poorly in the document reader; check every format (55).
 23. What's new in the app (20; Settings shows it as Soon).
-24. Titles instead of keys on the thinking trace's chips and in approval summaries (3, left).
+24. ~~Titles instead of keys on the thinking trace's chips and in approval summaries (3, left).~~ Built 2026-12-22.
 
 **E. Later**
 25. A background reviewer that suggests routines, skills and fixes from chats and memory (53).
@@ -314,6 +314,8 @@ The general way: each of these becomes a setting any routine can use in its rout
 **Done when:** a 100,000-character document can be read to the end in a few calls in a scripted test, and no reading tool cuts output without saying how to continue.
 
 ## 3. Nothing internal on screen
+
+**Chips, approval cards and Activity built 2026-12-22:** `sources.py` names what a tool acts on by its title, looked up as it's shown, or leaves only the action when there's none. `test_chat_names.py` runs every tool and finds no raw id.
 
 **What:** The person never sees an internal key or bare id, anywhere. Everything is named by its title.
 
@@ -1276,6 +1278,8 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 
 ## 58. Documents › Home › scratch: empty chat folders, notes not found
 
+**Fixed 2026-12-22:** folders with no files in them aren't listed; the rest show their chat's title.
+
 **Raised by the person.** The scratch folder lists folders named after chats, and each opens empty; the notes they saved can't be found there. **Approach:** check where the file tools write (`scratch/<session>`) against what the Home view lists, hide empty chat folders, and show the session's title, not its id; say where notes, memory and artifacts are kept. **Done when:** a note Posty saves is found in Documents › Home where the guide says it is.
 
 ## 59. Why every chat shows "preparing" first (later)
@@ -1308,6 +1312,8 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 **Raised by the person.** `/remember` lands in the Mail agent's learned notes (`agent/mail/learned.md`); `remember`, `save_preference` and `update_memory` write three places; what the person said themselves shows under "What it knows" with "Is this true?", as if it were guessed. Auto-learned and told-by-you should be apart. **Planned:** `docs/MEMORY_AND_RULES_PLAN.md` (2026-12-03): Rules, Facts and Signals, one table each, and a receipt of what each run was shown. **Waiting for the person's go.** **Done when:** as that plan says.
 
 ## 64. Files Posty makes are links in its answer
+
+**Built 2026-12-22:** the tools give the link with the result, and `system.md` says to use it.
 
 **Raised by the person.** Documents and artifacts Posty writes aren't linked in its reply, so they're hard to find. **Approach:** the file tools return a link to what they made, and the shared `system.md` says to link files made in the answer (links open since item 50). **Done when:** an answer that made a file links it, on the fake model.
 

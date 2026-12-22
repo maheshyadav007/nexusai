@@ -35,4 +35,11 @@ describe("groupSessions", () => {
     expect(groups.waiting.map((r) => r.id)).toEqual(["asks"]);
     expect(groups.today.map((r) => r.id)).toEqual(["chat", "orphan"]);
   });
+
+  it("keeps pinned chats together, except one that waits on the person", () => {
+    const groups = groupSessions([row("old", { pinned: true, updated: "2026-11-01T10:00:00" }), row("asks", { pinned: true, status: "waiting" }), row("chat")], now);
+    expect(groups.pinned.map((r) => r.id)).toEqual(["old"]);
+    expect(groups.waiting.map((r) => r.id)).toEqual(["asks"]);
+    expect([...groups.today, ...groups.earlier].map((r) => r.id)).toEqual(["chat"]);
+  });
 });

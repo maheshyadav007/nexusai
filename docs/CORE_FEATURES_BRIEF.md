@@ -25,16 +25,16 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - SH-10 ☑️ `?` shows shortcuts
 
 ## 3. Mail sync
-- MA-1 🟡 Add POP3/IMAP, Test connection
+- MA-1 ☑️ Add POP3/IMAP, Test connection
 - MA-2 ☑️ New mail within a minute
 - MA-3 ☑️ Survives sleep/restart, no duplicates
 - MA-4 ☑️ Sync status and errors shown
-- MA-5 🟡 PST import, progress, pause/resume
+- MA-5 ☑️ PST import, progress, pause/resume
 - MA-6 ☑️ Never deletes on the server
 
 ## 4. Mail list
 - ML-1 ☑️ Subject, then name, date, marks
-- ML-2 🟡 Smooth at 100K emails
+- ML-2 ☑️ Smooth at 100K emails
 - ML-3 ☑️ Click a row to open; row stays highlighted
 - ML-4 ☑️ Select several; select all = whole folder
 - ML-5 ☑️ Bulk: archive, delete, read, star, move
@@ -115,9 +115,9 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-5 🟡 Approvals in chat
 - PC-6 🟡 Stop button
 - PC-7 🟡 Current email/room as chip
-- PC-8 ❌ History: search, rename, pin, delete
+- PC-8 ☑️ History: search, rename, pin, delete
 - PC-9 🟡 Copy; edit and resend
-- PC-11 ❌ Chat header names Posty, with its mascot
+- PC-11 ☑️ Chat header names Posty, with its mascot
 
 ## 11. Posty on mail
 - PM-1 🟡 Importance, status, reason per email
@@ -166,7 +166,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 ## 14. Settings
 - ST-1 ☑️ Opens on You (name, role, priorities)
 - ST-2 ☑️ Accounts: status + Test
-- ST-3 ☑️ Posty: model, Allow/Ask/Off per action
+- ST-3 ❌ Posty: model, Allow/Ask/Off per action
 - ST-4 ☑️ What Posty knows: edit, remove (→ IL-19)
 - ST-5 ☑️ Notifications, quiet hours, sound
 - ST-6 ☑️ Light / dark / system

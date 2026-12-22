@@ -66,10 +66,12 @@ from nexusai.modules.agent import (
     routines,
     scheduler,
     signals,
+    sources,
 )
 from nexusai.modules.agent import skills as skills_module
 from nexusai.modules.agent.kinds import address
 from nexusai.modules.agent.matters import RECENTLY_DONE_DAYS
+from nexusai.modules.agent.sources import brief
 from nexusai.modules.documents import module as documents_module
 from nexusai.modules.mail import module as mail
 from nexusai.modules.mail import rules as mail_rules
@@ -99,7 +101,6 @@ MAX_ROWS = 200
 MAX_CELL = 2000
 QUERY_SECONDS = 5.0
 PROGRESS_STEPS = 10_000
-SHOWN_IN_SUMMARY = 3
 SELECT_ONLY = re.compile(r"^\s*(select|with)\b", re.IGNORECASE)
 MOVABLE = {"inbox", "archive"}
 
@@ -645,14 +646,6 @@ def _pst_line(row: PstImport) -> str:
     return f"{row.name}: {state.get(row.status, row.status)}, {done}."
 
 
-def _brief(items: Iterable[str]) -> str:
-    """A few by name, so a summary stays one line however many there are."""
-    names = list(items)
-    if len(names) <= SHOWN_IN_SUMMARY:
-        return ", ".join(names)
-    return f"{', '.join(names[:SHOWN_IN_SUMMARY])} and {len(names) - SHOWN_IN_SUMMARY} more"
-
-
 def _lines(items: Iterable[str]) -> str:
     return "\n".join(f"- {item}" for item in items)
 
@@ -663,12 +656,6 @@ def specs(
     ctx = replace(ctx, actor="agent")
     db = ctx.bus.db
     documents = ctx.config.home / "documents"
-
-    def named(thread_id: int) -> str:
-        """What the person would recognize a conversation by, since its number means nothing."""
-        rows = db.fetch_all("SELECT subject FROM threads WHERE id = ?", (thread_id,))
-        subject = str(rows[0]["subject"]) if rows else ""
-        return f"“{subject}”" if subject else f"conversation {thread_id}"
 
     def _refused(checks: list[Callable[[], object]]) -> str | None:
         """Checked before anything is saved or asked, so a value the app can't use is never
@@ -695,7 +682,7 @@ def specs(
             return "Created tasks:\n" + "\n".join(made)
 
         titles = [task.title for task in tasks]
-        summary = f"Add {_brief(titles)}"
+        summary = f"Add {brief(titles)}"
         return guard(tool_call_id, "create_tasks", "data", summary, _lines(titles), work)
 
     def update_tasks(changes: list[_TaskChange], tool_call_id: str) -> str:
@@ -722,8 +709,7 @@ def specs(
                 planner.change_task(ctx, change.task_id, values)
             return f"Updated {len(changes)} tasks."
 
-        ids = [str(change.task_id) for change in changes]
-        summary = f"Change tasks {_brief(ids)}"
+        summary = f"Change {sources.listed(ctx, sources.TASK, [c.task_id for c in changes])}"
         return guard(tool_call_id, "update_tasks", "data", summary, "", work)
 
     def remove_tasks(task_ids: list[int], tool_call_id: str) -> str:
@@ -732,7 +718,7 @@ def specs(
             return f"Removed {len(task_ids)} tasks."
 
         titles = [str(r["title"]) for r in _rows("tasks", task_ids)]
-        summary = f"Remove {_brief(titles) or 'tasks'}"
+        summary = f"Remove {brief(titles) or 'tasks'}"
         return guard(tool_call_id, "remove_tasks", "data", summary, _lines(titles), work)
 
     def list_tasks(tool_call_id: str, include_done: bool = False, page: int = 1) -> str:
@@ -832,7 +818,7 @@ def specs(
             return "Reminders set:\n" + "\n".join(lines)
 
         titles = [item.title for item in reminders]
-        summary = f"Remind you: {_brief(titles)}"
+        summary = f"Remind you: {brief(titles)}"
         detail = _lines(f"{item.when[:16]}: {item.title}" for item in reminders)
         return guard(tool_call_id, "create_reminders", "data", summary, detail, work)
 
@@ -901,8 +887,8 @@ def specs(
                 planner.change_reminder(ctx, change.reminder_id, values)
             return f"Updated {len(changes)} reminders."
 
-        ids = [str(change.reminder_id) for change in changes]
-        summary = f"Change reminders {_brief(ids)}"
+        ids = [change.reminder_id for change in changes]
+        summary = f"Change {sources.listed(ctx, sources.REMINDER, ids)}"
         return guard(tool_call_id, "update_reminders", "data", summary, "", work)
 
     def remove_reminders(reminder_ids: list[int], tool_call_id: str) -> str:
@@ -911,7 +897,7 @@ def specs(
             return f"Removed {len(reminder_ids)} reminders."
 
         titles = [str(r["title"]) for r in _rows("reminders", reminder_ids)]
-        summary = f"Remove {_brief(titles) or 'reminders'}"
+        summary = f"Remove {brief(titles) or 'reminders'}"
         return guard(tool_call_id, "remove_reminders", "data", summary, _lines(titles), work)
 
     def list_reminders(tool_call_id: str, page: int = 1) -> str:
@@ -1037,8 +1023,8 @@ def specs(
             f"move to {move_to}" if move_to else "",
         ]
         action = ", ".join(item for item in doing if item) or "change"
-        names = [named(thread) for thread in thread_ids]
-        summary = f"{action.capitalize()}: {_brief(names)}"
+        names = sources.titles(ctx, sources.MAIL, thread_ids)
+        summary = f"{action.capitalize()}: {sources.listed(ctx, sources.MAIL, thread_ids)}"
         return guard(tool_call_id, "update_mail", "data", summary, _lines(names), work)
 
     def trash_mail(thread_ids: list[int], tool_call_id: str) -> str:
@@ -1047,8 +1033,8 @@ def specs(
                 mail.move_thread(MoveThread.model_validate({"id": thread, "to": "trash"}), ctx)
             return f"Moved {len(thread_ids)} conversations to Trash."
 
-        names = [named(thread) for thread in thread_ids]
-        summary = f"Move to Trash: {_brief(names)}"
+        names = sources.titles(ctx, sources.MAIL, thread_ids)
+        summary = f"Move to Trash: {sources.listed(ctx, sources.MAIL, thread_ids)}"
         return guard(tool_call_id, "trash_mail", "data", summary, _lines(names), work)
 
     # Categories
@@ -1102,7 +1088,7 @@ def specs(
             else item.name
             for item in categories
         )
-        summary = f"Create {_brief(names)}"
+        summary = f"Create {brief(names)}"
         return guard(tool_call_id, "create_mail_folders", "data", summary, detail, work)
 
     def update_category(
@@ -1146,7 +1132,7 @@ def specs(
                 mail.remove_category(CategoryName(name=name), ctx)
             return f"Removed {len(names)} categories. Their mail stays, without the label."
 
-        summary = f"Remove categories: {_brief(names)}"
+        summary = f"Remove categories: {brief(names)}"
         return guard(tool_call_id, "remove_mail_folders", "data", summary, _lines(names), work)
 
     def merge_categories(names: list[str], into: str, tool_call_id: str) -> str:
@@ -1154,7 +1140,7 @@ def specs(
             mail.merge_categories(MergeCategories(names=names, into=into), ctx)
             return f"Merged into {into}."
 
-        summary = f"Merge {_brief(names)} into {into}"
+        summary = f"Merge {brief(names)} into {into}"
         return guard(tool_call_id, "merge_mail_folders", "data", summary, "", work)
 
     def reorder_categories(names: list[str], tool_call_id: str) -> str:
@@ -1281,7 +1267,7 @@ def specs(
             mail.delete_rules(ctx, names)
             return f"Removed {len(names)} rules."
 
-        summary = f"Remove rules: {_brief(names)}"
+        summary = f"Remove rules: {brief(names)}"
         return guard(tool_call_id, "remove_rules", "data", summary, _lines(names), work)
 
     # Sending and drafts
@@ -1389,9 +1375,8 @@ def specs(
                 mail.remove_draft(RemoveDraftCommand(id=draft), ctx)
             return f"Removed {len(draft_ids)} drafts."
 
-        return guard(
-            tool_call_id, "remove_drafts", "data", f"Remove {len(draft_ids)} drafts", "", work
-        )
+        summary = f"Remove {sources.listed(ctx, sources.DRAFT, draft_ids)}"
+        return guard(tool_call_id, "remove_drafts", "data", summary, "", work)
 
     # PST archives
 
@@ -2149,9 +2134,9 @@ def specs(
         def work() -> str:
             for routine in found:
                 routines.remove(ctx, routine.id)
-            return f"Removed {_brief(titles)}. They won't run again."
+            return f"Removed {brief(titles)}. They won't run again."
 
-        summary = f"Remove routines: {_brief(titles)}"
+        summary = f"Remove routines: {brief(titles)}"
         return guard(tool_call_id, "remove_routines", "data", summary, _lines(titles), work)
 
     # Documents
@@ -2211,8 +2196,9 @@ def specs(
                 documents_module.update_document(command, ctx)
             return f"Updated {len(keys)} documents."
 
-        summary = f"File {len(keys)} documents"
-        return guard(tool_call_id, "update_documents", "data", summary, _lines(keys), work)
+        names = sources.titles(ctx, sources.DOCUMENT, keys)
+        summary = f"File {sources.listed(ctx, sources.DOCUMENT, keys)}"
+        return guard(tool_call_id, "update_documents", "data", summary, _lines(names), work)
 
     def remove_documents(keys: list[str], tool_call_id: str) -> str:
         def work() -> str:
@@ -2223,8 +2209,9 @@ def specs(
                     return f"Stopped at {key}: {error.message}"
             return f"Removed {len(keys)} documents."
 
-        summary = f"Remove {len(keys)} documents"
-        return guard(tool_call_id, "remove_documents", "data", summary, _lines(keys), work)
+        names = sources.titles(ctx, sources.DOCUMENT, keys)
+        summary = f"Remove {sources.listed(ctx, sources.DOCUMENT, keys)}"
+        return guard(tool_call_id, "remove_documents", "data", summary, _lines(names), work)
 
     # Panels
 
@@ -2279,7 +2266,7 @@ def specs(
             panels.save_board(PanelBoard(panels=kept), ctx)
             return f"Removed {len(board.panels) - len(kept)} panels."
 
-        summary = f"Remove panels: {_brief(panel_ids)}"
+        summary = f"Remove {sources.listed(ctx, sources.PANEL, panel_ids)}"
         return guard(tool_call_id, "remove_panels", "data", summary, "", work)
 
     return [

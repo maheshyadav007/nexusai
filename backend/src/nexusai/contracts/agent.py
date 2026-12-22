@@ -200,6 +200,9 @@ class SessionRow(BaseModel):
     talking_to: str | None = None
     # A room's chat: the messenger room it's about, whose messages show in it.
     room: int | None = None
+    pinned: bool = False
+    # The person's own chat, theirs to pin and delete: not an agent's, a room's or a routine's.
+    own: bool = False
 
 
 class ListSessions(BaseModel):
@@ -226,6 +229,13 @@ class RenameSession(BaseModel):
 
     id: str = Field(max_length=64)
     title: str = Field(min_length=1, max_length=200)
+
+
+class PinSession(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(max_length=64)
+    pinned: bool
 
 
 class SetSessionModel(BaseModel):

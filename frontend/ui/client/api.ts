@@ -182,6 +182,7 @@ import type {
   ModelCallView,
   RawReplies,
   Permissions,
+  PinSession,
   RenameSession,
   SessionAction,
   SessionList,
@@ -364,7 +365,9 @@ interface Commands {
   "session.queue.sendNow": [SessionAction, AgentDone];
   "session.seen": [SessionAction, AgentDone];
   "session.rename": [RenameSession, AgentDone];
+  "session.pin": [PinSession, AgentDone];
   "session.archive": [SessionAction, AgentDone];
+  "session.delete": [SessionAction, AgentDone];
   "approvals.decide": [DecideApproval, AgentDone];
   "approvals.decideMany": [DecideApprovals, AgentDone];
   "permissions.save": [Permissions, Permissions];

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import mimetypes
+import os
 import re
 import shutil
 import threading
@@ -102,6 +103,8 @@ FILE_TYPES = {
 # What agents make is searched. Scratch is only working files, so it can be looked at but isn't.
 INDEXED_FOLDER = "artifacts"
 BROWSABLE_FOLDERS = ("documents", "artifacts", "scratch", "memory", "prompts")
+# Opened from a link, though not listed: a plugin saved as a zip.
+READABLE_FOLDERS = (*BROWSABLE_FOLDERS, "exports")
 LISTING_LIMIT = 2000
 READ_LIMIT_BYTES = 50_000_000
 INLINE_TYPES = {
@@ -771,7 +774,7 @@ def _relative(ctx: Context, requested: str) -> Path:
     if not target.is_relative_to(home):
         raise CommandError("home.not_allowed", "That's outside your NexusAI Home.", 403)
     parts = target.relative_to(home).parts
-    if parts and parts[0] not in BROWSABLE_FOLDERS:
+    if parts and parts[0] not in READABLE_FOLDERS:
         raise CommandError("home.not_allowed", "NexusAI keeps that folder to itself.", 403)
     return target
 
@@ -787,6 +790,11 @@ def _entry(ctx: Context, path: Path, labels: dict[str, str]) -> HomeEntry:
         size=0 if path.is_dir() else info.st_size,
         modified=datetime.fromtimestamp(info.st_mtime, UTC).isoformat(),
     )
+
+
+def _has_files(folder: Path) -> bool:
+    """Every chat gets a scratch folder when it starts; most never put anything in it."""
+    return any(names for _, _, names in os.walk(folder))
 
 
 def _labels(ctx: Context, target: Path) -> dict[str, str]:
@@ -812,7 +820,9 @@ def list_home_folder(query: ListHomeFolder, ctx: Context) -> HomeFolder:
             (
                 path
                 for path in target.iterdir()
-                if not path.name.startswith(".") and not path.is_symlink()
+                if not path.name.startswith(".")
+                and not path.is_symlink()
+                and (target != home / "scratch" or path.is_file() or _has_files(path))
             ),
             key=lambda path: (not path.is_dir(), path.name.lower()),
         )[:LISTING_LIMIT]
