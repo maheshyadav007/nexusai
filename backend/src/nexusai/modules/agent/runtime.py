@@ -394,6 +394,7 @@ class SessionRuntime:
                         "text": turn["text"],
                         "created": turn["created"],
                         "origin": turn["origin"],
+                        "wakeup": _wakeup_of(turn),
                         "parts": [],
                     }
                 )
@@ -409,6 +410,7 @@ class SessionRuntime:
                     "parts": [json.loads(self._shown_part(session, p["part"])) for p in parts],
                     "feedback": turn["feedback"],
                     "origin": turn["origin"],
+                    "wakeup": _wakeup_of(turn),
                     "thread": _thread_of(turn["target"]),
                     "built": self._built(turn["id"]),
                 }
@@ -1864,6 +1866,14 @@ class SessionRuntime:
                     yield ": keepalive\n\n"
         finally:
             remove()
+
+
+def _wakeup_of(turn: Any) -> int | None:
+    """The wake-up that started this run, so its marker stands where its words would."""
+    if turn["origin"] != WAKEUP:
+        return None
+    found = json.loads(turn["context"] or "{}").get("wakeup")
+    return int(found) if found is not None else None
 
 
 def _thread_of(target: str | None) -> int | None:

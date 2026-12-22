@@ -1100,6 +1100,12 @@ def cancel_wakeup(command: WakeUpId, ctx: Context) -> AgentDone:
     return AgentDone()
 
 
+@agent_module.command("wakeups.undo")
+def undo_wakeup_cancel(command: WakeUpId, ctx: Context) -> AgentDone:
+    wakeups.undo(ctx, command.id)
+    return AgentDone()
+
+
 @agent_module.on("models.changed", "agent.triage_model_back")
 def model_changed(event: AppEvent, ctx: Context) -> None:
     if _triggers:

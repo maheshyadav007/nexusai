@@ -140,6 +140,8 @@ interface TurnFacts {
   versions?: Versions | null;
   origin?: string | null;
   thread?: number | null;
+  /** On a wake-up's own run: which one. */
+  wakeup?: number;
   /** Which agent's card answered: another agent when the person wrote "@handle". */
   agent?: string | null;
   /** What the answer was built from: the agent's file and the plugin it came with. */

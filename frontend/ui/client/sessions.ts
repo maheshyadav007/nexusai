@@ -47,6 +47,9 @@ export const useSessionQueue = (session: string) => useQuery({ queryKey: ["sessi
 export const useQueueMessage = () => useSessionCommand((input: { session: string; text: string }) => command("session.queue.add", input));
 export const useEditQueued = () => useSessionCommand((input: { id: number; text: string }) => command("session.queue.edit", input));
 export const useRemoveQueued = () => useSessionCommand((id: number) => command("session.queue.remove", { id }));
+// A chat's wake-ups. Whatever changes them says so (wakeups.changed), so nothing asks again here.
+export const useWakeUps = (session: string) => useQuery({ queryKey: ["wakeups", session], queryFn: () => query("wakeups.list", { session }) });
+export const useWakeUpAction = () => useMutation({ mutationFn: ({ action, id }: { action: "cancel" | "undo" | "runNow"; id: number }) => command(`wakeups.${action}`, { id }) });
 // Chats with an answer the person hasn't seen; the backend decides, so every screen agrees.
 export const useUnreadAnswers = () => useQuery({ queryKey: ["unread-answers"], queryFn: () => query("sessions.unread", {}) });
 // What / and @ offer, from the one registry, and what @ points at as the person types.

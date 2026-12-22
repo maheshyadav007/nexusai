@@ -221,6 +221,74 @@ def test_cancel_stops_it_before_and_after_it_came_due(
     assert f"this chat has no wake-up {found['id']}" in said(script.requests[-1])
 
 
+def test_undo_puts_a_cancelled_one_back_at_its_time_and_it_runs_once(
+    client: TestClient,  # noqa: F811
+    script: Script,  # noqa: F811
+) -> None:
+    session = new_session(client)
+    found = make(client, script, session)
+    do(client, "wakeups.cancel", id=found["id"])
+    for _ in range(2):  # a second press changes nothing
+        do(client, "wakeups.undo", id=found["id"])
+    assert listed(client, session) == [found]
+    clocked = "SELECT enabled, next_run FROM schedules WHERE kind = 'wakeup'"
+    assert tuple(db().fetch_all(clocked)[0]) == (1, found["due"])
+
+    # Run now, cancelled while the chat was busy, then put back: that press no longer counts.
+    script.gate = threading.Event()
+    start_turn(client, session, "Something long")
+    wait(lambda: status(client, session) == "running", "the chat to be busy")
+    do(client, "wakeups.runNow", id=found["id"])
+    do(client, "wakeups.undo", code=409, id=found["id"])
+    do(client, "wakeups.cancel", id=found["id"])
+    do(client, "wakeups.undo", id=found["id"])
+    assert state(client, session) == "waiting"
+    script.gate.set()
+    wait(lambda: status(client, session) == "done", "the chat to finish")
+    assert state(client, session) == "waiting"
+
+    due_ago(found["id"], minutes=1)
+    come_due()
+    wait(lambda: state(client, session) == "done", "the wake-up to run")
+    assert [turn["origin"] for turn in turns(session)].count("wakeup") == 1
+    do(client, "wakeups.undo", code=409, id=found["id"])
+    do(client, "wakeups.undo", code=404, id=999)
+    # The chat says which message is the wake-up's, so its marker takes that place.
+    messages = ask(client, "session.get", id=session)["messages"]
+    marked = [m["metadata"]["wakeup"] for m in messages if "wakeup" in m["metadata"]]
+    assert marked == [found["id"]]
+
+
+def test_undo_after_its_time_has_passed_is_refused_and_runs_nothing(
+    client: TestClient,  # noqa: F811
+    script: Script,  # noqa: F811
+) -> None:
+    session = new_session(client)
+    found = make(client, script, session)
+    do(client, "wakeups.cancel", id=found["id"])
+    due_ago(found["id"], minutes=1)
+    with db().transaction() as tx:  # as Cancel left it: the clock is off
+        tx.execute("UPDATE schedules SET next_run = NULL WHERE kind = 'wakeup'")
+    refused = client.post("/api/commands/wakeups.undo", json={"id": found["id"]})
+    assert refused.status_code == 409 and "has passed" in refused.json()["message"]
+    come_due()
+    module.wake_triggers()
+    assert state(client, session) == "cancelled" and len(turns(session)) == 1
+
+
+def test_undo_keeps_to_ten_waiting(client: TestClient, script: Script) -> None:  # noqa: F811
+    session = new_session(client)
+    stream_parts(client, session, "Hello")
+    ctx = module.current().ctx
+    later = datetime.now(UTC).replace(second=0, microsecond=0) + timedelta(days=1)
+    found = [wakeups.add(ctx, session, f"Part {n}", later, True) for n in range(10)]
+    wakeups.cancel(ctx, found[0].id)
+    wakeups.add(ctx, session, "Another", later, True)
+    with pytest.raises(CommandError, match="already has 10 wake-ups waiting"):
+        wakeups.undo(ctx, found[0].id)
+    assert wakeups.get(db(), found[0].id).status == "cancelled"
+
+
 def test_with_no_model_it_waits_for_one(client: TestClient, script: Script) -> None:  # noqa: F811
     session = new_session(client)
     found = make(client, script, session)

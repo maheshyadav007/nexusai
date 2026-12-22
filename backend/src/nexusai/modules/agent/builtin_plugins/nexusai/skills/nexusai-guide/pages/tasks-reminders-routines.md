@@ -16,9 +16,10 @@ description: Tasks and reminders, wake-ups in a chat, and routines that run by t
 
 A **wake-up** has {{agent.session.name}} carry on in the same chat at a later time, once, with everything said there: "do this at 2:30", "check again on Friday". {{agent.session.name}} can also set one itself to finish what it promised.
 
-- Tools: `wake_me` (a time, or minutes from now, and what for), `list_wakeups` and `cancel_wakeup`, for the chat it's in. There is no marker for them on the screen yet: the person asks {{agent.session.name}} what's waiting, or to cancel one.
-- If the chat is busy it waits and goes next. If the chat was archived, it carries on in a new one and says so. Deleting a chat removes its wake-ups.
-- One missed while the app was closed runs at the next start if it's less than a day late, and knows it's late. An older one is missed and doesn't run by itself.
+- Tools: `wake_me` (a time, or minutes from now, and what for), `list_wakeups` and `cancel_wakeup`, for the chat it's in.
+- Each one shows in its chat, under the answer it was set in: its time, what it's for, and Cancel. Undo puts a cancelled one back, until its time has passed. When one is scrolled out of view, a line above the box says how many are waiting; it opens to a list with a cross on each. Once it has run, its marker sits above that answer.
+- If the chat is busy it says Waiting to start and goes next. If the chat was archived, it carries on in a new one and says so. Deleting a chat removes its wake-ups.
+- One missed while the app was closed runs at the next start if it's less than a day late, and knows it's late. An older one says Missed and runs only with Run now, and so does one that failed.
 - It runs in the chat's mode, and never with more permission than when it was set. Plan mode can't set one, and neither can a run started by someone else's mention.
 - At most 10 wait in one chat, and at most 10 can follow one another without the person writing.
 - They aren't routines and don't show on the Routines page.

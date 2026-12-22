@@ -2,7 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { defineConfig } from "@playwright/test";
-import { APP, BACKEND } from "./e2e/ports";
+import { APP, BACKEND, IMAP_PORT, MAIL_CONTROL, MODEL, SMTP_PORT } from "./e2e/ports";
 
 // Workers reload this file, so they must find the same folder as the servers.
 const home = (process.env.E2E_HOME ??= mkdtempSync(join(tmpdir(), "nexusai-e2e-")));
@@ -17,9 +17,9 @@ export default defineConfig({
   use: { baseURL: APP, contextOptions: { reducedMotion: "reduce" } },
   webServer: [
     // A fake ChatGPT and a test secrets file, so tests never reach a real account or the Keychain.
-    { command: "uv run --quiet python tests/fake_chatgpt.py", cwd: "../backend", url: "http://127.0.0.1:8766/docs", env: { VIRTUAL_ENV: "" }, reuseExistingServer: false },
-    { command: "uv run --quiet python tests/fake_mail.py", cwd: "../backend", url: "http://127.0.0.1:8767/", env: { VIRTUAL_ENV: "" }, reuseExistingServer: false },
-    { command: "uv run --quiet nexusai-backend", cwd: "../backend", url: `${BACKEND}/api/health`, env: { NEXUSAI_PORT: new URL(BACKEND).port, NEXUSAI_ALLOWED_ORIGINS: APP, NEXUSAI_LEARN_EMAILS: "0", NEXUSAI_APP_DATA: join(home, "app-data"), VIRTUAL_ENV: "", NEXUSAI_MODEL_HUB: "http://127.0.0.1:9", NEXUSAI_CHATGPT_ISSUER: "http://127.0.0.1:8766", NEXUSAI_CHATGPT_BASE_URL: "http://127.0.0.1:8766/codex", NEXUSAI_SECRETS_TEST_FILE: join(home, "secrets.json"), NEXUSAI_CLAUDE_CLI: `python3 ${resolve("../backend/tests/fake_claude.py")}` }, reuseExistingServer: false },
+    { command: "uv run --quiet python tests/fake_chatgpt.py", cwd: "../backend", url: `${MODEL}/docs`, env: { VIRTUAL_ENV: "", FAKE_CHATGPT_PORT: new URL(MODEL).port }, reuseExistingServer: false },
+    { command: "uv run --quiet python tests/fake_mail.py", cwd: "../backend", url: MAIL_CONTROL, env: { VIRTUAL_ENV: "", FAKE_MAIL_CONTROL_PORT: new URL(MAIL_CONTROL).port, FAKE_IMAP_PORT: String(IMAP_PORT), FAKE_SMTP_PORT: String(SMTP_PORT) }, reuseExistingServer: false },
+    { command: "uv run --quiet nexusai-backend", cwd: "../backend", url: `${BACKEND}/api/health`, env: { NEXUSAI_PORT: new URL(BACKEND).port, NEXUSAI_ALLOWED_ORIGINS: APP, NEXUSAI_LEARN_EMAILS: "0", NEXUSAI_APP_DATA: join(home, "app-data"), VIRTUAL_ENV: "", NEXUSAI_MODEL_HUB: "http://127.0.0.1:9", NEXUSAI_CHATGPT_ISSUER: MODEL, NEXUSAI_CHATGPT_BASE_URL: `${MODEL}/codex`, NEXUSAI_SECRETS_TEST_FILE: join(home, "secrets.json"), NEXUSAI_CLAUDE_CLI: `python3 ${resolve("../backend/tests/fake_claude.py")}` }, reuseExistingServer: false },
     // Its own build folder too, so the person's build in .next is never overwritten.
     { command: `node_modules/.bin/next dev -p ${new URL(APP).port}`, url: `${APP}/gallery`, env: { NEXUSAI_APP_DATA: join(home, "app-data"), NEXUSAI_DESKTOP_BACKEND_URL: BACKEND, NEXUSAI_ALLOWED_ORIGINS: APP, NEXUSAI_NEXT_DIR: ".next-e2e" }, reuseExistingServer: false, timeout: 120_000 },
   ],

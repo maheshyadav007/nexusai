@@ -46,6 +46,27 @@ export function useShortDate(): (value: string) => string {
   };
 }
 
+/** When something is set for or happened: "14:30" today, "Thu 09:00" in the week ahead, and
+ *  "Sat 19 Dec, 09:00" beyond it or before today. On the same day as `beside`, just the time. */
+export function useWhen(): (value: string, beside?: string) => string {
+  const { data } = useSettings();
+  const locale = DATE_ORDER[data?.date_format ?? "system"];
+  const time = data?.time_format ?? "system";
+  const clock = new Intl.DateTimeFormat(locale, { timeStyle: "short", ...(time === "system" ? {} : { hour12: time === "12" }) });
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
+  const day = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
+  const year = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
+  return (value, beside) => {
+    const date = new Date(value);
+    const now = new Date();
+    if (date.toDateString() === (beside ? new Date(beside) : now).toDateString()) return clock.format(date);
+    // A week from today has today's weekday, so it needs its date.
+    const week = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
+    if (date > now && date < week) return `${weekday.format(date)} ${clock.format(date)}`;
+    return `${weekday.format(date)} ${(date.getFullYear() === now.getFullYear() ? day : year).format(date)}, ${clock.format(date)}`;
+  };
+}
+
 /** Just the time, for a message in today's conversation. */
 export function useTimeOnly(): (value: string) => string {
   const { data } = useSettings();

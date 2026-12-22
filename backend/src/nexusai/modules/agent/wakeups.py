@@ -135,16 +135,20 @@ def due_at(when: str | None, minutes: int | None) -> datetime:
     return due
 
 
-def check_limits(ctx: Context, session: str) -> None:
-    db, limits = ctx.bus.db, ctx.config.wakeups
-    waiting = sum(w.status in {"waiting", "queued"} for w in listing(db, session).wakeups)
-    if waiting >= limits.max_waiting:
+def check_waiting(ctx: Context, session: str) -> None:
+    waiting = sum(w.status in {"waiting", "queued"} for w in listing(ctx.bus.db, session).wakeups)
+    if waiting >= ctx.config.wakeups.max_waiting:
         raise CommandError(
             "wakeup.too_many",
             f"This chat already has {waiting} wake-ups waiting, the most it can have. Cancel one"
             " first, or do more in one of them.",
             429,
         )
+
+
+def check_limits(ctx: Context, session: str) -> None:
+    check_waiting(ctx, session)
+    db, limits = ctx.bus.db, ctx.config.wakeups
     in_a_row = db.fetch_all(
         "SELECT COUNT(*) AS n FROM routines WHERE use = 'wakeup' AND session = ?"
         " AND set_in_turn > (SELECT COALESCE(MAX(id), 0) FROM agent_turns WHERE session = ?"
@@ -221,6 +225,38 @@ def cancel(ctx: Context, identifier: int) -> None:
             (schedule,),
         )
         _changed(ctx, work, identifier, found.session)
+
+
+def undo(ctx: Context, identifier: int) -> None:
+    """Takes a Cancel back: it waits again for the time it had. One whose time has passed stays
+    cancelled, so taking back a Cancel never starts anything."""
+    db = ctx.bus.db
+    # Together, so two put back at once can't both be the last one allowed.
+    with db.serialized():
+        found = get(db, identifier)
+        if found.status == "waiting":
+            return
+        if found.status != "cancelled":
+            raise CommandError("wakeup.changed", "It isn't cancelled.", 409)
+        if datetime.fromisoformat(found.due) <= datetime.now(UTC):
+            raise CommandError(
+                "wakeup.past",
+                f"Its time, {clock.local(found.due)}, has passed. Ask for a new one.",
+                409,
+            )
+        check_waiting(ctx, found.session)
+        schedule = _row(db, identifier)["schedule"]
+        with ctx.bus.unit_of_work() as work:
+            _set_state(work.tx, identifier, "waiting")
+            work.tx.execute(
+                "UPDATE schedules SET enabled = 1, next_run = ? WHERE id = ?",
+                (found.due, schedule),
+            )
+            # A Run now cancelled before it started: left here, it would read as this one's run.
+            work.tx.execute(
+                "DELETE FROM trigger_runs WHERE schedule = ? AND status = 'skipped'", (schedule,)
+            )
+            _changed(ctx, work, identifier, found.session)
 
 
 def run_now(ctx: Context, identifier: int) -> None:

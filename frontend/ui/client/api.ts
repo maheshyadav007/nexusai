@@ -4,6 +4,7 @@ import type { AgentMap, CheckId, CheckList, GetAgentMap, GetRunTree, ListChecks,
 import type { ExportData, ExportStarted, GetResources, Resources } from "./contracts.generated";
 import type { ChatEntries, ChatThings, FindChatThings, ListChatEntries } from "./contracts.generated";
 import type { EditQueued, GetSessionQueue, ListUnreadAnswers, QueueMessage, RemoveQueued, SessionQueue, UnreadAnswers } from "./contracts.generated";
+import type { ListWakeUps, WakeUpId, WakeUpList } from "./contracts.generated";
 import type { GetSubjectTags, SubjectTags } from "./contracts.generated";
 import type { HiddenFromAi, HideByRule, HideFromAi, HideFromAiPreview, HidePreview, UndoHide } from "./contracts.generated";
 import type { AddMcpConnection, ListMcpCalls, ListMcpConnections, McpCalls, McpConnection, McpConnectionAdded, McpConnections, RemoveMcpConnection, UpdateMcpConnection } from "./contracts.generated";
@@ -364,6 +365,9 @@ interface Commands {
   "session.queue.edit": [EditQueued, SessionQueue];
   "session.queue.remove": [RemoveQueued, SessionQueue];
   "session.queue.sendNow": [SessionAction, AgentDone];
+  "wakeups.cancel": [WakeUpId, AgentDone];
+  "wakeups.undo": [WakeUpId, AgentDone];
+  "wakeups.runNow": [WakeUpId, AgentDone];
   "session.seen": [SessionAction, AgentDone];
   "session.rename": [RenameSession, AgentDone];
   "session.pin": [PinSession, AgentDone];
@@ -563,6 +567,7 @@ interface Queries {
   "budgets.get": [GetBudgetSettings, BudgetSettings];
   "session.get": [SessionAction, SessionView];
   "chat.choice": [GetChatChoice, ChatChoice];
+  "wakeups.list": [ListWakeUps, WakeUpList];
   "session.queue": [GetSessionQueue, SessionQueue];
   "sessions.unread": [ListUnreadAnswers, UnreadAnswers];
   "chat.entries": [ListChatEntries, ChatEntries];
