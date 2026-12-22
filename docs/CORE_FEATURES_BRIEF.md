@@ -118,6 +118,8 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-8 ☑️ History: search, rename, pin, delete
 - PC-9 🟡 Copy; edit and resend
 - PC-11 ☑️ Chat header names Posty, with its mascot
+- PC-12 🟡 Carries on in the same chat at a set time, once; late ones say so
+- PC-13 ❌ Wake-up marker in the chat: time, purpose, Cancel; Missed with Run now
 
 ## 11. Posty on mail
 - PM-1 🟡 Importance, status, reason per email

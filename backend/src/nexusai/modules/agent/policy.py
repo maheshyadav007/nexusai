@@ -370,6 +370,15 @@ TOOL_ENTRIES = (
         ASK,
     ),
     ToolEntry("remove_routines", AGENTS, "Remove schedules", "Delete schedules.", "data", ASK),
+    ToolEntry(
+        "wake_me",
+        AGENTS,
+        "Set wake-ups",
+        "Carry on in the same chat at a later time.",
+        "data",
+    ),
+    ToolEntry("list_wakeups", AGENTS, "See wake-ups", "See the chat's wake-ups.", "read"),
+    ToolEntry("cancel_wakeup", AGENTS, "Cancel wake-ups", "Cancel one in the chat.", "data"),
 )
 TOOLS_BY_NAME = {entry.name: entry for entry in TOOL_ENTRIES}
 
@@ -514,7 +523,7 @@ def section_of(entry: ToolEntry) -> str:
     if entry.group in (FILES, COMMANDS):
         return "Your computer"
     if entry.group == AGENTS:
-        if "schedule" in entry.name or "routine" in entry.name:
+        if any(word in entry.name for word in ("schedule", "routine", "wake")):
             return "Routines"
         return "Integrations"
     return {

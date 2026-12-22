@@ -213,7 +213,7 @@ def entries(ctx: Context, is_running: Any) -> list[AgentEntry]:
         *(
             _schedule_entry(ctx, row, is_running)
             for row in schedules
-            if row["kind"] not in ("mail-hourly", "night-shift")
+            if row["kind"] not in ("mail-hourly", "night-shift", "wakeup")
         ),
         *_custom_triggers(ctx, is_running),
     ]

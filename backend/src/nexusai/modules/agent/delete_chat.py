@@ -17,7 +17,7 @@ import structlog
 
 from nexusai.kernel.database import Database
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import routines, team, tools
+from nexusai.modules.agent import routines, team, tools, wakeups
 from nexusai.modules.notifications import module as notifications
 
 if TYPE_CHECKING:
@@ -141,13 +141,15 @@ def _delete_rows(ctx: Context, session: str, chats: list[str]) -> list[int]:
         run(f"UPDATE agent_channel SET owner_turn = NULL WHERE owner_turn {turns}")
         # A routine it proposed that they never kept was a question of this chat's.
         for row in tx.execute(
-            f"SELECT id, kind, ref FROM routines WHERE status = 'proposed' AND proposed_in {inside}",
+            f"SELECT id, kind, ref FROM routines WHERE status = 'proposed' AND use = 'routine'"
+            f" AND proposed_in {inside}",
             chats,
         ).fetchall():
             tx.execute(f"DELETE FROM {routines.TABLES[row['kind']]} WHERE id = ?", (row["ref"],))
             tx.execute("DELETE FROM routine_versions WHERE routine = ?", (row["id"],))
             tx.execute("DELETE FROM routines WHERE id = ?", (row["id"],))
         run(f"UPDATE routines SET proposed_in = NULL WHERE proposed_in {inside}")
+        wakeups.delete_with(tx, chats)
 
         # What stays, without the chat: how much was used, that a tool ran, and what it did.
         run(f"UPDATE feedback SET run = NULL WHERE run {turns}")

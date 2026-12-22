@@ -1602,7 +1602,7 @@ LEAD_SHOWN = ALWAYS_SHOWN | {
     "read_item", "search_matters", "search_mail", "search_documents", "read_thread",
     "list_mail", "update_mail", "draft_reply", "draft_forward", "list_drafts",
     "list_tasks", "list_reminders", "create_tasks", "create_reminders", "list_mail_folders",
-    "list_rules", "list_routines", "list_panels",
+    "list_rules", "list_routines", "list_panels", "wake_me",
     "team_assign", "team_inbox", "team_message", "team_close",
 }  # fmt: skip
 MAIL_SHOWN = ALWAYS_SHOWN | {

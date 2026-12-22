@@ -54,6 +54,16 @@ class MessagesConfig:
 
 
 @dataclass(frozen=True)
+class WakeupsConfig:
+    # Waiting in one chat at once.
+    max_waiting: int
+    # Set one after another without the person writing in the chat.
+    max_in_a_row: int
+    # Later than this it's missed, and runs only when the person says so.
+    missed_after_hours: float
+
+
+@dataclass(frozen=True)
 class SystemMail:
     """The company's server, set once for everyone. People only give a login and password."""
 
@@ -163,6 +173,7 @@ class Config:
     chatgpt: ChatGptConfig
     mail: MailConfig
     messages: MessagesConfig
+    wakeups: WakeupsConfig
     agent: AgentConfig
     team: TeamConfig
     # What the model sees of a conversation. Settings can change it, so it's checked there.
@@ -307,6 +318,7 @@ def load_config(home_dir: Path | None = None) -> Config:
             **{**raw["mail"], "starter_categories": tuple(raw["mail"]["starter_categories"])}
         ),
         messages=MessagesConfig(**raw["messages"]),
+        wakeups=WakeupsConfig(**raw["wakeups"]),
         agent=AgentConfig(
             **{
                 **raw["agent"],
