@@ -117,26 +117,6 @@ def last_turn(ctx: Context, thread: int) -> int | None:
     return int(rows[0]["turn"]) if rows else None
 
 
-def propose_from_correction(
-    ctx: Context, sender: str, field: str, value: str, account: str, evidence: list[str]
-) -> None:
-    """Three corrections of one field for one sender propose a Mail instruction; Posty asks.
-    shortcut: a fixed rule, until the round-2 consolidator passes its check (decision 15)."""
-    from nexusai.modules.agent import cards, memory_rows
-
-    memory_rows.write(
-        ctx,
-        text=f"For mail from {sender}, prefer {field} = {value}. Treat a clearly different request as an exception and explain it.",
-        kind="instruction",
-        source=cards.name(ctx.bus.db, "mail"),
-        status="proposed",
-        agent="mail",
-        account=account,
-        who=[sender],
-        evidence=evidence,
-    )
-
-
 def save_prompt_version(ctx: Context, kind: str, name: str, content: str) -> None:
     with ctx.bus.db.transaction() as tx:
         last = tx.execute(

@@ -1502,6 +1502,10 @@ class SetBuiltInRoutine(BaseModel):
     enabled: bool
 
 
+# What Night shift learns from besides chats, each with its own switch.
+NightPart = Literal["corrections"]
+
+
 class ScheduleList(BaseModel):
     schedules: list[ScheduleRow]
     built_in: list[BuiltInRoutine] = Field(default_factory=list)
@@ -1513,6 +1517,7 @@ class ScheduleList(BaseModel):
     morning_brief_next: str | None = None
     # Learning about the person from their chats overnight.
     night_shift_enabled: bool = False
+    night_parts: dict[NightPart, bool] = Field(default_factory=dict)
 
 
 class RemoveSchedule(BaseModel):
@@ -1534,6 +1539,7 @@ class SetDefaults(BaseModel):
     live_mail_enabled: bool | None = None
     morning_brief_enabled: bool | None = None
     night_shift_enabled: bool | None = None
+    night_parts: dict[NightPart, bool] | None = None
 
 
 class TodayThread(BaseModel):

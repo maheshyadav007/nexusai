@@ -218,7 +218,7 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-26 ☑️ One feedback log: each action, old/new, refs, the deciding turn · M4 Feedback
 - IL-27 🟡 /remember → write_memory, active, says where it went · M9 Posty
 - IL-28 🟡 Push a small core with a header; pull more with read_memory · M5 Recall
-- IL-29 ❌ Night shift learns from your corrections: groups become proposed rows; dashboard · M10 Consolidator (Night shift)
+- IL-29 ❌ Night shift learns from your corrections: groups become proposed rows (built); dashboard (needs a mockup) · M10 Consolidator (Night shift)
 - IL-30 ❌ Posty asks about 1–2 suggestions in passing, once a day, after the morning brief · M9 Posty
 - IL-31 🟡 Recall: exact scope, keyword + meaning by rank (hiring finds recruitment), keyword fallback · M5 Recall
 - IL-32 🟡 Every output field names its reader · M7, M8
@@ -238,3 +238,4 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-46 🟡 Memory topics: who you are and your style in every run, a project or person when named, habits never · M3 Memory, M5 Recall
 - IL-47 🟡 Night shift: learns from your chats overnight; your own words used, the rest suggested · M10 Consolidator (Night shift)
 - IL-48 ☑️ Learning overnight has one switch in Settings › Privacy › Learning · M10 Consolidator (Night shift)
+- IL-49 🟡 Each thing it learns from besides chats has its own switch · M10 Consolidator (Night shift)

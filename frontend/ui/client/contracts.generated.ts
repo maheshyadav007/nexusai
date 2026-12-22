@@ -2765,6 +2765,9 @@ export type TimeCheckEnabled1 = boolean | null;
 export type LiveMailEnabled1 = boolean | null;
 export type MorningBriefEnabled1 = boolean | null;
 export type NightShiftEnabled1 = boolean | null;
+export type NightParts1 = {
+  [k: string]: boolean;
+} | null;
 export type Id74 = number;
 export type Subject13 = string;
 export type People1 = string[];
@@ -8424,7 +8427,11 @@ export interface ScheduleList {
   morning_brief_time?: MorningBriefTime;
   morning_brief_next?: MorningBriefNext;
   night_shift_enabled?: NightShiftEnabled;
+  night_parts?: NightParts;
   [k: string]: unknown;
+}
+export interface NightParts {
+  [k: string]: boolean;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -8449,6 +8456,7 @@ export interface SetDefaults {
   live_mail_enabled?: LiveMailEnabled1;
   morning_brief_enabled?: MorningBriefEnabled1;
   night_shift_enabled?: NightShiftEnabled1;
+  night_parts?: NightParts1;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema

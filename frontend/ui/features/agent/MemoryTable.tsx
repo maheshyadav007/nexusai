@@ -223,7 +223,7 @@ function Evidence({ items }: { items: readonly string[] }) {
           const [, session, words] = /^chat:([\w-]+)#\d+ ([\s\S]+)$/.exec(item) ?? [];
           return (
             <li key={item}>
-              {session ? <Link href={`/agent/sessions/${session}`} className="underline underline-offset-2">“{words}”</Link> : /^feedback:\d+$/.test(item) ? t("memory.from.feedback") : `“${item}”`}
+              {session ? <Link href={`/agent/sessions/${session}`} className="underline underline-offset-2">“{words}”</Link> : /^feedback:/.test(item) ? t("memory.from.feedback") : `“${item}”`}
             </li>
           );
         })}

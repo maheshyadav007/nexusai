@@ -1,6 +1,6 @@
 # Night shift: learning about the person
 
-Status, 2026-12-22: **steps 1 and 2 built, tested with the fake model only; steps 3 to 6 not started.** Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
+Status, 2026-12-22: **steps 1 to 3 built, tested with the fake model only; steps 4 to 6 not started.** Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
 
 **Parked by the person:** where and how Posty asks about what it guessed. This plan is the learning only.
 
@@ -62,7 +62,7 @@ Five things are worth noting:
 **What's missing:**
 
 1. **Nothing looks back.** Posty saves something only when it notices during a chat, at most 3 per run.
-2. The only learning from corrections is one rule: the same correction three times for one sender (`propose_from_correction`).
+2. The only learning from corrections is one rule: the same correction three times for one sender (`propose_from_correction`, gone since step 3).
 3. A fact has no topic, so "who I am" competes for room with everything else.
 4. Nobody notices repeated requests.
 5. How the person changes Posty's drafts before sending isn't recorded (`handle_sent` records that they replied, not what they changed).
@@ -253,6 +253,16 @@ Each ships alone on its own branch, passes `make check` with the fake model, and
 
 - Feedback grouped by code and read the same way. `propose_from_correction` goes once this passes the cases it covers.
 - **Done when:** the fixture corrections give one proposed note with its evidence, and one-off corrections give none.
+
+**Built 2026-12-22. What was settled while building** (steps 4 and 5 work the same way):
+
+- **Code finds the group, its evidence and who it's about; the model only words it**, in one sentence, with a short prompt of its own (`prompts/night-corrections.md`). So there's no quote to check. Instead a wording is dropped when it has a name or number the group doesn't, something private, or what they already said no to for the same sender.
+- **A group is three emails from one sender with the same re-mark** (folder, status or importance), and none after them that says otherwise. An email counts once, by what they last made it; one they took back doesn't count. This is what the old rule covered, and `propose_from_correction` is gone. Suggestions now come overnight, not on the third correction.
+- **More of the same adds evidence with no model call.** A new wish rewords Night shift's own open suggestion. One they answered is left alone.
+- **Mail kept from the AI, in the trash or gone** is left out, so moving mail into a kept folder teaches nothing.
+- **Not read yet:** matters dismissed, tasks kept or dismissed, and 👍/👎.
+- **Each part has its own switch** under the main one, on to start with.
+- **A chat deleted while it's being read** leaves nothing behind (step 2's run too).
 
 ### Step 4. Repeated work
 

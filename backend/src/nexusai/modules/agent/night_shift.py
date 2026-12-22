@@ -1,5 +1,6 @@
 """Night shift: goes over the person's chats while they're away and notes what they said about
-themselves, so agents know them from the next run on (docs/NIGHT_SHIFT_PLAN.md).
+themselves, so agents know them from the next run on (docs/NIGHT_SHIFT_PLAN.md). What they did,
+rather than said, is grouped by code in night_groups.py and saved here.
 
 Code collects, checks and saves. The model does one thing: say what a batch of messages shows.
 What it answers is never trusted: a note is active only when code finds it said outright, in the
@@ -12,12 +13,13 @@ from collections import Counter
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any, Literal
 
 import structlog
 from pydantic import BaseModel, Field, ValidationError
 
-from nexusai.contracts.agent import GuardRules, MemoryRow, MemoryTopic
+from nexusai.contracts.agent import GuardRules, MemoryRow, MemoryTopic, NightPart
 from nexusai.kernel import textmatch
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.logging import SECRET_VALUES
@@ -64,6 +66,15 @@ FEWEST_WORDS = 3
 # A chat counts as over once the person hasn't written for this long.
 QUIET_SECONDS = 120
 Outcome = Literal["paused", "done", "failed", "skipped"]
+
+
+def part_on(ctx: Context, part: NightPart) -> bool:
+    """On until the person turns it off (Settings › Privacy › Learning)."""
+    rows = ctx.bus.db.fetch_all(
+        "SELECT value FROM agent_defaults WHERE key = ?", (f"night_{part}",)
+    )
+    return not rows or rows[0]["value"] == "1"
+
 
 # Tools that show the model nobody else's words. A chat that used any other only proposes, so a
 # new tool is unsafe until it's listed here.
@@ -298,7 +309,7 @@ def _set_cursor(tx: Any, source: str, last: object) -> None:
     )
 
 
-def _since(db: Database) -> str:
+def looked_from(db: Database) -> str:
     """How far back the first run looked. Nothing earlier is ever read."""
     rows = db.fetch_all("SELECT last FROM night_cursors WHERE source = ?", (SINCE,))
     if rows:
@@ -326,7 +337,7 @@ def next_batch(ctx: Context) -> Batch | None:
     """The next messages worth a look, from one chat. Those with nothing in them to read are
     passed over here, so they never cost a call."""
     db = ctx.bus.db
-    since = _since(db)
+    since = looked_from(db)
     while True:
         first = db.fetch_all(f"SELECT t.session {_UNREAD} ORDER BY t.id LIMIT 1", (since,))  # noqa: S608
         if not first:
@@ -511,11 +522,12 @@ def says_same(first: str, second: str) -> bool:
     )
 
 
-def _declined(ctx: Context, texts: list[str]) -> set[str]:
+def _declined(ctx: Context, texts: list[str], no: list[str] | None = None) -> set[str]:
     """Which of these say what the person already said no to, by words or by meaning."""
     from nexusai.modules.semantic import module as semantic
 
-    no = [row.text for row in memory_rows.listing(ctx, status="declined")]
+    if no is None:
+        no = [row.text for row in memory_rows.listing(ctx, status="declined")]
     found = {text for text in texts if any(textmatch.same(text, old) for old in no)}
     engine = semantic.engine()
     if engine is None or not no:
@@ -568,6 +580,8 @@ def save(ctx: Context, run: int, batch: Batch, shown: list[MemoryRow], notes: li
     counts: Counter[str] = Counter(dropped=len(notes) - len(good))
     room = True
     with ctx.bus.unit_of_work() as work:
+        if not db.fetch_all("SELECT 1 FROM agent_sessions WHERE id = ?", (batch.session,)):
+            return True  # Deleted while it was being read: nothing may point at it.
         saved = int(
             work.tx.execute("SELECT saved FROM night_runs WHERE id = ?", (run,)).fetchone()["saved"]
         )
@@ -585,17 +599,21 @@ def save(ctx: Context, run: int, batch: Batch, shown: list[MemoryRow], notes: li
         if room:
             _set_cursor(work.tx, f"chat:{batch.session}", batch.through)
             counts["batches"] += 1
-        row = work.tx.execute("SELECT counts FROM night_runs WHERE id = ?", (run,)).fetchone()
-        work.tx.execute(
-            "UPDATE night_runs SET read = read + ?, saved = ?, counts = ? WHERE id = ?",
-            (
-                len(batch.messages) if room else 0,
-                saved,
-                json.dumps(Counter(json.loads(row["counts"])) + counts),
-                run,
-            ),
-        )
+        _count(work.tx, run, len(batch.messages) if room else 0, saved, counts)
     return room
+
+
+def _count(tx: Any, run: int, read: int, saved: int, counts: Counter[str]) -> None:
+    row = tx.execute("SELECT counts FROM night_runs WHERE id = ?", (run,)).fetchone()
+    tx.execute(
+        "UPDATE night_runs SET read = read + ?, saved = ?, counts = ? WHERE id = ?",
+        (read, saved, json.dumps(Counter(json.loads(row["counts"])) + counts), run),
+    )
+
+
+def _with(old: list[str], new: list[str]) -> list[str]:
+    """The newest evidence, each once."""
+    return list(dict.fromkeys([*old, *new]))[-MOST_EVIDENCE:]
 
 
 def _save_one(
@@ -640,8 +658,7 @@ def _save_one(
             and sure(target.text, target.topic)
             else "proposed"
         )
-        full = len(target.evidence) >= MOST_EVIDENCE or evidence in target.evidence
-        if full and now_status == target.status:
+        if evidence in target.evidence and now_status == target.status:
             return "same"
         memory_rows.edit(
             ctx,
@@ -650,7 +667,7 @@ def _save_one(
             author=AGENT,
             work=work,
             status=now_status,
-            evidence=target.evidence if full else [*target.evidence, evidence],
+            evidence=_with(target.evidence, [evidence]),
         )
         return "same"
     topic: MemoryTopic = note.topic
@@ -676,7 +693,7 @@ def _save_one(
             status=status,
             text=note.text,
             topic=topic,
-            evidence=[*target.evidence, evidence][-MOST_EVIDENCE:],
+            evidence=_with(target.evidence, [evidence]),
         )
         return "changed"
     if not room:
@@ -694,6 +711,168 @@ def _save_one(
         work=work,
     )
     return status
+
+
+# What they did, grouped by code (night_groups.py)
+
+
+@dataclass
+class Group:
+    """Things the person did that show one wish. Code has decided that they belong together, so
+    the model only words it, and whatever it says is a suggestion."""
+
+    part: NightPart
+    material: str
+    # `feedback:<id>` or `chat:<session>#<turn> words`, oldest first.
+    evidence: list[str]
+    # Where each cursor stands once this is saved.
+    cursors: dict[str, object]
+    topic: MemoryTopic = "style"
+    kind: memory_rows.Kind = "instruction"
+    agent: str = "all"
+    account: str | None = None
+    who: list[str] = field(default_factory=list)
+    # What showed something different before: a suggestion made from it is reworded, not joined.
+    before: list[str] = field(default_factory=list)
+
+
+class _SaveNote(BaseModel):
+    text: str = Field(description="One short sentence. Empty when there's no clear wish.")
+
+
+def _refs(evidence: list[str]) -> set[str]:
+    return {item.split(" ", 1)[0] for item in evidence}
+
+
+def _made_from(rows: list[MemoryRow], evidence: list[str], topic: str) -> list[MemoryRow]:
+    """The rows this evidence is already behind, those in use first."""
+    refs = _refs(evidence)
+    found = [r for r in rows if r.topic in {topic, ""} and refs & _refs(r.evidence)]
+    return sorted(found, key=lambda r: r.expired)
+
+
+def needs_words(ctx: Context, group: Group) -> bool:
+    """Whether the model is asked. More of what a row already says is only added to it."""
+    return not _made_from(memory_rows.listing(ctx), group.evidence, group.topic)
+
+
+def word(ctx: Context, group: Group) -> str:
+    """One call, one tool, one sentence. The prompt is the part's own, so a small model sees one
+    subject."""
+    prompt = prompts_builder.packaged(f"night-{group.part}.md")
+    result = gateway.call_model(
+        ctx,
+        agent=AGENT,
+        session=None,
+        layers=[gateway.Layer("Agent prompt", prompt)],
+        messages=[providers.Message("user", untrusted(group.material))],
+        tools=[
+            providers.ToolSpec(
+                "save_note", "What this shows, if clear.", _SaveNote.model_json_schema()
+            )
+        ],
+        model_override=cards.model_of(ctx.bus.db, AGENT),
+    )
+    said_text = next(
+        (c.arguments.get("text") for c in result.tool_calls if c.name == "save_note"), ""
+    )
+    return " ".join(said_text.split()) if isinstance(said_text, str) else ""
+
+
+def _fits(ctx: Context, group: Group, text: str) -> bool:
+    """Short, nothing private, nothing they said no to, and no name or number of its own."""
+    if len(tokens(text)) < FEWEST_WORDS or len(text) > MOST_NOTE_CHARS:
+        return False
+    # The address it's about is masked like any other, but the row names it anyway.
+    shown = text
+    for address in group.who:
+        shown = re.sub(re.escape(address), " ", shown, flags=re.I)
+    if private(shown, guard.load_rules(ctx.config.home)):
+        return False
+    given = {*tokens(group.material), *CONNECTING, *tokens(text)[:1]}
+    names = {w for name in NAMES.findall(shown) for w in tokens(name)}
+    # Said no to for one sender says nothing about another.
+    no = [
+        r.text
+        for r in memory_rows.listing(ctx, status="declined")
+        if (r.agent, r.who) == (group.agent, group.who)
+    ]
+    return names <= given and not _declined(ctx, [text], no)
+
+
+def save_group(ctx: Context, run: int, group: Group, text: str) -> bool:
+    """Saves what a group shows with its cursors, all or nothing. False when the run has made as
+    many notes as it may: the group is looked at again next time."""
+    fits = bool(text) and _fits(ctx, group, text)
+    with ctx.bus.unit_of_work() as work:
+        saved = int(
+            work.tx.execute("SELECT saved FROM night_runs WHERE id = ?", (run,)).fetchone()["saved"]
+        )
+        what = _save_group(ctx, work, group, text if fits else "", saved < MOST_NEW)
+        if what == "full":
+            return False
+        for source, last in group.cursors.items():
+            _set_cursor(work.tx, source, last)
+        counts = Counter({what: 1, "batches": 1})
+        _count(work.tx, run, len(group.evidence), saved + (what == "proposed"), counts)
+    log.info("night_shift_group", part=group.part, what=what, evidence=len(group.evidence))
+    return True
+
+
+def _save_group(ctx: Context, work: Any, group: Group, text: str, room: bool) -> str:
+    db = ctx.bus.db
+    rows = memory_rows.listing(ctx)
+    behind = _made_from(rows, group.evidence, group.topic)
+    if not behind and text:
+        behind = sorted(
+            (
+                r
+                for r in rows
+                if (r.kind, r.agent, r.account, r.who)
+                == (group.kind, group.agent, group.account, group.who)
+                and says_same(r.text, text)
+            ),
+            key=lambda r: r.expired,
+        )
+    if behind:
+        target = behind[0]
+        # Theirs, or something they said no to, is left as it is.
+        if any(r.status == "declined" for r in behind) or _persons(db, target):
+            return "same"
+        evidence = _with(target.evidence, group.evidence)
+        if evidence != target.evidence:
+            memory_rows.edit(
+                ctx, target.id, target.version, author=AGENT, work=work,
+                status=target.status, evidence=evidence,
+            )  # fmt: skip
+        return "same"
+    if not text:
+        return "dropped"
+    for old in _made_from(rows, group.before, group.topic):
+        if old.status == "proposed" and _authors(db, old) == {AGENT}:
+            memory_rows.edit(
+                ctx, old.id, old.version, author=AGENT, work=work,
+                status="proposed", text=text, evidence=group.evidence[-MOST_EVIDENCE:],
+            )  # fmt: skip
+            return "changed"
+    if not room:
+        return "full"
+    memory_rows.write(
+        ctx,
+        text=text,
+        kind=group.kind,
+        source=cards.name(db, AGENT),
+        author=AGENT,
+        status="proposed",
+        agent=group.agent,
+        account=group.account,
+        who=group.who,
+        evidence=group.evidence[-MOST_EVIDENCE:],
+        topic=group.topic,
+        merge=False,
+        work=work,
+    )
+    return "proposed"
 
 
 # The run
@@ -817,41 +996,72 @@ class NightShift:
             )
 
     def _batches(self, run: int, manual: bool) -> tuple[Outcome, str | None]:
+        from nexusai.modules.agent import night_groups
+
         ctx = self.ctx
         while True:
-            if self.stopping.is_set():
-                return "paused", None
-            if not manual and not scheduler.built_in_on(ctx, AGENT):
-                return "skipped", "Turned off"
-            if in_a_chat(ctx.bus.db):
-                return "paused", None
+            if stop := self._stops(manual):
+                return stop
             batch = next_batch(ctx)
             if batch is None:
-                read = ctx.bus.db.fetch_all("SELECT read FROM night_runs WHERE id = ?", (run,))
-                return ("done" if read[0]["read"] else "skipped"), None
-            if not self.model_ready():
-                return "paused", None
+                break
             shown = known(ctx, batch)
+            nothing: list[_Note] = []
+            notes = self._ask(partial(read, ctx, batch, shown), nothing)
+            if notes is None:
+                return "paused", None
+            if not save(ctx, run, batch, shown, notes):
+                return "done", None
+        for part, collect in night_groups.COLLECT.items():
+            if not part_on(ctx, part):
+                continue
+            groups, through = collect(ctx)
+            for group in groups:
+                if stop := self._stops(manual):
+                    return stop
+                if not part_on(ctx, part):
+                    break
+                text: str | None = ""
+                if needs_words(ctx, group):
+                    text = self._ask(partial(word, ctx, group), "")
+                if text is None:
+                    return "paused", None
+                if not save_group(ctx, run, group, text):
+                    return "done", None
+            else:
+                # All of it was looked at, so none of it is again until there's something new.
+                if through:
+                    with ctx.bus.db.transaction() as tx:
+                        _set_cursor(tx, part, through)
+        row = ctx.bus.db.fetch_all("SELECT read FROM night_runs WHERE id = ?", (run,))[0]
+        return ("done" if row["read"] else "skipped"), None
+
+    def _stops(self, manual: bool) -> tuple[Outcome, str | None] | None:
+        """Whether to stop here, between two batches."""
+        if self.stopping.is_set():
+            return "paused", None
+        if not manual and not scheduler.built_in_on(self.ctx, AGENT):
+            return "skipped", "Turned off"
+        return ("paused", None) if in_a_chat(self.ctx.bus.db) else None
+
+    def _ask[T](self, call: Callable[[], T], nothing: T) -> T | None:
+        """What the model says, or None when there's no model for now. What it can't take is passed
+        over: the same words would fail every night."""
+        if not self.model_ready():
+            return None
+        for _ in range(2):
             try:
-                notes = self._read(batch, shown)
+                return call()
+            except providers.ModelResponseInvalid:
+                continue
+            except providers.ModelFlagged, providers.ModelContextExceeded, guard.GuardBlocked:
+                break
             except (
                 providers.ModelUnavailable,
                 providers.ModelNotConfigured,
                 gateway.DailyCapReached,
             ) as problem:
                 self.hold(str(problem) or "The model isn't available.")
-                return "paused", None
-            if not save(ctx, run, batch, shown, notes):
-                return "done", None
-
-    def _read(self, batch: Batch, shown: list[MemoryRow]) -> list[_Note]:
-        """A batch the model can't take is passed over: the same words would fail every night."""
-        for _ in range(2):
-            try:
-                return read(self.ctx, batch, shown)
-            except providers.ModelResponseInvalid:
-                continue
-            except providers.ModelFlagged, providers.ModelContextExceeded, guard.GuardBlocked:
-                break
-        log.info("night_shift_batch_passed_over", turn=batch.through)
-        return []
+                return None
+        log.info("night_shift_batch_passed_over")
+        return nothing

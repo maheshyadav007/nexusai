@@ -18,10 +18,9 @@ CREATE TABLE mail_feedback (
 CREATE INDEX mail_feedback_sender ON mail_feedback (sender);
 """,
 )
-FIELDS = {"category", "status", "importance"}
 RECENT = 200
 MOST_SHOWN = 30
-# The same choice this many times is a habit, so it's worth offering to make it automatic.
+# The same choice this many times is a wish worth noting; fewer are one-offs.
 HABIT = 3
 ADDRESS = re.compile(r"[^\s<>\"',;]+@[^\s<>\"',;]+")
 WORDING = {
@@ -35,7 +34,7 @@ WORDING = {
 }
 
 
-def _say(field: str, value: str) -> str:
+def say(field: str, value: str) -> str:
     return f"filed under {value}" if field == "category" else WORDING.get((field, value), value)
 
 
@@ -44,6 +43,7 @@ CORRECTIONS = (
     "(SELECT f.rowid AS seq, f.id, f.time, f.account,"
     " json_extract(f.refs, '$.sender') AS sender, CAST(f.artifact_id AS INTEGER) AS thread,"
     " json_extract(f.refs, '$.field') AS field,"
+    " CAST(json_extract(f.old_value, '$') AS TEXT) AS old,"
     " CAST(json_extract(f.new_value, '$') AS TEXT) AS value"
     " FROM feedback f WHERE f.actor = 'person' AND f.action = 're-marked' AND f.artifact = 'thread'"
     " AND json_extract(f.refs, '$.field') IN ('category', 'status', 'importance')"
@@ -70,14 +70,6 @@ def undone(db: Database, thread: int, field: str, value: Any) -> str | None:
     return str(rows[0]["id"]) if rows else None
 
 
-def latest_for_field(db: Database, account: str, field: str) -> list[Any]:
-    return db.fetch_all(
-        f"SELECT id, sender, value, thread FROM {CORRECTIONS} WHERE account = ? AND field = ?"
-        " ORDER BY seq DESC LIMIT 200",
-        (account, field),
-    )
-
-
 def recent(db: Database, account: str | None = None) -> list[CorrectionRow]:
     rows = db.fetch_all(
         "SELECT sender, field, value, COUNT(DISTINCT thread) AS times, MAX(time) AS latest FROM"
@@ -90,7 +82,7 @@ def recent(db: Database, account: str | None = None) -> list[CorrectionRow]:
             sender=row["sender"],
             field=row["field"],
             value=row["value"],
-            said=_say(row["field"], row["value"]),
+            said=say(row["field"], row["value"]),
             times=row["times"],
             latest=row["latest"],
         )
@@ -118,7 +110,7 @@ def for_sender(db: Database, sender: str, account: str | None = None) -> str:
         (sender, account, account),
     )
     counted = Counter((row["field"], row["value"]) for row in rows)
-    return "; ".join(f"{_say(*key)} {times}x" for key, times in counted.most_common(3))
+    return "; ".join(f"{say(*key)} {times}x" for key, times in counted.most_common(3))
 
 
 # The old store, left as it is (decision 17).
