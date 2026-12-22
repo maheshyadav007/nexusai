@@ -247,3 +247,24 @@ test("IL-48 learning overnight has one switch in Settings", async ({ page, reque
   await found.click();
   await expect(learn).toBeVisible();
 });
+
+test("IL-49 each part of learning overnight has its own switch, off when the main one is", async ({ page, request }) => {
+  const parts = async () => (await post(request, "/api/queries/schedules.list", {})).night_parts;
+  const all = { corrections: true, habits: true, drafts: true, tidy: true };
+  expect(await parts()).toEqual(all);
+  await page.goto("/settings?section=privacy");
+  const learn = page.getByRole("switch", { name: "Learn about you overnight" });
+  const labels = ["Changes you make to mail", "Work you ask for again and again", "Changes you make to drafts", "Tidy its notes once a week"];
+  for (const name of labels) await expect(page.getByRole("switch", { name })).toBeChecked();
+  await shot(page, "IL-49-switches");
+  const drafts = page.getByRole("switch", { name: "Changes you make to drafts" });
+  await drafts.click();
+  await expect.poll(parts).toEqual({ ...all, drafts: false });
+  await page.reload();
+  await expect(drafts).not.toBeChecked();
+  await learn.click();
+  for (const name of labels) await expect(page.getByRole("switch", { name })).toBeDisabled();
+  await learn.click();
+  await drafts.click();
+  await expect.poll(parts).toEqual(all);
+});
