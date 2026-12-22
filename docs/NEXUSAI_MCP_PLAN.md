@@ -114,6 +114,8 @@ Each is a group of its own, off until switched on. **Anything worked out from ma
 ### Step 2. The screen (mockup first)
 
 - Under Integrations: the connected agents, their limits, switch and log, and "Copy setup" with the lines to paste into the other agent.
+- **The mockup** (`output/nexusai-mcp-mockup/index.html`) calls them "Outside agents", since Agents is already the page for the app's own. The key can't be shown again, so "Copy setup" is the last step of adding one, and ⋯ has New key.
+- **Backend still needed for it:** a command that replaces a key, and the subjects of the conversations opened, for the log.
 - **The installed Windows app** (not a checkout) has the program but no `nexusai-mcp` command: it's `resources\python\python.exe -m nexusai.api.mcp_program`, with `NEXUSAI_APP_DATA` set to the app's data folder for the Beta build. That path has the version in it, so an update would break the other agent's setup. The screen's setup needs a path that stays, such as a small launcher beside NexusAI's own, before this is given to people on installed builds. It must not hand on `NEXUSAI_PORT`, which is new at each start there.
 
 ### Step 3. The next group
