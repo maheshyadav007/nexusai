@@ -115,9 +115,8 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-5 🟡 Approvals in chat
 - PC-6 🟡 Stop button
 - PC-7 🟡 Current email/room as chip
-- PC-8 ❌ History: titles, search, rename, delete
+- PC-8 ❌ History: search, rename, pin, delete
 - PC-9 🟡 Copy; edit and resend
-- PC-10 ❌ Model picker under advanced
 - PC-11 ❌ Chat header names Posty, with its mascot
 
 ## 11. Posty on mail

@@ -21,6 +21,20 @@ Reviewed before that 2026-11-25 (order of work rewritten after that day's fixes 
 
 Added 2026-11-25 from a review list of nine points: reading in parts (already item 2), the Q&A card (already in 4d, widened), labels (8), the size bar beside folders (4d), the morning password (9, a bug: look at it first), the triage card (4d), the Routines number leaving out built-ins (1), Done and Dismiss on brief lines (4f) and which agent owns what, starting from reminders (10).
 
+## Planning board (2026-12-22)
+
+Everything open, in groups that can be taken up together. Each is planned first; building starts in separate sessions once the plans are done.
+
+| # | Category | Plan | Status |
+|---|---|---|---|
+| 1 | Wake-ups, and to-dos from messages (with items 28, 73, 75) | `WAKEUPS_AND_TODOS_PLAN.md` | planned and decided, ready to build |
+| 2 | Night shift: learning about the person overnight (takes over the consolidator, IL-29). How Posty asks is parked | `NIGHT_SHIFT_PLAN.md` | planned and agreed |
+| 3 | Brief: a wider plate, and new lines during the day (IL-36, IL-38) | `BRIEF_PLAN.md` | parked (the person, 2026-12-22); its step 1 moved to category 1. The rest of the Mail agent and agent pages is mostly built |
+| 4 | Messages: team rooms (media later; encryption not needed, the Knox rooms aren't encrypted) | `TEAM_ROOMS_PLAN.md` | planned, later |
+| 5 | Posty chat, and finding what Posty makes (PC-8, PC-11; items 3, 58, 64). Item 55 is separate; the rest was left out by the person | `CHAT_AND_FILES_PLAN.md` | planned; mockup waiting on the person |
+| 6 | Checks: 🟡 rows without a passing check, and the company PC list | `CORE_FEATURES.md`; section B below | to plan |
+| 7 | Housekeeping: push `main`, loose files and worktrees, how modules call each other (72) | none | to plan |
+
 ## Next: a better harness, then research and messages on it (agreed 2026-12-06)
 
 Order changed by the person 2026-12-06: **68** a better harness and **70** messages core were this iteration, **69** research as an MCP add-on and **71** the Knox source plugin come later. Plan: `docs/SUBAGENTS_RESEARCH_MESSAGES_PLAN.md`. No mockups for these (existing components, the person's call 2026-12-06).
@@ -67,7 +81,7 @@ Checked against the history 2026-12-05 and already fixed, though still in the pe
 25. A background reviewer that suggests routines, skills and fixes from chats and memory (53).
 26. Why every chat shows "preparing" first: measure where the time goes (59).
 27. `@claude` and `@gemini` as teammates (43); Living Brain's memory (34); several smart folders per email (8, left); offer a routine when an ask repeats (routines plan step 8).
-28. Wake Posty at a time ("Posty, join the 2:30 meeting and start recording"), added 2026-12-17. Reuse routines: Posty's `create_routine` already takes `every: "once"` with a date and time. Left: the run goes back to the chat or room it was asked in, not a new session; a "Posty · 14:30" marker on that message with Cancel; one-time routines drop off the Routines list after they run; the meeting itself needs a join/record tool (none today, maybe the Computer agent). Mockup first for the marker.
+28. (Planned in `WAKEUPS_AND_TODOS_PLAN.md`, step 3.) Wake Posty at a time ("Posty, join the 2:30 meeting and start recording"), added 2026-12-17. Reuse routines: Posty's `create_routine` already takes `every: "once"` with a date and time. Left: the run goes back to the chat or room it was asked in, not a new session; a "Posty · 14:30" marker on that message with Cancel; one-time routines drop off the Routines list after they run; the meeting itself needs a join/record tool (none today, maybe the Computer agent). Mockup first for the marker.
 
 **Already done, from the same notes** (each with its item): reading a file in parts (2, 19); the Q&A card, with a box for something else (4d); the triage card with every field (4d); the size bar beside folders removed (4d); Done and Dismiss on brief lines, then the matter's own menu (4f); built-in routines out of the Routines count, and a new result marked (1, 36); reminders with Posty (10, 13); plugins with skills and MCP servers (11, 15, 18); folders and files instead of a filesystem or Notepad++ server (28); a routine that ran after it was turned off (32); `web_search` and `news_search`, and retrying DuckDuckGo (27); queueing messages (24); what a PST import does with rules and Sort (answered in 22); MCP tools allowed by default (17); the changelog (20); right-click menus with the icon rule, and nested corners (33); a routine when an email mentions me (21); Add-ons renamed Integrations (18); Matters' own page with a scrolling wheel, Done and Dismiss (4d); the page's background past the first screen (2026-11-29); archived mail leaving its folder (25); Gemini and Claude through their CLIs, with company SSO sign-in (29); GitHub through `gh` (30); stuck work never blocking quit (22); a chat made into a skill and a routine (1, 2026-12-03); `/` and `@` after the first message (37, 2026-11-29); the connectors health line refreshing (2026-11-29); `make start` rebuilding only when needed and `make run` (2026-11-29); faster reads, which made search slow (2026-11-29); the sent message at the top while the answer writes (46); the Computer agent (47); HTML and file links opening (50); a newer update found after Download (51); quick ask's crash with an approval waiting (52); stopping NexusAI stopping it (2026-12-04).
 
@@ -1360,7 +1374,7 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 **Why:** found 2026-12-07 while checking what happens when the person or Posty is tagged. Ingest doesn't tell an old message from a new one. When a source first imports a room's history, every old "@posty …" the person ever wrote starts a Posty run, one after another in that room's chat, and every old mention of the person or their team sends a notification.
 **Today:** `modules/messages/store.py` `ingest()` emits `message.tagged` for every message stored for the first time (`_events`), whatever its `sent_at`, and `_notify` sends one notification per room per batch for `mentions_me`/`mentions_my_team`. `modules/agent/rooms.py` `on_tagged` runs Posty for `mentions_posty` whatever the room's AI level. `IngestBatch` (`contracts/messages.py`) has no history flag, and `docs/MESSAGES_CONTRACT.md` says nothing about history.
 **Approach:** keep tagging history; record its tags in `agent_room_decisions` as "from history: shown, nothing runs" and send no notification. "History" means sent before the source was connected, or older than a set age (config), or in a batch the plugin marks as history. One general check at ingest, so every messenger gets it.
-**Open questions:** which of the three tests to use (probably all: any one makes it history); the age; whether a history mention of the person should still show as unread or as a marker in the room.
+**Decided (the person, 2026-12-22):** a source's first import wakes nothing and notifies nobody, however new its messages. After that, only messages sent less than a day ago do, so an overnight gap is caught up in the morning and five days away isn't. Nothing runs twice. See `WAKEUPS_AND_TODOS_PLAN.md` §6.
 **Done when:** a test with the fake messenger imports a room's history containing the person's @posty and mentions of them: no run starts, no notification is sent, each tag has its "from history" decision, and a new @posty after the import still runs. The contract doc says how a plugin marks history.
 
 ## 74. Posty says "nothing needs you" without searching (eval, 2026-12-14)
@@ -1371,6 +1385,22 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 **Approach:** before saying nothing needs them, look at mail since the last brief (search_mail by date), and say what was found or that the search came up empty. Prompt first; a tool-side hint only if the prompt alone doesn't hold.
 **Open questions:** how far back to look (since the last brief, or today).
 **Done when:** route-default passes 3 of 3 on 6 Luna and 6.1 Terra, and a fake-model test shows the search happens when matters are empty.
+
+## 75. Posty acts on its own reply when it comes back from the messenger (bug, reported 2026-12-22)
+
+**What:** a message Posty sent into a room must never start Posty when the messenger hands it back.
+**Why:** reported by the person from the real messenger, in a **group**: Posty replied, the reply came back through the sync, and Posty started acting on it (they cancelled the run; the send wasn't seen as failed). It can loop, send again into a shared room and spend the allowance.
+**Today:** Posty sends as the person, so its reply comes back as the person's own message. The only thing that marks it as Posty's is `client_id`, read from the echo's `unsigned.transaction_id` (`modules/messages/matrix.py`); `tags.py` `tags_for` stops there, but only when the sender is the person. `MatrixReader.send` ignores the `event_id` the send returns. **How it happened (the person, 2026-12-22):** they asked Posty to list the group's participants, and the reply listed them with ids, the person's own "@id" included. Posty has no account of its own: it always replies as the person. A message seen as the person's own never gets `mentions_me`, and the real handoff has `agent_user_ids` empty and `person_user_id` set to the person's id (checked by the person 2026-12-22), so the participant list alone can't have started Posty as the person's own message. What's left, told apart by the text that started the second run in the room's Posty chat: (a) it begins with "Via": the echo's sender didn't match `person_user_id`, so it was tagged `mentions_me`; (b) it begins with "@posty" and has the reply under it: the quoted ask came back above the reply, with no transaction id; (c) it's only the original ask: the bridge handed the same message over again under a new event id. (c) needs its own fix, since matching sent replies doesn't cover it. Run against `tags_for` for a group (2026-12-22):
+- A plain "Via … Posty" reply starts nothing, with or without the id.
+- With no id it does start Posty when the text begins with the quoted ask ("@posty …" above the reply; `matrix.py` only strips quotes written as "> "), when it carries a mention of Posty's id, or when the Via line is off and it begins with "Posty".
+- Even with the id, an echo whose sender isn't the person's id and that mentions the person is tagged `mentions_me`, which starts Posty where that trigger is on.
+- The id may also come only on a later copy: the first copy starts Posty, the later one marks it sent.
+**Approach:** don't depend on the bridge alone, and check before any tag is decided, whoever the sender seems to be. Keep the `event_id` the send returns on the outbox row and match the echo by `client_id` or that id; otherwise match a recent unconfirmed send in the same room whose text the message contains (a quote may come first). A match is Posty's own: marked sent, starts nothing. Not by the Via line: it can be switched off, and a person can quote it.
+Ignore the person's own id in `agent_user_ids` when the handoff is read (log it), and say so in `docs/MATRIX_BRIDGE_README.md`: with no separate Posty account the list stays empty.
+Also: Posty writes people's names without "@" in what it sends, unless asked to tag them, so listing people doesn't ping the whole group.
+**Clue (the person, 2026-12-22):** the second run was in Plan mode. `rooms.mode_for` gives `mentions_me` the room's `behalf_mode` (Plan by default) and `mentions_posty` its `direct_mode` (Auto by default), so unless that room's own-ask mode is Plan too, this points to (a). The person is inspecting further and will report back; don't settle the cause before that.
+**Open questions:** which of (a), (b) or (c) it was; what the real echo looks like: its sender, `transaction_id`, `m.mentions` and first line (the stored message's `raw` has all of them).
+**Done when:** fake-homeserver tests get a sent reply back in each shape above, one of them a participant list with the person's own id, in a group and in a `bot` room, before the send's answer and twice: no run starts and it's marked sent once. The person asking Posty in their own words afterwards still starts it.
 
 ## To try
 

@@ -157,9 +157,8 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-5 | Approvals appear in the chat with what exactly will happen, and Approve / Decline | 🟡 |
 | PC-6 | Stop a running answer | 🟡 |
 | PC-7 | The current email or room is attached as a visible chip, removable | 🟡 |
-| PC-8 | New chat; past chats listed with real titles, searchable; rename, pin, delete | ❌ search and rename built; titles are raw, no pin or delete (only archive) |
+| PC-8 | New chat; past chats listed, searchable; rename, pin, delete | ❌ search built; pin, rename and delete planned (`CHAT_AND_FILES_PLAN.md`); titles left as they are (the person, 2026-12-22) |
 | PC-9 | Copy an answer; edit and resend a question | 🟡 |
-| PC-10 | Model and effort choice under an advanced option, not in the message box | ❌ the picker sits in the message box |
 | PC-11 | The chat header names Posty, with its mascot, so it's clear who you're talking to | ❌ mockup first; the header has no mascot (only replies from another agent show one) |
 
 ## 11. Posty on mail
