@@ -3,7 +3,8 @@
 
 `call` is the one door. Whatever tool is asked for, it checks the key and the switch, keeps the
 pace, works out what the connection may read, masks what goes out, marks it as data and records
-the call. A tool only says what it found. More tools are another file like `mail_tools.py`.
+the call. A tool only says what it found. More tools are another file like `mail_tools.py`, a
+line in GROUPS and a switch of the same name on the connection.
 """
 
 import hashlib
@@ -32,6 +33,7 @@ from nexusai.contracts.mcp import (
     McpConnections,
     McpTool,
     McpTools,
+    Place,
     RemoveMcpConnection,
     UpdateMcpConnection,
 )
@@ -41,7 +43,7 @@ from nexusai.modules.agent import paging
 from nexusai.modules.agent.guard import DataGuard, GuardBlocked, load_rules
 from nexusai.modules.agent.prompt_data import untrusted
 from nexusai.modules.mail import accounts, folders, scope
-from nexusai.modules.mcp_server import mail_tools
+from nexusai.modules.mcp_server import mail_tools, task_tools
 from nexusai.modules.mcp_server.mail_tools import Answer, Refused, Tool
 
 log = structlog.get_logger()
@@ -56,7 +58,9 @@ mcp_server_module = Module(
 CREATE TABLE mcp_connections (
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
   key_hash TEXT NOT NULL UNIQUE, enabled INTEGER NOT NULL DEFAULT 1,
-  all_read INTEGER NOT NULL DEFAULT 1, days INTEGER, attachments INTEGER NOT NULL DEFAULT 0,
+  mail INTEGER NOT NULL, tasks INTEGER NOT NULL, all_read INTEGER NOT NULL,
+  all_kept INTEGER NOT NULL, places TEXT NOT NULL, days INTEGER,
+  attachments INTEGER NOT NULL DEFAULT 0,
   created TEXT NOT NULL);
 CREATE TABLE mcp_connection_folders (
   connection INTEGER NOT NULL REFERENCES mcp_connections (id) ON DELETE CASCADE,
@@ -78,7 +82,7 @@ KEY_PREFIX = "nxa_"
 WINDOW_SECONDS = 60.0
 ASKED_CHARS = 1000
 WITHHELD = "[Not shared: it matches a rule in NexusAI that blocks it from leaving.]"
-TOOLS: dict[str, Tool] = {**mail_tools.TOOLS}
+GROUPS: dict[str, dict[str, Tool]] = {"mail": mail_tools.TOOLS, "tasks": task_tools.TOOLS}
 
 _recent: dict[str, deque[float]] = {}
 _recent_lock = threading.Lock()
@@ -102,9 +106,13 @@ def _views(ctx: Context) -> list[McpConnection]:
             id=row["id"],
             name=row["name"],
             on=bool(row["enabled"]),
+            mail=bool(row["mail"]),
+            tasks=bool(row["tasks"]),
             all_read=bool(row["all_read"]),
             folders=shared.get((row["id"], 0), []),
+            all_kept=bool(row["all_kept"]),
             kept_folders=shared.get((row["id"], 1), []),
+            places=json.loads(row["places"]),
             days=row["days"],
             attachments=bool(row["attachments"]),
             created=row["created"],
@@ -163,6 +171,10 @@ def _share(tx: sqlite3.Connection, connection: int, names: list[str], kept: bool
         )
 
 
+def _places(chosen: list[Place]) -> str:
+    return json.dumps([place for place in scope.PLACES if place in chosen])
+
+
 @mcp_server_module.query("mcp.connections")
 def list_connections(_: ListMcpConnections, ctx: Context) -> McpConnections:
     return McpConnections(connections=_views(ctx))
@@ -174,12 +186,16 @@ def add_connection(command: AddMcpConnection, ctx: Context) -> McpConnectionAdde
     with ctx.bus.unit_of_work() as work:
         identifier = int(
             work.tx.execute(
-                "INSERT INTO mcp_connections (name, key_hash, all_read, days, attachments, created)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO mcp_connections (name, key_hash, mail, tasks, all_read, all_kept,"
+                " places, days, attachments, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     _name(work.tx, command.name),
                     _hash(key),
-                    int(command.folders is None),
+                    int(command.mail),
+                    int(command.tasks),
+                    int(not command.folders if command.all_read is None else command.all_read),
+                    int(command.all_kept),
+                    _places(command.places),
                     command.days,
                     int(command.attachments),
                     datetime.now(UTC).isoformat(),
@@ -187,8 +203,8 @@ def add_connection(command: AddMcpConnection, ctx: Context) -> McpConnectionAdde
             ).lastrowid
             or 0
         )
-        _share(work.tx, identifier, command.folders or [], False)
-        _share(work.tx, identifier, command.kept_folders, True)
+        _share(work.tx, identifier, [] if command.all_read else command.folders, False)
+        _share(work.tx, identifier, [] if command.all_kept else command.kept_folders, True)
         work.emit("mcp.changed", {"id": identifier}, source="mcp_server", trace_id=ctx.trace_id)
     return McpConnectionAdded(connection=_view(ctx, identifier), key=key)
 
@@ -198,15 +214,23 @@ def update_connection(command: UpdateMcpConnection, ctx: Context) -> McpConnecti
     _view(ctx, command.id)
     given = command.model_fields_set
     changes: dict[str, object] = {}
-    if command.on is not None:
-        changes["enabled"] = int(command.on)
-    if command.attachments is not None:
-        changes["attachments"] = int(command.attachments)
-    # For these two, None is a choice: everything.
+    # Folders given take the place of the whole of their side, and the other way round.
+    all_read = False if command.all_read is None and command.folders else command.all_read
+    all_kept = False if command.all_kept is None and command.kept_folders else command.all_kept
+    switches = {
+        "enabled": command.on,
+        "mail": command.mail,
+        "tasks": command.tasks,
+        "attachments": command.attachments,
+        "all_read": all_read,
+        "all_kept": all_kept,
+    }
+    changes |= {column: int(value) for column, value in switches.items() if value is not None}
+    if command.places is not None:
+        changes["places"] = _places(command.places)
+    # Here None is a choice: everything.
     if "days" in given:
         changes["days"] = command.days
-    if "folders" in given:
-        changes["all_read"] = int(command.folders is None)
     with ctx.bus.unit_of_work() as work:
         if command.name is not None:
             changes["name"] = _name(work.tx, command.name, command.id)
@@ -215,10 +239,10 @@ def update_connection(command: UpdateMcpConnection, ctx: Context) -> McpConnecti
                 f"UPDATE mcp_connections SET {column} = ? WHERE id = ?",  # noqa: S608
                 (value, command.id),
             )
-        if "folders" in given:
-            _share(work.tx, command.id, command.folders or [], False)
-        if command.kept_folders is not None:
-            _share(work.tx, command.id, command.kept_folders, True)
+        if all_read or command.folders is not None:
+            _share(work.tx, command.id, [] if all_read else command.folders or [], False)
+        if all_kept or command.kept_folders is not None:
+            _share(work.tx, command.id, [] if all_kept else command.kept_folders or [], True)
         work.emit("mcp.changed", {"id": command.id}, source="mcp_server", trace_id=ctx.trace_id)
     return _view(ctx, command.id)
 
@@ -305,8 +329,18 @@ def _outgoing(guard: DataGuard, answer: Answer) -> str:
     return untrusted(f"{text}\n{answer.note}" if answer.note else text)
 
 
+def _offered(connection: McpConnection) -> dict[str, Tool]:
+    """The tools of the groups switched on. One that's off is no different from none."""
+    return {
+        name: tool
+        for group, found in GROUPS.items()
+        if getattr(connection, group)
+        for name, tool in found.items()
+    }
+
+
 def tools(ctx: Context, key: str) -> McpTools:
-    connected(ctx, key)
+    connection = connected(ctx, key)
     return McpTools(
         tools=[
             McpTool(
@@ -314,7 +348,7 @@ def tools(ctx: Context, key: str) -> McpTools:
                 description=tool.description,
                 parameters=tool.arguments.model_json_schema(),
             )
-            for name, tool in TOOLS.items()
+            for name, tool in _offered(connection).items()
         ]
     )
 
@@ -324,7 +358,7 @@ def call(ctx: Context, key: str, asked: CallMcpTool) -> McpAnswer:
     _keep_pace(key, ctx.config.mcp_calls_per_minute)
     guard = DataGuard(ctx.bus.db, load_rules(ctx.config.home))
     try:
-        tool = TOOLS.get(asked.name)
+        tool = _offered(connection).get(asked.name)
         if tool is None:
             raise Refused(f"There's no tool called {asked.name}.")
         # A masked value the agent copies back, such as <EMAIL_3>, means the real one here.
@@ -336,10 +370,13 @@ def call(ctx: Context, key: str, asked: CallMcpTool) -> McpAnswer:
             ctx.bus.db,
             accounts.current_account(ctx.config),
             all_read=connection.all_read,
+            all_kept=connection.all_kept,
             added=[(name, False) for name in connection.folders]
             + [(name, True) for name in connection.kept_folders],
+            places=connection.places,
             days=connection.days,
             attachments=connection.attachments,
+            opens_mail=connection.mail,
         )
         answer = tool.run(ctx, within, tool.arguments.model_validate(arguments))
         text = _outgoing(guard, answer)

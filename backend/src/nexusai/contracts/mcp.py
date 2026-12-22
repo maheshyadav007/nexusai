@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 DaysBack = Literal[30, 90, 365]
 FolderNames = list[str]
+Place = Literal["sent", "archive", "drafts", "spam", "trash"]
 MOST_FOLDERS = 200
 
 
@@ -15,11 +16,16 @@ class McpConnection(BaseModel):
     id: int
     name: str
     on: bool
+    # What it may use. With mail off, the limits below still decide which tasks it sees.
+    mail: bool
+    tasks: bool
     # Everything Posty reads, new folders included. Off, only `folders`.
     all_read: bool
     folders: FolderNames
-    # Kept private folders shared by name.
+    # The same for Kept private.
+    all_kept: bool
     kept_folders: FolderNames
+    places: list[Place]
     # None is everything.
     days: DaysBack | None
     attachments: bool
@@ -39,9 +45,14 @@ class AddMcpConnection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1, max_length=64)
-    # None is everything Posty reads.
-    folders: FolderNames | None = Field(default=None, max_length=MOST_FOLDERS)
+    mail: bool = True
+    tasks: bool = True
+    # Everything Posty reads, unless folders are given instead.
+    all_read: bool | None = None
+    folders: FolderNames = Field(default_factory=list, max_length=MOST_FOLDERS)
+    all_kept: bool = False
     kept_folders: FolderNames = Field(default_factory=list, max_length=MOST_FOLDERS)
+    places: list[Place] = Field(default_factory=list)
     days: DaysBack | None = None
     attachments: bool = False
 
@@ -53,15 +64,20 @@ class McpConnectionAdded(BaseModel):
 
 
 class UpdateMcpConnection(BaseModel):
-    """Changes only what's given."""
+    """Changes only what's given. Folders and the whole of their side replace each other."""
 
     model_config = ConfigDict(extra="forbid")
 
     id: int
     name: str | None = Field(default=None, min_length=1, max_length=64)
     on: bool | None = None
+    mail: bool | None = None
+    tasks: bool | None = None
+    all_read: bool | None = None
     folders: FolderNames | None = Field(default=None, max_length=MOST_FOLDERS)
+    all_kept: bool | None = None
     kept_folders: FolderNames | None = Field(default=None, max_length=MOST_FOLDERS)
+    places: list[Place] | None = None
     days: DaysBack | None = None
     attachments: bool | None = None
 
@@ -80,7 +96,7 @@ class ListMcpCalls(BaseModel):
 
 
 class McpCall(BaseModel):
-    """One call, and never the text of any mail."""
+    """One call, and never the text of any mail or task."""
 
     id: int
     connection: int

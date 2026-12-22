@@ -1341,7 +1341,20 @@ def _excerpts(
     }
 
 
-def _filters(account: str, query: SearchMail) -> tuple[list[str], list[object]]:
+@dataclass(frozen=True)
+class Within:
+    """The only mail a search may find, as a condition on messages m and threads t. Its answers
+    must say nothing about other mail, so typing mistakes aren't corrected (the words come from the
+    whole mailbox), and what's inside attachments is searched only when they may be seen."""
+
+    sql: str
+    params: tuple[object, ...]
+    attachments: bool
+
+
+def _filters(
+    account: str, query: SearchMail, within: Within | None = None
+) -> tuple[list[str], list[object]]:
     conditions = ["m.account = ?"]
     params: list[object] = [account]
     if query.date_from:
@@ -1363,7 +1376,7 @@ def _filters(account: str, query: SearchMail) -> tuple[list[str], list[object]]:
             conditions.append(FOLDER_FILTERS[query.folder])
         else:
             conditions.append(f"t.{THREAD_COLUMNS[query.folder]} = 1")
-    else:
+    elif within is None:
         conditions.append(f"m.folder_role NOT IN {SET_APART}")
     if query.location:
         conditions.append(
@@ -1386,23 +1399,12 @@ def _filters(account: str, query: SearchMail) -> tuple[list[str], list[object]]:
     return conditions, params
 
 
-@dataclass(frozen=True)
-class Within:
-    """The only mail a search may find, as a condition on messages m and threads t. Its answers
-    must say nothing about other mail, so typing mistakes aren't corrected (the words come from the
-    whole mailbox), and what's inside attachments is searched only when they may be seen."""
-
-    sql: str
-    params: tuple[object, ...]
-    attachments: bool
-
-
 def search(
     db: Database, account: str, query: SearchMail, within: Within | None = None
 ) -> SearchResults:
     query = with_operators(query)
     _with_tags(db)
-    conditions, params = _filters(account, query)
+    conditions, params = _filters(account, query, within)
     files = within is None or within.attachments
     if within is not None:
         conditions.append(within.sql)

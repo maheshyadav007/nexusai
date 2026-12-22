@@ -6,15 +6,18 @@ page or a date. The folders decide and nothing else: a reply that names the pers
 Kept private mail (`store.hidden_from_ai`), never another agent.
 
 Anything not known to be allowed is left out: a folder that isn't a real one, mail filed in an
-allowed folder and a private one at once, mail only in the server's own folders.
+allowed folder and a private one at once, mail only in the server's own folders. What was made
+from mail follows it (`sources`).
 """
 
 import json
 from collections import Counter
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from nexusai.contracts.mail import SearchMail
+from nexusai.contracts.mcp import Place
 from nexusai.kernel.database import Database
 from nexusai.modules.mail import folders, store
 
@@ -31,8 +34,13 @@ ADDED = f"""WITH RECURSIVE added(name, kept) AS (
   UNION SELECT c.name, added.kept FROM mail_categories c JOIN added ON c.parent = added.name
     WHERE c.proposed = 0)
 SELECT DISTINCT name FROM added WHERE kept = 1 OR name IN ({READ})"""  # noqa: S608
+# Kept private as a whole.
+PRIVATE = (
+    f"SELECT name FROM {store.KEPT_FOLDERS}"
+    " WHERE name NOT IN (SELECT name FROM mail_categories WHERE proposed = 1)"
+)
 NAMES = "(SELECT value FROM json_each(?))"
-# Unsent, unwanted or thrown away: never read.
+# Unsent, unwanted or thrown away: read only where that place itself is shared.
 NEVER = "('drafts', 'junk', 'trash')"
 # Mail that came in, in the inbox or archived. The app shows the server's other folders apart from
 # Read by Posty, so mail that's only there isn't part of it, nor is what was only ever sent.
@@ -41,12 +49,38 @@ CAME_IN = (
     " WHERE r.thread_id = m.thread_id AND r.folder_role NOT IN ('sent', 'drafts', 'junk', 'trash')"
     " AND l.role IN ('inbox', 'archive', 'all'))"
 )
+# A condition on the same rows as the check, and its values: one folder or place.
+Part = tuple[str, list[object]]
 FROM = "FROM messages m JOIN threads t ON t.id = m.thread_id"
-# The person's words for where mail is, on each email rather than its conversation.
-PLACES = {
+# The places that can be shared beside the folders, and each one's emails. A folder shares its
+# conversations; a place shares only the emails in it.
+PLACES: dict[Place, str] = {
+    "sent": "('sent')",
+    "archive": "('archive', 'all')",
+    "drafts": "('drafts')",
+    "spam": "('junk')",
+    "trash": "('trash')",
+}
+PLACE_NAMES: dict[Place, str] = {
+    "sent": "Sent",
+    "archive": "Archive",
+    "drafts": "Drafts",
+    "spam": "Spam",
+    "trash": "Trash",
+}
+# The person's reply to archived mail, which makes no sense without it.
+ANSWERED = (
+    "(m.folder_role = 'sent' AND EXISTS (SELECT 1 FROM messages r WHERE r.thread_id = m.thread_id"
+    f" AND r.folder_role IN {PLACES['archive']}))"
+)
+# The words for where mail is in a search, on each email rather than its conversation.
+SEARCHED = {
     "inbox": "('inbox')",
     "sent": "('sent')",
     "archive": "('archive', 'all', 'other')",
+    "drafts": "('drafts')",
+    "junk": "('junk')",
+    "trash": "('trash')",
 }
 
 
@@ -61,19 +95,27 @@ class Reach:
     harmless: tuple[str, ...]
     # Mail in no folder, which is part of everything Posty reads.
     unfiled: bool
+    places: tuple[Place, ...]
     since: str | None
     attachments: bool
+    # Whether it has the mail tools. Without them the same mail still decides what it hears of.
+    opens_mail: bool
 
     def where(self) -> tuple[str, list[object]]:
         """The check, on messages m joined to threads t."""
         shared, harmless = json.dumps(self.folders), json.dumps(self.harmless)
         extras = "SELECT 1 FROM json_each(t.extra_categories) e WHERE e.value"
         unfiled = "OR (t.category IS NULL AND t.extra_categories = '[]')" if self.unfiled else ""
+        in_places = "".join(f" OR m.folder_role IN {PLACES[place]}" for place in self.places)
+        if "archive" in self.places:
+            in_places += f" OR {ANSWERED}"
+        # Kept private wins over every way in, so it's checked first and for all of them.
         sql = (
-            f"m.account = ? AND m.folder_role NOT IN {NEVER} AND {CAME_IN}"
+            "m.account = ?"
             f" AND (t.category IS NULL OR t.category IN {NAMES})"
             f" AND (t.extra_categories = '[]' OR NOT EXISTS ({extras} NOT IN {NAMES}))"
-            f" AND (t.category IN {NAMES} OR EXISTS ({extras} IN {NAMES}) {unfiled})"
+            f" AND ((m.folder_role NOT IN {NEVER} AND {CAME_IN}"
+            f" AND (t.category IN {NAMES} OR EXISTS ({extras} IN {NAMES}) {unfiled})){in_places})"
         )
         params: list[object] = [self.account, harmless, harmless, shared, shared]
         if self.since:
@@ -123,27 +165,57 @@ def reach(
     account: str,
     *,
     all_read: bool,
+    all_kept: bool,
     added: list[tuple[str, bool]],
+    places: Sequence[Place],
     days: int | None,
     attachments: bool,
+    opens_mail: bool,
 ) -> Reach:
     """`added` is each folder shared by name, and whether it was shared from Kept private."""
     read = [row["name"] for row in db.fetch_all(READ)]
     named = [row["name"] for row in db.fetch_all(ADDED, (json.dumps(added),))]
+    if all_kept:
+        named += [row["name"] for row in db.fetch_all(PRIVATE)]
     return Reach(
         account=account,
         folders=tuple(sorted({*named, *(read if all_read else [])}, key=str.casefold)),
         harmless=tuple({*named, *read}),
         unfiled=all_read,
+        places=tuple(places),
         since=(datetime.now(UTC) - timedelta(days=days)).isoformat() if days else None,
         attachments=attachments,
+        opens_mail=opens_mail,
     )
 
 
-def folder_named(within: Reach, name: str) -> str | None:
-    """The shared folder with this name. One that isn't shared is no different from none."""
+def inside(within: Reach, name: str) -> Part | None:
+    """The mail in the shared folder or place with this name. One that isn't shared is no
+    different from none."""
     wanted = " ".join(name.split()).casefold()
-    return next((folder for folder in within.folders if folder.casefold() == wanted), None)
+    for folder in within.folders:
+        if folder.casefold() == wanted:
+            return f" AND {folders.in_tree('t.')}", [folder, folder]
+    for place in within.places:
+        if PLACE_NAMES[place].casefold() == wanted:
+            return f" AND m.folder_role IN {PLACES[place]}", []
+    return None
+
+
+def shared_places(db: Database, within: Reach) -> list[tuple[str, int]]:
+    """Each shared place, with how many conversations have an email in it."""
+    where, params = within.where()
+    return [
+        (
+            PLACE_NAMES[place],
+            db.fetch_all(
+                f"SELECT COUNT(DISTINCT t.id) AS held {FROM} WHERE {where}"  # noqa: S608
+                f" AND m.folder_role IN {PLACES[place]}",
+                params,
+            )[0]["held"],
+        )
+        for place in within.places
+    ]
 
 
 def shared_folders(db: Database, within: Reach) -> tuple[list[SharedFolder], int]:
@@ -169,22 +241,21 @@ def shared_folders(db: Database, within: Reach) -> tuple[list[SharedFolder], int
     return [
         SharedFolder(
             name=name,
-            parent=above[name] if above.get(name) in within.folders else None,
+            parent=above.get(name) if above.get(name) in within.folders else None,
             count=counts[name],
         )
         for name in within.folders
-        if name in above
     ], len(rows)
 
 
 def listing(
-    db: Database, within: Reach, folder: str | None, offset: int, limit: int
+    db: Database, within: Reach, part: Part | None, offset: int, limit: int
 ) -> tuple[list[int], int]:
-    """Conversations, newest first, and how many there are. A folder holds those under it too."""
+    """Conversations, newest first, and how many there are."""
     where, params = within.where()
-    if folder:
-        where += f" AND {folders.in_tree('t.')}"
-        params += [folder, folder]
+    if part:
+        where += part[0]
+        params += part[1]
     rows = db.fetch_all(
         "SELECT t.id, MAX(m.date) AS last, COUNT(*) OVER () AS total"  # noqa: S608
         f" {FROM} WHERE {where} GROUP BY t.id ORDER BY last DESC, t.id DESC LIMIT ? OFFSET ?",
@@ -194,18 +265,18 @@ def listing(
 
 
 def search(
-    db: Database, within: Reach, query: SearchMail, folder: str | None
+    db: Database, within: Reach, query: SearchMail, part: Part | None
 ) -> list[tuple[int, str]]:
     """Conversations by how well they match, each with the words around the match. `query` has
     had its operators read, and its folder found."""
     where, params = within.where()
-    if folder:
-        where += f" AND {folders.in_tree('t.')}"
-        params += [folder, folder]
+    if part:
+        where += part[0]
+        params += part[1]
     # in: and is:starred ask about the whole conversation elsewhere, which would tell of a
     # deleted or older email in it. Here they're about the emails that may be read.
     if query.folder:
-        where += f" AND m.folder_role IN {PLACES.get(query.folder, '()')}"
+        where += f" AND m.folder_role IN {SEARCHED.get(query.folder, '()')}"
     if query.starred is not None:
         where += " AND m.flagged = ?"
         params.append(int(query.starred))
@@ -282,6 +353,50 @@ def emails(db: Database, within: Reach, thread: int) -> list[Email]:
         )
         for row in reversed(once.values())
     ]
+
+
+@dataclass(frozen=True)
+class Sources:
+    """Which mail may be read, for something that was made from mail."""
+
+    # Conversations with an email that may be read, and those with none left out.
+    readable: set[int]
+    whole: set[int]
+    # Each email that may be read, and who sent it: None when the person did.
+    senders: dict[int, str | None]
+
+
+def sources(db: Database, within: Reach, threads: Collection[int]) -> Sources:
+    where, params = within.where()
+    asked = json.dumps(sorted(threads))
+    shown = db.fetch_all(
+        "SELECT m.id, m.thread_id, m.message_id, m.folder_role, m.from_name, m.from_addr"  # noqa: S608
+        f" {FROM} WHERE {where} AND m.thread_id IN {NAMES}",
+        (*params, asked),
+    )
+    # The same email can be stored twice, so it's known by its Message-ID.
+    copies = {(row["thread_id"], row["message_id"]) for row in shown}
+    readable = {row["thread_id"] for row in shown}
+    # A reply still being written isn't what anything was made from.
+    partly = {
+        row["thread_id"]
+        for row in db.fetch_all(
+            f"SELECT thread_id, message_id FROM messages WHERE thread_id IN {NAMES}"  # noqa: S608
+            " AND folder_role != 'drafts'",
+            (asked,),
+        )
+        if (row["thread_id"], row["message_id"]) not in copies
+    }
+    return Sources(
+        readable=readable,
+        whole=readable - partly,
+        senders={
+            row["id"]: None
+            if row["folder_role"] in ("sent", "drafts")
+            else _person(row["from_name"], row["from_addr"])
+            for row in shown
+        },
+    )
 
 
 def file_names(db: Database, message: int) -> list[str]:

@@ -38,22 +38,22 @@ class Answer:
     again: str = ""
 
 
-class _Args(BaseModel):
+class Args(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class ListFolders(_Args):
+class ListFolders(Args):
     pass
 
 
-class ListMail(_Args):
+class ListMail(Args):
     folder: str | None = Field(
         default=None, description="A folder from list_folders. Empty lists all the mail."
     )
     page: int = Field(default=1, ge=1, le=100_000, description="Which page, 20 at a time.")
 
 
-class SearchMailArgs(_Args):
+class SearchMailArgs(Args):
     query: str = Field(
         default="",
         max_length=500,
@@ -77,7 +77,7 @@ class SearchMailArgs(_Args):
     )
 
 
-class ReadThread(_Args):
+class ReadThread(Args):
     thread_id: int = Field(description="The conversation's number, from a list or search.")
     offset: int = Field(
         default=0, ge=0, description="Where to start, in characters. The answer gives the next."
@@ -91,14 +91,14 @@ class Tool:
     run: Callable[[Context, Reach, Any], Answer]
 
 
-def _one_line(text: str) -> str:
+def one_line(text: str) -> str:
     return " ".join(text.split())
 
 
-def _folder(within: Reach, name: str | None) -> str | None:
+def _folder(within: Reach, name: str | None) -> scope.Part | None:
     if not name:
         return None
-    found = scope.folder_named(within, name)
+    found = scope.inside(within, name)
     if found is None:
         # Not repeated back: a masked value in it has been put back by now.
         raise Refused("There's no folder with that name. See list_folders.")
@@ -143,12 +143,13 @@ def _lines(
             *([f"summary: {said[card.id]}"] if card.id in said else []),
             (excerpts or {}).get(card.id) or card.snippet,
         ]
-        lines.append(" | ".join(_one_line(part) for part in parts if part))
+        lines.append(" | ".join(one_line(part) for part in parts if part))
     return lines
 
 
 def list_folders(ctx: Context, within: Reach, _: ListFolders) -> Answer:
     shared, total = scope.shared_folders(ctx.bus.db, within)
+    places = scope.shared_places(ctx.bus.db, within)
     return Answer(
         pieces=[
             f"All the mail you can read: {total} conversations",
@@ -156,8 +157,9 @@ def list_folders(ctx: Context, within: Reach, _: ListFolders) -> Answer:
                 f"{folder.name}{f' (in {folder.parent})' if folder.parent else ''}: {folder.count}"
                 for folder in shared
             ),
+            *(f"{name}: {count}" for name, count in places),
         ],
-        results=len(shared),
+        results=len(shared) + len(places),
     )
 
 
@@ -201,9 +203,9 @@ def read_thread(ctx: Context, within: Reach, asked: ReadThread) -> Answer:
     said = _summaries(ctx, within, cards)
     about = [*card.folders, *_standing(card)]
     head = [
-        f"Conversation {card.id}: {_one_line(card.subject)}",
+        f"Conversation {card.id}: {one_line(card.subject)}",
         *([" | ".join(about)] if about else []),
-        *([f"NexusAI's summary: {_one_line(said[card.id])}"] if card.id in said else []),
+        *([f"NexusAI's summary: {one_line(said[card.id])}"] if card.id in said else []),
         "Newest first.",
     ]
     pieces = ["\n".join(head)]

@@ -3293,6 +3293,8 @@ export type Proposed3 = boolean;
 export type Created8 = string;
 export type Updated6 = string | null;
 export type Completed = string | null;
+export type SourceMessage = number | null;
+export type Matter7 = number | null;
 export type LooksDone = string | null;
 export type Room1 = number | null;
 export type RoomName = string | null;
@@ -3893,28 +3895,45 @@ export type Id141 = string;
 export type Id142 = number;
 export type Name72 = string;
 export type On2 = boolean;
+export type Mail = boolean;
+export type Tasks2 = boolean;
 export type AllRead = boolean;
 export type Folders6 = string[];
+export type AllKept = boolean;
 export type KeptFolders = string[];
+export type Places = ("sent" | "archive" | "drafts" | "spam" | "trash")[];
 export type Days3 = (30 | 90 | 365) | null;
 export type Attachments4 = boolean;
 export type Created13 = string;
 export type LastUsed = string | null;
 export type Connections = McpConnection[];
 export type Name73 = string;
-export type Folders7 = string[] | null;
+export type Mail1 = boolean;
+export type Tasks3 = boolean;
+export type AllRead1 = boolean | null;
+/**
+ * @maxItems 200
+ */
+export type Folders7 = string[];
+export type AllKept1 = boolean;
 /**
  * @maxItems 200
  */
 export type KeptFolders1 = string[];
+export type Places1 = ("sent" | "archive" | "drafts" | "spam" | "trash")[];
 export type Days4 = (30 | 90 | 365) | null;
 export type Attachments5 = boolean;
 export type Key9 = string;
 export type Id143 = number;
 export type Name74 = string | null;
 export type On3 = boolean | null;
+export type Mail2 = boolean | null;
+export type Tasks4 = boolean | null;
+export type AllRead2 = boolean | null;
 export type Folders8 = string[] | null;
+export type AllKept2 = boolean | null;
 export type KeptFolders2 = string[] | null;
+export type Places2 = ("sent" | "archive" | "drafts" | "spam" | "trash")[] | null;
 export type Days5 = (30 | 90 | 365) | null;
 export type Attachments6 = boolean | null;
 export type Id144 = number;
@@ -9994,6 +10013,8 @@ export interface Task {
   updated?: Updated6;
   completed?: Completed;
   source_ref?: SourceRef | null;
+  source_message?: SourceMessage;
+  matter?: Matter7;
   looks_done?: LooksDone;
   room?: Room1;
   room_name?: RoomName;
@@ -11088,9 +11109,13 @@ export interface McpConnection {
   id: Id142;
   name: Name72;
   on: On2;
+  mail: Mail;
+  tasks: Tasks2;
   all_read: AllRead;
   folders: Folders6;
+  all_kept: AllKept;
   kept_folders: KeptFolders;
+  places: Places;
   days: Days3;
   attachments: Attachments4;
   created: Created13;
@@ -11116,8 +11141,13 @@ export interface ListMcpConnections {}
  */
 export interface AddMcpConnection {
   name: Name73;
+  mail?: Mail1;
+  tasks?: Tasks3;
+  all_read?: AllRead1;
   folders?: Folders7;
+  all_kept?: AllKept1;
   kept_folders?: KeptFolders1;
+  places?: Places1;
   days?: Days4;
   attachments?: Attachments5;
 }
@@ -11131,7 +11161,7 @@ export interface McpConnectionAdded {
   [k: string]: unknown;
 }
 /**
- * Changes only what's given.
+ * Changes only what's given. Folders and the whole of their side replace each other.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "UpdateMcpConnection".
@@ -11140,8 +11170,13 @@ export interface UpdateMcpConnection {
   id: Id143;
   name?: Name74;
   on?: On3;
+  mail?: Mail2;
+  tasks?: Tasks4;
+  all_read?: AllRead2;
   folders?: Folders8;
+  all_kept?: AllKept2;
   kept_folders?: KeptFolders2;
+  places?: Places2;
   days?: Days5;
   attachments?: Attachments6;
 }
@@ -11161,7 +11196,7 @@ export interface ListMcpCalls {
   limit?: Limit10;
 }
 /**
- * One call, and never the text of any mail.
+ * One call, and never the text of any mail or task.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "McpCall".
