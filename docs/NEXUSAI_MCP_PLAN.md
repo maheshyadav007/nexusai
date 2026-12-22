@@ -56,7 +56,7 @@ Rules:
 | Tool | Gives |
 |---|---|
 | `list_folders` | The allowed folders, with counts of what's allowed |
-| `search_mail` | Words, sender, dates; the search the app already has. Paged |
+| `search_mail` | Words, sender, dates; the search the app already has, best match first. `newest_first` gives only what has every word, newest first. Paged |
 | `list_mail` | Newest first in a folder. Paged |
 | `read_thread` | One conversation, newest first, paged back; attachment names only when attachments are on |
 

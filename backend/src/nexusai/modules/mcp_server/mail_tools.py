@@ -58,7 +58,12 @@ class SearchMailArgs(Args):
         default="",
         max_length=500,
         description='Words to find. "Quotes" find an exact phrase. from:, to:, subject: and'
-        " is:unread also work.",
+        " is:unread also work. OR doesn't: search again for the other word.",
+    )
+    newest_first: bool = Field(
+        default=False,
+        description="true for the latest email about something: only emails with every word,"
+        " newest first. false for the best match first.",
     )
     sender: str | None = Field(
         default=None, max_length=320, description="Part of who it's from: name or address."
@@ -186,7 +191,7 @@ def search_mail(ctx: Context, within: Reach, asked: SearchMailArgs) -> Answer:
         )
     )
     folder = _folder(within, asked.folder or query.category)
-    found = scope.search(ctx.bus.db, within, query, folder)
+    found = scope.search(ctx.bus.db, within, query, folder, newest=asked.newest_first)
     hits, more = paging.window(found, asked.page)
     lines = _lines(ctx, within, [thread for thread, _ in hits], dict(hits))
     if not lines:
@@ -242,7 +247,7 @@ TOOLS = {
         list_mail,
     ),
     "search_mail": Tool(
-        "Find conversations by words, sender and dates, best match first.",
+        "Find conversations by words, sender and dates, best match first or newest first.",
         SearchMailArgs,
         search_mail,
     ),

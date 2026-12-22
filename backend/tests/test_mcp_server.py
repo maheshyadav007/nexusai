@@ -621,6 +621,20 @@ def test_pages_and_totals_count_only_what_may_be_read(app: App) -> None:
     assert SECRET not in first + second + found + more
 
 
+def test_search_can_give_the_newest_first_and_only_what_has_every_word(app: App) -> None:
+    app.folder("HR", reads=False)
+    new, _ = app.email("Lunch", "after it, the budget review", days=1)
+    # The better match, and downloaded later, as older mail is.
+    old, _ = app.email("Budget budget budget", "budget review budget", days=9)
+    app.email("Half", "budget only")
+    app.email(f"Hidden {SECRET}", "budget review", folder="HR")
+    _, key = app.connect()
+    found = app.ask(key, "search_mail", query="budget review", newest_first=True)
+    assert re.findall(r"^\[(\d+)\]", found, re.M) == [str(new), str(old)]
+    assert "Half" not in found and SECRET not in found
+    assert "Nothing found" in app.ask(key, "search_mail", query="budget zzz", newest_first=True)
+
+
 # Folders that change
 
 

@@ -1257,7 +1257,13 @@ def _fts_query(terms: list[str], query: SearchMail, *, any_word: bool = False) -
 
 
 def _ranked_matches(
-    db: Database, match: str, conditions: list[str], params: list[object], *, by_relevance: bool
+    db: Database,
+    match: str,
+    conditions: list[str],
+    params: list[object],
+    *,
+    by_relevance: bool,
+    newest: bool = False,
 ) -> list[sqlite3.Row]:
     """Ranks only the newest matches. Ranking every match of a common word takes many seconds.
 
@@ -1271,6 +1277,13 @@ def _ranked_matches(
     )
     where = ["mail_search MATCH ?", *conditions]
     values = [match, *params]
+    if newest:
+        # Sorted here, not after a limit: old mail can be downloaded after new.
+        return db.fetch_all(
+            f"SELECT m.id AS message, m.thread_id AS thread FROM {source}"  # noqa: S608
+            f" WHERE {' AND '.join(where)} ORDER BY m.date DESC LIMIT ?",
+            (*values, SEARCH_CANDIDATES),
+        )
     if not by_relevance:
         # Only a person to look for, so there are no words to rank: newest first. Old mail can be
         # downloaded after new, so the order they came in isn't their date order.
@@ -1400,8 +1413,14 @@ def _filters(
 
 
 def search(
-    db: Database, account: str, query: SearchMail, within: Within | None = None
+    db: Database,
+    account: str,
+    query: SearchMail,
+    within: Within | None = None,
+    *,
+    newest: bool = False,
 ) -> SearchResults:
+    """Best match first, or (`newest`) only what has every word, the newest matching email first."""
     query = with_operators(query)
     _with_tags(db)
     conditions, params = _filters(account, query, within)
@@ -1420,7 +1439,9 @@ def search(
     corrected: str | None = None
     whole: set[int] = set()
     if match:
-        rows = _ranked_matches(db, match, conditions, params, by_relevance=bool(terms))
+        rows = _ranked_matches(
+            db, match, conditions, params, by_relevance=bool(terms), newest=newest
+        )
         if not rows and words and within is None:
             fixes = {word: _corrected_word(db, word) for word in words}
             if any(fixes.values()):
@@ -1431,7 +1452,7 @@ def search(
                 rows = _ranked_matches(db, match, conditions, params, by_relevance=True)
         # Fewer than a page with every word: what has some of them still beats nothing.
         whole = {row["thread"] for row in rows}
-        if len(whole) < query.limit and len(terms) > 1:
+        if len(whole) < query.limit and len(terms) > 1 and not newest:
             rows = [
                 *rows,
                 *_ranked_matches(
@@ -1455,7 +1476,7 @@ def search(
         pool.setdefault(row["thread"], row["message"])
         if len(pool) >= max(query.limit, SEARCH_POOL):
             break
-    if terms:
+    if terms and not newest:
         weights = _weights(db, list(pool))
         order = {thread: rank for rank, thread in enumerate(pool)}
         # Who it's from can reorder matches, but having every word always comes first.

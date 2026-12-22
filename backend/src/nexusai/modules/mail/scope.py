@@ -265,10 +265,10 @@ def listing(
 
 
 def search(
-    db: Database, within: Reach, query: SearchMail, part: Part | None
+    db: Database, within: Reach, query: SearchMail, part: Part | None, *, newest: bool = False
 ) -> list[tuple[int, str]]:
-    """Conversations by how well they match, each with the words around the match. `query` has
-    had its operators read, and its folder found."""
+    """Conversations by how well they match, or newest first, each with the words around the
+    match. `query` has had its operators read, and its folder found."""
     where, params = within.where()
     if part:
         where += part[0]
@@ -294,6 +294,7 @@ def search(
             }
         ),
         store.Within(where, tuple(params), within.attachments),
+        newest=newest,
     )
     return [(hit.thread.id, hit.excerpt) for hit in found.hits]
 
