@@ -345,14 +345,13 @@ def test_your_own_ask_runs_in_a_room_with_ai_off(settings: Config, script: Scrip
             fake.message("f1", "plm", fake.ME, "@posty help", 0),
             room=("plm", "PLM", "group"),
         )
-        wait(lambda: decisions(), "the decision")
-        assert decisions()[0]["decision"] == "run"
+        # It's queued for a moment first, so asks that come together share a run.
+        wait(lambda: [d["decision"] for d in decisions()] == ["run"], "the ask to start")
         wait(lambda: script.requests, "the run")
         plm = room_of(client, "plm")["id"]
         post(client, "messages.room.set", {"id": plm, "ai_level": "when_i_ask"})
         ingest(client, fake.message("f2", "plm", fake.ME, "@posty help", 1))
-        wait(lambda: len(decisions()) == 2, "the second decision")
-        assert decisions()[1]["decision"] == "run"
+        wait(lambda: [d["decision"] for d in decisions()] == ["run", "run"], "the second to start")
 
 
 def test_a_muted_room_tells_nobody_and_lookalike_names_arent_the_person(
