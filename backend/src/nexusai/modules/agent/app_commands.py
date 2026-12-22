@@ -48,7 +48,9 @@ ALLOWED: dict[str, str] = {
 }
 
 # What a command's bare id is, by the command's first word (the kinds in sources.py).
-ABOUT = {"matters": "matter", "thread": "mail", "reminders": "reminder", "session": "chat"}
+ABOUT = {
+    "matters": "matter", "thread": "mail", "reminders": "reminder", "session": "chat", "pst": "pst",
+}  # fmt: skip
 
 _commands: dict[str, Endpoint] = {}
 

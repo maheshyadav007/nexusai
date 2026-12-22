@@ -19,6 +19,7 @@ MATTER, TASK, REMINDER = "matter", "task", "reminder"
 # Named here too, though nothing cites them.
 DRAFT, PANEL, ROOM, ROUTINE = "draft", "panel", "room", "routine"
 WORK, CHAT, FILE, ADDRESS = "work", "chat", "file", "address"
+PST = "pst"
 # What it's called when it has no title or is gone, so an action still reads without its id.
 NOUNS = {
     MAIL: ("a conversation", "conversations"),
@@ -111,6 +112,9 @@ def title(ctx: Context, kind: str, ref: object) -> str | None:
     if kind == DRAFT:
         rows = db.fetch_all("SELECT body FROM mail_drafts WHERE id = ?", (int(text),))
         return (json.loads(rows[0]["body"]).get("subject") or None) if rows else None
+    if kind == PST:
+        rows = db.fetch_all("SELECT name FROM pst_imports WHERE id = ?", (int(text),))
+        return rows[0]["name"] if rows else None
     if kind == ROOM:
         rows = db.fetch_all("SELECT name FROM chat_rooms WHERE id = ?", (int(text),))
         return rows[0]["name"] if rows else None
@@ -220,7 +224,8 @@ def acts_on(ctx: Context, session: str, tool: str, given: object) -> str | None:
         return None
 
 
-# Arguments that hold ids, wherever they turn up. An id of a kind without a title is left out.
+# Arguments that hold ids, wherever they turn up. One without a title is counted, never left out:
+# this is what the person approves.
 FIELDS = {
     "thread": MAIL, "thread_id": MAIL, "thread_ids": MAIL, "matter": MATTER, "task": WORK,
     "task_id": TASK, "task_ids": TASK, "reminder_id": REMINDER, "reminder_ids": REMINDER,
@@ -243,7 +248,10 @@ def fields(ctx: Context, given: dict[str, Any], about: str | None = None) -> str
         if about and name in ("id", "into") and isinstance(value, int | str):
             kind = about
         if kind is not None:
-            shown = brief(titles(ctx, kind, value if isinstance(value, list) else [value]))
+            refs = value if isinstance(value, list) else [value]
+            names = titles(ctx, kind, refs)
+            unnamed = f"{len(refs) - len(names)} without a name" if len(names) < len(refs) else ""
+            shown = "; ".join(part for part in (brief(names), unnamed) if part)
         else:
             shown = value if isinstance(value, str) else json.dumps(value, default=str)
         if shown:

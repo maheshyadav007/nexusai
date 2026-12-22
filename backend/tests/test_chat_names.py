@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from nexusai.modules.agent import module, sources, tools
+from nexusai.modules.agent import app_commands, module, sources, tools
 from nexusai.modules.agent.providers import TextChunk, ToolCall, Usage
 from test_agent_sessions import (  # noqa: F401 - fixtures
     Script,
@@ -134,6 +134,26 @@ def test_no_tool_shows_a_raw_id(
     assert said["read_file"].startswith("Read notes.md")
     assert chips["update_reminders"] == ("Call the bank" if named else "")
     assert chips["write_file"] == "notes.md"
+
+
+def test_what_has_no_name_is_still_counted_on_the_card(client: TestClient) -> None:  # noqa: F811
+    ctx = world(new_session(client))
+    asked = {"close": [f"mail:{ID}", "mail:9876543", "task:9876544"]}
+    assert sources.fields(ctx, asked) == "close: Budget review; 2 without a name"
+    assert sources.fields(ctx, {"id": 9876543}, "matter") == "it: 1 without a name"
+    with ctx.bus.db.transaction() as tx:
+        columns = {row["name"]: row for row in tx.execute("PRAGMA table_info(pst_imports)")}
+        needed = {
+            name: 0 if "INT" in row["type"] else ""
+            for name, row in columns.items()
+            if row["notnull"] and row["dflt_value"] is None
+        } | {"id": ID, "name": "old-mail.pst"}
+        tx.execute(
+            f"INSERT INTO pst_imports ({', '.join(needed)}) VALUES ({','.join('?' * len(needed))})",  # noqa: S608
+            tuple(needed.values()),
+        )
+    about = app_commands.ABOUT["pst"]
+    assert sources.fields(ctx, {"id": ID}, about) == "it: old-mail.pst"
 
 
 def test_files_are_named_by_where_they_are(client: TestClient) -> None:  # noqa: F811
