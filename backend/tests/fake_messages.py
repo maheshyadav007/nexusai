@@ -19,7 +19,8 @@ ANA = {"source_person_id": "u-ana", "display_name": "Ana Kim", "handle": "ana"}
 JIN = {"source_person_id": "u-jin", "display_name": "Jin Park", "handle": "jin"}
 BOT = {"source_person_id": "u-bot", "display_name": "Posty", "handle": "posty_bot"}
 PEOPLE = [ME, ANA, JIN, BOT]
-START = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+# Earlier today, as live messages are: older than a day, they'd start nothing.
+START = datetime.now(UTC).replace(microsecond=0) - timedelta(hours=12)
 WORDS = [
     "BOM 확인 부탁드립니다",
     "release candidate is ready",

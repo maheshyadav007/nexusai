@@ -1370,6 +1370,8 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 
 ## 73. Messages from history start Posty and send notifications (bug, found 2026-12-07)
 
+**Status, 2026-12-22: built** (step 1 of `WAKEUPS_AND_TODOS_PLAN.md`; `tests/test_message_wakeups.py`). A plugin marks its history with `first_import: true`; Matrix's is everything up to its first finished sync; anything sent before the source was connected counts as history too. The day is `messages.wake_within_hours`. Sources connected before this count as set up.
+
 **What:** a message stored for the first time only sets anything off when it's new. Messages a plugin brings in from history are tagged as usual (so filters and search work), but nothing runs and nobody is told.
 **Why:** found 2026-12-07 while checking what happens when the person or Posty is tagged. Ingest doesn't tell an old message from a new one. When a source first imports a room's history, every old "@posty …" the person ever wrote starts a Posty run, one after another in that room's chat, and every old mention of the person or their team sends a notification.
 **Today:** `modules/messages/store.py` `ingest()` emits `message.tagged` for every message stored for the first time (`_events`), whatever its `sent_at`, and `_notify` sends one notification per room per batch for `mentions_me`/`mentions_my_team`. `modules/agent/rooms.py` `on_tagged` runs Posty for `mentions_posty` whatever the room's AI level. `IngestBatch` (`contracts/messages.py`) has no history flag, and `docs/MESSAGES_CONTRACT.md` says nothing about history.
@@ -1387,6 +1389,8 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 **Done when:** route-default passes 3 of 3 on 6 Luna and 6.1 Terra, and a fake-model test shows the search happens when matters are empty.
 
 ## 75. Posty acts on its own reply when it comes back from the messenger (bug, reported 2026-12-22)
+
+**Status, 2026-12-22: the guard is built** (step 1 of `WAKEUPS_AND_TODOS_PLAN.md`; `modules/messages/echoes.py`), for shapes (a) and (b), whoever the sender seems to be. **Still open:** the cause on the real messenger, and (c), the bridge handing the original ask over again under a new event id, which this doesn't cover. Known limit: an echo whose text the messenger changed, with neither id, isn't recognised.
 
 **What:** a message Posty sent into a room must never start Posty when the messenger hands it back.
 **Why:** reported by the person from the real messenger, in a **group**: Posty replied, the reply came back through the sync, and Posty started acting on it (they cancelled the run; the send wasn't seen as failed). It can loop, send again into a shared room and spend the allowance.

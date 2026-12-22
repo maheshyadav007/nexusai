@@ -2,6 +2,13 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-22
+
+**Fixed**
+- Messages: Posty no longer starts on its own reply when the messenger hands it back.
+- Messages: connecting a messenger no longer starts Posty or sends notifications for its old messages. After that, only messages from the last day do: a night away is caught up in the morning, with one run for all the mentions in a room.
+- Messages: an ask that was waiting when the app closed, or when the model wasn't available, now runs afterwards instead of being lost.
+
 ## 2026-12-18
 
 **New**

@@ -90,6 +90,13 @@ class Handoff(BaseModel):
         token = Path(result.person_access_token_file)
         if not token.is_absolute():
             result.person_access_token_file = str((path.parent / token).resolve())
+        if result.person_user_id in result.agent_user_ids:
+            # Posty has no account of its own: listed as an agent, every mention of the person
+            # would read as an ask to Posty.
+            log.warning("matrix_handoff_own_id_as_agent", file=path.name)
+            result.agent_user_ids = [
+                user for user in result.agent_user_ids if user != result.person_user_id
+            ]
         return result
 
 
@@ -266,7 +273,8 @@ class MatrixReader:
                         if not chunk or not end or end == token:
                             break
                         token = end
-                self.import_room(room_id, joined, events)
+                # The first import is everything until a sync has gone through whole.
+                self.import_room(room_id, joined, events, first_import=not previous)
             # Leaving a room removes it from the live list, retaining its local history.
             for room_id in data.get("rooms", {}).get("leave", {}):
                 with self.ctx.bus.db.transaction() as tx:
@@ -301,7 +309,13 @@ class MatrixReader:
             identity = source.identity.model_copy(update={"display_name": name[:200]})
             store.save_source(self.ctx, source.model_copy(update={"identity": identity}))
 
-    def import_room(self, room: str, joined: dict[str, Any], events: list[dict[str, Any]]) -> None:
+    def import_room(
+        self,
+        room: str,
+        joined: dict[str, Any],
+        events: list[dict[str, Any]],
+        first_import: bool = False,
+    ) -> None:
         db = self.ctx.bus.db
         state = joined.get("state", {}).get("events", [])
         with db.transaction() as tx:
@@ -520,6 +534,7 @@ class MatrixReader:
         batch = IngestBatch.model_validate(
             {
                 "source": self.source,
+                "first_import": first_import,
                 "rooms": [
                     {
                         "source_room_id": room,
@@ -576,7 +591,8 @@ class MatrixReader:
         )
         response.raise_for_status()
 
-    def send(self, outgoing: OutgoingMessage) -> None:
+    def send(self, outgoing: OutgoingMessage) -> str | None:
+        """The event id the server gave it, which its echo comes back with."""
         content: dict[str, Any] = {"msgtype": "m.text", "body": outgoing.text}
         if outgoing.reply_to:
             content["m.relates_to"] = {"m.in_reply_to": {"event_id": outgoing.reply_to}}
@@ -587,6 +603,10 @@ class MatrixReader:
             json=content,
         )
         response.raise_for_status()
+        try:
+            return str(response.json()["event_id"])
+        except ValueError, KeyError, TypeError:
+            return None  # it's sent either way; its echo is matched by its text
 
     def run(self) -> None:
         while not self.halt.is_set():
@@ -751,11 +771,11 @@ def deliver(ctx: Context, event: AppEvent) -> None:
         reader = reader_of(outgoing.source)
         if reader is None:
             raise RuntimeError("Matrix isn't connected")
-        reader.send(outgoing)
+        sent_id = reader.send(outgoing)
     except Exception:
         store.set_outbox_status(ctx, outgoing.id, "failed")
         raise
-    store.handed_over(ctx, outgoing.id)
+    store.handed_over(ctx, outgoing.id, sent_id)
 
 
 def expire_sends(ctx: Context, source: str) -> None:

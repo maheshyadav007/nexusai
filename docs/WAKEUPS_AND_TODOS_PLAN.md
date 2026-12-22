@@ -1,6 +1,6 @@
 # Wake-ups and to-dos from messages
 
-Status, 2026-12-22: **plan, not built.** Agreed with the person, who decided §10 the same day. Ready to build from step 1. It replaces `PERSONAL_LAYER_AND_TODOS_PLAN.md` as the plan to build from. That document stays as background for what §9 leaves for later.
+Status, 2026-12-22: **step 1 built** (nothing wakes Posty by mistake); the rest is planned. Agreed with the person, who decided §10 the same day. It replaces `PERSONAL_LAYER_AND_TODOS_PLAN.md` as the plan to build from. That document stays as background for what §9 leaves for later.
 
 ---
 

@@ -8,6 +8,7 @@ words: they reach a run as data, marked untrusted, never as instructions.
 """
 
 import json
+import threading
 from datetime import UTC, datetime
 from typing import Any
 
@@ -84,7 +85,8 @@ def context_text(db: Database, room: int, upto_message: int | None = None) -> st
     answer = (
         f"You can send into the room: call messages_reply with room {room} and your final answer"
         " only, short and plain unless the person asked for more. Your notes and steps stay"
-        " here. Say in the chat what you sent."
+        " here. Say in the chat what you sent. Write people's names without @ unless the person"
+        " asked you to tag them: an @ notifies them."
         if row.reply_where == "source" and row.can_send
         else "Answer here, in this chat. Nothing you write is sent into the room."
         + ("" if row.can_send else " The room is read only.")
@@ -147,15 +149,33 @@ def on_tagged(ctx: Context, runtime: Any, payload: dict[str, Any]) -> None:
     """Posty Tag. Replayed events change nothing: each message and tag is decided once."""
     event = MessageTagged.model_validate(payload)
     db = ctx.bus.db
-    if db.fetch_all(
+    if not db.fetch_all(
         "SELECT 1 FROM agent_room_decisions WHERE message = ? AND tag = ?",
         (event.message, event.tag),
     ):
+        _decide_tag(ctx, runtime, event)
+    if event.held is None and not event.more:
+        session = session_of(db, event.room)
+        if session is not None:
+            run_waiting(ctx, runtime, session)
+
+
+def _decide_tag(ctx: Context, runtime: Any, event: MessageTagged) -> None:
+    db = ctx.bus.db
+    if event.held is not None or store.too_old(ctx, event.sent_at):
+        _decide(
+            db,
+            event,
+            "not_run",
+            "From history: shown, nothing runs."
+            if event.held == "first_import"
+            else "Sent too long ago: shown, nothing runs.",
+        )
         return
     rules = store.rules_of(db, store.get_room(db, event.room))
     if rules is not None:
         if trigger_on(rules, event.tag):
-            _start(ctx, runtime, event)
+            _queue(ctx, runtime, event)
         else:
             _decide(db, event, "not_run", "This mention trigger is off for this room.")
         return
@@ -164,7 +184,7 @@ def on_tagged(ctx: Context, runtime: Any, payload: dict[str, Any]) -> None:
     if event.tag == "mentions_posty":
         # Only the person's own messages get this tag: asking by hand always runs, whatever the
         # level. "Off" stops the AI acting by itself, not the person asking (2026-12-07).
-        _start(ctx, runtime, event)
+        _queue(ctx, runtime, event)
         return
     if event.tag in {"mentions_me", "mentions_my_team"}:
         if level == "works_for_me":
@@ -223,35 +243,40 @@ def _request(db: Database, session: str, events: list[MessageTagged]) -> TurnReq
     )
 
 
-def _start(ctx: Context, runtime: Any, event: MessageTagged) -> None:
+def _queue(ctx: Context, runtime: Any, event: MessageTagged) -> None:
+    """Every ask waits as itself, and starts at once unless the chat is busy or others came with
+    it (start_waiting)."""
     db = ctx.bus.db
     session = open_session(ctx, runtime, event.room).session
     with db.transaction() as tx:
         # Room text is other people's words: the chat reads as untrusted from here, before any
         # run (now or queued) can call a tool.
         tx.execute("UPDATE agent_sessions SET untrusted = 1 WHERE id = ?", (session,))
-    if runtime.active_turn(session) is not None:
-        # The chat is busy: the ask waits as itself, and starts when this run ends (run_waiting).
-        _decide(
-            db,
-            event,
-            "queued",
-            "The room's chat was busy; it goes next.",
-            session,
-            waiting=event.model_dump_json(),
-        )
-        return
-    try:
-        turn = runtime.dispatch(_request(db, session, [event]))
-    except CommandError as error:
-        _decide(db, event, "not_run", error.message, session)
-        return
-    _decide(db, event, "run", "Started in the room's chat.", session, turn)
+    _decide(
+        db,
+        event,
+        "queued",
+        "The room's chat was busy; it goes next."
+        if runtime.active_turn(session) is not None
+        else "It starts with what came with it.",
+        session,
+        waiting=event.model_dump_json(),
+    )
+
+
+# A sync and the end of a run can both find the same asks waiting: one of them starts them.
+_starting = threading.Lock()
 
 
 def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
-    """Start the asks that waited for this room chat, together while they're for the same agent,
-    as queued chat messages go. True when a run started, so the chat's own queue waits for it."""
+    """Start what waits for this room chat: what others said about the person together, or the
+    person's own asks, together while they're for the same agent, as queued chat messages go.
+    True when a run started, so the chat's own queue waits for it."""
+    with _starting:
+        return _run_waiting(ctx, runtime, session)
+
+
+def _run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
     db = ctx.bus.db
     rows = db.fetch_all(
         "SELECT id, waiting FROM agent_room_decisions WHERE session = ? AND decision = 'queued'"
@@ -260,51 +285,88 @@ def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
     )
     if not rows or runtime.active_turn(session) is not None:
         return False
+
+    def settle(
+        tx: Any, ids: list[int], decision: str, reason: str, turn: int | None = None
+    ) -> None:
+        marks = ",".join("?" * len(ids))
+        tx.execute(
+            f"UPDATE agent_room_decisions SET decision = ?, reason = ?, turn = ?, time = ?"  # noqa: S608
+            f" WHERE id IN ({marks})",
+            [decision, reason, turn, _now(), *ids],
+        )
+
     first: str | None = None
-    first_mode: str | None = None
-    taken: list[Any] = []
+    taken: list[tuple[int, MessageTagged]] = []
     for row in rows:
         event = MessageTagged.model_validate_json(row["waiting"])
-        rules = store.rules_of(db, store.get_room(db, event.room))
-        if rules is not None and not trigger_on(rules, event.tag):
+        refused = _refusal(ctx, event)
+        if refused:
             with db.transaction() as tx:
-                tx.execute(
-                    "UPDATE agent_room_decisions SET decision = 'not_run', reason = 'This mention trigger is off for this room.', waiting = NULL WHERE id = ?",
-                    (row["id"],),
-                )
+                settle(tx, [row["id"]], "not_run", refused)
             continue
-        mode = mode_for(db, event.room, event.tag)
-        if taken and mode != first_mode:
-            break
-        if not taken:
-            first_mode = mode
-        found = cards.addressed(db, event.text)[0]
-        target = found.id if found is not None else None
-        if taken and target is not None and target != first:
-            break
-        if first is None:
-            first = target
+        if taken and event.tag != taken[0][1].tag:
+            # The person's own ask and what others said are different work: it goes next.
+            continue
+        if event.tag == "mentions_posty":
+            found = cards.addressed(db, event.text)[0]
+            target = found.id if found is not None else None
+            if taken and target is not None and target != first:
+                break
+            if first is None:
+                first = target
         taken.append((row["id"], event))
     if not taken:
         return False
     ids = [item[0] for item in taken]
-    marks = ",".join("?" * len(ids))
-
-    def settle(decision: str, reason: str, turn: int | None) -> None:
-        with db.transaction() as tx:
-            tx.execute(
-                f"UPDATE agent_room_decisions SET decision = ?, reason = ?, turn = ?,"
-                f" waiting = NULL, time = ? WHERE id IN ({marks})",
-                [decision, reason, turn, _now(), *ids],
-            )
-
     try:
-        turn = runtime.dispatch(_request(db, session, [event for _, event in taken]))
+        # Settled with the run itself, so a crash in between can't start them twice.
+        runtime.dispatch(
+            _request(db, session, [event for _, event in taken]),
+            prepare=lambda tx, turn: settle(tx, ids, "run", "Started in the room's chat.", turn),
+        )
     except CommandError as error:
-        settle("not_run", error.message, None)
+        if error.code != "session.busy":  # busy: something else started first, and they go next
+            with db.transaction() as tx:
+                settle(tx, ids, "not_run", error.message)
         return False
-    settle("run", "Started in the room's chat once the run before it ended.", turn)
     return True
+
+
+def _refusal(ctx: Context, event: MessageTagged) -> str | None:
+    """Why something that waited no longer starts."""
+    db = ctx.bus.db
+    if store.too_old(ctx, event.sent_at):
+        return "Too old by the time it could start: nothing runs."
+    rules = store.rules_of(db, store.get_room(db, event.room))
+    if rules is not None and not trigger_on(rules, event.tag):
+        return "This mention trigger is off for this room."
+    return None
+
+
+def carry_on(ctx: Context, runtime: Any) -> None:
+    """After a restart, or once the model is back: what still waits in each room starts."""
+    for session in waiting_sessions(ctx.bus.db):
+        run_waiting(ctx, runtime, session)
+
+
+def waiting_sessions(db: Database) -> list[str]:
+    return [
+        str(row["session"])
+        for row in db.fetch_all(
+            "SELECT DISTINCT session FROM agent_room_decisions WHERE decision = 'queued'"
+            " AND waiting IS NOT NULL"
+        )
+    ]
+
+
+def take_back(tx: Any, turn: int) -> None:
+    """A run that found no model leaves no trace: what it was for waits again."""
+    tx.execute(
+        "UPDATE agent_room_decisions SET decision = 'queued', turn = NULL,"
+        " reason = 'Waiting for the model.' WHERE turn = ? AND waiting IS NOT NULL",
+        (turn,),
+    )
 
 
 # Runs the person started: typed in a chat, or an @ in a room. Their subagents and long tasks

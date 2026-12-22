@@ -149,6 +149,8 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MG-17 🟡 Handoff folder read live
 - MG-18 🟡 Profile fields from the bridge
 - MG-19 🟡 DMs: @name from the mention list
+- MG-20 🟡 Posty's own replies never start it
+- MG-21 🟡 History starts nothing; then a day back, once
 
 ## 13. Notifications
 - NT-1 ☑️ Pop-ups that open the item

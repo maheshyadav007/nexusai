@@ -1,6 +1,7 @@
 """Tags decided at ingest, without a model (SUBAGENTS_RESEARCH_MESSAGES_PLAN C4).
 
-- from_me: the sender is the person, by the source's identity, whatever the plugin said.
+- from_me: the sender is the person, by the source's identity, whatever the plugin said. What
+  NexusAI sent for them is theirs too, and gets no other tag, whoever its sender seems to be.
 - mentions_posty: the person wrote an agent's @handle at the start; in a `bot` room, everything
   the person writes. With exact identities (Matrix): a structured mention of an agent id, or one
   of the source's trigger words ("@posty", "posty") at the start. Only the person's own messages:
@@ -97,8 +98,16 @@ def who(source: MessageSource, me: MailMe | None) -> Who:
 
 
 def tags_for(
-    message: IngestMessage, room_kind: RoomKind, person: Who, agent_handles: set[str]
+    message: IngestMessage,
+    room_kind: RoomKind,
+    person: Who,
+    agent_handles: set[str],
+    own_send: bool = False,
 ) -> list[Tag]:
+    """`own_send`: NexusAI sent it (echoes.py). It's a reply of its own, never an ask or a
+    mention: in a bot room it would otherwise answer itself forever."""
+    if own_send:
+        return ["from_me"]
     found: list[Tag] = []
     sender = message.sender.source_person_id
     from_me = sender in person.ids or (
@@ -110,10 +119,6 @@ def tags_for(
     if from_me:
         found.append("from_me")
         start = AT_START.match(text)
-        # A message NexusAI sent (handed back with its outbox id) is its own reply, never an ask:
-        # in a bot room it would otherwise answer itself forever.
-        if message.client_id:
-            return found
         named_agent = (
             bool({ref.source_person_id for ref in message.mentions} & person.agent_ids)
             or says_first(text, person.agent_words)

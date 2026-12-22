@@ -86,6 +86,11 @@ smtp_port = 465
 secure = true
 password_hint = "Use a Google App Password, not your normal password."
 
+[messages]
+# After a messenger's first import, only a message sent less than this long ago starts Posty or
+# notifies: an overnight gap is caught up in the morning, five days away isn't.
+wake_within_hours = 24
+
 # Used when NEXUSAI_MAIL_HOST sets the company's server. See .env.example.
 [system_mail]
 label = "Company mail"
