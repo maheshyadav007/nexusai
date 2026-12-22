@@ -57,6 +57,7 @@ from nexusai.modules.agent import (
     recall,
     routines,
     skills,
+    sources,
     team,
     tools,
     ui_stream,
@@ -391,7 +392,7 @@ class SessionRuntime:
                     "id": turn["id"],
                     "text": turn["text"],
                     "created": turn["created"],
-                    "parts": [json.loads(shown_part(p["part"])) for p in parts],
+                    "parts": [json.loads(self._shown_part(session, p["part"])) for p in parts],
                     "feedback": turn["feedback"],
                     "origin": turn["origin"],
                     "thread": _thread_of(turn["target"]),
@@ -1774,10 +1775,24 @@ class SessionRuntime:
                 tx.execute("SELECT resumes FROM agent_turns WHERE id = ?", (turn,)).fetchone()[0]
             )
 
+    def _shown_part(self, session: str, text: str) -> str:
+        """A stored part as the chat reads it, with what a tool acts on by its title. Looked up
+        as it's shown, so chats from before have it too."""
+        text = shown_part(text)
+        if '"tool-input-available"' not in text:
+            return text
+        part = json.loads(text)
+        if part.get("type") != "tool-input-available":
+            return text
+        name = sources.acts_on(self.ctx, session, part["toolName"], part.get("input"))
+        return json.dumps({**part, "title": name}) if name else text
+
     async def stream_turn(self, turn: int, disconnected: Any) -> AsyncIterator[str]:
         """Everything in the turn so far, then new parts as they arrive. It's safe to reopen."""
         event, remove = self.notifier.register(turn)
         last = 0
+        rows = self.db.fetch_all("SELECT session FROM agent_turns WHERE id = ?", (turn,))
+        session = rows[0]["session"] if rows else ""
         try:
             while not await disconnected():
                 event.clear()
@@ -1788,7 +1803,8 @@ class SessionRuntime:
                 )
                 for row in rows:
                     last = row["id"]
-                    yield f"data: {shown_part(row['part'])}\n\n"
+                    part = await asyncio.to_thread(self._shown_part, session, row["part"])
+                    yield f"data: {part}\n\n"
                 closed = await asyncio.to_thread(
                     self.db.fetch_all, "SELECT closed FROM agent_turns WHERE id = ?", (turn,)
                 )
@@ -1799,7 +1815,8 @@ class SessionRuntime:
                         (turn, last),
                     )
                     for row in remaining:
-                        yield f"data: {shown_part(row['part'])}\n\n"
+                        part = await asyncio.to_thread(self._shown_part, session, row["part"])
+                        yield f"data: {part}\n\n"
                     yield "data: [DONE]\n\n"
                     return
                 try:

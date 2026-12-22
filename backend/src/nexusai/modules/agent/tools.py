@@ -589,6 +589,45 @@ def _snapshot(ctx: Context, session: str, path: Path, summary: str) -> None:
         work.emit("activity.added", {"session": session}, source="agent", trace_id=ctx.trace_id)
 
 
+MADE_SHOWN = 10
+# shortcut: a work folder with more entries than this has the rest left unlooked at; raise it if a
+# command's files go unlinked.
+MADE_LOOKED_AT = 5000
+
+
+def _to_link(ctx: Context, paths: list[Path]) -> str:
+    """The files as links the chat opens, ready to copy into the answer."""
+    links = [link for link in (sources.link(ctx, path) for path in paths) if link]
+    return f" To link it in your reply: {', '.join(links)}" if links else ""
+
+
+def _made_since(ctx: Context, folder: Path, command: str, began: float) -> list[Path]:
+    """What a command left in its folder (and in Home's artifacts, if it names them)."""
+    artifacts = ctx.config.home / "artifacts"
+    made: list[Path] = []
+    looked = 0
+    for top in [folder, *([artifacts] if "artifacts" in command else [])]:
+        for where, folders, names in os.walk(top):
+            folders[:] = [
+                f for f in folders if f[0] != "." and f not in {"node_modules", "__pycache__"}
+            ]
+            for name in names:
+                looked += 1
+                if looked > MADE_LOOKED_AT or len(made) == MADE_SHOWN:
+                    return made
+                path = Path(where, name)
+                if name[0] == "." or path.is_symlink():
+                    continue
+                try:
+                    info = path.stat()
+                except OSError:
+                    continue
+                # A disk may keep whole seconds, so the one it began in counts.
+                if max(info.st_mtime, info.st_ctime) >= int(began):
+                    made.append(path)
+    return made
+
+
 def _record(ctx: Context, session: str, summary: str) -> None:
     """Something that can't be undone, such as a command."""
     with ctx.bus.unit_of_work() as work:
@@ -2046,7 +2085,7 @@ def build_tools(
             "read_file",
             "read",
             target,
-            f"Read {target}",
+            f"Read {sources.place(ctx, session, target)}",
             "",
             False,
             work,
@@ -2055,13 +2094,13 @@ def build_tools(
     def write_file(path: str, content: str, tool_call_id: str) -> str:
         target = _resolve(ctx, session, path)
         before = target.read_text("utf-8", errors="replace") if target.is_file() else ""
-        summary = f"Write {target}"
+        summary = f"Write {sources.place(ctx, session, target)}"
 
         def work() -> str:
             _snapshot(ctx, session, target, summary)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, "utf-8")
-            return f"Wrote {len(content)} characters to {target}."
+            return f"Wrote {len(content)} characters to {target}.{_to_link(ctx, [target])}"
 
         return _guarded(
             ctx,
@@ -2099,7 +2138,7 @@ def build_tools(
             "list_files",
             "read",
             target,
-            f"List {target}",
+            f"List {sources.place(ctx, session, target)}",
             "",
             False,
             work,
@@ -2143,13 +2182,14 @@ def build_tools(
 
         return _guarded(
             ctx, session, tool_call_id, "search_files", "read", target,
-            f"Search {target} for {query}", "", False, work,
+            f"Search {sources.place(ctx, session, target)} for {query}", "", False, work,
         )  # fmt: skip
 
     def move_file(source: str, destination: str, tool_call_id: str) -> str:
         origin = _resolve(ctx, session, source)
         target = _resolve(ctx, session, destination)
-        summary = f"Move {origin} to {target}"
+        moved = [sources.place(ctx, session, path) for path in (origin, target)]
+        summary = f"Move {moved[0]} to {moved[1]}"
 
         def work() -> str:
             if not origin.exists():
@@ -2162,7 +2202,7 @@ def build_tools(
                 )
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(origin), str(target))
-            return f"Moved to {target}."
+            return f"Moved to {target}.{_to_link(ctx, [target])}"
 
         # Both ends have to be allowed, so a file can't be walked out of where it may be written.
         check = policy.decide(
@@ -2180,7 +2220,7 @@ def build_tools(
 
     def remove_file(path: str, tool_call_id: str) -> str:
         target = _resolve(ctx, session, path)
-        summary = f"Delete {target}"
+        summary = f"Delete {sources.place(ctx, session, target)}"
 
         def work() -> str:
             if not target.is_file():
@@ -2197,7 +2237,7 @@ def build_tools(
         target = _resolve(ctx, session, path)
         before = target.read_text("utf-8", errors="replace") if target.is_file() else ""
         after = before.replace(old_text, new_text, 1)
-        summary = f"Edit {target}"
+        summary = f"Edit {sources.place(ctx, session, target)}"
 
         def work() -> str:
             count = target.read_text("utf-8", errors="replace").count(old_text)
@@ -2205,7 +2245,7 @@ def build_tools(
                 return f"Nothing changed: that text appears {count} times, and it must appear exactly once."
             _snapshot(ctx, session, target, summary)
             target.write_text(after, "utf-8")
-            return f"Edited {target}."
+            return f"Edited {target}.{_to_link(ctx, [target])}"
 
         return _guarded(
             ctx,
@@ -2226,7 +2266,11 @@ def build_tools(
         def work() -> str:
             _record(ctx, session, f"Ran: {command[:200]}")
             cwd = team.work_folder(ctx, session)
-            return run_shell(command, cwd, ctx.config.agent.command_timeout_seconds, control)
+            began = time.time()
+            said = run_shell(command, cwd, ctx.config.agent.command_timeout_seconds, control)
+            # First, so a long output that's cut still says it.
+            made = _to_link(ctx, _made_since(ctx, cwd, command, began)).strip()
+            return f"{made}\n{said}" if made else said
 
         return _guarded(
             ctx,
@@ -2326,7 +2370,7 @@ def build_tools(
             "read_recipients",
             "read",
             ctx.config.home / "memory",
-            f"Read who conversation {thread_id} went to",
+            f"Read who {sources.listed(ctx, sources.MAIL, [thread_id])} went to",
             "",
             False,
             work,
@@ -2397,11 +2441,7 @@ def build_tools(
             newer = f"\n\n[{skip_newest} newer messages left out]" if skip_newest else ""
             return f"{head}{note}" + "\n\n".join(kept) + newer
 
-        summary = (
-            f"Read conversation {ids[0]}"
-            if len(ids) == 1
-            else f"Read {len(ids)} conversations: {', '.join(map(str, ids))}"
-        )
+        summary = f"Read {sources.listed(ctx, sources.MAIL, ids)}"
         return _guarded(
             ctx,
             session,
@@ -2991,7 +3031,8 @@ def build_tools(
     def export_plugin(name: str, tool_call_id: str) -> str:
         def work() -> str:
             try:
-                return f"Saved as {installs.export(ctx, name)}. The person can share that file."
+                saved = installs.export(ctx, name)
+                return f"Saved as {saved}. The person can share that file.{_to_link(ctx, [saved])}"
             except CommandError as error:
                 return results.refused(error)
 
@@ -3269,7 +3310,7 @@ def build_tools(
             "continue_work",
             "data",
             None,
-            f"Raise the budget of task {task} to {asked}",
+            f"Raise the budget of {sources.listed(ctx, sources.WORK, [task])} to {asked}",
             note.strip()[:MAX_DETAIL_CHARS],
             False,
             lambda: team.continue_task(
@@ -3872,7 +3913,8 @@ def build_tools(
 
         return _guarded(
             ctx, session, tool_call_id, "run_app_command", "data", None,
-            app_commands.ALLOWED.get(name, name), json.dumps(input or {}, default=str)[:2000],
+            app_commands.ALLOWED.get(name, name),
+            sources.fields(ctx, input or {}, app_commands.ABOUT.get(name.split(".")[0]))[:2000],
             False, work,
         )  # fmt: skip
 
@@ -3899,7 +3941,7 @@ def build_tools(
             "read_document",
             "read",
             ctx.config.home / "documents",
-            f"Read document {key}",
+            f"Read {sources.listed(ctx, sources.DOCUMENT, [key])}",
             "",
             False,
             work,

@@ -47,6 +47,9 @@ ALLOWED: dict[str, str] = {
     "session.archive": "Archive a chat.",
 }
 
+# What a command's bare id is, by the command's first word (the kinds in sources.py).
+ABOUT = {"matters": "matter", "thread": "mail", "reminders": "reminder", "session": "chat"}
+
 _commands: dict[str, Endpoint] = {}
 
 

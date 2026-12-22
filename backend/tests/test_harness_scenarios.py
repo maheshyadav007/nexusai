@@ -780,7 +780,7 @@ def test_raising_a_budget_set_to_ask_waits_for_the_person(config: Config, script
         approval = wait(
             lambda: post(client, "approvals.list")["approvals"], "the approval card", 30
         )[0]
-        assert "Raise the budget of task" in str(approval) and "300,000" in str(approval)
+        assert "Raise the budget of “Research it”" in str(approval) and "300,000" in str(approval)
         # Nothing changes before the person decides.
         assert task(identifier)["budget_tokens"] == 50000
         post(client, "approvals.decide", {"id": approval["id"], "choice": "once"})

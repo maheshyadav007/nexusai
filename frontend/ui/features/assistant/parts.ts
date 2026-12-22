@@ -6,6 +6,8 @@ export interface ToolPart {
   type: string;
   toolCallId: string;
   state: string;
+  /** What it acts on, by title, from the backend. */
+  title?: string;
   input?: Record<string, unknown>;
   output?: unknown;
   errorText?: string;
