@@ -21,20 +21,49 @@ Reviewed before that 2026-11-25 (order of work rewritten after that day's fixes 
 
 Added 2026-11-25 from a review list of nine points: reading in parts (already item 2), the Q&A card (already in 4d, widened), labels (8), the size bar beside folders (4d), the morning password (9, a bug: look at it first), the triage card (4d), the Routines number leaving out built-ins (1), Done and Dismiss on brief lines (4f) and which agent owns what, starting from reminders (10).
 
-## Planning board (2026-12-22)
+## Planning board (updated 2026-12-23)
 
 Everything open, in groups that can be taken up together. Each is planned first; building starts in separate sessions once the plans are done.
 
 | # | Category | Plan | Status |
 |---|---|---|---|
-| 1 | Wake-ups, and to-dos from messages (with items 28, 73, 75) | `WAKEUPS_AND_TODOS_PLAN.md` | steps 1 to 3 built 2026-12-22; left: steps 4 and 5 (4 needs its mockup approved) |
-| 2 | Night shift: learning about the person overnight (takes over the consolidator, IL-29). How Posty asks is parked | `NIGHT_SHIFT_PLAN.md` | all six steps (topics; the nightly run from chats; corrections; repeated work; drafts; weekly tidying) built 2026-12-22, not measured on a real model (plan §9); the IL-29 dashboard needs a mockup |
+| 1 | Wake-ups, and to-dos from messages (with items 28, 73, 75) | `WAKEUPS_AND_TODOS_PLAN.md` | steps 1 to 3 built and merged 2026-12-22, with the marker in the chat; not tried on the real model yet. Left: step 4, the to-do list (its mockup waits for the person's OK, below), and step 5 |
+| 2 | Night shift: learning about the person overnight (takes over the consolidator, IL-29). How Posty asks is parked | `NIGHT_SHIFT_PLAN.md` | all six steps (topics; the nightly run from chats; corrections; repeated work; drafts; weekly tidying) built and merged 2026-12-23; the first real run of all of it is the night of 2026-12-23, to be judged on the Memory page, and nothing in plan §9 is measured yet. Left: the IL-29 feedback dashboard, mockup first |
 | 3 | Brief: a wider plate, and new lines during the day (IL-36, IL-38) | `BRIEF_PLAN.md` | parked (the person, 2026-12-22); its step 1 moved to category 1. The rest of the Mail agent and agent pages is mostly built |
 | 4 | Messages: team rooms (media later; encryption not needed, the Knox rooms aren't encrypted) | `TEAM_ROOMS_PLAN.md` | planned, later |
 | 5 | Posty chat, and finding what Posty makes (PC-8, PC-11; items 3, 58, 64). Item 55 is separate; the rest was left out by the person | `CHAT_AND_FILES_PLAN.md` | steps 1 and 2 built 2026-12-22; wake-ups go with a deleted chat too; left: item 55 |
-| 6 | Checks: 🟡 rows without a passing check, and the company PC list | `CORE_FEATURES.md`; section B below | to plan |
-| 7 | Housekeeping: push `main`, loose files and worktrees, how modules call each other (72) | none | to plan |
+| 6 | Checks: 🟡 rows without a passing check, and the company PC list | `CORE_FEATURES.md`; section B below; "Checks: where it stopped" below | part done on `claude/checks-055266`, not merged; three behaviours wait for the person |
+| 7 | Housekeeping: push `main`, loose files and worktrees, how modules call each other (72) | none | `main` pushed 2026-12-23 on the person's word; each later push needs it again. Five finished worktrees removed 2026-12-23 |
 | 8 | NexusAI for other agents, over MCP (MOD-5, PV-6) | `NEXUSAI_MCP_PLAN.md` | step 1 (email reading and tasks) and step 2 (the screen) built 2026-12-22; the installed Windows app needs a launcher whose path stays when it updates; the next group is for the person to pick. The security review noted on 2026-11-25 for company agents is still to do |
+| 9 | Models see pictures: Gemini first, then browser use (76) | `IMAGES_PLAN.md` | planned, not built; four answers needed (below) |
+
+### Waiting for the person (2026-12-23)
+
+Nothing here is started until they answer.
+
+| # | Question | Recommended |
+|---|---|---|
+| 1 | In Custom, "Create plugins" set to Ask is ignored when the plugin has no server | Fix it: Ask always asks |
+| 2 | In Confirm actions, an integration's tool with no setting of its own runs without asking (may be intended: an integration that's on runs its tools) | Ask before tools that change something; read-only ones run |
+| 3 | First-run setup says Posty always asks before sending, but the default mode sends without asking | Correct the words and keep the default (no forced asks) |
+| 4 | The to-do list mockup, `output/todo-list-mockup/` (`v1.png`, `v1-dark.png`) on `claude/wakeup-todo-mockups-67d3c0` | Yes, with suggestions in their own tab |
+| 5 | Pictures: what may be sent | What the person attaches goes; what an agent finds follows Off / Ask / Allow, Ask to start with |
+| 6 | Pictures: the next model after Gemini | ChatGPT, then the company server, then Claude |
+| 7 | Pictures: scanned PDFs too | Yes, as the last step |
+| 8 | Pictures: clicking by position on maps and drawings | Not yet |
+
+### Checks: where it stopped (2026-12-22)
+
+On `claude/checks-055266`, not merged. From that session's report; its new checks have only run file by file.
+
+- **Done:** the outdated browser checks are fixed (292 of 292 pass with them; on `main` five still fail and stop 39 more), and 29 rows have a new passing check.
+- **To trace:** PM-1, PM-7, PM-8, PV-2, PV-3 and PV-4 are switched off; PM-2 and PM-4 pass once and fail on a repeat.
+- **To write:** first run, desktop, SH-8, FO-6, the 🟡 intelligence rows, PV-5 (its fix is in: only this computer can open the app), a wake-up that failed, and the company PC steps.
+- **Then:** `core-status.mjs` must stop marking partly covered rows as verified; full core and main runs; refresh both lists.
+- **Gaps in the app it found:**
+  - Messages: threads don't open in place (MG-4); no "Edited" marks or reactions (MG-5); files show only as text (MG-6); @all isn't marked in the rooms list (MG-7); "Attach to right panel" opens an empty space (MG-9); a removed bridge can take in messages for up to 10 seconds (MG-17).
+  - Chat: answers from Messages have no source (PC-2); after Stop it says Working until the model finishes (PC-6); a room isn't shown as attached (PC-7).
+  - Needs you: the list isn't on Today (NY-1), and items don't say why they're there (NY-3).
 
 ## Next: a better harness, then research and messages on it (agreed 2026-12-06)
 
@@ -1413,6 +1442,8 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Done when:** fake-homeserver tests get a sent reply back in each shape above, one of them a participant list with the person's own id, in a group and in a `bot` room, before the send's answer and twice: no run starts and it's marked sent once. The person asking Posty in their own words afterwards still starts it.
 
 ## 76. Models see images: Gemini first, then browser use
+
+**Planned 2026-12-22:** [`docs/IMAGES_PLAN.md`](IMAGES_PLAN.md). Not built; waiting for the person's word and the four answers in its §9.
 
 **What:** pictures reach the model as pictures. First on Gemini, for images the person attaches or that are in mail and documents. Then for browser use, so the Computer agent sees a screenshot of the page and not only its text.
 **Why:** asked by the person 2026-12-22. Seeing the page should improve navigation where the text alone isn't enough: icons with no name, canvases, maps, charts, pop-ups in the way.

@@ -1,6 +1,6 @@
 # Night shift: learning about the person
 
-Status, 2026-12-22: **all six steps built, tested with the fake model only; nothing in §9 is measured yet.** Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
+Status, 2026-12-23: **all six steps built and merged, tested with the fake model only; nothing in §9 is measured yet.** The first real run of steps 3 to 6 is the night of 2026-12-23. Left: the feedback dashboard (IL-29), mockup first. Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
 
 **Parked by the person:** where and how Posty asks about what it guessed. This plan is the learning only.
 

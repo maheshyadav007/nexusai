@@ -262,6 +262,7 @@ Each step ships alone on its own branch, passes `make check`, uses only the fake
 
 ### Step 4. The to-do list
 
+- **Status, 2026-12-23: not built.** The mockup is drawn (`output/todo-list-mockup/` on `claude/wakeup-todo-mockups-67d3c0`) and waits for the person's OK. Recommended: yes, with suggestions in their own tab.
 - **Mockup first:** the row, its labels, Filter, the link to prepared work, and a suggestion from a room.
 - Built with the existing `TasksScreen`, the Filter popover and `ui/primitives`.
 - **Done when:** a Playwright check per row of the core list it adds.
