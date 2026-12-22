@@ -22,6 +22,9 @@ TOKEN_FILE = "install-token"
 TOKEN_HEADER = "x-nexusai-token"
 # Only says the server is up, and whatever starts the app needs it before anything else.
 OPEN_PATHS = frozenset({"/api/health"})
+# Where other agents read through (docs/NEXUSAI_MCP_PLAN.md). It takes their own keys, which open
+# nothing else, and never the install token.
+MCP_PATH = "/api/mcp"
 # Carrier networks and VPNs such as Tailscale, which aren't counted as private.
 SHARED_ADDRESSES = ipaddress.ip_network("100.64.0.0/10")
 PREFLIGHT = "access-control-request-method"
@@ -124,6 +127,7 @@ class LocalOnlyMiddleware:
         if (
             self.token
             and scope["path"] not in OPEN_PATHS
+            and scope["path"] != MCP_PATH
             and not secrets.compare_digest(
                 headers.get(TOKEN_HEADER, "").encode("latin-1"), self.token.encode("latin-1")
             )

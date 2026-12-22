@@ -3890,14 +3890,60 @@ export type PostyWords1 =
   | [string, string, string, string, string, string, string, string, string, string]
   | null;
 export type Id141 = string;
+export type Id142 = number;
+export type Name72 = string;
+export type On2 = boolean;
+export type AllRead = boolean;
+export type Folders6 = string[];
+export type KeptFolders = string[];
+export type Days3 = (30 | 90 | 365) | null;
+export type Attachments4 = boolean;
+export type Created13 = string;
+export type LastUsed = string | null;
+export type Connections = McpConnection[];
+export type Name73 = string;
+export type Folders7 = string[] | null;
+/**
+ * @maxItems 200
+ */
+export type KeptFolders1 = string[];
+export type Days4 = (30 | 90 | 365) | null;
+export type Attachments5 = boolean;
+export type Key9 = string;
+export type Id143 = number;
+export type Name74 = string | null;
+export type On3 = boolean | null;
+export type Folders8 = string[] | null;
+export type KeptFolders2 = string[] | null;
+export type Days5 = (30 | 90 | 365) | null;
+export type Attachments6 = boolean | null;
+export type Id144 = number;
+export type Connection = number | null;
+export type Limit10 = number;
+export type Id145 = number;
+export type Connection1 = number;
+export type Name75 = string;
+export type Time25 = string;
+export type Tool3 = string;
+export type Asked = string;
+export type Results1 = number;
+export type Opened1 = number[];
+export type Error12 = string | null;
+export type Calls3 = McpCall[];
+export type Name76 = string;
+export type Description17 = string;
+export type Tools5 = McpTool[];
+export type Name77 = string;
+export type Text37 = string;
+export type IsError = boolean;
 export type Code = string;
 export type Message7 = string;
 export type TraceId2 = string | null;
-export type Id142 = string;
+export type Id146 = string;
 export type Seq1 = number;
 export type Type2 = string;
 export type Version10 = number;
-export type Time25 = string;
+export type Time26 = string;
 export type Source25 = string;
 export type TraceId3 = string;
 export type CauseId = string | null;
@@ -3906,8 +3952,8 @@ export type Events4 = AppEvent[];
 export type Listener = string;
 export type EventSeq = number;
 export type EventType = string;
-export type Error12 = string;
-export type Time26 = string;
+export type Error13 = string;
+export type Time27 = string;
 export type Failed3 = FailedEvent[];
 export type Since1 = number;
 export type Theme = string;
@@ -3940,8 +3986,8 @@ export type DeveloperOptions1 = boolean | null;
 export type IslandWords1 = boolean | null;
 export type SoundOff1 = string[] | null;
 export type PriorityShows1 = ("waiting_on_you" | "waiting_on_others" | "important" | "folders" | "unfiled")[] | null;
-export type Id143 = string;
-export type Name72 = string;
+export type Id147 = string;
+export type Name78 = string;
 export type Efforts = string[];
 export type Models1 = AvailableModel[];
 export type BaseUrl = string;
@@ -3959,14 +4005,14 @@ export type SupportsTools1 = boolean;
 export type Provider3 = "claude-cli" | "gemini";
 export type State21 = "waiting" | "done" | "failed";
 export type Url10 = string | null;
-export type Error13 = string | null;
+export type Error14 = string | null;
 export type AsksCode = boolean;
 export type Provider4 = "claude-cli" | "gemini";
 export type Provider5 = "claude-cli" | "gemini";
 export type Provider6 = "claude-cli" | "gemini";
 export type Code1 = string;
 export type Provider7 = "claude-cli" | "gemini";
-export type Id144 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
+export type Id148 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
 export type State22 = "ready" | "signed_out" | "missing" | "not_set_up";
 export type Detail10 = string | null;
 export type Models2 = AvailableModel[];
@@ -3981,9 +4027,9 @@ export type Effort4 = string | null;
 export type State23 = "idle" | "waiting" | "failed";
 export type UserCode1 = string | null;
 export type VerificationUrl1 = string | null;
-export type Error14 = string | null;
+export type Error15 = string | null;
 export type Model11 = string;
-export type Text37 = string;
+export type Text38 = string;
 export type Change = "login_started" | "login_failed" | "login_cancelled" | "connected" | "disconnected" | "selected";
 export type Connected = boolean;
 export type AccountEmail = string | null;
@@ -4000,7 +4046,7 @@ export type Path15 = string;
 export type MustExist = boolean;
 export type Path16 = string;
 export type Parent6 = string | null;
-export type Folders6 = string[];
+export type Folders9 = string[];
 export type Files3 = string[];
 export type Drives = string[];
 export type Problem2 = string | null;
@@ -4010,15 +4056,15 @@ export type Problems1 = string[];
 export type Warnings = string[];
 export type FreeBytes1 = number | null;
 export type IsExistingHome = boolean;
-export type Name73 = string;
+export type Name79 = string;
 export type Reason8 = string;
-export type Time27 = string;
+export type Time28 = string;
 export type Size9 = number;
 export type Backups = BackupRow[];
 export type Pending1 = string | null;
 export type Confirm2 = string;
 export type KeepModels = boolean;
-export type Name74 = string;
+export type Name80 = string;
 export type RecoveryKey = string;
 export type State24 = "ready" | "unset" | "missing" | "locked" | "damaged";
 export type Path18 = string | null;
@@ -4032,7 +4078,7 @@ export type CurrentStep = string | null;
 export type ChecklistDismissed = boolean;
 export type Back = boolean;
 export type Step2 = string;
-export type Name75 = string;
+export type Name81 = string;
 export type Role4 = string;
 export type Signature = string;
 export type Tone = "formal" | "friendly" | "brief";
@@ -4041,11 +4087,11 @@ export type About = string;
 export type Fields1 = string[];
 export type Kind37 = string | null;
 export type Kind38 = string | null;
-export type Id145 = number | null;
+export type Id149 = number | null;
 export type About1 = string;
 export type Muted1 = boolean;
-export type Id146 = number;
-export type Time28 = string;
+export type Id150 = number;
+export type Time29 = string;
 export type Kind39 = string;
 export type Title37 = string;
 export type Detail11 = string;
@@ -4101,13 +4147,13 @@ export type TraceId4 = string;
 export type Lines = {
   [k: string]: unknown;
 }[];
-export type Name76 = string;
+export type Name82 = string;
 export type Host2 = string;
 export type Ok8 = boolean;
 export type Detail13 = string;
 export type Checks1 = NetworkCheck[];
 export type Level2 = string | null;
-export type Text38 = string | null;
+export type Text39 = string | null;
 export type Events5 = {
   [k: string]: unknown;
 }[];
@@ -4692,6 +4738,20 @@ export interface Contracts {
   GetMessenger?: GetMessenger;
   SetMessenger?: SetMessenger;
   RetrySend?: RetrySend;
+  McpConnection?: McpConnection;
+  McpConnections?: McpConnections;
+  ListMcpConnections?: ListMcpConnections;
+  AddMcpConnection?: AddMcpConnection;
+  McpConnectionAdded?: McpConnectionAdded;
+  UpdateMcpConnection?: UpdateMcpConnection;
+  RemoveMcpConnection?: RemoveMcpConnection;
+  ListMcpCalls?: ListMcpCalls;
+  McpCall?: McpCall;
+  McpCalls?: McpCalls;
+  McpTool?: McpTool;
+  McpTools?: McpTools;
+  CallMcpTool?: CallMcpTool;
+  McpAnswer?: McpAnswer;
   ApiError?: ApiError;
   AppEvent?: AppEvent;
   EventLog?: EventLog;
@@ -11019,6 +11079,155 @@ export interface RetrySend {
   id: Id141;
 }
 /**
+ * Never carries its key: only a hash is kept.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "McpConnection".
+ */
+export interface McpConnection {
+  id: Id142;
+  name: Name72;
+  on: On2;
+  all_read: AllRead;
+  folders: Folders6;
+  kept_folders: KeptFolders;
+  days: Days3;
+  attachments: Attachments4;
+  created: Created13;
+  last_used: LastUsed;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "McpConnections".
+ */
+export interface McpConnections {
+  connections: Connections;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ListMcpConnections".
+ */
+export interface ListMcpConnections {}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AddMcpConnection".
+ */
+export interface AddMcpConnection {
+  name: Name73;
+  folders?: Folders7;
+  kept_folders?: KeptFolders1;
+  days?: Days4;
+  attachments?: Attachments5;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "McpConnectionAdded".
+ */
+export interface McpConnectionAdded {
+  connection: McpConnection;
+  key: Key9;
+  [k: string]: unknown;
+}
+/**
+ * Changes only what's given.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "UpdateMcpConnection".
+ */
+export interface UpdateMcpConnection {
+  id: Id143;
+  name?: Name74;
+  on?: On3;
+  folders?: Folders8;
+  kept_folders?: KeptFolders2;
+  days?: Days5;
+  attachments?: Attachments6;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "RemoveMcpConnection".
+ */
+export interface RemoveMcpConnection {
+  id: Id144;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ListMcpCalls".
+ */
+export interface ListMcpCalls {
+  connection?: Connection;
+  limit?: Limit10;
+}
+/**
+ * One call, and never the text of any mail.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "McpCall".
+ */
+export interface McpCall {
+  id: Id145;
+  connection: Connection1;
+  name: Name75;
+  time: Time25;
+  tool: Tool3;
+  asked: Asked;
+  results: Results1;
+  opened: Opened1;
+  error: Error12;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "McpCalls".
+ */
+export interface McpCalls {
+  calls: Calls3;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "McpTool".
+ */
+export interface McpTool {
+  name: Name76;
+  description: Description17;
+  parameters: Parameters1;
+  [k: string]: unknown;
+}
+export interface Parameters1 {
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "McpTools".
+ */
+export interface McpTools {
+  tools: Tools5;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CallMcpTool".
+ */
+export interface CallMcpTool {
+  name: Name77;
+  arguments?: Arguments3;
+}
+export interface Arguments3 {
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "McpAnswer".
+ */
+export interface McpAnswer {
+  text: Text37;
+  is_error?: IsError;
+  [k: string]: unknown;
+}
+/**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "ApiError".
  */
@@ -11035,11 +11244,11 @@ export interface ApiError {
  * via the `definition` "AppEvent".
  */
 export interface AppEvent {
-  id: Id142;
+  id: Id146;
   seq: Seq1;
   type: Type2;
   version: Version10;
-  time: Time25;
+  time: Time26;
   source: Source25;
   trace_id: TraceId3;
   cause_id?: CauseId;
@@ -11067,8 +11276,8 @@ export interface FailedEvent {
   listener: Listener;
   event_seq: EventSeq;
   event_type: EventType;
-  error: Error12;
-  time: Time26;
+  error: Error13;
+  time: Time27;
   [k: string]: unknown;
 }
 /**
@@ -11147,8 +11356,8 @@ export interface UpdateSettings {
  * via the `definition` "AvailableModel".
  */
 export interface AvailableModel {
-  id: Id143;
-  name: Name72;
+  id: Id147;
+  name: Name78;
   efforts?: Efforts;
   [k: string]: unknown;
 }
@@ -11245,7 +11454,7 @@ export interface CancelCliSignIn {
 export interface CliSignIn {
   state: State21;
   url?: Url10;
-  error?: Error13;
+  error?: Error14;
   asks_code?: AsksCode;
   [k: string]: unknown;
 }
@@ -11302,7 +11511,7 @@ export interface ProviderList {
  * via the `definition` "ProviderRow".
  */
 export interface ProviderRow {
-  id: Id144;
+  id: Id148;
   state: State22;
   detail?: Detail10;
   models?: Models2;
@@ -11339,7 +11548,7 @@ export interface ModelLogin {
   state: State23;
   user_code?: UserCode1;
   verification_url?: VerificationUrl1;
-  error?: Error14;
+  error?: Error15;
   [k: string]: unknown;
 }
 /**
@@ -11348,7 +11557,7 @@ export interface ModelLogin {
  */
 export interface ModelReply {
   model: Model11;
-  text: Text37;
+  text: Text38;
   [k: string]: unknown;
 }
 /**
@@ -11428,7 +11637,7 @@ export interface ChooseHome {
 export interface FolderListing {
   path: Path16;
   parent: Parent6;
-  folders: Folders6;
+  folders: Folders9;
   files?: Files3;
   drives?: Drives;
   problem?: Problem2;
@@ -11462,9 +11671,9 @@ export interface BackupList {
  * via the `definition` "BackupRow".
  */
 export interface BackupRow {
-  name: Name73;
+  name: Name79;
   reason: Reason8;
-  time: Time27;
+  time: Time28;
   size: Size9;
   [k: string]: unknown;
 }
@@ -11491,7 +11700,7 @@ export interface ResetHome {
  * via the `definition` "RestoreBackup".
  */
 export interface RestoreBackup {
-  name: Name74;
+  name: Name80;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -11573,7 +11782,7 @@ export interface GetProfile {
  * via the `definition` "Profile".
  */
 export interface Profile {
-  name?: Name75;
+  name?: Name81;
   role?: Role4;
   signature?: Signature;
   tone?: Tone;
@@ -11614,7 +11823,7 @@ export interface ListNotifications {
  * via the `definition` "MarkNotificationsRead".
  */
 export interface MarkNotificationsRead {
-  id?: Id145;
+  id?: Id149;
 }
 /**
  * Notifications from this sender stop (NT-6); muted False lets them through again.
@@ -11631,8 +11840,8 @@ export interface MuteNotifications {
  * via the `definition` "Notification".
  */
 export interface Notification {
-  id: Id146;
-  time: Time28;
+  id: Id150;
+  time: Time29;
   kind: Kind39;
   title: Title37;
   detail: Detail11;
@@ -11826,7 +12035,7 @@ export interface LogLines {
  * via the `definition` "NetworkCheck".
  */
 export interface NetworkCheck {
-  name: Name76;
+  name: Name82;
   host: Host2;
   ok: Ok8;
   detail: Detail13;
@@ -11846,7 +12055,7 @@ export interface NetworkChecks {
  */
 export interface SearchLogs {
   level?: Level2;
-  text?: Text38;
+  text?: Text39;
 }
 /**
  * Everything that happened under one trace ID, oldest first.

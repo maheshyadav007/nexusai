@@ -1,0 +1,360 @@
+"""NexusAI's own MCP server: other agents read through it, each by its own key and limits
+(docs/NEXUSAI_MCP_PLAN.md, MOD-5).
+
+`call` is the one door. Whatever tool is asked for, it checks the key and the switch, keeps the
+pace, works out what the connection may read, masks what goes out, marks it as data and records
+the call. A tool only says what it found. More tools are another file like `mail_tools.py`.
+"""
+
+import hashlib
+import json
+import secrets
+import sqlite3
+import threading
+import time
+from collections import deque
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import structlog
+from pydantic import ValidationError
+
+from nexusai.contracts.mcp import (
+    AddMcpConnection,
+    CallMcpTool,
+    ListMcpCalls,
+    ListMcpConnections,
+    McpAnswer,
+    McpCall,
+    McpCalls,
+    McpConnection,
+    McpConnectionAdded,
+    McpConnections,
+    McpTool,
+    McpTools,
+    RemoveMcpConnection,
+    UpdateMcpConnection,
+)
+from nexusai.kernel.database import Migration
+from nexusai.kernel.module import CommandError, Context, Module
+from nexusai.modules.agent import paging
+from nexusai.modules.agent.guard import DataGuard, GuardBlocked, load_rules
+from nexusai.modules.agent.prompt_data import untrusted
+from nexusai.modules.mail import accounts, folders, scope
+from nexusai.modules.mcp_server import mail_tools
+from nexusai.modules.mcp_server.mail_tools import Answer, Refused, Tool
+
+log = structlog.get_logger()
+mcp_server_module = Module(
+    name="mcp_server",
+    migrations=[
+        Migration(
+            "mcp_server_001",
+            # A shared folder follows its folder in the same step: renamed with it, gone with it.
+            # So a new folder that takes an old one's name is never shared by that.
+            """
+CREATE TABLE mcp_connections (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  key_hash TEXT NOT NULL UNIQUE, enabled INTEGER NOT NULL DEFAULT 1,
+  all_read INTEGER NOT NULL DEFAULT 1, days INTEGER, attachments INTEGER NOT NULL DEFAULT 0,
+  created TEXT NOT NULL);
+CREATE TABLE mcp_connection_folders (
+  connection INTEGER NOT NULL REFERENCES mcp_connections (id) ON DELETE CASCADE,
+  folder TEXT NOT NULL REFERENCES mail_categories (name) ON UPDATE CASCADE ON DELETE CASCADE,
+  kept INTEGER NOT NULL, PRIMARY KEY (connection, folder));
+CREATE INDEX mcp_connection_folders_folder ON mcp_connection_folders (folder);
+CREATE TABLE mcp_calls (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, connection INTEGER NOT NULL, name TEXT NOT NULL,
+  time TEXT NOT NULL, tool TEXT NOT NULL, asked TEXT NOT NULL, results INTEGER NOT NULL,
+  opened TEXT NOT NULL, error TEXT);
+CREATE INDEX mcp_calls_connection ON mcp_calls (connection, time);
+CREATE INDEX mcp_calls_time ON mcp_calls (time);
+""",
+        ),
+    ],
+)
+
+KEY_PREFIX = "nxa_"
+WINDOW_SECONDS = 60.0
+ASKED_CHARS = 1000
+WITHHELD = "[Not shared: it matches a rule in NexusAI that blocks it from leaving.]"
+TOOLS: dict[str, Tool] = {**mail_tools.TOOLS}
+
+_recent: dict[str, deque[float]] = {}
+_recent_lock = threading.Lock()
+
+
+def _hash(key: str) -> str:
+    # The key is 256 random bits, so there's nothing to guess and a plain hash is enough.
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+# Connections
+
+
+def _views(ctx: Context) -> list[McpConnection]:
+    db = ctx.bus.db
+    shared: dict[tuple[int, int], list[str]] = {}
+    for row in db.fetch_all("SELECT * FROM mcp_connection_folders ORDER BY folder"):
+        shared.setdefault((row["connection"], row["kept"]), []).append(row["folder"])
+    return [
+        McpConnection(
+            id=row["id"],
+            name=row["name"],
+            on=bool(row["enabled"]),
+            all_read=bool(row["all_read"]),
+            folders=shared.get((row["id"], 0), []),
+            kept_folders=shared.get((row["id"], 1), []),
+            days=row["days"],
+            attachments=bool(row["attachments"]),
+            created=row["created"],
+            last_used=row["last_used"],
+        )
+        for row in db.fetch_all(
+            "SELECT c.*, (SELECT MAX(time) FROM mcp_calls l WHERE l.connection = c.id) AS last_used"
+            " FROM mcp_connections c ORDER BY c.name"
+        )
+    ]
+
+
+def _view(ctx: Context, identifier: int) -> McpConnection:
+    found = next((view for view in _views(ctx) if view.id == identifier), None)
+    if found is None:
+        raise CommandError("mcp.not_found", "That connection no longer exists.", 404)
+    return found
+
+
+def _name(tx: sqlite3.Connection, name: str, own: int | None = None) -> str:
+    clean = " ".join(name.split())
+    if not clean:
+        raise CommandError("mcp.name", "A connection needs a name.", 422)
+    taken = tx.execute(
+        "SELECT id FROM mcp_connections WHERE name = ? COLLATE NOCASE", (clean,)
+    ).fetchone()
+    if taken and taken["id"] != own:
+        raise CommandError("mcp.exists", f"There's already a connection called {clean}.", 409)
+    return clean
+
+
+def _share(tx: sqlite3.Connection, connection: int, names: list[str], kept: bool) -> None:
+    """Replaces the folders shared from one side. A folder has to be named from the side it's on,
+    so a private one is never shared by mistake."""
+    tx.execute(
+        "DELETE FROM mcp_connection_folders WHERE connection = ? AND kept = ?",
+        (connection, int(kept)),
+    )
+    for name in names:
+        row = folders.find(tx, name)
+        if row is None:
+            raise CommandError("category.not_found", f"There's no folder called {name}.", 404)
+        private = not row["ai_reads"] or row["name"] in folders.KEPT_WHOLE
+        if private != kept:
+            raise CommandError(
+                "mcp.folder_side",
+                f"{row['name']} is in Kept private. Share it as a Kept private folder."
+                if private
+                else f"{row['name']} isn't in Kept private. Share it as an ordinary folder.",
+                422,
+            )
+        tx.execute(
+            "INSERT OR REPLACE INTO mcp_connection_folders (connection, folder, kept)"
+            " VALUES (?, ?, ?)",
+            (connection, row["name"], int(kept)),
+        )
+
+
+@mcp_server_module.query("mcp.connections")
+def list_connections(_: ListMcpConnections, ctx: Context) -> McpConnections:
+    return McpConnections(connections=_views(ctx))
+
+
+@mcp_server_module.command("mcp.add")
+def add_connection(command: AddMcpConnection, ctx: Context) -> McpConnectionAdded:
+    key = KEY_PREFIX + secrets.token_urlsafe(32)
+    with ctx.bus.unit_of_work() as work:
+        identifier = int(
+            work.tx.execute(
+                "INSERT INTO mcp_connections (name, key_hash, all_read, days, attachments, created)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    _name(work.tx, command.name),
+                    _hash(key),
+                    int(command.folders is None),
+                    command.days,
+                    int(command.attachments),
+                    datetime.now(UTC).isoformat(),
+                ),
+            ).lastrowid
+            or 0
+        )
+        _share(work.tx, identifier, command.folders or [], False)
+        _share(work.tx, identifier, command.kept_folders, True)
+        work.emit("mcp.changed", {"id": identifier}, source="mcp_server", trace_id=ctx.trace_id)
+    return McpConnectionAdded(connection=_view(ctx, identifier), key=key)
+
+
+@mcp_server_module.command("mcp.update")
+def update_connection(command: UpdateMcpConnection, ctx: Context) -> McpConnection:
+    _view(ctx, command.id)
+    given = command.model_fields_set
+    changes: dict[str, object] = {}
+    if command.on is not None:
+        changes["enabled"] = int(command.on)
+    if command.attachments is not None:
+        changes["attachments"] = int(command.attachments)
+    # For these two, None is a choice: everything.
+    if "days" in given:
+        changes["days"] = command.days
+    if "folders" in given:
+        changes["all_read"] = int(command.folders is None)
+    with ctx.bus.unit_of_work() as work:
+        if command.name is not None:
+            changes["name"] = _name(work.tx, command.name, command.id)
+        for column, value in changes.items():
+            work.tx.execute(
+                f"UPDATE mcp_connections SET {column} = ? WHERE id = ?",  # noqa: S608
+                (value, command.id),
+            )
+        if "folders" in given:
+            _share(work.tx, command.id, command.folders or [], False)
+        if command.kept_folders is not None:
+            _share(work.tx, command.id, command.kept_folders, True)
+        work.emit("mcp.changed", {"id": command.id}, source="mcp_server", trace_id=ctx.trace_id)
+    return _view(ctx, command.id)
+
+
+@mcp_server_module.command("mcp.remove")
+def remove_connection(command: RemoveMcpConnection, ctx: Context) -> McpConnections:
+    """Its key stops working at once. What it read stays in the log."""
+    _view(ctx, command.id)
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute("DELETE FROM mcp_connections WHERE id = ?", (command.id,))
+        work.emit("mcp.changed", {"id": command.id}, source="mcp_server", trace_id=ctx.trace_id)
+    return McpConnections(connections=_views(ctx))
+
+
+@mcp_server_module.query("mcp.calls")
+def list_calls(query: ListMcpCalls, ctx: Context) -> McpCalls:
+    rows = ctx.bus.db.fetch_all(
+        "SELECT * FROM mcp_calls WHERE ? IS NULL OR connection = ? ORDER BY id DESC LIMIT ?",
+        (query.connection, query.connection, query.limit),
+    )
+    return McpCalls(
+        calls=[McpCall(**{**dict(row), "opened": json.loads(row["opened"])}) for row in rows]
+    )
+
+
+# The door
+
+
+def connected(ctx: Context, key: str) -> McpConnection:
+    """Whose key this is. The only way in, for every request."""
+    rows = ctx.bus.db.fetch_all("SELECT id FROM mcp_connections WHERE key_hash = ?", (_hash(key),))
+    if not rows:
+        raise CommandError("mcp.key", "NexusAI doesn't accept this key.", 401)
+    connection = _view(ctx, rows[0]["id"])
+    if not connection.on:
+        raise CommandError("mcp.off", "This connection is switched off in NexusAI.", 403)
+    return connection
+
+
+def _keep_pace(key: str, per_minute: int) -> None:
+    now = time.monotonic()
+    with _recent_lock:
+        recent = _recent.setdefault(_hash(key), deque())
+        while recent and now - recent[0] >= WINDOW_SECONDS:
+            recent.popleft()
+        if len(recent) >= per_minute:
+            wait = int(recent[0] + WINDOW_SECONDS - now) + 1
+            raise CommandError("mcp.too_fast", f"Too many calls. Try again in {wait} seconds.", 429)
+        recent.append(now)
+
+
+def _record(ctx: Context, connection: McpConnection, asked: CallMcpTool, **outcome: Any) -> None:
+    oldest = datetime.now(UTC) - timedelta(days=ctx.config.log_retention_days)
+    with ctx.bus.db.transaction() as tx:
+        tx.execute("DELETE FROM mcp_calls WHERE time < ?", (oldest.isoformat(),))
+        tx.execute(
+            "INSERT INTO mcp_calls (connection, name, time, tool, asked, results, opened, error)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                connection.id,
+                connection.name,
+                datetime.now(UTC).isoformat(),
+                asked.name,
+                json.dumps(asked.arguments, ensure_ascii=False)[:ASKED_CHARS],
+                outcome.get("results", 0),
+                json.dumps(outcome.get("opened", [])),
+                outcome.get("error"),
+            ),
+        )
+
+
+def _outgoing(guard: DataGuard, answer: Answer) -> str:
+    """What leaves: masked as a model call is, since the other agent sends it to its own model."""
+
+    def masked(piece: str) -> str:
+        try:
+            return guard.mask(piece)
+        except GuardBlocked:
+            return WITHHELD
+
+    text = answer.separator.join(masked(piece) for piece in answer.pieces)
+    if answer.offset is not None:
+        text = paging.part(text, answer.offset, "read_thread", answer.again)
+    return untrusted(f"{text}\n{answer.note}" if answer.note else text)
+
+
+def tools(ctx: Context, key: str) -> McpTools:
+    connected(ctx, key)
+    return McpTools(
+        tools=[
+            McpTool(
+                name=name,
+                description=tool.description,
+                parameters=tool.arguments.model_json_schema(),
+            )
+            for name, tool in TOOLS.items()
+        ]
+    )
+
+
+def call(ctx: Context, key: str, asked: CallMcpTool) -> McpAnswer:
+    connection = connected(ctx, key)
+    _keep_pace(key, ctx.config.mcp_calls_per_minute)
+    guard = DataGuard(ctx.bus.db, load_rules(ctx.config.home))
+    try:
+        tool = TOOLS.get(asked.name)
+        if tool is None:
+            raise Refused(f"There's no tool called {asked.name}.")
+        # A masked value the agent copies back, such as <EMAIL_3>, means the real one here.
+        arguments = {
+            name: guard.restore(value) if isinstance(value, str) else value
+            for name, value in asked.arguments.items()
+        }
+        within = scope.reach(
+            ctx.bus.db,
+            accounts.current_account(ctx.config),
+            all_read=connection.all_read,
+            added=[(name, False) for name in connection.folders]
+            + [(name, True) for name in connection.kept_folders],
+            days=connection.days,
+            attachments=connection.attachments,
+        )
+        answer = tool.run(ctx, within, tool.arguments.model_validate(arguments))
+        text = _outgoing(guard, answer)
+    except ValidationError as error:
+        first = error.errors(include_url=False, include_input=False)[0]
+        where = ".".join(str(part) for part in first["loc"])
+        refused = f"{where}: {first['msg']}" if where else first["msg"]
+        _record(ctx, connection, asked, error=refused)
+        return McpAnswer(text=refused, is_error=True)
+    except Refused as error:
+        _record(ctx, connection, asked, error=str(error))
+        return McpAnswer(text=str(error), is_error=True)
+    except Exception:
+        log.exception("mcp_call_failed", tool=asked.name, connection=connection.id)
+        _record(ctx, connection, asked, error="Something went wrong in NexusAI.")
+        return McpAnswer(text="Something went wrong in NexusAI.", is_error=True)
+    _record(ctx, connection, asked, results=answer.results, opened=answer.opened)
+    return McpAnswer(text=text)

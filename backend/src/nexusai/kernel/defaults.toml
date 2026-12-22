@@ -211,6 +211,11 @@ keep_recent = 3
 [logs]
 retention_days = 30
 
+# Other agents reading through NexusAI's own MCP server (docs/NEXUSAI_MCP_PLAN.md).
+[mcp]
+# For each connection, so one that loops can't slow the app.
+calls_per_minute = 60
+
 [network]
 check_timeout_seconds = 8
 

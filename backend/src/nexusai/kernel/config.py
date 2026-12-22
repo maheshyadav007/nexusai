@@ -159,6 +159,7 @@ class Config:
     backup_interval_hours: int
     max_upload_bytes: int
     log_retention_days: int
+    mcp_calls_per_minute: int
     network_check_timeout_seconds: float
     chatgpt: ChatGptConfig
     mail: MailConfig
@@ -296,6 +297,7 @@ def load_config(home_dir: Path | None = None) -> Config:
         backup_interval_hours=raw["home"]["backup_interval_hours"],
         max_upload_bytes=raw["home"]["max_upload_bytes"],
         log_retention_days=raw["logs"]["retention_days"],
+        mcp_calls_per_minute=raw["mcp"]["calls_per_minute"],
         network_check_timeout_seconds=raw["network"]["check_timeout_seconds"],
         max_chain_depth=events["max_chain_depth"],
         handler_max_attempts=events["handler_max_attempts"],

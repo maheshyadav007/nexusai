@@ -41,6 +41,7 @@ dependencies = [
 
 [project.scripts]
 nexusai-backend = "nexusai.api.main:run"
+nexusai-mcp = "nexusai.api.mcp_program:run"
 
 [build-system]
 requires = ["hatchling"]
