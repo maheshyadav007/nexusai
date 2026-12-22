@@ -6,9 +6,10 @@ import { useRoomSessions, useRooms } from "@/ui/client/messages";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/ui/primitives/Badge";
 import { useShortDate, useTimeOnly } from "@/ui/client/format";
-import { isManagedSession, useArchiveSession, useSessions, useUnreadAnswers } from "@/ui/client/sessions";
+import { useSessions, useUnreadAnswers } from "@/ui/client/sessions";
 import { useLeadName } from "@/ui/client/home";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
+import { useChatMenu } from "@/ui/features/assistant/useChatMenu";
 import { Icon } from "@/ui/icons";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
@@ -53,7 +54,7 @@ function When({ row }: { row: SessionRow }) {
 
 function Session({ row, groups }: { row: SessionRow; groups?: SessionGroups }) {
   const assistant = useAssistant();
-  const archive = useArchiveSession();
+  const { items, dialogs } = useChatMenu();
   const state = SESSION_STATES[row.status];
   const under = groups?.children[row.id] ?? [];
   const working = groups ? allChildren(groups, row.id).filter((child) => child.status === "running" || child.status === "queued").length : 0;
@@ -68,7 +69,7 @@ function Session({ row, groups }: { row: SessionRow; groups?: SessionGroups }) {
     </Pressable>
   ) : null;
   const line = (
-    <ContextMenu items={[{ id: "open", label: t("menu.open"), onSelect: () => assistant.openSession(row.id) }, ...(!isManagedSession(row) ? [{ id: "archive", label: t("menu.archive"), icon: "archive" as const, onSelect: () => archive.mutate(row.id) }] : [])]}>
+    <ContextMenu items={[{ id: "open", label: t("menu.open"), icon: "chat", onSelect: () => assistant.openSession(row.id) }, ...items(row)]}>
       <ListRow
         testid="session-row"
         state={row.status}
@@ -87,11 +88,12 @@ function Session({ row, groups }: { row: SessionRow; groups?: SessionGroups }) {
       />
     </ContextMenu>
   );
-  if (!under.length || !groups) return line;
+  if (!under.length || !groups) return <>{line}{dialogs}</>;
   // Its subagents (and a long task's own chat) open under it, indented.
   return (
     <>
       {line}
+      {dialogs}
       {fold.open ? <li className="pl-6" data-testid="session-children"><ul className="flex flex-col">{under.map((child) => <Session key={child.id} row={child} groups={groups} />)}</ul></li> : null}
     </>
   );
@@ -117,6 +119,7 @@ export function SessionsScreen() {
   // The agents' chats live on the Agents page; messenger rooms on Messages (2026-12-14).
   const sections: { key: Exclude<keyof typeof groups, "agents" | "children">; title: StringKey; tone?: "waiting" }[] = [
     { key: "waiting", title: "sessions.waitingOnYou", tone: "waiting" },
+    { key: "pinned", title: "switcher.pinned" },
     { key: "today", title: "switcher.today" },
     { key: "earlier", title: "switcher.earlier" },
   ];

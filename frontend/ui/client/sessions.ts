@@ -58,7 +58,19 @@ export function useChatThings(text: string) {
 export const useMarkSeen = () => useSessionCommand((id: string) => command("session.seen", { id }));
 export const useSendQueueNow = () => useSessionCommand((id: string) => command("session.queue.sendNow", { id }));
 export const useRenameSession = () => useSessionCommand((input: { id: string; title: string }) => command("session.rename", input));
-export const useArchiveSession = () => useSessionCommand((id: string) => command("session.archive", { id }));
+export const usePinSession = () => useSessionCommand((input: { id: string; pinned: boolean }) => command("session.pin", input));
+/** Gone for good: whoever shows the chat leaves it first, so it isn't asked for again. */
+export function useDeleteSession(leave: (id: string) => void) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => command("session.delete", { id }),
+    onSuccess: (_done, id) => {
+      clearChatDraft(id);
+      leave(id);
+      void client.invalidateQueries({ queryKey: ["sessions"] });
+    },
+  });
+}
 /** The model and thinking level last picked in any chat: a new chat starts on them. */
 export const useChatChoice = () =>
   useQuery({ queryKey: ["sessions", "choice"], queryFn: async () => { const found = await query("chat.choice", {}); return { model: found.model ?? null, effort: found.effort ?? null }; } });

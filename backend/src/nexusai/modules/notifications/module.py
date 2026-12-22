@@ -58,6 +58,14 @@ def _changed(work: Any, ctx: Context) -> int:
     return unread
 
 
+def forget_link(work: Any, ctx: Context, link: str) -> None:
+    """What it opened is gone: the notification stays, with nowhere to go."""
+    if work.tx.execute(
+        "UPDATE notifications SET link = NULL WHERE link = ? OR link LIKE ?", (link, f"{link}?%")
+    ).rowcount:
+        _changed(work, ctx)
+
+
 @notifications_module.on("notification.requested", "notifications.store")
 def store(event: AppEvent, ctx: Context) -> None:
     request = NotificationRequested.model_validate(event.payload)

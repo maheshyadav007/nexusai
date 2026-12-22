@@ -45,6 +45,7 @@ from nexusai.modules.agent import (
     chat_entries,
     citations,
     context,
+    delete_chat,
     gateway,
     guard,
     knowledge,
@@ -235,6 +236,8 @@ class TurnNotifier:
 @dataclass
 class _Live:
     control: tools.RunControl = field(default_factory=tools.RunControl)
+    # Set once its thread has let go of everything, for whoever must wait for that.
+    ended: threading.Event = field(default_factory=threading.Event)
 
 
 class SessionRuntime:
@@ -287,12 +290,15 @@ class SessionRuntime:
 
     # Records
 
-    def _set(self, session: str, **values: Any) -> None:
+    def _set(self, session: str, *, said: bool = True, **values: Any) -> None:
+        """`said` False: a change to the chat, not in it, so it keeps its place in the lists."""
+        if said:
+            values["updated"] = _now()
         assignments = ", ".join(f"{name} = ?" for name in values)
         with self.ctx.bus.unit_of_work() as work:
             work.tx.execute(
-                f"UPDATE agent_sessions SET {assignments}, updated = ? WHERE id = ?",  # noqa: S608
-                (*values.values(), _now(), session),
+                f"UPDATE agent_sessions SET {assignments} WHERE id = ?",  # noqa: S608
+                (*values.values(), session),
             )
             work.emit(
                 "session.changed",
@@ -322,6 +328,7 @@ class SessionRuntime:
         )
         if room:
             found.room = int(room[0]["room"])
+        found.own = delete_chat.is_own(self.db, session)
         return found
 
     def create(
@@ -713,8 +720,9 @@ class SessionRuntime:
     ) -> int:
         """The one way an agent starts, for a typed message, an event or the clock."""
         session = request.session
-        row = self.row(session)
         with self.lock:
+            # Under the lock, so a chat being deleted can't get a new run.
+            row = self.row(session)
             if self.active_turn(session) is not None:
                 raise CommandError(
                     "session.busy", "This session is still working. Wait for it, or stop it.", 409
@@ -1245,6 +1253,9 @@ class SessionRuntime:
             return
         live = _Live()
         with self.lock:
+            # Stopped, or its chat deleted, while it waited in line.
+            if self.active_turn(session) != turn:
+                return
             self.live[session] = live
         started = bool(
             self.db.fetch_all("SELECT 1 FROM agent_parts WHERE turn = ? LIMIT 1", (turn,))
@@ -1366,6 +1377,7 @@ class SessionRuntime:
                 # Only release our own control, never the next turn's stop handle.
                 if self.live.get(session) is live:
                     self.live.pop(session, None)
+            live.ended.set()
 
     def _turn_agent(self, session: str, turn: int) -> str:
         rows = self.db.fetch_all(
@@ -1672,6 +1684,16 @@ class SessionRuntime:
                     trace_id=self.ctx.trace_id,
                 )
 
+    def busy(self, session: str) -> bool:
+        return self.active_turn(session) is not None or session in self.live
+
+    def forget(self, session: str) -> None:
+        self._stopped.discard(session)
+        self._send_now.discard(session)
+
+    def delete(self, session: str) -> None:
+        delete_chat.delete(self, session)
+
     def resume_after_restart(self) -> None:
         """Running work carries on from its last checkpoint. Waiting work keeps waiting for a person."""
         rows = self.db.fetch_all(
@@ -1848,6 +1870,7 @@ def _row(row: Any) -> SessionRow:
         model=row["model"],
         # Some reads select fewer columns, so these are read with a default.
         effort=dict(row).get("effort"),
+        pinned=bool(dict(row).get("pinned")),
         parent_session=dict(row).get("parent_session"),
         talking_to=dict(row).get("talking_to"),
     )

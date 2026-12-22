@@ -7,11 +7,16 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **New**
 - When someone names you in a room (with that switch on for the room), Posty suggests a task or reminder for what they asked, then prepares the work and a reply you could send. The suggestion remembers who asked, the room and the message, and waits for you to keep it. A thank-you makes nothing.
 - Night shift: Posty goes over your chats at 02:00, or when you next open the app, so you explain less. What you said about yourself, your people and your projects is used from the next chat on; guesses, and anything from a chat that read mail or files, wait as suggestions on the Memory page. Each note shows your words and opens the chat they're from. It never notes health, pay, family, beliefs, passwords or opinions about colleagues, and never changes what you wrote. The first run looks back 30 days. Turn it off in Settings › Privacy › Learning.
+- Pin, rename or delete a chat: ⋯ on its row in the chat list, or right-click on the Sessions page. Pinned chats stay on top. Delete asks once, stops the chat if it's working, and removes its messages and working files for good; tasks, memory and saved documents stay. It takes Archive's place. Agents' own chats don't have it.
+- The top of a chat shows who you're talking to: Posty's face and name, or the agent's.
+- When Posty makes a file, its answer links to it, and the link opens the file.
 
 **Changed**
 - Plan mode can now suggest tasks and reminders. It still changes nothing else.
 - The brief lists suggested tasks apart from your own, with who asked and where.
 - Who you are and how you like things done now go into every chat first. Notes about a project or a person come when you mention them.
+- Approval cards, Activity and the steps in a chat name things by title ("Read “Budget review”") instead of numbers.
+- Documents › Home › scratch lists only the chats that have files.
 
 **Fixed**
 - Messages: Posty no longer starts on its own reply when the messenger hands it back.
