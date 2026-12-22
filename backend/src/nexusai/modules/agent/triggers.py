@@ -28,6 +28,7 @@ from nexusai.modules.agent import (
     routines,
     scheduler,
     team,
+    wakeups,
 )
 from nexusai.modules.agent.context import TurnRequest
 from nexusai.modules.agent.prompt_data import untrusted
@@ -992,11 +993,15 @@ class Triggers:
                 and not run["manual"]
             ):
                 mail_agent.settle(self.ctx, [run["id"]], "skipped")
+            elif found[0]["kind"] == scheduler.WAKEUP_KIND:
+                wakeups.start(self.ctx, self.runtime, found[0]["id"], self._model_ready)
             elif found[0]["kind"] == HOURLY_KIND:
                 self._hourly(run["id"])
             elif found[0]["kind"] == scheduler.NIGHT_KIND:
                 self.night.start(run["id"], bool(run["manual"]))
-            elif found[0]["kind"] == BRIEF_KIND and self._night_first(run):
+            elif found[0]["kind"] == BRIEF_KIND and (
+                self._newer_brief(run, found[0]) or self._night_first(run)
+            ):
                 continue
             elif found[0]["kind"] == BRIEF_KIND and not self._mail_settled():
                 # The brief waits, pending, for the mail to be in and judged, and starts on the
@@ -1004,6 +1009,25 @@ class Triggers:
                 continue
             else:
                 self._start_schedule(run["id"], found[0])
+
+    def _newer_brief(self, run: Any, schedule: Any) -> bool:
+        """Whether a later morning's brief takes this one's place. Briefs that couldn't start
+        (mail still coming in, no model) queued up over several mornings, and all of them were
+        written once they could (2026-12-22). One the person asked for is always written."""
+        if run["manual"]:
+            return False
+        if self.ctx.bus.db.fetch_all(
+            "SELECT 1 FROM trigger_runs WHERE schedule = ? AND id > ?"
+            " AND status IN ('pending', 'running', 'done') LIMIT 1",
+            (schedule["id"], run["id"]),
+        ):
+            mail_agent.settle(self.ctx, [run["id"]], "skipped", "A newer brief took its place.")
+            return True
+        # Just opened, with today's due and not in line yet: it's about to be.
+        due = schedule["next_run"]
+        return bool(
+            schedule["enabled"] and due and datetime.fromisoformat(due) <= datetime.now(UTC)
+        )
 
     def _night_first(self, run: Any) -> bool:
         """Whether the brief waits for Night shift: ten minutes at most, and not when the person
@@ -1333,6 +1357,7 @@ class Triggers:
             if run["trigger"] != mail_agent.MAIL_TRIGGER and run["routine"] is None
         ]
         mail_agent.settle(self.ctx, others, "failed" if error else "done", error)
+        wakeups.ended(self.ctx, turn)
         if not error and any(run["completed_through"] for run in runs):
             self._start_digest()
         self.wake.set()

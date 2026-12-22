@@ -1,6 +1,6 @@
 ---
 title: Tasks, reminders and routines
-description: Tasks and reminders, and routines that run by themselves on a time, on mail, or on a check.
+description: Tasks and reminders, wake-ups in a chat, and routines that run by themselves on a time, on mail, or on a check.
 ---
 # Tasks, reminders and routines
 
@@ -11,6 +11,17 @@ description: Tasks and reminders, and routines that run by themselves on a time,
 - A reminder can repeat every few minutes (5 at the least) or hours, on chosen days, between two times, until a date: "every hour, 10:00 to 20:00, weekdays" is one reminder.
 - What the person didn't ask for is suggested instead (`propose_task`, `propose_reminder`) and waits for them to keep it. One from a message in a room also keeps who asked, the room, the message and the run that prepared the work; `list_tasks` and `list_reminders` say who asked and where.
 - They show under Planner › Tasks and Reminders, and on their matter.
+
+## Wake-ups
+
+A **wake-up** has {{agent.session.name}} carry on in the same chat at a later time, once, with everything said there: "do this at 2:30", "check again on Friday". {{agent.session.name}} can also set one itself to finish what it promised.
+
+- Tools: `wake_me` (a time, or minutes from now, and what for), `list_wakeups` and `cancel_wakeup`, for the chat it's in. There is no marker for them on the screen yet: the person asks {{agent.session.name}} what's waiting, or to cancel one.
+- If the chat is busy it waits and goes next. If the chat was archived, it carries on in a new one and says so. Deleting a chat removes its wake-ups.
+- One missed while the app was closed runs at the next start if it's less than a day late, and knows it's late. An older one is missed and doesn't run by itself.
+- It runs in the chat's mode, and never with more permission than when it was set. Plan mode can't set one, and neither can a run started by someone else's mention.
+- At most 10 wait in one chat, and at most 10 can follow one another without the person writing.
+- They aren't routines and don't show on the Routines page.
 
 ## Routines
 
@@ -31,4 +42,4 @@ A routine is something that runs by itself: something starts it, an agent does t
 
 ## Telling the difference
 
-"Remind me to call Arun at 4" is a reminder ({{agent.session.name}}). "Every Friday at 4, draft my status from this week's mail" is a routine ({{agent.routines.name}}). "Call Arun" with no time is a task.
+"Remind me to call Arun at 4" is a reminder ({{agent.session.name}}). "At 4, check whether Arun replied and draft a nudge" is a wake-up. "Every Friday at 4, draft my status from this week's mail" is a routine ({{agent.routines.name}}). "Call Arun" with no time is a task.

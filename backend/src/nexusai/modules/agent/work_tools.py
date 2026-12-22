@@ -538,6 +538,29 @@ def _only_a_reminder(instructions: str) -> bool:
     return bool(ONLY_REMINDER.match(text)) and not MORE_WORK.search(text) and len(text) <= 200
 
 
+class _WakeMe(_Call):
+    purpose: str = Field(
+        min_length=1,
+        max_length=1000,
+        description="What to do then, complete by itself: 'Check whether Ravi sent the test plan;"
+        " if not, draft a nudge.'",
+    )
+    when: str | None = Field(
+        default=None,
+        description="YYYY-MM-DDTHH:MM in the person's local time. Leave out when giving minutes.",
+    )
+    minutes: int | None = Field(
+        default=None, ge=1, description="Minutes from now, such as 120 for 'in 2 hours'."
+    )
+    person_asked: bool = Field(
+        default=False, description="true when the person asked for it, false when it's your idea."
+    )
+
+
+class _WakeUpId(_Call):
+    wakeup_id: int = Field(description="From list_wakeups.")
+
+
 class _ScheduleId(_Call):
     routine_id: int = Field(description="From list_routines.")
 
@@ -1604,7 +1627,7 @@ def specs(
 
     def _same_name(name: str, other_than: int | None = None) -> Any:
         rows = db.fetch_all(
-            "SELECT * FROM schedules WHERE lower(title)=lower(?) AND kind != 'mail-hourly' AND id IS NOT ?",
+            "SELECT * FROM schedules WHERE lower(title)=lower(?) AND kind NOT IN ('mail-hourly', 'wakeup') AND id IS NOT ?",
             (name.strip(), other_than),
         )
         return rows[0] if rows else None
@@ -1850,6 +1873,83 @@ def specs(
 
         return guard(tool_call_id, "create_routine", "data", f"Propose routine: {title}", "", work)
 
+    # Wake-ups
+
+    def wake_me(
+        purpose: str,
+        tool_call_id: str,
+        when: str | None = None,
+        minutes: int | None = None,
+        person_asked: bool = False,
+    ) -> str:
+        from nexusai.modules.agent import wakeups
+
+        purpose = " ".join(purpose.split())
+        if not purpose:
+            return results.not_done("purpose is empty", "bad_input")
+        if _only_a_reminder(purpose):
+            return results.not_done(
+                "this only reminds the person, which needs no wake-up",
+                "bad_input",
+                next_move="Use create_reminders instead.",
+            )
+        try:
+            due = wakeups.due_at(when, minutes)
+            wakeups.check_limits(ctx, session)
+        except CommandError as error:
+            return results.refused(error)
+
+        def work() -> str:
+            try:
+                # Again: the person may have taken a while to say yes.
+                found = wakeups.add(
+                    ctx, session, purpose, wakeups.due_at(when, minutes), person_asked
+                )
+            except CommandError as error:
+                return results.refused(error)
+            return (
+                f"Wake-up {found.id} set: you carry on in this chat on {clock.local(found.due)}."
+                " Say when in your reply; they can ask you to cancel it."
+            )
+
+        at = clock.local(due.isoformat())
+        return guard(tool_call_id, "wake_me", "data", f"Wake up here on {at}", purpose, work)
+
+    def list_wakeups(tool_call_id: str) -> str:
+        from nexusai.modules.agent import wakeups
+
+        found = [
+            w for w in wakeups.listing(db, session).wakeups if w.status not in {"done", "cancelled"}
+        ]
+        if not found:
+            return "Nothing is waiting: this chat has no wake-ups to come."
+        return "\n".join(
+            f"- {w.id}: {clock.local(w.due)}, {w.status}, set by"
+            f" {'the person' if w.set_by == 'person' else 'you'}: {w.purpose}"
+            for w in found
+        )
+
+    def cancel_wakeup(wakeup_id: int, tool_call_id: str) -> str:
+        from nexusai.modules.agent import wakeups
+
+        found = {w.id: w for w in wakeups.listing(db, session).wakeups}.get(wakeup_id)
+        if found is None:
+            return results.not_done(
+                f"this chat has no wake-up {wakeup_id}",
+                "not_found",
+                next_move="See them with list_wakeups.",
+            )
+
+        def work() -> str:
+            try:
+                wakeups.cancel(ctx, wakeup_id)
+            except CommandError as error:
+                return results.refused(error)
+            return f"Cancelled: {found.purpose}"
+
+        said = f"Cancel a wake-up: {brief([found.purpose])}"
+        return guard(tool_call_id, "cancel_wakeup", "data", said, "", work)
+
     def _routine_named(name: str, other_than: int | None = None) -> Any:
         for routine in routines.listing(ctx).routines + [
             r for r in _proposed() if r.id != other_than
@@ -1859,7 +1959,7 @@ def specs(
         return None
 
     def _proposed() -> list[Any]:
-        rows = db.fetch_all("SELECT * FROM routines WHERE status = 'proposed'")
+        rows = db.fetch_all("SELECT * FROM routines WHERE status = 'proposed' AND use = 'routine'")
         found = [routines.row_of(db, routines._routine(row)) for row in rows]
         return [row for row in found if row is not None]
 
@@ -2406,6 +2506,15 @@ def specs(
             "See every routine (on a time, on mail, checks) with its id, skill, state and last result.",
         ),
         (remove_routines, _ScheduleIds, "Remove routines in one call."),
+        (
+            wake_me,
+            _WakeMe,
+            "Carry on in this chat by yourself at a later time, once, with everything said here:"
+            " 'do this at 2:30', 'check again on Friday', or finishing what you promised. To only"
+            " remind the person use create_reminders; for work that repeats, a routine.",
+        ),
+        (list_wakeups, _Nothing, "See this chat's wake-ups, with their ids, times and state."),
+        (cancel_wakeup, _WakeUpId, "Cancel one of this chat's wake-ups before it runs."),
         (
             list_documents,
             _ListDocuments,

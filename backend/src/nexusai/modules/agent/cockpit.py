@@ -8,6 +8,7 @@ from nexusai.contracts.agent import CockpitEvent, CockpitEvents, GetCockpitEvent
 from nexusai.contracts.events import AppEvent
 from nexusai.kernel.module import Context
 from nexusai.modules.agent import cards, mail_agent
+from nexusai.modules.agent.context import WAKEUP
 
 BATCH = 200
 MOST_BATCHES = 10
@@ -43,6 +44,7 @@ def _triggered(ctx: Context, event: AppEvent) -> Line:
         "mail-review": f"{mail} started its inbox review",
         "schedule": f"Schedule started: {title}",
         "event": f"Trigger started: {title}",
+        WAKEUP: f"Wake-up started in {title}",
     }
     return Line(
         words.get(event.payload["origin"], f"Message sent in {title}"),
@@ -102,8 +104,14 @@ def _approval(ctx: Context, event: AppEvent) -> Line | None:
 
 def _due(ctx: Context, event: AppEvent) -> Line:
     rows = ctx.bus.db.fetch_all(
-        "SELECT title FROM schedules WHERE id = ?", (event.payload.get("id"),)
+        "SELECT s.title, r.session FROM schedules s LEFT JOIN routines r ON r.use = 'wakeup'"
+        " AND r.kind = 'time' AND r.ref = CAST(s.id AS TEXT) WHERE s.id = ?",
+        (event.payload.get("id"),),
     )
+    if rows and rows[0]["session"]:
+        return Line(
+            f"Wake-up due: {rows[0]['title']}", link=f"/agent/sessions/{rows[0]['session']}"
+        )
     return Line(f"Came due: {rows[0]['title'] if rows else 'a schedule'}", link="/agent/schedules")
 
 

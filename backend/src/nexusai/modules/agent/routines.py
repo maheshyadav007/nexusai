@@ -139,12 +139,14 @@ def _routine(row: Any) -> Routine:
 
 
 def get(db: Database, identifier: int) -> Routine | None:
-    rows = db.fetch_all("SELECT * FROM routines WHERE id = ?", (identifier,))
+    rows = db.fetch_all("SELECT * FROM routines WHERE id = ? AND use = 'routine'", (identifier,))
     return _routine(rows[0]) if rows else None
 
 
 def of_ref(db: Database, kind: str, ref: str | int) -> Routine | None:
-    rows = db.fetch_all("SELECT * FROM routines WHERE kind = ? AND ref = ?", (kind, str(ref)))
+    rows = db.fetch_all(
+        "SELECT * FROM routines WHERE kind = ? AND ref = ? AND use = 'routine'", (kind, str(ref))
+    )
     return _routine(rows[0]) if rows else None
 
 
@@ -572,10 +574,13 @@ def listing(ctx: Context, proposed_in: str | None = None) -> RoutineList:
     db = ctx.bus.db
     if proposed_in is not None:
         rows = db.fetch_all(
-            "SELECT * FROM routines WHERE proposed_in = ? ORDER BY id", (proposed_in,)
+            "SELECT * FROM routines WHERE proposed_in = ? AND use = 'routine' ORDER BY id",
+            (proposed_in,),
         )
     else:
-        rows = db.fetch_all("SELECT * FROM routines WHERE status = 'kept' ORDER BY id")
+        rows = db.fetch_all(
+            "SELECT * FROM routines WHERE status = 'kept' AND use = 'routine' ORDER BY id"
+        )
     found = [row_of(db, _routine(row)) for row in rows]
     return RoutineList(routines=[row for row in found if row is not None])
 
@@ -650,7 +655,9 @@ def _snapshot(db: Database, routine: Routine) -> dict[str, Any]:
 
 def save_version(tx: Any, db: Database, identifier: int, said: str) -> int:
     """Keeps this routine as it is now, so a change can be put back (plan step 7)."""
-    rows = tx.execute("SELECT * FROM routines WHERE id = ?", (identifier,)).fetchone()
+    rows = tx.execute(
+        "SELECT * FROM routines WHERE id = ? AND use = 'routine'", (identifier,)
+    ).fetchone()
     if rows is None:
         return 0
     routine = _routine(rows)

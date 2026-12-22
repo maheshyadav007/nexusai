@@ -160,6 +160,8 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-8 | New chat; past chats listed, searchable; rename, pin, delete | ☑️ |
 | PC-9 | Copy an answer; edit and resend a question | 🟡 |
 | PC-11 | The chat header names Posty, with its mascot, so it's clear who you're talking to | ☑️ |
+| PC-12 | "Do this at 2:30" or "check again on Friday" has Posty carry on in the same chat at that time, once, with what was said there; missed by less than a day it runs at the next start and says it's late, and it waits while the chat is busy | 🟡 no Playwright check yet; backend tests in test_wakeups.py |
+| PC-13 | A wake-up shows in its chat with its time, its purpose and Cancel; one missed for longer says Missed, with Run now | ❌ needs its mockup; the commands behind it are built |
 
 ## 11. Posty on mail
 

@@ -10,7 +10,7 @@ description: The chat, slash and @ in the box, waiting messages, quick ask and s
 - Double-tapping Ctrl (Option on a Mac) with NexusAI in front opens the chat, and again puts it away to the small pill in the corner; the next double tap brings it back as it was, in the panel or full page. In the desktop app the same double tap from any other app opens quick ask. Ctrl+Alt+Space always opens quick ask. Settings › General › Preferences › Quick ask turns either off. On a Mac, double tap needs the Accessibility permission.
 - Quick ask is a small box over whatever app is in front; it can include the text selected there.
 - The top of the chat shows who the person is talking to, then the chat's title. Clicking it opens the chat list: new answers and chats waiting on the person first, then Pinned, Today and Earlier.
-- ⋯ on a chat's row in that list, or right-click on the Sessions page, has Pin, Rename and Delete. Delete asks once, stops the chat if it's working, and removes its messages and working files for good. Tasks, reminders, memory, saved documents, usage and Activity stay. No agent can delete a chat; the person does it.
+- ⋯ on a chat's row in that list, or right-click on the Sessions page, has Pin, Rename and Delete. Delete asks once, stops the chat if it's working, and removes its messages, wake-ups and working files for good. Tasks, reminders, memory, saved documents, usage and Activity stay. No agent can delete a chat; the person does it.
 - The agents' own chats are on Agents › Agents' chats. They, rooms' chats and routines' chats can't be pinned or deleted.
 - A file {{agent.session.name}} makes is linked in its answer, and the link opens it. A chat's working files are in Documents › Home › scratch, under the chat's title.
 

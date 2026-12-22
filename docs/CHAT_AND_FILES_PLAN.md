@@ -29,7 +29,7 @@ Status, 2026-12-22: **steps 1 and 2 built.** Category 5 on the planning board (`
 **Pin, rename, delete (PC-8).** ⋯ on a chat's row on hover, in the chat list; the same menu by right-click on the Sessions page.
 - **Pin:** a Pinned group on top, in both lists. New answers and chats waiting on them stay above it.
 - **Rename:** the command exists; this gives it a place.
-- **Delete** asks once, then removes the chat's messages, its queue and permissions, its waiting questions, its unread mark, its folder in scratch, and later its wake-ups (`WAKEUPS_AND_TODOS_PLAN.md`). It stops a run first.
+- **Delete** asks once, then removes the chat's messages, its queue and permissions, its waiting questions, its unread mark, its folder in scratch, and its wake-ups (`WAKEUPS_AND_TODOS_PLAN.md`). It stops a run first.
 - **Stays:** tasks, reminders, memory, documents, usage totals and the Activity log, without a link to the chat. A memory's quote stays, so it can still say why.
 - Not offered for an agent's own chat, a room's, or a routine's.
 - **Delete takes Archive's place** in the menu. Chats archived before stay as they are.

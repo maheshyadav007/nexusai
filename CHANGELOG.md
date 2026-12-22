@@ -6,6 +6,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 **New**
 - When someone names you in a room (with that switch on for the room), Posty suggests a task or reminder for what they asked, then prepares the work and a reply you could send. The suggestion remembers who asked, the room and the message, and waits for you to keep it. A thank-you makes nothing.
+- Tell Posty "do this at 2:30" or "check again on Friday", and it carries on in the same chat at that time, with everything said there. It can also set a wake-up for itself to finish what it promised. If the app was closed, it runs at the next start when it's less than a day late, and knows it's late. Ask Posty what's waiting, or to cancel one; a marker in the chat comes next.
 - Night shift: Posty goes over your chats at 02:00, or when you next open the app, so you explain less. What you said about yourself, your people and your projects is used from the next chat on; guesses, and anything from a chat that read mail or files, wait as suggestions on the Memory page. Each note shows your words and opens the chat they're from. It never notes health, pay, family, beliefs, passwords or opinions about colleagues, and never changes what you wrote. The first run looks back 30 days. Turn it off in Settings › Privacy › Learning.
 - Pin, rename or delete a chat: ⋯ on its row in the chat list, or right-click on the Sessions page. Pinned chats stay on top. Delete asks once, stops the chat if it's working, and removes its messages and working files for good; tasks, memory and saved documents stay. It takes Archive's place. Agents' own chats don't have it.
 - The top of a chat shows who you're talking to: Posty's face and name, or the agent's.
@@ -21,6 +22,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Started with `make`, NexusAI now opens only on this computer. Before, others on the same network could open it without signing in. The desktop app already worked this way.
 
 **Fixed**
+- Your brief: when several mornings' briefs couldn't start (mail still coming in, no model), only the latest is written, not all of them.
 - Messages: Posty no longer starts on its own reply when the messenger hands it back.
 - Messages: connecting a messenger no longer starts Posty or sends notifications for its old messages. After that, only messages from the last day do: a night away is caught up in the morning, with one run for all the mentions in a room.
 - Messages: an ask that was waiting when the app closed, or when the model wasn't available, now runs afterwards instead of being lost.

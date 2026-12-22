@@ -336,3 +336,33 @@ def test_the_same_ask_in_a_room_is_one_open_task(settings: Config, script: Scrip
         hears(client, said("c", "plm", fake.JIN, "@Mahesh this month's budget?", ago(minutes=1)))
         wait(lambda: len(turns()) == 3 and idle(), "the third run")
         assert len(todos(client)[0]) == 1 and todos(client)[0][0]["id"] != task["id"]
+
+
+def test_a_wakeup_set_in_a_room_carries_on_there_and_a_mention_cant_set_one(
+    settings: Config, script: Script
+) -> None:
+    look = ("wake_me", {"purpose": "See if Ana answered", "minutes": 60, "person_asked": True})
+    script.reply = calls(look)
+    with app(settings) as client:
+        room = room_of(client)
+        hears(client, said("m1", "plm", fake.ANA, "@Mahesh can you check this?", ago(minutes=3)))
+        wait(lambda: len(turns()) == 1 and idle(), "the mention's run")
+        assert "wake_me" not in {tool.name for tool in script.requests[0].tools}
+        assert not db().fetch_all("SELECT 1 FROM routines WHERE use = 'wakeup'")
+
+        hears(client, said("m2", "plm", fake.ME, "@posty check back in an hour", ago(minutes=2)))
+        wait(lambda: len(turns()) == 2 and idle(), "the person's own ask")
+        found = db().fetch_all("SELECT * FROM routines WHERE use = 'wakeup'")
+        assert [(row["set_by"], row["session"]) for row in found] == [
+            ("person", turns()[1]["session"])
+        ]
+        # AI off stops what runs by itself; this goes back to what the person asked for.
+        post(client, "messages.room.set", {"id": room, "ai_level": "off"})
+        script.reply = calls(("messages_recent", {"room": room}), then="Nothing yet.")
+        post(client, "wakeups.runNow", {"id": found[0]["id"]})
+        wait(lambda: len(turns()) == 3 and idle(), "the wake-up")
+        last = turns()[2]
+        assert (last["origin"], last["session"]) == ("wakeup", turns()[1]["session"])
+        assert f"Message room {room}: PLM core" in str(script.requests[-1].messages)
+        results = [m.text for m in script.requests[-1].messages if m.role == "tool"]
+        assert "AI is off" not in results[-1] and "check back" in results[-1]
