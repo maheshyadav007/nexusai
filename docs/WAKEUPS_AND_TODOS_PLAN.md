@@ -1,6 +1,6 @@
 # Wake-ups and to-dos from messages
 
-Status, 2026-12-22: **steps 1 and 2 built** (nothing wakes Posty by mistake; mentions make to-dos), tested on the fake model only; step 2 on real mentions with the real model is the person's call. **Step 3 is built without its marker** (the screen waits for its mockup), on the fake model only. Steps 4 and 5 are planned. Agreed with the person, who decided §10 the same day. It replaces `PERSONAL_LAYER_AND_TODOS_PLAN.md` as the plan to build from. That document stays as background for what §9 leaves for later.
+Status, 2026-12-22: **steps 1 and 2 built** (nothing wakes Posty by mistake; mentions make to-dos), tested on the fake model only; step 2 on real mentions with the real model is the person's call. **Step 3 is built**, with its marker in the chat, on the fake model only. Steps 4 and 5 are planned. Agreed with the person, who decided §10 the same day. It replaces `PERSONAL_LAYER_AND_TODOS_PLAN.md` as the plan to build from. That document stays as background for what §9 leaves for later.
 
 ---
 
@@ -250,11 +250,13 @@ Each step ships alone on its own branch, passes `make check`, uses only the fake
 - The note in 5.3 and the limits in §6.
 - **Screen, mockup first:** the marker in the chat ("Posty · 14:30") with its purpose and Cancel, and how it looks when missed.
 - **Done when:** a wake-up runs once in the same chat with the earlier conversation in context; one set for later survives a restart; one missed by less than a day runs at the next start and says it's late; an older one shows as missed, and Run now runs it; it waits while the chat is busy; Cancel stops it; each limit refuses with a clear message; it never runs above the chat's mode; every routine test passes unchanged, and no wake-up shows on the Routines page.
-- **Status, 2026-12-22: built, except the marker.** `modules/agent/wakeups.py` (the wake-up), `waking.py` (what rooms and wake-ups share), `tests/test_wakeups.py`. For the marker: `wakeups.list {session}`, `wakeups.runNow {id}`, `wakeups.cancel {id}` and the event `wakeups.changed {id, session}`. Settled while building:
+- **Status, 2026-12-22: built.** `modules/agent/wakeups.py` (the wake-up), `waking.py` (what rooms and wake-ups share), `tests/test_wakeups.py`. The marker is `ui/features/assistant/WakeUps.tsx` (mockup and screenshots in `output/wakeup-marker-mockup/`). It uses `wakeups.list {session}`, `wakeups.runNow`, `wakeups.cancel` and `wakeups.undo {id}`, and the event `wakeups.changed {id, session}`. Settled while building:
   - A wake-up's own state is only waiting, missed or cancelled. Once it's due, its row in `trigger_runs` says the rest, so a run held for the model or cut off by a restart needs no undoing.
   - "It was due at {time}; the app was closed." is said only when the clock itself was late. Late because the chat was busy, or by Run now, it says "It was due at {time}." On time means within ten minutes.
   - It can read a room with AI off when the run it was set in could: it goes back to that run.
   - With "ask" permissions, setting one asks once the chat has read mail, as for anything that runs later.
+  - Undo puts a cancelled wake-up back at its old time, within the ten that can wait. Once that time has passed it's refused, so Undo never starts anything.
+  - The marker is after the answer it was set in; once it ran, it's where it ran, above that answer. One due while the chat is busy looks like a waiting one and says "Waiting to start"; one that failed looks like a missed one and says "Failed", with Run now.
   - A brief that couldn't start gives way to a later morning's. The pile-up was in the line of waiting runs, not in the clock.
 - **The test of the design:** step 5 should need no new tables except the message match, and no new way to start a run. If it does, 4.1 was wrong, and it's changed there.
 

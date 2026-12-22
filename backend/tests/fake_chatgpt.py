@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 import time
 import uuid
 from typing import Any
@@ -136,8 +137,28 @@ def create_fake() -> FastAPI:
                 "instructions", ""
             ) or "Summarize a mail conversation" in body.get("instructions", ""):
                 yield event("response.output_text.delta", delta="They want the numbers by Friday.")
+            elif last.get("type") == "function_call_output" and str(last["call_id"]).startswith(
+                "wake-"
+            ):
+                yield event("response.output_text.delta", delta="Will do. I'll be back here then.")
             elif last.get("type") == "function_call_output":
                 yield event("response.output_text.delta", delta=f"Tool said: {last['output'][:60]}")
+            elif later := re.search(r"In (\d+) minutes: (.+)", said):
+                yield event(
+                    "response.output_item.done",
+                    item={
+                        "type": "function_call",
+                        "call_id": f"wake-{uuid.uuid4().hex}",
+                        "name": "wake_me",
+                        "arguments": json.dumps(
+                            {
+                                "purpose": later[2],
+                                "minutes": int(later[1]),
+                                "person_asked": True,
+                            }
+                        ),
+                    },
+                )
             elif "remind me" in said:
                 yield event(
                     "response.output_item.done",

@@ -318,7 +318,12 @@ def assemble_messages(turns: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "id": f"user-{turn['id']}",
                     "role": "user",
                     "parts": [{"type": "text", "text": turn["text"]}],
-                    "metadata": {"time": turn.get("created"), "origin": turn.get("origin")},
+                    "metadata": {
+                        "time": turn.get("created"),
+                        "origin": turn.get("origin"),
+                        # Only on a wake-up's own run.
+                        **({"wakeup": turn["wakeup"]} if turn.get("wakeup") else {}),
+                    },
                 }
             )
         parts = _assemble_parts(turn["parts"])
