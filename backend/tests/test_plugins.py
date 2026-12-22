@@ -52,6 +52,8 @@ NEW_AGENT = "routines"
 # 2026-12-02: the Computer agent, in its own built-in plugin, that the lead hands longer browser and
 # desktop jobs to.
 NEWER_AGENT = "computer"
+# 2026-12-22: goes over the person's chats at night. Hidden, and takes no work.
+NIGHT_AGENT = "night-shift"
 LEAD_CAN_DO = "Adds, changes and clears your tasks and reminders, without duplicates"
 
 
@@ -94,9 +96,11 @@ def test_every_card_is_as_it_was() -> None:
     newer = loaded.pop(NEWER_AGENT)
     assert newer["default"] is False and newer["may_assign_to"] == []
     assert newer["talks_to_person"] is False
+    night = loaded.pop(NIGHT_AGENT)
+    assert night["hidden"] and not night["accepts"] and not night["talks_to_person"]
     assert loaded == _golden_cards()
     # The team is listed in the same order as before.
-    assert [c for c in cards._files() if c not in {NEW_AGENT, NEWER_AGENT}] == sorted(
+    assert [c for c in cards._files() if c not in {NEW_AGENT, NEWER_AGENT, NIGHT_AGENT}] == sorted(
         _golden_cards()
     )
 

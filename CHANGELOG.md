@@ -2,6 +2,14 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-22
+
+**New**
+- Night shift: Posty goes over your chats at 02:00, or when you next open the app, so you explain less. What you said about yourself, your people and your projects is used from the next chat on; guesses, and anything from a chat that read mail or files, wait as suggestions on the Memory page. Each note shows your words and opens the chat they're from. It never notes health, pay, family, beliefs, passwords or opinions about colleagues, and never changes what you wrote. The first run looks back 30 days. Turn it off in Settings › Privacy › Learning.
+
+**Changed**
+- Who you are and how you like things done now go into every chat first. Notes about a project or a person come when you mention them.
+
 ## 2026-12-18
 
 **New**

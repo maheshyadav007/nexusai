@@ -39,6 +39,7 @@ Both open from the account menu at the bottom of the sidebar (Settings also with
 
 ### Privacy
 
+- **Learning:** Learn about you overnight, whether the person's chats are gone over at 02:00 for what to remember (see Instructions and memory). On to start with; turned off, what was learned stays.
 - **Tool permissions:** YOLO, what each tool may do, and folders outside Home.
 - **Sensitive data rules:** text swapped for a token before it reaches a model.
 - **Network:** NexusAI uses the system's proxy settings.

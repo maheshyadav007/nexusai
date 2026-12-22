@@ -145,18 +145,20 @@ def write(
     evidence: Iterable[str] = (),
     expires_at: str | None = None,
     topic: MemoryTopic = "",
+    merge: bool = True,
+    author: str | None = None,
     work: UnitOfWork | None = None,
 ) -> tuple[MemoryRow, bool]:
-    """Saves a row, or adds to the one that already says it. Returns the row and whether it's
-    new. The same text again adds its evidence; the person's say-so makes a proposed row active;
+    """Saves a row, or (`merge`) adds to the one that already says it. Returns the row and whether
+    it's new. The same text again adds its evidence; the person's say-so makes a proposed row active;
     a declined row stays declined, so it isn't raised again."""
     text = text.strip()
     if not text:
         raise CommandError("memory.empty", "There's nothing to save.", 422)
     who = sorted({w.strip().casefold() for w in who if w.strip()})
     evidence = list(evidence)
-    author = PERSON if source == "You" else source
-    for row in listing(ctx, kind=kind):
+    author = author or (PERSON if source == "You" else source)
+    for row in listing(ctx, kind=kind) if merge else ():
         if row.agent != agent or row.who != who or not textmatch.same(row.text, text):
             continue
         if row.status == "declined" and status != "active":
@@ -183,9 +185,17 @@ def write(
     return _save(ctx, None, values, reason="new", author=author, work=work), True
 
 
-def edit(ctx: Context, identifier: int, version: int, **changes: Any) -> MemoryRow:
+def edit(
+    ctx: Context,
+    identifier: int,
+    version: int,
+    *,
+    author: str = PERSON,
+    work: UnitOfWork | None = None,
+    **changes: Any,
+) -> MemoryRow:
     """The person's own edit, on the Memory page: it's theirs, so it's active unless they set it
-    declined."""
+    declined. Night shift edits as itself and says the status."""
     row = get(ctx, identifier)
     if row.version != version:
         raise CommandError("memory.changed", "This memory changed. Reload before saving.", 409)
@@ -193,7 +203,7 @@ def edit(ctx: Context, identifier: int, version: int, **changes: Any) -> MemoryR
     values.setdefault("status", "active")
     if "status" not in changes:
         values["status"] = "active"
-    return _save(ctx, identifier, values, reason="edited")
+    return _save(ctx, identifier, values, reason="edited", author=author, work=work)
 
 
 def resolve(

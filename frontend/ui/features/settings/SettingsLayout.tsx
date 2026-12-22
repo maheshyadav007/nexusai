@@ -7,7 +7,7 @@ import { Dialog } from "@/ui/primitives/Dialog";
 import { t } from "@/ui/strings";
 import { ConnectorsContent } from "@/ui/features/connectors/ConnectorsScreen";
 import { CategorySettings } from "./CategorySettings";
-import { GuardSettings, NotificationSettings, PermissionsSettings, SendCheckSettingsCard } from "./AgentSettings";
+import { GuardSettings, LearningSettings, NotificationSettings, PermissionsSettings, SendCheckSettingsCard } from "./AgentSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { MessengerSettings } from "./MessengerSettings";
 import { ModelSettings } from "./ModelSettings";
@@ -60,6 +60,7 @@ const SECTIONS: readonly Section[] = [
     id: "privacy",
     label: "settings.nav.privacy",
     parts: [
+      { id: "learning", title: "nightShift.title", find: ["nightShift.label"], content: () => <LearningSettings /> },
       { id: "permissions", title: "permissions.title", find: ["permissions.safety", "permissions.full"], content: () => <PermissionsSettings /> },
       { id: "guard", title: "guard.title", content: () => <GuardSettings /> },
       { id: "network", title: "settings.section.network", content: () => <NetworkSettings /> },

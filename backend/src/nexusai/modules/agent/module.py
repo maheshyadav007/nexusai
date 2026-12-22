@@ -290,6 +290,7 @@ from nexusai.modules.agent import (
     memory,
     memory_rows,
     monitor,
+    night_shift,
     personalization,
     pipelines,
     plugins,
@@ -460,6 +461,7 @@ agent_module = Module(
         team.SESSIONS_MIGRATION,
         rooms.WAITING_MIGRATION,
         memory_rows.TOPIC_MIGRATION,
+        night_shift.MIGRATION,
         Migration(
             "agent_sessions_effort_001",
             # How much the chat's model thinks, chosen beside its model (2026-12-09).
@@ -1609,6 +1611,7 @@ def _schedule_list(ctx: Context) -> ScheduleList:
         morning_brief_enabled=bool(brief and brief[0]["enabled"]),
         morning_brief_time=brief[0]["time"] if brief else None,
         morning_brief_next=brief[0]["next_run"] if brief and brief[0]["enabled"] else None,
+        night_shift_enabled=scheduler.built_in_on(ctx, scheduler.NIGHT_KIND),
     )
 
 
@@ -2231,6 +2234,10 @@ def set_defaults(command: SetDefaults, ctx: Context) -> ScheduleList:
         scheduler.set_built_in(ctx, scheduler.BRIEF_KIND, command.morning_brief_enabled)
         if _scheduler:
             _scheduler.poke()
+    if command.night_shift_enabled is not None:
+        scheduler.set_built_in(ctx, scheduler.NIGHT_KIND, command.night_shift_enabled)
+        if _scheduler:
+            _scheduler.poke()
     with ctx.bus.unit_of_work() as work:
         work.emit("schedule.changed", {}, source="agent", trace_id=ctx.trace_id)
         if command.morning_brief_enabled is not None:
@@ -2320,7 +2327,8 @@ def _health(ctx: Context, status: MailStatus) -> list[HealthItem]:
 def cockpit_view(query: GetCockpit, ctx: Context) -> Cockpit:
     rows = ctx.bus.db.fetch_all(
         "SELECT id, title, kind, next_run FROM schedules WHERE enabled = 1 AND next_run IS NOT NULL"
-        " ORDER BY next_run LIMIT 5"
+        " AND kind != ? ORDER BY next_run LIMIT 5",
+        (scheduler.NIGHT_KIND,),
     )
     # The mail status is the costly part of both, so it's worked out once (2026-11-29).
     status = cast(MailStatus, mail.get_status(GetMailStatus(), ctx))

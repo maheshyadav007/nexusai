@@ -225,3 +225,25 @@ test("IL-40 Posty › Agents is a chart: you, Posty, its agents left to right; a
   await page.getByRole("tab", { name: "How they think" }).click();
   await expect(page.getByRole("heading", { name: /Conversation memory/ })).toBeVisible();
 });
+
+test("IL-48 learning overnight has one switch in Settings", async ({ page, request }) => {
+  const on = async () => (await post(request, "/api/queries/schedules.list", {})).night_shift_enabled;
+  expect(await on()).toBe(true);
+  await page.goto("/settings?section=privacy");
+  const learn = page.getByRole("switch", { name: "Learn about you overnight" });
+  await expect(learn).toBeChecked();
+  await shot(page, "IL-48-switch");
+  await learn.click();
+  await expect.poll(on).toBe(false);
+  await page.reload();
+  await expect(learn).not.toBeChecked();
+  await learn.click();
+  await expect.poll(on).toBe(true);
+  // Found by its words in Settings' own search.
+  await page.goto("/settings?section=models");
+  await page.getByTestId("settings-search").fill("overnight");
+  const found = page.getByTestId("settings-search-result");
+  await expect(found).toHaveCount(1);
+  await found.click();
+  await expect(learn).toBeVisible();
+});

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import type { GuardRule, Permissions, QuietHours, SendCheckSettings, ToolInfo, ToolSection } from "@/ui/client/contracts.generated";
 import { usePermissions, usePermissionModes, useSavePermissions } from "@/ui/client/sessions";
-import { useAgentName, useGuardRules, useQuietHours, useSaveGuardRules, useSaveQuietHours, useSaveSendChecks, useSendChecks, useSetCap, useTestGuard, useToolCatalog, useUsage } from "@/ui/client/work";
+import { useAgentName, useGuardRules, useQuietHours, useSaveGuardRules, useSaveQuietHours, useSaveSendChecks, useSchedules, useSendChecks, useSetCap, useSetDefaults, useTestGuard, useToolCatalog, useUsage } from "@/ui/client/work";
 import { useSettings, useUpdateSettings } from "@/ui/client/settings";
 import { desktopApi } from "@/ui/client/desktop";
 import { playChime } from "@/ui/client/sound";
@@ -82,6 +82,22 @@ function PermissionSection({ section, tools, value, update }: { section: ToolSec
         </SettingRow>
       ))}
     </ExpandRow>
+  );
+}
+
+/** Learning from the person's chats overnight. What it learned stays when it's off. */
+export function LearningSettings() {
+  const schedules = useSchedules();
+  const save = useSetDefaults();
+  return (
+    <Card title={t("nightShift.title")}>
+      <SettingRow label={t("nightShift.label")} description={t("nightShift.note")}>
+        <div className="flex justify-end">
+          <Switch label={t("nightShift.label")} hideLabel disabled={!schedules.data || save.isPending} checked={schedules.data?.night_shift_enabled ?? false} onChange={(night_shift_enabled) => save.mutate({ night_shift_enabled })} />
+        </div>
+      </SettingRow>
+      {save.isError ? <ErrorState title={t("nightShift.failed")} /> : null}
+    </Card>
   );
 }
 

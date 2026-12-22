@@ -2565,7 +2565,7 @@ export type Timezone = string | null;
 export type Id57 = number | null;
 export type Title12 = string;
 export type Prompt2 = string;
-export type Kind12 = "prompt" | "daily-prep" | "mail-hourly" | "mail-brief";
+export type Kind12 = "prompt" | "daily-prep" | "mail-hourly" | "mail-brief" | "night-shift";
 export type Every = "once" | "hour" | "day" | "weekdays" | "week" | "month" | "year";
 export type Time8 = string;
 export type Weekday = number;
@@ -2581,7 +2581,7 @@ export type Timezone1 = string | null;
 export type Id58 = number | null;
 export type Title13 = string;
 export type Prompt3 = string;
-export type Kind13 = "prompt" | "daily-prep" | "mail-hourly" | "mail-brief";
+export type Kind13 = "prompt" | "daily-prep" | "mail-hourly" | "mail-brief" | "night-shift";
 export type Every1 = "once" | "hour" | "day" | "weekdays" | "week" | "month" | "year";
 export type Time9 = string;
 export type Weekday1 = number;
@@ -2754,11 +2754,13 @@ export type LiveMailEnabled = boolean;
 export type MorningBriefEnabled = boolean;
 export type MorningBriefTime = string | null;
 export type MorningBriefNext = string | null;
+export type NightShiftEnabled = boolean;
 export type Id71 = number;
 export type Id72 = number;
 export type TimeCheckEnabled1 = boolean | null;
 export type LiveMailEnabled1 = boolean | null;
 export type MorningBriefEnabled1 = boolean | null;
+export type NightShiftEnabled1 = boolean | null;
 export type Id73 = number;
 export type Subject13 = string;
 export type People1 = string[];
@@ -8390,6 +8392,7 @@ export interface ScheduleList {
   morning_brief_enabled?: MorningBriefEnabled;
   morning_brief_time?: MorningBriefTime;
   morning_brief_next?: MorningBriefNext;
+  night_shift_enabled?: NightShiftEnabled;
   [k: string]: unknown;
 }
 /**
@@ -8414,6 +8417,7 @@ export interface SetDefaults {
   time_check_enabled?: TimeCheckEnabled1;
   live_mail_enabled?: LiveMailEnabled1;
   morning_brief_enabled?: MorningBriefEnabled1;
+  night_shift_enabled?: NightShiftEnabled1;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
