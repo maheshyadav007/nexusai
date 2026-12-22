@@ -41,6 +41,10 @@ test("ST-3 Posty: model, and what it may do without asking (Allow / Ask / Off)",
   await page.goto("/settings?section=models");
   await expect(page.getByRole("list", { name: "Models" })).toBeVisible();
   await page.goto("/settings?section=privacy");
+  // The choices per tool are for Custom; in the other presets they're shown but locked.
+  await expect(page.getByRole("radio", { name: /^Auto \/ YOLO/ })).toBeChecked();
+  await expect(page.getByRole("radiogroup", { name: "Mail", exact: true }).getByRole("radio", { name: "Ask first" })).toBeDisabled();
+  await page.getByRole("radio", { name: /^Custom/ }).click();
   for (const group of ["Sending", "Mail", "Documents and memory"]) {
     const choice = page.getByRole("radiogroup", { name: group });
     for (const option of ["Approve", "Ask first", "Off"]) await expect(choice.getByRole("radio", { name: option }), `${group}: ${option}`).toBeVisible();
@@ -52,6 +56,8 @@ test("ST-3 Posty: model, and what it may do without asking (Allow / Ask / Off)",
   await expect(page.getByRole("radiogroup", { name: "Mail" }).getByRole("radio", { name: "Ask first" })).toBeChecked();
   await shot(page, "ST-3");
   await page.getByRole("radiogroup", { name: "Mail" }).getByRole("radio", { name: was }).click();
+  await page.getByRole("radio", { name: /^Auto \/ YOLO/ }).click();
+  await expect(page.getByRole("radio", { name: /^Auto \/ YOLO/ })).toBeChecked();
 });
 
 test("ST-4 what Posty knows about you: see, edit and remove each item", async ({ page }) => {

@@ -19,6 +19,8 @@ test("Exact filing, Important, archive Undo and Restore work together", async ({
   await post(request, "/api/commands/mail.accounts.save", { name: "organization", profile: { label: "Test mail", imap: { host: "127.0.0.1", port: 8143, secure: false }, smtp: { host: "127.0.0.1", port: 8025, secure: false }, auth: { user: USER } }, password: "test-password" });
   await expect.poll(async () => (await post(request, "/api/queries/mail.status")).state).toBe("live");
   await post(request, "/api/commands/categories.save", { name: "PLM", mode: "exact", subject: "[PLM]", in_priority: false });
+  // PLM ships on the Kept private side, whose mail stays out of Important; this one is read by the AI.
+  await post(request, "/api/commands/categories.update", { name: "PLM", ai_reads: true });
   const subject = `[PLM] Organization ${Date.now()}`;
   await post(request, CONTROL, { subject });
   let id = 0;

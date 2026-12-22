@@ -33,16 +33,19 @@ const connect = async (request: APIRequestContext) => {
 
 test.describe.configure({ mode: "serial" });
 
+let permissions: Record<string, unknown> = {};
+
 test.beforeAll(async ({ request }) => {
   await request.post("/api/home/choose", { data: { path: `${process.env.E2E_HOME}/NexusAI` } });
   await request.post("/api/commands/onboarding.finish", { data: {} });
-  // YOLO is on by default (2026-12-01). These tests check the asking itself, as with it off.
-  const permissions = await (await request.post("/api/queries/permissions.get", { data: {} })).json();
-  await request.post("/api/commands/permissions.save", { data: { ...permissions, yolo: false } });
+  // Auto / YOLO is the default (2026-12-01). These tests check the asking itself, which needs Custom.
+  permissions = await (await request.post("/api/queries/permissions.get", { data: {} })).json();
+  await request.post("/api/commands/permissions.save", { data: { ...permissions, mode: "custom", yolo: false } });
   await connect(request);
 });
 
 test.afterAll(async ({ request }) => {
+  await request.post("/api/commands/permissions.save", { data: permissions });
   await request.post("/api/commands/models.disconnect", { data: {} });
 });
 

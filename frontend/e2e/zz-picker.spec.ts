@@ -22,7 +22,7 @@ test("the chat's picker lists every signed-in provider and the picked model's th
   await expect(page.getByTestId("model-group")).toHaveCount(2);
   await page.getByRole("radio", { name: "High" }).click();
   await expect(picker).toHaveText("3.8 Flash (default) · High");
-  await page.screenshot({ path: "/Users/maheshyadav/Projects/nexusai/output/model-effort-picker-mockup/picker-built.png" });
+  await page.screenshot({ path: "test-results/picker-built.png" });
   await page.getByTestId("model-option").filter({ hasText: "GPT-5.5" }).click();
   await expect(picker).toHaveText("GPT-5.5");
   await page.reload();

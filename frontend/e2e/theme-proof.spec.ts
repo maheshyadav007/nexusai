@@ -229,6 +229,8 @@ test("profile saves from Settings, and preferences choose the first screen", asy
   await page.getByTestId("profile-card").click();
   await page.getByRole("textbox", { name: "Role" }).fill("Programme lead");
   await page.keyboard.press("Escape");
+  // Leave only once the card has it: the save starts as the card's editor closes.
+  await expect(page.getByTestId("profile-card")).toContainText("Programme lead");
   await page.goto("/settings?section=preferences");
   await page.reload();
   await page.goto("/settings?section=profile");

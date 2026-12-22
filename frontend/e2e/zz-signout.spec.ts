@@ -7,5 +7,5 @@ test("each signed-in provider can sign out from its ⋯", async ({ page }) => {
   const signOut = page.waitForResponse("**/api/commands/models.cli.signOut");
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   expect((await signOut).status()).toBe(200);
-  await page.screenshot({ path: "/Users/maheshyadav/Projects/nexusai/output/model-effort-picker-mockup/sign-out.png" });
+  await page.screenshot({ path: "test-results/sign-out.png" });
 });

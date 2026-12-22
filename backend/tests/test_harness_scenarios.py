@@ -326,6 +326,8 @@ def test_agents_cant_act_on_tasks_that_arent_theirs(config: Config, script: Scri
         session = post(client, "session.create")["id"]
         chat(client, session, "Go")
         wait(lambda: len(results) >= 2, "the mail agent's refusals", 30)
+        # The mail agent ends without reporting, which wakes the lead; until then it only looks idle.
+        wait(lambda: any("is blocked" in t for t in script.told("lead")), "the lead woken", 30)
         wait(lambda: agent.current().active_turn(session) is None, "the lead idle", 30)
         chat(client, session, "Report it yourself")
         wait(lambda: len(results) >= 3, "the lead's refusal", 30)

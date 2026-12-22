@@ -75,7 +75,7 @@ test("a new person goes from landing through setup into the app, and setup resum
   await noViolations(page);
   await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "How much can Posty do without asking?" })).toBeVisible();
-  await expect(page.getByRole("radio", { name: /Balanced/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /^Auto \/ YOLO/ })).toBeChecked();
   await noViolations(page);
   await page.getByRole("button", { name: "Enter NexusAI" }).click();
   await expect(page).toHaveURL(/\/today$/);
