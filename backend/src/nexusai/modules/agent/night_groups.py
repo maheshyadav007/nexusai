@@ -7,18 +7,35 @@ something in it is newer than the part's cursor, so nothing new means no model c
 
 from collections import defaultdict
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from nexusai.contracts.agent import NightPart
+from nexusai.kernel import textmatch
 from nexusai.kernel.database import Database
 from nexusai.kernel.module import Context
-from nexusai.modules.agent import feedback
-from nexusai.modules.agent.night_shift import Group, looked_from
+from nexusai.modules.agent import clock, feedback, guard, recall
+from nexusai.modules.agent.night_shift import (
+    LOOK_BACK,
+    Group,
+    close_in_meaning,
+    in_hidden,
+    looked_from,
+    own_words,
+    private,
+    read_hidden_mail,
+)
 from nexusai.modules.mail.store import hidden_from_ai
 
 Found = tuple[list[Group], int]
 MOST_SHOWN = 8
 MOST_ROWS = 2000
+# Work asked for on this many different days is a habit.
+HABIT_DAYS = 3
+MOST_REQUESTS = 400
+REQUEST_CHARS = 300
+# Fewer words of their own than this is a thank-you or a go-ahead.
+REQUEST_WORDS = 3
 
 
 def _cursor(db: Database, source: str) -> str:
@@ -85,4 +102,78 @@ def corrections(ctx: Context) -> Found:
     return sorted(found, key=lambda g: int(str(g.cursors["corrections"]))), rows[0]["seq"]
 
 
-COLLECT: dict[NightPart, Callable[[Context], Found]] = {"corrections": corrections}
+def habits(ctx: Context) -> Found:
+    """What they asked for on several days in the last 30, however it was worded: compared by words
+    and, when search by meaning is on, by meaning, on this computer."""
+    db = ctx.bus.db
+    after = int(_cursor(db, "habits") or 0)
+    rows = db.fetch_all(
+        "SELECT t.id, t.session, t.text, t.created FROM agent_turns t"
+        " JOIN agent_sessions s ON s.id = t.session WHERE t.origin = 'person' AND t.closed = 1"
+        " AND t.chosen = 1 AND t.created >= ? ORDER BY t.id DESC LIMIT ?",
+        ((datetime.now(UTC) - LOOK_BACK).isoformat(), MOST_REQUESTS),
+    )
+    if not rows or rows[0]["id"] <= after:
+        return [], 0
+    rules = guard.load_rules(ctx.config.home)
+    kept_out: dict[str, bool] = {}
+    asked: list[tuple[Any, str]] = []
+    for row in rows:
+        words = " ".join(own_words(row["text"])[0].split())[:REQUEST_CHARS]
+        if len(set(recall.words(words))) < REQUEST_WORDS or private(words, rules):
+            continue
+        if row["session"] not in kept_out:
+            kept_out[row["session"]] = read_hidden_mail(db, row["session"])
+        if not kept_out[row["session"]] and not in_hidden(db, words):
+            asked.append((row, words))
+    texts = [words for _, words in asked]
+    close = close_in_meaning(texts)
+    alike = {
+        i: {
+            j
+            for j in range(len(texts))
+            if i == j or close(i, j) or textmatch.same(texts[i], texts[j])
+        }
+        for i in range(len(texts))
+    }
+    found = []
+    left = set(alike)
+
+    def days(places: set[int]) -> int:
+        return len({_day(asked[i][0]["created"]) for i in places})
+
+    while left:
+        # Everything is compared with one request, never through another, so a chain of small
+        # steps can't join two different things.
+        best = max(sorted(left), key=lambda i: days(alike[i] & left))
+        together = alike[best] & left
+        if days(together) < HABIT_DAYS:
+            break
+        left -= together
+        ours = [asked[i] for i in sorted(together, reverse=True)]
+        newest = ours[-1][0]["id"]
+        if newest <= after:
+            continue
+        found.append(
+            Group(
+                part="habits",
+                material="\n".join(
+                    f"- {clock.local(row['created'])}: {words}" for row, words in ours[-MOST_SHOWN:]
+                ),
+                evidence=[f"chat:{row['session']}#{row['id']} {words}" for row, words in ours],
+                cursors={"habits": newest},
+                topic="habit",
+                kind="fact",
+            )
+        )
+    return sorted(found, key=lambda g: int(str(g.cursors["habits"]))), rows[0]["id"]
+
+
+def _day(moment: str) -> str:
+    return datetime.fromisoformat(moment).astimezone().date().isoformat()
+
+
+COLLECT: dict[NightPart, Callable[[Context], Found]] = {
+    "corrections": corrections,
+    "habits": habits,
+}

@@ -3653,6 +3653,7 @@
   "nightShift.label": "Learn about you overnight",
   "nightShift.note": "From your chats, at 02:00",
   "nightShift.corrections": "Changes you make to mail",
+  "nightShift.habits": "Work you ask for again and again",
   "nightShift.failed": "This wasn't changed.",
   "permissions.modes": "Modes",
   "permissions.modes.note": "Define how {agent} works here. Rooms select these same presets for each trigger.",

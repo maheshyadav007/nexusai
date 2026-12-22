@@ -1503,7 +1503,7 @@ class SetBuiltInRoutine(BaseModel):
 
 
 # What Night shift learns from besides chats, each with its own switch.
-NightPart = Literal["corrections"]
+NightPart = Literal["corrections", "habits"]
 
 
 class ScheduleList(BaseModel):

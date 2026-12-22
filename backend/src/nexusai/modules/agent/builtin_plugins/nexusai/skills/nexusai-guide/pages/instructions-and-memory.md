@@ -28,9 +28,10 @@ Once a day, at 02:00 or when the app is next opened, the person's own messages i
 - What they said outright about themselves, their people or their projects is used from the next run. Its source on the Memory page is "{{agent.night-shift.name}}", with their words, which open the chat they're from. Stop using turns one off.
 - A guess, how they like things done, a habit, and anything from a chat that read mail, files or a room is only a suggestion.
 - When they changed the folder, status or importance of three or more emails from one sender the same way, how they want that sender's mail treated is suggested, with those changes as its source. One-off changes teach nothing.
+- Work they asked for on three or more different days in the last 30, however it was worded, is suggested as a habit, with those requests as its source. It isn't a routine: they can ask Posty to make one.
 - It never changes what they wrote or edited, never brings back what they said no to, and never notes health, pay, family, beliefs, passwords or opinions about colleagues. Pasted text and mail kept from the AI are left out.
 - It stops while they're in a chat, makes no model call when there's nothing new, and saves at most 10 new notes a run. The morning brief waits for it, 10 minutes at most.
-- Learn about you overnight, in Settings › Privacy › Learning, turns all of it off; Changes you make to mail, under it, turns off only that part. What it learned stays.
+- Learn about you overnight, in Settings › Privacy › Learning, turns all of it off; the switches under it turn off one part each: Changes you make to mail, and Work you ask for again and again. What it learned stays.
 
 ## What a run is given
 

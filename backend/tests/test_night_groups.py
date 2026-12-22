@@ -304,3 +304,144 @@ def test_a_chat_deleted_while_it_is_read_leaves_nothing(
     monkeypatch.setattr(night_shift, "read", read)
     assert night() == "skipped"
     assert rows() == [] and not sql("SELECT 1 FROM night_cursors WHERE source LIKE 'chat:%'")
+
+
+# Step 4: repeated work
+
+
+class Meaning:
+    """Search by meaning: each cue a text has is a subject, and the same subject means the same."""
+
+    CUES = (("status", "progress", "where we stand"), ("lunch", "food"))
+
+    def active(self) -> Any:
+        return type("Model", (), {"min_score": 0.8})()
+
+    def is_ready(self) -> bool:
+        return False
+
+    def similarity(self, text: str, old: list[str]) -> list[float]:
+        return self.alike([text, *old])[0][1:]
+
+    def alike(self, texts: list[str]) -> list[list[float]]:
+        about = [{n for n, c in enumerate(self.CUES) if any(w in t for w in c)} for t in texts]
+        return [[0.95 if a & b else 0.85 for b in about] for a in about]
+
+
+@pytest.fixture
+def meaning(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nexusai.modules.semantic import module as semantic
+
+    monkeypatch.setattr(semantic, "engine", lambda: Meaning())
+
+
+FRIDAYS = (
+    "Prepare the Friday status report",
+    "Can you write up where we stand on PLM this week",
+    "I need this week's progress summary for the leads",
+)
+HABIT = "Asks for a status report every week"
+
+
+def test_three_requests_worded_differently_are_one_habit(
+    client: TestClient, script: Wording, meaning: None
+) -> None:
+    script.says = [("status report", HABIT)]
+    chats = [chat(text, days=22 - 7 * week) for week, text in enumerate(FRIDAYS)]
+    chat("Order lunch for the team please", days=8)
+    chat("Which food places are open nearby", days=1)
+    assert night() == "done"
+    [row] = rows()
+    assert (row.text, row.status, row.kind, row.topic) == (HABIT, "proposed", "fact", "habit")
+    turns = [sql("SELECT id FROM agent_turns WHERE session = ?", c)[0]["id"] for c in chats]
+    assert row.evidence == [
+        f"chat:{c}#{t} {text}" for c, t, text in zip(chats, turns, FRIDAYS, strict=True)
+    ]
+    [request] = script.requests
+    assert "lunch" not in request.messages[0].text
+    assert night() == "skipped" and len(script.requests) == 1
+    # A fourth adds itself, and still no second call.
+    chat("Prepare the status report", days=0.1)
+    assert night() == "done"
+    [row] = rows()
+    assert len(row.evidence) == 4 and len(script.requests) == 1
+
+
+def test_three_on_one_day_are_no_habit(client: TestClient, script: Wording, meaning: None) -> None:
+    for text in FRIDAYS:
+        chat(text)
+    night()
+    assert rows() == [] and not script.requests
+
+
+def test_unrelated_requests_arent_joined(
+    client: TestClient, script: Wording, meaning: None
+) -> None:
+    for days, text in enumerate((*FRIDAYS[:2], "Order lunch for the whole team", "Food for Monday's offsite")):  # fmt: skip
+        chat(text, days=days + 1)
+    # And one that's a bit of both joins neither group to the other.
+    chat("Send the status report before lunch", days=6)
+    night()
+    for request in script.requests:
+        sent = request.messages[0].text
+        assert not ("where we stand" in sent and "offsite" in sent)
+
+
+def test_with_meaning_off_the_same_words_still_count(client: TestClient, script: Wording) -> None:
+    script.says = [("status report", HABIT)]
+    for days in (1, 8, 15):
+        chat("Prepare the Friday status report", "thanks", "ok do it", days=days)
+    chat("Prepare the Friday lunch order", days=3)
+    night()
+    [row] = rows()
+    assert row.text == HABIT and len(row.evidence) == 3 and len(script.requests) == 1
+
+
+def test_private_or_pasted_requests_never_become_a_habit(
+    client: TestClient, script: Wording
+) -> None:
+    for days in (1, 8, 15):
+        chat("Remind me to take my evening medication", days=days)
+        chat("> Please send the weekly budget numbers over", days=days)
+        chat("Prepare the old quarterly review deck", days=days + 31)
+    night()
+    assert rows() == [] and not script.requests
+
+
+def test_a_deleted_chat_behind_a_habit_doesnt_break_the_next_run(
+    client: TestClient, script: Wording
+) -> None:
+    script.says = [("status report", HABIT)]
+    chats = [chat("Prepare the Friday status report", days=days) for days in (15, 8, 2)]
+    night()
+    for session in chats:
+        assert client.post("/api/commands/session.delete", json={"id": session}).is_success
+    [row] = rows()
+    assert set(row.evidence) == {"Prepare the Friday status report"}
+    for days in (6, 5, 4):
+        chat("Prepare the Friday status report", days=days)
+    assert night() == "done"
+    [row] = rows()
+    assert len(row.evidence) == 4
+
+
+def test_a_chat_deleted_while_its_habit_is_worded_leaves_nothing(
+    client: TestClient, script: Wording
+) -> None:
+    script.says = [("status report", HABIT)]
+    chats = [chat("Prepare the Friday status report", days=days) for days in (15, 8, 1)]
+    script.before = lambda: client.post("/api/commands/session.delete", json={"id": chats[0]}).raise_for_status()  # type: ignore[assignment,return-value]  # fmt: skip
+    assert night() == "done"
+    assert rows() == []
+
+
+def test_habits_have_their_own_switch(client: TestClient, script: Wording) -> None:
+    script.says = [("status report", HABIT)]
+    for days in (1, 8, 15):
+        chat("Prepare the Friday status report", days=days)
+    assert switch(client, habits=False) == {**switch(client), "habits": False}
+    night()
+    assert rows() == [] and not script.requests
+    switch(client, habits=True)
+    night()
+    assert len(rows()) == 1

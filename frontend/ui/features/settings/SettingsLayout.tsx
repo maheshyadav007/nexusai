@@ -60,7 +60,7 @@ const SECTIONS: readonly Section[] = [
     id: "privacy",
     label: "settings.nav.privacy",
     parts: [
-      { id: "learning", title: "nightShift.title", find: ["nightShift.label", "nightShift.corrections"], content: () => <LearningSettings /> },
+      { id: "learning", title: "nightShift.title", find: ["nightShift.label", "nightShift.corrections", "nightShift.habits"], content: () => <LearningSettings /> },
       { id: "permissions", title: "permissions.title", find: ["permissions.safety", "permissions.full"], content: () => <PermissionsSettings /> },
       { id: "guard", title: "guard.title", content: () => <GuardSettings /> },
       { id: "network", title: "settings.section.network", content: () => <NetworkSettings /> },

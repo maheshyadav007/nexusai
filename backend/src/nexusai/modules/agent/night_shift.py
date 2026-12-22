@@ -344,7 +344,7 @@ def next_batch(ctx: Context) -> Batch | None:
             return None
         session = str(first[0]["session"])
         batch = Batch(session, 0)
-        kept_out = _read_hidden_mail(db, session)
+        kept_out = read_hidden_mail(db, session)
         size = 0
         for row in db.fetch_all(
             f"SELECT t.id, t.text {_UNREAD} AND t.session = ? ORDER BY t.id LIMIT 200",  # noqa: S608
@@ -352,7 +352,7 @@ def next_batch(ctx: Context) -> Batch | None:
         ):
             words, mixed = own_words(row["text"])
             useful = (
-                not kept_out and len(tokens(words)) >= FEWEST_WORDS and not _in_hidden(db, words)
+                not kept_out and len(tokens(words)) >= FEWEST_WORDS and not in_hidden(db, words)
             )
             if useful and batch.messages and size + len(words) > BATCH_CHARS:
                 break
@@ -368,7 +368,7 @@ def next_batch(ctx: Context) -> Batch | None:
             _set_cursor(tx, f"chat:{session}", batch.through)
 
 
-def _read_hidden_mail(db: Database, session: str) -> bool:
+def read_hidden_mail(db: Database, session: str) -> bool:
     """Whether the chat was ever shown mail that's kept from the AI now."""
     threads: set[int] = set()
     messages: set[int] = set()
@@ -399,7 +399,7 @@ def _read_hidden_mail(db: Database, session: str) -> bool:
 HIDDEN_RUN = 6
 
 
-def _in_hidden(db: Database, words: str) -> bool:
+def in_hidden(db: Database, words: str) -> bool:
     """Whether the message repeats mail that's kept from the AI, six words in a row.
     shortcut: shorter snatches aren't noticed; compare by meaning if one is ever found saved."""
     found = tokens(words.replace("_", " "))
@@ -522,6 +522,28 @@ def says_same(first: str, second: str) -> bool:
     )
 
 
+def _strong(floor: float) -> float:
+    """Well above what a mere match scores, whatever the model's own scale is.
+    shortcut: not measured on real notes yet; set it for each model once it is."""
+    return floor + (1 - floor) * 0.6
+
+
+def close_in_meaning(texts: list[str]) -> Callable[[int, int], bool]:
+    """Whether two of these, by their places, mean the same. Never, when search by meaning is off."""
+    from nexusai.modules.semantic import module as semantic
+
+    engine = semantic.engine()
+    try:
+        scores = engine.alike(texts) if engine is not None else None
+        floor = _strong(engine.active().min_score) if engine is not None else 1.0
+    except Exception:  # noqa: BLE001 - meaning is off or closing: words alone decide
+        log.info("night_shift_meaning_unavailable")
+        scores = None
+    if scores is None:
+        return lambda i, j: False
+    return lambda i, j: scores[i][j] >= floor
+
+
 def _declined(ctx: Context, texts: list[str], no: list[str] | None = None) -> set[str]:
     """Which of these say what the person already said no to, by words or by meaning."""
     from nexusai.modules.semantic import module as semantic
@@ -535,12 +557,11 @@ def _declined(ctx: Context, texts: list[str], no: list[str] | None = None) -> se
     for text in texts:
         try:
             scores = engine.similarity(text, no)
-            # Well above what a mere match scores, whatever the model's own scale is.
-            floor = engine.active().min_score
+            floor = _strong(engine.active().min_score)
         except Exception:  # noqa: BLE001 - meaning is off or closing: words alone decide
             log.info("night_shift_meaning_unavailable")
             return found
-        if scores and max(scores) >= floor + (1 - floor) * 0.6:
+        if scores and max(scores) >= floor:
             found.add(text)
     return found
 
@@ -736,6 +757,9 @@ class Group:
     before: list[str] = field(default_factory=list)
 
 
+CHAT_REF = re.compile(r"chat:[^#]+#(\d+)")
+
+
 class _SaveNote(BaseModel):
     text: str = Field(description="One short sentence. Empty when there's no clear wish.")
 
@@ -821,6 +845,14 @@ def save_group(ctx: Context, run: int, group: Group, text: str) -> bool:
 
 def _save_group(ctx: Context, work: Any, group: Group, text: str, room: bool) -> str:
     db = ctx.bus.db
+    turns = {int(found.group(1)) for item in group.evidence if (found := CHAT_REF.match(item))}
+    if turns:
+        there = db.fetch_all(
+            "SELECT COUNT(*) AS n FROM agent_turns WHERE id IN (SELECT value FROM json_each(?))",
+            (json.dumps(sorted(turns)),),
+        )
+        if there[0]["n"] < len(turns):
+            return "dropped"  # A chat of these was deleted meanwhile: nothing may point at it.
     rows = memory_rows.listing(ctx)
     behind = _made_from(rows, group.evidence, group.topic)
     if not behind and text:

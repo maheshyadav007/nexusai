@@ -1,6 +1,6 @@
 # Night shift: learning about the person
 
-Status, 2026-12-22: **steps 1 to 3 built, tested with the fake model only; steps 4 to 6 not started.** Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
+Status, 2026-12-22: **steps 1 to 4 built, tested with the fake model only; steps 5 and 6 not started.** Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
 
 **Parked by the person:** where and how Posty asks about what it guessed. This plan is the learning only.
 
@@ -268,6 +268,14 @@ Each ships alone on its own branch, passes `make check` with the fake model, and
 
 - 4.5, ending in a proposed habit.
 - **Done when:** three Friday requests worded differently give one habit; three on one day give none; two unrelated ones aren't joined.
+
+**Built 2026-12-22. What was settled while building:**
+
+- **Compared by words, and by meaning when search by meaning is on**, all on this computer. With it off, only requests worded nearly alike are found.
+- **Every request in a group is close to one of them**, so a chain of small steps can't join two different things.
+- **Requests that are only a thank-you, private, or from a chat that read mail kept from the AI** aren't compared.
+- **The evidence is each request in the person's words.** If its chat is deleted the words stay and nothing points at it. One deleted while the habit is being worded saves nothing that night.
+- **How close in meaning is close enough** is a guess until it's measured on the real embedding model (`night_shift._strong`).
 
 ### Step 5. How they like drafts
 
