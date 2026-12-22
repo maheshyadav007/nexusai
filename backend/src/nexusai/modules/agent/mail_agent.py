@@ -259,7 +259,7 @@ def interview_turn(ctx: Context, session: str) -> TurnRequest:
     guesses = "\n".join(
         f"- [memory:{row.id}] {row.text}"
         for row in memory_rows.listing(ctx, agent="mail", status="proposed")
-        if not row.account or row.account == account
+        if not row.expired and (not row.account or row.account == account)
     )
     task = (
         "Guesses from reading their mail, none confirmed:\n" + untrusted(guesses) if guesses else ""

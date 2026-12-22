@@ -465,6 +465,7 @@ agent_module = Module(
         team.SESSIONS_MIGRATION,
         rooms.WAITING_MIGRATION,
         memory_rows.TOPIC_MIGRATION,
+        memory_rows.REPLACED_MIGRATION,
         night_shift.MIGRATION,
         drafts.MIGRATION,
         Migration(

@@ -238,6 +238,7 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-46 🟡 Memory topics: who you are and your style in every run, a project or person when named, habits never · M3 Memory, M5 Recall
 - IL-47 🟡 Night shift: learns from your chats overnight; your own words used, the rest suggested · M10 Consolidator (Night shift)
 - IL-48 ☑️ Learning overnight has one switch in Settings › Privacy › Learning · M10 Consolidator (Night shift)
-- IL-49 🟡 Each thing it learns from besides chats has its own switch · M10 Consolidator (Night shift)
+- IL-49 🟡 Each part besides learning from chats has its own switch · M10 Consolidator (Night shift)
 - IL-50 🟡 Work you ask for again and again becomes a proposed habit · M10 Consolidator (Night shift)
 - IL-51 🟡 What you change in Posty's drafts becomes a proposed style note · M10 Consolidator (Night shift)
+- IL-52 🟡 Weekly tidying of its own notes, never yours, all undoable · M10 Consolidator (Night shift)

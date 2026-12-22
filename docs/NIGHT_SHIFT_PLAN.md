@@ -1,6 +1,6 @@
 # Night shift: learning about the person
 
-Status, 2026-12-22: **steps 1 to 5 built, tested with the fake model only; step 6 not started.** Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
+Status, 2026-12-22: **all six steps built, tested with the fake model only; nothing in §9 is measured yet.** Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
 
 **Parked by the person:** where and how Posty asks about what it guessed. This plan is the learning only.
 
@@ -294,6 +294,16 @@ Each ships alone on its own branch, passes `make check` with the fake model, and
 ### Step 6. Weekly tidying (4.6)
 
 - **Done when:** duplicates become one with both sets of evidence, nothing the person wrote changes, and every change can be undone.
+
+**Built 2026-12-22. What was settled while building:**
+
+- **It runs at the end of a night**, a week after the last time (or after the first night), all in one transaction with its own `weekly` line in `night_runs`. No model call.
+- **Only notes whose every version is Night shift's own.** One the person wrote, edited, answered or put back is theirs for good.
+- **Nothing is deleted.** A note that's retired expires, and `replaced_by` names the one kept instead, shown on the Memory page. Restoring its earlier version undoes it.
+- **Joined:** the same words with the same names in the same order, for the same agent, account and sender. Two suggestions are also joined by meaning; a note in use never is.
+- **Disagreeing** is only what code can be sure of: all the same but for one month, one time or count, or a "not". A suggestion never retires a note in use.
+- **Said again, an expired note is back**, with its evidence. Only guessed at again, one that was in use waits as a new suggestion.
+- **Expired suggestions** aren't asked about.
 
 **Order:** 1, then 2. After that 3, 4, 5 and 6 are independent, but all touch `night_shift.py`, so one at a time.
 

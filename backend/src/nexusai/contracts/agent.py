@@ -500,6 +500,8 @@ class MemoryRow(BaseModel):
     evidence: list[str] = Field(default_factory=list)
     expires_at: str | None = None
     expired: bool = False
+    # The row Night shift kept instead of this one, when it tidied up.
+    replaced_by: int | None = None
     created: str
     updated: str
 
@@ -1503,7 +1505,7 @@ class SetBuiltInRoutine(BaseModel):
 
 
 # What Night shift learns from besides chats, each with its own switch.
-NightPart = Literal["corrections", "habits", "drafts"]
+NightPart = Literal["corrections", "habits", "drafts", "tidy"]
 
 
 class ScheduleList(BaseModel):

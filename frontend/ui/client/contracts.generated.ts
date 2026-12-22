@@ -2214,6 +2214,7 @@ export type Who = string[];
 export type Evidence = string[];
 export type ExpiresAt = string | null;
 export type Expired = boolean;
+export type ReplacedBy = number | null;
 export type Created2 = string;
 export type Updated2 = string;
 export type Agent5 = string | null;
@@ -7198,6 +7199,7 @@ export interface MemoryRow {
   evidence?: Evidence;
   expires_at?: ExpiresAt;
   expired?: Expired;
+  replaced_by?: ReplacedBy;
   created: Created2;
   updated: Updated2;
   [k: string]: unknown;

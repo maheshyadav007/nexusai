@@ -85,7 +85,7 @@ function PermissionSection({ section, tools, value, update }: { section: ToolSec
   );
 }
 
-const NIGHT_PARTS: { part: string; label: StringKey }[] = [{ part: "corrections", label: "nightShift.corrections" }, { part: "habits", label: "nightShift.habits" }, { part: "drafts", label: "nightShift.drafts" }];
+const NIGHT_PARTS: { part: string; label: StringKey }[] = [{ part: "corrections", label: "nightShift.corrections" }, { part: "habits", label: "nightShift.habits" }, { part: "drafts", label: "nightShift.drafts" }, { part: "tidy", label: "nightShift.tidy" }];
 
 /** Learning about the person overnight, and what it learns from besides their chats. What it learned stays when it's off. */
 export function LearningSettings() {
