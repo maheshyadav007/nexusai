@@ -26,6 +26,7 @@ from nexusai.modules.agent import (
     channel,
     citations,
     clock,
+    drafts,
     gateway,
     guard,
     kinds,
@@ -258,7 +259,7 @@ def interview_turn(ctx: Context, session: str) -> TurnRequest:
     guesses = "\n".join(
         f"- [memory:{row.id}] {row.text}"
         for row in memory_rows.listing(ctx, agent="mail", status="proposed")
-        if not row.account or row.account == account
+        if not row.expired and (not row.account or row.account == account)
     )
     task = (
         "Guesses from reading their mail, none confirmed:\n" + untrusted(guesses) if guesses else ""
@@ -789,6 +790,7 @@ def person_replied(ctx: Context, message: int, thread: int) -> bool:
 
 def handle_sent(ctx: Context, message: int, thread: int, event_id: str | None) -> bool:
     """Everything that follows the person sending mail. True when the agent has it to look at."""
+    drafts.sent(ctx, message, thread)
     newest = person_replied(ctx, message, thread)
     # Writing back makes it something going on, even when the agent is off or judged it fyi.
     matters.link(ctx, thread)
@@ -1535,6 +1537,7 @@ class Triage:
                 "INSERT INTO mail_drafts (body, updated) VALUES (?, ?)", (json.dumps(draft), _now())
             )
             work.emit("drafts.changed", {}, source="agent", trace_id=ctx.trace_id)
+        drafts.remember(ctx, thread, body)
 
 
 def _same_task(db: Database, named: Any, thread: int, matter: int | None, title: str) -> Any:
@@ -1738,6 +1741,7 @@ def draft_reply(ctx: Context, thread: int) -> DraftedReply:
             "This conversation changed while the reply was being written. Generate it again.",
             409,
         )
+    drafts.remember(ctx, thread, body)
     return DraftedReply(body=body)
 
 

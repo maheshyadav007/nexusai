@@ -74,6 +74,8 @@ IDLE_UNLOAD_SECONDS = 600.0
 NOTICE_SECONDS = 1.5
 # How many of a query's nearest matches show what it scores on unrelated text.
 NOISE_SAMPLE = 200
+# Texts compared with each other are embedded this many at a time, so a long one pads few.
+ALIKE_BATCH = 16
 # About 5 KB of one email, and about 400 KB of one document. A chunk takes about 520 bytes on
 # disk, as measured, so a full document costs about 260 KB and a typical email about 1 KB.
 MAIL_CHUNKS = 6
@@ -653,6 +655,22 @@ class Engine:
         query = np.asarray(embedder.embed([text], query=True)[0], dtype=np.float32)
         rows = np.asarray(embedder.embed(candidates, query=False), dtype=np.float32)
         return [float(value) for value in rows @ query]
+
+    def alike(self, texts: list[str]) -> list[list[float]] | None:
+        """How close in meaning each text is to each other one, or None when that's off."""
+        if not texts or not self.is_ready():
+            return None
+        embedder = self._load(self.active())
+        rows = np.concatenate(
+            [
+                np.asarray(
+                    embedder.embed(texts[at : at + ALIKE_BATCH], query=True), dtype=np.float32
+                )
+                for at in range(0, len(texts), ALIKE_BATCH)
+            ]
+        )
+        found: list[list[float]] = (rows @ rows.T).tolist()
+        return found
 
     def _noise_floor(self, model: CatalogModel, vector: Any) -> float:
         """Some models score unrelated text nearly as high as a match, whatever the words, so the

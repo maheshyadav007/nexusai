@@ -4,7 +4,7 @@ import threading
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, cast, get_args
 
 import httpx
 import structlog
@@ -146,6 +146,7 @@ from nexusai.contracts.agent import (
     MemoryVersions,
     MergeMatters,
     ModelCallView,
+    NightPart,
     NoteOnTeamTask,
     PartVersions,
     PausePipeline,
@@ -282,6 +283,7 @@ from nexusai.modules.agent import (
     context,
     conversations,
     delete_chat,
+    drafts,
     facts,
     feedback,
     gateway,
@@ -467,8 +469,10 @@ agent_module = Module(
         team.SESSIONS_MIGRATION,
         rooms.WAITING_MIGRATION,
         memory_rows.TOPIC_MIGRATION,
+        memory_rows.REPLACED_MIGRATION,
         night_shift.MIGRATION,
         wakeups.MIGRATION,
+        drafts.MIGRATION,
         Migration(
             "agent_sessions_effort_001",
             # How much the chat's model thinks, chosen beside its model (2026-12-09).
@@ -1007,24 +1011,6 @@ def learn_from_corrections(event: AppEvent, ctx: Context) -> None:
             "subject": subject[0]["subject"] if subject else None,
         },
     )
-    if field in feedback.FIELDS and sender and event.payload.get("value"):
-        rows = feedback.latest_for_field(ctx.bus.db, account, field)
-        latest_by_thread: dict[int, Any] = {}
-        for row in rows:
-            if row["sender"] == sender:
-                latest_by_thread.setdefault(row["thread"], row)
-        recent = list(latest_by_thread.values())[: feedback.HABIT]
-        if len(recent) == feedback.HABIT and all(
-            r["value"] == str(event.payload.get("value")) for r in recent
-        ):
-            personalization.propose_from_correction(
-                ctx,
-                sender,
-                field,
-                str(event.payload["value"]),
-                account,
-                [f"feedback:{r['id']}" for r in recent],
-            )
 
 
 @agent_module.on("mail.changed", "agent.learn_when_enough_mail")
@@ -1673,6 +1659,7 @@ def _schedule_list(ctx: Context) -> ScheduleList:
         morning_brief_time=brief[0]["time"] if brief else None,
         morning_brief_next=brief[0]["next_run"] if brief and brief[0]["enabled"] else None,
         night_shift_enabled=scheduler.built_in_on(ctx, scheduler.NIGHT_KIND),
+        night_parts={part: night_shift.part_on(ctx, part) for part in get_args(NightPart)},
     )
 
 
@@ -2309,6 +2296,8 @@ def set_defaults(command: SetDefaults, ctx: Context) -> ScheduleList:
         scheduler.set_built_in(ctx, scheduler.NIGHT_KIND, command.night_shift_enabled)
         if _scheduler:
             _scheduler.poke()
+    for part, on in (command.night_parts or {}).items():
+        scheduler.set_default(ctx, f"night_{part}", on)
     with ctx.bus.unit_of_work() as work:
         work.emit("schedule.changed", {}, source="agent", trace_id=ctx.trace_id)
         if command.morning_brief_enabled is not None:

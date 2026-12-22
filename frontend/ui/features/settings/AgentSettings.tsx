@@ -25,7 +25,7 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { Switch } from "@/ui/primitives/Switch";
 import { useToast } from "@/ui/primitives/Toast";
 import { ChoiceCards } from "@/ui/primitives/TileGroup";
-import { t, tn } from "@/ui/strings";
+import { t, tn, type StringKey } from "@/ui/strings";
 
 type Level = NonNullable<Permissions["command"]>;
 type CheckLevel = NonNullable<SendCheckSettings["newer_reply"]>;
@@ -85,7 +85,9 @@ function PermissionSection({ section, tools, value, update }: { section: ToolSec
   );
 }
 
-/** Learning from the person's chats overnight. What it learned stays when it's off. */
+const NIGHT_PARTS: { part: string; label: StringKey }[] = [{ part: "corrections", label: "nightShift.corrections" }, { part: "habits", label: "nightShift.habits" }, { part: "drafts", label: "nightShift.drafts" }, { part: "tidy", label: "nightShift.tidy" }];
+
+/** Learning about the person overnight, and what it learns from besides their chats. What it learned stays when it's off. */
 export function LearningSettings() {
   const schedules = useSchedules();
   const save = useSetDefaults();
@@ -96,6 +98,11 @@ export function LearningSettings() {
           <Switch label={t("nightShift.label")} hideLabel disabled={!schedules.data || save.isPending} checked={schedules.data?.night_shift_enabled ?? false} onChange={(night_shift_enabled) => save.mutate({ night_shift_enabled })} />
         </div>
       </SettingRow>
+      {NIGHT_PARTS.map(({ part, label }) => (
+        <SettingRow key={part} label={t(label)}>
+          <Switch label={t(label)} hideLabel disabled={!schedules.data?.night_shift_enabled || save.isPending} checked={schedules.data?.night_parts?.[part] ?? false} onChange={(on) => save.mutate({ night_parts: { [part]: on } })} />
+        </SettingRow>
+      ))}
       {save.isError ? <ErrorState title={t("nightShift.failed")} /> : null}
     </Card>
   );

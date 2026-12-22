@@ -2214,6 +2214,7 @@ export type Who = string[];
 export type Evidence = string[];
 export type ExpiresAt = string | null;
 export type Expired = boolean;
+export type ReplacedBy = number | null;
 export type Created2 = string;
 export type Updated2 = string;
 export type Agent5 = string | null;
@@ -2779,6 +2780,9 @@ export type TimeCheckEnabled1 = boolean | null;
 export type LiveMailEnabled1 = boolean | null;
 export type MorningBriefEnabled1 = boolean | null;
 export type NightShiftEnabled1 = boolean | null;
+export type NightParts1 = {
+  [k: string]: boolean;
+} | null;
 export type Id76 = number;
 export type Subject13 = string;
 export type People1 = string[];
@@ -7294,6 +7298,7 @@ export interface MemoryRow {
   evidence?: Evidence;
   expires_at?: ExpiresAt;
   expired?: Expired;
+  replaced_by?: ReplacedBy;
   created: Created2;
   updated: Updated2;
   [k: string]: unknown;
@@ -8566,7 +8571,11 @@ export interface ScheduleList {
   morning_brief_time?: MorningBriefTime;
   morning_brief_next?: MorningBriefNext;
   night_shift_enabled?: NightShiftEnabled;
+  night_parts?: NightParts;
   [k: string]: unknown;
+}
+export interface NightParts {
+  [k: string]: boolean;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -8591,6 +8600,7 @@ export interface SetDefaults {
   live_mail_enabled?: LiveMailEnabled1;
   morning_brief_enabled?: MorningBriefEnabled1;
   night_shift_enabled?: NightShiftEnabled1;
+  night_parts?: NightParts1;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema

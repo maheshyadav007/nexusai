@@ -147,21 +147,6 @@ def test_a_correction_is_used_from_then_on_but_an_agents_own_change_isnt(
     assert "corrections for this sender" in sent
 
 
-def test_the_same_correction_three_times_is_suggested_at_once(
-    client: TestClient, fake: FakeMail, script: Script
-) -> None:
-    connect(client, fake)
-    for number in range(3):
-        fake.state.deliver(make_mail(subject=f"Habit {number}", message_id=f"<h{number}@x>"))
-        thread = judged(client, f"Habit {number}")
-        post(client, "thread.setCategory", "commands", id=thread["id"], category="Legal")
-    found = wait(lambda: post(client, "memory.list")["rows"], "the suggestion")
-    assert (found[0]["status"], found[0]["who"]) == ("proposed", ["priya@example.com"])
-    assert "category = Legal" in found[0]["text"]
-    # Filing the sender's mail is the person's to set up; nothing is offered for it.
-    assert post(client, "suggestions.list")["suggestions"] == []
-
-
 def test_sending_takes_it_off_their_plate_at_once_then_the_agent_says_when_to_chase(
     client: TestClient, fake: FakeMail, script: Script
 ) -> None:

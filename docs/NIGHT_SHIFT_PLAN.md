@@ -1,6 +1,6 @@
 # Night shift: learning about the person
 
-Status, 2026-12-22: **steps 1 and 2 built, tested with the fake model only; steps 3 to 6 not started.** Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
+Status, 2026-12-22: **all six steps built, tested with the fake model only; nothing in §9 is measured yet.** Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
 
 **Parked by the person:** where and how Posty asks about what it guessed. This plan is the learning only.
 
@@ -62,7 +62,7 @@ Five things are worth noting:
 **What's missing:**
 
 1. **Nothing looks back.** Posty saves something only when it notices during a chat, at most 3 per run.
-2. The only learning from corrections is one rule: the same correction three times for one sender (`propose_from_correction`).
+2. The only learning from corrections is one rule: the same correction three times for one sender (`propose_from_correction`, gone since step 3).
 3. A fact has no topic, so "who I am" competes for room with everything else.
 4. Nobody notices repeated requests.
 5. How the person changes Posty's drafts before sending isn't recorded (`handle_sent` records that they replied, not what they changed).
@@ -254,19 +254,56 @@ Each ships alone on its own branch, passes `make check` with the fake model, and
 - Feedback grouped by code and read the same way. `propose_from_correction` goes once this passes the cases it covers.
 - **Done when:** the fixture corrections give one proposed note with its evidence, and one-off corrections give none.
 
+**Built 2026-12-22. What was settled while building** (steps 4 and 5 work the same way):
+
+- **Code finds the group, its evidence and who it's about; the model only words it**, in one sentence, with a short prompt of its own (`prompts/night-corrections.md`). So there's no quote to check. Instead a wording is dropped when it has a name or number the group doesn't, something private, or what they already said no to for the same sender.
+- **A group is three emails from one sender with the same re-mark** (folder, status or importance), and none after them that says otherwise. An email counts once, by what they last made it; one they took back doesn't count. This is what the old rule covered, and `propose_from_correction` is gone. Suggestions now come overnight, not on the third correction.
+- **More of the same adds evidence with no model call.** A new wish rewords Night shift's own open suggestion. One they answered is left alone.
+- **Mail kept from the AI, in the trash or gone** is left out, so moving mail into a kept folder teaches nothing.
+- **Not read yet:** matters dismissed, tasks kept or dismissed, and 👍/👎.
+- **Each part has its own switch** under the main one, on to start with.
+- **A chat deleted while it's being read** leaves nothing behind (step 2's run too).
+
 ### Step 4. Repeated work
 
 - 4.5, ending in a proposed habit.
 - **Done when:** three Friday requests worded differently give one habit; three on one day give none; two unrelated ones aren't joined.
+
+**Built 2026-12-22. What was settled while building:**
+
+- **Compared by words, and by meaning when search by meaning is on**, all on this computer. With it off, only requests worded nearly alike are found.
+- **Every request in a group is close to one of them**, so a chain of small steps can't join two different things.
+- **Requests that are only a thank-you, private, or from a chat that read mail kept from the AI** aren't compared.
+- **The evidence is each request in the person's words.** If its chat is deleted the words stay and nothing points at it. One deleted while the habit is being worded saves nothing that night.
+- **How close in meaning is close enough** is a guess until it's measured on the real embedding model (`night_shift._strong`).
 
 ### Step 5. How they like drafts
 
 - Record what changed between Posty's draft and what was sent, then read it as feedback.
 - **Done when:** five replies shortened the same way give one proposed style note.
 
+**Built 2026-12-22. What was settled while building:**
+
+- **Posty's wording of a reply is kept until it's sent** (`agent_drafts`, one for each conversation, 60 days at most), since the draft is overwritten as they type. What was sent is compared without the quoted mail and the signature.
+- **Changed and sent is one feedback row**, `edited`. Sent as drafted, nothing is recorded: silence teaches nothing. With less than half the words in common it's their own reply, not an edit.
+- **Code names the kinds of change:** shorter or longer by a quarter or more, greeting or sign-off added or taken out. A kind counts with 5 replies, and more than half of the last 20 they changed. Anything else about the wording isn't grouped yet.
+- **One note covers every kind that counts**, and is reworded when another joins.
+- **Posty's own sends** don't count, nor do agents read whole replies through `read_feedback`.
+- **Not recorded:** new emails that answer nothing, and forwards.
+
 ### Step 6. Weekly tidying (4.6)
 
 - **Done when:** duplicates become one with both sets of evidence, nothing the person wrote changes, and every change can be undone.
+
+**Built 2026-12-22. What was settled while building:**
+
+- **It runs at the end of a night**, a week after the last time (or after the first night), all in one transaction with its own `weekly` line in `night_runs`. No model call.
+- **Only notes whose every version is Night shift's own.** One the person wrote, edited, answered or put back is theirs for good.
+- **Nothing is deleted.** A note that's retired expires, and `replaced_by` names the one kept instead, shown on the Memory page. Restoring its earlier version undoes it.
+- **Joined:** the same words with the same names in the same order, for the same agent, account and sender. Two suggestions are also joined by meaning; a note in use never is.
+- **Disagreeing** is only what code can be sure of: all the same but for one month, one time or count, or a "not". A suggestion never retires a note in use.
+- **Said again, an expired note is back**, with its evidence. Only guessed at again, one that was in use waits as a new suggestion.
+- **Expired suggestions** aren't asked about.
 
 **Order:** 1, then 2. After that 3, 4, 5 and 6 are independent, but all touch `night_shift.py`, so one at a time.
 

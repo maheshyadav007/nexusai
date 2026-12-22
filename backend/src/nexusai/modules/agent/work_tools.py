@@ -61,6 +61,7 @@ from nexusai.modules.agent import (
     cards,
     citations,
     clock,
+    drafts,
     paging,
     results,
     routines,
@@ -1315,6 +1316,8 @@ def specs(
         )
 
         def work() -> str:
+            # Sent in Posty's own words, so it isn't the person changing its draft.
+            drafts.remember(ctx, thread_id, body, draft_id)
             try:
                 mail.send_mail(SendDraft(draft=draft), ctx)
             except CommandError as error:
@@ -1387,6 +1390,7 @@ def specs(
                 thread_id=thread_id,
                 source="agent",
             )
+            drafts.remember(ctx, thread_id, body, draft_id)
             mail.save_draft(draft, ctx)
             return "Saved as a draft. Nothing was sent."
 

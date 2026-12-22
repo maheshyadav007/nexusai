@@ -398,6 +398,17 @@ def test_removing_a_file_removes_it_from_search(client: TestClient, model_here: 
     assert current.search("vacation", {"document"}, 10) == []
 
 
+def test_texts_are_compared_with_each_other(client: TestClient, model_here: None) -> None:
+    current = semantic.engine()
+    assert current is not None
+    # More than one batch, so each keeps its place.
+    texts = [("budget", "vacation")[n % 2] for n in range(semantic.ALIKE_BATCH + 3)]
+    scores = current.alike([*texts, "holiday"])
+    assert scores is not None
+    assert [round(score) for score in scores[-1]] == [n % 2 for n in range(len(texts))] + [1]
+    assert current.alike([]) is None
+
+
 # Reading files
 
 
