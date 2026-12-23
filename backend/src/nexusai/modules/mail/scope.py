@@ -20,6 +20,7 @@ from nexusai.contracts.mail import SearchMail
 from nexusai.contracts.mcp import Place
 from nexusai.kernel.database import Database
 from nexusai.modules.mail import folders, store
+from nexusai.modules.mail.parse import SNIPPET_LENGTH
 
 # The folders Posty reads.
 READ = (
@@ -306,7 +307,7 @@ def cards(db: Database, within: Reach, threads: list[int]) -> list[Card]:
     # SQLite takes the other columns from the row MAX picked, the newest email.
     rows = db.fetch_all(
         "SELECT t.id, t.category, t.extra_categories, t.status, t.importance, m.subject,"  # noqa: S608
-        " m.from_name, m.from_addr, m.snippet, MAX(m.date) AS last,"
+        " m.from_name, m.from_addr, m.own_text, MAX(m.date) AS last,"
         " COUNT(DISTINCT m.message_id) AS emails, SUM(m.read = 0) AS unread,"
         " SUM(m.has_attachments) AS files,"
         " (SELECT COUNT(DISTINCT a.message_id) FROM messages a WHERE a.thread_id = t.id) AS every"
@@ -322,7 +323,8 @@ def cards(db: Database, within: Reach, threads: list[int]) -> list[Card]:
             subject=row["subject"],
             sender=_person(row["from_name"], row["from_addr"]),
             date=row["last"],
-            snippet=row["snippet"],
+            # Not the stored snippet: with no words of its own, that one shows the mail it quotes.
+            snippet=" ".join((row["own_text"] or "").split())[:SNIPPET_LENGTH],
             emails=row["emails"],
             unread=row["unread"],
             has_attachments=within.attachments and bool(row["files"]),

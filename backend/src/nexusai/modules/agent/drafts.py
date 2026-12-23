@@ -23,6 +23,8 @@ KEPT_FOR = timedelta(days=60)
 MOST_CHARS = 4000
 # Less in common than this and they wrote their own reply instead.
 IN_COMMON = 0.5
+# A few everyday words in common ("thanks", "I will") don't make a short reply an edit of a long one.
+FEWEST_SHARED = 8
 # A few words more or less isn't a different length.
 FEW_WORDS = 5
 
@@ -71,7 +73,8 @@ def remember(ctx: Context, thread: int | None, body: str, draft: int | None = No
 
 def sent(ctx: Context, message: int, thread: int) -> None:
     """A reply went out: if it came from Posty's draft and they changed it, that's feedback. Sent
-    as it was, nothing is recorded: silence teaches nothing (IL-14)."""
+    as it was, nothing is recorded: silence teaches nothing (IL-14). Either way the draft is done
+    with, so a later reply is never compared with it."""
     db = ctx.bus.db
     kept = db.fetch_all("SELECT body FROM agent_drafts WHERE thread = ?", (thread,))
     found = db.fetch_all("SELECT account, subject, own_text FROM messages WHERE id = ?", (message,))
@@ -80,9 +83,10 @@ def sent(ctx: Context, message: int, thread: int) -> None:
     old, new = _own(kept[0]["body"]), _own(found[0]["own_text"] or "")
     was, now = _words(old), _words(new)
     shared = sum((Counter(was) & Counter(now)).values())
-    if not now or shared < IN_COMMON * min(len(was), len(now)):
-        return
-    if was != now:
+    theirs = shared < IN_COMMON * min(len(was), len(now)) or shared < min(
+        FEWEST_SHARED, IN_COMMON * len(was)
+    )
+    if now and was != now and not theirs:
         personalization.observe(
             ctx,
             EDITED,

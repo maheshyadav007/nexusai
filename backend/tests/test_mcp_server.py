@@ -2,6 +2,7 @@
 nexusai-mcp program against a running app with a made-up mailbox. Most tests try to reach what a
 connection wasn't given."""
 
+import asyncio
 import json
 import os
 import re
@@ -548,6 +549,31 @@ def test_a_part_that_is_left_out_leaves_no_trace_on_the_conversation(app: App) -
     # The whole of it is another matter.
     app.person("commands", "mcp.update", id=1, days=None)
     assert SECRET in app.ask(key, "read_thread", thread_id=thread)
+
+
+def test_an_email_that_only_quotes_does_not_show_what_it_quotes(app: App) -> None:
+    _, first = app.email("Offer", SECRET, days=200)
+    app.email("Re: Offer", f"> the {SECRET} figure", days=1, reply_to=first)
+    _, key = app.connect(days=30)
+    for told in (
+        app.ask(key, "list_mail"),
+        app.ask(key, "search_mail", query="offer"),
+        app.ask(key, "search_mail", sender="priya"),
+    ):
+        assert "Re: Offer" in told and SECRET not in told
+
+
+def test_an_app_that_closes_late_leaves_the_newer_ones_port(config: Config, tmp_path: Path) -> None:
+    async def both() -> None:
+        old, new = (create_app(replace(config, port=port)) for port in (4998, 4999))
+        found = tmp_path / "app-data" / "backend-port"
+        async with new.router.lifespan_context(new):
+            async with old.router.lifespan_context(old):
+                found.write_text("4999")
+            assert found.read_text() == "4999"
+        assert not found.exists()
+
+    asyncio.run(both())
 
 
 def test_what_nexusai_worked_out_comes_with_a_conversation_seen_whole(app: App) -> None:

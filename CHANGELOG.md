@@ -2,6 +2,16 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-23
+
+**Fixed**
+- Night shift reads your chats with Posty again. On its first night it passed over nearly all of them, because one email in your day had since been filed in Kept private. It goes over the last 30 days once more on its next run. A chat that opened such an email still stays out.
+- Night shift learns how you like replies only from a reply you sent that came from Posty's draft. A draft you didn't use teaches nothing, and a short reply of your own no longer counts as an edit.
+- Night shift tries again when it couldn't reword a suggestion, and keeps notes about someone called Christian.
+- The morning brief also waits for Night shift when the app has been closed for days.
+- Other agents: an email with nothing but a quote no longer shows the quoted mail in lists, which could be older than you share.
+- Other agents find NexusAI after a quick restart.
+
 ## 2026-12-22
 
 **New**

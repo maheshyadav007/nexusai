@@ -471,6 +471,7 @@ agent_module = Module(
         memory_rows.TOPIC_MIGRATION,
         memory_rows.REPLACED_MIGRATION,
         night_shift.MIGRATION,
+        night_shift.READ_AGAIN_MIGRATION,
         wakeups.MIGRATION,
         drafts.MIGRATION,
         Migration(

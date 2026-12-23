@@ -4,6 +4,7 @@ shows in `script.requests`."""
 
 # ruff: noqa: F811
 from collections.abc import Callable, Iterator
+from itertools import count
 from typing import Any
 
 import pytest
@@ -462,21 +463,25 @@ LONG = (
     "Best regards,\nMe"
 )
 SHORT = "Hi Dan,\n\nThe numbers look right, please share the report.\n\nBest regards,\nMe"
+uids = count(1000)
 SHORTER = "Wants replies kept to a sentence or two"
 
 
-def reply(drafted: str | None, sent: str, category: str | None = None) -> int:
+def reply(
+    drafted: str | None, sent: str, category: str | None = None, thread: int | None = None
+) -> int:
     """Posty drafts a reply and the person sends this instead."""
-    thread = email(category=category)
+    thread = thread or email(category=category)
     if drafted:
         drafts.remember(ctx(), thread, drafted)
+    uid = next(uids)
     with ctx().bus.db.transaction() as tx:
         cursor = tx.execute(
             "INSERT INTO messages (account, folder, folder_role, uid, message_id, thread_id,"
             " subject, from_name, from_addr, to_json, cc_json, date, snippet, own_text, clean_text,"
             " text, read, flagged, signed) VALUES ('me', 'Sent', 'sent', ?, ?, ?, 'Re: Weekly',"
             " 'Me', 'me@x.example', '[]', '[]', ?, '', ?, ?, ?, 1, 0, 0)",
-            (thread, f"<{thread}@x>", thread, ago(0), sent, sent, sent),
+            (uid, f"<{uid}@x>", thread, ago(0), sent, sent, sent),
         )
         message = int(cursor.lastrowid or 0)
     mail_agent.handle_sent(ctx(), message, thread, f"sent-{message}")
@@ -531,6 +536,35 @@ def test_one_off_edits_and_replies_sent_as_drafted_teach_nothing(
     reply(LONG, LONG.replace("right", "good"))
     assert len(edited()) == 3
     assert night() == "skipped" and rows() == [] and not asked(script)
+
+
+def test_only_the_reply_sent_from_a_draft_is_compared_with_it(
+    client: TestClient, script: Wording
+) -> None:
+    # A few everyday words in common are no edit.
+    reply(LONG, "Thank you, not right now")
+    thread = reply(LONG, "Let's talk about this on Thursday instead, I'm away until then")
+    # The draft went unused, so what they send there later has nothing to do with it.
+    reply(None, SHORT, thread=thread)
+    assert not edited() and not sql("SELECT 1 FROM agent_drafts")
+    reply("Yes, Friday at noon works for me", "Friday at noon works")
+    assert len(edited()) == 1
+
+
+def test_a_rewording_that_failed_is_tried_again(client: TestClient, script: Wording) -> None:
+    both = f"{SHORTER}, with no greeting"
+    script.says = [("made shorter: 5 of 5", SHORTER)]
+    for _ in range(5):
+        reply(LONG, SHORT)
+    night()
+    for _ in range(6):
+        reply(LONG, SHORT.replace("Hi Dan,\n\n", ""))
+    night()
+    assert [row.text for row in rows()] == [SHORTER]
+    script.says = [("greeting taken out", both)]
+    reply(LONG, SHORT.replace("Hi Dan,\n\n", ""))
+    night()
+    assert [row.text for row in rows()] == [both]
 
 
 def test_a_new_kind_of_edit_rewords_the_suggestion(client: TestClient, script: Wording) -> None:

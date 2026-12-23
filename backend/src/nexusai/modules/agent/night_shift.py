@@ -54,6 +54,11 @@ INSERT INTO schedules (title, prompt, kind, every, time, enabled)
   VALUES ('Night shift', '', 'night-shift', 'day', '02:00', 1);
 """,
 )
+# The first night passed over nearly every chat (read_hidden_mail), so they're looked at once more.
+# What was read then only adds evidence it has.
+READ_AGAIN_MIGRATION = Migration(
+    "agent_night_shift_002", "DELETE FROM night_cursors WHERE source LIKE 'chat:%';"
+)
 AGENT = "night-shift"
 SINCE = "since"
 LOOK_BACK = timedelta(days=30)
@@ -189,7 +194,10 @@ NEVER = re.compile(
     r"|mother|father|mom|mum|dad|brother|sister|parents|grand(?:mother|father|parents)|in-laws"
     r"|married|marriage|wedding|divorc\w+|baby|toddler|(?:my|their|his|her) family"
     # Beliefs
-    r"|relig\w+|church|temple|mosque|synagogue|pray\w*|gods?|hindus?|muslims?|islam\w*|christian\w*"
+    r"|relig\w+|church|temple|mosque|synagogue|pray\w*|gods?|hindus?|muslims?|islam\w*"
+    # Christian is also a name, so with a capital it needs more to be a belief.
+    r"|christianity|christians|(?-i:christian)"
+    r"|(?:a|devout|practi[cs]ing|am|are|(?:i|they)(?:'|’)(?:m|re)) christian"
     r"|jewish|sikhs?|buddhis\w+|atheis\w+|politic\w+|vot(?:e|ed|es) (?:for|against)|elections?"
     r"|conservative party|left-wing|right-wing|trade union"
     # Passwords
@@ -372,11 +380,13 @@ def next_batch(ctx: Context) -> Batch | None:
 
 
 def read_hidden_mail(db: Database, session: str) -> bool:
-    """Whether the chat was ever shown mail that's kept from the AI now."""
+    """Whether the chat opened, or had attached, mail that's kept from the AI now. Being listed
+    isn't enough: every chat with Posty is given the day, and one email of it filed away since kept
+    all of them out (2026-12-23)."""
     threads: set[int] = set()
     messages: set[int] = set()
     for row in db.fetch_all(
-        "SELECT kind, ref FROM agent_turn_sources WHERE turn IN"
+        "SELECT kind, ref FROM agent_turn_sources WHERE opened = 1 AND turn IN"
         " (SELECT id FROM agent_turns WHERE session = ?)",
         (session,),
     ):
@@ -899,6 +909,9 @@ def save_group(ctx: Context, run: int, group: Group, text: str) -> bool:
         if what == "full":
             return False
         for source, last in group.cursors.items():
+            # Not reworded yet, so the new kind of change is still new next time.
+            if source.endswith(":kinds") and group.reworded and not fits:
+                continue
             _set_cursor(work.tx, source, last)
         counts = Counter({what: 1, "batches": 1})
         _count(work.tx, run, len(group.evidence), saved + (what == "proposed"), counts)

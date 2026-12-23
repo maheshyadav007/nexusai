@@ -1,6 +1,6 @@
 # Night shift: learning about the person
 
-Status, 2026-12-23: **all six steps built and merged, tested with the fake model only; nothing in §9 is measured yet.** The first real run of steps 3 to 6 is the night of 2026-12-23. Left: the feedback dashboard (IL-29), mockup first. Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
+Status, 2026-12-23: **all six steps built and merged, tested with the fake model only; nothing in §9 is measured yet.** The first real run was at 02:00 on 2026-12-23: 6 seconds, no errors, 2 chats read, one suggested habit. It passed over every chat with Posty (below, step 2); fixed the same day, and they're read again on the next run. Left: the feedback dashboard (IL-29), mockup first. Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
 
 **Parked by the person:** where and how Posty asks about what it guessed. This plan is the learning only.
 
@@ -246,6 +246,7 @@ Each ships alone on its own branch, passes `make check` with the fake model, and
 - **Active needs more than a quote:** every name and number in the note must be in the sentence, most of its words too, with no maybe, no "today", no opposite. Otherwise it's proposed.
 - **A chat is clean** only if every tool it used is on a short list that shows nobody else's words, so a new tool is unsafe until it's added.
 - **A suggestion of Night shift's own becomes active** when the person later says it outright in a clean chat. Seen again and again as a guess, it never does.
+- **A chat stays out when it opened, or had attached, mail kept from the AI.** Mail only listed in it doesn't count (2026-12-23): Posty is given the day in every chat, and one email of it filed away later kept them all out.
 - **At 10 new notes** the run stops without moving that chat's cursor, and the next night carries on there.
 - **The switch** has its own Learning card in Settings › Privacy.
 
@@ -285,7 +286,7 @@ Each ships alone on its own branch, passes `make check` with the fake model, and
 **Built 2026-12-22. What was settled while building:**
 
 - **Posty's wording of a reply is kept until it's sent** (`agent_drafts`, one for each conversation, 60 days at most), since the draft is overwritten as they type. What was sent is compared without the quoted mail and the signature.
-- **Changed and sent is one feedback row**, `edited`. Sent as drafted, nothing is recorded: silence teaches nothing. With less than half the words in common it's their own reply, not an edit.
+- **Changed and sent is one feedback row**, `edited`. Sent as drafted, nothing is recorded: silence teaches nothing. With less than half the words in common, or only a few everyday ones, it's their own reply, not an edit. Once any reply is sent there, the draft is done with (2026-12-23).
 - **Code names the kinds of change:** shorter or longer by a quarter or more, greeting or sign-off added or taken out. A kind counts with 5 replies, and more than half of the last 20 they changed. Anything else about the wording isn't grouped yet.
 - **One note covers every kind that counts**, and is reworded when another joins.
 - **Posty's own sends** don't count, nor do agents read whole replies through `read_feedback`.

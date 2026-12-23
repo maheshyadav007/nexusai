@@ -1036,11 +1036,13 @@ class Triggers:
         waited = datetime.now(UTC) - (queued if queued.tzinfo else queued.replace(tzinfo=UTC))
         if run["manual"] or waited >= BRIEF_WAITS:
             return False
+        # In line or running, or due and about to be in line, as when the app has just opened.
         return bool(
             self.ctx.bus.db.fetch_all(
-                "SELECT 1 FROM trigger_runs r JOIN schedules s ON s.id = r.schedule"
-                " WHERE s.kind = ? AND r.status IN ('pending', 'running') LIMIT 1",
-                (scheduler.NIGHT_KIND,),
+                "SELECT 1 FROM schedules s WHERE s.kind = ? AND (s.enabled = 1 AND s.next_run <= ?"
+                " OR EXISTS (SELECT 1 FROM trigger_runs r WHERE r.schedule = s.id"
+                " AND r.status IN ('pending', 'running'))) LIMIT 1",
+                (scheduler.NIGHT_KIND, datetime.now(UTC).isoformat()),
             )
         )
 

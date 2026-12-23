@@ -1490,7 +1490,8 @@ def search(
     excerpts = _excerpts(db, words, list(chosen.values()), files) if words else {}
     snippets = (
         {}
-        if words or not chosen
+        # Within a limit there's none: it can show quoted mail that's outside it.
+        if words or not chosen or within is not None
         else {
             row["id"]: row["snippet"]
             for row in db.fetch_all(

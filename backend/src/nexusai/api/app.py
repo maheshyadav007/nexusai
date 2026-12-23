@@ -279,7 +279,9 @@ def create_app(config: Config | None = None) -> FastAPI:
         if home := startup_home():
             open_home(home)
         yield
-        port_file.unlink(missing_ok=True)
+        # One started since has written its own port here, and that one stays.
+        if port_file.exists() and port_file.read_text(encoding="utf-8") == str(cfg.port):
+            port_file.unlink(missing_ok=True)
         close_home()
 
     app = FastAPI(title="NexusAI", lifespan=lifespan)
