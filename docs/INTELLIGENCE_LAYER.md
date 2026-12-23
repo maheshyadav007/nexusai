@@ -390,7 +390,7 @@ Rules:
 - **Proposed rows are never pushed** and a proposed instruction never applies.
 - **A change applies from the next run.** Mail already judged stays as it is.
 - A declined row is never asked again; the consolidator may word it differently once.
-- The same text again (any wording, `textmatch.same`) adds evidence to the row instead of a new row. With nothing new to add, nothing is saved: no version, no event (2026-12-23; setup used to save all its notes again each time mail came in). The person's own say-so is always saved, since it makes the row theirs.
+- The same text again (any wording, `textmatch.same`) adds evidence to the row instead of a new row. Written again with no evidence and nothing changed, nothing is saved: no version, no event (2026-12-23; setup used to save all its notes again each time mail came in). The same words quoted again still count, since they were said again, and so does the person's own say-so, which makes the row theirs.
 
 **Old stores: nothing is moved** (decision 17). This version needs a reset (Settings › Reset NexusAI). On a Home that wasn't reset they're left as they are; nothing reads or writes them:
 

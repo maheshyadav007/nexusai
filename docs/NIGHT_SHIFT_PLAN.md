@@ -54,7 +54,7 @@ Five things are worth noting:
 
 | Piece | Where | State |
 |---|---|---|
-| Memory: facts and instructions, each with source, evidence, versions, who it's about, which agent, expiry | `agent/memory_rows.py`, table `memory` | reuse. Saving the same thing again adds its evidence, and with nothing new behind it saves nothing (2026-12-23). A declined row stays declined |
+| Memory: facts and instructions, each with source, evidence, versions, who it's about, which agent, expiry | `agent/memory_rows.py`, table `memory` | reuse. Saving the same thing again adds its evidence; with no evidence and nothing changed, nothing is saved (2026-12-23). A declined row stays declined |
 | Three states: `proposed`, `active`, `declined`. Only `active` reaches agents | the same | reuse |
 | "The person's own words, quoted" checked by code before anything is active | `tools.write_status`, `_person_words` | reuse the rule |
 | Which rows a run is given: instructions first, then facts by keyword and meaning, up to `factsChars: 2000` | `agent/recall.py` | extend (§6) |

@@ -188,13 +188,14 @@ def write(
             continue
         merged = {
             **row.model_dump(),
-            "evidence": list(dict.fromkeys([*row.evidence, *evidence])),
+            "evidence": [*row.evidence, *evidence],
             "status": "active" if status == "active" else row.status,
             "topic": row.topic or topic,
             **({"expires_at": expires_at, "replaced_by": None} if row.expired else {}),
         }
-        # Nothing new, so no new version. The person's own say-so is kept: it makes the row theirs.
-        if author != PERSON and merged == row.model_dump():
+        # Nothing behind it and nothing changed, so no new version. The same words said again do
+        # count, as does the person's own say-so, which makes the row theirs.
+        if not evidence and author != PERSON and merged == row.model_dump():
             return row, False
         return _save(ctx, row.id, merged, reason="evidence", author=author, work=work), False
     values = {
