@@ -39,3 +39,4 @@ Each chat sets its own model and Thinking level in its model picker, and keeps t
 - Calls to Google don't check the TLS certificate, because the company network inspects TLS with its own certificate (`gemini_api.py`).
 - Models are named `gemini` (the default) or `gemini/<model>`, for example in an agent's `model:` field. Choices saved as `gemini-cli…` before 2026-12-09 were moved to `gemini…`.
 - Errors say what Google said: a missing project, an account to verify (with the link), a plan without access, or a quota to wait for.
+- Gemini sees pictures: those attached in a chat, and browser screenshots (`IMAGES_PLAN.md`). They go inside the request, unmasked.

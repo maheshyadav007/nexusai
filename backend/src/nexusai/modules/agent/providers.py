@@ -114,6 +114,17 @@ class ToolCall:
     arguments: dict[str, Any]
 
 
+@dataclass(frozen=True)
+class Picture:
+    mime: str
+    # Base64, as every model server takes it.
+    data: str
+
+    @property
+    def size(self) -> int:
+        return len(self.data) * 3 // 4
+
+
 @dataclass
 class Message:
     """Roles: user, assistant, tool. An assistant message can carry tool calls."""
@@ -122,6 +133,10 @@ class Message:
     text: str = ""
     tool_calls: list[ToolCall] = field(default_factory=list)
     tool_call_id: str | None = None
+    # Documents the person attached that are pictures. The gateway reads them into `pictures`,
+    # only for a provider that says it `sees`.
+    picture_keys: list[str] = field(default_factory=list)
+    pictures: list[Picture] = field(default_factory=list)
 
 
 @dataclass

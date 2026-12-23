@@ -398,6 +398,7 @@ agent_module = Module(
         monitor.MIGRATION,
         team.MIGRATION,
         runtime.LINEAGE_MIGRATION,
+        runtime.PICTURES_MIGRATION,
         cli_runs.MIGRATION,
         Migration(
             "agent_friendly_names_001",

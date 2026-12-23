@@ -468,25 +468,28 @@ def model_of(name: str, default: str | None = None) -> str:
     return model or default or DEFAULT_MODEL
 
 
-def _contents(messages: list[Message]) -> list[dict[str, Any]]:
+def _contents(messages: list[Message], model: str = DEFAULT_MODEL) -> list[dict[str, Any]]:
     """Our conversation as Gemini's: the assistant is `model`, tool results go back as the user's
     `functionResponse` parts, and turns in a row from one side are joined."""
     names = {call.id: call.name for m in messages for call in m.tool_calls}
     contents: list[dict[str, Any]] = []
     for message in messages:
         parts: list[dict[str, Any]] = []
+        shown = [{"inlineData": {"mimeType": p.mime, "data": p.data}} for p in message.pictures]
         if message.role == "tool":
             role = "user"
-            parts.append(
-                {
-                    "functionResponse": {
-                        "name": names.get(message.tool_call_id or "", "tool"),
-                        "response": {"output": message.text},
-                    }
-                }
-            )
+            answer: dict[str, Any] = {
+                "name": names.get(message.tool_call_id or "", "tool"),
+                "response": {"output": message.text},
+            }
+            # As Gemini CLI does: inside the tool's answer from Gemini 3 on, beside it before.
+            if shown and not model.startswith("gemini-2"):
+                answer["parts"] = shown
+                shown = []
+            parts += [{"functionResponse": answer}, *shown]
         else:
             role = "model" if message.role == "assistant" else "user"
+            parts += shown
             if message.text:
                 parts.append({"text": message.text})
             for call in message.tool_calls:
@@ -523,7 +526,7 @@ def _body(
     session = str(uuid.UUID(bytes=hashlib.sha256(_key(request).encode()).digest()[:16]))
     asked = sum(1 for message in request.messages if message.role == "user")
     inner: dict[str, Any] = {
-        "contents": _contents(request.messages),
+        "contents": _contents(request.messages, model),
         "generationConfig": {"thinkingConfig": thinking},
         "session_id": session,
     }
@@ -552,6 +555,7 @@ def _body(
 
 class GeminiApiProvider:
     name = PREFIX
+    sees = True
 
     def __init__(self, ctx: Context) -> None:
         self.ctx = ctx

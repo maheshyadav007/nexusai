@@ -1,6 +1,13 @@
 # Models see pictures: Gemini first, then the browser
 
-Status, 2026-12-22: **plan only, nothing built.** Item 76 in `TODO.md`. Building waits for the person's word, and §9 has the questions to settle first. Corrected 2026-12-23: Kept private mail is hidden from the AI's automatic work, not secret, so its pictures follow the same permission.
+Status, 2026-12-23: **steps 1 and 3 built, asked for by the person** (item 76 in `TODO.md`), tested on the fake Google only. How they differ from the plan below:
+
+- **No new permission.** What the person attaches goes. A browser screenshot follows the Browser integration's own switch and tool setting, as decided for every integration's tools the same day. None goes while a masking rule is set to Block.
+- **The agent decides when to look**, from the browser skill's rules (no name, a chart or map, something missing from the text, a click that changed nothing). The app's own rules in §5 (looking for a canvas, spotting unnamed buttons) are the next step if a real try shows the model doesn't look when it should.
+- **A screenshot is kept in memory only**, the newest for each chat, and the browser server's own copy is removed at once.
+- Steps 2 (mail and documents) and 4 (scanned PDFs) aren't built. `agent/pictures.py` has it all.
+
+The plan as written 2026-12-22: Corrected 2026-12-23: Kept private mail is hidden from the AI's automatic work, not secret, so its pictures follow the same permission.
 
 ## 1. In short
 

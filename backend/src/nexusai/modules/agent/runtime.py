@@ -51,6 +51,7 @@ from nexusai.modules.agent import (
     knowledge,
     matters,
     personalization,
+    pictures,
     plugins,
     policy,
     prompts_builder,
@@ -98,6 +99,11 @@ CREATE INDEX agent_turns_session ON agent_turns (session, id);
 CREATE TABLE agent_parts (id INTEGER PRIMARY KEY AUTOINCREMENT, turn INTEGER NOT NULL, part TEXT NOT NULL);
 CREATE INDEX agent_parts_turn ON agent_parts (turn, id);
 """,
+)
+# Which attached documents are pictures, so trying again or a restart still shows them.
+PICTURES_MIGRATION = Migration(
+    "agent_turns_pictures_001",
+    "ALTER TABLE agent_turns ADD COLUMN pictures TEXT NOT NULL DEFAULT '[]';",
 )
 EDIT_MIGRATION = Migration(
     "agent_turns_edit_001",
@@ -437,6 +443,19 @@ class SessionRuntime:
         return int(rows[0]["id"]) if rows else None
 
     # Running
+
+    def _attached_pictures(self, session: str) -> str:
+        """The keys of the pictures among what's attached, as a turn saves them."""
+        rows = self.db.fetch_all("SELECT context FROM agent_sessions WHERE id = ?", (session,))
+        refs = [ref.partition(":") for ref in json.loads(rows[0]["context"])] if rows else []
+        return json.dumps(
+            [
+                key
+                for kind, _, key in refs
+                if kind == "document"
+                and pictures.is_picture(context_label(self.ctx, f"document:{key}"))
+            ]
+        )
 
     def context_text(self, session: str) -> str:
         """What the person attached, as data for the model. Reading it counts as reading mail."""
@@ -788,12 +807,15 @@ class SessionRuntime:
                             },
                         )
                 attached = last["attached"]
+                shown = last["pictures"]
                 start_from = last["checkpoint"]
                 checkpoint = start_from
                 # It was the first message, so there's nothing earlier to go back to.
                 if start_from is None:
                     messages.append(RemoveMessage(id=REMOVE_ALL_MESSAGES))
             else:
+                # Before the text, which takes the attachments off the chat.
+                shown = self._attached_pictures(session)
                 attached = self.context_text(session)
                 if request.origin == PERSON:
                     attached += chat_entries.asked_for(self.ctx, request.text)
@@ -818,8 +840,8 @@ class SessionRuntime:
                     )
                 cursor = tx.execute(
                     "INSERT INTO agent_turns (session, text, created, checkpoint, retry_of, attached,"
-                    " origin, model_text, task, target, context, agent, cause, parent_turn)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    " origin, model_text, task, target, context, agent, cause, parent_turn, pictures)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         session,
                         request.text,
@@ -835,6 +857,7 @@ class SessionRuntime:
                         request.agent,
                         request.cause or request.origin,
                         request.parent_turn,
+                        shown,
                     ),
                 )
                 turn = int(cursor.lastrowid or 0)
@@ -856,7 +879,7 @@ class SessionRuntime:
                 trace_id=self.ctx.trace_id,
             )
         told = attached + (request.model_text or text)
-        payload = {"messages": [*messages, HumanMessage(content=told)]}
+        payload = {"messages": [*messages, _said(told, shown)]}
         self._submit(session, turn, payload, start_from)
         return turn
 
@@ -1727,7 +1750,7 @@ class SessionRuntime:
                 self.saver.get_tuple({"configurable": {"thread_id": row["id"]}}) is not None
             )
             said = self.db.fetch_all(
-                "SELECT text, model_text, attached, checkpoint FROM agent_turns WHERE id = ?",
+                "SELECT text, model_text, attached, pictures, checkpoint FROM agent_turns WHERE id = ?",
                 (turn,),
             )[0]
             turn_text = said["attached"] + (said["model_text"] or said["text"])
@@ -1758,7 +1781,7 @@ class SessionRuntime:
             messages: list[Any] = []
             if has_checkpoint and said["checkpoint"] is None:
                 messages.append(RemoveMessage(id=REMOVE_ALL_MESSAGES))
-            payload = {"messages": [*messages, HumanMessage(content=turn_text)]}
+            payload = {"messages": [*messages, _said(turn_text, said["pictures"])]}
             self._submit(row["id"], turn, payload, said["checkpoint"])
 
     def prune_checkpoints(self) -> int:
@@ -1903,6 +1926,12 @@ def _row(row: Any) -> SessionRow:
     )
 
 
+def _said(text: str, shown: str) -> HumanMessage:
+    """The person's message, naming the pictures that go with it. The gateway reads them."""
+    keys = json.loads(shown)
+    return HumanMessage(content=text, additional_kwargs={"pictures": keys} if keys else {})
+
+
 def resolve_context(ctx: Context, ref: str) -> str:
     """The text behind an attached item, such as thread:12, document:u:3, task:4 or text:..."""
     kind, _, value = ref.partition(":")
@@ -1919,6 +1948,8 @@ def resolve_context(ctx: Context, ref: str) -> str:
         return f"Mail conversation {value}: {view.thread.subject}\n{body}"[
             : ctx.config.agent.max_thread_chars
         ]
+    if kind == "document" and pictures.is_picture(name := context_label(ctx, ref)):
+        return f"Picture {value}, attached to this message: {name}"
     if kind == "document":
         try:
             return f"Document {value}:\n{tools.get_document(GetDocument(key=value), ctx).text}"[

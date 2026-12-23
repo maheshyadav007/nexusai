@@ -812,10 +812,13 @@ class Answer:
 
     text: str
     failed: str | None = None  # "unavailable", "timed_out", "not_allowed" or "server"
+    # A screenshot from the built-in browser. Other servers' pictures aren't used.
+    picture: bytes | None = None
 
 
 def call(ctx: Context, tool: AgentTool, arguments: dict[str, Any]) -> Answer:
     """What happened, whatever happens. A server being down shouldn't stop the run."""
+    pictures: list[bytes] = []
     try:
         text, failed = client.call_tool(
             tool.url,
@@ -825,6 +828,7 @@ def call(ctx: Context, tool: AgentTool, arguments: dict[str, Any]) -> Answer:
             float(tool.timeout_seconds or CALL_SECONDS),
             _headers(ctx, tool.connector),
             tool.transport,
+            pictures if tool.url == local.url_of("browser") else None,
         )
     except ConnectorUnavailable as error:
         said = str(error)
@@ -838,7 +842,7 @@ def call(ctx: Context, tool: AgentTool, arguments: dict[str, Any]) -> Answer:
         return Answer(said, kind)
     if failed:
         return Answer(text, "server")
-    return Answer(text or "It returned nothing.")
+    return Answer(text or "It returned nothing.", picture=pictures[-1] if pictures else None)
 
 
 def _check_all(ctx: Context) -> None:

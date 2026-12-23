@@ -73,7 +73,13 @@ def to_messages(messages: Sequence[BaseMessage]) -> tuple[list[Message], list[La
             calls = [ToolCall(str(c["id"]), c["name"], c["args"]) for c in message.tool_calls]
             converted.append(Message("assistant", _text_of(message.content), tool_calls=calls))
         elif isinstance(message, HumanMessage):
-            converted.append(Message("user", _text_of(message.content)))
+            converted.append(
+                Message(
+                    "user",
+                    _text_of(message.content),
+                    picture_keys=list(message.additional_kwargs.get("pictures", [])),
+                )
+            )
     return converted, extra
 
 

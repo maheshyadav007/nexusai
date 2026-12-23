@@ -24,7 +24,7 @@ from nexusai.contracts.agent import (
 from nexusai.contracts.notifications import NotificationRequested
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import Context
-from nexusai.modules.agent import claude_cli, gemini_api
+from nexusai.modules.agent import claude_cli, gemini_api, pictures
 from nexusai.modules.agent import guard as guards
 from nexusai.modules.agent.guard import DataGuard
 from nexusai.modules.agent.providers import (
@@ -229,6 +229,7 @@ def _mask_message(guard: DataGuard, message: Message) -> Message:
             ToolCall(call.id, call.name, guard.mask_value(call.arguments))
             for call in message.tool_calls
         ],
+        pictures=message.pictures,
     )
 
 
@@ -239,6 +240,8 @@ def _mask_tool(guard: DataGuard, tool: ToolSpec) -> ToolSpec:
 def _message_text(message: Message) -> str:
     parts = [message.text] if message.text else []
     parts += [f"[calls {call.name}] {json.dumps(call.arguments)}" for call in message.tool_calls]
+    # The record says a picture went, never what was in it.
+    parts += [f"[picture] {p.mime}, {p.size // 1000} KB" for p in message.pictures]
     return "\n".join(parts)
 
 
@@ -412,6 +415,15 @@ def stream_model(
     # The chat's or agent's model (the runtime passes the agent's own), else the default.
     provider, model = route(ctx, model_override)
     effort = effort or EFFORT_OVERRIDE
+    # Masking can't read a picture. One the person attached is theirs to send; a page the browser
+    # shows isn't sent while a rule says such text must never leave.
+    messages = pictures.added(
+        ctx,
+        session,
+        messages,
+        sees=getattr(provider, "sees", False),
+        screens=not any(compiled.rule.action == "block" for compiled in guard.rules),
+    )
     masked_layers = [Layer(layer.name, guard.mask(layer.text)) for layer in layers]
     masked_messages = [_mask_message(guard, message) for message in messages]
     masked_tools = [_mask_tool(guard, tool) for tool in tools or []]

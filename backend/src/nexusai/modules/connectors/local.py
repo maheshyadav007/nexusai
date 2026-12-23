@@ -216,26 +216,33 @@ def command(
         profile = home / "system" / "browser"
         profile.mkdir(parents=True, exist_ok=True)
         stop_leftovers(profile)
+        # It saves a file it's given a name for in the folder it runs in.
+        output = home / "scratch" / "browser"
+        output.mkdir(parents=True, exist_ok=True)
         options = [
             *_browser(),
             "--user-data-dir",
             str(profile),
             "--output-dir",
-            str(home / "scratch" / "browser"),
+            str(output),
             "--image-responses",
-            "omit",
+            "allow",
         ]
         script = Path(
             bundled or "", "playwright-mcp", "node_modules", "@playwright", "mcp", "cli.js"
         )
         if bundled and script.exists():
             return StdioServerParameters(
-                command=os.environ.get(NODE) or "node", args=[str(script), *options], env=env
+                command=os.environ.get(NODE) or "node",
+                args=[str(script), *options],
+                env=env,
+                cwd=output,
             )
         return StdioServerParameters(
             command=_which("npx"),
             args=["-y", f"@playwright/mcp@{PLAYWRIGHT_MCP}", *options],
             env=env,
+            cwd=output,
         )
     if identifier == "windows":
         site = Path(bundled or "", "windows-mcp")

@@ -130,7 +130,11 @@ def test_a_servers_rules_come_in_with_its_tools_without_load_skill(
 ) -> None:
     told = chat_once(client, script)
     assert "How to use these tools (browser-use)" in told
-    assert "You can't see the page" in told and "forms.md" in told
+    assert (
+        "You read the page as text" in told
+        and "browser_take_screenshot" in told
+        and "forms.md" in told
+    )
     assert "How to use these tools (github-use)" in told
     # Windows apps isn't added, so its rules aren't there; companions aren't in the skill list.
     assert "windows-use" not in told

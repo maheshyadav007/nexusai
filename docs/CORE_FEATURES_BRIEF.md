@@ -121,6 +121,8 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-12 ☑️ Carries on in the same chat at a set time, once; late ones say so
 - PC-13 ☑️ Wake-up marker in the chat: time, purpose, Cancel and Undo; "3 waiting" when scrolled past; Missed with Run now
 - PC-14 ❌ All waiting wake-ups in one place, on Routines: time, purpose, open its chat, Cancel, Run now
+- PC-15 🟡 Posty sees attached pictures (Gemini)
+- PC-16 🟡 Browser screenshots when the text isn't enough
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email

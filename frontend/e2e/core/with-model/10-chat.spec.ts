@@ -160,3 +160,19 @@ test("PC-9 copy an answer; edit and resend a question", async ({ page, context }
   await expect(page.getByTestId("user-message").last()).toContainText("Hello edited");
   await expect(page.getByTestId("agent-message")).toHaveCount(2);
 });
+
+test("PC-15 a picture attached in a chat goes with the message, and a model that can't see is told", async ({ page, request }) => {
+  const { id } = (await post(request, "/api/commands/session.create", { title: "A picture" })) as { id: string };
+  await page.goto(`/agent/sessions/${id}?view=full`);
+  await settle(page);
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await page.getByTestId("attach-input").setInputFiles({ name: "whiteboard.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByTestId("context-chip")).toContainText("whiteboard.png");
+  await say(page, "What does it show?");
+  await expect(last(page)).toContainText("Hello from gpt-best");
+  const call = await post(request, "/api/queries/modelCall.get", { session: id });
+  const sent = (call.layers as { name: string; masked: string }[]).find((layer) => layer.name === "Task content")!.masked;
+  expect(sent).toContain("whiteboard.png");
+  expect(sent).toContain("This model can't see pictures");
+  test.info().annotations.push({ type: "partial", description: "attaching and a model that can't see; what Gemini is sent is checked in test_pictures.py, on a made-up Google" });
+});

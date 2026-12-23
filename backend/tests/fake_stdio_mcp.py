@@ -7,9 +7,11 @@ open), and it can be told to exit, so a test can see it started again.
 import os
 import sys
 import time
+from io import BytesIO
 from pathlib import Path
 
-from mcp.server.mcpserver import MCPServer
+import PIL.Image
+from mcp.server.mcpserver import Image, MCPServer
 
 server = MCPServer("fake-local")
 count = {"calls": 0}
@@ -40,6 +42,22 @@ def slow_mark(path: str, seconds: float) -> str:
     time.sleep(seconds)
     Path(path).write_text("done", encoding="utf-8")
     return "Marked."
+
+
+if os.environ.get("FAKE_SCREENSHOTS"):
+    # As the browser server: it saves its own copy, and sends the picture unless given a name.
+    @server.tool()
+    def browser_take_screenshot(filename: str = "") -> list[str | Image]:
+        """Take a screenshot of the current page."""
+        count["calls"] += 1
+        folder = Path(os.environ["FAKE_SCREENSHOTS"])
+        folder.mkdir(parents=True, exist_ok=True)
+        out = BytesIO()
+        PIL.Image.new("RGB", (40 + count["calls"], 30), "red").save(out, "PNG")
+        name = filename or f"page-{count['calls']}.png"
+        (folder / name).write_bytes(out.getvalue())
+        said: list[str | Image] = [f"[Screenshot of viewport]({name})"]
+        return said if filename else [*said, Image(data=out.getvalue(), format="png")]
 
 
 if os.environ.get("FAKE_EXTRA_TOOL"):

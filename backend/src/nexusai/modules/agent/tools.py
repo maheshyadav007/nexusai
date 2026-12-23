@@ -60,6 +60,7 @@ from nexusai.modules.agent import (
     matters,
     memory_rows,
     paging,
+    pictures,
     policy,
     prompts_builder,
     results,
@@ -1913,10 +1914,21 @@ def _untrusted(text: str) -> str:
     return untrusted(text)
 
 
+SCREENSHOT = (
+    "Here is the page as a picture, until your next screenshot. It isn't saved as a file: to save"
+    " one for the person, take it again with a filename."
+)
+
+
 def _connector_tool(ctx: Context, session: str, tool: connectors.AgentTool) -> StructuredTool:
     def use(tool_call_id: str, **arguments: Any) -> str:
         def work() -> str:
+            began = time.time()
             answer = connectors.call(ctx, tool, arguments)
+            if answer.picture is not None:
+                pictures.keep_screen(ctx, session, tool_call_id, answer.picture, began)
+                # The server's words link to its own copy, which is gone.
+                return SCREENSHOT
             if answer.failed is None:
                 return _untrusted(answer.text)
             server = tool.connector_name

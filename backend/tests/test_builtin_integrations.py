@@ -270,6 +270,8 @@ def test_the_installers_copy_is_used_when_it_is_there(
     browser = local.command("browser", tmp_path)
     assert browser.command == "/bundled/node" and browser.args[0] == str(cli)
     assert "--user-data-dir" in browser.args
+    # A screenshot saved under a name lands with its other files, not where NexusAI runs from.
+    assert browser.cwd == tmp_path / "scratch" / "browser" and browser.cwd.is_dir()
     windows = local.command("windows", tmp_path)
     assert windows.command == sys.executable and windows.args == [
         "-m",

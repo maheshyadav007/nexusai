@@ -1,6 +1,7 @@
 """Talks to one MCP server. Each call opens a connection and closes it, so nothing is left open."""
 
 import asyncio
+import base64
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -135,9 +136,14 @@ def call_tool(
     seconds: float,
     headers: dict[str, str] | None = None,
     transport: str = "http",
+    pictures: list[bytes] | None = None,
 ) -> tuple[str, bool]:
+    """What it said, and whether it failed. Pictures it sent are added to `pictures`, if given."""
+
     async def work(client: Client) -> tuple[str, bool]:
         result = await client.call_tool(name, arguments)
+        if pictures is not None:
+            pictures.extend(base64.b64decode(b.data) for b in result.content if b.type == "image")
         words = [getattr(block, "text", "") for block in result.content]
         return "\n".join(word for word in words if word), bool(result.is_error)
 
