@@ -161,6 +161,14 @@ def matter_of(db: Database, thread: int) -> int | None:
     return int(rows[0]["matter"]) if rows else None
 
 
+def held(db: Database) -> dict[int, set[int]]:
+    """Every matter's conversations."""
+    found: dict[int, set[int]] = {}
+    for link in db.fetch_all("SELECT matter, thread FROM matter_threads"):
+        found.setdefault(link["matter"], set()).add(link["thread"])
+    return found
+
+
 def _adopt(tx: Any, matter: int, thread: int) -> None:
     """A conversation's work comes with it: its tasks, and its reminders that aren't a task's."""
     tx.execute("UPDATE tasks SET matter = ? WHERE thread = ?", (matter, thread))

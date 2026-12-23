@@ -40,6 +40,8 @@ log = structlog.get_logger()
 SETTINGS_KEY = "context_settings"
 COMPACT_AS_NODE = "model"
 PERSON = "person"
+# A time came that was set in this same chat: it carries on, with what was said there.
+WAKEUP = "wakeup"
 # Their result is the outcome of the run, so clearing it would lose what was decided.
 KEEP_RESULTS_OF = ("record_triage", "find_tools")
 # Starts the id of a note that arrived during a run: part of that run, not the start of a new one.
@@ -121,7 +123,7 @@ def save_settings(db: Database, settings: ContextSettings) -> None:
 def profile_for(
     settings: ContextSettings, origin: str, own: dict[str, Any] | None
 ) -> ContextProfile:
-    base = settings.chat if origin == PERSON else settings.triggered
+    base = settings.chat if origin in {PERSON, WAKEUP} else settings.triggered
     overrides = {
         k: v for k, v in (own or {}).items() if k in ContextProfile.model_fields and v is not None
     }

@@ -4,7 +4,7 @@ import threading
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, cast, get_args
 
 import httpx
 import structlog
@@ -126,6 +126,7 @@ from nexusai.contracts.agent import (
     ListSkills,
     ListTeamTasks,
     ListUnreadAnswers,
+    ListWakeUps,
     MailAgentRun,
     MailAgentSettings,
     MailPreview,
@@ -145,6 +146,7 @@ from nexusai.contracts.agent import (
     MemoryVersions,
     MergeMatters,
     ModelCallView,
+    NightPart,
     NoteOnTeamTask,
     PartVersions,
     PausePipeline,
@@ -247,6 +249,8 @@ from nexusai.contracts.agent import (
     UpcomingRun,
     UsageView,
     UseStarters,
+    WakeUpId,
+    WakeUpList,
 )
 from nexusai.contracts.events import AppEvent
 from nexusai.contracts.mail import (
@@ -279,6 +283,7 @@ from nexusai.modules.agent import (
     context,
     conversations,
     delete_chat,
+    drafts,
     facts,
     feedback,
     gateway,
@@ -312,6 +317,7 @@ from nexusai.modules.agent import (
     tools,
     trace,
     triggers,
+    wakeups,
 )
 from nexusai.modules.connectors import module as connectors
 from nexusai.modules.mail import accounts, pst_search, pst_upload
@@ -463,7 +469,11 @@ agent_module = Module(
         team.SESSIONS_MIGRATION,
         rooms.WAITING_MIGRATION,
         memory_rows.TOPIC_MIGRATION,
+        memory_rows.REPLACED_MIGRATION,
         night_shift.MIGRATION,
+        night_shift.READ_AGAIN_MIGRATION,
+        wakeups.MIGRATION,
+        drafts.MIGRATION,
         Migration(
             "agent_sessions_effort_001",
             # How much the chat's model thinks, chosen beside its model (2026-12-09).
@@ -1002,24 +1012,6 @@ def learn_from_corrections(event: AppEvent, ctx: Context) -> None:
             "subject": subject[0]["subject"] if subject else None,
         },
     )
-    if field in feedback.FIELDS and sender and event.payload.get("value"):
-        rows = feedback.latest_for_field(ctx.bus.db, account, field)
-        latest_by_thread: dict[int, Any] = {}
-        for row in rows:
-            if row["sender"] == sender:
-                latest_by_thread.setdefault(row["thread"], row)
-        recent = list(latest_by_thread.values())[: feedback.HABIT]
-        if len(recent) == feedback.HABIT and all(
-            r["value"] == str(event.payload.get("value")) for r in recent
-        ):
-            personalization.propose_from_correction(
-                ctx,
-                sender,
-                field,
-                str(event.payload["value"]),
-                account,
-                [f"feedback:{r['id']}" for r in recent],
-            )
 
 
 @agent_module.on("mail.changed", "agent.learn_when_enough_mail")
@@ -1065,8 +1057,40 @@ def custom_triggers(event: AppEvent, ctx: Context) -> None:
 
 @agent_module.on("schedule.due", "agent.schedule_due")
 def schedule_due(event: AppEvent, ctx: Context) -> None:
-    if _triggers:
-        _triggers.fire_schedule(event.id, int(event.payload["id"]))
+    schedule = int(event.payload["id"])
+    # Kept even while the app is starting or stopping: a wake-up comes due only once.
+    if not wakeups.came_due(ctx, event.id, schedule) and _triggers:
+        _triggers.fire_schedule(event.id, schedule)
+
+
+@agent_module.on("wakeups.changed", "agent.wakeups_changed")
+def wakeups_changed(event: AppEvent, ctx: Context) -> None:
+    if _scheduler:
+        _scheduler.poke()
+    wake_triggers()
+
+
+@agent_module.query("wakeups.list")
+def list_wakeups(query: ListWakeUps, ctx: Context) -> WakeUpList:
+    return wakeups.listing(ctx.bus.db, query.session)
+
+
+@agent_module.command("wakeups.runNow")
+def run_wakeup_now(command: WakeUpId, ctx: Context) -> AgentDone:
+    wakeups.run_now(ctx, command.id)
+    return AgentDone()
+
+
+@agent_module.command("wakeups.cancel")
+def cancel_wakeup(command: WakeUpId, ctx: Context) -> AgentDone:
+    wakeups.cancel(ctx, command.id)
+    return AgentDone()
+
+
+@agent_module.command("wakeups.undo")
+def undo_wakeup_cancel(command: WakeUpId, ctx: Context) -> AgentDone:
+    wakeups.undo(ctx, command.id)
+    return AgentDone()
 
 
 @agent_module.on("models.changed", "agent.triage_model_back")
@@ -1627,8 +1651,8 @@ def rewrite_text(command: RewriteText, ctx: Context) -> RewrittenText:
 
 def _schedule_list(ctx: Context) -> ScheduleList:
     rows = ctx.bus.db.fetch_all(
-        f"SELECT * FROM schedules WHERE kind NOT IN ({','.join('?' * len(scheduler.BUILT_IN_KINDS))}) ORDER BY id",  # noqa: S608
-        scheduler.BUILT_IN_KINDS,
+        f"SELECT * FROM schedules WHERE kind NOT IN ({','.join('?' * len(scheduler.NOT_ROUTINES))}) ORDER BY id",  # noqa: S608
+        scheduler.NOT_ROUTINES,
     )
     brief = ctx.bus.db.fetch_all(
         "SELECT enabled, time, next_run FROM schedules WHERE kind = ?", (scheduler.BRIEF_KIND,)
@@ -1642,6 +1666,7 @@ def _schedule_list(ctx: Context) -> ScheduleList:
         morning_brief_time=brief[0]["time"] if brief else None,
         morning_brief_next=brief[0]["next_run"] if brief and brief[0]["enabled"] else None,
         night_shift_enabled=scheduler.built_in_on(ctx, scheduler.NIGHT_KIND),
+        night_parts={part: night_shift.part_on(ctx, part) for part in get_args(NightPart)},
     )
 
 
@@ -1942,8 +1967,16 @@ def list_schedules(query: ListSchedules, ctx: Context) -> ScheduleList:
     return _schedule_list(ctx)
 
 
+def _not_a_wakeup(ctx: Context, schedule: int | None, kind: str = "") -> None:
+    """A wake-up's time is changed only with the wake-up (wakeups.py), never as a schedule."""
+    rows = ctx.bus.db.fetch_all("SELECT kind FROM schedules WHERE id = ?", (schedule,))
+    if scheduler.WAKEUP_KIND in {kind, *(row["kind"] for row in rows)}:
+        raise CommandError("schedule.wakeup", "A wake-up is changed in the chat it's in.", 409)
+
+
 @agent_module.command("schedules.save")
 def save_schedule(command: Schedule, ctx: Context) -> ScheduleList:
+    _not_a_wakeup(ctx, command.id, command.kind)
     if command.kind in scheduler.BUILT_IN_KINDS:
         raise CommandError(
             "schedule.reserved",
@@ -2010,6 +2043,7 @@ def save_schedule(command: Schedule, ctx: Context) -> ScheduleList:
 
 @agent_module.command("schedules.remove")
 def remove_schedule(command: RemoveSchedule, ctx: Context) -> ScheduleList:
+    _not_a_wakeup(ctx, command.id)
     _stop_running(ctx, schedule=command.id)
     with ctx.bus.unit_of_work() as work:
         work.tx.execute("DELETE FROM schedules WHERE id = ?", (command.id,))
@@ -2020,6 +2054,7 @@ def remove_schedule(command: RemoveSchedule, ctx: Context) -> ScheduleList:
 
 @agent_module.command("schedules.runNow")
 def run_schedule_now(command: RunSchedule, ctx: Context) -> AgentDone:
+    _not_a_wakeup(ctx, command.id)
     rows = ctx.bus.db.fetch_all("SELECT * FROM schedules WHERE id = ?", (command.id,))
     if not rows:
         raise CommandError("schedule.not_found", "That schedule no longer exists.", 404)
@@ -2268,6 +2303,8 @@ def set_defaults(command: SetDefaults, ctx: Context) -> ScheduleList:
         scheduler.set_built_in(ctx, scheduler.NIGHT_KIND, command.night_shift_enabled)
         if _scheduler:
             _scheduler.poke()
+    for part, on in (command.night_parts or {}).items():
+        scheduler.set_default(ctx, f"night_{part}", on)
     with ctx.bus.unit_of_work() as work:
         work.emit("schedule.changed", {}, source="agent", trace_id=ctx.trace_id)
         if command.morning_brief_enabled is not None:
@@ -2357,8 +2394,8 @@ def _health(ctx: Context, status: MailStatus) -> list[HealthItem]:
 def cockpit_view(query: GetCockpit, ctx: Context) -> Cockpit:
     rows = ctx.bus.db.fetch_all(
         "SELECT id, title, kind, next_run FROM schedules WHERE enabled = 1 AND next_run IS NOT NULL"
-        " AND kind != ? ORDER BY next_run LIMIT 5",
-        (scheduler.NIGHT_KIND,),
+        " AND kind NOT IN (?, ?) ORDER BY next_run LIMIT 5",
+        (scheduler.NIGHT_KIND, scheduler.WAKEUP_KIND),
     )
     # The mail status is the costly part of both, so it's worked out once (2026-11-29).
     status = cast(MailStatus, mail.get_status(GetMailStatus(), ctx))

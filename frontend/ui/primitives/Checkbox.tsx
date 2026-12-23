@@ -29,10 +29,11 @@ export function Checkbox({ label, hideLabel = false, checked, disabled, onChange
 
 /** The mark beside an option a button picks: a box for pick any, a ring with a dot for pick one. Drawn,
  * not a control, since the whole option is the button. Looks the same as Checkbox when ticked. */
-export function ChoiceMark({ multiple, checked }: { multiple: boolean; checked: boolean }) {
+/** some: not itself ticked, but something in it is. */
+export function ChoiceMark({ multiple, checked, some = false }: { multiple: boolean; checked: boolean; some?: boolean }) {
   return (
     <span aria-hidden="true" className={`flex h-4 w-4 shrink-0 items-center justify-center border text-ink-inverse transition-colors duration-fast ${multiple ? "rounded-xs" : "rounded-full"} ${checked ? "border-ink-primary bg-ink-primary" : "border-line-strong bg-surface-raised"}`}>
-      {checked ? multiple ? <Icon name="check" className="h-3 w-3" /> : <span className="h-2 w-2 rounded-full bg-ink-inverse" /> : null}
+      {checked ? multiple ? <Icon name="check" className="h-3 w-3" /> : <span className="h-2 w-2 rounded-full bg-ink-inverse" /> : some ? <span className="h-px w-2 bg-ink-primary" /> : null}
     </span>
   );
 }

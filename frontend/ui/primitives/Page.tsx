@@ -1,7 +1,8 @@
 "use client";
 
-import { Children, createContext, isValidElement, useContext, type ReactNode } from "react";
+import { Children, createContext, isValidElement, useContext, useState, type ReactNode } from "react";
 import { Icon } from "@/ui/icons";
+import { Input } from "./Input";
 
 // A page shown inside another (a Back office section) drops its own frame and title: the outer
 // page and its section list already say where you are.
@@ -42,20 +43,40 @@ export function Page({ children, wide = false, fill = false, workspace = false, 
 }
 
 /** A page's name, a few words on what's here (a count), and its actions, in the one header row.
- *  Inside another page only the actions stay. */
-export function PageHeader({ title, summary, action }: { title: string; summary?: ReactNode; action?: ReactNode }) {
+ *  Inside another page only the actions stay. `rename`: the name is the person's to change, by
+ *  clicking it. */
+export function PageHeader({ title, summary, action, rename }: { title: string; summary?: ReactNode; action?: ReactNode; rename?: { label: string; save: (name: string) => void } }) {
   const embedded = useEmbedded();
   if (embedded) return action ? <div className="flex justify-end">{action}</div> : null;
   return (
     <PageBar
       title={
         <div className="flex min-w-0 items-baseline gap-3">
-          <h1 className="shrink-0 font-serif text-xl text-ink-primary">{title}</h1>
+          {rename ? <Renamed title={title} {...rename} /> : <h1 className="shrink-0 font-serif text-xl text-ink-primary">{title}</h1>}
           {summary ? <p className="min-w-0 truncate font-sans text-md tabular-nums text-ink-muted">{summary}</p> : null}
         </div>
       }
       {...(action ? { end: action } : {})}
     />
+  );
+}
+
+/** A page's name that becomes a field when clicked. Enter or leaving it saves, Escape keeps the old. */
+function Renamed({ title, label, save }: { title: string; label: string; save: (name: string) => void }) {
+  const [name, setName] = useState<string | null>(null);
+  const done = () => {
+    const clean = (name ?? "").trim().replace(/\s+/g, " ");
+    if (clean && clean !== title) save(clean);
+    setName(null);
+  };
+  if (name !== null) return <Input autoFocus aria-label={label} value={name} maxLength={64} onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} onBlur={done} onKeyDown={(event) => { if (event.key === "Enter") done(); if (event.key === "Escape") setName(null); }} />;
+  return (
+    <h1 className="min-w-0 font-serif text-xl text-ink-primary">
+      <button type="button" title={label} onClick={() => setName(title)} className="focus-ring group flex max-w-full items-center gap-2 rounded-sm text-left">
+        <span className="truncate">{title}</span>
+        <Icon name="edit" aria-hidden className="h-4 w-4 shrink-0 text-ink-muted opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-visible:opacity-100" />
+      </button>
+    </h1>
   );
 }
 
@@ -84,9 +105,9 @@ export function PageToolbar({ search, filters, extra }: { search?: ReactNode; fi
 }
 
 /** The toolbar's search box: a field with its icon, as every page has it. */
-export function SearchField({ value, onChange, label, placeholder }: { value: string; onChange: (value: string) => void; label: string; placeholder?: string }) {
+export function SearchField({ value, onChange, label, placeholder, wide = false }: { wide?: boolean; value: string; onChange: (value: string) => void; label: string; placeholder?: string }) {
   return (
-    <label className="flex h-control w-field max-w-full items-center gap-2 rounded-md border border-line-subtle focus-within:border-line-strong bg-surface-raised px-3 text-md text-ink-muted focus-within:text-ink-primary">
+    <label className={`flex h-control ${wide ? "w-full" : "w-field"} max-w-full items-center gap-2 rounded-md border border-line-subtle focus-within:border-line-strong bg-surface-raised px-3 text-md text-ink-muted focus-within:text-ink-primary`}>
       <Icon name="search" />
       <span className="sr-only">{label}</span>
       <input type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder ?? label} className="min-w-0 flex-1 bg-transparent text-ink-primary outline-none placeholder:text-ink-muted" />

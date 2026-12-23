@@ -44,7 +44,7 @@ def pick(ctx: Context) -> list[MemoryRow]:
     shortcut: evidence count stands in for how often a row would be pushed and for disagreeing
     feedback; rank by recall hits once the run record has enough of them."""
     asked = [i for row in _asked(ctx) for i in json.loads(row["refs"]).get("rows", [])]
-    rows = memory_rows.listing(ctx, status="proposed")
+    rows = [r for r in memory_rows.listing(ctx, status="proposed") if not r.expired]
     rows.sort(key=lambda r: r.updated, reverse=True)
     rows.sort(key=lambda r: (asked.count(r.id), -len(r.evidence)))
     return rows[:MOST_ROWS]

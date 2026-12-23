@@ -16,7 +16,7 @@ from fake_mail import FakeMail, make_mail
 from nexusai.api.app import create_app
 from nexusai.contracts.agent import MemoryRow
 from nexusai.kernel.config import Config
-from nexusai.modules.agent import memory_rows, night_shift, scheduler
+from nexusai.modules.agent import guard, memory_rows, night_shift, scheduler
 from nexusai.modules.agent import module as agent
 from nexusai.modules.agent.providers import (
     ModelRequest,
@@ -519,9 +519,17 @@ def test_mail_kept_from_the_ai_stays_out(
     shown = chat("what about Nimbus and Orion then", "I own the Nimbus work")
     with ctx().bus.db.transaction() as tx:
         tx.execute(
-            "INSERT INTO agent_turn_sources (turn, kind, ref) SELECT MIN(id), 'mail', ?"
+            "INSERT INTO agent_turn_sources (turn, kind, ref, opened) SELECT MIN(id), 'mail', ?, 1"
             " FROM agent_turns WHERE session = ?",
             (str(hidden), shown),
+        )
+    # Only listed in the day every Posty chat is given: the chat is still read.
+    listed = chat("I like long lunches")
+    with ctx().bus.db.transaction() as tx:
+        tx.execute(
+            "INSERT INTO agent_turn_sources (turn, kind, ref) SELECT MIN(id), 'mail', ?"
+            " FROM agent_turns WHERE session = ?",
+            (str(hidden), listed),
         )
     attached = chat()
     say(attached, "I own the Nimbus work", attached=f"Mail conversation {hidden}: Hi\nbody")
@@ -529,7 +537,7 @@ def test_mail_kept_from_the_ai_stays_out(
     script.requests.clear()
     night()
     sent = "\n".join(r.messages[0].text for r in script.requests if NIGHT in r.instructions)
-    assert "Nimbus" not in sent and "short weeks" in sent
+    assert "Nimbus" not in sent and "short weeks" in sent and "long lunches" in sent
 
 
 def test_the_first_run_looks_back_thirty_days(client: TestClient, script: Reader) -> None:
@@ -720,6 +728,27 @@ def test_the_brief_waits_ten_minutes_at_most(client: TestClient, script: Reader)
     script.gate.set()
     wait(lambda: status("brief-1") != "pending", "the brief to follow")
     assert runs()[0]["state"] == "done"
+
+
+def test_the_brief_waits_for_a_night_about_to_be_in_line(
+    client: TestClient, script: Reader
+) -> None:
+    assert agent._triggers
+    run = {"time": datetime.now(UTC).isoformat(), "manual": 0}
+    assert not agent._triggers._night_first(run)
+    with ctx().bus.db.transaction() as tx:
+        tx.execute("UPDATE schedules SET next_run = ? WHERE id = ?", (ago(1), night_id()))
+    assert agent._triggers._night_first(run)
+    with ctx().bus.db.transaction() as tx:
+        tx.execute("UPDATE schedules SET enabled = 0 WHERE id = ?", (night_id(),))
+    assert not agent._triggers._night_first(run)
+
+
+def test_a_name_is_not_a_belief(client: TestClient) -> None:
+    rules = guard.load_rules(ctx().config.home)
+    assert not night_shift.private("Christian reviews the release notes", rules)
+    for belief in ("They are Christian", "is a christian", "Christianity matters to them"):
+        assert night_shift.private(belief, rules)
 
 
 def test_the_switch(client: TestClient, script: Reader) -> None:

@@ -25,7 +25,7 @@ const kindOf = (row: FeedbackRow): Exclude<Kind, "all"> | null =>
     ? "corrections"
     : row.target === "brief" || row.target === "matter"
       ? "brief"
-      : row.action === "replied"
+      : row.action === "replied" || row.action === "edited"
         ? "replies"
         : row.target === "memory"
           ? "answers"

@@ -500,6 +500,8 @@ class MemoryRow(BaseModel):
     evidence: list[str] = Field(default_factory=list)
     expires_at: str | None = None
     expired: bool = False
+    # The row Night shift kept instead of this one, when it tidied up.
+    replaced_by: int | None = None
     created: str
     updated: str
 
@@ -1078,7 +1080,9 @@ class Schedule(BaseModel):
     id: int | None = None
     title: str = Field(min_length=1, max_length=200)
     prompt: str = Field(default="", max_length=20000)
-    kind: Literal["prompt", "daily-prep", "mail-hourly", "mail-brief", "night-shift"] = "prompt"
+    kind: Literal["prompt", "daily-prep", "mail-hourly", "mail-brief", "night-shift", "wakeup"] = (
+        "prompt"
+    )
     # Weekdays are Monday to Friday. A month day past the month's end runs on its last day.
     every: Literal["once", "hour", "day", "weekdays", "week", "month", "year"] = "day"
     time: str = Field(default="08:00", pattern=r"^\d{2}:\d{2}$")
@@ -1105,6 +1109,43 @@ class ScheduleRow(Schedule):
 
 class ListSchedules(BaseModel):
     pass
+
+
+class WakeUp(BaseModel):
+    """A time set in a chat for its agent to carry on there (WAKEUPS_AND_TODOS_PLAN §4)."""
+
+    id: int
+    # The chat it wakes. A new one, once the chat it was set in was archived.
+    session: str
+    purpose: str
+    # In UTC.
+    due: str
+    set_by: Literal["person", "posty", "app"]
+    set_at: str
+    # The run it was set in, to show it on that message.
+    set_in_turn: int | None
+    # queued: its time came and the chat, or the model, wasn't free. missed: the app was closed
+    # too long; it runs only with Run now.
+    status: Literal["waiting", "queued", "running", "done", "failed", "missed", "cancelled"]
+    # It started well after its time.
+    late: bool
+    error: str | None
+    # Its own run, once it started.
+    turn: int | None
+
+
+class WakeUpList(BaseModel):
+    wakeups: list[WakeUp]
+
+
+class ListWakeUps(BaseModel):
+    session: str
+
+
+class WakeUpId(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
 
 
 class RoutineCheck(BaseModel):
@@ -1502,6 +1543,10 @@ class SetBuiltInRoutine(BaseModel):
     enabled: bool
 
 
+# What Night shift learns from besides chats, each with its own switch.
+NightPart = Literal["corrections", "habits", "drafts", "tidy"]
+
+
 class ScheduleList(BaseModel):
     schedules: list[ScheduleRow]
     built_in: list[BuiltInRoutine] = Field(default_factory=list)
@@ -1513,6 +1558,7 @@ class ScheduleList(BaseModel):
     morning_brief_next: str | None = None
     # Learning about the person from their chats overnight.
     night_shift_enabled: bool = False
+    night_parts: dict[NightPart, bool] = Field(default_factory=dict)
 
 
 class RemoveSchedule(BaseModel):
@@ -1534,6 +1580,7 @@ class SetDefaults(BaseModel):
     live_mail_enabled: bool | None = None
     morning_brief_enabled: bool | None = None
     night_shift_enabled: bool | None = None
+    night_parts: dict[NightPart, bool] | None = None
 
 
 class TodayThread(BaseModel):

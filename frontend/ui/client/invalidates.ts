@@ -20,13 +20,19 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   "triggers.changed": ["triggers", "schedules", "routine-runs", "routines"],
   // A routine's row, a run judged, a proposal tried, a version kept (SKILLS_AND_ROUTINES_PLAN).
   "routines.changed": ["routines", "routine", "routine-attention", "skills", "routine-runs"],
+  // A chat's wake-ups, on its markers (WAKEUPS_AND_TODOS_PLAN §4).
+  "wakeups.changed": ["wakeups"],
   // The health line on Today and in the island counts connectors that need a look.
   "connectors.changed": ["connectors", "cockpit", "built-ins", "builtin-plugins", "plugins", "github-account"],
+  // Other agents reading through NexusAI: a limit changed, or one asked for something.
+  "mcp.changed": ["mcp-connections"],
+  "mcp.called": ["mcp-connections", "mcp-calls"],
   "mail.accountsChanged": ["mail-accounts", "mail-status", "threads", "connectors", "pipelines"],
   "thread.updated": ["threads", "thread", "mail-folders"],
   "drafts.changed": ["drafts"],
   "rules.changed": ["rules", "mixed-folders", "rule-preview"],
-  "categories.changed": ["mixed-folders", "mail-folders"],
+  // A shared folder follows its folder: renamed with it, gone with it.
+  "categories.changed": ["mixed-folders", "mail-folders", "mcp-connections"],
   "documents.changed": ["documents", "document", "panel-results"],
   "document.indexed": ["documents", "document", "search"],
   "pst.progress": ["pst", "mail-status", "jobs"],
@@ -36,12 +42,12 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   // What stays loses its link to the chat: Activity, notifications and memory.
   "session.deleted": ["unread-answers", "sessions", "session", "jobs", "usage", "cockpit", "agent-map", "runs", "run-tree", "routines", "team-tasks", "approvals", "activity", "notifications", "memory", "memory-history", "home-folder"],
   "agent.triggered": ["sessions", "room-sessions", "jobs", "cockpit"],
-  "agent.held": ["jobs"],
+  "agent.held": ["jobs", "wakeups"],
   "mailAgent.changed": ["mail-agent", "schedules"],
   "context.changed": ["context"],
   "budgets.changed": ["budgets"],
   "schedule.due": ["schedules", "agent-queue"],
-  "queue.changed": ["agent-queue", "cockpit"],
+  "queue.changed": ["agent-queue", "cockpit", "wakeups"],
   "channel.posted": ["channel", "today"],
   "tasks.changed": ["tasks", "today", "matters"],
   "reminders.changed": ["reminders", "today", "matters"],

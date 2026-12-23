@@ -36,6 +36,10 @@ TOPIC_MIGRATION = Migration(
     "ALTER TABLE memory ADD COLUMN topic TEXT NOT NULL DEFAULT '';"
     "ALTER TABLE memory_versions ADD COLUMN author TEXT NOT NULL DEFAULT '';",
 )
+# The row Night shift kept instead of this one, when it joined two or a newer one disagreed.
+REPLACED_MIGRATION = Migration(
+    "agent_memory_replaced_001", "ALTER TABLE memory ADD COLUMN replaced_by INTEGER;"
+)
 Kind = Literal["instruction", "fact"]
 Status = Literal["proposed", "active", "declined"]
 Answer = Literal["yes", "rule", "edit", "no"]
@@ -96,8 +100,22 @@ def _save(
     """One write: the row, its version, and memory.changed, in one transaction (`work`'s, when
     it's part of a larger change)."""
     stamp = now()
-    columns = ("kind", "text", "source", "status", "agent", "account", "who", "evidence", "topic")
+    columns = (
+        "kind",
+        "text",
+        "source",
+        "status",
+        "agent",
+        "account",
+        "who",
+        "evidence",
+        "topic",
+        "expires_at",
+        "replaced_by",
+    )
     stored = {
+        "expires_at": None,
+        "replaced_by": None,
         **values,
         "who": json.dumps(sorted({w.casefold() for w in values["who"]})),
         "evidence": json.dumps(list(dict.fromkeys(values["evidence"]))),
@@ -106,15 +124,17 @@ def _save(
         if row_id is None:
             cursor = work.tx.execute(
                 "INSERT INTO memory (version, kind, text, source, status, agent, account, who,"
-                " evidence, topic, expires_at, created, updated) VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (*(stored[c] for c in columns), stored.get("expires_at"), stamp, stamp),
+                " evidence, topic, expires_at, replaced_by, created, updated)"
+                " VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (*(stored[c] for c in columns), stamp, stamp),
             )
             row_id = int(cursor.lastrowid or 0)
         else:
             work.tx.execute(
                 "UPDATE memory SET version = version + 1, kind=?, text=?, source=?, status=?,"
-                " agent=?, account=?, who=?, evidence=?, topic=?, expires_at=?, updated=? WHERE id=?",
-                (*(stored[c] for c in columns), stored.get("expires_at"), stamp, row_id),
+                " agent=?, account=?, who=?, evidence=?, topic=?, expires_at=?, replaced_by=?,"
+                " updated=? WHERE id=?",
+                (*(stored[c] for c in columns), stamp, row_id),
             )
         data = work.tx.execute("SELECT * FROM memory WHERE id = ?", (row_id,)).fetchone()
         row = _row(data)
@@ -151,24 +171,32 @@ def write(
 ) -> tuple[MemoryRow, bool]:
     """Saves a row, or (`merge`) adds to the one that already says it. Returns the row and whether
     it's new. The same text again adds its evidence; the person's say-so makes a proposed row active;
-    a declined row stays declined, so it isn't raised again."""
+    a declined row stays declined, so it isn't raised again. Said again, one that expired is back
+    in use, though a guess never brings back a row that was active."""
     text = text.strip()
     if not text:
         raise CommandError("memory.empty", "There's nothing to save.", 422)
     who = sorted({w.strip().casefold() for w in who if w.strip()})
     evidence = list(evidence)
     author = author or (PERSON if source == "You" else source)
-    for row in listing(ctx, kind=kind) if merge else ():
+    for row in sorted(listing(ctx, kind=kind), key=lambda r: r.expired) if merge else ():
         if row.agent != agent or row.who != who or not textmatch.same(row.text, text):
             continue
         if row.status == "declined" and status != "active":
             return row, False
+        if row.expired and row.status == "active" != status:
+            continue
         merged = {
             **row.model_dump(),
             "evidence": [*row.evidence, *evidence],
             "status": "active" if status == "active" else row.status,
             "topic": row.topic or topic,
+            **({"expires_at": expires_at, "replaced_by": None} if row.expired else {}),
         }
+        # Nothing behind it and nothing changed, so no new version. The same words said again do
+        # count, as does the person's own say-so, which makes the row theirs.
+        if not evidence and author != PERSON and merged == row.model_dump():
+            return row, False
         return _save(ctx, row.id, merged, reason="evidence", author=author, work=work), False
     values = {
         "kind": kind,
@@ -183,6 +211,13 @@ def write(
         "topic": topic,
     }
     return _save(ctx, None, values, reason="new", author=author, work=work), True
+
+
+def _used(row: MemoryRow, values: dict[str, Any]) -> dict[str, Any]:
+    """The person's say-so: one that had expired is in use again."""
+    if row.expired and values["status"] == "active" and values["expires_at"] == row.expires_at:
+        return {**values, "expires_at": None, "replaced_by": None}
+    return values
 
 
 def edit(
@@ -203,6 +238,8 @@ def edit(
     values.setdefault("status", "active")
     if "status" not in changes:
         values["status"] = "active"
+    if author == PERSON:
+        values = _used(row, values)
     return _save(ctx, identifier, values, reason="edited", author=author, work=work)
 
 
@@ -226,7 +263,8 @@ def resolve(
         "edit": {"status": "active", "text": (text or "").strip() or row.text},
         "no": {"status": "declined"},
     }[answer]
-    saved = _save(ctx, identifier, {**row.model_dump(), **changes}, reason="resolved")
+    values = _used(row, {**row.model_dump(), **changes})
+    saved = _save(ctx, identifier, values, reason="resolved")
     personalization.observe(
         ctx,
         "answered",

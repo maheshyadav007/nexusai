@@ -45,13 +45,13 @@ DATA_TOOLS = {
     "suggest", "tell", "notify_person", "use", "update_mail_folders", "save_rule", "set_sender_reading",
     "update_documents", "save_panel", "create_routine", "update_routine", "apply_mail_learning_answers",
     "install", "update_brief", "add_servers", "uninstall", "create_plugin", "export_plugin",
-    "import_pst", "run_app_command", "messages_reply",
+    "import_pst", "run_app_command", "messages_reply", "wake_me", "cancel_wakeup",
 }  # fmt: skip
 # Tools that only read never reach a person, unless their permission was set to ask.
 READ_TOOLS = {
     "read_file", "list_files", "search_files", "search_mail", "read_thread", "read_recipients", "search_documents", "read_document",
     "list_documents", "list_tasks", "list_reminders", "list_mail_folders", "list_rules",
-    "list_drafts", "read_memory", "list_panels", "list_routines", "read_database",
+    "list_drafts", "read_memory", "list_panels", "list_routines", "list_wakeups", "read_database",
     "list_mail", "list_open_work", "read_item", "search_matters", "list_installed",
     "search_pst_files", "list_pst_imports", "web_search", "news_search", "web_fetch",
 }  # fmt: skip

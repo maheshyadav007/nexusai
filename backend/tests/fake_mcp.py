@@ -1,5 +1,6 @@
 """A small MCP server for tests. Its tools can change, and it can demand a token."""
 
+import socket
 import threading
 import time
 from collections.abc import Iterator
@@ -11,7 +12,10 @@ from mcp.server.mcpserver import MCPServer
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
-PORT = 8791
+# A free one for each run of the tests: on a fixed port, two runs at once answer each other.
+with socket.socket() as _free:
+    _free.bind(("127.0.0.1", 0))
+    PORT = _free.getsockname()[1]
 URL = f"http://127.0.0.1:{PORT}/mcp"
 SSE_URL = f"http://127.0.0.1:{PORT}/sse"
 

@@ -76,7 +76,7 @@ export function HoverMenu({ row, label, children }: { row: ReactNode; label: str
           onOpenAutoFocus={(event) => event.preventDefault()}
           onMouseEnter={() => later(true, 0)}
           onMouseLeave={() => later(false, CLOSE_MS)}
-          onKeyDown={(event) => { if (event.key === "ArrowLeft") close(); }}
+          onKeyDown={(event) => { if (event.key === "ArrowLeft" && !(event.target instanceof HTMLInputElement)) close(); }}
           className="focus-ring z-float flex max-h-modal-height w-popover flex-col overflow-y-auto rounded-lg border border-line-subtle bg-surface-raised p-1 text-ink-primary shadow-overlay animate-pop-in data-[state=closed]:animate-pop-out"
         >
           {children(close)}

@@ -82,6 +82,9 @@ BRIEF_KIND = "mail-brief"
 # What the app runs for itself, which the person turns on and off in Settings.
 NIGHT_KIND = "night-shift"
 BUILT_IN_KINDS = ("mail-hourly", BRIEF_KIND, NIGHT_KIND)
+# Times a wake-up, which shows in its chat (wakeups.py) and nowhere routines do.
+WAKEUP_KIND = "wakeup"
+NOT_ROUTINES = (*BUILT_IN_KINDS, WAKEUP_KIND)
 
 
 def system_timezone() -> str:

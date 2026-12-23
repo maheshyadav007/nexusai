@@ -1,6 +1,7 @@
 "use client";
 
 import * as RadixSelect from "@radix-ui/react-select";
+import type { ComponentProps } from "react";
 import { Icon } from "@/ui/icons";
 import { controlClass } from "./Input";
 
@@ -38,5 +39,15 @@ export function Select({ id, label, value, options, placeholder, invalid = false
         </RadixSelect.Content>
       </RadixSelect.Portal>
     </RadixSelect.Root>
+  );
+}
+
+/** Looks like a Select and opens something else, such as a Popover of ticks. */
+export function SelectButton({ label, children, ...props }: Omit<ComponentProps<"button">, "className" | "type"> & { label: string }) {
+  return (
+    <button type="button" {...props} className={`${controlClass(false)} flex items-center justify-between gap-2 text-left`}>
+      <span className="min-w-0 truncate"><span className="sr-only">{label} </span>{children}</span>
+      <Icon name="chevronDown" className="h-4 w-4 shrink-0" />
+    </button>
   );
 }

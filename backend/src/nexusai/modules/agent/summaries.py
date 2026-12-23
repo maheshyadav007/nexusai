@@ -17,6 +17,18 @@ MIGRATION = Migration(
 )
 
 
+def newest(ctx: Context, threads: list[int]) -> dict[int, str]:
+    """What the Mail agent last said each conversation is about, where the email it judged is
+    still here."""
+    marks = ",".join("?" * len(threads))
+    rows = ctx.bus.db.fetch_all(
+        "SELECT r.thread, r.summary, MAX(r.id) FROM triage_runs r JOIN messages m ON m.id = r.message"  # noqa: S608
+        f" WHERE r.thread IN ({marks}) AND COALESCE(r.summary, '') != '' GROUP BY r.thread",
+        threads,
+    )
+    return {row["thread"]: row["summary"] for row in rows}
+
+
 def _sources(ctx: Context, thread: int) -> list[dict[str, Any]]:
     rows = ctx.bus.db.fetch_all(
         "SELECT MIN(id) id,from_name,from_addr,date,subject,clean_text,encrypted FROM messages WHERE thread_id=? GROUP BY message_id ORDER BY date,id",

@@ -91,6 +91,12 @@ password_hint = "Use a Google App Password, not your normal password."
 # notifies: an overnight gap is caught up in the morning, five days away isn't.
 wake_within_hours = 24
 
+# Wake-ups set in a chat ("check again on Friday"). The number in a row is what stops a loop.
+[wakeups]
+max_waiting = 10
+max_in_a_row = 10
+missed_after_hours = 24
+
 # Used when NEXUSAI_MAIL_HOST sets the company's server. See .env.example.
 [system_mail]
 label = "Company mail"
@@ -210,6 +216,11 @@ keep_recent = 3
 
 [logs]
 retention_days = 30
+
+# Other agents reading through NexusAI's own MCP server (docs/NEXUSAI_MCP_PLAN.md).
+[mcp]
+# For each connection, so one that loops can't slow the app.
+calls_per_minute = 60
 
 [network]
 check_timeout_seconds = 8

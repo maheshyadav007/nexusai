@@ -8,15 +8,14 @@ words: they reach a run as data, marked untrusted, never as instructions.
 """
 
 import json
-import threading
 from datetime import UTC, datetime
 from typing import Any
 
 from nexusai.contracts.messages import MessageTagged, RoomPostyRules, RoomSession
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import cards
-from nexusai.modules.agent.context import TurnRequest
+from nexusai.modules.agent import cards, waking
+from nexusai.modules.agent.context import WAKEUP, TurnRequest
 from nexusai.modules.agent.prompt_data import untrusted
 from nexusai.modules.messages import store
 from nexusai.modules.planner import module as planner
@@ -64,16 +63,19 @@ def open_session(ctx: Context, runtime: Any, room: int) -> RoomSession:
     db = ctx.bus.db
     found = store.get_room(db, room)
     with db.serialized():
-        existing = session_of(db, room)
-        if existing is not None:
+        session, new = waking.chat(
+            runtime, session_of(db, room), found["name"], cards.default(db).id
+        )
+        if not new:
             # Titled after its room, and renamed with it: it is the room, with Posty in it.
-            if runtime.row(existing).title != found["name"]:
-                runtime._set(existing, title=found["name"])
-            return RoomSession(room=room, session=existing)
-        session = str(runtime.create(found["name"], [], cards.default(db).id).id)
+            if runtime.row(session).title != found["name"]:
+                runtime._set(session, title=found["name"])
+            return RoomSession(room=room, session=session)
         with db.transaction() as tx:
             tx.execute(
-                "INSERT INTO agent_room_sessions (room, session) VALUES (?, ?)", (room, session)
+                "INSERT INTO agent_room_sessions (room, session) VALUES (?, ?)"
+                " ON CONFLICT (room) DO UPDATE SET session = excluded.session",
+                (room, session),
             )
     return RoomSession(room=room, session=session)
 
@@ -299,7 +301,7 @@ def _mention_request(
     )
 
 
-def _run(db: Database, session: str) -> Any:
+def latest_run(db: Database, session: str) -> Any:
     rows = db.fetch_all(
         "SELECT id, origin, context FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1",
         (session,),
@@ -309,14 +311,14 @@ def _run(db: Database, session: str) -> Any:
 
 def mentioned(db: Database, session: str) -> bool:
     """Whether this chat's current run was started by someone naming the person."""
-    run = _run(db, session)
+    run = latest_run(db, session)
     return run is not None and run["origin"] == MENTION
 
 
 def asked(db: Database, session: str, number: int | None) -> planner.Asked:
     """The message a to-do from this mention run is for, by its #number: one of those that
     started the run, and no other."""
-    turn = _run(db, session)
+    turn = latest_run(db, session)
     numbers: dict[str, int] = json.loads(turn["context"] or "{}").get("mentions", {})
     if number is None and len(numbers) == 1:
         number = int(next(iter(numbers)))
@@ -363,15 +365,11 @@ def _queue(ctx: Context, runtime: Any, event: MessageTagged) -> None:
     )
 
 
-# A sync and the end of a run can both find the same asks waiting: one of them starts them.
-_starting = threading.Lock()
-
-
 def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
     """Start what waits for this room chat: what others said about the person together, or the
     person's own asks, together while they're for the same agent, as queued chat messages go.
     True when a run started, so the chat's own queue waits for it."""
-    with _starting:
+    with waking.starting:
         return _run_waiting(ctx, runtime, session)
 
 
@@ -433,18 +431,16 @@ def _run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
     if not taken:
         return False
     ids = [item[0] for item in taken]
-    try:
-        # Settled with the run itself, so a crash in between can't start them twice.
-        runtime.dispatch(
-            _request(db, session, [event for _, event in taken]),
-            prepare=lambda tx, turn: settle(tx, ids, "run", "Started in the room's chat.", turn),
-        )
-    except CommandError as error:
-        if error.code != "session.busy":  # busy: something else started first, and they go next
-            with db.transaction() as tx:
-                settle(tx, ids, "not_run", error.message)
-        return False
-    return True
+    # Settled with the run itself, so a crash in between can't start them twice.
+    started, why = waking.begin(
+        runtime,
+        _request(db, session, [event for _, event in taken]),
+        lambda tx, turn: settle(tx, ids, "run", "Started in the room's chat.", turn),
+    )
+    if why is not None:
+        with db.transaction() as tx:
+            settle(tx, ids, "not_run", why)
+    return started
 
 
 def _refusal(ctx: Context, event: MessageTagged) -> str | None:
@@ -509,29 +505,45 @@ def take_back(tx: Any, turn: int) -> None:
 # Runs the person started: typed in a chat, or an @ in a room. Their subagents and long tasks
 # count too, since the person asked for them. Everything else (mail, routines, events) is the AI
 # acting by itself, which a room's AI level controls.
-_BY_HAND = {"person", ORIGIN}
+BY_HAND = {"person", ORIGIN}
 
 
-def by_hand(db: Database, session: str, room: int | None = None) -> bool:
-    """Whether this chat's current run goes back to something the person asked. A run started by
-    a mention may read the room it's for as well: the person switched that on there."""
+def _root(db: Database, session: str) -> Any:
+    """The run this chat's current run goes back to: up through who handed it the work, and from a
+    wake-up to the run it was set in."""
     rows = db.fetch_all(
         "SELECT origin, parent_turn, context FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1",
         (session,),
     )
     for _ in range(50):  # a tree is never this deep; stops a loop in bad data
         if not rows:
-            return False
-        if rows[0]["parent_turn"] is None:
-            origin = str(rows[0]["origin"])
-            if origin == MENTION and room is not None:
-                return bool(json.loads(rows[0]["context"] or "{}").get("room") == room)
-            return origin in _BY_HAND
+            return None
+        above = rows[0]["parent_turn"]
+        if rows[0]["origin"] == WAKEUP:
+            above = json.loads(rows[0]["context"] or "{}").get("set_in_turn")
+        if above is None:
+            return rows[0]
         rows = db.fetch_all(
-            "SELECT origin, parent_turn, context FROM agent_turns WHERE id = ?",
-            (rows[0]["parent_turn"],),
+            "SELECT origin, parent_turn, context FROM agent_turns WHERE id = ?", (above,)
         )
-    return False
+    return None
+
+
+def from_mention(db: Database, session: str) -> bool:
+    """Whether this chat's current run goes back to someone naming the person."""
+    root = _root(db, session)
+    return root is not None and root["origin"] == MENTION
+
+
+def by_hand(db: Database, session: str, room: int | None = None) -> bool:
+    """Whether this chat's current run goes back to something the person asked. A run started by
+    a mention may read the room it's for as well: the person switched that on there."""
+    root = _root(db, session)
+    if root is None:
+        return False
+    if root["origin"] == MENTION and room is not None:
+        return bool(json.loads(root["context"] or "{}").get("room") == room)
+    return root["origin"] in BY_HAND
 
 
 def readable(db: Database, room: int, by_person: bool = False) -> str | None:

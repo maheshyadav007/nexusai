@@ -390,7 +390,7 @@ Rules:
 - **Proposed rows are never pushed** and a proposed instruction never applies.
 - **A change applies from the next run.** Mail already judged stays as it is.
 - A declined row is never asked again; the consolidator may word it differently once.
-- The same text again (any wording, `textmatch.same`) adds evidence to the row instead of a new row.
+- The same text again (any wording, `textmatch.same`) adds evidence to the row instead of a new row. Written again with no evidence and nothing changed, nothing is saved: no version, no event (2026-12-23; setup used to save all its notes again each time mail came in). The same words quoted again still count, since they were said again, and so does the person's own say-so, which makes the row theirs.
 
 **Old stores: nothing is moved** (decision 17). This version needs a reset (Settings › Reset NexusAI). On a Home that wasn't reset they're left as they are; nothing reads or writes them:
 
@@ -776,7 +776,7 @@ The same path covers memory ("forget that I'm interviewing"), the brief ("put pe
 
 ## 14. M10 Consolidator [round 2] (IL-29), and credit per row (IL-16, part of M5)
 
-> The consolidator is now part of Night shift (`NIGHT_SHIFT_PLAN.md`), so there's one learner. Its first two steps are built (IL-46 to IL-48); learning from corrections (IL-29) is its step 3. What follows is the earlier design.
+> The consolidator is now part of Night shift (`NIGHT_SHIFT_PLAN.md`), so there's one learner. Its first two steps are built (IL-46 to IL-48), and so is learning from corrections (step 3, IL-29), which replaced the three-corrections rule; the dashboard still needs a mockup. What follows is the earlier design.
 
 ![Learning](diagrams/blueprint-learning-loop.svg)
 

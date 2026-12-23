@@ -2,14 +2,35 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-23
+
+**Changed**
+- Connecting another agent takes one step. Integrations has one ready under Uses NexusAI, "My agent", set to what Posty reads and your tasks: press Copy setup and paste it into the other agent. Until you do, it has no key and nothing can read through it. Click its name to rename it. Add makes one more the same way; the window with three steps is gone.
+- The folders an agent may read open in a menu beside Read by Posty or Kept private, as they do in the sidebar, with a dash where only some are ticked.
+
+**Fixed**
+- Night shift reads your chats with Posty again. On its first night it passed over nearly all of them, because one email in your day had since been filed in Kept private. It goes over the last 30 days once more on its next run. A chat that opened such an email still stays out.
+- Night shift learns how you like replies only from a reply you sent that came from Posty's draft. A draft you didn't use teaches nothing, and a short reply of your own no longer counts as an edit.
+- Night shift tries again when it couldn't reword a suggestion, and keeps notes about someone called Christian.
+- The morning brief also waits for Night shift when the app has been closed for days.
+- Other agents: an email with nothing but a quote no longer shows the quoted mail in lists, which could be older than you share.
+- Other agents find NexusAI after a quick restart.
+- Suggestions from the first mail setup are no longer saved again, as a new version each, every time new mail comes in or the app starts.
+
 ## 2026-12-22
 
 **New**
 - When someone names you in a room (with that switch on for the room), Posty suggests a task or reminder for what they asked, then prepares the work and a reply you could send. The suggestion remembers who asked, the room and the message, and waits for you to keep it. A thank-you makes nothing.
+- Tell Posty "do this at 2:30" or "check again on Friday", and it carries on in the same chat at that time, with everything said there. It can also set a wake-up for itself to finish what it promised. If the app was closed, it runs at the next start when it's less than a day late, and knows it's late. Each one shows in the chat with its time, what it's for, and Cancel, which you can undo. Scrolled past, they become one line above the box, such as "3 waiting". One missed by more than a day says so, with Run now.
 - Night shift: Posty goes over your chats at 02:00, or when you next open the app, so you explain less. What you said about yourself, your people and your projects is used from the next chat on; guesses, and anything from a chat that read mail or files, wait as suggestions on the Memory page. Each note shows your words and opens the chat they're from. It never notes health, pay, family, beliefs, passwords or opinions about colleagues, and never changes what you wrote. The first run looks back 30 days. Turn it off in Settings › Privacy › Learning.
+- Night shift also learns from changes you make to mail: change the folder, status or importance of three emails from one sender the same way, and it suggests how to treat them. The suggestion now comes overnight instead of on the third change, waits on the Memory page and names the changes behind it. It has its own switch in Settings › Privacy › Learning.
+- Night shift notices work you ask for again and again: the same thing asked on three different days in a month, however you worded it, is suggested as a habit on the Memory page. It has its own switch, Work you ask for again and again.
+- Night shift learns how you like replies: when you change Posty's drafts the same way in five replies, such as making them shorter or taking the greeting out, it suggests writing them like that. What you changed shows on the Feedback page. It has its own switch, Changes you make to drafts.
+- Once a week Night shift tidies its own notes: it joins those that say the same thing, keeps the newer of two that disagree, and stops using what nothing has been behind for 90 days, or a suggestion left for 60. Notes you wrote, changed or answered are never touched, and any change can be undone from the note's versions. It has its own switch, Tidy its notes once a week.
 - Pin, rename or delete a chat: ⋯ on its row in the chat list, or right-click on the Sessions page. Pinned chats stay on top. Delete asks once, stops the chat if it's working, and removes its messages and working files for good; tasks, memory and saved documents stay. It takes Archive's place. Agents' own chats don't have it.
 - The top of a chat shows who you're talking to: Posty's face and name, or the agent's.
 - When Posty makes a file, its answer links to it, and the link opens the file.
+- Other agents on this computer can read your mail and tasks through NexusAI, if you connect them. Each gets its own key and reads only what you share: at first everything Posty reads, or the folders you choose, how far back, and attachment names if you allow them. Kept private, Sent, Archive, Drafts, Spam and Trash stay out unless you share them. Tasks say whether you accepted them or they're only suggested, and ones made from mail an agent can't read aren't shown. They can't send or change anything, sensitive details are masked, and every request is in a log. Connect one in Integrations: Add, then Agent that uses NexusAI, tick what it may read, and paste the setup into it (its key is shown once). It's then listed under Uses NexusAI, with a switch, its limits, what it asked for lately, and Remove. NexusAI has to be open. In the installed app, an update can mean connecting it again. They can search for the best match or for the newest.
 
 **Changed**
 - Plan mode can now suggest tasks and reminders. It still changes nothing else.
@@ -17,8 +38,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Who you are and how you like things done now go into every chat first. Notes about a project or a person come when you mention them.
 - Approval cards, Activity and the steps in a chat name things by title ("Read “Budget review”") instead of numbers.
 - Documents › Home › scratch lists only the chats that have files.
+- Started with `make`, NexusAI now opens only on this computer. Before, others on the same network could open it without signing in. The desktop app already worked this way.
 
 **Fixed**
+- Your brief: when several mornings' briefs couldn't start (mail still coming in, no model), only the latest is written, not all of them.
 - Messages: Posty no longer starts on its own reply when the messenger hands it back.
 - Messages: connecting a messenger no longer starts Posty or sends notifications for its old messages. After that, only messages from the last day do: a night away is caught up in the morning, with one run for all the mentions in a room.
 - Messages: an ask that was waiting when the app closed, or when the model wasn't available, now runs afterwards instead of being lost.

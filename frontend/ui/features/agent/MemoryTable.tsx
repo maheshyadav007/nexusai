@@ -172,6 +172,8 @@ const keepAs = (row: MemoryRow, changes: Partial<SaveMemory>): SaveMemory => ({ 
 function Detail({ row, onClose }: { row: MemoryRow | null; onClose: () => void }) {
   const save = useSaveMemory();
   const cards = useAgentCards();
+  const memory = useMemory();
+  const replacement = row?.replaced_by ? memory.data?.rows?.find((item) => item.id === row.replaced_by) : undefined;
   const [text, setText] = useState(row?.text ?? "");
   const [kind, setKind] = useState<"instruction" | "fact">(row?.kind === "instruction" ? "instruction" : "fact");
   const [agent, setAgent] = useState(row?.agent ?? "all");
@@ -192,6 +194,7 @@ function Detail({ row, onClose }: { row: MemoryRow | null; onClose: () => void }
         {row?.who?.length ? <Fact label={t("memory.about")}>{row.who.join(", ")}</Fact> : null}
         {row?.account ? <Fact label={t("memory.account")}>{row.account}</Fact> : null}
         {row?.expires_at ? <Fact label={t("memory.until.label")}>{new Date(row.expires_at).toLocaleDateString()}</Fact> : null}
+        {replacement ? <Fact label={t("memory.replacedBy")}>{replacement.text}</Fact> : null}
       </div>
       {row?.evidence?.length ? <Evidence items={row.evidence} /> : null}
       {row ? <Versions id={row.id} /> : null}
@@ -223,7 +226,7 @@ function Evidence({ items }: { items: readonly string[] }) {
           const [, session, words] = /^chat:([\w-]+)#\d+ ([\s\S]+)$/.exec(item) ?? [];
           return (
             <li key={item}>
-              {session ? <Link href={`/agent/sessions/${session}`} className="underline underline-offset-2">“{words}”</Link> : /^feedback:\d+$/.test(item) ? t("memory.from.feedback") : `“${item}”`}
+              {session ? <Link href={`/agent/sessions/${session}`} className="underline underline-offset-2">“{words}”</Link> : /^feedback:/.test(item) ? t("memory.from.feedback") : `“${item}”`}
             </li>
           );
         })}

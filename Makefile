@@ -69,7 +69,7 @@ test-company:
 	cd backend && uv run python tests/company_server.py
 
 test-serve:
-	cd frontend && $(TEST_DATA) NEXUSAI_DESKTOP_BACKEND_URL=http://127.0.0.1:4101 NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4001,http://localhost:4001 NEXUSAI_NEXT_DIR=.next-test npx next start -p 4001
+	cd frontend && $(TEST_DATA) NEXUSAI_DESKTOP_BACKEND_URL=http://127.0.0.1:4101 NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4001,http://localhost:4001 NEXUSAI_NEXT_DIR=.next-test npx next start -H 127.0.0.1 -p 4001
 
 # Made-up messenger worlds for trying Posty on the running test instance: personal, developer or
 # manager. Loading one forgets the one before. The answer sheet is written to output/message-worlds/.

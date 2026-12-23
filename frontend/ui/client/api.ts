@@ -4,8 +4,10 @@ import type { AgentMap, CheckId, CheckList, GetAgentMap, GetRunTree, ListChecks,
 import type { ExportData, ExportStarted, GetResources, Resources } from "./contracts.generated";
 import type { ChatEntries, ChatThings, FindChatThings, ListChatEntries } from "./contracts.generated";
 import type { EditQueued, GetSessionQueue, ListUnreadAnswers, QueueMessage, RemoveQueued, SessionQueue, UnreadAnswers } from "./contracts.generated";
+import type { ListWakeUps, WakeUpId, WakeUpList } from "./contracts.generated";
 import type { GetSubjectTags, SubjectTags } from "./contracts.generated";
 import type { HiddenFromAi, HideByRule, HideFromAi, HideFromAiPreview, HidePreview, UndoHide } from "./contracts.generated";
+import type { ConnectMcpConnection, ListMcpCalls, ListMcpConnections, McpCalls, McpConnection, McpConnectionAdded, McpConnections, PrepareMcpConnection, RemoveMcpConnection, UpdateMcpConnection } from "./contracts.generated";
 import type { AddSkill, DecideSkill, ListSkills, SkillList, SkillName } from "./contracts.generated";
 import type { AddBuiltIn, BuiltIns, CancelGitHubSignIn, GetBuiltIns, GetGitHubAccount, GitHubAccount, StartGitHubSignIn } from "./contracts.generated";
 import type { ExportedPlugin, InstallResult, InstallSomething, ListPlugins, PluginList, PluginName } from "./contracts.generated";
@@ -363,6 +365,9 @@ interface Commands {
   "session.queue.edit": [EditQueued, SessionQueue];
   "session.queue.remove": [RemoveQueued, SessionQueue];
   "session.queue.sendNow": [SessionAction, AgentDone];
+  "wakeups.cancel": [WakeUpId, AgentDone];
+  "wakeups.undo": [WakeUpId, AgentDone];
+  "wakeups.runNow": [WakeUpId, AgentDone];
   "session.seen": [SessionAction, AgentDone];
   "session.rename": [RenameSession, AgentDone];
   "session.pin": [PinSession, AgentDone];
@@ -464,6 +469,10 @@ interface Commands {
   "matters.attach": [AttachToMatter, MatterDone];
   "semantic.rebuild": [RebuildIndex, SemanticStatus];
   "connectors.test": [TestConnector, ConnectorTest];
+  "mcp.connect": [ConnectMcpConnection, McpConnectionAdded];
+  "mcp.prepare": [PrepareMcpConnection, McpConnection];
+  "mcp.update": [UpdateMcpConnection, McpConnection];
+  "mcp.remove": [RemoveMcpConnection, McpConnections];
   "connectors.add": [AddConnector, Connectors];
   "integrations.addBuiltIn": [AddBuiltIn, BuiltIns];
   "integrations.githubSignIn.start": [StartGitHubSignIn, GitHubAccount];
@@ -540,6 +549,8 @@ interface Queries {
   "homeFiles.list": [ListHomeFolder, HomeFolder];
   "documents.read": [ReadDocument, DocumentReader];
   "triggers.list": [GetTriggers, TriggerList];
+  "mcp.connections": [ListMcpConnections, McpConnections];
+  "mcp.calls": [ListMcpCalls, McpCalls];
   "connectors.list": [GetConnectors, Connectors];
   "integrations.builtIns": [GetBuiltIns, BuiltIns];
   "integrations.githubAccount": [GetGitHubAccount, GitHubAccount];
@@ -557,6 +568,7 @@ interface Queries {
   "budgets.get": [GetBudgetSettings, BudgetSettings];
   "session.get": [SessionAction, SessionView];
   "chat.choice": [GetChatChoice, ChatChoice];
+  "wakeups.list": [ListWakeUps, WakeUpList];
   "session.queue": [GetSessionQueue, SessionQueue];
   "sessions.unread": [ListUnreadAnswers, UnreadAnswers];
   "chat.entries": [ListChatEntries, ChatEntries];

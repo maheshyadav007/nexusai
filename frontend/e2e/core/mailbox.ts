@@ -1,12 +1,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { IMAP_PORT, MAIL_CONTROL, SMTP_PORT } from "../ports";
 
 /** The core checks' made-up mailbox, and what's right about it (the answer sheet). Every check
  *  reads its facts from here, so a test never hard-codes what the data happens to be. */
 
 export const ME = "tester@example.com";
-export const CONTROL = "http://127.0.0.1:8767/";
+export { MAIL_CONTROL as CONTROL };
 const FIXTURES = join(import.meta.dirname, "..", "fixtures", "core");
 
 export const people = {
@@ -122,8 +123,8 @@ export async function openCoreHome(request: APIRequestContext, name = "Core") {
   await post(request, "/api/commands/onboarding.finish");
   const status = await post(request, "/api/queries/mail.status");
   if (status.state !== "live") {
-    for (const mail of mails()) await post(request, CONTROL, mail);
-    await post(request, "/api/commands/mail.accounts.save", { name: "core", profile: { label: "Work", imap: { host: "127.0.0.1", port: 8143, secure: false }, smtp: { host: "127.0.0.1", port: 8025, secure: false }, auth: { user: ME } }, password: "test-password" });
+    for (const mail of mails()) await post(request, MAIL_CONTROL, mail);
+    await post(request, "/api/commands/mail.accounts.save", { name: "core", profile: { label: "Work", imap: { host: "127.0.0.1", port: IMAP_PORT, secure: false }, smtp: { host: "127.0.0.1", port: SMTP_PORT, secure: false }, auth: { user: ME } }, password: "test-password" });
   }
   await expect.poll(async () => (await post(request, "/api/queries/mail.status")).state, { timeout: 60_000 }).toBe("live");
   await expect.poll(async () => (await post(request, "/api/queries/threads.list", { folder: "all", limit: 500 })).threads.length, { timeout: 60_000 }).toBeGreaterThanOrEqual(threadCount);

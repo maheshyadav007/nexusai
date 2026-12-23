@@ -50,6 +50,7 @@ from nexusai.modules.agent import (
     chat_steps,
     citations,
     clock,
+    drafts,
     file_search,
     gateway,
     installs,
@@ -1602,7 +1603,7 @@ LEAD_SHOWN = ALWAYS_SHOWN | {
     "read_item", "search_matters", "search_mail", "search_documents", "read_thread",
     "list_mail", "update_mail", "draft_reply", "draft_forward", "list_drafts",
     "list_tasks", "list_reminders", "create_tasks", "create_reminders", "list_mail_folders",
-    "list_rules", "list_routines", "list_panels",
+    "list_rules", "list_routines", "list_panels", "wake_me",
     "team_assign", "team_inbox", "team_message", "team_close",
 }  # fmt: skip
 MAIL_SHOWN = ALWAYS_SHOWN | {
@@ -3377,6 +3378,7 @@ def build_tools(
         rows = ctx.bus.db.fetch_all(
             "SELECT time, action, artifact AS target, artifact_id AS target_id, old_value AS old,"
             " new_value AS new, refs, run FROM feedback WHERE actor = 'person'"
+            f" AND action != '{drafts.EDITED}'"  # Whole replies, some from mail kept from the AI.
             " AND (account = ? OR account IS NULL) AND (? IS NULL OR artifact = ?)"
             " AND (? IS NULL OR json_extract(refs, '$.sender') = ?)"
             " AND (? IS NULL OR json_extract(refs, '$.matter') = ? OR (artifact = 'matter'"
@@ -3737,6 +3739,7 @@ def build_tools(
                 attachments=files,
             )
         )
+        drafts.remember(ctx, thread_id, body)
         return f"Saved as a draft. Nothing was sent. The person reviews it in Drafts.{note}"
 
     def draft_forward(thread_id: int, to: list[str], tool_call_id: str, note: str = "") -> str:

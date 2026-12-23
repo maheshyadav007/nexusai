@@ -118,6 +118,9 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-8 ☑️ History: search, rename, pin, delete
 - PC-9 🟡 Copy; edit and resend
 - PC-11 ☑️ Chat header names Posty, with its mascot
+- PC-12 ☑️ Carries on in the same chat at a set time, once; late ones say so
+- PC-13 ☑️ Wake-up marker in the chat: time, purpose, Cancel and Undo; "3 waiting" when scrolled past; Missed with Run now
+- PC-14 ❌ All waiting wake-ups in one place, on Routines: time, purpose, open its chat, Cancel, Run now
 
 ## 11. Posty on mail
 - PM-1 🟡 Importance, status, reason per email
@@ -182,6 +185,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PV-3 🟡 Action list with Undo (→ IL-9)
 - PV-4 🟡 Sensitive data masked
 - PV-5 🟡 Reachable only from this computer
+- PV-6 ☑️ Other agents read shared mail and its tasks only, by key, logged
 
 ## 16. Desktop
 - DT-1 🟡 No-admin install, self-update
@@ -218,7 +222,7 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-26 ☑️ One feedback log: each action, old/new, refs, the deciding turn · M4 Feedback
 - IL-27 🟡 /remember → write_memory, active, says where it went · M9 Posty
 - IL-28 🟡 Push a small core with a header; pull more with read_memory · M5 Recall
-- IL-29 ❌ Night shift learns from your corrections: groups become proposed rows; dashboard · M10 Consolidator (Night shift)
+- IL-29 ❌ Night shift learns from your corrections: groups become proposed rows (built); dashboard (needs a mockup) · M10 Consolidator (Night shift)
 - IL-30 ❌ Posty asks about 1–2 suggestions in passing, once a day, after the morning brief · M9 Posty
 - IL-31 🟡 Recall: exact scope, keyword + meaning by rank (hiring finds recruitment), keyword fallback · M5 Recall
 - IL-32 🟡 Every output field names its reader · M7, M8
@@ -238,3 +242,7 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-46 🟡 Memory topics: who you are and your style in every run, a project or person when named, habits never · M3 Memory, M5 Recall
 - IL-47 🟡 Night shift: learns from your chats overnight; your own words used, the rest suggested · M10 Consolidator (Night shift)
 - IL-48 ☑️ Learning overnight has one switch in Settings › Privacy › Learning · M10 Consolidator (Night shift)
+- IL-49 ☑️ Each part besides learning from chats has its own switch · M10 Consolidator (Night shift)
+- IL-50 🟡 Work you ask for again and again becomes a proposed habit · M10 Consolidator (Night shift)
+- IL-51 🟡 What you change in Posty's drafts becomes a proposed style note · M10 Consolidator (Night shift)
+- IL-52 🟡 Weekly tidying of its own notes, never yours, all undoable · M10 Consolidator (Night shift)

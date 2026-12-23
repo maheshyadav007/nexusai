@@ -21,19 +21,49 @@ Reviewed before that 2026-11-25 (order of work rewritten after that day's fixes 
 
 Added 2026-11-25 from a review list of nine points: reading in parts (already item 2), the Q&A card (already in 4d, widened), labels (8), the size bar beside folders (4d), the morning password (9, a bug: look at it first), the triage card (4d), the Routines number leaving out built-ins (1), Done and Dismiss on brief lines (4f) and which agent owns what, starting from reminders (10).
 
-## Planning board (2026-12-22)
+## Planning board (updated 2026-12-23)
 
 Everything open, in groups that can be taken up together. Each is planned first; building starts in separate sessions once the plans are done.
 
 | # | Category | Plan | Status |
 |---|---|---|---|
-| 1 | Wake-ups, and to-dos from messages (with items 28, 73, 75) | `WAKEUPS_AND_TODOS_PLAN.md` | steps 1 and 2 built 2026-12-22; steps 3 to 5 planned (4 and the chat marker need mockups) |
-| 2 | Night shift: learning about the person overnight (takes over the consolidator, IL-29). How Posty asks is parked | `NIGHT_SHIFT_PLAN.md` | steps 1 and 2 (topics; the nightly run from chats) built 2026-12-22, not measured on a real model; 3 to 6 left |
+| 1 | Wake-ups, and to-dos from messages (with items 28, 73, 75) | `WAKEUPS_AND_TODOS_PLAN.md` | steps 1 to 3 built and merged 2026-12-22, with the marker in the chat; tried by the person on the office PC with the real model 2026-12-23, and it worked (not yet tried there: the app closed at the time). Left: step 4, the to-do list (its mockup waits for the person's OK, below), step 5, and one place to see every wake-up (77, mockup drawn, parked by the person 2026-12-23) |
+| 2 | Night shift: learning about the person overnight (takes over the consolidator, IL-29). How Posty asks is parked | `NIGHT_SHIFT_PLAN.md` | all six steps (topics; the nightly run from chats; corrections; repeated work; drafts; weekly tidying) built and merged 2026-12-23; the first real run (02:00 that night) worked but passed over every chat with Posty, fixed the same day. The next run reads the last 30 days again: judge that one on the Memory page (what to look for is in the plan, under Status). Nothing in plan §9 is measured yet. Left: the IL-29 feedback dashboard, mockup first |
 | 3 | Brief: a wider plate, and new lines during the day (IL-36, IL-38) | `BRIEF_PLAN.md` | parked (the person, 2026-12-22); its step 1 moved to category 1. The rest of the Mail agent and agent pages is mostly built |
 | 4 | Messages: team rooms (media later; encryption not needed, the Knox rooms aren't encrypted) | `TEAM_ROOMS_PLAN.md` | planned, later |
-| 5 | Posty chat, and finding what Posty makes (PC-8, PC-11; items 3, 58, 64). Item 55 is separate; the rest was left out by the person | `CHAT_AND_FILES_PLAN.md` | steps 1 and 2 built 2026-12-22; left: wake-ups go with a deleted chat once they exist (category 1), and item 55 |
-| 6 | Checks: 🟡 rows without a passing check, and the company PC list | `CORE_FEATURES.md`; section B below | to plan |
-| 7 | Housekeeping: push `main`, loose files and worktrees, how modules call each other (72) | none | to plan |
+| 5 | Posty chat, and finding what Posty makes (PC-8, PC-11; items 3, 58, 64). Item 55 is separate; the rest was left out by the person | `CHAT_AND_FILES_PLAN.md` | steps 1 and 2 built 2026-12-22; wake-ups go with a deleted chat too; left: item 55 |
+| 6 | Checks: 🟡 rows without a passing check, and the company PC list | `CORE_FEATURES.md`; section B below; "Checks: where it stopped" below | part done on `claude/checks-055266`, not merged; three behaviours wait for the person |
+| 7 | Housekeeping: push `main`, loose files and worktrees, how modules call each other (72) | none | `main` pushed 2026-12-23 on the person's word; each later push needs it again; that day's fixes and the agent screens are pushed too. Five finished worktrees removed 2026-12-23. For 72, found in the 2026-12-23 audit: deleting a chat waits for its run in a short loop (`delete_chat.py`) instead of on an event, and `drafts.py`, `night_shift.py` and `rooms.py` read mail and message tables directly |
+| 8 | NexusAI for other agents, over MCP (MOD-5, PV-6) | `NEXUSAI_MCP_PLAN.md` | step 1 (email reading and tasks) and step 2 (the screen) built 2026-12-22; the installed Windows app needs a launcher whose path stays when it updates; the next group is for the person to pick. The security review noted on 2026-11-25 for company agents is still to do |
+| 9 | Models see pictures: Gemini first, then browser use (76) | `IMAGES_PLAN.md` | planned, not built; four answers needed (below) |
+
+### Waiting for the person (2026-12-23)
+
+Nothing here is started until they answer.
+
+| # | Question | Recommended |
+|---|---|---|
+| 1 | In Custom, "Create plugins" set to Ask is ignored when the plugin has no server | Fix it: Ask always asks |
+| 2 | In Confirm actions, an integration's tool with no setting of its own runs without asking (may be intended: an integration that's on runs its tools) | Ask before tools that change something; read-only ones run |
+| 3 | First-run setup says Posty always asks before sending, but the default mode sends without asking | Correct the words and keep the default (no forced asks) |
+| 4 | The to-do list mockup, `output/todo-list-mockup/` (`v1.png`, `v1-dark.png`) on `claude/wakeup-todo-mockups-67d3c0` | Yes, with suggestions in their own tab |
+| 5 | Pictures: what may be sent | What the person attaches goes; what an agent finds follows Off / Ask / Allow, Ask to start with |
+| 6 | Pictures: the next model after Gemini | ChatGPT, then the company server, then Claude |
+| 7 | Pictures: scanned PDFs too | Yes, as the last step |
+| 8 | Pictures: clicking by position on maps and drawings | Not yet |
+
+### Checks: where it stopped (2026-12-22)
+
+On `claude/checks-055266`, not merged. From that session's report; its new checks have only run file by file.
+
+- **Done:** the outdated browser checks are fixed (292 of 292 pass with them; on `main` five still fail and stop 39 more), and 29 rows have a new passing check.
+- **To trace:** PM-1, PM-7, PM-8, PV-2, PV-3 and PV-4 are switched off; PM-2 and PM-4 pass once and fail on a repeat.
+- **To write:** first run, desktop, SH-8, FO-6, the 🟡 intelligence rows, PV-5 (its fix is in: only this computer can open the app), a wake-up that failed, and the company PC steps.
+- **Then:** `core-status.mjs` must stop marking partly covered rows as verified; full core and main runs; refresh both lists.
+- **Gaps in the app it found:**
+  - Messages: threads don't open in place (MG-4); no "Edited" marks or reactions (MG-5); files show only as text (MG-6); @all isn't marked in the rooms list (MG-7); "Attach to right panel" opens an empty space (MG-9); a removed bridge can take in messages for up to 10 seconds (MG-17).
+  - Chat: answers from Messages have no source (PC-2); after Stop it says Working until the model finishes (PC-6); a room isn't shown as attached (PC-7).
+  - Needs you: the list isn't on Today (NY-1), and items don't say why they're there (NY-3).
 
 ## Next: a better harness, then research and messages on it (agreed 2026-12-06)
 
@@ -81,7 +111,7 @@ Checked against the history 2026-12-05 and already fixed, though still in the pe
 25. A background reviewer that suggests routines, skills and fixes from chats and memory (53).
 26. Why every chat shows "preparing" first: measure where the time goes (59).
 27. `@claude` and `@gemini` as teammates (43); Living Brain's memory (34); several smart folders per email (8, left); offer a routine when an ask repeats (routines plan step 8).
-28. (Planned in `WAKEUPS_AND_TODOS_PLAN.md`, step 3.) Wake Posty at a time ("Posty, join the 2:30 meeting and start recording"), added 2026-12-17. Reuse routines: Posty's `create_routine` already takes `every: "once"` with a date and time. Left: the run goes back to the chat or room it was asked in, not a new session; a "Posty · 14:30" marker on that message with Cancel; one-time routines drop off the Routines list after they run; the meeting itself needs a join/record tool (none today, maybe the Computer agent). Mockup first for the marker.
+28. (**Built 2026-12-22, with its marker in the chat**: `wake_me`, `modules/agent/wakeups.py`, step 3 of `WAKEUPS_AND_TODOS_PLAN.md`. Left: a tool to join and record a meeting. Also found: a routine that comes due in the moment the app is starting or stopping can be lost, since `schedule.due` is delivered with nobody to take it; wake-ups are kept, routines are as before.) Wake Posty at a time ("Posty, join the 2:30 meeting and start recording"), added 2026-12-17. Reuse routines: Posty's `create_routine` already takes `every: "once"` with a date and time. Left: the run goes back to the chat or room it was asked in, not a new session; a "Posty · 14:30" marker on that message with Cancel; one-time routines drop off the Routines list after they run; the meeting itself needs a join/record tool (none today, maybe the Computer agent). Mockup first for the marker.
 
 **Already done, from the same notes** (each with its item): reading a file in parts (2, 19); the Q&A card, with a box for something else (4d); the triage card with every field (4d); the size bar beside folders removed (4d); Done and Dismiss on brief lines, then the matter's own menu (4f); built-in routines out of the Routines count, and a new result marked (1, 36); reminders with Posty (10, 13); plugins with skills and MCP servers (11, 15, 18); folders and files instead of a filesystem or Notepad++ server (28); a routine that ran after it was turned off (32); `web_search` and `news_search`, and retrying DuckDuckGo (27); queueing messages (24); what a PST import does with rules and Sort (answered in 22); MCP tools allowed by default (17); the changelog (20); right-click menus with the icon rule, and nested corners (33); a routine when an email mentions me (21); Add-ons renamed Integrations (18); Matters' own page with a scrolling wheel, Done and Dismiss (4d); the page's background past the first screen (2026-11-29); archived mail leaving its folder (25); Gemini and Claude through their CLIs, with company SSO sign-in (29); GitHub through `gh` (30); stuck work never blocking quit (22); a chat made into a skill and a routine (1, 2026-12-03); `/` and `@` after the first message (37, 2026-11-29); the connectors health line refreshing (2026-11-29); `make start` rebuilding only when needed and `make run` (2026-11-29); faster reads, which made search slow (2026-11-29); the sent message at the top while the answer writes (46); the Computer agent (47); HTML and file links opening (50); a newer update found after Download (51); quick ask's crash with an approval waiting (52); stopping NexusAI stopping it (2026-12-04).
 
@@ -220,7 +250,6 @@ Set 2026-11-27, replacing the order of 2026-11-25. Item numbers stay as they are
 - 12. Meeting prep from mail, once Routines (1) is built.
 - Form filling from mail (`docs/FORM_FILLING_PLAN.md`).
 - Reaching Posty outside the app: Telegram, WhatsApp, or Teams at work (`docs/AGENT_HARNESS_PLAN.md`).
-- NexusAI as an MCP server for company coding assistants, after a security review. See `docs/reference/LANDSCAPE_2026-11-25.md`.
 - Name and identity (`docs/IDENTITY_PLAN.md`); rollout on company machines (`docs/WINDOWS_RELEASE_PLAN.md`).
 - "To try" at the end: on the real account, when the model allowance allows.
 
@@ -1412,6 +1441,33 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Open questions:** which of (a), (b) or (c) it was; what the real echo looks like: its sender, `transaction_id`, `m.mentions` and first line (the stored message's `raw` has all of them).
 **Done when:** fake-homeserver tests get a sent reply back in each shape above, one of them a participant list with the person's own id, in a group and in a `bot` room, before the send's answer and twice: no run starts and it's marked sent once. The person asking Posty in their own words afterwards still starts it.
 
+## 76. Models see images: Gemini first, then browser use
+
+**Planned 2026-12-22:** [`docs/IMAGES_PLAN.md`](IMAGES_PLAN.md). Not built; waiting for the person's word and the four answers in its §9.
+
+**What:** pictures reach the model as pictures. First on Gemini, for images the person attaches or that are in mail and documents. Then for browser use, so the Computer agent sees a screenshot of the page and not only its text.
+**Why:** asked by the person 2026-12-22. Seeing the page should improve navigation where the text alone isn't enough: icons with no name, canvases, maps, charts, pop-ups in the way.
+**Today:** no image is sent to any model. `modules/agent/providers.py` and `gateway.py` carry text only, the browser server's image answers are set by `--image-responses` in `modules/connectors/local.py`, and the browser-use skill is written for no vision.
+**Approach, to plan:** one image part in the model request, sent only by models that can see, with Gemini first and the text way kept for the rest. In the browser, text first and a screenshot when it's needed, since images cost more tokens.
+**Open questions:** masking works on text, so a picture could carry sensitive data out unmasked: what may be sent, and does it ask? Which other models come after Gemini? How long are pictures kept, and do old ones leave the context?
+**Done when:** Gemini answers about an attached picture; browser tasks that fail on text alone pass with a screenshot; a model that can't see works as before.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
+
+## 77. See every waiting wake-up in one place (asked for 2026-12-23)
+
+**What:** a list of the wake-ups agents are waiting on, from all chats, on the Routines page (PC-14).
+
+**Why:** the person shouldn't have to look through chats to find what's going to run and when.
+
+**Today:** a wake-up shows only in its own chat. `wakeups.list` (`modules/agent/module.py`, `wakeups.listing`) needs a `session`, and the Routines page leaves wake-ups out on purpose (`use = 'routine'`).
+
+**Approach:** recommended: the **Routines** page, as a "Wake-ups" group, soonest first. Both are an agent running by itself at a time; a reminder only tells the person something. Each row has its time, its purpose and its chat (a click opens it), with Cancel and Undo, and Run now on a missed one, the same as the marker in the chat. The query lists all chats when no session is given; no new table. Routines' own readers and counts stay as they are.
+
+**Decided (the person, 2026-12-23):** Routines. Mockup drawn: `output/wakeups-routines-mockup/v1.png`. Parked the same day, until where things stand is consolidated.
+
+**Open questions:** whether the sidebar's Routines count includes missed ones.
+
+**Done when:** one set in any chat appears there at once and goes when it has run or is cancelled; clicking it opens its chat; a missed one can be run from there; PC-14 has a passing check. Mockup first.

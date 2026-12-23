@@ -63,7 +63,7 @@ from nexusai.modules.agent import (
     tools,
     ui_stream,
 )
-from nexusai.modules.agent.context import PERSON, TurnRequest
+from nexusai.modules.agent.context import PERSON, WAKEUP, TurnRequest
 from nexusai.modules.agent.gateway import Layer
 from nexusai.modules.agent.model import GatewayChatModel
 from nexusai.modules.agent.prompt_data import untrusted
@@ -175,6 +175,13 @@ ORIGIN_NOTES = {
         " room.\n"
         "4. **Finish with** what's asked, what you found, and a reply they could send. Don't"
         " send anything."
+    ),
+    # Agreed with the person, word for word (WAKEUPS_AND_TODOS_PLAN §5.3).
+    WAKEUP: (
+        'This is a wake-up set in this chat on {when}, by {who}, for: "{purpose}". The person'
+        " may not be here.\n\n"
+        "Read back what was agreed. If it's still needed, do it now and say what you did. If it's"
+        " already done or no longer needed, say so in one line and stop."
     ),
     "subagent": "Your lead gave you this task. Nobody is waiting in the chat and nobody answers questions. Work only on the task, report it with team_close, then stop.",
 }
@@ -387,6 +394,7 @@ class SessionRuntime:
                         "text": turn["text"],
                         "created": turn["created"],
                         "origin": turn["origin"],
+                        "wakeup": _wakeup_of(turn),
                         "parts": [],
                     }
                 )
@@ -402,6 +410,7 @@ class SessionRuntime:
                     "parts": [json.loads(self._shown_part(session, p["part"])) for p in parts],
                     "feedback": turn["feedback"],
                     "origin": turn["origin"],
+                    "wakeup": _wakeup_of(turn),
                     "thread": _thread_of(turn["target"]),
                     "built": self._built(turn["id"]),
                 }
@@ -984,7 +993,7 @@ class SessionRuntime:
         return f"Available right now:\n- {mail}\n- {meaning}"
 
     def _agent(self, session: str, row: SessionRow, control: tools.RunControl) -> Any:
-        from nexusai.modules.agent import rooms
+        from nexusai.modules.agent import rooms, wakeups
 
         config = self.ctx.config
         latest = self.db.fetch_all(
@@ -1018,6 +1027,8 @@ class SessionRuntime:
         zone = own_context.get("timezone")
         now = datetime.now(ZoneInfo(zone)) if zone else datetime.now().astimezone()
         note = ORIGIN_NOTES.get(origin, ORIGIN_NOTES["schedule"])
+        if origin == WAKEUP:
+            note = wakeups.note(self.db, own_context.get("wakeup", 0), note)
         doing = team.session_task(self.db, session)
         subagent = doing is not None and bool(doing["subagent"]) and origin == team.TASK_ORIGIN
         if subagent:
@@ -1041,7 +1052,12 @@ class SessionRuntime:
             tools.GROUP_TOOLS
             if target.get("bulk_batch") is not None
             else tools.allowed_for(engine, origin, has_email),
-            tools.withheld_for(engine, suggests),
+            tools.withheld_for(engine, suggests)
+            | (
+                frozenset()
+                if engine == "session" and wakeups.allowed(self.db, session)
+                else wakeups.TOOLS
+            ),
         )
         built[:] = [tool for tool in built if policy.mode_allows_tool(mode, tool.name)]
         shown = tools.shown_for(engine, has_email)
@@ -1515,10 +1531,13 @@ class SessionRuntime:
         self._stopped.discard(session)
         if not stopped or session in self._send_now:
             self._send_now.discard(session)
-            from nexusai.modules.agent import rooms
+            from nexusai.modules.agent import rooms, wakeups
 
-            # Asks tagged in a room while this ran go first, as themselves; typed ones after.
-            if not rooms.run_waiting(self.ctx, self, session):
+            # Asks tagged in a room while this ran go first, as themselves, then a wake-up that
+            # came due; typed ones after.
+            if not rooms.run_waiting(self.ctx, self, session) and not wakeups.run_waiting(
+                self.ctx, self, session
+            ):
                 self._send_queued(session)
 
     def _announce_approvals(self, turn: int, pending: list[Any]) -> None:
@@ -1847,6 +1866,14 @@ class SessionRuntime:
                     yield ": keepalive\n\n"
         finally:
             remove()
+
+
+def _wakeup_of(turn: Any) -> int | None:
+    """The wake-up that started this run, so its marker stands where its words would."""
+    if turn["origin"] != WAKEUP:
+        return None
+    found = json.loads(turn["context"] or "{}").get("wakeup")
+    return int(found) if found is not None else None
 
 
 def _thread_of(target: str | None) -> int | None:

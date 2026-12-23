@@ -14,7 +14,7 @@ import { useDeveloperOptions } from "@/ui/client/settings";
 import { useEvents } from "@/ui/client/events";
 import { useTimeOnly } from "@/ui/client/format";
 import { useAgentName } from "@/ui/client/work";
-import { getChatDraft, isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useMarkSeen, useQueueMessage } from "@/ui/client/sessions";
+import { getChatDraft, isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useMarkSeen, useQueueMessage, useWakeUps } from "@/ui/client/sessions";
 import { useChannel, useCompactSession, useDismissChannel, useSessionContext, useSetContext, useTeamTasks } from "@/ui/client/work";
 import { Icon } from "@/ui/icons";
 import { useDateTime } from "@/ui/client/format";
@@ -50,7 +50,9 @@ import { factsOf, failureOf, roomReplyNeedsAttention, followUpsOf, sourcesOf, is
 import { ThinkingTrace } from "./ThinkingTrace";
 import { inkFor, splitMentions } from "./people";
 import { askAbout, NewLine, placeRoomMessages, RoomBar, roomAsChat, startedInRoom, useRoomLines } from "./RoomMessages";
-import type { ShownMessage } from "@/ui/client/contracts.generated";
+import { PastWakeUp, WaitingWakeUps, WakeUpMarker } from "./WakeUps";
+import { isWaiting, placeWakeUps } from "./placeWakeUps";
+import type { ShownMessage, WakeUp } from "@/ui/client/contracts.generated";
 
 const COPIED_MS = 1500;
 // Near enough to the end that the "to the latest" arrow isn't needed.
@@ -616,6 +618,13 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   };
   const lastAssistant = messages.findLastIndex((message) => message.role === "assistant");
   const placed = useMemo(() => placeRoomMessages(room ? roomLines.messages : [], messages), [room, roomLines.messages, messages]);
+  const wakeups = useWakeUps(id).data?.wakeups;
+  const markers = useMemo(() => placeWakeUps(wakeups ?? [], messages), [wakeups, messages]);
+  const waitingWakeUps = (wakeups ?? []).filter(isWaiting);
+  // The waiting ones whose marker is scrolled out of view.
+  const [outOfView, setOutOfView] = useState<readonly number[]>([]);
+  const markerHidden = useCallback((wakeup: number, hidden: boolean) => setOutOfView((now) => (now.includes(wakeup) === hidden ? now : hidden ? [...now, wakeup] : now.filter((one) => one !== wakeup))), []);
+  const marker = (wakeup: WakeUp, ranAt?: string | null) => <WakeUpMarker key={`wakeup-${wakeup.id}`} wakeup={wakeup} agent={agentName} ranAt={ranAt ?? null} onHidden={markerHidden} />;
   const bySourceId = useMemo(() => new Map(roomLines.messages.map((message) => [message.source_message_id, message])), [roomLines.messages]);
   const askRoom = (message: ShownMessage) => {
     const quoted = askAbout(message);
@@ -662,10 +671,13 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
     <Fragment key={message.id}>
       {room ? roomBubbles(placed.before.get(index)) : null}
       {room && startedInRoom(message) ? null : chatRow(message, index)}
+      {markers.after.get(index)?.map((wakeup) => marker(wakeup))}
     </Fragment>
   );
   const chatRow = (message: UIMessage, index: number) =>
-    message.role === "user" ? (
+    factsOf(message).wakeup ? (
+      markers.at.has(index) ? marker(markers.at.get(index)!, timeOf(message)) : <PastWakeUp time={timeOf(message)} agent={agentName} purpose={textOf(message)} />
+    ) : message.role === "user" ? (
       <div key={message.id} data-message={message.id} className="flex flex-col">
         <UserMessage message={message} persistentTime={Boolean(room)} {...(!managed ? { onEdit: edit } : {})} {...(room ? { note: t("rooms.toAgent", { agent: agentName }) } : {})} />
       </div>
@@ -714,12 +726,14 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             // the top while the answer grows below; past that height it simply grows.
             <div data-testid="chat-current" className="flex min-h-full shrink-0 flex-col gap-3">
               {messages.slice(anchorAt).map((message, at) => row(message, anchorAt + at))}
+              {markers.end.map((wakeup) => marker(wakeup))}
               {room ? roomBubbles(placed.after) : null}
               {thinking}
               <RoutineProposals session={id} />
             </div>
           ) : (
             <>
+              {markers.end.map((wakeup) => marker(wakeup))}
               {room ? roomBubbles(placed.after) : null}
               {thinking}
               <RoutineProposals session={id} />
@@ -745,6 +759,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
           {!managed ? <AttachedChips items={attached} reading={reading} onRemove={(ref) => setContext.mutate({ id, context: attached.filter((item) => item.ref !== ref).map((item) => item.ref) })} /> : null}
         {chat.error ? <ErrorState title={t("sessions.failed")} description={chat.error.message} /> : null}
           <TeamWorkingLine tasks={handedOut} />
+          {outOfView.length ? <WaitingWakeUps wakeups={waitingWakeUps} /> : null}
           {!managed ? <QueuedMessages session={id} agent={agentName} /> : null}
           <Composer
             value={text}

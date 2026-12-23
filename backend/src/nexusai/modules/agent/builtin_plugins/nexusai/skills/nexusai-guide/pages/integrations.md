@@ -1,10 +1,10 @@
 ---
 title: Integrations
-description: Plugins, skills, connectors (MCP servers), marketplaces and the built-in integrations.
+description: Plugins, skills, connectors (MCP servers), marketplaces and the built-in integrations; letting other agents read mail and tasks through NexusAI.
 ---
 # Integrations
 
-The Integrations page lists every plugin, connector and skill as one row with its own switch and a ⋯ menu, under Active and Not active. Search and the All, Connectors and Skills filters narrow it; the button on the right adds one. Each row opens its own page.
+The Integrations page lists every plugin, connector and skill as one row with its own switch and a ⋯ menu, under Active and Not active. Search and the All, Connectors and Skills filters narrow it; the button on the right adds one. Each row opens its own page. Agents outside NexusAI that read through it are in a group of their own, Uses NexusAI.
 
 ## What each kind is
 
@@ -43,6 +43,22 @@ Every plugin, skill and connector has a switch; off keeps it installed but unuse
 ## Many tools
 
 Once connectors bring more than 15 tools, the agents are told their names only, and find the ones a task needs with `find_tools` (by a few words, or the connector's name). What's found is theirs from the next step.
+
+## Other agents reading through NexusAI
+
+This is the other way round: an agent outside NexusAI, on this computer, reads the person's mail and tasks through it.
+
+- It works over MCP with the program `nexusai-mcp`, and NexusAI has to be open. The person connects one in Integrations, under Uses NexusAI. {{agent.session.name}} can't do it for them.
+- One is ready from the start under Uses NexusAI: "My agent", set to everything {{agent.session.name}} reads and tasks. Copy setup, on its row or its page, makes its key and copies the lines to paste into the other agent's MCP settings. Before that it has no key, so nothing can read through it. A window shows the lines too, with Copy again. The key is shown only that once; if it's lost, remove the agent and connect another.
+- Add makes one more the same way ("Agent 2") and opens its page. Clicking the name on its page renames it, connected or not.
+- Folders, on its page, lists Read by Posty, Kept private, Sent, Drafts and More (Archive, Spam, Trash), each with a tick; pointing at one with an arrow opens its folders beside it, as in the sidebar. A ticked folder brings the ones inside it, and a dash means only some are ticked.
+- A connected agent has a switch; off stops it at once. Its page has switches for Mail and Tasks, its folders, how far back (30 days, 90 days, a year or everything), attachment names (off at first), and Recent: what it asked for, kept 30 days. Remove, under ⋯, ends its key for good.
+- With Mail off, the folders and dates still decide which tasks it sees.
+- Kept private wins: a conversation in a Kept private folder that isn't shared stays hidden, wherever else it is, and so do its tasks.
+- It also lists tasks, each marked as accepted by the person or only suggested. One that came from mail the agent can't read isn't shown, nor one from a room or one an agent made without a source.
+- The same can be done in a terminal with `nexusai-mcp add`, `list`, `change`, `remove` and `log` (from a checkout, `uv run nexusai-mcp …` in `backend/`). The installed Windows app doesn't have that command, and an update there can break the setup: connect the agent again if it stops working.
+- They only read. They can't send, move, delete, mark as read, or add, accept or finish a task. Sensitive details are masked as they are for the model.
+- A folder that's renamed stays shared. One that's deleted or moved to Kept private stops being shared.
 
 ## When a connector changes
 

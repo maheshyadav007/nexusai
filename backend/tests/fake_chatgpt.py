@@ -149,6 +149,10 @@ def create_fake() -> FastAPI:
                 says := re.findall(r"then say ([^\"\\]+)", str(asks[-1:]))
             ):
                 yield event("response.output_text.delta", delta=says[-1])
+            elif last.get("type") == "function_call_output" and str(last["call_id"]).startswith(
+                "wake-"
+            ):
+                yield event("response.output_text.delta", delta="Will do. I'll be back here then.")
             elif last.get("type") == "function_call_output":
                 yield event("response.output_text.delta", delta=f"Tool said: {last['output'][:60]}")
             elif asked := re.search(r"use tool (\w+) (\{.*\})", said):
@@ -160,6 +164,22 @@ def create_fake() -> FastAPI:
                         "call_id": f"asked-{uuid.uuid4().hex}",
                         "name": asked.group(1),
                         "arguments": asked.group(2),
+                    },
+                )
+            elif later := re.search(r"In (\d+) minutes: (.+)", said):
+                yield event(
+                    "response.output_item.done",
+                    item={
+                        "type": "function_call",
+                        "call_id": f"wake-{uuid.uuid4().hex}",
+                        "name": "wake_me",
+                        "arguments": json.dumps(
+                            {
+                                "purpose": later[2],
+                                "minutes": int(later[1]),
+                                "person_asked": True,
+                            }
+                        ),
                     },
                 )
             elif "remind me" in said:
