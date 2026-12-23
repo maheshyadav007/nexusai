@@ -142,3 +142,46 @@ def test_looking_for_another_agents_tool_says_who_to_hand_it_to(
     assert loaded.startswith("Skill working-with-the-team loaded.")
     # A second load in the same turn doesn't repeat the whole skill.
     assert again.startswith("Skill working-with-the-team is already loaded above in this turn")
+
+
+def test_an_update_that_would_change_nothing_says_so_instead_of_updated() -> None:
+    """A setting the tool doesn't have used to be dropped, and the tool answered "Updated 1
+    conversations" with nothing changed (found 2026-12-23)."""
+    from types import SimpleNamespace
+
+    from pydantic import BaseModel
+
+    from nexusai.modules.agent import tools, work_tools
+    from nexusai.modules.agent.tool_errors import ToolFeedback
+
+    def call(name: str, schema: type[BaseModel], args: dict[str, object]) -> str:
+        request = SimpleNamespace(
+            tool_call={"name": name, "id": "c1", "args": args},
+            tool=SimpleNamespace(args_schema=schema),
+        )
+        ran = SimpleNamespace(content="ran", status="success")
+        return str(ToolFeedback([name]).wrap_tool_call(request, lambda _: ran).content)
+
+    mail, tasks = work_tools._ChangeMail, work_tools._ChangeTasks
+    # Not a setting it has, on its own or beside one it does have.
+    said = call("update_mail", mail, {"thread_ids": [1], "action": "star"})
+    assert said.startswith("Not done: update_mail has no setting called action. Nothing was")
+    assert "flagged" in said
+    said = call("update_mail", mail, {"thread_ids": [1], "read": True, "action": "star"})
+    assert said.startswith("Not done")
+    # No setting at all, or only empty ones.
+    for args in ({"thread_ids": [1]}, {"thread_ids": [1], "flagged": None}):
+        assert "nothing to change was given" in call("update_mail", mail, dict(args))
+    # In a list of changes, each one.
+    said = call(
+        "update_tasks",
+        tasks,
+        {"changes": [{"task_id": 1, "status": "done"}, {"task_id": 2, "state": "done"}]},
+    )
+    assert "no setting called state" in said
+    # Real changes run, turning something off included.
+    assert call("update_mail", mail, {"thread_ids": [1], "flagged": False}) == "ran"
+    assert call("update_tasks", tasks, {"changes": [{"task_id": 1, "clear_due": True}]}) == "ran"
+    # A quiet day's brief is one line, and reading tools aren't checked.
+    assert call("update_brief", tools._Brief, {"lead": "Nothing needs you."}) == "ran"
+    assert call("list_mail", mail, {"thread_ids": [1], "extra": 1}) == "ran"

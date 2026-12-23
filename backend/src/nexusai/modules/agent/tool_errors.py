@@ -69,6 +69,8 @@ RENAMED: dict[str, str] = {
 }
 # Filled in by the app, never by the model, so never shown or asked for.
 INJECTED = frozenset({"tool_call_id"})
+# These write the whole of something, so there's no "nothing given": a quiet day's brief is a line.
+WRITES_WHOLE = frozenset({"update_brief", "update_plan"})
 CLOSEST = 3
 DESCRIPTION_WORDS = 14
 
@@ -164,6 +166,41 @@ def bad_arguments(tool: str, schema_type: type[BaseModel] | None, error: Validat
             lines.append(f"Example: {tool}({example})")
     lines.append("Fix the call and try again.")
     return "\n".join(lines)
+
+
+def changes_nothing(tool: str, args: dict[str, Any], parsed: BaseModel) -> str | None:
+    """Why an update_ call wouldn't change what was asked: a setting the tool doesn't have, or
+    none given. Run as it is, the tool would leave everything alone and still answer Updated."""
+    if not tool.startswith("update_") or tool in WRITES_WHOLE:
+        return None
+    many = getattr(parsed, "changes", None)
+    pairs = (
+        list(zip(args["changes"], many, strict=False))
+        if isinstance(many, list) and isinstance(args.get("changes"), list)
+        else [(args, parsed)]
+    )
+    for given, one in pairs:
+        if not isinstance(given, dict) or not isinstance(one, BaseModel):
+            continue
+        fields = type(one).model_fields
+        settings = [n for n, f in fields.items() if n not in INJECTED and not f.is_required()]
+        unknown = [name for name in given if name not in fields and name not in INJECTED]
+        if unknown:
+            problem = f"{tool} has no setting called {', '.join(unknown)}"
+        elif settings and all(
+            getattr(one, name) == fields[name].get_default(call_default_factory=True)
+            for name in settings
+        ):
+            problem = "nothing to change was given"
+        else:
+            continue
+        return results.not_done(
+            problem,
+            "bad_input",
+            changed="Nothing was changed.",
+            next_move=f"It can change: {', '.join(settings)}.",
+        )
+    return None
 
 
 def unknown_tool(name: str, available: list[str], owner: str | None = None) -> str:
@@ -307,9 +344,12 @@ class ToolFeedback(AgentMiddleware):
         schema = getattr(tool, "args_schema", None)
         if isinstance(schema, type) and issubclass(schema, BaseModel):
             try:
-                schema.model_validate({**(call.get("args") or {}), "tool_call_id": call_id})
+                args = call.get("args") or {}
+                parsed = schema.model_validate({**args, "tool_call_id": call_id})
             except ValidationError as error:
                 return told(bad_arguments(name, schema, error))
+            if nothing := changes_nothing(name, args, parsed):
+                return told(nothing)
         try:
             return handler(request)
         except GraphBubbleUp, RunLimitReached, DailyCapReached:
