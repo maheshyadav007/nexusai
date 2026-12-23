@@ -162,6 +162,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-11 | The chat header names Posty, with its mascot, so it's clear who you're talking to | ☑️ |
 | PC-12 | "Do this at 2:30" or "check again on Friday" has Posty carry on in the same chat at that time, once, with what was said there; missed by less than a day it runs at the next start and says it's late, and it waits while the chat is busy | ☑️ |
 | PC-13 | A wake-up shows in its chat with its time, its purpose and Cancel, which can be undone; scrolled past, one line above the box says how many wait; one missed for longer says Missed, with Run now | ☑️ |
+| PC-14 | Every waiting wake-up, from all chats, is listed in one place on the Routines page: its time, its purpose and its chat, which a click opens; Cancel there too, and a missed one has Run now | ❌ |
 
 ## 11. Posty on mail
 
