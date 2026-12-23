@@ -174,7 +174,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PM-4 | Summarize a conversation on request; "N new since this summary" with Update | 🟡 |
 | PM-5 | Ask Posty about this email, from the email | 🟡 |
 | PM-6 | A conversation with a deadline gets a to-do with the date, in Needs you | 🟡 |
-| PM-7 | "Hide from AI": Posty never reads that conversation or sender | 🟡 |
+| PM-7 | "Hide from AI": Posty never reads that conversation or sender by itself; asked in a chat, it still can (decided 2026-12-22) | 🟡 |
 | PM-8 | Automated mail (newsletters, notifications) never reaches the model unless it could cost the person something | 🟡 |
 | PM-9 | Right-click Hide from AI (or Let the AI read on hidden mail) opens a dialog of one fixed size whose steps slide sideways under the step names Mail › Folder › Name (a finished one goes back to it). Mail: every [tag] in the subject and every sender in the conversation, ticked with counts (first tag ticked); ticked tags must all be in the subject (AND), ticked senders are any of them (OR), and the two groups combine with AND; a long list scrolls inside. Folder: the group itself (no folder) or one of its folders, then Hide; or New folder… slides to Name (prefilled from the tag, Show in Priority), then Create and hide. The group (Kept private / Read by Posty) is a line under the title; the footer has a ticked \"Move 539 now\" box for the mail already there, beside Back and Hide; Only this conversation stays on the first step | ☑️ |
 

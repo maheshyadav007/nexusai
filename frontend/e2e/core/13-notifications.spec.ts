@@ -152,7 +152,7 @@ test("NT-6 mute notifications from one sender, older ones too", async ({ page, r
     const oldRow = old.getByRole("listitem").filter({ hasText: "New mail matched a rule" }).first();
     await oldRow.hover();
     await oldRow.getByRole("button", { name: "Mute this sender" }).click();
-    await expect(page.getByText(`Muted ${sender}`)).toBeVisible();
+    await expect(page.getByText(`Muted ${sender}`, { exact: true })).toBeVisible();
     await post(request, "/api/commands/notifications.mute", { about: sender, muted: false });
     await page.unroute("**/api/queries/notifications.list");
     await page.keyboard.press("Escape");
@@ -161,7 +161,7 @@ test("NT-6 mute notifications from one sender, older ones too", async ({ page, r
     await row.hover();
     await shot(page, "NT-6");
     await row.getByRole("button", { name: `Mute ${sender}` }).click();
-    await expect(page.getByText(`Muted ${sender}`)).toBeVisible();
+    await expect(page.getByText(`Muted ${sender}`, { exact: true })).toBeVisible();
     await bankMail("NT-6 statement two");
     await expect.poll(async () => (await post(request, "/api/queries/threads.list", { folder: "all", limit: 500 })).threads.some((row: { subject: string }) => row.subject === "NT-6 statement two"), { timeout: 60_000 }).toBe(true);
     expect(await count(), "nothing new from the muted sender").toBe(1);

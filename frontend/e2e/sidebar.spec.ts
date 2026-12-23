@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 // holds the system folders and labels.
 const categories = ["Action needed", "Projects", "Finance", "People", "Travel", "Newsletters", "Team updates", "Reference", ...Array.from({ length: 12 }, (_, i) => `Project ${i + 1}`)].map((name, index) => ({ name, source: "user", in_priority: false, proposed: false, count: 40 - index, unread: 0 }));
 const folders = Array.from({ length: 2 }, (_, i) => ({ name: `Server ${i + 1}`, label: `Server ${i + 1}`, role: "other", here: 4, on_server: 4, unread: 0 }));
-const screenshots = "../output/sidebar-review-2026-11-23";
+const screenshots = "test-results/sidebar";
 
 test.beforeAll(async ({ request }) => {
   await request.post("/api/home/choose", { data: { path: `${process.env.E2E_HOME}/NexusAI` } });

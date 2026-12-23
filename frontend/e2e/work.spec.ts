@@ -422,6 +422,11 @@ test("agent screens open cleanly and what you add to memory is kept", async ({ p
 
 test("the new settings sections save, and the guard masks a sample", async ({ page }) => {
   await page.goto("/settings?section=permissions");
+  // The tools are the person's to set one by one only in Custom; in any other preset they're locked.
+  await expect(page.getByRole("radio", { name: /^Auto \/ YOLO/ })).toBeChecked();
+  await expect(page.getByRole("radiogroup", { name: "Sending", exact: true }).getByRole("radio").first()).toBeDisabled();
+  await page.getByRole("radio", { name: /^Custom/ }).click();
+  await expect(page.getByRole("radiogroup", { name: "Sending", exact: true }).getByRole("radio").first()).toBeEnabled();
   // One setting per section; a section opens to set its tools one by one.
   await expect(page.getByTestId("permission-section")).toHaveCount(9);
   await page.getByRole("button", { name: "Set Your computer tool by tool" }).click();
@@ -434,9 +439,10 @@ test("the new settings sections save, and the guard masks a sample", async ({ pa
   await expect(page.getByRole("combobox", { name: "Run commands" })).toHaveText(/Off/);
   await page.getByRole("combobox", { name: "Run commands" }).click();
   await page.getByRole("option", { name: "Ask first" }).click();
-  // Sending always asks, so allowing it isn't offered.
+  // Sending asks until the person approves it here, and all three are theirs to pick (2026-12-07).
+  await expect(page.getByRole("combobox", { name: "Send mail" })).toHaveText(/Ask first/);
   await page.getByRole("combobox", { name: "Send mail" }).click();
-  await expect(page.getByRole("option", { name: "Allow" })).toHaveCount(0);
+  await expect(page.getByRole("option")).toHaveText(["Approve", "Ask first", "Off"]);
   await page.keyboard.press("Escape");
   // A section's setting sets its tools, leaving trash asking.
   const mail = page.getByTestId("permission-section").filter({ hasText: "File, mark and draft" });
@@ -446,6 +452,8 @@ test("the new settings sections save, and the guard masks a sample", async ({ pa
   await expect(page.getByRole("combobox", { name: "Delete mail" })).toHaveText(/Ask first/);
   await expect(page.getByRole("combobox", { name: "Write drafts" })).toHaveText(/Approve/);
   await noViolations(page);
+  await page.getByRole("radio", { name: /^Auto \/ YOLO/ }).click();
+  await expect(page.getByRole("radio", { name: /^Auto \/ YOLO/ })).toBeChecked();
 
   await page.goto("/settings?section=guard");
   await page.getByRole("button", { name: "Test rules" }).click();

@@ -1,0 +1,162 @@
+import { expect, test, type Page } from "@playwright/test";
+import { answers, ask, connectMatrix, matrixSay, openCoreHome, post, setPreset, settle, shot, signIn, threadId } from "../mailbox";
+
+// Section 10 of docs/CORE_FEATURES.md, the rows where Posty answers (the made-up model).
+
+const tool = (name: string, input: Record<string, unknown>) => `use tool ${name} ${JSON.stringify(input)}`;
+const say = async (page: Page, text: string) => {
+  await page.getByRole("textbox", { name: "Message the agent" }).fill(text);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+};
+const status = (page: Page) => page.getByTestId("session-status");
+const last = (page: Page) => page.getByTestId("agent-message").last();
+
+test.beforeAll(async ({ request }) => {
+  await openCoreHome(request);
+  await signIn(request);
+});
+
+test.afterAll(async ({ request }) => {
+  await setPreset(request, "auto");
+});
+
+test("PC-1 the chat opens from anywhere, and covers the reader instead of squeezing it", async ({ page, request }) => {
+  const dock = page.getByTestId("assistant-dock");
+  for (const path of ["/today", "/matters", "/documents", "/planner/tasks", "/mail/all"]) {
+    await page.goto(path);
+    await settle(page);
+    await page.getByTestId("assistant-pill").click();
+    await expect(dock.getByRole("textbox").first(), path).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dock).toHaveCount(0);
+  }
+  await page.goto(`/mail/all/${await threadId(request, answers.vendor.subject)}`);
+  const reader = page.getByRole("heading", { name: answers.vendor.subject }).locator("xpath=ancestor::main[1]");
+  await expect(reader).toBeVisible();
+  const width = (await reader.boundingBox())!.width;
+  await page.getByTestId("assistant-pill").click();
+  await expect(dock).toBeVisible();
+  await page.waitForTimeout(600);
+  expect((await reader.boundingBox())!.width).toBe(width);
+  await shot(page, "PC-1");
+  test.info().annotations.push({ type: "partial", description: "the button and covering the reader pass; double-tap Ctrl is the desktop app's, checked on the company PC (TODO §B)" });
+});
+
+test("PC-2 an answer about mail, files and messages cites its sources, and a source opens the item", async ({ page, request }) => {
+  const id = await threadId(request, answers.search.subject);
+  await ask(page, `${tool("read_thread", { thread_ids: [id] })} then say Arjun wants it signed off by Friday [mail:${id}].`);
+  await expect(last(page)).toContainText("signed off by Friday");
+  await expect(last(page)).not.toContainText("[mail:");
+  await last(page).getByRole("link", { name: "Source 1" }).click();
+  await expect(page.getByTestId("thread-preview").getByRole("heading", { name: answers.search.subject })).toBeVisible();
+  await shot(page, "PC-2");
+
+  const { documents } = await post(request, "/api/queries/documents.list", { query: "pantry" });
+  await ask(page, `${tool("read_document", { key: documents[0].key })} then say One kumquat [doc:${documents[0].key}].`);
+  await expect(last(page)).toContainText("One kumquat");
+  await last(page).getByRole("link", { name: "Source 1" }).click();
+  await expect(page.getByRole("dialog").filter({ hasText: "pantry.txt" })).toBeVisible();
+
+  await connectMatrix(request);
+  const [room] = (await post(request, "/api/queries/messages.rooms", { active: 200 })).rooms;
+  await matrixSay(request, room.source_room_id, "ana.kim", "The demo is on Thursday.");
+  await ask(page, `${tool("messages_recent", { room: room.id })} then say The demo is on Thursday [message:${room.id}].`);
+  await expect(last(page)).toContainText("The demo is on Thursday");
+  test.fail(true, "Mail and files are cited and open. An answer from Messages has no source: a message can't be cited.");
+  await expect(last(page).getByRole("link", { name: "Source 1" })).toBeVisible({ timeout: 3000 });
+});
+
+test("PC-3 a chat says it's working, waiting for you, done, or failed and why", async ({ page }) => {
+  await ask(page, "a slow answer please");
+  await expect(status(page)).toContainText("Working");
+  await expect(status(page)).toContainText("Done", { timeout: 20_000 });
+  await say(page, "ask me something");
+  await expect(status(page)).toContainText("Waiting for you");
+  await page.getByRole("main").getByTestId("question-card").getByRole("radio", { name: "Monday" }).click();
+  await expect(status(page)).toContainText("Done");
+  await say(page, `${tool("list_tasks", {})} then fail`);
+  await expect(status(page)).toContainText(/Failed|Stopped with|Couldn't/, { timeout: 20_000 });
+  await shot(page, "PC-3");
+  await expect(page.getByRole("alert").filter({ hasText: /\w+ \w+/ }).first()).toBeVisible();
+});
+
+test("PC-4 a question from Posty comes as choices to click, with something else", async ({ page }) => {
+  await ask(page, "ask me something");
+  const card = page.getByRole("main").getByTestId("question-card");
+  await expect(card).toContainText("Which day works?");
+  await expect(card.getByRole("radio")).toHaveCount(2);
+  await shot(page, "PC-4");
+  await card.getByRole("radio", { name: "Tuesday" }).click();
+  await expect(last(page)).toContainText("They answered: Tuesday");
+  await say(page, "ask me something");
+  await card.getByRole("textbox", { name: /^Something else/ }).fill("Friday afternoon");
+  await card.getByRole("button", { name: "Continue" }).click();
+  await expect(last(page)).toContainText("They answered: Friday afternoon");
+});
+
+test("PC-5 an approval in the chat says exactly what will happen, with Approve and Decline", async ({ page, request }) => {
+  await setPreset(request, "confirm");
+  await ask(page, "please run a command");
+  const card = page.getByTestId("approval");
+  await expect(card).toContainText("echo from-the-agent");
+  await expect(status(page)).toContainText("Waiting for you");
+  await shot(page, "PC-5");
+  await card.getByRole("button", { name: "Approve once" }).click();
+  await expect(last(page)).toContainText("Tool said: from-the-agent");
+  await say(page, "send an email");
+  const mail = page.getByTestId("mail-card");
+  for (const words of ["sam@example.com", "Numbers", "Here they are."]) await expect(mail).toContainText(words);
+  await mail.getByRole("button", { name: "Don't send" }).click();
+  await expect(mail).toContainText("Not sent");
+  await expect(last(page)).toContainText("The person declined this");
+  await setPreset(request, "auto");
+});
+
+test("PC-6 Stop ends a running answer, and the chat carries on", async ({ page }) => {
+  await ask(page, "slow one to stop");
+  await expect(last(page)).toContainText("word1", { timeout: 10_000 });
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await page.waitForTimeout(1000);
+  const words = async () => (await last(page).innerText()).match(/word\d+/g)?.length;
+  const kept = await words();
+  await expect(status(page)).toContainText("Stopped", { timeout: 15_000 });
+  expect(await words(), "nothing is added after Stop").toBe(kept);
+  test.info().annotations.push({ type: "partial", description: "the text stops at once, but the status says Working until the model has finished sending" });
+  expect(await last(page).innerText()).not.toContain("word29");
+  await say(page, "Hello again");
+  await expect(last(page)).toContainText("Hello from");
+});
+
+test("PC-7 the email or room you're in is attached as a chip you can remove", async ({ page, request }) => {
+  await page.goto(`/mail/all/${await threadId(request, answers.vendor.subject)}`);
+  await page.getByRole("main").getByRole("button", { name: "Ask agent" }).click();
+  const chip = page.getByTestId("context-chip");
+  await expect(chip).toContainText(answers.vendor.subject);
+  await shot(page, "PC-7");
+  await page.getByRole("button", { name: /^Remove (?!from )/ }).click();
+  await expect(chip).toHaveCount(0);
+  await connectMatrix(request);
+  await page.goto("/messages");
+  await page.getByTestId("messages-room").first().click();
+  await expect(page.getByTestId("room-message").first()).toBeVisible();
+  await shot(page, "PC-7-room");
+  test.fail(true, "An email is a chip, removable. In a room the chat is the room itself: nothing says it's attached, and it can't be left out.");
+  await expect(chip).toBeVisible({ timeout: 3000 });
+});
+
+test("PC-9 copy an answer; edit and resend a question", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await ask(page, "Hello first");
+  await expect(last(page)).toContainText("Hello from gpt-best");
+  await last(page).hover();
+  await last(page).getByRole("button", { name: "Copy" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Hello from gpt-best");
+  const mine = page.getByTestId("user-message").first();
+  await mine.hover();
+  await mine.getByRole("button", { name: "Edit" }).click();
+  const box = page.getByRole("textbox", { name: "Message the agent" });
+  await expect(box).toHaveValue("Hello first");
+  await say(page, "Hello edited");
+  await expect(page.getByTestId("user-message").last()).toContainText("Hello edited");
+  await expect(page.getByTestId("agent-message")).toHaveCount(2);
+});
