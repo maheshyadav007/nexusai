@@ -136,29 +136,29 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 
 | ID | Feature | Status |
 |---|---|---|
-| NY-1 | Today shows a greeting, the morning brief and the Needs you list | 🟡 brief only |
+| NY-1 | Today shows a greeting, the morning brief and the Needs you list | ❌ |
 | NY-2 | Needs you lists everything waiting on the person: replies owed, decisions, tasks, approvals, reminders, in one list | ❌ split in two: the Needs you panel (approvals, suggestions) and the brief's Needs you matters; replies owed aren't listed |
-| NY-3 | Each item shows what, from whom, due when, and why | 🟡 |
+| NY-3 | Each item shows what, from whom, due when, and why | ❌ |
 | NY-4 | Each item has its action in place: Reply, Approve, Decline, Done, Snooze | ❌ Approve, Decline and Done are in place; Reply and Snooze aren't |
-| NY-5 | Done or replied items leave the list by themselves (sending a reply clears "reply owed") | 🟡 |
-| NY-6 | Posty's suggestions appear in the list with Accept and Decline | 🟡 |
-| NY-7 | Add a to-do by typing one line, with an optional date | 🟡 (Tasks) |
-| NY-8 | The brief's lines open their item; the brief and the list never disagree | 🟡 |
-| NY-9 | A due item reminds the person once at its time | 🟡 |
+| NY-5 | Done or replied items leave the list by themselves (sending a reply clears "reply owed") | ☑️ |
+| NY-6 | Posty's suggestions appear in the list with Accept and Decline | ☑️ |
+| NY-7 | Add a to-do by typing one line, with an optional date | ☑️ (Tasks) |
+| NY-8 | The brief's lines open their item; the brief and the list never disagree | ☑️ |
+| NY-9 | A due item reminds the person once at its time | ☑️ |
 
 ## 10. Posty (chat)
 
 | ID | Feature | Status |
 |---|---|---|
-| PC-1 | Open the chat from anywhere (button, double-tap Ctrl/Option); it covers the reader, never squeezes it | 🟡 squeezes |
-| PC-2 | Ask about mail, messages and files; the answer cites its sources, and a source opens the item | 🟡 |
-| PC-3 | Shows clearly: working, waiting for you, done, failed (with why) | 🟡 |
-| PC-4 | Questions from Posty appear as choices to click, with "something else" | 🟡 |
-| PC-5 | Approvals appear in the chat with what exactly will happen, and Approve / Decline | 🟡 |
-| PC-6 | Stop a running answer | 🟡 |
-| PC-7 | The current email or room is attached as a visible chip, removable | 🟡 |
+| PC-1 | Open the chat from anywhere (button, double-tap Ctrl/Option); it covers the reader, never squeezes it | 🟡 partly checked |
+| PC-2 | Ask about mail, messages and files; the answer cites its sources, and a source opens the item | ❌ |
+| PC-3 | Shows clearly: working, waiting for you, done, failed (with why) | ☑️ |
+| PC-4 | Questions from Posty appear as choices to click, with "something else" | ☑️ |
+| PC-5 | Approvals appear in the chat with what exactly will happen, and Approve / Decline | ☑️ |
+| PC-6 | Stop a running answer | 🟡 partly checked |
+| PC-7 | The current email or room is attached as a visible chip, removable | ❌ |
 | PC-8 | New chat; past chats listed, searchable; rename, pin, delete | ☑️ |
-| PC-9 | Copy an answer; edit and resend a question | 🟡 |
+| PC-9 | Copy an answer; edit and resend a question | ☑️ |
 | PC-11 | The chat header names Posty, with its mascot, so it's clear who you're talking to | ☑️ |
 | PC-12 | "Do this at 2:30" or "check again on Friday" has Posty carry on in the same chat at that time, once, with what was said there; missed by less than a day it runs at the next start and says it's late, and it waits while the chat is busy | ☑️ |
 | PC-13 | A wake-up shows in its chat with its time, its purpose and Cancel, which can be undone; scrolled past, one line above the box says how many wait; one missed for longer says Missed, with Run now | ☑️ |
@@ -168,42 +168,42 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 
 | ID | Feature | Status |
 |---|---|---|
-| PM-1 | Each new email that isn't automated gets importance, status (waiting on you / others / FYI) and a one-line reason | 🟡 |
-| PM-2 | Important mail goes to Priority; the rest stays reachable in Inbox | 🟡 |
-| PM-3 | The person can change importance or status, and Posty learns from it (replaced by IL-26 and IL-29 when they pass) | 🟡 |
-| PM-4 | Summarize a conversation on request; "N new since this summary" with Update | 🟡 |
-| PM-5 | Ask Posty about this email, from the email | 🟡 |
-| PM-6 | A conversation with a deadline gets a to-do with the date, in Needs you | 🟡 |
-| PM-7 | "Hide from AI": Posty never reads that conversation or sender by itself; asked in a chat, it still can (decided 2026-12-22) | 🟡 |
-| PM-8 | Automated mail (newsletters, notifications) never reaches the model unless it could cost the person something | 🟡 |
+| PM-1 | Each new email that isn't automated gets importance, status (waiting on you / others / FYI) and a one-line reason | ☑️ |
+| PM-2 | Important mail goes to Priority; the rest stays reachable in Inbox | ☑️ |
+| PM-3 | The person can change importance or status, and Posty learns from it (replaced by IL-26 and IL-29 when they pass) | ☑️ |
+| PM-4 | Summarize a conversation on request; "N new since this summary" with Update | ☑️ |
+| PM-5 | Ask Posty about this email, from the email | ☑️ |
+| PM-6 | A conversation with a deadline gets a to-do with the date, in Needs you | ☑️ |
+| PM-7 | "Hide from AI": Posty never reads that conversation or sender by itself; asked in a chat, it still can (decided 2026-12-22) | ☑️ |
+| PM-8 | Automated mail (newsletters, notifications) never reaches the model unless it could cost the person something | ❌ |
 | PM-9 | Right-click Hide from AI (or Let the AI read on hidden mail) opens a dialog of one fixed size whose steps slide sideways under the step names Mail › Folder › Name (a finished one goes back to it). Mail: every [tag] in the subject and every sender in the conversation, ticked with counts (first tag ticked); ticked tags must all be in the subject (AND), ticked senders are any of them (OR), and the two groups combine with AND; a long list scrolls inside. Folder: the group itself (no folder) or one of its folders, then Hide; or New folder… slides to Name (prefilled from the tag, Show in Priority), then Create and hide. The group (Kept private / Read by Posty) is a line under the title; the footer has a ticked \"Move 539 now\" box for the mail already there, beside Back and Hide; Only this conversation stays on the first step | ☑️ |
 
 ## 12. Messages (Matrix)
 
 | ID | Feature | Status |
 |---|---|---|
-| MG-1 | Rooms list: name, last message, time, unread count, mention mark; newest first | 🟡 |
-| MG-2 | Filter rooms: all, unread, mentions; search rooms by name | 🟡 |
-| MG-3 | A room shows messages in order, others left and the person right, with names and times | 🟡 |
-| MG-4 | Replies show the message they answer; a thread opens in place | 🟡 |
-| MG-5 | Edited messages say "edited"; deleted ones say "deleted"; reactions shown | 🟡 |
-| MG-6 | Files and images open in the app's reader | 🟡 |
-| MG-7 | Mentions of the person, their team and @all are marked, and counted in the rooms list | 🟡 |
-| MG-8 | Opening a room marks it read | 🟡 |
-| MG-9 | AI per room: Off (default), When I ask, Works for me; @posty in a room asks Posty there | 🟡 |
-| MG-10 | Posty's answers in a room are seen only in NexusAI while sending is off (the default) | 🟡 |
-| MG-12 | New Knox messages appear within 5 seconds | 🟡 |
-| MG-13 | Settings › Messenger holds every room's defaults (Posty triggers and modes, sending, the "Via Posty · <subtle line>" switch) with a live preview; a room's right-click menu overrides them (Send to room › Default/On/Off, Use defaults); Posty's final answer goes to the messenger as the mode allows (Auto sends, Confirm asks, Plan sends nothing), never its thinking; failed sends show with Retry | 🟡 no Playwright check yet (no Matrix server in the core suite); backend tests in test_matrix.py cover Auto/Confirm/Plan, defaults and Retry |
-| MG-14 | A message Matrix took but never echoed back within 5 minutes shows as failed, with Retry | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
-| MG-15 | Only the person's own message starting with @posty or posty (or a structured mention of their agent) calls their Posty; another member's never does, and Posty's room prompt works for its person alone; its messages say whose it is ("Via Mahesh's Posty") | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
-| MG-16 | Each Matrix room is a DM, group or channel (bridge's room_kind, m.direct, who may post, public join rule, two members); a room the person can't post in is read only and nothing is sent there | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
-| MG-17 | Bridges connect by handoff files in Home/messengers/, one per bridge: adding, changing or removing one takes effect at once, without a restart | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
-| MG-18 | People's profile (email, department, dept code, role, company, location, time zone, employee ID, nickname, human or bot) comes from the bridge's member events | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
-| MG-19 | In a Matrix DM, "@" + one of the person's names or ids from the mention list (not Not you, not a team) counts as mentioning them; a plain name doesn't, and groups still need the exact id | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
-| MG-20 | A message Posty sent never starts Posty when the messenger hands it back, by its ids or its text, in a group or a bot room; it's marked sent once, someone else's same short words stay theirs, and the person's next ask still works | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_message_wakeups.py |
-| MG-21 | A messenger's first import starts and notifies nothing; after it, only messages sent less than a day ago do, several mentions waiting in a room are one run, and nothing runs twice after a restart or a second sync | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_message_wakeups.py |
-| MG-22 | Someone naming the person in a room with that switch on makes at most one suggested task or reminder a message, with who asked, the room and the message; a thank-you makes none, and Posty sends nothing | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_message_todos.py |
-| MG-23 | A room in Plan mode can suggest tasks and reminders and changes nothing else; the suggestion stays if preparing the work fails | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_message_todos.py |
+| MG-1 | Rooms list: name, last message, time, unread count, mention mark; newest first | ☑️ |
+| MG-2 | Filter rooms: all, unread, mentions; search rooms by name | ☑️ |
+| MG-3 | A room shows messages in order, others left and the person right, with names and times | ☑️ |
+| MG-4 | Replies show the message they answer; a thread opens in place | ❌ |
+| MG-5 | Edited messages say "edited"; deleted ones say "deleted"; reactions shown | ❌ |
+| MG-6 | Files and images open in the app's reader | ❌ |
+| MG-7 | Mentions of the person, their team and @all are marked, and counted in the rooms list | ❌ |
+| MG-8 | Opening a room marks it read | ☑️ |
+| MG-9 | AI per room: Off (default), When I ask, Works for me; @posty in a room asks Posty there | ❌ |
+| MG-10 | Posty's answers in a room are seen only in NexusAI while sending is off (the default) | ☑️ |
+| MG-12 | New Knox messages appear within 5 seconds | ☑️ |
+| MG-13 | Settings › Messenger holds every room's defaults (Posty triggers and modes, sending, the "Via Posty · <subtle line>" switch) with a live preview; a room's right-click menu overrides them (Send to room › Default/On/Off, Use defaults); Posty's final answer goes to the messenger as the mode allows (Auto sends, Confirm asks, Plan sends nothing), never its thinking; failed sends show with Retry | ☑️ no Playwright check yet (no Matrix server in the core suite); backend tests in test_matrix.py cover Auto/Confirm/Plan, defaults and Retry |
+| MG-14 | A message Matrix took but never echoed back within 5 minutes shows as failed, with Retry | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
+| MG-15 | Only the person's own message starting with @posty or posty (or a structured mention of their agent) calls their Posty; another member's never does, and Posty's room prompt works for its person alone; its messages say whose it is ("Via Mahesh's Posty") | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
+| MG-16 | Each Matrix room is a DM, group or channel (bridge's room_kind, m.direct, who may post, public join rule, two members); a room the person can't post in is read only and nothing is sent there | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
+| MG-17 | Bridges connect by handoff files in Home/messengers/, one per bridge: adding, changing or removing one takes effect at once, without a restart | ❌ |
+| MG-18 | People's profile (email, department, dept code, role, company, location, time zone, employee ID, nickname, human or bot) comes from the bridge's member events | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
+| MG-19 | In a Matrix DM, "@" + one of the person's names or ids from the mention list (not Not you, not a team) counts as mentioning them; a plain name doesn't, and groups still need the exact id | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
+| MG-20 | A message Posty sent never starts Posty when the messenger hands it back, by its ids or its text, in a group or a bot room; it's marked sent once, someone else's same short words stay theirs, and the person's next ask still works | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_message_wakeups.py |
+| MG-21 | A messenger's first import starts and notifies nothing; after it, only messages sent less than a day ago do, several mentions waiting in a room are one run, and nothing runs twice after a restart or a second sync | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_message_wakeups.py |
+| MG-22 | Someone naming the person in a room with that switch on makes at most one suggested task or reminder a message, with who asked, the room and the message; a thank-you makes none, and Posty sends nothing | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_message_todos.py |
+| MG-23 | A room in Plan mode can suggest tasks and reminders and changes nothing else; the suggestion stays if preparing the work fails | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_message_todos.py |
 | MG-24 | The brief and Posty's "your day" list suggested tasks as "Suggested, not kept yet", with who asked and the room, never among the person's own tasks | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_message_todos.py |
 
 ## 13. Notifications
@@ -223,7 +223,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 |---|---|---|
 | ST-1 | Opens on You: name, role, signature, what matters to you (Posty's personal prompt) | ☑️ |
 | ST-2 | Accounts: mail account, Knox connection status, model sign-in; each with status and Test | ☑️ Knox waits for Messages |
-| ST-3 | Posty: model, what it may do without asking (send, move, delete: Allow / Ask / Off) | ❌ |
+| ST-3 | Posty: model, what it may do without asking (send, move, delete: Allow / Ask / Off) | ☑️ |
 | ST-4 | What Posty knows about you: see, edit and remove each item (replaced by IL-19 when it passes) | ☑️ |
 | ST-5 | Notifications: types on/off, quiet hours, sound | ☑️ |
 | ST-6 | Appearance: light, dark, follow system | ☑️ |
@@ -237,11 +237,11 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 
 | ID | Feature | Status |
 |---|---|---|
-| PV-1 | All data stays on this computer, encrypted; only the model call leaves, through NexusAI's own code | 🟡 |
-| PV-2 | Nothing is sent, moved or deleted by Posty without the person's setting allowing it | 🟡 |
-| PV-3 | Every action Posty took is listed with Undo where possible (replaced by IL-9 when it passes) | 🟡 |
-| PV-4 | Sensitive data (passwords, IDs, numbers) is masked before going to the model | 🟡 |
-| PV-5 | The app is reachable only from this computer | 🟡 |
+| PV-1 | All data stays on this computer, encrypted; only the model call leaves, through NexusAI's own code | 🟡 partly checked |
+| PV-2 | Nothing is sent, moved or deleted by Posty without the person's setting allowing it | ☑️ |
+| PV-3 | Every action Posty took is listed with Undo where possible (replaced by IL-9 when it passes) | ❌ |
+| PV-4 | Sensitive data (passwords, IDs, numbers) is masked before going to the model | ❌ |
+| PV-5 | The app is reachable only from this computer | ☑️ |
 | PV-6 | Another agent on this computer can read mail and tasks through NexusAI (`nexusai-mcp`) with a key of its own: only the folders shared with it (at first all that Posty reads), back to the date set, and only tasks that came from mail it may read, each marked accepted or suggested; masked, with every call in a log; switched off or removed, it reads nothing. All of it is done in Integrations, under Uses NexusAI, where one is ready from the start (what Posty reads, and tasks) and has no key until its setup is copied; its name is changed by clicking it, and its folders open in a menu beside each home, as in the sidebar | ☑️ masking, suggested tasks and the finer limits by `test_mcp_server.py` |
 
 ## 16. Desktop app (Windows)

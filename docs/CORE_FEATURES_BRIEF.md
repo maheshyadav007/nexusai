@@ -97,65 +97,65 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - SR-8 ☑️ No results offers a looser search
 
 ## 9. Needs you (Today)
-- NY-1 🟡 Greeting + brief + Needs you
+- NY-1 ❌ Greeting + brief + Needs you
 - NY-2 ❌ One list: replies, decisions, tasks, approvals, reminders
-- NY-3 🟡 What, who, due, why
+- NY-3 ❌ What, who, due, why
 - NY-4 ❌ Actions in place: Reply, Approve, Done, Snooze
-- NY-5 🟡 Items clear themselves when done
-- NY-6 🟡 Posty's suggestions: Accept/Decline
-- NY-7 🟡 Add a to-do in one line
-- NY-8 🟡 Brief and list always agree
-- NY-9 🟡 Reminds once when due
+- NY-5 ☑️ Items clear themselves when done
+- NY-6 ☑️ Posty's suggestions: Accept/Decline
+- NY-7 ☑️ Add a to-do in one line
+- NY-8 ☑️ Brief and list always agree
+- NY-9 ☑️ Reminds once when due
 
 ## 10. Posty chat
 - PC-1 🟡 Opens anywhere, covers reader
-- PC-2 🟡 Answers cite sources
-- PC-3 🟡 States: working, waiting, done, failed
-- PC-4 🟡 Click-to-answer questions
-- PC-5 🟡 Approvals in chat
+- PC-2 ❌ Answers cite sources
+- PC-3 ☑️ States: working, waiting, done, failed
+- PC-4 ☑️ Click-to-answer questions
+- PC-5 ☑️ Approvals in chat
 - PC-6 🟡 Stop button
-- PC-7 🟡 Current email/room as chip
+- PC-7 ❌ Current email/room as chip
 - PC-8 ☑️ History: search, rename, pin, delete
-- PC-9 🟡 Copy; edit and resend
+- PC-9 ☑️ Copy; edit and resend
 - PC-11 ☑️ Chat header names Posty, with its mascot
 - PC-12 ☑️ Carries on in the same chat at a set time, once; late ones say so
 - PC-13 ☑️ Wake-up marker in the chat: time, purpose, Cancel and Undo; "3 waiting" when scrolled past; Missed with Run now
 - PC-14 ❌ All waiting wake-ups in one place, on Routines: time, purpose, open its chat, Cancel, Run now
 
 ## 11. Posty on mail
-- PM-1 🟡 Importance, status, reason per email
-- PM-2 🟡 Important → Priority, rest in Inbox
-- PM-3 🟡 Learns from corrections (→ IL-26, IL-29)
-- PM-4 🟡 Summarize, then Update when new mail
-- PM-5 🟡 Ask Posty from an email
-- PM-6 🟡 Deadlines become to-dos
-- PM-7 🟡 Hide from AI
-- PM-8 🟡 Automated mail skips the model
+- PM-1 ☑️ Importance, status, reason per email
+- PM-2 ☑️ Important → Priority, rest in Inbox
+- PM-3 ☑️ Learns from corrections (→ IL-26, IL-29)
+- PM-4 ☑️ Summarize, then Update when new mail
+- PM-5 ☑️ Ask Posty from an email
+- PM-6 ☑️ Deadlines become to-dos
+- PM-7 ☑️ Hide from AI
+- PM-8 ❌ Automated mail skips the model
 - PM-9 ☑️ Hide from AI / Let the AI read: sliding steps Mail › Folder › Name
 
 ## 12. Messages (Matrix)
-- MG-1 🟡 Rooms: unread, mentions, newest first
-- MG-2 🟡 Filter and search rooms
-- MG-3 🟡 Room view: names, times, sides
-- MG-4 🟡 Replies and threads
-- MG-5 🟡 Edited, deleted, reactions
-- MG-6 🟡 Files open in app
-- MG-7 🟡 Mentions (you, team, @all) marked, counted
-- MG-8 🟡 Opening marks read
-- MG-9 🟡 AI per room, off by default
-- MG-10 🟡 Posty's answers stay in NexusAI while sending is off
-- MG-12 🟡 New messages within 5 s
-- MG-13 🟡 Settings › Messenger: defaults, sending, Via line, Retry
-- MG-14 🟡 Unconfirmed sends fail after 5 min
-- MG-15 🟡 Posty answers only its person
-- MG-16 🟡 Room kind; read-only rooms
-- MG-17 🟡 Handoff folder read live
-- MG-18 🟡 Profile fields from the bridge
-- MG-19 🟡 DMs: @name from the mention list
-- MG-20 🟡 Posty's own replies never start it
-- MG-21 🟡 History starts nothing; then a day back, once
-- MG-22 🟡 A mention suggests one to-do, with who and where
-- MG-23 🟡 Plan mode suggests, changes nothing else
+- MG-1 ☑️ Rooms: unread, mentions, newest first
+- MG-2 ☑️ Filter and search rooms
+- MG-3 ☑️ Room view: names, times, sides
+- MG-4 ❌ Replies and threads
+- MG-5 ❌ Edited, deleted, reactions
+- MG-6 ❌ Files open in app
+- MG-7 ❌ Mentions (you, team, @all) marked, counted
+- MG-8 ☑️ Opening marks read
+- MG-9 ❌ AI per room, off by default
+- MG-10 ☑️ Posty's answers stay in NexusAI while sending is off
+- MG-12 ☑️ New messages within 5 s
+- MG-13 ☑️ Settings › Messenger: defaults, sending, Via line, Retry
+- MG-14 ☑️ Unconfirmed sends fail after 5 min
+- MG-15 ☑️ Posty answers only its person
+- MG-16 ☑️ Room kind; read-only rooms
+- MG-17 ❌ Handoff folder read live
+- MG-18 ☑️ Profile fields from the bridge
+- MG-19 ☑️ DMs: @name from the mention list
+- MG-20 ☑️ Posty's own replies never start it
+- MG-21 ☑️ History starts nothing; then a day back, once
+- MG-22 ☑️ A mention suggests one to-do, with who and where
+- MG-23 ☑️ Plan mode suggests, changes nothing else
 - MG-24 🟡 Brief: suggested apart from their own tasks
 
 ## 13. Notifications
@@ -169,7 +169,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 ## 14. Settings
 - ST-1 ☑️ Opens on You (name, role, priorities)
 - ST-2 ☑️ Accounts: status + Test
-- ST-3 ❌ Posty: model, Allow/Ask/Off per action
+- ST-3 ☑️ Posty: model, Allow/Ask/Off per action
 - ST-4 ☑️ What Posty knows: edit, remove (→ IL-19)
 - ST-5 ☑️ Notifications, quiet hours, sound
 - ST-6 ☑️ Light / dark / system
@@ -181,10 +181,10 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 
 ## 15. Privacy
 - PV-1 🟡 Local, encrypted; only model calls leave
-- PV-2 🟡 Nothing done without your setting
-- PV-3 🟡 Action list with Undo (→ IL-9)
-- PV-4 🟡 Sensitive data masked
-- PV-5 🟡 Reachable only from this computer
+- PV-2 ☑️ Nothing done without your setting
+- PV-3 ❌ Action list with Undo (→ IL-9)
+- PV-4 ❌ Sensitive data masked
+- PV-5 ☑️ Reachable only from this computer
 - PV-6 ☑️ Other agents read shared mail and its tasks only, by key, logged
 
 ## 16. Desktop

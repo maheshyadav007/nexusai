@@ -32,7 +32,7 @@ Everything open, in groups that can be taken up together. Each is planned first;
 | 3 | Brief: a wider plate, and new lines during the day (IL-36, IL-38) | `BRIEF_PLAN.md` | parked (the person, 2026-12-22); its step 1 moved to category 1. The rest of the Mail agent and agent pages is mostly built |
 | 4 | Messages: team rooms (media later; encryption not needed, the Knox rooms aren't encrypted) | `TEAM_ROOMS_PLAN.md` | planned, later |
 | 5 | Posty chat, and finding what Posty makes (PC-8, PC-11; items 3, 58, 64). Item 55 is separate; the rest was left out by the person | `CHAT_AND_FILES_PLAN.md` | steps 1 and 2 built 2026-12-22; wake-ups go with a deleted chat too; left: item 55 |
-| 6 | Checks: 🟡 rows without a passing check, and the company PC list | `CORE_FEATURES.md`; section B below; "Checks: where it stopped" below | part done on `claude/checks-055266`, not merged; three behaviours wait for the person |
+| 6 | Checks: 🟡 rows without a passing check, and the company PC list | `CORE_FEATURES.md`; section B below; "Checks: where it stopped" below | the unreliable checks are fixed and merged 2026-12-23 (☑️ 93 → 128); the rows still without a check are listed below; three behaviours wait for the person |
 | 7 | Housekeeping: push `main`, loose files and worktrees, how modules call each other (72) | none | `main` pushed 2026-12-23 on the person's word; each later push needs it again; that day's fixes and the agent screens are pushed too. Five finished worktrees removed 2026-12-23. For 72, found in the 2026-12-23 audit: deleting a chat waits for its run in a short loop (`delete_chat.py`) instead of on an event, and `drafts.py`, `night_shift.py` and `rooms.py` read mail and message tables directly |
 | 8 | NexusAI for other agents, over MCP (MOD-5, PV-6) | `NEXUSAI_MCP_PLAN.md` | step 1 (email reading and tasks) and step 2 (the screen) built 2026-12-22; the installed Windows app needs a launcher whose path stays when it updates; the next group is for the person to pick. The security review noted on 2026-11-25 for company agents is still to do |
 | 9 | Models see pictures: Gemini first, then browser use (76) | `IMAGES_PLAN.md` | planned, not built; four answers needed (below) |
@@ -52,18 +52,16 @@ Nothing here is started until they answer.
 | 7 | Pictures: scanned PDFs too | Yes, as the last step |
 | 8 | Pictures: clicking by position on maps and drawings | Not yet |
 
-### Checks: where it stopped (2026-12-22)
+### Checks: where it stopped (2026-12-23)
 
-On `claude/checks-055266`, not merged. From that session's report; its new checks have only run file by file.
-
-- **Done:** the outdated browser checks are fixed (292 of 292 pass with them; on `main` five still fail and stop 39 more), and 29 rows have a new passing check.
-- **To trace:** PM-1, PM-7, PM-8, PV-2, PV-3 and PV-4 are switched off; PM-2 and PM-4 pass once and fail on a repeat.
-- **To write:** first run, desktop, SH-8, FO-6, the 🟡 intelligence rows, PV-5 (its fix is in: only this computer can open the app), a wake-up that failed, and the company PC steps.
-- **Then:** `core-status.mjs` must stop marking partly covered rows as verified; full core and main runs; refresh both lists.
+- **Done:** every check that was switched off is on again, and one full core run passes: 148 passed, 1 skipped. The main browser suite passes (292) and so does the backend (2,189). `core-status.mjs` marks a partly covered row 🟡, not ☑️. Known gaps are written in their checks as expected failures, and their rows are ❌.
+- **To write:** first run, desktop, SH-8, FO-6, the 🟡 intelligence rows, a wake-up that failed, and the company PC steps.
 - **Gaps in the app it found:**
   - Messages: threads don't open in place (MG-4); no "Edited" marks or reactions (MG-5); files show only as text (MG-6); @all isn't marked in the rooms list (MG-7); "Attach to right panel" opens an empty space (MG-9); a removed bridge can take in messages for up to 10 seconds (MG-17).
   - Chat: answers from Messages have no source (PC-2); after Stop it says Working until the model finishes (PC-6); a room isn't shown as attached (PC-7).
   - Needs you: the list isn't on Today (NY-1), and items don't say why they're there (NY-3).
+  - Privacy: passwords, card and Aadhaar numbers reach the model unmasked (PV-4); Posty's mail and task changes aren't in Activity (PV-3).
+  - Automated mail that could cost the person something isn't raised (PM-8). The person said on 2026-12-23 not to build around particular emails, so nothing is built for this; the row's wording is theirs to settle.
 
 ## Next: a better harness, then research and messages on it (agreed 2026-12-06)
 
