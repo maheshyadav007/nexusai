@@ -44,7 +44,7 @@ Nothing here is started until they answer.
 | # | Question | Recommended |
 |---|---|---|
 | 1 | In Custom, "Create plugins" set to Ask is ignored when the plugin has no server | **Answered 2026-12-23: no, leave it as it is** |
-| 2 | In Confirm actions, an integration's tool with no setting of its own runs without asking (may be intended: an integration that's on runs its tools) | Ask before tools that change something; read-only ones run |
+| 2 | In Confirm actions, an integration's tool with no setting of its own runs without asking (may be intended: an integration that's on runs its tools) | **Answered 2026-12-23: no.** An integration that's on runs its tools in every mode; no extra permissions, they mostly get in the way |
 | 3 | First-run setup says Posty always asks before sending, but the default mode sends without asking | Correct the words and keep the default (no forced asks) |
 | 4 | The to-do list mockup, `output/todo-list-mockup/` (`v1.png`, `v1-dark.png`) on `claude/wakeup-todo-mockups-67d3c0` | Yes, with suggestions in their own tab |
 | 5 | Pictures: what may be sent | What the person attaches goes; what an agent finds follows Off / Ask / Allow, Ask to start with |
