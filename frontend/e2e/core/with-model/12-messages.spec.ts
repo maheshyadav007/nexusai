@@ -1,7 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { MATRIX, connectMatrix, matrixSay, matrixUser, openCoreHome, post, sentToModel, shot, signIn } from "../mailbox";
+import { ASKED_BEFORE, MATRIX, connectMatrix, matrixSay, matrixUser, openCoreHome, post, sentToModel, shot, signIn } from "../mailbox";
 
 // Section 12 of docs/CORE_FEATURES.md: messages, on a made-up Matrix server (tests/matrix_demo.py).
 // Files in with-model/ run after the others: they sign in the fake model, which judges new mail.
@@ -11,7 +11,6 @@ const NAME = "Launch checks";
 const QUIET = "!quiet:nexus.local";
 const DM = "!dm-ana:nexus.local";
 const LOST = "!lost:nexus.local";
-const OLD = "!old:nexus.local";
 const NOTICES = "!notices:nexus.local";
 const ME = "mahesh.yadav";
 const ANA = "ana.kim";
@@ -56,8 +55,6 @@ test.beforeAll(async ({ request }) => {
   test.setTimeout(120_000);
   await openCoreHome(request);
   await signIn(request);
-  // For MG-21: what was asked before the messenger was ever connected.
-  if (!(await rooms(request)).length) await makeRoom(request, OLD, "Before NexusAI", [ME, ANA]).then(() => matrixSay(request, OLD, ME, "@posty this was asked before"));
   await connectMatrix(request);
   // After a failed check this runs again; the rooms are made once.
   await messenger(request, { send: false, posty_tag: true, defaults: DEFAULTS });
@@ -434,7 +431,7 @@ test("MG-20 Posty never answers its own message, and your next ask still works",
 });
 
 test("MG-21 a first import starts nothing, old messages don't either, and waiting mentions are one run", async ({ page, request }) => {
-  expect(await answersIn(request, await roomId(request, OLD))).toBe(0);
+  expect(await answersIn(request, await roomId(request, ASKED_BEFORE))).toBe(0);
   const late = await ownRoom(request, "Late mail");
   await matrixSay(request, late.source, ME, "@posty from two days ago", { timestamp: Date.now() - 2 * 86_400_000 });
   await expect.poll(async () => ((await post(request, "/api/queries/messages.room", { id: late.id })).messages as { text: string }[]).some((message) => message.text.includes("two days ago")), { timeout: 10_000 }).toBe(true);

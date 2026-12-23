@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { answers, ask, CONTROL, judged, openCoreHome, people, post, sentToModel, shot, signIn, threadId, threadRow } from "../mailbox";
+import { ask, CONTROL, judged, openCoreHome, people, post, sentToModel, shot, signIn, threadId, threadRow } from "../mailbox";
 
 // Section 11 of docs/CORE_FEATURES.md, the rows where Posty reads and judges mail (the made-up model).
 
@@ -117,7 +117,7 @@ test("PM-7 after Hide from AI, Posty isn't sent that sender's mail by itself; as
 test("PM-8 automated mail never reaches the model, unless it could cost the person something", async ({ request }) => {
   const auto = { "Auto-Submitted": "auto-generated", "List-Unsubscribe": "<mailto:u@shop.example>", "List-Id": "shop.example" };
   await post(request, CONTROL, { subject: "Spring sale", sender: "Shop <offers@shop.example>", body: "Everything narwhal is cheaper.", headers: auto });
-  await post(request, CONTROL, { subject: `${answers.ci.subjectPrefix} #900 passed`, sender: `${people.ci.name} <${people.ci.address}>`, body: "All axolotl checks passed.", headers: { "Auto-Submitted": "auto-generated" } });
+  await post(request, CONTROL, { subject: "Nightly build #900 passed", sender: "Nightly builds <nightly@builds.example>", body: "All axolotl checks passed.", headers: { "Auto-Submitted": "auto-generated" } });
   const sale = await threadId(request, "Spring sale");
   await judged(request, { subject: "Judged after the sale" });
   expect(await runs(request, sale)).toHaveLength(0);

@@ -70,6 +70,8 @@ test("NY-6 Posty's suggestions are in the list with Accept and Decline", async (
   await page.goto("/today");
   const list = await waiting(page);
   const review = list.getByRole("button", { name: "Review" });
+  // Many suggestions are folded behind Review.
+  await expect(review.or(list.getByTestId("proposal").first()).first()).toBeVisible();
   if (await review.isVisible()) await review.click();
   const row = (title: string) => list.getByTestId("proposal").filter({ hasText: title });
   await expect(row("Order the cake")).toContainText("Suggested task, due");

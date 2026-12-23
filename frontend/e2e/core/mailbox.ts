@@ -204,12 +204,22 @@ export const MATRIX = "http://127.0.0.1:8463";
 export const matrixUser = (name: string) => `@${name}:nexus.local`;
 const handoffs = () => join(process.env.E2E_HOME ?? "", "Core", "messengers");
 
+/** A room with an ask for Posty from before the messenger was ever connected (MG-21). */
+export const ASKED_BEFORE = "!old:nexus.local";
+
 /** Connects the Matrix server as a bridge does: by putting its handoff file in the Home. */
 export async function connectMatrix(request: APIRequestContext) {
+  const rooms = async () => (await post(request, "/api/queries/messages.rooms", { active: 200 })).rooms.length;
+  // Whichever check connects it first, that ask is already there.
+  if (!(await rooms())) {
+    await matrixSay(request, ASKED_BEFORE, "mahesh.yadav", { name: "Before NexusAI" }, { type: "m.room.name", state_key: "" });
+    for (const [who, displayname] of [["mahesh.yadav", "Mahesh Yadav"], ["ana.kim", "Ana Kim"]] as const) await matrixSay(request, ASKED_BEFORE, "mahesh.yadav", { membership: "join", displayname }, { type: "m.room.member", state_key: matrixUser(who) });
+    await matrixSay(request, ASKED_BEFORE, "mahesh.yadav", "@posty this was asked before");
+  }
   mkdirSync(handoffs(), { recursive: true });
   const from = join(process.env.E2E_HOME ?? "", "matrix");
   writeFileSync(join(handoffs(), "matrix.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(from, "handoff.json"), "utf8")), person_access_token_file: join(from, "person.token") }));
-  await expect.poll(async () => (await post(request, "/api/queries/messages.rooms", { active: 200 })).rooms.length, { timeout: 60_000 }).toBeGreaterThan(10);
+  await expect.poll(rooms, { timeout: 60_000 }).toBeGreaterThan(10);
 }
 
 /** An event in a Matrix room from anyone; returns its id. */
