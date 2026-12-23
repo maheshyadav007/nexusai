@@ -161,7 +161,7 @@ test("PC-9 copy an answer; edit and resend a question", async ({ page, context }
   await expect(page.getByTestId("agent-message")).toHaveCount(2);
 });
 
-test("PC-15 a picture attached in a chat goes with the message, and a model that can't see is told", async ({ page, request }) => {
+test("PC-15 a picture attached in a chat goes with the message as a picture", async ({ page, request }) => {
   const { id } = (await post(request, "/api/commands/session.create", { title: "A picture" })) as { id: string };
   await page.goto(`/agent/sessions/${id}?view=full`);
   await settle(page);
@@ -173,6 +173,6 @@ test("PC-15 a picture attached in a chat goes with the message, and a model that
   const call = await post(request, "/api/queries/modelCall.get", { session: id });
   const sent = (call.layers as { name: string; masked: string }[]).find((layer) => layer.name === "Task content")!.masked;
   expect(sent).toContain("whiteboard.png");
-  expect(sent).toContain("This model can't see pictures");
-  test.info().annotations.push({ type: "partial", description: "attaching and a model that can't see; what Gemini is sent is checked in test_pictures.py, on a made-up Google" });
+  expect(sent).toContain("[picture] image/png");
+  test.info().annotations.push({ type: "partial", description: "that it goes to the model; what ChatGPT, Claude and Gemini are each sent, Try again and a model that can't see are checked in test_pictures.py" });
 });

@@ -16,9 +16,17 @@ from mcp import StdioServerParameters
 from PIL import Image
 
 from nexusai.kernel.config import Config
-from nexusai.modules.agent import gemini_api, guard, pictures
+from nexusai.modules.agent import cli_runs, gemini_api, pictures
+from nexusai.modules.agent.claude_cli import ClaudeCliProvider
 from nexusai.modules.agent.module import current
-from nexusai.modules.agent.providers import Message, Picture, TextChunk, ToolCall
+from nexusai.modules.agent.providers import (
+    Message,
+    ModelRequest,
+    Picture,
+    TextChunk,
+    ToolCall,
+    _responses_input,
+)
 from nexusai.modules.connectors import local
 from test_agent_work import Script, wait
 from test_builtin_integrations import FAKE, add
@@ -169,6 +177,41 @@ def test_a_tools_picture_goes_inside_its_answer_from_gemini_3_and_beside_it_befo
     assert "parts" not in older[0]["functionResponse"] and older[1] == shown
 
 
+def test_chatgpt_and_claude_are_sent_pictures_before_their_words(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shot = Picture("image/png", "AAAA")
+    said = [
+        Message("user", "Look", pictures=[shot]),
+        Message("assistant", tool_calls=[ToolCall("a", "look", {})]),
+        Message("tool", "Here", tool_call_id="a", pictures=[shot]),
+    ]
+    seen = {"type": "input_image", "image_url": "data:image/png;base64,AAAA"}
+    asked, _, answered = _responses_input(said)
+    assert asked["content"] == [seen, {"type": "input_text", "text": "Look"}]
+    assert answered["output"] == [seen, {"type": "input_text", "text": "Here"}]
+
+    record = tmp_path / "claude.json"
+    fake = Path(__file__).with_name("fake_claude.py")
+    monkeypatch.setenv("NEXUSAI_CLAUDE_CLI", f"{sys.executable} {fake}")
+    monkeypatch.setenv("FAKE_CLAUDE_RECORD", str(record))
+    ctx = current().ctx
+    first = ModelRequest("claude-cli", "Be brief.", said[:1], thread="t")
+    list(ClaudeCliProvider(ctx).stream(first))
+    call = json.loads(record.read_text())
+    assert call["args"][-2:] == ["--input-format", "stream-json"]
+    blocks = json.loads(call["prompt"])["message"]["content"]
+    assert [b["type"] for b in blocks] == ["image", "text", "text"]
+    assert blocks[0]["source"] == {"type": "base64", "media_type": "image/png", "data": "AAAA"}
+    # Claude Code keeps the picture in its session, so the next message goes as plain text.
+    more = [*said[:1], Message("assistant", "Hello from Claude."), Message("user", "And?")]
+    list(ClaudeCliProvider(ctx).stream(ModelRequest("claude-cli", "Be brief.", more, thread="t")))
+    call = json.loads(record.read_text())
+    assert "--resume" in call["args"] and call["prompt"] == cli_runs.as_text(
+        [{"role": "user", "content": "And?"}]
+    )
+
+
 # The browser
 
 
@@ -223,14 +266,3 @@ def test_a_model_that_cant_see_gets_no_screenshot(
 ) -> None:
     (shot,) = look(client, script, {})
     assert not shot.pictures and pictures.CANT_SEE_SCREEN in shot.text
-
-
-def test_a_block_rule_keeps_screenshots_back(
-    client: TestClient, seeing: Script, browser: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    rules = guard.default_rules()
-    rules.rules[0].action = "block"
-    rules.rules[0].pattern = "never-in-this-test"
-    monkeypatch.setattr(guard, "load_rules", lambda home: rules)
-    (shot,) = look(client, seeing, {})
-    assert not shot.pictures and pictures.NOT_SENT_SCREEN in shot.text

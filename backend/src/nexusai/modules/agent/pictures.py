@@ -19,13 +19,12 @@ log = structlog.get_logger()
 # As many as tool results are kept (context.tool_results.keep_recent), about 1,120 tokens each.
 ATTACHED_SENT = 3
 LONGEST_SIDE = 2048
-# Three of these, encoded, stay under Google's 20 MB for one request.
-LARGEST = 4_000_000
+# Encoded, under Claude's 5 MB for a picture, and three under Google's 20 MB for a request.
+LARGEST = 3_600_000
 SCREENS_KEPT = 20
 
 CANT_SEE = "[This model can't see pictures, so picture {key} wasn't shown. Say so if it matters.]"
 CANT_SEE_SCREEN = "[This model can't see pictures, so work from the page's text.]"
-NOT_SENT_SCREEN = "[Not shown: a masking rule is set to Block, and a picture can't be checked.]"
 OLDER = "[Picture {key} isn't shown again. If it's needed, ask the person to attach it again.]"
 UNREADABLE = "[Picture {key} couldn't be opened, so you haven't seen it. Tell the person.]"
 UNREADABLE_SCREEN = "[The screenshot couldn't be opened. Work from the page's text.]"
@@ -89,7 +88,7 @@ def _attached(ctx: Context, key: str) -> Picture | None:
 
 
 def added(
-    ctx: Context, session: str | None, messages: list[Message], *, sees: bool, screens: bool
+    ctx: Context, session: str | None, messages: list[Message], *, sees: bool
 ) -> list[Message]:
     """The messages with their pictures, newest first until there are enough. What isn't shown is
     said in words, so the model doesn't guess at it."""
@@ -112,8 +111,6 @@ def added(
         if call and message.tool_call_id == call:
             if not sees:
                 notes.append(CANT_SEE_SCREEN)
-            elif not screens:
-                notes.append(NOT_SENT_SCREEN)
             elif picture := _opened(screen):
                 found.append(picture)
             else:

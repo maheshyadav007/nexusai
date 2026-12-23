@@ -131,6 +131,7 @@ def _usage(raw: Any) -> Usage | None:
 
 class ClaudeCliProvider:
     name = PREFIX
+    sees = True
 
     def __init__(self, ctx: Context) -> None:
         self.ctx = ctx
@@ -168,7 +169,11 @@ class ClaudeCliProvider:
         args += ["--effort", effort]
         if model := model_name(request.model):
             args += ["--model", model]
-        run = cli_runs.Run(args, cli_runs.as_text(chosen.send), folder, _env(), TIMEOUT_SECONDS)
+        said_to_it = cli_runs.as_text(chosen.send)
+        if any(turn.get("pictures") for turn in chosen.send):
+            args += ["--input-format", "stream-json"]
+            said_to_it = cli_runs.as_stream_json(chosen.send)
+        run = cli_runs.Run(args, said_to_it, folder, _env(), TIMEOUT_SECONDS)
         reader = ReplyReader(request.tools, bool(request.tools), starts_thinking=False)
         result: dict[str, Any] = {}
         wrote = False

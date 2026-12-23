@@ -1,8 +1,9 @@
 # Models see pictures: Gemini first, then the browser
 
-Status, 2026-12-23: **steps 1 and 3 built, asked for by the person** (item 76 in `TODO.md`), tested on the fake Google only. How they differ from the plan below:
+Status, 2026-12-23: **steps 1 and 3 built, asked for by the person** (item 76 in `TODO.md`), for ChatGPT, Claude and Gemini, tested without a real model. How they differ from the plan below:
 
-- **No new permission.** What the person attaches goes. A browser screenshot follows the Browser integration's own switch and tool setting, as decided for every integration's tools the same day. None goes while a masking rule is set to Block.
+- **ChatGPT and Claude too, not Gemini first** (the person, 2026-12-23). ChatGPT gets `input_image`; Claude Code gets one `stream-json` message with image blocks. The internal server doesn't, because the app can't tell whether its model sees.
+- **No new permission.** What the person attaches goes. A browser screenshot follows the Browser integration's own switch and tool setting, as decided for every integration's tools the same day. Pictures are never masked or held back, whatever the masking rules (the person, 2026-12-23).
 - **The agent decides when to look**, from the browser skill's rules (no name, a chart or map, something missing from the text, a click that changed nothing). The app's own rules in §5 (looking for a canvas, spotting unnamed buttons) are the next step if a real try shows the model doesn't look when it should.
 - **A screenshot is kept in memory only**, the newest for each chat, and the browser server's own copy is removed at once.
 - Steps 2 (mail and documents) and 4 (scanned PDFs) aren't built. `agent/pictures.py` has it all.

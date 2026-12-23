@@ -415,15 +415,8 @@ def stream_model(
     # The chat's or agent's model (the runtime passes the agent's own), else the default.
     provider, model = route(ctx, model_override)
     effort = effort or EFFORT_OVERRIDE
-    # Masking can't read a picture. One the person attached is theirs to send; a page the browser
-    # shows isn't sent while a rule says such text must never leave.
-    messages = pictures.added(
-        ctx,
-        session,
-        messages,
-        sees=getattr(provider, "sees", False),
-        screens=not any(compiled.rule.action == "block" for compiled in guard.rules),
-    )
+    # Pictures go as they are, never masked or held back (the person, 2026-12-23).
+    messages = pictures.added(ctx, session, messages, sees=getattr(provider, "sees", False))
     masked_layers = [Layer(layer.name, guard.mask(layer.text)) for layer in layers]
     masked_messages = [_mask_message(guard, message) for message in messages]
     masked_tools = [_mask_tool(guard, tool) for tool in tools or []]

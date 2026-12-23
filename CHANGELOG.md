@@ -5,8 +5,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-23
 
 **New**
-- Posty sees pictures on a Gemini model. Attach one with + in the chat (PNG, JPEG, WEBP, GIF, BMP or TIFF) and ask about it. It's shrunk and its hidden data, such as where a photo was taken, is removed before it goes. Details in a picture can't be masked. Other models say they can't see it.
-- In the browser, Posty and the Computer agent can look at a screenshot when a page's text isn't enough, such as an icon with no name or a chart. Only the newest one is sent, and it isn't kept on disk unless you ask for it to be saved. Details in it can't be masked, so none is sent while a masking rule is set to Block.
+- Posty sees pictures, on ChatGPT, Claude and Gemini. Attach one with + in the chat (PNG, JPEG, WEBP, GIF, BMP or TIFF) and ask about it. It's shrunk and its hidden data, such as where a photo was taken, is removed before it goes. Details in a picture aren't masked. A model on the internal server says it can't see it.
+- In the browser, Posty and the Computer agent can look at a screenshot when a page's text isn't enough, such as an icon with no name or a chart. Only the newest one is sent, and it isn't kept on disk unless you ask for it to be saved. Details in it aren't masked.
 
 **Changed**
 - Connecting another agent takes one step. Integrations has one ready under Uses NexusAI, "My agent", set to what Posty reads and your tasks: press Copy setup and paste it into the other agent. Until you do, it has no key and nothing can read through it. Click its name to rename it. Add makes one more the same way; the window with three steps is gone.

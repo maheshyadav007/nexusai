@@ -34,16 +34,33 @@ Turn = dict[str, Any]
 def conversation(request: ModelRequest) -> tuple[str, list[Turn]]:
     """The instructions (with the tools written out) apart, and the conversation."""
     messages = _chat_messages(request, native_tools=False)
-    return str(messages[0]["content"]), messages[1:]
+    turns = [
+        {**turn, "pictures": message.pictures} if message.pictures else turn
+        for turn, message in zip(messages[1:], request.messages, strict=True)
+    ]
+    return str(messages[0]["content"]), turns
+
+
+def _turn_text(turn: Turn) -> str:
+    role = {"user": "User", "assistant": "Assistant"}.get(str(turn["role"]), str(turn["role"]))
+    return f"## {role}\n\n{turn['content']}"
 
 
 def as_text(turns: list[Turn]) -> str:
     """The conversation, or what's new of it, as the one text the CLI reads."""
-    parts = []
+    return "\n\n".join(_turn_text(turn) for turn in turns) + "\n\n## Assistant\n"
+
+
+def as_stream_json(turns: list[Turn]) -> str:
+    """The same as one message with its pictures, each before the turn it belongs to."""
+    blocks: list[dict[str, Any]] = []
     for turn in turns:
-        role = {"user": "User", "assistant": "Assistant"}.get(str(turn["role"]), str(turn["role"]))
-        parts.append(f"## {role}\n\n{turn['content']}")
-    return "\n\n".join(parts) + "\n\n## Assistant\n"
+        for picture in turn.get("pictures", []):
+            source = {"type": "base64", "media_type": picture.mime, "data": picture.data}
+            blocks.append({"type": "image", "source": source})
+        blocks.append({"type": "text", "text": _turn_text(turn)})
+    blocks.append({"type": "text", "text": "## Assistant\n"})
+    return json.dumps({"type": "user", "message": {"role": "user", "content": blocks}}) + "\n"
 
 
 def _key(turn: Turn) -> str:

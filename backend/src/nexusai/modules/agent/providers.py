@@ -190,18 +190,25 @@ class ModelProvider(Protocol):
 def _responses_input(messages: list[Message]) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     for message in messages:
+        shown = [
+            {"type": "input_image", "image_url": f"data:{p.mime};base64,{p.data}"}
+            for p in message.pictures
+        ]
         if message.role == "tool":
+            said = [*shown, {"type": "input_text", "text": message.text}] if shown else message.text
             items.append(
                 {
                     "type": "function_call_output",
                     "call_id": message.tool_call_id,
-                    "output": message.text,
+                    "output": said,
                 }
             )
             continue
         if message.text:
             kind = "output_text" if message.role == "assistant" else "input_text"
-            items.append({"role": message.role, "content": [{"type": kind, "text": message.text}]})
+            items.append(
+                {"role": message.role, "content": [*shown, {"type": kind, "text": message.text}]}
+            )
         for call in message.tool_calls:
             items.append(
                 {
@@ -218,6 +225,7 @@ class ChatGptProvider:
     """A ChatGPT subscription, through the Codex backend."""
 
     name = "chatgpt"
+    sees = True
 
     def __init__(self, ctx: Context) -> None:
         self.ctx = ctx

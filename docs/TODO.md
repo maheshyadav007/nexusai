@@ -35,7 +35,7 @@ Everything open, in groups that can be taken up together. Each is planned first;
 | 6 | Checks: 🟡 rows without a passing check, and the company PC list | `CORE_FEATURES.md`; section B below; "Checks: where it stopped" below | the unreliable checks are fixed and merged 2026-12-23 (☑️ 93 → 128); the rows still without a check are listed below; the three permission questions are answered |
 | 7 | Housekeeping: push `main`, loose files and worktrees, how modules call each other (72) | none | `main` pushed 2026-12-23 on the person's word; each later push needs it again; that day's fixes and the agent screens are pushed too. Five finished worktrees removed 2026-12-23. For 72, found in the 2026-12-23 audit: deleting a chat waits for its run in a short loop (`delete_chat.py`) instead of on an event, and `drafts.py`, `night_shift.py` and `rooms.py` read mail and message tables directly |
 | 8 | NexusAI for other agents, over MCP (MOD-5, PV-6) | `NEXUSAI_MCP_PLAN.md` | step 1 (email reading and tasks) and step 2 (the screen) built 2026-12-22; the installed Windows app needs a launcher whose path stays when it updates; the next group is for the person to pick. The security review noted on 2026-11-25 for company agents is still to do |
-| 9 | Models see pictures: Gemini first, then browser use (76) | `IMAGES_PLAN.md` | steps 1 (attached in chat) and 3 (browser screenshots) built 2026-12-23, on the fake Google; left: a real try on the company account, then mail and documents, scanned PDFs |
+| 9 | Models see pictures: Gemini first, then browser use (76) | `IMAGES_PLAN.md` | steps 1 (attached in chat) and 3 (browser screenshots) built 2026-12-23 for ChatGPT, Claude and Gemini, without a real model; left: a real try on each, then mail and documents, scanned PDFs |
 
 ### Waiting for the person (2026-12-23)
 
@@ -48,7 +48,7 @@ Nothing here is started until they answer.
 | 3 | First-run setup says Posty always asks before sending, but the default mode sends without asking | **Done 2026-12-23:** the words are corrected, the default stays |
 | 4 | The to-do list mockup, `output/todo-list-mockup/` (`v1.png`, `v1-dark.png`) on `claude/wakeup-todo-mockups-67d3c0` | Yes, with suggestions in their own tab |
 | 5 | Pictures: what may be sent | What the person attaches goes, and browser screenshots follow the Browser integration (built 2026-12-23). Open: pictures in mail an agent finds |
-| 6 | Pictures: the next model after Gemini | ChatGPT, then the company server, then Claude |
+| 6 | Pictures: the next model after Gemini | **Done 2026-12-23:** ChatGPT and Claude see them too; the company server is left |
 | 7 | Pictures: scanned PDFs too | Yes, as the last step |
 | 8 | Pictures: clicking by position on maps and drawings | Not yet |
 
@@ -1441,7 +1441,7 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 
 ## 76. Models see images: Gemini first, then browser use
 
-**Built 2026-12-23, steps 1 and 3 of** [`docs/IMAGES_PLAN.md`](IMAGES_PLAN.md) (its status says how they differ from the plan): pictures attached in chat, and browser screenshots the agent asks for, on Gemini. **Left:** a real try with Gemini 3.8 Flash on the company account (does Code Assist take a picture in a message, and inside a tool's answer?); then pictures in mail and documents, scanned PDFs, and the next model.
+**Built 2026-12-23, steps 1 and 3 of** [`docs/IMAGES_PLAN.md`](IMAGES_PLAN.md) (its status says how they differ from the plan): pictures attached in chat, and browser screenshots the agent asks for, on ChatGPT, Claude and Gemini. **Left:** a real try with Gemini 3.8 Flash on the company account (does Code Assist take a picture in a message, and inside a tool's answer?); then pictures in mail and documents, scanned PDFs, and the internal server.
 
 **What:** pictures reach the model as pictures. First on Gemini, for images the person attaches or that are in mail and documents. Then for browser use, so the Computer agent sees a screenshot of the page and not only its text.
 **Why:** asked by the person 2026-12-22. Seeing the page should improve navigation where the text alone isn't enough: icons with no name, canvases, maps, charts, pop-ups in the way.

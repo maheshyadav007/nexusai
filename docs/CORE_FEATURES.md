@@ -163,8 +163,8 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-12 | "Do this at 2:30" or "check again on Friday" has Posty carry on in the same chat at that time, once, with what was said there; missed by less than a day it runs at the next start and says it's late, and it waits while the chat is busy | ☑️ |
 | PC-13 | A wake-up shows in its chat with its time, its purpose and Cancel, which can be undone; scrolled past, one line above the box says how many wait; one missed for longer says Missed, with Run now | ☑️ |
 | PC-14 | Every waiting wake-up, from all chats, is listed in one place on the Routines page: its time, its purpose and its chat, which a click opens; Cancel there too, and a missed one has Run now | ❌ |
-| PC-15 | A picture attached in a chat is seen by Posty on a model that can see (Gemini): sent the right way up, at most 2,048 pixels and without its hidden data, and again on Try again; the three newest stay in view. A model that can't see is told so in words | 🟡 partly checked |
-| PC-16 | In the browser, Posty and the Computer agent can look at a screenshot when the page's text isn't enough, on a model that can see. Only the newest goes, none is kept on disk unless asked to save one, and none goes while a masking rule is set to Block | 🟡 checked in `test_pictures.py` with a made-up browser server; not yet on a real page |
+| PC-15 | A picture attached in a chat is seen by Posty on a model that can see (ChatGPT, Claude, Gemini): sent the right way up, at most 2,048 pixels and without its hidden data, and again on Try again; the three newest stay in view. A model that can't see is told so in words | 🟡 partly checked |
+| PC-16 | In the browser, Posty and the Computer agent can look at a screenshot when the page's text isn't enough, on a model that can see. Only the newest goes, unmasked, and none is kept on disk unless asked to save one | 🟡 checked in `test_pictures.py` with a made-up browser server; not yet on a real page |
 
 ## 11. Posty on mail
 
