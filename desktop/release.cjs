@@ -80,7 +80,8 @@ function doctor(config) {
 async function snapshot(destination) {
   await fsp.mkdir(destination, { recursive: true });
   // Only tracked application files enter the build. Never copy .env, local Homes or node_modules.
-  const listed = capture('git', ['ls-files', '-z', '--', 'frontend', 'backend']).split('\0').filter(Boolean);
+  // The Makefile is there for the frontend check that reads it (tests/local-only.test.ts).
+  const listed = capture('git', ['ls-files', '-z', '--', 'frontend', 'backend', 'Makefile']).split('\0').filter(Boolean);
   if (!listed.length) throw new Error('No tracked application source found. Run from a Git checkout.');
   for (const relative of listed) {
     if (relative.split('/').some((part) => part === '.env' || part.startsWith('.env.'))) continue;
