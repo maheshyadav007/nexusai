@@ -1,7 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { answers, ask, CONTROL, judged, openCoreHome, people, post, sentToModel, shot, signIn, threadId, threadRow } from "../mailbox";
 
-// The fixme checks here are not settled: their failures have not been traced to the app or the check.
 // Section 11 of docs/CORE_FEATURES.md, the rows where Posty reads and judges mail (the made-up model).
 
 const day = (ahead: number) => new Date(Date.now() + ahead * 86_400_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
@@ -18,14 +17,14 @@ test.beforeAll(async ({ request }) => {
   await signIn(request);
 });
 
-test.fixme("PM-1 a new email gets importance, status and a one-line reason", async ({ page, request }) => {
+test("PM-1 a new email gets importance, status and a one-line reason", async ({ page, request }) => {
   for (const [subject, status, shown] of [["Sign the visitor form", "waiting_on_you", "Waiting on you"], ["Quote is coming", "waiting_on_others", "Waiting on others"], ["New canteen menu", "fyi", "FYI"]] as const) {
     const importance = status === "fyi" ? "low" : "high";
     const mail = await judged(request, { subject }, { importance, status, reason: `Because of ${subject}.` });
     expect(mail, subject).toMatchObject({ importance, status });
     await open(page, mail.id);
     await expect(page.getByRole("combobox", { name: /Status/ })).toHaveText(new RegExp(shown, "i"));
-    await expect(page.getByRole("combobox", { name: "Importance" })).toHaveText(new RegExp(importance, "i"));
+    await expect(page.getByRole("combobox", { name: "Importance" })).toHaveText(importance === "low" ? "Not important" : /high/i);
     await page.getByRole("button", { name: "Details" }).click();
     await expect(page.getByTestId("triage-run").first()).toContainText(`Because of ${subject}.`);
   }
@@ -98,7 +97,7 @@ test("PM-6 a conversation with a deadline gets a to-do with its date", async ({ 
   await shot(page, "PM-6");
 });
 
-test.fixme("PM-7 after Hide from AI, Posty isn't sent that sender's or that conversation's mail", async ({ page, request }) => {
+test("PM-7 after Hide from AI, Posty isn't sent that sender's mail by itself; asked in a chat, it can still read it", async ({ page, request }) => {
   const sender = "Lena Vogt <lena@clinic.example>";
   const mail = await judged(request, { subject: "Appointment", sender });
   await post(request, "/api/commands/mail.hide", { thread: mail.id, scope: "sender" });
@@ -110,13 +109,12 @@ test.fixme("PM-7 after Hide from AI, Posty isn't sent that sender's or that conv
   expect(await saw(request, "quokka")).toBe(false);
   await page.goto("/mail/all");
   await shot(page, "PM-7");
-  test.fail(true, "Mail kept private is never judged or sent by itself. Asked in chat, Posty can still search and read it, as you decided on 22 Dec; the row says never, so its words need changing.");
+  // Hidden from the AI isn't private from the person's own questions (decided 2026-12-22).
   await ask(page, `use tool read_thread ${JSON.stringify({ thread_ids: [later] })}`);
-  await expect(page.getByTestId("session-status")).toContainText("Done");
-  expect(await saw(request, "quokka")).toBe(false);
+  await expect.poll(() => saw(request, "quokka")).toBe(true);
 });
 
-test.fixme("PM-8 automated mail never reaches the model, unless it could cost the person something", async ({ request }) => {
+test("PM-8 automated mail never reaches the model, unless it could cost the person something", async ({ request }) => {
   const auto = { "Auto-Submitted": "auto-generated", "List-Unsubscribe": "<mailto:u@shop.example>", "List-Id": "shop.example" };
   await post(request, CONTROL, { subject: "Spring sale", sender: "Shop <offers@shop.example>", body: "Everything narwhal is cheaper.", headers: auto });
   await post(request, CONTROL, { subject: `${answers.ci.subjectPrefix} #900 passed`, sender: `${people.ci.name} <${people.ci.address}>`, body: "All axolotl checks passed.", headers: { "Auto-Submitted": "auto-generated" } });
@@ -127,6 +125,6 @@ test.fixme("PM-8 automated mail never reaches the model, unless it could cost th
   expect(await saw(request, "axolotl")).toBe(false);
   await post(request, CONTROL, { subject: "Final notice: payment overdue", sender: "Bank <no-reply@bank.example>", body: "Your capybara payment is overdue.", headers: { "Auto-Submitted": "auto-generated" } });
   const notice = await threadId(request, "Final notice: payment overdue");
+  test.fail(true, "Automated mail is kept from the model, but one that could cost the person something (an overdue payment) isn't raised either: it stays in Automated at normal importance.");
   await expect.poll(async () => (await threadRow(request, notice)).importance).toBe("high");
-  test.info().annotations.push({ type: "info", description: `sent to the model: ${await saw(request, "capybara")}` });
 });

@@ -4,7 +4,7 @@
 //
 // ✅ Confirmed: you looked at it in the app (or on the real account) and said it's right. Set by hand, kept.
 // ☑️ Verified: its automated check passes.
-// 🟡 Unverified: in the app, but no passing check yet (no check, or only a screenshot to judge).
+// 🟡 Unverified: in the app, but no passing check yet (no check, one that covers part of the row, or only a screenshot to judge).
 // ❌ Missing: its check fails, or it isn't built.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 
@@ -25,8 +25,8 @@ const walk = (suite) => {
     const test = spec.tests[0];
     const last = test?.results.at(-1);
     if (!id || !last) continue;
-    const look = (test.annotations ?? []).some((note) => note.type === "review");
-    outcome.set(id, last.status === "passed" ? (look ? "look" : "pass") : last.status === "skipped" ? "skip" : "fail");
+    const noted = (type) => (test.annotations ?? []).some((note) => note.type === type);
+    outcome.set(id, last.status === "passed" ? (noted("partial") ? "part" : noted("review") ? "look" : "pass") : last.status === "skipped" ? "skip" : "fail");
   }
   for (const child of suite.suites ?? []) walk(child);
 };
@@ -39,7 +39,7 @@ if (mainLog && existsSync(mainLog)) {
   }
 }
 
-const MARK = { pass: "☑️", look: "🟡", skip: "🟡", fail: "❌" };
+const MARK = { pass: "☑️", part: "🟡", look: "🟡", skip: "🟡", fail: "❌" };
 /** The new status for a row, from its check if it has one, else from what the row said before. */
 function status(id, before) {
   // Your ✅ stays, however it's written.
@@ -48,7 +48,7 @@ function status(id, before) {
   // A note says what its check doesn't cover yet; it stays while the check passes.
   const note = before.replace(/^(✅|☑️|🟡|❌|⚠️|\?)\s*/u, "").trim();
   if (found === "pass") return `☑️${note ? ` ${note}` : ""}`;
-  if (found) return `${MARK[found]}${found === "look" ? " judge the look" : found === "skip" ? " no check yet" : ""}`;
+  if (found) return `${MARK[found]}${found === "look" ? " judge the look" : found === "part" ? " partly checked" : found === "skip" ? " no check yet" : ""}`;
   if (before.startsWith("❌")) return `❌${note ? ` ${note}` : ""}`;
   return `🟡${note ? ` ${note}` : ""}`;
 }

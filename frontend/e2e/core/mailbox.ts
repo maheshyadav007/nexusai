@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { IMAP_PORT, MAIL_CONTROL, SMTP_PORT } from "../ports";
+import { IMAP_PORT, MAIL_CONTROL, MODEL, SMTP_PORT } from "../ports";
 
 /** The core checks' made-up mailbox, and what's right about it (the answer sheet). Every check
  *  reads its facts from here, so a test never hard-codes what the data happens to be. */
@@ -183,7 +183,7 @@ export async function signIn(request: APIRequestContext) {
 }
 
 /** Every request the fake model has had, as text. */
-export const sentToModel = async (request: APIRequestContext) => ((await (await request.get("http://127.0.0.1:8766/__sent")).json()) as unknown[]).map((body) => JSON.stringify(body));
+export const sentToModel = async (request: APIRequestContext) => ((await (await request.get(`${MODEL}/__sent`)).json()) as unknown[]).map((body) => JSON.stringify(body));
 
 /** What Posty may do: a preset, and in Custom each tool's own level. */
 export async function setPreset(request: APIRequestContext, mode: "auto" | "plan" | "confirm" | "custom", tools: Record<string, "allow" | "ask" | "off"> = {}) {
@@ -221,7 +221,7 @@ export interface Thread { id: number; subject: string; importance: string; statu
 
 /** An email that arrives now, judged by the made-up model as `triage` says; returns its conversation. */
 export async function judged(request: APIRequestContext, mail: { subject: string; body?: string; sender?: string } & Record<string, unknown>, triage: Record<string, unknown> = {}): Promise<Thread> {
-  await post(request, CONTROL, { sender: from("sara"), ...mail, body: `${mail.body ?? "Could you look at this?"}\n\n${"Thanks for your help with this. ".repeat(12)}\n\nTRIAGE ${JSON.stringify(triage)}` });
+  await post(request, MAIL_CONTROL, { sender: from("sara"), ...mail, body: `${mail.body ?? "Could you look at this?"}\n\n${"Thanks for your help with this. ".repeat(12)}\n\nTRIAGE ${JSON.stringify(triage)}` });
   const id = await threadId(request, mail.subject);
   await expect.poll(async () => ((await post(request, "/api/queries/triage.runs", { thread: id })).runs as unknown[]).length, { timeout: 30_000 }).toBeGreaterThan(0);
   return threadRow(request, id);
