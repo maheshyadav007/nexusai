@@ -17,6 +17,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Other agents find NexusAI after a quick restart.
 - Suggestions from the first mail setup are no longer saved again, as a new version each, every time new mail comes in or the app starts.
 - Posty no longer says it updated mail, tasks, reminders, folders, documents or routines when nothing was changed. It's told so, and can try again.
+- First-run setup no longer says Posty always asks before sending. That depends on the permissions you choose.
 
 ## 2026-12-22
 

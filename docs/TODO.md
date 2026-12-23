@@ -32,7 +32,7 @@ Everything open, in groups that can be taken up together. Each is planned first;
 | 3 | Brief: a wider plate, and new lines during the day (IL-36, IL-38) | `BRIEF_PLAN.md` | parked (the person, 2026-12-22); its step 1 moved to category 1. The rest of the Mail agent and agent pages is mostly built |
 | 4 | Messages: team rooms (media later; encryption not needed, the Knox rooms aren't encrypted) | `TEAM_ROOMS_PLAN.md` | planned, later |
 | 5 | Posty chat, and finding what Posty makes (PC-8, PC-11; items 3, 58, 64). Item 55 is separate; the rest was left out by the person | `CHAT_AND_FILES_PLAN.md` | steps 1 and 2 built 2026-12-22; wake-ups go with a deleted chat too; left: item 55 |
-| 6 | Checks: 🟡 rows without a passing check, and the company PC list | `CORE_FEATURES.md`; section B below; "Checks: where it stopped" below | the unreliable checks are fixed and merged 2026-12-23 (☑️ 93 → 128); the rows still without a check are listed below; three behaviours wait for the person |
+| 6 | Checks: 🟡 rows without a passing check, and the company PC list | `CORE_FEATURES.md`; section B below; "Checks: where it stopped" below | the unreliable checks are fixed and merged 2026-12-23 (☑️ 93 → 128); the rows still without a check are listed below; the three permission questions are answered |
 | 7 | Housekeeping: push `main`, loose files and worktrees, how modules call each other (72) | none | `main` pushed 2026-12-23 on the person's word; each later push needs it again; that day's fixes and the agent screens are pushed too. Five finished worktrees removed 2026-12-23. For 72, found in the 2026-12-23 audit: deleting a chat waits for its run in a short loop (`delete_chat.py`) instead of on an event, and `drafts.py`, `night_shift.py` and `rooms.py` read mail and message tables directly |
 | 8 | NexusAI for other agents, over MCP (MOD-5, PV-6) | `NEXUSAI_MCP_PLAN.md` | step 1 (email reading and tasks) and step 2 (the screen) built 2026-12-22; the installed Windows app needs a launcher whose path stays when it updates; the next group is for the person to pick. The security review noted on 2026-11-25 for company agents is still to do |
 | 9 | Models see pictures: Gemini first, then browser use (76) | `IMAGES_PLAN.md` | planned, not built; four answers needed (below) |
@@ -45,7 +45,7 @@ Nothing here is started until they answer.
 |---|---|---|
 | 1 | In Custom, "Create plugins" set to Ask is ignored when the plugin has no server | **Answered 2026-12-23: no, leave it as it is** |
 | 2 | In Confirm actions, an integration's tool with no setting of its own runs without asking (may be intended: an integration that's on runs its tools) | **Answered 2026-12-23: no.** An integration that's on runs its tools in every mode; no extra permissions, they mostly get in the way |
-| 3 | First-run setup says Posty always asks before sending, but the default mode sends without asking | Correct the words and keep the default (no forced asks) |
+| 3 | First-run setup says Posty always asks before sending, but the default mode sends without asking | **Done 2026-12-23:** the words are corrected, the default stays |
 | 4 | The to-do list mockup, `output/todo-list-mockup/` (`v1.png`, `v1-dark.png`) on `claude/wakeup-todo-mockups-67d3c0` | Yes, with suggestions in their own tab |
 | 5 | Pictures: what may be sent | What the person attaches goes; what an agent finds follows Off / Ask / Allow, Ask to start with |
 | 6 | Pictures: the next model after Gemini | ChatGPT, then the company server, then Claude |
