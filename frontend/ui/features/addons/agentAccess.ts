@@ -1,4 +1,4 @@
-import type { AddMcpConnection, MailCategory, McpConnection } from "@/ui/client/contracts.generated";
+import type { MailCategory, McpConnection, UpdateMcpConnection } from "@/ui/client/contracts.generated";
 import { folderTree, keptFromAi, type TreeRow } from "@/ui/shell/customMail";
 
 export type Side = "read" | "kept";
@@ -10,8 +10,6 @@ export interface Access {
   picked: ReadonlySet<string>;
   places: ReadonlySet<Place>;
 }
-
-export const FIRST_ACCESS: Access = { all: { read: true, kept: false }, picked: new Set(), places: new Set() };
 
 export function accessOf(connection: McpConnection, categories: readonly MailCategory[]): Access {
   const reads = new Set(categories.filter((item) => !keptFromAi(item)).map((item) => item.name));
@@ -26,7 +24,7 @@ export function accessOf(connection: McpConnection, categories: readonly MailCat
 /** What to send: each folder by the side it's on now, since the server refuses it from the other. */
 export function accessBody(access: Access, categories: readonly MailCategory[]) {
   const named = (side: Side) => (access.all[side] ? [] : categories.filter((item) => access.picked.has(item.name) && keptFromAi(item) === (side === "kept")).map((item) => item.name));
-  return { all_read: access.all.read, folders: named("read"), all_kept: access.all.kept, kept_folders: named("kept"), places: [...access.places] } satisfies Partial<AddMcpConnection>;
+  return { all_read: access.all.read, folders: named("read"), all_kept: access.all.kept, kept_folders: named("kept"), places: [...access.places] } satisfies Partial<UpdateMcpConnection>;
 }
 
 export const sideRows = (categories: readonly MailCategory[], side: Side): TreeRow[] => folderTree(categories, side === "kept");

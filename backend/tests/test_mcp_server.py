@@ -59,6 +59,7 @@ class App:
     ctx: Context
     token: str
     uid: int = 0
+    first: Any = None
 
     def post(self, path: str, body: Any, **headers: str) -> httpx.Response:
         return httpx.post(f"{self.url}{path}", json=body, headers=headers, trust_env=False)
@@ -176,11 +177,15 @@ def app(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iter
         time.sleep(0.02)
     assert server.started
     ctx = Context(bus=made.state.bus, config=replace(secured, home_dir=config.home), trace_id="t")
-    yield App(
+    running = App(
         url=f"http://127.0.0.1:{secured.port}",
         ctx=ctx,
         token=(tmp_path / "app-data" / TOKEN_FILE).read_text(),
     )
+    # The one that's there from the start has its own test.
+    [first] = running.person("queries", "mcp.connections")["connections"]
+    running.first = running.person("commands", "mcp.remove", id=first["id"]) and first
+    yield running
     server.should_exit = True
     thread.join(timeout=20)
 
@@ -538,7 +543,7 @@ def test_a_part_that_is_left_out_leaves_no_trace_on_the_conversation(app: App) -
             "INSERT INTO triage_runs (message, thread, time, status, summary) VALUES (?, ?, '', 'done', ?)",
             (newest, thread, f"The {SECRET} offer"),
         )
-    _, key = app.connect(days=30)
+    identifier, key = app.connect(days=30)
     text = app.everything(key, thread)
     assert SECRET not in text and "Old Boss" not in text and "hr@" not in text
     assert "1 email" in text and "Shall we talk?" in text
@@ -547,7 +552,7 @@ def test_a_part_that_is_left_out_leaves_no_trace_on_the_conversation(app: App) -
     assert "no conversation" in app.ask(key, "read_thread", thread_id=old)
     assert total(app.ask(key, "list_folders")) == 1
     # The whole of it is another matter.
-    app.person("commands", "mcp.update", id=1, days=None)
+    app.person("commands", "mcp.update", id=identifier, days=None)
     assert SECRET in app.ask(key, "read_thread", thread_id=thread)
 
 
@@ -795,6 +800,34 @@ def test_a_name_is_taken_once_and_a_failed_add_leaves_nothing(app: App) -> None:
         answer = app.post("/api/commands/mcp.add", body, **{TOKEN_HEADER: app.token})
         assert answer.status_code in {404, 409}
     assert len(app.person("queries", "mcp.connections")["connections"]) == 1
+
+
+def test_one_is_ready_from_the_start_and_reads_nothing_until_its_setup_is_given(app: App) -> None:
+    assert (app.first["name"], app.first["connected"]) == ("My agent", False)
+    assert app.first["mail"] and app.first["tasks"] and app.first["all_read"]
+    assert not (app.first["all_kept"] or app.first["places"] or app.first["attachments"])
+
+    app.folder("Projects")
+    app.email("Plan", folder="Projects")
+    app.connect("agent 2")
+    made = app.person("commands", "mcp.prepare")
+    assert (made["name"], made["connected"]) == ("Agent 3", False)
+    [stored] = app.ctx.bus.db.fetch_all(
+        "SELECT key_hash FROM mcp_connections WHERE id = ?", (made["id"],)
+    )
+    for guess in ("none:", stored["key_hash"]):
+        answer = app.post("/api/mcp", {"name": "list_mail"}, authorization=f"Bearer {guess}")
+        assert answer.status_code == 401
+    # Renamed and narrowed first, then connected: the limits hold from the first call.
+    app.person("commands", "mcp.update", id=made["id"], name="Release", all_read=False, folders=[])
+    added = app.person("commands", "mcp.connect", id=made["id"])
+    assert added["connection"]["name"] == "Release" and added["connection"]["connected"]
+    assert added["key"] in added["setup"]
+    assert "Plan" not in app.ask(added["key"], "list_mail")
+    # Asked for twice, the first key still works.
+    again = app.post("/api/commands/mcp.connect", {"id": made["id"]}, **{TOKEN_HEADER: app.token})
+    assert again.status_code == 409
+    assert app.ask(added["key"], "list_folders")
 
 
 def test_no_agent_in_the_app_can_change_connections() -> None:

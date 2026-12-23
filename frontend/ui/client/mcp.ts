@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { command, query } from "./api";
-import type { AddMcpConnection, McpConnections, UpdateMcpConnection } from "./contracts.generated";
+import type { McpConnections, UpdateMcpConnection } from "./contracts.generated";
 import { useHomeReady } from "./home";
 
 const CONNECTIONS = ["mcp-connections"];
@@ -18,11 +18,17 @@ export function useMcpCalls(connection: number) {
   return useQuery({ queryKey: ["mcp-calls", connection], queryFn: () => query("mcp.calls", { connection }), enabled: ready });
 }
 
-export function useAddMcpConnection() {
+/** One more, with the usual limits and a name to change. It has no key yet. */
+export function usePrepareMcpConnection() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: () => command("mcp.prepare", {}), onSuccess: () => client.invalidateQueries({ queryKey: CONNECTIONS }) });
+}
+
+export function useConnectMcpConnection() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: AddMcpConnection) => command("mcp.add", input),
-    // The answer holds the key, so it isn't kept once the sheet is gone.
+    mutationFn: (id: number) => command("mcp.connect", { id }),
+    // The answer holds the key, so it isn't kept once its window is gone.
     gcTime: 0,
     onSuccess: () => client.invalidateQueries({ queryKey: CONNECTIONS }),
   });

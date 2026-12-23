@@ -87,7 +87,7 @@ Not given: a task's notes, and why it looks done, which can quote mail.
 
 ## 6. Setting one up
 
-With NexusAI open, in Integrations: Add, then **Agent that uses NexusAI**. Or from a terminal:
+With NexusAI open, in Integrations, under Uses NexusAI: **Copy setup**. Or from a terminal:
 
 ```sh
 nexusai-mcp add "Research agent" --folder Projects --days 90
@@ -153,6 +153,14 @@ Each is a group of its own, off until switched on. **Anything worked out from ma
 - **Done when** an agent can be connected, narrowed to some folders, switched off and removed on the screen, and its key reads only what's ticked at each step (`PV-6` in `e2e/core/15-privacy.spec.ts`).
 - **Left: the installed Windows app.** Its setup is `resources\python\python.exe -m nexusai.api.mcp_program`, and that path has the version in it, so an update breaks the other agent's setup until it's connected again. It needs a small launcher beside NexusAI's own, whose path stays, checked on Windows.
 - **Not built:** replacing a lost key. Remove the agent and connect it again.
+
+**Changed 2026-12-23** (the person's call, `output/nexusai-mcp-mockup/v2.png`):
+
+- **One is ready from the start**, "My agent", with the limits in §2. It has no key until **Copy setup** (`mcp.connect`), so it reads nothing before that. Removed, it stays removed. A Home that already had connections doesn't get one.
+- **Add makes "Agent 2"** and so on the same way (`mcp.prepare`) and opens its page. The three-step sheet is gone: one page makes and changes a connection.
+- **Copy setup also shows the lines this once**, so a copy that failed loses nothing. Then the switch takes its place.
+- **Its name** is changed by clicking it.
+- **Folders** open in a menu beside each home, as in the sidebar.
 
 ### Step 3. The next group
 

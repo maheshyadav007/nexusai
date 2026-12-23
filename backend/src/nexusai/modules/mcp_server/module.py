@@ -15,6 +15,7 @@ import threading
 import time
 from collections import deque
 from datetime import UTC, datetime, timedelta
+from itertools import count
 from typing import Any
 
 import structlog
@@ -23,6 +24,7 @@ from pydantic import ValidationError
 from nexusai.contracts.mcp import (
     AddMcpConnection,
     CallMcpTool,
+    ConnectMcpConnection,
     ListMcpCalls,
     ListMcpConnections,
     McpAnswer,
@@ -34,6 +36,7 @@ from nexusai.contracts.mcp import (
     McpTool,
     McpTools,
     Place,
+    PrepareMcpConnection,
     RemoveMcpConnection,
     UpdateMcpConnection,
 )
@@ -76,10 +79,21 @@ CREATE INDEX mcp_calls_connection ON mcp_calls (connection, time);
 CREATE INDEX mcp_calls_time ON mcp_calls (time);
 """,
         ),
+        Migration(
+            "mcp_server_002",
+            # One is there from the start, to connect in one step. Its key comes with its setup.
+            """
+INSERT INTO mcp_connections (name, key_hash, mail, tasks, all_read, all_kept, places, created)
+  SELECT 'My agent', 'none:first', 1, 1, 1, 0, '[]', strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+  WHERE NOT EXISTS (SELECT 1 FROM mcp_connections);
+""",
+        ),
     ],
 )
 
 KEY_PREFIX = "nxa_"
+# In place of a key's hash until there's a key. No hash looks like it, so no key can match.
+NO_KEY = "none:"
 WINDOW_SECONDS = 60.0
 ASKED_CHARS = 1000
 WITHHELD = "[Not shared: it matches a rule in NexusAI that blocks it from leaving.]"
@@ -87,6 +101,10 @@ GROUPS: dict[str, dict[str, Tool]] = {"mail": mail_tools.TOOLS, "tasks": task_to
 
 _recent: dict[str, deque[float]] = {}
 _recent_lock = threading.Lock()
+
+
+def _new_key() -> str:
+    return KEY_PREFIX + secrets.token_urlsafe(32)
 
 
 def _hash(key: str) -> str:
@@ -106,6 +124,7 @@ def _views(ctx: Context) -> list[McpConnection]:
         McpConnection(
             id=row["id"],
             name=row["name"],
+            connected=not row["key_hash"].startswith(NO_KEY),
             on=bool(row["enabled"]),
             mail=bool(row["mail"]),
             tasks=bool(row["tasks"]),
@@ -183,7 +202,35 @@ def list_connections(_: ListMcpConnections, ctx: Context) -> McpConnections:
 
 @mcp_server_module.command("mcp.add")
 def add_connection(command: AddMcpConnection, ctx: Context) -> McpConnectionAdded:
-    key = KEY_PREFIX + secrets.token_urlsafe(32)
+    key = _new_key()
+    return McpConnectionAdded(
+        connection=_view(ctx, _insert(command, _hash(key), ctx)), key=key, setup=setup(key)
+    )
+
+
+@mcp_server_module.command("mcp.prepare")
+def prepare_connection(_: PrepareMcpConnection, ctx: Context) -> McpConnection:
+    taken = {view.name.casefold() for view in _views(ctx)}
+    name = next(name for n in count(2) if (name := f"Agent {n}").casefold() not in taken)
+    return _view(ctx, _insert(AddMcpConnection(name=name), NO_KEY + secrets.token_urlsafe(8), ctx))
+
+
+@mcp_server_module.command("mcp.connect")
+def connect_connection(command: ConnectMcpConnection, ctx: Context) -> McpConnectionAdded:
+    _view(ctx, command.id)
+    key = _new_key()
+    with ctx.bus.unit_of_work() as work:
+        # Only one with no key, so a second click never breaks the setup already pasted.
+        if not work.tx.execute(
+            "UPDATE mcp_connections SET key_hash = ? WHERE id = ? AND key_hash LIKE ?",
+            (_hash(key), command.id, f"{NO_KEY}%"),
+        ).rowcount:
+            raise CommandError("mcp.connected", "This agent is already connected.", 409)
+        work.emit("mcp.changed", {"id": command.id}, source="mcp_server", trace_id=ctx.trace_id)
+    return McpConnectionAdded(connection=_view(ctx, command.id), key=key, setup=setup(key))
+
+
+def _insert(command: AddMcpConnection, key_hash: str, ctx: Context) -> int:
     with ctx.bus.unit_of_work() as work:
         identifier = int(
             work.tx.execute(
@@ -191,7 +238,7 @@ def add_connection(command: AddMcpConnection, ctx: Context) -> McpConnectionAdde
                 " places, days, attachments, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     _name(work.tx, command.name),
-                    _hash(key),
+                    key_hash,
                     int(command.mail),
                     int(command.tasks),
                     int(not command.folders if command.all_read is None else command.all_read),
@@ -207,7 +254,7 @@ def add_connection(command: AddMcpConnection, ctx: Context) -> McpConnectionAdde
         _share(work.tx, identifier, [] if command.all_read else command.folders, False)
         _share(work.tx, identifier, [] if command.all_kept else command.kept_folders, True)
         work.emit("mcp.changed", {"id": identifier}, source="mcp_server", trace_id=ctx.trace_id)
-    return McpConnectionAdded(connection=_view(ctx, identifier), key=key, setup=setup(key))
+    return identifier
 
 
 @mcp_server_module.command("mcp.update")

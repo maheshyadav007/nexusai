@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { MailCategory, McpConnection } from "../ui/client/contracts.generated";
-import { accessBody, accessOf, countOn, FIRST_ACCESS, isOn, sideRows, toggleFolder, toggleSide, type Access } from "../ui/features/addons/agentAccess";
+import { accessBody, accessOf, countOn, isOn, sideRows, toggleFolder, toggleSide, type Access } from "../ui/features/addons/agentAccess";
+
+const FIRST_ACCESS: Access = { all: { read: true, kept: false }, picked: new Set(), places: new Set() };
 
 const folder = (name: string, parent: string | null = null, ai_reads = true) => ({ name, parent, ai_reads, source: "user", proposed: false, in_priority: false, count: 1 }) as MailCategory;
 const ALL = [folder("PLM"), folder("Release", "PLM"), folder("Defects", "PLM"), folder("Old", "Defects"), folder("Swarm"), folder("HR", null, false), folder("Pay", "HR", false)];

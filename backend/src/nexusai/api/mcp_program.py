@@ -158,6 +158,8 @@ def _reads(connection: dict[str, Any]) -> str:
 
 def _show(connection: dict[str, Any]) -> None:
     state = "on" if connection["on"] else "off"
+    if not connection["connected"]:
+        state = "not connected"
     used = (connection["last_used"] or "never")[:16].replace("T", " ")
     print(f"{connection['name']} ({state}): {_reads(connection)}. Last used: {used}")
 

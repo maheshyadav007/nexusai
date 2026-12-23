@@ -38,50 +38,73 @@ const both = async (page: Page, id: string) => {
   await shot(page, id);
 };
 
-test("PV-6 another agent is connected, narrowed to some folders, switched off and removed, and reads only what's ticked", async ({ page, request, context }) => {
+test("PV-6 an agent is ready to connect, renamed, narrowed to some folders, switched off and removed, and reads only what's ticked", async ({ page, request, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/settings?section=general");
   await page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name: "Follow system" }).click();
   await page.goto("/addons");
+  // One is there from the start, not connected; Add makes another the same way.
+  const mine = page.getByTestId("integration-outside").filter({ hasText: "My agent" });
+  await expect(mine).toContainText("Read by Posty, tasks · Not connected yet");
+  await expect(mine.getByRole("switch")).toHaveCount(0);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("menuitem", { name: "Agent that uses NexusAI" }).click();
-  const sheet = page.getByTestId("connect-agent");
-  await sheet.getByRole("textbox", { name: "Name" }).fill("Release agent");
-  await expect(sheet.getByText("Available")).toBeVisible();
-  await sheet.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("heading", { name: "Agent 2" })).toBeVisible();
+  await page.getByRole("button", { name: "More for Agent 2" }).click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await expect(page).toHaveURL(/\/addons$/);
 
-  // Only Read by Posty and tasks at first, everything folded.
-  await expect(sheet.getByRole("checkbox", { name: /^Read by Posty/ })).toBeChecked();
-  await expect(sheet.getByRole("checkbox", { checked: true })).toHaveCount(2);
-  await expect(sheet.getByRole("checkbox", { name: "Yours and suggested" })).toBeChecked();
-  await expect(sheet.getByText("Read by Posty, tasks")).toBeVisible();
-  await expect(sheet.getByRole("checkbox", { name: "Suppliers" })).toHaveCount(0);
-  await both(page, "PV-6-access");
-  // One folder instead, which brings the one in it.
-  await sheet.getByRole("checkbox", { name: /^Read by Posty/ }).click();
-  await sheet.getByRole("button", { name: "Folders in Read by Posty" }).click();
-  await sheet.getByRole("checkbox", { name: "Suppliers" }).click();
-  await sheet.getByRole("button", { name: "Folders in Suppliers" }).click();
-  await expect(sheet.getByRole("checkbox", { name: "Supplier reviews" })).toBeChecked();
-  await expect(sheet.getByText("2 folders, tasks")).toBeVisible();
+  // Its name is changed by clicking it; Escape keeps the old one.
+  await mine.getByRole("link").click();
+  await page.getByRole("button", { name: "My agent", exact: true }).click();
+  await page.getByRole("textbox", { name: "Rename" }).fill("Nope");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "My agent", exact: true }).click();
+  await page.getByRole("textbox", { name: "Rename" }).fill("Release agent");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Release agent" })).toBeVisible();
+
+  // Its folders open beside each home, as in the sidebar. One folder instead of all brings the one in it.
+  await page.getByRole("button", { name: /^Folders/ }).click();
+  const picks = page.getByRole("dialog", { name: "Folders", exact: true });
+  await expect(picks.getByRole("checkbox", { name: /^Read by Posty/ })).toBeChecked();
+  await expect(picks.getByRole("checkbox", { checked: true })).toHaveCount(1);
+  await picks.getByRole("checkbox", { name: /^Read by Posty/ }).click();
+  await picks.getByRole("checkbox", { name: /^Read by Posty/ }).hover();
+  const read = page.getByRole("dialog", { name: "Folders in Read by Posty" });
+  await read.getByRole("checkbox", { name: "Suppliers" }).click();
+  await read.getByRole("button", { name: "Folders in Suppliers" }).click();
+  await expect(read.getByRole("checkbox", { name: "Supplier reviews" })).toBeChecked();
+  await expect(picks.getByRole("checkbox", { name: /^Read by Posty/ })).toHaveAttribute("aria-checked", "mixed");
   await both(page, "PV-6-folders");
-  await sheet.getByRole("searchbox", { name: "Find a folder" }).fill("sign");
-  await expect(sheet.getByRole("checkbox", { name: "Sign-offs" })).not.toBeChecked();
-  await expect(sheet.getByRole("checkbox", { name: "Suppliers" })).toHaveCount(0);
-  await sheet.getByRole("searchbox", { name: "Find a folder" }).fill("");
-  await sheet.getByRole("button", { name: "Connect", exact: true }).last().click();
+  await read.getByRole("searchbox", { name: "Find a folder" }).fill("sched");
+  await expect(read.getByRole("checkbox", { name: "Schedules" })).not.toBeChecked();
+  await expect(read.getByRole("checkbox", { name: "Suppliers" })).toHaveCount(0);
+  // One Escape for the menu beside, one for the list.
+  await page.keyboard.press("Escape");
+  await expect(read).toHaveCount(0);
+  await expect(picks).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(picks).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Folders 2 folders" })).toBeVisible();
 
-  // The setup, with its key, shown and copied this once.
-  await expect(sheet.getByText("The key is shown once")).toBeVisible();
+  // The setup, with its key, copied at once and shown this once.
+  await page.getByRole("button", { name: "Copy setup" }).click();
+  const setupWindow = page.getByRole("dialog", { name: "Setup for the other agent" });
+  await expect(setupWindow.getByText("The key is shown once")).toBeVisible();
+  await expect(setupWindow).toContainText("NEXUSAI_MCP_KEY");
   await both(page, "PV-6-setup");
-  await sheet.getByRole("button", { name: "Copy setup" }).click();
+  await setupWindow.getByRole("button", { name: "Copy again" }).click();
   const setup = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as { mcpServers: { nexusai: { env: Record<string, string> } } };
   const key = setup.mcpServers.nexusai.env.NEXUSAI_MCP_KEY ?? "";
   expect(key).toMatch(/^nxa_/);
-  await sheet.getByRole("button", { name: "Done" }).click();
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await setupWindow.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("button", { name: "Copy setup" })).toHaveCount(0);
+  await expect(page.getByRole("switch", { name: "Use Release agent" })).toBeChecked();
+  await page.goto("/addons");
   const row = page.getByTestId("integration-outside").filter({ hasText: "Release agent" });
-  await expect(row).toContainText("Mail, tasks · Not used yet");
+  await expect(row).toContainText("2 folders, tasks · Not used yet");
 
   // Its key reads the ticked folder and nothing else.
   const found = await ask(request, key, "list_mail");
@@ -99,12 +122,19 @@ test("PV-6 another agent is connected, narrowed to some folders, switched off an
   await expect(page.getByTestId("outside-call")).toHaveText([/^Searched “zephyr” · 0 found/, new RegExp(`^Opened “(Re: )?${answers.vendor.subject}”`), /^Listed mail · 1/]);
   await expect(page.getByRole("switch", { name: "Attachments" })).not.toBeChecked();
   await page.getByRole("button", { name: /^Folders/ }).click();
-  const picks = page.getByRole("dialog", { name: "Folders" });
-  await picks.getByRole("button", { name: "Folders in Kept private" }).click();
-  await picks.getByRole("checkbox", { name: "Sign-offs" }).click();
-  await expect(picks.getByRole("checkbox", { name: "Sign-offs" })).toBeChecked();
+  // By keyboard: the right arrow opens what's beside a row.
+  await picks.getByRole("checkbox", { name: /^Kept private/ }).focus();
+  await page.keyboard.press("ArrowRight");
+  const kept = page.getByRole("dialog", { name: "Folders in Kept private" });
+  await kept.getByRole("checkbox", { name: "Sign-offs" }).click();
+  await expect(kept.getByRole("checkbox", { name: "Sign-offs" })).toBeChecked();
   await both(page, "PV-6-picks");
+  // One Escape for the menu beside, one for the list.
   await page.keyboard.press("Escape");
+  await expect(kept).toHaveCount(0);
+  await expect(picks).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(picks).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Folders 3 folders" })).toBeVisible();
   await expect.poll(async () => (await post(request, "/api/queries/mcp.connections")).connections[0].kept_folders).toEqual(["Sign-offs"]);
   expect((await ask(request, key, "search_mail", { query: answers.search.subjectWord })).text).toContain(answers.search.subject);

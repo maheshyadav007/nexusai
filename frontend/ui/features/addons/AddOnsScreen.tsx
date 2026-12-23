@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import { useAddBuiltIn, useBuiltIns, useConnectors, useSetConnectorEnabled } from "@/ui/client/connectors";
 import type { BuiltInIntegration, BuiltInPlugin, Connector, InstalledPlugin, InstallResult } from "@/ui/client/contracts.generated";
 import { desktopApi } from "@/ui/client/desktop";
 import { useLeadName } from "@/ui/client/home";
+import { usePrepareMcpConnection } from "@/ui/client/mcp";
 import { useBuiltInPlugins, useInstall, usePlugins, useSetAgentEnabled, useSetPluginEnabled, useSetSkillEnabled, useSkills } from "@/ui/client/work";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { AddSkill, Proposal } from "@/ui/features/agent/SkillsScreen";
-import { ConnectAgent, useOutsideAgents } from "@/ui/features/addons/ConnectAgent";
+import { useOutsideAgents } from "@/ui/features/addons/ConnectAgent";
 import { AddServer } from "@/ui/features/connectors/ConnectorsScreen";
 import { Icon, type IconName } from "@/ui/icons";
 import { Badge } from "@/ui/primitives/Badge";
@@ -27,6 +29,7 @@ import { Pressable } from "@/ui/primitives/Pressable";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { Switch } from "@/ui/primitives/Switch";
+import { useToast } from "@/ui/primitives/Toast";
 import { t, tn } from "@/ui/strings";
 
 /** What one install did, in a sentence or a few. */
@@ -353,9 +356,12 @@ export function AddOnsScreen() {
   const install = useInstall();
   const lead = useLeadName();
   const assistant = useAssistant();
+  const router = useRouter();
+  const toast = useToast();
+  const prepare = usePrepareMcpConnection();
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
-  const [adding, setAdding] = useState<"agent" | "link" | "connector" | "skill" | "upload" | null>(null);
+  const [adding, setAdding] = useState<"link" | "connector" | "skill" | "upload" | null>(null);
   const [uploaded, setUploaded] = useState<InstallResult | null>(null);
   const words = search.trim().toLowerCase();
   // Neither a connector nor a skill, so those two filters leave it out.
@@ -382,7 +388,7 @@ export function AddOnsScreen() {
     { id: "connector", label: t("addons.add.connector"), onSelect: () => setAdding("connector") },
     { id: "skill", label: t("addons.add.skill"), onSelect: () => setAdding("skill") },
     { id: "upload", label: t("addons.add.upload"), onSelect: () => void upload() },
-    { id: "agent", label: t("outside.add"), divider: true, onSelect: () => setAdding("agent") },
+    { id: "agent", label: t("outside.add"), divider: true, onSelect: () => prepare.mutate(undefined, { onSuccess: (agent) => router.push(`/addons/agent/${agent.id}`), onError: (error) => toast({ title: error.message, tone: "danger" }) }) },
     { id: "make", label: t("addons.install.make", { name: lead }), divider: true, onSelect: () => assistant.start({ text: t("addons.install.makePrompt"), title: t("addons.install.makePrompt") }) },
   ];
   return (
@@ -412,7 +418,6 @@ export function AddOnsScreen() {
         </div>
       ) : outside.length ? null : <EmptyState icon="connectors" title={t(words ? "addons.noMatch" : "addons.empty")} />}
       <Dialog title={t("addons.add.link")} description={t("addons.install.label")} open={adding === "link"} onOpenChange={(open) => setAdding(open ? "link" : null)}><InstallBox /></Dialog>
-      <ConnectAgent open={adding === "agent"} onOpenChange={(open) => setAdding(open ? "agent" : null)} />
       <AddServer open={adding === "connector"} onOpenChange={(open) => setAdding(open ? "connector" : null)} />
       <Dialog title={t("skills.add")} open={adding === "skill"} onOpenChange={(open) => setAdding(open ? "skill" : null)}><AddSkill /></Dialog>
       <Dialog title={t("addons.add.upload")} description={t("addons.upload.hint")} open={adding === "upload"} onOpenChange={(open) => setAdding(open ? "upload" : null)}><InstallBox /></Dialog>

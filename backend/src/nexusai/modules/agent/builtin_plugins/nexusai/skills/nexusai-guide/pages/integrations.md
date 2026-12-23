@@ -48,9 +48,11 @@ Once connectors bring more than 15 tools, the agents are told their names only, 
 
 This is the other way round: an agent outside NexusAI, on this computer, reads the person's mail and tasks through it.
 
-- It works over MCP with the program `nexusai-mcp`, and NexusAI has to be open. The person connects one in Integrations: Add, then "Agent that uses NexusAI". {{agent.session.name}} can't do it for them.
-- The steps are Name, Access and Connect. Access starts with everything {{agent.session.name}} reads and tasks; any folder can be ticked instead or as well, Kept private, Sent, Drafts, Archive, Spam and Trash too. A ticked folder brings the ones inside it. Connect shows the lines to paste into the other agent's MCP settings, with its key; Copy setup copies them. The key is shown only that once; if it's lost, remove the agent and connect it again.
-- Connected agents are listed under Uses NexusAI, each with a switch; off stops it at once. Its page has switches for Mail and Tasks, its folders, how far back (30 days, 90 days, a year or everything), attachment names (off at first), and Recent: what it asked for, kept 30 days. Remove, under ⋯, ends its key for good.
+- It works over MCP with the program `nexusai-mcp`, and NexusAI has to be open. The person connects one in Integrations, under Uses NexusAI. {{agent.session.name}} can't do it for them.
+- One is ready from the start under Uses NexusAI: "My agent", set to everything {{agent.session.name}} reads and tasks. Copy setup, on its row or its page, makes its key and copies the lines to paste into the other agent's MCP settings. Before that it has no key, so nothing can read through it. A window shows the lines too, with Copy again. The key is shown only that once; if it's lost, remove the agent and connect another.
+- Add makes one more the same way ("Agent 2") and opens its page. Clicking the name on its page renames it, connected or not.
+- Folders, on its page, lists Read by Posty, Kept private, Sent, Drafts and More (Archive, Spam, Trash), each with a tick; pointing at one with an arrow opens its folders beside it, as in the sidebar. A ticked folder brings the ones inside it, and a dash means only some are ticked.
+- A connected agent has a switch; off stops it at once. Its page has switches for Mail and Tasks, its folders, how far back (30 days, 90 days, a year or everything), attachment names (off at first), and Recent: what it asked for, kept 30 days. Remove, under ⋯, ends its key for good.
 - With Mail off, the folders and dates still decide which tasks it sees.
 - Kept private wins: a conversation in a Kept private folder that isn't shared stays hidden, wherever else it is, and so do its tasks.
 - It also lists tasks, each marked as accepted by the person or only suggested. One that came from mail the agent can't read isn't shown, nor one from a room or one an agent made without a source.

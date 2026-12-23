@@ -24,6 +24,7 @@ import { Switch } from "@/ui/primitives/Switch";
 import { useToast } from "@/ui/primitives/Toast";
 import { t } from "@/ui/strings";
 import { accessBody, accessOf } from "./agentAccess";
+import { CopySetup } from "./ConnectAgent";
 import { accessWords, FolderAccess } from "./FolderAccess";
 
 const DAYS = ["all", "365", "90", "30"] as const;
@@ -99,9 +100,10 @@ export function OutsideAgentPage({ id }: { id: number }) {
   const more = t("outside.more", { name: agent.name });
   return (
     <Page label={agent.name}>
-      <PageHeader title={agent.name} action={(
+      <PageHeader title={agent.name} rename={{ label: t("outside.rename"), save: (name) => change({ name }) }} action={(
         <>
-          <Switch label={t("addons.switch", { name: agent.name })} hideLabel checked={agent.on} onChange={(on) => change({ on })} />
+          <CopySetup agent={agent} primary />
+          {agent.connected ? <Switch label={t("addons.switch", { name: agent.name })} hideLabel checked={agent.on} onChange={(on) => change({ on })} /> : null}
           <Menu label={more} trigger={<IconButton icon="more" label={more} />} items={[{ id: "remove", label: t("outside.remove"), danger: true, onSelect: () => setRemoving(true) }]} />
         </>
       )} />
@@ -109,7 +111,7 @@ export function OutsideAgentPage({ id }: { id: number }) {
         <Card title={t("outside.mail")} aside={<Switch label={t("outside.mail")} hideLabel checked={agent.mail} onChange={(mail) => change({ mail })} />}>
           <div className="divide-y divide-line-subtle pt-4">
             <SettingRow label={t("outside.folders")}>
-              <Popover size="panel" label={t("outside.folders")} trigger={<SelectButton label={t("outside.folders")} disabled={!categories.data}>{accessWords(access, all, lead) || t("outside.none")}</SelectButton>}>
+              <Popover size="pick" label={t("outside.folders")} trigger={<SelectButton label={t("outside.folders")} disabled={!categories.data}>{accessWords(access, all, lead) || t("outside.none")}</SelectButton>}>
                 <FolderAccess access={access} categories={all} onChange={(next) => change(accessBody(next, all))} />
               </Popover>
             </SettingRow>

@@ -15,6 +15,8 @@ class McpConnection(BaseModel):
 
     id: int
     name: str
+    # Whether its setup was ever given out. Before that it has no key, so nothing can use it.
+    connected: bool
     on: bool
     # What it may use. With mail off, the limits below still decide which tasks it sees.
     mail: bool
@@ -63,6 +65,20 @@ class McpConnectionAdded(BaseModel):
     key: str
     # What to paste into the other agent, the key in it.
     setup: str
+
+
+class PrepareMcpConnection(BaseModel):
+    """One more to set up, with the usual limits and a name of its own to change."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class ConnectMcpConnection(BaseModel):
+    """Gives one that has no key its key."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
 
 
 class UpdateMcpConnection(BaseModel):

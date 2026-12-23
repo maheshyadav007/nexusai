@@ -67,19 +67,21 @@ export function StepSheet({ title, description, open, onOpenChange, steps, step,
 
 /** One row in a step: a tick (pick any) or a place (pick one, washed when picked), what it is, and
  *  a quiet count or note at the end. The whole row is the button. With no picked it only opens its
- *  fold, and has no tick. */
-export function SheetOption({ label, picked, multiple, onPick, lead, note, indent = false, disabled = false, fold }: { label: ReactNode; picked?: boolean; multiple: boolean; onPick: () => void; lead?: ReactNode; note?: ReactNode; indent?: boolean; disabled?: boolean; fold?: { open: boolean; toggle: () => void; label: string } }) {
+ *  fold, and has no tick. some: only part of what's in it is ticked. opens: a menu beside it. */
+export function SheetOption({ label, picked, some = false, opens = false, multiple, onPick, lead, note, indent = false, disabled = false, fold }: { label: ReactNode; picked?: boolean; some?: boolean; opens?: boolean; multiple: boolean; onPick?: () => void; lead?: ReactNode; note?: ReactNode; indent?: boolean; disabled?: boolean; fold?: { open: boolean; toggle: () => void; label: string } }) {
   const row = (
     <button
       type="button"
-      {...(picked === undefined ? { "aria-expanded": fold?.open } : { role: multiple ? "checkbox" : "radio", "aria-checked": picked })}
+      {...(picked === undefined ? { "aria-expanded": fold?.open } : { role: multiple ? "checkbox" : "radio", "aria-checked": !picked && some ? "mixed" as const : picked })}
+      {...(opens ? { "aria-haspopup": "dialog" as const } : {})}
       disabled={disabled}
       onClick={onPick}
       className={`focus-ring flex w-full items-center rounded-md text-left transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-40 ${ROW_SIZE} ${indent ? "pl-7" : ""} ${fold ? "pr-7" : ""} ${picked && !multiple ? "bg-selected" : "hover:bg-surface-sunken"}`}
     >
-      {lead ?? (picked === undefined ? <span className="w-4 shrink-0" /> : <ChoiceMark multiple={multiple} checked={picked} />)}
+      {lead ?? (picked === undefined ? <span className="w-4 shrink-0" /> : <ChoiceMark multiple={multiple} checked={picked} some={some} />)}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {note !== undefined ? <span className="shrink-0 text-sm tabular-nums text-ink-muted">{note}</span> : null}
+      {opens ? <Icon name="chevronRight" aria-hidden className="h-3 w-3 shrink-0 text-ink-muted" /> : null}
     </button>
   );
   if (!fold) return row;

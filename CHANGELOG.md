@@ -4,6 +4,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-23
 
+**Changed**
+- Connecting another agent takes one step. Integrations has one ready under Uses NexusAI, "My agent", set to what Posty reads and your tasks: press Copy setup and paste it into the other agent. Until you do, it has no key and nothing can read through it. Click its name to rename it. Add makes one more the same way; the window with three steps is gone.
+- The folders an agent may read open in a menu beside Read by Posty or Kept private, as they do in the sidebar, with a dash where only some are ticked.
+
 **Fixed**
 - Night shift reads your chats with Posty again. On its first night it passed over nearly all of them, because one email in your day had since been filed in Kept private. It goes over the last 30 days once more on its next run. A chat that opened such an email still stays out.
 - Night shift learns how you like replies only from a reply you sent that came from Posty's draft. A draft you didn't use teaches nothing, and a short reply of your own no longer counts as an edit.
