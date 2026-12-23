@@ -16,6 +16,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Other agents: an email with nothing but a quote no longer shows the quoted mail in lists, which could be older than you share.
 - Other agents find NexusAI after a quick restart.
 - Suggestions from the first mail setup are no longer saved again, as a new version each, every time new mail comes in or the app starts.
+- Posty no longer says it updated mail, tasks, reminders, folders, documents or routines when nothing was changed. It's told so, and can try again.
 
 ## 2026-12-22
 

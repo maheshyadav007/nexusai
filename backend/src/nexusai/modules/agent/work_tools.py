@@ -1126,6 +1126,11 @@ def specs(
         mode: Literal["exact", "smart"] | None = None,
         description: str | None = None,
     ) -> str:
+        if not clear_rule and all(
+            given is None for given in (new_name, in_priority, sender, subject, mode, description)
+        ):
+            return results.not_done("nothing to change was given", "bad_input")
+
         def work() -> str:
             command = UpdateCategory(
                 name=name,
