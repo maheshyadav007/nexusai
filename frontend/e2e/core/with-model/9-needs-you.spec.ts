@@ -104,6 +104,8 @@ test("NY-8 the brief's lines open their item, and the brief and the list never d
   await brief(page, { lead: `Send the audit answers [mail:${first.id}]`, new: [`Fill in the travel form [mail:${second.id}]`] });
   await page.goto("/today");
   const line = page.getByTestId("brief-line").filter({ hasText: "travel form" });
+  // It opens its matter once that has loaded, and points so.
+  await expect(line).toHaveCSS("cursor", "pointer");
   await line.click({ position: { x: 60, y: 12 } });
   await expect(page).toHaveURL(/\/matters\?matter=\d+/);
   await expect(page.getByTestId("matter-header")).toContainText("Travel form");

@@ -2,13 +2,12 @@ import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } fr
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { answers, ask, CONTROL, openCoreHome, post, sentToModel, setPreset, shot, signIn, threadId } from "../mailbox";
+import { answers, ask, CONTROL, finished as done, openCoreHome, post, sentToModel, setPreset, shot, signIn, threadId } from "../mailbox";
 import { APP, BACKEND } from "../../ports";
 
 // Section 16 of docs/CORE_FEATURES.md: privacy and safety (called PV).
 
 const tool = (name: string, input: Record<string, unknown>) => `use tool ${name} ${JSON.stringify(input)}`;
-const done = (page: Page) => expect(page.getByTestId("session-status")).toContainText("Done", { timeout: 20_000 });
 const mailSent = async (page: Page) => ((await (await page.request.get(CONTROL)).json()) as { raw: string }[]).filter((mail) => mail.raw.includes("Here they are.")).length;
 
 test.beforeAll(async ({ request }) => {

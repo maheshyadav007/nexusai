@@ -243,8 +243,19 @@ export async function judged(request: APIRequestContext, mail: { subject: string
 export const threadRow = async (request: APIRequestContext, id: number): Promise<Thread> =>
   ((await post(request, "/api/queries/threads.list", { folder: "all", limit: 500 })).threads as Thread[]).find((row) => row.id === id) as Thread;
 
+/** Waits until the chat on this page has answered and stopped, by the backend's word: the label can
+ *  still say Done from before the run. */
+export async function finished(page: Page): Promise<void> {
+  await page.waitForURL((url) => /\/agent\/sessions\/(?!new)[^/]+$/.test(url.pathname));
+  const id = new URL(page.url()).pathname.split("/").pop();
+  await expect.poll(async () => {
+    const { session, messages } = await post(page.request, "/api/queries/session.get", { id });
+    return session.status === "done" && (messages as { role: string }[]).at(-1)?.role === "assistant";
+  }, { timeout: 20_000 }).toBe(true);
+}
+
 /** Gives one agent these words in a chat of its own ("@brief …"), and waits until it's done. */
 export async function runAgent(page: Page, handle: string, text: string): Promise<void> {
   await ask(page, `@${handle} ${text}`);
-  await expect(page.getByTestId("session-status")).toContainText("Done", { timeout: 20_000 });
+  await finished(page);
 }
