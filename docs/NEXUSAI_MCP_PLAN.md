@@ -143,6 +143,8 @@ Each is a group of its own, off until switched on. **Anything worked out from ma
 - **For folders:** each side as a whole and by folder, each place alone, and Kept private winning over all of them.
 - **For tasks:** accepted and suggested told apart; each switch alone; and none shown or counted from a private, old, unchosen or deleted email, through a matter, from a room or from an unknown source.
 
+- **Fixed 2026-12-23:** the preview in a list is the email's own words only. One with nothing but a quote used to show the quoted mail, which could be older than what's shared. And an app that closes after a newer one has started leaves the newer one's port, so agents still find it.
+
 ### Step 2. The screen: built 2026-12-22
 
 - In Integrations: the **Uses NexusAI** group, an agent's page (Mail, Tasks, folders, how far back, attachments, Recent, Remove) and the sheet that connects one, as drawn in `output/nexusai-mcp-mockup/v1.png`.

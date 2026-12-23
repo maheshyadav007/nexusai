@@ -240,6 +240,33 @@ def test_every_agent_knows_it_is_posty_and_nexusai_is_the_app(ctx: Context, agen
 # The same suggestion isn't asked twice
 
 
+def test_setup_notes_said_again_are_not_saved_again(ctx: Context) -> None:
+    from nexusai.modules.agent import memory_rows
+
+    with ctx.bus.db.transaction() as tx:
+        tx.execute(
+            "INSERT INTO mail_learning_groups (id, account, sender, subject, created, importance,"
+            " importance_confirmed, note, learned)"
+            " VALUES ('g', 'test', 'hr@example.com', 'Payslip', '', 'low', 1, 'Monthly payslip', 1)"
+        )
+
+    def versions() -> int:
+        return len(ctx.bus.db.fetch_all("SELECT 1 FROM memory_versions"))
+
+    bulk_learning._persist_group_notes(ctx, "test")
+    assert versions() == 2
+    bulk_learning._persist_group_notes(ctx, "test")
+    assert versions() == 2
+    note = {"text": "Monthly payslip", "kind": "fact", "agent": "mail", "who": ["hr@example.com"]}
+    # Something new behind it is still saved, and so is the person's own word.
+    row, _ = memory_rows.write(
+        ctx, source="Mail agent", status="proposed", evidence=["seen in mail"], **note
+    )  # type: ignore[arg-type]
+    assert (row.version, row.evidence) == (2, ["seen in mail"])
+    row, _ = memory_rows.write(ctx, source="You", status="active", **note)  # type: ignore[arg-type]
+    assert (row.version, row.status) == (3, "active")
+
+
 def test_reworded_tasks_and_memory_are_not_suggested_twice(ctx: Context) -> None:
     from nexusai.modules.agent import memory_rows
     from nexusai.modules.planner import module as planner

@@ -2,6 +2,12 @@
 
 Status, 2026-12-23: **all six steps built and merged, tested with the fake model only; nothing in §9 is measured yet.** The first real run was at 02:00 on 2026-12-23: 6 seconds, no errors, 2 chats read, one suggested habit. It passed over every chat with Posty (below, step 2); fixed the same day, and they're read again on the next run. Left: the feedback dashboard (IL-29), mockup first. Category 2 on the planning board (`TODO.md`). What was decided is in §11. It replaces the Night shift and profile parts of `PERSONAL_LAYER_AND_TODOS_PLAN.md`, and takes over the consolidator (IL-29, `INTELLIGENCE_LAYER.md` §14), so there's one learner, not two.
 
+**To check after the next run** (it goes over the last 30 days of chats again, since the first one skipped most):
+
+1. Chats with Posty were read: more than the 2 model calls of the first night, about 20 expected.
+2. The notes on the Memory page are worth having, each with the right quote.
+3. Whether one-time requests still become habits. The first night made one from a single "@routines Every weekday at 9am…", which reads as an order already carried out, not something to remember. If it happens again, the prompt needs a line about it.
+
 **Parked by the person:** where and how Posty asks about what it guessed. This plan is the learning only.
 
 ---
@@ -48,7 +54,7 @@ Five things are worth noting:
 
 | Piece | Where | State |
 |---|---|---|
-| Memory: facts and instructions, each with source, evidence, versions, who it's about, which agent, expiry | `agent/memory_rows.py`, table `memory` | reuse. Saving the same thing again adds its evidence. A declined row stays declined |
+| Memory: facts and instructions, each with source, evidence, versions, who it's about, which agent, expiry | `agent/memory_rows.py`, table `memory` | reuse. Saving the same thing again adds its evidence, and with nothing new behind it saves nothing (2026-12-23). A declined row stays declined |
 | Three states: `proposed`, `active`, `declined`. Only `active` reaches agents | the same | reuse |
 | "The person's own words, quoted" checked by code before anything is active | `tools.write_status`, `_person_words` | reuse the rule |
 | Which rows a run is given: instructions first, then facts by keyword and meaning, up to `factsChars: 2000` | `agent/recall.py` | extend (§6) |
@@ -170,7 +176,7 @@ Everything keeps its version, so all of it can be undone.
 
 ## 5. When it runs
 
-- **At 02:00 if the app is open.** Otherwise at the next start, before the morning brief, which waits for it for at most 10 minutes.
+- **At 02:00 if the app is open.** Otherwise at the next start, before the morning brief, which waits for it for at most 10 minutes, also when the night is due but not in line yet (2026-12-23).
 - **At most once a day.** After five days away it's one run that carries on from the cursor, not five.
 - **Only while the person isn't in a chat.** If they start one, it stops after the batch it's on and carries on later.
 - The cursor moves only when a batch is saved, in the same transaction. A crash repeats one batch at most, and saving the same note twice adds evidence, not a copy.
@@ -288,7 +294,7 @@ Each ships alone on its own branch, passes `make check` with the fake model, and
 - **Posty's wording of a reply is kept until it's sent** (`agent_drafts`, one for each conversation, 60 days at most), since the draft is overwritten as they type. What was sent is compared without the quoted mail and the signature.
 - **Changed and sent is one feedback row**, `edited`. Sent as drafted, nothing is recorded: silence teaches nothing. With less than half the words in common, or only a few everyday ones, it's their own reply, not an edit. Once any reply is sent there, the draft is done with (2026-12-23).
 - **Code names the kinds of change:** shorter or longer by a quarter or more, greeting or sign-off added or taken out. A kind counts with 5 replies, and more than half of the last 20 they changed. Anything else about the wording isn't grouped yet.
-- **One note covers every kind that counts**, and is reworded when another joins.
+- **One note covers every kind that counts**, and is reworded when another joins. A rewording that fails is tried again the next time they change a draft (2026-12-23).
 - **Posty's own sends** don't count, nor do agents read whole replies through `read_feedback`.
 - **Not recorded:** new emails that answer nothing, and forwards.
 
