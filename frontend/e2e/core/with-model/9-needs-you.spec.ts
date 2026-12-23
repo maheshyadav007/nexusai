@@ -69,11 +69,12 @@ test("NY-6 Posty's suggestions are in the list with Accept and Decline", async (
   for (const title of ["Order the cake", "Book the hall"]) await post(request, "/api/commands/tasks.save", { title, due: day(3), proposed: true });
   await page.goto("/today");
   const list = await waiting(page);
-  const review = list.getByRole("button", { name: "Review" });
-  // Many suggestions are folded behind Review.
-  await expect(review.or(list.getByTestId("proposal").first()).first()).toBeVisible();
-  if (await review.isVisible()) await review.click();
   const row = (title: string) => list.getByTestId("proposal").filter({ hasText: title });
+  // More than a few are folded behind Review, and then many tasks behind one of their own.
+  await expect(async () => {
+    if (!(await row("Order the cake").isVisible())) await list.getByRole("button", { name: "Review" }).last().click({ timeout: 1000 });
+    await expect(row("Order the cake")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await expect(row("Order the cake")).toContainText("Suggested task, due");
   await shot(page, "NY-6");
   await row("Order the cake").getByRole("button", { name: "Accept" }).click();

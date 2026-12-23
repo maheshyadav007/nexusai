@@ -196,7 +196,10 @@ export async function ask(page: Page, text: string) {
   await page.goto("/agent/sessions/new?view=full");
   await settle(page);
   await page.getByRole("textbox", { name: "Message the agent" }).fill(text);
+  // A new chat says Done until its first message is taken, so leaving before that would lose it.
+  const taken = page.waitForResponse((response) => response.url().endsWith("/api/sessions/chat"));
   await page.getByRole("button", { name: "Send" }).click();
+  await taken;
 }
 
 /** The made-up Matrix server (backend/tests/matrix_demo.py), and who's in it. */
