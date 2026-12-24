@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSaveTodo } from "@/ui/client/work";
 import { NO_DATE, type When } from "@/ui/client/todos";
 import { Icon, type IconName } from "@/ui/icons";
@@ -36,6 +36,23 @@ export function AddTodo({ now, onWhen, onAdded }: { now: string; onWhen: (when: 
   const today = now.slice(0, 10);
   const begun = Boolean(title.trim() || note?.trim() || when.due || who.person || who.room);
 
+  const pressed = useRef(false);
+  const leave = (to: Node | null) => { if (!begun && !picking && !box.current?.contains(to)) setOpen(false); };
+  // A press outside closes it only once let go: closing slides the list up, away from the click.
+  useEffect(() => {
+    if (!open) return;
+    const down = () => { pressed.current = true; };
+    const up = () => setTimeout(() => { pressed.current = false; leave(document.activeElement); });
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("pointerup", up, true);
+    document.addEventListener("pointercancel", up, true);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("pointerup", up, true);
+      document.removeEventListener("pointercancel", up, true);
+    };
+  });
+
   const pickWhen = (next: When) => { setWhen(next); onWhen(next); };
   const clear = () => { setTitle(""); setNote(null); pickWhen(NO_DATE); setWho(NOBODY); };
   const add = () => {
@@ -52,7 +69,7 @@ export function AddTodo({ now, onWhen, onAdded }: { now: string; onWhen: (when: 
       data-open={open || undefined}
       onSubmit={(event) => { event.preventDefault(); add(); }}
       onFocus={() => setOpen(true)}
-      onBlur={(event) => { if (!begun && !picking && !box.current?.contains(event.relatedTarget)) setOpen(false); }}
+      onBlur={(event) => { if (!pressed.current) leave(event.relatedTarget); }}
       onKeyDown={(event) => {
         // A picker's own Escape bubbles here through React, though it isn't inside this box.
         if (event.key !== "Escape" || !box.current?.contains(event.target as Node)) return;

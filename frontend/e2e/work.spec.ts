@@ -243,7 +243,9 @@ test("a suggested to-do is kept, finished, brought back, and handed to Posty", a
   await add.getByRole("button", { name: "Add", exact: true }).click();
   const mine = page.getByTestId("todo").filter({ hasText: title });
   await expect(mine).toBeVisible();
+  // The add bar is still open here: the first click after adding used to be lost as it closed.
   await mine.getByRole("checkbox").click();
+  await expect(page.getByRole("region", { name: /Notifications/ }).getByText("Done", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: /\d+ done/ }).click();
   await expect(mine.getByRole("checkbox")).toBeChecked();
   await noViolations(page);
