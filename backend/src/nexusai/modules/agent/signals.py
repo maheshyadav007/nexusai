@@ -11,7 +11,7 @@ from nexusai.contracts.agent import ContactRow
 from nexusai.contracts.mail import MailMe
 from nexusai.kernel.module import Context
 from nexusai.modules.agent import feedback
-from nexusai.modules.mail import accounts, mentions
+from nexusai.modules.mail import accounts, mentions, source
 from nexusai.modules.mail.store import hidden_from_ai
 
 CONTACT_WINDOW_DAYS = 180
@@ -58,14 +58,7 @@ def hidden_threads(ctx: Context, threads: list[int]) -> set[int]:
 
 
 def own_addresses(ctx: Context) -> set[str]:
-    _, profiles = accounts.read_accounts(ctx.config)
-    found: set[str] = set()
-    for profile in profiles.values():
-        found |= {(profile.address or "").lower(), profile.auth.user.lower()}
-    # And the others they said are theirs when they set up: an alias, an old work address.
-    me = mentions.load(ctx.config.home)
-    found |= {address.lower() for address in (me.addresses if me else [])}
-    return {address for address in found if "@" in address}
+    return source.own_addresses(ctx.config)
 
 
 def who_they_are(me: MailMe | None) -> str:

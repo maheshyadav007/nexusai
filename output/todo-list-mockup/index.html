@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>New to-do list</title>
+<meta name="claude:search" content="A short plan for a new to-do list in a mail app, with screenshots: who asked, where and by when on each row, suggestions to keep or dismiss, a filter, what already works, what has to be built, and two choices to make. A design proposal or mockup review page.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#efeae4;color:#141312;font:17px/1.5 Inter,system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:28px 16px 56px}
+h1{font-size:34px;line-height:1.1;font-weight:600;margin:0 0 10px}
+h2{font-size:22px;line-height:1.25;font-weight:600;margin:44px 0 6px}
+p{margin:0 0 14px}
+img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #d9d2c9}
+ul,ol{margin:0;padding-left:22px}li{margin:0 0 10px}
+small{font-size:14px;color:#5d5750}
+</style></head><body><main>
+<h1>New to-do list</h1>
+<p>Each to-do says who asked, where, and by when.</p>
+<img src="1-whole.png" alt="The Tasks page in the app, with the sidebar. Each to-do shows a person, a room or an email, and a date.">
+<p style="margin-top:10px"><small>Taken from a separate test copy of the app with the new list tried in it. All names and tasks are made up. Your app is unchanged.</small></p>
+
+<h2>The list</h2>
+<p>The person and the room or email sit under the title. The date is on the right.</p>
+<img src="2-list.png" alt="The to-do list up close, grouped into Overdue, Today and Next 7 days.">
+
+<h2>Suggested</h2>
+<p>This tab is already in the app. Today it says “Suggested from your mail” even when the ask came from a room. It will show who really asked, and where.</p>
+<img src="5-suggested.png" alt="Three suggestions, each with who asked, where, a date, Dismiss and Keep.">
+
+<h2>One to-do, open</h2>
+<p>You can correct who asked. “Posty's notes” opens the chat where Posty worked on it.</p>
+<img src="3-open.png" alt="An open to-do with title, asked by, due, status and notes, and buttons for Posty's notes and Do it for me.">
+
+<h2>Filter</h2>
+<p>Show one room, only mail, or one person.</p>
+<img src="4-filter.png" alt="The filter open, showing only to-dos from the room Launch checks.">
+
+<h2>Works today</h2>
+<ul>
+<li>The To do and Suggested tabs, Keep, Dismiss, dates and Done.</li>
+<li>When someone mentions you in a room with that switch on, Posty suggests a to-do. The app already saves who asked and which message, but never shows it.</li>
+</ul>
+
+<h2>To build</h2>
+<ul>
+<li>Who asked and where, on every row.</li>
+<li>For mail, the sender of the email that asked, not whoever wrote last.</li>
+<li>Tapping a room opens it at the message that asked. Today a link can only open the room.</li>
+<li>Changing who asked, the Posty's notes button, and the filter.</li>
+</ul>
+
+<h2>Your choices</h2>
+<ol>
+<li><b>Filter by date too?</b> The earlier plan had it. I'd leave it out, because the list is already grouped by day.</li>
+<li><b>Show who asked in Reminders too?</b> I'd say yes, in the same step. Reminders from rooms already save it.</li>
+</ol>
+</main></body></html>

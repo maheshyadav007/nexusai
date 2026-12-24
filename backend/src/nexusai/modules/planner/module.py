@@ -29,7 +29,7 @@ from nexusai.contracts.planner import (
 from nexusai.kernel import textmatch
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context, Module
-from nexusai.modules.mail.source import thread_source
+from nexusai.modules.mail.source import asker, own_addresses, thread_source
 from nexusai.modules.messages.source import room_name
 
 planner_module = Module(
@@ -191,10 +191,20 @@ class Asked:
 ASKED_COLUMNS = ("room", "room_message", "asked_by", "asked_by_id", "prepared_in")
 
 
-def _asked_values(asked: Asked | None) -> tuple[int | str | None, ...]:
+def _asked_values(asked: Asked | None, by: str | None) -> tuple[int | str | None, ...]:
     if asked is None:
-        return (None,) * len(ASKED_COLUMNS)
+        return None, None, by, None, None
     return asked.room, asked.message, asked.by, asked.by_id, asked.turn
+
+
+# Who asked, when the person wrote it: None keeps it, and a new name drops the old one's id.
+ASKED_BY_SET = (
+    " asked_by_id = CASE WHEN ? IS NULL THEN asked_by_id END, asked_by = COALESCE(?, asked_by)"
+)
+
+
+def _written(asked_by: str | None) -> str | None:
+    return None if asked_by is None else asked_by.strip()
 
 
 def interval_of(value: str | None) -> int | None:
@@ -450,7 +460,13 @@ def _emit(ctx: Context, kind: str) -> None:
         work.emit(f"{kind}.changed", {}, source="planner", trace_id=ctx.trace_id)
 
 
-def _task(db: Database, row: object) -> Task:
+def _asked_by(db: Database, data: dict[str, Any], message: int | None, own: set[str]) -> str | None:
+    if data["asked_by"] is not None:
+        return str(data["asked_by"])
+    return asker(db, data["thread"], message, data["created"], own)
+
+
+def _task(db: Database, row: object, own: set[str]) -> Task:
     data = dict(row)  # type: ignore[call-overload]
     # One bad row mustn't stop the whole list from loading.
     if data["status"] not in KNOWN_STATUSES:
@@ -462,11 +478,12 @@ def _task(db: Database, row: object) -> Task:
             "updated": data["updated"] or data["created"],
             "source_ref": thread_source(db, data["thread"]),
             "room_name": room_name(db, data["room"]),
+            "asked_by": _asked_by(db, data, data["source_message"], own),
         }
     )
 
 
-def _reminder(db: Database, row: object) -> Reminder:
+def _reminder(db: Database, row: object, own: set[str]) -> Reminder:
     data = dict(row)  # type: ignore[call-overload]
     return Reminder(
         source_ref=thread_source(db, data["thread"]),
@@ -489,7 +506,10 @@ def _reminder(db: Database, row: object) -> Reminder:
         window_end=data.get("window_end"),
         until=data.get("until"),
         room_name=room_name(db, data["room"]),
-        **{name: data[name] for name in ASKED_COLUMNS},
+        **{
+            **{name: data[name] for name in ASKED_COLUMNS},
+            "asked_by": _asked_by(db, data, None, own),
+        },
     )
 
 
@@ -642,9 +662,9 @@ def from_message(db: Database, message: int) -> tuple[str, int, str] | None:
 
 def asked_text(db: Database, row: Any) -> str:
     """Who asked for it and where, for lists an agent reads: ", asked by Ana in PLM"."""
-    if not row["room"]:
-        return ""
     where = room_name(db, row["room"])
+    if not row["asked_by"]:
+        return f", from {where}" if where else ""
     return f", asked by {row['asked_by']}" + (f" in {where}" if where else "")
 
 
@@ -674,6 +694,7 @@ def add_task(
     matter: int | None = None,
     source_message: int | None = None,
     asked: Asked | None = None,
+    asked_by: str | None = None,
 ) -> int:
     due = due_of(due)
     with ctx.bus.unit_of_work() as work:
@@ -692,7 +713,7 @@ def add_task(
                 _now(),
                 matter,
                 source_message,
-                *_asked_values(asked),
+                *_asked_values(asked, asked_by),
             ),
         )
         # Which conversation it's for, so whatever follows that conversation can follow this.
@@ -717,6 +738,7 @@ def add_reminder(
     matter: int | None = None,
     rule: Rule | None = None,
     asked: Asked | None = None,
+    asked_by: str | None = None,
 ) -> int:
     rule = rule or Rule()
     repeat = "interval" if rule.every_minutes else repeat_of(repeat)
@@ -740,7 +762,7 @@ def add_reminder(
                 _now(),
                 None if task else matter,
                 *rule_columns(rule),
-                *_asked_values(asked),
+                *_asked_values(asked, asked_by),
             ),
         )
         work.emit("reminders.changed", {}, source="planner", trace_id=ctx.trace_id)
@@ -766,7 +788,8 @@ def list_tasks(query: ListTasks, ctx: Context) -> TaskList:
     rows = ctx.bus.db.fetch_all(
         f"SELECT * FROM tasks {where} ORDER BY proposed DESC, due IS NULL, due, id DESC"
     )  # noqa: S608
-    return TaskList(tasks=[_task(ctx.bus.db, row) for row in rows])
+    own = own_addresses(ctx.config)
+    return TaskList(tasks=[_task(ctx.bus.db, row, own) for row in rows])
 
 
 @planner_module.command("tasks.save")
@@ -774,7 +797,14 @@ def save_task(command: SaveTask, ctx: Context) -> PlannerDone:
     if command.id is None:
         # Proposed when asked, so Undo can put back a suggestion that was set aside as it was.
         add_task(
-            ctx, command.title, command.due, command.thread, "user", command.proposed, command.notes
+            ctx,
+            command.title,
+            command.due,
+            command.thread,
+            "user",
+            command.proposed,
+            command.notes,
+            asked_by=_written(command.asked_by),
         )
         return PlannerDone()
     with ctx.bus.unit_of_work() as work:
@@ -783,7 +813,7 @@ def save_task(command: SaveTask, ctx: Context) -> PlannerDone:
             # Saved by the person, so a "looks done" mark has had its answer either way.
             "UPDATE tasks SET title = ?, notes = ?, status = ?, due = ?, thread = ?, proposed = ?,"
             " updated = ?, completed = CASE WHEN ? = 'done' THEN COALESCE(completed, ?) END,"
-            " looks_done = NULL WHERE id = ?",
+            f" looks_done = NULL,{ASKED_BY_SET} WHERE id = ?",  # noqa: S608
             (
                 command.title,
                 command.notes,
@@ -794,6 +824,7 @@ def save_task(command: SaveTask, ctx: Context) -> PlannerDone:
                 _now(),
                 command.status,
                 _now(),
+                *(_written(command.asked_by),) * 2,
                 command.id,
             ),
         )
@@ -845,7 +876,8 @@ def list_reminders(query: ListReminders, ctx: Context) -> ReminderList:
         " ORDER BY fired, proposed DESC, due_at",
         (int(query.include_done), since),
     )
-    return ReminderList(reminders=[_reminder(ctx.bus.db, row) for row in rows])
+    own = own_addresses(ctx.config)
+    return ReminderList(reminders=[_reminder(ctx.bus.db, row, own) for row in rows])
 
 
 @planner_module.command("reminders.save")
@@ -869,6 +901,7 @@ def save_reminder(command: SaveReminder, ctx: Context) -> PlannerDone:
             "user",
             command.proposed,
             rule=rule,
+            asked_by=_written(command.asked_by),
         )
         return PlannerDone()
     # Seconds or an offset would make it come due a minute late, so it's stored like a new one.
@@ -877,7 +910,8 @@ def save_reminder(command: SaveReminder, ctx: Context) -> PlannerDone:
         work.tx.execute(
             "UPDATE reminders SET title = ?, due_at = ?, repeat = ?, repeat_day = ?, thread = ?,"
             " task = ?, proposed = ?, fired = 0, updated = ?, looks_done = NULL,"
-            " every_minutes = ?, days = ?, window_start = ?, window_end = ?, until = ? WHERE id = ?",
+            " every_minutes = ?, days = ?, window_start = ?, window_end = ?, until = ?,"
+            f"{ASKED_BY_SET} WHERE id = ?",  # noqa: S608
             (
                 command.title,
                 when,
@@ -888,6 +922,7 @@ def save_reminder(command: SaveReminder, ctx: Context) -> PlannerDone:
                 int(command.proposed),
                 _now(),
                 *rule_columns(rule),
+                *(_written(command.asked_by),) * 2,
                 command.id,
             ),
         )

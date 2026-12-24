@@ -27,7 +27,7 @@ Everything open, in groups that can be taken up together. Each is planned first;
 
 | # | Category | Plan | Status |
 |---|---|---|---|
-| 1 | Wake-ups, and to-dos from messages (with items 28, 73, 75) | `WAKEUPS_AND_TODOS_PLAN.md` | steps 1 to 3 built and merged 2026-12-22, with the marker in the chat; tried by the person on the office PC with the real model 2026-12-23, and it worked (not yet tried there: the app closed at the time). Left: step 4, the to-do list (its mockup waits for the person's OK, below), step 5, and one place to see every wake-up (77, mockup drawn, parked by the person 2026-12-23) |
+| 1 | Wake-ups, and to-dos from messages (with items 28, 73, 75) | `WAKEUPS_AND_TODOS_PLAN.md` | steps 1 to 3 built and merged 2026-12-22, with the marker in the chat; tried by the person on the office PC with the real model 2026-12-23, and it worked (not yet tried there: the app closed at the time). Step 4, the to-do list, built 2026-12-24 (NY-11 to NY-14). Left: step 5, and one place to see every wake-up (77, mockup drawn, parked by the person 2026-12-23) |
 | 2 | Night shift: learning about the person overnight (takes over the consolidator, IL-29). How Posty asks is parked | `NIGHT_SHIFT_PLAN.md` | all six steps (topics; the nightly run from chats; corrections; repeated work; drafts; weekly tidying) built and merged 2026-12-23; the first real run (02:00 that night) worked but passed over every chat with Posty, fixed the same day. The next run reads the last 30 days again: judge that one on the Memory page (what to look for is in the plan, under Status). Nothing in plan §9 is measured yet. Left: the IL-29 feedback dashboard, mockup first |
 | 3 | Brief: a wider plate, and new lines during the day (IL-36, IL-38) | `BRIEF_PLAN.md` | parked (the person, 2026-12-22); its step 1 moved to category 1. The rest of the Mail agent and agent pages is mostly built |
 | 4 | Messages: team rooms (media later; encryption not needed, the Knox rooms aren't encrypted) | `TEAM_ROOMS_PLAN.md` | planned, later |
@@ -46,7 +46,7 @@ Nothing here is started until they answer.
 | 1 | In Custom, "Create plugins" set to Ask is ignored when the plugin has no server | **Answered 2026-12-23: no, leave it as it is** |
 | 2 | In Confirm actions, an integration's tool with no setting of its own runs without asking (may be intended: an integration that's on runs its tools) | **Answered 2026-12-23: no.** An integration that's on runs its tools in every mode; no extra permissions, they mostly get in the way |
 | 3 | First-run setup says Posty always asks before sending, but the default mode sends without asking | **Done 2026-12-23:** the words are corrected, the default stays |
-| 4 | The to-do list mockup, `output/todo-list-mockup/` (`v1.png`, `v1-dark.png`) on `claude/wakeup-todo-mockups-67d3c0` | Yes, with suggestions in their own tab |
+| 4 | ~~The to-do list mockup~~ | Approved and built 2026-12-24 |
 | 5 | Pictures: what may be sent | What the person attaches goes, and browser screenshots follow the Browser integration (built 2026-12-23). Open: pictures in mail an agent finds |
 | 6 | Pictures: the next model after Gemini | **Done 2026-12-23:** ChatGPT and Claude see them too; the company server is left |
 | 7 | Pictures: scanned PDFs too | Yes, as the last step |

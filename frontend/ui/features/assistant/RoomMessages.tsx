@@ -13,10 +13,13 @@ import { factsOf, timeOf } from "./parts";
 
 const LEVELS: readonly AiLevel[] = ["off", "when_i_ask", "works_for_me"];
 
+/** Where a room's chat opens instead of at its end: a message in the room, or an answer of Posty's. */
+export type OpenAt = { message: number; turn?: never } | { turn: number; message?: never };
+
 /** A room's chat shows the room itself: its messages from the messenger, read where they stopped
  *  being read, with Posty's turns among them in time order. Opening it marks the room read. */
-export function useRoomLines(room: number) {
-  const view = useRoom(room);
+export function useRoomLines(room: number, reach: number | null = null) {
+  const view = useRoom(room, null, reach);
   const markRead = useMarkRoomRead();
   const messages = useMemo(() => view.data?.messages ?? [], [view.data]);
   // Where "New" goes is decided once, when the room opens, before it's marked read.

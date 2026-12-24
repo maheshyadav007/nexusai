@@ -21,9 +21,10 @@ export function useRoomSessions() {
   return useQuery({ queryKey: ["room-sessions"], queryFn: () => query("messages.roomSessions", {}), enabled: ready });
 }
 
-export function useRoom(id: number, before: number | null = null) {
+/** `reach`: also as far back as this message, to open the room at it. */
+export function useRoom(id: number, before: number | null = null, reach: number | null = null) {
   const ready = useHomeReady();
-  return useQuery({ queryKey: ["message-room", id, before], queryFn: () => query("messages.room", { id, before, limit: 200 }), enabled: ready && id > 0 });
+  return useQuery({ queryKey: ["message-room", id, before, reach], queryFn: () => query("messages.room", { id, before, limit: 200, reach }), enabled: ready && id > 0 });
 }
 
 function useRoomCommand<T>(run: (input: T) => Promise<unknown>) {

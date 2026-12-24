@@ -145,6 +145,10 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NY-7 | Add a to-do by typing one line, with an optional date | ☑️ (Tasks) |
 | NY-8 | The brief's lines open their item; the brief and the list never disagree | ☑️ |
 | NY-9 | A due item reminds the person once at its time | ☑️ |
+| NY-11 | A to-do and a suggestion say who asked, in which room or email, and by when; a later reply from someone else doesn't change who asked, and the person can correct it | ☑️ |
+| NY-12 | Filter tasks by where they came from (a room, mail) and by who asked | ☑️ |
+| NY-13 | A to-do from a room opens the room at the message that asked, however far back within its 1,000 newest, and "Posty's notes" opens it at what Posty prepared | ☑️ |
+| NY-14 | Reminders say who asked and where too, and it can be corrected | ☑️ |
 
 ## 10. Posty (chat)
 
