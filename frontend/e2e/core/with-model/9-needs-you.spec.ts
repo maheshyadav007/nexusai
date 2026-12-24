@@ -80,6 +80,16 @@ test("NY-6 Posty's suggestions are in the list with Accept and Decline", async (
   await expect(row("Order the cake")).toHaveCount(0);
   await row("Book the hall").getByRole("button", { name: "Decline" }).click();
   await expect(row("Book the hall")).toHaveCount(0);
+  // A repeating one is kept with the days and hours it was suggested with.
+  const hourly = { title: "Look at the build", every_minutes: 60, days: [0, 1, 2, 3, 4], window_start: "10:00", window_end: "18:00" };
+  await post(request, "/api/commands/reminders.save", { ...hourly, when: `${day(3)}T10:00`, repeat: "interval", proposed: true });
+  await expect(async () => {
+    if (!(await row(hourly.title).isVisible())) await list.getByRole("button", { name: "Review" }).last().click({ timeout: 1000 });
+    await expect(row(hourly.title)).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await row(hourly.title).getByRole("button", { name: "Accept" }).click();
+  await expect(row(hourly.title)).toHaveCount(0);
+  expect(await listed(request, hourly.title)).toMatchObject({ ...hourly, proposed: false });
   const { tasks } = await post(request, "/api/queries/tasks.list");
   expect((tasks as { title: string; proposed: boolean }[]).filter((task) => ["Order the cake", "Book the hall"].includes(task.title))).toMatchObject([{ title: "Order the cake", proposed: false }]);
 });

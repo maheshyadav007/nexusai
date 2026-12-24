@@ -36,6 +36,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Before an update changes your data, the app keeps a copy. If the update fails, the copy is put back by itself; if the disk is too full for a copy, the update waits and says so.
 
 **Fixed**
+- Accepting a suggested reminder in Approvals keeps how it repeats, such as every hour on weekdays. It lost its days and hours, or couldn't be accepted at all.
+- In Approvals, closing a reminder that looks done ticks it instead of deleting it, and keeping it open doesn't make it ring again.
+- A line in the brief says the new day when its to-do has a time and you move, snooze or remove it. A note on a to-do no longer replaces the line's words.
 - Opening a mail no longer replaces its line in the brief with a plainer one.
 - A line in the brief says "updated" only when something in it changed, and Undo always brings back the words it had.
 - Undoing Done on a matter also brings back what it asked for, such as Reply.

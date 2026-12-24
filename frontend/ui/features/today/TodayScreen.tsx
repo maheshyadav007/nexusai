@@ -12,7 +12,7 @@ import { useMailStatus, useSetImportance, useSetStatus } from "@/ui/client/mail"
 import { groupApprovals, useApprovals, useDecideApprovals, useSessions } from "@/ui/client/sessions";
 import { useLeadName } from "@/ui/client/home";
 import { useProfile } from "@/ui/client/onboarding";
-import { useChannel, useCockpit, useMatterWork, useMattersBrief, useMatterList, useTodoPins, useDismissChannel, useMarkTodaySeen, useReactToBrief, useReminders, useRemoveReminder, useRemoveTask, useRespondChannel, useSaveReminder, useSaveTask, useTasks, useToday, useWaitingCount, useAgentName } from "@/ui/client/work";
+import { useChannel, useCockpit, useMatterWork, useMattersBrief, useMatterList, useTodoPins, useDismissChannel, useMarkTodaySeen, useReactToBrief, useReminders, useRemoveReminder, useRemoveTask, useRespondChannel, useFinishTodo, useSaveTask, useSaveTodo, useTasks, useToday, useWaitingCount, useAgentName } from "@/ui/client/work";
 import { AskAgent } from "@/ui/features/agent/AskAgent";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { ApprovalGroupCard, QuestionCard } from "@/ui/features/assistant/Cards";
@@ -264,7 +264,10 @@ export function WaitingOnYou({ inPopover = false, bare = false }: { inPopover?: 
   const matterOf = useMatterOf();
   const saveTask = useSaveTask();
   const removeTask = useRemoveTask();
-  const saveReminder = useSaveReminder();
+  const saveTodo = useSaveTodo();
+  const finishTodo = useFinishTodo();
+  // Only that it's kept, so its repeat stays and one that went off doesn't ring again.
+  const keepReminder = (id: number) => saveTodo.mutateAsync({ kind: "reminder", id, proposed: false });
   const removeReminder = useRemoveReminder();
   const decideApprovals = useDecideApprovals();
   const dismiss = useDismissChannel();
@@ -292,9 +295,9 @@ export function WaitingOnYou({ inPopover = false, bare = false }: { inPopover?: 
   const groups = groupApprovals(pending);
   const groupKey = (group: readonly ToolApproval[]) => `approval-${group[0]?.session}-${group[0]?.tool}`;
   const taskItem = (task: (typeof proposedTasks)[number]): WaitingItem => ({ key: `task-${task.id}`, title: task.title, doIt: () => saveTask.mutateAsync({ id: task.id, title: task.title, notes: task.notes, status: task.status, due: task.due ?? null, thread: task.thread ?? null, proposed: false }), decline: () => removeTask.mutateAsync(task.id) });
-  const reminderItem = (reminder: (typeof proposedReminders)[number]): WaitingItem => ({ key: `reminder-${reminder.id}`, title: reminder.title, doIt: () => saveReminder.mutateAsync({ id: reminder.id, title: reminder.title, when: reminder.when, repeat: reminder.repeat, thread: reminder.thread ?? null, task: reminder.task ?? null, proposed: false }), decline: () => removeReminder.mutateAsync(reminder.id) });
+  const reminderItem = (reminder: (typeof proposedReminders)[number]): WaitingItem => ({ key: `reminder-${reminder.id}`, title: reminder.title, doIt: () => keepReminder(reminder.id), decline: () => removeReminder.mutateAsync(reminder.id) });
   const doneTaskItem = (task: (typeof doneTasks)[number]): WaitingItem => ({ key: `done-task-${task.id}`, title: task.title, doIt: () => saveTask.mutateAsync({ id: task.id, title: task.title, notes: task.notes, status: "done", due: task.due ?? null, thread: task.thread ?? null, proposed: false }), decline: () => saveTask.mutateAsync({ id: task.id, title: task.title, notes: task.notes, status: task.status, due: task.due ?? null, thread: task.thread ?? null, proposed: false }) });
-  const doneReminderItem = (reminder: (typeof doneReminders)[number]): WaitingItem => ({ key: `done-reminder-${reminder.id}`, title: reminder.title, doIt: () => removeReminder.mutateAsync(reminder.id), decline: () => saveReminder.mutateAsync({ id: reminder.id, title: reminder.title, when: reminder.when, repeat: reminder.repeat, thread: reminder.thread ?? null, task: reminder.task ?? null, proposed: false }) });
+  const doneReminderItem = (reminder: (typeof doneReminders)[number]): WaitingItem => ({ key: `done-reminder-${reminder.id}`, title: reminder.title, doIt: () => finishTodo.mutateAsync({ kind: "reminder", id: reminder.id }), decline: () => keepReminder(reminder.id) });
   const approvalItem = (group: readonly ToolApproval[]): WaitingItem => {
     const ids = group.map((row) => row.id);
     // Mail going out and commands running are read one at a time, never waved through in a batch.
