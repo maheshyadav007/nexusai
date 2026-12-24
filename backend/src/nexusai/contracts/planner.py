@@ -61,20 +61,6 @@ class SaveTask(BaseModel):
     asked_by: str | None = Field(default=None, max_length=200)
 
 
-class UpdateTask(BaseModel):
-    """Only what's sent changes."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    id: int
-    title: str = Field(default="", min_length=1, max_length=500)
-    notes: str = Field(default="", max_length=20000)
-    status: TaskStatus = "todo"
-    due: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
-    proposed: bool = False
-    asked_by: str = Field(default="", max_length=200)
-
-
 class TaskAction(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -99,6 +85,9 @@ class Reminder(BaseModel):
     fired: bool
     # The last time it went off, until that's ticked. A repeating one's `when` has moved on.
     rang: str | None = None
+    notes: str = ""
+    # Rings this long before its time.
+    early_minutes: int = 0
     completed: str | None = None
     created: str | None = None
     source_ref: SourceRef | None = None
@@ -152,34 +141,6 @@ class SaveReminder(BaseModel):
     asked_by: str | None = Field(default=None, max_length=200)
 
 
-class UpdateReminder(BaseModel):
-    """Only what's sent changes."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    id: int
-    title: str = Field(default="", min_length=1, max_length=500)
-    when: str = Field(default="", pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
-    repeat: Repeat = "none"
-    proposed: bool = False
-    every_minutes: int | None = Field(default=None, ge=5, le=1440)
-    days: list[Weekday] | None = None
-    window_start: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
-    window_end: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
-    until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
-    asked_by: str = Field(default="", max_length=200)
-
-
-class FinishReminder(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    id: int
-    # False takes the tick back.
-    done: bool = True
-    # The time it was shown with, so a repeating one is ticked for that time only.
-    when: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
-
-
 class SnoozeReminder(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -190,6 +151,53 @@ class SnoozeReminder(BaseModel):
 class ReminderAction(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    id: int
+
+
+TodoKind = Literal["task", "reminder"]
+
+
+class SaveTodo(BaseModel):
+    """A to-do from the To do page. Without an id it's a new one; with one, only what's sent
+    changes. A time makes it ring."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: TodoKind = "task"
+    id: int | None = None
+    title: str = Field(default="", min_length=1, max_length=500)
+    notes: str = Field(default="", max_length=20000)
+    due: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    # Rings this long before its time, up to four weeks.
+    early_minutes: int = Field(default=0, ge=0, le=40320)
+    repeat: Repeat = "none"
+    every_minutes: int | None = Field(default=None, ge=5, le=1440)
+    days: list[Weekday] | None = None
+    until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    # Who asked, in the person's words, and the room it belongs to.
+    asked_by: str = Field(default="", max_length=200)
+    room: int | None = None
+    # The conversation it was made from.
+    thread: int | None = None
+    proposed: bool = False
+
+
+class FinishTodo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: TodoKind
+    id: int
+    # False takes the tick back.
+    done: bool = True
+    # The time it was shown with, so a repeating one is ticked for that time only.
+    when: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
+
+
+class TodoDone(BaseModel):
+    """Which to-do it is now: one that gets a time, or loses it, is kept elsewhere."""
+
+    kind: TodoKind
     id: int
 
 

@@ -78,16 +78,16 @@ def test_a_reminder_that_went_off_stays_until_it_is_ticked(client: TestClient) -
     shown = reminder(client, made)
     assert shown["fired"] and shown["rang"] == "2099-01-01T09:00" and not shown["completed"]
     assert fire(client, datetime(2099, 1, 2)) == 0
-    post(client, "reminders.done", id=made)
+    post(client, "todos.done", kind="reminder", id=made)
     assert reminder(client, made)["completed"]
     assert post(client, "reminders.list")["reminders"] == []
     # Taken back, one whose time has passed is open again and doesn't ring twice.
     late = (now - timedelta(hours=1)).strftime(STAMP)
-    post(client, "reminders.update", id=made, when="2099-01-01T09:00")
+    post(client, "todos.save", kind="reminder", id=made, due="2099-01-01")
     db = planner_db()
     with db.transaction() as tx:
         tx.execute("UPDATE reminders SET due_at = ?, fired = 1, completed = 'x'", (late,))
-    post(client, "reminders.done", id=made, done=False)
+    post(client, "todos.done", kind="reminder", id=made, done=False)
     shown = reminder(client, made)
     assert not shown["completed"] and shown["fired"]
 
@@ -105,13 +105,13 @@ def test_a_repeating_reminder_ticked_twice_for_one_day_skips_none(client: TestCl
     # Only the last time it went off shows, however many were missed.
     assert (shown["rang"], shown["when"]) == ("2099-01-03T09:00", "2099-01-04T09:00")
     for _ in range(2):
-        post(client, "reminders.done", id=made, when="2099-01-03T09:00")
+        post(client, "todos.done", kind="reminder", id=made, when="2099-01-03T09:00")
     shown = reminder(client, made)
     assert (shown["rang"], shown["when"]) == (None, "2099-01-04T09:00")
     for _ in range(2):
-        post(client, "reminders.done", id=made, when="2099-01-04T09:00")
+        post(client, "todos.done", kind="reminder", id=made, when="2099-01-04T09:00")
     assert reminder(client, made)["when"] == "2099-01-05T09:00"
-    post(client, "reminders.done", id=made, when="2099-01-04T09:00", done=False)
+    post(client, "todos.done", kind="reminder", id=made, when="2099-01-04T09:00", done=False)
     assert reminder(client, made)["when"] == "2099-01-04T09:00"
 
 
@@ -120,13 +120,13 @@ def test_a_tick_from_a_list_a_moment_old_keeps_what_an_agent_changed(client: Tes
     planner.change_task(
         agent.current().ctx, made, {"title": "Send the risk list", "due": "2099-02-01"}
     )
-    post(client, "tasks.update", id=made, status="done")
+    post(client, "todos.done", kind="task", id=made)
     task = post(client, "tasks.list", include_done=True)["tasks"][0]
     assert (task["title"], task["due"], task["notes"]) == (
         "Send the risk list", "2099-02-01", "From Jin",
     )  # fmt: skip
     assert task["status"] == "done" and task["completed"]
-    refused = client.post("/api/commands/tasks.update", json={"id": made, "title": None})
+    refused = client.post("/api/commands/todos.save", json={"id": made, "title": None})
     assert refused.status_code == 422
 
 
@@ -134,10 +134,10 @@ def test_changing_a_time_keeps_the_rule_and_the_rule_keeps_the_time(client: Test
     made = post(
         client, "reminders.save", title="Plan", when="2099-01-05T09:00", repeat="week", days=[0]
     )["id"]
-    post(client, "reminders.update", id=made, when="2099-01-05T10:00")
+    post(client, "todos.save", kind="reminder", id=made, time="10:00")
     shown = reminder(client, made)
     assert (shown["when"], shown["repeat"], shown["days"]) == ("2099-01-05T10:00", "week", [0])
-    post(client, "reminders.update", id=made, until="2099-03-01")
+    post(client, "todos.save", kind="reminder", id=made, until="2099-03-01")
     shown = reminder(client, made)
     assert (shown["when"], shown["days"], shown["until"]) == ("2099-01-05T10:00", [0], "2099-03-01")
 
@@ -179,7 +179,67 @@ def test_people_pin_by_name_and_a_room_that_is_gone_is_left_out(client: TestClie
 
 def test_moving_a_ticked_reminder_opens_it_again(client: TestClient) -> None:
     made = post(client, "reminders.save", title="Call", when="2099-01-01T09:00")["id"]
-    post(client, "reminders.done", id=made)
-    post(client, "reminders.update", id=made, when="2099-01-02T09:00")
+    post(client, "todos.done", kind="reminder", id=made)
+    post(client, "todos.save", kind="reminder", id=made, due="2099-01-02")
     shown = reminder(client, made)
     assert not shown["completed"] and not shown["fired"]
+
+
+def test_a_to_do_gets_a_time_and_loses_it_and_stays_the_same_to_do(client: TestClient) -> None:
+    made = post(
+        client, "todos.save", title="Visit", notes="Safety shoes", due="2099-01-05", asked_by="Ravi"
+    )
+    assert made["kind"] == "task"
+    timed = post(client, "todos.save", **made, time="17:00", early_minutes=60)
+    assert timed["kind"] == "reminder" and post(client, "tasks.list")["tasks"] == []
+    shown = reminder(client, timed["id"])
+    assert (shown["title"], shown["notes"], shown["when"], shown["asked_by"]) == (
+        "Visit", "Safety shoes", "2099-01-05T17:00", "Ravi",
+    )  # fmt: skip
+    post(client, "todos.save", **timed, repeat="day", days=[0, 1])
+    shown = reminder(client, timed["id"])
+    assert (shown["repeat"], shown["days"], shown["early_minutes"]) == ("day", [0, 1], 60)
+    # Only the day moves; the time, the rule and the note stay.
+    post(client, "todos.save", **timed, due="2099-01-06")
+    shown = reminder(client, timed["id"])
+    assert (shown["when"], shown["days"]) == ("2099-01-06T17:00", [0, 1])
+    back = post(client, "todos.save", **timed, time=None, repeat="none")
+    task = post(client, "tasks.list")["tasks"][0]
+    assert back == {"kind": "task", "id": task["id"]}
+    assert (task["due"], task["notes"], task["asked_by"]) == ("2099-01-06", "Safety shoes", "Ravi")
+    assert post(client, "reminders.list")["reminders"] == []
+    refused = client.post("/api/commands/todos.save", json={**back, "repeat": "day"})
+    assert refused.status_code == 422
+
+
+def test_an_earlier_reminder_rings_once_before_its_time(client: TestClient) -> None:
+    made = post(
+        client, "todos.save", title="Call", due="2099-01-05", time="17:00", early_minutes=60
+    )["id"]
+    assert fire(client, datetime(2099, 1, 5, 15, 59)) == 0
+    assert fire(client, datetime(2099, 1, 5, 16, 0)) == 1
+    assert fire(client, datetime(2099, 1, 5, 17, 0)) == 0
+    shown = reminder(client, made)
+    assert shown["when"] == shown["rang"] == "2099-01-05T17:00" and not shown["completed"]
+    weekly = post(
+        client, "todos.save", title="Report", due="2099-01-05", time="10:00", early_minutes=60,
+        repeat="week",
+    )["id"]  # fmt: skip
+    assert fire(client, datetime(2099, 1, 5, 9, 0)) == 1
+    shown = reminder(client, weekly)
+    assert (shown["rang"], shown["when"]) == ("2099-01-05T10:00", "2099-01-12T10:00")
+
+
+def test_a_room_picked_by_hand_and_nothing_to_do_is_refused(client: TestClient) -> None:
+    with planner_db().transaction() as tx:
+        tx.execute(
+            "INSERT INTO chat_rooms (id, source, source_room_id, name, kind, created)"
+            " VALUES (1, 'x', '1', 'plm-core', 'group', '2030-01-01')"
+        )
+    made = post(client, "todos.save", title="Check", room=1)
+    assert post(client, "tasks.list")["tasks"][0]["room_name"] == "plm-core"
+    post(client, "todos.save", **made, room=None)
+    assert post(client, "tasks.list")["tasks"][0]["room"] is None
+    assert client.post("/api/commands/todos.save", json={"due": "2099-01-01"}).status_code == 422
+    answer = client.post("/api/commands/todos.save", json={"title": "x", "room": 9})
+    assert answer.status_code == 404

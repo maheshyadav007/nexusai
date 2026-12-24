@@ -8,6 +8,8 @@ named the same way everywhere, on screen, in prompts and in links: "task:88", "d
 
 from dataclasses import dataclass
 
+from nexusai.modules.planner import module as planner
+
 
 @dataclass(frozen=True)
 class Kind:
@@ -28,7 +30,7 @@ KINDS: dict[str, Kind] = {
     "reminder": Kind("reminders", "title", "due_at", "completed IS NULL",
                      "fired = 1, completed = ?2, rang_at = NULL",
                      # Open again without ringing twice, when its time has passed.
-                     "completed = NULL, fired = due_at <= strftime('%Y-%m-%dT%H:%M', 'now', 'localtime')",
+                     f"completed = NULL, fired = {planner.RINGS_AT} <= strftime('%Y-%m-%dT%H:%M', 'now', 'localtime')",
                      "reminders.changed"),
     "thread": Kind("threads", "subject", "last_date"),
     "doc": Kind("documents", "name", "added"),
