@@ -13,20 +13,24 @@ person keeps it.
 
 import json
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from nexusai.contracts.agent import (
+    DayMark,
+    RoutineDay,
     RoutineDetail,
     RoutineList,
     RoutineRow,
     RoutineRunRow,
     RoutineVersion,
+    SaveRoutine,
     Schedule,
+    WaitFor,
 )
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import cards, channel, clock, policy, scheduler, skills
+from nexusai.modules.agent import cards, channel, clock, policy, scheduler, skills, waits
 
 MIGRATION = Migration(
     "agent_routines_001",
@@ -60,6 +64,20 @@ INSERT INTO routines (kind, ref, outcome, created, updated)
   FROM agent_triggers WHERE kind = 'custom';
 INSERT INTO routines (kind, ref, created, updated)
   SELECT 'check', CAST(id AS TEXT), created, updated FROM routine_checks;
+""",
+)
+
+# The routine's own form saved new instructions beside the ones a run is told, so runs kept the old
+# ones (2026-12-24). What the person last wrote wins.
+OUTCOME_MIGRATION = Migration(
+    "agent_routines_outcome_001",
+    """
+UPDATE routines SET outcome = (SELECT prompt FROM schedules WHERE CAST(id AS TEXT) = ref)
+  WHERE kind = 'time' AND use = 'routine' AND EXISTS (SELECT 1 FROM schedules
+    WHERE CAST(id AS TEXT) = ref AND prompt != '' AND prompt != outcome);
+UPDATE routines SET outcome = (SELECT prompt FROM agent_triggers WHERE id = ref)
+  WHERE kind = 'mail' AND EXISTS (SELECT 1 FROM agent_triggers
+    WHERE id = ref AND prompt != '' AND prompt != outcome);
 """,
 )
 
@@ -473,7 +491,10 @@ def schedule_from(row: Any) -> Schedule:
 def trigger_sentence(db: Database, routine: Routine, row: Any) -> str:
     if routine.kind == "time":
         when = scheduler.describe(schedule_from(row))
-        return when[:1].upper() + when[1:]
+        zone = row["timezone"] or scheduler.system_timezone()
+        # Its hour is that place's, not this computer's, so say so.
+        away = "" if zone == scheduler.system_timezone() else f" ({zone.replace('_', ' ')} time)"
+        return when[:1].upper() + when[1:] + away
     if routine.kind == "check":
         return f"Checks {row['url']} every {row['every_minutes']} minutes"
     parts = [
@@ -487,6 +508,26 @@ def trigger_sentence(db: Database, routine: Routine, row: Any) -> str:
     return f"When new mail{urgent} arrives{' ' + which if which else ''}"
 
 
+def waits_text(db: Database, routine: Routine, row: Any) -> str:
+    if routine.kind == "check":
+        minutes = row["every_minutes"]
+        return "Every hour" if minutes == 60 else f"Every {minutes} minutes"
+    if routine.kind != "mail":
+        return ""
+    said = waits.describe(
+        db,
+        WaitFor(
+            on="mail",
+            sender=row["match_from"],
+            subject=row["match_subject"],
+            words=row["match_words"],
+            mentions_me=bool(row["match_me"]),
+            urgent=row["event"] == "mail.urgent",
+        ),
+    )
+    return "Any mail" if said == "Mail" else said
+
+
 def _next_run(routine: Routine, row: Any) -> str | None:
     if not row["enabled"]:
         return None
@@ -495,6 +536,23 @@ def _next_run(routine: Routine, row: Any) -> str | None:
     if routine.kind == "check":
         return str(row["next_check"]) if row["next_check"] else None
     return None
+
+
+def _past(row: Any) -> bool:
+    """Whether a schedule has no time left: a one-time run that's gone, or one past its end."""
+    now = datetime.now(UTC)
+    following = scheduler.next_scheduled_run(schedule_from(row), now)
+    return following is None or datetime.fromisoformat(following) <= now
+
+
+def _skipped(routine: Routine, row: Any) -> bool:
+    """Whether its next run was moved past the one it would have had."""
+    if routine.kind != "time" or not row["enabled"] or not row["next_run"]:
+        return False
+    usual = scheduler.next_scheduled_run(schedule_from(row), datetime.now(UTC))
+    return usual is not None and datetime.fromisoformat(row["next_run"]) > datetime.fromisoformat(
+        usual
+    )
 
 
 def _helpers(db: Database, routine: Routine) -> list[str]:
@@ -553,6 +611,7 @@ def row_of(db: Database, routine: Routine) -> RoutineRow | None:
         ref=routine.ref,
         name=str(under["title"]),
         trigger=trigger_sentence(db, routine, under),
+        waits_text=waits_text(db, routine, under),
         enabled=bool(under["enabled"]),
         status=routine.status,
         skills=list(routine.skills),
@@ -566,6 +625,9 @@ def row_of(db: Database, routine: Routine) -> RoutineRow | None:
         next_run=_next_run(routine, under),
         last_run=last_run,
         trial=_run_row(trial[0]) if trial else None,
+        skipped=_skipped(routine, under),
+        repeats=routine.kind != "time" or under["every"] != "once",
+        over=routine.kind == "time" and not under["enabled"] and _past(under),
         version=routine.version,
     )
 
@@ -597,6 +659,84 @@ def attention(ctx: Context) -> RoutineList:
             and not row.last_run.seen
         ]
     )
+
+
+def day(ctx: Context) -> RoutineDay:
+    """Today, from midnight to midnight here: what ran, what's running, and what's to come.
+    Checks run every few minutes with no model, so they aren't on it."""
+    from nexusai.modules.agent import wakeups
+
+    db = ctx.bus.db
+    # Midnights are the wall clock's: a day the clocks change is 23 or 25 hours long.
+    midnight = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    start = midnight.astimezone(UTC)
+    end = (midnight + timedelta(days=1)).astimezone(UTC)
+    marks: list[DayMark] = []
+    names: dict[int, str] = {}
+    for row in listing(ctx).routines:
+        names[row.id] = row.name
+        if row.kind != "time" or not row.next_run:
+            continue
+        routine = get(db, row.id)
+        under = underlying(db, routine) if routine is not None else None
+        if under is None:
+            continue
+        schedule = schedule_from(under)
+        following: str | None = row.next_run
+        while following is not None and (at := datetime.fromisoformat(following)) < end:
+            marks.append(DayMark(time=following, state="upcoming", name=row.name, routine=row.id))
+            following = (
+                None if schedule.every == "once" else scheduler.next_scheduled_run(schedule, at)
+            )
+    # A pending run isn't its routine's until it starts, so it's found by what set it off.
+    runs = db.fetch_all(
+        "SELECT t.*, r.id AS owner FROM trigger_runs t JOIN routines r ON r.use = 'routine'"
+        " AND ((r.kind = 'time' AND r.ref = CAST(t.schedule AS TEXT))"
+        " OR (r.kind = 'mail' AND r.ref = t.trigger))"
+        " WHERE t.trial = 0 AND t.status != 'skipped' AND t.time >= ? ORDER BY t.id",
+        ((start - timedelta(days=1)).isoformat(),),
+    )
+    turns: set[int] = set()
+    for run in runs:
+        at = datetime.fromisoformat(run["started"] or run["time"]).astimezone(UTC)
+        # Mail that came in together is one run of the chat.
+        if run["owner"] not in names or not start <= at < end or run["turn"] in turns:
+            continue
+        if run["turn"] is not None:
+            turns.add(run["turn"])
+        marks.append(
+            DayMark(
+                time=at.isoformat(),
+                state="queued"
+                if run["status"] == "pending"
+                else "running"
+                if run["status"] in {"running", WAITING}
+                else "problem"
+                if run["status"] == "failed" or run["result"] == "needs_you"
+                else "done",
+                name=names[run["owner"]],
+                routine=run["owner"],
+                run=run["id"],
+                session=run["session"],
+                result=run["result"],
+                summary=run["summary"] or run["error"],
+            )
+        )
+    words = {"waiting": "upcoming", "missed": "problem", "failed": "problem"}
+    for found, when in wakeups.between(db, start.isoformat(), end.isoformat()):
+        marks.append(
+            DayMark.model_validate(
+                {
+                    "time": when,
+                    "state": words.get(found.status, found.status),
+                    "name": found.purpose,
+                    "wakeup": found.id,
+                    "session": found.session,
+                    "summary": found.error,
+                }
+            )
+        )
+    return RoutineDay(marks=sorted(marks, key=lambda mark: datetime.fromisoformat(mark.time)))
 
 
 RUNS_SHOWN = 20
@@ -735,17 +875,63 @@ def set_enabled(ctx: Context, identifier: int, enabled: bool) -> None:
         raise CommandError("routine.not_found", "That routine no longer exists.", 404)
     key = int(routine.ref) if routine.kind != "mail" else routine.ref
     with ctx.bus.unit_of_work() as work:
+        if routine.kind == "time" and enabled:
+            row = work.tx.execute("SELECT * FROM schedules WHERE id = ?", (key,)).fetchone()
+            following = scheduler.upcoming(schedule_from(row))
+            work.tx.execute("UPDATE schedules SET next_run = ? WHERE id = ?", (following, key))
         work.tx.execute(
             f"UPDATE {TABLES[routine.kind]} SET enabled = ? WHERE id = ?",  # noqa: S608
             (int(enabled), key),
         )
-        if routine.kind == "time" and enabled:
-            row = work.tx.execute("SELECT * FROM schedules WHERE id = ?", (key,)).fetchone()
-            following = scheduler.next_scheduled_run(schedule_from(row), datetime.now(UTC))
-            work.tx.execute("UPDATE schedules SET next_run = ? WHERE id = ?", (following, key))
+        if not enabled:
+            drop_waiting(work.tx, routine.kind, key)
         work.emit("schedule.changed", {}, source=ctx.actor, trace_id=ctx.trace_id)
         work.emit("triggers.changed", {}, source=ctx.actor, trace_id=ctx.trace_id)
         work.emit("routines.changed", {"id": identifier}, source=ctx.actor, trace_id=ctx.trace_id)
+
+
+def drop_waiting(tx: Any, kind: str, ref: str | int) -> None:
+    """Paused: what already came due and waits doesn't run, now or when it's resumed. A run the
+    person asked for themselves stays."""
+    if kind == "check":
+        return
+    column = "schedule" if kind == "time" else "trigger"
+    tx.execute(
+        "UPDATE trigger_runs SET status = 'skipped', error = 'Paused'"  # noqa: S608
+        f" WHERE {column} = ? AND status = 'pending' AND manual = 0 AND trial = 0",
+        (ref,),
+    )
+
+
+def skip_next(ctx: Context, identifier: int, skip: bool) -> str:
+    """Leaves out its next run, or takes that back. Returns the run it has now."""
+    db = ctx.bus.db
+    with ctx.bus.unit_of_work() as work:
+        routine = get(db, identifier)
+        row = underlying(db, routine) if routine is not None else None
+        if routine is None or row is None:
+            raise CommandError("routine.not_found", "That routine no longer exists.", 404)
+        if routine.kind != "time" or row["every"] == "once":
+            raise CommandError(
+                "routine.no_skip", "Only a routine that repeats at a time can skip one.", 409
+            )
+        if not row["enabled"] or not row["next_run"]:
+            raise CommandError("routine.paused", "It's paused, so there's nothing to skip.", 409)
+        schedule = schedule_from(row)
+        after = datetime.fromisoformat(row["next_run"]) if skip else datetime.now(UTC)
+        if skip and _skipped(routine, row):
+            return str(row["next_run"])
+        following = scheduler.next_scheduled_run(schedule, max(after, datetime.now(UTC)))
+        if following is None:
+            raise CommandError(
+                "routine.no_skip", "That's its last run. Pause it to leave it out.", 409
+            )
+        work.tx.execute(
+            "UPDATE schedules SET next_run = ? WHERE id = ?", (following, int(routine.ref))
+        )
+        work.emit("routines.changed", {"id": identifier}, source=ctx.actor, trace_id=ctx.trace_id)
+        work.emit("schedule.changed", {}, source=ctx.actor, trace_id=ctx.trace_id)
+    return following
 
 
 def adopt(ctx: Context) -> None:
@@ -777,19 +963,39 @@ def adopt(ctx: Context) -> None:
             " (SELECT id FROM agent_triggers)) OR (kind = 'check' AND ref NOT IN"
             " (SELECT CAST(id AS TEXT) FROM routine_checks))"
         )
+        # As it was made is its first version, so the very first change can be put back too.
+        for row in tx.execute(
+            "SELECT id FROM routines WHERE use = 'routine'"
+            " AND id NOT IN (SELECT routine FROM routine_versions)"
+        ).fetchall():
+            save_version(tx, ctx.bus.db, row["id"], "As it was made")
 
 
-def trigger_changed(ctx: Context, kind: str, ref: str | int | None) -> None:
-    """A routine's trigger saved from its own form (Change when it runs) is a version too, so it
-    can be put back like any other change (real run 2026-12-02: it wasn't)."""
+def trigger_changed(
+    ctx: Context, kind: str, ref: str | int | None, parts: SaveRoutine | None = None
+) -> None:
+    """A routine saved from its own form is a version too, so it can be put back like any other
+    change (real run 2026-12-02: it wasn't), and what the form says is what the next run is told
+    (2026-12-24: runs kept the old instructions). `parts` is what only the page's form has."""
     # An agent's update_routine keeps its own version, with what changed.
     if ref is None or ctx.actor == "agent":
         return
     routine = of_ref(ctx.bus.db, kind, ref)
     if routine is None or routine.status != "kept":
         return
+    under = underlying(ctx.bus.db, routine)
+    outcome = routine.outcome if kind == "check" else under["prompt"] or routine.outcome
+    success_check = routine.success_check if parts is None else parts.success_check.strip()
+    arguments = routine.arguments if parts is None else parts.arguments
+    told = (outcome, success_check, arguments)
+    same = told == (routine.outcome, routine.success_check, routine.arguments)
     with ctx.bus.unit_of_work() as work:
-        save_version(work.tx, ctx.bus.db, routine.id, "Changed when it runs")
+        work.tx.execute(
+            "UPDATE routines SET outcome = ?, success_check = ?, arguments = ? WHERE id = ?",
+            (outcome, success_check, json.dumps(arguments), routine.id),
+        )
+        said = "Changed when it runs" if same else "Changed what it does"
+        save_version(work.tx, ctx.bus.db, routine.id, said)
         work.emit("routines.changed", {"id": routine.id}, source=ctx.actor, trace_id=ctx.trace_id)
 
 
@@ -828,6 +1034,9 @@ def keep(ctx: Context, identifier: int) -> None:
     routine = get(db, identifier)
     if routine is None:
         raise CommandError("routine.not_found", "That routine no longer exists.", 404)
+    if routine.kind == "time":
+        # Refused before it's kept: one whose only time has passed would run at once.
+        scheduler.upcoming(schedule_from(underlying(db, routine)))
     with ctx.bus.unit_of_work() as work:
         work.tx.execute("UPDATE routines SET status = 'kept' WHERE id = ?", (identifier,))
         save_version(work.tx, db, identifier, "Kept")
@@ -918,8 +1127,12 @@ def restore(ctx: Context, identifier: int, version: int) -> None:
         save_version(work.tx, db, identifier, f"Put back version {version}")
         work.emit("routines.changed", {"id": identifier}, source=ctx.actor, trace_id=ctx.trace_id)
         work.emit("schedule.changed", {}, source=ctx.actor, trace_id=ctx.trace_id)
-    if routine.kind == "time":
-        set_enabled(ctx, identifier, bool(underlying(db, routine)["enabled"]))
+    if routine.kind == "time" and underlying(db, routine)["enabled"]:
+        try:
+            set_enabled(ctx, identifier, True)
+        except CommandError:
+            # That version's only time, or its end date, has passed: it's back, and paused.
+            set_enabled(ctx, identifier, False)
 
 
 def used_by(ctx: Context, skill: str) -> list[RoutineRow]:

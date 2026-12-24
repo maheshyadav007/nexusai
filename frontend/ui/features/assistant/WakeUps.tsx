@@ -5,7 +5,7 @@ import { ApiRequestError } from "@/ui/client/api";
 import type { WakeUp } from "@/ui/client/contracts.generated";
 import { useWhen } from "@/ui/client/format";
 import { useWakeUpAction } from "@/ui/client/sessions";
-import { Icon } from "@/ui/icons";
+import { Icon, type IconName } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Pressable } from "@/ui/primitives/Pressable";
@@ -19,11 +19,18 @@ function useAct() {
   return { isPending, act: (action: "cancel" | "undo" | "runNow", id: number) => mutate({ action, id }, { onError: (error) => toast({ title: error instanceof ApiRequestError ? error.detail.message : t("wakeup.failedAction") }) }) };
 }
 
+/** When it runs: its time, or what it waits for in words. */
+const iconOf = ({ waits_for: wait }: WakeUp): IconName => (!wait ? "time" : wait.on === "mail" ? "fromEmail" : "chat");
+function useStart() {
+  const when = useWhen();
+  return (wakeup: WakeUp) => (wakeup.due ? when(wakeup.due) : (wakeup.waits_text ?? ""));
+}
+
 /** One marker, one place. Filled while there's something to press; plain once it ran. */
-function Marker({ when, agent, state, purpose, error, action, status }: { when: string; agent: string; state?: ReactNode; purpose: string; error?: string | null; action?: ReactNode; status?: string }) {
+function Marker({ icon = "time", when, agent, state, purpose, error, action, status }: { icon?: IconName; when: string; agent: string; state?: ReactNode; purpose: string; error?: string | null; action?: ReactNode; status?: string }) {
   return (
     <div role="note" data-testid="wakeup-marker" data-status={status} className={`flex items-center gap-3 px-3 ${action ? "rounded-lg bg-surface-sunken py-2 pr-2" : ""}`}>
-      <Icon name="time" className="h-4 w-4 shrink-0 text-ink-muted" />
+      <Icon name={icon} className="h-4 w-4 shrink-0 text-ink-muted" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm tabular-nums text-ink-muted">{agent} · {when}{state ? <> · {state}</> : null}</span>
         <span className={`break-words text-md ${action ? "text-ink-primary" : "text-ink-secondary"}`}>{purpose}</span>
@@ -38,6 +45,7 @@ function Marker({ when, agent, state, purpose, error, action, status }: { when: 
  *  started, once it has one here. `onHidden` hears whether a waiting one is out of view. */
 export function WakeUpMarker({ wakeup, agent, ranAt, onHidden }: { wakeup: WakeUp; agent: string; ranAt?: string | null; onHidden: (id: number, hidden: boolean) => void }) {
   const when = useWhen();
+  const start = useStart();
   const { act, isPending } = useAct();
   const place = useRef<HTMLDivElement>(null);
   const { id, status, purpose, due } = wakeup;
@@ -68,14 +76,14 @@ export function WakeUpMarker({ wakeup, agent, ranAt, onHidden }: { wakeup: WakeU
   } else if (status === "cancelled") {
     state = t("wakeup.cancelled");
     // Once its time has passed there's nothing to go back to.
-    if (new Date(due) > new Date()) action = press("undo", t("wakeup.undo"));
-  } else if (wakeup.late && ranAt) {
+    if (!due || new Date(due) > new Date()) action = press("undo", t("wakeup.undo"));
+  } else if (wakeup.late && ranAt && due) {
     state = <span className="font-medium text-ink-secondary">{t("wakeup.ranLate", { time: when(ranAt, due) })}</span>;
   }
   return (
     <div ref={place}>
       {/* With a run here, that run's own answer says what went wrong. */}
-      <Marker when={when(due)} agent={agent} state={state} purpose={purpose} action={action} status={status} error={ranAt ? null : wakeup.error} />
+      <Marker icon={iconOf(wakeup)} when={start(wakeup)} agent={agent} state={state} purpose={purpose} action={action} status={status} error={ranAt ? null : wakeup.error} />
     </div>
   );
 }
@@ -88,7 +96,7 @@ export function PastWakeUp({ time, agent, purpose }: { time: string | null; agen
 
 /** Everything this chat waits for, in one line above the box while a marker is out of view. */
 export function WaitingWakeUps({ wakeups }: { wakeups: readonly WakeUp[] }) {
-  const when = useWhen();
+  const start = useStart();
   const { act, isPending } = useAct();
   const [open, setOpen] = useState(false);
   return (
@@ -102,7 +110,7 @@ export function WaitingWakeUps({ wakeups }: { wakeups: readonly WakeUp[] }) {
         <ol className="grid max-h-popover grid-cols-waiting items-center gap-x-3 overflow-y-auto pl-1">
           {wakeups.map((wakeup) => (
             <li key={wakeup.id} className="contents">
-              <span className="text-sm tabular-nums text-ink-muted">{when(wakeup.due)}</span>
+              <span title={start(wakeup)} className="max-w-field truncate text-sm tabular-nums text-ink-muted">{start(wakeup)}</span>
               <span title={wakeup.purpose} className="truncate text-md text-ink-secondary">{wakeup.purpose}</span>
               <IconButton icon="close" label={`${t("wakeup.cancel")}: ${wakeup.purpose}`} disabled={isPending} onClick={() => act("cancel", wakeup.id)} />
             </li>

@@ -10,7 +10,7 @@ const clamp = (value: number) => `${Math.min(Math.max(value, 0), 1) * 100}%`;
 
 /** Places an element along its track by where it falls: 0 is the start, 1 the end. Positions are
  * CSS variables, so the look stays in the theme and only the numbers come from data. */
-function usePlace<T extends HTMLElement>(values: Readonly<Record<string, number>>) {
+export function usePlace<T extends HTMLElement>(values: Readonly<Record<string, number>>) {
   const ref = useRef<T>(null);
   const key = JSON.stringify(values);
   useLayoutEffect(() => {

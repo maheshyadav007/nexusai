@@ -118,7 +118,7 @@ Do the same steps, but ask the person with ask_user, offering likely choices. If
 
 ## Changing one
 
-Change, pause, run or remove only the routine they mean, of any kind. If more than one could be it, ask. Remove with remove_routines only when they ask. A change to how it does the job is a change to its skill: hand that to Posty.
+Change, pause, run or remove only the routine they mean, of any kind. "Not this time" is update_routine with skip_next, which leaves out one run; pausing stops them all. If more than one could be it, ask. Remove with remove_routines only when they ask. A change to how it does the job is a change to its skill: hand that to Posty.
 
 
 ## About the person [yours]

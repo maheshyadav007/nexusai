@@ -1,6 +1,6 @@
 "use client";
 
-import type { RewriteText, ListRoutineRuns, ListMemory, QueueAction, ResolveMemory, RestoreMemory, SaveCheck, FeedbackRow, EditAgentPart, RestoreAgentPart } from "./contracts.generated";
+import type { RewriteText, ListRoutineRuns, ListMemory, QueueAction, ResolveMemory, RestoreMemory, SaveCheck, SaveRoutine, FeedbackRow, EditAgentPart, RestoreAgentPart } from "./contracts.generated";
 
 import { useCallback } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -111,6 +111,10 @@ export const useSetRoutineEnabled = () => useCommand(["routines", "routine", "sc
 export const useSetRoutineInputs = () => useCommand(["routine", "routines"], (input: { id: number; arguments: Record<string, string> }) => command("routines.setInputs", input));
 export const useRestoreRoutine = () => useCommand(["routine", "routines", "schedules"], (input: { id: number; version: number }) => command("routines.restore", input));
 export const useRoutineSeen = () => useCommand(["routine-attention", "routine"], (id: number) => command("routines.seen", { id }));
+/** Today on the ruler. The date is part of the key, so midnight brings a new day. */
+export const useRoutineDay = (date: string) => useReady(["routine-day", date], () => query("routines.day", {}));
+export const useSaveRoutine = () => useCommand(["routine", "routines", "schedules", "triggers", "checks", "routine-day"], (input: SaveRoutine) => command("routines.save", input));
+export const useSkipRoutine = () => useCommand(["routine", "routines", "schedules", "routine-day"], (input: { id: number; skip: boolean }) => command("routines.skipNext", input));
 export const useRunRoutine = () => useCommand(["routine", "routines"], (id: number) => command("routines.runNow", { id }));
 export const useChecks = () => useReady(["checks"], () => query("checks.list", {}));
 export const useSaveCheck = () => useCommand(["checks"], (input: SaveCheck) => command("checks.save", input));
