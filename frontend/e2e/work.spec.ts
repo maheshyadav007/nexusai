@@ -338,7 +338,7 @@ test("a schedule is created and runs on demand", async ({ page }) => {
   await drawer.getByRole("button", { name: "Create schedule" }).click();
   // A routine is one row, saying when it runs in words; it opens a page of its own.
   const row = page.getByTestId("routine").filter({ hasText: title });
-  await expect(row).toContainText("On the last day of every month at");
+  await expect(row).toContainText("Monthly on the last day at");
   await expect(row).toContainText("Not run yet");
   await noViolations(page);
   await row.getByRole("button").first().click();

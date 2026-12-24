@@ -170,7 +170,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-19 | All, beside Day, lists every routine by name with what starts it and how it last went, those that run once, the paused and the built-in ones, and finds one by typing | ☑️ |
 | PC-20 | Right-click a routine for Edit, Run now, Skip next time, Pause and Remove. A skip leaves out one run; skip, pause and their opposites can be undone, and Remove asks first. Posty can do the same when asked | ☑️ |
 | PC-21 | A routine's page says when it runs, what it does and how its runs went, and a run opens its chat. Its rows turn into fields in place, what's written is what the next run is told, and an older version can be put back | ☑️ |
-| PC-22 | Routines and wake-ups can be relied on: one missed while the app was closed or the computer slept runs once afterwards, two never overlap, times follow the clock of their place in summer and winter, a change or pause during a run counts from the next one, and an update keeps them all | ☑️ no Playwright check; backend tests in `test_routines_reliable.py`. Sleep on a real Windows PC not tried |
+| PC-22 | Routines and wake-ups can be relied on: one missed while the app was closed or the computer slept runs once afterwards, two never overlap, times follow the clock of their place in summer and winter, a change or pause during a run counts from the next one, and an update keeps them all | 🟡 no Playwright check; backend tests in `test_routines_reliable.py`. Sleep on a real Windows PC not tried |
 
 ## 11. Posty on mail
 

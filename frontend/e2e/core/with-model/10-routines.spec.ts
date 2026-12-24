@@ -212,6 +212,8 @@ test("PC-19 All lists everything by name with what starts it and how it last wen
   const yours = section(page, "Yours");
   await expect(yours.getByTestId("routine").filter({ hasText: "Technology and AI news" })).toContainText(/Every day at .*Done, /);
   await expect(section(page, "Once")).toContainText("Mail from ravi@example.com");
+  await expect(section(page, "Once")).toContainText("Look at the pilot results");
+  await expect(yours).not.toContainText("Look at the pilot results");
   await both(page, "PC-19");
   await page.getByRole("searchbox", { name: "Find a routine" }).fill("portal");
   await expect(yours.getByTestId("routine")).toHaveCount(1);

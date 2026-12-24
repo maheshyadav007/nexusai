@@ -46,8 +46,8 @@ export function AllRoutines({ routines, wakeups, preps, items, onOpenPrep, built
 
   const wanted = words.trim().toLocaleLowerCase();
   const found = (lines: Line[]) => lines.filter((line) => !wanted || `${line.name} ${line.starts}`.toLocaleLowerCase().includes(wanted)).sort((a, b) => a.name.localeCompare(b.name));
-  const yours = found([...routines.filter((row) => row.enabled).map(ofRoutine), ...preps.filter((row) => row.enabled !== false).map(ofPrep)]);
-  const once = found(wakeups.map(ofWakeUp));
+  const yours = found([...routines.filter((row) => row.enabled && row.repeats !== false).map(ofRoutine), ...preps.filter((row) => row.enabled !== false).map(ofPrep)]);
+  const once = found([...routines.filter((row) => row.enabled && row.repeats === false).map(ofRoutine), ...wakeups.map(ofWakeUp)]);
   const paused = found([...routines.filter((row) => !row.enabled && !row.over).map(ofRoutine), ...preps.filter((row) => row.enabled === false).map(ofPrep)]);
   const over = found(routines.filter((row) => row.over).map(ofRoutine));
   const all = routines.length + wakeups.length + preps.length;
