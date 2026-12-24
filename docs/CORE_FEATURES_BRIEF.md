@@ -125,7 +125,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-16 🟡 Browser screenshots when the text isn't enough
 - PC-23 🟡 Says what it couldn't read, and why
 - PC-24 🟡 Posty looks at scans and mail pictures
-- PC-25 🟡 A source number shows the exact lines
+- PC-25 ☑️ A source number shows the exact lines
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email
