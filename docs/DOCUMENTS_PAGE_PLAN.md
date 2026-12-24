@@ -11,7 +11,18 @@ Status, 2026-12-24: **built as the list only**, waiting for review. Mahesh: the 
 - Links and forms inside a PDF don't work in this view; Download, and the reader in chat and search, still have them.
 - The app-wide white page on soft grey isn't part of this.
 
-Measured on this Mac: MEASURED
+Measured on this Mac, on made-up files:
+
+| What | Time |
+|---|---|
+| The list, 3,000 files / 20,000 files | 84 ms / 145 ms |
+| Search, 3,000 files / 20,000 files | about 0.2 s / about 1.2 s |
+| The page with 5,000 files, until its first lines show | about 0.9 s |
+| Opening a file and going back, with 200 lines shown / 1,000 / 3,000 | 0.2 and 0.1 s / 0.2 and 0.2 s / 1.0 and 0.4 s |
+| First page of a PDF, first time / after that | about 0.15 s / at once |
+| First page of a 24-page, 51 MB scan, first time | about 0.8 s, then about 0.5 s when it's opened and each time new pages are drawn |
+
+The list shows 200 lines at a time, up to 5,000; older files are found by searching.
 
 ## What was wrong before
 

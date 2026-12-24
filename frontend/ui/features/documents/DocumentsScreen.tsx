@@ -206,7 +206,7 @@ export function DocumentsScreen() {
       <ScrollTo open={Boolean(open)} top={top} />
       {/* The list stays as it was behind an open file: its search, its place and what was unfolded. */}
       <div hidden={Boolean(open)}><DropAnywhere onDrop={files.add}>{body}</DropAnywhere></div>
-      {open ? <FileView key={open} fileKey={open} words={found} from={from} folders={folders} onBack={close} onClosed={setBack} onStep={step} /> : null}
+      {open ? <FileView key={open} fileKey={open} known={rows.find((row) => row.key === open)} words={found} from={from} folders={folders} onBack={close} onClosed={setBack} onStep={step} /> : null}
     </>
   );
 }

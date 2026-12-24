@@ -127,13 +127,14 @@ function Facts({ row, move, folders }: { row: DocumentRow; move: (folder: string
 /** A file, read: its name, where it's from, its folder, and the file itself. What it can do is on
  *  its name's right-click menu. It grows from the line it was opened from (`from`), and says where
  *  it was when it closes, so the list can take it back. */
-export function FileView({ fileKey, path = null, words = "", from = null, folders, onBack, onClosed, onStep }: { fileKey: string | null; path?: string | null; words?: string; from?: Spot | null; folders: readonly string[]; onBack: () => void; onClosed?: (spot: Spot | null) => void; onStep?: (by: 1 | -1) => void }) {
+export function FileView({ fileKey, known, path = null, words = "", from = null, folders, onBack, onClosed, onStep }: { fileKey: string | null; known?: DocumentRow | undefined; path?: string | null; words?: string; from?: Spot | null; folders: readonly string[]; onBack: () => void; onClosed?: (spot: Spot | null) => void; onStep?: (by: 1 | -1) => void }) {
   const agent = useLeadName();
   const document = useDocument(fileKey);
   const look = useLook(fileKey, words);
   const drawn = look.data && (look.data.kind === "pdf" || (look.data.kind === "image" && (look.data.pages[0]?.width ?? 0) >= DRAWN_ACROSS)) && look.data.pages.length ? look.data : null;
   const reader = useDocumentReader(fileKey ? (look.isSuccess && !drawn) || look.isError ? { key: fileKey } : {} : path ? { path } : {});
-  const row = document.data?.document;
+  // The line it was opened from already says most of it, so nothing on the page waits or moves.
+  const row = document.data?.document ?? known;
   const menus = useFileMenus(folders, onBack);
   const paper = useRef<HTMLDivElement>(null);
   const closed = useRef(onClosed);
