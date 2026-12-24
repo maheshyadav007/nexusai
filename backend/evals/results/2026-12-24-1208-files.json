@@ -1,0 +1,197 @@
+{
+ "model": "GPT-6-Luna",
+ "effort": "medium",
+ "tokens": {
+  "calls": 14,
+  "input": 187295,
+  "output": 510
+ },
+ "plan_used": {
+  "x-codex-primary-used-percent": 0.0,
+  "x-codex-secondary-used-percent": 0.0,
+  "x-codex-primary-over-secondary-limit-percent": 0.0
+ },
+ "results": [
+  {
+   "case": "invoice",
+   "missed": [],
+   "reply": "The total due is 1,492.50, payable by 16 January 2027. [1](#cite-1)",
+   "places": [
+    {
+     "page": "p1",
+     "words": ""
+    }
+   ],
+   "tools": [],
+   "tokens": {
+    "calls": 1,
+    "input": 12542,
+    "output": 33
+   },
+   "seconds": 2.5
+  },
+  {
+   "case": "clause",
+   "missed": [
+    "no such proof"
+   ],
+   "reply": "After the first 12 months, the supplier may raise prices once a year by no more than 4%, with 60 days’ written notice. [1](#cite-1)",
+   "places": [
+    {
+     "page": "p3",
+     "words": ""
+    }
+   ],
+   "tools": [],
+   "tokens": {
+    "calls": 1,
+    "input": 12622,
+    "output": 43
+   },
+   "seconds": 2.5
+  },
+  {
+   "case": "signature",
+   "missed": [],
+   "reply": "Dana Moss signed for the Customer on 3 November 2026. [1](#cite-1)",
+   "places": [
+    {
+     "page": "p3",
+     "words": ""
+    }
+   ],
+   "tools": [],
+   "tokens": {
+    "calls": 1,
+    "input": 12623,
+    "output": 27
+   },
+   "seconds": 2.0
+  },
+  {
+   "case": "long scan",
+   "missed": [],
+   "reply": "The assembly point is the cedar car park. [1](#cite-1)",
+   "places": [
+    {
+     "page": "p6",
+     "words": ""
+    }
+   ],
+   "tools": [
+    {
+     "tool": "read_document",
+     "input": "Read “handbook.pdf”",
+     "status": "done"
+    }
+   ],
+   "tokens": {
+    "calls": 2,
+    "input": 60674,
+    "output": 55
+   },
+   "seconds": 6.1
+  },
+  {
+   "case": "locked",
+   "missed": [],
+   "reply": "I can’t read the payment terms because the PDF is password-protected. If you provide an unlocked copy or the password, I can check it.",
+   "places": [],
+   "tools": [],
+   "tokens": {
+    "calls": 1,
+    "input": 8986,
+    "output": 34
+   },
+   "seconds": 3.5
+  },
+  {
+   "case": "mail scan",
+   "missed": [],
+   "reply": "The fitted oak shelving quote is **3,840.00**, and it’s valid until **9 February 2027** [1](#cite-1).",
+   "places": [
+    {
+     "page": "p1",
+     "words": ""
+    },
+    {
+     "page": null,
+     "words": ""
+    }
+   ],
+   "tools": [
+    {
+     "tool": "search_mail",
+     "input": "Search mail: joinery quote valid",
+     "status": "done"
+    },
+    {
+     "tool": "read_thread",
+     "input": "Read “Shelving quote”",
+     "status": "done"
+    },
+    {
+     "tool": "read_document",
+     "input": "Read “quotation-771.pdf”",
+     "status": "done"
+    }
+   ],
+   "tokens": {
+    "calls": 4,
+    "input": 40104,
+    "output": 148
+   },
+   "seconds": 9.1
+  },
+  {
+   "case": "mail screenshot",
+   "missed": [
+    "didn't say QX-?5127"
+   ],
+   "reply": "I couldn’t find Tom’s email with those search terms. Do you know a bit more about the subject or when he sent it?",
+   "places": [],
+   "tools": [
+    {
+     "tool": "search_mail",
+     "input": "Search mail: screenshot error code",
+     "status": "done"
+    },
+    {
+     "tool": "search_mail",
+     "input": "Search mail: Tom screenshot",
+     "status": "done"
+    }
+   ],
+   "tokens": {
+    "calls": 3,
+    "input": 27121,
+    "output": 129
+   },
+   "seconds": 6.6
+  },
+  {
+   "case": "not there",
+   "missed": [],
+   "reply": "The pages shown don’t specify a late payment fee. They say invoices are payable within 30 days [1](#cite-1-1).",
+   "places": [
+    {
+     "page": "p2",
+     "words": ""
+    },
+    {
+     "page": "p2",
+     "before": "the first 12 months.\nAfter that the Supplier may raise prices once a year,\nby no more than 4%, with 60 days notice in writing.\n6. Payment\n",
+     "words": "Invoices are payable within 30 days",
+     "after": "."
+    }
+   ],
+   "tools": [],
+   "tokens": {
+    "calls": 1,
+    "input": 12623,
+    "output": 41
+   },
+   "seconds": 2.5
+  }
+ ]
+}

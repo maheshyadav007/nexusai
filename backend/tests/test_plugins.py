@@ -254,9 +254,9 @@ def test_every_agents_tools_are_as_they_were_but_for_the_organizer_fold() -> Non
         shown = tools.shown_for(agent, has_email == "True")
         expected_shown = renamed_all(old["shown"])
         if agent in {"session", "scheduled"} and expected_shown is not None:
-            # Wake-ups too (WAKEUPS_AND_TODOS_PLAN step 3).
+            # Wake-ups too (WAKEUPS_AND_TODOS_PLAN step 3), and reading a file (READ_FILES_PLAN).
             expected_shown = sorted(
-                {*expected_shown, "create_tasks", "create_reminders", "wake_me"}
+                {*expected_shown, "create_tasks", "create_reminders", "wake_me", "read_document"}
             )
         # Added since (2026-12-02 prompt audit): a skill's files are readable from the first step.
         if expected_shown is not None:

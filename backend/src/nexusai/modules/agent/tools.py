@@ -1607,7 +1607,7 @@ ALWAYS_SHOWN = frozenset(
 # What session.md has it reach for first is shown, so a smaller model needn't search for its steps:
 # matters, documents, and every list it checks before making something.
 LEAD_SHOWN = ALWAYS_SHOWN | {
-    "read_item", "search_matters", "search_mail", "search_documents", "read_thread",
+    "read_item", "search_matters", "search_mail", "search_documents", "read_thread", "read_document",
     "list_mail", "update_mail", "draft_reply", "draft_forward", "list_drafts",
     "list_tasks", "list_reminders", "create_tasks", "create_reminders", "list_mail_folders",
     "list_rules", "list_routines", "list_panels", "wake_me",
@@ -2480,7 +2480,7 @@ def build_tools(
                 if a.kind in {"attachment", "calendar", "inline"}
             ]
             manifest = (
-                "Attachments (read_document reads them; draft_reply and draft_forward attach them by marker):\n"
+                "Attachments and pictures (read_document reads them and shows you pictures; draft_reply and draft_forward attach them by marker):\n"
                 + "\n".join(attachments)
                 + "\n\n"
                 if attachments

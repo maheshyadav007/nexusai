@@ -1,6 +1,6 @@
 # Posty reads files and images
 
-Status, 2026-12-24: **steps 1 to 3 built, tested with made-up files and a made-up model, not yet on a real one.** This finishes steps 2 and 4 of [`IMAGES_PLAN.md`](IMAGES_PLAN.md).
+Status, 2026-12-24: **steps 1 to 3 built, tested with made-up files on a made-up model, and tried on ChatGPT's GPT-6 Luna at Medium.** Claude and Gemini haven't been tried. This finishes steps 2 and 4 of [`IMAGES_PLAN.md`](IMAGES_PLAN.md).
 
 **Decided by the person, 2026-12-24:** the multimodal model reads documents, scans and pictures, from mail as well as uploaded. So there is no text reader (OCR) on the computer.
 
@@ -17,7 +17,7 @@ Status, 2026-12-24: **steps 1 to 3 built, tested with made-up files and a made-u
 | Pictures and charts inside Word and PowerPoint | Left out | Their place is marked, and Posty is told it can't see them |
 | Picture attached to a mail | "Can't be read yet" | Shown |
 | Picture pasted in a mail | Not listed, and "no longer exists" | Listed and shown |
-| Small screenshot in a mail, under 30 KB | Taken for a logo | Kept, from 600 × 300 pixels. New mail only |
+| Small screenshot in a mail, under 30 KB, or under 200 KB when pasted from Outlook | Taken for a logo | Kept, from 600 × 300 pixels. New mail only |
 | PDF, Word or picture opened by path | Raw bytes | Its text, or why there is none |
 
 ## How
@@ -39,6 +39,11 @@ Status, 2026-12-24: **steps 1 to 3 built, tested with made-up files and a made-u
 - **The right-click menu on a mail attachment**, from the mockups.
 - **Files read before this update** keep their old text (slides without tables) until Read it again. Scanned pages are found either way.
 
-## Still to check
+## On a real model, 2026-12-24
 
-A short try on real ChatGPT, Claude and Gemini with made-up files: that they read a scanned page well, and that they copy the proving words exactly. It uses the allowance, so only with the person's OK.
+`evals/files_eval.py`, GPT-6 Luna at Medium, made-up files, with the person's OK. About a million tokens over eight runs; ChatGPT reported no change in the plan's use.
+
+- **Reading worked.** Every scan, the scanned signature, page 6 of a seven-page scan and the scan in mail were read right each time they were asked about. Once, asked about something else, it called the signature page unreadable. It said a PDF was locked, and that a fee wasn't in the file, without making one up.
+- **It found three faults the made-up model couldn't, now fixed:** a file attached in the chat could never be cited; a screenshot pasted from Outlook (`image001.png`, under 200 KB) was taken for a logo and hidden; and Posty had to look for `read_document` before using it.
+- **The exact lines don't always come.** For the clause, since the first fix, it copied the words in 4 of 6 runs, named only the file once, and named the wrong page once. The words sent with a scanned page were changed after that; the wrong page hasn't come back in 3 runs.
+- **The pasted screenshot** was read in 4 of 5 runs since its fix. In the other, the model's search didn't find the mail and it asked.

@@ -70,10 +70,12 @@ def beside(
     if not wanted:
         return (f"[It has {pages.count} pages.]" if asked else ""), []
     shown, left = wanted[:PAGES_AT_ONCE], wanted[PAGES_AT_ONCE:]
-    why = "" if asked else " no words to read, so you're shown"
+    # Each page's own marker, to copy.
+    marked = ", ".join(f"[doc:{page_ref(key, page)}]" for page in shown)
     said = (
-        f"[{numbered(shown)} of {pages.count}:{why or ' shown'} as pictures, in that order."
-        f" Cite what you see on one with its page, like [doc:{page_ref(key, shown[0])}]."
+        f"[{numbered(shown)} of {pages.count}, shown to you as pictures in this order: {marked}."
+        " Cite what you see on one with that page's marker. What you read as text is on the"
+        " [Page n] above it, so cite that page instead."
     )
     if left:
         said += (

@@ -274,11 +274,14 @@ def test_a_small_screenshot_isnt_taken_for_a_logo() -> None:
     from nexusai.modules.mail.attachments import classify
     from nexusai.modules.mail.parse import parse_message
 
-    def kind(size: tuple[int, int]) -> str:
-        raw = make_mail(attachments=[("error.png", "image/png", picture(size=size))])
+    def kind(size: tuple[int, int], name: str = "error.png") -> str:
+        raw = make_mail(attachments=[(name, "image/png", picture(size=size))])
         return classify(parse_message(raw).parts[0], 1, load_config().mail)
 
     assert kind((1200, 900)) == "attachment"
+    # Outlook names what's pasted image001.png, a screenshot and a footer's logo alike.
+    assert kind((1200, 900), "image001.png") == "attachment"
+    assert kind((300, 90), "image001.png") == kind((1200, 900), "banner.png") == "signature"
     assert kind((600, 120)) == "signature" and kind((200, 200)) == "signature"
     raw = make_mail(attachments=[("error.png", "image/png", picture(size=(1200, 900)))])
     part = replace(parse_message(raw).parts[0], sides=(0, 0))
@@ -368,6 +371,22 @@ def test_an_answer_carries_each_place_it_points_to(client: TestClient, seeing: S
     (source,) = next(p for p in answer["parts"] if p["type"] == "data-sources")["data"]["sources"]
     places = [(p["page"], p["words"]) for p in source["places"]]
     assert places == [("p1", "once a year"), ("p3", ""), ("p2", "")]
+
+
+def test_a_file_attached_in_the_chat_can_be_cited_without_opening_it(
+    client: TestClient, seeing: Script
+) -> None:
+    session = new_session(client)
+    key = attach(client, session, "terms.pdf", pdf(WORDS))
+    wait_read(client, key)
+    # What a real model did (2026-12-24): it had the text already, so it called no tool.
+    seeing.replies = [[TextChunk(f'Yearly [doc:{key}#p1 "once a year"].')]]
+    chat(client, session, "When can they raise prices?")
+    wait(lambda: status(client, session) == "done", "the answer")
+    parts = view(client, session)["messages"][-1]["parts"]
+    assert "".join(p["text"] for p in parts if p["type"] == "text") == "Yearly [1](#cite-1-1)."
+    (source,) = next(p for p in parts if p["type"] == "data-sources")["data"]["sources"]
+    assert source["places"][0]["words"] == "once a year"
 
 
 def test_a_marker_with_words_waits_until_its_whole() -> None:

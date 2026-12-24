@@ -864,7 +864,9 @@ class SessionRuntime:
                     ),
                 )
                 turn = int(cursor.lastrowid or 0)
-                citations.shown(tx, turn, f"{request.task or ''}\n{request.model_text or ''}")
+                citations.shown(
+                    tx, turn, f"{request.task or ''}\n{request.model_text or ''}\n{attached}"
+                )
                 if prepare is not None:
                     prepare(tx, turn)
         values: dict[str, Any] = {"status": "queued", "error": None}
@@ -1952,10 +1954,12 @@ def resolve_context(ctx: Context, ref: str) -> str:
             : ctx.config.agent.max_thread_chars
         ]
     if kind == "document" and pictures.is_picture(name := context_label(ctx, ref)):
-        return f"Picture {value}, attached to this message: {name}"
+        return (
+            f"Picture {citations.mark(citations.DOCUMENT, value)}, attached to this message: {name}"
+        )
     if kind == "document":
         try:
-            return f"Document {value}: {name}\n{tools.document_said(ctx, value)[0]}"
+            return f"Document {citations.mark(citations.DOCUMENT, value)}: {name}\n{tools.document_said(ctx, value)[0]}"
         except CommandError as error:
             return f"Document {value} couldn't be opened: {error.message} Tell the person."
     if kind == "task":

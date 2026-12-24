@@ -20,6 +20,8 @@ FOOTER_NAME = re.compile(
     re.I,
 )
 FOOTER_NAME_MAX_BYTES = 200_000
+# Outlook gives a pasted screenshot such a name too (image001.png), so its size on screen decides.
+PASTED_NAME = re.compile(r"^(image|img)\d*\.\w+$", re.I)
 
 
 # A screenshot of text can be only a few KB. Logos and banners are small or thin.
@@ -48,7 +50,11 @@ def classify(part: Part, times_seen: int, config: MailConfig, html: str | None =
     if (
         times_seen >= config.signature_repeat_count
         or (part.size < config.signature_max_bytes and not _is_screen_sized(part))
-        or (FOOTER_NAME.match(part.filename) and part.size < FOOTER_NAME_MAX_BYTES)
+        or (
+            FOOTER_NAME.match(part.filename)
+            and part.size < FOOTER_NAME_MAX_BYTES
+            and not (PASTED_NAME.match(part.filename) and _is_screen_sized(part))
+        )
     ):
         return "signature"
     used_in_body = bool(part.content_id and html and f"cid:{part.content_id}" in html)

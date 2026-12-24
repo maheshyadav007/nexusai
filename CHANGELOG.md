@@ -11,7 +11,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **Fixed**
 - Posty says what it couldn't read, and why, instead of answering as if a file were empty: a password, damage, an iPhone photo (HEIC), or the rest of a long file. A file you attach shows it before you send.
 - Posty reads PowerPoint tables, grouped text and notes, Word headers, and Excel formulas that have no saved result.
-- A small screenshot attached to an email is no longer hidden as a logo. This applies to new mail.
+- A screenshot pasted from Outlook, or a small one attached to an email, is no longer hidden as a logo. This applies to new mail.
 
 ## 2026-12-23
 
