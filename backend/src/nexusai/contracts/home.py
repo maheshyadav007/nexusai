@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-HomeState = Literal["ready", "unset", "missing", "locked", "damaged"]
+HomeState = Literal["ready", "unset", "missing", "locked", "damaged", "no_space", "update_failed"]
 
 
 class HomeStatus(BaseModel):
