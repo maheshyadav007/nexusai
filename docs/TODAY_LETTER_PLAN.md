@@ -20,19 +20,19 @@ Mahesh, 2026-12-24: no pictures (90 to 115). Too risky, and too much upkeep acro
 - Uses the seal, fonts, colours and rows the app has. New to draw: only the small repeats.
 - Follows the page's own width: one column with the chat open (540 px wide in a 1280 window), the two days beside the list when there is room.
 
-### The opening (120 to 129, waiting for Mahesh's yes)
+### Not the opening (120 to 129)
 
-Mahesh still wants it mesmerizing. So the beauty is a moment, not a background: the first time each new letter is opened, it comes as a sealed envelope inside the Today page. Script: `draw-open.cjs`.
+A sealed envelope to open each morning. Mahesh, 2026-12-24: too much, one more click every day. The beauty comes from motion and look and feel, never from opening the content.
 
-1. The envelope lies on the page, sealed with the day's wax (121).
-2. A click on it: the seal lifts to its place at the top right, the flap opens on the engraved red lining, the letter rises (122).
-3. The letter grows to the page's width and the envelope drops away (123).
-4. The paper becomes the page: no box is left (124).
+### Moving light (waiting for Mahesh's yes)
 
-- About a second and a half. Once per letter; coming back to Today, or switching tabs, shows the page at once. Any key or a second click skips it. With Reduce motion on, the page just appears. A setting turns it off.
-- "Four things need you today" shows before it is opened, so nothing is hidden behind the moment.
-- A page to try it on, by touch or mouse, with Replay: `output/today-letter-mockup/opening.html`. Not app code.
-- Drawn in code from theme colours, with the seal the app has: no pictures, the same in light and dark, any width.
+Everything is on the page at once, nothing to click. Behind the words, soft light lies on the paper, and the shadows of a few leafy branches sway slowly through it. To try: `output/today-letter-mockup/living.html`.
+
+- The light follows the clock: pale in the morning, warm in the evening, moonlight at night in dark. The slider is only for trying it.
+- Shadows are strongest in the empty space at the bottom and right, faint behind the words.
+- One small drawing program (a shader), no pictures. Today page only. If the computer can't draw it, the plain page shows.
+- With Reduce motion on, the light stays still. In the app it must also stop when Today isn't showing, and have a switch in Appearance.
+- `ui/DESIGN_DIRECTION.md` bans looping animations and gradients, so this needs to be written there as the one exception.
 
 ## Opening "more"
 
