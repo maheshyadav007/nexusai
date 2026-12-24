@@ -72,6 +72,12 @@ The Loom logo is a woven disc of two strands, one dark and one grey: you and Pos
 - Depends on the rename to Loom, which is on hold until the weekend of 2026-12-26.
 - A slow motion that never stops: the one exception to write in `ui/DESIGN_DIRECTION.md`. With Reduce motion on, it stays still.
 
+Mahesh: the logo is repetitive (it is already in the sidebar). Finalise.
+
+### Final proposal (160, waiting for Mahesh's yes)
+
+Only what he liked, `final.html`: the app's look unchanged, the title in the centre, the wax seal at the top right, the to-dos, "Your day" beside "Posty's day", two small repeats. No background, threads, envelope or logo. Two small motions, only when the person does something: a pen stroke through a finished line, and the level rising in a repeat's circle. No motion runs by itself, so the design rules stay as they are.
+
 ## Opening "more"
 
 - It opens in place. Nothing above the new lines moves; the rest of the letter slides down.
