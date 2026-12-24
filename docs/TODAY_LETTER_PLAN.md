@@ -1,6 +1,6 @@
 # Today: the letter you can finish
 
-Status 2026-12-24: designed, not approved to build. Pictures and scripts: `output/today-letter-mockup/` (1 to 7 the letter, 30 to 35 the current lists).
+Status 2026-12-24: designed, not approved to build. Pictures and scripts: `output/today-letter-mockup/` (1 to 7 the letter, 30 to 35 the lists opened, 40 to 43 a full day, a to-do opened and the three to start).
 
 ## The page
 
@@ -18,9 +18,27 @@ Status 2026-12-24: designed, not approved to build. Pictures and scripts: `outpu
 - An opened list ends at about ten lines; past that, one link to To do or Routines.
 - Nothing shows twice: a routine that stopped is in Needs you only.
 
-## Through the day: on or off by default
+## When there is a lot and little room
 
-Open question for Mahesh. Recommended: nothing is on by itself, and the section is not there until the first one is added. Adding offers icons (water, stretch, eyes, walk, …), a name, how often, from when to when, which days. The app can already repeat a reminder by the minute within set hours; the count per day, the icon and the mark are new.
+- **The letter fits the window.** Shut, it never needs scrolling, however much there is. On a small laptop (1366 × 768) the greeting and envelope get smaller, four lines and two times a day show, and the round marks sit in one row without a heading. On a big screen: five and three.
+- **The lead stays two lines** and says what can't wait, not how many there are. Each line is one sentence: one line on a small window, two at most on a big one.
+- **What shows first:** due soonest, then late, then someone waiting longest, then the rest. The app orders it, not the model.
+- **"N more"** opens up to ten lines, which fills a small screen; the rest is one link, "13 more in To do". Today never becomes a second To do page.
+- If the window is shorter still, the page scrolls; the lists don't get scrolls of their own.
+
+## The same to-dos
+
+A to-do on Today is the one on the To do page, and opens to the same panel: what was asked, When, Asked by, Notes, Do it for me. Each is edited where it stands, and both pages change together. A reply that is ready opens the reply instead. The panel is one shared component, not a copy.
+
+## Through the day: three to start
+
+Mahesh, 2026-12-24: three by default (drink water, stretch, rest your eyes), which the person can remove and add again.
+
+- Right-click: Done once, Edit, Remove (with Undo). Adding one offers the three first, then the other icons.
+- Removed stays removed: an update or a restart never brings one back.
+- With none left the section goes away; adding is in the page's right-click menu and in To do.
+- Proposed: the three starting ones have no pop-up until the person turns it on in Edit, so nobody gets reminders they didn't ask for. One the person adds has it on.
+- The app can already repeat a reminder by the minute within set hours; the count per day, the icon and the mark are new.
 
 ## Closing one closes the other
 
