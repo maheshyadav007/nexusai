@@ -161,13 +161,16 @@ const task = (page: Page, title: string) => page.getByTestId("task").filter({ ha
 
 test("NY-11 a to-do says who asked, where and by when, and who asked can be corrected", async ({ page, request }) => {
   await askInRoom(request);
-  const mail = await judged(request, { subject: "Badge photos" }, { status: "waiting_on_you", tasks: [{ title: "Send a badge photo", due: day(4) }] });
+  const mail = await judged(request, { subject: "Badge photos", sender: "Sara Kim/Principal Engineer/Modem Protocol Group/Partner Research Bangalore <skim@partner.example>" }, { status: "waiting_on_you", tasks: [{ title: "Send a badge photo", due: day(4) }] });
   await page.goto("/planner/tasks");
   await page.getByRole("radio", { name: /Suggested/ }).click();
   const short = (ahead: number) => new Date(`${day(ahead)}T12:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   for (const words of ["Ana Kim", "Test bench", short(3)]) await expect(task(page, "Share the bench report")).toContainText(words);
   for (const words of ["Sara Kim", "Badge photos", short(4)]) await expect(task(page, "Send a badge photo")).toContainText(words);
   expect(mail.id).toBeGreaterThan(0);
+  // A company's long name doesn't push the email off the row, at the app's narrowest.
+  await page.setViewportSize({ width: 1000, height: 760 });
+  await expect(task(page, "Send a badge photo").getByTestId("source-ref")).toBeInViewport({ ratio: 0.9 });
   await task(page, "Share the bench report").getByRole("button", { name: "Keep" }).click();
   await page.getByRole("radio", { name: /To do/ }).click();
   const row = task(page, "Share the bench report");

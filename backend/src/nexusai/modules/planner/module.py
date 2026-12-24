@@ -29,7 +29,7 @@ from nexusai.contracts.planner import (
 from nexusai.kernel import textmatch
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context, Module
-from nexusai.modules.mail.source import asker, thread_source
+from nexusai.modules.mail.source import asker, own_addresses, thread_source
 from nexusai.modules.messages.source import room_name
 
 planner_module = Module(
@@ -460,13 +460,13 @@ def _emit(ctx: Context, kind: str) -> None:
         work.emit(f"{kind}.changed", {}, source="planner", trace_id=ctx.trace_id)
 
 
-def _asked_by(db: Database, data: dict[str, Any], message: int | None) -> str | None:
+def _asked_by(db: Database, data: dict[str, Any], message: int | None, own: set[str]) -> str | None:
     if data["asked_by"] is not None:
         return str(data["asked_by"])
-    return asker(db, data["thread"], message, data["created"])
+    return asker(db, data["thread"], message, data["created"], own)
 
 
-def _task(db: Database, row: object) -> Task:
+def _task(db: Database, row: object, own: set[str]) -> Task:
     data = dict(row)  # type: ignore[call-overload]
     # One bad row mustn't stop the whole list from loading.
     if data["status"] not in KNOWN_STATUSES:
@@ -478,12 +478,12 @@ def _task(db: Database, row: object) -> Task:
             "updated": data["updated"] or data["created"],
             "source_ref": thread_source(db, data["thread"]),
             "room_name": room_name(db, data["room"]),
-            "asked_by": _asked_by(db, data, data["source_message"]),
+            "asked_by": _asked_by(db, data, data["source_message"], own),
         }
     )
 
 
-def _reminder(db: Database, row: object) -> Reminder:
+def _reminder(db: Database, row: object, own: set[str]) -> Reminder:
     data = dict(row)  # type: ignore[call-overload]
     return Reminder(
         source_ref=thread_source(db, data["thread"]),
@@ -506,7 +506,10 @@ def _reminder(db: Database, row: object) -> Reminder:
         window_end=data.get("window_end"),
         until=data.get("until"),
         room_name=room_name(db, data["room"]),
-        **{**{name: data[name] for name in ASKED_COLUMNS}, "asked_by": _asked_by(db, data, None)},
+        **{
+            **{name: data[name] for name in ASKED_COLUMNS},
+            "asked_by": _asked_by(db, data, None, own),
+        },
     )
 
 
@@ -785,7 +788,8 @@ def list_tasks(query: ListTasks, ctx: Context) -> TaskList:
     rows = ctx.bus.db.fetch_all(
         f"SELECT * FROM tasks {where} ORDER BY proposed DESC, due IS NULL, due, id DESC"
     )  # noqa: S608
-    return TaskList(tasks=[_task(ctx.bus.db, row) for row in rows])
+    own = own_addresses(ctx.config)
+    return TaskList(tasks=[_task(ctx.bus.db, row, own) for row in rows])
 
 
 @planner_module.command("tasks.save")
@@ -872,7 +876,8 @@ def list_reminders(query: ListReminders, ctx: Context) -> ReminderList:
         " ORDER BY fired, proposed DESC, due_at",
         (int(query.include_done), since),
     )
-    return ReminderList(reminders=[_reminder(ctx.bus.db, row) for row in rows])
+    own = own_addresses(ctx.config)
+    return ReminderList(reminders=[_reminder(ctx.bus.db, row, own) for row in rows])
 
 
 @planner_module.command("reminders.save")

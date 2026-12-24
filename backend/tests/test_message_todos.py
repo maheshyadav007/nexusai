@@ -10,10 +10,12 @@ from fastapi.testclient import TestClient
 
 import fake_messages as fake
 import test_messages as message_tests
+from nexusai.contracts.mail import MailProfile
 from nexusai.kernel.config import Config
 from nexusai.modules.agent import matters, tools
 from nexusai.modules.agent import module as agent
 from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
+from nexusai.modules.mail import accounts
 from nexusai.modules.messages import store
 from test_message_wakeups import ago, decided, idle, said, turns
 from test_messages import KNOX, Script, app, db, install, post, rooms, wait
@@ -412,20 +414,42 @@ def test_mail_todos_name_who_asked_not_who_wrote_last(settings: Config, script: 
     with app(settings) as client:
         room_of(client)
 
-        def mail(sender: str, date: str, role: str = "inbox") -> int:
+        accounts.write_accounts(
+            agent.current().ctx.config,
+            "a",
+            {
+                "a": MailProfile.model_validate(
+                    {
+                        "label": "Work",
+                        "protocol": "pop3",
+                        "imap": {"host": "mail.corp.example", "port": 995},
+                        "smtp": {"host": "mail.corp.example", "port": 465},
+                        "auth": {"user": "me"},
+                        "address": "Me@corp.example",
+                    }
+                )
+            },
+        )
+
+        def mail(
+            sender: str, date: str, role: str = "inbox", address: str = "x@corp.example"
+        ) -> int:
             with db().transaction() as tx:
                 uid = tx.execute("SELECT COUNT(*) FROM messages").fetchone()[0] + 1
                 row = tx.execute(
                     "INSERT INTO messages (account, folder, folder_role, uid, message_id, thread_id,"
                     " subject, from_name, from_addr, to_json, cc_json, date, snippet, own_text,"
                     " clean_text, text, read, flagged, signed) VALUES ('a', ?, ?, ?, ?, 7, 'Plan',"
-                    " ?, 'x@corp.example', '[]', '[]', ?, '', '', '', '', 1, 0, 0)",
-                    (role, role, uid, f"m{uid}", sender, date),
+                    " ?, ?, '[]', '[]', ?, '', '', '', '', 1, 0, 0)",
+                    (role, role, uid, f"m{uid}", sender, address, date),
                 )
                 return int(row.lastrowid or 0)
 
         first = mail("Omar", ago(days=3))
         mail("Lena", ago(days=2))
+        # Company mail (POP3) has no Sent folder: their own copy sits in the inbox.
+        copy = mail("Me", ago(days=1), address="me@corp.example")
+        mail("Me", ago(hours=1), "drafts")
         post(client, "tasks.save", {"title": "Send it", "thread": 7})
         post(client, "reminders.save", {"title": "Ask", "when": "2031-05-02T09:00", "thread": 7})
         # Written after the to-dos were made, by someone else and by the person.
@@ -433,7 +457,7 @@ def test_mail_todos_name_who_asked_not_who_wrote_last(settings: Config, script: 
         mine = mail("Me", "2031-01-02T00:00:00+00:00", "sent")
         (task,), (reminder,) = todos(client)
         assert (task["asked_by"], reminder["asked_by"]) == ("Lena", "Lena")
-        for source, who in ((first, "Omar"), (mine, None)):
+        for source, who in ((first, "Omar"), (mine, None), (copy, None)):
             with db().transaction() as tx:
                 tx.execute("UPDATE tasks SET source_message = ?", (source,))
             assert todos(client)[0][0]["asked_by"] == who

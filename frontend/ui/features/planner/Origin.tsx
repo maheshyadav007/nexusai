@@ -21,9 +21,10 @@ function RoomChip({ item }: { item: Item }) {
   return <SourceRef icon="roomGroup" title={item.room_name ?? ""} href={href} look="inline" onOpen={open} onOpenFull={open} />;
 }
 
-/** The bits of a row's small line that say who asked, and in which room or email. */
+/** The bits of a row's small line that say who asked, and in which room or email. A company's long
+ *  "Name/Title/Team" is cut, so the room or email still shows. */
 export const originBits = (item: Item) => [
-  item.asked_by ? <span key="who" className="shrink-0 text-ink-secondary">{item.asked_by}</span> : null,
+  item.asked_by ? <span key="who" title={item.asked_by} className="max-w-thumb-wide shrink-0 truncate text-ink-secondary">{item.asked_by}</span> : null,
   item.room && item.room_name ? <RoomChip key="room" item={item} /> : null,
   item.source_ref ? <SourceChip key="source" source={item.source_ref} look="inline" /> : null,
 ];
