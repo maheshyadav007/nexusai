@@ -10,19 +10,15 @@ Status 2026-12-24: designed, not approved to build. Pictures and scripts: `outpu
 - **Through the day:** small things that repeat within the day (drink water, stretch) are one round mark each. It fills a step per click and never becomes a row per time. A missed time is not late: the mark just stays lower.
 - Rejected: the day as written paragraphs (too much to read), the ruler with two rows, everything on one line (names collide on a busy day).
 
-## The look (110 to 115, waiting for Mahesh's yes)
+## The look (waiting for Mahesh's yes)
 
-Mahesh, 2026-12-24: the picture on top (90 to 96) looks nice and he would keep it himself, but it takes the best space in a work app, and it cuts off at the sidebar and chat, which feels disconnected. Out before that: the ribbon, the card, the front page, the sun (50 to 85). Running the picture across the top of the window (100) sits behind the menu words, so no.
+Mahesh, 2026-12-24: no pictures (90 to 115). Too risky, and too much upkeep across tabs and views. Out before that: the ribbon, the card, the front page, the sun (50 to 85).
 
-**The picture is the ground the whole window stands on.** One old Japanese landscape print a day runs along the foot of the window, behind the sidebar, the page and the chat. Script: `draw-across.cjs ground`.
+**Proposed: the page in 110 without the landscape.** The greeting in the centre with the seal beside it, what needs you, your day beside Posty's day, the small repeats in a row, the P.S. and the signature.
 
-- The work starts at the top: the greeting centred with the seal beside it, what needs you, your day beside Posty's day, the small repeats, the P.S.
-- The picture only uses space that is free. Shorter on a full day or a small window (112), taller with the chat closed (113). Text never sits on the strong part of it: if the letter reaches it, it gets shorter, then goes.
-- The message box and Ask Posty stay solid on top of it. It is faint behind the names at the bottom left.
-- A chat with messages in it is not drawn. The picture should fade away behind them.
-- Only on Today; other pages stay plain. A setting turns it off.
-- Prints by Hiroshige from The Met's Open Access collection, marked public domain there: DP121543, DP146844, DP121542. Ship a small chosen set with the app, so nothing is fetched. Mix in landscapes from other places too.
-- Breaks two rules of ours on purpose, only here: no scenery, no fades.
+- Changes the Today page only. The sidebar, the chat and other tabs stay as they are.
+- Uses the seal, fonts, colours and rows the app has. New to draw: only the small repeats.
+- Follows the page's own width: one column with the chat open (540 px wide in a 1280 window), the two days beside the list when there is room.
 
 ## Opening "more"
 
