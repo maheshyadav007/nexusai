@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fake_mail import FakeMail, make_mail
+from nexusai.modules.agent import briefs
 from nexusai.modules.agent.module import current
 from nexusai.modules.agent.providers import TextChunk, ToolCall
 from nexusai.modules.agent.runtime import TurnRequest
@@ -53,6 +54,18 @@ def matter_with_brief(client: TestClient, script: Script, fake: FakeMail, **judg
     wait(lambda: ask(client, "today.view")["prep_sections"], "brief")
     wait(lambda: current().active_turn(session) is None, "the brief run to finish")
     return int(matter)
+
+
+def settle() -> None:
+    """Every listener has seen every event so far."""
+    bus = current().ctx.bus
+    wait(
+        lambda: (
+            bus.db.fetch_all("SELECT MIN(seq) AS seq FROM event_cursors")[0]["seq"]
+            >= bus.latest_seq()
+        ),
+        "the events to be handled",
+    )
 
 
 def mark(client: TestClient) -> str | None:
@@ -107,7 +120,7 @@ def test_ticking_the_last_to_do_closes_its_matter_and_crosses_out_its_brief_line
     wait(lambda: mark(client) == "done", "the line crossed out")
     assert not is_open(client)
     # Nothing that follows takes the crossed out line away before the morning.
-    current().ctx.bus.deliver_pending()
+    settle()
     assert mark(client) == "done"
     run(client, "todos.done", kind=kind, id=item, done=False)
     wait(lambda: mark(client) not in {"done", "gone"}, "the line as it was")
@@ -138,7 +151,7 @@ def test_with_another_to_do_still_open_the_matter_stays(
     matter = matter_with_brief(client, script, fake)
     first, second = (file_on(matter, "task", title) for title in ("Photos", "Old badge"))
     run(client, "todos.done", kind="task", id=first)
-    current().ctx.bus.deliver_pending()
+    settle()
     assert is_open(client) and mark(client) != "done"
     run(client, "todos.done", kind="task", id=second)
     wait(lambda: mark(client) == "done", "the last one closes it")
@@ -164,7 +177,7 @@ def test_an_agent_finishing_one_leaves_the_conversation_to_the_person(
     matter = matter_with_brief(client, script, fake)
     agent = dataclasses.replace(current().ctx, actor="agent")
     planner.change_task(agent, file_on(matter, "task", "Photos"), {"status": "done"})
-    current().ctx.bus.deliver_pending()
+    settle()
     assert is_open(client)
 
 
@@ -197,7 +210,7 @@ def test_opening_a_mail_leaves_the_briefs_own_words(
     thread = ask(client, "threads.list", folder="all")["threads"][0]["id"]
     run(client, "thread.setRead", id=thread, read=True)
     run(client, "thread.setFlag", id=thread, flagged=True)
-    current().ctx.bus.deliver_pending()
+    settle()
     assert ask(client, "today.view")["prep_sections"]["lead"] == before
 
 
@@ -218,5 +231,30 @@ def test_a_suggestion_the_person_left_open_holds_it_open(
         close=[f"task:{last}"],
         keep=[f"task:{suggested}"],
     )
-    ctx.bus.deliver_pending()
+    settle()
     assert is_open(client) and "Ask for a receipt" in titles(client)
+
+
+def test_a_line_with_nothing_new_to_say_is_not_marked_updated(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    matter = matter_with_brief(client, script, fake)
+    ctx = current().ctx
+    briefs.follow(ctx, matter)
+    before = ask(client, "today.view")["prep_sections"]["lead"]
+    assert not briefs.follow(ctx, matter)
+    assert ask(client, "today.view")["prep_sections"]["lead"] == before
+
+
+@pytest.mark.parametrize("closing", ["done", "dismiss"])
+def test_undo_keeps_the_briefs_own_words(
+    client: TestClient, script: Script, fake: FakeMail, closing: str
+) -> None:
+    matter = matter_with_brief(client, script, fake, tasks=[{"title": "Send it", "due": None}])
+    before = ask(client, "today.view")["prep_sections"]["lead"]
+    run(client, f"matters.{closing}", id=matter)
+    settle()
+    assert mark(client) in {"done", "dismissed"}
+    run(client, "matters.reopen" if closing == "done" else "matters.undismiss", id=matter)
+    settle()
+    assert ask(client, "today.view")["prep_sections"]["lead"] == before

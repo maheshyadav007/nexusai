@@ -37,6 +37,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 **Fixed**
 - Opening a mail no longer replaces its line in the brief with a plainer one.
+- A line in the brief says "updated" only when something in it changed, and Undo always brings back the words it had.
 - Undoing Done on a matter also brings back what it asked for, such as Reply.
 - Posty says what it couldn't read, and why, instead of answering as if a file were empty: a password, damage, an iPhone photo (HEIC), or the rest of a long file. A file you attach shows it before you send.
 - Posty reads PowerPoint tables, grouped text and notes, Word headers, and Excel formulas that have no saved result.
