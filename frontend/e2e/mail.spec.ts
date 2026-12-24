@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { IMAP_PORT, MAIL_CONTROL, SMTP_PORT } from "./ports";
 
-const CONTROL = "http://127.0.0.1:8767/";
+const CONTROL = MAIL_CONTROL;
 const USER = "tester@example.com";
 const unique = (word: string) => `${word} ${Date.now()}${Math.floor(Math.random() * 1000)}`;
 
@@ -50,9 +51,9 @@ test("a mail account can be tested, and a wrong password says so", async ({ page
   await page.getByRole("textbox", { name: "Server name" }).fill("127.0.0.1");
   await page.getByRole("textbox", { name: "Username" }).fill(USER);
   await page.getByLabel("Password", { exact: true }).fill("wrong-password");
-  await page.getByRole("textbox", { name: "IMAP port" }).fill("8143");
+  await page.getByRole("textbox", { name: "IMAP port" }).fill(String(IMAP_PORT));
   await page.getByRole("textbox", { name: "Sending server" }).fill("127.0.0.1");
-  await page.getByRole("textbox", { name: "SMTP port" }).fill("8025");
+  await page.getByRole("textbox", { name: "SMTP port" }).fill(String(SMTP_PORT));
   await page.getByRole("switch", { name: "Encrypted connection" }).click();
   await noViolations(page);
 

@@ -1,7 +1,8 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { IMAP_PORT, MAIL_CONTROL, SMTP_PORT } from "./ports";
 
 const USER = "tester@example.com";
-const CONTROL = "http://127.0.0.1:8767/";
+const CONTROL = MAIL_CONTROL;
 const post = async (request: APIRequestContext, path: string, data: unknown = {}) => {
   const response = await request.post(path, { data });
   expect(response.ok(), await response.text()).toBe(true);
@@ -22,7 +23,7 @@ test.beforeAll(async ({ request }) => {
 });
 
 test("sorting files tool mail in a folder of its own in Kept private, renamed, before the AI reads it", async ({ page, request }) => {
-  await post(request, "/api/commands/mail.accounts.save", { name: "sorting", profile: { label: "Test mail", imap: { host: "127.0.0.1", port: 8143, secure: false }, smtp: { host: "127.0.0.1", port: 8025, secure: false }, auth: { user: USER } }, password: "test-password" });
+  await post(request, "/api/commands/mail.accounts.save", { name: "sorting", profile: { label: "Test mail", imap: { host: "127.0.0.1", port: IMAP_PORT, secure: false }, smtp: { host: "127.0.0.1", port: SMTP_PORT, secure: false }, auth: { user: USER } }, password: "test-password" });
   await expect.poll(async () => (await post(request, "/api/queries/mail.status")).state).toBe("live");
   const stamp = Date.now() % 100000;
   for (let n = 1; n <= 6; n += 1) {

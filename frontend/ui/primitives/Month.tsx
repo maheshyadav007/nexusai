@@ -45,7 +45,7 @@ export function Month({ value, today, previous, next, onPick }: { value: string 
       <div ref={grid} role="group" aria-label={name} onKeyDown={onKey} className="grid grid-cols-7 text-center text-md tabular-nums">
         {days.slice(0, WEEK).map((day) => <span key={day} aria-hidden className="py-1 text-sm text-ink-muted">{letters.format(at(day))}</span>)}
         {days.map((day) => (
-          <button key={day} type="button" data-day={day} tabIndex={day === on ? 0 : -1} aria-label={full.format(at(day))} aria-pressed={day === value} onClick={() => { setOn(day); onPick(day); }} className={`focus-ring h-control rounded-md transition-colors duration-fast ${day === value ? "bg-accent-fill font-medium text-accent-fillOn" : `hover:bg-hover ${day === today ? "font-medium text-time-now" : day < today || !day.startsWith(month) ? "text-ink-faint" : "text-ink-primary"}`}`}>
+          <button key={day} type="button" data-day={day} tabIndex={day === on ? 0 : -1} aria-label={full.format(at(day))} aria-pressed={day === value} onClick={() => { setOn(day); onPick(day); }} className={`focus-ring h-control rounded-md transition-colors duration-fast ${day === value ? "bg-accent-fill font-medium text-accent-fillOn" : `hover:bg-hover ${day === today ? "font-medium text-time-now" : day < today || !day.startsWith(month) ? "text-ink-muted" : "text-ink-primary"}`}`}>
             {Number(day.slice(8))}
           </button>
         ))}

@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { MODEL } from "./ports";
 
-const FAKE = "http://127.0.0.1:8766/__sent";
+const FAKE = `${MODEL}/__sent`;
 
 const connect = async (request: APIRequestContext) => {
   await request.post("/api/commands/models.login.start", { data: {} });

@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { IMAP_PORT, MAIL_CONTROL, SMTP_PORT } from "./ports";
 
-const CONTROL = "http://127.0.0.1:8767/";
+const CONTROL = MAIL_CONTROL;
 const USER = "tester@example.com";
 const unique = (word: string) => `${word} ${Date.now()}${Math.floor(Math.random() * 1000)}`;
 
@@ -45,7 +46,7 @@ test.beforeAll(async ({ request }) => {
     data: {
       name: "chat",
       password: "test-password",
-      profile: { label: "Chat", imap: { host: "127.0.0.1", port: 8143, secure: false }, smtp: { host: "127.0.0.1", port: 8025, secure: false }, auth: { type: "password", user: USER }, mailboxes: ["INBOX"] },
+      profile: { label: "Chat", imap: { host: "127.0.0.1", port: IMAP_PORT, secure: false }, smtp: { host: "127.0.0.1", port: SMTP_PORT, secure: false }, auth: { type: "password", user: USER }, mailboxes: ["INBOX"] },
     },
   });
   await expect
@@ -266,9 +267,9 @@ test("a reminder asked for is set, and shows as a card that links to it", async 
   await say(page, "remind me to call");
   const card = page.getByTestId("result-card");
   await expect(card).toContainText("Call the vendor");
-  await card.getByRole("link", { name: "Open reminders" }).click();
-  await expect(page.getByTestId("reminder").filter({ hasText: "Call the vendor" })).toBeVisible();
-  await expect(page.getByTestId("reminder").filter({ hasText: "Call the vendor" }).getByRole("button", { name: "Keep" })).toHaveCount(0);
+  await card.getByRole("link", { name: "Open To do" }).click();
+  await expect(page.getByTestId("todo").filter({ hasText: "Call the vendor" })).toBeVisible();
+  await expect(page.getByTestId("todo").filter({ hasText: "Call the vendor" }).getByRole("button", { name: /^Keep/ })).toHaveCount(0);
 });
 
 test("a hand-over is one quiet line that opens to what it's doing", async ({ page }) => {

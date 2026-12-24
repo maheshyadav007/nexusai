@@ -2,8 +2,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { BACKEND } from "./ports";
+import { IMAP_PORT, MAIL_CONTROL, SMTP_PORT } from "./ports";
 
-const CONTROL = "http://127.0.0.1:8767/";
+const CONTROL = MAIL_CONTROL;
 const USER = "tester@example.com";
 const unique = (word: string) => `${word} ${Date.now()}${Math.floor(Math.random() * 1000)}`;
 
@@ -35,8 +36,8 @@ test.beforeAll(async ({ request }) => {
       password: "test-password",
       profile: {
         label: "Worker",
-        imap: { host: "127.0.0.1", port: 8143, secure: false },
-        smtp: { host: "127.0.0.1", port: 8025, secure: false },
+        imap: { host: "127.0.0.1", port: IMAP_PORT, secure: false },
+        smtp: { host: "127.0.0.1", port: SMTP_PORT, secure: false },
         auth: { type: "password", user: USER },
         mailboxes: ["INBOX"],
       },
@@ -223,6 +224,8 @@ test("a suggested to-do is kept, finished, brought back, and handed to Posty", a
   await expect(suggested.getByTestId("todo").filter({ hasText: "Reply to this mail" }).first()).toBeVisible();
   await noViolations(page);
   // Others from earlier tests are kept too, so the tests after this start with none waiting.
+  const more = suggested.getByRole("button", { name: /more$/ });
+  if (await more.count()) await more.click();
   const keep = page.getByRole("button", { name: /^Keep / });
   while ((await keep.count()) > 0) {
     const left = await keep.count();
