@@ -216,9 +216,11 @@ class Asked:
 ASKED_COLUMNS = ("room", "room_message", "asked_by", "asked_by_id", "prepared_in")
 
 
-def _asked_values(asked: Asked | None, by: str | None) -> tuple[int | str | None, ...]:
+def _asked_values(
+    asked: Asked | None, by: str | None, room: int | None
+) -> tuple[int | str | None, ...]:
     if asked is None:
-        return None, None, by, None, None
+        return room, None, by, None, None
     return asked.room, asked.message, asked.by, asked.by_id, asked.turn
 
 
@@ -780,7 +782,9 @@ def add_task(
     source_message: int | None = None,
     asked: Asked | None = None,
     asked_by: str | None = None,
+    room: int | None = None,
 ) -> int:
+    """`room` is one chosen for it; `asked` is the message in a room it came from."""
     due = due_of(due)
     with ctx.bus.unit_of_work() as work:
         cursor = work.tx.execute(
@@ -798,7 +802,7 @@ def add_task(
                 _now(),
                 matter,
                 source_message,
-                *_asked_values(asked, asked_by),
+                *_asked_values(asked, asked_by, room),
             ),
         )
         # Which conversation it's for, so whatever follows that conversation can follow this.
@@ -826,6 +830,7 @@ def add_reminder(
     asked_by: str | None = None,
     notes: str = "",
     early_minutes: int = 0,
+    room: int | None = None,
 ) -> int:
     rule = rule or Rule()
     repeat = "interval" if rule.every_minutes else repeat_of(repeat)
@@ -851,7 +856,7 @@ def add_reminder(
                 *rule_columns(rule),
                 notes,
                 early_minutes,
-                *_asked_values(asked, asked_by),
+                *_asked_values(asked, asked_by, room),
             ),
         )
         work.emit("reminders.changed", {}, source="planner", trace_id=ctx.trace_id)

@@ -10,13 +10,16 @@ from fastapi.testclient import TestClient
 
 from nexusai.kernel.database import Database
 from nexusai.modules.agent import module as agent
+from nexusai.modules.agent.providers import ToolCall
 from nexusai.modules.planner import module as planner
 from test_agent_work import (
+    Script,
     app_config,  # noqa: F401
     client,  # noqa: F401
     fake,  # noqa: F401
     script,  # noqa: F401
 )
+from test_chat_engine_tools import use_tool
 
 STAMP = "%Y-%m-%dT%H:%M"
 
@@ -243,3 +246,76 @@ def test_a_room_picked_by_hand_and_nothing_to_do_is_refused(client: TestClient) 
     assert client.post("/api/commands/todos.save", json={"due": "2099-01-01"}).status_code == 422
     answer = client.post("/api/commands/todos.save", json={"title": "x", "room": 9})
     assert answer.status_code == 404
+
+
+def rooms(*names: str) -> None:
+    with planner_db().transaction() as tx:
+        for name in names:
+            tx.execute(
+                "INSERT INTO chat_rooms (source, source_room_id, name, kind, created)"
+                " VALUES ('x', ?, ?, 'group', '2030-01-01')",
+                (name, name),
+            )
+
+
+def test_posty_sets_every_part_in_one_call_and_says_what_it_set(
+    client: TestClient, script: Script
+) -> None:
+    rooms("plm-core", "pilot-planning")
+    item = {
+        "title": "Send the report", "when": "2099-01-05T10:00", "repeat": "week",
+        "remind_before_minutes": 60, "notes": "Use the new sheet", "asked_by": "Jin",
+        "room": "PLM-Core",
+    }  # fmt: skip
+    said = use_tool(client, script, ToolCall("c1", "create_reminders", {"reminders": [item]}))
+    assert "2099-01-05T10:00: Send the report, every week, reminds 60 minutes before" in said
+    row = post(client, "reminders.list")["reminders"][0]
+    assert (row["room_name"], row["asked_by"], row["notes"], row["early_minutes"]) == (
+        "plm-core", "Jin", "Use the new sheet", 60,
+    )  # fmt: skip
+    fire(client, datetime(2099, 1, 5, 9, 0))
+    change = {"reminder_id": row["id"], "done": True}
+    use_tool(client, script, ToolCall("c2", "update_reminders", {"changes": [change]}))
+    # The person ticking the same one from a list a moment old changes nothing more.
+    post(client, "todos.done", kind="reminder", id=row["id"], when="2099-01-05T10:00")
+    row = reminder(client, row["id"])
+    assert (row["rang"], row["when"]) == (None, "2099-01-12T10:00")
+    bad = use_tool(
+        client,
+        script,
+        ToolCall("c3", "create_tasks", {"tasks": [{"title": "x", "room": "nowhere"}]}),
+    )
+    assert "No room fits" in bad and "plm-core" in bad
+    assert post(client, "tasks.list")["tasks"] == []
+
+
+def test_posty_answers_for_one_room_or_person_and_pins_when_asked(
+    client: TestClient, script: Script
+) -> None:
+    rooms("plm-core", "pilot-planning")
+    use_tool(
+        client,
+        script,
+        ToolCall(
+            "c1",
+            "create_tasks",
+            {"tasks": [
+                {"title": "Risk list", "room": "plm-core", "asked_by": "Jin Park"},
+                {"title": "Budget", "asked_by": "Ravi Shankar"},
+            ]},
+        ),
+    )  # fmt: skip
+    post(client, "todos.save", title="Call", due="2099-01-05", time="09:00", asked_by="Jin Park")
+    said = use_tool(client, script, ToolCall("c2", "list_tasks", {"of": "nobody"}))
+    assert "No room or person fits" in said and "Ravi Shankar" in said
+    said = use_tool(client, script, ToolCall("c3", "list_tasks", {"of": "plm core"}))
+    assert "Risk list" in said and "Budget" not in said and "Call" not in said
+    said = use_tool(client, script, ToolCall("c4", "list_tasks", {"of": "jin"}))
+    assert "Risk list" in said and "Call at 2099-01-05T09:00" in said and "Budget" not in said
+    said = use_tool(client, script, ToolCall("c5", "pin_todos", {"name": "Ravi"}))
+    assert "Pinned Ravi Shankar" in said
+    assert [p["name"] for p in post(client, "todos.pins")["pins"]] == ["Ravi Shankar"]
+    said = use_tool(client, script, ToolCall("c6", "list_tasks", {}))
+    assert "Pinned: Ravi Shankar" in said
+    use_tool(client, script, ToolCall("c7", "pin_todos", {"name": "Ravi", "pinned": False}))
+    assert post(client, "todos.pins")["pins"] == []

@@ -14,7 +14,7 @@ Everything here is in Settings › Privacy › Tool permissions, apart from sens
 
 ## With YOLO off
 
-- Tools are set in nine sections, each Allow, Ask or Off: Reading, Mail, Sending, Tasks and reminders, Folders and rules, Documents and memory, Routines, Integrations, Your computer. Open a section to set one tool.
+- Tools are set in nine sections, each Allow, Ask or Off: Reading, Mail, Sending, To do, Folders and rules, Documents and memory, Routines, Integrations, Your computer. Open a section to set one tool.
 - Sending asks by default, and can be set to Allow like any other section. Trash and removing a document ask unless set otherwise one by one.
 - Connector tools are Allow by default; each can be set to Ask or Off.
 - A tool or section set to Allow stays allowed.
