@@ -106,6 +106,10 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - NY-7 ☑️ Add a to-do in one line
 - NY-8 ☑️ Brief and list always agree
 - NY-9 ☑️ Reminds once when due
+- NY-11 ☑️ To-dos say who asked, where, by when
+- NY-12 ☑️ Filter tasks by place and person
+- NY-13 ☑️ A to-do opens the message that asked
+- NY-14 ☑️ Reminders say who asked too
 
 ## 10. Posty chat
 - PC-1 🟡 Opens anywhere, covers reader

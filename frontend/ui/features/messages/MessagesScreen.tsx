@@ -111,6 +111,10 @@ export function MessagesScreen() {
   const router = useRouter();
   const path = usePathname();
   const room = Number(params.get("room")) || 0;
+  // A to-do opens its room at the message that asked, or at what Posty prepared (NY-13).
+  const message = Number(params.get("message")) || 0;
+  const turn = Number(params.get("turn")) || 0;
+  const at = message ? { message } : turn ? { turn } : undefined;
   const [box, fit] = useFit();
   const rooms = useRooms(ALL_ROOMS);
   const openRoom = useOpenRoomSession();
@@ -130,7 +134,7 @@ export function MessagesScreen() {
   ) : openRoom.isError ? (
     <div className="p-6"><ErrorState title={t("rooms.error")} onRetry={() => mutate(room, { onSuccess: (found) => { if (selected.current === room) setSession({ room, id: found.session }); } })} /></div>
   ) : session?.room === room ? (
-    <RoomConversation key={session.id} room={room} session={session.id} />
+    <RoomConversation key={`${session.id}-${message}-${turn}`} room={room} session={session.id} at={at} />
   ) : (
     <div aria-busy className="p-6"><Skeleton className="h-6 w-full" /></div>
   );

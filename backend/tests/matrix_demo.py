@@ -448,7 +448,7 @@ def seed(db: MatrixDB, root: Path, username: str, port: int) -> dict[str, Any]:
 
 def create_matrix_app(db: MatrixDB, root: Path = DEFAULT_ROOT) -> FastAPI:
     app = FastAPI()
-    refused: set[str] = set()
+    refused: dict[str, int] = {}
 
     @app.exception_handler(HTTPException)
     async def matrix_error(request: Request, error: HTTPException) -> JSONResponse:
@@ -675,10 +675,11 @@ def create_matrix_app(db: MatrixDB, root: Path = DEFAULT_ROOT) -> FastAPI:
             raise HTTPException(
                 400, detail={"errcode": "M_UNRECOGNIZED", "error": "Unsupported event type"}
             )
-        # For checks: a message can ask to be refused the first time, or taken and never echoed.
+        # For checks: a message can ask to be refused until the app's own three tries are used up
+        # (events.handler_max_attempts), so only Retry sends it, or be taken and never echoed.
         body = str(content.get("body", ""))
-        if "[refuse once]" in body and txn not in refused:
-            refused.add(txn)
+        if "[refuse once]" in body and refused.get(txn, 0) < 3:
+            refused[txn] = refused.get(txn, 0) + 1
             raise HTTPException(503, detail={"errcode": "M_UNKNOWN", "error": "Not now"})
         if "[never echoed]" in body:
             return {"event_id": "$" + secrets.token_hex(16)}
