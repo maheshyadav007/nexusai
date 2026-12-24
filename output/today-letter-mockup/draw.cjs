@@ -77,7 +77,7 @@ const inPage=([html,dk,s,menu])=>{
  const rows=$$(".r"),H=rows.map(r=>r.querySelector(".ln").offsetHeight),BH=rows.map(r=>r.querySelector(".bd")?.offsetHeight??0);
  const need=$("#need"),NH=need?need.offsetHeight-BH.reduce((a,b)=>a+b,0):0;
  const wipe=(e,k)=>{e.style.clipPath=k>=1?"none":`inset(-6px ${(1-k)*100}% -6px 0)`};
- window.still=(o={})=>{env(s.open??0,0);day(s.now);rows.forEach((r,i)=>{const op=o.open===i;r.classList.toggle("op",op);r.classList.toggle("on",o.hover===i);r.style.height=H[i]+(op?BH[i]:0)+"px"});$("#pop").innerHTML="";
+ window.still=(o={})=>{env(s.open??0,0);day(s.now);rows.forEach((r,i)=>{const op=o.open===i;r.classList.toggle("op",op);r.classList.toggle("on",o.hover===i);r.style.height=H[i]+(op?BH[i]:0)+"px"});if($("#pop"))$("#pop").innerHTML="";
   if(o.menu!=null){const q=rows[o.menu].getBoundingClientRect(),z=d.getBoundingClientRect();$("#pop").innerHTML=menu;const n=$(".mn");n.style.left=q.left-z.left+250+"px";n.style.top=q.top-z.top+26+"px";const c=$(".cur");c.style.opacity=1;c.style.left=q.left-z.left+243+"px";c.style.top=q.top-z.top+20+"px"}else if(o.hover!=null){const q=rows[o.hover].getBoundingClientRect(),z=d.getBoundingClientRect(),c=$(".cur");c.style.opacity=1;c.style.left=q.left-z.left+480+"px";c.style.top=q.top-z.top+22+"px"}else $(".cur").style.opacity=0};
  window.R=t=>{
   const OPEN=.7,DAY=7.1,DL=3.0,END=10.3;const now=mix(9.2,18.8,IO(seg(t,DAY,DL)));day(now);
@@ -92,8 +92,8 @@ const inPage=([html,dk,s,menu])=>{
   const q=rows[0],z=d.getBoundingClientRect(),rr=q.getBoundingClientRect(),row=[rr.left-z.left+420,rr.top-z.top+24],sb=q.querySelector(".ac .p").getBoundingClientRect(),snd=[sb.left-z.left+34,sb.top-z.top+16],off=[900,820];window.__snd??=null;if(t>4.2&&t<5.3)window.__snd=snd;
   const P=[[0,off],[2.8,off],[3.4,row],[4.45,row],[5.05,window.__snd??snd],[5.7,window.__snd??snd],[6.6,off]];let a=P[0],b=P[0];for(let i=1;i<P.length;i++)if(P[i][0]>=t){a=P[i-1];b=P[i];break}else a=b=P[i];const f=IO(b[0]===a[0]?1:(t-a[0])/(b[0]-a[0]));const c=$(".cur");c.style.left=mix(a[1][0],b[1][0],f)+"px";c.style.top=mix(a[1][1],b[1][1],f)+"px";c.style.opacity=t>2.7&&t<6.6?Math.min(seg(t,2.7,.2),1-seg(t,6.2,.3)):0;c.style.transform=`scale(${[3.72,5.32].some(x=>t>x-.05&&t<x+.1)?.86:1})`};
  still()};
-module.exports={chromium};
-(async()=>{const what=process.argv[2]??"all",b=await chromium.launch(),at="2026-12-24T02:35:00Z";
+module.exports={chromium,APP,I,T,css,css2,CUR,S,rowH,env,menu,inPage,out};
+if(require.main===module)(async()=>{const what=process.argv[2]??"stills",b=await chromium.launch(),at="2026-12-24T02:35:00Z";
  const open=async(key,mode="light",dpr=2,prose=0)=>{const p=await b.newPage({viewport:{width:1280,height:1066},deviceScaleFactor:dpr,colorScheme:mode});p.on("pageerror",e=>console.log("page:",e.message));
   const json=(u,f)=>p.route("**/api/queries/"+u,async r=>{try{const j=await(await r.fetch()).json();f(j);await r.fulfill({json:j})}catch{/* the page closed first */}});
   await json("settings.get",j=>{j.theme="nexus-"+mode});await json("profile.get",j=>{j.name="Mahesh"});await json("today.view",j=>Object.assign(j,{prep_session:"s1",prep_text:"x",prep_at:at,prep_freshness:"fresh"}));
