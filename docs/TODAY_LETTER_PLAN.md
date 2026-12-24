@@ -1,11 +1,11 @@
 # Today: the letter you can finish
 
-Status 2026-12-24: designed, not approved to build. Pictures and scripts: `output/today-letter-mockup/` (1 to 7 the letter, 30 to 35 the lists opened, 40 to 43 a full day, a to-do opened and the three to start).
+Status 2026-12-24: designed, not approved to build. Pictures and scripts: `output/today-letter-mockup/` (1 to 7 the letter, 30 to 35 the lists opened, 40, 41 and 43 a full day and the two to start). 30 and up are current; earlier ones still show labels that were dropped.
 
 ## The page
 
 - **The letter stays:** greeting, one sentence on what matters most, the envelope, P.S. and signature. The envelope is open while something needs the person, and closes and is sealed again when the last one is done.
-- **Needs you:** one list of replies owed, to-dos due or late, approvals, and routines that stopped. A tick on the left, what Posty has ready on the right. A click opens the line in place. Five show, then "N more".
+- **Needs you:** one list of replies owed, to-dos due or late, approvals, and routines that stopped. A tick on the left; on the right a word only where the app can act (see What the app knows). A click opens the line's matter, as today: no card. Five show, then "N more".
 - **Your day / Posty's day:** two short lists of what is still to come, three each, then "N more".
 - **Through the day:** small things that repeat within the day (drink water, stretch) are one round mark each. It fills a step per click and never becomes a row per time. A missed time is not late: the mark just stays lower.
 - Rejected: the day as written paragraphs (too much to read), the ruler with two rows, everything on one line (names collide on a busy day).
@@ -15,7 +15,7 @@ Status 2026-12-24: designed, not approved to build. Pictures and scripts: `outpu
 - It opens in place. Nothing above the new lines moves; the rest of the letter slides down.
 - "More" under either day opens both, so the columns stay level. One "Show less" closes both.
 - What is still to come is first, then what is done, in grey: a tick for the person's, the result in words for Posty's.
-- An opened list ends at about ten lines; past that, one link to To do or Routines.
+- An opened list ends at about ten lines; past that, one link to Matters, To do or Routines.
 - Nothing shows twice: a routine that stopped is in Needs you only.
 
 ## When there is a lot and little room
@@ -23,21 +23,43 @@ Status 2026-12-24: designed, not approved to build. Pictures and scripts: `outpu
 - **The letter fits the window.** Shut, it never needs scrolling, however much there is. On a small laptop (1366 × 768) the greeting and envelope get smaller, four lines and two times a day show, and the round marks sit in one row without a heading. On a big screen: five and three.
 - **The lead stays two lines** and says what can't wait, not how many there are. Each line is one sentence: one line on a small window, two at most on a big one.
 - **What shows first:** due soonest, then late, then someone waiting longest, then the rest. The app orders it, not the model.
-- **"N more"** opens up to ten lines, which fills a small screen; the rest is one link, "13 more in To do". Today never becomes a second To do page.
+- **"N more"** opens up to ten lines, which fills a small screen; the rest is one link, "13 more in Matters". Today never becomes a second To do page.
 - If the window is shorter still, the page scrolls; the lists don't get scrolls of their own.
 
-## The same to-dos
+## What the app knows about a line
 
-A to-do on Today is the one on the To do page, and opens to the same panel: what was asked, When, Asked by, Notes, Do it for me. Each is edited where it stands, and both pages change together. A reply that is ready opens the reply instead. The panel is one shared component, not a copy.
+Mahesh, 2026-12-24: no card on a click, and no labels the app doesn't have ("Reply ready", "Notes ready" and "Summary ready" are gone). Read in the code the same day:
 
-## Through the day: three to start
+| Shown | Source |
+|---|---|
+| The line's words | The brief: one plain sentence, with its matter (`BriefLine`) |
+| Tick | The matter's Done, today in the right-click menu |
+| **Reply** | The Mail agent stores one action per email: reply, do, decide, read or none (`threads.next_action`). The brief line doesn't carry it; the matter has it only as words (`MatterRow.next`), and an open to-do's title replaces them. Needs the action as its own field. Opens the mail with a draft started, as the existing Draft reply link does |
+| **Open** | A routine that failed or needs the person (`RoutineAttention`, today under the brief) |
+| Nothing | do, decide and read: the click on the line already opens the matter |
 
-Mahesh, 2026-12-24: three by default (drink water, stretch, rest your eyes), which the person can remove and add again.
+The greeting's sentence is a count made by the app, so it never repeats the brief's first line. Routines show their names only.
 
-- Right-click: Done once, Edit, Remove (with Undo). Adding one offers the three first, then the other icons.
+**How well the action is detected**, from saved test results on invented work mail, no new run (the action field alone):
+
+| Run | Right |
+|---|---|
+| 6.1 Terra, Medium, 2026-12-14 | 15 of 15 |
+| 6 Luna, Light, 2026-12-14 | 13 of 15; both misses were HR broadcasts hiding something to do. The two passed in a rerun of the 3 HR cases after the prompt was changed |
+| 6 Luna, Medium, whole mailbox, 2026-11-15 | 35 of 37; both misses were code review mails, left without an action |
+
+Not measured: real mail, and whether the brief's lines match the actions, since no test covers the brief on a real model.
+
+To-dos open on the To do page, which is where their fields are edited.
+
+## Through the day: two to start
+
+Mahesh, 2026-12-24: two by default (drink water, stretch), which the person can remove and add again.
+
+- Right-click: Done once, Edit, Remove (with Undo). Adding one offers the two first, then the other icons.
 - Removed stays removed: an update or a restart never brings one back.
 - With none left the section goes away; adding is in the page's right-click menu and in To do.
-- Proposed: the three starting ones have no pop-up until the person turns it on in Edit, so nobody gets reminders they didn't ask for. One the person adds has it on.
+- Proposed: the two starting ones have no pop-up until the person turns it on in Edit, so nobody gets reminders they didn't ask for. One the person adds has it on.
 - The app can already repeat a reminder by the minute within set hours; the count per day, the icon and the mark are new.
 
 ## Closing one closes the other
@@ -65,4 +87,4 @@ Each row needs a test, both directions, with Undo.
 
 ## Before building
 
-New rows in `docs/CORE_FEATURES.md` for the envelope, the opened lists, Through the day and closing together. Replies prepared ahead ("Reply ready") are new and spend the model allowance each morning.
+New rows in `docs/CORE_FEATURES.md` for the envelope, the opened lists, Through the day and closing together.
