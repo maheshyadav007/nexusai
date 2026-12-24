@@ -294,9 +294,13 @@ def test_with_no_model_it_waits_for_one(client: TestClient, script: Script) -> N
     found = make(client, script, session)
     script.replies = [[ModelNotConfigured("Connect a model")], [TextChunk("Back.")]]
     do(client, "wakeups.runNow", id=found["id"])
-    wait(lambda: state(client, session) == "queued" and len(turns(session)) == 1, "it to be held")
-    assert module._triggers is not None
-    module._triggers.model_changed()
+    triggers = module._triggers
+    assert triggers is not None
+    # It reads as queued before it's tried, and again just before the hold is noted.
+    wait(lambda: triggers.waiting_for_model, "it to be held")
+    assert state(client, session) == "queued"
+    assert len(turns(session)) == 1
+    triggers.model_changed()
     wait(lambda: state(client, session) == "done", "it to run once the model is back")
     assert [turn["origin"] for turn in turns(session)] == ["person", "wakeup"]
 
