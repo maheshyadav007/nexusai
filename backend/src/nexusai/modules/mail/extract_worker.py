@@ -9,7 +9,7 @@ from nexusai.modules.mail.extract import extract_detail
 MEMORY_LIMIT_BYTES = 2 * 1024**3
 
 
-def _limit_memory() -> None:
+def limit_memory() -> None:
     try:
         import resource
 
@@ -20,7 +20,7 @@ def _limit_memory() -> None:
 
 
 def main() -> None:
-    _limit_memory()
+    limit_memory()
     filename = sys.stdin.buffer.readline().decode("utf-8").strip()
     data = sys.stdin.buffer.read()
     sys.stdout.write(json.dumps(asdict(extract_detail(filename, data))))

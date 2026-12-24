@@ -572,6 +572,21 @@ def create_app(config: Config | None = None) -> FastAPI:
             return _error(404, "document.not_found", "That document no longer exists.")
         return file_response(found, inline)
 
+    @app.get("/api/documents/page", response_model=None)
+    async def document_page(key: str, page: int = 0, large: bool = False) -> Response:
+        """One page as a picture. The browser mustn't save it: it can be a page of a mail."""
+        ctx = bare_context()
+        if ctx is None:
+            return _error(409, "home.not_ready", "Choose a NexusAI Home first.")
+        try:
+            found = await asyncio.to_thread(documents.page_picture, ctx, key, page, large=large)
+        except ValueError, CommandError:
+            found = None
+        if found is None:
+            return _error(404, "document.no_page", "That page can't be shown.")
+        headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+        return Response(found, media_type="image/jpeg", headers=headers)
+
     @app.get("/api/home/file", response_model=None)
     async def home_file(path: str, inline: bool = False) -> Response:
         ctx = bare_context()
