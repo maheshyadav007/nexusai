@@ -104,23 +104,25 @@ function Facts({ row, move, folders }: { row: DocumentRow; move: (folder: string
   const readAgain = useReadAgain();
   const source = <span className="flex min-w-0 items-center gap-2"><FromIcon row={row} /><span className="min-w-0 truncate">{from}</span></span>;
   return (
-    <dl className="flex flex-col gap-2">
-      <Fact name={t("files.from")}>
-        <span className="flex flex-wrap items-center gap-x-3">
-          {row.thread_id ? <Pressable title={t("files.openMail")} onClick={() => sources.openFull(mailSource(row.thread_id as number))} className="min-w-0 rounded-sm transition-colors duration-fast hover:text-accent-default hover:underline">{source}</Pressable> : source}
-          <time dateTime={row.date} className="tabular-nums text-ink-muted">{when(row.date)}</time>
-        </span>
-      </Fact>
-      <Fact name={t("documents.folder")}>
-        <span className="-ml-2 inline-flex max-w-full"><Select quiet label={t("documents.folder")} value={row.folder ?? NO_FOLDER} options={[{ value: NO_FOLDER, label: t("documents.noFolder") }, ...folders.map((name) => ({ value: name, label: name }))]} onChange={(value) => move(value === NO_FOLDER ? null : value)} /></span>
-      </Fact>
+    <div className="flex flex-col gap-2">
+      <dl className="flex flex-col gap-2">
+        <Fact name={t("files.from")}>
+          <span className="flex flex-wrap items-center gap-x-3">
+            {row.thread_id ? <Pressable title={t("files.openMail")} onClick={() => sources.openFull(mailSource(row.thread_id as number))} className="min-w-0 rounded-sm transition-colors duration-fast hover:text-accent-default hover:underline">{source}</Pressable> : source}
+            <time dateTime={row.date} className="tabular-nums text-ink-muted">{when(row.date)}</time>
+          </span>
+        </Fact>
+        <Fact name={t("documents.folder")}>
+          <span className="-ml-2 inline-flex max-w-full"><Select quiet label={t("documents.folder")} value={row.folder ?? NO_FOLDER} options={[{ value: NO_FOLDER, label: t("documents.noFolder") }, ...folders.map((name) => ({ value: name, label: name }))]} onChange={(value) => move(value === NO_FOLDER ? null : value)} /></span>
+        </Fact>
+      </dl>
       {row.status_reason && !row.risky ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p data-testid="document-reason" className="text-md text-ink-muted">{row.status_reason}</p>
           <Button variant="quiet" loading={readAgain.isPending} onClick={() => readAgain.mutate(row.key)}>{t("documents.readAgain")}</Button>
         </div>
       ) : null}
-    </dl>
+    </div>
   );
 }
 
