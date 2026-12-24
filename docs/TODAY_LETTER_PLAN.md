@@ -130,7 +130,7 @@ Mahesh, 2026-12-24: two by default (drink water, stretch), which the person can 
 
 - Right-click: Done once, Edit, Remove (with Undo). Adding one offers the two first, then the other icons.
 - Removed stays removed: an update or a restart never brings one back.
-- With none left the section goes away; adding is in the page's right-click menu and in To do.
+- A + after the last one opens the small card: name, icon, every, from, on (163). Mahesh asked for it, so with none left the title and the + stay.
 - Proposed: the two starting ones have no pop-up until the person turns it on in Edit, so nobody gets reminders they didn't ask for. One the person adds has it on.
 - The app can already repeat a reminder by the minute within set hours; the count per day, the icon and the mark are new.
 
