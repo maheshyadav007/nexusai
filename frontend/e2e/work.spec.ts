@@ -259,20 +259,21 @@ test("a suggested to-do is kept, finished, brought back, and handed to Posty", a
   await expect(page.getByTestId("user-message")).toContainText("Please do this to-do for me.");
 });
 
-test("Today names late to-dos, linking to To do, and leaves the next reminder to it", async ({ page }) => {
+test("Today lists late to-dos with what needs you, and leaves a far reminder to To do", async ({ page }) => {
   // The Due panel went in the 2026-12 look and nothing on Today said a task was late (2026-12-05).
   const task = unique("Send the signed lease");
   const reminder = unique("Call the landlord");
   expect((await page.request.post("/api/commands/tasks.save", { data: { title: task, due: "2020-01-02" } })).ok()).toBe(true);
   expect((await page.request.post("/api/commands/reminders.save", { data: { title: reminder, when: "2031-05-01T09:00" } })).ok()).toBe(true);
   await page.goto("/today");
-  const line = page.getByTestId("today-due");
-  await expect(line.getByTestId("today-due-tasks")).toContainText(/\d+ late to-dos?/);
-  // To do has its own page, count and notifications; Today doesn't repeat it (2026-12-14).
-  await expect(page.getByTestId("today-due-reminder")).toHaveCount(0);
-  await expect(page.getByTestId("today-clear")).toHaveCount(0);
+  const needs = page.getByRole("region", { name: "Needs you" });
+  await expect(page.getByTestId("today-count")).toContainText(/needs? you today/);
+  const more = needs.getByRole("button", { name: /^\d+ more$/ });
+  if (await more.count()) await more.click();
+  await expect(needs.getByText(task)).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText(reminder);
   await noViolations(page);
-  await line.getByTestId("today-due-tasks").click();
+  await needs.getByText(task).click();
   await expect(page).toHaveURL(/\/planner$/);
   const tasks = (await (await page.request.post("/api/queries/tasks.list", { data: {} })).json()) as { tasks: { id: number; title: string }[] };
   const reminders = (await (await page.request.post("/api/queries/reminders.list", { data: { include_done: false } })).json()) as { reminders: { id: number; title: string }[] };

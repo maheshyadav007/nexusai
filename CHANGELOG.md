@@ -5,6 +5,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-24
 
 **New**
+- Today is a letter you can finish. Under the greeting it counts what needs you, then lists it: mail to answer, to-dos that are late or for today, and routines that stopped. Tick a line and a pen crosses it out, with Undo. On the right is what it asks for (Reply, Do, Decide or Read); Reply opens the mail with a draft started.
+- Your day sits beside Posty's day: what's still to come, with the next one's time in red. "More" under a list opens the rest in place, with what's done in grey at the end.
+- Through the day, for small things you repeat: tap a round mark and it fills a step. Drink water and Stretch are there to start with. The + adds your own, with an icon, how often, from when to when, and a reminder if you want one. Right-click to change or remove one; removed ones stay removed. The two to start with don't remind you unless you turn that on.
+- A to-do and its line in the brief close together, whichever you tick, and Undo opens both. This now includes to-dos from a room and ones with a time.
 - Tasks and Reminders are one page, To do. Two weeks sit on top with a mark for each to-do, then Today with what's late first, Suggested, Later and No date. Drop a to-do on a day to move it. Everything you had is there: a reminder is now a to-do with a time.
 - Pin a room or a person: right-click their name on a to-do, or the room in Messages. A second tab, Pinned, then shows only the ones you pinned, each as a group. Nothing is grouped by itself.
 - Add a to-do in one line. Your words stay as you typed them; When, Person or room, and Note are a click away. When has the day, a time, a repeat and an earlier reminder, such as an hour before.
@@ -24,6 +28,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - A to-do from a room has a link to what Posty prepared for it, such as Posty's notes.
 
 **Changed**
+- The envelope on Today is gone; the wax seal stays, at the top right.
 - In Documents, everything a file or folder can do is on right-click, and you can drop files anywhere on the page. The Home folder is a link at the end of Folders. Tags are no longer on this page; the ones you have are kept.
 - Right-click a routine for Edit, Run now, Skip next time, Pause and Remove, instead of a switch and a ⋯ menu.
 - A routine's page is one short read: when it runs, what it does and its runs. The pencil turns those lines into fields where they stand. Older versions are in the right-click menu on its name.
@@ -31,6 +36,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Before an update changes your data, the app keeps a copy. If the update fails, the copy is put back by itself; if the disk is too full for a copy, the update waits and says so.
 
 **Fixed**
+- Opening a mail no longer replaces its line in the brief with a plainer one.
+- Undoing Done on a matter also brings back what it asked for, such as Reply.
 - Posty says what it couldn't read, and why, instead of answering as if a file were empty: a password, damage, an iPhone photo (HEIC), or the rest of a long file. A file you attach shows it before you send.
 - Posty reads PowerPoint tables, grouped text and notes, Word headers, and Excel formulas that have no saved result.
 - A screenshot pasted from Outlook, or a small one attached to an email, is no longer hidden as a logo. This applies to new mail.

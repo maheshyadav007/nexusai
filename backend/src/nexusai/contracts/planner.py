@@ -246,3 +246,71 @@ class PlannerDone(BaseModel):
     ok: bool = True
     # What was made or changed.
     id: int | None = None
+
+
+HabitIcon = Literal[
+    "water", "stretch", "eyes", "walk", "tea", "medicine",
+    "breathe", "fruit", "read", "rest", "sun", "clock",
+]  # fmt: skip
+
+
+class Habit(BaseModel):
+    """A small thing that repeats within the day, such as drinking water: one mark on Today that
+    fills a step each time, never a to-do of its own."""
+
+    id: int
+    name: str
+    icon: HabitIcon
+    every_minutes: int
+    # Local, as HH:MM.
+    window_start: str
+    window_end: str
+    # Monday to Friday only.
+    weekdays: bool
+    # Whether it reminds at its times.
+    remind: bool
+    # Whether today is one of its days.
+    today: bool
+    # How often today, and out of how many times.
+    done: int
+    of: int
+
+
+class ListHabits(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class HabitList(BaseModel):
+    habits: list[Habit]
+
+
+class SaveHabit(BaseModel):
+    """Something small to do several times a day. Without an id it's a new one."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int | None = None
+    name: str = Field(min_length=1, max_length=40)
+    icon: HabitIcon = "clock"
+    every_minutes: int = Field(default=60, ge=15, le=720)
+    window_start: str = Field(default="09:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    window_end: str = Field(default="17:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    weekdays: bool = False
+    remind: bool = True
+
+
+class StepHabit(BaseModel):
+    """Done once more today, or one taken back."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    by: Literal[1, -1] = 1
+
+
+class RemoveHabit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    # False puts it back, with today's count.
+    removed: bool = True

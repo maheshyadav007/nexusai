@@ -101,7 +101,7 @@ export function useTodoActions({ now, pins, onOpen }: { now: string; pins: reado
       gone(t("todo.menu.remove")),
     ];
   };
-  return { items, pinItem, pinItems, done, move, keep, remove, openSource, openNotes, doIt, pinned: (todo: Todo) => Boolean(pinOf(todo, pins)), doneDay: (todo: Todo) => (todo.completed && dayOf(todo.completed) !== today ? dayWord(dayOf(todo.completed)) : "") };
+  return { today, items, pinItem, pinItems, done, move, keep, remove, openSource, openNotes, doIt, pinned: (todo: Todo) => Boolean(pinOf(todo, pins)), doneDay: (todo: Todo) => (todo.completed && dayOf(todo.completed) !== today ? dayWord(dayOf(todo.completed)) : "") };
 }
 
 export type TodoActions = ReturnType<typeof useTodoActions>;

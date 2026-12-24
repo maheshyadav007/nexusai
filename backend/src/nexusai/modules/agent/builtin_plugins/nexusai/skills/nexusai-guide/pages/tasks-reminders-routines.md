@@ -13,7 +13,7 @@ description: The To do page, wake-ups in a chat, and routines that run by themse
 - **The page**: two weeks of days with a square for each to-do, then Today (late ones first), Suggested, Later and No date. What's done is behind "2 done". A click on a to-do opens it: when, who asked, notes, and Do it for me. Drag one onto a day to move it. Right-click has Done, Move to, Do it for me, Show the mail or room, and Remove.
 - **Adding**: + at the top, or N on the page. The words stay as typed; the app doesn't read dates from them. When sets a day, a time, a repeat and an earlier reminder; Person or room says whose it is; Note adds detail. Enter adds it.
 - **Pinned groups**: right-click the person or room beside a to-do, then Pin. A Pinned tab then shows everything from each pinned room or person together, in the order they were pinned. Nothing is grouped unless it's pinned. A to-do from a pinned person in a pinned room shows once, under the room. {{agent.session.name}} pins with `pin_todos` when asked, and `list_tasks` with `of` lists one room's or person's to-dos.
-- To-dos also show on Today when they're due, and on their matter.
+- To-dos also show on Today when they're due, and on their matter. A small thing to repeat within the day with a count, such as drinking water, is a repeat on Today (Through the day), not a reminder.
 
 ## Wake-ups
 

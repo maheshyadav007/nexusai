@@ -1,20 +1,18 @@
 "use client";
 
-import { RoutineAttention } from "@/ui/features/agent/RoutineAttention";
 import { SortMailCard } from "./SortMailCard";
 import Link from "next/link";
-import appConfig from "@/app.config.json";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useCategories, useDecideCategory } from "@/ui/client/mail";
 import { useDeveloperOptions } from "@/ui/client/settings";
-import type { MatterRow, BriefLine, BriefSections as Sections, ChannelMessage, DueItem, SourceRef, TodayThread, ToolApproval } from "@/ui/client/contracts.generated";
+import type { ChannelMessage, TodayView as TodayData, ToolApproval } from "@/ui/client/contracts.generated";
 import { useDateOnly, useDateTime, useShortDate, useTimeOnly } from "@/ui/client/format";
 import { useMailStatus, useSetImportance, useSetStatus } from "@/ui/client/mail";
 import { groupApprovals, useApprovals, useDecideApprovals, useSessions } from "@/ui/client/sessions";
 import { useLeadName } from "@/ui/client/home";
 import { useProfile } from "@/ui/client/onboarding";
-import { useChannel, useCockpit, useMatterWork, useMattersBrief, useMatterList, useDismissChannel, useMarkTodaySeen, useReactToBrief, useReminders, useRemoveReminder, useRemoveTask, useRespondChannel, useSaveReminder, useSaveTask, useTasks, useToday, useWaitingCount, useAgentName, useMatterReopen, useMatterUndismiss } from "@/ui/client/work";
+import { useChannel, useCockpit, useMatterWork, useMattersBrief, useMatterList, useTodoPins, useDismissChannel, useMarkTodaySeen, useReactToBrief, useReminders, useRemoveReminder, useRemoveTask, useRespondChannel, useSaveReminder, useSaveTask, useTasks, useToday, useWaitingCount, useAgentName } from "@/ui/client/work";
 import { AskAgent } from "@/ui/features/agent/AskAgent";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { ApprovalGroupCard, QuestionCard } from "@/ui/features/assistant/Cards";
@@ -32,13 +30,10 @@ import { Checkbox } from "@/ui/primitives/Checkbox";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { IconButton } from "@/ui/primitives/IconButton";
-import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { Menu, type MenuItem } from "@/ui/primitives/Menu";
-import { useMatterActions } from "./matters/matterActions";
 import { Textarea } from "@/ui/primitives/Input";
-import { CountPop, Presence, Rise } from "@/ui/primitives/Motion";
+import { Presence, Reveal, Rise } from "@/ui/primitives/Motion";
 import { Popover } from "@/ui/primitives/Popover";
-import { Envelope } from "@/ui/primitives/Envelope";
 import { WaxSeal } from "@/ui/primitives/WaxSeal";
 import { Page } from "@/ui/primitives/Page";
 import { Panel } from "@/ui/primitives/Panel";
@@ -48,7 +43,18 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { useToast } from "@/ui/primitives/Toast";
 import { t, tn, type StringKey } from "@/ui/strings";
+import { isoDay, useNow } from "@/ui/client/clock";
+import { isLate, localNow, todosOf, todoView } from "@/ui/client/todos";
+import { useOpenItem } from "@/ui/features/agent/routines/DaySections";
+import type { DayItem } from "@/ui/features/agent/routines/dayView";
+import { useDay } from "@/ui/features/agent/routines/useDay";
+import { useRoutineActions } from "@/ui/features/agent/routines/useRoutineActions";
+import { useTodoActions } from "@/ui/features/planner/useTodoActions";
 import { FinishSetup } from "./FinishSetup";
+import { NeedsYou } from "./letter/NeedsYou";
+import { countOf, needsOf } from "./letter/needs";
+import { ThroughTheDay } from "./letter/ThroughTheDay";
+import { TwoDays } from "./letter/TwoDays";
 import { useChangedMatters } from "./matters/BriefTab";
 import { APPROVALS_HREF, matterHref, useTodayView, type TodayView } from "./matters/parts";
 import { WeekTab } from "./matters/WeekTab";
@@ -398,224 +404,59 @@ export function WaitingOnYou({ inPopover = false, bare = false }: { inPopover?: 
   );
 }
 
-// How long a line done or dismissed from the brief keeps its Undo before it leaves.
-const UNDO_MS = 10_000;
-const CLOSED = new Set(["done", "dismissed"]);
-const settled = (line: BriefLine, now: number) => CLOSED.has(line.mark ?? "") && Boolean(line.at) && now - new Date(line.at ?? "").getTime() > UNDO_MS;
-
-/** One line of the brief: the matter's own menu on right-click (2026-12-05: no ⋯ on each line), and
- *  what happened once used (4f). */
-function BriefLineRow({ line, sources }: { line: BriefLine; sources: SourceRef[] }) {
-  const time = useTimeOnly();
-  const reopen = useMatterReopen();
-  const undismiss = useMatterUndismiss();
-  const closed = CLOSED.has(line.mark ?? "");
-  const matter = line.matter;
-  const row = useBriefLineMatter(matter);
-  const { go } = useTodayView();
-  const opens = Boolean(row) && !closed && matter != null;
-  if (row && !closed) return <WithMatterMenu row={row}>{body()}</WithMatterMenu>;
-  return body();
-  function body() {
-    return (
-    // A click opens the line's matter; its links and menu keep their own clicks (2026-11-29).
-    <li
-      data-testid="brief-line"
-      data-mark={line.mark ?? undefined}
-      onClick={opens ? (event) => { if (!(event.target as HTMLElement).closest("a, button, [role=menu]")) go("matters", matter); } : undefined}
-      className={`group flex gap-2 rounded-md px-2 transition-colors duration-fast hover:bg-hover ${closed ? "opacity-60" : ""} ${opens ? "cursor-pointer" : ""}`}
-    >
-      {closed ? <Icon name="check" className="mt-2 h-4 w-4 shrink-0 text-status-success" /> : null}
-      <div className="min-w-0 flex-1">
-        <div className={closed ? "line-through" : ""}><Markdown text={line.text} sources={sources} size="letter" /></div>
-        {/* Kept in step during the day by the app; the morning run writes it afresh. */}
-        {line.mark && line.at ? (
-          <span data-testid="brief-line-mark" className={`font-sans text-sm ${closed ? "text-ink-muted" : "text-status-danger"}`}>
-            {t((closed ? `today.brief.mark.${line.mark}` : `today.brief.${line.mark}`) as StringKey, { when: time(line.at) })}
-            {closed && matter != null ? (
-              <>
-                {" · "}
-                <Pressable onClick={() => (line.mark === "done" ? reopen.mutate(matter) : undismiss.mutate(matter))} className="focus-ring rounded-sm text-accent-default underline">{t("today.brief.undo")}</Pressable>
-              </>
-            ) : null}
-          </span>
-        ) : null}
-      </div>
-    </li>
-    );
-  }
-}
-
-/** The matter's own menu, the same as everywhere, on right-click (2026-11-29: a brief line had ✓
- *  and × of its own; 2026-12-05: its ⋯ went too). */
-function WithMatterMenu({ row, children }: { row: MatterRow; children: ReactNode }) {
-  const actions = useMatterActions(row);
-  return <ContextMenu items={actions}>{children}</ContextMenu>;
-}
-
-function useBriefLineMatter(matter: number | null | undefined) {
-  return useMatterList(false).data?.matters.find((row) => row.id === matter);
-}
-
-/** The brief as one numbered list, like a letter: the lead line, then what's new, then what's still
- *  open, one line per matter, none set apart (2026-12-05: no "Most important", no headings). */
-function BriefSections({ sections, sources }: { sections: Sections; sources: SourceRef[] }) {
-  // A line done or dismissed from here stays while Undo is offered, then leaves the brief.
-  const [now, setNow] = useState(() => Date.now());
-  const lead: BriefLine[] = sections.lead ?? [];
-  const lines = [...lead, ...(sections.new ?? []), ...(sections.open ?? [])];
-  const pending = lines.filter((line) => CLOSED.has(line.mark ?? "") && !settled(line, now));
-  useEffect(() => {
-    if (!pending.length) return;
-    const timer = setTimeout(() => setNow(Date.now()), UNDO_MS);
-    return () => clearTimeout(timer);
-  }, [pending.length]);
-  return (
-    <ol data-testid="brief-lines" className="letter-lines flex flex-col gap-2">
-      {lines.filter((line) => !settled(line, now)).map((line, index) => (
-        <BriefLineRow key={`${line.matter ?? "x"}-${index}`} line={line} sources={sources} />
-      ))}
-    </ol>
-  );
-}
-
-/** What got done since yesterday, as the letter's P.S. Its link opens the list at the end of the
- *  letter, so the bottom of the page never grows (2026-12-05). */
-function BriefPostscript({ count, open, onToggle }: { count: number; open: boolean; onToggle: () => void }) {
-  if (!count) return null;
-  return (
-    <p data-testid="brief-done" className="text-lg">
-      {tn("today.brief.ps", count)}{" "}
-      <Pressable aria-expanded={open} onClick={onToggle} className="focus-ring rounded-sm underline decoration-line-strong underline-offset-4 hover:decoration-ink-primary">{open ? t("today.brief.ps.hide") : t("today.brief.ps.see")}</Pressable>
-    </p>
-  );
-}
-
-/** Scrolls smoothly, unless the person asked for less motion. */
-function scrollGently(go: (behavior: ScrollBehavior) => void) {
-  go(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
-}
-
 /** The calendar day a moment falls on, here: YYYY-MM-DD. */
-function localDay(moment: string): string {
-  const when = new Date(moment);
-  return [when.getFullYear(), when.getMonth() + 1, when.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
-}
+const localDay = (moment: number) => isoDay(new Date(moment));
 
-/** Today's brief, first thing on the page, and how the next one gets better. */
-function MorningBrief({ after }: { after: ReactNode }) {
-  const today = useToday();
+/** The letter's end: what got done since yesterday, who signed it, and, on hover, what it was
+ *  written from and how the next one gets better. */
+function LetterEnd({ data }: { data: TodayData }) {
   const react = useReactToBrief();
   const toast = useToast();
   const lead = useLeadName();
-  const data = today.data;
-  const [comment, setComment] = useState("");
-  const [telling, setTelling] = useState(false);
-  // The done list opens at the end of the letter; closing it goes back to where the person was.
-  const [doneOpen, setDoneOpen] = useState(false);
-  const scroller = useRef<HTMLDivElement>(null);
-  const doneList = useRef<HTMLElement>(null);
-  const before = useRef(0);
   const day = useShortDate();
-  useEffect(() => {
-    if (doneOpen) scrollGently((behavior) => doneList.current?.scrollIntoView({ behavior, block: "start" }));
-  }, [doneOpen]);
-  const toggleDone = () => {
-    if (doneOpen) {
-      setDoneOpen(false);
-      scrollGently((behavior) => scroller.current?.scrollTo({ top: before.current, behavior }));
-    } else {
-      before.current = scroller.current?.scrollTop ?? 0;
-      setDoneOpen(true);
-    }
-  };
-  const session = data?.prep_session;
-  const said = data?.prep_comment ?? "";
-  // Presentation acknowledgement belongs to this exact brief, not to a future run.
-  const version = session && data?.prep_at ? `${session}:${data.prep_at}` : null;
-  const [interacted, setInteracted] = useState<string[]>([]);
-  useEffect(() => {
-    try {
-      const stored: unknown = JSON.parse(localStorage.getItem(appConfig.storageKeys.briefAttention) ?? "[]");
-      if (Array.isArray(stored)) setInteracted(stored.filter((key): key is string => typeof key === "string").slice(0, 50));
-    } catch { /* Storage being unavailable only resets the visual acknowledgement. */ }
-  }, []);
-  const attended = Boolean(version && interacted.includes(version));
-  const acknowledge = () => {
-    if (!version || attended) return;
-    const next = [version, ...interacted].slice(0, 50);
-    setInteracted(next);
-    try { localStorage.setItem(appConfig.storageKeys.briefAttention, JSON.stringify(next)); } catch { /* Keep the in-memory acknowledgement. */ }
-  };
-
+  const [open, setOpen] = useState(false);
+  const [telling, setTelling] = useState(false);
+  const said = data.prep_comment ?? "";
+  const [comment, setComment] = useState(said);
   useEffect(() => setComment(said), [said]);
-  // No brief yet: what's below it scrolls on its own, under the greeting.
-  if (!data?.prep_text || !session) {
-    return (
-      <div className="quiet-scroll flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pb-5">
-        {data?.prep_freshness === "failed" ? <section className="rounded-lg border border-line-subtle p-5" role="status"><h2 className="text-lg font-medium text-ink-primary">{t("today.prep")}</h2><p className="mt-2 text-sm text-ink-secondary">{t("today.brief.freshness.failed")}</p></section> : null}
-        {after}
-      </div>
-    );
-  }
+  const done = data.prep_done ?? [];
+  const session = data.prep_session;
   // What they write is an instruction for the next brief, saved at once (IL-23).
-  const send = (next: string, after?: () => void) =>
-    react.mutate({ session, artifact: data.prep_artifact ?? undefined, comment: next }, { onSuccess: () => { toast({ title: t("today.brief.saved") }); after?.(); }, onError: () => toast({ title: t("today.brief.failed"), tone: "danger" }) });
+  const send = () => {
+    if (!session) return;
+    react.mutate({ session, artifact: data.prep_artifact ?? undefined, comment: comment.trim() }, { onSuccess: () => { toast({ title: t("today.brief.saved") }); setTelling(false); }, onError: () => toast({ title: t("today.brief.failed"), tone: "danger" }) });
+  };
   return (
-    <section aria-label={t("today.prep")} data-testid="morning-brief" data-attended={attended} onClick={acknowledge} onCopy={acknowledge} onInput={acknowledge} onFocusCapture={(event) => { if (event.target.matches(":focus-visible")) acknowledge(); }} className="fill-column min-w-0 gap-3">
-      {data.prep_freshness && data.prep_freshness !== "fresh" && data.prep_freshness !== "none" ? <p role="status" className="px-3 text-sm text-ink-secondary">{t(`today.brief.freshness.${data.prep_freshness}`)}</p> : null}
-      {/* The brief, numbered in the margin and signed, like a letter (2026-12-05). */}
-      {/* The greeting above and the P.S., signature and actions below stay put; only the lines scroll
-          between them (2026-12-05). A short brief doesn't scroll: the foot follows its last line.
-          The margin for the numerals is inside the scroll, so they show. */}
-      <article data-testid="today-prep" className="font-letter fill-column text-ink-primary">
-        <div ref={scroller} data-testid="brief-scroll" className="quiet-scroll min-h-0 shrink overflow-y-auto pl-7">
-          {data.prep_sections ? <BriefSections sections={data.prep_sections} sources={data.prep_sources ?? []} /> : <Markdown text={data.prep_text} sources={data.prep_sources ?? []} size="letter" />}
-          {doneOpen ? (
-            <section ref={doneList} aria-label={t("today.brief.done")} data-testid="brief-done-list" className="flex scroll-mt-2 flex-col gap-2 pt-closing font-sans">
-              <h3 className="flex items-center gap-3 text-sm text-ink-muted after:h-px after:flex-1 after:bg-line-subtle">{t("today.brief.done")}</h3>
-              <ul className="flex flex-col">
-                {(data.prep_done ?? []).map((item, index) => <DoneRow key={`${item.title}-${index}`} title={item.title} meta={[item.when ? day(item.when) : null, item.why || null].filter(Boolean).join(" · ")} />)}
-              </ul>
-            </section>
-          ) : null}
-          <div className="flex flex-col gap-6 pt-closing font-sans">{after}</div>
-        </div>
-        {/* A short brief's foot sits down the sheet, a third of the way up from the bottom, so it
-            ends like a letter; a long one's follows its last line as before (2026-12-14). */}
-        <div aria-hidden className="min-h-0 flex-1" />
-        <footer className="flex shrink-0 flex-col pb-5 pl-7 pt-closing">
-        {/* Inset like a line's words (each line has its highlight's padding), so the edges match. */}
-        <div className="flex flex-col gap-3 px-2">
-        <BriefPostscript count={data.prep_done?.length ?? 0} open={doneOpen} onToggle={toggleDone} />
-        {lead ? <p className="letter-flourish self-end text-xl">{t("today.brief.sign", { agent: lead })}</p> : null}
-        {/* The letter ends here; what's under the line is about it, not part of it. */}
-        <hr aria-hidden className="w-full border-0 border-t border-line-strong/40" />
-        {/* How the next one gets better, and what it was written from: part of the letter, quietly. */}
-        <div data-testid="brief-feedback" className="flex flex-col gap-2 font-sans">
-          {/* At the left, in reading order: what it drew on, then how it was, then what to change. */}
+    <footer className="group/end flex flex-col gap-2">
+      <div className="font-letter flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+        {done.length ? (
+          <p data-testid="brief-done" className="text-lg">
+            {tn("today.brief.ps", done.length)}{" "}
+            <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="rounded-sm underline decoration-line-strong underline-offset-4 hover:decoration-ink-primary">{open ? t("today.brief.ps.hide") : t("today.brief.ps.see")}</Pressable>
+          </p>
+        ) : null}
+        {lead ? <p className="letter-flourish ml-auto text-title">{t("today.brief.sign", { agent: lead })}</p> : null}
+      </div>
+      <Reveal open={open}>
+        <ul aria-label={t("today.brief.done")} data-testid="brief-done-list" className="flex flex-col">
+          {done.map((item, index) => <DoneRow key={`${item.title}-${index}`} title={item.title} meta={[item.when ? day(item.when) : null, item.why || null].filter(Boolean).join(" · ")} />)}
+        </ul>
+      </Reveal>
+      {session ? (
+        <div data-testid="brief-feedback" className={`flex flex-col gap-2 transition-opacity duration-fast focus-within:opacity-100 group-hover/end:opacity-100 ${telling ? "" : "opacity-0"}`}>
           <div className="flex flex-wrap items-center gap-1">
             {data.prep_sources?.length ? <MessageSources sources={data.prep_sources} quiet /> : null}
             <Button variant="quiet" aria-expanded={telling} data-testid="brief-tell" onClick={() => setTelling(!telling)}>{t("today.brief.tell", { agent: lead })}</Button>
           </div>
           {telling ? (
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            send(comment.trim(), () => setTelling(false));
-          }}
-        >
-          <Textarea data-testid="brief-comment" aria-label={t("today.brief.tell", { agent: lead })} rows={2} value={comment} onChange={(event) => setComment(event.target.value)} />
-          <div><Button type="submit" thinking loading={react.isPending} disabled={!comment.trim() || comment.trim() === said}>{t("today.brief.send")}</Button></div>
-        </form>
-        ) : said ? <p data-testid="brief-said" className="text-sm text-ink-secondary">{said}</p> : null}
+            <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
+              <Textarea data-testid="brief-comment" aria-label={t("today.brief.tell", { agent: lead })} rows={2} value={comment} onChange={(event) => setComment(event.target.value)} />
+              <div><Button type="submit" thinking loading={react.isPending} disabled={!comment.trim() || comment.trim() === said}>{t("today.brief.send")}</Button></div>
+            </form>
+          ) : said ? <p data-testid="brief-said" className="text-sm text-ink-secondary">{said}</p> : null}
         </div>
-        </div>
-        </footer>
-        <div aria-hidden className="letter-rest" />
-      </article>
-    </section>
+      ) : null}
+    </footer>
   );
 }
 
@@ -646,28 +487,18 @@ function useGreeting(): string {
   return name ? t(`today.greeting.${part}.named` as StringKey, { name }) : t(`today.greeting.${part}` as StringKey);
 }
 
-/** One quiet line under the brief: tasks overdue or due today, opening Tasks. The next reminder
- *  isn't said: Reminders has its own page, count and notifications (2026-12-14). The full lists live on Tasks and Reminders (2026-12 look: no Due panel). With a
- *  brief on the page, overdue isn't said here: the sidebar's Tasks count says it (2026-12-05). */
-function DueLine({ items, withBrief = false }: { items: readonly DueItem[]; withBrief?: boolean }) {
-  const tasks = items.filter((item) => item.kind === "task");
-  const late = tasks.filter((item) => item.overdue).length;
-  const overdue = withBrief ? 0 : late;
-  const today = tasks.length - late;
-  if (!overdue && !today) return null;
-  const words = [overdue ? tn("today.due.line.overdue", overdue) : null, today ? tn("today.due.line.today", today) : null].filter(Boolean).join(", ");
-  return (
-    <p data-testid="today-due" className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 text-md text-ink-secondary">
-      {words ? (
-        <TextLink href="/planner" data-testid="today-due-tasks" className={overdue ? "text-status-danger" : ""}>{words}</TextLink>
-      ) : null}
-    </p>
-  );
+const NUMBERS = t("today.needs.numbers").split(",");
+const NO_ROWS: never[] = [];
+
+/** How many things need the person, in words up to nine: counted by the app, so it never says again
+ *  what the first line says. */
+function countWords(count: number, any: boolean): string {
+  if (!count) return t(any ? "today.needs.allDone" : "today.needs.none");
+  return tn("today.needs.count", count, { number: NUMBERS[count - 1] ?? count.toLocaleString() });
 }
 
-/** Your day, in order of what needs doing. Agents talk to the person here. */
-/** Today: the date, the greeting and the brief, written as a letter with Posty's postmark on it.
- *  The counts live on Matters and Approvals, news with the notifications (2026-12 look). */
+/** Today, as a letter the person can finish (2026-12-24): what needs them, their day beside the
+ *  agent's, the small repeats, and the P.S. Nothing on it moves until they do something. */
 export function TodayScreen() {
   const today = useToday();
   const mail = useMailStatus();
@@ -684,62 +515,76 @@ export function TodayScreen() {
       if (Date.now() - opened >= SEEN_AFTER_MS) markSeen();
     };
   }, [markSeen]);
-  const noMail = mail.data?.state === "off" && !today.data?.needs_you.length && !today.data?.waiting.length;
-  const needed = useWaitingCount();
-  const due = today.data?.due ?? [];
-  const { view, matter: linked, go } = useTodayView();
+  const { view: shown, matter: linked, go } = useTodayView();
   const developer = useDeveloperOptions();
   const router = useRouter();
   // Matters have their own page now; an old address to one goes there.
   useEffect(() => {
-    if (view === "matters") router.replace(matterHref(linked));
-  }, [view, linked, router]);
-  const matters = useMattersBrief();
-  const open = matters.data ? matters.data.needs_you.length + matters.data.waiting.length + matters.data.fyi.length : null;
-  // Upcoming reminders don't make a day busy; tasks due or overdue do.
-  const clear = Boolean(today.data) && !noMail && needed === 0 && !due.some((item) => item.kind === "task") && open === 0 && !today.data?.needs_you.length;
-  const sealedAt = today.data?.prep_updated ?? today.data?.prep_at;
-  // What sits under the brief: inside its scroll, after the lines, so the top and bottom stay put.
-  const rest = (
-    <>
-      {today.data && !noMail ? <DueLine items={due} withBrief={Boolean(today.data.prep_text && today.data.prep_session)} /> : null}
-      <RoutineAttention />
+    if (shown === "matters") router.replace(matterHref(linked));
+  }, [shown, linked, router]);
+
+  const moment = useNow();
+  const now = localNow(moment);
+  const dayNow = localDay(moment);
+  const list = useMatterList(false);
+  const tasks = useTasks(true);
+  const reminders = useReminders(true);
+  const pins = useTodoPins();
+  const day = useDay(moment);
+  const openPrep = () => router.push("/agent/schedules");
+  const openRoutine = useOpenItem(openPrep);
+  const { items: workItems, dialogs } = useRoutineActions();
+  const routineItems = (item: DayItem) => workItems(item.of);
+  const todoActions = useTodoActions({ now, pins: pins.data?.pins ?? NO_ROWS, onOpen: () => router.push("/planner") });
+  const todos = useMemo(() => todoView(todosOf(tasks.data?.tasks ?? [], reminders.data?.reminders ?? [], dayNow), now), [tasks.data, reminders.data, dayNow, now]);
+
+  const data = today.data;
+  const matters = list.data?.matters ?? NO_ROWS;
+  const sections = data?.prep_session ? data.prep_sections : null;
+  const needs = needsOf({ sections, matters, stopped: day.view.needs, todos: todos.today, now });
+  const count = countOf(needs, matters);
+  const ready = Boolean(data && list.data && tasks.data && reminders.data);
+  const noMail = mail.data?.state === "off" && !data?.needs_you.length && !data?.waiting.length;
+  const sealedAt = data?.prep_updated ?? data?.prep_at;
+  const letter = (
+    <div data-testid="today-prep" className="flex flex-col gap-6">
+      {data?.prep_freshness && data.prep_freshness !== "fresh" && data.prep_freshness !== "none" ? <p role="status" className="text-center text-sm text-ink-secondary">{t(`today.brief.freshness.${data.prep_freshness}`)}</p> : null}
       {today.isError ? <ErrorState title={t("today.error")} onRetry={() => void today.refetch()} /> : null}
       {today.isPending ? <Skeleton className="h-6 w-full" /> : null}
-      {today.data && noMail ? <EmptyState icon="today" title={t("today.empty.title")} description={t("today.empty.description")} action={<TextLink href="/connectors?connector=email">{t("mail.noAccount.action")}</TextLink>} /> : null}
-      {clear ? <p data-testid="today-clear" className="flex items-center gap-2 text-md text-ink-secondary"><Icon name="check" className="h-4 w-4 text-status-success" />{t("today.clear")}</p> : null}
-    </>
+      {data && noMail ? <EmptyState icon="today" title={t("today.empty.title")} description={t("today.empty.description")} action={<TextLink href="/connectors?connector=email">{t("mail.noAccount.action")}</TextLink>} /> : null}
+      {/* A brief from before briefs had lines is shown as it was written. */}
+      {data?.prep_text && data.prep_session && !sections ? <div className="font-letter"><Markdown text={data.prep_text} sources={data.prep_sources ?? []} size="lead" /></div> : null}
+      {ready ? <NeedsYou needs={needs} sources={data?.prep_sources ?? []} routineItems={routineItems} onOpenRoutine={openRoutine} todos={todoActions} /> : null}
+      {ready ? <TwoDays agent={lead ?? ""} today={dayNow} coming={todos.today.filter((todo) => todo.time !== null && !isLate(todo, now))} finished={todos.done} next={todos.next} todos={todoActions} view={day.view} nextRoutine={day.nextToday} routineItems={routineItems} onOpenRoutine={openRoutine} /> : null}
+      <ThroughTheDay today={dayNow} />
+      {data ? <LetterEnd data={data} /> : null}
+    </div>
   );
-  const brief = <MorningBrief after={rest} />;
   return (
-    <Page label={t("nav.today")} fill>
-      {/* The greeting, and the envelope beside it: its seal is the page's one date, today's, with when
-          the brief was last updated (2026-12-05: no date line above the greeting). */}
-      {/* Side by side always: the greeting wraps to a second line before the envelope moves under it. */}
-      <header className="flex items-center justify-between gap-6 pb-heading">
-        <h1 className="min-w-0 font-serif text-display text-ink-primary">{greeting}</h1>
-        {lead ? <Envelope seal={<WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(localDay(new Date().toISOString()))} time={sealedAt ? time(sealedAt) : ""} note={sealedAt ? t("today.brief.seal.updated") : ""} />} /> : null}
-      </header>
-      <ProblemLine />
-      {/* Until it's sorted the AI reads nothing, so this comes before everything else. */}
-      <SortMailCard />
-      {/* Setup comes right after the greeting, never scrolled away under the brief (2026-12-06). */}
-      <FinishSetup />
-      {/* Week is kept for developer options while its use is judged (2026-11-29). */}
-      {developer ? (
-        <Tabs
-          fill
-          label={t("matters.tabs")}
-          value={view === "week" ? "week" : "brief"}
-          onValueChange={(next) => go(next as TodayView)}
-          tabs={[
-            { value: "brief", label: t("matters.tab.brief"), content: brief },
-            { value: "week", label: t("matters.tab.week"), content: <div className="quiet-scroll min-h-0 flex-1 overflow-y-auto pb-5"><WeekTab /></div> },
-          ]}
-        />
-      ) : (
-        brief
-      )}
+    <Page label={t("nav.today")}>
+      <div className="mx-auto flex w-full max-w-reading flex-col gap-6">
+        {/* The seal keeps its corner; the greeting is centred between two of its widths, so they never touch. */}
+        <header className="relative flex min-h-seal flex-col items-center justify-center gap-1 px-seal text-center max-sm:px-header">
+          <h1 className="font-serif text-display text-ink-primary">{greeting}</h1>
+          {ready && !noMail ? <p data-testid="today-count" className="font-letter text-lg text-ink-secondary">{countWords(count, needs.length > 0)}</p> : null}
+          {lead ? <div className="absolute right-0 top-0"><WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(dayNow)} time={sealedAt ? time(sealedAt) : ""} note={sealedAt ? t("today.brief.seal.updated") : ""} /></div> : null}
+        </header>
+        <ProblemLine />
+        {/* Until it's sorted the AI reads nothing, so this comes before everything else. */}
+        <SortMailCard />
+        {/* Setup comes right after the greeting, never scrolled away under the brief (2026-12-06). */}
+        <FinishSetup />
+        {/* Week is kept for developer options while its use is judged (2026-11-29). */}
+        {developer ? (
+          <Tabs
+            label={t("matters.tabs")}
+            value={shown === "week" ? "week" : "brief"}
+            onValueChange={(next) => go(next as TodayView)}
+            tabs={[{ value: "brief", label: t("matters.tab.brief"), content: letter }, { value: "week", label: t("matters.tab.week"), content: <WeekTab /> }]}
+          />
+        ) : letter}
+        {dialogs}
+      </div>
     </Page>
   );
 }

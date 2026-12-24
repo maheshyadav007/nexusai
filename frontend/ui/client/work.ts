@@ -5,7 +5,7 @@ import type { RewriteText, ListRoutineRuns, ListMemory, QueueAction, ResolveMemo
 import { useCallback } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { command, query } from "./api";
-import type { RenameAgent, SetMascot, BudgetSettings, ContextSettings, SaveTrigger, GetCockpitEvents, MailAgentSettings, QuietHours, Schedule, SaveMemory, SaveReminder, SaveTask, SaveTodo, FinishTodo, PinTodos, SendCheckSettings, SetSessionContext, GuardRules, SaveModelProvider, ListProviderModels } from "./contracts.generated";
+import type { RenameAgent, SetMascot, BudgetSettings, ContextSettings, SaveTrigger, GetCockpitEvents, MailAgentSettings, QuietHours, Schedule, SaveMemory, SaveReminder, SaveTask, SaveTodo, FinishTodo, HabitList, RemoveHabit, SaveHabit, StepHabit, PinTodos, SendCheckSettings, SetSessionContext, GuardRules, SaveModelProvider, ListProviderModels } from "./contracts.generated";
 import { useHomeReady } from "./home";
 import { useGenerationCommand } from "./generation";
 import { askAboutRest } from "./rest";
@@ -112,6 +112,23 @@ export function useFinishTodo() {
 export const useTodoPins = () => useReady(["todo-pins"], () => query("todos.pins", {}));
 export const usePinTodos = () => useCommand(["todo-pins"], (input: PinTodos) => command("todos.pin", input));
 
+/** Small things that repeat within the day. The date is part of the key, so midnight starts the counts again. */
+export const useHabits = (day: string) => useReady(["habits", day], () => query("habits.list", {}));
+export const useSaveHabit = () => useCommand(["habits"], (input: SaveHabit) => command("habits.save", input));
+export const useRemoveHabit = () => useCommand(["habits"], (input: RemoveHabit) => command("habits.remove", input));
+export function useStepHabit() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: StepHabit) => command("habits.step", input),
+    // The level rises under the finger; the answer only confirms it.
+    onMutate: async ({ id, by = 1 }) => {
+      await client.cancelQueries({ queryKey: ["habits"] });
+      client.setQueriesData<HabitList>({ queryKey: ["habits"] }, (data) => data && { habits: data.habits.map((habit) => (habit.id === id ? { ...habit, done: Math.max(0, Math.min(habit.done + by, habit.of)) } : habit)) });
+    },
+    onSettled: () => void client.invalidateQueries({ queryKey: ["habits"] }),
+  });
+}
+
 export const useSchedules = () => useReady(["schedules"], () => query("schedules.list", {}));
 export const useSaveSchedule = () => useCommand(["schedules"], (input: Schedule) => command("schedules.save", input));
 export const useRemoveSchedule = () => useCommand(["schedules"], (id: number) => command("schedules.remove", { id }));
@@ -121,13 +138,12 @@ export const useRunAgain = () => useCommand(["routine-runs", "schedules", "trigg
 export const useRoutines = () => useReady(["routines"], () => query("routines.list", {}));
 export const useRoutineProposals = (session: string) => useReady(["routines", "proposed", session], () => query("routines.list", { proposed_in: session }));
 export const useRoutine = (id: number) => useReady(["routine", id], () => query("routines.get", { id }));
-export const useRoutineAttention = () => useReady(["routine-attention"], () => query("routines.attention", {}));
 export const useKeepRoutine = () => useCommand(["routines", "schedules", "triggers", "checks"], (id: number) => command("routines.keep", { id }));
 export const useRemoveRoutine = () => useCommand(["routines", "schedules", "triggers", "checks"], (id: number) => command("routines.remove", { id }));
 export const useSetRoutineEnabled = () => useCommand(["routines", "routine", "schedules", "triggers", "checks"], (input: { id: number; enabled: boolean }) => command("routines.setEnabled", input));
 export const useSetRoutineInputs = () => useCommand(["routine", "routines"], (input: { id: number; arguments: Record<string, string> }) => command("routines.setInputs", input));
 export const useRestoreRoutine = () => useCommand(["routine", "routines", "schedules"], (input: { id: number; version: number }) => command("routines.restore", input));
-export const useRoutineSeen = () => useCommand(["routine-attention", "routine"], (id: number) => command("routines.seen", { id }));
+export const useRoutineSeen = () => useCommand(["routine", "routines"], (id: number) => command("routines.seen", { id }));
 /** Today on the ruler. The date is part of the key, so midnight brings a new day. */
 export const useRoutineDay = (date: string) => useReady(["routine-day", date], () => query("routines.day", {}));
 export const useSaveRoutine = () => useCommand(["routine", "routines", "schedules", "triggers", "checks", "routine-day"], (input: SaveRoutine) => command("routines.save", input));

@@ -1,6 +1,6 @@
 # Today: the letter you can finish
 
-Status 2026-12-24: designed, not approved to build. Pictures and scripts: `output/today-letter-mockup/` (1 to 7 the letter, 30 to 35 the lists opened, 40, 41 and 43 a full day and the two to start). 110 and up are the current look; 30 to 43 show how the lists open.
+Status 2026-12-24: the final proposal (160 to 163) was approved and is built (NY-20 to NY-23). The rest of this file is how it got there. Pictures and scripts: `output/today-letter-mockup/` (1 to 7 the letter, 30 to 35 the lists opened, 40, 41 and 43 a full day and the two to start). 110 and up are the current look; 30 to 43 show how the lists open.
 
 ## The page
 
@@ -74,7 +74,7 @@ The Loom logo is a woven disc of two strands, one dark and one grey: you and Pos
 
 Mahesh: the logo is repetitive (it is already in the sidebar). Finalise.
 
-### Final proposal (160, waiting for Mahesh's yes)
+### Final proposal (160, approved and built 2026-12-24)
 
 Only what he liked, `final.html`: the app's look unchanged, the title in the centre, the wax seal at the top right, the to-dos, "Your day" beside "Posty's day", two small repeats. No background, threads, envelope or logo. Two small motions, only when the person does something: a pen stroke through a finished line, and the level rising in a repeat's circle. No motion runs by itself, so the design rules stay as they are.
 
@@ -144,7 +144,7 @@ Mahesh, 2026-12-24: a to-do can belong to a matter or a line of the brief; when 
 - Suggested to-dos that were never kept don't hold a matter open.
 - An agent finishing something still doesn't close the rest by itself, as today.
 
-Read in the code on 2026-12-24 (not run):
+How it was before this was built, read in the code on 2026-12-24. Every row now closes both ways (`backend/tests/test_closing_together.py`):
 
 | Case | Today |
 |---|---|
@@ -155,8 +155,4 @@ Read in the code on 2026-12-24 (not run):
 | To-do with a time (a reminder) ticked | Neither follows: nothing listens to `reminders.changed` for this |
 | Suggested to-do still open in the conversation | Holds it open: `task_finished` counts it |
 
-Each row needs a test, both directions, with Undo.
-
-## Before building
-
-New rows in `docs/CORE_FEATURES.md` for the envelope, the opened lists, Through the day and closing together.
+On a phone the two days stand one under the other: beside each other, names broke in the middle of a word.

@@ -354,6 +354,7 @@ agent_module = Module(
         citations.MIGRATION,
         conversations.MIGRATION,
         conversations.HIDDEN_MIGRATION,
+        conversations.ASKED_MIGRATION,
         matters.MIGRATION,
         matters.KEPT_MIGRATION,
         links.MIGRATION,
@@ -622,20 +623,32 @@ def brief_follows_matter(event: AppEvent, ctx: Context) -> None:
 @agent_module.on("mail.triaged", "agent.brief_follows_triage")
 @agent_module.on("thread.updated", "agent.brief_follows_thread")
 def brief_follows_thread(event: AppEvent, ctx: Context) -> None:
-    """A conversation's status or importance moved its matter: the brief follows."""
+    """A conversation's status or importance moved its matter: the brief follows. Opening or
+    starring a mail changes nothing the line says, so its words stay the brief's own."""
+    if event.payload.get("field") in {"read", "flagged", "named"}:
+        return
     thread = event.payload.get("thread_id") or event.payload.get("id")
     matter = matters.matter_of(ctx.bus.db, int(thread)) if thread else None
     if matter is not None:
         briefs.follow(ctx, matter)
 
 
-@agent_module.on("tasks.changed", "agent.brief_follows_task")
-def brief_follows_task(event: AppEvent, ctx: Context) -> None:
-    """A task kept or ticked changes whether its matter waits on the person."""
-    thread = event.payload.get("thread")
-    matter = matters.matter_of(ctx.bus.db, int(thread)) if thread else None
+def _brief_follows_work(ctx: Context, kind: str, item: int) -> None:
+    """A task or a reminder kept or ticked changes whether its matter waits on the person."""
+    matter = matters.home(ctx.bus.db, kind, item)[0]
     if matter is not None:
-        briefs.follow(ctx, matter)
+        briefs.follow(ctx, matter, "finished")
+
+
+@agent_module.on("reminders.changed", "agent.matter_follows_reminder")
+def matter_follows_reminder(event: AppEvent, ctx: Context) -> None:
+    """One ticked by the person finishes what it was for, as a task does, and back."""
+    done = event.payload.get("done", event.payload.get("changes", {}).get("fired"))
+    if event.payload.get("by") != "person" or done is None:
+        return
+    item = int(event.payload["id"])
+    (conversations.work_finished if done else conversations.work_reopened)(ctx, "reminder", item)
+    _brief_follows_work(ctx, "reminder", item)
 
 
 @agent_module.on("message.tagged", "agent.posty_tag")
@@ -951,7 +964,7 @@ def conversation_task(event: AppEvent, ctx: Context) -> None:
                 f'Task done: "{title[0]["title"]}"',
                 by="person",
             )
-        conversations.task_finished(ctx, int(event.payload["id"]))
+        conversations.work_finished(ctx, "task", int(event.payload["id"]))
     elif before.get("status") == "done" and now.get("status") not in {None, "done"}:
         title = ctx.bus.db.fetch_all("SELECT title FROM tasks WHERE id = ?", (event.payload["id"],))
         if title:
@@ -962,7 +975,7 @@ def conversation_task(event: AppEvent, ctx: Context) -> None:
                 f'Task opened again: "{title[0]["title"]}"',
                 by="person",
             )
-        conversations.task_reopened(ctx, int(event.payload["id"]))
+        conversations.work_reopened(ctx, "task", int(event.payload["id"]))
 
 
 def _tell_what_else_is_open(ctx: Context, task: int) -> None:
@@ -1149,6 +1162,7 @@ def model_changed(event: AppEvent, ctx: Context) -> None:
 
 
 @agent_module.on("reminders.changed", "agent.scheduler_reminders")
+@agent_module.on("habits.changed", "agent.scheduler_habits")
 def reminders_changed(event: AppEvent, ctx: Context) -> None:
     if _scheduler:
         _scheduler.poke()
@@ -3172,6 +3186,8 @@ def act_agent_queue(command: QueueAction, ctx: Context) -> AgentDone:
 @agent_module.on("tasks.changed", "agent.observe_task_outcomes")
 def observe_task_outcomes(event: AppEvent, ctx: Context) -> None:
     conversation_task(event, ctx)
+    if event.payload.get("id"):
+        _brief_follows_work(ctx, "task", int(event.payload["id"]))
     if event.payload.get("by") != "person" or not event.payload.get("id"):
         return
     changes = event.payload.get("changes", {})

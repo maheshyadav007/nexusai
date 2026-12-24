@@ -87,6 +87,13 @@
       "three": "#3E4F7A",
       "four": "#7A5410",
       "five": "#6B3F6E"
+    },
+    "repeat": {
+      "water": "#4A86B8",
+      "move": "#C47054",
+      "leaf": "#6F9A6A",
+      "straw": "#A9824C",
+      "plum": "#8A76A8"
     }
   },
   "state": {
@@ -199,8 +206,7 @@
     "day": "112px",
     "timeline": "480px",
     "stamp": "72px",
-    "seal": "112px",
-    "envelope": "190px",
+    "seal": "76px",
     "island": "32px",
     "islandWidth": "320px",
     "field": "192px",
