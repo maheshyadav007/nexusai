@@ -23,7 +23,8 @@ export function FolderSections({ items, row, onNew, onUnfiled }: { items: (folde
   if (filed.isError) return <ErrorState title={t("documents.error")} onRetry={() => void filed.refetch()} />;
   if (!filed.data) return <Skeleton className="h-6 w-full" />;
   const inside = Map.groupBy(filed.data.documents, (file) => file.folder ?? "");
-  const makes = made.data?.documents ?? [];
+  // One in a folder shows there, not twice.
+  const makes = (made.data?.documents ?? []).filter((file) => !file.folder);
   const unfiled = rest.data?.total ?? 0;
   const quiet = "rounded-sm text-md tabular-nums text-ink-muted transition-colors duration-fast hover:text-ink-primary";
   return (

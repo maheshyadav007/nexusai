@@ -25,7 +25,11 @@ description: Searching mail, documents, files and the web, and the search words 
 ## Documents
 
 - `search_documents` finds documents by words in their name or text, or by meaning. `list_documents` lists them with their keys and folders; `read_document` reads one in parts by its key.
-- Documents are uploaded files and attachments from mail (Documents › Uploaded and From email).
+- The Documents page lists files from mail, files the person added and files {{agent.session.name}} made, newest first: name, who or where each is from, type and date. Files shared in Messages rooms aren't there.
+- Its search box finds a file by name, by who sent it or by words inside it, and shows the line they're on. Scans and pictures are found by name only.
+- A click opens a file in the same place; Back or Escape goes back to the list and ← → step between files. Above it are From (opens the mail) and Folder (changes it).
+- Right-click a file for Ask {{agent.session.name}}, Open its mail, Move to folder, Download, Only from mail (or uploaded, or {{agent.session.name}}), and Remove for one the person added. Files are added with + or dropped on the page.
+- Documents › Folders shows files by folder. Right-click a folder's name to rename, move or remove it; its files stay. The Home folder is a link at the end of that view.
 
 ## Files on the computer
 

@@ -1,8 +1,19 @@
-# The Documents page, redrawn
+# The Documents page
 
-Status, 2026-12-24: **proposed, nothing built.** Pictures: `output/documents-redesign-mockup/` (on a running throwaway copy, `node draw-pages.cjs` redraws 20 to 26, the current page and its video; `node draw.cjs` redraws 1 to 12, the round before, still right for the menu, Folders and Ask Posty). Same look as the new Routines page.
+Status, 2026-12-24: **built as the list only**, waiting for review. Mahesh: the smooth motion is fine, "lets have list only no need at top as of now". Checks: `frontend/e2e/core/18-documents.spec.ts` (DC-1 to DC-9). Pictures of the real page: `output/documents-built/`; the drawings before it: `output/documents-redesign-mockup/`.
 
-## What's wrong today
+## As built, where it differs from the plan below
+
+- No pages on top and no cut-outs in search. A result shows the line the words are on; the page beside it and the opened PDF mark them.
+- **Rooms' files are left out.** They could only be listed, not opened, searched or asked about, until `READ_FILES_PLAN.md`, step 5.
+- The lines an answer came from aren't marked, for the same reason (steps 2 and 3).
+- PDFs, scans and pictures show their true pages, drawn by the app (`modules/documents/draw.py`, PDFium) in a process of its own, kept in memory only. Word, Excel and PowerPoint show their text or tables, and beside a line the small picture Office saved in the file when there is one.
+- Links and forms inside a PDF don't work in this view; Download, and the reader in chat and search, still have them.
+- The app-wide white page on soft grey isn't part of this.
+
+Measured on this Mac: MEASURED
+
+## What was wrong before
 
 - A row never says who sent the file, though `documents.list` returns it. Searching for a person finds nothing (`_search_keys` looks at names and text only).
 - Rows are two lines high with a line between each and the full date on every one.

@@ -164,14 +164,10 @@ export interface Spot {
 export function GrowFrom({ from, className = "", children, ref }: { from: Spot | null; className?: string; children: ReactNode; ref?: Ref<HTMLDivElement> }) {
   const feel = useFeel();
   const [scope, animate] = useAnimate<HTMLDivElement>();
-  const start = useRef(from);
   useLayoutEffect(() => {
-    const spot = start.current;
     const here = scope.current.getBoundingClientRect();
-    // Once: a later render must not start it again.
-    start.current = null;
-    if (!spot || !here.width || !feel.slow.duration) return;
-    const run = animate(scope.current, { x: [spot.left - here.left, 0], y: [spot.top - here.top, 0], scale: [spot.width / here.width, 1] }, feel.slow);
+    if (!from || !here.width || !feel.slow.duration) return;
+    const run = animate(scope.current, { x: [from.left - here.left, 0], y: [from.top - here.top, 0], scale: [from.width / here.width, 1] }, feel.slow);
     return () => run.complete();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- it happens as it arrives, and only then
   }, []);

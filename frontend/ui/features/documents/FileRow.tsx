@@ -2,7 +2,6 @@
 
 import { memo } from "react";
 import type { DocumentRow } from "@/ui/client/contracts.generated";
-import { useRecentDate } from "@/ui/client/format";
 import { useLeadName } from "@/ui/client/home";
 import { useOpenSource } from "@/ui/features/sources/context";
 import { mailSource } from "@/ui/features/sources/kinds";
@@ -31,8 +30,7 @@ export function FromIcon({ row }: { row: DocumentRow }) {
 }
 
 /** One file, one line: its name, who or where it's from, its type and when it came. */
-export const FileRow = memo(function FileRow({ row, words, items, onOpen }: { row: DocumentRow; words: string; items: (row: DocumentRow) => MenuItem[]; onOpen: (row: DocumentRow) => void }) {
-  const when = useRecentDate();
+export const FileRow = memo(function FileRow({ row, when, words, items, onOpen }: { row: DocumentRow; when: string; words: string; items: (row: DocumentRow) => MenuItem[]; onOpen: (row: DocumentRow) => void }) {
   const from = useFrom()(row);
   const sources = useOpenSource();
   const { name, type } = nameAndType(row.name);
@@ -57,7 +55,7 @@ export const FileRow = memo(function FileRow({ row, words, items, onOpen }: { ro
               <span className="file-from flex min-w-0 items-center gap-2">{source}</span>
             )}
             <span className="file-type truncate text-sm">{type}</span>
-            <time dateTime={row.date} className="w-guide text-right tabular-nums">{when(row.date)}</time>
+            <time dateTime={row.date} className="w-guide text-right tabular-nums">{when}</time>
           </span>
         }
       />

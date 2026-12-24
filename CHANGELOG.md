@@ -5,12 +5,17 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-24
 
 **New**
+- Documents is one clean list, newest first: each file's name, who or where it came from, its type and when. Rest on a line and its page appears in the empty margin beside it. A click opens the file in the same place, growing from that page, and Back takes you to the list as you left it.
+- Search in Documents also finds a file by who sent it, and shows the line your words are on. In a PDF they're marked on the page.
+- Scanned PDFs show their pages, though the words in them can't be searched yet.
+- Folders in Documents can be renamed and removed; their files stay. Moving a file has Undo.
 - The Routines page shows your day. A ruler has a mark for each run and one for now; under it are Needs you, Today, Later and Waiting. What already ran is behind "2 done". All, beside Day, lists everything by name with how it last went, and finds one as you type. On an empty page there are four routines to start from.
 - Wake-ups from every chat are on that page too, at their time. A click opens the chat; right-click has Edit, Run now and Cancel, and Cancel can be undone. You can give one another time there, or ask Posty to.
 - Posty can wait for one mail or one room message: "when Ravi mails the quote, compare it with last year's", "when someone answers in the PLM room, tell me". It carries on in the same chat when that comes, once. The wait never ends by itself; cancel it when you no longer need it. In a room where Posty is off, it says it can't wait there.
 - Skip next time leaves out one run of a routine and keeps the rest. Posty can do it too: "skip tomorrow's news".
 
 **Changed**
+- In Documents, everything a file or folder can do is on right-click, and you can drop files anywhere on the page. The Home folder is a link at the end of Folders. Tags are no longer on this page; the ones you have are kept.
 - Right-click a routine for Edit, Run now, Skip next time, Pause and Remove, instead of a switch and a ⋯ menu.
 - A routine's page is one short read: when it runs, what it does and its runs. The pencil turns those lines into fields where they stand. Older versions are in the right-click menu on its name.
 

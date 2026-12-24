@@ -254,3 +254,14 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-50 🟡 Work you ask for again and again becomes a proposed habit · M10 Consolidator (Night shift)
 - IL-51 🟡 What you change in Posty's drafts becomes a proposed style note · M10 Consolidator (Night shift)
 - IL-52 🟡 Weekly tidying of its own notes, never yours, all undoable · M10 Consolidator (Night shift)
+
+## 18. Documents
+- DC-1 🟡 One list: name, from, type, when
+- DC-2 🟡 Search by name, person or words, with the line
+- DC-3 🟡 Page beside the line
+- DC-4 🟡 Opens in place, back finds the list
+- DC-5 🟡 From and Folder above the pages
+- DC-6 🟡 Right-click has every action
+- DC-7 🟡 Folders: make, rename, order, remove; Undo
+- DC-8 🟡 Add with + or drop
+- DC-9 🟡 Reduced motion respected

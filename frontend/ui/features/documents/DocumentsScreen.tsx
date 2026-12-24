@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { DocumentRow, ListDocuments } from "@/ui/client/contracts.generated";
 import { useNow } from "@/ui/client/clock";
 import { useFiles } from "@/ui/client/documents";
+import { useRecentDate } from "@/ui/client/format";
 import { useLeadName } from "@/ui/client/home";
 import { MeaningNotice } from "@/ui/features/settings/LocalModelSettings";
 import { Icon } from "@/ui/icons";
@@ -13,7 +14,7 @@ import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import type { MenuItem } from "@/ui/primitives/menuItems";
 import type { Spot } from "@/ui/primitives/Motion";
-import { Page, PageBar, SearchField } from "@/ui/primitives/Page";
+import { PageBar, SearchField } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Segmented } from "@/ui/primitives/Segmented";
@@ -61,10 +62,12 @@ function ScrollTo({ open, top }: { open: boolean; top: { current: number } }) {
 /** The Home folder as it is on disk, one link away from Folders. */
 export function HomeScreen() {
   return (
-    <Page label={t("documents.view.home")}>
-      <PageBar title={<TextLink href="/documents/all?view=folders" className="inline-flex items-center gap-2 text-md text-ink-secondary no-underline hover:text-ink-primary"><Icon name="chevronLeft" className="h-4 w-4" />{t("files.back")}</TextLink>} />
-      <HomeFolderView />
-    </Page>
+    <div data-page>
+      <PageBar title={<TextLink href="/documents/all?view=folders" className="inline-flex items-center gap-2 text-md text-ink-secondary no-underline hover:text-ink-primary"><Icon name="chevronLeft" className="h-4 w-4" />{t("files.back")}</TextLink>}>
+        <h1 className="font-serif text-xl text-ink-primary">{t("documents.view.home")}</h1>
+      </PageBar>
+      <div className="px-5 pb-7 pt-5"><div className="mx-auto w-full max-w-reading"><HomeFolderView /></div></div>
+    </div>
   );
 }
 
@@ -80,13 +83,16 @@ export function DocumentsScreen() {
   const [typed, setTyped] = useState("");
   const words = useSettled(typed.trim());
   const [limit, setLimit] = useState(AT_ONCE);
-  const byFolder = view === "folders" && !words;
   const input: ListDocuments = { query: words, limit, ...(only === "none" ? { filed: false } : only && only in ONLY ? { source: only as "email" | "upload" | "home" } : {}) };
   const library = useFiles(input);
+  // The words the lines on screen answer: a new search shows once it has its answer.
+  const [found, setFound] = useState(words);
+  if (!library.isPlaceholderData && found !== words) setFound(words);
   const rows = useMemo(() => library.data?.documents ?? [], [library.data]);
   const total = library.data?.total ?? rows.length;
   const folders = library.data?.folders ?? [];
   const files = useAddFiles();
+  const byFolder = view === "folders" && !found;
   const menus = useFileMenus(folders);
   const { line, handlers } = useLine();
   const now = useNow();
@@ -139,7 +145,8 @@ export function DocumentsScreen() {
   const known = folders.join("\n");
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the menus change with the folders, and only then
   const items = useCallback((row: DocumentRow): MenuItem[] => itemsNow.current(row), [known, agent]);
-  const fileRow = useCallback((row: DocumentRow) => <FileRow key={row.key} row={row} words={words} items={items} onOpen={openFile} />, [items, openFile, words]);
+  const when = useRecentDate();
+  const fileRow = (row: DocumentRow) => <FileRow key={row.key} row={row} when={when(row.date)} words={found} items={items} onOpen={openFile} />;
 
   const more = rows.length < total && limit < MOST;
   const month = (date: Date) => new Intl.DateTimeFormat(undefined, { month: "long", ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }) }).format(date);
@@ -149,7 +156,7 @@ export function DocumentsScreen() {
         title={t("nav.documents")}
         action={
           <>
-            <Segmented label={t("files.show")} hideLabel value={view} options={[{ value: "recent", label: t("files.recent") }, { value: "folders", label: t("files.folders") }]} onChange={(next) => go({ view: next === "folders" ? next : null, only: null })} />
+            <Segmented label={t("files.show")} hideLabel value={view} options={[{ value: "recent", label: t("files.recent") }, { value: "folders", label: t("files.folders") }]} onChange={(next) => { setTyped(""); go({ view: next === "folders" ? next : null, only: null }); }} />
             <AddFiles onAdd={files.add} />
           </>
         }
@@ -164,16 +171,16 @@ export function DocumentsScreen() {
             </Pressable>
           ) : null}
           <AddingList adding={files.adding} onDismiss={files.finish} />
-          {words ? <MeaningNotice /> : null}
+          {found ? <MeaningNotice /> : null}
           {/* The page of the line being looked at stands beside this, in the margin. */}
           <div ref={list} data-testid="file-list" className="relative flex flex-col gap-5" {...handlers}>
             {byFolder ? <FolderSections items={menus.folder} row={fileRow} onNew={menus.newFolder} onUnfiled={() => go({ view: null, only: "none" })} /> : (
               <>
                 {library.isPending ? <><Skeleton className="h-6 w-full" /><Skeleton className="h-6 w-full" /><Skeleton className="h-6 w-full" /></> : null}
                 {library.isError ? <ErrorState title={t("documents.error")} onRetry={() => void library.refetch()} /> : null}
-                {library.isSuccess && !rows.length ? (words || only ? <EmptyState icon="search" title={t("documents.none")} /> : <EmptyState icon="documents" title={t("files.empty")} description={t("files.empty.text")} />) : null}
-                {words && rows.length ? <FileSectionBox title={tn("files.found", total)} rows={rows} first={rows.length}>{fileRow}</FileSectionBox> : null}
-                {words ? null : sections.map((section, index) => (
+                {library.isSuccess && !rows.length ? (found || only ? <EmptyState icon="search" title={t("documents.none")} /> : <EmptyState icon="documents" title={t("files.empty")} description={t("files.empty.text")} />) : null}
+                {found && rows.length ? <FileSectionBox title={tn("files.found", total)} rows={rows} first={rows.length}>{fileRow}</FileSectionBox> : null}
+                {found ? null : sections.map((section, index) => (
                   <FileSectionBox
                     key={section.id}
                     title={section.month ? month(section.month) : t(section.id === "today" ? "files.section.today" : "files.section.week")}
@@ -187,7 +194,7 @@ export function DocumentsScreen() {
                 {more ? <div className="px-3"><Button variant="quiet" loading={library.isPlaceholderData} onClick={() => setLimit(Math.min(limit + AT_ONCE, MOST))}>{t("files.more")}</Button></div> : null}
               </>
             )}
-            {open ? null : <PageBeside ref={beside} line={line} words={words} from={back} onShown={settled} />}
+            {open ? null : <PageBeside ref={beside} line={line} words={found} from={back} onShown={settled} />}
           </div>
         </div>
       </div>
@@ -199,7 +206,7 @@ export function DocumentsScreen() {
       <ScrollTo open={Boolean(open)} top={top} />
       {/* The list stays as it was behind an open file: its search, its place and what was unfolded. */}
       <div hidden={Boolean(open)}><DropAnywhere onDrop={files.add}>{body}</DropAnywhere></div>
-      {open ? <FileView key={open} fileKey={open} words={words} from={from} folders={folders} onBack={close} onClosed={setBack} onStep={step} /> : null}
+      {open ? <FileView key={open} fileKey={open} words={found} from={from} folders={folders} onBack={close} onClosed={setBack} onStep={step} /> : null}
     </>
   );
 }
