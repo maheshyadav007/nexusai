@@ -2043,6 +2043,7 @@
   "documents.readAgain": "Read it again",
   "documents.status.pending": "Reading",
   "documents.status.encrypted": "Password protected",
+  "documents.status.unsupported": "Can't read this type",
   "documents.status.tooLarge": "Too large to read",
   "documents.status.failed": "Couldn't read",
   "finish.title": "Finish setting up",
