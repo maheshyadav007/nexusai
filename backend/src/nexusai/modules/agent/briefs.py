@@ -191,18 +191,17 @@ def done_since(ctx: Context, since: str) -> list[dict[str, str]]:
             (since,),
         )
     ]
-    now = datetime.now(UTC).isoformat()
     found += [
         {
             "title": row["title"],
-            "when": row["due_at"],
-            "why": "Reminder went off",
+            "when": row["completed"],
+            "why": "Reminder done",
             "address": address("reminder", row["id"]),
         }
         for row in db.fetch_all(
-            "SELECT id, title, due_at FROM reminders WHERE fired = 1 AND proposed = 0"
-            " AND due_at >= ? AND due_at <= ?",
-            (since[:16], now[:16]),
+            "SELECT id, title, completed FROM reminders WHERE proposed = 0 AND task IS NULL"
+            " AND completed >= ?",
+            (since,),
         )
     ]
     found += [

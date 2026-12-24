@@ -11,8 +11,11 @@ from typing import Any, cast, get_args
 from nexusai.contracts.events import AppEvent
 from nexusai.contracts.notifications import NotificationRequested
 from nexusai.contracts.planner import (
+    FinishReminder,
     ListReminders,
     ListTasks,
+    ListTodoPins,
+    PinTodos,
     PlannerDone,
     Reminder,
     ReminderAction,
@@ -25,6 +28,10 @@ from nexusai.contracts.planner import (
     TaskAction,
     TaskList,
     TaskStatus,
+    TodoPin,
+    TodoPins,
+    UpdateReminder,
+    UpdateTask,
 )
 from nexusai.kernel import textmatch
 from nexusai.kernel.database import Database, Migration
@@ -134,6 +141,21 @@ ALTER TABLE reminders ADD COLUMN prepared_in INTEGER;
 CREATE UNIQUE INDEX tasks_room_message ON tasks (room_message) WHERE room_message IS NOT NULL;
 CREATE UNIQUE INDEX reminders_room_message ON reminders (room_message)
   WHERE room_message IS NOT NULL;
+""",
+        ),
+        Migration(
+            "planner_todo_001",
+            # A reminder that went off stays until it's ticked. Those from before this went off
+            # and were over, so they count as done: none comes back as late.
+            """
+ALTER TABLE reminders ADD COLUMN completed TEXT;
+ALTER TABLE reminders ADD COLUMN rang_at TEXT;
+UPDATE reminders SET completed = COALESCE(strftime('%Y-%m-%dT%H:%M:%S+00:00', due_at, 'utc'), due_at)
+  WHERE fired = 1;
+CREATE INDEX reminders_open ON reminders (completed, proposed);
+CREATE TABLE todo_pins (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, room INTEGER UNIQUE, person TEXT UNIQUE,
+  name TEXT NOT NULL, created TEXT NOT NULL, CHECK ((room IS NULL) != (person IS NULL)));
 """,
         ),
     ],
@@ -426,6 +448,18 @@ def describe_repeat(repeat: str, rule: Rule) -> str:
     return ", ".join(parts)
 
 
+def reminder_state(row: Any) -> str:
+    """Where a reminder stands, for a model: done, went off and still to do, or when it's next."""
+    if row["completed"]:
+        return f"done {row['completed'][:16]}"
+    if row["fired"]:
+        return f"went off {row['due_at']}, not ticked yet"
+    waiting = f", went off {row['rang_at']}, not ticked yet" if row["rang_at"] else ""
+    return (
+        f"at {row['due_at']}, repeats {describe_repeat(row['repeat'], rule_from_row(row))}{waiting}"
+    )
+
+
 def _day_for(repeat: str, due_at: str) -> int | None:
     """The day of the month a monthly or yearly reminder keeps, so the 31st stays the 31st
     after a shorter month."""
@@ -497,6 +531,8 @@ def _reminder(db: Database, row: object, own: set[str]) -> Reminder:
         source=data["source"],
         proposed=bool(data["proposed"]),
         fired=bool(data["fired"]),
+        rang=data["rang_at"],
+        completed=data["completed"],
         looks_done=data["looks_done"],
         created=data["created"],
         updated=data["updated"] or data["created"],
@@ -517,11 +553,18 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-TASK_FIELDS = {"title", "notes", "status", "due", "proposed", "looks_done"}
-RULE_FIELDS = {"every_minutes", "days", "window_start", "window_end", "until"}
+def _local_now() -> str:
+    """Now, as a reminder's time is kept."""
+    return datetime.now().strftime("%Y-%m-%dT%H:%M")
+
+
+TASK_FIELDS = {"title", "notes", "status", "due", "proposed", "looks_done", "asked_by"}
+# In the order rule_columns gives them.
+RULE_COLUMNS = ("every_minutes", "days", "window_start", "window_end", "until")
+RULE_FIELDS = set(RULE_COLUMNS)
 REMINDER_FIELDS = {
     "title", "due_at", "repeat", "repeat_day", "proposed", "fired", "looks_done",
-    "every_minutes", "days", "window_start", "window_end", "until",
+    "every_minutes", "days", "window_start", "window_end", "until", "asked_by",
 }  # fmt: skip
 
 
@@ -537,6 +580,9 @@ def _change(ctx: Context, table: str, identifier: int, values: dict[str, Any], k
         named["status"] = status_of(named["status"])
     if table == "tasks" and "due" in named:
         named["due"] = due_of(named["due"])
+    if "asked_by" in named:
+        # A name the person wrote isn't the sender's any more.
+        named["asked_by_id"] = None
     named["updated"] = _now()
     if table == "tasks" and "status" in named:
         named["completed"] = _now() if named["status"] == "done" else None
@@ -550,6 +596,16 @@ def _change(ctx: Context, table: str, identifier: int, values: dict[str, Any], k
             # A new rule or time moves it into the rule, as a new reminder is.
             merged = {**dict(before), **named}
             named["due_at"] = _first_time(merged["due_at"], merged["repeat"], rule_from_row(merged))
+        if table == "reminders" and before:
+            moved = named.get("due_at", before["due_at"]) != before["due_at"]
+            if named.get("fired"):
+                named |= {"completed": before["completed"] or _now(), "rang_at": None}
+            elif moved or "fired" in named:
+                # Opened again as it was, one whose time has passed is late, and doesn't ring twice.
+                rang = not moved and before["fired"] and before["due_at"] <= _local_now()
+                named |= {"completed": None, "fired": int(bool(rang))}
+                if moved:
+                    named["rang_at"] = None
         columns = ", ".join(f"{name} = ?" for name in named)
         changed = work.tx.execute(
             f"UPDATE {table} SET {columns} WHERE id = ?",  # noqa: S608
@@ -581,14 +637,15 @@ def _children_follow(work: Any, task: int, before: dict[str, Any], after: dict[s
     status = after.get("status")
     if status == "done" and before["status"] != "done":
         moved = work.tx.execute(
-            "UPDATE reminders SET fired = 1, updated = ? WHERE task = ? AND fired = 0",
-            (_now(), task),
+            "UPDATE reminders SET fired = 1, completed = ?, updated = ? WHERE task = ? AND fired = 0",
+            (_now(), _now(), task),
         ).rowcount
     elif status not in {None, "done"} and before["status"] == "done":
         # Only the ones still ahead: one that's passed would only ring at once.
         moved = work.tx.execute(
-            "UPDATE reminders SET fired = 0, updated = ? WHERE task = ? AND fired = 1 AND due_at > ?",
-            (_now(), task, datetime.now().strftime("%Y-%m-%dT%H:%M")),
+            "UPDATE reminders SET fired = 0, completed = NULL, updated = ?"
+            " WHERE task = ? AND fired = 1 AND due_at > ?",
+            (_now(), task, _local_now()),
         ).rowcount
     elif after.get("due") and before["due"] and after["due"] != before["due"]:
         try:
@@ -626,7 +683,10 @@ def remove_tasks(ctx: Context, identifiers: list[int]) -> None:
     with ctx.bus.db.transaction() as tx:
         for identifier in identifiers:
             tx.execute("DELETE FROM tasks WHERE id = ?", (identifier,))
+            # They were only ever about this task.
+            tx.execute("DELETE FROM reminders WHERE task = ?", (identifier,))
     _emit(ctx, "tasks")
+    _emit(ctx, "reminders")
 
 
 def remove_reminders(ctx: Context, identifiers: list[int]) -> None:
@@ -796,7 +856,7 @@ def list_tasks(query: ListTasks, ctx: Context) -> TaskList:
 def save_task(command: SaveTask, ctx: Context) -> PlannerDone:
     if command.id is None:
         # Proposed when asked, so Undo can put back a suggestion that was set aside as it was.
-        add_task(
+        made = add_task(
             ctx,
             command.title,
             command.due,
@@ -806,7 +866,7 @@ def save_task(command: SaveTask, ctx: Context) -> PlannerDone:
             command.notes,
             asked_by=_written(command.asked_by),
         )
-        return PlannerDone()
+        return PlannerDone(id=made)
     with ctx.bus.unit_of_work() as work:
         before = work.tx.execute("SELECT * FROM tasks WHERE id = ?", (command.id,)).fetchone()
         work.tx.execute(
@@ -850,6 +910,21 @@ def save_task(command: SaveTask, ctx: Context) -> PlannerDone:
     return PlannerDone()
 
 
+def _named(command: UpdateTask | UpdateReminder) -> dict[str, Any]:
+    """What the person changed and nothing else, so a list that's a moment old can't put back
+    what an agent changed since. Changed by the person, so a "looks done" mark had its answer."""
+    values = command.model_dump(exclude_unset=True, exclude={"id"})
+    if "asked_by" in values:
+        values["asked_by"] = _written(values["asked_by"])
+    return {**values, "looks_done": None}
+
+
+@planner_module.command("tasks.update")
+def update_task(command: UpdateTask, ctx: Context) -> PlannerDone:
+    change_task(ctx, command.id, _named(command))
+    return PlannerDone(id=command.id)
+
+
 @planner_module.command("tasks.remove")
 def remove_task(command: TaskAction, ctx: Context) -> PlannerDone:
     with ctx.bus.unit_of_work() as work:
@@ -857,6 +932,8 @@ def remove_task(command: TaskAction, ctx: Context) -> PlannerDone:
             "SELECT title, thread, proposed FROM tasks WHERE id = ?", (command.id,)
         ).fetchone()
         work.tx.execute("DELETE FROM tasks WHERE id = ?", (command.id,))
+        if work.tx.execute("DELETE FROM reminders WHERE task = ?", (command.id,)).rowcount:
+            work.emit("reminders.changed", {}, source="planner", trace_id=ctx.trace_id)
         # What went, so a suggestion turned down shows as declined where it was made.
         removed = dict(gone) if gone else None
         work.emit(
@@ -872,8 +949,8 @@ def remove_task(command: TaskAction, ctx: Context) -> PlannerDone:
 def list_reminders(query: ListReminders, ctx: Context) -> ReminderList:
     since = (datetime.now(UTC) - timedelta(days=DONE_SHOWN_DAYS)).isoformat()[:16]
     rows = ctx.bus.db.fetch_all(
-        "SELECT * FROM reminders WHERE fired = 0 OR (? AND proposed = 0 AND due_at >= ?)"
-        " ORDER BY fired, proposed DESC, due_at",
+        "SELECT * FROM reminders WHERE completed IS NULL OR (? AND proposed = 0 AND completed >= ?)"
+        " ORDER BY completed IS NOT NULL, proposed DESC, due_at",
         (int(query.include_done), since),
     )
     own = own_addresses(ctx.config)
@@ -891,7 +968,7 @@ def save_reminder(command: SaveReminder, ctx: Context) -> PlannerDone:
         command.until,
     )
     if command.id is None:
-        add_reminder(
+        made = add_reminder(
             ctx,
             command.title,
             command.when,
@@ -903,13 +980,14 @@ def save_reminder(command: SaveReminder, ctx: Context) -> PlannerDone:
             rule=rule,
             asked_by=_written(command.asked_by),
         )
-        return PlannerDone()
+        return PlannerDone(id=made)
     # Seconds or an offset would make it come due a minute late, so it's stored like a new one.
     when = _first_time(when_of(command.when), repeat, rule)
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
             "UPDATE reminders SET title = ?, due_at = ?, repeat = ?, repeat_day = ?, thread = ?,"
-            " task = ?, proposed = ?, fired = 0, updated = ?, looks_done = NULL,"
+            " task = ?, proposed = ?, fired = 0, completed = NULL, rang_at = NULL, updated = ?,"
+            " looks_done = NULL,"
             " every_minutes = ?, days = ?, window_start = ?, window_end = ?, until = ?,"
             f"{ASKED_BY_SET} WHERE id = ?",  # noqa: S608
             (
@@ -930,6 +1008,70 @@ def save_reminder(command: SaveReminder, ctx: Context) -> PlannerDone:
     return PlannerDone()
 
 
+@planner_module.command("reminders.update")
+def update_reminder(command: UpdateReminder, ctx: Context) -> PlannerDone:
+    values = _named(command)
+    if "when" in values:
+        values["due_at"] = values.pop("when")
+    if (RULE_FIELDS | {"repeat"}) & values.keys():
+        rows = ctx.bus.db.fetch_all("SELECT * FROM reminders WHERE id = ?", (command.id,))
+        if rows:
+            now = rows[0]
+            kept = {**{f: now[f] for f in RULE_FIELDS}, "days": list(rule_from_row(now).days or ())}
+            repeat, rule = rule_of(
+                values.get("repeat", now["repeat"]),
+                **{field: values.get(field, kept[field]) for field in RULE_FIELDS},
+            )
+            values["repeat"] = repeat
+            values.update(zip(RULE_COLUMNS, rule_columns(rule), strict=True))
+    change_reminder(ctx, command.id, values)
+    return PlannerDone(id=command.id)
+
+
+@planner_module.command("reminders.done")
+def finish_reminder(command: FinishReminder, ctx: Context) -> PlannerDone:
+    """Ticked, or a tick taken back. A repeating one is ticked for the time it was shown with, so
+    the person and an agent ticking the same one don't skip a day."""
+    with ctx.bus.unit_of_work() as work:
+        row = work.tx.execute("SELECT * FROM reminders WHERE id = ?", (command.id,)).fetchone()
+        if not row:
+            raise CommandError("reminder.not_found", "That reminder no longer exists.", 404)
+        values = (_finished if command.done else _taken_back)(row, command.when)
+        if values:
+            values["updated"] = _now()
+            columns = ", ".join(f"{name} = ?" for name in values)
+            work.tx.execute(
+                f"UPDATE reminders SET {columns} WHERE id = ?",  # noqa: S608
+                (*values.values(), command.id),
+            )
+            work.emit("reminders.changed", {}, source="planner", trace_id=ctx.trace_id)
+    return PlannerDone(id=command.id)
+
+
+def _finished(row: Any, when: str | None) -> dict[str, Any]:
+    over = {"fired": 1, "completed": row["completed"] or _now()}
+    if row["fired"] or row["repeat"] == "none":
+        return over
+    shown = when_of(when) if when else row["rang_at"] or row["due_at"]
+    if shown == row["rang_at"]:
+        return {"rang_at": None}
+    if shown != row["due_at"]:
+        return {}
+    following = next_due(
+        datetime.fromisoformat(row["due_at"]), row["repeat"], row["repeat_day"], rule_from_row(row)
+    )
+    return {"due_at": following.strftime("%Y-%m-%dT%H:%M")} if following else over
+
+
+def _taken_back(row: Any, when: str | None) -> dict[str, Any]:
+    if row["completed"]:
+        # One whose time has passed is open again without ringing twice.
+        return {"completed": None, "fired": int(row["due_at"] <= _local_now())}
+    if row["repeat"] == "none" or not when or (when := when_of(when)) >= row["due_at"]:
+        return {}
+    return {"rang_at": when} if when <= _local_now() else {"due_at": when}
+
+
 @planner_module.command("reminders.snooze")
 def snooze_reminder(command: SnoozeReminder, ctx: Context) -> PlannerDone:
     when = (datetime.now().astimezone() + timedelta(minutes=command.minutes)).strftime(
@@ -937,7 +1079,8 @@ def snooze_reminder(command: SnoozeReminder, ctx: Context) -> PlannerDone:
     )
     with ctx.bus.unit_of_work() as work:
         changed = work.tx.execute(
-            "UPDATE reminders SET due_at = ?, fired = 0, updated = ? WHERE id = ?",
+            "UPDATE reminders SET due_at = ?, fired = 0, completed = NULL, rang_at = NULL,"
+            " updated = ? WHERE id = ?",
             (when, _now(), command.id),
         ).rowcount
         if not changed:
@@ -951,6 +1094,68 @@ def remove_reminder(command: ReminderAction, ctx: Context) -> PlannerDone:
     with ctx.bus.db.transaction() as tx:
         tx.execute("DELETE FROM reminders WHERE id = ?", (command.id,))
     _emit(ctx, "reminders")
+    return PlannerDone()
+
+
+def person_key(name: str) -> str:
+    """The same person, however their name was spaced or capitalised."""
+    return " ".join(name.split()).casefold()
+
+
+def pin(
+    ctx: Context, room: int | None, person: str | None, pinned: bool, created: str | None = None
+) -> str:
+    """Pins a room or a person's to-dos as a group, or takes the pin off. Returns its name."""
+    if (room is None) == (person is None or not person.strip()):
+        raise CommandError("pin.what", "Pin one room or one person.", 422)
+    key = person_key(person) if person and room is None else None
+    with ctx.bus.unit_of_work() as work:
+        column, value = ("room", room) if room is not None else ("person", key)
+        held = work.tx.execute(
+            f"SELECT name FROM todo_pins WHERE {column} = ?",  # noqa: S608
+            (value,),
+        ).fetchone()
+        name = room_name(ctx.bus.db, room) if room is not None else " ".join((person or "").split())
+        name = name or (held["name"] if held else None)
+        if name is None:
+            raise CommandError("pin.not_found", "That room no longer exists.", 404)
+        if pinned:
+            work.tx.execute(
+                "INSERT OR IGNORE INTO todo_pins (room, person, name, created) VALUES (?, ?, ?, ?)",
+                (room, key, name, created or _now()),
+            )
+        else:
+            work.tx.execute(f"DELETE FROM todo_pins WHERE {column} = ?", (value,))  # noqa: S608
+        work.emit("todoPins.changed", {}, source="planner", trace_id=ctx.trace_id)
+    return str(name)
+
+
+def pins(db: Database) -> list[TodoPin]:
+    """In the order they were pinned. A room that's gone is left out; its to-dos stay."""
+    found = []
+    for row in db.fetch_all("SELECT * FROM todo_pins ORDER BY created, id"):
+        name = room_name(db, row["room"]) if row["room"] is not None else row["name"]
+        if name is not None:
+            found.append(
+                TodoPin(
+                    id=row["id"],
+                    room=row["room"],
+                    person=row["person"],
+                    name=name,
+                    created=row["created"],
+                )
+            )
+    return found
+
+
+@planner_module.query("todos.pins")
+def list_pins(query: ListTodoPins, ctx: Context) -> TodoPins:
+    return TodoPins(pins=pins(ctx.bus.db))
+
+
+@planner_module.command("todos.pin")
+def pin_todos(command: PinTodos, ctx: Context) -> PlannerDone:
+    pin(ctx, command.room, command.person, command.pinned, command.created)
     return PlannerDone()
 
 
@@ -970,9 +1175,10 @@ def fire_due_reminders(ctx: Context, now: datetime) -> int:
         (stamp,),
     )
     for row in rows:
-        link = f"/mail/thread/{row['thread']}" if row["thread"] else "/planner/reminders"
+        link = f"/mail/thread/{row['thread']}" if row["thread"] else "/planner"
         with ctx.bus.unit_of_work() as work:
             following: datetime | None = None
+            rang = row["due_at"]
             if row["repeat"] in REPEATS or row["repeat"] in {"month", "year", "interval"}:
                 # The next one still in the future, however long the computer was off. Those
                 # missed while it slept aren't repeated: this one notification stands for them.
@@ -981,15 +1187,23 @@ def fire_due_reminders(ctx: Context, now: datetime) -> int:
                 while following is not None and following.replace(tzinfo=None) <= now.replace(
                     tzinfo=None
                 ):
+                    rang = following.strftime("%Y-%m-%dT%H:%M")
                     following = next_due(following, row["repeat"], row["repeat_day"], rule)
+            # It stays until it's ticked. One that goes with a task has nothing to tick: the task
+            # is what's left to do.
+            tasked = work.tx.execute("SELECT 1 FROM tasks WHERE id = ?", (row["task"],)).fetchone()
             if following is not None:
                 work.tx.execute(
-                    "UPDATE reminders SET due_at = ? WHERE id = ?",
-                    (following.strftime("%Y-%m-%dT%H:%M"), row["id"]),
+                    "UPDATE reminders SET due_at = ?, rang_at = ? WHERE id = ?",
+                    (following.strftime("%Y-%m-%dT%H:%M"), None if tasked else rang, row["id"]),
                 )
             else:
-                # Done for good: it didn't repeat, or its rule has passed its end date.
-                work.tx.execute("UPDATE reminders SET fired = 1 WHERE id = ?", (row["id"],))
+                # Its last time: it didn't repeat, or its rule has passed its end date.
+                work.tx.execute(
+                    "UPDATE reminders SET fired = 1, due_at = ?, rang_at = ?, completed = ?"
+                    " WHERE id = ?",
+                    (rang, None if tasked else rang, _now() if tasked else None, row["id"]),
+                )
             work.emit(
                 "notification.requested",
                 NotificationRequested(
@@ -1004,10 +1218,14 @@ def fire_due_reminders(ctx: Context, now: datetime) -> int:
 
 @planner_module.on("data.exportRequested", "planner.export")
 def export_planner(event: AppEvent, ctx: Context) -> None:
-    """Tasks and reminders as JSON, every field as it's kept."""
+    """To-dos and pinned groups as JSON, every field as it's kept."""
     target = Path(str(event.payload["folder"]))
     db = ctx.bus.db
-    for name, table in (("tasks", "tasks"), ("reminders", "reminders")):
+    for name, table in (
+        ("tasks", "tasks"),
+        ("reminders", "reminders"),
+        ("todo-pins", "todo_pins"),
+    ):
         rows = [dict(row) for row in db.fetch_all(f"SELECT * FROM {table} ORDER BY id")]  # noqa: S608
         (target / f"{name}.json").write_text(
             json.dumps(rows, indent=2, ensure_ascii=False), "utf-8"

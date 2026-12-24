@@ -511,7 +511,7 @@ def _work(db: Database, matter: int, threads: list[int]) -> list[MatterWork]:
         MatterWork(kind="reminder", id=r["id"], title=r["title"], when=r["due_at"], thread=r["thread"],
                    proposed=bool(r["proposed"]), parent=r["task"] if r["task"] in task_ids else None)
         for r in db.fetch_all(
-            f"SELECT * FROM reminders WHERE fired = 0 AND (matter = ? OR thread IN ({marks})"  # noqa: S608
+            f"SELECT * FROM reminders WHERE completed IS NULL AND (matter = ? OR thread IN ({marks})"  # noqa: S608
             f" OR task IN ({under})) ORDER BY due_at",
             (matter, *threads, *task_ids),
         )
@@ -520,7 +520,7 @@ def _work(db: Database, matter: int, threads: list[int]) -> list[MatterWork]:
 
 
 def _done_work(db: Database, matter: int, threads: list[int]) -> list[MatterWork]:
-    """What's finished in the matter, newest first, with when: tasks ticked and reminders gone off."""
+    """What's finished in the matter, newest first, with when: tasks ticked and reminders too."""
     marks = ",".join("?" * len(threads)) or "NULL"
     found = [
         MatterWork(kind="task", id=r["id"], title=r["title"], when=r["completed"], thread=r["thread"])
@@ -531,9 +531,9 @@ def _done_work(db: Database, matter: int, threads: list[int]) -> list[MatterWork
         )
     ]  # fmt: skip
     found += [
-        MatterWork(kind="reminder", id=r["id"], title=r["title"], when=r["due_at"], thread=r["thread"])
+        MatterWork(kind="reminder", id=r["id"], title=r["title"], when=r["completed"], thread=r["thread"])
         for r in db.fetch_all(
-            f"SELECT * FROM reminders WHERE fired = 1 AND proposed = 0"  # noqa: S608
+            f"SELECT * FROM reminders WHERE completed IS NOT NULL AND proposed = 0"  # noqa: S608
             f" AND (matter = ? OR thread IN ({marks}))",
             (matter, *threads),
         )
@@ -1113,7 +1113,7 @@ def related_open(ctx: Context, trigger: str) -> MatterRelated:
         for r in db.fetch_all("SELECT id FROM tasks WHERE proposed = 1 AND status != 'done'")
     } | {
         ref("reminder", r["id"])
-        for r in db.fetch_all("SELECT id FROM reminders WHERE proposed = 1 AND fired = 0")
+        for r in db.fetch_all("SELECT id FROM reminders WHERE proposed = 1 AND completed IS NULL")
     }
 
     def offer(
@@ -1470,9 +1470,7 @@ def open_text(ctx: Context, kind: str, identifier: int) -> str:
     if kind == "task":
         state = f"done {_local(r['completed'])}" if r["status"] == "done" else r["status"]
     else:
-        state = (
-            f"went off {r['due_at']}" if r["fired"] else f"at {r['due_at']}, repeats {r['repeat']}"
-        )
+        state = planner.reminder_state(r)
     lines = [
         f'{address(kind, identifier)} "{r["title"]}" · {state}'
         + (" · suggested, not kept yet" if r["proposed"] else "")

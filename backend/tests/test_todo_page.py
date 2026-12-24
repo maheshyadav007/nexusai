@@ -1,0 +1,185 @@
+# ruff: noqa: F811
+"""One To do page: reminders that stay until they're ticked, ticks from two sides, pinned groups,
+and data from before the update."""
+
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from fastapi.testclient import TestClient
+
+from nexusai.kernel.database import Database
+from nexusai.modules.agent import module as agent
+from nexusai.modules.planner import module as planner
+from test_agent_work import (
+    app_config,  # noqa: F401
+    client,  # noqa: F401
+    fake,  # noqa: F401
+    script,  # noqa: F401
+)
+
+STAMP = "%Y-%m-%dT%H:%M"
+
+
+def post(client: TestClient, name: str, **body: Any) -> dict[str, Any]:
+    kind = "queries" if name in {"tasks.list", "reminders.list", "todos.pins"} else "commands"
+    answer = client.post(f"/api/{kind}/{name}", json=body)
+    assert answer.status_code == 200, answer.text
+    return dict(answer.json())
+
+
+def reminder(client: TestClient, identifier: int) -> dict[str, Any]:
+    rows = post(client, "reminders.list", include_done=True)["reminders"]
+    return next(dict(r) for r in rows if r["id"] == identifier)
+
+
+def fire(client: TestClient, at: datetime) -> int:
+    return planner.fire_due_reminders(agent.current().ctx, at)
+
+
+def test_reminders_from_before_the_update_stay_done_and_never_ring_again(tmp_path: Path) -> None:
+    db = Database(tmp_path / "old.sqlite")
+    migrations = planner.planner_module.migrations
+    assert migrations[-1].id == "planner_todo_001"
+    db.migrate(migrations[:-1])
+    ahead = (datetime.now() + timedelta(days=3)).strftime(STAMP)
+    with db.transaction() as tx:
+        tx.execute(
+            "INSERT INTO tasks (title, notes, status, due, thread, source, created)"
+            " VALUES ('Late', 'Bring the badge', 'todo', '2020-01-02', 7, 'user', '2020-01-01')"
+        )
+        for title, due, repeat, fired in (
+            ("Rang", "2020-01-02T09:00", "none", 1),
+            ("Ahead", ahead, "none", 0),
+            ("Weekly", ahead, "week", 0),
+        ):
+            tx.execute(
+                "INSERT INTO reminders (title, due_at, repeat, source, fired, task)"
+                " VALUES (?, ?, ?, 'user', ?, 1)",
+                (title, due, repeat, fired),
+            )
+    before = [dict(r) for r in db.fetch_all("SELECT * FROM reminders ORDER BY id")]
+    db.migrate(migrations)
+    after = [dict(r) for r in db.fetch_all("SELECT * FROM reminders ORDER BY id")]
+    assert [{k: a[k] for k in b} for a, b in zip(after, before, strict=True)] == before
+    assert [bool(r["completed"]) for r in after] == [True, False, False]
+    # Kept as the same moment, in the clock the app compares with.
+    moment = datetime.fromisoformat(after[0]["completed"]).astimezone().strftime(STAMP)
+    assert moment == "2020-01-02T09:00"
+    assert db.fetch_all("SELECT notes, due, thread FROM tasks")[0]["notes"] == "Bring the badge"
+    db.migrate(migrations)
+    db.close()
+
+
+def test_a_reminder_that_went_off_stays_until_it_is_ticked(client: TestClient) -> None:
+    now = datetime.now()
+    made = post(client, "reminders.save", title="Call Meera", when="2099-01-01T09:00")["id"]
+    assert fire(client, datetime(2099, 1, 1, 9, 1)) == 1
+    shown = reminder(client, made)
+    assert shown["fired"] and shown["rang"] == "2099-01-01T09:00" and not shown["completed"]
+    assert fire(client, datetime(2099, 1, 2)) == 0
+    post(client, "reminders.done", id=made)
+    assert reminder(client, made)["completed"]
+    assert post(client, "reminders.list")["reminders"] == []
+    # Taken back, one whose time has passed is open again and doesn't ring twice.
+    late = (now - timedelta(hours=1)).strftime(STAMP)
+    post(client, "reminders.update", id=made, when="2099-01-01T09:00")
+    db = planner_db()
+    with db.transaction() as tx:
+        tx.execute("UPDATE reminders SET due_at = ?, fired = 1, completed = 'x'", (late,))
+    post(client, "reminders.done", id=made, done=False)
+    shown = reminder(client, made)
+    assert not shown["completed"] and shown["fired"]
+
+
+def planner_db() -> Database:
+    return agent.current().ctx.bus.db
+
+
+def test_a_repeating_reminder_ticked_twice_for_one_day_skips_none(client: TestClient) -> None:
+    made = post(client, "reminders.save", title="Water", when="2099-01-01T09:00", repeat="day")[
+        "id"
+    ]
+    assert fire(client, datetime(2099, 1, 3, 10, 0)) == 1
+    shown = reminder(client, made)
+    # Only the last time it went off shows, however many were missed.
+    assert (shown["rang"], shown["when"]) == ("2099-01-03T09:00", "2099-01-04T09:00")
+    for _ in range(2):
+        post(client, "reminders.done", id=made, when="2099-01-03T09:00")
+    shown = reminder(client, made)
+    assert (shown["rang"], shown["when"]) == (None, "2099-01-04T09:00")
+    for _ in range(2):
+        post(client, "reminders.done", id=made, when="2099-01-04T09:00")
+    assert reminder(client, made)["when"] == "2099-01-05T09:00"
+    post(client, "reminders.done", id=made, when="2099-01-04T09:00", done=False)
+    assert reminder(client, made)["when"] == "2099-01-04T09:00"
+
+
+def test_a_tick_from_a_list_a_moment_old_keeps_what_an_agent_changed(client: TestClient) -> None:
+    made = post(client, "tasks.save", title="Send the list", notes="From Jin")["id"]
+    planner.change_task(
+        agent.current().ctx, made, {"title": "Send the risk list", "due": "2099-02-01"}
+    )
+    post(client, "tasks.update", id=made, status="done")
+    task = post(client, "tasks.list", include_done=True)["tasks"][0]
+    assert (task["title"], task["due"], task["notes"]) == (
+        "Send the risk list", "2099-02-01", "From Jin",
+    )  # fmt: skip
+    assert task["status"] == "done" and task["completed"]
+    refused = client.post("/api/commands/tasks.update", json={"id": made, "title": None})
+    assert refused.status_code == 422
+
+
+def test_changing_a_time_keeps_the_rule_and_the_rule_keeps_the_time(client: TestClient) -> None:
+    made = post(
+        client, "reminders.save", title="Plan", when="2099-01-05T09:00", repeat="week", days=[0]
+    )["id"]
+    post(client, "reminders.update", id=made, when="2099-01-05T10:00")
+    shown = reminder(client, made)
+    assert (shown["when"], shown["repeat"], shown["days"]) == ("2099-01-05T10:00", "week", [0])
+    post(client, "reminders.update", id=made, until="2099-03-01")
+    shown = reminder(client, made)
+    assert (shown["when"], shown["days"], shown["until"]) == ("2099-01-05T10:00", [0], "2099-03-01")
+
+
+def test_a_task_and_its_reminder_are_one_to_do(client: TestClient) -> None:
+    task = post(client, "tasks.save", title="Ship", due="2099-01-02")["id"]
+    linked = post(client, "reminders.save", title="Ship", when="2099-01-01T09:00", task=task)["id"]
+    assert fire(client, datetime(2099, 1, 1, 9, 0)) == 1
+    # It rang, and the task is what's left to tick.
+    assert reminder(client, linked)["completed"]
+    post(client, "tasks.remove", id=task)
+    assert post(client, "reminders.list", include_done=True)["reminders"] == []
+
+
+def test_people_pin_by_name_and_a_room_that_is_gone_is_left_out(client: TestClient) -> None:
+    db = planner_db()
+    with db.transaction() as tx:
+        for identifier, name in ((1, "plm-core"), (2, "old room")):
+            tx.execute(
+                "INSERT INTO chat_rooms (id, source, source_room_id, name, kind, created)"
+                " VALUES (?, 'x', ?, ?, 'group', '2030-01-01')",
+                (identifier, str(identifier), name),
+            )
+    post(client, "todos.pin", room=1)
+    post(client, "todos.pin", person="Jin  Park")
+    post(client, "todos.pin", person="jin park")
+    post(client, "todos.pin", room=2)
+    found = post(client, "todos.pins")["pins"]
+    assert [p["name"] for p in found] == ["plm-core", "Jin Park", "old room"]
+    # Undo of an unpin puts it back in its place.
+    post(client, "todos.pin", room=1, pinned=False)
+    post(client, "todos.pin", room=1, created=found[0]["created"])
+    with db.transaction() as tx:
+        tx.execute("DELETE FROM chat_rooms WHERE id = 2")
+    assert [p["name"] for p in post(client, "todos.pins")["pins"]] == ["plm-core", "Jin Park"]
+    assert client.post("/api/commands/todos.pin", json={"room": 99}).status_code == 404
+    assert client.post("/api/commands/todos.pin", json={}).status_code == 422
+
+
+def test_moving_a_ticked_reminder_opens_it_again(client: TestClient) -> None:
+    made = post(client, "reminders.save", title="Call", when="2099-01-01T09:00")["id"]
+    post(client, "reminders.done", id=made)
+    post(client, "reminders.update", id=made, when="2099-01-02T09:00")
+    shown = reminder(client, made)
+    assert not shown["completed"] and not shown["fired"]

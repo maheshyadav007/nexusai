@@ -1014,9 +1014,10 @@ def specs(
 
     def list_reminders(tool_call_id: str, page: int = 1) -> str:
         def work() -> str:
-            since = (datetime.now() - timedelta(days=RECENTLY_DONE_DAYS)).strftime("%Y-%m-%dT%H:%M")
+            since = (datetime.now(UTC) - timedelta(days=RECENTLY_DONE_DAYS)).isoformat()
             rows = db.fetch_all(
-                "SELECT * FROM reminders WHERE fired = 0 OR due_at > ? ORDER BY fired, due_at",
+                "SELECT * FROM reminders WHERE completed IS NULL OR completed > ?"
+                " ORDER BY completed IS NOT NULL, due_at",
                 (since,),
             )
             shown, more = paging.window(rows, page)
@@ -1024,9 +1025,7 @@ def specs(
             return wrap_untrusted(
                 paging.joined(
                     [
-                        f"{address('reminder', r['id'])} {r['title']} at {r['due_at']},"
-                        f" repeats {planner.describe_repeat(r['repeat'], planner.rule_from_row(r))}"
-                        f"{', went off' if r['fired'] else ''}"
+                        f"{address('reminder', r['id'])} {r['title']} {planner.reminder_state(r)}"
                         f"{', suggested, not kept yet' if r['proposed'] else ''}"
                         f"{' from ' + citations.mark(citations.MAIL, r['thread']) if r['thread'] else ''}"
                         f"{planner.asked_text(db, r)}"

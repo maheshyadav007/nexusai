@@ -61,6 +61,20 @@ class SaveTask(BaseModel):
     asked_by: str | None = Field(default=None, max_length=200)
 
 
+class UpdateTask(BaseModel):
+    """Only what's sent changes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    title: str = Field(default="", min_length=1, max_length=500)
+    notes: str = Field(default="", max_length=20000)
+    status: TaskStatus = "todo"
+    due: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    proposed: bool = False
+    asked_by: str = Field(default="", max_length=200)
+
+
 class TaskAction(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -81,7 +95,11 @@ class Reminder(BaseModel):
     task: int | None
     source: Literal["user", "agent"]
     proposed: bool
+    # Nothing more to ring. It's still open until `completed` says when it was ticked.
     fired: bool
+    # The last time it went off, until that's ticked. A repeating one's `when` has moved on.
+    rang: str | None = None
+    completed: str | None = None
     created: str | None = None
     source_ref: SourceRef | None = None
     updated: str | None = None
@@ -107,7 +125,7 @@ class Reminder(BaseModel):
 
 
 class ListReminders(BaseModel):
-    # Those that went off lately too, to show as done.
+    # Those ticked lately too.
     include_done: bool = False
 
 
@@ -134,6 +152,34 @@ class SaveReminder(BaseModel):
     asked_by: str | None = Field(default=None, max_length=200)
 
 
+class UpdateReminder(BaseModel):
+    """Only what's sent changes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    title: str = Field(default="", min_length=1, max_length=500)
+    when: str = Field(default="", pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
+    repeat: Repeat = "none"
+    proposed: bool = False
+    every_minutes: int | None = Field(default=None, ge=5, le=1440)
+    days: list[Weekday] | None = None
+    window_start: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    window_end: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    asked_by: str = Field(default="", max_length=200)
+
+
+class FinishReminder(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    # False takes the tick back.
+    done: bool = True
+    # The time it was shown with, so a repeating one is ticked for that time only.
+    when: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
+
+
 class SnoozeReminder(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -147,5 +193,38 @@ class ReminderAction(BaseModel):
     id: int
 
 
+class TodoPin(BaseModel):
+    """A room or a person whose to-dos show as a group."""
+
+    id: int
+    room: int | None
+    # Their name as it's compared: one space between words, no capitals.
+    person: str | None
+    name: str
+    created: str
+
+
+class ListTodoPins(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class TodoPins(BaseModel):
+    pins: list[TodoPin]
+
+
+class PinTodos(BaseModel):
+    """One room or one person."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    room: int | None = None
+    person: str | None = Field(default=None, max_length=200)
+    pinned: bool = True
+    # When it was first pinned, so Undo puts it back in its place.
+    created: str | None = Field(default=None, max_length=40)
+
+
 class PlannerDone(BaseModel):
     ok: bool = True
+    # What was made or changed.
+    id: int | None = None
