@@ -31,9 +31,19 @@ Everything is on the page at once, nothing to click. Behind the words, soft ligh
 - In light mode the light follows the clock: pale in the morning, warm in the evening. The slider is only for trying it.
 - In dark mode it is moonlight all day, on the same dark page; only the angle of the shadows moves with the clock (130). A dimmed sun was tried and looked muddy brown.
 - Shadows are strongest in the empty space at the bottom and right, faint behind the words.
-- One small drawing program (a shader), no pictures. Today page only. If the computer can't draw it, the plain page shows.
+- One small drawing program (a shader), no pictures. If the computer can't draw it, the plain page shows.
 - With Reduce motion on, the light stays still. In the app it must also stop when Today isn't showing, and have a switch in Appearance.
 - `ui/DESIGN_DIRECTION.md` bans looping animations and gradients, so this needs to be written there as the one exception.
+
+### One light for the whole window (140 to 148, waiting for Mahesh's yes)
+
+Mahesh likes the light, but not on Today alone: the panels and the other screens must be in harmony with it. So it belongs to the window, not to a page. Drawn on the app's real screens with `draw-light.cjs`; `living.html` switches between screens.
+
+- The light lies once, behind everything (`AppShell`'s desk). The sidebar, top bar, page and chat have no colour of their own and let it through; the hairlines between them stay.
+- On Today the leaves move, at full strength. On every other screen they fade to under half and come to rest, and nothing is drawn again until something changes.
+- A screen adds nothing for it. What you type in or press (the message box, search, buttons) stays solid.
+- The one special case: where the chat floats over the page (Mail in a 1440 window), it paints its own part of the same light, or the email shows through.
+- Still to check when building: open documents, Messages, long threads, sticky headers (they need the same treatment as the floating chat), and battery use.
 
 ## Opening "more"
 
