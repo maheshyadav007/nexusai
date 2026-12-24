@@ -325,12 +325,12 @@ The plan: `docs/DOCUMENTS_PAGE_PLAN.md`.
 
 | ID | Feature | Status |
 |---|---|---|
-| DC-1 | Recent: one line per file, newest first, under Today, This week, then months: its name, who or where it came from (a mail's sender, Uploaded, Posty), its type and when; a long month shows 8, the rest behind one line | 🟡 |
-| DC-2 | Search finds a file by its name, by who sent it, or by words inside it, and shows the line they were found on, marked | 🟡 |
-| DC-3 | Resting on a line shows the file's page in the empty margin beside it, covering nothing; no margin, no page | 🟡 |
-| DC-4 | A click opens the file in the same place, its page growing from beside the line; Back, Escape and the browser's Back find the list as it was; ← → step to the next file | 🟡 |
-| DC-5 | Opened, a file shows From (a click opens the mail) and Folder (a click changes it) above its pages; a scan shows its pages too | 🟡 |
-| DC-6 | Right-click a file: Ask Posty, Open its mail, Move to folder, Download, Only from mail (or wherever it's from), and Remove for one you added | 🟡 |
-| DC-7 | Folders: a file is moved with Undo; a folder is made, renamed, moved up or down and removed, and its files stay in Documents | 🟡 |
-| DC-8 | Add files with + or by dropping them on the page; one that can't be kept says why | 🟡 |
-| DC-9 | With reduced motion on, nothing slides or grows | 🟡 |
+| DC-1 | Recent: one line per file, newest first, under Today, This week, then months: its name, who or where it came from (a mail's sender, Uploaded, Posty), its type and when; a long month shows 8, the rest behind one line | ☑️ |
+| DC-2 | Search finds a file by its name, by who sent it, or by words inside it, and shows the line they were found on, marked | ☑️ |
+| DC-3 | Resting on a line shows the file's page in the empty margin beside it, covering nothing; no margin, no page | ☑️ |
+| DC-4 | A click opens the file in the same place, its page growing from beside the line; Back, Escape and the browser's Back find the list as it was; ← → step to the next file | ☑️ |
+| DC-5 | Opened, a file shows From (a click opens the mail) and Folder (a click changes it) above its pages; a scan shows its pages too | ☑️ |
+| DC-6 | Right-click a file: Ask Posty, Open its mail, Move to folder, Download, Only from mail (or wherever it's from), and Remove for one you added | ☑️ |
+| DC-7 | Folders: a file is moved with Undo; a folder is made, renamed, moved up or down and removed, and its files stay in Documents | ☑️ |
+| DC-8 | Add files with + or by dropping them on the page; one that can't be kept says why | ☑️ |
+| DC-9 | With reduced motion on, nothing slides or grows | ☑️ |
