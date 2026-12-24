@@ -31,6 +31,7 @@ Mahesh still wants it mesmerizing. So the beauty is a moment, not a background: 
 
 - About a second and a half. Once per letter; coming back to Today, or switching tabs, shows the page at once. Any key or a second click skips it. With Reduce motion on, the page just appears. A setting turns it off.
 - "Four things need you today" shows before it is opened, so nothing is hidden behind the moment.
+- A page to try it on, by touch or mouse, with Replay: `output/today-letter-mockup/opening.html`. Not app code.
 - Drawn in code from theme colours, with the seal the app has: no pictures, the same in light and dark, any width.
 
 ## Opening "more"

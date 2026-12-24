@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Opening the morning letter</title>
+<meta name="claude:search" content="A try-out of a home page that arrives as a letter. Tap the sealed envelope: the wax seal lifts, the flap opens on a red patterned lining, and the letter rises and becomes a calm page with what needs you, two short schedules and small daily repeats. Replay seals it again. An animated envelope opening, with made-up content.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&family=Playpen+Sans:wght@300;400&display=swap">
+<style>
+:root{color-scheme:light dark;--desk:light-dark(#EFEBE4,#0F0E0D);--page:light-dark(#F6F3EE,#141210);--paper:light-dark(#FFFEFD,#262423);--ink:light-dark(#000,#F6F4F0);--soft:light-dark(#4F4A45,#C9C3BB);--muted:light-dark(#68625C,#A49D95);--line:light-dark(#8C857C,#6B655E);--now:light-dark(#C0401F,#F07A56);
+--e1:light-dark(#EFE6D9,#2B2724);--e2:light-dark(#F4ECE0,#312C29);--e3:light-dark(#F8F1E6,#38322E);--fold:light-dark(rgb(90 60 40/.18),rgb(255 240 220/.12));--red:light-dark(#8C241B,#601A15);--rose:light-dark(rgb(255 214 190/.4),rgb(255 200 172/.36))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--desk);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif}
+main{position:relative;max-width:700px;min-height:100vh;min-height:100svh;margin:auto;background:var(--page);overflow:hidden}
+header{position:relative;z-index:6;padding-top:22px;text-align:center;pointer-events:none}
+h1{margin:0;font:400 min(38px,6.4vw)/1.16 Newsreader,Georgia,serif;letter-spacing:-.025em}
+.hand,.row p{font-family:"Playpen Sans",cursive;font-weight:300}
+header p{margin:0;font-size:16px;line-height:26px;color:var(--soft)}
+#letter{position:relative;z-index:2;margin-top:18px;padding:14px clamp(18px,5.6vw,40px) 90px;transform-origin:0 0}
+#paper{position:absolute;inset:0;background:var(--paper);border-radius:6px;box-shadow:0 0 0 1px rgb(60 30 20/.08),0 6px 30px -8px rgb(60 30 20/.3)}
+#letter>:not(#paper){position:relative}
+.row{display:grid;grid-template-columns:18px 1fr auto;gap:14px;align-items:center;min-height:44px;padding:4px 0}
+.row i{width:17px;height:17px;border-radius:9px;border:1.3px solid var(--line)}.row p{margin:0;font-size:17px;line-height:23px}.row em,.rep em{font-style:normal;font-size:13px;color:var(--muted)}
+.days{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:22px}h2{margin:0 0 4px;font:400 18px/26px Newsreader,Georgia,serif}
+.t{display:grid;grid-template-columns:46px 1fr;line-height:28px}.t time{color:var(--muted);font-variant-numeric:tabular-nums}.t .hot{color:var(--now);font-weight:500}
+.rep{display:flex;flex-wrap:wrap;gap:12px 26px;margin-top:18px}.rep span{display:flex;gap:9px;align-items:center}.rep svg{width:32px;height:32px}
+.ps{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-top:24px;font-size:16px}.ps b{margin-left:auto;font:italic 400 25px/30px Newsreader,Georgia,serif}
+.env{position:absolute;pointer-events:none}.env svg{position:absolute;left:0;overflow:visible}
+#back{z-index:1}#front{z-index:3}#up{bottom:100%;transform-origin:50% 100%}#down{top:0;transform-origin:50% 0}
+#seal{position:absolute;z-index:5;transform-origin:0 0;pointer-events:none;filter:drop-shadow(0 3px 4px rgb(60 10 5/.3))}
+#seal svg{display:block;width:100%;height:100%;transform:rotate(-6deg)}
+#open{position:absolute;z-index:7;border:0;background:none;border-radius:10px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#again{position:absolute;z-index:7;left:50%;bottom:22px;transform:translateX(-50%);min-height:44px;padding:0 20px;border:1px solid light-dark(#DEDAD4,#33302D);border-radius:22px;background:var(--paper);color:var(--ink);font:500 14px Inter,system-ui,sans-serif;cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+main:not(.done) #again,.done #open,.done .env,.done #paper{visibility:hidden}main:not(.live) #letter,main:not(.live) #up{visibility:hidden}main.done #letter{visibility:visible}
+</style></head><body>
+<main id="m"><header><h1>Good morning, Mahesh</h1><p class="hand">Four things need you today.</p></header>
+<div class="env" id="back"><svg id="up" viewBox="0 -205 540 205"><path d="M4 0L244-191Q270-209 296-191L536 0Z" fill="var(--red)"/><path d="M4 0L244-191Q270-209 296-191L536 0Z" fill="url(#p)"/><path d="M4 0L244-191Q270-209 296-191L536 0" fill="none" stroke="var(--e3)" stroke-width="9"/></svg>
+<svg viewBox="0 0 540 330" id="in"><defs><pattern id="p" width="84" height="84" patternUnits="userSpaceOnUse"><g id="roses" fill="none" stroke="var(--rose)" stroke-width=".7"></g></pattern></defs><rect width="540" height="330" rx="10" fill="var(--red)"/><rect width="540" height="330" rx="10" fill="url(#p)"/></svg></div>
+<section id="letter"><div id="paper"></div><div id="rows"></div><div class="days" id="days"></div>
+<div class="rep"><span><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="none" stroke="#4A86B8" stroke-opacity=".5"/><path d="M1.500 20Q9 17 16 20T30.500 20A15 15 0 0 1 1.500 20Z" fill="#4A86B8" fill-opacity=".38"/><path d="M16 9s-3.500 4-3.500 6.500a3.500 3.500 0 0 0 7 0C19.500 13 16 9 16 9Z" fill="none" stroke="#4A86B8" stroke-width="1.300"/></svg>Drink water <em>3 of 9</em></span><span><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="none" stroke="#C47054" stroke-opacity=".5"/><path d="M4 25Q10 22 16 25T28 25A15 15 0 0 1 4 25Z" fill="#C47054" fill-opacity=".38"/><path d="M11.500 11 16 14l4.500-3M16 14v3.500l-2.500 3.500M16 17.500l2.500 3.500" fill="none" stroke="#C47054" stroke-width="1.300" stroke-linecap="round"/><circle cx="16" cy="10" r="1.500" fill="#C47054"/></svg>Stretch <em>1 of 4</em></span></div>
+<div class="ps hand"><span>P.S. Three things got done since yesterday.</span><b>— Posty</b></div></section>
+<div class="env" id="front"><svg viewBox="0 0 540 330" id="pocket"><path d="M0 8Q0 2 5 4L270 185L535 4Q540 2 540 8V320Q540 330 530 330H10Q0 330 0 320Z" fill="var(--e1)"/><path d="M4 327L248 165Q270 148 292 165L536 327" fill="var(--e2)" stroke="var(--fold)"/></svg>
+<svg id="down" viewBox="0 0 540 215"><path d="M0 7Q0 0 8 0H532Q540 0 540 7L296 195Q270 213 244 195Z" fill="var(--e3)" stroke="var(--fold)"/></svg></div>
+<div id="seal"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="b" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#C9453A"/><stop offset=".55" stop-color="#9E2A22"/><stop offset="1" stop-color="#6E1A14"/></radialGradient><radialGradient id="c" cx="60%" cy="65%" r="70%"><stop offset="0" stop-color="#9E2A22"/><stop offset=".85" stop-color="#6E1A14"/></radialGradient><path id="t1" d="M30 60A30 30 0 0 1 90 60"/><path id="t2" d="M33 62A27 27 0 0 0 87 62"/></defs>
+<path d="M60 4C70 4 76 8 84 9C94 11 100 20 106 27C113 35 116 44 115 54C118 62 117 72 112 80C109 89 103 96 95 102C98 108 97 114 92 114C87 114 86 108 85 105C77 110 68 114 58 114C48 116 38 113 30 108C21 103 13 96 9 86C3 77 3 66 5 56C3 46 7 35 13 27C9 22 10 15 16 14C21 13 23 18 25 19C33 11 44 5 52 5C55 4 57 4 60 4Z" fill="url(#b)"/><path d="M22 36C30 20 46 11 62 10" fill="none" stroke="#E58A7C" stroke-opacity=".5" stroke-width="2.200" stroke-linecap="round"/><circle cx="60" cy="60" r="40" fill="url(#c)" stroke="#3D0B08" stroke-opacity=".7" stroke-width="2.400"/><circle cx="60" cy="60" r="41.600" fill="none" stroke="#E58A7C" stroke-opacity=".5"/><circle cx="60" cy="60" r="34" fill="none" stroke="#3D0B08" stroke-opacity=".6" stroke-width=".9"/>
+<g fill="#FFE3B0" text-anchor="middle" font-family="Inter,sans-serif"><text font-size="7.400" letter-spacing="1.600"><textPath href="#t1" startOffset="50%">Posty · brief</textPath></text><text font-size="6.800" letter-spacing="1.600"><textPath href="#t2" startOffset="50%">updated</textPath></text><text x="60" y="60" font-size="20" font-family="Newsreader,serif">Dec 24</text><text x="60" y="76" font-size="11" font-weight="600">8:05 AM</text></g></svg></div>
+<button id="open" aria-label="Open today’s letter"></button><button id="again">Replay</button></main>
+<script>{
+const $=i=>document.getElementById(i),m=$("m");
+$("rows").innerHTML=[["Send Ravi the revised budget before the review at 4.","Reply"],["Share the A12 test plan with Ana, so Jin can book the chamber.","Do"],["Send Omar the November receipts; he has waited nine days.","Reply"],["Vendor portal check failed.","Open"]].map(([t,a])=>`<div class="row"><i></i><p>${t}</p><em>${a}</em></div>`).join("");
+$("days").innerHTML=[["Your day",[["2:00","Call Meera"],["4:00","Budget review"],["6:30","Pick up the car"]]],["Posty’s day",[["1:00","Open reviews"],["6:00","Day summary"]]]].map(([h,l],d)=>`<div><h2>${h}</h2><div class="t">${l.map(([t,n],i)=>`<time class="${!d&&!i?"hot":""}">${t}</time><span>${n}</span>`).join("")}</div></div>`).join("");
+// the engraved lining: one rose, repeated
+const ring=r=>{let d="";for(let i=0;i<=120;i++){const a=i/120*Math.PI*2,q=r(a);d+=(i?"L":"M")+(q*Math.cos(a)).toFixed(1)+" "+(q*Math.sin(a)).toFixed(1)}return `<path d="${d}"/>`};
+const rose=[0,1,2,3,4,5].map(i=>ring(a=>25+17.5*Math.sin(8*a+i/6*Math.PI*2))).concat([0,1,2].map(i=>ring(a=>8.4+4.2*Math.sin(8*a+i/3*Math.PI*2)))).join("");
+$("roses").innerHTML=[[0,0],[84,0],[0,84],[84,84],[42,42]].map(([x,y])=>`<g transform="translate(${x} ${y})">${rose}</g>`).join("");
+let g,runs=[];
+const put=(e,x,y,w,h)=>Object.assign(e.style,{left:x+"px",top:y+"px",width:w+"px",height:h+"px"});
+const lay=()=>{const W=m.clientWidth,H=Math.min(m.clientHeight,innerHeight),w=Math.min(540,W*.84),h=w*330/540,x=(W-w)/2,y=Math.max(150,(H-h)/2),rest=W<480?48:76,big=w*.245;
+ g={W,H,w,h,x,y,rest,big,rx:W-rest-(W<480?8:36),ry:W<480?18:20,sx:x+w/2-big/2,sy:y+h*.6-big/2};
+ for(const e of [$("back"),$("front")])put(e,x,y,w,h);$("in").style.cssText=$("pocket").style.cssText=`top:0;width:${w}px;height:${h}px`;$("up").style.width=$("down").style.width=w+"px";$("up").style.height=w*205/540+"px";$("down").style.height=w*215/540+"px";
+ put($("open"),x,y,w,h);const done=m.classList.contains("done");put($("seal"),done?g.rx:g.sx,done?g.ry:g.sy,done?rest:big,done?rest:big)};
+const stop=()=>{runs.forEach(r=>r.cancel());runs=[]};
+const end=()=>{stop();m.classList.remove("live");m.classList.add("done");lay()};
+const T=1750,run=(e,...f)=>{const r=e.animate(f.map(([ms,k,easing])=>({...k,offset:ms/T,...(easing?{easing}:{})})),{duration:T,fill:"both"});runs.push(r);return r};
+const soft="cubic-bezier(.4,0,.2,1)",out="cubic-bezier(.2,.7,.2,1)",fall="cubic-bezier(.5,0,.8,.4)";
+const start=()=>{if(m.classList.contains("live"))return end();
+ if(matchMedia("(prefers-reduced-motion:reduce)").matches){end();$("letter").animate([{opacity:0},{opacity:1}],250);return}
+ lay();const L=$("letter"),t0=L.offsetTop,z=g.w*.92/g.W,lx=g.x+g.w*.04,ly=g.y+g.h*.05,drop=Math.min(g.h*.3,g.H-g.y-g.h-16),up=Math.max(118,g.y-g.h*.28),cut=Math.max(-40,L.offsetHeight-g.h*.9/z),cut2=Math.max(-40,Math.min(cut,L.offsetHeight-(g.y+drop+g.h*.95-up)/z)),at=(x,y,s)=>`translate(${x}px,${y-t0}px) scale(${s})`,k=g.rest/g.big;
+ m.classList.add("live");
+ run($("seal"),[0,{transform:"none"},soft],[110,{transform:`translate(${g.big*.03}px,${g.big*.03}px) scale(.94)`},out],[260,{transform:`translate(${-g.big*.05}px,${-g.big*.2}px) scale(1.1)`},soft],[760,{transform:`translate(${g.rx-g.sx}px,${g.ry-g.sy}px) scale(${k})`}],[T,{transform:`translate(${g.rx-g.sx}px,${g.ry-g.sy}px) scale(${k})`}]);
+ run($("down"),[0,{transform:"perspective(1100px) rotateX(0deg)",visibility:"visible"}],[240,{transform:"perspective(1100px) rotateX(0deg)",visibility:"visible"},"ease-in"],[460,{transform:"perspective(1100px) rotateX(90deg)",visibility:"visible"},"step-start"],[461,{transform:"perspective(1100px) rotateX(90deg)",visibility:"hidden"}],[T,{transform:"perspective(1100px) rotateX(90deg)",visibility:"hidden"}]);
+ run($("up"),[0,{transform:"perspective(1100px) rotateX(-90deg)"}],[460,{transform:"perspective(1100px) rotateX(-90deg)"},"ease-out"],[720,{transform:"perspective(1100px) rotateX(0deg)"}],[T,{transform:"perspective(1100px) rotateX(0deg)"}]);
+ for(const e of [$("back"),$("front")])run(e,[0,{transform:"none"}],[240,{transform:"none"},soft],[720,{transform:`translateY(${drop}px)`}],[980,{transform:`translateY(${drop}px)`},fall],[1500,{transform:`translateY(${g.H-g.y+g.h}px)`}],[T,{transform:`translateY(${g.H-g.y+g.h}px)`}]);
+ const c=b=>`inset(-40px -40px ${b}px -40px)`;
+ run(L,[0,{transform:at(lx,ly,z),clipPath:c(cut)}],[240,{transform:at(lx,ly,z),clipPath:c(cut)},soft],[640,{transform:at(lx,ly+drop,z),clipPath:c(cut)},out],[1060,{transform:at(lx,up,z),clipPath:c(cut2)},soft],[1560,{transform:at(0,t0,1),clipPath:c(-40)}],[T,{transform:at(0,t0,1),clipPath:c(-40)}]);
+ run($("paper"),[0,{opacity:1}],[1440,{opacity:1}],[T,{opacity:0}]).onfinish=end};
+$("open").onclick=start;
+$("again").onclick=()=>{m.classList.remove("done");lay();scrollTo(0,0);$("open").focus({preventScroll:true})};
+addEventListener("keydown",e=>{if(m.classList.contains("live")){e.preventDefault();end()}});
+addEventListener("resize",()=>{if(m.classList.contains("live"))end();else lay()});
+lay();
+}</script></body></html>
