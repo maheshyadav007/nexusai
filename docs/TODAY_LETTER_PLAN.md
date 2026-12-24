@@ -1,6 +1,6 @@
 # Today: the letter you can finish
 
-Status 2026-12-24: designed, not approved to build. Pictures and scripts: `output/today-letter-mockup/` (1 to 7 the letter, 30 to 35 the lists opened, 40, 41 and 43 a full day and the two to start). 80 and up are the current look; 30 to 43 show how the lists open.
+Status 2026-12-24: designed, not approved to build. Pictures and scripts: `output/today-letter-mockup/` (1 to 7 the letter, 30 to 35 the lists opened, 40, 41 and 43 a full day and the two to start). 90 and up are the current look; 30 to 43 show how the lists open.
 
 ## The page
 
@@ -10,15 +10,17 @@ Status 2026-12-24: designed, not approved to build. Pictures and scripts: `outpu
 - **Through the day:** small things that repeat within the day (drink water, stretch) are one round mark each. It fills a step per click and never becomes a row per time. A missed time is not late: the mark just stays lower.
 - Rejected: the day as written paragraphs (too much to read), the ruler with two rows, everything on one line (names collide on a busy day).
 
-## The look (80 to 85, waiting for Mahesh's yes)
+## The look (90 to 96, waiting for Mahesh's yes)
 
-Mahesh, 2026-12-24: no ribbon (50 to 53), no box in the middle with empty sides (54, 60 to 64). He likes the title in the centre (71), but 70 to 75 ignored the chat panel. With the sidebar and chat open, Today is only 540 px wide in a 1280 window, 626 in 1366 and 860 in 1600. So it is drawn for that width first. Script: `draw-full.cjs 8`.
+Mahesh, 2026-12-24: the ribbon (50 to 53), the card (54, 60 to 64), the front page and the sun (70 to 85) are out. He asked for a fresh, unbiased idea, with the sidebar, page and chat all open.
 
-- **No box.** The page is the letter, in the app's own theme.
-- **On top, centred:** the day from 7 AM to 8 PM as an arc of fine marks, rising outwards where you have something and inwards where Posty does. The seal sits at now; the part behind it is in the "now" red. The greeting is centred under it.
-- **Chat open, or a page under 960 px:** one column. Needs you across the full width, your day beside Posty's day, the small repeats in a row, the P.S. at the bottom.
-- **Chat closed on a wider page:** the two days and the repeats move up beside Needs you. Follow the page's own width (a container query), not the window's.
-- Lists show as many lines as fit before "more"; a full day fits a 1366 x 768 window with the chat open (82).
+**Posty sends a picture with the letter.** One old Japanese landscape print a day fills the top of the page and fades into it. No box. Script: `draw-print.cjs`.
+
+- The greeting is centred in the print's empty sky; the seal is its postmark.
+- Under it: what needs you, your day beside Posty's day, the small repeats in a row, the P.S. The "Needs you" heading goes, since the line under the greeting says it.
+- Another print each day (94, 95), a night one in dark (91). On a full day the picture gets shorter to make room (92). With the chat closed the print shows its own writing and seals (93).
+- The prints are by Hiroshige, from The Met's Open Access collection, marked public domain there: DP121543, DP121541, DP122120, DP121542. When building, ship a small chosen set with the app, so nothing is fetched and it works offline. Each needs its crop chosen by hand for a slim and a wide page, with a calm sky behind the greeting.
+- Breaks two rules of ours on purpose, only here: no scenery, no fades. Needs a check that the greeting is readable on every print.
 
 ## Opening "more"
 
