@@ -70,7 +70,7 @@ test("PC-8 Past chats: search, pin, rename and delete, from the list and the Ses
   await row(page, "Flights to Seoul").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Delete" }).click();
   const ask = page.getByRole("dialog", { name: "Delete “Flights to Seoul”?" });
-  await expect(ask).toContainText("Tasks, memory and saved documents stay.");
+  await expect(ask).toContainText("To-dos, memory and saved documents stay.");
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(row(page, "Flights to Seoul")).toBeVisible();
 

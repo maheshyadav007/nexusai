@@ -27,12 +27,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <RadixToast.Provider label={t("common.notification")}>
         {children}
         {toasts.map((toast) => (
-          <RadixToast.Root key={toast.id} onOpenChange={(open) => (open ? null : setToasts((current) => current.filter((item) => item.id !== toast.id)))} className="flex animate-rise data-[state=closed]:animate-sink-out items-start justify-between gap-3 rounded-md border border-line-subtle bg-surface-raised p-3 text-ink-primary shadow-overlay">
+          <RadixToast.Root key={toast.id} onOpenChange={(open) => (open ? null : setToasts((current) => current.filter((item) => item.id !== toast.id)))} className="flex animate-rise data-[state=closed]:animate-sink-out items-center justify-between gap-3 rounded-md border border-line-subtle bg-surface-raised p-3 text-ink-primary shadow-overlay">
             <div>
               <RadixToast.Title className={`text-md font-medium ${toast.tone === "danger" ? "text-status-danger" : ""}`}>{toast.title}</RadixToast.Title>
               {toast.description ? <RadixToast.Description className="mt-1 text-sm text-ink-muted">{toast.description}</RadixToast.Description> : null}
             </div>
-            {toast.action ? <RadixToast.Action altText={toast.action.label} onClick={toast.action.run} className="focus-ring text-sm text-ink-primary">{toast.action.label}</RadixToast.Action> : null}
+            {toast.action ? <RadixToast.Action altText={toast.action.label} onClick={toast.action.run} className="focus-ring ml-auto text-md text-ink-primary">{toast.action.label}</RadixToast.Action> : null}
             <RadixToast.Close asChild>
               <IconButton icon="close" label={t("common.close")} tooltip={false} />
             </RadixToast.Close>

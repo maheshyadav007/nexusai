@@ -22,7 +22,7 @@ test.afterAll(async ({ request }) => {
 
 test("PC-1 the chat opens from anywhere, and covers the reader instead of squeezing it", async ({ page, request }) => {
   const dock = page.getByTestId("assistant-dock");
-  for (const path of ["/today", "/matters", "/documents", "/planner/tasks", "/mail/all"]) {
+  for (const path of ["/today", "/matters", "/documents", "/planner", "/mail/all"]) {
     await page.goto(path);
     await settle(page);
     await page.getByTestId("assistant-pill").click();
@@ -175,4 +175,56 @@ test("PC-15 a picture attached in a chat goes with the message as a picture", as
   expect(sent).toContain("whiteboard.png");
   expect(sent).toContain("[picture] image/png");
   test.info().annotations.push({ type: "partial", description: "that it goes to the model; what ChatGPT, Claude and Gemini are each sent, Try again and a model that can't see are checked in test_pictures.py" });
+});
+
+test("PC-23 a file Posty can't read says why, before it's sent and to Posty", async ({ page, request }) => {
+  const { id } = (await post(request, "/api/commands/session.create", { title: "A locked file" })) as { id: string };
+  await page.goto(`/agent/sessions/${id}?view=full`);
+  await settle(page);
+  await page.getByTestId("attach-input").setInputFiles("e2e/fixtures/core/locked.pdf");
+  await expect(page.getByTestId("attached-unread")).toHaveText("Password protected");
+  await shot(page, "PC-23");
+  await say(page, "What does it say?");
+  await expect(last(page)).toContainText("Hello from gpt-best");
+  const call = await post(request, "/api/queries/modelCall.get", { session: id });
+  const sent = (call.layers as { name: string; masked: string }[]).find((layer) => layer.name === "Task content")!.masked;
+  expect(sent).toContain("locked.pdf couldn't be read: This PDF has a password");
+  test.info().annotations.push({ type: "partial", description: "a locked file passes; scans, HEIC, long files, slides and Word are checked in test_read_files.py" });
+});
+
+test("PC-24 Posty is shown the pages of a file that are pictures, and is told which", async ({ page, request }) => {
+  const { id } = (await post(request, "/api/commands/session.create", { title: "A signed agreement" })) as { id: string };
+  await page.goto(`/agent/sessions/${id}?view=full`);
+  await settle(page);
+  await page.getByTestId("attach-input").setInputFiles("e2e/fixtures/core/agreement.pdf");
+  await expect(page.getByTestId("context-chip")).toContainText("agreement.pdf");
+  await expect(page.getByTestId("attached-unread")).toHaveCount(0);
+  await say(page, "Who signed it?");
+  await expect(last(page)).toContainText("Hello from gpt-best");
+  const call = await post(request, "/api/queries/modelCall.get", { session: id });
+  const sent = (call.layers as { name: string; masked: string }[]).find((layer) => layer.name === "Task content")!.masked;
+  expect(sent).toContain("Page 3 of 3");
+  expect(sent).toContain("[picture] image/jpeg");
+  test.info().annotations.push({ type: "partial", description: "an attached file passes; attachments and pasted pictures in mail are checked in test_read_files.py. Not yet tried on a real model" });
+});
+
+test("PC-25 pointing at a source number shows the exact lines, and a click opens its page", async ({ page, request }) => {
+  const { documents } = await post(request, "/api/queries/documents.list", { query: "agreement.pdf" });
+  const key = documents[0].key;
+  await ask(page, `When can the supplier raise the price? ${tool("read_document", { key })} then say Once a year after the first 12 months, by no more than 4%, with 60 days notice [doc:${key}#p2 \u201cAfter that the Supplier may raise prices once a year, by no more than 4%, with 60 days notice in writing\u201d]. Dana Moss signed it [doc:${key}#p3].`);
+  await expect(last(page)).toContainText("Dana Moss signed it");
+  await expect(last(page)).not.toContainText("[doc:");
+  const [lines, signed] = [last(page).getByRole("link", { name: "Source 1" }).first(), last(page).getByRole("link", { name: "Source 1" }).nth(1)];
+  await lines.hover();
+  const proof = page.getByTestId("citation-proof").first();
+  await expect(proof.locator("mark")).toHaveText("After that the Supplier may raise prices once a year, by no more than 4%, with 60 days notice in writing");
+  await expect(proof).toContainText("agreement.pdf · page 2");
+  await shot(page, "PC-25");
+  await page.mouse.move(0, 0);
+  // A scan has no words to show, so only its page is named.
+  await signed.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("agreement.pdf · page 3");
+  await expect(page.getByTestId("citation-proof")).toHaveCount(0);
+  await signed.click();
+  await expect(page.getByTestId("pdf-frame")).toHaveAttribute("src", /#page=3$/);
 });

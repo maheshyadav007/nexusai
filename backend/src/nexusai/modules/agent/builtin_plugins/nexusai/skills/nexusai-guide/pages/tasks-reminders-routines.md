@@ -1,16 +1,19 @@
 ---
-title: Tasks, reminders and routines
-description: Tasks and reminders, wake-ups in a chat, and routines that run by themselves on a time, on mail, or on a check.
+title: To-dos and routines
+description: The To do page, wake-ups in a chat, and routines that run by themselves on a time, on mail, or on a check.
 ---
-# Tasks, reminders and routines
+# To-dos and routines
 
-## Tasks and reminders
+## To do
 
-- A **task** is something to do, with an optional due date. A **reminder** tells the person something at a time; it does no work.
-- {{agent.session.name}} adds, changes and clears them: `create_tasks`, `update_tasks` (title, due date, notes, done), `remove_tasks`; `create_reminders`, `update_reminders` (change, reschedule, snooze), `remove_reminders`. List first with `list_tasks` and `list_reminders`, so nothing is added twice.
+- **To do** (Planner › To do) is one list of everything the person has to do. For the tools, one with no time is a **task**, and one with a time is a **reminder**: it notifies at that time, or earlier if asked, and stays in the list until it's ticked. A reminder does no work itself.
+- {{agent.session.name}} adds, changes and clears them: `create_tasks`, `update_tasks` (title, due date, notes, done), `remove_tasks`; `create_reminders`, `update_reminders` (change, reschedule, snooze, done), `remove_reminders`. List first with `list_tasks` and `list_reminders`, so nothing is added twice.
 - A reminder can repeat every few minutes (5 at the least) or hours, on chosen days, between two times, until a date: "every hour, 10:00 to 20:00, weekdays" is one reminder.
 - What the person didn't ask for is suggested instead (`propose_task`, `propose_reminder`) and waits for them to keep it. One from a message in a room also keeps who asked, the room, the message and the run that prepared the work; `list_tasks` and `list_reminders` say who asked and where.
-- They show under Planner › Tasks and Reminders, and on their matter.
+- **The page**: two weeks of days with a square for each to-do, then Today (late ones first), Suggested, Later and No date. What's done is behind "2 done". A click on a to-do opens it: when, who asked, notes, and Do it for me. Drag one onto a day to move it. Right-click has Done, Move to, Do it for me, Show the mail or room, and Remove.
+- **Adding**: + at the top, or N on the page. The words stay as typed; the app doesn't read dates from them. When sets a day, a time, a repeat and an earlier reminder; Person or room says whose it is; Note adds detail. Enter adds it.
+- **Pinned groups**: right-click the person or room beside a to-do, then Pin. A Pinned tab then shows everything from each pinned room or person together, in the order they were pinned. Nothing is grouped unless it's pinned. A to-do from a pinned person in a pinned room shows once, under the room. {{agent.session.name}} pins with `pin_todos` when asked, and `list_tasks` with `of` lists one room's or person's to-dos.
+- To-dos also show on Today when they're due, and on their matter.
 
 ## Wake-ups
 

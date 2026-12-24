@@ -5,6 +5,7 @@ import type { ExportData, ExportStarted, GetResources, Resources } from "./contr
 import type { ChatEntries, ChatThings, FindChatThings, ListChatEntries } from "./contracts.generated";
 import type { EditQueued, GetSessionQueue, ListUnreadAnswers, QueueMessage, RemoveQueued, SessionQueue, UnreadAnswers } from "./contracts.generated";
 import type { GetRoutineDay, ListWakeUps, RoutineDay, SaveRoutine, SaveWakeUp, SkipRoutine, WakeUp, WakeUpId, WakeUpList } from "./contracts.generated";
+import type { DocumentLook, GetPageText, LookAtDocument, PageText, RemoveFolder, RenameFolder } from "./contracts.generated";
 import type { GetSubjectTags, SubjectTags } from "./contracts.generated";
 import type { HiddenFromAi, HideByRule, HideFromAi, HideFromAiPreview, HidePreview, UndoHide } from "./contracts.generated";
 import type { ConnectMcpConnection, ListMcpCalls, ListMcpConnections, McpCalls, McpConnection, McpConnectionAdded, McpConnections, PrepareMcpConnection, RemoveMcpConnection, UpdateMcpConnection } from "./contracts.generated";
@@ -158,6 +159,12 @@ import type {
   SnoozeReminder,
   SummarizeThread,
   TaskAction,
+  SaveTodo,
+  TodoDone,
+  FinishTodo,
+  PinTodos,
+  ListTodoPins,
+  TodoPins,
   TaskList,
   TestGuardRules,
   ThreadRuns,
@@ -343,6 +350,8 @@ interface Commands {
   "mail.send": [SendDraft, MailDone];
   "documents.update": [UpdateDocument, DocumentDone];
   "documents.saveFolders": [SaveFolders, DocumentDone];
+  "documents.renameFolder": [RenameFolder, DocumentDone];
+  "documents.removeFolder": [RemoveFolder, DocumentDone];
   "documents.remove": [RemoveDocument, DocumentDone];
   "documents.readAgain": [ReadDocumentAgain, DocumentDone];
   "semantic.download": [DownloadModel, SemanticStatus];
@@ -424,6 +433,9 @@ interface Commands {
   "monitor.seen": [SeeAlerts, AgentDone];
   "tasks.save": [SaveTask, PlannerDone];
   "tasks.remove": [TaskAction, PlannerDone];
+  "todos.save": [SaveTodo, TodoDone];
+  "todos.done": [FinishTodo, TodoDone];
+  "todos.pin": [PinTodos, PlannerDone];
   "reminders.save": [SaveReminder, PlannerDone];
   "reminders.snooze": [SnoozeReminder, PlannerDone];
   "reminders.remove": [ReminderAction, PlannerDone];
@@ -545,6 +557,8 @@ interface Queries {
   "semantic.status": [GetSemanticStatus, SemanticStatus];
   "documents.list": [ListDocuments, DocumentLibrary];
   "documents.get": [GetDocument, DocumentPreview];
+  "documents.look": [LookAtDocument, DocumentLook];
+  "documents.pageText": [GetPageText, PageText];
   "pst.imports": [GetPstImports, PstImports];
   "panels.board": [GetPanelBoard, PanelBoard];
   "panels.results": [GetPanelResults, PanelResults];
@@ -619,6 +633,7 @@ interface Queries {
   "run.tree": [GetRunTree, RunSpan];
   "tasks.list": [ListTasks, TaskList];
   "reminders.list": [ListReminders, ReminderList];
+  "todos.pins": [ListTodoPins, TodoPins];
   "schedules.list": [ListSchedules, ScheduleList];
   "checks.list": [ListChecks, CheckList];
   "routines.runs": [ListRoutineRuns, RoutineRuns];

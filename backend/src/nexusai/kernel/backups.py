@@ -182,6 +182,22 @@ class DailyBackups:
             self.stopping.wait(CHECK_EVERY_SECONDS)
 
 
+def put_back(home: Path, name: str) -> None:
+    """The copy taken before an update that failed takes the place of what it left half done.
+    Moved, not copied, so it works on a full drive. Only while nothing has the databases open."""
+    system, copy = home / "system", _root(home) / name
+    for base in DATABASES:
+        if not (copy / base).exists():
+            continue
+        for suffix in ("-wal", "-shm"):
+            (system / (base + suffix)).unlink(missing_ok=True)
+        for suffix in ("", "-wal"):
+            if (copy / (base + suffix)).exists():
+                replace_file(copy / (base + suffix), system / (base + suffix))
+    shutil.rmtree(copy, ignore_errors=True)
+    log.info("update_undone", backup=name)
+
+
 def restore(home: Path, name: str) -> None:
     """The damaged files are set aside rather than deleted, in case support can use them."""
     if not NAME.match(name) or not (_root(home) / name).is_dir():

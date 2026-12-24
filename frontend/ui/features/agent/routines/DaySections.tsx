@@ -19,14 +19,18 @@ import { pageOf, type Work } from "./useRoutineActions";
 
 const FIRST = 5;
 
-export function Section({ title, count, end, children }: { title: string; count?: number; end?: ReactNode; children: ReactNode }) {
+/** `heading` wraps the title, such as in a right-click menu. */
+export function Section({ title, count, end, heading, children }: { title: string; count?: number; end?: ReactNode; heading?: (title: ReactNode) => ReactNode; children: ReactNode }) {
+  const name = (
+    <h2 className="flex items-baseline gap-2 font-serif text-xl text-ink-primary">
+      {title}
+      {count === undefined ? null : <span className="font-sans text-md tabular-nums text-ink-muted">{count}</span>}
+    </h2>
+  );
   return (
     <section aria-label={title} className="flex flex-col gap-1">
       <div className="flex min-h-control items-center justify-between gap-3 px-3">
-        <h2 className="flex items-baseline gap-2 font-serif text-xl text-ink-primary">
-          {title}
-          {count === undefined ? null : <span className="font-sans text-md tabular-nums text-ink-muted">{count}</span>}
-        </h2>
+        {heading ? heading(name) : name}
         {end}
       </div>
       {children}

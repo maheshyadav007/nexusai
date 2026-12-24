@@ -3,7 +3,7 @@ import type { ComponentType } from "react";
 // Features name an icon by what it's for. Every icon set in ./sets draws each of these, and
 // TypeScript refuses a set that misses one, so a set can be swapped in whole.
 export const ICON_NAMES = [
-  "roomPin", "roomUnpin", "eye", "eyeOff", "activity", "lockedChat", "pin", "unpin", "repeat", "more", "thinking", "copy",
+  "roomPin", "roomUnpin", "eye", "eyeOff", "activity", "lockedChat", "pin", "unpin", "repeat", "more", "thinking", "copy", "download",
   "skipped", "connectors", "cockpit", "compact", "like", "dislike", "retry", "previous", "edit",
   "stop", "pause", "play", "skipNext", "minimize", "fewer", "openFull", "newChat", "chat", "followUp", "file", "priority", "important",
   // The Priority view: a folder with settings, since it's chosen by what each folder says.
@@ -35,6 +35,8 @@ export const ICON_NAMES = [
   "fileText", "fileImage", "fileTable", "fileCode", "fileArchive",
   // Help and guide, and the dark theme's switch in the account menu.
   "help", "darkMode",
+  // Who asked for a to-do, and a note on one (2026-12-24).
+  "person", "note",
   // Message rooms: a group, a channel or announcements, read only, and a bot (2026-12-17).
   "roomGroup", "roomChannel", "readOnly", "bot",
 ] as const;

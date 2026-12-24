@@ -36,6 +36,7 @@ class MatrixDB:
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.lock = threading.RLock()
+        self.said = 0
         self.db.executescript("""
 PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -69,12 +70,16 @@ CREATE TABLE IF NOT EXISTS transactions(user_id TEXT,room_id TEXT,type TEXT,txn 
         state_key: str | None = None,
     ) -> str:
         identifier = event_id or "$" + secrets.token_hex(16)
+        # Two said in the same millisecond have no order in a room, so each gets its own.
+        if timestamp is None:
+            with self.lock:
+                timestamp = self.said = max(int(time.time() * 1000), self.said + 1)
         event: dict[str, Any] = {
             "event_id": identifier,
             "room_id": room,
             "sender": sender,
             "type": kind,
-            "origin_server_ts": timestamp or int(time.time() * 1000),
+            "origin_server_ts": timestamp,
             "content": content,
         }
         if state_key is not None:

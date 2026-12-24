@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { IMAP_PORT, MAIL_CONTROL, MODEL, SMTP_PORT } from "../ports";
+import { IMAP_PORT, MAIL_CONTROL, MODEL, SMTP_PORT, MATRIX } from "../ports";
 
 /** The core checks' made-up mailbox, and what's right about it (the answer sheet). Every check
  *  reads its facts from here, so a test never hard-codes what the data happens to be. */
@@ -203,7 +203,7 @@ export async function ask(page: Page, text: string) {
 }
 
 /** The made-up Matrix server (backend/tests/matrix_demo.py), and who's in it. */
-export const MATRIX = "http://127.0.0.1:8463";
+export { MATRIX };
 export const matrixUser = (name: string) => `@${name}:nexus.local`;
 const handoffs = () => join(process.env.E2E_HOME ?? "", "Core", "messengers");
 

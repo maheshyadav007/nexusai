@@ -54,6 +54,7 @@ const TOOL_SHOWN: Readonly<Record<string, { label: StringKey; icon: IconName; ch
   update_tasks: { label: "tool.update_tasks", icon: "tasks" },
   delete_tasks: { label: "tool.delete_tasks", icon: "tasks" },
   remove_tasks: { label: "tool.delete_tasks", icon: "tasks" },
+  pin_todos: { label: "tool.pin_todos", icon: "roomPin", chip: "name" },
   list_reminders: { label: "tool.list_reminders", icon: "reminders" },
   update_reminders: { label: "tool.update_reminders", icon: "reminders" },
   delete_reminders: { label: "tool.delete_reminders", icon: "reminders" },

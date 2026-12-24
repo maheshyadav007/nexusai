@@ -1,5 +1,6 @@
-import { RemindersScreen } from "@/ui/features/planner/RemindersScreen";
+import { redirect } from "next/navigation";
 
+/** Tasks and Reminders became To do (2026-12-24). Links kept from before still open it. */
 export default function Page() {
-  return <RemindersScreen />;
+  redirect("/planner");
 }

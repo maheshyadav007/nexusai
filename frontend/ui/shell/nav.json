@@ -116,16 +116,10 @@
       "heading": true,
       "items": [
         {
-          "id": "tasks",
-          "labelKey": "nav.tasks",
+          "id": "todo",
+          "labelKey": "nav.todo",
           "icon": "tasks",
-          "href": "/planner/tasks"
-        },
-        {
-          "id": "reminders",
-          "labelKey": "nav.reminders",
-          "icon": "reminders",
-          "href": "/planner/reminders"
+          "href": "/planner"
         },
         {
           "id": "schedules",

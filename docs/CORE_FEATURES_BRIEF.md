@@ -107,9 +107,14 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - NY-8 ☑️ Brief and list always agree
 - NY-9 ☑️ Reminds once when due
 - NY-11 ☑️ To-dos say who asked, where, by when
-- NY-12 ☑️ Filter tasks by place and person
+- NY-12 ☑️ Pin a room or person as a group
 - NY-13 ☑️ A to-do opens the message that asked
-- NY-14 ☑️ Reminders say who asked too
+- NY-14 ☑️ To-dos with a time say who asked too
+- NY-15 ☑️ One To do page, by day
+- NY-16 ☑️ Set day, time, repeat, early reminder
+- NY-17 ☑️ Right-click a to-do, with Undo
+- NY-18 ☑️ Reminders stay until ticked
+- NY-19 ☑️ Posty sets and pins to-dos
 
 ## 10. Posty chat
 - PC-1 🟡 Opens anywhere, covers reader
@@ -133,6 +138,9 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-20 ☑️ Right-click a routine: Edit, Run now, Skip next time, Pause, Remove
 - PC-21 ☑️ A routine's page: when, what, its runs; edited in place; older versions
 - PC-22 🟡 Missed, overlapping, moved clocks, changes during a run, updates: nothing lost or run twice
+- PC-23 🟡 Says what it couldn't read, and why
+- PC-24 🟡 Posty looks at scans and mail pictures
+- PC-25 ☑️ A source number shows the exact lines
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email
@@ -258,3 +266,14 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-50 🟡 Work you ask for again and again becomes a proposed habit · M10 Consolidator (Night shift)
 - IL-51 🟡 What you change in Posty's drafts becomes a proposed style note · M10 Consolidator (Night shift)
 - IL-52 🟡 Weekly tidying of its own notes, never yours, all undoable · M10 Consolidator (Night shift)
+
+## 18. Documents
+- DC-1 ☑️ One list: name, from, type, when
+- DC-2 ☑️ Search by name, person or words, with the line
+- DC-3 ☑️ Page beside the line
+- DC-4 ☑️ Opens in place, back finds the list
+- DC-5 ☑️ From and Folder above the pages
+- DC-6 ☑️ Right-click has every action
+- DC-7 ☑️ Folders: make, rename, order, remove; Undo
+- DC-8 ☑️ Add with + or drop
+- DC-9 ☑️ Reduced motion respected

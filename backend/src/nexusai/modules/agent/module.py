@@ -2867,7 +2867,7 @@ def _waiting_for_person(ctx: Context) -> int:
             "SELECT (SELECT COUNT(*) FROM tool_approvals WHERE status = 'pending')"
             " + (SELECT COUNT(*) FROM channel_messages WHERE kind = 'ask' AND status = 'open')"
             " + (SELECT COUNT(*) FROM tasks WHERE proposed = 1 AND status != 'done')"
-            " + (SELECT COUNT(*) FROM reminders WHERE proposed = 1 AND fired = 0)"
+            " + (SELECT COUNT(*) FROM reminders WHERE proposed = 1 AND completed IS NULL)"
             " + (SELECT COUNT(*) FROM mail_categories WHERE proposed = 1)"
             " + (SELECT COUNT(*) FROM mail_suggestions WHERE status = 'open') AS n"
         )[0]["n"]
@@ -2929,22 +2929,25 @@ def _due_items(ctx: Context) -> list[DueItem]:
                 title=row["title"],
                 when=row["due"],
                 overdue=row["due"] < today,
-                link="/planner/tasks",
+                link="/planner",
                 task_id=row["id"],
                 source_ref=thread_source(db, row["thread"]),
             )
         )
     for row in db.fetch_all(
-        "SELECT title, due_at, thread FROM reminders WHERE proposed = 0 AND fired = 0 AND due_at <= ? ORDER BY due_at",
+        # One that went off waits for its tick. One that goes with a task is that task's.
+        "SELECT title, COALESCE(rang_at, due_at) AS at, thread FROM reminders WHERE proposed = 0"
+        " AND completed IS NULL AND COALESCE(rang_at, due_at) <= ?"
+        " AND NOT EXISTS (SELECT 1 FROM tasks WHERE tasks.id = reminders.task) ORDER BY at",
         (f"{today}T23:59",),
     ):
         items.append(
             DueItem(
                 kind="reminder",
                 title=row["title"],
-                when=row["due_at"],
-                overdue=row["due_at"][:10] < today,
-                link="/planner/reminders",
+                when=row["at"],
+                overdue=row["at"][:10] < today,
+                link="/planner",
                 source_ref=thread_source(db, row["thread"]),
             )
         )

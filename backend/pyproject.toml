@@ -38,6 +38,7 @@ dependencies = [
     "watchdog==7.0.0",
     "xlrd==2.0.2",
     "ddgs==9.16.1",
+    "pypdfium2==5.16.0",
 ]
 
 [project.scripts]
@@ -88,7 +89,7 @@ files = ["src"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["imapclient.*", "pypff.*", "docx.*", "pptx.*", "openpyxl.*", "onnxruntime.*", "olefile.*", "xlrd.*", "striprtf.*"]
+module = ["imapclient.*", "pypff.*", "docx.*", "pptx.*", "openpyxl.*", "onnxruntime.*", "olefile.*", "xlrd.*", "striprtf.*", "pypdfium2.*"]
 ignore_missing_imports = true
 
 [tool.importlinter]

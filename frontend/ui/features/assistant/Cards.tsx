@@ -467,10 +467,10 @@ export function TriageCard({ part, thread }: { part: ToolPart; thread: number | 
 /** Work handed to another agent, shown in the conversation with who it went to and what came back. */
 
 const RESULT: Readonly<Record<string, { icon: IconName; href: string; open: Parameters<typeof t>[0] }>> = {
-  create_tasks: { icon: "tasks", href: "/planner/tasks", open: "chat.result.openTasks" },
-  propose_task: { icon: "tasks", href: "/planner/tasks", open: "chat.result.openTasks" },
-  create_reminders: { icon: "reminders", href: "/planner/reminders", open: "chat.result.openReminders" },
-  propose_reminder: { icon: "reminders", href: "/planner/reminders", open: "chat.result.openReminders" },
+  create_tasks: { icon: "tasks", href: "/planner", open: "chat.result.openTodo" },
+  propose_task: { icon: "tasks", href: "/planner", open: "chat.result.openTodo" },
+  create_reminders: { icon: "reminders", href: "/planner", open: "chat.result.openTodo" },
+  propose_reminder: { icon: "reminders", href: "/planner", open: "chat.result.openTodo" },
   create_categories: { icon: "categories", href: "/mail/folders", open: "chat.result.openCategories" },
   create_schedule: { icon: "schedules", href: "/agent/schedules", open: "chat.result.openAgents" },
   draft_reply: { icon: "drafts", href: "/mail/drafts", open: "chat.result.openDrafts" },

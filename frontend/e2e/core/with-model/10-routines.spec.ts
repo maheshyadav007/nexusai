@@ -148,7 +148,12 @@ test("PC-14 Wake-ups and waits from every chat are on the page: a click opens th
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByTestId("routine-edit")).toHaveCount(0);
   await page.getByRole("link", { name: "Routines" }).last().click();
-  await expect(section(page, "Later")).toContainText("Prepare notes for the design review");
+  // Late in the evening the rest of the list is tomorrow too, so this one is behind "N more".
+  await expect(async () => {
+    const more = section(page, "Later").getByRole("button", { name: /more$/ });
+    if (await more.count()) await more.click();
+    await expect(section(page, "Later")).toContainText("Prepare notes for the design review", { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
 
   // A time can become a wait, and nothing it can't wait for is saved.
   await menu(page, "Prepare notes for the design review", "Edit");

@@ -142,13 +142,18 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NY-4 | Each item has its action in place: Reply, Approve, Decline, Done, Snooze | ❌ Approve, Decline and Done are in place; Reply and Snooze aren't |
 | NY-5 | Done or replied items leave the list by themselves (sending a reply clears "reply owed") | ☑️ |
 | NY-6 | Posty's suggestions appear in the list with Accept and Decline | ☑️ |
-| NY-7 | Add a to-do by typing one line, with an optional date | ☑️ (Tasks) |
+| NY-7 | Add a to-do by typing one line, kept as typed, with an optional day in one click | ☑️ |
 | NY-8 | The brief's lines open their item; the brief and the list never disagree | ☑️ |
 | NY-9 | A due item reminds the person once at its time | ☑️ |
 | NY-11 | A to-do and a suggestion say who asked, in which room or email, and by when; a later reply from someone else doesn't change who asked, and the person can correct it | ☑️ |
-| NY-12 | Filter tasks by where they came from (a room, mail) and by who asked | ☑️ |
+| NY-12 | Pin a room or a person by right-click: Pinned shows only the pinned ones, each as a group, and Day shows everything; nothing is grouped by itself | ☑️ |
 | NY-13 | A to-do from a room opens the room at the message that asked, however far back within its 1,000 newest, and "Posty's notes" opens it at what Posty prepared | ☑️ |
-| NY-14 | Reminders say who asked and where too, and it can be corrected | ☑️ |
+| NY-14 | A to-do with a time says who asked and where too, and both can be corrected | ☑️ |
+| NY-15 | Tasks and reminders are one page, To do: late and today, Suggested, Later and No date, under two weeks with a mark for each; dropping one on a day moves it, and the old links open it | ☑️ |
+| NY-16 | When sets a day, a time, a repeat and an earlier reminder by clicking, or with only the keyboard | ☑️ |
+| NY-17 | Right-click a to-do for everything it can do, and Done, Move to, Remove and Unpin can be undone | ☑️ |
+| NY-18 | A reminder that has gone off stays until it's ticked; ticking a repeating one moves it to its next time | ☑️ |
+| NY-19 | Posty sets every part of a to-do in one call, and pins a room or person when asked | ☑️ |
 
 ## 10. Posty (chat)
 
@@ -175,6 +180,9 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-20 | Right-click a routine for Edit, Run now, Skip next time, Pause and Remove. A skip leaves out one run; skip, pause and their opposites can be undone, and Remove asks first. Posty can do the same when asked | ☑️ |
 | PC-21 | A routine's page says when it runs, what it does and how its runs went, and a run opens its chat. Its rows turn into fields in place, what's written is what the next run is told, and an older version can be put back | ☑️ |
 | PC-22 | Routines and wake-ups can be relied on: one missed while the app was closed or the computer slept runs once afterwards, two never overlap, times follow the clock of their place in summer and winter, a change or pause during a run counts from the next one, and an update keeps them all | 🟡 no Playwright check; backend tests in `test_routines_reliable.py`. Sleep on a real Windows PC not tried |
+| PC-23 | A file Posty can't read says why, on its chip before you send it and to Posty: a password, damage, a type it can't open, or a photo in HEIC. Pages that are pictures, pages left out of a long file, and pictures inside Word and PowerPoint files are named to Posty, never skipped silently | 🟡 partly checked |
+| PC-24 | On a model that can see (ChatGPT, Claude, Gemini), Posty looks at scans, scanned pages inside a PDF, and pictures attached to or pasted in a mail, when it opens them for your question: 5 pages at a time, the 10 newest in view. It can also look at any PDF page for a chart or a stamp. Judging new mail never sends pictures. A model that can't see is told so | 🟡 partly checked |
+| PC-25 | Pointing at a source number shows the document's exact lines with the words marked, found by code and never guessed; a scan names only its page. A click opens the PDF at that page | ☑️ |
 
 ## 11. Posty on mail
 
@@ -322,3 +330,19 @@ The plan: `docs/INTELLIGENCE_LAYER.md` (decisions, every place that changes, the
 | IL-50 | Night shift notices work you ask for again and again: the same request on 3 different days in 30, however it was worded, becomes one proposed habit with those requests as its evidence | M10 Consolidator (Night shift) | Three Friday requests worded differently → one habit; three on one day → none; unrelated ones → not joined | 🟡 no browser check, nothing new on screen; `test_night_groups.py` checks it with a stand-in for search by meaning |
 | IL-51 | Night shift learns how you like replies from what you changed in Posty's drafts before sending: the same kind of change in 5 replies becomes one proposed style note with those edits as its evidence; each edit is one row in the feedback log | M10 Consolidator (Night shift) | Five replies shortened the same way → one proposed style note; one-off edits, replies sent as drafted and their own replies → none | 🟡 no browser check; `test_night_groups.py` passes with the fake model |
 | IL-52 | Once a week Night shift tidies its own notes: duplicates become one with both sets of evidence, the older of two that disagree is shown as replaced, and what nothing has been behind for 90 days (60 for a suggestion) expires; your own notes never change and every change can be undone | M10 Consolidator (Night shift) | Duplicates → one with both; yours unchanged; restore an earlier version → back as it was, and left alone after | 🟡 no browser check; `test_night_tidy.py` passes |
+
+## 18. Documents
+
+The plan: `docs/DOCUMENTS_PAGE_PLAN.md`.
+
+| ID | Feature | Status |
+|---|---|---|
+| DC-1 | Recent: one line per file, newest first, under Today, This week, then months: its name, who or where it came from (a mail's sender, Uploaded, Posty), its type and when; a long month shows 8, the rest behind one line | ☑️ |
+| DC-2 | Search finds a file by its name, by who sent it, or by words inside it, and shows the line they were found on, marked | ☑️ |
+| DC-3 | Resting on a line shows the file's page in the empty margin beside it, covering nothing; no margin, no page | ☑️ |
+| DC-4 | A click opens the file in the same place, its page growing from beside the line; Back, Escape and the browser's Back find the list as it was; ← → step to the next file | ☑️ |
+| DC-5 | Opened, a file shows From (a click opens the mail) and Folder (a click changes it) above its pages; a scan shows its pages too | ☑️ |
+| DC-6 | Right-click a file: Ask Posty, Open its mail, Move to folder, Download, Only from mail (or wherever it's from), and Remove for one you added | ☑️ |
+| DC-7 | Folders: a file is moved with Undo; a folder is made, renamed, moved up or down and removed, and its files stay in Documents | ☑️ |
+| DC-8 | Add files with + or by dropping them on the page; one that can't be kept says why | ☑️ |
+| DC-9 | With reduced motion on, nothing slides or grows | ☑️ |

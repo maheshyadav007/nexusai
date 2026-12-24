@@ -66,8 +66,16 @@ def to_messages(messages: Sequence[BaseMessage]) -> tuple[list[Message], list[La
                 )
             )
         elif isinstance(message, ToolMessage):
+            # Set by the tool itself (tools._shown), never read out of its words: a mail could
+            # otherwise name a file and have it sent.
+            shown = message.artifact.get("pictures", []) if message.artifact else []
             converted.append(
-                Message("tool", _text_of(message.content), tool_call_id=message.tool_call_id)
+                Message(
+                    "tool",
+                    _text_of(message.content),
+                    tool_call_id=message.tool_call_id,
+                    picture_keys=list(shown),
+                )
             )
         elif isinstance(message, AIMessage):
             calls = [ToolCall(str(c["id"]), c["name"], c["args"]) for c in message.tool_calls]

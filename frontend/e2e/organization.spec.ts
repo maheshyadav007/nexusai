@@ -1,7 +1,8 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { IMAP_PORT, MAIL_CONTROL, SMTP_PORT } from "./ports";
 
 const USER = "tester@example.com";
-const CONTROL = "http://127.0.0.1:8767/";
+const CONTROL = MAIL_CONTROL;
 const post = async (request: APIRequestContext, path: string, data: unknown = {}) => {
   const response = await request.post(path, { data });
   expect(response.ok(), await response.text()).toBe(true);
@@ -16,7 +17,7 @@ test.beforeAll(async ({ request }) => {
 });
 
 test("Exact filing, Important, archive Undo and Restore work together", async ({ page, request }) => {
-  await post(request, "/api/commands/mail.accounts.save", { name: "organization", profile: { label: "Test mail", imap: { host: "127.0.0.1", port: 8143, secure: false }, smtp: { host: "127.0.0.1", port: 8025, secure: false }, auth: { user: USER } }, password: "test-password" });
+  await post(request, "/api/commands/mail.accounts.save", { name: "organization", profile: { label: "Test mail", imap: { host: "127.0.0.1", port: IMAP_PORT, secure: false }, smtp: { host: "127.0.0.1", port: SMTP_PORT, secure: false }, auth: { user: USER } }, password: "test-password" });
   await expect.poll(async () => (await post(request, "/api/queries/mail.status")).state).toBe("live");
   await post(request, "/api/commands/categories.save", { name: "PLM", mode: "exact", subject: "[PLM]", in_priority: false });
   // PLM ships on the Kept private side, whose mail stays out of Important; this one is read by the AI.

@@ -53,6 +53,7 @@ export function RoundCheck({ label, checked, onChange }: { label: string; checke
 
 /** Where a tick would be, for something the AI suggested: dashed, and not a box to tick. It
  *  becomes the person's own, and tickable, only once they accept it. */
-export function SuggestedCheck({ label, round = false }: { label: string; round?: boolean }) {
+export function SuggestedCheck({ label, round = false, onAccept }: { label: string; round?: boolean; onAccept?: () => void }) {
+  if (onAccept) return <button type="button" aria-label={label} onClick={onAccept} className="focus-ring press group/keep flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-dashed border-ink-faint text-ink-secondary hover:border-solid hover:border-ink-muted"><Icon name="check" className="h-3 w-3 opacity-0 group-hover/keep:opacity-100 group-focus-visible/keep:opacity-100" /></button>;
   return <span role="img" aria-label={label} className={`flex h-4 w-4 shrink-0 border border-dashed border-ink-faint ${round ? "rounded-full" : "rounded-sm"}`} />;
 }

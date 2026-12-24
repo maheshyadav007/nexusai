@@ -21,11 +21,15 @@ class ListDocuments(BaseModel):
     folder: str | None = Field(default=None, max_length=200)
     tag: str | None = Field(default=None, max_length=64)
     query: str = Field(default="", max_length=500)
-    limit: int = Field(default=200, ge=1, le=1000)
+    # In one of the person's folders, or in none of them.
+    filed: bool | None = None
+    limit: int = Field(default=200, ge=1, le=5000)
 
 
 class DocumentRow(BaseModel):
     sender: str | None = None
+    # The sender as a person reads it: their name, or the address when there's none.
+    from_name: str | None = None
     key: str
     name: str
     content_type: str
@@ -43,12 +47,16 @@ class DocumentRow(BaseModel):
     duplicate: bool = False
     # The page, slide or sheet a search by meaning found it on.
     place: str | None = None
+    # The line inside it that has the words searched for.
+    line: str | None = None
 
 
 class DocumentLibrary(BaseModel):
     documents: list[DocumentRow]
     folders: list[str]
     tags: list[str]
+    # How many match, of which `documents` holds the first.
+    total: int = 0
 
 
 class GetDocument(BaseModel):
@@ -105,6 +113,56 @@ class DocumentPreview(BaseModel):
     text: str
 
 
+class LookAtDocument(BaseModel):
+    """What a file looks like: its first page, or the one with the words searched for."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    key: str = Field(max_length=64)
+    query: str = Field(default="", max_length=500)
+    large: bool = False
+
+
+class PageSize(BaseModel):
+    width: float
+    height: float
+
+
+class DocumentLook(BaseModel):
+    kind: ReaderKind
+    # Empty when it can't be drawn. Then `text` is what there is to show.
+    pages: list[PageSize]
+    # Counted from 0.
+    page: int = 0
+    text: str = ""
+    # Goes on the picture's address, so a changed file isn't shown as it was.
+    version: str = ""
+    marks: list[PageBox] = Field(default_factory=list)
+
+
+class PageBox(BaseModel):
+    """A place on a page, as parts of its width and height."""
+
+    x: float
+    y: float
+    width: float
+    height: float
+    text: str = ""
+
+
+class GetPageText(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    key: str = Field(max_length=64)
+    page: int = Field(ge=0, le=5000)
+    query: str = Field(default="", max_length=500)
+
+
+class PageText(BaseModel):
+    lines: list[PageBox]
+    marks: list[PageBox]
+
+
 class UpdateDocument(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -125,6 +183,21 @@ class SaveFolders(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     folders: list[str] = Field(max_length=500)
+
+
+class RenameFolder(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(max_length=200)
+    to: str = Field(min_length=1, max_length=200)
+
+
+class RemoveFolder(BaseModel):
+    """The folder only. Its files stay, in no folder."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(max_length=200)
 
 
 class ReadDocumentAgain(BaseModel):

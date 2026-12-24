@@ -11,7 +11,7 @@ import { t } from "@/ui/strings";
 import { CitationMark } from "@/ui/primitives/Citation";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { useOpenSource } from "@/ui/features/sources/context";
-import { fullHref } from "@/ui/features/sources/kinds";
+import { fullHref, pageNumber } from "@/ui/features/sources/kinds";
 import { chatUrl } from "./links";
 import type { MessageSource } from "./parts";
 
@@ -43,13 +43,20 @@ const textOf = (node: ReactNode): string => (Array.isArray(node) ? node.map(text
 const CITE = "#cite-";
 const CitedSources = createContext<readonly MessageSource[]>([]);
 
-function Cited({ number }: { number: string }) {
+/** `cite` is the source's number, and which place in it when it's cited at several: 1, or 1-2. */
+function Cited({ cite }: { cite: string }) {
+  const [number = "", at] = cite.split("-");
   const sources = use(CitedSources);
   const preview = useOpenSource();
   const source = sources.find((item) => String(item.n) === number);
   if (!source) return <CitationMark number={number} label={t("chat.citation", { number })} />;
   const cited = sources.filter((item) => item.n);
-  return <CitationMark number={number} title={source.title} label={t("chat.citation", { number })} href={fullHref(source)} onOpen={() => preview.open(source, cited)} onOpenFull={() => preview.openFull(source)} />;
+  const place = at ? source.places?.[Number(at) - 1] : undefined;
+  const here = place ? { ...source, page: place.page } : source;
+  const page = source.kind === "doc" ? pageNumber(here.page) : null;
+  const title = page ? t("chat.citation.page", { title: source.title, page }) : source.title;
+  const proof = place?.words ? { before: place.before ?? "", words: place.words, after: place.after ?? "" } : undefined;
+  return <CitationMark number={number} title={title} proof={proof} label={t("chat.citation", { number })} href={fullHref(source)} onOpen={() => preview.open(here, cited)} onOpenFull={() => preview.openFull(source)} />;
 }
 
 const LINK = "focus-ring rounded-sm text-accent-default underline underline-offset-2";
@@ -82,7 +89,7 @@ const COMPONENTS: Components = {
   strong: ({ children }) => <strong className="font-medium">{children}</strong>,
   blockquote: ({ children }) => <blockquote className="my-2 border-l-2 border-line-strong pl-3 text-ink-secondary">{children}</blockquote>,
   hr: () => <hr className="my-4 border-line-subtle" />,
-  a: ({ href, children }) => (href?.startsWith(CITE) ? <Cited number={href.slice(CITE.length)} /> : <ChatLink href={href}>{children}</ChatLink>),
+  a: ({ href, children }) => (href?.startsWith(CITE) ? <Cited cite={href.slice(CITE.length)} /> : <ChatLink href={href}>{children}</ChatLink>),
   // A picture would load from wherever the model points, which could carry data out. It stays a link.
   img: ({ src, alt }) => (
     <a href={typeof src === "string" ? src : undefined} target="_blank" rel="noreferrer noopener" className="focus-ring rounded-sm text-accent-default underline underline-offset-2">

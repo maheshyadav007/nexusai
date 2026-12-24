@@ -41,11 +41,14 @@ const both = async (page: Page, id: string) => {
 test("PV-6 an agent is ready to connect, renamed, narrowed to some folders, switched off and removed, and reads only what's ticked", async ({ page, request, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/settings?section=general");
-  await page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name: "Follow system" }).click();
+  const followSystem = page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name: "Follow system" });
+  await followSystem.click();
+  // Picked only once it's saved; leaving sooner drops the save.
+  await expect(followSystem).toBeChecked();
   await page.goto("/addons");
   // One is there from the start, not connected; Add makes another the same way.
   const mine = page.getByTestId("integration-outside").filter({ hasText: "My agent" });
-  await expect(mine).toContainText("Read by Posty, tasks · Not connected yet");
+  await expect(mine).toContainText("Read by Posty, to-dos · Not connected yet");
   await expect(mine.getByRole("switch")).toHaveCount(0);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("menuitem", { name: "Agent that uses NexusAI" }).click();
@@ -104,7 +107,7 @@ test("PV-6 an agent is ready to connect, renamed, narrowed to some folders, swit
   await expect(page.getByRole("switch", { name: "Use Release agent" })).toBeChecked();
   await page.goto("/addons");
   const row = page.getByTestId("integration-outside").filter({ hasText: "Release agent" });
-  await expect(row).toContainText("2 folders, tasks · Not used yet");
+  await expect(row).toContainText("2 folders, to-dos · Not used yet");
 
   // Its key reads the ticked folder and nothing else.
   const found = await ask(request, key, "list_mail");

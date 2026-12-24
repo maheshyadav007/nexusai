@@ -460,9 +460,13 @@ test("MG-22 someone naming you makes one suggestion that says who and where; a t
   await matrixSay(request, thanks.source, ANA, text("Mahesh, thank you!", [ME]));
   await expect.poll(() => answersIn(request, thanks.id), { timeout: 20_000 }).toBe(1);
   expect((await tasks(request)).length).toBe(before);
-  await page.goto("/planner/tasks");
-  await page.getByRole("radio", { name: /Suggested/ }).click();
-  await expect(page.getByTestId("task").filter({ hasText: "Share the test plan with Ana" })).toBeVisible();
+  await page.goto("/planner");
+  const suggested = page.getByRole("region", { name: "Suggested" });
+  await expect(suggested).toBeVisible();
+  // Past the first few, the rest are a click away.
+  const more = suggested.getByRole("button", { name: /more$/ });
+  if (await more.count()) await more.click();
+  await expect(suggested.getByTestId("todo").filter({ hasText: "Share the test plan with Ana" })).toBeVisible();
   await shot(page, "MG-22");
 });
 

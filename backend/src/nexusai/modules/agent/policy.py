@@ -195,7 +195,7 @@ FILES, COMMANDS, MAIL, CATEGORIES, PLANNER, DATA, AGENTS = (
     "Commands",
     "Mail",
     "Categories and rules",
-    "Tasks and reminders",
+    "To do",
     "Your data",
     "Agents",
 )
@@ -295,14 +295,25 @@ TOOL_ENTRIES = (
         "data",
     ),
     ToolEntry("remove_rules", CATEGORIES, "Remove rules", "Delete mail rules.", "data"),
-    ToolEntry("list_tasks", PLANNER, "See tasks", "Read your task list.", "read"),
-    ToolEntry("create_tasks", PLANNER, "Add tasks", "Add tasks when you ask.", "data"),
-    ToolEntry("update_tasks", PLANNER, "Change tasks", "Edit or finish tasks.", "data"),
-    ToolEntry("remove_tasks", PLANNER, "Remove tasks", "Delete tasks.", "data"),
-    ToolEntry("list_reminders", PLANNER, "See reminders", "Read your reminders.", "read"),
-    ToolEntry("create_reminders", PLANNER, "Set reminders", "Set reminders when you ask.", "data"),
-    ToolEntry("update_reminders", PLANNER, "Change reminders", "Reschedule or snooze.", "data"),
-    ToolEntry("remove_reminders", PLANNER, "Remove reminders", "Delete reminders.", "data"),
+    ToolEntry("list_tasks", PLANNER, "See to-dos", "Read your to-dos.", "read"),
+    ToolEntry("create_tasks", PLANNER, "Add to-dos", "Add to-dos when you ask.", "data"),
+    ToolEntry("update_tasks", PLANNER, "Change to-dos", "Edit or tick to-dos.", "data"),
+    ToolEntry("remove_tasks", PLANNER, "Remove to-dos", "Delete to-dos.", "data"),
+    ToolEntry("pin_todos", PLANNER, "Pin groups", "Pin a room's or person's to-dos.", "data"),
+    ToolEntry("list_reminders", PLANNER, "See timed to-dos", "Read to-dos with a time.", "read"),
+    ToolEntry(
+        "create_reminders",
+        PLANNER,
+        "Add timed to-dos",
+        "Add to-dos with a time when you ask.",
+        "data",
+    ),
+    ToolEntry(
+        "update_reminders", PLANNER, "Change timed to-dos", "Reschedule, snooze or tick.", "data"
+    ),
+    ToolEntry(
+        "remove_reminders", PLANNER, "Remove timed to-dos", "Delete to-dos with a time.", "data"
+    ),
     ToolEntry("search_documents", DATA, "Search documents", "Find a document.", "read"),
     ToolEntry("list_documents", DATA, "List documents", "See documents and folders.", "read"),
     ToolEntry("read_document", DATA, "Read documents", "Open a document's text.", "read"),
@@ -507,7 +518,7 @@ SECTIONS: tuple[tuple[str, str], ...] = (
     ("Reading", "Search and read mail, documents, tasks and memory."),
     ("Mail", "File, mark and draft. Trash asks."),
     ("Sending", "Emails and messenger replies that leave."),
-    ("Tasks and reminders", "Add, change and finish."),
+    ("To do", "Add, change and tick."),
     ("Folders and rules", "Folders, and the rules that file mail."),
     ("Documents and memory", "Tags, notes, panels and your prompts. Deleting a document asks."),
     ("Routines", "Things that run by themselves."),
@@ -532,7 +543,7 @@ def section_of(entry: ToolEntry) -> str:
     return {
         MAIL: "Mail",
         CATEGORIES: "Folders and rules",
-        PLANNER: "Tasks and reminders",
+        PLANNER: "To do",
     }.get(entry.group, "Documents and memory")
 
 

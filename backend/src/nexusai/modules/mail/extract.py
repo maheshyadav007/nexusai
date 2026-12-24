@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 import zipfile
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import structlog
@@ -14,7 +15,7 @@ from nexusai.modules.mail.readers import OLE_BASED, READERS, ZIP_BASED
 log = structlog.get_logger()
 MAX_INPUT_BYTES = 50_000_000
 # Raised when what's read from a file changes, so document vectors show as out of date.
-EXTRACTOR_VERSION = 2
+EXTRACTOR_VERSION = 3
 MAX_TEXT_CHARS = 1_000_000
 ZIP_RATIO_LIMIT = 200
 TEXT_TYPES = {
@@ -81,7 +82,7 @@ def _html(data: bytes) -> str:
     return html.unescape(re.sub(r"<[^>]+>", " ", text))
 
 
-def _looks_like_text(data: bytes) -> bool:
+def looks_like_text(data: bytes) -> bool:
     start = data[:SNIFF_BYTES]
     if start.startswith((b"\xff\xfe", b"\xfe\xff", b"\xef\xbb\xbf")):
         return True
@@ -101,6 +102,38 @@ def _pdf_is_locked(data: bytes) -> bool:
     return bool(reader.is_encrypted and reader.decrypt("") == 0)
 
 
+def _unread_pages(data: bytes, text: str) -> str | None:
+    """Says which pages are pictures. Without it, a signed last page is missing and nobody knows."""
+    from nexusai.modules.mail.pdf_pages import survey
+
+    try:
+        pages = survey(data).pictured
+    except Exception as error:
+        log.info("pdf_survey_failed", error=type(error).__name__)
+        return None
+    if not pages:
+        return None
+    if not text.strip():
+        return "This is a scan. The AI can look at its pages, but search can't find words in them."
+    one = len(pages) == 1
+    return (
+        f"{numbered(pages)} {'is a picture' if one else 'are pictures'}. The AI can look at"
+        f" {'it' if one else 'them'}, but search can't find words in {'it' if one else 'them'}."
+    )
+
+
+def numbered(pages: Sequence[int]) -> str:
+    """Page 4, or Pages 2, 5–9 and so on."""
+    runs: list[list[int]] = []
+    for page in sorted(pages):
+        if runs and page == runs[-1][1] + 1:
+            runs[-1][1] = page
+        else:
+            runs.append([page, page])
+    shown = ", ".join(str(a) if a == b else f"{a}–{b}" for a, b in runs)
+    return f"Page {shown}" if len(pages) == 1 else f"Pages {shown}"
+
+
 def extract_detail(filename: str, data: bytes) -> Extraction:
     extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     if not data:
@@ -108,7 +141,12 @@ def extract_detail(filename: str, data: bytes) -> Extraction:
     if len(data) > MAX_INPUT_BYTES:
         return Extraction("", "too_large", "This file is too large to read, but it's kept here.")
     if extension in IMAGE_TYPES:
-        return Extraction("", "image", "Text in images can't be read yet.")
+        return Extraction(
+            "",
+            "image",
+            "This is a picture. The AI can look at it, but search can't find words in it.",
+        )
+    reason: str | None = None
     try:
         if extension in ZIP_BASED and data.startswith(OLE_HEADER):
             return Extraction(
@@ -134,7 +172,9 @@ def extract_detail(filename: str, data: bytes) -> Extraction:
             text = _zip_listing(data)
         elif extension in READERS:
             text = READERS[extension](data)
-        elif _looks_like_text(data):
+            if extension == "pdf":
+                reason = _unread_pages(data, text)
+        elif looks_like_text(data):
             # Source code and config come in more kinds than any list, so the content decides.
             text = _decode(data)
         else:
@@ -152,7 +192,7 @@ def extract_detail(filename: str, data: bytes) -> Extraction:
         return Extraction("", "failed", "This file looks damaged, so its text couldn't be read.")
     if not text.strip():
         if extension == "pdf":
-            return Extraction("", "no_text", "This looks like a scan, and scans can't be read yet.")
+            return Extraction("", "no_text", reason or "This PDF has no text.")
         return Extraction("", "no_text", "No text was found in this file.")
     if len(text) > MAX_TEXT_CHARS:
         return Extraction(
@@ -161,7 +201,7 @@ def extract_detail(filename: str, data: bytes) -> Extraction:
             "Only the start of this file was read, because it's very long.",
             True,
         )
-    return Extraction(text, "ready")
+    return Extraction(text, "ready", reason)
 
 
 def extract_text(filename: str, data: bytes) -> str:

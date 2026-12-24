@@ -42,8 +42,8 @@ test("desktop header integrates actions and exposes staged update controls", asy
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("nav-home-reads")).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await nav.getByRole("link", { name: "Tasks", exact: true }).scrollIntoViewIfNeeded();
-  await expect(nav.getByRole("link", { name: "Tasks", exact: true })).toBeInViewport();
+  await nav.getByRole("link", { name: "To do", exact: true }).scrollIntoViewIfNeeded();
+  await expect(nav.getByRole("link", { name: "To do", exact: true })).toBeInViewport();
   await nav.getByRole("link", { name: "Sessions", exact: true }).scrollIntoViewIfNeeded();
   await expect(nav.getByRole("link", { name: "Sessions", exact: true })).toBeInViewport();
   await expect(nav.getByRole("link", { name: "Today", exact: true })).toBeInViewport();

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Tooltip } from "./Tooltip";
 import { usePlace } from "./Track";
 
-export type RulerTone = "past" | "problem" | "next" | "ahead";
+export type RulerTone = "past" | "problem" | "next" | "ahead" | "new";
 
 export interface RulerMark {
   id: string;
@@ -24,6 +24,8 @@ const TONES: Record<RulerTone, string> = {
   problem: "border-2 border-status-warning",
   next: "bg-time-now",
   ahead: "bg-ink-primary",
+  // Being added: where it will go.
+  new: "border-2 border-time-now",
 };
 
 // The rest of a tall column is a count, so a busy hour never grows the ruler.
@@ -39,6 +41,15 @@ function Place({ at, className, children }: { at: number; className: string; chi
   return <span ref={ref} className={`nx-ruler-at ${className}`}>{children}</span>;
 }
 
+/** One square, with its name on hover. The list under a ruler says the same, so it isn't a Tab stop. */
+export function RulerSquare({ mark }: { mark: RulerMark }) {
+  return (
+    <Tooltip content={mark.label} side="top">
+      <button type="button" tabIndex={-1} aria-label={mark.label} data-tone={mark.tone} onClick={mark.onOpen} className={`block h-3 w-3 rounded-xs ${TONES[mark.tone]}`} />
+    </Tooltip>
+  );
+}
+
 /** A day from midnight to midnight: what ran, now, and what's to come. The list under it says the
  *  same in words, so its marks aren't stops for the Tab key. */
 export function DayRuler({ label, now, nowLabel, next, columns, hours }: { label: string; now: number; nowLabel: string; next: number | null; columns: readonly RulerColumn[]; hours: readonly string[] }) {
@@ -49,11 +60,7 @@ export function DayRuler({ label, now, nowLabel, next, columns, hours }: { label
           const over = column.marks.length > MOST_IN_A_COLUMN ? column.marks.length - MOST_IN_A_COLUMN + 1 : 0;
           return (
             <Place key={`${column.at}-${column.marks[0]?.id}`} at={column.at} className="bottom-1 flex flex-col-reverse items-center gap-1">
-              {column.marks.slice(0, over ? MOST_IN_A_COLUMN - 1 : undefined).map((mark) => (
-                <Tooltip key={mark.id} content={mark.label} side="top">
-                  <button type="button" tabIndex={-1} aria-label={mark.label} data-tone={mark.tone} onClick={mark.onOpen} className={`block h-3 w-3 rounded-xs ${TONES[mark.tone]}`} />
-                </Tooltip>
-              ))}
+              {column.marks.slice(0, over ? MOST_IN_A_COLUMN - 1 : undefined).map((mark) => <RulerSquare key={mark.id} mark={mark} />)}
               {over ? <span className="text-xs tabular-nums text-ink-muted">+{over}</span> : null}
             </Place>
           );

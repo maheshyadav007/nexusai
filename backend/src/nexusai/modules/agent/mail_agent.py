@@ -512,7 +512,7 @@ def open_work_lines(db: Database, thread: int) -> str:
             (thread,),
         ),
         *db.fetch_all(
-            "SELECT 'reminder' AS kind, id, title, due_at AS due FROM reminders WHERE thread = ? AND fired = 0 ORDER BY id",
+            "SELECT 'reminder' AS kind, id, title, due_at AS due FROM reminders WHERE thread = ? AND completed IS NULL ORDER BY id",
             (thread,),
         ),
     ]
@@ -705,7 +705,7 @@ def decisions(ctx: Context) -> str:
         (
             "Suggested reminders",
             "reminder",
-            "SELECT id, title AS text FROM reminders WHERE proposed = 1 AND fired = 0",
+            "SELECT id, title AS text FROM reminders WHERE proposed = 1 AND completed IS NULL",
         ),
         (
             "Work that looks done",
@@ -1430,7 +1430,8 @@ class Triage:
                 continue
             title, when = _title(item["title"]), str(item["when"])[:16]
             current = db.fetch_all(
-                "SELECT id, due_at, source FROM reminders WHERE thread = ? AND fired = 0 ORDER BY id LIMIT 1",
+                "SELECT id, due_at, source FROM reminders WHERE thread = ? AND completed IS NULL"
+                " ORDER BY id LIMIT 1",
                 (thread,),
             )
             if current:
@@ -1481,7 +1482,7 @@ class Triage:
             return
         # Only work it was shown: this conversation's, or its matter's.
         table, still_open = (
-            ("tasks", "status != 'done'") if kind == "task" else ("reminders", "fired = 0")
+            ("tasks", "status != 'done'") if kind == "task" else ("reminders", "completed IS NULL")
         )
         rows = ctx.bus.db.fetch_all(
             f"SELECT id, title, proposed FROM {table} WHERE id = ? AND {still_open}"  # noqa: S608
