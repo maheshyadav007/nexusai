@@ -366,3 +366,103 @@ def test_a_wakeup_set_in_a_room_carries_on_there_and_a_mention_cant_set_one(
         assert f"Message room {room}: PLM core" in str(script.requests[-1].messages)
         results = [m.text for m in script.requests[-1].messages if m.role == "tool"]
         assert "AI is off" not in results[-1] and "check back" in results[-1]
+
+
+def test_who_asked_can_be_corrected_cleared_and_left_alone(
+    settings: Config, script: Script
+) -> None:
+    script.reply = calls(("propose_task", {"title": "Share the test plan"}))
+    with app(settings) as client:
+        room_of(client)
+        hears(client, said("ask", "plm", fake.ANA, "@Mahesh share the test plan?", ago(minutes=2)))
+        wait(lambda: turns() and idle(), "the run")
+        (task,), _ = todos(client)
+        kept = {"id": task["id"], "title": task["title"], "proposed": False}
+        # A save that says nothing about it leaves who asked, and their id.
+        post(client, "tasks.save", kept)
+        (task,), _ = todos(client)
+        assert (task["asked_by"], bool(task["asked_by_id"])) == (fake.ANA["display_name"], True)
+        # Another name is another person, so the id goes. The room stays.
+        post(client, "tasks.save", {**kept, "asked_by": " Jin "})
+        (task,), _ = todos(client)
+        assert (task["asked_by"], task["asked_by_id"], task["room_name"]) == (
+            "Jin",
+            None,
+            "PLM core",
+        )
+        post(client, "tasks.save", {**kept, "asked_by": ""})
+        (task,), _ = todos(client)
+        assert task["asked_by"] == "" and task["room_name"] == "PLM core"
+        # The same for a reminder, and for a new one.
+        when = "2031-05-02T09:00"
+        post(client, "reminders.save", {"title": "Call", "when": when, "asked_by": "Ana"})
+        _, (reminder,) = todos(client)
+        assert reminder["asked_by"] == "Ana"
+        post(client, "reminders.save", {"id": reminder["id"], "title": "Call Ana", "when": when})
+        assert todos(client)[1][0]["asked_by"] == "Ana"
+        post(
+            client,
+            "reminders.save",
+            {"id": reminder["id"], "title": "Call", "when": when, "asked_by": "Jin"},
+        )
+        assert todos(client)[1][0]["asked_by"] == "Jin"
+
+
+def test_mail_todos_name_who_asked_not_who_wrote_last(settings: Config, script: Script) -> None:
+    with app(settings) as client:
+        room_of(client)
+
+        def mail(sender: str, date: str, role: str = "inbox") -> int:
+            with db().transaction() as tx:
+                uid = tx.execute("SELECT COUNT(*) FROM messages").fetchone()[0] + 1
+                row = tx.execute(
+                    "INSERT INTO messages (account, folder, folder_role, uid, message_id, thread_id,"
+                    " subject, from_name, from_addr, to_json, cc_json, date, snippet, own_text,"
+                    " clean_text, text, read, flagged, signed) VALUES ('a', ?, ?, ?, ?, 7, 'Plan',"
+                    " ?, 'x@corp.example', '[]', '[]', ?, '', '', '', '', 1, 0, 0)",
+                    (role, role, uid, f"m{uid}", sender, date),
+                )
+                return int(row.lastrowid or 0)
+
+        first = mail("Omar", ago(days=3))
+        mail("Lena", ago(days=2))
+        post(client, "tasks.save", {"title": "Send it", "thread": 7})
+        post(client, "reminders.save", {"title": "Ask", "when": "2031-05-02T09:00", "thread": 7})
+        # Written after the to-dos were made, by someone else and by the person.
+        mail("Jin", "2031-01-01T00:00:00+00:00")
+        mine = mail("Me", "2031-01-02T00:00:00+00:00", "sent")
+        (task,), (reminder,) = todos(client)
+        assert (task["asked_by"], reminder["asked_by"]) == ("Lena", "Lena")
+        for source, who in ((first, "Omar"), (mine, None)):
+            with db().transaction() as tx:
+                tx.execute("UPDATE tasks SET source_message = ?", (source,))
+            assert todos(client)[0][0]["asked_by"] == who
+
+
+def test_a_room_opens_as_far_back_as_the_message_that_asked(
+    settings: Config, script: Script
+) -> None:
+    with app(settings) as client:
+        room = room_of(client)
+        hears(
+            client,
+            *(
+                said(f"n{i}", "plm", fake.JIN, f"Note {i}", ago(minutes=2000 - i))
+                for i in range(1300)
+            ),
+        )
+        ids = {
+            row["source_message_id"]: row["id"]
+            for row in db().fetch_all("SELECT id, source_message_id FROM chat_messages")
+        }
+
+        def first(reach: int | None) -> int:
+            view = post(client, "messages.room", {"id": room, "limit": 200, "reach": reach})
+            assert view["total"] == 1300 and view["messages"][-1]["text"] == "Note 1299"
+            return int(view["first"])
+
+        assert first(None) == first(ids["n1250"]) == 1101
+        # The message is the 901st, with what came before it above.
+        assert first(ids["n900"]) == 881
+        # Too far back, or gone: the newest, as usual.
+        assert first(ids["n10"]) == first(999_999) == 1101

@@ -26,7 +26,8 @@ class Task(BaseModel):
     matter: int | None = None
     # Why a later email shows it done, until the person closes it or keeps it.
     looks_done: str | None = None
-    # The messenger room and message that asked, and who did: filled by code, never by a model.
+    # The messenger room and message that asked: filled by code, never by a model. Who did is
+    # what the person wrote, else who sent that message or email; "" when they cleared it.
     room: int | None = None
     room_name: str | None = None
     room_message: int | None = None
@@ -56,6 +57,8 @@ class SaveTask(BaseModel):
     due: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     thread: int | None = None
     proposed: bool = False
+    # Who asked, in the person's words. None leaves it as it is, "" clears it.
+    asked_by: str | None = Field(default=None, max_length=200)
 
 
 class TaskAction(BaseModel):
@@ -92,7 +95,8 @@ class Reminder(BaseModel):
     window_end: str | None = None
     # The last day it goes off, YYYY-MM-DD.
     until: str | None = None
-    # The messenger room and message that asked, and who did: filled by code, never by a model.
+    # The messenger room and message that asked: filled by code, never by a model. Who did is
+    # what the person wrote, else who sent that message or email; "" when they cleared it.
     room: int | None = None
     room_name: str | None = None
     room_message: int | None = None
@@ -126,6 +130,8 @@ class SaveReminder(BaseModel):
     window_start: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     window_end: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    # Who asked, as in SaveTask.
+    asked_by: str | None = Field(default=None, max_length=200)
 
 
 class SnoozeReminder(BaseModel):

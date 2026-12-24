@@ -814,13 +814,23 @@ NUMBERED = (
 )
 
 
-def view(db: Database, room: int, before: int | None, limit: int) -> RoomView:
+# How far back a room opens to reach one message, and what's shown above it.
+REACH_AT_MOST = 1000
+REACH_ABOVE = 20
+
+
+def view(
+    db: Database, room: int, before: int | None, limit: int, reach: int | None = None
+) -> RoomView:
     found = get_room(db, room)
     manifests = {source.id: source for source in sources(db)}
     total = int(
         db.fetch_all("SELECT COUNT(*) AS n FROM chat_messages WHERE room = ?", (room,))[0]["n"]
     )
     upto = min(before - 1, total) if before else total
+    found_at = number_of(db, reach) if reach else None
+    if found_at and found_at[0] == room and found_at[1] > upto - REACH_AT_MOST:
+        limit = min(max(limit, upto - found_at[1] + 1 + REACH_ABOVE), REACH_AT_MOST)
     first = max(upto - limit + 1, 1)
     rows = db.fetch_all(
         f"SELECT * FROM ({NUMBERED}) WHERE number BETWEEN ? AND ? ORDER BY number",  # noqa: S608

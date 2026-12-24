@@ -49,7 +49,7 @@ import { Mascot } from "@/ui/primitives/Mascot";
 import { factsOf, failureOf, roomReplyNeedsAttention, followUpsOf, sourcesOf, isFinished, mergeResults, showsItsWork, splitQuote, textOf, timeOf, toBlocks, toolName, type ToolPart, type Versions, installedName, approvalCall } from "./parts";
 import { ThinkingTrace } from "./ThinkingTrace";
 import { inkFor, splitMentions } from "./people";
-import { askAbout, NewLine, placeRoomMessages, RoomBar, roomAsChat, startedInRoom, useRoomLines } from "./RoomMessages";
+import { askAbout, NewLine, placeRoomMessages, type OpenAt, RoomBar, roomAsChat, startedInRoom, useRoomLines } from "./RoomMessages";
 import { PastWakeUp, WaitingWakeUps, WakeUpMarker } from "./WakeUps";
 import { isWaiting, placeWakeUps } from "./placeWakeUps";
 import type { ShownMessage, WakeUp } from "@/ui/client/contracts.generated";
@@ -373,7 +373,7 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
     </ContextMenu>
   );
   if (!roomAgent) return answer;
-  return <RoomPostyReply agent={roomAgent} preview={text} mustShow={!settled || pending.size > 0 || roomReplyNeedsAttention(message)}>{answer}</RoomPostyReply>;
+  return <RoomPostyReply turn={turn} agent={roomAgent} preview={text} mustShow={!settled || pending.size > 0 || roomReplyNeedsAttention(message)}>{answer}</RoomPostyReply>;
 }
 
 /** What the model was sent for this chat's last answer, opened with /prompt. */
@@ -403,7 +403,7 @@ export function FinalPrompt({ session, open, onOpenChange }: { session: string; 
 const OPEN_TASK: readonly string[] = ["queued", "working", "input_required"];
 
 /** The one conversation view: the dock, the session page and setup all use it. */
-export function ChatView({ id, initial, active, footer, full = false, autoFocus = false }: { id: string; initial: UIMessage[]; active: boolean; footer?: React.ReactNode; full?: boolean; autoFocus?: boolean }) {
+export function ChatView({ id, initial, active, footer, full = false, autoFocus = false, at }: { id: string; initial: UIMessage[]; active: boolean; footer?: React.ReactNode; full?: boolean; autoFocus?: boolean; at?: OpenAt }) {
   const [acknowledged, setAcknowledged] = useChatDraft(`managed-warning:${id}`, false);
   const openTasks = useTeamTasks(true).data?.tasks ?? [];
   const handedOut = openTasks.filter((task) => task.assigner_session === id && OPEN_TASK.includes(task.state));
@@ -430,7 +430,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   const agentName = agentNames(session.data?.session.agent);
   // A room's chat: the room's own messages show in it, with Posty's turns among them.
   const room = session.data?.session.room ?? 0;
-  const roomLines = useRoomLines(room);
+  const roomLines = useRoomLines(room, at?.message ?? null);
   const managed = isManagedSession(session.data?.session);
   const format = useDateTime();
   const setModel = useSetSessionModel();
@@ -451,6 +451,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filled]);
   const log = useRef<HTMLDivElement>(null);
+  const aim = at?.message ? `[data-room-message="${at.message}"]` : at?.turn ? `[data-turn="${at.turn}"]` : null;
   // The chat scrolls by itself once, to the end when it opens. After that it never moves on its
   // own, so what's being read stays put while an answer arrives below (2026-12-02: being at the
   // end used to turn following back on, so it chased the answer after all).
@@ -536,8 +537,15 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
       return;
     }
     if (opened.current || (!messages.length && !roomLines.messages.length)) return;
+    // Opened at one place, the room's messages above it have to be there first.
+    if (aim && !roomLines.messages.length) return;
     opened.current = true;
-    log.current?.scrollTo?.({ top: log.current.scrollHeight });
+    const place = (box: HTMLElement) => {
+      const target = aim ? box.querySelector<HTMLElement>(aim) : null;
+      // Near the top, with a little of what came before.
+      box.scrollTop = target ? box.scrollTop + target.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 4 : box.scrollHeight;
+    };
+    if (log.current) place(log.current);
     // Parts that draw a moment later (sources, steps, an answer's actions) would leave the last
     // line short of the bottom, so it keeps to the bottom while they settle (2026-12-05).
     const until = performance.now() + SETTLE_MS;
@@ -545,11 +553,11 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
     const keep = () => {
       const box = log.current;
       if (!box || settling.current !== until || performance.now() > until) return;
-      box.scrollTop = box.scrollHeight;
+      place(box);
       requestAnimationFrame(keep);
     };
     requestAnimationFrame(keep);
-  }, [messages, anchored, roomLines.messages]);
+  }, [messages, anchored, roomLines.messages, aim]);
   // When the space for the conversation changes (queued messages, files or a longer draft below
   // it), the bottom stays in view if it was.
   useEffect(() => {
@@ -635,14 +643,14 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
     });
   };
   const roomBubbles = (list: readonly ShownMessage[] | undefined) =>
-    (list ?? []).map((message, at, all) => (
+    (list ?? []).map((message, index, all) => (
       <Fragment key={`room-${message.id}`}>
         {message.id === roomLines.firstNew ? <NewLine /> : null}
         <ContextMenu items={message.deleted ? [] : [
           { id: "copy", label: t("menu.copy"), icon: "copy", onSelect: () => void copyText(message.text) },
           { id: "ask", label: t("rooms.askAbout", { agent: agentName }), icon: "chat", onSelect: () => askRoom(message) },
         ]}>
-        <div data-testid="room-message" data-mine={message.from_me || undefined} className="flex flex-col">
+        <div data-testid="room-message" data-room-message={message.id} aria-current={message.id === at?.message || undefined} data-mine={message.from_me || undefined} className={`flex flex-col ${message.id === at?.message ? "rounded-lg bg-selected" : ""}`}>
           <UserMessage
             message={roomAsChat(message, message.reply_to ? bySourceId.get(message.reply_to) : undefined)}
             side={message.from_me ? "right" : "left"}
@@ -650,7 +658,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             persistentTime
             verifiedMentions={message.mentions ?? []}
             namesMe={message.tags.includes("mentions_me")}
-            {...(!message.from_me && (at === 0 || all[at - 1]!.sender_id !== message.sender_id || message.id === roomLines.firstNew) ? { name: message.sender } : {})}
+            {...(!message.from_me && (index === 0 || all[index - 1]!.sender_id !== message.sender_id || message.id === roomLines.firstNew) ? { name: message.sender } : {})}
             extra={message.deleted ? null : (
               <span data-testid="room-ask">
                 <ActionButton label={t("rooms.askAbout", { agent: agentName })} onClick={() => askRoom(message)}>

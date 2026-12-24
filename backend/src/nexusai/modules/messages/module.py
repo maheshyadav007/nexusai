@@ -100,7 +100,7 @@ def list_rooms(query: ListRooms, ctx: Context) -> RoomList:
 
 @messages_module.query("messages.room")
 def get_room(query: GetRoom, ctx: Context) -> RoomView:
-    return store.view(ctx.bus.db, query.id, query.before, query.limit)
+    return store.view(ctx.bus.db, query.id, query.before, query.limit, query.reach)
 
 
 @messages_module.command("messages.read")

@@ -2,6 +2,17 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-24
+
+**New**
+- Tasks and reminders say who asked, and in which room or email. Click the room to open it at the message that asked. If a name is wrong, open the task and correct Asked by.
+- Filter tasks by where they came from (a room, or mail) and by who asked.
+- A task or reminder from a room has a link to what Posty prepared for it, such as Posty's notes.
+
+**Changed**
+- A task's date is at the end of its row, so dates line up. Under Today it isn't repeated.
+- Suggested no longer says everything came from your mail.
+
 ## 2026-12-23
 
 **New**

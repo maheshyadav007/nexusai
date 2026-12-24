@@ -4,10 +4,8 @@ import { useEffect, useState } from "react";
 import type { Task } from "@/ui/client/contracts.generated";
 import { useDateOnly, useRelativeTime, useShortDate } from "@/ui/client/format";
 import { AddBar, DuePicker } from "./AddBar";
-import { useAgentName, useRemoveTask, useSaveTask, useTasks } from "@/ui/client/work";
+import { useRemoveTask, useSaveTask, useTasks } from "@/ui/client/work";
 import { AskAgent } from "@/ui/features/agent/AskAgent";
-import { Icon } from "@/ui/icons";
-import { useLeadName } from "@/ui/client/home";
 import { RoundCheck, SuggestedCheck } from "@/ui/primitives/Checkbox";
 import { Button } from "@/ui/primitives/Button";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
@@ -22,11 +20,12 @@ import { Presence, Rise } from "@/ui/primitives/Motion";
 import { ListGroup, MetaDot } from "@/ui/primitives/List";
 import { Page } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
+import { Popover } from "@/ui/primitives/Popover";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Select } from "@/ui/primitives/Select";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { t, tn, type StringKey } from "@/ui/strings";
-import { SourceChip } from "@/ui/features/sources/SourceChip";
+import { AskedByField, originBits, PreparedButton } from "./Origin";
 
 const STATUSES = [
   { value: "todo", label: t("tasks.status.todo") },
@@ -56,9 +55,6 @@ function Check({ task, onChange }: { task: Task; onChange: (done: boolean) => vo
 }
 
 function TaskRow({ task }: { task: Task }) {
-  const lead = useLeadName();
-  // Suggestions come from the Mail agent, while it reads mail, so it is named, not the lead.
-  const suggester = useAgentName()("mail") || lead;
   const save = useSaveTask();
   const remove = useRemoveTask();
   const formatDay = useDateOnly();
@@ -68,7 +64,7 @@ function TaskRow({ task }: { task: Task }) {
   useEffect(() => setTitle(task.title), [task.title]);
   useEffect(() => setNotes(task.notes), [task.notes]);
   const overdue = task.status !== "done" && task.due !== null && task.due !== undefined && task.due < today();
-  const update = (changes: Partial<ReturnType<typeof fields>>) => save.mutate({ ...fields(task), ...changes });
+  const update = (changes: Partial<ReturnType<typeof fields>> & { asked_by?: string }) => save.mutate({ ...fields(task), ...changes });
   const done = task.status === "done";
   return (
     <Rise as="li" settle="position">
@@ -84,35 +80,35 @@ function TaskRow({ task }: { task: Task }) {
         meta={
           <span className="flex min-w-0 items-center gap-2">
             {[
-              task.proposed ? <span key="proposed" className="text-ink-secondary">{t("tasks.proposed", { name: suggester })}</span> : null,
-              task.due ? <span key="due" className={overdue ? "font-medium text-status-danger" : ""}>{formatDay(task.due)}</span> : null,
-              task.source_ref ? <SourceChip key="source" source={task.source_ref} look="inline" /> : null,
-              task.source === "agent" && !task.proposed ? <span key="agent">{t("tasks.byAgent")}</span> : null,
+              ...originBits(task),
               task.looks_done ? <span key="looks" className="font-medium text-status-success">{t("today.looksDone")}</span> : null,
               task.notes ? <span key="notes" className="min-w-0 truncate">{task.notes.split("\n")[0]}</span> : null,
             ].filter(Boolean).flatMap((item, index) => (index ? [<MetaDot key={`dot-${index}`} />, item] : [item]))}
           </span>
         }
         aside={
-          task.proposed ? (
-            <span className="flex shrink-0 items-center gap-1">
+          <>
+            {/* Under Today the heading already says the day. */}
+            {task.due && (task.proposed || task.due !== today()) ? <span className={`shrink-0 text-sm tabular-nums ${overdue ? "font-medium text-status-danger" : "text-ink-muted"}`}>{formatDay(task.due)}</span> : null}
+            {task.proposed ? <span className="flex shrink-0 items-center gap-1">
               <Button variant="quiet" onClick={() => remove.mutate(task.id)}>
                 {t("tasks.dismiss")}
               </Button>
               <Button variant="primary" onClick={() => update({ proposed: false })}>
                 {t("tasks.keep")}
               </Button>
-            </span>
-          ) : null
+            </span> : null}
+          </>
         }
       >
-        <div className="grid gap-3 md:grid-cols-2">
-          <div className="md:col-span-2">
+        <div className="grid gap-3 md:grid-cols-3">
+          <div className="md:col-span-3">
             <Field label={t("tasks.title")}>{({ invalid, ...control }) => <Input invalid={invalid} value={title} onChange={(event) => setTitle(event.target.value)} onBlur={() => title.trim() && title !== task.title && update({ title: title.trim() })} {...control} />}</Field>
           </div>
-          <Field label={t("tasks.statusLabel")}>{({ id }) => <Select id={id} value={task.status} options={STATUSES} onChange={(status) => update({ status: status as Task["status"] })} />}</Field>
+          <AskedByField value={task.asked_by ?? ""} onSave={(asked_by) => update({ asked_by })} />
           <Field label={t("tasks.due")}>{({ invalid, ...control }) => <Input className="py-1" type="date" invalid={invalid} value={task.due ?? ""} onChange={(event) => update({ due: event.target.value || null })} {...control} />}</Field>
-          <div className="md:col-span-2">
+          <Field label={t("tasks.statusLabel")}>{({ id }) => <Select id={id} value={task.status} options={STATUSES} onChange={(status) => update({ status: status as Task["status"] })} />}</Field>
+          <div className="md:col-span-3">
             <Field label={t("tasks.notes")}>{({ invalid, ...control }) => <Textarea invalid={invalid} rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} onBlur={() => notes !== task.notes && update({ notes })} {...control} />}</Field>
           </div>
         </div>
@@ -123,6 +119,7 @@ function TaskRow({ task }: { task: Task }) {
             {task.completed ? ` · ${t("tasks.finished", { when: relative(task.completed) })}` : ""}
           </p>
           <div className="flex items-center gap-1">
+            <PreparedButton item={task} />
             <AskAgent context={[`task:${task.id}`]} title={task.title} label={t("tasks.doIt")} text={t("tasks.doIt.prompt")} quiet={false} />
             <IconButton icon="trash" label={t("tasks.remove", { title: task.title })} onClick={() => remove.mutate(task.id)} />
           </div>
@@ -135,13 +132,27 @@ function TaskRow({ task }: { task: Task }) {
   );
 }
 
+const ANY = "any";
+/** Where a task came from, as the filter names it: a room, mail, or nowhere. */
+const place = (task: Task) => (task.room && task.room_name ? `room:${task.room}` : task.source_ref ? "mail" : "");
+
+/** Each value once, by name, under one that means any. */
+function choices(any: string, found: readonly (readonly [value: string, label: string])[]) {
+  return [{ value: ANY, label: any }, ...[...new Map(found.filter(([value]) => value))].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label))];
+}
+
 export function TasksScreen() {
   const tasks = useTasks(true);
   const save = useSaveTask();
   const [view, setView] = useState<View>("open");
   const [title, setTitle] = useState("");
   const [due, setDue] = useState<string | null>(null);
-  const all = tasks.data?.tasks ?? [];
+  const [where, setWhere] = useState(ANY);
+  const [asker, setAsker] = useState(ANY);
+  const every = tasks.data?.tasks ?? [];
+  const all = every.filter((task) => (where === ANY || place(task) === where) && (asker === ANY || task.asked_by === asker));
+  const filtered = where !== ANY || asker !== ANY;
+  const clear = () => { setWhere(ANY); setAsker(ANY); };
   const suggested = all.filter((task) => task.proposed);
   const open = all.filter((task) => !task.proposed && task.status !== "done");
   const done = all.filter((task) => task.status === "done");
@@ -155,26 +166,37 @@ export function TasksScreen() {
       <PageHeader
         title={t("nav.tasks")}
         summary={tasks.data ? [tn("tasks.summary", open.length), overdue ? t("tasks.overdueCount", { count: overdue }) : null].filter(Boolean).join(" · ") : undefined}
-        action={<Segmented hideLabel label={t("tasks.show")} value={view} onChange={setView} options={[
+        action={<><Segmented hideLabel label={t("tasks.show")} value={view} onChange={setView} options={[
           { value: "open", label: t("tasks.view.open", { count: open.length }) },
           { value: "suggested", label: t("tasks.view.suggested", { count: suggested.length }) },
-        ]} />}
+        ]} />
+        <Popover label={t("tasks.filter")} trigger={<IconButton icon="filter" label={t("tasks.filter")} className={filtered ? "bg-selected text-ink-primary" : ""} />}>
+          <div className="flex flex-col gap-3">
+            <Field label={t("tasks.filter.where")}>{({ id }) => <Select id={id} value={where} onChange={setWhere} options={choices(t("tasks.filter.anywhere"), every.map((task) => [place(task), task.room_name ?? t("nav.mail")]))} />}</Field>
+            <Field label={t("tasks.askedBy")}>{({ id }) => <Select id={id} value={asker} onChange={setAsker} options={choices(t("tasks.filter.anyone"), every.map((task) => [task.asked_by ?? "", task.asked_by ?? ""]))} />}</Field>
+            {filtered ? <div className="flex justify-end"><Button variant="quiet" onClick={clear}>{t("tasks.filter.clear")}</Button></div> : null}
+          </div>
+        </Popover></>}
       />
       <AddBar label={t("tasks.new")} placeholder={t("tasks.new.placeholder")} icon="add" value={title} onChange={setTitle} onSubmit={add} pending={save.isPending} ready={Boolean(title.trim())} picker={<DuePicker value={due} onChange={setDue} />} />
       {save.isError ? <ErrorState title={t("planner.saveFailed")} description={save.error.message} /> : null}
       {tasks.isPending ? <Skeleton className="h-6 w-full" /> : null}
       {tasks.isError ? <ErrorState title={t("tasks.error")} onRetry={() => void tasks.refetch()} /> : null}
-      {tasks.isSuccess && shown.length === 0 ? <EmptyState done={view === "open"} icon="tasks" title={t(view === "open" ? "tasks.empty" : "tasks.empty.suggested")} /> : null}
+      {tasks.isSuccess && shown.length === 0 && filtered ? <EmptyState icon="filter" title={t("tasks.empty.filtered")} action={<Button onClick={clear}>{t("tasks.filter.clearAll")}</Button>} /> : null}
+      {tasks.isSuccess && shown.length === 0 && !filtered ? <EmptyState done={view === "open"} icon="tasks" title={t(view === "open" ? "tasks.empty" : "tasks.empty.suggested")} /> : null}
       <Presence>
         {groups.map((group) => (
           <Rise key={group.key ?? "all"} settle="position">
-            <ListGroup title={group.key ? t(group.key) : t("tasks.view.suggestedTitle")} detail={String(group.rows.length)} {...(group.key === "tasks.group.overdue" ? { tone: "danger" as const } : {})}>
-              <Presence>
-                {group.rows.map((task) => (
-                  <TaskRow key={task.id} task={task} />
-                ))}
-              </Presence>
-            </ListGroup>
+            {group.key ? (
+              <ListGroup title={t(group.key)} detail={String(group.rows.length)} {...(group.key === "tasks.group.overdue" ? { tone: "danger" as const } : {})}>
+                <Presence>{group.rows.map((task) => <TaskRow key={task.id} task={task} />)}</Presence>
+              </ListGroup>
+            ) : (
+              // The tab already names them and counts them.
+              <ul aria-label={t("tasks.suggestions")} className="flex flex-col gap-2">
+                <Presence>{group.rows.map((task) => <TaskRow key={task.id} task={task} />)}</Presence>
+              </ul>
+            )}
           </Rise>
         ))}
       </Presence>

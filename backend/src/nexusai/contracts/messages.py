@@ -358,6 +358,9 @@ class GetRoom(BaseModel):
     # The newest `limit` messages before this number, or the newest of all.
     before: int | None = Field(default=None, ge=1)
     limit: int = Field(default=200, ge=1, le=1000)
+    # Also as far back as this message (its id), within the 1,000 newest: a to-do opens the one
+    # that asked.
+    reach: int | None = None
 
 
 class MarkRoomRead(BaseModel):

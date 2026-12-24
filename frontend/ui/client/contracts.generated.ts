@@ -3333,6 +3333,7 @@ export type Status29 = "todo" | "in_progress" | "done";
 export type Due5 = string | null;
 export type Thread16 = number | null;
 export type Proposed4 = boolean;
+export type AskedBy1 = string | null;
 export type Id117 = number;
 export type Id118 = number;
 export type Title33 = string;
@@ -3354,7 +3355,7 @@ export type Until2 = string | null;
 export type Room2 = number | null;
 export type RoomName1 = string | null;
 export type RoomMessage1 = number | null;
-export type AskedBy1 = string | null;
+export type AskedBy2 = string | null;
 export type AskedById1 = string | null;
 export type PreparedIn1 = number | null;
 export type IncludeDone2 = boolean;
@@ -3371,6 +3372,7 @@ export type Days2 = (0 | 1 | 2 | 3 | 4 | 5 | 6)[] | null;
 export type WindowStart1 = string | null;
 export type WindowEnd1 = string | null;
 export type Until3 = string | null;
+export type AskedBy3 = string | null;
 export type Id120 = number;
 export type Minutes = number;
 export type Id121 = number;
@@ -3834,6 +3836,7 @@ export type First = number;
 export type Id136 = number;
 export type Before3 = number | null;
 export type Limit8 = number;
+export type Reach = number | null;
 export type Id137 = number;
 export type Id138 = number;
 export type Pinned4 = boolean | null;
@@ -10143,6 +10146,7 @@ export interface SaveTask {
   due?: Due5;
   thread?: Thread16;
   proposed?: Proposed4;
+  asked_by?: AskedBy1;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -10177,7 +10181,7 @@ export interface Reminder {
   room?: Room2;
   room_name?: RoomName1;
   room_message?: RoomMessage1;
-  asked_by?: AskedBy1;
+  asked_by?: AskedBy2;
   asked_by_id?: AskedById1;
   prepared_in?: PreparedIn1;
   [k: string]: unknown;
@@ -10215,6 +10219,7 @@ export interface SaveReminder {
   window_start?: WindowStart1;
   window_end?: WindowEnd1;
   until?: Until3;
+  asked_by?: AskedBy3;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -10953,6 +10958,7 @@ export interface GetRoom {
   id: Id136;
   before?: Before3;
   limit?: Limit8;
+  reach?: Reach;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
