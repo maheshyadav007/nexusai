@@ -4,7 +4,8 @@ import type { AgentMap, CheckId, CheckList, GetAgentMap, GetRunTree, ListChecks,
 import type { ExportData, ExportStarted, GetResources, Resources } from "./contracts.generated";
 import type { ChatEntries, ChatThings, FindChatThings, ListChatEntries } from "./contracts.generated";
 import type { EditQueued, GetSessionQueue, ListUnreadAnswers, QueueMessage, RemoveQueued, SessionQueue, UnreadAnswers } from "./contracts.generated";
-import type { ListWakeUps, WakeUpId, WakeUpList } from "./contracts.generated";
+import type { GetRoutineDay, ListWakeUps, RoutineDay, SaveRoutine, SaveWakeUp, SkipRoutine, WakeUp, WakeUpId, WakeUpList } from "./contracts.generated";
+import type { DocumentLook, GetPageText, LookAtDocument, PageText, RemoveFolder, RenameFolder } from "./contracts.generated";
 import type { GetSubjectTags, SubjectTags } from "./contracts.generated";
 import type { HiddenFromAi, HideByRule, HideFromAi, HideFromAiPreview, HidePreview, UndoHide } from "./contracts.generated";
 import type { ConnectMcpConnection, ListMcpCalls, ListMcpConnections, McpCalls, McpConnection, McpConnectionAdded, McpConnections, PrepareMcpConnection, RemoveMcpConnection, UpdateMcpConnection } from "./contracts.generated";
@@ -343,6 +344,8 @@ interface Commands {
   "mail.send": [SendDraft, MailDone];
   "documents.update": [UpdateDocument, DocumentDone];
   "documents.saveFolders": [SaveFolders, DocumentDone];
+  "documents.renameFolder": [RenameFolder, DocumentDone];
+  "documents.removeFolder": [RemoveFolder, DocumentDone];
   "documents.remove": [RemoveDocument, DocumentDone];
   "documents.readAgain": [ReadDocumentAgain, DocumentDone];
   "semantic.download": [DownloadModel, SemanticStatus];
@@ -368,6 +371,8 @@ interface Commands {
   "wakeups.cancel": [WakeUpId, AgentDone];
   "wakeups.undo": [WakeUpId, AgentDone];
   "wakeups.runNow": [WakeUpId, AgentDone];
+  "wakeups.save": [SaveWakeUp, AgentDone];
+  "wakeups.seen": [WakeUpId, AgentDone];
   "session.seen": [SessionAction, AgentDone];
   "session.rename": [RenameSession, AgentDone];
   "session.pin": [PinSession, AgentDone];
@@ -441,6 +446,8 @@ interface Commands {
   "routines.restore": [RestoreRoutine, RoutineDetail];
   "routines.seen": [RoutineId, AgentDone];
   "routines.runNow": [RoutineId, AgentDone];
+  "routines.save": [SaveRoutine, RoutineDetail];
+  "routines.skipNext": [SkipRoutine, RoutineList];
   "activity.undo": [UndoActivity, AgentDone];
   "agentQueue.act": [QueueAction, AgentDone];
   "mailAgent.retryLearning": [GetMailAgentSettings, AgentDone];
@@ -541,6 +548,8 @@ interface Queries {
   "semantic.status": [GetSemanticStatus, SemanticStatus];
   "documents.list": [ListDocuments, DocumentLibrary];
   "documents.get": [GetDocument, DocumentPreview];
+  "documents.look": [LookAtDocument, DocumentLook];
+  "documents.pageText": [GetPageText, PageText];
   "pst.imports": [GetPstImports, PstImports];
   "panels.board": [GetPanelBoard, PanelBoard];
   "panels.results": [GetPanelResults, PanelResults];
@@ -569,6 +578,7 @@ interface Queries {
   "session.get": [SessionAction, SessionView];
   "chat.choice": [GetChatChoice, ChatChoice];
   "wakeups.list": [ListWakeUps, WakeUpList];
+  "wakeups.get": [WakeUpId, WakeUp];
   "session.queue": [GetSessionQueue, SessionQueue];
   "sessions.unread": [ListUnreadAnswers, UnreadAnswers];
   "chat.entries": [ListChatEntries, ChatEntries];
@@ -620,6 +630,7 @@ interface Queries {
   "routines.list": [ListRoutines, RoutineList];
   "routines.get": [RoutineId, RoutineDetail];
   "routines.attention": [Record<string, never>, RoutineList];
+  "routines.day": [GetRoutineDay, RoutineDay];
   "jobs.list": [ListJobs, JobList];
   "activity.list": [ListActivity, ActivityList];
   "agentQueue.get": [GetAgentQueue, AgentQueue];

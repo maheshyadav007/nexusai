@@ -3,10 +3,11 @@
 import { useState, type ReactNode } from "react";
 import type { ContextMode } from "@/ui/client/contracts.generated";
 import { Button } from "@/ui/primitives/Button";
-import { Field } from "@/ui/primitives/Field";
+import { Field, useFieldRows } from "@/ui/primitives/Field";
 import { Input } from "@/ui/primitives/Input";
 import { Select } from "@/ui/primitives/Select";
 import { t } from "@/ui/strings";
+import { Fold } from "./routines/DaySections";
 
 export const MEMORY_DEFAULT = "default";
 
@@ -31,6 +32,7 @@ export const savedRunOptions = (values: RunOptionValues) => ({
 
 export function MoreOptions({ values, onChange, children }: { values: RunOptionValues; onChange: (values: RunOptionValues) => void; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const rows = useFieldRows();
   const memories = [
     { value: MEMORY_DEFAULT, label: t("schedules.context.default") },
     { value: "trim", label: t("context.mode.trim") },
@@ -38,12 +40,19 @@ export function MoreOptions({ values, onChange, children }: { values: RunOptionV
   ];
   return (
     <div className="flex flex-col gap-3">
-      <div>
-        <Button variant="quiet" className="-mx-3" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? "schedules.fewer" : "schedules.more")}</Button>
-      </div>
+      {rows ? (
+        <div className="flex gap-3">
+          <span className="w-day shrink-0" />
+          <Fold open={open} onToggle={() => setOpen(!open)}>{t(open ? "schedules.fewer" : "schedules.more")}</Fold>
+        </div>
+      ) : (
+        <div>
+          <Button variant="quiet" className="-mx-3" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? "schedules.fewer" : "schedules.more")}</Button>
+        </div>
+      )}
       {open ? (
         <>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className={`grid gap-3 ${rows ? "" : "md:grid-cols-2"}`}>
             <Field label={t("schedules.context")}>{({ invalid, id }) => <Select id={id} invalid={invalid} value={values.memory} options={memories} onChange={(memory) => onChange({ ...values, memory })} />}</Field>
             {values.memory !== "auto_compact" ? <Field label={t("schedules.keep")} hint={t("context.keep.hint")}>{({ invalid, ...control }) => <Input type="number" min={0} invalid={invalid} value={values.keep} onChange={(event) => onChange({ ...values, keep: event.target.value })} {...control} />}</Field> : null}
           </div>

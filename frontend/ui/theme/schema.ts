@@ -30,6 +30,8 @@ export const themeSchema = z
       status: z.strictObject({ success: hex, warning: hex, danger: hex }),
       agent: z.strictObject({ running: hex, waiting: hex, done: hex, failed: hex }),
       line: z.strictObject({ subtle: hex, strong: hex }),
+      // The present moment and what comes next, on the Routines page's day.
+      time: z.strictObject({ now: hex }),
       // Letterpress: the light under words pressed into the desk, and the edge above them.
       press: z.strictObject({ below: hex, above: hex }),
       // The colors of anything the agents do for you, so AI looks the same everywhere.
@@ -69,7 +71,7 @@ export const themeSchema = z
     radius: z.strictObject({ xs: size, sm: size, md: size, lg: size, sheet: size, full: size }),
     shadow: z.strictObject({ raised: z.string(), overlay: z.string(), sheet: z.string() }),
     motion: z.strictObject({ fast: z.string(), normal: z.string(), slow: z.string(), generation: z.string(), press: z.string(), easing: z.string() }),
-    layout: z.strictObject({ content: size, page: size, sidebar: size, folderList: size, rail: size, guide: size, onboarding: size, railWide: size, dock: size, dockHeight: size, reading: size, mailList: size, mattersList: size, topbar: size, popover: size, menu: size, drawer: size, dialog: size, modal: size, modalHeight: size, aura: size, quick: size, quickHeight: size, wheel: size, thumb: size, thumbWide: size, day: size, timeline: size, stamp: size, seal: size, envelope: size, island: size, islandWidth: size, field: size, fieldNarrow: size, fieldWide: size, menuMin: size, countColumn: size, stepPane: size, chart: size }),
+    layout: z.strictObject({ content: size, page: size, sidebar: size, folderList: size, rail: size, guide: size, onboarding: size, railWide: size, dock: size, dockHeight: size, reading: size, mailList: size, mattersList: size, topbar: size, popover: size, menu: size, drawer: size, dialog: size, modal: size, modalHeight: size, aura: size, quick: size, quickHeight: size, wheel: size, thumb: size, beside: size, besideWide: size, thumbWide: size, day: size, timeline: size, stamp: size, seal: size, envelope: size, island: size, islandWidth: size, field: size, fieldNarrow: size, fieldWide: size, menuMin: size, countColumn: size, stepPane: size, chart: size, ruler: size }),
     // What sits over what: content raised in its page, the chat dock, dialogs and previews over
     // the dock, then menus, tooltips and toasts over everything.
     layer: z.strictObject({ raised: layer, dock: layer, dialog: layer, float: layer }),
@@ -109,6 +111,7 @@ export const CONTRAST_PAIRS = [
   ["status.success", "surface.page"],
   ["status.warning", "surface.page"],
   ["status.danger", "surface.page"],
+  ["time.now", "surface.page"],
   ["ink.inverse", "surface.inverse"],
   ["island.ink", "island.bg"],
   ["island.muted", "island.bg"],

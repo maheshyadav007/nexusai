@@ -7,11 +7,34 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **New**
 - Posty can look at scans and pictures in your mail and documents, not only ones you attach: a scanned contract, a signed last page inside a normal PDF, a photo, or a screenshot pasted in an email. It works on ChatGPT, Claude and Gemini, and Posty looks only when it opens the file for you. Details in pictures aren't masked. Search still can't find words inside them.
 - Point at a source number in an answer to see the exact lines from the document, with the words marked. For a scan it names the page. Click it to open a PDF at that page.
+- Documents is one clean list, newest first: each file's name, who or where it came from, its type and when. Rest on a line and its page appears in the empty margin beside it. A click opens the file in the same place, growing from that page, and Back takes you to the list as you left it.
+- Search in Documents also finds a file by who sent it, and shows the line your words are on. In a PDF they're marked on the page.
+- Scanned PDFs show their pages, though the words in them can't be searched yet.
+- Folders in Documents can be renamed and removed; their files stay. Moving a file has Undo.
+- The Routines page shows your day. A ruler has a mark for each run and one for now; under it are Needs you, Today, Later and Waiting. What already ran is behind "2 done". All, beside Day, lists everything by name with how it last went, and finds one as you type. On an empty page there are four routines to start from.
+- Wake-ups from every chat are on that page too, at their time. A click opens the chat; right-click has Edit, Run now and Cancel, and Cancel can be undone. You can give one another time there, or ask Posty to.
+- Posty can wait for one mail or one room message: "when Ravi mails the quote, compare it with last year's", "when someone answers in the PLM room, tell me". It carries on in the same chat when that comes, once. The wait never ends by itself; cancel it when you no longer need it. In a room where Posty is off, it says it can't wait there.
+- Skip next time leaves out one run of a routine and keeps the rest. Posty can do it too: "skip tomorrow's news".
+- Tasks and reminders say who asked, and in which room or email. Click the room to open it at the message that asked. If a name is wrong, open the task and correct Asked by.
+- Filter tasks by where they came from (a room, or mail) and by who asked.
+- A task or reminder from a room has a link to what Posty prepared for it, such as Posty's notes.
+
+**Changed**
+- In Documents, everything a file or folder can do is on right-click, and you can drop files anywhere on the page. The Home folder is a link at the end of Folders. Tags are no longer on this page; the ones you have are kept.
+- Right-click a routine for Edit, Run now, Skip next time, Pause and Remove, instead of a switch and a ⋯ menu.
+- A routine's page is one short read: when it runs, what it does and its runs. The pencil turns those lines into fields where they stand. Older versions are in the right-click menu on its name.
+- A task's date is at the end of its row, so dates line up. Under Today it isn't repeated.
+- Suggested no longer says everything came from your mail.
 
 **Fixed**
 - Posty says what it couldn't read, and why, instead of answering as if a file were empty: a password, damage, an iPhone photo (HEIC), or the rest of a long file. A file you attach shows it before you send.
 - Posty reads PowerPoint tables, grouped text and notes, Word headers, and Excel formulas that have no saved result.
 - A screenshot pasted from Outlook, or a small one attached to an email, is no longer hidden as a logo. This applies to new mail.
+- Changing a routine's instructions on its page now changes what it does. It showed the new ones and ran the old ones.
+- The first change to a routine can be put back; what it was before wasn't kept.
+- A routine paused while a run was waiting to start no longer runs it anyway.
+- After the computer wakes from sleep, routines notice within a minute that their time has passed.
+- Turning a routine back on, or saving one, whose only time has passed is refused with a reason, instead of running at once.
 
 ## 2026-12-23
 

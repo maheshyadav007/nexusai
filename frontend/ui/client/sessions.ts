@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { command, query } from "./api";
-import type { SessionRow, CreateSession, DecideApproval, DecideApprovals, Permissions, ToolApproval } from "./contracts.generated";
+import type { SessionRow, CreateSession, DecideApproval, DecideApprovals, Permissions, SaveWakeUp, ToolApproval } from "./contracts.generated";
 import { useState } from "react";
 import { useHomeReady } from "./home";
 
@@ -49,7 +49,11 @@ export const useEditQueued = () => useSessionCommand((input: { id: number; text:
 export const useRemoveQueued = () => useSessionCommand((id: number) => command("session.queue.remove", { id }));
 // A chat's wake-ups. Whatever changes them says so (wakeups.changed), so nothing asks again here.
 export const useWakeUps = (session: string) => useQuery({ queryKey: ["wakeups", session], queryFn: () => query("wakeups.list", { session }) });
-export const useWakeUpAction = () => useMutation({ mutationFn: ({ action, id }: { action: "cancel" | "undo" | "runNow"; id: number }) => command(`wakeups.${action}`, { id }) });
+/** Every chat's that wait, run or need the person, for the Routines page. */
+export const useAllWakeUps = () => useQuery({ queryKey: ["wakeups", "all"], queryFn: () => query("wakeups.list", {}) });
+export const useWakeUp = (id: number) => useQuery({ queryKey: ["wakeups", "one", id], queryFn: () => query("wakeups.get", { id }), retry: false });
+export const useSaveWakeUp = () => useMutation({ mutationFn: (input: SaveWakeUp) => command("wakeups.save", input) });
+export const useWakeUpAction = () => useMutation({ mutationFn: ({ action, id }: { action: "cancel" | "undo" | "runNow" | "seen"; id: number }) => command(`wakeups.${action}`, { id }) });
 // Chats with an answer the person hasn't seen; the backend decides, so every screen agrees.
 export const useUnreadAnswers = () => useQuery({ queryKey: ["unread-answers"], queryFn: () => query("sessions.unread", {}) });
 // What / and @ offer, from the one registry, and what @ points at as the person types.

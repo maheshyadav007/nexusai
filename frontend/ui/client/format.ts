@@ -46,6 +46,27 @@ export function useShortDate(): (value: string) => string {
   };
 }
 
+/** When a file came: its time today, "Yesterday", the weekday this week, and its date before that. */
+export function useRecentDate(): (value: string) => string {
+  const { data } = useSettings();
+  const short = useShortDate();
+  const locale = DATE_ORDER[data?.date_format ?? "system"];
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
+  const words = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  return (value) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    const now = new Date();
+    const before = (days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - days).toDateString();
+    if (date.toDateString() === before(1)) {
+      const said = words.format(-1, "day");
+      return said.charAt(0).toLocaleUpperCase(locale) + said.slice(1);
+    }
+    for (let days = 2; days <= 6; days += 1) if (date.toDateString() === before(days)) return weekday.format(date);
+    return short(value);
+  };
+}
+
 /** When something is set for or happened: "14:30" today, "Thu 09:00" in the week ahead, and
  *  "Sat 19 Dec, 09:00" beyond it or before today. On the same day as `beside`, just the time. */
 export function useWhen(): (value: string, beside?: string) => string {
@@ -65,6 +86,39 @@ export function useWhen(): (value: string, beside?: string) => string {
     if (date > now && date < week) return `${weekday.format(date)} ${clock.format(date)}`;
     return `${weekday.format(date)} ${(date.getFullYear() === now.getFullYear() ? day : year).format(date)}, ${clock.format(date)}`;
   };
+}
+
+/** A run's time in a narrow column: "10:00 AM" today, "Fri 9:00 AM" within a week either way, and
+ *  "Jan 28, 9:00 AM" beyond it. `today` puts the word before today's time. */
+export function useRunTime(): (value: string, today?: string) => string {
+  const { data } = useSettings();
+  const locale = DATE_ORDER[data?.date_format ?? "system"];
+  const time = data?.time_format ?? "system";
+  const clock = new Intl.DateTimeFormat(locale, { timeStyle: "short", ...(time === "system" ? {} : { hour12: time === "12" }) });
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
+  const day = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
+  return (value, today) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    const now = new Date();
+    const at = clock.format(date);
+    if (date.toDateString() === now.toDateString()) return today ? `${today} ${at}` : at;
+    // A week from today has today's weekday, so it needs its date.
+    const from = (days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+    return date >= from(-6) && date < from(7) ? `${weekday.format(date)} ${at}` : `${day.format(date)}, ${at}`;
+  };
+}
+
+/** An hour of the day on a scale: "6 AM", or "06:00" on a 24-hour clock. */
+export function useHour(): (hour: number) => string {
+  const { data } = useSettings();
+  const locale = DATE_ORDER[data?.date_format ?? "system"];
+  const time = data?.time_format ?? "system";
+  const chosen = time === "system" ? {} : { hour12: time === "12" };
+  const short = new Intl.DateTimeFormat(locale, { hour: "numeric", ...chosen });
+  const full = new Intl.DateTimeFormat(locale, { timeStyle: "short", ...chosen });
+  const twelve = short.resolvedOptions().hour12;
+  return (hour) => (twelve ? short : full).format(new Date(2000, 0, 1, hour % 24));
 }
 
 /** Just the time, for a message in today's conversation. */

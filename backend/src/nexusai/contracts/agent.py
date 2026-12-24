@@ -1123,15 +1123,39 @@ class ListSchedules(BaseModel):
     pass
 
 
+class WaitFor(BaseModel):
+    """The one mail or room message a wake-up waits for, looked for with no model. Everything
+    given has to match."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    on: Literal["mail", "message"]
+    # An address, a domain or a name; in a room, who wrote it.
+    sender: str = Field(default="", max_length=200)
+    # Any of these words, anywhere in it.
+    words: str = Field(default="", max_length=500)
+    # Mail only.
+    subject: str = Field(default="", max_length=200)
+    mentions_me: bool = False
+    urgent: bool = False
+    # Messages only: the room, and the message (its id) that has to be answered.
+    room: int | None = None
+    answer_to: int | None = None
+
+
 class WakeUp(BaseModel):
-    """A time set in a chat for its agent to carry on there (WAKEUPS_AND_TODOS_PLAN §4)."""
+    """A routine that runs once, in the chat it was set in: at a time, or when a mail or a room
+    message comes (WAKEUPS_AND_TODOS_PLAN §4)."""
 
     id: int
     # The chat it wakes. A new one, once the chat it was set in was archived.
     session: str
     purpose: str
-    # In UTC.
-    due: str
+    # In UTC. None when it waits for something to come rather than a time.
+    due: str | None
+    waits_for: WaitFor | None = None
+    # That in words: "Mail from Ravi".
+    waits_text: str = ""
     set_by: Literal["person", "posty", "app"]
     set_at: str
     # The run it was set in, to show it on that message.
@@ -1144,6 +1168,8 @@ class WakeUp(BaseModel):
     error: str | None
     # Its own run, once it started.
     turn: int | None
+    # Its chat's title, for a list across chats.
+    chat: str = ""
 
 
 class WakeUpList(BaseModel):
@@ -1151,13 +1177,26 @@ class WakeUpList(BaseModel):
 
 
 class ListWakeUps(BaseModel):
-    session: str
+    # One chat's, or, left out, every chat's that still wait, run or need the person.
+    session: str | None = None
 
 
 class WakeUpId(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: int
+
+
+class SaveWakeUp(BaseModel):
+    """Changes one that hasn't run. What's left out stays; a time or a wait replaces the other."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    purpose: str | None = Field(default=None, min_length=1, max_length=1000)
+    # YYYY-MM-DDTHH:MM in this computer's time.
+    when: str | None = Field(default=None, max_length=40)
+    waits_for: WaitFor | None = None
 
 
 class RoutineCheck(BaseModel):
@@ -1256,6 +1295,8 @@ class RoutineRow(BaseModel):
     name: str
     # When it runs, as a sentence: "Every Friday at 16:00", "When new mail arrives from acme.com".
     trigger: str
+    # What it waits for, in a few words: "Mail from acme.com", "Every 5 minutes". Empty at a time.
+    waits_text: str = ""
     enabled: bool
     # proposed: tried, waiting for Keep it; kept: runs.
     status: Literal["kept", "proposed"]
@@ -1271,6 +1312,11 @@ class RoutineRow(BaseModel):
     next_run: str | None = None
     last_run: RoutineRunRow | None = None
     trial: RoutineRunRow | None = None
+    # Its next run was moved past the one it would have had (Skip next time).
+    skipped: bool = False
+    # Runs again and again, so one can be skipped; and one whose last time has passed.
+    repeats: bool = True
+    over: bool = False
     version: int
 
 
@@ -1317,6 +1363,54 @@ class SetRoutineInputs(BaseModel):
 
     id: int
     arguments: dict[str, str] = Field(max_length=20)
+
+
+class SkipRoutine(BaseModel):
+    """Leaves out a routine's next run, or takes that back."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    skip: bool = True
+
+
+class SaveRoutine(BaseModel):
+    """Everything the routine's own page changes, saved together as one version: what starts it,
+    in the shape of its kind, and what a run is told."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    schedule: Schedule | None = None
+    trigger: SaveTrigger | None = None
+    check: SaveCheck | None = None
+    success_check: str = Field(default="", max_length=2000)
+    arguments: dict[str, str] = Field(default_factory=dict, max_length=20)
+
+
+class DayMark(BaseModel):
+    """One thing on today's ruler: a routine's run or a wake-up, past or to come."""
+
+    # In UTC.
+    time: str
+    # queued: its time came and it waits for the model or for its last run to end.
+    state: Literal["done", "problem", "running", "queued", "upcoming"]
+    name: str
+    routine: int | None = None
+    wakeup: int | None = None
+    # The run itself, once there is one: its chat, checked result and what it said.
+    run: int | None = None
+    session: str | None = None
+    result: Literal["done", "nothing_new", "needs_you", "failed"] | None = None
+    summary: str | None = None
+
+
+class RoutineDay(BaseModel):
+    marks: list[DayMark]
+
+
+class GetRoutineDay(BaseModel):
+    model_config = ConfigDict(extra="forbid")
 
 
 class RestoreRoutine(BaseModel):

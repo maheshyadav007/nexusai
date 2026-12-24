@@ -378,6 +378,9 @@ TOOL_ENTRIES = (
         "data",
     ),
     ToolEntry("list_wakeups", AGENTS, "See wake-ups", "See the chat's wake-ups.", "read"),
+    ToolEntry(
+        "change_wakeup", AGENTS, "Move wake-ups", "Change a wake-up's time, or run it now.", "data"
+    ),
     ToolEntry("cancel_wakeup", AGENTS, "Cancel wake-ups", "Cancel one in the chat.", "data"),
 )
 TOOLS_BY_NAME = {entry.name: entry for entry in TOOL_ENTRIES}

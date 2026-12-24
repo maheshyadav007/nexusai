@@ -15,7 +15,7 @@ from tzlocal import get_localzone_name
 
 from nexusai.contracts.agent import Schedule, ScheduleRow
 from nexusai.kernel.database import Migration
-from nexusai.kernel.module import Context
+from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import channel, checks
 from nexusai.modules.planner import module as planner
 
@@ -38,7 +38,7 @@ ALTER TABLE schedules ADD COLUMN updated TEXT;
 """,
 )
 # A closed laptop can skip any timer, so the wait is capped and the clock is re-read on waking.
-LONGEST_SLEEP_SECONDS = 300
+LONGEST_SLEEP_SECONDS = 60
 OVERDUE_NOTICE_KIND = "overdue"
 CONTEXT_MIGRATION = Migration(
     "agent_schedule_context_001",
@@ -114,6 +114,20 @@ def next_scheduled_run(schedule: Schedule, after: datetime) -> str | None:
     if schedule.until and candidate[:10] > schedule.until:
         return None
     return result.isoformat()
+
+
+def upcoming(schedule: Schedule) -> str:
+    """Its next run, refused when there is none: a time that has passed must neither run at once
+    nor sit there switched on."""
+    now = datetime.now(UTC)
+    found = next_scheduled_run(schedule, now)
+    if found is None:
+        raise CommandError(
+            "schedule.never", "It would never run again. Pick a later end date first.", 422
+        )
+    if datetime.fromisoformat(found) <= now:
+        raise CommandError("schedule.past", "That time has passed. Pick a later one.", 422)
+    return found
 
 
 def initialize_timezones(ctx: Context) -> None:
@@ -458,10 +472,14 @@ class Scheduler:
             following = None if schedule.every == "once" else next_scheduled_run(schedule, instant)
             with self.ctx.bus.unit_of_work() as work:
                 # Once done, or past its end date, it turns itself off rather than sit there idle.
-                work.tx.execute(
-                    "UPDATE schedules SET next_run = ?, last_run = ?, enabled = ? WHERE id = ?",
-                    (following, stamp, int(following is not None), schedule.id),
+                # Paused, skipped or moved since it was read: that stands, and this isn't due.
+                due = work.tx.execute(
+                    "UPDATE schedules SET next_run = ?, last_run = ?, enabled = ?"
+                    " WHERE id = ? AND enabled = 1 AND next_run = ?",
+                    (following, stamp, int(following is not None), schedule.id, row["next_run"]),
                 )
+                if due.rowcount != 1:
+                    continue
                 work.emit(
                     "schedule.due",
                     {"id": schedule.id},

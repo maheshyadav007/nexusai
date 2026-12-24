@@ -287,6 +287,8 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
     received = _now()
     touched: dict[int, int] = defaultdict(int)
     tagged: list[MessageTagged] = []
+    # New from other people and recent enough to start something, by room.
+    fresh_in: dict[int, list[int]] = defaultdict(list)
 
     def held(sent_at: str) -> Held | None:
         """Why this message is only stored and tagged. A first import is what the source says is
@@ -369,6 +371,13 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
                 )
                 counts["added"] += 1
                 touched[room_row["id"]] += 1
+                if (
+                    "from_me" not in found
+                    and message.kind != "system"
+                    and not deleted_at
+                    and held(sent_at) is None
+                ):
+                    fresh_in[room_row["id"]].append(identifier)
                 tagged += _events(
                     identifier, room_row, batch.source, message, found, sent_at, held(sent_at)
                 )
@@ -470,7 +479,13 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
         for room_id, changed in touched.items():
             work.emit(
                 "message.received",
-                {"room": room_id, "source": batch.source, "batch": batch_id, "changed": changed},
+                {
+                    "room": room_id,
+                    "source": batch.source,
+                    "batch": batch_id,
+                    "changed": changed,
+                    "new": fresh_in[room_id],
+                },
                 source=SOURCE,
                 trace_id=ctx.trace_id,
             )
@@ -814,13 +829,23 @@ NUMBERED = (
 )
 
 
-def view(db: Database, room: int, before: int | None, limit: int) -> RoomView:
+# How far back a room opens to reach one message, and what's shown above it.
+REACH_AT_MOST = 1000
+REACH_ABOVE = 20
+
+
+def view(
+    db: Database, room: int, before: int | None, limit: int, reach: int | None = None
+) -> RoomView:
     found = get_room(db, room)
     manifests = {source.id: source for source in sources(db)}
     total = int(
         db.fetch_all("SELECT COUNT(*) AS n FROM chat_messages WHERE room = ?", (room,))[0]["n"]
     )
     upto = min(before - 1, total) if before else total
+    found_at = number_of(db, reach) if reach else None
+    if found_at and found_at[0] == room and found_at[1] > upto - REACH_AT_MOST:
+        limit = min(max(limit, upto - found_at[1] + 1 + REACH_ABOVE), REACH_AT_MOST)
     first = max(upto - limit + 1, 1)
     rows = db.fetch_all(
         f"SELECT * FROM ({NUMBERED}) WHERE number BETWEEN ? AND ? ORDER BY number",  # noqa: S608

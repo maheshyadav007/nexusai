@@ -45,6 +45,9 @@
       "subtle": "#33302D",
       "strong": "#6B655E"
     },
+    "time": {
+      "now": "#F07A56"
+    },
     "ai": {
       "one": "#6B5A54",
       "two": "#7A6660",
@@ -190,6 +193,8 @@
     "quickHeight": "460px",
     "wheel": "360px",
     "thumb": "112px",
+    "beside": "96px",
+    "besideWide": "160px",
     "thumbWide": "240px",
     "day": "112px",
     "timeline": "480px",
@@ -204,7 +209,8 @@
     "menuMin": "224px",
     "countColumn": "48px",
     "stepPane": "320px",
-    "chart": "520px"
+    "chart": "520px",
+    "ruler": "80px"
   },
   "scale": {
     "text": {

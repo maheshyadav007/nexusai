@@ -4,6 +4,7 @@ import { useState } from "react";
 import { participantHandle } from "@/ui/client/messageIdentity";
 import { useRoom } from "@/ui/client/messages";
 import { useSession } from "@/ui/client/sessions";
+import type { OpenAt } from "@/ui/features/assistant/RoomMessages";
 import { SessionChat } from "@/ui/features/assistant/SessionChat";
 import { SESSION_STATES } from "@/ui/features/sessions/SessionsScreen";
 import { Icon } from "@/ui/icons";
@@ -17,7 +18,7 @@ import { Pressable } from "@/ui/primitives/Pressable";
 import { t } from "@/ui/strings";
 
 /** The room keeps its identity while Posty works privately alongside its human conversation. */
-export function RoomConversation({ room, session }: { room: number; session: string }) {
+export function RoomConversation({ room, session, at }: { room: number; session: string; at?: OpenAt | undefined }) {
   const view = useRoom(room);
   const run = useSession(session);
   const [details, setDetails] = useState(false);
@@ -45,7 +46,7 @@ export function RoomConversation({ room, session }: { room: number; session: str
       </header>
       <div className="mx-auto flex min-h-0 w-full max-w-reading flex-1 flex-col">
         {view.isError ? <div className="p-4"><ErrorState title={t("rooms.error")} onRetry={() => void view.refetch()} /></div> : null}
-        <SessionChat key={session} id={session} full />
+        <SessionChat key={session} id={session} full at={at} />
       </div>
       <Dialog title={t("rooms.details")} description={row?.name} open={details} onOpenChange={setDetails}>
         <div className="flex min-w-0 flex-col gap-4">

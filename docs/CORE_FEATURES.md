@@ -145,6 +145,10 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NY-7 | Add a to-do by typing one line, with an optional date | ☑️ (Tasks) |
 | NY-8 | The brief's lines open their item; the brief and the list never disagree | ☑️ |
 | NY-9 | A due item reminds the person once at its time | ☑️ |
+| NY-11 | A to-do and a suggestion say who asked, in which room or email, and by when; a later reply from someone else doesn't change who asked, and the person can correct it | ☑️ |
+| NY-12 | Filter tasks by where they came from (a room, mail) and by who asked | ☑️ |
+| NY-13 | A to-do from a room opens the room at the message that asked, however far back within its 1,000 newest, and "Posty's notes" opens it at what Posty prepared | ☑️ |
+| NY-14 | Reminders say who asked and where too, and it can be corrected | ☑️ |
 
 ## 10. Posty (chat)
 
@@ -162,9 +166,15 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-11 | The chat header names Posty, with its mascot, so it's clear who you're talking to | ☑️ |
 | PC-12 | "Do this at 2:30" or "check again on Friday" has Posty carry on in the same chat at that time, once, with what was said there; missed by less than a day it runs at the next start and says it's late, and it waits while the chat is busy | ☑️ |
 | PC-13 | A wake-up shows in its chat with its time, its purpose and Cancel, which can be undone; scrolled past, one line above the box says how many wait; one missed for longer says Missed, with Run now | ☑️ |
-| PC-14 | Every waiting wake-up, from all chats, is listed in one place on the Routines page: its time, its purpose and its chat, which a click opens; Cancel there too, and a missed one has Run now | ❌ |
+| PC-14 | Every wake-up and wait, from all chats, is on the Routines page with the routines: its time or what it waits for, its purpose and its chat, which a click opens. Right-click has Edit (another time, or another thing to wait for), Run now and Cancel, which can be undone | ☑️ |
 | PC-15 | A picture attached in a chat is seen by Posty on a model that can see (ChatGPT, Claude, Gemini): sent the right way up, at most 2,048 pixels and without its hidden data, and again on Try again; the three newest stay in view. A model that can't see is told so in words | 🟡 partly checked |
 | PC-16 | In the browser, Posty and the Computer agent can look at a screenshot when the page's text isn't enough, on a model that can see. Only the newest goes, unmasked, and none is kept on disk unless asked to save one | 🟡 checked in `test_pictures.py` with a made-up browser server; not yet on a real page |
+| PC-17 | "When Ravi mails the quote, compare it" or "when someone answers in the PLM room, tell me" has Posty wait for that one mail or message and carry on in the same chat, once. It waits until it comes or is cancelled, never on what the person sent themselves or on old mail, and says so when Posty is off in the room | ☑️ the arrival itself is checked in `test_wakeup_waits.py` |
+| PC-18 | The Routines page opens on the day: a ruler of today with a mark for each run and one for now, then Needs you, Today, Later and Waiting. Long lists and what already ran are folded, a quiet day says so, and an empty page offers routines to start from | ☑️ |
+| PC-19 | All, beside Day, lists every routine by name with what starts it and how it last went, those that run once, the paused and the built-in ones, and finds one by typing | ☑️ |
+| PC-20 | Right-click a routine for Edit, Run now, Skip next time, Pause and Remove. A skip leaves out one run; skip, pause and their opposites can be undone, and Remove asks first. Posty can do the same when asked | ☑️ |
+| PC-21 | A routine's page says when it runs, what it does and how its runs went, and a run opens its chat. Its rows turn into fields in place, what's written is what the next run is told, and an older version can be put back | ☑️ |
+| PC-22 | Routines and wake-ups can be relied on: one missed while the app was closed or the computer slept runs once afterwards, two never overlap, times follow the clock of their place in summer and winter, a change or pause during a run counts from the next one, and an update keeps them all | 🟡 no Playwright check; backend tests in `test_routines_reliable.py`. Sleep on a real Windows PC not tried |
 | PC-23 | A file Posty can't read says why, on its chip before you send it and to Posty: a password, damage, a type it can't open, or a photo in HEIC. Pages that are pictures, pages left out of a long file, and pictures inside Word and PowerPoint files are named to Posty, never skipped silently | 🟡 partly checked; the rest in `test_read_files.py`; tried on GPT-6 Luna |
 | PC-24 | On a model that can see (ChatGPT, Claude, Gemini), Posty looks at scans, scanned pages inside a PDF, and pictures attached to or pasted in a mail, when it opens them for your question: 5 pages at a time, the 10 newest in view. It can also look at any PDF page for a chart or a stamp. Judging new mail never sends pictures. A model that can't see is told so | 🟡 partly checked; the rest in `test_read_files.py`; tried on GPT-6 Luna |
 | PC-25 | Pointing at a source number shows the document's exact lines with the words marked, found by code and never guessed; a scan names only its page. A click opens the PDF at that page | ☑️ |
@@ -315,3 +325,19 @@ The plan: `docs/INTELLIGENCE_LAYER.md` (decisions, every place that changes, the
 | IL-50 | Night shift notices work you ask for again and again: the same request on 3 different days in 30, however it was worded, becomes one proposed habit with those requests as its evidence | M10 Consolidator (Night shift) | Three Friday requests worded differently → one habit; three on one day → none; unrelated ones → not joined | 🟡 no browser check, nothing new on screen; `test_night_groups.py` checks it with a stand-in for search by meaning |
 | IL-51 | Night shift learns how you like replies from what you changed in Posty's drafts before sending: the same kind of change in 5 replies becomes one proposed style note with those edits as its evidence; each edit is one row in the feedback log | M10 Consolidator (Night shift) | Five replies shortened the same way → one proposed style note; one-off edits, replies sent as drafted and their own replies → none | 🟡 no browser check; `test_night_groups.py` passes with the fake model |
 | IL-52 | Once a week Night shift tidies its own notes: duplicates become one with both sets of evidence, the older of two that disagree is shown as replaced, and what nothing has been behind for 90 days (60 for a suggestion) expires; your own notes never change and every change can be undone | M10 Consolidator (Night shift) | Duplicates → one with both; yours unchanged; restore an earlier version → back as it was, and left alone after | 🟡 no browser check; `test_night_tidy.py` passes |
+
+## 18. Documents
+
+The plan: `docs/DOCUMENTS_PAGE_PLAN.md`.
+
+| ID | Feature | Status |
+|---|---|---|
+| DC-1 | Recent: one line per file, newest first, under Today, This week, then months: its name, who or where it came from (a mail's sender, Uploaded, Posty), its type and when; a long month shows 8, the rest behind one line | ☑️ |
+| DC-2 | Search finds a file by its name, by who sent it, or by words inside it, and shows the line they were found on, marked | ☑️ |
+| DC-3 | Resting on a line shows the file's page in the empty margin beside it, covering nothing; no margin, no page | ☑️ |
+| DC-4 | A click opens the file in the same place, its page growing from beside the line; Back, Escape and the browser's Back find the list as it was; ← → step to the next file | ☑️ |
+| DC-5 | Opened, a file shows From (a click opens the mail) and Folder (a click changes it) above its pages; a scan shows its pages too | ☑️ |
+| DC-6 | Right-click a file: Ask Posty, Open its mail, Move to folder, Download, Only from mail (or wherever it's from), and Remove for one you added | ☑️ |
+| DC-7 | Folders: a file is moved with Undo; a folder is made, renamed, moved up or down and removed, and its files stay in Documents | ☑️ |
+| DC-8 | Add files with + or by dropping them on the page; one that can't be kept says why | ☑️ |
+| DC-9 | With reduced motion on, nothing slides or grows | ☑️ |

@@ -93,7 +93,7 @@ A Posty-led screen inside the app, following the v9 look and the current theme. 
 ```text
 Today
 Mail         Inbox · Categories · Sent · Drafts · Archive (PST)
-Documents    All · Uploaded · From email
+Documents    Recent · Folders
 Agent        Sessions · Agent channel · Prompts & memory · Background · Schedules
 Planner      Tasks · Reminders
 Panels

@@ -317,10 +317,10 @@ test("Today names overdue tasks, linking to Tasks, and leaves the next reminder 
 });
 
 test("a schedule is created and runs on demand", async ({ page }) => {
-  await page.goto("/agent/schedules");
+  await page.goto("/agent/schedules?view=all");
   const drawer = page.getByRole("dialog");
   // A template fills the form, and nothing is saved until the person says so.
-  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("button", { name: "New schedule" }).click();
   await drawer.getByRole("button", { name: "Daily prep" }).click();
   await expect(drawer.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Daily prep");
   await drawer.getByRole("button", { name: "Create schedule" }).click();
@@ -328,7 +328,7 @@ test("a schedule is created and runs on demand", async ({ page }) => {
   await expect(page.getByTestId("schedule").filter({ hasText: "Daily prep" })).toBeVisible();
 
   const title = unique("Weekly note");
-  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("button", { name: "New schedule" }).click();
   await drawer.getByRole("textbox", { name: "Name", exact: true }).fill(title);
   await drawer.getByRole("textbox", { name: "What should the agent do?" }).fill("Say hello");
   await drawer.getByRole("combobox", { name: "How often" }).click();
@@ -338,18 +338,18 @@ test("a schedule is created and runs on demand", async ({ page }) => {
   await drawer.getByRole("button", { name: "Create schedule" }).click();
   // A routine is one row, saying when it runs in words; it opens a page of its own.
   const row = page.getByTestId("routine").filter({ hasText: title });
-  await expect(row).toContainText("On the last day of every month at");
+  await expect(row).toContainText("Monthly on the last day at");
   await expect(row).toContainText("Not run yet");
   await noViolations(page);
   await row.getByRole("button").first().click();
   await expect(page).toHaveURL(/\/agent\/schedules\/\d+$/);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
-  await expect(page.getByText("Deletes anything")).toBeVisible();
   await noViolations(page);
-  await page.getByRole("button", { name: "Run now" }).click();
+  await page.getByRole("heading", { name: title }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Run now" }).click();
   // The run is judged when it ends; the fake model never reports, so the app says so.
   await expect(page.getByTestId("routine-run").first()).toContainText(/Failed|Running|Waiting/, { timeout: 20_000 });
-  await page.getByRole("link", { name: "Routines" }).first().click();
+  await page.goto("/agent/schedules?view=all");
 
   // Daily prep's time and its nightly limit are the person's to set.
   const prep = page.getByTestId("schedule").filter({ hasText: "Daily prep" });
@@ -718,10 +718,10 @@ test("an agent's Settings tab says who it is, what starts it and what it can't d
 });
 
 test("a check and a trigger for some mail are set up from Routines, and runs are listed", async ({ page }) => {
-  await page.goto("/agent/schedules");
+  await page.goto("/agent/schedules?view=all");
   const drawer = page.getByRole("dialog");
   const name = unique("Health page");
-  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("button", { name: "New schedule" }).click();
   await drawer.getByRole("radio", { name: "A check" }).click();
   await drawer.getByRole("textbox", { name: "Name" }).fill(name);
   // Nothing listens on port 9, so it fails at once, without the network.
@@ -730,11 +730,11 @@ test("a check and a trigger for some mail are set up from Routines, and runs are
   // Every kind of routine is one row, saying what starts it in words (2026-12-02).
   const row = page.getByTestId("routine").filter({ hasText: name });
   await expect(row).toBeVisible();
-  await expect(row).toContainText("Checks https://127.0.0.1:9/health every 60 minutes");
+  await expect(row).toContainText("Every hour");
   await noViolations(page);
 
   const title = unique("Invoices");
-  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("button", { name: "New schedule" }).click();
   await drawer.getByRole("radio", { name: "Something happening" }).click();
   await drawer.getByRole("textbox", { name: "Trigger name" }).fill(title);
   await drawer.getByRole("textbox", { name: "From" }).fill("kite.example");
@@ -742,18 +742,18 @@ test("a check and a trigger for some mail are set up from Routines, and runs are
   await drawer.getByRole("textbox", { name: "What should the agent do then?" }).fill("File it and add a task to pay it.");
   await drawer.getByRole("button", { name: "Add trigger" }).click();
   const trigger = page.getByTestId("routine").filter({ hasText: title });
-  await expect(trigger).toContainText("When new mail arrives from kite.example with invoice in the subject");
+  await expect(trigger).toContainText("kite.example");
   // Switching it off keeps which mail it's for.
-  await trigger.getByRole("switch").click();
-  await expect(trigger.getByRole("switch")).not.toBeChecked();
+  await trigger.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Pause" }).click();
+  await expect(page.getByRole("region", { name: "Paused" })).toContainText(title);
   await trigger.getByRole("button").first().click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await expect(page.getByText("It hasn't run yet.")).toBeVisible();
   await noViolations(page);
-  await page.getByRole("main").getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Change when it runs" }).click();
-  await expect(drawer.getByRole("textbox", { name: "From" })).toHaveValue("kite.example");
-  await expect(drawer.getByRole("textbox", { name: "Subject has" })).toHaveValue("invoice");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "From" })).toHaveValue("kite.example");
+  await expect(page.getByRole("textbox", { name: "Subject has" })).toHaveValue("invoice");
 });
 
 test("Integrations installs a plugin from a folder in one step, lists it, opens its page, and removes it", async ({ page }) => {

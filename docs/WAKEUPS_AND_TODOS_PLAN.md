@@ -202,7 +202,7 @@ New columns on `tasks` and `reminders`, by migration:
 
 - Keep, edit or dismiss a suggestion, as for mail.
 - Edit any label: title, who asked, due.
-- Filter by where (Mail, Messages, one room), who asked, and due.
+- Filter by where (Mail, one room) and who asked.
 - Open the message, or what Posty prepared.
 
 The list's look, its filters and where prepared work links need a **mockup approved first**.
@@ -262,12 +262,14 @@ Each step ships alone on its own branch, passes `make check`, uses only the fake
 
 ### Step 4. The to-do list
 
-- **Status, 2026-12-23: not built.** The mockup is drawn (`output/todo-list-mockup/` on `claude/wakeup-todo-mockups-67d3c0`) and waits for the person's OK. Recommended: yes, with suggestions in their own tab.
+- **Status, 2026-12-24: built** as drawn in `output/todo-list-mockup/` (approved that day): who asked and where on tasks and reminders, a filter by where and who asked, the room opened at the message, and a link to what Posty prepared. No filter by due, the person's call: the list is already grouped by day. For mail, who asked is the sender of the email it came from (`asker` in `mail/source.py`). Core rows NY-11 to NY-14.
 - **Mockup first:** the row, its labels, Filter, the link to prepared work, and a suggestion from a room.
 - Built with the existing `TasksScreen`, the Filter popover and `ui/primitives`.
 - **Done when:** a Playwright check per row of the core list it adds.
 
 ### Step 5. Wake-ups on mail and messages
+
+**Built 2026-12-24** (`modules/agent/waits.py`), with the Routines page. A message wait names its room; one in a room where Posty is off is refused. Waits count towards the 10 a chat can have, and never end by themselves.
 
 - "When Ravi's budget comes…" reuses `mail_matches`. "When someone answers in #plm-core…" uses the message match.
 - "If nobody answers by Friday" is a timed wake-up whose purpose says to look for an answer first. Nothing new to build.

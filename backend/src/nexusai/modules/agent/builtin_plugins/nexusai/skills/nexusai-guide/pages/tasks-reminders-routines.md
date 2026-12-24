@@ -14,15 +14,17 @@ description: Tasks and reminders, wake-ups in a chat, and routines that run by t
 
 ## Wake-ups
 
-A **wake-up** has {{agent.session.name}} carry on in the same chat at a later time, once, with everything said there: "do this at 2:30", "check again on Friday". {{agent.session.name}} can also set one itself to finish what it promised.
+A **wake-up** is a routine that runs once, in the chat it was set in, with everything said there. It starts at a time ("do this at 2:30", "check again on Friday") or when something comes ("when Ravi mails the quote, compare it", "when someone answers in the PLM room, tell me"). {{agent.session.name}} can also set one itself to finish what it promised.
 
-- Tools: `wake_me` (a time, or minutes from now, and what for), `list_wakeups` and `cancel_wakeup`, for the chat it's in.
+- Tools: `wake_me` (what for, and a time, minutes from now, or what to wait for), `change_wakeup` (its time, what it waits for, or what it's for), `list_wakeups` (this chat's, or every chat's) and `cancel_wakeup`.
+- It can wait for one **mail**: from someone or a domain, with words in the subject or the text, mentioning the person, or urgent. Or for one **message** in a room: from someone, with some words, or an answer to a message. Only what comes after it was set counts, never what the person sent themselves. It waits until that comes or it's cancelled; it never gives up by itself.
+- In a room where {{agent.session.name}} is off, a wait for a message is refused, and it says so. Switched off later, the wait stays and starts again when the room is switched on.
 - Each one shows in its chat, under the answer it was set in: its time, what it's for, and Cancel. Undo puts a cancelled one back, until its time has passed. When one is scrolled out of view, a line above the box says how many are waiting; it opens to a list with a cross on each. Once it has run, its marker sits above that answer.
 - If the chat is busy it says Waiting to start and goes next. If the chat was archived, it carries on in a new one and says so. Deleting a chat removes its wake-ups.
 - One missed while the app was closed runs at the next start if it's less than a day late, and knows it's late. An older one says Missed and runs only with Run now, and so does one that failed.
 - It runs in the chat's mode, and never with more permission than when it was set. Plan mode can't set one, and neither can a run started by someone else's mention.
 - At most 10 wait in one chat, and at most 10 can follow one another without the person writing.
-- They aren't routines and don't show on the Routines page.
+- Every chat's are on the Routines page too, at their time or under Waiting. A click there opens the chat; right-click has Edit (its time, or what it waits for), Run now and Cancel.
 
 ## Routines
 
@@ -37,8 +39,11 @@ A routine is something that runs by itself: something starts it, an agent does t
 - A new routine is a proposal: it's tried once, changing nothing, and shown as a card in the chat with **Keep it**, **Change** and **No thanks**. Nothing runs until it's kept.
 - Tools: `create_routine` (proposes and tries), `update_routine`, `remove_routines`, `list_routines`, `run_routine`. They take a routine's id, the same for every kind: on a time, on mail, or a check.
 - Each run starts a fresh chat with the skill in full, a note of the last run, and only the tools the job needs. Everything it does is pre-approved, and it never deletes anything. It may hand part of the job to another agent, such as {{agent.computer.name}}, and waits for its report.
-- A run ends with a result the app checks: Done, Nothing new, Needs you or Failed. Needs you and Failed send one notification per problem and show on Today until the routine is opened.
-- Each routine has its own page: what it does, its inputs, its runs with Run again, and in ⋯ More: Change in the chat, Change when it runs, Versions (put an earlier one back) and Remove. A skill's page shows its inputs and which routines use it.
+- A run ends with a result the app checks: Done, Nothing new, Needs you or Failed. Needs you and Failed send one notification per problem and show on Today, and on top of the Routines page, until the routine is opened.
+- **The Routines page** (Planner › Routines) has two views. **Day**: a ruler of today with a mark for each run and one for now, then Needs you, Today (what already ran is behind "2 done"), Later and Waiting. **All**: everything by name, with what starts it and how it last went, and a box to find one; the built-in ones are at the end.
+- Right-click a routine for Edit, Run now, Skip next time (leaves out one run, Undo puts it back), Pause and Remove. The + makes a new one.
+- Each routine has its own page: when it runs, what it does, and how its runs went; a click on a run opens its chat. The pencil, or a click on its name, turns those rows into fields. Older versions, to put one back, are in the right-click menu on its name.
+- Times are by the clock of the place the routine was made in, summer time too. Missed while the app was closed or the computer slept: it runs once at the next start, not once for each time missed. Two due together run one after the other. Turned off, it drops what was waiting to start; a change while it runs counts from the next run. A skill's page shows its inputs and which routines use it.
 - Turning a routine off, or removing it, also stops the run it has going.
 
 ## Telling the difference
