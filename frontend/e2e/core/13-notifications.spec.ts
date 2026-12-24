@@ -59,7 +59,7 @@ test("NT-3 notification list: newest first, grouped by source, act from the list
   await expect(panel.getByRole("region", { name: "Earlier" }).getByRole("listitem").filter({ hasText: "NT-3 newer" })).toBeVisible();
   // Opening a row goes to its item.
   await reminders.getByRole("listitem").filter({ hasText: "NT-3 older" }).getByRole("button").first().click();
-  await expect(page).toHaveURL(/\/planner\/reminders/);
+  await expect(page).toHaveURL(/\/planner$/);
 });
 
 test("NT-4 Mark all read and Clear all, on one line", async ({ page, request }) => {
@@ -110,7 +110,7 @@ test("NT-1 a pop-up for a due item (and urgent mail, a mention, a finished chat)
   await post(request, "/api/commands/reminders.save", { title: "NT-1 call the bank", when: stamp(new Date(Date.now() - 60_000)) });
   await expect.poll(() => popTitles(page), { timeout: 30_000 }).toContain("NT-1 call the bank");
   await page.evaluate(() => (window as unknown as { __pops: { title: string; click: () => void }[] }).__pops.find((pop) => pop.title === "NT-1 call the bank")?.click());
-  await expect(page).toHaveURL(/\/planner\/reminders/);
+  await expect(page).toHaveURL(/\/planner$/);
 });
 
 test("NT-5 quiet hours: no sounds or pop-ups in them, except urgent", async ({ page, request }) => {

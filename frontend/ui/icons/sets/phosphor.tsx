@@ -8,7 +8,7 @@ import { DownloadSimple, PushPin, PushPinSlash,
   Envelope, EnvelopeOpen, EnvelopeSimple, Eye, EyeSlash, File, Flag, Folder, FolderOpen, Folders, Gauge, Globe, House, Info, Lightbulb,
   ListBullets, LockSimple, MagnifyingGlass, Minus, Notebook, NotePencil, PaperPlaneRight, Paperclip, Pause, Play, SkipForward, PencilSimple, Plug, Plus,
   Pulse, PuzzlePiece, ShieldCheck, SidebarSimple, SlidersHorizontal, SpeakerHigh, SpeakerSlash, Stack, Stop, Tag, TerminalWindow,
-  Star, ThumbsDown, ThumbsUp, Trash, Tray, UploadSimple, UserCircle, UsersThree, WarningCircle, WifiSlash, X, FileText, FileImage, FileXls, FileCode, FileZip, Question, Moon,
+  Star, ThumbsDown, ThumbsUp, Trash, Tray, UploadSimple, User, TextAlignLeft, UserCircle, UsersThree, WarningCircle, WifiSlash, X, FileText, FileImage, FileXls, FileCode, FileZip, Question, Moon,
   MagnifyingGlassPlus, MagnifyingGlassMinus, CornersOut,
   Robot,
 } from "@phosphor-icons/react";
@@ -102,6 +102,8 @@ export const PHOSPHOR = {
   chevronDown: CaretDown,
   soundOn: SpeakerHigh,
   // A message room by kind: a group, a channel or announcements; read only; a bot.
+  person: User,
+  note: TextAlignLeft,
   roomGroup: UsersThree,
   roomChannel: SpeakerHigh,
   readOnly: LockSimple,

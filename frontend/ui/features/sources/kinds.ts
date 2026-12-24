@@ -23,13 +23,13 @@ export const sameSource = (a: PreviewSource, b: PreviewSource) => a.kind === b.k
 export const SOURCE_ICONS: Record<PreviewSource["kind"], IconName> = { mail: "inbox", doc: "documents", file: "documents", matter: "today", task: "tasks", reminder: "reminders" };
 
 /** The page each kind opens on in full. Every link to an email, a document or a matter is made here.
- * A task or reminder opens on its matter, or on its list when it has none. */
+ * A task or reminder opens on its matter, or on To do when it has none. */
 export function fullHref(source: PreviewSource): string {
   if (source.kind === "mail") return `/mail/all/${encodeURIComponent(source.ref)}`;
   if (source.kind === "doc") return `/documents/view?key=${encodeURIComponent(source.ref)}`;
   if (source.kind === "file") return `/documents/view?path=${encodeURIComponent(source.ref)}`;
   if (source.matter) return `/matters?matter=${source.matter}`;
-  return source.kind === "reminder" ? "/planner/reminders" : "/planner/tasks";
+  return "/planner";
 }
 
 /** The page number in a citation such as "p3", for viewers that can open on a page. */

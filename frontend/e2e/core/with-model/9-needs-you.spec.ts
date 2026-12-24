@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { connectMatrix, judged, matrixSay, matrixUser, openCoreHome, post, runAgent, settle, shot, signIn, threadRow } from "../mailbox";
+import { ask, connectMatrix, finished, judged, matrixSay, matrixUser, openCoreHome, post, runAgent, setPreset, settle, shot, signIn, threadRow } from "../mailbox";
 
 // Section 9 of docs/CORE_FEATURES.md: Needs you. Emails are judged, and the brief is written, by the
 // made-up model, which says what each check tells it to.
@@ -60,9 +60,9 @@ test("NY-5 done or replied items leave the list by themselves", async ({ page, r
 
   const done = "Return the projector";
   await post(request, "/api/commands/tasks.save", { title: done });
-  await page.goto("/planner/tasks");
+  await page.goto("/planner");
   await page.getByRole("checkbox", { name: done }).click();
-  await expect(page.getByTestId("task").filter({ hasText: done })).toHaveCount(0);
+  await expect(todo(page, done)).toHaveCount(0);
 });
 
 test("NY-6 Posty's suggestions are in the list with Accept and Decline", async ({ page, request }) => {
@@ -75,7 +75,7 @@ test("NY-6 Posty's suggestions are in the list with Accept and Decline", async (
     if (!(await row("Order the cake").isVisible())) await list.getByRole("button", { name: "Review" }).last().click({ timeout: 1000 });
     await expect(row("Order the cake")).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15_000 });
-  await expect(row("Order the cake")).toContainText("Suggested task, due");
+  await expect(row("Order the cake")).toContainText("Suggested to-do, ");
   await shot(page, "NY-6");
   await row("Order the cake").getByRole("button", { name: "Accept" }).click();
   await expect(row("Order the cake")).toHaveCount(0);
@@ -85,18 +85,31 @@ test("NY-6 Posty's suggestions are in the list with Accept and Decline", async (
   expect((tasks as { title: string; proposed: boolean }[]).filter((task) => ["Order the cake", "Book the hall"].includes(task.title))).toMatchObject([{ title: "Order the cake", proposed: false }]);
 });
 
-test("NY-7 add a to-do by typing one line, with an optional date", async ({ page }) => {
-  await page.goto("/planner/tasks");
-  const bar = page.getByTestId("add-bar");
-  await bar.getByRole("textbox", { name: "New task" }).fill("Water the plants");
+const todo = (page: Page, title: string) => page.getByTestId("todo").filter({ hasText: title });
+const line = (page: Page) => page.getByTestId("add-todo").getByRole("textbox", { name: "What needs doing?" });
+const listed = async (request: APIRequestContext, title: string) => {
+  const [tasks, reminders] = [await post(request, "/api/queries/tasks.list"), await post(request, "/api/queries/reminders.list")];
+  return ([...tasks.tasks, ...reminders.reminders] as Record<string, unknown>[]).find((row) => row.title === title);
+};
+
+test("NY-7 add a to-do by typing one line, kept as typed, with an optional day in one click", async ({ page, request }) => {
+  await page.goto("/planner");
+  await line(page).fill("Water the plants at 5pm tomorrow");
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("task").filter({ hasText: "Water the plants" })).toBeVisible();
-  await bar.getByRole("textbox", { name: "New task" }).fill("Pay the gas bill");
-  await bar.getByRole("button", { name: "No date, change the due date" }).click();
-  await page.getByRole("dialog", { name: "Due" }).getByRole("button", { name: /^Tomorrow/ }).click();
-  await bar.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByTestId("task").filter({ hasText: "Pay the gas bill" })).toContainText(new Date(Date.now() + 86_400_000).toLocaleDateString("en-US", { month: "short", day: "numeric" }));
+  // The words are never read for a time, and the line is ready for the next one.
+  await expect(todo(page, "Water the plants at 5pm tomorrow")).toBeVisible();
+  expect(await listed(request, "Water the plants at 5pm tomorrow")).toMatchObject({ due: null });
+  await expect(line(page)).toBeFocused();
+  await page.keyboard.type("Pay the gas bill");
+  await page.getByTestId("add-todo").getByRole("button", { name: "When" }).click();
+  await page.getByRole("dialog", { name: "When" }).getByRole("button", { name: "Tomorrow" }).click();
+  // The day it will land on shows it before it's added.
+  await expect(page.getByRole("list", { name: "Two weeks" }).getByRole("button", { name: "New to-do" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await shot(page, "NY-7");
+  await page.getByTestId("add-todo").getByRole("button", { name: "Add", exact: true }).click();
+  await expect(todo(page, "Pay the gas bill")).toBeVisible();
+  expect(await listed(request, "Pay the gas bill")).toMatchObject({ due: day(1) });
 });
 
 test("NY-8 the brief's lines open their item, and the brief and the list never disagree", async ({ page, request }) => {
@@ -157,66 +170,67 @@ const askInRoom = (request: APIRequestContext) => (asked ??= (async () => {
   await askIn(request, "Lab desk", "call the lab.", "propose_reminder", { title: "Call the lab", when: `${day(3)}T09:00` });
   for (let line = 0; line < 30; line += 1) await matrixSay(request, bench, "ana.kim", `Bench note ${line}`);
 })());
-const task = (page: Page, title: string) => page.getByTestId("task").filter({ hasText: title });
-
 test("NY-11 a to-do says who asked, where and by when, and who asked can be corrected", async ({ page, request }) => {
   await askInRoom(request);
-  const mail = await judged(request, { subject: "Badge photos", sender: "Sara Kim/Principal Engineer/Modem Protocol Group/Partner Research Bangalore <skim@partner.example>" }, { status: "waiting_on_you", tasks: [{ title: "Send a badge photo", due: day(4) }] });
-  await page.goto("/planner/tasks");
-  await page.getByRole("radio", { name: /Suggested/ }).click();
-  const short = (ahead: number) => new Date(`${day(ahead)}T12:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  for (const words of ["Ana Kim", "Test bench", short(3)]) await expect(task(page, "Share the bench report")).toContainText(words);
-  for (const words of ["Sara Kim", "Badge photos", short(4)]) await expect(task(page, "Send a badge photo")).toContainText(words);
-  expect(mail.id).toBeGreaterThan(0);
-  // A company's long name doesn't push the email off the row, at the app's narrowest.
-  await page.setViewportSize({ width: 1000, height: 760 });
-  await expect(task(page, "Send a badge photo").getByTestId("source-ref")).toBeInViewport({ ratio: 0.9 });
-  await task(page, "Share the bench report").getByRole("button", { name: "Keep" }).click();
-  await page.getByRole("radio", { name: /To do/ }).click();
-  const row = task(page, "Share the bench report");
-  await expect(row).toContainText("Ana Kim");
-  await row.getByRole("button", { name: "Open Share the bench report" }).click();
-  await row.getByRole("textbox", { name: "Asked by" }).fill("Jin Park");
-  await row.getByRole("textbox", { name: "Asked by" }).blur();
-  await expect(row).toContainText("Jin Park");
-  await expect.poll(async () => (await planner(request, "tasks")).find((item) => item.title === "Share the bench report")?.asked_by).toBe("Jin Park");
+  await judged(request, { subject: "Badge photos", sender: "Sara Kim/Principal Engineer/Modem Protocol Group/Partner Research Bangalore <skim@partner.example>" }, { status: "waiting_on_you", tasks: [{ title: "Send a badge photo", due: day(4) }] });
+  await page.goto("/planner");
+  const suggested = page.getByRole("region", { name: "Suggested" });
+  await expect(suggested).toContainText("Share the bench report");
+  const weekday = (ahead: number) => new Date(`${day(ahead)}T12:00`).toLocaleDateString("en-US", { weekday: "short" });
+  for (const words of ["Ana Kim in Test bench", weekday(3)]) await expect(todo(page, "Share the bench report")).toContainText(words);
+  for (const words of ["Sara Kim", weekday(4)]) await expect(todo(page, "Send a badge photo")).toContainText(words);
+  // Keeping it takes it out of Suggested.
+  await todo(page, "Share the bench report").getByRole("button", { name: /^Keep/ }).click();
+  await expect(suggested).not.toContainText("Share the bench report");
+  // Opened, it shows what was asked, in Ana's own words.
+  await todo(page, "Share the bench report").getByText("Share the bench report").click();
+  const open = page.locator('[data-testid="todo"][data-state="open"]');
+  await expect(open).toContainText("Mahesh, the bench report please.");
+  await open.getByRole("button", { name: /^Asked by/ }).click();
+  await page.getByRole("dialog", { name: "Person or room" }).getByRole("textbox").fill("Jin Park");
+  await page.keyboard.press("Enter");
+  await expect(open).toContainText("Jin Park in Test bench");
+  await expect.poll(async () => (await listed(request, "Share the bench report"))?.asked_by).toBe("Jin Park");
   await shot(page, "NY-11");
 });
 
-test("NY-12 filter tasks by where they came from and by who asked", async ({ page, request }) => {
+test("NY-12 pin a room or a person, and see only theirs under Pinned, until unpinned", async ({ page, request }) => {
   await askInRoom(request);
-  await post(request, "/api/commands/tasks.save", { title: "Sweep the porch" });
-  await post(request, "/api/commands/tasks.save", { title: "Lend Omar the drill", asked_by: "Omar Haddad" });
-  const made = (await planner(request, "tasks")).find((item) => item.title === "Share the bench report")!;
-  await post(request, "/api/commands/tasks.save", { id: made.id, title: made.title, due: day(3), proposed: false });
-  await page.goto("/planner/tasks");
-  await expect(task(page, "Sweep the porch")).toBeVisible();
-  const pick = async (field: string, option: string) => {
-    await page.getByRole("combobox", { name: field }).click();
-    await page.getByRole("option", { name: option, exact: true }).click();
-  };
-  await page.getByRole("button", { name: "Filter", exact: true }).click();
-  await pick("Where", "Test bench");
-  await expect(page.getByTestId("task")).toHaveCount(1);
-  await expect(task(page, "Share the bench report")).toBeVisible();
+  const room = Number((await listed(request, "Share the bench report"))!.room);
+  await post(request, "/api/commands/todos.save", { title: "Check the bench cables", room, due: day(0) });
+  await post(request, "/api/commands/todos.save", { title: "Lend Omar the drill", asked_by: "Omar Haddad" });
+  await post(request, "/api/commands/todos.save", { title: "Sweep the porch" });
+  await page.goto("/planner");
+  await expect(todo(page, "Sweep the porch")).toBeVisible();
+  // With nothing pinned there's nothing to switch to.
+  await expect(page.getByRole("radio", { name: "Pinned" })).toHaveCount(0);
+  await todo(page, "Check the bench cables").click({ button: "right", position: { x: 120, y: 12 } });
+  await page.getByRole("menuitem", { name: "Pin Test bench" }).click();
+  await todo(page, "Lend Omar the drill").click({ button: "right", position: { x: 120, y: 12 } });
+  await page.getByRole("menuitem", { name: "Pin Omar Haddad" }).click();
+  await page.getByRole("radio", { name: "Pinned" }).click();
+  await expect(page.getByRole("region", { name: "Test bench" })).toContainText("Check the bench cables");
+  await expect(page.getByRole("region", { name: "Omar Haddad" })).toContainText("Lend Omar the drill");
+  await expect(todo(page, "Sweep the porch")).toHaveCount(0);
   await shot(page, "NY-12");
-  await pick("Asked by", "Omar Haddad");
-  await expect(page.getByText("No tasks match")).toBeVisible();
-  await pick("Where", "Anywhere");
-  await expect(page.getByTestId("task")).toHaveCount(1);
-  await expect(task(page, "Lend Omar the drill")).toBeVisible();
-  await page.getByRole("button", { name: "Clear", exact: true }).click();
-  await expect(task(page, "Sweep the porch")).toBeVisible();
+  // It opens on the view used last.
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Pinned" })).toBeChecked();
+  // Pinned stays when nothing is left, and only the person unpins it.
+  await todo(page, "Lend Omar the drill").getByRole("checkbox").click();
+  await expect(page.getByTestId("pinned-quiet")).toContainText("Omar Haddad");
+  await page.getByTestId("pinned-quiet").getByRole("button", { name: "Omar Haddad" }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Unpin Omar Haddad" }).click();
+  await expect(page.getByTestId("pinned-quiet")).toHaveCount(0);
+  await page.getByRole("heading", { name: "Test bench" }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Unpin Test bench" }).click();
+  await expect(todo(page, "Sweep the porch")).toBeVisible();
 });
 
 test("NY-13 a to-do opens its room at the message that asked, and at what Posty prepared", async ({ page, request }) => {
   await askInRoom(request);
-  const open = async () => {
-    await page.goto("/planner/tasks");
-    if ((await planner(request, "tasks")).find((item) => item.title === "Share the bench report")?.proposed) await page.getByRole("radio", { name: /Suggested/ }).click();
-    return task(page, "Share the bench report");
-  };
-  await (await open()).getByTestId("source-ref").click();
+  await page.goto("/planner");
+  await todo(page, "Share the bench report").getByRole("button", { name: /in Test bench$/ }).click();
   const message = page.getByTestId("room-message").filter({ hasText: "the bench report please" });
   await expect(message).toHaveAttribute("aria-current", "true", { timeout: 20_000 });
   // It stays there once everything has drawn, not at the room's end.
@@ -224,9 +238,9 @@ test("NY-13 a to-do opens its room at the message that asked, and at what Posty 
   await expect(message).toBeInViewport();
   await expect(page.getByTestId("room-message").last()).not.toBeInViewport();
   await shot(page, "NY-13");
-  const row = await open();
-  await row.getByRole("button", { name: "Open Share the bench report" }).click();
-  await row.getByRole("button", { name: /'s notes$/ }).click();
+  await page.goto("/planner");
+  await todo(page, "Share the bench report").getByText("Share the bench report").click();
+  await page.getByRole("button", { name: /'s notes$/ }).click();
   await page.waitForURL(/turn=\d+/);
   const turn = new URL(page.url()).searchParams.get("turn");
   await expect(page.locator(`[data-turn="${turn}"]`)).toBeVisible({ timeout: 20_000 });
@@ -234,16 +248,142 @@ test("NY-13 a to-do opens its room at the message that asked, and at what Posty 
   await expect(page.locator(`[data-turn="${turn}"]`)).toBeInViewport();
 });
 
-test("NY-14 reminders say who asked and where, and it can be corrected", async ({ page, request }) => {
+test("NY-14 a to-do with a time says who asked and where too, and its room can be changed", async ({ page, request }) => {
   await askInRoom(request);
-  await page.goto("/planner/reminders");
-  const row = page.getByTestId("reminder").filter({ hasText: "Call the lab" });
-  await expect(row).toContainText("Ana Kim");
-  await expect(row).toContainText("Lab desk");
+  await page.goto("/planner");
+  await expect(todo(page, "Call the lab")).toContainText("Ana Kim in Lab desk");
+  await expect(todo(page, "Call the lab")).toContainText(/9:00\sAM/);
+  await todo(page, "Call the lab").getByText("Call the lab").click();
+  const open = page.locator('[data-testid="todo"][data-state="open"]');
+  await open.getByRole("button", { name: /^Asked by/ }).click();
+  const picker = page.getByRole("dialog", { name: "Person or room" });
+  await picker.getByRole("textbox").fill("bench");
+  await picker.getByRole("button", { name: "Test bench" }).click();
+  await expect(open).toContainText("Ana Kim in Test bench");
+  await expect.poll(async () => (await listed(request, "Call the lab"))?.room_name).toBe("Test bench");
   await shot(page, "NY-14");
-  await row.getByRole("button", { name: "Open Call the lab" }).click();
-  await row.getByRole("textbox", { name: "Asked by" }).fill("Jin Park");
-  await row.getByRole("textbox", { name: "Asked by" }).blur();
-  await expect(row).toContainText("Jin Park");
-  await expect.poll(async () => (await planner(request, "reminders")).find((item) => item.title === "Call the lab")?.asked_by).toBe("Jin Park");
+});
+
+test("NY-15 one page has late, today, suggested, later and undated to-dos, and dropping one on a day moves it", async ({ page, request }) => {
+  const make = (title: string, more: Record<string, unknown>) => post(request, "/api/commands/todos.save", { title, ...more });
+  await make("Renew the parking pass", { due: day(-2) });
+  await make("Print the badges", { due: day(0) });
+  await make("Order new chairs", { due: day(5) });
+  await make("Think about the offsite", {});
+  await page.goto("/planner");
+  const today = page.getByRole("region", { name: "Today" });
+  await expect(today).toContainText("Renew the parking pass");
+  await expect(today).toContainText("Print the badges");
+  await expect(page.getByRole("region", { name: "Later" })).toContainText("Order new chairs");
+  await expect(page.getByRole("region", { name: "No date" })).toContainText("Think about the offsite");
+  await shot(page, "NY-15");
+  const tomorrow = page.getByRole("list", { name: "Two weeks" }).getByRole("listitem").filter({ hasText: new RegExp(` ${new Date(`${day(1)}T12:00`).getDate()}$`) });
+  await todo(page, "Print the badges").dragTo(tomorrow, { sourcePosition: { x: 120, y: 12 } });
+  await expect(page.getByRole("region", { name: "Later" })).toContainText("Print the badges");
+  await expect.poll(async () => (await listed(request, "Print the badges"))?.due).toBe(day(1));
+  await page.getByRole("region", { name: /Notifications/ }).getByRole("button", { name: "Undo" }).last().click();
+  await expect(today).toContainText("Print the badges");
+  // The old addresses still open it.
+  for (const old of ["/planner/tasks", "/planner/reminders"]) {
+    await page.goto(old);
+    await expect(page).toHaveURL(/\/planner$/);
+  }
+});
+
+test("NY-16 a time, a repeat and an earlier reminder are set by clicking, or with only the keyboard", async ({ page, request }) => {
+  await page.goto("/planner");
+  await line(page).fill("Send the weekly numbers");
+  const add = page.getByTestId("add-todo");
+  await add.getByRole("button", { name: "When" }).click();
+  const when = page.getByRole("dialog", { name: "When" });
+  await when.getByRole("button", { name: "Next week" }).click();
+  await when.getByLabel("Time").fill("17:00");
+  const pick = async (field: string, option: string) => {
+    await when.getByRole("combobox", { name: field }).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  };
+  await pick("Repeat", "Every week");
+  await pick("Remind", "1 hour before");
+  await shot(page, "NY-16");
+  await page.keyboard.press("Escape");
+  await expect(add).toContainText("Every week");
+  await expect(add).toContainText("1 hour before");
+  await add.getByRole("button", { name: "Note" }).click();
+  await add.getByRole("textbox", { name: "Note" }).fill("From the shared sheet.");
+  await add.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(todo(page, "Send the weekly numbers")).toBeVisible();
+  expect(await listed(request, "Send the weekly numbers")).toMatchObject({ repeat: "week", early_minutes: 60, notes: "From the shared sheet." });
+  expect(String((await listed(request, "Send the weekly numbers"))!.when)).toContain("T17:00");
+
+  // From the keyboard alone: type, Tab past Add to When, pick Tomorrow, back out, Enter.
+  await line(page).focus();
+  await page.keyboard.type("Book the train");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(when).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(when.getByRole("button", { name: "Today", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(add.getByRole("button", { name: "Tomorrow" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(todo(page, "Book the train")).toBeVisible();
+  expect(await listed(request, "Book the train")).toMatchObject({ due: day(1) });
+});
+
+test("NY-17 right-click has everything a to-do can do, and each can be undone", async ({ page, request }) => {
+  await post(request, "/api/commands/todos.save", { title: "Return the library book", due: day(0), notes: "Second floor" });
+  await page.goto("/planner");
+  const book = todo(page, "Return the library book");
+  const menu = async (...path: string[]) => {
+    await book.click({ button: "right", position: { x: 120, y: 12 } });
+    for (const name of path) await page.getByRole("menuitem", { name, exact: true }).click();
+  };
+  const undo = () => page.getByRole("region", { name: /Notifications/ }).getByRole("button", { name: "Undo" }).last().click();
+  await menu("Move to", "Tomorrow");
+  await expect.poll(async () => (await listed(request, "Return the library book"))?.due).toBe(day(1));
+  await undo();
+  await expect.poll(async () => (await listed(request, "Return the library book"))?.due).toBe(day(0));
+  await expect(page.getByRole("region", { name: "Today" })).toContainText("Return the library book");
+  await menu("Remove");
+  await expect(book).toHaveCount(0);
+  await undo();
+  await expect(book).toBeVisible();
+  expect(await listed(request, "Return the library book")).toMatchObject({ due: day(0), notes: "Second floor" });
+  await menu("Done");
+  await expect(book).toHaveCount(0);
+  await page.getByRole("button", { name: /\d+ done/ }).click();
+  await page.getByTestId("todo-done").getByRole("checkbox", { name: /Return the library book/ }).click();
+  await expect(page.getByRole("region", { name: "Today" }).getByTestId("todo").filter({ hasText: "Return the library book" }).getByRole("checkbox")).not.toBeChecked();
+});
+
+test("NY-18 a reminder that has gone off stays until it's ticked, and a repeating one moves on", async ({ page, request }) => {
+  const past = `${day(-1)}T08:00`;
+  await post(request, "/api/commands/reminders.save", { title: "Take the medicine", when: past });
+  await post(request, "/api/commands/reminders.save", { title: "Back up the laptop", when: past, repeat: "day" });
+  await page.goto("/planner");
+  await expect(page.getByRole("region", { name: "Today" })).toContainText("Take the medicine");
+  await todo(page, "Take the medicine").getByRole("checkbox").click();
+  await expect(todo(page, "Take the medicine")).toHaveCount(0);
+  await todo(page, "Back up the laptop").getByRole("checkbox").click();
+  // Its next time is still ahead.
+  await expect.poll(async () => String((await listed(request, "Back up the laptop"))?.when) > `${day(0)}T00:00`).toBe(true);
+  await shot(page, "NY-18");
+});
+
+test("NY-19 Posty sets every part of a to-do, and pins a room or a person when asked", async ({ page, request }) => {
+  await setPreset(request, "auto");
+  await page.goto("/planner");
+  await ask(page, `use tool create_reminders ${JSON.stringify({ reminders: [{ title: "Call the printer shop", when: `${day(2)}T15:00`, remind_before_minutes: 60, repeat: "week", asked_by: "Jin Park", notes: "Ask about A3." }] })}`);
+  await expect.poll(async () => listed(request, "Call the printer shop"), { timeout: 20_000 }).toMatchObject({ early_minutes: 60, repeat: "week", asked_by: "Jin Park", notes: "Ask about A3." });
+  await finished(page);
+  await ask(page, `use tool pin_todos ${JSON.stringify({ name: "Jin Park", pinned: true })}`);
+  await finished(page);
+  await page.goto("/planner");
+  await page.getByRole("radio", { name: "Pinned" }).click();
+  await expect(page.getByRole("region", { name: "Jin Park" })).toContainText("Call the printer shop");
+  await shot(page, "NY-19");
 });

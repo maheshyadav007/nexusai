@@ -1183,10 +1183,7 @@ def test_a_routine_runs_with_the_leads_prompt_and_a_note_that_nobody_is_waiting(
     speaker, request = script.requests[-1]
     assert speaker == "Friday status"
     # The lead's prompt and know-how, not a thinner one of its own.
-    assert (
-        "## Where to start" in request.instructions
-        and "## Tasks and reminders" in request.instructions
-    )
+    assert "## Where to start" in request.instructions and "## To-dos" in request.instructions
     assert "nobody is waiting in the chat" in request.instructions
     assert "Write my Friday status from this week's mail." in request.instructions
     offered = {tool.name for tool in request.tools}

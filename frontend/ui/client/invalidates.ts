@@ -51,6 +51,7 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   "channel.posted": ["channel", "today"],
   "tasks.changed": ["tasks", "today", "matters"],
   "reminders.changed": ["reminders", "today", "matters"],
+  "todoPins.changed": ["todo-pins"],
   "schedule.changed": ["routine-day", "schedules", "routine-runs", "routines", "routine"],
   "checks.changed": ["checks", "routines", "routine"],
   "schedule.ran": ["schedules", "jobs"],

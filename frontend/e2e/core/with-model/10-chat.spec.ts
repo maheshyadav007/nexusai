@@ -22,7 +22,7 @@ test.afterAll(async ({ request }) => {
 
 test("PC-1 the chat opens from anywhere, and covers the reader instead of squeezing it", async ({ page, request }) => {
   const dock = page.getByTestId("assistant-dock");
-  for (const path of ["/today", "/matters", "/documents", "/planner/tasks", "/mail/all"]) {
+  for (const path of ["/today", "/matters", "/documents", "/planner", "/mail/all"]) {
     await page.goto(path);
     await settle(page);
     await page.getByTestId("assistant-pill").click();

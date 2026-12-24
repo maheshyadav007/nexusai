@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from nexusai.api.app import RUNNING_FILE, create_app
 from nexusai.kernel import backups, vault
 from nexusai.kernel.config import Config
-from nexusai.kernel.database import Database, DatabaseDamaged, key_pragma
+from nexusai.kernel.database import Database, DatabaseDamaged, Migration, key_pragma
 from nexusai.kernel.secrets import secret_store
 
 KEY = "ab" * 32
@@ -206,6 +206,63 @@ def test_backups_are_taken_before_an_upgrade_and_old_ones_go(config: Config) -> 
     # Each kind keeps only its newest: the daily one replaces the last, and the copy from
     # before the upgrade stays.
     assert sorted(b.reason for b in backups.listing(home)) == ["daily", "upgrade"]
+
+
+def _older(config: Config) -> None:
+    """The Home as a version before the To do page left it."""
+    key = vault.open_key(config.home, secret_store(config.secrets_test_file))
+    db = Database(config.home / "system" / "nexusai.db", key)
+    with db.transaction() as tx:
+        tx.execute("DELETE FROM migrations WHERE id = 'planner_todo_001'")
+        tx.execute("DROP TABLE todo_pins")
+        tx.execute("DROP INDEX reminders_open")
+        for column in ("completed", "rang_at", "notes", "early_minutes", "source_message"):
+            tx.execute(f"ALTER TABLE reminders DROP COLUMN {column}")
+        tx.execute(
+            "INSERT INTO tasks (title, status, source, created) VALUES ('Kept', 'todo', 'user', '')"
+        )
+    db.close()
+
+
+def test_a_failed_update_puts_the_data_back_and_can_be_tried_again(
+    config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with running(config):
+        pass
+    _older(config)
+    from nexusai.api import app as api
+
+    broken = Migration("broken_001", "CREATE TABLE half_done (id INTEGER); SELECT nothing;")
+    later = api.MODULES[-1]
+    monkeypatch.setattr(later, "migrations", [*later.migrations, broken])
+    with running(config) as client:
+        assert status(client)["state"] == "update_failed"
+        # Twice gives the same answer, and the only good copy isn't replaced by a half done one.
+        assert client.post("/api/home/retry").json()["state"] == "update_failed"
+        key = vault.open_key(config.home, secret_store(config.secrets_test_file))
+        db = Database(config.home / "system" / "nexusai.db", key)
+        applied = {row["id"] for row in db.fetch_all("SELECT id FROM migrations")}
+        assert not {"planner_todo_001", "broken_001"} & applied
+        db.close()
+        monkeypatch.setattr(later, "migrations", later.migrations[:-1])
+        assert client.post("/api/home/retry").json()["state"] == "ready"
+        tasks = client.post("/api/queries/tasks.list", json={}).json()["tasks"]
+        assert [task["title"] for task in tasks] == ["Kept"]
+        assert client.post("/api/home/retry").status_code == 409
+
+
+def test_an_update_waits_for_room_for_its_copy(
+    config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with running(config):
+        pass
+    _older(config)
+    monkeypatch.setattr(backups, "_has_room", lambda _: False)
+    with running(config) as client:
+        assert status(client)["state"] == "no_space"
+        monkeypatch.setattr(backups, "_has_room", lambda _: True)
+        assert client.post("/api/home/retry").json()["state"] == "ready"
+        assert client.post("/api/queries/tasks.list", json={}).json()["tasks"]
 
 
 def test_the_daily_backup_finishes_while_the_app_keeps_writing(config: Config) -> None:

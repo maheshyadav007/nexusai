@@ -69,6 +69,9 @@ function useOpenedHome<I>(path: string) {
 export const useUnlockHome = () => useOpenedHome<{ recovery_key: string }>("/api/home/unlock");
 export const useRestoreBackup = () => useOpenedHome<{ name: string }>("/api/home/restore");
 
+/** Tries again the update that was stopped. */
+export const useRetryHome = () => useOpenedHome<Record<string, never>>("/api/home/retry");
+
 export function useBackups(enabled: boolean) {
   return useQuery({ queryKey: ["home-backups"], queryFn: () => post<BackupList>("/api/home/backups", {}), enabled, staleTime: 0 });
 }
