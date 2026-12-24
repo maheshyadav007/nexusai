@@ -870,6 +870,8 @@
   "routines.fewer": "Fewer",
   "routines.today.finished": "Nothing else today",
   "routines.today.none": "Nothing today",
+  "routines.today.word": "today",
+  "routines.yesterday.word": "yesterday",
   "routines.pausedCount.one": "{count} paused",
   "routines.pausedCount.other": "{count} paused",
   "routines.builtInCount": "{count} built in",

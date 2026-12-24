@@ -93,7 +93,7 @@ export function WakeUpPage({ id }: { id: number }) {
           onEdit={open ? () => router.replace(`${here}?edit=1`) : undefined}
           facts={
             <>
-              <Fact name={t("routine.starts")}>{wakeup.waits_text || (wakeup.due ? t("routines.once", { when: time(wakeup.due, t("routines.section.today")) }) : "")}{state ? <span className="ml-3 text-ink-muted">{state}</span> : null}</Fact>
+              <Fact name={t("routine.starts")}>{wakeup.waits_text || (wakeup.due ? t("routines.once", { when: time(wakeup.due, t("routines.today.word")) }) : "")}{state ? <span className="ml-3 text-ink-muted">{state}</span> : null}</Fact>
               <Fact name={t("routines.view.chat")}><SessionLink session={wakeup.session}>{wakeup.chat || t("triggers.chat")}</SessionLink></Fact>
               {wakeup.error ? <Fact name={t("routine.result")}>{wakeup.error}</Fact> : null}
             </>

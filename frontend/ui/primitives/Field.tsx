@@ -21,6 +21,9 @@ const Rows = createContext(false);
 
 /** Fields as rows, each name in a column beside its control, for a page whose facts turn into
  *  fields where they stand (a routine's). */
+/** Whether fields stand beside their names here, so what isn't a field can line up with them. */
+export const useFieldRows = () => useContext(Rows);
+
 export function FieldRows({ children }: { children: ReactNode }) {
   return <Rows.Provider value><div className="flex flex-col gap-3">{children}</div></Rows.Provider>;
 }
