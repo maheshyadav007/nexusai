@@ -86,6 +86,7 @@ from nexusai.contracts.agent import (
     GetPluginFiles,
     GetQuietHours,
     GetRawReplies,
+    GetRoutineDay,
     GetRunTree,
     GetRunView,
     GetSessionQueue,
@@ -188,6 +189,7 @@ from nexusai.contracts.agent import (
     RetryTeamTask,
     RewriteText,
     RewrittenText,
+    RoutineDay,
     RoutineDetail,
     RoutineId,
     RoutineList,
@@ -203,7 +205,9 @@ from nexusai.contracts.agent import (
     RunView,
     SaveCheck,
     SaveMemory,
+    SaveRoutine,
     SaveTrigger,
+    SaveWakeUp,
     Schedule,
     ScheduleList,
     SeeAlerts,
@@ -227,6 +231,7 @@ from nexusai.contracts.agent import (
     SetSkillEnabled,
     SkillList,
     SkillName,
+    SkipRoutine,
     SourceRef,
     SummarizeThread,
     TeamTaskList,
@@ -249,6 +254,7 @@ from nexusai.contracts.agent import (
     UpcomingRun,
     UsageView,
     UseStarters,
+    WakeUp,
     WakeUpId,
     WakeUpList,
 )
@@ -317,6 +323,7 @@ from nexusai.modules.agent import (
     tools,
     trace,
     triggers,
+    waits,
     wakeups,
 )
 from nexusai.modules.connectors import module as connectors
@@ -474,6 +481,8 @@ agent_module = Module(
         night_shift.MIGRATION,
         night_shift.READ_AGAIN_MIGRATION,
         wakeups.MIGRATION,
+        routines.OUTCOME_MIGRATION,
+        wakeups.WAITS_MIGRATION,
         drafts.MIGRATION,
         Migration(
             "agent_sessions_effort_001",
@@ -533,6 +542,7 @@ def _startup(ctx: Context) -> None:
         # that was on the old default of "both" stops running it.
         scheduler.set_hourly(ctx, mail_agent.mode(ctx) != "each")
         scheduler.start_built_ins(ctx)
+        routines.adopt(ctx)
         _scheduler = scheduler.Scheduler(ctx, _runtime.prune_checkpoints)
         _scheduler.start()
         # What was open before matters existed becomes matters, once, and work takes its matter.
@@ -1052,8 +1062,19 @@ def learn_from_pst(event: AppEvent, ctx: Context) -> None:
 
 @agent_module.on("mail.*", "agent.custom_triggers")
 def custom_triggers(event: AppEvent, ctx: Context) -> None:
-    if _triggers and event.type in triggers.EVENT_CHOICES:
-        _triggers.on_event(event)
+    if event.type in triggers.EVENT_CHOICES:
+        # Kept even while the app is starting or stopping: what it waited for comes once.
+        came = wakeups.came(ctx, event)
+        if _triggers:
+            _triggers.on_event(event)
+            if came:
+                _triggers.wake.set()
+
+
+@agent_module.on("message.received", "agent.message_waits")
+def message_waits(event: AppEvent, ctx: Context) -> None:
+    if wakeups.came(ctx, event) and _triggers:
+        _triggers.wake.set()
 
 
 @agent_module.on("schedule.due", "agent.schedule_due")
@@ -1073,6 +1094,8 @@ def wakeups_changed(event: AppEvent, ctx: Context) -> None:
 
 @agent_module.query("wakeups.list")
 def list_wakeups(query: ListWakeUps, ctx: Context) -> WakeUpList:
+    if query.session is None:
+        return wakeups.everywhere(ctx.bus.db)
     return wakeups.listing(ctx.bus.db, query.session)
 
 
@@ -1085,6 +1108,31 @@ def run_wakeup_now(command: WakeUpId, ctx: Context) -> AgentDone:
 @agent_module.command("wakeups.cancel")
 def cancel_wakeup(command: WakeUpId, ctx: Context) -> AgentDone:
     wakeups.cancel(ctx, command.id)
+    return AgentDone()
+
+
+@agent_module.query("wakeups.get")
+def get_wakeup(query: WakeUpId, ctx: Context) -> WakeUp:
+    return wakeups.get(ctx.bus.db, query.id)
+
+
+@agent_module.command("wakeups.save")
+def save_wakeup(command: SaveWakeUp, ctx: Context) -> AgentDone:
+    if command.when is not None and command.waits_for is not None:
+        raise CommandError("wakeup.when", "Give a time or what to wait for, not both.", 422)
+    wakeups.change(
+        ctx,
+        command.id,
+        command.purpose,
+        wakeups.due_at(command.when, None) if command.when is not None else None,
+        waits.check(ctx.bus.db, command.waits_for) if command.waits_for is not None else None,
+    )
+    return AgentDone()
+
+
+@agent_module.command("wakeups.seen")
+def wakeup_seen(command: WakeUpId, ctx: Context) -> AgentDone:
+    wakeups.seen(ctx, command.id)
     return AgentDone()
 
 
@@ -1801,9 +1849,48 @@ def remove_routine(command: RoutineId, ctx: Context) -> RoutineList:
 @agent_module.command("routines.setEnabled")
 def set_routine_enabled(command: SetRoutineEnabled, ctx: Context) -> RoutineList:
     routines.set_enabled(ctx, command.id, command.enabled)
+    routine = routines.get(ctx.bus.db, command.id)
+    if routine is not None and not command.enabled:
+        if routine.kind == "time":
+            _stop_running(ctx, schedule=int(routine.ref))
+        elif routine.kind == "mail":
+            _stop_running(ctx, trigger=routine.ref)
     if _scheduler:
         _scheduler.poke()
     return routines.listing(ctx)
+
+
+@agent_module.command("routines.skipNext")
+def skip_routine(command: SkipRoutine, ctx: Context) -> RoutineList:
+    routines.skip_next(ctx, command.id, command.skip)
+    if _scheduler:
+        _scheduler.poke()
+    return routines.listing(ctx)
+
+
+@agent_module.query("routines.day")
+def routine_day(query: GetRoutineDay, ctx: Context) -> RoutineDay:
+    """Today's runs and wake-ups, done and to come (the Routines page's ruler)."""
+    return routines.day(ctx)
+
+
+@agent_module.command("routines.save")
+def save_routine(command: SaveRoutine, ctx: Context) -> RoutineDetail:
+    """The routine page's form: when it runs and what it does, as one change."""
+    routine = routines.get(ctx.bus.db, command.id)
+    if routine is None:
+        raise CommandError("routine.not_found", "That routine no longer exists.", 404)
+    if routine.kind == "time" and command.schedule is not None:
+        _save_schedule(
+            command.schedule.model_copy(update={"id": int(routine.ref)}), ctx, parts=command
+        )
+    elif routine.kind == "mail" and command.trigger is not None:
+        _save_trigger(command.trigger.model_copy(update={"id": routine.ref}), ctx, parts=command)
+    elif routine.kind == "check" and command.check is not None:
+        save_check(command.check.model_copy(update={"id": int(routine.ref)}), ctx)
+    else:
+        raise CommandError("routine.kind", "That isn't how this routine starts.", 422)
+    return routines.detail(ctx, command.id)
 
 
 @agent_module.command("routines.setInputs")
@@ -1977,6 +2064,28 @@ def _not_a_wakeup(ctx: Context, schedule: int | None, kind: str = "") -> None:
 
 @agent_module.command("schedules.save")
 def save_schedule(command: Schedule, ctx: Context) -> ScheduleList:
+    return _save_schedule(command, ctx)
+
+
+# What a schedule's next run is worked out from. Saved without changing these, it keeps the run it
+# has: one just due isn't lost, and one skipped stays skipped.
+_CADENCE = ("every", "time", "weekday", "month_day", "month", "date", "until", "timezone")
+
+
+def _next_for(ctx: Context, command: Schedule) -> str | None:
+    if not command.enabled:
+        return None
+    rows = ctx.bus.db.fetch_all("SELECT * FROM schedules WHERE id = ?", (command.id,))
+    if rows and rows[0]["enabled"] and rows[0]["next_run"]:
+        before = routines.schedule_from(rows[0])
+        if all(getattr(before, key) == getattr(command, key) for key in _CADENCE):
+            return str(rows[0]["next_run"])
+    return scheduler.upcoming(command)
+
+
+def _save_schedule(
+    command: Schedule, ctx: Context, parts: SaveRoutine | None = None
+) -> ScheduleList:
     _not_a_wakeup(ctx, command.id, command.kind)
     if command.kind in scheduler.BUILT_IN_KINDS:
         raise CommandError(
@@ -1995,7 +2104,7 @@ def save_schedule(command: Schedule, ctx: Context) -> ScheduleList:
                 "timezone": previous[0]["timezone"] if previous else scheduler.system_timezone()
             }
         )
-    next_run = scheduler.next_scheduled_run(command, datetime.now(UTC)) if command.enabled else None
+    next_run = _next_for(ctx, command)
     values = (
         command.title,
         command.prompt,
@@ -2038,7 +2147,7 @@ def save_schedule(command: Schedule, ctx: Context) -> ScheduleList:
     if _scheduler:
         _scheduler.poke()
     routines.adopt(ctx)
-    routines.trigger_changed(ctx, "time", command.id)
+    routines.trigger_changed(ctx, "time", command.id, parts)
     return _schedule_list(ctx)
 
 
@@ -2059,6 +2168,15 @@ def run_schedule_now(command: RunSchedule, ctx: Context) -> AgentDone:
     rows = ctx.bus.db.fetch_all("SELECT * FROM schedules WHERE id = ?", (command.id,))
     if not rows:
         raise CommandError("schedule.not_found", "That schedule no longer exists.", 404)
+    going = ctx.bus.db.fetch_all(
+        "SELECT status FROM trigger_runs WHERE schedule = ? AND trial = 0"
+        " AND status IN ('pending', 'running') ORDER BY status DESC LIMIT 1",
+        (command.id,),
+    )
+    if going:
+        # Pressed twice, or just as its time came: one run, not two of the same.
+        word = "running" if going[0]["status"] == "running" else "waiting to start"
+        raise CommandError("schedule.going", f"It's already {word}.", 409)
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
             "UPDATE schedules SET last_run = ? WHERE id = ?",
@@ -2268,9 +2386,20 @@ def wake_triggers() -> None:
 
 @agent_module.command("triggers.save")
 def save_trigger(command: SaveTrigger, ctx: Context) -> TriggerList:
+    return _save_trigger(command, ctx)
+
+
+def _save_trigger(
+    command: SaveTrigger, ctx: Context, parts: SaveRoutine | None = None
+) -> TriggerList:
     result = triggers.save_trigger(ctx, command)
     routines.adopt(ctx)
-    routines.trigger_changed(ctx, "mail", command.id)
+    routines.trigger_changed(ctx, "mail", command.id, parts)
+    # New mail's own trigger holds its mail while it's off; a routine's pause drops what waits.
+    if command.id and command.id != mail_agent.MAIL_TRIGGER and not command.enabled:
+        with ctx.bus.db.transaction() as tx:
+            routines.drop_waiting(tx, "mail", command.id)
+        _stop_running(ctx, trigger=command.id)
     if _triggers:
         _triggers.wake.set()
     return result
@@ -2278,6 +2407,7 @@ def save_trigger(command: SaveTrigger, ctx: Context) -> TriggerList:
 
 @agent_module.command("triggers.remove")
 def remove_trigger(command: RemoveTrigger, ctx: Context) -> TriggerList:
+    _stop_running(ctx, trigger=command.id)
     found = triggers.remove_trigger(ctx, command.id)
     routines.adopt(ctx)
     return found

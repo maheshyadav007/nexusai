@@ -12,7 +12,6 @@ import structlog
 
 from nexusai.contracts.agent import SaveTrigger, Trigger, TriggerChoice, TriggerList
 from nexusai.contracts.events import AppEvent
-from nexusai.contracts.mail import MailMe
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import (
@@ -32,6 +31,7 @@ from nexusai.modules.agent import (
 )
 from nexusai.modules.agent.context import TurnRequest
 from nexusai.modules.agent.prompt_data import untrusted
+from nexusai.modules.agent.waits import mail_matches
 from nexusai.modules.mail import accounts, mentions, sorting
 
 log = structlog.get_logger()
@@ -1007,8 +1007,26 @@ class Triggers:
                 # The brief waits, pending, for the mail to be in and judged, and starts on the
                 # wake that follows the last of it. Written earlier it would only say it's partial.
                 continue
+            elif not self._its_turn(run, found[0]):
+                continue
             else:
                 self._start_schedule(run["id"], found[0])
+
+    def _its_turn(self, run: Any, schedule: Any) -> bool:
+        """A routine runs one at a time, and what queued up behind it (no model, a long run, the
+        app closed) is one run, not one for each time it missed."""
+        db = self.ctx.bus.db
+        if not run["manual"] and db.fetch_all(
+            "SELECT 1 FROM trigger_runs WHERE schedule = ? AND id > ? AND status = 'pending'"
+            " AND trial = 0 LIMIT 1",
+            (schedule["id"], run["id"]),
+        ):
+            mail_agent.settle(self.ctx, [run["id"]], "skipped", "A newer run took its place.")
+            return False
+        return not db.fetch_all(
+            "SELECT 1 FROM trigger_runs WHERE schedule = ? AND status = 'running' LIMIT 1",
+            (schedule["id"],),
+        )
 
     def _newer_brief(self, run: Any, schedule: Any) -> bool:
         """Whether a later morning's brief takes this one's place. Briefs that couldn't start
@@ -1363,56 +1381,6 @@ class Triggers:
         if not error and any(run["completed_through"] for run in runs):
             self._start_digest()
         self.wake.set()
-
-
-def _words(text: str) -> list[str]:
-    return [word for word in text.casefold().replace(",", " ").split() if word]
-
-
-def mail_matches(db: Any, trigger: Any, payload: dict[str, Any], me: MailMe | None = None) -> bool:
-    """Whether the email that set the event off is what the trigger asks for: that message when
-    the event names it, else its thread's newest. No model: the words are looked for as given. A
-    trigger that names nothing matches everything, as before."""
-    wanted = {
-        key: str(trigger[key] or "").strip()
-        for key in ("match_from", "match_subject", "match_words")
-    }
-    keys = trigger.keys() if hasattr(trigger, "keys") else trigger
-    about_me = bool(trigger["match_me"]) if "match_me" in keys else False
-    if not any(wanted.values()) and not about_me:
-        return True
-    message, thread = payload.get("message_id"), payload.get("thread_id")
-    columns = "SELECT from_addr, from_name, subject, clean_text FROM messages"
-    if isinstance(message, int):
-        rows = db.fetch_all(f"{columns} WHERE id = ?", (message,))  # noqa: S608
-    elif isinstance(thread, int):
-        rows = db.fetch_all(
-            f"{columns} WHERE thread_id = ? ORDER BY date DESC, id DESC LIMIT 1",  # noqa: S608
-            (thread,),
-        )
-    else:
-        return False
-    if not rows:
-        return False
-    mail = rows[0]
-    sender = f"{mail['from_addr']} {mail['from_name']}".casefold()
-    subject = str(mail["subject"]).casefold()
-    body = f"{subject} {mail['clean_text']}".casefold()
-    if wanted["match_from"] and not any(word in sender for word in _words(wanted["match_from"])):
-        return False
-    if wanted["match_subject"] and not all(
-        word in subject for word in _words(wanted["match_subject"])
-    ):
-        return False
-    if wanted["match_words"] and not any(word in body for word in _words(wanted["match_words"])):
-        return False
-    if about_me:
-        # Their own names in the email's own words (not quoted mail or a signature). With no
-        # names set, nothing is about them yet.
-        if me is None:
-            return False
-        return bool(mentions.named_in(str(mail["clean_text"]), str(mail["from_addr"]), me))
-    return True
 
 
 def _row_to_trigger(row: Any) -> Trigger:

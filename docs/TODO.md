@@ -27,7 +27,7 @@ Everything open, in groups that can be taken up together. Each is planned first;
 
 | # | Category | Plan | Status |
 |---|---|---|---|
-| 1 | Wake-ups, and to-dos from messages (with items 28, 73, 75) | `WAKEUPS_AND_TODOS_PLAN.md` | steps 1 to 3 built and merged 2026-12-22, with the marker in the chat; tried by the person on the office PC with the real model 2026-12-23, and it worked (not yet tried there: the app closed at the time). Step 4, the to-do list, built 2026-12-24 (NY-11 to NY-14). Left: step 5, and one place to see every wake-up (77, mockup drawn, parked by the person 2026-12-23) |
+| 1 | Wake-ups, and to-dos from messages (with items 28, 73, 75) | `WAKEUPS_AND_TODOS_PLAN.md` | steps 1 to 3 built and merged 2026-12-22, with the marker in the chat; tried by the person on the office PC with the real model 2026-12-23, and it worked (not yet tried there: the app closed at the time). Step 4, the to-do list, built 2026-12-24 (NY-11 to NY-14). Step 5 and one place to see every wake-up (77) built 2026-12-24, on the Routines page |
 | 2 | Night shift: learning about the person overnight (takes over the consolidator, IL-29). How Posty asks is parked | `NIGHT_SHIFT_PLAN.md` | all six steps (topics; the nightly run from chats; corrections; repeated work; drafts; weekly tidying) built and merged 2026-12-23; the first real run (02:00 that night) worked but passed over every chat with Posty, fixed the same day. The next run reads the last 30 days again: judge that one on the Memory page (what to look for is in the plan, under Status). Nothing in plan §9 is measured yet. Left: the IL-29 feedback dashboard, mockup first |
 | 3 | Brief: a wider plate, and new lines during the day (IL-36, IL-38) | `BRIEF_PLAN.md` | parked (the person, 2026-12-22); its step 1 moved to category 1. The rest of the Mail agent and agent pages is mostly built |
 | 4 | Messages: team rooms (media later; encryption not needed, the Knox rooms aren't encrypted) | `TEAM_ROOMS_PLAN.md` | planned, later |
@@ -1454,18 +1454,8 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
 
-## 77. See every waiting wake-up in one place (asked for 2026-12-23)
+## 77. See every waiting wake-up in one place (built 2026-12-24)
 
-**What:** a list of the wake-ups agents are waiting on, from all chats, on the Routines page (PC-14).
+On the Routines page with the routines, by the day and by name (PC-14, PC-18 to PC-22), together with one-time waits for a mail or a room message (PC-17), since a wake-up is a routine that runs once in its chat (the person, 2026-12-24). The code: `modules/agent/waits.py` notices, `wakeups.py` and `routines.py` keep them, `frontend/ui/features/agent/routines/` shows them.
 
-**Why:** the person shouldn't have to look through chats to find what's going to run and when.
-
-**Today:** a wake-up shows only in its own chat. `wakeups.list` (`modules/agent/module.py`, `wakeups.listing`) needs a `session`, and the Routines page leaves wake-ups out on purpose (`use = 'routine'`).
-
-**Approach:** recommended: the **Routines** page, as a "Wake-ups" group, soonest first. Both are an agent running by itself at a time; a reminder only tells the person something. Each row has its time, its purpose and its chat (a click opens it), with Cancel and Undo, and Run now on a missed one, the same as the marker in the chat. The query lists all chats when no session is given; no new table. Routines' own readers and counts stay as they are.
-
-**Decided (the person, 2026-12-23):** Routines. Mockup drawn: `output/wakeups-routines-mockup/v1.png`. Parked the same day, until where things stand is consolidated.
-
-**Open questions:** whether the sidebar's Routines count includes missed ones.
-
-**Done when:** one set in any chat appears there at once and goes when it has run or is cancelled; clicking it opens its chat; a missed one can be run from there; PC-14 has a passing check. Mockup first.
+**Left out, not asked for:** repeating work inside an existing chat, and a mail routine that runs once in a new chat. The sidebar shows no count for missed ones; they lead the page under Needs you.

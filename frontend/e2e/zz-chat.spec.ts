@@ -497,10 +497,10 @@ test("the Cockpit shows health, what's running and what happened", async ({ page
 });
 
 test("a trigger can be added from the Schedules page, and runs in its own chat", async ({ page }) => {
-  await page.goto("/agent/schedules");
+  await page.goto("/agent/schedules?view=all");
   const title = unique("Watch");
   const drawer = page.getByRole("dialog");
-  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("button", { name: "New schedule" }).click();
   await drawer.getByRole("radio", { name: "Something happening" }).click();
   await drawer.getByRole("textbox", { name: "Trigger name" }).fill(title);
   await drawer.getByRole("textbox", { name: "What should the agent do then?" }).fill("Hello from the trigger");
@@ -513,8 +513,9 @@ test("a trigger can be added from the Schedules page, and runs in its own chat",
   await page.getByRole("button", { name: /^Built in/ }).click();
   await expect(page.getByTestId("trigger").filter({ hasText: "Mail agent, on new mail" })).toBeVisible();
   await noViolations(page);
-  await row.getByRole("switch").click();
-  await expect(row.getByRole("switch")).not.toBeChecked();
+  await row.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Pause" }).click();
+  await expect(page.getByRole("region", { name: "Paused" })).toContainText(title);
 });
 
 test("the Mail agent's timing and how much a chat remembers are set in Back office", async ({ page }) => {

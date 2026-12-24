@@ -13,6 +13,7 @@ from nexusai.api.app import create_app
 from nexusai.contracts.agent import QuietHours, Schedule
 from nexusai.kernel.config import Config
 from nexusai.modules.agent import channel, gateway, scheduler
+from nexusai.modules.agent import module as agent_module
 from nexusai.modules.agent.providers import (
     ModelFlagged,
     ModelRequest,
@@ -815,10 +816,12 @@ def test_a_one_time_schedule_runs_once(client: TestClient, script: Script) -> No
             "title": "Once",
             "prompt": "x",
             "every": "once",
-            "date": "2020-01-01",
+            "date": "2099-01-01",
             "time": "08:00",
         },
     ).json()["schedules"][0]
+    with agent_module.current().db.transaction() as tx:
+        tx.execute("UPDATE schedules SET next_run = '2020-01-01T08:00:00+00:00'")
     client.post(
         "/api/commands/reminders.save", json={"title": "Wake it", "when": "2099-01-01T09:00"}
     )

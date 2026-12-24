@@ -157,7 +157,7 @@ def test_one_set_for_later_survives_a_restart(app_config: Config, script: Script
 def test_coming_due_while_the_app_stops_is_kept(app_config: Config, script: Script) -> None:  # noqa: F811
     with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:  # noqa: F811
         session = new_session(client)
-        make(client, script, session)
+        due_ago(make(client, script, session)["id"], minutes=1)
         ctx, ref = module.current().ctx, db().fetch_all("SELECT MAX(id) AS id FROM schedules")[0]
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(module, "_triggers", None)
@@ -214,11 +214,11 @@ def test_cancel_stops_it_before_and_after_it_came_due(
     assert {row["status"] for row in listed(client, session)} == {"cancelled"}
     assert "wakeup" not in {turn["origin"] for turn in turns(session)}
     do(client, "wakeups.runNow", code=409, id=second["id"])
-    # Another chat's can't be cancelled from here.
+    # One that's over can't be cancelled from another chat either.
     other = new_session(client)
     script.replies = [call(name="cancel_wakeup", wakeup_id=found["id"]), [TextChunk("No.")]]
     stream_parts(client, other, "Cancel it")
-    assert f"this chat has no wake-up {found['id']}" in said(script.requests[-1])
+    assert f"there's no wake-up {found['id']} here" in said(script.requests[-1])
 
 
 def test_undo_puts_a_cancelled_one_back_at_its_time_and_it_runs_once(

@@ -13,6 +13,7 @@ import { Icon } from "@/ui/icons";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { CountGlyph, MarkGlyph, Track, TrackCluster, TrackMark, TrackNow, TrackSpan, type MarkShape, type MarkTone } from "@/ui/primitives/Track";
 import light from "@/ui/theme/themes/nexus-light.json";
+import { isoDay, useNow } from "@/ui/client/clock";
 import { t, type StringKey } from "@/ui/strings";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { useMatterActions } from "./matterActions";
@@ -60,17 +61,6 @@ function mondayOf(date: Date): Date {
 }
 
 const plus = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-const isoDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-
-/** A minute is enough for the line that marks now. */
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return now;
-}
 
 /** As many day columns as are loaded. The count is data, so it's a CSS variable. */
 function useDayCount<T extends HTMLElement>(days: number) {

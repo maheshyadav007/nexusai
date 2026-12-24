@@ -150,7 +150,7 @@ def create_fake() -> FastAPI:
             ):
                 yield event("response.output_text.delta", delta=says[-1])
             elif last.get("type") == "function_call_output" and str(last["call_id"]).startswith(
-                "wake-"
+                ("wake-", "wait-")
             ):
                 yield event("response.output_text.delta", delta="Will do. I'll be back here then.")
             elif last.get("type") == "function_call_output":
@@ -177,6 +177,22 @@ def create_fake() -> FastAPI:
                             {
                                 "purpose": later[2],
                                 "minutes": int(later[1]),
+                                "person_asked": True,
+                            }
+                        ),
+                    },
+                )
+            elif waits := re.search(r"When mail comes from (\S+): (.+)", said):
+                yield event(
+                    "response.output_item.done",
+                    item={
+                        "type": "function_call",
+                        "call_id": f"wait-{uuid.uuid4().hex}",
+                        "name": "wake_me",
+                        "arguments": json.dumps(
+                            {
+                                "purpose": waits[2],
+                                "mail_from": waits[1],
                                 "person_asked": True,
                             }
                         ),

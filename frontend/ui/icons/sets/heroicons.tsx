@@ -1,6 +1,6 @@
 import {
   BellSlashIcon,
-  PauseIcon, ComputerDesktopIcon, GlobeAltIcon,
+  PauseIcon, PlayIcon, ForwardIcon, ComputerDesktopIcon, GlobeAltIcon,
   AdjustmentsHorizontalIcon, ArchiveBoxIcon, ArrowDownIcon, ArrowPathIcon, ArrowTurnDownRightIcon, ArrowUpIcon,
   ArrowUpTrayIcon, ArrowUturnLeftIcon, ArrowUturnRightIcon, ArrowsPointingInIcon, ArrowsPointingOutIcon, BellAlertIcon,
   BellIcon, BoltIcon, BookOpenIcon, CalendarDaysIcon, CalendarIcon, ChatBubbleLeftIcon, ChatBubbleLeftRightIcon,
@@ -53,6 +53,8 @@ export const HEROICONS = {
   edit: PencilIcon,
   stop: StopIcon,
   pause: PauseIcon,
+  play: PlayIcon,
+  skipNext: ForwardIcon,
   minimize: MinusIcon,
   fewer: MinusIcon,
   openFull: ArrowsPointingOutIcon,

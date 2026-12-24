@@ -24,6 +24,8 @@ const LEAD = {
   icon: "w-6",
   // A time such as 10:30 PM.
   time: "w-guide",
+  // A day and a time, such as Fri 9:00 AM.
+  day: "w-day",
 } as const;
 
 /** One row: what leads it (a tick box, a time, an avatar), its title, one small grey line about
@@ -48,8 +50,8 @@ export function ListRow({ lead, leadWidth = "icon", title, meta, trailing, actio
         if (onOpen && !(event.target as Element).closest("button, a, input, [role=menuitem]")) onOpen();
       }}
       data-testid={testid}
-      data-state={state}
-      className={`${className} ${onOpen ? "cursor-pointer" : ""} group flex items-center gap-3 px-3 hover:rounded-lg focus-within:rounded-lg transition-colors duration-fast hover:bg-surface-raised hover:shadow-raised focus-within:bg-surface-raised ${plain ? "rounded-lg" : "border-t border-line-subtle first:border-t-0 hover:border-transparent"}`}>
+      {...(state === undefined ? {} : { "data-state": state })}
+      className={`${className} ${onOpen ? "cursor-pointer" : ""} group flex items-center gap-3 px-3 data-[state=open]:rounded-lg data-[state=open]:bg-surface-raised data-[state=open]:shadow-raised hover:rounded-lg focus-within:rounded-lg transition-colors duration-fast hover:bg-surface-raised hover:shadow-raised focus-within:bg-surface-raised ${plain ? "rounded-lg" : "border-t border-line-subtle first:border-t-0 hover:border-transparent"}`}>
       {lead !== undefined ? <span className={`flex shrink-0 items-center justify-center ${LEAD[leadWidth]}`}>{lead}</span> : null}
       {onOpen ? (
         <Pressable onClick={onOpen} className={`focus-ring flex min-w-0 flex-1 rounded-md ${pad} text-left`}>{body}</Pressable>
