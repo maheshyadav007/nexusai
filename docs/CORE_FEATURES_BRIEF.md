@@ -97,7 +97,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - SR-8 ☑️ No results offers a looser search
 
 ## 9. Needs you (Today)
-- NY-1 ❌ Greeting + brief + Needs you
+- NY-1 ☑️ Greeting + brief + Needs you
 - NY-2 ❌ One list: replies, decisions, tasks, approvals, reminders
 - NY-3 ❌ What, who, due, why
 - NY-4 ❌ Actions in place: Reply, Approve, Done, Snooze
@@ -115,6 +115,10 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - NY-17 ☑️ Right-click a to-do, with Undo
 - NY-18 ☑️ Reminders stay until ticked
 - NY-19 ☑️ Posty sets and pins to-dos
+- NY-20 ☑️ One Needs you list on Today
+- NY-21 ☑️ Your day beside Posty's
+- NY-22 ☑️ Small repeats through the day
+- NY-23 ☑️ To-do and brief line close together
 
 ## 10. Posty chat
 - PC-1 🟡 Opens anywhere, covers reader

@@ -160,6 +160,11 @@ import type {
   SummarizeThread,
   TaskAction,
   SaveTodo,
+  HabitList,
+  ListHabits,
+  RemoveHabit,
+  SaveHabit,
+  StepHabit,
   TodoDone,
   FinishTodo,
   PinTodos,
@@ -434,6 +439,9 @@ interface Commands {
   "tasks.save": [SaveTask, PlannerDone];
   "tasks.remove": [TaskAction, PlannerDone];
   "todos.save": [SaveTodo, TodoDone];
+  "habits.save": [SaveHabit, PlannerDone];
+  "habits.step": [StepHabit, PlannerDone];
+  "habits.remove": [RemoveHabit, PlannerDone];
   "todos.done": [FinishTodo, TodoDone];
   "todos.pin": [PinTodos, PlannerDone];
   "reminders.save": [SaveReminder, PlannerDone];
@@ -634,6 +642,7 @@ interface Queries {
   "tasks.list": [ListTasks, TaskList];
   "reminders.list": [ListReminders, ReminderList];
   "todos.pins": [ListTodoPins, TodoPins];
+  "habits.list": [ListHabits, HabitList];
   "schedules.list": [ListSchedules, ScheduleList];
   "checks.list": [ListChecks, CheckList];
   "routines.runs": [ListRoutineRuns, RoutineRuns];

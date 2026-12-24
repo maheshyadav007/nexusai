@@ -64,6 +64,7 @@ from nexusai.modules.models.module import models_module, reset_login
 from nexusai.modules.notifications.module import notifications_module
 from nexusai.modules.onboarding.module import onboarding_module
 from nexusai.modules.panels.module import panels_module
+from nexusai.modules.planner.habits import habits_module
 from nexusai.modules.planner.module import planner_module
 from nexusai.modules.semantic.module import semantic_module
 from nexusai.modules.settings.module import settings_module
@@ -79,6 +80,7 @@ MODULES: list[Module] = [
     documents_module,
     panels_module,
     planner_module,
+    habits_module,
     semantic_module,
     connectors_module,
     messages_module,

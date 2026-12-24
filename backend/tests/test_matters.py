@@ -283,9 +283,13 @@ def test_mail_read_late_goes_on_the_timeline_on_its_own_day_not_today(
     )
     triaged(client, "Old drops")
     matter = wait(lambda: matters(client), "matter")[0]
-    story = query(client, "matters.get", id=matter["id"])["events"]
-    suggested = [e for e in story if e["kind"] == "suggested"]
-    assert suggested and suggested[0]["time"].startswith("2026-06-01")
+
+    def noted() -> list[dict[str, Any]]:
+        story = query(client, "matters.get", id=matter["id"])["events"]
+        return [e for e in story if e["kind"] == "suggested"]
+
+    # The matter is saved first, and what was suggested a moment after.
+    assert wait(noted, "the suggestion")[0]["time"].startswith("2026-06-01")
     assert not query(client, "matters.brief")["changes"]
 
 

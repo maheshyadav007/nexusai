@@ -2546,6 +2546,9 @@ class MatterRow(BaseModel):
     state: MatterState
     # What happens next, in a few words: the open task, or what the latest email asks.
     next: str | None = None
+    # What its newest email with something to do asks of the person, and that conversation.
+    action: Literal["reply", "do", "decide", "read"] | None = None
+    action_thread: int | None = None
     due: str | None = None
     importance: str = "normal"
     people: list[str] = Field(default_factory=list)

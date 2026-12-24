@@ -17,6 +17,7 @@ from nexusai.contracts.agent import Schedule, ScheduleRow
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import channel, checks
+from nexusai.modules.planner import habits
 from nexusai.modules.planner import module as planner
 
 log = structlog.get_logger()
@@ -340,6 +341,7 @@ class Scheduler:
         candidates = [
             rows[0]["due"],
             planner.next_reminder_due(self.ctx),
+            habits.next_due(self.ctx),
             checks.next_due(self.ctx),
         ]
         moments = []
@@ -389,6 +391,7 @@ class Scheduler:
             jobs.extend(
                 [
                     ("reminders", lambda instant: planner.fire_due_reminders(self.ctx, instant)),
+                    ("habits", lambda instant: habits.fire_due(self.ctx, instant)),
                     ("overdue", self._overdue),
                     ("follow-ups", self._follow_ups),
                 ]

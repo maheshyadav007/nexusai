@@ -24,8 +24,7 @@ test("NY-1 Today shows a greeting, the morning brief and the Needs you list", as
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/^Good (morning|afternoon|evening)/);
   await expect(page.getByTestId("today-prep")).toContainText("Renew your badge today");
   await shot(page, "NY-1");
-  test.fail(true, "The greeting and the brief are there; the Needs you list isn't on Today. It's split between Approvals in the top bar and Matters.");
-  await expect(page.getByRole("region", { name: /Needs you|For your decision/ })).toBeVisible({ timeout: 3000 });
+  await expect(page.getByRole("region", { name: "Needs you" })).toContainText("Renew your badge today");
 });
 
 test("NY-3 each item shows what, from whom, due when, and why", async ({ page, request }) => {

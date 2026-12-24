@@ -1185,7 +1185,11 @@ def tick_reminder(ctx: Context, identifier: int, done: bool, when: str | None = 
                 f"UPDATE reminders SET {columns} WHERE id = ?",  # noqa: S608
                 (*values.values(), identifier),
             )
-            work.emit("reminders.changed", {}, source="planner", trace_id=ctx.trace_id)
+            # Finished for good, or open again: what it was for follows. One time of a repeating
+            # one is neither.
+            over = "completed" in values
+            said = {"id": identifier, "by": ctx.actor, "done": done} if over else {}
+            work.emit("reminders.changed", said, source="planner", trace_id=ctx.trace_id)
 
 
 def _finished(row: Any, when: str | None) -> dict[str, Any]:
