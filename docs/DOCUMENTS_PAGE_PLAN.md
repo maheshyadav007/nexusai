@@ -1,6 +1,6 @@
 # The Documents page, redrawn
 
-Status, 2026-12-24: **proposed, nothing built.** Pictures: `output/documents-redesign-mockup/` (`node draw.cjs` redraws them on a running throwaway copy). Same look as the new Routines page.
+Status, 2026-12-24: **proposed, nothing built.** Pictures: `output/documents-redesign-mockup/` (on a running throwaway copy, `node draw-pages.cjs` redraws 20 to 26, the current page and its video; `node draw.cjs` redraws 1 to 12, the round before, still right for the menu, Folders and Ask Posty). Same look as the new Routines page.
 
 ## What's wrong today
 
@@ -14,8 +14,10 @@ Status, 2026-12-24: **proposed, nothing built.** Pictures: `output/documents-red
 
 - **Recent**: one line per file under Today, This week, then months; long months fold. The name leads, then where it came from, its type, and when (Mahesh, 2026-12-24).
 - **Folders**: the person's folders as the sections, then Made by Posty, then New folder and what's in no folder.
-- **Search** on top: name, person or words inside, with the line it was found on.
-- Resting on a row shows its first page, folder and size. A click opens it in the same place; right-click has Ask Posty, Open its mail, Show only mail (or whichever source the row has), Move to folder, Download, and Remove for files the person added. Clicking the source opens that mail or message.
+- **Search** on top: name, person or words inside, with the line it was found on. The best matches show that part of the page, marked. Clicking one grows it into the opened page with the line still marked; Back shrinks it. With reduced motion it fades.
+- **Pages**: the newest files, up to four, stand as their own first pages at the top of the newest section, with name, source and time beneath. The rest are lines, so nothing shows twice.
+- **Indented**: headings at the left edge; names and pages 28 px in, on one line.
+- Pointing at a row slides its first page into the empty left margin, covering nothing. No margin (narrow window, Posty beside it), no page. A click opens it in the same place; right-click has Ask Posty, Open its mail, Show only mail (or whichever source the row has), Move to folder, Download, and Remove for files the person added. Clicking the source opens that mail or message.
 - **Opened**: From (opens the mail) and Folder (changes it) above the page. Ask Posty sits beside it, and the lines an answer came from are marked (`READ_FILES_PLAN.md`, steps 2 and 3).
 
 ## Where a file came from
@@ -36,8 +38,23 @@ One icon and a name: mail and its sender, Uploaded, a room and who shared it, or
 | Files from rooms, listed; opening them needs `READ_FILES_PLAN.md`, step 5 | Medium |
 | Search by person, and the line a word was found on | Small |
 | Rename and remove a folder (files stay) | Small |
-| First page on hover, and pages drawn by the app | Medium; shares the page drawing in `READ_FILES_PLAN.md` |
+| First pages on top and beside a row, drawn by the app | Medium; shares the page drawing in `READ_FILES_PLAN.md` |
+| Marked cut-outs in search | Medium; needs word positions, `READ_FILES_PLAN.md`, step 3 |
+| A page growing into the opened file | Small, once pages are drawn |
 | More than the 200 newest files on the page (`ListDocuments.limit`) | Small |
 | White page on soft grey, for the whole app | Theme change; the Routines branch doesn't have it at `054c1f29` |
+
+## What the pages cost
+
+- A first page is drawn once, when it's first needed, and kept as a small picture. Opening Documents needs at most four and pointing at a row needs one, however many files there are.
+- Measured on this Mac with its own `sips`: about 0.06 s and 40 KB for one simple one-page PDF at 330 px wide. A scan or a heavy drawing will take longer; not measured, nor is the app's own drawing.
+- Search cut-outs draw at most three pages, after the results are listed, so the list never waits for them.
+- PDFs and pictures show the true page. Word and Excel show their text or table as the app reads it, not the exact layout. PowerPoint often carries a saved first slide; not checked.
+- A file from a room has no page until the file itself is fetched, so it stays a line.
+
+## Other ideas tried
+
+- A list on the left and one large page on the right that follows the pointer: the real alternative, but it takes half the width and cramps the rows.
+- Dates hanging in a left column, and fanned or stacked pages: dropped as clever or decorative.
 
 Tags and the Home folder view leave this page. Nothing is deleted: tags stay saved, and the files stay in Home.

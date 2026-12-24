@@ -56,7 +56,8 @@ const paper=m=>`<div class="sh"><div><h4>Supplier Agreement</h4><p>Between Corve
 const opened=(m,wide)=>`<div class="pg" style="padding:0"><div class="hd"><span class="back">${I("left",16)}Documents</span><span class="g">${I("dl",18)}</span></div><div class="op ${wide?"wide":""}"><h2>Supplier agreement signed</h2><div class="fa"><span>From</span><div>${I("mail",15)}Meera Iyer<u>Signed supplier agreement, today 11:12 AM</u></div><span>Folder</span><div>Suppliers</div><span>File</span><div>PDF, 40 kB</div></div><div class="well" style="${m?"height:900px":""}">${paper(m)}</div></div></div>`;
 const CUR=`<svg class="cur" width="20" height="24" viewBox="0 0 20 24"><path d="M2 1.500v17l4.300-4 2.800 6.500 3-1.300-2.800-6.400h5.900Z" fill="#111" stroke="#fff" stroke-width="1.500" stroke-linejoin="round"/></svg>`;
 const menu=`<div class="mn">${[["ask","Ask Posty","hi"],["mail","Open its mail"],["filter","Show only mail"],["folder","Move to folder","","sub"],["dl","Download"]].map(([i,l,c,s])=>`<div class="mi ${c??""}">${I(i)}<b>${l}</b>${s?I("right",12,2):""}</div>`).join("")}</div>`;
-(async()=>{const b=await chromium.launch();
+module.exports={chromium,APP,ic,I,T,css,CUR,menu};
+if(require.main===module)(async()=>{const b=await chromium.launch();
  const open=async(mode,w,h,url="/documents/all")=>{const p=await b.newPage({viewport:{width:w,height:h},deviceScaleFactor:2,colorScheme:mode});
   await p.route("**/api/queries/settings.get",async r=>{const x=await r.fetch();const j=await x.json();j.theme="nexus-"+mode;await r.fulfill({json:j})});
   await p.goto(APP+url);await p.waitForTimeout(2500);await p.addStyleTag({content:`:root,[data-theme],[data-mode],body{${T[mode].replace(/;/g,"!important;")}!important}`+css});return p};
