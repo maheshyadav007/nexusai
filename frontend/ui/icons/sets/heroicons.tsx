@@ -1,4 +1,5 @@
 import {
+  ArrowDownTrayIcon,
   BellSlashIcon,
   PauseIcon, PlayIcon, ForwardIcon, ComputerDesktopIcon, GlobeAltIcon,
   AdjustmentsHorizontalIcon, ArchiveBoxIcon, ArrowDownIcon, ArrowPathIcon, ArrowTurnDownRightIcon, ArrowUpIcon,
@@ -39,6 +40,7 @@ export const HEROICONS = {
   more: EllipsisHorizontalIcon,
   thinking: LightBulbIcon,
   copy: DocumentDuplicateIcon,
+  download: ArrowDownTrayIcon,
   skipped: MinusIcon,
   connectors: PuzzlePieceIcon,
   computer: ComputerDesktopIcon,

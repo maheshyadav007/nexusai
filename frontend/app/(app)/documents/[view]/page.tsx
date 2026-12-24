@@ -1,10 +1,19 @@
-import { notFound } from "next/navigation";
-import { DocumentsScreen, type DocumentView } from "@/ui/features/documents/DocumentsScreen";
+import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
+import { DocumentsScreen, HomeScreen } from "@/ui/features/documents/DocumentsScreen";
 
-const VIEWS: readonly string[] = ["all", "uploaded", "from-email", "home"];
+// Addresses from before uploads and mail were one list.
+const MOVED: Readonly<Record<string, string>> = { uploaded: "/documents/all?only=upload", "from-email": "/documents/all?only=email" };
 
 export default async function Page({ params }: { params: Promise<{ view: string }> }) {
   const { view } = await params;
-  if (!VIEWS.includes(view)) notFound();
-  return <DocumentsScreen key={view} view={view as DocumentView} />;
+  const moved = MOVED[view];
+  if (moved) redirect(moved);
+  if (view === "home") return <HomeScreen />;
+  if (view !== "all") notFound();
+  return (
+    <Suspense>
+      <DocumentsScreen />
+    </Suspense>
+  );
 }

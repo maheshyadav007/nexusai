@@ -537,10 +537,11 @@ test("the inbox stays fast and scrollable with many threads", async ({ page, req
   expect((await request.post("/api/queries/mail.status", { data: {} })).ok()).toBe(true);
 });
 
-test("a document uploads, opens with its text, and can be filed, tagged and removed", async ({ page }) => {
+// The Documents page itself is checked in core/18-documents.spec.ts.
+test("a document uploads, is read by itself, and opens with its text", async ({ page }) => {
   await page.goto("/documents/all");
-  const name = `${unique("notes").replace(" ", "-")}.txt`;
-  await page.getByTestId("file-input").setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from("The walrus budget is approved.") });
+  const name = unique("notes").replace(" ", "-");
+  await page.getByTestId("file-input").setInputFiles({ name: `${name}.txt`, mimeType: "text/plain", buffer: Buffer.from("The walrus budget is approved.") });
   const row = page.getByTestId("document-row").filter({ hasText: name });
   await expect(row).toBeVisible();
   await noViolations(page);
@@ -549,40 +550,14 @@ test("a document uploads, opens with its text, and can be filed, tagged and remo
   await expect(row.getByTestId("document-status")).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Search documents" }).fill("walrus");
   await expect(row).toBeVisible();
-  await page.getByRole("searchbox", { name: "Search documents" }).fill("giraffe-nothing");
-  await expect(row).toHaveCount(0);
-  await page.getByRole("searchbox", { name: "Search documents" }).fill("");
-
-  // Folders are made and ordered in their own dialog.
-  await page.getByRole("button", { name: "Manage folders" }).click();
-  const folders = page.getByRole("dialog", { name: "Manage folders" });
-  await folders.getByRole("textbox", { name: "New folder" }).fill("Legal");
-  await folders.getByRole("textbox", { name: "New folder" }).press("Enter");
-  await expect(folders.getByRole("navigation", { name: "Folders" }).getByRole("button", { name: "Legal", exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(folders).toHaveCount(0);
-
-  // One click shows the file itself, with its details one step further.
-  await row.click();
-  const preview = page.getByTestId("document-preview");
-  await expect(preview).toContainText("The walrus budget is approved.");
   await noViolations(page);
-  await preview.getByRole("button", { name: "Info" }).click();
-  await expect(page.getByTestId("document-text")).toHaveText("The walrus budget is approved.");
-  await page.getByRole("textbox", { name: "Add a tag" }).fill("urgent");
-  await page.getByRole("textbox", { name: "Add a tag" }).press("Enter");
-  await expect(page.getByRole("button", { name: "Remove tag urgent" })).toBeVisible();
-  await page.getByRole("combobox", { name: "Folder" }).click();
-  await page.getByRole("option", { name: "Legal" }).click();
-  // Until it has finished closing, Escape would go to the list rather than the drawer.
-  await expect(page.getByRole("listbox")).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(row).toContainText("Legal");
-  await expect(row).toContainText("urgent");
-
   await row.click();
-  await page.getByRole("button", { name: "Remove", exact: true }).click();
-  await expect(row).toHaveCount(0);
+  await expect(page.getByTestId("file-view")).toContainText("The walrus budget is approved.");
+  await noViolations(page);
+  await page.keyboard.press("Escape");
+  await page.getByRole("radio", { name: "Folders" }).click();
+  await expect(page.getByRole("button", { name: "New folder" })).toBeVisible();
+  await noViolations(page);
 });
 
 test("PST imports show progress and can be paused and resumed", async ({ page }) => {
@@ -710,15 +685,15 @@ test("panels show live results, and can be added, resized, reordered and reset",
 
 test("adding many files shows how each one went, and says why one can't be read", async ({ page }) => {
   await page.goto("/documents/all");
-  const scan = `${unique("scan").replace(" ", "-")}.png`;
-  const same = `${unique("same").replace(" ", "-")}.txt`;
-  const again = `${unique("again").replace(" ", "-")}.txt`;
+  const scan = unique("scan").replace(" ", "-");
+  const same = unique("same").replace(" ", "-");
+  const again = unique("again").replace(" ", "-");
   const text = Buffer.from(`the same content ${scan}`);
   await page.getByTestId("file-input").setInputFiles([
-    { name: scan, mimeType: "image/png", buffer: Buffer.from("\x89PNG\r\n\x1a\n") },
+    { name: `${scan}.png`, mimeType: "image/png", buffer: Buffer.from("\x89PNG\r\n\x1a\n") },
     { name: "setup.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") },
     { name: "nothing.txt", mimeType: "text/plain", buffer: Buffer.alloc(0) },
-    { name: same, mimeType: "text/plain", buffer: text },
+    { name: `${same}.txt`, mimeType: "text/plain", buffer: text },
   ]);
 
   // The two refused stay on screen with their reason. The other two are kept.
@@ -729,11 +704,9 @@ test("adding many files shows how each one went, and says why one can't be read"
   await page.getByRole("button", { name: "Dismiss setup.exe" }).click();
   await expect(refused.filter({ hasText: "setup.exe" })).toHaveCount(0);
 
-  // A picture can't be read yet, and it says so instead of quietly being unsearchable.
+  // A picture can't be read yet, and it says so where it's opened instead of quietly being unsearchable.
   const row = page.getByTestId("document-row").filter({ hasText: scan });
-  await expect(row.getByTestId("document-status")).toHaveText("Picture, not read");
   await row.click();
-  await page.getByTestId("document-preview").getByRole("button", { name: "Info" }).click();
   await expect(page.getByTestId("document-reason")).toBeVisible();
   await expect(page.getByRole("button", { name: "Read it again" })).toBeVisible();
   await noViolations(page);
@@ -741,56 +714,29 @@ test("adding many files shows how each one went, and says why one can't be read"
 
   // The same content twice stays one document, and the person is told.
   await expect(page.getByTestId("document-row").filter({ hasText: same })).toBeVisible();
-  await page.getByTestId("file-input").setInputFiles({ name: again, mimeType: "text/plain", buffer: text });
-  await expect(page.getByText(`${same} is already here`, { exact: true })).toBeVisible();
+  await page.getByTestId("file-input").setInputFiles({ name: `${again}.txt`, mimeType: "text/plain", buffer: text });
+  await expect(page.getByText(`${same}.txt is already here`, { exact: true })).toBeVisible();
   await expect(page.getByTestId("document-row").filter({ hasText: again })).toHaveCount(0);
 });
 
-test("Documents filters by where things came from, and shows the Home folder", async ({ page }) => {
-  await page.goto("/documents/all");
-  await page.getByRole("radio", { name: "Home folder" }).click();
+test("the Home folder is a link away from Folders, and old links still work", async ({ page }) => {
+  await page.goto("/documents/all?view=folders");
+  await page.getByRole("link", { name: "Home folder" }).click();
   await expect(page).toHaveURL(/\/documents\/home$/);
   const folders = page.getByTestId("home-entry");
   await expect(folders.filter({ hasText: "scratch" })).toBeVisible();
   await expect(folders.filter({ hasText: "system" })).toHaveCount(0);
   await noViolations(page);
-  await page.getByRole("radio", { name: "From mail" }).click();
-  await expect(page).toHaveURL(/\/documents\/from-email$/);
+  await page.goto("/documents/from-email");
+  await expect(page).toHaveURL(/\/documents\/all\?only=email$/);
+  await page.goto("/documents/uploaded");
+  await expect(page).toHaveURL(/\/documents\/all\?only=upload$/);
 });
 
-test("a file opens straight away, arrows move between files, and right-click has the same actions", async ({ page }) => {
-  const first = `${unique("first").replace(" ", "-")}.txt`;
-  const second = `${unique("second").replace(" ", "-")}.txt`;
+test("a file opens beside the chat and leaves its draft alone", async ({ page }) => {
+  const name = unique("beside-the-chat").replace(" ", "-");
   await page.goto("/documents/all");
-  await page.getByTestId("file-input").setInputFiles({ name: first, mimeType: "text/plain", buffer: Buffer.from("First file text.") });
-  await expect(page.getByTestId("document-row").filter({ hasText: first })).toBeVisible();
-  await page.getByTestId("file-input").setInputFiles({ name: second, mimeType: "text/plain", buffer: Buffer.from("Second file text.") });
-  const newest = page.getByTestId("document-row").filter({ hasText: second });
-  await expect(newest).toBeVisible();
-
-  await newest.click();
-  const preview = page.getByTestId("document-preview");
-  await expect(preview).toContainText("Second file text.");
-  await expect(page.getByTestId("assistant-pill")).toBeHidden();
-  await page.getByRole("button", { name: "Next" }).click();
-  await expect(preview).toContainText("First file text.");
-  await page.keyboard.press("ArrowLeft");
-  await expect(preview).toContainText("Second file text.");
-  await page.keyboard.press("Escape");
-  await expect(preview).toHaveCount(0);
-
-  await newest.click({ button: "right" });
-  const menu = page.getByRole("menu");
-  for (const name of ["Open", "Download", "Ask the agent about this"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
-  await menu.getByRole("menuitem", { name: "Open" }).click();
-  await expect(preview).toContainText("Second file text.");
-  await page.keyboard.press("Escape");
-});
-
-test("a preview opens over the chat and leaves it open, draft and all", async ({ page }) => {
-  const name = `${unique("over-the-chat").replace(" ", "-")}.txt`;
-  await page.goto("/documents/all");
-  await page.getByTestId("file-input").setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from("Read over the chat.") });
+  await page.getByTestId("file-input").setInputFiles({ name: `${name}.txt`, mimeType: "text/plain", buffer: Buffer.from("Read beside the chat.") });
   const row = page.getByTestId("document-row").filter({ hasText: name });
   await expect(row).toBeVisible();
   await page.getByTestId("assistant-pill").click();
@@ -798,23 +744,14 @@ test("a preview opens over the chat and leaves it open, draft and all", async ({
   const box = dock.getByRole("textbox", { name: "Message the agent" });
   await box.fill("Half a thought");
 
-  await row.click();
-  const preview = page.getByTestId("document-preview");
-  await expect(preview).toContainText("Read over the chat.");
+  // The whole row opens the file, its date too, not only the name.
+  await row.locator("time").click();
+  const view = page.getByTestId("file-view");
+  await expect(view).toContainText("Read beside the chat.");
   await expect(dock).toBeVisible();
-  await page.screenshot({ path: "test-results/preview-over-chat.png" });
-  await page.keyboard.press("Escape");
-  await expect(preview).toHaveCount(0);
-  await expect(dock).toBeVisible();
+  await view.getByRole("button", { name: "Documents" }).click();
+  await expect(view).toHaveCount(0);
   await expect(box).toHaveValue("Half a thought");
-  // The whole row opens the file, its date and the gap beside the name too, not only the name.
-  await row.hover();
-  const [rowBox, nameBox] = [await row.boundingBox(), await row.locator(":scope > button").boundingBox()];
-  if (!rowBox || !nameBox) throw new Error("row not laid out");
-  await row.click({ position: { x: nameBox.x + nameBox.width + 6 - rowBox.x, y: rowBox.height / 2 } });
-  await expect(preview).toContainText("Read over the chat.");
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
-  await expect(preview).toHaveCount(0);
   await box.fill("");
 });
 

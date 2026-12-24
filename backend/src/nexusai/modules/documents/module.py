@@ -20,24 +20,33 @@ from watchdog.observers import Observer
 from nexusai.contracts.documents import (
     DocumentDone,
     DocumentLibrary,
+    DocumentLook,
     DocumentPreview,
     DocumentReader,
     DocumentRow,
     GetDocument,
+    GetPageText,
     HomeEntry,
     HomeFolder,
     ListDocuments,
     ListHomeFolder,
+    LookAtDocument,
+    PageBox,
+    PageSize,
+    PageText,
     ReadDocument,
     ReadDocumentAgain,
     ReaderKind,
     RemoveDocument,
+    RemoveFolder,
+    RenameFolder,
     SaveFolders,
     UpdateDocument,
 )
 from nexusai.contracts.events import AppEvent
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context, Module
+from nexusai.modules.documents import pages
 from nexusai.modules.mail import store
 from nexusai.modules.mail.attachments import RISKY_EXTENSIONS
 from nexusai.modules.mail.extract import Extraction, extract_safely
@@ -139,22 +148,25 @@ def _email_parts(
     where: str = "",
     params: tuple[object, ...] = (),
     kinds: tuple[str, ...] = EMAIL_KINDS,
+    newest: int = -1,
 ) -> list[DocumentRow]:
     meta = _meta(ctx)
     marks = ",".join("?" * len(kinds))
     rows = ctx.bus.db.fetch_all(
         "SELECT p.extraction, p.extraction_reason, p.message, p.part_index, p.filename, p.content_type, p.size, p.kind, m.date, m.thread_id, m.from_name, m.from_addr"
         f" FROM message_parts p JOIN messages m ON m.id = p.message WHERE p.kind IN ({marks}) AND m.folder_role NOT IN ('junk', 'trash') {where}"  # noqa: S608
-        " ORDER BY m.date DESC LIMIT 5000",
-        (*kinds, *params),
+        " ORDER BY m.date DESC LIMIT ?",
+        (*kinds, *params, newest),
     )
     documents = []
     for row in rows:
         key = f"m:{row['message']}:{row['part_index']}"
         folder, tags = meta.get(key, (None, []))
         documents.append(
-            DocumentRow(
+            # Not checked again: it's the database's own, and a library can hold tens of thousands.
+            DocumentRow.model_construct(
                 sender=f"{row['from_name']} {row['from_addr']}",
+                from_name=row["from_name"] or row["from_addr"],
                 key=key,
                 name=row["filename"],
                 content_type=row["content_type"],
@@ -170,6 +182,16 @@ def _email_parts(
             )
         )
     return documents
+
+
+def _email_count(ctx: Context) -> int:
+    marks = ",".join("?" * len(LISTED_KINDS))
+    rows = ctx.bus.db.fetch_all(
+        "SELECT count(*) AS n FROM message_parts p JOIN messages m ON m.id = p.message"
+        f" WHERE p.kind IN ({marks}) AND m.folder_role NOT IN ('junk', 'trash')",  # noqa: S608
+        LISTED_KINDS,
+    )
+    return int(rows[0]["n"])
 
 
 def _uploads(ctx: Context) -> list[DocumentRow]:
@@ -235,13 +257,16 @@ def _search_keys(ctx: Context, query: str) -> dict[str, int]:
         )
     }
     needles = [f"%{word}%" for word in words]
+    # A file from mail is also found by who sent it, alone or with words from its name.
+    mail = "message_parts JOIN messages m ON m.id = message"
+    who = "(filename || ' ' || m.from_name || ' ' || m.from_addr)"
     tables = (
-        ("message_parts", "message, part_index", "filename", "m:{message}:{part_index}"),
-        ("home_files", "id", "name", "h:{id}"),
+        (mail, "message, part_index", who, "message_parts.text", "m:{message}:{part_index}"),
+        ("home_files", "id", "name", "text", "h:{id}"),
     )
-    for table, ids, name, key in tables:
+    for table, ids, name, body, key in tables:
         named = _all_words(name, len(words))
-        inside = _all_words("text", len(words))
+        inside = _all_words(body, len(words))
         rows = ctx.bus.db.fetch_all(
             f"SELECT {ids}, {named} AS named FROM {table} WHERE ({named}) OR ({inside})",  # noqa: S608
             (*needles, *needles, *needles),
@@ -251,6 +276,39 @@ def _search_keys(ctx: Context, query: str) -> dict[str, int]:
     return found
 
 
+def _phrases(query: str) -> list[str]:
+    """What to look for on a page: the words together, then each of them."""
+    words = store.plain_words(query)
+    return list(dict.fromkeys([query.strip().strip('"'), " ".join(words), *words])) if words else []
+
+
+def _line(ctx: Context, key: str, phrases: list[str]) -> str | None:
+    """The line with the words, starting close enough to them to be seen in a narrow row."""
+    kind, *ids = key.split(":")
+    table, where = {
+        "u": ("documents", "id = ?"),
+        "h": ("home_files", "id = ?"),
+        "m": ("message_parts", "message = ? AND part_index = ?"),
+    }[kind]
+    for phrase in phrases:
+        rows = ctx.bus.db.fetch_all(
+            f"SELECT substr(text, max(1, at - {LINE_BEFORE}), {LINE_LENGTH}) AS piece, min(at - 1, {LINE_BEFORE}) AS before"  # noqa: S608
+            f" FROM (SELECT text, instr(lower(text), lower(?)) AS at FROM {table} WHERE {where}) WHERE at > 0",
+            (phrase, *(int(part) for part in ids)),
+        )
+        if not rows:
+            continue
+        piece, at = rows[0]["piece"], rows[0]["before"]
+        start = piece.rfind("\n", 0, at) + 1
+        end = piece.find("\n", at)
+        line = piece[start : end if end >= 0 else None]
+        # Cut mid-sentence, it starts at a whole word.
+        if not start and at == LINE_BEFORE:
+            line = line.split(" ", 1)[-1] if " " in line[: at + 1] else line
+        return " ".join(line.replace("|", " ").split()).lstrip("#*->• ") or None
+    return None
+
+
 @documents_module.query("documents.list")
 def list_documents(query: ListDocuments, ctx: Context) -> DocumentLibrary:
     documents: list[DocumentRow] = []
@@ -258,9 +316,24 @@ def list_documents(query: ListDocuments, ctx: Context) -> DocumentLibrary:
         documents += _uploads(ctx)
     if query.source in {None, "home"}:
         documents += _home_rows(ctx)
+    unseen = 0
     if query.source in {None, "email"}:
-        documents += _email_parts(ctx, kinds=LISTED_KINDS)
-    tags = sorted({tag for document in documents for tag in document.tags})
+        narrowed = query.model_dump(exclude={"source", "limit"}, exclude_defaults=True)
+        if query.folder or query.tag or query.filed:
+            # Only what the person has filed or tagged, which is little of a large mailbox.
+            kept = json.dumps([key.split(":")[1] for key in _meta(ctx) if key.startswith("m:")])
+            where = "AND m.id IN (SELECT CAST(value AS INTEGER) FROM json_each(?))"
+            documents += _email_parts(ctx, where, (kept,), LISTED_KINDS)
+        elif narrowed:
+            documents += _email_parts(ctx, kinds=LISTED_KINDS)
+        else:
+            mail = _email_parts(ctx, kinds=LISTED_KINDS, newest=query.limit)
+            documents += mail
+            unseen = _email_count(ctx) - len(mail)
+    tags = sorted({tag for _, named in _meta(ctx).values() for tag in named})
+    if query.filed is not None:
+        named = {row["name"] for row in ctx.bus.db.fetch_all("SELECT name FROM document_folders")}
+        documents = [d for d in documents if (d.folder in named) == query.filed]
     if query.folder:
         documents = [d for d in documents if d.folder == query.folder]
     if query.tag:
@@ -293,8 +366,15 @@ def list_documents(query: ListDocuments, ctx: Context) -> DocumentLibrary:
     # Sorted again and stable, so within each kind of match the newest comes first.
     documents.sort(key=lambda d: ranks.get(d.key, 0), reverse=True)
     folders = ctx.bus.db.fetch_all("SELECT name FROM document_folders ORDER BY position")
+    shown = documents[: query.limit]
+    if ranks:
+        phrases = _phrases(query.query)
+        shown = [d.model_copy(update={"line": _line(ctx, d.key, phrases)}) for d in shown]
     return DocumentLibrary(
-        documents=documents[: query.limit], folders=[row["name"] for row in folders], tags=tags
+        documents=shown,
+        folders=[row["name"] for row in folders],
+        tags=tags,
+        total=len(documents) + unseen,
     )
 
 
@@ -467,6 +547,38 @@ def save_folders(command: SaveFolders, ctx: Context) -> DocumentDone:
     return DocumentDone()
 
 
+def _folder_named(ctx: Context, name: str) -> None:
+    if not ctx.bus.db.fetch_all("SELECT 1 FROM document_folders WHERE name = ?", (name,)):
+        raise CommandError("folder.not_found", "That folder no longer exists.", 404)
+
+
+@documents_module.command("documents.renameFolder")
+def rename_folder(command: RenameFolder, ctx: Context) -> DocumentDone:
+    _folder_named(ctx, command.name)
+    to = command.to.strip()
+    if not to:
+        raise CommandError("folder.no_name", "A folder needs a name.", 422)
+    if to != command.name and ctx.bus.db.fetch_all(
+        "SELECT 1 FROM document_folders WHERE name = ?", (to,)
+    ):
+        raise CommandError("folder.exists", f"There's already a folder called {to}.", 409)
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute("UPDATE document_folders SET name = ? WHERE name = ?", (to, command.name))
+        work.tx.execute("UPDATE document_meta SET folder = ? WHERE folder = ?", (to, command.name))
+        work.emit("documents.changed", {"key": None}, source="documents", trace_id=ctx.trace_id)
+    return DocumentDone()
+
+
+@documents_module.command("documents.removeFolder")
+def remove_folder(command: RemoveFolder, ctx: Context) -> DocumentDone:
+    _folder_named(ctx, command.name)
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute("DELETE FROM document_folders WHERE name = ?", (command.name,))
+        work.tx.execute("UPDATE document_meta SET folder = NULL WHERE folder = ?", (command.name,))
+        work.emit("documents.changed", {"key": None}, source="documents", trace_id=ctx.trace_id)
+    return DocumentDone()
+
+
 @documents_module.command("documents.remove")
 def remove_document(command: RemoveDocument, ctx: Context) -> DocumentDone:
     if not command.key.startswith("u:"):
@@ -535,6 +647,9 @@ def read_again(command: ReadDocumentAgain, ctx: Context) -> DocumentDone:
 
 
 MEANING_CANDIDATES = 100
+# How much of a file's line a search shows, in characters.
+LINE_BEFORE = 32
+LINE_LENGTH = 200
 _reader_wake = threading.Event()
 _reader_stop = threading.Event()
 _reader_thread: threading.Thread | None = None
@@ -762,6 +877,97 @@ def document_file(ctx: Context, key: str) -> tuple[str, bytes] | None:
         return None
     data = _part_data(ctx, message, index)
     return (rows[0]["filename"], data) if data is not None else None
+
+
+# What a file looks like
+
+# Enough for a first page.
+LOOK_TEXT = 3000
+
+
+def _version(ctx: Context, key: str) -> str:
+    """Only a file in Home can change under the same key."""
+    if not key.startswith("h:"):
+        return ""
+    rows = ctx.bus.db.fetch_all(
+        "SELECT modified, size FROM home_files WHERE id = ?", (int(key[2:]),)
+    )
+    return f"{rows[0]['modified']}-{rows[0]['size']}" if rows else ""
+
+
+def _boxes(found: list[list[float]]) -> list[PageBox]:
+    return [PageBox(x=x, y=y, width=width, height=height) for x, y, width, height in found]
+
+
+@documents_module.query("documents.look")
+def look_at_document(query: LookAtDocument, ctx: Context) -> DocumentLook:
+    """Its first page, or the first with the words. Only text that's already been read is used, so
+    resting on a line never starts reading an old attachment."""
+    row = _find(ctx, query.key)
+    kind = reader_kind(row.name, row.status)
+    if row.risky:
+        return DocumentLook(kind="other", pages=[])
+    version = _version(ctx, query.key)
+    size = "large" if query.large else "small"
+    # Opened, a Word file reads better as text than as the small picture saved inside it.
+    drawn = None
+    if kind in {"pdf", "image"} or not query.large:
+        drawn = pages.look(
+            f"{query.key}@{version}",
+            size,
+            None,
+            _phrases(query.query),
+            lambda: document_file(ctx, query.key),
+        )
+    if drawn:
+        return DocumentLook(
+            kind=kind,
+            pages=[PageSize(width=width, height=height) for width, height in drawn.sizes],
+            page=drawn.first,
+            version=version,
+            marks=_boxes(drawn.marks.get(drawn.first, [])),
+        )
+    table, where = ("message_parts", "message = ? AND part_index = ?")
+    if not query.key.startswith("m:"):
+        table, where = ("documents" if query.key.startswith("u:") else "home_files", "id = ?")
+    ids = [int(part) for part in query.key.split(":")[1:]]
+    rows = ctx.bus.db.fetch_all(
+        f"SELECT substr(text, 1, {LOOK_TEXT}) AS text FROM {table} WHERE {where}",  # noqa: S608
+        tuple(ids),
+    )
+    return DocumentLook(kind=kind, pages=[], text=(rows[0]["text"] or "") if rows else "")
+
+
+def page_picture(ctx: Context, key: str, page: int, *, large: bool) -> bytes | None:
+    _find(ctx, key)
+    found = pages.drawn(
+        f"{key}@{_version(ctx, key)}",
+        "large" if large else "small",
+        page,
+        lambda: document_file(ctx, key),
+    )
+    return found.picture if found else None
+
+
+@documents_module.query("documents.pageText")
+def page_text(query: GetPageText, ctx: Context) -> PageText:
+    """An opened page's words where they stand, to select and copy, and the ones searched for."""
+    file = f"{query.key}@{_version(ctx, query.key)}"
+    phrases = _phrases(query.query)
+
+    def read() -> tuple[str, bytes] | None:
+        return document_file(ctx, query.key)
+
+    drawn = pages.drawn(file, "large", query.page, read)
+    found = pages.look(file, "large", query.page, phrases, read) if phrases and drawn else None
+    return PageText(
+        lines=[
+            PageBox(x=x, y=y, width=width, height=height, text=line["text"])
+            for line in (drawn.lines if drawn else [])
+            for x, y, width, height in [line["box"]]
+        ],
+        marks=_boxes(found.marks.get(query.page, [])) if found else [],
+    )
 
 
 # Looking around Home

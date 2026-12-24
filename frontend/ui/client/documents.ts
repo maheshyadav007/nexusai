@@ -1,14 +1,32 @@
 "use client";
 
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, command, query } from "./api";
-import type { ApiError, DocumentRow, ListDocuments, Panel, PanelBoard, PstSearchStatus, PstUploadStatus, ReadDocument, UpdateDocument } from "./contracts.generated";
+import type { ApiError, DocumentRow, ListDocuments, Panel, PanelBoard, PstSearchStatus, PstUploadStatus, ReadDocument, RenameFolder, UpdateDocument } from "./contracts.generated";
 import { useHomeReady } from "./home";
 
 export function useDocuments(input: ListDocuments, enabled = true) {
   const ready = useHomeReady();
   return useQuery({ queryKey: ["documents", input], queryFn: () => query("documents.list", input), enabled: ready && enabled });
 }
+
+/** The Documents page's list. What was there stays until the next answer, so typing doesn't blink. */
+export function useFiles(input: ListDocuments, enabled = true) {
+  const ready = useHomeReady();
+  return useQuery({ queryKey: ["documents", input], queryFn: () => query("documents.list", input), enabled: ready && enabled, placeholderData: keepPreviousData });
+}
+
+/** What a file looks like, on the page with the words when there are any. */
+export function useLook(key: string | null, words: string, large = false) {
+  return useQuery({ queryKey: ["document", "look", key, words, large], queryFn: () => query("documents.look", { key: key ?? "", query: words, large }), enabled: Boolean(key), staleTime: 60_000 });
+}
+
+/** The words on one page and where they stand, to select them and to mark what was searched for. */
+export function usePageText(key: string, page: number, words: string, enabled: boolean) {
+  return useQuery({ queryKey: ["document", "page-text", key, page, words], queryFn: () => query("documents.pageText", { key, page, query: words }), enabled, staleTime: Infinity });
+}
+
+export const pageUrl = (key: string, page: number, version: string, large: boolean) => `/api/documents/page?key=${encodeURIComponent(key)}&page=${page}&large=${large}&v=${encodeURIComponent(version)}`;
 
 export function useDocument(key: string | null) {
   return useQuery({ queryKey: ["document", key], queryFn: () => query("documents.get", { key: key ?? "" }), enabled: Boolean(key), staleTime: 0 });
@@ -28,6 +46,9 @@ function useDocumentCommand<T, R>(run: (input: T) => Promise<R>) {
 export const useUpdateDocument = () => useDocumentCommand((input: UpdateDocument) => command("documents.update", input));
 export const useRemoveDocument = () => useDocumentCommand((key: string) => command("documents.remove", { key }));
 export const useSaveFolders = () => useDocumentCommand((folders: string[]) => command("documents.saveFolders", { folders }));
+
+export const useRenameFolder = () => useDocumentCommand((input: RenameFolder) => command("documents.renameFolder", input));
+export const useRemoveFolder = () => useDocumentCommand((name: string) => command("documents.removeFolder", { name }));
 
 export const useUpload = () =>
   useDocumentCommand(async (file: File): Promise<DocumentRow> => {

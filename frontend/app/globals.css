@@ -612,3 +612,23 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
   flex: 0 999 33.333%;
   min-height: 0;
 }
+
+/* A drawn page. Its words lie over the picture unseen, so they can be selected; the mark multiplies
+   with the paper, so the words under it stay as dark as they were. */
+.paper-text { fill: transparent; white-space: pre; cursor: text; user-select: text; }
+.paper-text::selection { fill: transparent; background: theme(colors.accent.fill / 0.6); }
+.paper-mark { fill: theme(colors.accent.fill); mix-blend-mode: multiply; }
+::highlight(found) { background-color: theme(colors.accent.fill); color: theme(colors.accent.fillOn); }
+
+/* The Documents list: its columns go one by one as the room beside the chat shrinks, and the page
+   beside a line shows only where the margin has room for it. */
+.files { container: files / inline-size; }
+/* A line far off screen isn't laid out; one in use is, or its focus ring would be cut off. */
+.file-row:not(:focus-within) { content-visibility: auto; contain-intrinsic-size: auto 34px; }
+.file-from { width: var(--layout-railWide); }
+.file-type { width: var(--layout-countColumn); }
+.file-beside { display: none; right: 100%; margin-right: theme(spacing.4); width: var(--layout-beside); }
+@container files (min-width: 960px) { .file-beside { display: block; } }
+@container files (min-width: 1090px) { .file-beside { width: var(--layout-besideWide); } }
+@container files (max-width: 620px) { .file-type { display: none; } }
+@container files (max-width: 480px) { .file-from { width: auto; } .file-from-name { display: none; } }

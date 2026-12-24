@@ -322,3 +322,19 @@ The plan: `docs/INTELLIGENCE_LAYER.md` (decisions, every place that changes, the
 | IL-50 | Night shift notices work you ask for again and again: the same request on 3 different days in 30, however it was worded, becomes one proposed habit with those requests as its evidence | M10 Consolidator (Night shift) | Three Friday requests worded differently → one habit; three on one day → none; unrelated ones → not joined | 🟡 no browser check, nothing new on screen; `test_night_groups.py` checks it with a stand-in for search by meaning |
 | IL-51 | Night shift learns how you like replies from what you changed in Posty's drafts before sending: the same kind of change in 5 replies becomes one proposed style note with those edits as its evidence; each edit is one row in the feedback log | M10 Consolidator (Night shift) | Five replies shortened the same way → one proposed style note; one-off edits, replies sent as drafted and their own replies → none | 🟡 no browser check; `test_night_groups.py` passes with the fake model |
 | IL-52 | Once a week Night shift tidies its own notes: duplicates become one with both sets of evidence, the older of two that disagree is shown as replaced, and what nothing has been behind for 90 days (60 for a suggestion) expires; your own notes never change and every change can be undone | M10 Consolidator (Night shift) | Duplicates → one with both; yours unchanged; restore an earlier version → back as it was, and left alone after | 🟡 no browser check; `test_night_tidy.py` passes |
+
+## 18. Documents
+
+The plan: `docs/DOCUMENTS_PAGE_PLAN.md`.
+
+| ID | Feature | Status |
+|---|---|---|
+| DC-1 | Recent: one line per file, newest first, under Today, This week, then months: its name, who or where it came from (a mail's sender, Uploaded, Posty), its type and when; a long month shows 8, the rest behind one line | ☑️ |
+| DC-2 | Search finds a file by its name, by who sent it, or by words inside it, and shows the line they were found on, marked | ☑️ |
+| DC-3 | Resting on a line shows the file's page in the empty margin beside it, covering nothing; no margin, no page | ☑️ |
+| DC-4 | A click opens the file in the same place, its page growing from beside the line; Back, Escape and the browser's Back find the list as it was; ← → step to the next file | ☑️ |
+| DC-5 | Opened, a file shows From (a click opens the mail) and Folder (a click changes it) above its pages; a scan shows its pages too | ☑️ |
+| DC-6 | Right-click a file: Ask Posty, Open its mail, Move to folder, Download, Only from mail (or wherever it's from), and Remove for one you added | ☑️ |
+| DC-7 | Folders: a file is moved with Undo; a folder is made, renamed, moved up or down and removed, and its files stay in Documents | ☑️ |
+| DC-8 | Add files with + or by dropping them on the page; one that can't be kept says why | ☑️ |
+| DC-9 | With reduced motion on, nothing slides or grows | ☑️ |

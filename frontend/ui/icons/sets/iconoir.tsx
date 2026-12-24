@@ -1,4 +1,4 @@
-import { Pin, PinSlash,
+import { Download, Pin, PinSlash,
   ZoomIn, ZoomOut, FrameSimple,
   DoubleCheck,
   Filter,
@@ -29,6 +29,7 @@ export const ICONOIR = {
   more: MoreHoriz,
   thinking: LightBulb,
   copy: Copy,
+  download: Download,
   skipped: Minus,
   connectors: Puzzle,
   computer: Computer,
