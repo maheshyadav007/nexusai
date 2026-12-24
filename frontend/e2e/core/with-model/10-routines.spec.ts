@@ -184,6 +184,9 @@ test("PC-17 A chat waits for one mail, says what for, and carries on there when 
 test("PC-20 A routine's right-click menu skips once, pauses, resumes and removes it, each taken back where it can be", async ({ page, request }) => {
   await open(page);
   const before = await routine(request, "Technology and AI news");
+  // Late in the evening the whole list is tomorrow's, so its last rows are behind "N more".
+  const more = section(page, "Later").getByRole("button", { name: /more$/ });
+  if (await more.count()) await more.click();
   await named(page, before.name).click({ button: "right" });
   await expect(page.getByRole("menuitem")).toHaveText(["Edit", "Run now", "Skip next time", "Pause", "Remove"]);
   await both(page, "PC-20-menu");

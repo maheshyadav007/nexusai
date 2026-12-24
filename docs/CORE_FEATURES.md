@@ -136,7 +136,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 
 | ID | Feature | Status |
 |---|---|---|
-| NY-1 | Today shows a greeting, the morning brief and the Needs you list | ❌ |
+| NY-1 | Today shows a greeting, the morning brief and the Needs you list | ☑️ |
 | NY-2 | Needs you lists everything waiting on the person: replies owed, decisions, tasks, approvals, reminders, in one list | ❌ Today lists replies owed, decisions, to-dos and routines that stopped (NY-20); approvals and suggestions are still in the Approvals panel |
 | NY-3 | Each item shows what, from whom, due when, and why | ❌ |
 | NY-4 | Each item has its action in place: Reply, Approve, Decline, Done, Snooze | ❌ Approve, Decline and Done are in place; Reply and Snooze aren't |
@@ -154,10 +154,10 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NY-17 | Right-click a to-do for everything it can do, and Done, Move to, Remove and Unpin can be undone | ☑️ |
 | NY-18 | A reminder that has gone off stays until it's ticked; ticking a repeating one moves it to its next time | ☑️ |
 | NY-19 | Posty sets every part of a to-do in one call, and pins a room or person when asked | ☑️ |
-| NY-20 | Today counts what needs the person and lists it in one place: the brief's lines, routines that stopped, and to-dos late or for today. Each mail's line says what it asks for, a tick finishes it with Undo, and the rest opens in place, ending at ten lines | ❌ |
-| NY-21 | Under it, the person's day beside Posty's: three lines each, what's to come first and what's done last, and one "more" opens both | ❌ |
-| NY-22 | Through the day: small repeats fill a step per tap; two to start with, and any can be added, changed, removed with Undo, and stays removed | ❌ |
-| NY-23 | A to-do and its matter's line in the brief close and reopen together, whichever is ticked | ❌ |
+| NY-20 | Today counts what needs the person and lists it in one place: the brief's lines, routines that stopped, and to-dos late or for today. Each mail's line says what it asks for, a tick finishes it with Undo, and the rest opens in place, ending at ten lines | ☑️ |
+| NY-21 | Under it, the person's day beside Posty's: three lines each, what's to come first and what's done last, and one "more" opens both | ☑️ |
+| NY-22 | Through the day: small repeats fill a step per tap; two to start with, and any can be added, changed, removed with Undo, and stays removed | ☑️ |
+| NY-23 | A to-do and its matter's line in the brief close and reopen together, whichever is ticked | ☑️ |
 
 ## 10. Posty (chat)
 
