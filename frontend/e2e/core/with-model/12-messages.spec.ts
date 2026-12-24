@@ -461,7 +461,12 @@ test("MG-22 someone naming you makes one suggestion that says who and where; a t
   await expect.poll(() => answersIn(request, thanks.id), { timeout: 20_000 }).toBe(1);
   expect((await tasks(request)).length).toBe(before);
   await page.goto("/planner");
-  await expect(page.getByRole("region", { name: "Suggested" }).getByTestId("todo").filter({ hasText: "Share the test plan with Ana" })).toBeVisible();
+  const suggested = page.getByRole("region", { name: "Suggested" });
+  await expect(suggested).toBeVisible();
+  // Past the first few, the rest are a click away.
+  const more = suggested.getByRole("button", { name: /more$/ });
+  if (await more.count()) await more.click();
+  await expect(suggested.getByTestId("todo").filter({ hasText: "Share the test plan with Ana" })).toBeVisible();
   await shot(page, "MG-22");
 });
 

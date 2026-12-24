@@ -43,13 +43,13 @@ export function RiseButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {
   return <motion.button type="button" {...RISE} transition={feel.quick} {...(props as ComponentProps<typeof motion.button>)} />;
 }
 
-/** More detail opening in place. */
-export function Reveal({ open, children }: { open: boolean; children: ReactNode }) {
+/** More detail opening in place. `onOpened` comes once it has unfolded. */
+export function Reveal({ open, onOpened, children }: { open: boolean; onOpened?: () => void; children: ReactNode }) {
   const feel = useFeel();
   return (
     <AnimatePresence initial={false}>
       {open ? (
-        <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={feel.smooth} className="overflow-hidden">
+        <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={feel.smooth} {...(onOpened ? { onAnimationComplete: () => { if (open) onOpened(); } } : {})} className="overflow-hidden">
           {children}
         </motion.div>
       ) : null}

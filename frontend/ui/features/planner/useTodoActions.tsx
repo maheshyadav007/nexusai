@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import type { SaveTodo, Task, TodoPin } from "@/ui/client/contracts.generated";
 import { addDays, dayOf, movedTo, pinOf, whenOf, type Todo } from "@/ui/client/todos";
-import { useFinishTodo, usePinTodos, useRemoveReminder, useRemoveTask, useSaveTask, useSaveTodo } from "@/ui/client/work";
+import { useFinishTodo, usePinTodos, useRemoveReminder, useRemoveTask, useSaveTask, useSaveTodo, useSnooze } from "@/ui/client/work";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { useOpenSource } from "@/ui/features/sources/context";
 import type { MenuItem } from "@/ui/primitives/menuItems";
@@ -30,6 +30,7 @@ export function useTodoActions({ now, pins, onOpen }: { now: string; pins: reado
   const dayWord = useDayWord(today);
   const finish = useFinishTodo();
   const save = useSaveTodo();
+  const snooze = useSnooze();
   const saveTask = useSaveTask();
   const removeTask = useRemoveTask();
   const removeReminder = useRemoveReminder();
@@ -39,11 +40,12 @@ export function useTodoActions({ now, pins, onOpen }: { now: string; pins: reado
   const said = (title: string, undo: () => void) => ({ ...failed, onSuccess: () => toast({ title, action: { label: t("todo.undo"), run: undo } }) });
   const of = ({ kind, id }: Todo) => ({ kind, id });
 
-  const done = (todo: Todo, on = true) => {
+  const done = (todo: Todo, on = true, putBack: () => void = () => {}) => {
     // The time it's shown with, so ticking it here and by Posty at once doesn't skip a day.
     const input = { ...of(todo), ...(todo.kind === "reminder" ? { when: `${todo.day}T${todo.time}` } : {}) };
-    if (on) finish.mutate({ ...input, done: true }, said(t("todo.said.done"), () => finish.mutate({ ...input, done: false }, failed)));
-    else finish.mutate({ ...input, done: false }, failed);
+    const undone = { onError: (error: Error) => { putBack(); failed.onError(error); } };
+    if (on) finish.mutate({ ...input, done: true }, { ...said(t("todo.said.done"), () => finish.mutate({ ...input, done: false }, failed)), ...undone });
+    else finish.mutate({ ...input, done: false }, undone);
   };
   const move = (todo: Todo, day: string | null) => {
     if (day === todo.day) return;
@@ -51,11 +53,17 @@ export function useTodoActions({ now, pins, onOpen }: { now: string; pins: reado
     const before = whenOf(todo);
     save.mutate({ ...of(todo), ...to }, { ...failed, onSuccess: (now) => toast({ title: day ? t("todo.said.moved", { day: dayWord(day, true) }) : t("todo.said.undated"), action: { label: t("todo.undo"), run: () => save.mutate({ kind: now.kind, id: now.id, ...before }, failed) } }) });
   };
+  const later = (todo: Todo) => {
+    const before = whenOf(todo);
+    snooze.mutate({ id: todo.id, minutes: 60 }, said(t("todo.said.hour"), () => save.mutate({ ...of(todo), ...before }, failed)));
+  };
   const keep = (todo: Todo) => save.mutate({ ...of(todo), proposed: false }, said(t("todo.said.kept"), () => save.mutate({ ...of(todo), proposed: true }, failed)));
   const remove = (todo: Todo) => (todo.kind === "task" ? removeTask : removeReminder).mutate(todo.id, said(t("todo.said.removed"), () => save.mutate(whole(todo), failed)));
   const setPin = (target: PinTarget, pin: TodoPin | undefined) => {
     const who = "room" in target ? { room: target.room } : { person: target.person };
-    pinTodos.mutate({ ...who, pinned: !pin }, said(t(pin ? "todo.said.unpinned" : "todo.said.pinned", { name: target.name }), () => pinTodos.mutate({ ...who, pinned: Boolean(pin), ...(pin ? { created: pin.created } : {}) }, failed)));
+    // Pinning shows by itself, and a message would cover the Day and Pinned switch it brings.
+    if (!pin) return pinTodos.mutate({ ...who, pinned: true }, failed);
+    pinTodos.mutate({ ...who, pinned: false }, said(t("todo.said.unpinned", { name: target.name }), () => pinTodos.mutate({ ...who, pinned: true, created: pin.created }, failed)));
   };
   const openSource = ({ row }: Todo) => {
     if (row.room && row.room_name) router.push(`/messages?room=${row.room}${row.room_message ? `&message=${row.room_message}` : ""}`);
@@ -85,7 +93,7 @@ export function useTodoActions({ now, pins, onOpen }: { now: string; pins: reado
     const days = ([["today", today], ["tomorrow", addDays(today, 1)], ["week", addDays(today, 7 - ((new Date(`${today}T12:00`).getDay() + 6) % 7))], ["none", null]] as const).filter(([, day]) => day !== todo.day && !(day === null && todo.repeats));
     return [
       { id: "done", label: t("todo.menu.done"), icon: "check", onSelect: () => done(todo) },
-      { id: "move", label: t("todo.menu.move"), icon: "date", items: [...days.map(([key, day]) => ({ id: key, label: t(`todo.day.${key}`), onSelect: () => move(todo, day) })), { id: "other", label: t("todo.day.other"), divider: true, onSelect: () => onOpen(todo) }] },
+      { id: "move", label: t("todo.menu.move"), icon: "date", items: [...(todo.kind === "reminder" ? [{ id: "hour", label: t("todo.day.hour"), onSelect: () => later(todo) }] : []), ...days.map(([key, day]) => ({ id: key, label: t(`todo.day.${key}`), onSelect: () => move(todo, day) })), { id: "other", label: t("todo.day.other"), divider: true, onSelect: () => onOpen(todo) }] },
       ...(status ? [{ id: "progress", label: t("todo.menu.progress"), icon: "play" as const, checked: status === "in_progress", onSelect: () => { const task = row as Task; saveTask.mutate({ id: task.id, title: task.title, notes: task.notes, due: task.due, thread: task.thread, proposed: false, status: status === "in_progress" ? "todo" : "in_progress" }, failed); } }] : []),
       { id: "doIt", label: t("todo.menu.doIt"), icon: "agent", onSelect: () => doIt(todo) },
       ...show,

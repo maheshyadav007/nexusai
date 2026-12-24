@@ -14,7 +14,6 @@ import { Field, FieldRows } from "@/ui/primitives/Field";
 import { ListRow } from "@/ui/primitives/List";
 import { Reveal } from "@/ui/primitives/Motion";
 import { BareInput, BareTextarea, Pressable } from "@/ui/primitives/Pressable";
-import { SMOOTH } from "@/ui/primitives/motionValues";
 import { t } from "@/ui/strings";
 import type { TodoActions } from "./useTodoActions";
 import { WhenPicker, WhenWords } from "./WhenPicker";
@@ -22,7 +21,6 @@ import { WhoPicker, whoWords, type Who } from "./WhoPicker";
 import { useWhenWord } from "./words";
 
 export const TODO_DRAG = "application/x-nexusai-todo";
-const UNFOLDED = SMOOTH.duration * 1000;
 export type Under = "day" | "room" | "person" | "done";
 
 /** Where it's from: the person and the room, or the mail. Under a pinned room the room is already
@@ -122,14 +120,8 @@ export function TodoRow({ todo, under, moment, now, next = false, open, onOpen, 
   const phrase = usePhrase(todo, moment);
   const row = useRef<HTMLLIElement>(null);
   // Shown ticked for as long as the save takes, so the click answers at once.
-  const [ticked, setTicked] = useState(false);
-  useEffect(() => setTicked(false), [todo]);
-  // Opened near the bottom, it's brought up once it has unfolded.
-  useEffect(() => {
-    if (!open) return;
-    const settled = setTimeout(() => row.current?.scrollIntoView({ block: "nearest" }), UNFOLDED);
-    return () => clearTimeout(settled);
-  }, [open]);
+  const [ticked, setTicked] = useState<boolean | null>(null);
+  useEffect(() => setTicked(null), [todo]);
   const from = sourceOf(todo, under);
   const late = isLate(todo, now);
   const done = Boolean(todo.completed);
@@ -156,7 +148,7 @@ export function TodoRow({ todo, under, moment, now, next = false, open, onOpen, 
         draggable={!open && !done && !todo.proposed}
         onDragStart={(event) => { event.dataTransfer.setData(TODO_DRAG, todo.key); event.dataTransfer.effectAllowed = "move"; }}
         onKeyDown={(event) => { if (event.key === "Escape" && open && row.current?.contains(event.target as Node)) close(); }}
-        lead={todo.proposed ? <SuggestedCheck label={t("todo.keep.name", { title: todo.title })} onAccept={() => actions.keep(todo)} /> : <RoundCheck label={t("todo.check", { title: todo.title })} checked={done || ticked} onChange={(on) => { setTicked(on); actions.done(todo, on); }} />}
+        lead={todo.proposed ? <SuggestedCheck label={t("todo.keep.name", { title: todo.title })} onAccept={() => actions.keep(todo)} /> : <RoundCheck label={t("todo.check", { title: todo.title })} checked={ticked ?? done} onChange={(on) => { setTicked(on); actions.done(todo, on, () => setTicked(null)); }} />}
         {...(open ? { onClick: (event) => { if (row.current?.contains(event.target as Node) && !(event.target as Element).closest("button, input, textarea, a, label, [data-details]")) close(); } } : { onOpen: () => onOpen(todo.key) })}
         title={open ? <Title todo={todo} onClose={close} /> : <><span data-title-words className={done ? "text-ink-muted line-through" : ""}>{todo.title}</span>{phrase ? <span className="ml-3 text-ink-muted">{phrase}</span> : null}</>}
         trailing={open ? null : (
@@ -168,7 +160,7 @@ export function TodoRow({ todo, under, moment, now, next = false, open, onOpen, 
             </span>
           </span>
         )}
-        below={<Reveal open={open}><div data-details><Details todo={todo} now={now} actions={actions} onMoved={onOpen} /></div></Reveal>}
+        below={<Reveal open={open} onOpened={() => row.current?.scrollIntoView({ block: "nearest" })}><div data-details><Details todo={todo} now={now} actions={actions} onMoved={onOpen} /></div></Reveal>}
       />
     </ContextMenu>
   );

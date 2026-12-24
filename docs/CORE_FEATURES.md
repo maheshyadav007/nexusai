@@ -142,13 +142,18 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NY-4 | Each item has its action in place: Reply, Approve, Decline, Done, Snooze | ❌ Approve, Decline and Done are in place; Reply and Snooze aren't |
 | NY-5 | Done or replied items leave the list by themselves (sending a reply clears "reply owed") | ☑️ |
 | NY-6 | Posty's suggestions appear in the list with Accept and Decline | ☑️ |
-| NY-7 | Add a to-do by typing one line, with an optional date | ☑️ (Tasks) |
+| NY-7 | Add a to-do by typing one line, kept as typed, with an optional day in one click | ❌ |
 | NY-8 | The brief's lines open their item; the brief and the list never disagree | ☑️ |
 | NY-9 | A due item reminds the person once at its time | ☑️ |
 | NY-11 | A to-do and a suggestion say who asked, in which room or email, and by when; a later reply from someone else doesn't change who asked, and the person can correct it | ☑️ |
-| NY-12 | Filter tasks by where they came from (a room, mail) and by who asked | ☑️ |
+| NY-12 | Pin a room or a person by right-click: Pinned shows only the pinned ones, each as a group, and Day shows everything; nothing is grouped by itself | ❌ |
 | NY-13 | A to-do from a room opens the room at the message that asked, however far back within its 1,000 newest, and "Posty's notes" opens it at what Posty prepared | ☑️ |
-| NY-14 | Reminders say who asked and where too, and it can be corrected | ☑️ |
+| NY-14 | A to-do with a time says who asked and where too, and both can be corrected | ❌ |
+| NY-15 | Tasks and reminders are one page, To do: late and today, Suggested, Later and No date, under two weeks with a mark for each; dropping one on a day moves it, and the old links open it | ❌ |
+| NY-16 | When sets a day, a time, a repeat and an earlier reminder by clicking, or with only the keyboard | ❌ |
+| NY-17 | Right-click a to-do for everything it can do, and Done, Move to, Remove and Unpin can be undone | ❌ |
+| NY-18 | A reminder that has gone off stays until it's ticked; ticking a repeating one moves it to its next time | ❌ |
+| NY-19 | Posty sets every part of a to-do in one call, and pins a room or person when asked | ❌ |
 
 ## 10. Posty (chat)
 

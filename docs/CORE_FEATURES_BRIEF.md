@@ -103,13 +103,18 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - NY-4 ❌ Actions in place: Reply, Approve, Done, Snooze
 - NY-5 ☑️ Items clear themselves when done
 - NY-6 ☑️ Posty's suggestions: Accept/Decline
-- NY-7 ☑️ Add a to-do in one line
+- NY-7 ❌ Add a to-do in one line
 - NY-8 ☑️ Brief and list always agree
 - NY-9 ☑️ Reminds once when due
 - NY-11 ☑️ To-dos say who asked, where, by when
-- NY-12 ☑️ Filter tasks by place and person
+- NY-12 ❌ Pin a room or person as a group
 - NY-13 ☑️ A to-do opens the message that asked
-- NY-14 ☑️ Reminders say who asked too
+- NY-14 ❌ To-dos with a time say who asked too
+- NY-15 ❌ One To do page, by day
+- NY-16 ❌ Set day, time, repeat, early reminder
+- NY-17 ❌ Right-click a to-do, with Undo
+- NY-18 ❌ Reminders stay until ticked
+- NY-19 ❌ Posty sets and pins to-dos
 
 ## 10. Posty chat
 - PC-1 🟡 Opens anywhere, covers reader
