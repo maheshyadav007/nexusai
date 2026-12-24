@@ -47,7 +47,7 @@ Mahesh likes the light, but not on Today alone: the panels and the other screens
 
 Mahesh, 2026-12-24: no, the window still doesn't feel like one piece. No more backgrounds of any kind.
 
-### Living threads (waiting for Mahesh's yes)
+### Living threads across the page (150)
 
 From the name Loom. Every panel and every other screen stays exactly as it is. On Today, the thin line between the to-dos and the day loosens into two strands of fine threads, yours (seal red) and Posty's (ink), that weave slowly around each other. To try: `output/today-letter-mockup/weave.html`.
 
@@ -57,6 +57,20 @@ From the name Loom. Every panel and every other screen stays exactly as it is. O
 - About 90px in the middle of the page, no background, no picture, nothing to click. A small canvas drawing in theme colours, light and dark. With Reduce motion on, the threads stay still.
 - A full day needs that room for lines: check it with the busy day before building.
 - It is a motion that never stops, so `ui/DESIGN_DIRECTION.md` would name it as the one exception.
+
+Mahesh: it feels like it's in the middle of the page, and look at the Loom logo.
+
+### The living logo (151, waiting for Mahesh's yes)
+
+The Loom logo is a woven disc of two strands, one dark and one grey: you and Posty. It sits at the top right of Today in the wax seal's place, drawn as fine threads, so nothing is left in the middle of the page. To try: `output/today-letter-mockup/mark.html`. The shapes are the logo's own (`output/loom-icon/svg` in the main folder).
+
+- The page opens and the disc weaves itself in about a second. Nothing to click.
+- Your strands are loose while your to-dos are open and ripple slowly together. Posty's are nearly tight, because its night's work is done.
+- Finish a to-do: a thread leaves its circle, goes into the disc, and your strands pull tighter. With everything done it is exactly the Loom logo.
+- The same logo sits still beside the name in the sidebar on every screen. All other screens stay as they are.
+- The seal's date and "updated" time move to the disc's tooltip.
+- Depends on the rename to Loom, which is on hold until the weekend of 2026-12-26.
+- A slow motion that never stops: the one exception to write in `ui/DESIGN_DIRECTION.md`. With Reduce motion on, it stays still.
 
 ## Opening "more"
 

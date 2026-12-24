@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Today, woven</title>
+<meta name="claude:search" content="A try-out of a calm work app window. At the top right of Today sits the app’s logo, a woven disc of two strands, yours and the assistant’s, drawn as fine moving threads. It weaves itself when the page opens, your threads are loose while things are open, and each finished to-do sends a thread into the disc and pulls it tighter until it is the clean logo. Living logo, generative line motion, made-up content.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&family=Playpen+Sans:wght@300;400&display=swap">
+<style>
+:root{color-scheme:light dark;--desk:light-dark(#EFEBE4,#0F0E0D);--page:light-dark(#F6F3EE,#141210);--paper:light-dark(#FFFEFD,#262423);--ink:light-dark(#000,#F6F4F0);--soft:light-dark(#4F4A45,#C9C3BB);--muted:light-dark(#625C56,#A49D95);--line:light-dark(#8C857C,#6B655E);--rule:light-dark(#DEDAD4,#33302D);--now:light-dark(#B23A1B,#F07A56)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--desk);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif}
+#app{position:relative;isolation:isolate;background:var(--page);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;min-height:100vh;min-height:100svh}
+#chat{display:none}#nav{position:relative;display:flex;gap:2px;padding:10px 12px;border-bottom:1px solid var(--rule)}#nav b{display:none}#nav button{flex:1;height:44px;padding:0 6px;border:0;border-radius:22px;background:none;color:var(--ink);font:14px Inter,system-ui,sans-serif;cursor:pointer}#nav [aria-pressed=true]{background:var(--paper);font-weight:500}[hidden]{display:none!important}#other h1{font-size:26px;margin-bottom:14px}.li{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:10px 0;border-top:1px solid var(--rule)}.li b{font-weight:500}.li span,.li time{color:var(--muted);font-size:13px}
+main{position:relative;padding:20px clamp(18px,5vw,36px) 96px}
+#weave{position:absolute;left:0;top:0;width:100%;pointer-events:none}
+#in{position:relative;max-width:760px;margin:auto}
+header{text-align:center}h1{margin:0;font:400 min(38px,6.4vw)/1.16 Newsreader,Georgia,serif;letter-spacing:-.025em}
+.hand,.row p{font-family:"Playpen Sans",cursive;font-weight:300}header p{margin:0;font-size:16px;line-height:26px;color:var(--soft)}
+#mark{position:absolute;right:0;top:-4px;width:100px;height:100px;border:0;border-radius:50%;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}#logo{width:24px;height:24px}
+#rows{margin-top:30px}
+.row{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;display:grid;grid-template-columns:18px 1fr auto;gap:14px;align-items:center;min-height:44px;padding:4px 0}
+.row i{width:17px;height:17px;border-radius:9px;border:1.3px solid var(--line)}.row p span{background:linear-gradient(currentColor,currentColor) 0 56%/0 1.2px no-repeat;transition:background-size .5s,color .5s}.row[aria-pressed=true] p span{background-size:100% 1.2px;color:var(--muted)}.row[aria-pressed=true] i{background:var(--ink);border-color:var(--ink)}.row p{margin:0;font-size:17px;line-height:23px}.row em,.rep em{font-style:normal;font-size:13px;color:var(--muted)}
+.days{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:22px}h2{margin:0 0 4px;font:400 18px/26px Newsreader,Georgia,serif}
+.t{display:grid;grid-template-columns:46px 1fr;line-height:28px}.t time{color:var(--muted);font-variant-numeric:tabular-nums}.t .hot{color:var(--now);font-weight:500}
+.rep{display:flex;flex-wrap:wrap;gap:12px 26px;margin-top:18px}.rep span{display:flex;gap:9px;align-items:center}.rep svg{width:32px;height:32px}
+.ps{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-top:24px;font-size:16px}.ps b{margin-left:auto;font:italic 400 25px/30px Newsreader,Georgia,serif}
+
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+@media(max-width:480px){#mark{width:60px;height:60px;right:-10px;top:-2px}}
+@media(prefers-reduced-motion:reduce){.row p span{transition:none}}@media(min-width:1000px){#nav{background:var(--desk)}#app{grid-template-columns:236px minmax(0,1fr) 380px;grid-template-rows:1fr}#nav,#chat{display:flex;flex-direction:column;padding:18px 16px;line-height:32px;border:0}#nav b{display:flex;gap:9px;align-items:center;margin-bottom:8px}#nav button{flex:none;height:36px;padding:0 12px;text-align:left}#chat{border-left:1px solid var(--rule)}main{border-left:1px solid var(--rule)}aside b{font-weight:600;font-size:15px}.box{margin-top:auto;height:92px;padding:8px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--muted)}}
+</style></head><body><div id="app"><aside id="nav"><b><canvas id="logo" aria-hidden="true"></canvas>Loom</b><button aria-pressed="true">Today</button><button aria-pressed="false">Mail</button><button aria-pressed="false">Documents</button><button aria-pressed="false">To do</button></aside>
+<main id="m"><canvas id="weave" aria-hidden="true"></canvas><div id="in"><div id="today"><header><h1 id="hi">Good morning, Mahesh</h1><p class="hand">Four things need you today.</p></header><button id="mark" aria-label="Updated 8:05 AM" title="Dec 24, updated 8:05 AM"></button>
+<section id="rows"></section><div class="days" id="days"></div>
+<div class="rep"><span><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="none" stroke="#4A86B8" stroke-opacity=".5"/><path d="M1.500 20Q9 17 16 20T30.500 20A15 15 0 0 1 1.500 20Z" fill="#4A86B8" fill-opacity=".38"/><path d="M16 9s-3.500 4-3.500 6.500a3.500 3.500 0 0 0 7 0C19.500 13 16 9 16 9Z" fill="none" stroke="#4A86B8" stroke-width="1.300"/></svg>Drink water <em>3 of 9</em></span><span><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="none" stroke="#C47054" stroke-opacity=".5"/><path d="M4 25Q10 22 16 25T28 25A15 15 0 0 1 4 25Z" fill="#C47054" fill-opacity=".38"/><path d="M11.500 11 16 14l4.500-3M16 14v3.500l-2.500 3.500M16 17.500l2.500 3.500" fill="none" stroke="#C47054" stroke-width="1.300" stroke-linecap="round"/><circle cx="16" cy="10" r="1.500" fill="#C47054"/></svg>Stretch <em>1 of 4</em></span></div>
+<div class="ps hand"><span>P.S. Three things got done since yesterday.</span><b>— Posty</b></div></div><div id="other" hidden></div></div>
+</main>
+<aside id="chat"><b>Posty</b><div class="box">Ask Posty about your mail</div></aside></div>
+<script>{
+const $=i=>document.getElementById(i);
+$("rows").innerHTML=[["Send Ravi the revised budget before the review at 4.","Reply"],["Share the A12 test plan with Ana, so Jin can book the chamber.","Do"],["Send Omar the November receipts; he has waited nine days.","Reply"],["Vendor portal check failed.","Open"]].map(([t,a])=>`<button class="row" aria-pressed="false"><i></i><p><span>${t}</span></p><em>${a}</em></button>`).join("");
+$("days").innerHTML=[["Your day",[["2:00","Call Meera"],["4:00","Budget review"],["6:30","Pick up the car"]]],["Posty’s day",[["1:00","Open reviews"],["6:00","Day summary"]]]].map(([h,l],d)=>`<div><h2>${h}</h2><div class="t">${l.map(([t,n],i)=>`<time class="${!d&&!i?"hot":""}">${t}</time><span>${n}</span>`).join("")}</div></div>`).join("");
+
+// The Loom logo, drawn as threads: three strands each way, over and under, cut to a disc. Units are the logo's own (its disc has radius 31).
+const cv=$("weave"),x=cv.getContext("2d"),still=matchMedia("(prefers-reduced-motion:reduce)"),night=matchMedia("(prefers-color-scheme:dark)");
+const isDark=()=>{const d=document.documentElement.dataset.theme;return d?d==="dark":night.matches};
+const mix=(a,b,k)=>`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*k))})`,cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ease=k=>1-(1-cl(k))**3;
+const PAL={light:[[[24,25,31],[92,96,110]],[[136,141,153],[190,194,203]]],dark:[[[222,224,231],[255,255,255]],[[104,109,122],[160,166,180]]]};
+const TH=8;
+// loose: [yours, Posty's] from 0 (the clean logo) to 1 (threads apart). open: how far each strand has been drawn in
+const weave=(c,cx,cy,R,t,loose,open)=>{const u=R/31,pal=PAL[isDark()?"dark":"light"];c.save();c.translate(cx,cy);c.rotate(Math.PI/4);c.lineCap="butt";c.beginPath();c.arc(0,0,R,0,7);c.clip();
+ for(let w=1;w>=0;w--)for(let i=0;i<3;i++){const L=loose[w],k=ease(open*2.2-(i+w*3)*.2);if(k<=0)continue;
+  for(let n=0;n<TH;n++){const f=(n-(TH-1)/2)*(12.4/TH),v0=(i-1)*19+f,ch=Math.sqrt(Math.max(0,31*31-v0*v0)),from=-ch-3,to=from+2*(ch+3)*k;
+   c.lineWidth=12.4/TH*u*(1.1-.72*cl(L*1.3));
+   // where the other strand lies on top, this one goes under and is not drawn
+   const cuts=[-19,0,19].filter((_,j)=>((i+j)%2===0)!==(w===0));let s0=from;const run=(p,q)=>{q=Math.min(q,to);if(q-p<.4)return;const mid=(p+q)/2,g=.5+.5*Math.sin((mid+v0*(w?-1:1))*.075-t*.9+w*.8),sh=g**5;
+    c.strokeStyle=mix(pal[w][0],pal[w][1],sh*.9);c.beginPath();const m=Math.max(2,Math.ceil((q-p)/3));for(let e=0;e<=m;e++){const a=p+(q-p)*e/m,wv=L*(Math.sin(a*.11+t*.8+i*1.7+w)*1.7+Math.sin(a*.05-t*.5+i*2.3)*1.1+f*.2*Math.sin(a*.09+t*.6+i)),b=(v0+wv)*u,z=a*u;w?(e?c.lineTo(b,z):c.moveTo(b,z)):(e?c.lineTo(z,b):c.moveTo(z,b))}c.stroke()};
+   for(const cut of cuts){run(s0,cut-9.8);s0=cut+9.8}run(s0,to)}}
+ c.restore()};
+let W=0,H=0,t=4,last=0,open=0,today=true,mine=1,pull=0;const loose=[1,.12],flying=[];
+const size=()=>{const d=Math.min(devicePixelRatio||1,3);W=$("m").clientWidth;H=$("m").clientHeight;cv.width=W*d;cv.height=H*d;cv.style.height=H+"px";x.setTransform(d,0,0,d,0,0);const l=$("logo"),c=l.getContext("2d");l.width=l.height=24*d;c.scale(d,d);weave(c,12,12,11.5,0,[0,0],9)};
+const at=e=>{const m=$("m").getBoundingClientRect(),q=e.getBoundingClientRect();return[q.left-m.left+q.width/2,q.top-m.top+q.height/2,q.width/2]};
+const draw=()=>{x.clearRect(0,0,W,H);if(!today)return;const [cx,cy,r]=at($("mark"));weave(x,cx,cy,r*.86,t,loose.map(v=>v+pull),open);
+ // a finished to-do's thread, on its way into the disc
+ for(const y of flying){const k=(t-y.t)/.85;if(k<0||k>1)continue;const P=q=>{q=cl(q);const a=1-q,mx=cx-20,my=y.y-10;return[a*a*y.x+2*a*q*mx+q*q*cx,a*a*y.y+2*a*q*my+q*q*cy+Math.sin(q*9+t*5)*5*a*q*3]},h=k<.5?2*k*k:1-2*(1-k)**2;x.strokeStyle=mix(PAL[isDark()?"dark":"light"][0][0],[0,0,0],0);x.lineWidth=1.4;x.lineCap="round";x.beginPath();for(let e=0;e<=36;e++){const [a,b]=P(h*1.0-(1-h*.5)*.42*(1-e/36));e?x.lineTo(a,b):x.moveTo(a,b)}x.stroke()}};
+const loop=ms=>{const dt=last?Math.min(ms-last,60)/1000:0;last=ms;if(today){if(still.matches){open=9;loose[0]=mine;pull=0}else{t+=dt;open+=dt/.95;const e=1-Math.exp(-dt*3);loose[0]+=(mine-loose[0])*e;pull*=Math.exp(-dt*2.6)}while(flying[0]&&t-flying[0].t>.85){flying.shift();mine=left();pull=.22}draw()}requestAnimationFrame(loop)};
+const left=()=>{const r=[...document.querySelectorAll(".row")];return r.filter(b=>b.getAttribute("aria-pressed")!=="true").length/r.length};
+$("rows").onclick=e=>{const b=e.target.closest(".row");if(!b)return;const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);const n=Math.round(left()*document.querySelectorAll(".row").length);document.querySelector("header p").textContent=["All done for today.","One thing needs you today.","Two things need you today.","Three things need you today.","Four things need you today."][n];if(on&&!still.matches){const [px,py]=at(b.querySelector("i"));flying.push({x:px,y:py,t})}else mine=left()};
+$("mark").onclick=()=>{pull=.9};$("mark").onpointerenter=e=>{if(e.pointerType==="mouse")pull=Math.max(pull,.45)};
+new ResizeObserver(size).observe($("m"));night.addEventListener("change",size);new MutationObserver(size).observe(document.documentElement,{attributeFilter:["data-theme"]});
+const list=(t,l)=>`<h1>${t}</h1>${l.map(([a,b,c])=>`<div class="li"><b>${a}</b><time>${c}</time><span>${b}</span></div>`).join("")}`;
+const screens={Mail:[["Budget before the review","Ravi Menon","7:56 PM"],["Design review notes","Priya Nair","6:26 PM"],["Connector delivery moved","Alder Parts","4:56 PM"],["A12 test plan","Ana Torres","3:26 PM"],["Receipts for November","Omar Haddad","1:56 PM"],["Pilot dates","Jin Park","12:26 PM"]],Documents:[["Budget, revised","Spreadsheet","Today"],["A12 test plan","Document","Today"],["Design review notes","Document","Yesterday"],["Supplier list","Spreadsheet","Monday"]],"To do":[["Call Meera","Today","2:00"],["Pick up the car","Today","6:30"],["Book the chamber","Tomorrow","10:00"],["Send the pilot plan","Friday","4:00"]]};
+const tabs=[...document.querySelectorAll("#nav button")];for(const b of tabs)b.onclick=()=>{const n=b.textContent,o=n!=="Today";tabs.forEach(x=>x.setAttribute("aria-pressed",x===b));$("today").hidden=o;$("other").hidden=!o;if(o)$("other").innerHTML=list(n,screens[n]);today=!o;if(o)draw();else{open=0}};
+size();requestAnimationFrame(loop);
+}</script></body></html>
