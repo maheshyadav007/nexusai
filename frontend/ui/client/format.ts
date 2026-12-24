@@ -46,6 +46,27 @@ export function useShortDate(): (value: string) => string {
   };
 }
 
+/** When a file came: its time today, "Yesterday", the weekday this week, and its date before that. */
+export function useRecentDate(): (value: string) => string {
+  const { data } = useSettings();
+  const short = useShortDate();
+  const locale = DATE_ORDER[data?.date_format ?? "system"];
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
+  const words = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  return (value) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    const now = new Date();
+    const before = (days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - days).toDateString();
+    if (date.toDateString() === before(1)) {
+      const said = words.format(-1, "day");
+      return said.charAt(0).toLocaleUpperCase(locale) + said.slice(1);
+    }
+    for (let days = 2; days <= 6; days += 1) if (date.toDateString() === before(days)) return weekday.format(date);
+    return short(value);
+  };
+}
+
 /** When something is set for or happened: "14:30" today, "Thu 09:00" in the week ahead, and
  *  "Sat 19 Dec, 09:00" beyond it or before today. On the same day as `beside`, just the time. */
 export function useWhen(): (value: string, beside?: string) => string {

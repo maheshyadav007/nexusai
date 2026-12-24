@@ -193,6 +193,8 @@
     "quickHeight": "460px",
     "wheel": "360px",
     "thumb": "112px",
+    "beside": "96px",
+    "besideWide": "160px",
     "thumbWide": "240px",
     "day": "112px",
     "timeline": "480px",

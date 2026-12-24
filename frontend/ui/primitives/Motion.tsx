@@ -1,7 +1,7 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type HTMLAttributes, type ReactNode } from "react";
+import { AnimatePresence, motion, useAnimate, useReducedMotion } from "motion/react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type HTMLAttributes, type ReactNode } from "react";
 import type { Ref } from "react";
 import { QUICK, readSpace, SMOOTH, SLOW } from "./motionValues";
 
@@ -149,6 +149,46 @@ export function PageEnter({ children }: { children: ReactNode }) {
   return (
     <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={feel.smooth} className="h-full">
       {children}
+    </motion.div>
+  );
+}
+
+export interface Spot {
+  left: number;
+  top: number;
+  width: number;
+}
+
+/** Something that was just seen elsewhere at another size: it grows, or shrinks, from there to its
+ *  place here. With nowhere to come from, it simply appears. */
+export function GrowFrom({ from, className = "", children, ref }: { from: Spot | null; className?: string; children: ReactNode; ref?: Ref<HTMLDivElement> }) {
+  const feel = useFeel();
+  const [scope, animate] = useAnimate<HTMLDivElement>();
+  const start = useRef(from);
+  useLayoutEffect(() => {
+    const spot = start.current;
+    const here = scope.current.getBoundingClientRect();
+    // Once: a later render must not start it again.
+    start.current = null;
+    if (!spot || !here.width || !feel.slow.duration) return;
+    const run = animate(scope.current, { x: [spot.left - here.left, 0], y: [spot.top - here.top, 0], scale: [spot.width / here.width, 1] }, feel.slow);
+    return () => run.complete();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- it happens as it arrives, and only then
+  }, []);
+  useImperativeHandle(ref, () => scope.current);
+  return <div ref={scope} className={`origin-top-left ${className}`}>{children}</div>;
+}
+
+/** What stands beside a list, gliding to whichever line is being looked at. `at` is that line's
+ *  middle, `part` how far down the window it is: near the top it hangs below the line, near the
+ *  bottom it stands above it, so it's always whole. `still`: it's there at once, since what's in it
+ *  is what moves. */
+export function Beside({ at, part, still = false, children }: { at: number; part: number; still?: boolean; children: ReactNode }) {
+  const feel = useFeel();
+  const lift = `${-100 * part}%`;
+  return (
+    <motion.div initial={still ? false : { opacity: 0, x: 8, y: at }} animate={{ opacity: 1, x: 0, y: at }} exit={{ opacity: 0, x: 8 }} transition={feel.smooth}>
+      <motion.div initial={{ y: lift }} animate={{ y: lift }} transition={feel.smooth}>{children}</motion.div>
     </motion.div>
   );
 }
