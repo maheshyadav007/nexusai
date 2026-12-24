@@ -1,7 +1,40 @@
 """What an email thread is called, from the database, for anything that points to one."""
 
+import json
+
 from nexusai.contracts.agent import SourceRef
+from nexusai.kernel.config import Config
 from nexusai.kernel.database import Database
+from nexusai.modules.mail import accounts, mentions
+
+
+def own_addresses(config: Config) -> set[str]:
+    _, profiles = accounts.read_accounts(config)
+    found: set[str] = set()
+    for profile in profiles.values():
+        found |= {(profile.address or "").lower(), profile.auth.user.lower()}
+    # And the others they said are theirs when they set up: an alias, an old work address.
+    me = mentions.load(config.home)
+    found |= {address.lower() for address in (me.addresses if me else [])}
+    return {address for address in found if "@" in address}
+
+
+def asker(
+    db: Database, thread: int | None, message: int | None, made: str, own: set[str]
+) -> str | None:
+    """Who sent the email a to-do came from. Without that email, who had written last when it was
+    made, so a later reply from someone else doesn't change it. Never the person themself: by
+    address too, since company mail (POP3) has no Sent folder, so their own copies sit in Inbox."""
+    if not thread:
+        return None
+    rows = db.fetch_all(
+        "SELECT COALESCE(NULLIF(from_name, ''), from_addr) AS sender,"
+        " folder_role IN ('sent', 'drafts') OR LOWER(from_addr) IN (SELECT value FROM json_each(?))"
+        " AS mine FROM messages WHERE thread_id = ?"
+        " ORDER BY id = ? DESC, mine, datetime(date) <= datetime(?) DESC, date DESC LIMIT 1",
+        (json.dumps(sorted(own)), thread, message, made),
+    )
+    return str(rows[0]["sender"]) if rows and not rows[0]["mine"] else None
 
 
 def thread_source(
