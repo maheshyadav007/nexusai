@@ -34,7 +34,7 @@ export function Section({ title, count, end, children }: { title: string; count?
   );
 }
 
-function Fold({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
+export function Fold({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <Pressable aria-expanded={open} onClick={onToggle} className="flex h-control items-center gap-2 rounded-md text-md tabular-nums text-ink-muted transition-colors duration-fast hover:text-ink-primary">
       {children}

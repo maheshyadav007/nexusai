@@ -27,11 +27,12 @@ const TONES: Record<RulerTone, string> = {
 };
 
 // The rest of a tall column is a count, so a busy hour never grows the ruler.
-const MOST_IN_A_COLUMN = 5;
-const HALF_HOURS = Array.from({ length: 49 }, (_, index) => index);
+// Four stay clear of the word for now above them.
+const MOST_IN_A_COLUMN = 4;
+const QUARTERS = Array.from({ length: 97 }, (_, index) => index);
 // Heights in the drawing's own units, 16 to the ruler's tick row.
-const tick = (index: number) => (index % 12 === 0 ? 16 : index % 2 === 0 ? 10 : 6);
-const ticks = (from: number, to: number) => HALF_HOURS.filter((index) => index / 48 >= from && index / 48 < to).map((index) => `M${index} 0V${tick(index)}`).join("");
+const tick = (index: number) => (index % 24 === 0 ? 16 : index % 4 === 0 ? 10 : 6);
+const ticks = (from: number, to: number) => QUARTERS.filter((index) => index / 96 >= from && index / 96 < to).map((index) => `M${index} 0V${tick(index)}`).join("");
 
 function Place({ at, className, children }: { at: number; className: string; children: ReactNode }) {
   const ref = usePlace<HTMLSpanElement>({ at });
@@ -50,7 +51,7 @@ export function DayRuler({ label, now, nowLabel, next, columns, hours }: { label
             <Place key={`${column.at}-${column.marks[0]?.id}`} at={column.at} className="bottom-1 flex flex-col-reverse items-center gap-1">
               {column.marks.slice(0, over ? MOST_IN_A_COLUMN - 1 : undefined).map((mark) => (
                 <Tooltip key={mark.id} content={mark.label} side="top">
-                  <button type="button" tabIndex={-1} aria-label={mark.label} data-tone={mark.tone} onClick={mark.onOpen} className={`block h-2 w-2 rounded-xs ${TONES[mark.tone]}`} />
+                  <button type="button" tabIndex={-1} aria-label={mark.label} data-tone={mark.tone} onClick={mark.onOpen} className={`block h-3 w-3 rounded-xs ${TONES[mark.tone]}`} />
                 </Tooltip>
               ))}
               {over ? <span className="text-xs tabular-nums text-ink-muted">+{over}</span> : null}
@@ -62,10 +63,10 @@ export function DayRuler({ label, now, nowLabel, next, columns, hours }: { label
           <span aria-hidden className="w-px flex-1 bg-time-now" />
         </Place>
       </div>
-      <svg aria-hidden viewBox="0 0 48 16" preserveAspectRatio="none" className="h-4 w-full overflow-visible">
+      <svg aria-hidden viewBox="0 0 96 16" preserveAspectRatio="none" className="h-4 w-full overflow-visible">
         <path d={ticks(0, now)} vectorEffect="non-scaling-stroke" className="stroke-line-subtle" />
         <path d={ticks(now, 2)} vectorEffect="non-scaling-stroke" className="stroke-ink-faint" />
-        {next === null ? null : <path d={`M${now * 48} 0H${next * 48}`} vectorEffect="non-scaling-stroke" className="stroke-time-now stroke-2" />}
+        {next === null ? null : <path d={`M${now * 96} 0H${next * 96}`} vectorEffect="non-scaling-stroke" className="stroke-time-now stroke-2" />}
       </svg>
       <div aria-hidden className="relative mt-1 h-4 text-sm tabular-nums text-ink-muted">
         {hours.map((hour, index) => <Place key={index} at={index / (hours.length - 1)} className={index === 0 ? "nx-ruler-first" : index === hours.length - 1 ? "nx-ruler-last" : ""}>{hour}</Place>)}

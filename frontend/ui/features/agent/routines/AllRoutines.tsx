@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import type { RoutineRow, ScheduleRow, WakeUp } from "@/ui/client/contracts.generated";
-import { useRunTime } from "@/ui/client/format";
+import { isoDay } from "@/ui/client/clock";
+import { useDateOnly, useRunTime } from "@/ui/client/format";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import type { MenuItem } from "@/ui/primitives/menuItems";
@@ -33,16 +34,23 @@ export function AllRoutines({ routines, wakeups, preps, items, onOpenPrep, built
   const starts = useStarts();
   const cadence = useCadence();
   const time = useRunTime();
+  const day = useDateOnly();
+  // The day is enough here; the exact time is on hover and on the routine's page.
+  const ranOn = (value: string) => {
+    const ago = (days: number) => { const date = new Date(); date.setDate(date.getDate() - days); return isoDay(date); };
+    const on = isoDay(new Date(value));
+    return on === ago(0) ? t("routines.today.word") : on === ago(1) ? t("routines.yesterday.word") : day(on);
+  };
   const assistant = useAssistant();
   const router = useRouter();
   const last = (routine: RoutineRow) => {
     const run = routine.last_run;
     if (!run) return <span className="text-ink-muted">{t("routine.never")}</span>;
-    return <span className={run.result === "failed" ? "font-medium text-status-warning" : "text-ink-muted"}>{t("routines.last", { result: runWord(run), when: time(run.time, t("routines.section.today")) })}</span>;
+    return <span title={time(run.time, t("routines.section.today"))} className={run.result === "failed" ? "font-medium text-status-warning" : "text-ink-muted"}>{t("routines.last", { result: runWord(run), when: ranOn(run.time) })}</span>;
   };
   const ofRoutine = (routine: RoutineRow): Line => ({ key: `routine-${routine.id}`, of: { routine }, name: routine.name, starts: starts(routine), end: last(routine) });
-  const ofPrep = (prep: ScheduleRow): Line => ({ key: `prep-${prep.id}`, of: { prep }, name: prep.title, starts: cadence(prep), end: <span className="text-ink-muted">{prep.last_run ? time(prep.last_run, t("routines.section.today")) : t("routine.never")}</span> });
-  const ofWakeUp = (wakeup: WakeUp): Line => ({ key: `wakeup-${wakeup.id}`, of: { wakeup }, name: wakeup.purpose, starts: wakeup.waits_text || (wakeup.due ? t("routines.once", { when: time(wakeup.due, t("routines.section.today")) }) : ""), end: <span className="text-ink-muted">{wakeup.chat}</span> });
+  const ofPrep = (prep: ScheduleRow): Line => ({ key: `prep-${prep.id}`, of: { prep }, name: prep.title, starts: cadence(prep), end: <span className="text-ink-muted">{prep.last_run ? t("routines.last", { result: t("routines.state.done"), when: ranOn(prep.last_run) }) : t("routine.never")}</span> });
+  const ofWakeUp = (wakeup: WakeUp): Line => ({ key: `wakeup-${wakeup.id}`, of: { wakeup }, name: wakeup.purpose, starts: wakeup.waits_text || (wakeup.due ? t("routines.once", { when: time(wakeup.due, t("routines.today.word")) }) : ""), end: <span className="text-ink-muted">{wakeup.chat}</span> });
 
   const wanted = words.trim().toLocaleLowerCase();
   const found = (lines: Line[]) => lines.filter((line) => !wanted || `${line.name} ${line.starts}`.toLocaleLowerCase().includes(wanted)).sort((a, b) => a.name.localeCompare(b.name));

@@ -150,7 +150,7 @@ def create_fake() -> FastAPI:
             ):
                 yield event("response.output_text.delta", delta=says[-1])
             elif last.get("type") == "function_call_output" and str(last["call_id"]).startswith(
-                "wake-"
+                ("wake-", "wait-")
             ):
                 yield event("response.output_text.delta", delta="Will do. I'll be back here then.")
             elif last.get("type") == "function_call_output":
