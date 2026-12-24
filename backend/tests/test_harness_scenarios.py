@@ -574,15 +574,8 @@ def long_runs(parts: int, finish: dict[str, bool]) -> Handler:
         found = LONG.search(text)
         assert found is not None
         own = int(found.group(1))
-        if is_tool(request):
-            done = agent.current().db.fetch_all(
-                "SELECT COUNT(*) AS n FROM team_tasks WHERE parent = ? AND state != 'verified'",
-                (own,),
-            )[0]["n"]
-            if finish.get("now") and "verified" in tool_result(request) and not done:
-                return [report(own, "All parts compared.")]
-            return [TextChunk("Waiting.")]
-        # Every report this run was told of, wherever in the run it is (a note can come after it).
+        # Every report this run was told of, wherever in the run it is (a note can come after it,
+        # or beside a tool's answer).
         waiting = [
             int(n)
             for n in sorted(set(REPORTED.findall(text)), key=int)
@@ -592,6 +585,14 @@ def long_runs(parts: int, finish: dict[str, bool]) -> Handler:
             return [
                 ToolCall(f"v{n}", "team_close", {"task": n, "action": "verify"}) for n in waiting
             ]
+        if is_tool(request):
+            done = agent.current().db.fetch_all(
+                "SELECT COUNT(*) AS n FROM team_tasks WHERE parent = ? AND state != 'verified'",
+                (own,),
+            )[0]["n"]
+            if finish.get("now") and "verified" in tool_result(request) and not done:
+                return [report(own, "All parts compared.")]
+            return [TextChunk("Waiting.")]
         if finish.get("now"):
             return [report(own, "All parts compared.")]
         if "Plan: none yet" in text:

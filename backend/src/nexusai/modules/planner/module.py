@@ -493,11 +493,6 @@ def _next_plain(due: datetime, repeat: str, day: int | None) -> datetime:
     return due.replace(year=year, month=month, day=min(wanted, calendar.monthrange(year, month)[1]))
 
 
-def _emit(ctx: Context, kind: str) -> None:
-    with ctx.bus.unit_of_work() as work:
-        work.emit(f"{kind}.changed", {}, source="planner", trace_id=ctx.trace_id)
-
-
 def _asked_by(db: Database, data: dict[str, Any], message: int | None, own: set[str]) -> str | None:
     if data["asked_by"] is not None:
         return str(data["asked_by"])
@@ -727,21 +722,34 @@ def change_reminder(ctx: Context, identifier: int, values: dict[str, Any]) -> No
     _change(ctx, "reminders", identifier, values, "reminder")
 
 
-def remove_tasks(ctx: Context, identifiers: list[int]) -> None:
-    with ctx.bus.db.transaction() as tx:
+def _remove(ctx: Context, table: str, identifiers: list[int]) -> None:
+    with ctx.bus.unit_of_work() as work:
         for identifier in identifiers:
-            tx.execute("DELETE FROM tasks WHERE id = ?", (identifier,))
-            # They were only ever about this task.
-            tx.execute("DELETE FROM reminders WHERE task = ?", (identifier,))
-    _emit(ctx, "tasks")
-    _emit(ctx, "reminders")
+            gone = work.tx.execute(
+                f"SELECT title, thread, matter, proposed FROM {table} WHERE id = ?",  # noqa: S608
+                (identifier,),
+            ).fetchone()
+            work.tx.execute(f"DELETE FROM {table} WHERE id = ?", (identifier,))  # noqa: S608
+            if table == "tasks":
+                # They were only ever about this task.
+                beside = work.tx.execute("DELETE FROM reminders WHERE task = ?", (identifier,))
+                if beside.rowcount:
+                    work.emit("reminders.changed", {}, source="planner", trace_id=ctx.trace_id)
+            # What went, so a suggestion turned down shows as declined where it was made.
+            work.emit(
+                f"{table}.changed",
+                {"removed": dict(gone) if gone else None, "by": ctx.actor},
+                source="planner",
+                trace_id=ctx.trace_id,
+            )
+
+
+def remove_tasks(ctx: Context, identifiers: list[int]) -> None:
+    _remove(ctx, "tasks", identifiers)
 
 
 def remove_reminders(ctx: Context, identifiers: list[int]) -> None:
-    with ctx.bus.db.transaction() as tx:
-        for identifier in identifiers:
-            tx.execute("DELETE FROM reminders WHERE id = ?", (identifier,))
-    _emit(ctx, "reminders")
+    _remove(ctx, "reminders", identifiers)
 
 
 def has_task(db: Database, title: str, thread: int | None) -> bool:
@@ -880,7 +888,12 @@ def add_reminder(
                 *_asked_values(asked, asked_by, room),
             ),
         )
-        work.emit("reminders.changed", {}, source="planner", trace_id=ctx.trace_id)
+        work.emit(
+            "reminders.changed",
+            {"id": cursor.lastrowid, "proposed": proposed},
+            source="planner",
+            trace_id=ctx.trace_id,
+        )
     return int(cursor.lastrowid or 0)
 
 
@@ -949,7 +962,7 @@ def save_task(command: SaveTask, ctx: Context) -> PlannerDone:
             )
         # What changed, like a tool's change says, so ticking the last task of a conversation
         # can finish the conversation too.
-        changes = {"status": command.status, "proposed": command.proposed}
+        changes = {"status": command.status, "proposed": command.proposed, "due": command.due}
         work.emit(
             "tasks.changed",
             {
@@ -967,21 +980,7 @@ def save_task(command: SaveTask, ctx: Context) -> PlannerDone:
 
 @planner_module.command("tasks.remove")
 def remove_task(command: TaskAction, ctx: Context) -> PlannerDone:
-    with ctx.bus.unit_of_work() as work:
-        gone = work.tx.execute(
-            "SELECT title, thread, proposed FROM tasks WHERE id = ?", (command.id,)
-        ).fetchone()
-        work.tx.execute("DELETE FROM tasks WHERE id = ?", (command.id,))
-        if work.tx.execute("DELETE FROM reminders WHERE task = ?", (command.id,)).rowcount:
-            work.emit("reminders.changed", {}, source="planner", trace_id=ctx.trace_id)
-        # What went, so a suggestion turned down shows as declined where it was made.
-        removed = dict(gone) if gone else None
-        work.emit(
-            "tasks.changed",
-            {"removed": removed, "by": ctx.actor},
-            source="planner",
-            trace_id=ctx.trace_id,
-        )
+    remove_tasks(ctx, [command.id])
     return PlannerDone()
 
 
@@ -1044,7 +1043,7 @@ def save_reminder(command: SaveReminder, ctx: Context) -> PlannerDone:
                 command.id,
             ),
         )
-        work.emit("reminders.changed", {}, source="planner", trace_id=ctx.trace_id)
+        work.emit("reminders.changed", {"id": command.id}, source="planner", trace_id=ctx.trace_id)
     return PlannerDone()
 
 
@@ -1154,8 +1153,8 @@ def _switch(
             f"INSERT INTO {other} ({names}) VALUES ({', '.join('?' * len(values))})",  # noqa: S608
             tuple(values.values()),
         ).lastrowid
-        for kind in ("tasks", "reminders"):
-            work.emit(f"{kind}.changed", {}, source="planner", trace_id=ctx.trace_id)
+        work.emit(f"{table}.changed", {}, source="planner", trace_id=ctx.trace_id)
+        work.emit(f"{other}.changed", {"id": made}, source="planner", trace_id=ctx.trace_id)
     return int(made or 0)
 
 
@@ -1229,15 +1228,13 @@ def snooze_reminder(command: SnoozeReminder, ctx: Context) -> PlannerDone:
         ).rowcount
         if not changed:
             raise CommandError("reminder.not_found", "That reminder no longer exists.", 404)
-        work.emit("reminders.changed", {}, source="planner", trace_id=ctx.trace_id)
+        work.emit("reminders.changed", {"id": command.id}, source="planner", trace_id=ctx.trace_id)
     return PlannerDone()
 
 
 @planner_module.command("reminders.remove")
 def remove_reminder(command: ReminderAction, ctx: Context) -> PlannerDone:
-    with ctx.bus.db.transaction() as tx:
-        tx.execute("DELETE FROM reminders WHERE id = ?", (command.id,))
-    _emit(ctx, "reminders")
+    remove_reminders(ctx, [command.id])
     return PlannerDone()
 
 

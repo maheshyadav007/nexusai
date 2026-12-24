@@ -339,3 +339,14 @@ def test_a_to_do_shows_what_was_asked_and_comes_back_whole(client: TestClient) -
             "Can you send the risk list?", "2030-01-02T09:00:00+00:00", 7, "Jin Park",
         )  # fmt: skip
         post(client, f"{name}.remove", id=made["id"])
+
+
+def test_kept_open_after_it_looked_done_it_does_not_ring_again(client: TestClient) -> None:
+    due = datetime.now() - timedelta(minutes=5)
+    made = post(client, "reminders.save", title="Call Omar", when=due.strftime(STAMP))["id"]
+    fire(client, datetime.now())
+    planner.change_reminder(agent.current().ctx, made, {"looks_done": "Omar called"})
+    post(client, "todos.save", kind="reminder", id=made, proposed=False)
+    kept = reminder(client, made)
+    assert (kept["looks_done"], kept["completed"], kept["fired"]) == (None, None, True)
+    assert fire(client, datetime.now()) == 0

@@ -633,22 +633,43 @@ def brief_follows_thread(event: AppEvent, ctx: Context) -> None:
         briefs.follow(ctx, matter)
 
 
-def _brief_follows_work(ctx: Context, kind: str, item: int) -> None:
-    """A task or a reminder kept or ticked changes whether its matter waits on the person."""
-    matter = matters.home(ctx.bus.db, kind, item)[0]
+def _moves_a_line(event: dict[str, Any]) -> bool:
+    """Whether a brief line says something else now: the to-do was ticked, kept, moved or removed.
+    A suggestion, a note or a new name leaves the brief's own words."""
+    if event.get("proposed") or (event.get("removed") or {}).get("proposed"):
+        return False
+    changes, old = event.get("changes"), event.get("old") or {}
+    if changes is None:
+        return True
+    ticked = (changes.get("status") == "done") != (old.get("status") == "done")
+    return ("status" in changes and ticked) or any(
+        name in changes and changes[name] != old.get(name)
+        for name in ("due", "due_at", "proposed", "fired")
+    )
+
+
+def _brief_follows_work(ctx: Context, kind: str, event: dict[str, Any]) -> None:
+    if not _moves_a_line(event):
+        return
+    if event.get("id"):
+        matter = matters.home(ctx.bus.db, kind, int(event["id"]))[0]
+    elif gone := event.get("removed"):
+        matter = gone["matter"] or matters.matter_of(ctx.bus.db, gone["thread"])
+    else:
+        return
     if matter is not None:
-        briefs.follow(ctx, matter, "finished")
+        # One removed wasn't done, so its line isn't crossed out.
+        briefs.follow(ctx, matter, None if event.get("removed") else "finished")
 
 
 @agent_module.on("reminders.changed", "agent.matter_follows_reminder")
 def matter_follows_reminder(event: AppEvent, ctx: Context) -> None:
     """One ticked by the person finishes what it was for, as a task does, and back."""
     done = event.payload.get("done", event.payload.get("changes", {}).get("fired"))
-    if event.payload.get("by") != "person" or done is None:
-        return
-    item = int(event.payload["id"])
-    (conversations.work_finished if done else conversations.work_reopened)(ctx, "reminder", item)
-    _brief_follows_work(ctx, "reminder", item)
+    if event.payload.get("by") == "person" and done is not None:
+        finish = conversations.work_finished if done else conversations.work_reopened
+        finish(ctx, "reminder", int(event.payload["id"]))
+    _brief_follows_work(ctx, "reminder", event.payload)
 
 
 @agent_module.on("message.tagged", "agent.posty_tag")
@@ -3186,8 +3207,7 @@ def act_agent_queue(command: QueueAction, ctx: Context) -> AgentDone:
 @agent_module.on("tasks.changed", "agent.observe_task_outcomes")
 def observe_task_outcomes(event: AppEvent, ctx: Context) -> None:
     conversation_task(event, ctx)
-    if event.payload.get("id"):
-        _brief_follows_work(ctx, "task", int(event.payload["id"]))
+    _brief_follows_work(ctx, "task", event.payload)
     if event.payload.get("by") != "person" or not event.payload.get("id"):
         return
     changes = event.payload.get("changes", {})

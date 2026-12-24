@@ -258,3 +258,36 @@ def test_undo_keeps_the_briefs_own_words(
     run(client, "matters.reopen" if closing == "done" else "matters.undismiss", id=matter)
     settle()
     assert ask(client, "today.view")["prep_sections"]["lead"] == before
+
+
+def lead_text(client: TestClient) -> str:
+    settle()
+    return str(ask(client, "today.view")["prep_sections"]["lead"][0]["text"])
+
+
+def test_the_brief_line_follows_the_day_of_a_to_do_with_a_time(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    matter_with_brief(client, script, fake, status="waiting_on_you")
+    thread = ask(client, "matters.list")["matters"][0]["action_thread"] or 1
+    made = run(client, "todos.save", title="Take the photo", due="2031-05-01", thread=thread)
+    assert "1 May" in lead_text(client)
+    # Given a time, it's kept elsewhere, and its line says the new day.
+    made = run(client, "todos.save", **{**made, "due": "2031-05-03", "time": "09:00"})
+    assert made["kind"] == "reminder"
+    assert "3 May" in lead_text(client)
+    run(client, "todos.save", kind="reminder", id=made["id"], due="2031-05-05")
+    assert "5 May" in lead_text(client)
+    run(client, "reminders.remove", id=made["id"])
+    assert "May" not in lead_text(client)
+
+
+def test_a_note_on_a_to_do_leaves_the_briefs_own_words(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    matter_with_brief(client, script, fake, status="waiting_on_you", tasks=[{"title": "Photo"}])
+    task = ask(client, "tasks.list")["tasks"][0]["id"]
+    run(client, "todos.save", kind="task", id=task, notes="Blue background.")
+    assert lead_text(client).startswith("Renew your badge.")
+    run(client, "tasks.save", id=task, title="Photo", status="in_progress", proposed=True)
+    assert lead_text(client).startswith("Renew your badge.")
