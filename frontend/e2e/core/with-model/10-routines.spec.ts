@@ -46,8 +46,12 @@ const open = async (page: Page, path = HOME) => {
 const section = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 const named = (page: Page, name: string) => page.getByRole("listitem").filter({ hasText: name }).first();
 const menu = async (page: Page, name: string, item: string) => {
-  await named(page, name).click({ button: "right" });
-  await page.getByRole("menuitem", { name: item, exact: true }).click();
+  // A row that has just moved to another section, such as after Undo, takes its open menu with it.
+  await expect(async () => {
+    await page.keyboard.press("Escape");
+    await named(page, name).click({ button: "right", timeout: 1000 });
+    await page.getByRole("menuitem", { name: item, exact: true }).click({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
 };
 
 test.beforeAll(async ({ request }) => {
@@ -102,8 +106,10 @@ test("PC-18 An empty page starts from ready-made routines, a quiet day says so, 
   await expect(later.getByRole("listitem").first()).toContainText("Design review");
   if (isToday(from(250))) {
     await expect(later.getByRole("listitem")).toHaveCount(5);
-    await later.getByRole("button", { name: "3 more" }).click();
-    await expect(later.getByRole("listitem")).toHaveCount(8);
+    // Just after midnight, the two that ran late yesterday run again tonight.
+    const tonight = [-180, -240].filter((minutes) => !isToday(from(minutes))).length;
+    await later.getByRole("button", { name: `${3 + tonight} more` }).click();
+    await expect(later.getByRole("listitem")).toHaveCount(8 + tonight);
     await later.getByRole("button", { name: "Fewer" }).click();
   }
   const waiting = section(page, "Waiting");
@@ -184,9 +190,8 @@ test("PC-17 A chat waits for one mail, says what for, and carries on there when 
 test("PC-20 A routine's right-click menu skips once, pauses, resumes and removes it, each taken back where it can be", async ({ page, request }) => {
   await open(page);
   const before = await routine(request, "Technology and AI news");
-  // Late in the evening the whole list is tomorrow's, so its last rows are behind "N more".
-  const more = section(page, "Later").getByRole("button", { name: /more$/ });
-  if (await more.count()) await more.click();
+  // By the hour, it can be among the last rows of Today or Later, behind "N more".
+  for (const more of await page.getByRole("main").getByRole("button", { name: /^\d+ more$/ }).all()) await more.click();
   await named(page, before.name).click({ button: "right" });
   await expect(page.getByRole("menuitem")).toHaveText(["Edit", "Run now", "Skip next time", "Pause", "Remove"]);
   await both(page, "PC-20-menu");

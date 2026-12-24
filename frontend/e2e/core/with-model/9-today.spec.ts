@@ -99,6 +99,7 @@ test("NY-21 your day sits beside Posty's: three lines each, one more opens both,
   // The checks before this one leave to-dos and routines of their own for later today.
   for (const row of (await post(request, "/api/queries/reminders.list", {})).reminders as { id: number }[]) await post(request, "/api/commands/reminders.remove", { id: row.id });
   for (const row of (await post(request, "/api/queries/routines.list", {})).routines as { id: number }[]) await post(request, "/api/commands/routines.remove", { id: row.id });
+  for (const row of (await post(request, "/api/queries/wakeups.list", {})).wakeups as { id: number; status: string }[]) await post(request, `/api/commands/wakeups.${row.status === "failed" ? "seen" : "cancel"}`, { id: row.id });
   for (let minute = 50; minute < 55; minute += 1) await post(request, "/api/commands/reminders.save", { title: `Call number ${minute}`, when: `${day()}T23:${minute}` });
   for (let minute = 50; minute < 55; minute += 1) await post(request, "/api/commands/schedules.save", { title: `Check number ${minute}`, prompt: "Say hello", every: "day", time: `23:${minute}` });
   await post(request, "/api/commands/tasks.save", { title: "Book the train", due: day() });
