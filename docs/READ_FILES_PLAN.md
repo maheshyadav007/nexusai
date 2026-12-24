@@ -1,56 +1,44 @@
 # Posty reads files and images
 
-Status, 2026-12-24: **proposed, nothing built.** Pictures: `output/read-files-mockup/`. This takes over steps 2 and 4 of [`IMAGES_PLAN.md`](IMAGES_PLAN.md).
+Status, 2026-12-24: **steps 1 to 3 built, tested with made-up files and a made-up model, not yet on a real one.** This finishes steps 2 and 4 of [`IMAGES_PLAN.md`](IMAGES_PLAN.md).
 
-## What Posty can read today
+**Decided by the person, 2026-12-24:** the multimodal model reads documents, scans and pictures, from mail as well as uploaded. So there is no text reader (OCR) on the computer.
 
-Tried on a test copy with small made-up files and a made-up model, looking at exactly what the model was handed. Rooms were checked in the code only.
+## What was missing, and what happens now
 
-| File | Result |
-|---|---|
-| PDF with text, Word, Excel, PowerPoint (plain slide text) | Works |
-| PNG, JPG, WEBP attached in a chat | The picture is sent, when the model can see. Otherwise the model is told it wasn't |
-| Scan, locked or damaged PDF, HEIC or TIFF photo, attached in a chat | **Silent.** The model gets an empty document and no reason (`resolve_context` in `agent/runtime.py` drops `status_reason`) |
-| PDF where one page is a scan | **Silent.** That page is missing, in chat and in `read_document` (`read_pdf` skips pages with no text) |
-| Long file attached in a chat | **Silent.** Cut at 20,000 characters. `read_document` pages properly |
-| PowerPoint tables, grouped shapes, notes and pictures; Word headers and pictures; Excel formulas saved without a result | **Silent.** Left out |
-| Scan or picture attached to a mail | Posty is told it can't be read |
-| Picture pasted in a mail | **Silent.** Not listed by `read_thread`, and `read_document` says it no longer exists |
-| Picture under 30 KB attached to a mail | **Silent.** Taken for a logo (`signature_max_bytes`), even a 1200×900 screenshot |
-| PDF, Word or picture opened by path with `read_file` | Fails: raw bytes, no hint to use another tool |
-| File shared in a room | **Silent.** `store.line` gives Posty the message text and not the file; the Matrix reader fetches no files |
-
-## What would stand out, in order
-
-1. **The proof is in the answer.** Pointing at a source number shows the exact lines, cut from the page. A click opens the page there. Size: medium.
-2. **Nothing is skipped silently.** Every page is read or named as not read, to the person and to the model. Size: small to medium, and everything else rests on it.
-3. **To-dos from a photo or file**, each leading back to its line. Size: small, after 1 and 2 and the to-do list (PR 1).
-4. **Search finds words inside pictures and scans.** Size: small, once pictures are read on this computer.
-
-Later: comparing two versions of a file.
+| File | Before | Now |
+|---|---|---|
+| Scan, or a PDF with some scanned pages | Empty, or those pages silently missing | The pages without words are shown as pictures, 5 at a time, and Posty is told which. A page with only a scanning app's stamp counts as a scan |
+| Locked, damaged or too large file | An empty document | The reason, on the file's chip and to Posty |
+| HEIC photo | An empty document | Posty is told, and says a JPG or PNG works |
+| TIFF | An empty document | Shown. If it has more pages, only the first, and Posty is told |
+| Long file attached in a chat | Cut at 20,000 characters | The first part, with how to read the next |
+| PowerPoint tables, groups and notes; Word headers and footers; Excel formulas without a saved result | Left out | Read |
+| Pictures and charts inside Word and PowerPoint | Left out | Their place is marked, and Posty is told it can't see them |
+| Picture attached to a mail | "Can't be read yet" | Shown |
+| Picture pasted in a mail | Not listed, and "no longer exists" | Listed and shown |
+| Small screenshot in a mail, under 30 KB | Taken for a logo | Kept, from 600 × 300 pixels. New mail only |
+| PDF, Word or picture opened by path | Raw bytes | Its text, or why there is none |
 
 ## How
 
-- **A reader on this computer** finds the words in scans and pictures, and where each word is. It gives search its text, gives the marks their place, and gives a model that can't see something to work from. The candidate is an OCR model on `onnxruntime`, which the app already ships; one reader for Windows and Mac. Its size, speed, Korean and licence are measured before it's chosen.
-- **The model still looks at the picture** when it can see, for charts, layout and handwriting.
-- **The mark is found by code, never by the model.** The model names the page and quotes the words; code finds the quote in the page. No match means no mark, and the page opens unmarked.
-- **Pages are drawn by the app**, because the browser's PDF viewer can't be marked. Needs a PDF drawing library, chosen with the reader.
-- Page citations (`[doc:key#p2]`) already work and are reused.
+- **Pages** are found and drawn by `mail/pdf_pages.py` (pypdfium2) in a process of its own, then sent like any attached picture. One format for ChatGPT, Claude and Gemini.
+- **Which pictures go** is handed over by the tool beside its words (`artifact`), never read out of text: a mail could otherwise name a file and have it sent.
+- **Limits:** 5 pages an answer, the 10 newest pages and 3 newest pictures in view, 14 MB together. What isn't shown is said in words.
+- **When:** only when Posty opens the file, or the person attaches it. Judging new mail never sends pictures. In mail a folder keeps from the AI, only when the person asks.
+- **Proof:** Posty copies the few words that prove a statement into its marker, `[doc:u:3#p2 "within 30 days"]`. `agent/proof.py` finds them in the document. Words that aren't there, or are there twice, show no lines. If they're on another page than Posty said, the page is put right. A scan has no words to find, so only its page is named.
 
-**What leaves the computer:** the pages and pictures Posty looks at go to the chosen model, and details in a picture aren't masked, as for attached pictures today. The new reader sends nothing.
+**What leaves the computer:** the pages and pictures Posty opens go to the chosen model, and details in them aren't masked, as decided 2026-12-23.
 
-## Steps
+## Left out
 
-| Step | What | Tested by |
-|---|---|---|
-| 1 | Close the silent gaps in the table | One small file of each kind; the test checks what the model was handed |
-| 2 | The reader, scans, photos and search | Made-up scans, tilted, blurred, Korean, handwritten: words found, and unreadable pages named |
-| 3 | The proof: the cut-out and the marked page | The mark covers the right words; a made-up quote gets no mark |
-| 4 | To-dos from files | Each to-do opens its file at its line |
-| 5 | Files shared in rooms | The made-up Matrix server |
+- **Search inside scans and pictures.** It needs their words, which nothing on the computer reads.
+- **To-dos from files.** Waits for the to-do list (PR 1) to merge. Asking Posty for them in a chat works as for anything else it has read.
+- **Files shared in rooms.** Nothing fetches them yet.
+- **Marking the words in the opened file.** The opened view belongs to the Documents page redesign, which can mark words; the source already carries them.
+- **The right-click menu on a mail attachment**, from the mockups.
+- **Files read before this update** keep their old text (slides without tables) until Read it again. Scanned pages are found either way.
 
-Each step adds its rows to the core feature list with a check. A short try on the real models comes last, on made-up files, only with the person's OK because it uses the allowance.
+## Still to check
 
-## For the person to decide
-
-Add the reader on this computer? OCR was put off before. **Recommended: yes.** Without it, scans can't be searched or marked, and a model that can't see gets nothing from a picture.
+A short try on real ChatGPT, Claude and Gemini with made-up files: that they read a scanned page well, and that they copy the proving words exactly. It uses the allowance, so only with the person's OK.

@@ -19,6 +19,9 @@ description: The chat, slash and @ in the box, waiting messages, quick ask and s
 - `/` lists the person's skills, their routines, and what the chat can do: new chat, `/compact` (make room), `/routine` (hand the chat to the {{agent.routines.name}}), `/save-as-skill`, and remember. Picking a skill tells {{agent.session.name}} to use it; picking a routine runs it now.
 - `@` picks an agent to ask, or points at an email, matter, task, document or person; what's picked is attached so the agent reads exactly that. A person means "about them", never sending to them. Mail hidden from the AI never shows in the list.
 - + under the box attaches files from the computer or Documents. A picture (PNG, JPEG, WEBP, GIF, BMP, TIFF) is seen as a picture on ChatGPT, Claude and Gemini; a model on the internal server is told it can't see it. Details in a picture aren't masked. The three newest stay in view; attach an older one again to ask about it.
+- Scans too: pages of a PDF that are only pictures, and pictures attached to or pasted in a mail, are looked at when {{agent.session.name}} opens them, five pages at a time. Search can't find words inside them. New mail is sorted by its words only, never its pictures.
+- A file that can't be read says why on its chip: a password, damage, or a type it can't open. HEIC photos aren't opened; a JPG or PNG is. A picture inside a Word or PowerPoint file isn't seen, and {{agent.session.name}} is told there is one.
+- Pointing at a source number shows the document's exact lines with the words marked. A scan shows only its page. A click opens the file, a PDF at that page.
 - An agent picked with `@` at the start stays: the next messages go to it too, until `@{{agent.session.handle}}` or a new chat.
 - While an agent works, new messages wait above the box, in order, and go together when it's free. Each can be changed or removed while it waits; Send now stops the agent and sends them at once. They survive a reload and a restart.
 

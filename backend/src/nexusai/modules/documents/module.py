@@ -98,7 +98,7 @@ FILE_TYPES = {
     "word": {"doc", "docx", "docm", "odt", "rtf", "hwp", "hwpx"},
     "sheet": {"xls", "xlsx", "xlsm", "ods", "csv", "tsv"},
     "slides": {"ppt", "pptx", "pptm", "odp"},
-    "image": {"png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "tiff"},
+    "image": {"png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "tif", "tiff", "heic"},
 }
 # What agents make is searched. Scratch is only working files, so it can be looked at but isn't.
 INDEXED_FOLDER = "artifacts"
@@ -414,7 +414,11 @@ def _find(ctx: Context, key: str) -> DocumentRow:
         if len(parts) != 3:
             raise CommandError("document.not_found", "That document no longer exists.", 404)
         found = _email_parts(
-            ctx, "AND p.message = ? AND p.part_index = ?", (int(parts[1]), int(parts[2]))
+            ctx,
+            "AND p.message = ? AND p.part_index = ?",
+            (int(parts[1]), int(parts[2])),
+            # A picture pasted in a mail isn't in the library, but its mail names it.
+            kinds=(*EMAIL_KINDS, "inline"),
         )
     if not found:
         raise CommandError("document.not_found", "That document no longer exists.", 404)

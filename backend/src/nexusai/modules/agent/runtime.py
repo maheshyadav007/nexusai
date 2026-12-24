@@ -445,15 +445,18 @@ class SessionRuntime:
     # Running
 
     def _attached_pictures(self, session: str) -> str:
-        """The keys of the pictures among what's attached, as a turn saves them."""
+        """What goes as pictures among what's attached, as a turn saves it: pictures, and the
+        pages of a scan."""
         rows = self.db.fetch_all("SELECT context FROM agent_sessions WHERE id = ?", (session,))
         refs = [ref.partition(":") for ref in json.loads(rows[0]["context"])] if rows else []
         return json.dumps(
             [
-                key
+                shown
                 for kind, _, key in refs
                 if kind == "document"
-                and pictures.is_picture(context_label(self.ctx, f"document:{key}"))
+                for shown in pictures.beside(
+                    self.ctx, key, context_label(self.ctx, f"document:{key}")
+                )[1]
             ]
         )
 
@@ -1952,11 +1955,9 @@ def resolve_context(ctx: Context, ref: str) -> str:
         return f"Picture {value}, attached to this message: {name}"
     if kind == "document":
         try:
-            return f"Document {value}:\n{tools.get_document(GetDocument(key=value), ctx).text}"[
-                : ctx.config.agent.max_thread_chars
-            ]
-        except CommandError:
-            return ""
+            return f"Document {value}: {name}\n{tools.document_said(ctx, value)[0]}"
+        except CommandError as error:
+            return f"Document {value} couldn't be opened: {error.message} Tell the person."
     if kind == "task":
         rows = ctx.bus.db.fetch_all(
             "SELECT title, notes, due, thread FROM tasks WHERE id = ?", (int(value),)

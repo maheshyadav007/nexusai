@@ -22,6 +22,15 @@ FOOTER_NAME = re.compile(
 FOOTER_NAME_MAX_BYTES = 200_000
 
 
+# A screenshot of text can be only a few KB. Logos and banners are small or thin.
+SCREEN_SIDES = (600, 300)
+
+
+def _is_screen_sized(part: Part) -> bool:
+    longest, shortest = SCREEN_SIDES
+    return max(part.sides) >= longest and min(part.sides) >= shortest
+
+
 def classify(part: Part, times_seen: int, config: MailConfig, html: str | None = None) -> str:
     extension = part.filename.rsplit(".", 1)[-1].lower() if "." in part.filename else ""
     if extension in RISKY_EXTENSIONS:
@@ -38,7 +47,7 @@ def classify(part: Part, times_seen: int, config: MailConfig, html: str | None =
     # However it's labelled: logos often arrive marked as attachments.
     if (
         times_seen >= config.signature_repeat_count
-        or part.size < config.signature_max_bytes
+        or (part.size < config.signature_max_bytes and not _is_screen_sized(part))
         or (FOOTER_NAME.match(part.filename) and part.size < FOOTER_NAME_MAX_BYTES)
     ):
         return "signature"

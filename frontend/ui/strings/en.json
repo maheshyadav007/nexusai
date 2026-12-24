@@ -1530,6 +1530,7 @@
   "chat.sources.cited": "Cited",
   "chat.sources.read": "Also read",
   "chat.citation": "Source {number}",
+  "chat.citation.page": "{title} · page {page}",
   "chat.compacted": "Context compacted · {when} · about {before} → {after} tokens",
   "mail.reading": "Email",
   "approvals.viewDetails": "View details",

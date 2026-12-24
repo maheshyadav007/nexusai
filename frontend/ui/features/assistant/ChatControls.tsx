@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
-import { useDocuments, useReadingDocuments, useUpload } from "@/ui/client/documents";
+import { useDocument, useDocuments, useReadingDocuments, useUpload } from "@/ui/client/documents";
 import { useProviders } from "@/ui/client/models";
 import { Icon } from "@/ui/icons";
 import { Dialog } from "@/ui/primitives/Dialog";
@@ -174,6 +174,15 @@ export function useAttachedReading(items: readonly Attached[]) {
   return useReadingDocuments(uploadsIn(items));
 }
 
+// What Posty can't read is said before it's sent. A scan or a picture isn't here: Posty looks at it.
+const UNREAD: Readonly<Record<string, StringKey>> = { encrypted: "documents.status.encrypted", unsupported: "documents.status.unsupported", too_large: "documents.status.tooLarge", failed: "documents.status.failed" };
+
+function Unread({ item }: { item: Attached }) {
+  const document = useDocument(item.ref.startsWith(DOCUMENT) ? item.ref.slice(DOCUMENT.length) : null).data?.document;
+  const why = document && (/\.heic$/i.test(document.name) ? UNREAD.unsupported : UNREAD[document.status ?? ""]);
+  return why ? <span data-testid="attached-unread" className="shrink-0 text-status-danger">{t(why)}</span> : null;
+}
+
 export function AttachedChips({ items, reading, onRemove }: { items: readonly Attached[]; reading: ReadonlySet<string>; onRemove: (ref: string) => void }) {
   if (!items.length) return null;
   return (
@@ -182,7 +191,7 @@ export function AttachedChips({ items, reading, onRemove }: { items: readonly At
         <li key={item.ref} data-testid="context-chip" className="flex max-w-full items-center gap-1 rounded-md border border-line-subtle bg-surface-raised py-px pl-2 pr-1 text-sm text-ink-secondary">
           {reading.has(item.ref.slice(DOCUMENT.length)) ? <StatusDot tone="running" /> : null}
           <span className="min-w-0 truncate">{item.label}</span>
-          {reading.has(item.ref.slice(DOCUMENT.length)) ? <span className="shrink-0 text-ink-muted">{t("chat.attach.reading")}</span> : null}
+          {reading.has(item.ref.slice(DOCUMENT.length)) ? <span className="shrink-0 text-ink-muted">{t("chat.attach.reading")}</span> : <Unread item={item} />}
           <Pressable aria-label={t("sessions.context.remove", { label: item.label })} onClick={() => onRemove(item.ref)} className="rounded-sm p-px text-ink-muted transition-colors duration-fast hover:text-ink-primary">
             <Icon name="close" className="h-3 w-3" />
           </Pressable>

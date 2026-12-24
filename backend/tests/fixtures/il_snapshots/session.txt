@@ -184,6 +184,7 @@ If what's needed is unclear, ask the person first, then hand over.
 ## Citing a page
 
 When you know the page a statement came from, add it to the document's marker, like [doc:m:45:2#p3].
+If you read the words as text, put the 3 to 12 exact words that prove it in the same marker, copied as they stand: [doc:m:45:2#p3 "payable within 30 days"]. The person sees them in the document. For a page you saw as a picture, give only the page.
 
 ## Your reply
 

@@ -2,6 +2,17 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-24
+
+**New**
+- Posty can look at scans and pictures in your mail and documents, not only ones you attach: a scanned contract, a signed last page inside a normal PDF, a photo, or a screenshot pasted in an email. It works on ChatGPT, Claude and Gemini, and Posty looks only when it opens the file for you. Details in pictures aren't masked. Search still can't find words inside them.
+- Point at a source number in an answer to see the exact lines from the document, with the words marked. For a scan it names the page. Click it to open a PDF at that page.
+
+**Fixed**
+- Posty says what it couldn't read, and why, instead of answering as if a file were empty: a password, damage, an iPhone photo (HEIC), or the rest of a long file. A file you attach shows it before you send.
+- Posty reads PowerPoint tables, grouped text and notes, Word headers, and Excel formulas that have no saved result.
+- A small screenshot attached to an email is no longer hidden as a logo. This applies to new mail.
+
 ## 2026-12-23
 
 **New**
