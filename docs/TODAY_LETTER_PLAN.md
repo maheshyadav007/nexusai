@@ -28,7 +28,8 @@ A sealed envelope to open each morning. Mahesh, 2026-12-24: too much, one more c
 
 Everything is on the page at once, nothing to click. Behind the words, soft light lies on the paper, and the shadows of a few leafy branches sway slowly through it. To try: `output/today-letter-mockup/living.html`.
 
-- The light follows the clock: pale in the morning, warm in the evening, moonlight at night in dark. The slider is only for trying it.
+- In light mode the light follows the clock: pale in the morning, warm in the evening. The slider is only for trying it.
+- In dark mode it is moonlight all day, on the same dark page; only the angle of the shadows moves with the clock (130). A dimmed sun was tried and looked muddy brown.
 - Shadows are strongest in the empty space at the bottom and right, faint behind the words.
 - One small drawing program (a shader), no pictures. Today page only. If the computer can't draw it, the plain page shows.
 - With Reduce motion on, the light stays still. In the app it must also stop when Today isn't showing, and have a switch in Appearance.

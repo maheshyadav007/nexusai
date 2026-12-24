@@ -73,7 +73,7 @@ void main(){float m=min(r.x,r.y*.92);vec2 p=vec2(gl_FragCoord.x,r.y-gl_FragCoord
  float sh=(1.-lit)*edge;
  vec3 page=mix(vec3(.965,.953,.933),vec3(.078,.071,.063),dark);
  vec3 L=mix(page,sun,pool*.85);L*=1.-sh*mix(vec3(.105,.12,.125),vec3(.09,.085,.07),night);
- vec3 glow=mix(mix(vec3(.17,.135,.095),vec3(.21,.125,.07),eve),vec3(.095,.115,.165),night);
+ vec3 glow=vec3(.075,.092,.135); // dark is moonlight all day: a dimmed sun turns the page brown
  vec3 D=page+glow*pool*(1.-sh*1.05);
  vec3 c=mix(L,D,dark);c+=(ha(gl_FragCoord.xy)-.5)/220.;gl_FragColor=vec4(c,1.);}`;
 const cv=$("light"),gl=cv.getContext("webgl",{antialias:false,powerPreference:"low-power"}),still=matchMedia("(prefers-reduced-motion:reduce)"),night=matchMedia("(prefers-color-scheme:dark)");
