@@ -2266,15 +2266,20 @@ export type Versions = MemoryRow[];
 export type Id40 = number;
 export type Version3 = number;
 export type ToVersion = number;
+export type Page2 = string | null;
+export type Before1 = string;
+export type Words1 = string;
+export type After = string;
 export type Kind9 = "mail" | "doc" | "matter" | "task" | "reminder";
 export type Ref = string;
 export type Message3 = number | null;
-export type Page2 = string | null;
+export type Page3 = string | null;
 export type Title5 = string;
 export type Detail2 = string;
 export type Date4 = string | null;
 export type N = number | null;
 export type Matter = number | null;
+export type Places = SourcePlace[];
 export type Question = string;
 export type Header1 = string;
 export type Options = string[];
@@ -2416,7 +2421,7 @@ export type Jobs = Job[];
 export type Upcoming = UpcomingRun[];
 export type Health = HealthItem[];
 export type Filter = "all" | "agents" | "mail" | "indexing" | "problems";
-export type Before1 = number | null;
+export type Before2 = number | null;
 export type Limit5 = number;
 export type Seq = number;
 export type Time7 = string;
@@ -2633,7 +2638,7 @@ export type Created3 = string | null;
 export type Updated4 = string | null;
 export type On = "mail" | "message";
 export type Sender18 = string;
-export type Words1 = string;
+export type Words2 = string;
 export type Subject13 = string;
 export type MentionsMe = boolean;
 export type Urgent1 = boolean;
@@ -3282,7 +3287,7 @@ export type Related = MatterLinkRow[];
 export type Files2 = MatterFile[];
 export type Done3 = MatterWork[];
 export type Id110 = number;
-export type Before2 = number;
+export type Before3 = number;
 export type Events3 = MatterChange[];
 export type Earlier1 = boolean;
 export type Ref4 = string;
@@ -3893,7 +3898,7 @@ export type Messages9 = ShownMessage[];
 export type Total13 = number;
 export type First = number;
 export type Id139 = number;
-export type Before3 = number | null;
+export type Before4 = number | null;
 export type Limit8 = number;
 export type Reach = number | null;
 export type Id140 = number;
@@ -3986,7 +3991,7 @@ export type AllRead = boolean;
 export type Folders6 = string[];
 export type AllKept = boolean;
 export type KeptFolders = string[];
-export type Places = ("sent" | "archive" | "drafts" | "spam" | "trash")[];
+export type Places1 = ("sent" | "archive" | "drafts" | "spam" | "trash")[];
 export type Days3 = (30 | 90 | 365) | null;
 export type Attachments4 = boolean;
 export type Created13 = string;
@@ -4005,7 +4010,7 @@ export type AllKept1 = boolean;
  * @maxItems 200
  */
 export type KeptFolders1 = string[];
-export type Places1 = ("sent" | "archive" | "drafts" | "spam" | "trash")[];
+export type Places2 = ("sent" | "archive" | "drafts" | "spam" | "trash")[];
 export type Days4 = (30 | 90 | 365) | null;
 export type Attachments5 = boolean;
 export type Key11 = string;
@@ -4020,7 +4025,7 @@ export type AllRead2 = boolean | null;
 export type Folders8 = string[] | null;
 export type AllKept2 = boolean | null;
 export type KeptFolders2 = string[] | null;
-export type Places2 = ("sent" | "archive" | "drafts" | "spam" | "trash")[] | null;
+export type Places3 = ("sent" | "archive" | "drafts" | "spam" | "trash")[] | null;
 export type Days5 = (30 | 90 | 365) | null;
 export type Attachments6 = boolean | null;
 export type Id151 = number;
@@ -4515,6 +4520,7 @@ export interface Contracts {
   MemoryHistory?: MemoryHistory;
   MemoryVersions?: MemoryVersions;
   RestoreMemory?: RestoreMemory;
+  SourcePlace?: SourcePlace;
   SourceRef?: SourceRef;
   ChannelQuestion?: ChannelQuestion;
   ChannelMessage?: ChannelMessage;
@@ -7540,6 +7546,20 @@ export interface RestoreMemory {
   to_version: ToVersion;
 }
 /**
+ * One place in a document an answer points to. The words are the document's own, found there by
+ * code; without them only the page is known.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SourcePlace".
+ */
+export interface SourcePlace {
+  page?: Page2;
+  before?: Before1;
+  words?: Words1;
+  after?: After;
+  [k: string]: unknown;
+}
+/**
  * Where something came from: an email thread, a document, a matter or a task or reminder.
  * Its title, detail and date are read from the database, never written by a model.
  *
@@ -7550,12 +7570,13 @@ export interface SourceRef {
   kind: Kind9;
   ref: Ref;
   message?: Message3;
-  page?: Page2;
+  page?: Page3;
   title: Title5;
   detail?: Detail2;
   date?: Date4;
   n?: N;
   matter?: Matter;
+  places?: Places;
   [k: string]: unknown;
 }
 /**
@@ -7944,7 +7965,7 @@ export interface Cockpit {
  */
 export interface GetCockpitEvents {
   filter?: Filter;
-  before?: Before1;
+  before?: Before2;
   limit?: Limit5;
 }
 /**
@@ -8196,7 +8217,7 @@ export interface ListSchedules {
 export interface WaitFor {
   on: On;
   sender?: Sender18;
-  words?: Words1;
+  words?: Words2;
   subject?: Subject13;
   mentions_me?: MentionsMe;
   urgent?: Urgent1;
@@ -10023,7 +10044,7 @@ export interface MatterDetail {
  */
 export interface GetMatterEvents {
   id: Id110;
-  before: Before2;
+  before: Before3;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -11212,7 +11233,7 @@ export interface RoomView {
  */
 export interface GetRoom {
   id: Id139;
-  before?: Before3;
+  before?: Before4;
   limit?: Limit8;
   reach?: Reach;
 }
@@ -11470,7 +11491,7 @@ export interface McpConnection {
   folders: Folders6;
   all_kept: AllKept;
   kept_folders: KeptFolders;
-  places: Places;
+  places: Places1;
   days: Days3;
   attachments: Attachments4;
   created: Created13;
@@ -11502,7 +11523,7 @@ export interface AddMcpConnection {
   folders?: Folders7;
   all_kept?: AllKept1;
   kept_folders?: KeptFolders1;
-  places?: Places1;
+  places?: Places2;
   days?: Days4;
   attachments?: Attachments5;
 }
@@ -11548,7 +11569,7 @@ export interface UpdateMcpConnection {
   folders?: Folders8;
   all_kept?: AllKept2;
   kept_folders?: KeptFolders2;
-  places?: Places2;
+  places?: Places3;
   days?: Days5;
   attachments?: Attachments6;
 }

@@ -133,6 +133,9 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-20 ☑️ Right-click a routine: Edit, Run now, Skip next time, Pause, Remove
 - PC-21 ☑️ A routine's page: when, what, its runs; edited in place; older versions
 - PC-22 🟡 Missed, overlapping, moved clocks, changes during a run, updates: nothing lost or run twice
+- PC-23 🟡 Says what it couldn't read, and why
+- PC-24 🟡 Posty looks at scans and mail pictures
+- PC-25 ☑️ A source number shows the exact lines
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email

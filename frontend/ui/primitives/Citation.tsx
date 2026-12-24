@@ -9,13 +9,32 @@ import { Tooltip } from "./Tooltip";
 
 const MARK = "focus-ring mx-px rounded-sm align-super text-xs tabular-nums text-accent-default underline-offset-2 hover:underline";
 
+/** The words an answer rests on, as the document has them. */
+export interface CitedWords {
+  before: string;
+  words: string;
+  after: string;
+}
+
+function Proof({ proof, title }: { proof: CitedWords; title: string }) {
+  return (
+    <div data-testid="citation-proof">
+      <p className="whitespace-pre-line break-words px-4 py-3 font-serif text-md leading-reading text-ink-secondary">
+        {proof.before}<mark className="rounded-sm bg-accent-fill text-accent-fillOn">{proof.words}</mark>{proof.after}
+      </p>
+      <p className="truncate border-t border-line-subtle px-4 py-2 text-sm text-ink-muted">{title}</p>
+    </div>
+  );
+}
+
 /** A small number after a statement, naming its source on hover and previewing it on click. */
-export function CitationMark({ number, title, label, href, onOpen, onOpenFull }: { number: string; title?: string | undefined; label: string; href?: string | undefined; onOpen?: (() => void) | undefined; onOpenFull?: (() => void) | undefined }) {
+export function CitationMark({ number, title, proof, label, href, onOpen, onOpenFull }: { number: string; title?: string | undefined; proof?: CitedWords | undefined; label: string; href?: string | undefined; onOpen?: (() => void) | undefined; onOpenFull?: (() => void) | undefined }) {
   const mark = href && onOpen ? (
     <a href={href} aria-label={label} data-testid="citation" {...quickLook(onOpen, onOpenFull)} className={MARK}>{number}</a>
   ) : (
     <Pressable aria-label={label} onClick={onOpen} className={MARK}>{number}</Pressable>
   );
+  if (title && proof) return <Tooltip look="card" content={<Proof proof={proof} title={title} />}>{mark}</Tooltip>;
   return title ? <Tooltip content={title}>{mark}</Tooltip> : mark;
 }
 

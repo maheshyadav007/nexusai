@@ -546,7 +546,7 @@ A panel is a saved live view over any data in the app: emails from a person, a t
 | ID | Feature | Pri |
 |---|---|---|
 | DOC-1 | Documents library across uploads, email attachments and what agents made, filtered by where it came from, with a Home folder view: preview, full-page reader, search, open the source message; attachments hide signature images and calendar invites (the agent can still read an invite) | MVP |
-| DOC-5 | Reads PDF, Office (including macro-enabled and old formats, best effort), HWP and HWPX, OpenDocument, RTF, Outlook and mail files, CSV and TSV, notebooks, and source code and text of any kind. Scans and pictures aren't read yet | MVP |
+| DOC-5 | Reads PDF, Office (including macro-enabled and old formats, best effort), HWP and HWPX, OpenDocument, RTF, Outlook and mail files, CSV and TSV, notebooks, and source code and text of any kind. Scans and pictures are looked at by a model that can see, when Posty opens them; search can't find words inside them | MVP |
 | DOC-2 | Upload by drag and drop: copied to `documents/`, text extracted and indexed, usable by the agent | MVP |
 | DOC-4 | User folders and tags for documents, draggable like other folders | MVP |
 | DOC-7 | Older attachments are read in the background, so search reaches inside them. A match in a file's name ranks above one in its text | MVP |

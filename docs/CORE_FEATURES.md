@@ -175,6 +175,9 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-20 | Right-click a routine for Edit, Run now, Skip next time, Pause and Remove. A skip leaves out one run; skip, pause and their opposites can be undone, and Remove asks first. Posty can do the same when asked | ☑️ |
 | PC-21 | A routine's page says when it runs, what it does and how its runs went, and a run opens its chat. Its rows turn into fields in place, what's written is what the next run is told, and an older version can be put back | ☑️ |
 | PC-22 | Routines and wake-ups can be relied on: one missed while the app was closed or the computer slept runs once afterwards, two never overlap, times follow the clock of their place in summer and winter, a change or pause during a run counts from the next one, and an update keeps them all | 🟡 no Playwright check; backend tests in `test_routines_reliable.py`. Sleep on a real Windows PC not tried |
+| PC-23 | A file Posty can't read says why, on its chip before you send it and to Posty: a password, damage, a type it can't open, or a photo in HEIC. Pages that are pictures, pages left out of a long file, and pictures inside Word and PowerPoint files are named to Posty, never skipped silently | 🟡 partly checked; the rest in `test_read_files.py`; tried on GPT-6 Luna |
+| PC-24 | On a model that can see (ChatGPT, Claude, Gemini), Posty looks at scans, scanned pages inside a PDF, and pictures attached to or pasted in a mail, when it opens them for your question: 5 pages at a time, the 10 newest in view. It can also look at any PDF page for a chart or a stamp. Judging new mail never sends pictures. A model that can't see is told so | 🟡 partly checked; the rest in `test_read_files.py`; tried on GPT-6 Luna |
+| PC-25 | Pointing at a source number shows the document's exact lines with the words marked, found by code and never guessed; a scan names only its page. A click opens the PDF at that page | ☑️ |
 
 ## 11. Posty on mail
 
