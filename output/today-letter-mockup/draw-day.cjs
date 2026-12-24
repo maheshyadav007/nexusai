@@ -36,7 +36,8 @@ Object.assign(S.busy,{lead:"Nine things need you today, two of them before noon.
 const pop=`<div class="pop"><div class="nm">Take a walk</div><div class="icg">${PICK.map((g,i)=>`<span class="${i===3?"s":""}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round">${g}</svg></span>`).join("")}</div><div class="rw"><span>Every</span>2 hours</div><div class="rw"><span>From</span>9:00 to 5:00</div><div class="rw"><span>On</span>Weekdays</div><div class="bt"><b>Add</b></div></div>`;
 const mi=(i,l,c="")=>`<div class="mi ${c}">${I(i)}<b>${l}</b></div>`;
 const gone=`<div class="mn">${mi("check","Done once","hi")}${mi("pencil","Edit")}<div class="sep"></div>${mi("trash","Remove")}</div>`;
-(async()=>{const b=await chromium.launch();
+module.exports={D,LINES,EXTRA,fill,clock,more};
+if(require.main===module)(async()=>{const b=await chromium.launch();
  const shot=async(key,name,o={})=>{const mode=o.dark?"dark":"light",H=o.h??1066,p=await b.newPage({viewport:{width:o.w??1280,height:H},deviceScaleFactor:2,colorScheme:mode});p.on("pageerror",e=>console.log("page:",e.message));
   const json=(u,f)=>p.route("**/api/queries/"+u,async r=>{try{const j=await(await r.fetch()).json();f(j);await r.fulfill({json:j})}catch{/* the page closed first */}});
   await json("settings.get",j=>{j.theme="nexus-"+mode});await json("profile.get",j=>{j.name="Mahesh"});await json("today.view",j=>Object.assign(j,{prep_session:"s1",prep_text:"x",prep_at:"2026-12-24T02:35:00Z",prep_freshness:"fresh"}));

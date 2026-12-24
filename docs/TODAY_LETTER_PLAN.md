@@ -10,6 +10,15 @@ Status 2026-12-24: designed, not approved to build. Pictures and scripts: `outpu
 - **Through the day:** small things that repeat within the day (drink water, stretch) are one round mark each. It fills a step per click and never becomes a row per time. A missed time is not late: the mark just stays lower.
 - Rejected: the day as written paragraphs (too much to read), the ruler with two rows, everything on one line (names collide on a busy day).
 
+## The look (proposed 2026-12-24, waiting for Mahesh's pick)
+
+Content agreed; Mahesh asked for a page that is mesmerizing to look at. Script: `draw-wow.cjs`.
+
+- **The ribbon (50 to 53, recommended).** A ribbon of fine engraved lines, as on a banknote, crosses the page and is held by the wax seal. It is wide and loose while things need the person, draws in as they finish them, and is one thin line when nothing is left. It replaces the envelope. Line work only: no gradients, no scenery. It moves only when something is finished, never by itself, and not at all with reduced motion.
+- **The lined envelope (54).** The page is the letter, lying on an open envelope with a patterned lining. Keeps the envelope; the text column is narrower.
+- Both: a larger greeting, a hairline between lines, the action in the seal's red.
+- To settle when building: the ribbon's lines in the theme's colours, its cost to draw, and the contrast setting.
+
 ## Opening "more"
 
 - It opens in place. Nothing above the new lines moves; the rest of the letter slides down.
