@@ -45,6 +45,19 @@ Mahesh likes the light, but not on Today alone: the panels and the other screens
 - The one special case: where the chat floats over the page (Mail in a 1440 window), it paints its own part of the same light, or the email shows through.
 - Still to check when building: open documents, Messages, long threads, sticky headers (they need the same treatment as the floating chat), and battery use.
 
+Mahesh, 2026-12-24: no, the window still doesn't feel like one piece. No more backgrounds of any kind.
+
+### Living threads (waiting for Mahesh's yes)
+
+From the name Loom. Every panel and every other screen stays exactly as it is. On Today, the thin line between the to-dos and the day loosens into two strands of fine threads, yours (seal red) and Posty's (ink), that weave slowly around each other. To try: `output/today-letter-mockup/weave.html`.
+
+- They grow out of the page's hairline and end in it, so they belong to the lines the app already has.
+- Finishing a to-do, or touching the threads, sends a ripple through them.
+- On any other screen they settle into the straight line under the title and stop drawing.
+- About 90px in the middle of the page, no background, no picture, nothing to click. A small canvas drawing in theme colours, light and dark. With Reduce motion on, the threads stay still.
+- A full day needs that room for lines: check it with the busy day before building.
+- It is a motion that never stops, so `ui/DESIGN_DIRECTION.md` would name it as the one exception.
+
 ## Opening "more"
 
 - It opens in place. Nothing above the new lines moves; the rest of the letter slides down.
