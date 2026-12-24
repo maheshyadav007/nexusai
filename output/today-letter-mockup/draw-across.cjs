@@ -46,3 +46,4 @@ if(require.main===module)(async()=>{const b=await chromium.launch();
    const t=document.createElement("div");t.dataset.mock="";t.style.cssText=`position:fixed;z-index:41;pointer-events:none;top:${R.top}px;left:${R.left}px;width:${R.width}px`;t.innerHTML=`<header><h1>${h1}</h1><p class="lt">${lead}</p></header><div class="slot${wide?" wd":""}" style="right:${wide?56:36}px;top:${ground?12:wide?88:92}px"></div>`;t.querySelector(".slot").append(seal);document.body.append(t);await i.decode()},{ground:o.ground,html:page(k,o,w,o.h-56),dk:o.dark,wide:w>=960,u:a.u,z,c:a.c,H,h1:o.hi??S[k].h,lead:S[k].lead});
   await p.waitForTimeout(300);await p.screenshot({path:out(name)});await p.close()}));
  await b.close()})();
+module.exports={page,look,scope};

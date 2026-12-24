@@ -40,3 +40,4 @@ if(require.main===module)(async()=>{const b=await chromium.launch();
  // beside a page the app has today, untouched
  if(!process.argv[2]){const p=await b.newPage({viewport:{width:1280,height:1000},deviceScaleFactor:1.5,colorScheme:"light"});await p.goto(APP+"/agent/schedules");await p.waitForTimeout(2500);await p.addStyleTag({content:"nextjs-portal{display:none}"});await p.screenshot({path:process.env.NEXT_TO??"/dev/null"})}
  await b.close()})();
+module.exports={lining};
