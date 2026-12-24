@@ -78,6 +78,8 @@ Mahesh: the logo is repetitive (it is already in the sidebar). Finalise.
 
 Only what he liked, `final.html`: the app's look unchanged, the title in the centre, the wax seal at the top right, the to-dos, "Your day" beside "Posty's day", two small repeats. No background, threads, envelope or logo. Two small motions, only when the person does something: a pen stroke through a finished line, and the level rising in a repeat's circle. No motion runs by itself, so the design rules stay as they are.
 
+Mahesh asked for clearer spacing and the "more" buttons (161, 162). Three parts with real room between them: 40px under the greeting, one hairline before the days, 46px a line in what needs you and 32px a line in the days. "N more" sits under each list, in line with its words, and works as below. On a 1366 by 768 laptop with the chat open, the P.S. is a short scroll away.
+
 ## Opening "more"
 
 - It opens in place. Nothing above the new lines moves; the rest of the letter slides down.
