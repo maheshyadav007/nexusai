@@ -114,10 +114,10 @@ def _unread_pages(data: bytes, text: str) -> str | None:
     if not pages:
         return None
     if not text.strip():
-        return "This is a scan. Posty can look at its pages, but search can't find words in them."
+        return "This is a scan. The AI can look at its pages, but search can't find words in them."
     one = len(pages) == 1
     return (
-        f"{numbered(pages)} {'is a picture' if one else 'are pictures'}. Posty can look at"
+        f"{numbered(pages)} {'is a picture' if one else 'are pictures'}. The AI can look at"
         f" {'it' if one else 'them'}, but search can't find words in {'it' if one else 'them'}."
     )
 
@@ -144,7 +144,7 @@ def extract_detail(filename: str, data: bytes) -> Extraction:
         return Extraction(
             "",
             "image",
-            "This is a picture. Posty can look at it, but search can't find words in it.",
+            "This is a picture. The AI can look at it, but search can't find words in it.",
         )
     reason: str | None = None
     try:
