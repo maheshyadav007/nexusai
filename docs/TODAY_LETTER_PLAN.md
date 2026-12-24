@@ -1,6 +1,6 @@
 # Today: the letter you can finish
 
-Status 2026-12-24: designed, not approved to build. Pictures and scripts: `output/today-letter-mockup/` (1 to 7 the letter, 30 to 35 the lists opened, 40, 41 and 43 a full day and the two to start). 60 and up are the current look; 30 to 43 show how the lists open.
+Status 2026-12-24: designed, not approved to build. Pictures and scripts: `output/today-letter-mockup/` (1 to 7 the letter, 30 to 35 the lists opened, 40, 41 and 43 a full day and the two to start). 70 and up are the current look; 30 to 43 show how the lists open.
 
 ## The page
 
@@ -10,16 +10,13 @@ Status 2026-12-24: designed, not approved to build. Pictures and scripts: `outpu
 - **Through the day:** small things that repeat within the day (drink water, stretch) are one round mark each. It fills a step per click and never becomes a row per time. A missed time is not late: the mark just stays lower.
 - Rejected: the day as written paragraphs (too much to read), the ruler with two rows, everything on one line (names collide on a busy day).
 
-## The look (60 to 64, waiting for Mahesh's yes)
+## The look (70 to 75, waiting for Mahesh's pick)
 
-Mahesh, 2026-12-24: the ribbon (50 to 53) is out. The card on the lined envelope (54) looks great, but only on its own: it has to belong with the rest of the app. Script: `draw-card.cjs`, drawn in the whole window with the app's own theme. Pictures 1 to 54 used a whiter palette than the app has.
+Mahesh, 2026-12-24: no ribbon (50 to 53), and no box in the middle with empty sides (54, 60 to 64). The page itself is the letter: edge to edge, no card, the app's own theme. Script: `draw-full.cjs`.
 
-- **The letter is a card** on the page: the theme's raised surface, the white of the selected row in the sidebar. The sidebar, top bar and page keep their colours.
-- **The lining is the app's own blush**, the colour of its main buttons (`accent.fill`), with an engraved pattern a shade darker. It is only on Today, behind the card's top. The red lining (61) is for comparison: it pulls the eye off the list.
-- **One strong red:** the seal. The next time keeps the app's "now" red; action words are quiet grey.
-- Headings, tick circles and times are set close to the other pages; take the exact sizes from the primitives when building.
-- On a small laptop the whole card fits, with 23 things waiting (63).
-- New in the theme files: the lining's line colour, light and dark. The dark lining's own shade too.
+- **Front page** (70, dark 74, full day 75; recommended): a large greeting, then the brief's first line set like a headline with its action under it. The other lines follow; your day, Posty's day and Through the day run down the right.
+- **The sun** (71, dark 72, full day 73): the day from 7 AM to 8 PM as an arc of fine marks. They rise outwards where you have something and inwards where Posty does. The seal sits at now, so it crosses the page through the day; the part behind it is in the "now" red. New drawing, so more to build.
+- Both: lists show as many lines as fit before "more", and the P.S. stays at the bottom of the page.
 
 ## Opening "more"
 
