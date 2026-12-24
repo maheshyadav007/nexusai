@@ -5,7 +5,7 @@ Status 2026-12-24: designed, not approved to build. Pictures and scripts: `outpu
 ## The page
 
 - **The letter stays:** greeting, one sentence on what matters most, the envelope, P.S. and signature. The envelope is open while something needs the person, and closes and is sealed again when the last one is done.
-- **Needs you:** one list of replies owed, to-dos due or late, approvals, and routines that stopped. A tick on the left; on the right a word only where the app can act (see What the app knows). A click opens the line's matter, as today: no card. Five show, then "N more".
+- **Needs you:** one list of replies owed, to-dos due or late, approvals, and routines that stopped. A tick on the left; on the right the saved action (see What the app knows). A click opens the line's matter, as today: no card. Five show, then "N more".
 - **Your day / Posty's day:** two short lists of what is still to come, three each, then "N more".
 - **Through the day:** small things that repeat within the day (drink water, stretch) are one round mark each. It fills a step per click and never becomes a row per time. A missed time is not late: the mark just stays lower.
 - Rejected: the day as written paragraphs (too much to read), the ruler with two rows, everything on one line (names collide on a busy day).
@@ -34,9 +34,11 @@ Mahesh, 2026-12-24: no card on a click, and no labels the app doesn't have ("Rep
 |---|---|
 | The line's words | The brief: one plain sentence, with its matter (`BriefLine`) |
 | Tick | The matter's Done, today in the right-click menu |
-| **Reply** | The Mail agent stores one action per email: reply, do, decide, read or none (`threads.next_action`). The brief line doesn't carry it; the matter has it only as words (`MatterRow.next`), and an open to-do's title replaces them. Needs the action as its own field. Opens the mail with a draft started, as the existing Draft reply link does |
+| **Reply, Do, Decide, Read** | Mahesh, 2026-12-24: label the line with the saved action. The Mail agent stores one per email (`threads.next_action`). The brief line doesn't carry it; the matter has it only as words (`MatterRow.next`), and an open to-do's title replaces them, so it needs to be its own field. With several emails in a matter, the newest one's action |
 | **Open** | A routine that failed or needs the person (`RoutineAttention`, today under the brief) |
-| Nothing | do, decide and read: the click on the line already opens the matter |
+| No label | No saved action (none), or a to-do that didn't come from mail |
+
+Reply opens the mail with a draft started, as the existing Draft reply link does. The other three open the matter, the same as a click on the line. When a new email changes the action, the label follows.
 
 The greeting's sentence is a count made by the app, so it never repeats the brief's first line. Routines show their names only.
 
