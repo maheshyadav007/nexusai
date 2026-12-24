@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import { useDateTime } from "@/ui/client/format";
-import { useBackups, useHomeStatus, useRestoreBackup, useUnlockHome } from "@/ui/client/home";
+import { useBackups, useHomeStatus, useRestoreBackup, useRetryHome, useUnlockHome } from "@/ui/client/home";
 import { Button } from "@/ui/primitives/Button";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Field } from "@/ui/primitives/Field";
@@ -13,7 +13,7 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { t } from "@/ui/strings";
 import { HomeChooser } from "./HomeChooser";
 
-const RECOVERABLE = new Set(["missing", "locked", "damaged"]);
+const RECOVERABLE = new Set(["missing", "locked", "damaged", "no_space", "update_failed"]);
 
 function UnlockForm() {
   const unlock = useUnlockHome();
@@ -36,6 +36,17 @@ function UnlockForm() {
         {t("recovery.open")}
       </Button>
     </form>
+  );
+}
+
+/** An update that couldn't be done: the data is as it was, so it can only be tried again. */
+function RetryUpdate() {
+  const retry = useRetryHome();
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <Button variant="primary" loading={retry.isPending} onClick={() => retry.mutate({})}>{t("recover.update.retry")}</Button>
+      {retry.isError ? <ErrorState title={t("recover.update.failed")} description={retry.error.message} /> : null}
+    </div>
   );
 }
 
@@ -73,15 +84,16 @@ export function HomeRecovery() {
     if (home.data && !RECOVERABLE.has(home.data.state)) router.replace("/");
   }, [home.data, router]);
   const data = home.data;
+  const stopped = data?.state === "no_space" || data?.state === "update_failed";
   return (
     <main className="mx-auto flex min-h-screen max-w-dialog flex-col justify-center gap-5 p-6 text-ink-primary">
-      <h1 className="font-serif text-display">{t("recover.title")}</h1>
+      <h1 className="font-serif text-display">{t(stopped ? "recover.update.title" : "recover.title")}</h1>
       {!data || !RECOVERABLE.has(data.state) ? <Skeleton className="h-6 w-full" /> : null}
-      {data?.state === "locked" || data?.state === "damaged" ? (
+      {data?.state === "locked" || data?.state === "damaged" || stopped ? (
         <>
           <p className="text-md text-ink-secondary">{data.message}</p>
           <p className="break-all rounded-md bg-surface-sunken p-3 font-mono text-sm text-ink-secondary">{data.path}</p>
-          {data.state === "locked" ? <UnlockForm /> : <RestoreList />}
+          {data.state === "locked" ? <UnlockForm /> : stopped ? <RetryUpdate /> : <RestoreList />}
         </>
       ) : null}
       {data?.state !== "missing" ? null : (

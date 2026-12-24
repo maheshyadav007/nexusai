@@ -428,9 +428,6 @@ body[data-scroll-locked] [data-hover-menu] {
 }
 
 
-/* The unread brief: the AI colours as a light wash, so it reads as AI without shouting. */
-.ai-brief-attention::before { opacity: 0.16; }
-
 /* Headings take the chosen pair's serif; everything else its sans (body). */
 /* The serif is for a page's own title only (2026-12 look: one serif title per screen). */
 h1, .font-serif { font-family: var(--type-family-serif); font-variation-settings: "SOFT" var(--type-serif-soft, 0); }
@@ -450,16 +447,18 @@ html[data-desktop] .sidebar-peek, html[data-desktop] .sidebar-edge { top: 44px; 
 /* A scroll that keeps out of the way: no bar until the pointer is on it, then a thin, light one. */
 .quiet-scroll { scrollbar-width: thin; scrollbar-color: transparent transparent; }
 .quiet-scroll:hover { scrollbar-color: theme(colors.ink.faint / 45%) transparent; }
-/* The wax seal's shading, from the theme's seal colours; its shadow falls on the envelope. */
+/* The wax seal's shading, from the theme's seal colours; its shadow falls on the page. */
 .wax-seal { filter: drop-shadow(0 2px 2px theme(colors.seal.shade / 40%)); }
 .seal-lit { stop-color: theme(colors.seal.light); }
 .seal-wax { stop-color: theme(colors.seal.wax); }
 .seal-shade { stop-color: theme(colors.seal.shade); }
-/* The brief's lines, numbered i., ii., iii. in red in the margin. */
-.letter-lines { counter-reset: letter-line; }
-.letter-lines > li { counter-increment: letter-line; position: relative; }
-.letter-lines > li::before { content: counter(letter-line, lower-roman) "."; position: absolute; right: 100%; top: 0; margin-right: var(--space-3); color: theme(colors.status.danger); font-family: var(--font-cormorant); font-style: italic; font-size: var(--type-size-xl); line-height: inherit; }
-
+/* A pen drawn through a finished line, over every row it takes. */
+.pen p { display: inline; background: linear-gradient(currentColor, currentColor) 0 56% / 0 1.2px no-repeat; transition: background-size var(--motion-slow) var(--motion-easing), color var(--motion-slow) var(--motion-easing); }
+.pen[data-done="true"] p { color: theme(colors.ink.muted); background-size: 100% 1.2px; }
+@media (prefers-reduced-motion: reduce) { .pen p { transition: none; } }
+/* A brief line's sources show where the person is looking. */
+.pen [data-testid="citation"] { opacity: 0; transition: opacity var(--motion-fast) var(--motion-easing); }
+li:hover > .pen [data-testid="citation"], li:focus-within > .pen [data-testid="citation"] { opacity: 1; }
 
 /* Native Windows caption buttons occupy the right side of this single app header. */
 .desktop-caption { @apply fixed inset-x-0 top-0 z-float flex items-center gap-2 bg-surface-desk text-sm text-ink-primary; height: 44px; padding: 0 150px 0 12px; app-region: drag; }
@@ -604,13 +603,6 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
 .assistant-panel.sheet {
   background-image: none;
   background-color: theme(colors.surface.shade);
-}
-
-/* Under a letter's foot: a third of the sheet while there's room, the first thing given up when
-   the brief is long, so a short brief ends a third of the way up and a long one ends at the bottom. */
-.letter-rest {
-  flex: 0 999 33.333%;
-  min-height: 0;
 }
 
 /* A drawn page. Its words lie over the picture unseen, so they can be selected; the mark multiplies

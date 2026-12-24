@@ -725,9 +725,10 @@ def test_reminders_fire_on_time_and_repeat_into_the_future(client: TestClient) -
     )
     assert {n["title"] for n in notices} == {"Once", "Weekly"}
     left = client.post("/api/queries/reminders.list").json()["reminders"]
-    assert [r["title"] for r in left] == ["Weekly"] and left[0]["when"] > datetime.now().strftime(
-        "%Y-%m-%dT%H:%M"
-    )
+    # Both stay until they're ticked, and the weekly one is set for its next time.
+    assert {r["title"]: r["rang"] is not None for r in left} == {"Once": True, "Weekly": True}
+    weekly = next(r for r in left if r["title"] == "Weekly")
+    assert weekly["when"] > datetime.now().strftime("%Y-%m-%dT%H:%M")
 
 
 def test_proposed_reminders_dont_fire_until_accepted(client: TestClient) -> None:

@@ -19,7 +19,7 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   "data.exported": ["jobs"],
   "triggers.changed": ["routine-day", "triggers", "schedules", "routine-runs", "routines"],
   // A routine's row, a run judged, a proposal tried, a version kept (SKILLS_AND_ROUTINES_PLAN).
-  "routines.changed": ["routine-day", "routines", "routine", "routine-attention", "skills", "routine-runs"],
+  "routines.changed": ["routine-day", "routines", "routine", "skills", "routine-runs"],
   // A chat's wake-ups, on its markers and the Routines page (WAKEUPS_AND_TODOS_PLAN §4).
   "wakeups.changed": ["routine-day", "wakeups"],
   // The health line on Today and in the island counts connectors that need a look.
@@ -51,6 +51,8 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   "channel.posted": ["channel", "today"],
   "tasks.changed": ["tasks", "today", "matters"],
   "reminders.changed": ["reminders", "today", "matters"],
+  "todoPins.changed": ["todo-pins"],
+  "habits.changed": ["habits"],
   "schedule.changed": ["routine-day", "schedules", "routine-runs", "routines", "routine"],
   "checks.changed": ["checks", "routines", "routine"],
   "schedule.ran": ["schedules", "jobs"],

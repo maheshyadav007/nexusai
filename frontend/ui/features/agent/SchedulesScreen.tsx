@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { DayMark, Trigger } from "@/ui/client/contracts.generated";
-import { isoDay, useNow } from "@/ui/client/clock";
+import { useNow } from "@/ui/client/clock";
 import { useHour, useRunTime } from "@/ui/client/format";
-import { useAllWakeUps, useWakeUpAction } from "@/ui/client/sessions";
-import { useAgentName, useChecks, useRoutineDay, useRoutines, useSchedules, useTriggers } from "@/ui/client/work";
+import { useWakeUpAction } from "@/ui/client/sessions";
+import { useAgentName, useTriggers } from "@/ui/client/work";
 import { AskAgent } from "@/ui/features/agent/AskAgent";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { DayRuler, type RulerTone } from "@/ui/primitives/DayRuler";
@@ -27,8 +27,9 @@ import { BuiltIn, TriggerItem, useBuiltInCount } from "./routines/BuiltIn";
 import { DaySections, Section, pausedWords, useOpenItem } from "./routines/DaySections";
 import { NewRoutine } from "./routines/NewRoutine";
 import { PrepDetails } from "./routines/PrepDetails";
-import { columnsOf, dayView, nextOf, partOfDay, preps } from "./routines/dayView";
+import { columnsOf, partOfDay, preps } from "./routines/dayView";
 import { useCadence } from "./routines/useCadence";
+import { useDay } from "./routines/useDay";
 import { useRoutineActions } from "./routines/useRoutineActions";
 
 type Open = { schedule: number } | { trigger: string } | { create: Template | null };
@@ -53,12 +54,8 @@ export function SchedulesScreen() {
   const router = useRouter();
   const shown: Shown = useSearchParams().get("view") === "all" ? "all" : "day";
   const now = useNow();
-  const schedules = useSchedules();
-  const routines = useRoutines();
+  const { view, marks, next, nextToday, rows, kept, waiting, schedules, asked: day } = useDay(now);
   const triggers = useTriggers();
-  const checks = useChecks();
-  const wakeups = useAllWakeUps();
-  const day = useRoutineDay(isoDay(new Date(now)));
   const assistant = useAssistant();
   const wake = useWakeUpAction();
   const hour = useHour();
@@ -69,19 +66,6 @@ export function SchedulesScreen() {
   const openItem = useOpenItem(openPrep);
   const { items, dialogs } = useRoutineActions({ onEditPrep: openPrep });
 
-  const rows = useMemo(() => schedules.data?.schedules ?? [], [schedules.data]);
-  const kept = useMemo(() => routines.data?.routines ?? [], [routines.data]);
-  const waiting = useMemo(() => wakeups.data?.wakeups ?? [], [wakeups.data]);
-  // The daily prep is the Brief writer's, so the day doesn't know it; its next run goes on the ruler here.
-  const marks = useMemo(() => {
-    const today = new Date(now).toDateString();
-    const prep = preps(rows).filter((row) => row.enabled !== false && row.next_run && new Date(row.next_run).toDateString() === today).map((row): DayMark => ({ time: row.next_run as string, state: "upcoming", name: row.title }));
-    return [...(day.data?.marks ?? []), ...prep];
-  }, [day.data, rows, now]);
-  const view = useMemo(() => dayView({ routines: kept, wakeups: waiting, schedules: rows, checks: checks.data?.checks ?? [], marks, now }), [kept, waiting, rows, checks.data, marks, now]);
-  const next = nextOf(view);
-  const nextToday = next && view.today.includes(next) ? next : undefined;
-
   const triggerRows = triggers.data?.triggers ?? [];
   const mailTriggers = triggerRows.filter((trigger) => trigger.kind === "mail");
   const builtIn = useBuiltInCount(schedules.data, mailTriggers.length);
@@ -90,7 +74,7 @@ export function SchedulesScreen() {
   const close = () => setOpen(null);
   const show = (value: Shown) => router.replace(value === "all" ? `${HERE}?view=all` : HERE, { scroll: false });
 
-  const asked = [schedules, routines, triggers, wakeups, day];
+  const asked = [...day, triggers];
   const failed = asked.find((one) => one.isError);
   const ready = asked.every((one) => one.data);
   const empty = ready && !kept.length && !waiting.length && !preps(rows).length;

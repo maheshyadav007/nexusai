@@ -97,7 +97,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - SR-8 ☑️ No results offers a looser search
 
 ## 9. Needs you (Today)
-- NY-1 ❌ Greeting + brief + Needs you
+- NY-1 ☑️ Greeting + brief + Needs you
 - NY-2 ❌ One list: replies, decisions, tasks, approvals, reminders
 - NY-3 ❌ What, who, due, why
 - NY-4 ❌ Actions in place: Reply, Approve, Done, Snooze
@@ -107,9 +107,18 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - NY-8 ☑️ Brief and list always agree
 - NY-9 ☑️ Reminds once when due
 - NY-11 ☑️ To-dos say who asked, where, by when
-- NY-12 ☑️ Filter tasks by place and person
+- NY-12 ☑️ Pin a room or person as a group
 - NY-13 ☑️ A to-do opens the message that asked
-- NY-14 ☑️ Reminders say who asked too
+- NY-14 ☑️ To-dos with a time say who asked too
+- NY-15 ☑️ One To do page, by day
+- NY-16 ☑️ Set day, time, repeat, early reminder
+- NY-17 ☑️ Right-click a to-do, with Undo
+- NY-18 ☑️ Reminders stay until ticked
+- NY-19 ☑️ Posty sets and pins to-dos
+- NY-20 ☑️ One Needs you list on Today
+- NY-21 ☑️ Your day beside Posty's
+- NY-22 ☑️ Small repeats through the day
+- NY-23 ☑️ To-do and brief line close together
 
 ## 10. Posty chat
 - PC-1 🟡 Opens anywhere, covers reader
@@ -133,6 +142,9 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-20 ☑️ Right-click a routine: Edit, Run now, Skip next time, Pause, Remove
 - PC-21 ☑️ A routine's page: when, what, its runs; edited in place; older versions
 - PC-22 🟡 Missed, overlapping, moved clocks, changes during a run, updates: nothing lost or run twice
+- PC-23 🟡 Says what it couldn't read, and why
+- PC-24 🟡 Posty looks at scans and mail pictures
+- PC-25 ☑️ A source number shows the exact lines
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email

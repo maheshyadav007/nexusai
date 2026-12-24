@@ -2,8 +2,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { BACKEND } from "./ports";
+import { IMAP_PORT, MAIL_CONTROL, SMTP_PORT } from "./ports";
 
-const CONTROL = "http://127.0.0.1:8767/";
+const CONTROL = MAIL_CONTROL;
 const USER = "tester@example.com";
 const unique = (word: string) => `${word} ${Date.now()}${Math.floor(Math.random() * 1000)}`;
 
@@ -35,8 +36,8 @@ test.beforeAll(async ({ request }) => {
       password: "test-password",
       profile: {
         label: "Worker",
-        imap: { host: "127.0.0.1", port: 8143, secure: false },
-        smtp: { host: "127.0.0.1", port: 8025, secure: false },
+        imap: { host: "127.0.0.1", port: IMAP_PORT, secure: false },
+        smtp: { host: "127.0.0.1", port: SMTP_PORT, secure: false },
         auth: { type: "password", user: USER },
         mailboxes: ["INBOX"],
       },
@@ -217,99 +218,63 @@ test("Today is the brief; matters have their own page, with a week for developer
   await expect.poll(open).toContain(doneId);
 });
 
-test("a proposed task is accepted, finished, and removed", async ({ page }) => {
-  await page.goto("/planner/tasks");
-  await page.getByRole("radio", { name: /^Suggested/ }).click();
-  const proposed = page.getByTestId("task").filter({ hasText: "Reply to this mail" }).first();
-  await expect(proposed).toBeVisible();
+test("a suggested to-do is kept, finished, brought back, and handed to Posty", async ({ page }) => {
+  await page.goto("/planner");
+  const suggested = page.getByRole("region", { name: "Suggested" });
+  await expect(suggested.getByTestId("todo").filter({ hasText: "Reply to this mail" }).first()).toBeVisible();
   await noViolations(page);
-  // Accepting one takes it out of Suggested. Others from earlier tests are accepted too, so
-  // the tests after this start with none waiting.
-  const accept = page.getByRole("button", { name: "Keep" });
-  const waiting = await accept.count();
-  await proposed.getByRole("button", { name: "Keep" }).click();
-  await expect(accept).toHaveCount(waiting - 1);
-  while ((await accept.count()) > 0) {
-    const left = await accept.count();
-    await accept.first().click();
-    await expect(accept).toHaveCount(left - 1);
+  // Others from earlier tests are kept too, so the tests after this start with none waiting.
+  const more = suggested.getByRole("button", { name: /more$/ });
+  if (await more.count()) await more.click();
+  const keep = page.getByRole("button", { name: /^Keep / });
+  while ((await keep.count()) > 0) {
+    const left = await keep.count();
+    await keep.first().click();
+    await expect(keep).toHaveCount(left - 1);
   }
-  await page.getByRole("radio", { name: /^To do/ }).click();
 
   const title = unique("Send the report");
-  const bar = page.getByTestId("add-bar");
-  await bar.getByRole("textbox", { name: "New task" }).fill(title);
-  // One quiet date button opens one picker; the day picked shows on the button.
-  await bar.getByRole("button", { name: "No date, change the due date" }).click();
-  await page.getByRole("dialog", { name: "Due" }).getByRole("button", { name: /^Tomorrow/ }).click();
-  await expect(bar.getByRole("button", { name: /^(?!No date).*, change the due date$/ })).toBeVisible();
-  await bar.getByRole("button", { name: "Add", exact: true }).click();
-  const mine = page.getByTestId("task").filter({ hasText: title });
-  await expect(mine).toBeVisible();
+  const add = page.getByTestId("add-todo");
+  await add.getByRole("textbox", { name: "What needs doing?" }).fill(title);
+  await add.getByRole("button", { name: "When" }).click();
   await noViolations(page);
-
-  await mine.getByRole("checkbox").click();
-  await expect(mine).toHaveCount(0);
-  // Done sits closed at the bottom, struck through, and can be opened again from there.
-  const done = page.getByTestId("tasks-done");
-  await done.getByRole("button", { name: /^Done/ }).click();
-  const finished = done.getByTestId("task-done").filter({ hasText: title });
-  await expect(finished).toBeVisible();
-  await noViolations(page);
-  await finished.getByRole("button", { name: "Mark not done" }).click();
-  await expect(mine).toBeVisible();
-  await mine.getByRole("button", { name: `Open ${title}` }).click();
-  await expect(mine.getByTestId("task-times")).toContainText("Added");
-  await mine.getByRole("button", { name: `Remove ${title}` }).click();
-  await expect(mine).toHaveCount(0);
-
-  await page.getByRole("radio", { name: /^To do/ }).click();
-  const accepted = page.getByTestId("task").filter({ hasText: "Reply to this mail" }).first();
-  await accepted.getByRole("button", { name: "Open Reply to this mail" }).click();
-  await accepted.getByRole("button", { name: "Do it for me" }).click();
-  await expect(page.getByTestId("assistant-dock")).toBeVisible();
-  await expect(page.getByTestId("user-message")).toContainText("Please do this task for me.");
-});
-
-test("a reminder is added and snoozed", async ({ page }) => {
-  await page.goto("/planner/reminders");
-  const title = unique("Call the vendor");
-  const bar = page.getByTestId("add-bar");
-  await bar.getByRole("textbox", { name: "Remind me to" }).fill(title);
-  await bar.getByRole("button", { name: /, change when$/ }).click();
-  const picker = page.getByRole("dialog", { name: "When" });
-  await picker.getByLabel("Day").fill("2031-05-01");
-  await picker.getByLabel("Time").fill("09:00");
+  await page.getByRole("dialog", { name: "When" }).getByRole("button", { name: "Tomorrow" }).click();
   await page.keyboard.press("Escape");
-  await bar.getByRole("button", { name: "Add", exact: true }).click();
-  const row = page.getByTestId("reminder").filter({ hasText: title });
-  await expect(row).toBeVisible();
+  await add.getByRole("button", { name: "Add", exact: true }).click();
+  const mine = page.getByTestId("todo").filter({ hasText: title });
+  await expect(mine).toBeVisible();
+  // The add bar is still open here: the first click after adding used to be lost as it closed.
+  await mine.getByRole("checkbox").click();
+  await expect(page.getByRole("region", { name: /Notifications/ }).getByText("Done", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: /\d+ done/ }).click();
+  await expect(mine.getByRole("checkbox")).toBeChecked();
   await noViolations(page);
-  const before = await row.textContent();
-  await row.getByRole("button", { name: "Snooze" }).click();
-  await page.getByRole("menuitem", { name: "In an hour" }).click();
-  await expect.poll(() => row.textContent()).not.toBe(before);
-  await row.getByRole("button", { name: `Open ${title}` }).click();
-  await expect(row.getByTestId("reminder-times")).toContainText("Added");
-  await row.getByRole("button", { name: `Remove ${title}` }).click();
-  await expect(row).toHaveCount(0);
+  await mine.getByRole("checkbox").click();
+  await expect(mine.getByRole("checkbox")).not.toBeChecked();
+
+  await page.getByText("Reply to this mail").first().click();
+  await noViolations(page);
+  await page.getByRole("button", { name: "Do it for me" }).click();
+  await expect(page.getByTestId("assistant-dock")).toBeVisible();
+  await expect(page.getByTestId("user-message")).toContainText("Please do this to-do for me.");
 });
 
-test("Today names overdue tasks, linking to Tasks, and leaves the next reminder to Reminders", async ({ page }) => {
+test("Today lists late to-dos with what needs you, and leaves a far reminder to To do", async ({ page }) => {
   // The Due panel went in the 2026-12 look and nothing on Today said a task was late (2026-12-05).
   const task = unique("Send the signed lease");
   const reminder = unique("Call the landlord");
   expect((await page.request.post("/api/commands/tasks.save", { data: { title: task, due: "2020-01-02" } })).ok()).toBe(true);
   expect((await page.request.post("/api/commands/reminders.save", { data: { title: reminder, when: "2031-05-01T09:00" } })).ok()).toBe(true);
   await page.goto("/today");
-  const line = page.getByTestId("today-due");
-  await expect(line.getByTestId("today-due-tasks")).toContainText(/\d+ overdue tasks?/);
-  // Reminders has its own page, count and notifications; Today doesn't repeat it (2026-12-14).
-  await expect(page.getByTestId("today-due-reminder")).toHaveCount(0);
-  await expect(page.getByTestId("today-clear")).toHaveCount(0);
+  const needs = page.getByRole("region", { name: "Needs you" });
+  await expect(page.getByTestId("today-count")).toContainText(/needs? you today/);
+  const more = needs.getByRole("button", { name: /^\d+ more$/ });
+  if (await more.count()) await more.click();
+  await expect(needs.getByText(task)).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText(reminder);
   await noViolations(page);
-  await line.getByTestId("today-due-tasks").click();
-  await expect(page).toHaveURL(/\/planner\/tasks$/);
+  await needs.getByText(task).click();
+  await expect(page).toHaveURL(/\/planner$/);
   const tasks = (await (await page.request.post("/api/queries/tasks.list", { data: {} })).json()) as { tasks: { id: number; title: string }[] };
   const reminders = (await (await page.request.post("/api/queries/reminders.list", { data: { include_done: false } })).json()) as { reminders: { id: number; title: string }[] };
   await page.request.post("/api/commands/tasks.remove", { data: { id: tasks.tasks.find((row) => row.title === task)?.id } });
@@ -694,7 +659,7 @@ test("several things for your decision can be done or declined together", async 
   const row = page.getByTestId("proposal").filter({ hasText: three });
   await row.getByRole("button", { name: "Decline" }).click();
   await expect(row).toHaveCount(0);
-  await page.goto("/planner/tasks");
+  await page.goto("/planner");
   await expect(page.getByText(one)).toBeVisible();
   await expect(page.getByText(three)).toHaveCount(0);
 });

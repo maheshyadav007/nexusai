@@ -191,18 +191,17 @@ def done_since(ctx: Context, since: str) -> list[dict[str, str]]:
             (since,),
         )
     ]
-    now = datetime.now(UTC).isoformat()
     found += [
         {
             "title": row["title"],
-            "when": row["due_at"],
-            "why": "Reminder went off",
+            "when": row["completed"],
+            "why": "Reminder done",
             "address": address("reminder", row["id"]),
         }
         for row in db.fetch_all(
-            "SELECT id, title, due_at FROM reminders WHERE fired = 1 AND proposed = 0"
-            " AND due_at >= ? AND due_at <= ?",
-            (since[:16], now[:16]),
+            "SELECT id, title, completed FROM reminders WHERE proposed = 0 AND task IS NULL"
+            " AND completed >= ?",
+            (since,),
         )
     ]
     found += [
@@ -378,6 +377,9 @@ def follow(ctx: Context, matter: int, what: str | None = None) -> bool:
     now = datetime.now(UTC).isoformat()
     held = [(key, line) for key in PARTS for line in sections[key] if line.get("matter") == matter]
     state = matters.row(ctx, found[0]) if found else None
+    # Its last to-do was ticked: the same as marking the matter done.
+    if what == "finished" and state is not None and state.state == "done":
+        what = "done"
     # Done or dismissed by the person from the brief: the line stays and says so, until morning.
     if held and what in {"done", "dismissed"} and state is not None:
         first = held[0][1]
@@ -401,7 +403,8 @@ def follow(ctx: Context, matter: int, what: str | None = None) -> bool:
             work.emit("brief.ready", {"turn": brief["turn"]}, source="agent", trace_id=ctx.trace_id)
         return True
     if state is None or state.state == "done":
-        if not held:
+        # A line marked done stays, crossed out, until the morning.
+        if not held or (state is not None and held[0][1].get("mark") in {"done", "dismissed"}):
             return False
         for key in PARTS:
             sections[key] = [line for line in sections[key] if line.get("matter") != matter]
@@ -410,12 +413,14 @@ def follow(ctx: Context, matter: int, what: str | None = None) -> bool:
             with ctx.bus.db.transaction() as tx:
                 matters.finished(tx, matter)
     elif held:
-        text = _line_for(ctx, state, sources)
+        # Tidied as saved lines are, or an unchanged line never matches and is marked as changed.
+        text = tight(_line_for(ctx, state, sources))
         # Undone from the brief: the line goes back to how it was, not marked as changed.
         undone = held[0][1].get("mark") in {"done", "dismissed"}
-        if held[0][1]["text"] == text and not undone:
-            return False
         first = held[0][1]
+        # One Undo sends several events: the first put the line back, and the rest leave it be.
+        if (first["text"] == text and not undone) or first.get("undone_by") == ctx.trace_id:
+            return False
         for key in PARTS:
             sections[key] = [
                 # Undone, it reads exactly as it did; otherwise the app's line for it now.
@@ -424,6 +429,7 @@ def follow(ctx: Context, matter: int, what: str | None = None) -> bool:
                     "matter": matter,
                     "mark": first.get("was") if undone else "updated",
                     "at": first.get("was_at") if undone else now,
+                    **({"undone_by": ctx.trace_id} if undone else {}),
                 }
                 if line is first
                 else line

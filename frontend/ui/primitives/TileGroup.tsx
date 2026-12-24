@@ -14,19 +14,20 @@ export interface Tile<T extends string> {
 }
 
 /** Choices that are easier to see than to read, like themes. `swatch` is for colours: the dot is
- *  the whole preview, with no tile around it. Chosen shows as an ink ring, never the accent. */
-export function TileGroup<T extends string>({ label, value, tiles, onChange, shape = "tile" }: { label: string; value: T | undefined; tiles: readonly Tile<T>[]; onChange: (value: T) => void; shape?: "tile" | "swatch" }) {
+ *  the whole preview, with no tile around it. `icon` is for small pictures: their names are read,
+ *  not shown. Chosen shows as an ink ring, never the accent. */
+export function TileGroup<T extends string>({ label, value, tiles, onChange, shape = "tile" }: { label: string; value: T | undefined; tiles: readonly Tile<T>[]; onChange: (value: T) => void; shape?: "tile" | "swatch" | "icon" }) {
   const ring = useId();
   return (
-    <RadioGroup.Root aria-label={label} value={value ?? ""} onValueChange={(next) => onChange(next as T)} className="flex flex-wrap gap-3">
+    <RadioGroup.Root aria-label={label} value={value ?? ""} onValueChange={(next) => onChange(next as T)} className={shape === "icon" ? "grid grid-cols-6 gap-1" : "flex flex-wrap gap-3"}>
       {tiles.map((tile) => (
-        <RadioGroup.Item key={tile.value} value={tile.value} className={`focus-ring group relative flex flex-col gap-2 text-sm ${shape === "swatch" ? "w-rail items-center" : "items-start rounded-md p-1 text-left"}`}>
+        <RadioGroup.Item key={tile.value} value={tile.value} {...(shape === "icon" ? { "aria-label": tile.label } : {})} className={`focus-ring group relative flex flex-col gap-2 text-sm ${shape === "icon" ? "h-control items-center justify-center rounded-md text-ink-secondary hover:bg-hover" : shape === "swatch" ? "w-rail items-center" : "items-start rounded-md p-1 text-left"}`}>
           {value === tile.value ? <ActiveMark group={ring} className={shape === "swatch" ? "swatch-ring absolute left-1/2 top-0 h-5 w-5 -translate-x-1/2 rounded-full" : "absolute inset-0 rounded-md border-2 border-ink-primary"} /> : null}
           <span className="relative">{tile.preview}</span>
-          <span className="relative flex flex-col px-1 pb-1">
+          {shape === "icon" ? null : <span className="relative flex flex-col px-1 pb-1">
             <span className="whitespace-nowrap text-ink-secondary transition-colors duration-fast group-data-[state=checked]:font-medium group-data-[state=checked]:text-ink-primary">{tile.label}</span>
             {tile.detail ? <span className="text-xs text-ink-muted">{tile.detail}</span> : null}
-          </span>
+          </span>}
         </RadioGroup.Item>
       ))}
     </RadioGroup.Root>

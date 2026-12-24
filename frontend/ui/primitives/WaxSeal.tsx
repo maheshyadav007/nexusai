@@ -23,7 +23,7 @@ export function WaxSeal({ from, day, time, note }: { from: string; day: string; 
     </>
   );
   return (
-    <svg aria-hidden viewBox="0 0 120 120" className="wax-seal h-seal w-seal shrink-0 -rotate-6">
+    <svg aria-hidden viewBox="0 0 120 120" className="wax-seal h-seal w-seal max-sm:h-header max-sm:w-header shrink-0 -rotate-6">
       <defs>
         <radialGradient id={body} cx="38%" cy="32%" r="75%"><stop offset="0" className="seal-lit" /><stop offset="0.55" className="seal-wax" /><stop offset="1" className="seal-shade" /></radialGradient>
         <radialGradient id={press} cx="60%" cy="65%" r="70%"><stop offset="0" className="seal-wax" /><stop offset="0.85" className="seal-shade" /><stop offset="1" className="seal-shade" /></radialGradient>

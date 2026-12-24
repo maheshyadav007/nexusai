@@ -5,6 +5,7 @@ from typing import Any
 
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import Context
+from nexusai.modules.agent import proof
 from nexusai.modules.agent import sources as source_names
 from nexusai.modules.agent.sources import DOCUMENT, MAIL, MATTER, REMINDER, TASK
 
@@ -21,9 +22,15 @@ MESSAGE = re.compile(r"^m(\d+)$")
 CITED = (MAIL, DOCUMENT, MATTER, TASK, REMINDER)
 _KINDS = "|".join(CITED)
 _STARTS = "|".join(sorted({kind[:size] for kind in CITED for size in range(1, len(kind) + 1)}))
-MARKER = re.compile(rf"\[({_KINDS}):([^\]\s#]{{1,200}})(?:#([^\]\s]{{1,40}}))?\]")
+# The words that prove it, copied by the model: [doc:u:3#p2 "within 30 days"]. Only shown once found
+# in the document (`proof`).
+_OPENS = '["“]'
+QUOTED = rf'(?:\s+{_OPENS}([^\]\n]{{1,300}}?)["”]\s*)?'
+MARKER = re.compile(rf"\[({_KINDS}):([^\]\s#]{{1,200}})(?:#([^\]\s]{{1,40}}))?{QUOTED}\]")
 # The start of a marker that may finish in the next chunk of a stream.
-PARTIAL = re.compile(rf"\[(?:{_STARTS}|(?:{_KINDS}):[^\]\s]{{0,240}})?$")
+PARTIAL = re.compile(
+    rf"\[(?:{_STARTS}|(?:{_KINDS}):[^\]\s]{{0,240}}(?:\s+(?:{_OPENS}[^\]\n]{{0,310}})?)?)?$"
+)
 # A key written bare, outside a marker: task:88, thread:12, or a document's m:12:2. It's internal,
 # so it's never shown: it becomes a citation when the turn read it, and goes otherwise.
 _NAMED = "matter|task|reminder|mail|thread|deadline"
@@ -136,6 +143,8 @@ class Citations:
         self.numbers: dict[tuple[str, str], int] = {}
         self.pages: dict[tuple[str, str], str] = {}
         self.messages: dict[tuple[str, str], int] = {}
+        # Each place in a document that has its own words or page, as (page, words).
+        self.places: dict[tuple[str, str], list[tuple[str | None, str | None]]] = {}
 
     def _was_read(self, kind: str, ref: str) -> bool:
         return bool(
@@ -146,7 +155,7 @@ class Citations:
         )
 
     def _replace(self, match: re.Match[str]) -> str:
-        return self._number(match.group(1), match.group(2), match.group(3))
+        return self._number(match.group(1), match.group(2), match.group(3), match.group(4))
 
     def _bare(self, match: re.Match[str]) -> str:
         named, number, key = match.group(1), match.group(2), match.group(3)
@@ -155,7 +164,7 @@ class Citations:
         kind = MAIL if named == "thread" else named
         return self._number(kind, number, None) if kind in CITED else ""
 
-    def _number(self, kind: str, ref: str, page: str | None) -> str:
+    def _number(self, kind: str, ref: str, page: str | None, words: str | None = None) -> str:
         if not self._was_read(kind, ref):
             return ""
         number = self.numbers.setdefault((kind, ref), len(self.numbers) + 1)
@@ -164,6 +173,11 @@ class Citations:
             self.messages.setdefault((kind, ref), int(message.group(1)))
         elif page:
             self.pages.setdefault((kind, ref), page)
+        if kind == DOCUMENT and (words or (page and page != self.pages[(kind, ref)])):
+            places = self.places.setdefault((kind, ref), [])
+            if (page, words) not in places:
+                places.append((page, words))
+            return f"[{number}](#cite-{number}-{places.index((page, words)) + 1})"
         return f"[{number}](#cite-{number})"
 
     def rewrite(self, text: str) -> str:
@@ -191,6 +205,8 @@ class Citations:
                 page=self.pages.get(key),
             )
             if found is not None:
+                if key in self.places:
+                    found.places = proof.places(self.ctx, row["ref"], self.places[key])
                 sources.append({**found.model_dump(), "n": number})
         if not sources:
             return []

@@ -6,10 +6,13 @@ description: The brief, matters, Done and Dismiss, and the Approvals tab.
 
 ## Today
 
-- Today is the brief: what needs the person, what's due, and what came in since they looked. The counts at the top open Approvals and the matching group of matters.
+- Today is a letter: the greeting, how many things need the person, then one list of them: the brief's lines, routines that stopped, and to-dos that are late or for any time today. The first four or five show; "more" opens the rest in place.
+- On the right of a line is what its mail asks for: Reply (opens the mail with a draft started), Do, Decide or Read. The circle finishes it, with Undo. A to-do and the matter it belongs to close and open together, whichever is ticked; with other to-dos still open, the matter stays.
+- Under the list are the person's day and {{agent.session.name}}'s day side by side (to-dos with a time, and routines and wake-ups), what's to come first and what's done last, in grey.
+- **Through the day** holds small repeats, such as Drink water: a click on the round mark fills a step ("3 of 9"). + adds one; right-click has Done once, Take one back, Edit and Remove. A time that passed isn't late. {{agent.session.name}} changes them with `run_app_command`: `habits.save`, `habits.step`, `habits.remove`.
 - The {{agent.daily-prep.name}} writes the brief every morning (a built-in routine), after new mail is in and judged. It saves it with `update_brief`; a reply in its chat isn't shown on Today.
-- Clicking a line of the brief opens its matter. Right-click or ⋯ on a line has Done and Not useful for me.
-- The brief looks like a letter: one list numbered i., ii., iii., a P.S. for what got done since yesterday, and the envelope's red wax seal shows when it was last updated. At its foot: the sources and Tell … what to change. What's written there is saved at once as an instruction for the brief, in the person's words, and the next brief follows it; under it, how recent the mail it covers is and a link to overdue tasks. Its font is Settings › Appearance › Brief font.
+- Clicking a line of the brief opens its matter. Right-click on a line has Done and Not useful for me.
+- A P.S. says what got done since yesterday, and the red wax seal shows when the brief was last updated. At its foot, on hover: the sources and Tell … what to change. What's written there is saved at once as an instruction for the brief, in the person's words, and the next brief follows it. Its font is Settings › Appearance › Brief font.
 - To change how the brief is written, the person tells the {{agent.daily-prep.name}} (or {{agent.session.name}}) "from now on…", which saves an instruction for it.
 
 ## Matters
@@ -24,7 +27,7 @@ description: The brief, matters, Done and Dismiss, and the Approvals tab.
 
 ## Approvals
 
-- Matters › Approvals holds everything waiting for the person's yes that isn't part of a matter: agents' questions, actions they ask to take, and suggestions with no matter (tasks, reminders, folders, instructions). The shield at the top right counts the same and opens it.
+- Matters › Approvals holds everything waiting for the person's yes that isn't part of a matter: agents' questions, actions they ask to take, and suggestions with no matter (to-dos, folders, instructions). The shield at the top right counts the same and opens it.
 - A suggestion that belongs to a matter waits on the matter instead.
-- Tasks and Reminders say who asked and in which room or email. The room opens at the message that asked, and a link opens what {{agent.session.name}} prepared for it. Asked by can be corrected in the opened row. Tasks has a filter by where and who asked.
+- To do says who asked and in which room or email. The room opens at the message that asked, and a link opens what {{agent.session.name}} prepared for it. Asked by can be corrected in the opened row. Right-click a room or a person there to pin it, and Pinned shows its to-dos as a group.
 - Nothing suggested applies until the person keeps it. Agents suggest with `propose_task`, `propose_reminder` and `suggest`; they do what was asked directly with `create_tasks` and `create_reminders`.

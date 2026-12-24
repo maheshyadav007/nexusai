@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
 import base from "./playwright.config";
+import { MATRIX } from "./e2e/ports";
 
 // The core feature checks (docs/CORE_FEATURES.md), one test per feature ID, on a clean mailbox of
 // their own. Same servers and ports as the main suite (e2e/ports.ts), so the two can't run at the same time;
@@ -26,7 +27,7 @@ export default defineConfig({
   // CORE_REUSE=1: use servers already running (for working on the checks one at a time).
   // A Matrix server with made-up rooms, for the Messages checks (section 12), on a port of its own.
   webServer: process.env.CORE_REUSE ? undefined : [
-    { command: `uv run --quiet python tests/matrix_demo.py --port 8463 --data ${join(home, "matrix")}`, cwd: "../backend", url: "http://127.0.0.1:8463/_matrix/client/versions", env: { VIRTUAL_ENV: "" }, reuseExistingServer: false },
+    { command: `uv run --quiet python tests/matrix_demo.py --port ${new URL(MATRIX).port} --data ${join(home, "matrix")}`, cwd: "../backend", url: `${MATRIX}/_matrix/client/versions`, env: { VIRTUAL_ENV: "" }, reuseExistingServer: false },
     ...[base.webServer ?? []].flat(),
   ],
 });

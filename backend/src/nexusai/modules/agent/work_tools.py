@@ -58,6 +58,14 @@ from nexusai.contracts.mail import (
 )
 from nexusai.contracts.mail import RemoveDraft as RemoveDraftCommand
 from nexusai.contracts.panels import GetPanelBoard, Panel, PanelBoard, PanelFilters
+from nexusai.contracts.planner import (
+    ListReminders,
+    ListTasks,
+    Reminder,
+    ReminderList,
+    Task,
+    TaskList,
+)
 from nexusai.kernel.database import connect_raw
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import (
@@ -80,6 +88,7 @@ from nexusai.modules.documents import module as documents_module
 from nexusai.modules.mail import module as mail
 from nexusai.modules.mail import rules as mail_rules
 from nexusai.modules.mail import sorting as mail_sorting
+from nexusai.modules.messages.source import room_name
 from nexusai.modules.panels import module as panels
 from nexusai.modules.planner import module as planner
 from nexusai.modules.semantic import module as semantic
@@ -107,6 +116,14 @@ QUERY_SECONDS = 5.0
 PROGRESS_STEPS = 10_000
 SELECT_ONLY = re.compile(r"^\s*(select|with)\b", re.IGNORECASE)
 MOVABLE = {"inbox", "archive"}
+# Rooms or people named when none fits the one asked for.
+ROOMS_NAMED = 20
+
+
+def _room_key(name: str) -> str:
+    """People say "plm core" for the room #plm-core."""
+    return planner.person_key(re.sub(r"[-_#]+", " ", name))
+
 
 Guard = Callable[..., str]
 Spec = tuple[Callable[..., str], type[BaseModel], str]
@@ -128,6 +145,8 @@ class _TaskItem(BaseModel):
     due: str | None = Field(default=None, description="YYYY-MM-DD, if it has a date.")
     notes: str = Field(default="", description="Any detail worth keeping.")
     thread_id: int | None = Field(default=None, description="The related conversation, if any.")
+    asked_by: str | None = Field(default=None, description="Who asked for it, if someone did.")
+    room: str | None = Field(default=None, description="The messenger room it belongs to, by name.")
 
 
 class _NewTasks(_Call):
@@ -141,6 +160,8 @@ class _TaskChange(BaseModel):
     clear_due: bool = Field(default=False, description="Remove the due date.")
     notes: str | None = None
     status: str | None = Field(default=None, description="todo, in_progress or done.")
+    asked_by: str | None = Field(default=None, description="Who asked for it, if someone did.")
+    room: str | None = Field(default=None, description="The messenger room it belongs to, by name.")
     accept: bool = Field(default=False, description="Accept a task that was only suggested.")
 
 
@@ -155,6 +176,10 @@ class _TaskIds(_Call):
 class _ListTasks(_Call):
     include_done: bool = Field(
         default=False, description="Include all finished tasks, not just the last two days'."
+    )
+    of: str | None = Field(
+        default=None,
+        description="Only what's from this messenger room or person, by name. Lists reminders too.",
     )
     page: int = paging.page_field()
 
@@ -185,7 +210,13 @@ class _ReminderItem(BaseModel):
         description="Only between these local times, as HH:MM-HH:MM, such as 10:00-20:00.",
     )
     until: str | None = Field(default=None, description="The last day it goes off, YYYY-MM-DD.")
+    remind_before_minutes: int = Field(
+        default=0, ge=0, le=40320, description="Remind this long before `when`, such as 60."
+    )
+    notes: str = Field(default="", description="Any detail worth keeping.")
     thread_id: int | None = Field(default=None, description="The related conversation, if any.")
+    asked_by: str | None = Field(default=None, description="Who asked for it, if someone did.")
+    room: str | None = Field(default=None, description="The messenger room it belongs to, by name.")
 
 
 class _NewReminders(_Call):
@@ -210,6 +241,16 @@ class _ReminderChange(BaseModel):
     )
     until: str | None = Field(default=None, description="The last day it goes off, YYYY-MM-DD.")
     snooze_minutes: int | None = Field(default=None, description="Push it back this far from now.")
+    done: bool | None = Field(
+        default=None,
+        description="Tick it off. A repeating one is ticked for its last time, and goes on.",
+    )
+    remind_before_minutes: int | None = Field(
+        default=None, ge=0, le=40320, description="Remind this long before `when`, such as 60."
+    )
+    notes: str | None = None
+    asked_by: str | None = Field(default=None, description="Who asked for it, if someone did.")
+    room: str | None = Field(default=None, description="The messenger room it belongs to, by name.")
     accept: bool = Field(default=False, description="Accept a reminder that was only suggested.")
 
 
@@ -219,6 +260,11 @@ class _ChangeReminders(_Call):
 
 class _ReminderIds(_Call):
     reminder_ids: list[int] = Field(description="The number in each [reminder:N]. One or many.")
+
+
+class _PinTodos(_Call):
+    name: str = Field(description="The messenger room or person, by name.")
+    pinned: bool = Field(default=True, description="false takes the pin off.")
 
 
 class _Nothing(_Call):
@@ -781,16 +827,95 @@ def specs(
 
     # Tasks
 
+    def _room(name: str) -> int:
+        """The room a name means: the same name, or the only one that has it in its name."""
+        rooms = db.fetch_all("SELECT id, name FROM chat_rooms ORDER BY archived, id")
+        wanted = _room_key(name)
+        same = [r for r in rooms if _room_key(r["name"]) == wanted]
+        near = same or [r for r in rooms if wanted and wanted in _room_key(r["name"])]
+        if len(near) == 1 or same:
+            return int(near[0]["id"])
+        names = ", ".join(str(r["name"]) for r in (near or rooms)[:ROOMS_NAMED]) or "none yet"
+        raise CommandError(
+            "todo.room",
+            f"{'More than one' if near else 'No'} room fits {name!r}. Rooms: {names}.",
+            422,
+        )
+
+    def _whose(change: _TaskItem | _TaskChange | _ReminderItem | _ReminderChange) -> dict[str, Any]:
+        found: dict[str, Any] = {}
+        if change.asked_by is not None:
+            found["asked_by"] = change.asked_by.strip()
+        if change.room is not None:
+            found["room"] = _room(change.room) if change.room.strip() else None
+        return found
+
+    def _group(name: str) -> tuple[int | None, str, set[int], set[int]]:
+        """The room or person a name means, among the rooms and whoever asked for something, and
+        their tasks and reminders by id."""
+        tasks = cast(TaskList, planner.list_tasks(ListTasks(include_done=True), ctx)).tasks
+        reminders = cast(
+            ReminderList, planner.list_reminders(ListReminders(include_done=True), ctx)
+        ).reminders
+        wanted = planner.person_key(name)
+        items: list[Task | Reminder] = [*tasks, *reminders]
+        askers = {planner.person_key(i.asked_by): i.asked_by for i in items if i.asked_by}
+        askers |= {p.person: p.name for p in planner.pins(db) if p.person}
+        near = [key for key in askers if wanted in key]
+        person = wanted if wanted in askers else near[0] if len(near) == 1 else None
+        try:
+            room = _room(name) if wanted not in askers else None
+        except CommandError:
+            if person is None:
+                known = ", ".join(sorted(askers.values())[:ROOMS_NAMED]) or "nobody yet"
+                raise CommandError(
+                    "todo.group",
+                    f"No room or person fits {name!r}. People who asked: {known}.",
+                    422,
+                ) from None
+            room = None
+
+        def theirs(item: Task | Reminder) -> bool:
+            if room is not None:
+                return item.room == room
+            return planner.person_key(item.asked_by or "") == person
+
+        called = room_name(db, room) if room is not None else askers[person or ""]
+        return (
+            room,
+            str(called),
+            {t.id for t in tasks if theirs(t)},
+            {r.id for r in reminders if theirs(r)},
+        )
+
+    def pin_todos(name: str, tool_call_id: str, pinned: bool = True) -> str:
+        found: list[tuple[int | None, str, set[int], set[int]]] = []
+        refused = _refused([lambda: found.append(_group(name))])
+        if refused:
+            return refused
+        room, called, _, _ = found[0]
+
+        def work() -> str:
+            planner.pin(ctx, room, None if room is not None else called, pinned)
+            return f"{'Pinned' if pinned else 'Unpinned'} {called} in To do."
+
+        summary = f"{'Pin' if pinned else 'Unpin'} {called}"
+        return guard(tool_call_id, "pin_todos", "data", summary, "", work)
+
     def create_tasks(tasks: list[_TaskItem], tool_call_id: str) -> str:
-        refused = _refused([partial(planner.due_of, t.due) for t in tasks])
+        refused = _refused(
+            [partial(planner.due_of, t.due) for t in tasks] + [partial(_whose, t) for t in tasks]
+        )
         if refused:
             return refused
 
         def work() -> str:
-            made = [
-                f"{address('task', planner.add_task(ctx, t.title, t.due, t.thread_id, 'agent', False, t.notes))} {t.title}"
-                for t in tasks
-            ]
+            made = []
+            for t in tasks:
+                task = planner.add_task(
+                    ctx, t.title, t.due, t.thread_id, "agent", False, t.notes, **_whose(t)
+                )
+                made.append(f"{address('task', task)} {t.title}")
             return "Created tasks:\n" + "\n".join(made)
 
         titles = [task.title for task in tasks]
@@ -801,13 +926,14 @@ def specs(
         refused = _refused(
             [partial(planner.status_of, c.status) for c in changes if c.status is not None]
             + [partial(planner.due_of, c.due) for c in changes if c.due is not None]
+            + [partial(_whose, c) for c in changes]
         )
         if refused:
             return refused
 
         def work() -> str:
             for change in changes:
-                values: dict[str, Any] = {}
+                values: dict[str, Any] = _whose(change)
                 if change.title is not None:
                     values["title"] = change.title
                 if change.due is not None or change.clear_due:
@@ -833,7 +959,15 @@ def specs(
         summary = f"Remove {brief(titles) or 'tasks'}"
         return guard(tool_call_id, "remove_tasks", "data", summary, _lines(titles), work)
 
-    def list_tasks(tool_call_id: str, include_done: bool = False, page: int = 1) -> str:
+    def list_tasks(
+        tool_call_id: str, include_done: bool = False, page: int = 1, of: str | None = None
+    ) -> str:
+        found: list[tuple[int | None, str, set[int], set[int]]] = []
+        if of and of.strip():
+            refused = _refused([lambda: found.append(_group(of))])
+            if refused:
+                return refused
+
         def work() -> str:
             # What finished lately stays listed, marked done, so it isn't taken as still open.
             since = (datetime.now(UTC) - timedelta(days=RECENTLY_DONE_DAYS)).isoformat()
@@ -842,8 +976,20 @@ def specs(
                 f"SELECT * FROM tasks {where} ORDER BY status = 'done', id DESC",  # noqa: S608
                 () if include_done else (since,),
             )
+            timed: list[str] = []
+            if found:
+                _, _, task_ids, reminder_ids = found[0]
+                rows = [r for r in rows if r["id"] in task_ids]
+                timed = [
+                    _reminder_line(r)
+                    for r in _rows("reminders", sorted(reminder_ids))
+                    if include_done or not r["completed"] or r["completed"] > since
+                ]
             shown, more = paging.window(rows, page)
             note = paging.page_note("list_tasks", page, len(shown), more, len(rows))
+            pinned = ", ".join(p.name for p in planner.pins(db))
+            if pinned and page == 1 and not found:
+                note = "\n".join(filter(None, (note, f"Pinned: {pinned}")))
             return wrap_untrusted(
                 paging.joined(
                     [
@@ -857,10 +1003,11 @@ def specs(
                         f"{' from ' + citations.mark(citations.MAIL, r['thread']) if r['thread'] else ''}"
                         f"{planner.asked_text(db, r)}"
                         for r in shown
-                    ],
+                    ]
+                    + (timed if page == 1 else []),
                     note,
                 )
-                or "No tasks."
+                or (f"Nothing from {found[0][1]}." if found else "No tasks.")
             )
 
         return guard(tool_call_id, "list_tasks", "read", "Read your tasks", "", work, documents)
@@ -904,6 +1051,7 @@ def specs(
         refused = _refused(
             [partial(rule, item) for item in reminders]
             + [partial(planner.when_of, item.when) for item in reminders]
+            + [partial(_whose, item) for item in reminders]
         )
         if refused:
             return refused
@@ -922,11 +1070,19 @@ def specs(
                     "agent",
                     False,
                     rule=found,
+                    notes=item.notes,
+                    early_minutes=item.remind_before_minutes,
+                    **_whose(item),
                 )
                 first = db.fetch_all("SELECT due_at FROM reminders WHERE id = ?", (made,))
                 when = first[0]["due_at"] if first else item.when[:16]
                 repeats = planner.describe_repeat(repeat, found)
-                lines.append(f"{when}: {item.title}" + ("" if repeat == "none" else f", {repeats}"))
+                early = item.remind_before_minutes
+                lines.append(
+                    f"{when}: {item.title}"
+                    + ("" if repeat == "none" else f", {repeats}")
+                    + (f", reminds {early} minutes before" if early else "")
+                )
             return "Reminders set:\n" + "\n".join(lines)
 
         titles = [item.title for item in reminders]
@@ -974,13 +1130,14 @@ def specs(
         refused = _refused(
             [partial(_rule_change, c) for c in changes if _changes_rule(c)]
             + [partial(planner.when_of, c.when) for c in changes if c.when is not None]
+            + [partial(_whose, c) for c in changes]
         )
         if refused:
             return refused
 
         def work() -> str:
             for change in changes:
-                values: dict[str, Any] = {}
+                values: dict[str, Any] = _whose(change)
                 if change.title is not None:
                     values["title"] = change.title
                 if change.when is not None:
@@ -996,7 +1153,14 @@ def specs(
                     values["fired"] = 0
                 if change.accept:
                     values["proposed"] = 0
-                planner.change_reminder(ctx, change.reminder_id, values)
+                if change.notes is not None:
+                    values["notes"] = change.notes
+                if change.remind_before_minutes is not None:
+                    values["early_minutes"] = change.remind_before_minutes
+                if values:
+                    planner.change_reminder(ctx, change.reminder_id, values)
+                if change.done is not None:
+                    planner.tick_reminder(ctx, change.reminder_id, change.done)
             return f"Updated {len(changes)} reminders."
 
         ids = [change.reminder_id for change in changes]
@@ -1012,26 +1176,27 @@ def specs(
         summary = f"Remove {brief(titles) or 'reminders'}"
         return guard(tool_call_id, "remove_reminders", "data", summary, _lines(titles), work)
 
+    def _reminder_line(r: Any) -> str:
+        return (
+            f"{address('reminder', r['id'])} {r['title']} {planner.reminder_state(r)}"
+            f"{', suggested, not kept yet' if r['proposed'] else ''}"
+            f"{' from ' + citations.mark(citations.MAIL, r['thread']) if r['thread'] else ''}"
+            f"{planner.asked_text(db, r)}"
+        )
+
     def list_reminders(tool_call_id: str, page: int = 1) -> str:
         def work() -> str:
-            since = (datetime.now() - timedelta(days=RECENTLY_DONE_DAYS)).strftime("%Y-%m-%dT%H:%M")
+            since = (datetime.now(UTC) - timedelta(days=RECENTLY_DONE_DAYS)).isoformat()
             rows = db.fetch_all(
-                "SELECT * FROM reminders WHERE fired = 0 OR due_at > ? ORDER BY fired, due_at",
+                "SELECT * FROM reminders WHERE completed IS NULL OR completed > ?"
+                " ORDER BY completed IS NOT NULL, due_at",
                 (since,),
             )
             shown, more = paging.window(rows, page)
             note = paging.page_note("list_reminders", page, len(shown), more, len(rows))
             return wrap_untrusted(
                 paging.joined(
-                    [
-                        f"{address('reminder', r['id'])} {r['title']} at {r['due_at']},"
-                        f" repeats {planner.describe_repeat(r['repeat'], planner.rule_from_row(r))}"
-                        f"{', went off' if r['fired'] else ''}"
-                        f"{', suggested, not kept yet' if r['proposed'] else ''}"
-                        f"{' from ' + citations.mark(citations.MAIL, r['thread']) if r['thread'] else ''}"
-                        f"{planner.asked_text(db, r)}"
-                        for r in shown
-                    ],
+                    [_reminder_line(r) for r in shown],
                     note,
                 )
                 or "No reminders."
@@ -2643,19 +2808,38 @@ def specs(
         (
             update_tasks,
             _ChangeTasks,
-            "Change tasks in one call: title, due date, notes, or status such as done.",
+            "Change tasks in one call: title, due date, notes, who asked, or status such as done.",
         ),
         (remove_tasks, _TaskIds, "Remove tasks in one call. To finish one, use update_tasks."),
-        (list_tasks, _ListTasks, "See the person's tasks, with their IDs and due dates."),
+        (
+            list_tasks,
+            _ListTasks,
+            "See the person's tasks, with their IDs and due dates, or everything from one room or"
+            " person with `of`. Also names the groups they pinned.",
+        ),
+        (
+            pin_todos,
+            _PinTodos,
+            "Pin a messenger room or a person, so their to-dos show as a group in To do, or take"
+            " the pin off. Only when the person asks.",
+        ),
         (
             create_reminders,
             _NewReminders,
             "Set reminders the person asked for, all in one call. If they didn't ask, use "
             "propose_reminder.",
         ),
-        (update_reminders, _ChangeReminders, "Change, reschedule or snooze reminders in one call."),
+        (
+            update_reminders,
+            _ChangeReminders,
+            "Change, reschedule, snooze or tick off reminders in one call.",
+        ),
         (remove_reminders, _ReminderIds, "Remove reminders in one call."),
-        (list_reminders, _Page, "See upcoming reminders, with their IDs."),
+        (
+            list_reminders,
+            _Page,
+            "See reminders, with their IDs: those to come, and those that went off and aren't ticked yet.",
+        ),
         (
             list_mail,
             _ListMail,

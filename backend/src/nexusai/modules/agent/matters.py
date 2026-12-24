@@ -511,7 +511,7 @@ def _work(db: Database, matter: int, threads: list[int]) -> list[MatterWork]:
         MatterWork(kind="reminder", id=r["id"], title=r["title"], when=r["due_at"], thread=r["thread"],
                    proposed=bool(r["proposed"]), parent=r["task"] if r["task"] in task_ids else None)
         for r in db.fetch_all(
-            f"SELECT * FROM reminders WHERE fired = 0 AND (matter = ? OR thread IN ({marks})"  # noqa: S608
+            f"SELECT * FROM reminders WHERE completed IS NULL AND (matter = ? OR thread IN ({marks})"  # noqa: S608
             f" OR task IN ({under})) ORDER BY due_at",
             (matter, *threads, *task_ids),
         )
@@ -520,7 +520,7 @@ def _work(db: Database, matter: int, threads: list[int]) -> list[MatterWork]:
 
 
 def _done_work(db: Database, matter: int, threads: list[int]) -> list[MatterWork]:
-    """What's finished in the matter, newest first, with when: tasks ticked and reminders gone off."""
+    """What's finished in the matter, newest first, with when: tasks ticked and reminders too."""
     marks = ",".join("?" * len(threads)) or "NULL"
     found = [
         MatterWork(kind="task", id=r["id"], title=r["title"], when=r["completed"], thread=r["thread"])
@@ -531,9 +531,9 @@ def _done_work(db: Database, matter: int, threads: list[int]) -> list[MatterWork
         )
     ]  # fmt: skip
     found += [
-        MatterWork(kind="reminder", id=r["id"], title=r["title"], when=r["due_at"], thread=r["thread"])
+        MatterWork(kind="reminder", id=r["id"], title=r["title"], when=r["completed"], thread=r["thread"])
         for r in db.fetch_all(
-            f"SELECT * FROM reminders WHERE fired = 1 AND proposed = 0"  # noqa: S608
+            f"SELECT * FROM reminders WHERE completed IS NOT NULL AND proposed = 0"  # noqa: S608
             f" AND (matter = ? OR thread IN ({marks}))",
             (matter, *threads),
         )
@@ -585,13 +585,16 @@ def row(ctx: Context, matter: Any) -> MatterRow:
     )
     dates = sorted(w.when for w in kept if w.when)
     task = next((w for w in kept if w.kind == "task"), None)
-    action = next((t["next_action"] for t in reversed(threads) if t["next_action"]), None)
+    asks = next((t for t in reversed(threads) if t["next_action"] in ACTIONS), None)
+    action = asks["next_action"] if asks else None
     last = max((t["last_date"] for t in threads), default=matter["created"])
     return MatterRow(
         id=matter["id"],
         title=matter["title"],
         state=state,
         next=task.title if task else ACTIONS.get(action or ""),
+        action=action,
+        action_thread=asks["id"] if asks else None,
         due=dates[0] if dates else None,
         importance="high" if any(t["importance"] == "high" for t in threads) else "normal",
         people=_people(db, ids, signals.own_addresses(ctx)),
@@ -920,15 +923,50 @@ def detail(ctx: Context, matter: int) -> MatterDetail:
 # Changing --------------------------------------------------------------------------------------
 
 
-def done(ctx: Context, matter: int) -> int:
-    """Every conversation in it done, and with them their tasks and reminders."""
-    db = ctx.bus.db
-    threads = _threads_of(db, matter)
+def _close_all(ctx: Context, matter: int) -> tuple[dict[str, str], int]:
+    """Closes every conversation in it with its work, then what's filed on the matter with no
+    conversation, such as a to-do from a room. Returns what undo needs, and how many closed."""
+    threads = _threads_of(ctx.bus.db, matter)
     before = {str(t["id"]): t["status"] for t in threads if t["status"] != "resolved"}
     closed = 0
     for thread, status in before.items():
         if conversations._set_status(ctx, int(thread), "resolved", status):
             closed += conversations.close_work(ctx, int(thread))
+    rest = [(w.kind, w.id) for w in _work(ctx.bus.db, matter, [t["id"] for t in threads])]
+    conversations.set_items(ctx, rest, closed=True)
+    return before | {ref(kind, item): "open" for kind, item in rest}, closed + len(rest)
+
+
+def _open_again(ctx: Context, matter: int, kind: str) -> None:
+    """Undo for the last Done or Dismiss: each thing it closed, back as it was."""
+    rows = ctx.bus.db.fetch_all(
+        "SELECT undo FROM matter_events WHERE matter = ? AND kind = ? ORDER BY id DESC LIMIT 1",
+        (matter, kind),
+    )
+    before: dict[str, str] = json.loads(rows[0]["undo"] or "{}") if rows else {}
+    if not before:
+        # It closed with its last to-do, not from here: what that closed says what was open.
+        before = {
+            str(row["thread"]): "waiting_on_you"
+            for row in ctx.bus.db.fetch_all(
+                "SELECT DISTINCT thread FROM conversation_closed WHERE thread IN"
+                " (SELECT thread FROM matter_threads WHERE matter = ?)",
+                (matter,),
+            )
+        }
+    for name, status in before.items():
+        if name.isdigit() and conversations._set_status(ctx, int(name), status, "resolved"):
+            conversations.reopen_work(ctx, int(name))
+    rest = [item for name in before if (item := parse(name))]
+    conversations.set_items(ctx, rest, closed=False)
+    with ctx.bus.unit_of_work() as work:
+        _event(work.tx, matter, "reopened", "Opened again", by="person")
+        work.emit("matters.changed", {"matter": matter}, source="agent", trace_id=ctx.trace_id)
+
+
+def done(ctx: Context, matter: int) -> int:
+    """Every conversation in it done, and with them every task and reminder."""
+    before, closed = _close_all(ctx, matter)
     with ctx.bus.unit_of_work() as work:
         _event(work.tx, matter, "done", "You marked it done", by="person", undo=before,
                why=f"Closed {closed} open item{'' if closed == 1 else 's'} with it" if closed else "")  # fmt: skip
@@ -946,13 +984,7 @@ def dismiss(ctx: Context, matter: int) -> int:
     but it's kept as "not for you", apart from "done", so what the person passes on can be told
     from what they finished (asked 2026-11-29; before, it only moved the mail to worth knowing and
     the matter stayed open). Undo puts each back."""
-    db = ctx.bus.db
-    threads = _threads_of(db, matter)
-    before = {str(t["id"]): t["status"] for t in threads if t["status"] != "resolved"}
-    closed = 0
-    for thread, status in before.items():
-        if conversations._set_status(ctx, int(thread), "resolved", status):
-            closed += conversations.close_work(ctx, int(thread))
+    before, closed = _close_all(ctx, matter)
     with ctx.bus.unit_of_work() as work:
         _event(work.tx, matter, "dismissed", "You said it's not for you", by="person",
                undo=before,
@@ -968,17 +1000,7 @@ def dismiss(ctx: Context, matter: int) -> int:
 
 def undismiss(ctx: Context, matter: int) -> None:
     """Undo for Dismiss: each conversation back as it was, with what closing it closed."""
-    rows = ctx.bus.db.fetch_all(
-        "SELECT undo FROM matter_events WHERE matter = ? AND kind = 'dismissed' ORDER BY id DESC LIMIT 1",
-        (matter,),
-    )
-    before: dict[str, str] = json.loads(rows[0]["undo"] or "{}") if rows else {}
-    for thread, status in before.items():
-        if conversations._set_status(ctx, int(thread), status, "resolved"):
-            conversations.reopen_work(ctx, int(thread))
-    with ctx.bus.unit_of_work() as work:
-        _event(work.tx, matter, "reopened", "Opened again", by="person")
-        work.emit("matters.changed", {"matter": matter}, source="agent", trace_id=ctx.trace_id)
+    _open_again(ctx, matter, "dismissed")
 
 
 def finished(tx: Any, matter: int) -> None:
@@ -995,18 +1017,7 @@ def finished(tx: Any, matter: int) -> None:
 
 def reopen(ctx: Context, matter: int) -> None:
     """Undo for Done: each conversation back as it was, with what closing it closed."""
-    db = ctx.bus.db
-    rows = db.fetch_all(
-        "SELECT undo FROM matter_events WHERE matter = ? AND kind = 'done' ORDER BY id DESC LIMIT 1",
-        (matter,),
-    )
-    before: dict[str, str] = json.loads(rows[0]["undo"] or "{}") if rows else {}
-    for thread, status in before.items():
-        if conversations._set_status(ctx, int(thread), status, "resolved"):
-            conversations.reopen_work(ctx, int(thread))
-    with ctx.bus.unit_of_work() as work:
-        _event(work.tx, matter, "reopened", "Opened again", by="person")
-        work.emit("matters.changed", {"matter": matter}, source="agent", trace_id=ctx.trace_id)
+    _open_again(ctx, matter, "done")
 
 
 def unlink(ctx: Context, thread: int) -> int:
@@ -1113,7 +1124,7 @@ def related_open(ctx: Context, trigger: str) -> MatterRelated:
         for r in db.fetch_all("SELECT id FROM tasks WHERE proposed = 1 AND status != 'done'")
     } | {
         ref("reminder", r["id"])
-        for r in db.fetch_all("SELECT id FROM reminders WHERE proposed = 1 AND fired = 0")
+        for r in db.fetch_all("SELECT id FROM reminders WHERE proposed = 1 AND completed IS NULL")
     }
 
     def offer(
@@ -1185,17 +1196,19 @@ def close_items(ctx: Context, trigger: str, close: list[str], keep: list[str]) -
     offered = related_open(ctx, trigger)
     allowed = {item.ref: item for item in offered.items}
     closed = [item for item in close if item in allowed]
-    for item in closed:
-        kind, identifier = parse(item)  # type: ignore[misc]
-        _close_one(ctx, kind, identifier)
     left = [item for item in keep if item in allowed]
-    if offered.matter is None or not (closed or left):
-        return 0
+    # Before anything closes: what's left open keeps its conversation open.
     with ctx.bus.unit_of_work() as work:
         for item in left:
             work.tx.execute(
                 "INSERT OR IGNORE INTO matter_kept (trigger, item) VALUES (?, ?)", (trigger, item)
             )
+    for item in closed:
+        kind, identifier = parse(item)  # type: ignore[misc]
+        _close_one(ctx, kind, identifier)
+    if offered.matter is None or not (closed or left):
+        return 0
+    with ctx.bus.unit_of_work() as work:
         if closed:
             names = ", ".join(f'"{allowed[item].title}"' for item in closed)
             _event(
@@ -1470,9 +1483,7 @@ def open_text(ctx: Context, kind: str, identifier: int) -> str:
     if kind == "task":
         state = f"done {_local(r['completed'])}" if r["status"] == "done" else r["status"]
     else:
-        state = (
-            f"went off {r['due_at']}" if r["fired"] else f"at {r['due_at']}, repeats {r['repeat']}"
-        )
+        state = planner.reminder_state(r)
     lines = [
         f'{address(kind, identifier)} "{r["title"]}" · {state}'
         + (" · suggested, not kept yet" if r["proposed"] else "")

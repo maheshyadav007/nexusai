@@ -575,6 +575,16 @@ class RestoreMemory(BaseModel):
 SourceKind = Literal["mail", "doc", "matter", "task", "reminder"]
 
 
+class SourcePlace(BaseModel):
+    """One place in a document an answer points to. The words are the document's own, found there by
+    code; without them only the page is known."""
+
+    page: str | None = None
+    before: str = ""
+    words: str = ""
+    after: str = ""
+
+
 class SourceRef(BaseModel):
     """Where something came from: an email thread, a document, a matter or a task or reminder.
     Its title, detail and date are read from the database, never written by a model."""
@@ -593,6 +603,8 @@ class SourceRef(BaseModel):
     n: int | None = None
     # The matter a matter, task or reminder opens on, when it has one.
     matter: int | None = None
+    # The text's #cite-1-2 is the second of these.
+    places: list[SourcePlace] = Field(default_factory=list)
 
 
 class ChannelQuestion(BaseModel):
@@ -2534,6 +2546,9 @@ class MatterRow(BaseModel):
     state: MatterState
     # What happens next, in a few words: the open task, or what the latest email asks.
     next: str | None = None
+    # What its newest email with something to do asks of the person, and that conversation.
+    action: Literal["reply", "do", "decide", "read"] | None = None
+    action_thread: int | None = None
     due: str | None = None
     importance: str = "normal"
     people: list[str] = Field(default_factory=list)

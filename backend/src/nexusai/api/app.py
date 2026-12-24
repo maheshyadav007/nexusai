@@ -64,6 +64,7 @@ from nexusai.modules.models.module import models_module, reset_login
 from nexusai.modules.notifications.module import notifications_module
 from nexusai.modules.onboarding.module import onboarding_module
 from nexusai.modules.panels.module import panels_module
+from nexusai.modules.planner.habits import habits_module
 from nexusai.modules.planner.module import planner_module
 from nexusai.modules.semantic.module import semantic_module
 from nexusai.modules.settings.module import settings_module
@@ -79,6 +80,7 @@ MODULES: list[Module] = [
     documents_module,
     panels_module,
     planner_module,
+    habits_module,
     semantic_module,
     connectors_module,
     messages_module,
@@ -89,6 +91,14 @@ log = structlog.get_logger()
 # Present while the app runs, so one left behind means the last exit wasn't clean.
 RUNNING_FILE = "running"
 RESET_WORD = "RESET"
+BLOCKED_MESSAGES = {
+    "locked": "This Home is encrypted. Enter its recovery key to open it on this computer.",
+    "damaged": "NexusAI can't read its database, which may be damaged.",
+    "no_space": "There isn't enough free space to keep a copy of your data before updating it."
+    " Nothing has changed. Free some space, then try again.",
+    "update_failed": "Your data is back as it was before the update, and nothing is lost."
+    " Try again, or go on with the version you had.",
+}
 # A tool call from another agent is a few words.
 MOST_MCP_BYTES = 64 * 1024
 
@@ -112,7 +122,17 @@ def _bound(handler: Listener, bus: EventBus, config: Config) -> Callable[[AppEve
     return lambda event: handler(event, Context(bus=bus, config=config, trace_id=event.trace_id))
 
 
-def _open_database(config: Config, home: Path, key: str) -> tuple[Database, bool]:
+class NoRoomForBackup(Exception):
+    """An update changes the data, so it doesn't start without a copy to go back to."""
+
+
+class UpdateFailed(Exception):
+    """The data couldn't be updated, and is back as it was before."""
+
+
+def _open_database(
+    config: Config, home: Path, key: str
+) -> tuple[Database, bool, backups.Backup | None]:
     """Encrypts, checks and backs up. Backups are taken here because nothing else is using it."""
     path = config.database_path
     encrypted = vault.encrypt_existing(path, key)
@@ -140,23 +160,37 @@ def _open_database(config: Config, home: Path, key: str) -> tuple[Database, bool
     except Exception:
         db.close()
         raise
+    copy = None
     if upgrading:
         db.close()
-        backups.create(home, "upgrade", config.backups_kept)
+        copy = backups.create(home, "upgrade", config.backups_kept)
+        if copy is None:
+            raise NoRoomForBackup
         db = Database(path, key)
     sentinel.touch()
-    return db, encrypted
+    return db, encrypted, copy
 
 
 def _open_runtime(config: Config, home: Path) -> Runtime:
     homes.create_home(home)
     key = vault.open_key(home, secret_store(config.secrets_test_file))
     opened = replace(config, home_dir=home, database_key=key)
-    db, newly_encrypted = _open_database(opened, home, key)
-    bus = EventBus(db, opened)
+    db, newly_encrypted, copy = _open_database(opened, home, key)
     sink.attach(opened.home / "system" / "logs", opened.log_retention_days)
+    try:
+        bus = EventBus(db, opened)
+        for module in MODULES:
+            db.migrate(module.migrations)
+    except Exception as error:
+        log.exception("update_failed")
+        db.close()
+        sink.detach()
+        (home / "system" / RUNNING_FILE).unlink(missing_ok=True)
+        if copy is None:
+            raise
+        backups.put_back(home, copy.name)
+        raise UpdateFailed from error
     for module in MODULES:
-        db.migrate(module.migrations)
         for name, pattern, handler in module.listeners:
             bus.subscribe(name, pattern, _bound(handler, bus, opened))
     bus.start()
@@ -198,7 +232,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     runtime: Runtime | None = None
     runtime_lock = threading.Lock()
     # A Home that was found but can't open yet: its path, and what's in the way.
-    blocked: tuple[Path, Literal["locked", "damaged"]] | None = None
+    blocked: tuple[Path, Literal["locked", "damaged", "no_space", "update_failed"]] | None = None
     store = secret_store(cfg.secrets_test_file)
 
     def open_home(path: Path) -> None:
@@ -212,6 +246,10 @@ def create_app(config: Config | None = None) -> FastAPI:
                 except DatabaseDamaged as error:
                     log.error("database_damaged", error=str(error))
                     blocked = (path, "damaged")
+                except NoRoomForBackup:
+                    blocked = (path, "no_space")
+                except UpdateFailed:
+                    blocked = (path, "update_failed")
                 else:
                     blocked = None
                     app.state.bus = runtime.bus
@@ -330,11 +368,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         if runtime is not None:
             return HomeStatus(state="ready", path=str(runtime.config.home), default_path=default)
         if blocked is not None:
-            message = (
-                "This Home is encrypted. Enter its recovery key to open it on this computer."
-                if blocked[1] == "locked"
-                else "NexusAI can't read its database, which may be damaged."
-            )
+            message = BLOCKED_MESSAGES[blocked[1]]
             return HomeStatus(
                 state=blocked[1], path=str(blocked[0]), default_path=default, message=message
             )
@@ -426,6 +460,13 @@ def create_app(config: Config | None = None) -> FastAPI:
             log.info("recovery_key_refused")
             return _error(422, "home.wrong_key", "That recovery key doesn't match this Home.")
         await asyncio.to_thread(open_home, path)
+        return home_status()
+
+    @app.post("/api/home/retry", response_model=None)
+    async def retry_home() -> HomeStatus | JSONResponse:
+        if blocked is None:
+            return _error(409, "home.not_blocked", "There's nothing to try again.")
+        await asyncio.to_thread(open_home, blocked[0])
         return home_status()
 
     @app.post("/api/home/backups")
