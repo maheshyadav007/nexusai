@@ -1,6 +1,6 @@
 # Today: the letter you can finish
 
-Status 2026-12-24: designed, not approved to build. Pictures and scripts: `output/today-letter-mockup/` (1 to 7 the letter, 30 to 35 the lists opened, 40, 41 and 43 a full day and the two to start). 70 and up are the current look; 30 to 43 show how the lists open.
+Status 2026-12-24: designed, not approved to build. Pictures and scripts: `output/today-letter-mockup/` (1 to 7 the letter, 30 to 35 the lists opened, 40, 41 and 43 a full day and the two to start). 80 and up are the current look; 30 to 43 show how the lists open.
 
 ## The page
 
@@ -10,13 +10,15 @@ Status 2026-12-24: designed, not approved to build. Pictures and scripts: `outpu
 - **Through the day:** small things that repeat within the day (drink water, stretch) are one round mark each. It fills a step per click and never becomes a row per time. A missed time is not late: the mark just stays lower.
 - Rejected: the day as written paragraphs (too much to read), the ruler with two rows, everything on one line (names collide on a busy day).
 
-## The look (70 to 75, waiting for Mahesh's pick)
+## The look (80 to 85, waiting for Mahesh's yes)
 
-Mahesh, 2026-12-24: no ribbon (50 to 53), and no box in the middle with empty sides (54, 60 to 64). The page itself is the letter: edge to edge, no card, the app's own theme. Script: `draw-full.cjs`.
+Mahesh, 2026-12-24: no ribbon (50 to 53), no box in the middle with empty sides (54, 60 to 64). He likes the title in the centre (71), but 70 to 75 ignored the chat panel. With the sidebar and chat open, Today is only 540 px wide in a 1280 window, 626 in 1366 and 860 in 1600. So it is drawn for that width first. Script: `draw-full.cjs 8`.
 
-- **Front page** (70, dark 74, full day 75; recommended): a large greeting, then the brief's first line set like a headline with its action under it. The other lines follow; your day, Posty's day and Through the day run down the right.
-- **The sun** (71, dark 72, full day 73): the day from 7 AM to 8 PM as an arc of fine marks. They rise outwards where you have something and inwards where Posty does. The seal sits at now, so it crosses the page through the day; the part behind it is in the "now" red. New drawing, so more to build.
-- Both: lists show as many lines as fit before "more", and the P.S. stays at the bottom of the page.
+- **No box.** The page is the letter, in the app's own theme.
+- **On top, centred:** the day from 7 AM to 8 PM as an arc of fine marks, rising outwards where you have something and inwards where Posty does. The seal sits at now; the part behind it is in the "now" red. The greeting is centred under it.
+- **Chat open, or a page under 960 px:** one column. Needs you across the full width, your day beside Posty's day, the small repeats in a row, the P.S. at the bottom.
+- **Chat closed on a wider page:** the two days and the repeats move up beside Needs you. Follow the page's own width (a container query), not the window's.
+- Lists show as many lines as fit before "more"; a full day fits a 1366 x 768 window with the chat open (82).
 
 ## Opening "more"
 
