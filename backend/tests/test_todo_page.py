@@ -319,3 +319,23 @@ def test_posty_answers_for_one_room_or_person_and_pins_when_asked(
     assert "Pinned: Ravi Shankar" in said
     use_tool(client, script, ToolCall("c7", "pin_todos", {"name": "Ravi", "pinned": False}))
     assert post(client, "todos.pins")["pins"] == []
+
+
+def test_a_to_do_shows_what_was_asked_and_comes_back_whole(client: TestClient) -> None:
+    rooms("plm-core")
+    with planner_db().transaction() as tx:
+        tx.execute(
+            "INSERT INTO chat_messages (id, source, source_message_id, room, version, sender_id,"
+            " sender_name, from_me, sent_at, received_at, text, format, kind)"
+            " VALUES (7, 'x', 'm7', 1, '1', 'jin', 'Jin Park', 0, '2030-01-02T09:00:00+00:00',"
+            " '2030-01-02', 'Can you send the\nrisk list?', 'text', 'text')"
+        )
+    came = {"room": 1, "room_message": 7, "asked_by": "Jin Park", "notes": "n", "due": "2099-01-05"}
+    for time in (None, "10:00"):
+        made = post(client, "todos.save", title="Send it", time=time, **came)
+        name = f"{made['kind']}s"
+        row = post(client, f"{name}.list")[name][0]
+        assert (row["asked_text"], row["asked_at"], row["room_message"], row["asked_by"]) == (
+            "Can you send the risk list?", "2030-01-02T09:00:00+00:00", 7, "Jin Park",
+        )  # fmt: skip
+        post(client, f"{name}.remove", id=made["id"])

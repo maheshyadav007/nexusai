@@ -317,10 +317,10 @@ test("many requests at once are one decision, and one can be left out", async ({
   await group.getByRole("checkbox", { name: "Second task" }).click();
   await group.getByRole("button", { name: "Allow 2" }).click();
   await expect(page.getByTestId("session-status")).toContainText("Done");
-  await page.goto("/planner/tasks");
-  await expect(page.getByTestId("task").filter({ hasText: "First task" })).toBeVisible();
-  await expect(page.getByTestId("task").filter({ hasText: "Third task" })).toBeVisible();
-  await expect(page.getByTestId("task").filter({ hasText: "Second task" })).toHaveCount(0);
+  await page.goto("/planner");
+  await expect(page.getByTestId("todo").filter({ hasText: "First task" })).toBeVisible();
+  await expect(page.getByTestId("todo").filter({ hasText: "Third task" })).toBeVisible();
+  await expect(page.getByTestId("todo").filter({ hasText: "Second task" })).toHaveCount(0);
 
   await openFresh(page);
   await say(page, "add three tasks");

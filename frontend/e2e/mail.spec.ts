@@ -204,7 +204,7 @@ test("the sidebar runs from the day to mail to planner, and every folder shows w
   expect(first("Archive")).toBeLessThan(first("Trash"));
   expect(first("Trash")).toBeLessThan(first("All mail"));
   expect(first("All mail")).toBeLessThan(first("Sessions"));
-  expect(first("Tasks")).toBeLessThan(first("Routines"));
+  expect(first("To do")).toBeLessThan(first("Routines"));
   await expect(nav.getByTestId("account-menu-trigger")).toBeVisible();
   await expect(nav.getByRole("heading", { name: "Mail" })).toHaveCount(0);
   await noViolations(page);

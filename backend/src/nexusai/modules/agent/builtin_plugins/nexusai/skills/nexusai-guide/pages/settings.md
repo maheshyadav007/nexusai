@@ -72,6 +72,6 @@ How the agents work inside, for when the person wants to look.
 - **Overview:** mail sync, imports, indexing and connectors, each with its state; what's running and what's next.
 - **Activity:** what the agents changed, with Undo where it can be undone.
 - **Logs:** the app's log and its events.
-- **Panels:** saved views of mail, documents, tasks or reminders.
+- **Panels:** saved views of mail, documents or to-dos.
 - **Usage:** Model use (how much the model was used, by agent and routine, and the daily limit, off by default) and Resource use (the memory and processor the app uses now).
 - **For developers:** shown once Developer options are on: `/prompt` in the chat.

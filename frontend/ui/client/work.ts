@@ -5,10 +5,11 @@ import type { RewriteText, ListRoutineRuns, ListMemory, QueueAction, ResolveMemo
 import { useCallback } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { command, query } from "./api";
-import type { RenameAgent, SetMascot, BudgetSettings, ContextSettings, SaveTrigger, GetCockpitEvents, MailAgentSettings, QuietHours, Schedule, SaveMemory, SaveReminder, SaveTask, SendCheckSettings, SetSessionContext, GuardRules, SaveModelProvider, ListProviderModels } from "./contracts.generated";
+import type { RenameAgent, SetMascot, BudgetSettings, ContextSettings, SaveTrigger, GetCockpitEvents, MailAgentSettings, QuietHours, Schedule, SaveMemory, SaveReminder, SaveTask, SaveTodo, FinishTodo, PinTodos, SendCheckSettings, SetSessionContext, GuardRules, SaveModelProvider, ListProviderModels } from "./contracts.generated";
 import { useHomeReady } from "./home";
 import { useGenerationCommand } from "./generation";
 import { askAboutRest } from "./rest";
+import { localNow, todosOf, todoView } from "./todos";
 import { useCategories } from "./mail";
 import { useApprovals } from "./sessions";
 
@@ -94,6 +95,22 @@ export const useReminders = (includeDone = false) => useReady(["reminders", incl
 export const useSaveReminder = () => useCommand(["reminders"], (input: SaveReminder) => command("reminders.save", input));
 export const useSnooze = () => useCommand(["reminders"], (input: { id: number; minutes: number }) => command("reminders.snooze", input));
 export const useRemoveReminder = () => useCommand(["reminders"], (id: number) => command("reminders.remove", { id }));
+
+const TODO_KEYS = ["tasks", "reminders", "today", "matters"];
+export const useSaveTodo = () => useCommand(TODO_KEYS, (input: SaveTodo) => command("todos.save", input));
+export function useFinishTodo() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: FinishTodo) => command("todos.done", input),
+    onSuccess: (_done, input) => {
+      for (const key of TODO_KEYS) void client.invalidateQueries({ queryKey: [key] });
+      // Finishing one asks about the rest of its matter, wherever it was ticked.
+      if (input.done !== false && input.kind === "task") askAboutRest(`task:${input.id}`);
+    },
+  });
+}
+export const useTodoPins = () => useReady(["todo-pins"], () => query("todos.pins", {}));
+export const usePinTodos = () => useCommand(["todo-pins"], (input: PinTodos) => command("todos.pin", input));
 
 export const useSchedules = () => useReady(["schedules"], () => query("schedules.list", {}));
 export const useSaveSchedule = () => useCommand(["schedules"], (input: Schedule) => command("schedules.save", input));
@@ -291,13 +308,13 @@ export function usePlannerCounts(): Readonly<Record<string, number>> {
   const tasks = useTasks(false);
   const reminders = useReminders();
   const agents = useAgents();
-  const open = (tasks.data?.tasks ?? []).filter((task) => !task.proposed).length;
-  const coming = (reminders.data?.reminders ?? []).filter((reminder) => !reminder.proposed).length;
+  const now = localNow(Date.now());
+  const todo = todoView(todosOf(tasks.data?.tasks ?? [], reminders.data?.reminders ?? [], now.slice(0, 10)), now).today.length;
   // Routines only count when one needs a look, so the number means something: none when all's well.
   const checks = useChecks();
   const failing = (checks.data?.checks ?? []).filter((check) => check.enabled !== false && check.state === "failing").length;
   const needsLook = (agents.data?.agents ?? []).filter((agent) => agent.state === "failed").length + failing;
-  return { tasks: open, reminders: coming, schedules: needsLook };
+  return { todo, schedules: needsLook };
 }
 
 /** The to-dos and reminders that belong to a matter, as "task:3" and "reminder:7": their matter

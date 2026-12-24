@@ -33,6 +33,9 @@ class Task(BaseModel):
     room_message: int | None = None
     asked_by: str | None = None
     asked_by_id: str | None = None
+    # What they wrote, shortened, and when.
+    asked_text: str = ""
+    asked_at: str | None = None
     # The run that prepared the work.
     prepared_in: int | None = None
 
@@ -109,6 +112,9 @@ class Reminder(BaseModel):
     room_message: int | None = None
     asked_by: str | None = None
     asked_by_id: str | None = None
+    # What they wrote, shortened, and when.
+    asked_text: str = ""
+    asked_at: str | None = None
     # The run that prepared the work.
     prepared_in: int | None = None
 
@@ -181,6 +187,10 @@ class SaveTodo(BaseModel):
     # The conversation it was made from.
     thread: int | None = None
     proposed: bool = False
+    # Where a removed one came from, sent back when the removal is undone.
+    room_message: int | None = None
+    source_message: int | None = None
+    prepared_in: int | None = None
 
 
 class FinishTodo(BaseModel):

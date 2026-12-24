@@ -1,4 +1,4 @@
-import { Pin, PinSlash,
+import { Pin, User, AlignLeft, PinSlash,
   ZoomIn, ZoomOut, FrameSimple,
   DoubleCheck,
   Filter,
@@ -93,6 +93,8 @@ export const ICONOIR = {
   chevronDown: NavArrowDown,
   soundOn: SoundHigh,
   // A message room by kind: a group, a channel or announcements; read only; a bot.
+  person: User,
+  note: AlignLeft,
   roomGroup: Group,
   roomChannel: SoundHigh,
   readOnly: Lock,

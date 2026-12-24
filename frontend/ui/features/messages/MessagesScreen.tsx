@@ -7,6 +7,7 @@ import { usePermissionModes } from "@/ui/client/sessions";
 import { useShortDate } from "@/ui/client/format";
 import { useLeadName } from "@/ui/client/home";
 import { ALL_ROOMS, useMarkRoomRead, useOpenRoomSession, useRoomSessions, useRooms, useSetRoom } from "@/ui/client/messages";
+import { usePinTodos, useTodoPins } from "@/ui/client/work";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { RoomConversation } from "./RoomConversation";
 import { Icon } from "@/ui/icons";
@@ -58,6 +59,8 @@ function useRoomMenu(room: number, onChoose: (id: number) => void): MenuFor {
   const markRead = useMarkRoomRead();
   const openRoom = useOpenRoomSession();
   const assistant = useAssistant();
+  const pins = useTodoPins().data?.pins ?? [];
+  const pinTodos = usePinTodos();
   return (row) => {
     const rules = row.posty;
     const presets = catalog.data?.modes ?? [];
@@ -67,6 +70,7 @@ function useRoomMenu(room: number, onChoose: (id: number) => void): MenuFor {
     const modes = (field: "direct_mode" | "behalf_mode") => presets.map((mode) => ({ id: `${field}-${mode.id}`, label: mode.name, checked: rules?.[field] === mode.id, disabled, onSelect: () => save({ [field]: mode.id }) }));
     return [
     { id: "pin", label: t(row.pinned ? "rooms.unpin" : "rooms.pin"), onSelect: () => setRoom.mutate({ id: row.id, pinned: !row.pinned }) },
+    { id: "pin-todos", label: t(pins.some((pin) => pin.room === row.id) ? "todo.unpin.room" : "todo.pin.room"), onSelect: () => pinTodos.mutate({ room: row.id, pinned: !pins.some((pin) => pin.room === row.id) }) },
     { id: "read", label: t("rooms.markRead"), disabled: !row.unread, onSelect: () => markRead.mutate(row.id) },
     { id: "posty", label: agent, items: [
       { id: "off", label: t("rooms.ai.off"), checked: !rules?.on_posty && !rules?.on_me, disabled, onSelect: () => save({ on_posty: false, on_me: false }) },

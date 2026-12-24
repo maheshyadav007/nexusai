@@ -659,7 +659,7 @@ function DueLine({ items, withBrief = false }: { items: readonly DueItem[]; with
   return (
     <p data-testid="today-due" className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 text-md text-ink-secondary">
       {words ? (
-        <TextLink href="/planner/tasks" data-testid="today-due-tasks" className={overdue ? "text-status-danger" : ""}>{words}</TextLink>
+        <TextLink href="/planner" data-testid="today-due-tasks" className={overdue ? "text-status-danger" : ""}>{words}</TextLink>
       ) : null}
     </p>
   );

@@ -12,7 +12,7 @@ import {
   MagnifyingGlassIcon, MinusIcon, PaperAirplaneIcon, PaperClipIcon, PencilIcon, PencilSquareIcon, PlusIcon,
   PresentationChartLineIcon, PuzzlePieceIcon, QueueListIcon, RectangleGroupIcon, RectangleStackIcon, ShieldCheckIcon,
   SignalIcon, SignalSlashIcon, SpeakerWaveIcon, SpeakerXMarkIcon, StarIcon, StopIcon, SunIcon, TagIcon, TrashIcon,
-  UsersIcon, ViewColumnsIcon, WindowIcon, XMarkIcon, PhotoIcon, TableCellsIcon, CodeBracketIcon, QuestionMarkCircleIcon, MoonIcon,
+  UserIcon, Bars3BottomLeftIcon, UsersIcon, ViewColumnsIcon, WindowIcon, XMarkIcon, PhotoIcon, TableCellsIcon, CodeBracketIcon, QuestionMarkCircleIcon, MoonIcon,
   MagnifyingGlassPlusIcon, MagnifyingGlassMinusIcon,
 } from "@heroicons/react/24/outline";
 import type { Glyph, IconSet } from "../names";
@@ -104,6 +104,8 @@ export const HEROICONS = {
   chevronDown: ChevronDownIcon,
   soundOn: SpeakerWaveIcon,
   // A message room by kind: a group, a channel or announcements; read only; a bot.
+  person: UserIcon,
+  note: Bars3BottomLeftIcon,
   roomGroup: UsersIcon,
   roomChannel: SpeakerWaveIcon,
   readOnly: LockClosedIcon,

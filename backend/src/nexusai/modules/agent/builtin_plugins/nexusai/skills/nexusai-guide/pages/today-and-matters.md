@@ -24,7 +24,7 @@ description: The brief, matters, Done and Dismiss, and the Approvals tab.
 
 ## Approvals
 
-- Matters › Approvals holds everything waiting for the person's yes that isn't part of a matter: agents' questions, actions they ask to take, and suggestions with no matter (tasks, reminders, folders, instructions). The shield at the top right counts the same and opens it.
+- Matters › Approvals holds everything waiting for the person's yes that isn't part of a matter: agents' questions, actions they ask to take, and suggestions with no matter (to-dos, folders, instructions). The shield at the top right counts the same and opens it.
 - A suggestion that belongs to a matter waits on the matter instead.
-- To do says who asked and in which room or email. The room opens at the message that asked, and a link opens what {{agent.session.name}} prepared for it. Asked by can be corrected in the opened row. Tasks has a filter by where and who asked.
+- To do says who asked and in which room or email. The room opens at the message that asked, and a link opens what {{agent.session.name}} prepared for it. Asked by can be corrected in the opened row. Right-click a room or a person there to pin it, and Pinned shows its to-dos as a group.
 - Nothing suggested applies until the person keeps it. Agents suggest with `propose_task`, `propose_reminder` and `suggest`; they do what was asked directly with `create_tasks` and `create_reminders`.

@@ -47,7 +47,7 @@ const STEPS: readonly Step[] = [
 // Every step's main button is as wide as the widest of these, so it stays put from step to step.
 const SETUP_LABELS = () => [t("setup.skip"), t("setup.next"), t("setup.enter")];
 
-const NEEDS_RECOVERY = new Set(["missing", "locked", "damaged"]);
+const NEEDS_RECOVERY = new Set(["missing", "locked", "damaged", "no_space", "update_failed"]);
 
 /** Nothing downloads until the person says so. Skipping just means search goes by keyword. */
 function SearchStep() {

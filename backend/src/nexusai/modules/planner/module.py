@@ -504,6 +504,24 @@ def _asked_by(db: Database, data: dict[str, Any], message: int | None, own: set[
     return asker(db, data["thread"], message, data["created"], own)
 
 
+ASKED_WORDS = 400
+
+
+def _asked_words(db: Database, data: dict[str, Any]) -> dict[str, str]:
+    """The message that asked, in the asker's own words, and when they wrote it."""
+    for message, sql in (
+        (data["room_message"], "SELECT text, sent_at AS at FROM chat_messages"
+                               " WHERE id = ? AND deleted_at IS NULL"),
+        (data["source_message"], "SELECT own_text AS text, date AS at FROM messages WHERE id = ?"),
+    ):  # fmt: skip
+        rows = db.fetch_all(sql, (message,)) if message else []
+        if rows:
+            said = " ".join(str(rows[0]["text"]).split())
+            short = said[:ASKED_WORDS].rsplit(" ", 1)[0] + "…" if len(said) > ASKED_WORDS else said
+            return {"asked_text": short, "asked_at": rows[0]["at"]}
+    return {}
+
+
 def _task(db: Database, row: object, own: set[str]) -> Task:
     data = dict(row)  # type: ignore[call-overload]
     # One bad row mustn't stop the whole list from loading.
@@ -517,6 +535,7 @@ def _task(db: Database, row: object, own: set[str]) -> Task:
             "source_ref": thread_source(db, data["thread"]),
             "room_name": room_name(db, data["room"]),
             "asked_by": _asked_by(db, data, data["source_message"], own),
+            **_asked_words(db, data),
         }
     )
 
@@ -551,6 +570,7 @@ def _reminder(db: Database, row: object, own: set[str]) -> Reminder:
         **{
             **{name: data[name] for name in ASKED_COLUMNS},
             "asked_by": _asked_by(db, data, data["source_message"], own),
+            **_asked_words(db, data),
         },
     )
 
@@ -577,15 +597,16 @@ def _local_now() -> str:
     return datetime.now().strftime("%Y-%m-%dT%H:%M")
 
 
-TASK_FIELDS = {"title", "notes", "status", "due", "proposed", "looks_done", "asked_by", "room"}
+ORIGIN_FIELDS = {"asked_by", "room", "room_message", "source_message", "prepared_in"}
+TASK_FIELDS = {"title", "notes", "status", "due", "proposed", "looks_done"} | ORIGIN_FIELDS
 # In the order rule_columns gives them.
 RULE_COLUMNS = ("every_minutes", "days", "window_start", "window_end", "until")
 RULE_FIELDS = set(RULE_COLUMNS)
 REMINDER_FIELDS = {
     "title", "due_at", "repeat", "repeat_day", "proposed", "fired", "looks_done",
-    "every_minutes", "days", "window_start", "window_end", "until", "asked_by",
-    "room", "notes", "early_minutes",
-}  # fmt: skip
+    "every_minutes", "days", "window_start", "window_end", "until",
+    "notes", "early_minutes",
+} | ORIGIN_FIELDS  # fmt: skip
 
 
 def _change(ctx: Context, table: str, identifier: int, values: dict[str, Any], kind: str) -> None:
@@ -603,7 +624,7 @@ def _change(ctx: Context, table: str, identifier: int, values: dict[str, Any], k
     if "asked_by" in named:
         # A name the person wrote isn't the sender's any more.
         named["asked_by_id"] = None
-    if "room" in named:
+    if "room" in named and "room_message" not in named:
         # Chosen by hand, so no message in it asked.
         named["room_message"] = None
     named["updated"] = _now()

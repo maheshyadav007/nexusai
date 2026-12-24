@@ -158,6 +158,12 @@ import type {
   SnoozeReminder,
   SummarizeThread,
   TaskAction,
+  SaveTodo,
+  TodoDone,
+  FinishTodo,
+  PinTodos,
+  ListTodoPins,
+  TodoPins,
   TaskList,
   TestGuardRules,
   ThreadRuns,
@@ -424,6 +430,9 @@ interface Commands {
   "monitor.seen": [SeeAlerts, AgentDone];
   "tasks.save": [SaveTask, PlannerDone];
   "tasks.remove": [TaskAction, PlannerDone];
+  "todos.save": [SaveTodo, TodoDone];
+  "todos.done": [FinishTodo, TodoDone];
+  "todos.pin": [PinTodos, PlannerDone];
   "reminders.save": [SaveReminder, PlannerDone];
   "reminders.snooze": [SnoozeReminder, PlannerDone];
   "reminders.remove": [ReminderAction, PlannerDone];
@@ -619,6 +628,7 @@ interface Queries {
   "run.tree": [GetRunTree, RunSpan];
   "tasks.list": [ListTasks, TaskList];
   "reminders.list": [ListReminders, ReminderList];
+  "todos.pins": [ListTodoPins, TodoPins];
   "schedules.list": [ListSchedules, ScheduleList];
   "checks.list": [ListChecks, CheckList];
   "routines.runs": [ListRoutineRuns, RoutineRuns];
