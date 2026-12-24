@@ -22,6 +22,9 @@ from nexusai.contracts.agent import (
     SaveCheck,
     SaveTrigger,
     Schedule,
+    SetRoutineEnabled,
+    SkipRoutine,
+    WaitFor,
 )
 from nexusai.contracts.documents import ListDocuments, RemoveDocument, UpdateDocument
 from nexusai.contracts.mail import (
@@ -516,9 +519,15 @@ class _ChangeSchedule(_When, _RoutineParts):
     mail_from: str | None = Field(default=None, max_length=200)
     mail_subject: str | None = Field(default=None, max_length=200)
     mail_words: str | None = Field(default=None, max_length=500)
+    mentions_me: bool | None = Field(default=None, description="mail: only mail that names them.")
+    urgent_only: bool | None = Field(default=None, description="mail: only mail judged urgent.")
     check_url: str | None = Field(default=None, max_length=2000)
     check_every_minutes: int | None = Field(default=None, ge=5, le=1440)
     enabled: bool | None = Field(default=None, description="false pauses it, true resumes it.")
+    skip_next: bool | None = Field(
+        default=None,
+        description="true leaves out only its next run, false takes that back. Give it alone.",
+    )
     token_limit: int | None = Field(default=None, ge=0)
 
 
@@ -539,7 +548,59 @@ def _only_a_reminder(instructions: str) -> bool:
     return bool(ONLY_REMINDER.match(text)) and not MORE_WORK.search(text) and len(text) <= 200
 
 
-class _WakeMe(_Call):
+class _Wait(_Call):
+    mail_from: str = Field(
+        default="", max_length=200, description="Wait for mail from this person or address."
+    )
+    mail_subject: str = Field(default="", max_length=200, description="mail: words in its subject.")
+    mail_words: str = Field(default="", max_length=500, description="mail: any of these words.")
+    mentions_me: bool = Field(default=False, description="mail: only mail that names the person.")
+    urgent_only: bool = Field(default=False, description="mail: only mail judged urgent.")
+    room: int | None = Field(
+        default=None, description="Wait for a message in this room, from messages_rooms."
+    )
+    message_from: str = Field(
+        default="", max_length=200, description="room: only from this person."
+    )
+    message_words: str = Field(default="", max_length=500, description="room: any of these words.")
+    answer_to: int | None = Field(
+        default=None, description="room: only an answer to this message, by its #number."
+    )
+
+
+def _wait_from(db: Any, given: dict[str, Any]) -> WaitFor | None:
+    """What the call asks to wait for, or None when it names no mail and no room."""
+    from nexusai.modules.agent import waits
+    from nexusai.modules.messages import store
+
+    mail = {
+        "sender": given.get("mail_from") or "",
+        "subject": given.get("mail_subject") or "",
+        "words": given.get("mail_words") or "",
+        "mentions_me": bool(given.get("mentions_me")),
+        "urgent": bool(given.get("urgent_only")),
+    }
+    room, answers = given.get("room"), given.get("answer_to")
+    message = {"sender": given.get("message_from") or "", "words": given.get("message_words") or ""}
+    in_room = room is not None or answers is not None or any(message.values())
+    if in_room and any(mail.values()):
+        raise CommandError("wakeup.wait", "Wait for a mail or a room message, not both.", 422)
+    if any(mail.values()):
+        return waits.check(db, WaitFor.model_validate({"on": "mail", **mail}))
+    if not in_room:
+        return None
+    asked = None
+    if room is not None and answers is not None:
+        found = store.around(db, room, answers, 0, 0)
+        if not found:
+            raise CommandError("wakeup.wait", f"There's no message #{answers} there.", 422)
+        asked = found[0].id
+    return waits.check(
+        db, WaitFor.model_validate({"on": "message", "room": room, "answer_to": asked, **message})
+    )
+
+
+class _WakeMe(_Wait):
     purpose: str = Field(
         min_length=1,
         max_length=1000,
@@ -548,7 +609,8 @@ class _WakeMe(_Call):
     )
     when: str | None = Field(
         default=None,
-        description="YYYY-MM-DDTHH:MM in the person's local time. Leave out when giving minutes.",
+        description="YYYY-MM-DDTHH:MM in the person's local time. Leave out when giving minutes"
+        " or something to wait for.",
     )
     minutes: int | None = Field(
         default=None, ge=1, description="Minutes from now, such as 120 for 'in 2 hours'."
@@ -560,6 +622,32 @@ class _WakeMe(_Call):
 
 class _WakeUpId(_Call):
     wakeup_id: int = Field(description="From list_wakeups.")
+
+
+class _ListWakeUps(_Call):
+    all_chats: bool = Field(
+        default=False, description="true for every chat's, false for this chat's."
+    )
+
+
+class _ChangeWakeUp(_Wait):
+    wakeup_id: int = Field(description="From list_wakeups.")
+    purpose: str | None = Field(
+        default=None, min_length=1, max_length=1000, description="What to do then, if that changes."
+    )
+    when: str | None = Field(
+        default=None, description="Its new time: YYYY-MM-DDTHH:MM in the person's local time."
+    )
+    minutes: int | None = Field(default=None, ge=1, description="Or minutes from now.")
+    run_now: bool = Field(
+        default=False, description="true runs it now instead, such as one that was missed."
+    )
+
+
+class _ListRoutines(_Call):
+    routine_id: int | None = Field(
+        default=None, description="One routine's id, for its instructions and recent runs."
+    )
 
 
 class _ScheduleId(_Call):
@@ -1697,7 +1785,7 @@ def specs(
             return f"Tried it: {found.last_result}."
         if routine.kind == "mail":
             trigger = routines.underlying(db, routine)
-            from nexusai.modules.agent.triggers import mail_matches
+            from nexusai.modules.agent.waits import mail_matches
             from nexusai.modules.mail import mentions
 
             me = mentions.load(ctx.config.home)
@@ -1890,8 +1978,9 @@ def specs(
         when: str | None = None,
         minutes: int | None = None,
         person_asked: bool = False,
+        **waiting: Any,
     ) -> str:
-        from nexusai.modules.agent import wakeups
+        from nexusai.modules.agent import waits, wakeups
 
         purpose = " ".join(purpose.split())
         if not purpose:
@@ -1903,51 +1992,150 @@ def specs(
                 next_move="Use create_reminders instead.",
             )
         try:
-            due = wakeups.due_at(when, minutes)
+            wait = _wait_from(db, waiting)
+            if wait is not None and (when is not None or minutes is not None):
+                return results.not_done("give a time or what to wait for, not both", "bad_input")
+            due = None if wait is not None else wakeups.due_at(when, minutes)
             wakeups.check_limits(ctx, session)
         except CommandError as error:
             return results.refused(error)
+        what = waits.describe(db, wait) if wait is not None else ""
 
         def work() -> str:
             try:
                 # Again: the person may have taken a while to say yes.
                 found = wakeups.add(
-                    ctx, session, purpose, wakeups.due_at(when, minutes), person_asked
+                    ctx,
+                    session,
+                    purpose,
+                    wakeups.due_at(when, minutes) if wait is None else None,
+                    person_asked,
+                    waits.check(db, wait) if wait is not None else None,
                 )
             except CommandError as error:
                 return results.refused(error)
+            if wait is not None:
+                return (
+                    f"Wake-up {found.id} set: you carry on in this chat once this comes: {what}."
+                    " Only what comes from now on counts, so look first if it may be here already."
+                    " It waits until then or until it's cancelled. Say so in your reply."
+                )
             return (
                 f"Wake-up {found.id} set: you carry on in this chat on {clock.local(found.due)}."
                 " Say when in your reply; they can ask you to cancel it."
             )
 
-        at = clock.local(due.isoformat())
-        return guard(tool_call_id, "wake_me", "data", f"Wake up here on {at}", purpose, work)
+        at = f"on {clock.local(due.isoformat())}" if due is not None else f"when this comes: {what}"
+        return guard(tool_call_id, "wake_me", "data", f"Wake up here {at}", purpose, work)
 
-    def list_wakeups(tool_call_id: str) -> str:
-        from nexusai.modules.agent import wakeups
+    def _reachable_wakeup(identifier: int) -> tuple[Any, str | None]:
+        """One of this chat's, or, in the person's own chat, any chat's. A room's chat holds other
+        people's words, so it never reaches past itself."""
+        from nexusai.modules.agent import delete_chat, wakeups
 
-        found = [
-            w for w in wakeups.listing(db, session).wakeups if w.status not in {"done", "cancelled"}
-        ]
+        found = {w.id: w for w in wakeups.listing(db, session).wakeups}
+        own = delete_chat.is_own(db, session)
+        if own:
+            found |= {w.id: w for w in wakeups.everywhere(db).wakeups}
+        if identifier in found:
+            return found[identifier], None
+        return None, results.not_done(
+            f"there's no wake-up {identifier} here",
+            "not_found",
+            next_move=f"See them with list_wakeups{', all_chats true' if own else ''}.",
+        )
+
+    def list_wakeups(tool_call_id: str, all_chats: bool = False) -> str:
+        from nexusai.modules.agent import delete_chat, wakeups
+
+        if all_chats and not delete_chat.is_own(db, session):
+            return results.not_done("only this chat's wake-ups can be seen here", "not_allowed")
+        found = (
+            wakeups.everywhere(db).wakeups
+            if all_chats
+            else [
+                w
+                for w in wakeups.listing(db, session).wakeups
+                if w.status not in {"done", "cancelled"}
+            ]
+        )
         if not found:
-            return "Nothing is waiting: this chat has no wake-ups to come."
-        return "\n".join(
-            f"- {w.id}: {clock.local(w.due)}, {w.status}, set by"
-            f" {'the person' if w.set_by == 'person' else 'you'}: {w.purpose}"
+            where = "no chat has" if all_chats else "this chat has no"
+            return f"Nothing is waiting: {where} wake-ups to come."
+        lines = "\n".join(
+            f"- {w.id}: {clock.local(w.due) if w.due else w.waits_text}, {w.status}, set by"
+            f" {'the person' if w.set_by == 'person' else 'you'}"
+            + (f', in the chat "{w.chat}"' if all_chats else "")
+            + f": {w.purpose}"
             for w in found
         )
+        # Another chat may have read mail before it wrote its purpose.
+        return wrap_untrusted(lines) if all_chats else lines
+
+    def change_wakeup(
+        wakeup_id: int,
+        tool_call_id: str,
+        when: str | None = None,
+        minutes: int | None = None,
+        run_now: bool = False,
+        purpose: str | None = None,
+        **waiting: Any,
+    ) -> str:
+        from nexusai.modules.agent import waits, wakeups
+
+        found, refused = _reachable_wakeup(wakeup_id)
+        if refused is not None:
+            return refused
+        timed = when is not None or minutes is not None
+        try:
+            wait = _wait_from(db, waiting)
+            due = wakeups.due_at(when, minutes) if timed else None
+        except CommandError as error:
+            return results.refused(error)
+        if run_now + timed + (wait is not None) > 1:
+            return results.not_done(
+                "give one of a new time, something to wait for, or run_now", "bad_input"
+            )
+        if not (run_now or timed or wait is not None or purpose):
+            return results.not_done("nothing to change was given", "bad_input")
+
+        def work() -> str:
+            try:
+                if purpose or not run_now:
+                    # The time again: the person may have taken a while to say yes.
+                    changed = wakeups.change(
+                        ctx,
+                        wakeup_id,
+                        purpose,
+                        wakeups.due_at(when, minutes) if timed else None,
+                        waits.check(db, wait) if wait is not None else None,
+                    )
+                if run_now:
+                    wakeups.run_now(ctx, wakeup_id)
+                    return f"It runs as soon as its chat is free: {purpose or found.purpose}"
+            except CommandError as error:
+                return results.refused(error)
+            at = clock.local(changed.due) if changed.due else changed.waits_text
+            return f"Wake-up {wakeup_id} is now: {at}. For: {changed.purpose}"
+
+        to = (
+            "now"
+            if run_now
+            else f"on {clock.local(due.isoformat())}"
+            if due is not None
+            else f"when this comes: {waits.describe(db, wait)}"
+            if wait is not None
+            else "as set"
+        )
+        said = f"Wake up {to}: {brief([purpose or found.purpose])}"
+        return guard(tool_call_id, "change_wakeup", "data", said, "", work)
 
     def cancel_wakeup(wakeup_id: int, tool_call_id: str) -> str:
         from nexusai.modules.agent import wakeups
 
-        found = {w.id: w for w in wakeups.listing(db, session).wakeups}.get(wakeup_id)
-        if found is None:
-            return results.not_done(
-                f"this chat has no wake-up {wakeup_id}",
-                "not_found",
-                next_move="See them with list_wakeups.",
-            )
+        found, refused = _reachable_wakeup(wakeup_id)
+        if refused is not None:
+            return refused
 
         def work() -> str:
             try:
@@ -1999,6 +2187,8 @@ def specs(
         mail_from: str | None = None,
         mail_subject: str | None = None,
         mail_words: str | None = None,
+        mentions_me: bool | None = None,
+        urgent_only: bool | None = None,
         check_url: str | None = None,
         check_every_minutes: int | None = None,
         skills: list[str] | None = None,
@@ -2007,13 +2197,33 @@ def specs(
         success_check: str | None = None,
         avoid: str | None = None,
         context: str | None = None,
+        skip_next: bool | None = None,
     ) -> str:
-        from nexusai.modules.agent.module import save_check, save_schedule, save_trigger
+        from nexusai.modules.agent.module import (
+            save_check,
+            save_schedule,
+            save_trigger,
+            set_routine_enabled,
+            skip_routine,
+        )
 
         routine, refused = _routine_or_refusal(routine_id)
         if refused is not None:
             return refused
         row = routines.underlying(db, routine)
+        if skip_next is not None:
+
+            def skip() -> str:
+                try:
+                    skip_routine(SkipRoutine(id=routine_id, skip=skip_next), ctx)
+                except CommandError as error:
+                    return results.refused(error)
+                found = routines.row_of(db, routines.get(db, routine_id))  # type: ignore[arg-type]
+                following = clock.local(found.next_run) if found else ""
+                return f"{'Skipped one' if skip_next else 'No longer skipped'}. Next: {following}."
+
+            said = f"{'Skip the next' if skip_next else 'Keep the next'} run: {row['title']}"
+            return guard(tool_call_id, "update_routine", "data", said, "", skip)
         if name is not None and (clash := _routine_named(name, routine_id)) is not None:
             return results.not_done(
                 f"routine {clash.id} is already called {clash.name}",
@@ -2094,6 +2304,12 @@ def specs(
                 "match_from": mail_from,
                 "match_subject": mail_subject,
                 "match_words": mail_words,
+                "match_me": None if mentions_me is None else int(mentions_me),
+                "event": None
+                if urgent_only is None
+                else "mail.urgent"
+                if urgent_only
+                else "mail.received",
                 "enabled": enabled,
                 "token_limit": token_limit,
             }
@@ -2103,14 +2319,16 @@ def specs(
             trigger = SaveTrigger(
                 id=row["id"],
                 title=given["title"] or row["title"],
-                event=row["event"],
+                event=given["event"] or row["event"],
                 prompt=instructions or row["prompt"],
                 enabled=bool(row["enabled"]) if enabled is None else enabled,
                 token_limit=row["token_limit"] if token_limit is None else token_limit,
                 match_from=row["match_from"] if mail_from is None else mail_from,
                 match_subject=row["match_subject"] if mail_subject is None else mail_subject,
                 match_words=row["match_words"] if mail_words is None else mail_words,
-                match_me=bool(row["match_me"]),
+                match_me=bool(row["match_me"]) if mentions_me is None else mentions_me,
+                context_mode=row["context_mode"],
+                keep_messages=row["keep_messages"],
             )
 
             def apply() -> None:
@@ -2148,7 +2366,13 @@ def specs(
             return f"Nothing to change in routine {routine_id}."
 
         def work() -> str:
-            apply()
+            try:
+                apply()
+            except CommandError as error:
+                return results.refused(error)
+            if enabled is False:
+                # As the person's own Pause does: what's running stops too.
+                set_routine_enabled(SetRoutineEnabled(id=routine_id, enabled=False), ctx)
             routines.set_fields(
                 ctx,
                 routine_id,
@@ -2194,13 +2418,45 @@ def specs(
             if routine.kind == "check":
                 found = checks.run(ctx, int(routine.ref))
                 return f"Checked {title} now: {found.last_result}."
-            run_schedule_now(RunSchedule(id=int(routine.ref)), ctx)
+            try:
+                run_schedule_now(RunSchedule(id=int(routine.ref)), ctx)
+            except CommandError as error:
+                return results.refused(error)
             return f"Started {title} now, in a chat of its own. Its result shows on its page; its next regular run doesn't change."
 
         return guard(tool_call_id, "run_routine", "data", f"Run now: {title}", "", work)
 
-    def list_routines(tool_call_id: str) -> str:
+    def _one_routine(identifier: int) -> str:
+        routine, refused = _routine_or_refusal(identifier)
+        if refused is not None:
+            return refused
+        found = routines.detail(ctx, routine.id)
+        row = found.routine
+        state = (
+            f"next {clock.local(row.next_run)}" + (", one skipped" if row.skipped else "")
+            if row.next_run
+            else "on"
+            if row.enabled
+            else "paused"
+        )
+        lines = [f"{row.id}: {row.name} ({row.kind}) — {row.trigger} — {state}"]
+        lines += [f"Does: {row.outcome}"] if row.outcome else []
+        lines += [f"Skills: {', '.join(row.skills)}, with {row.arguments}"] if row.skills else []
+        lines += [f"Result goes to: {row.deliver_to}"]
+        lines += [f"Done when: {row.success_check}"] if row.success_check else []
+        lines += [f"Avoid: {row.avoid}"] if row.avoid else []
+        lines.append("Recent runs, newest first:" if found.runs else "It hasn't run yet.")
+        lines += [
+            f"- {clock.local(run.time)}: {(run.result or run.status).replace('_', ' ')}."
+            f" {run.summary or ''}".rstrip()
+            for run in found.runs[:5]
+        ]
+        return wrap_untrusted("\n".join(lines))
+
+    def list_routines(tool_call_id: str, routine_id: int | None = None) -> str:
         def work() -> str:
+            if routine_id is not None:
+                return _one_routine(routine_id)
             lines = []
             for found in routines.listing(ctx).routines + _proposed():
                 state = (
@@ -2506,24 +2762,37 @@ def specs(
             update_routine,
             _ChangeSchedule,
             "Change a routine of any kind: name, outcome, timing, mail filters, skills, where the"
-            " result goes, or pause and resume it. Give only what changes.",
+            " result goes, pause and resume it, or skip its next run. Give only what changes.",
         ),
         (run_routine, _ScheduleId, "Run a routine now, in a chat of its own."),
         (
             list_routines,
-            _Nothing,
-            "See every routine (on a time, on mail, checks) with its id, skill, state and last result.",
+            _ListRoutines,
+            "See every routine (on a time, on mail, checks) with its id, skill, state and last"
+            " result; or one, by its id, with its instructions and recent runs.",
         ),
         (remove_routines, _ScheduleIds, "Remove routines in one call."),
         (
             wake_me,
             _WakeMe,
-            "Carry on in this chat by yourself at a later time, once, with everything said here:"
-            " 'do this at 2:30', 'check again on Friday', or finishing what you promised. To only"
-            " remind the person use create_reminders; for work that repeats, a routine.",
+            "Carry on in this chat by yourself, once, with everything said here: at a time ('do this"
+            " at 2:30', 'check again on Friday'), when a mail comes ('when Ravi's budget comes'),"
+            " or when a message comes in a room ('when someone answers in #plm'). To only remind"
+            " the person use create_reminders; for work that repeats, a routine.",
         ),
-        (list_wakeups, _Nothing, "See this chat's wake-ups, with their ids, times and state."),
-        (cancel_wakeup, _WakeUpId, "Cancel one of this chat's wake-ups before it runs."),
+        (
+            list_wakeups,
+            _ListWakeUps,
+            "See this chat's wake-ups, or every chat's, with their ids, times and state.",
+        ),
+        (
+            change_wakeup,
+            _ChangeWakeUp,
+            "Move a wake-up to another time or another thing to wait for, change what it's for, or"
+            " run it now. Use this instead of cancelling one and"
+            " setting another.",
+        ),
+        (cancel_wakeup, _WakeUpId, "Cancel a wake-up before it runs."),
         (
             list_documents,
             _ListDocuments,

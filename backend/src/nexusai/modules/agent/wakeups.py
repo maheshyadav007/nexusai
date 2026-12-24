@@ -1,7 +1,9 @@
-"""Timed wake-ups: "do this at 2:30" carries on in the same chat (WAKEUPS_AND_TODOS_PLAN §4-§6).
+"""Wake-ups: routines that run once, in the chat they were set in: "do this at 2:30", "when Ravi's
+budget comes, carry on here" (WAKEUPS_AND_TODOS_PLAN §4-§6).
 
 One is a `routines` row with use = 'wakeup' and the `schedules` row that times it, always written
-together. `routines.status` says only waiting, missed or cancelled; once it has come due, its row in
+together. One that waits for a mail or a message says so in `waits_for`; its clock stays off, and
+it never ends by itself. `routines.status` says only waiting, missed or cancelled; once it has come due, its row in
 `trigger_runs` says the rest, so a run held for the model or cut off by a restart needs no undoing.
 """
 
@@ -11,11 +13,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from nexusai.contracts.agent import PermissionMode, WakeUp, WakeUpList
+from nexusai.contracts.agent import PermissionMode, WaitFor, WakeUp, WakeUpList
+from nexusai.contracts.events import AppEvent
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import clock, delete_chat, policy, rooms, scheduler, waking
+from nexusai.modules.agent import clock, delete_chat, policy, rooms, scheduler, waits, waking
 from nexusai.modules.agent.context import WAKEUP, TurnRequest
+from nexusai.modules.mail import mentions
 
 MIGRATION = Migration(
     "agent_wakeups_001",
@@ -27,26 +31,40 @@ ALTER TABLE routines ADD COLUMN set_in_turn INTEGER;
 CREATE INDEX routines_session ON routines (session);
 """,
 )
-TOOLS = frozenset({"wake_me", "list_wakeups", "cancel_wakeup"})
+WAITS_MIGRATION = Migration(
+    "agent_wakeups_waits_001",
+    # What it waits for besides a time, and the one that came. Nothing stored changes.
+    """
+ALTER TABLE routines ADD COLUMN waits_for TEXT;
+ALTER TABLE routines ADD COLUMN arrived TEXT;
+""",
+)
+TOOLS = frozenset({"wake_me", "list_wakeups", "change_wakeup", "cancel_wakeup"})
 # Under this it's on time: the clock wakes to the minute, and a chat may be finishing something.
 LATE = timedelta(minutes=10)
 TITLE_LENGTH = 60
 _ROWS = """
 SELECT r.id, r.session, r.outcome AS purpose, r.set_by, r.set_in_turn, r.created, r.status AS state,
-  s.id AS schedule, s.date || 'T' || s.time || ':00+00:00' AS due, t.status AS run, t.started,
-  t.time AS came_due, t.manual, t.error, t.turn
+  r.updated, r.waits_for, r.arrived, s.id AS schedule,
+  CASE WHEN r.waits_for IS NULL THEN s.date || 'T' || s.time || ':00+00:00' END AS due, t.status AS run, t.started,
+  t.time AS came_due, t.manual, t.error, t.turn, t.id AS run_id, t.seen, c.title AS chat
 FROM routines r JOIN schedules s ON CAST(s.id AS TEXT) = r.ref
+LEFT JOIN agent_sessions c ON c.id = r.session
 LEFT JOIN trigger_runs t ON t.id = (SELECT MAX(id) FROM trigger_runs WHERE schedule = s.id)
 WHERE r.use = 'wakeup' AND r.kind = 'time'"""
+_ORDER = "due IS NULL, due, r.id"
 _RUN_WORDS = {"pending": "queued", "skipped": "cancelled"}
 
 
-def _view(row: Any) -> WakeUp:
+def _view(db: Database, row: Any) -> WakeUp:
     status = row["state"]
     if status == "waiting" and row["run"] is not None:
         status = _RUN_WORDS.get(row["run"], row["run"])
+    wait = _wait(row)
     return WakeUp(
         id=row["id"],
+        waits_for=wait,
+        waits_text=waits.describe(db, wait) if wait is not None else "",
         session=row["session"],
         purpose=row["purpose"],
         due=row["due"],
@@ -57,11 +75,27 @@ def _view(row: Any) -> WakeUp:
         late=_after(row["started"], row["due"]) >= LATE,
         error=row["error"] if status == "failed" else None,
         turn=row["turn"],
+        chat=row["chat"] or "",
     )
 
 
-def _after(moment: str | None, due: str) -> timedelta:
-    if moment is None:
+def _wait(row: Any) -> WaitFor | None:
+    return WaitFor.model_validate_json(row["waits_for"]) if row["waits_for"] else None
+
+
+def _saved(wait: WaitFor | None) -> str | None:
+    return wait.model_dump_json(exclude_defaults=True) if wait is not None else None
+
+
+def _clock(due: datetime | None) -> tuple[str, str | None, int, str | None]:
+    """Its schedule's time, date, enabled and next run. With no time, the clock never starts it."""
+    if due is None:
+        return "", None, 0, None
+    return f"{due:%H:%M}", f"{due:%Y-%m-%d}", 1, due.isoformat()
+
+
+def _after(moment: str | None, due: str | None) -> timedelta:
+    if moment is None or due is None:
         return timedelta()
     return datetime.fromisoformat(moment) - datetime.fromisoformat(due)
 
@@ -72,15 +106,55 @@ def _row(db: Database, identifier: int) -> Any:
 
 
 def listing(db: Database, session: str) -> WakeUpList:
-    rows = db.fetch_all(f"{_ROWS} AND r.session = ? ORDER BY due, r.id", (session,))
-    return WakeUpList(wakeups=[_view(row) for row in rows])
+    rows = db.fetch_all(f"{_ROWS} AND r.session = ? ORDER BY {_ORDER}", (session,))
+    return WakeUpList(wakeups=[_view(db, row) for row in rows])
+
+
+def everywhere(db: Database) -> WakeUpList:
+    """Every chat's that still waits, runs or needs the person: a missed one until it's run, moved
+    or cancelled, a failed one until they've looked."""
+    rows = db.fetch_all(f"{_ROWS} AND r.status != 'cancelled' ORDER BY {_ORDER}")
+    found = [(row, _view(db, row)) for row in rows]
+    return WakeUpList(
+        wakeups=[
+            view
+            for row, view in found
+            if view.status in {"waiting", "queued", "running", "missed"}
+            or (view.status == "failed" and not row["seen"])
+        ]
+    )
+
+
+def between(db: Database, start: str, end: str) -> list[tuple[WakeUp, str]]:
+    """Those whose run started, or whose time is, between two moments, for the day's ruler."""
+    rows = db.fetch_all(f"{_ROWS} AND r.status != 'cancelled' ORDER BY {_ORDER}")
+    found = []
+    for row in rows:
+        # One that waits for something has no place in the day until it comes.
+        when = row["started"] or row["due"] or row["came_due"]
+        if when and datetime.fromisoformat(start) <= datetime.fromisoformat(
+            when
+        ) < datetime.fromisoformat(end):
+            found.append((_view(db, row), when))
+    return found
+
+
+def seen(ctx: Context, identifier: int) -> None:
+    """They opened its chat, so one that failed no longer needs them."""
+    with ctx.bus.unit_of_work() as work:
+        found = get(ctx.bus.db, identifier)
+        work.tx.execute(
+            "UPDATE trigger_runs SET seen = 1 WHERE id = ?",
+            (_row(ctx.bus.db, identifier)["run_id"],),
+        )
+        _changed(ctx, work, identifier, found.session)
 
 
 def get(db: Database, identifier: int) -> WakeUp:
     row = _row(db, identifier)
     if row is None:
         raise CommandError("wakeup.not_found", "That wake-up no longer exists.", 404)
-    return _view(row)
+    return _view(db, row)
 
 
 def _changed(ctx: Context, work: Any, identifier: int, session: str) -> None:
@@ -164,7 +238,14 @@ def check_limits(ctx: Context, session: str) -> None:
         )
 
 
-def add(ctx: Context, session: str, purpose: str, due: datetime, person_asked: bool) -> WakeUp:
+def add(
+    ctx: Context,
+    session: str,
+    purpose: str,
+    due: datetime | None,
+    person_asked: bool,
+    wait: WaitFor | None = None,
+) -> WakeUp:
     db = ctx.bus.db
     # Together, so two set at once can't both be the last one allowed.
     with db.serialized():
@@ -176,21 +257,19 @@ def add(ctx: Context, session: str, purpose: str, due: datetime, person_asked: b
         with ctx.bus.unit_of_work() as work:
             schedule = work.tx.execute(
                 "INSERT INTO schedules (title, prompt, kind, every, time, date, enabled, next_run,"
-                " timezone, created, updated) VALUES (?, '', ?, 'once', ?, ?, 1, ?, 'UTC', ?, ?)",
+                " timezone, created, updated) VALUES (?, '', ?, 'once', ?, ?, ?, ?, 'UTC', ?, ?)",
                 (
                     purpose[:TITLE_LENGTH],
                     scheduler.WAKEUP_KIND,
-                    f"{due:%H:%M}",
-                    f"{due:%Y-%m-%d}",
-                    due.isoformat(),
+                    *_clock(due),
                     now,
                     now,
                 ),
             ).lastrowid
             identifier = work.tx.execute(
                 "INSERT INTO routines (kind, ref, use, outcome, status, set_by, session,"
-                " set_in_turn, created, updated)"
-                " VALUES ('time', ?, 'wakeup', ?, 'waiting', ?, ?, ?, ?, ?)",
+                " set_in_turn, created, updated, waits_for)"
+                " VALUES ('time', ?, 'wakeup', ?, 'waiting', ?, ?, ?, ?, ?, ?)",
                 (
                     str(schedule),
                     purpose,
@@ -199,6 +278,7 @@ def add(ctx: Context, session: str, purpose: str, due: datetime, person_asked: b
                     turn["id"] if turn is not None else None,
                     now,
                     now,
+                    _saved(wait),
                 ),
             ).lastrowid
             _changed(ctx, work, int(identifier or 0), session)
@@ -238,7 +318,7 @@ def undo(ctx: Context, identifier: int) -> None:
             return
         if found.status != "cancelled":
             raise CommandError("wakeup.changed", "It isn't cancelled.", 409)
-        if datetime.fromisoformat(found.due) <= datetime.now(UTC):
+        if found.due and datetime.fromisoformat(found.due) <= datetime.now(UTC):
             raise CommandError(
                 "wakeup.past",
                 f"Its time, {clock.local(found.due)}, has passed. Ask for a new one.",
@@ -249,14 +329,70 @@ def undo(ctx: Context, identifier: int) -> None:
         with ctx.bus.unit_of_work() as work:
             _set_state(work.tx, identifier, "waiting")
             work.tx.execute(
-                "UPDATE schedules SET enabled = 1, next_run = ? WHERE id = ?",
-                (found.due, schedule),
+                "UPDATE schedules SET enabled = ?, next_run = ? WHERE id = ?",
+                (int(found.due is not None), found.due, schedule),
             )
             # A Run now cancelled before it started: left here, it would read as this one's run.
             work.tx.execute(
                 "DELETE FROM trigger_runs WHERE schedule = ? AND status = 'skipped'", (schedule,)
             )
             _changed(ctx, work, identifier, found.session)
+
+
+def change(
+    ctx: Context,
+    identifier: int,
+    purpose: str | None = None,
+    due: datetime | None = None,
+    wait: WaitFor | None = None,
+) -> WakeUp:
+    """Changes one that hasn't run: waiting, held by a busy chat, or missed. A new time or wait
+    starts it over; new words alone leave it where it is."""
+    db = ctx.bus.db
+    # Together, so it can't start while it's being changed.
+    with db.serialized():
+        row = _row(db, identifier)
+        found = get(db, identifier)
+        if found.status not in {"waiting", "queued", "missed"}:
+            raise CommandError(
+                "wakeup.changed",
+                {
+                    "running": "It's already running.",
+                    "cancelled": "It was cancelled. Undo that first, or ask for a new one.",
+                }.get(found.status, "It has already run."),
+                409,
+            )
+        moves = due is not None or wait is not None
+        if found.status == "missed" and moves:
+            check_waiting(ctx, found.session)
+        with ctx.bus.unit_of_work() as work:
+            if purpose is not None:
+                work.tx.execute(
+                    "UPDATE routines SET outcome = ? WHERE id = ?", (purpose, identifier)
+                )
+                work.tx.execute(
+                    "UPDATE schedules SET title = ? WHERE id = ?",
+                    (purpose[:TITLE_LENGTH], row["schedule"]),
+                )
+            if moves:
+                _set_state(work.tx, identifier, "waiting")
+                work.tx.execute(
+                    "UPDATE routines SET waits_for = ?, arrived = NULL WHERE id = ?",
+                    (_saved(wait), identifier),
+                )
+                work.tx.execute(
+                    "UPDATE schedules SET time = ?, date = ?, enabled = ?, next_run = ?"
+                    " WHERE id = ?",
+                    (*_clock(due), row["schedule"]),
+                )
+                # Left here, the old one's row would read as this one's run.
+                work.tx.execute(
+                    "DELETE FROM trigger_runs WHERE schedule = ?"
+                    " AND status IN ('pending', 'skipped')",
+                    (row["schedule"],),
+                )
+            _changed(ctx, work, identifier, found.session)
+        return get(db, identifier)
 
 
 def run_now(ctx: Context, identifier: int) -> None:
@@ -327,10 +463,59 @@ def came_due(ctx: Context, event: str, schedule: int) -> bool:
         rows = ctx.bus.db.fetch_all(f"{_ROWS} AND s.id = ?", (schedule,))
         if not rows:
             return False
-        if rows[0]["state"] == "waiting" and rows[0]["run"] is None:
+        # Moved to a later time between coming due and this: the later one stands.
+        due = rows[0]["due"]
+        moved = due is None or datetime.fromisoformat(due) > datetime.now(UTC)
+        if rows[0]["state"] == "waiting" and rows[0]["run"] is None and not moved:
             _queue(work.tx, event, schedule, manual=False)
             _changed(ctx, work, rows[0]["id"], rows[0]["session"])
     return True
+
+
+def came(ctx: Context, event: AppEvent) -> bool:
+    """New mail or new room messages: each wait they answer gets its one run. True when one did.
+    Told again, or told of something from before it was set, nothing happens."""
+    db = ctx.bus.db
+    mail = event.type in waits.MAIL_EVENTS
+    messages = (
+        []
+        if mail
+        else db.fetch_all(
+            "SELECT * FROM chat_messages WHERE deleted_at IS NULL"
+            " AND id IN (SELECT value FROM json_each(?)) ORDER BY sent_at, id",
+            (json.dumps(event.payload.get("new", [])),),
+        )
+    )
+    if not mail and not messages:
+        return False
+    me = mentions.load(ctx.config.home) if mail else None
+    any_came = False
+    with ctx.bus.unit_of_work() as work:
+        for row in db.fetch_all(
+            f"{_ROWS} AND r.waits_for IS NOT NULL AND r.status = 'waiting' AND t.id IS NULL"
+        ):
+            wait = _wait(row)
+            if wait is None or datetime.fromisoformat(event.time) < datetime.fromisoformat(
+                row["updated"]
+            ):
+                continue
+            arrived: dict[str, Any] | None = None
+            if mail:
+                if waits.mail_waited_for(db, wait, event.type, event.payload, me):
+                    arrived = {"thread": event.payload.get("thread_id")}
+            else:
+                found = [m for m in messages if waits.message_waited_for(db, wait, m)]
+                arrived = {"message": found[0]["id"]} if found else None
+            if arrived is None:
+                continue
+            work.tx.execute(
+                "UPDATE routines SET arrived = ? WHERE id = ?", (json.dumps(arrived), row["id"])
+            )
+            # One event can answer several waits, and a run's event is unique.
+            _queue(work.tx, f"{event.id}:{row['id']}", row["schedule"], manual=False)
+            _changed(ctx, work, row["id"], row["session"])
+            any_came = True
+    return any_came
 
 
 def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
@@ -377,6 +562,13 @@ def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) 
         if moved:
             text += "\n\nThe chat this was set in was archived, so it carries on here."
         room = rooms.room_of(db, session)
+        arrived = json.loads(row["arrived"]) if row["arrived"] else None
+        # A room's chat: where it is and how to answer, as for a message typed there.
+        task = [rooms.context_text(db, room)] if room is not None else []
+        if arrived is not None:
+            task.append(waits.arrived_text(ctx, arrived))
+            with db.transaction() as tx:
+                tx.execute("UPDATE agent_sessions SET untrusted = 1 WHERE id = ?", (session,))
 
         def claim(tx: Any, turn: int) -> None:
             claimed = tx.execute(
@@ -396,14 +588,14 @@ def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) 
                 text,
                 WAKEUP,
                 f"Wake-up: {text}",
-                # A room's chat: where it is and how to answer, as for a message typed there.
-                task=rooms.context_text(db, room) if room is not None else "",
+                task="\n\n".join(task),
                 cause=f"wakeup:{identifier}",
                 context={
                     "wakeup": identifier,
                     "set_in_turn": row["set_in_turn"],
                     "permission_preset": mode.model_dump(),
                     **({"room": room} if room is not None else {}),
+                    **({"threads": [arrived["thread"]]} if arrived and "thread" in arrived else {}),
                 },
             ),
             claim,
@@ -459,6 +651,12 @@ def note(db: Database, identifier: int, template: str) -> str:
         who="the person" if row["set_by"] == "person" else "you",
         purpose=row["purpose"],
     )
+    wait = _wait(row)
+    if wait is not None:
+        what = waits.describe(db, wait)
+        if row["arrived"]:
+            return f"{said}\n\nIt waited for this, and it came: {what}. It's given below as data."
+        return f"{said}\n\nIt was waiting for this: {what}. It hasn't come; the person ran it now."
     if _after(row["started"], row["due"]) < LATE:
         return said
     due = clock.local(row["due"])

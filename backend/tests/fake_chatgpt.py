@@ -182,6 +182,22 @@ def create_fake() -> FastAPI:
                         ),
                     },
                 )
+            elif waits := re.search(r"When mail comes from (\S+): (.+)", said):
+                yield event(
+                    "response.output_item.done",
+                    item={
+                        "type": "function_call",
+                        "call_id": f"wait-{uuid.uuid4().hex}",
+                        "name": "wake_me",
+                        "arguments": json.dumps(
+                            {
+                                "purpose": waits[2],
+                                "mail_from": waits[1],
+                                "person_asked": True,
+                            }
+                        ),
+                    },
+                )
             elif "remind me" in said:
                 yield event(
                     "response.output_item.done",

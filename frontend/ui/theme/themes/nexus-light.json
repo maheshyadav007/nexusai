@@ -45,6 +45,9 @@
       "subtle": "#DEDAD4",
       "strong": "#8C857C"
     },
+    "time": {
+      "now": "#C0401F"
+    },
     "ai": {
       "one": "#D9C3B9",
       "two": "#E4C9BE",
@@ -204,7 +207,8 @@
     "menuMin": "224px",
     "countColumn": "48px",
     "stepPane": "320px",
-    "chart": "520px"
+    "chart": "520px",
+    "ruler": "80px"
   },
   "scale": {
     "text": {

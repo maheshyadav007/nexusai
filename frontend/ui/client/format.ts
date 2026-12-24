@@ -67,6 +67,39 @@ export function useWhen(): (value: string, beside?: string) => string {
   };
 }
 
+/** A run's time in a narrow column: "10:00 AM" today, "Fri 9:00 AM" within a week either way, and
+ *  "Jan 28, 9:00 AM" beyond it. `today` puts the word before today's time. */
+export function useRunTime(): (value: string, today?: string) => string {
+  const { data } = useSettings();
+  const locale = DATE_ORDER[data?.date_format ?? "system"];
+  const time = data?.time_format ?? "system";
+  const clock = new Intl.DateTimeFormat(locale, { timeStyle: "short", ...(time === "system" ? {} : { hour12: time === "12" }) });
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
+  const day = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
+  return (value, today) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    const now = new Date();
+    const at = clock.format(date);
+    if (date.toDateString() === now.toDateString()) return today ? `${today} ${at}` : at;
+    // A week from today has today's weekday, so it needs its date.
+    const from = (days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+    return date >= from(-6) && date < from(7) ? `${weekday.format(date)} ${at}` : `${day.format(date)}, ${at}`;
+  };
+}
+
+/** An hour of the day on a scale: "6 AM", or "06:00" on a 24-hour clock. */
+export function useHour(): (hour: number) => string {
+  const { data } = useSettings();
+  const locale = DATE_ORDER[data?.date_format ?? "system"];
+  const time = data?.time_format ?? "system";
+  const chosen = time === "system" ? {} : { hour12: time === "12" };
+  const short = new Intl.DateTimeFormat(locale, { hour: "numeric", ...chosen });
+  const full = new Intl.DateTimeFormat(locale, { timeStyle: "short", ...chosen });
+  const twelve = short.resolvedOptions().hour12;
+  return (hour) => (twelve ? short : full).format(new Date(2000, 0, 1, hour % 24));
+}
+
 /** Just the time, for a message in today's conversation. */
 export function useTimeOnly(): (value: string) => string {
   const { data } = useSettings();

@@ -269,6 +269,8 @@ Each step ships alone on its own branch, passes `make check`, uses only the fake
 
 ### Step 5. Wake-ups on mail and messages
 
+**Built 2026-12-24** (`modules/agent/waits.py`), with the Routines page. A message wait names its room; one in a room where Posty is off is refused. Waits count towards the 10 a chat can have, and never end by themselves.
+
 - "When Ravi's budget comes…" reuses `mail_matches`. "When someone answers in #plm-core…" uses the message match.
 - "If nobody answers by Friday" is a timed wake-up whose purpose says to look for an answer first. Nothing new to build.
 - **Done when:** each fires once, in its chat, with what arrived as untrusted data, then is gone.

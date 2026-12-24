@@ -22,6 +22,19 @@ body {
     left: var(--nx-at, 0%);
     transform: translate(-50%, -50%);
   }
+  /* On a day's ruler: across at its time, from whichever edge its own classes say. */
+  .nx-ruler-at {
+    position: absolute;
+    left: var(--nx-at, 0%);
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .nx-ruler-first {
+    transform: none;
+  }
+  .nx-ruler-last {
+    transform: translateX(-100%);
+  }
   .nx-track-span {
     position: absolute;
     top: 50%;
