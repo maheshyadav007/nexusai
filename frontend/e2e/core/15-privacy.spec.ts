@@ -41,7 +41,10 @@ const both = async (page: Page, id: string) => {
 test("PV-6 an agent is ready to connect, renamed, narrowed to some folders, switched off and removed, and reads only what's ticked", async ({ page, request, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/settings?section=general");
-  await page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name: "Follow system" }).click();
+  const followSystem = page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name: "Follow system" });
+  await followSystem.click();
+  // Picked only once it's saved; leaving sooner drops the save.
+  await expect(followSystem).toBeChecked();
   await page.goto("/addons");
   // One is there from the start, not connected; Add makes another the same way.
   const mine = page.getByTestId("integration-outside").filter({ hasText: "My agent" });

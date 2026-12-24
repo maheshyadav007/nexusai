@@ -50,7 +50,7 @@ export function HomeFolderView() {
                 <span className="min-w-0 flex-1 truncate text-md text-ink-primary">{entry.label}</span>
               </RowButton>
             ) : (
-              <ContextMenu items={[{ id: "open", label: t("menu.open"), onSelect: () => sources.open(fileSource(entry.path), files) }, { id: "full", label: t("documents.openFull"), onSelect: () => router.push(`/documents/view?path=${encodeURIComponent(entry.path)}`) }]}>
+              <ContextMenu items={[{ id: "full", label: t("documents.openFull"), onSelect: () => router.push(`/documents/view?path=${encodeURIComponent(entry.path)}`) }]}>
               <RowButton onClick={() => sources.open(fileSource(entry.path), files)}>
                 <Icon name="file" className="h-4 w-4 shrink-0 text-ink-muted" />
                 <span className="min-w-0 flex-1 truncate text-md text-ink-primary">{entry.label}</span>

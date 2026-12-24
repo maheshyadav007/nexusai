@@ -1,308 +1,212 @@
 "use client";
 
-import type { DocumentRow } from "@/ui/client/contracts.generated";
-import { ContextMenu } from "@/ui/primitives/ContextMenu";
-import { useOpenSource } from "@/ui/features/sources/context";
-import { documentSource, type PreviewSource } from "@/ui/features/sources/kinds";
-import { useDocumentActions } from "./DocumentPreview";
-import { sizeOf } from "./sizes";
-import { useRouter } from "next/navigation";
-import { useRef, useState, type DragEvent, type ReactNode, useMemo } from "react";
-import { ApiRequestError } from "@/ui/client/api";
-import { useDocuments, useSaveFolders, useUpdateDocument, useUpload } from "@/ui/client/documents";
-import { useDateTime } from "@/ui/client/format";
-import { AskAgent } from "@/ui/features/agent/AskAgent";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { DocumentRow, ListDocuments } from "@/ui/client/contracts.generated";
+import { useNow } from "@/ui/client/clock";
+import { useFiles } from "@/ui/client/documents";
+import { useRecentDate } from "@/ui/client/format";
+import { useLeadName } from "@/ui/client/home";
 import { MeaningNotice } from "@/ui/features/settings/LocalModelSettings";
 import { Icon } from "@/ui/icons";
-import { Badge } from "@/ui/primitives/Badge";
 import { Button } from "@/ui/primitives/Button";
-import { Dialog } from "@/ui/primitives/Dialog";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
-import { Field } from "@/ui/primitives/Field";
-import { IconButton } from "@/ui/primitives/IconButton";
-import { Input } from "@/ui/primitives/Input";
-import { Presence, Rise } from "@/ui/primitives/Motion";
-import { BareInput, Pressable } from "@/ui/primitives/Pressable";
-import { Segmented } from "@/ui/primitives/Segmented";
-import { Select } from "@/ui/primitives/Select";
-import { Skeleton } from "@/ui/primitives/Skeleton";
-import { Sortable } from "@/ui/primitives/Sortable";
-import { StatusDot } from "@/ui/primitives/StatusDot";
-import { TextLink } from "@/ui/primitives/TextLink";
-import { useToast } from "@/ui/primitives/Toast";
-import { t, tn, type StringKey } from "@/ui/strings";
-import { HomeFolderView } from "./HomeFolderView";
-import { fileIcon } from "./fileKind";
-import { ListGroup, ListRow, MetaDot } from "@/ui/primitives/List";
-import { Page, PageToolbar, SearchField } from "@/ui/primitives/Page";
+import type { MenuItem } from "@/ui/primitives/menuItems";
+import type { Spot } from "@/ui/primitives/Motion";
+import { PageBar, SearchField } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
+import { Pressable } from "@/ui/primitives/Pressable";
+import { Segmented } from "@/ui/primitives/Segmented";
+import { Skeleton } from "@/ui/primitives/Skeleton";
+import { TextLink } from "@/ui/primitives/TextLink";
+import { t, tn, type StringKey } from "@/ui/strings";
+import { AddFiles, AddingList, DropAnywhere, useAddFiles } from "./AddFiles";
+import { sectionsOf } from "./fileList";
+import { FileRow } from "./FileRow";
+import { FileSectionBox } from "./FileSectionBox";
+import { FileView } from "./FileView";
+import { FolderSections } from "./FolderSections";
+import { HomeFolderView } from "./HomeFolderView";
+import { PageBeside, useLine } from "./PageBeside";
+import { ONLY, useFileMenus } from "./useFileMenus";
 
-export type DocumentView = "all" | "uploaded" | "from-email" | "home";
+const AT_ONCE = 200;
+const MOST = 5000;
+// A long month shows its newest, the rest behind one line.
+const FIRST = 8;
+const TYPING_MS = 150;
 
-const VIEWS: Readonly<Record<Exclude<DocumentView, "home">, { title: StringKey; source: "upload" | "email" | null }>> = {
-  all: { title: "nav.documents.all", source: null },
-  uploaded: { title: "nav.documents.uploaded", source: "upload" },
-  "from-email": { title: "nav.documents.fromEmail", source: "email" },
-};
-const NO_FOLDER = "none";
-const ALL_FOLDERS = "all";
-
-const messageOf = (error: unknown) => (error instanceof ApiRequestError ? error.detail.message : t("settings.models.error"));
-
-interface Adding {
-  id: number;
-  name: string;
-  error?: string;
+/** The words, once typing has paused. Cleared, they go at once. */
+function useSettled(value: string): string {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(value), value ? TYPING_MS : 0);
+    return () => window.clearTimeout(timer);
+  }, [value]);
+  return value ? settled : "";
 }
 
-/** Many files at once: each shows how it went, and one failing doesn't affect the others. */
-function useAddFiles() {
-  const toast = useToast();
-  const upload = useUpload();
-  const counter = useRef(0);
-  const [adding, setAdding] = useState<readonly Adding[]>([]);
-  const finish = (id: number) => setAdding((rows) => rows.filter((row) => row.id !== id));
-  const add = (files: FileList | null) => {
-    for (const file of Array.from(files ?? [])) {
-      const id = (counter.current += 1);
-      setAdding((rows) => [...rows, { id, name: file.name }]);
-      // Not mutate: its callbacks only run for the last call, and each file needs its own answer.
-      upload.mutateAsync(file).then(
-        (row) => {
-          finish(id);
-          toast({ title: t(row.duplicate ? "documents.duplicate" : "documents.added", { name: row.name }) });
-        },
-        (error: unknown) => setAdding((rows) => rows.map((item) => (item.id === id ? { ...item, error: messageOf(error) } : item))),
-      );
-    }
-  };
-  return { add, adding, finish };
+/** Puts the page where it should be before what follows it measures itself. */
+function ScrollTo({ open, top }: { open: boolean; top: { current: number } }) {
+  const before = useRef(false);
+  useLayoutEffect(() => {
+    if (open === before.current) return;
+    before.current = open;
+    const page = document.getElementById("main");
+    if (page) page.scrollTop = open ? 0 : top.current;
+  }, [open, top]);
+  return null;
 }
 
-/** The page's one action: picks files from this computer. */
-function AddFiles({ onAdd }: { onAdd: (files: FileList | null) => void }) {
-  const input = useRef<HTMLInputElement>(null);
+/** The Home folder as it is on disk, one link away from Folders. */
+export function HomeScreen() {
   return (
-    <>
-      <Button variant="primary" onClick={() => input.current?.click()}><Icon name="add" className="h-4 w-4" />{t("documents.choose")}</Button>
-      <BareInput
-        ref={input}
-        data-testid="file-input"
-        type="file"
-        multiple
-        aria-label={t("documents.choose")}
-        className="sr-only"
-        onChange={(event) => {
-          onAdd(event.target.files);
-          event.target.value = "";
-        }}
-      />
-    </>
-  );
-}
-
-/** Files dropped anywhere on the page are added; while they're held over it, the page says so. */
-function DropAnywhere({ onDrop, children }: { onDrop: (files: FileList) => void; children: ReactNode }) {
-  // Counted, since moving over a row inside fires leave on the page before enter on the row.
-  const depth = useRef(0);
-  const [over, setOver] = useState(false);
-  const files = (event: DragEvent) => event.dataTransfer.types.includes("Files");
-  return (
-    <div
-      className="relative"
-      onDragEnter={(event) => {
-        if (!files(event)) return;
-        depth.current += 1;
-        setOver(true);
-      }}
-      onDragOver={(event) => {
-        if (files(event)) event.preventDefault();
-      }}
-      onDragLeave={() => {
-        depth.current = Math.max(0, depth.current - 1);
-        if (!depth.current) setOver(false);
-      }}
-      onDrop={(event) => {
-        if (!files(event)) return;
-        event.preventDefault();
-        depth.current = 0;
-        setOver(false);
-        onDrop(event.dataTransfer.files);
-      }}
-    >
-      {children}
-      {over ? (
-        <div data-testid="drop-here" className="pointer-events-none absolute inset-3 flex items-center justify-center rounded-lg border border-dashed border-accent-default bg-surface-sunken text-lg text-ink-primary">
-          {t("documents.drop")}
-        </div>
-      ) : null}
+    <div data-page>
+      <PageBar title={<TextLink href="/documents/all?view=folders" className="inline-flex items-center gap-2 text-md text-ink-secondary no-underline hover:text-ink-primary"><Icon name="chevronLeft" className="h-4 w-4" />{t("files.back")}</TextLink>}>
+        <h1 className="font-serif text-xl text-ink-primary">{t("documents.view.home")}</h1>
+      </PageBar>
+      <div className="px-5 pb-7 pt-5"><div className="mx-auto w-full max-w-reading"><HomeFolderView /></div></div>
     </div>
   );
 }
 
-function AddingList({ adding, onDismiss }: { adding: readonly Adding[]; onDismiss: (id: number) => void }) {
-  if (!adding.length) return null;
-  return (
-    <ul aria-label={t("documents.adding")} className="flex flex-col gap-1">
-      <Presence>
-        {adding.map((row) => (
-          <Rise as="li" key={row.id} settle="position" data-testid="upload-row" className="flex items-center gap-2 rounded-md bg-surface-sunken px-3 py-1 text-sm">
-            <Icon name={row.error ? "error" : "loading"} className={`h-3 w-3 shrink-0 ${row.error ? "text-status-danger" : "animate-spin text-ink-muted"}`} />
-            <span className="min-w-0 flex-1 truncate text-ink-primary">{row.name}</span>
-            {row.error ? <span role="alert" className="min-w-0 truncate text-status-danger">{row.error}</span> : <span className="text-ink-muted">{t("documents.addingOne")}</span>}
-            {row.error ? <IconButton icon="close" label={t("documents.dismissFailed", { name: row.name })} onClick={() => onDismiss(row.id)} /> : null}
-          </Rise>
-        ))}
-      </Presence>
-    </ul>
-  );
-}
-
-const STATUS_LABEL: Readonly<Record<string, StringKey>> = {
-  image: "documents.status.image",
-  encrypted: "documents.status.encrypted",
-  unsupported: "documents.status.unsupported",
-  too_large: "documents.status.tooLarge",
-  failed: "documents.status.failed",
-  no_text: "documents.status.noText",
-  empty: "documents.status.noText",
-};
-
-function StatusBadge({ status }: { status: string | undefined }) {
-  if (status === "pending") {
-    return (
-      <span data-testid="document-status" className="flex shrink-0 items-center gap-1 text-sm text-ink-muted">
-        <StatusDot tone="running" />
-        {t("documents.status.pending")}
-      </span>
-    );
-  }
-  const label = status ? STATUS_LABEL[status] : undefined;
-  return label ? (
-    <span data-testid="document-status">
-      <Badge tone={status === "failed" ? "danger" : "neutral"}>{t(label)}</Badge>
-    </span>
-  ) : null;
-}
-
-function Folders({ folders, current, onChoose }: { folders: readonly string[]; current: string; onChoose: (folder: string) => void }) {
-  const save = useSaveFolders();
-  const [name, setName] = useState("");
-  const row = (value: string, label: string) => (
-    <Pressable aria-current={current === value ? "true" : undefined} onClick={() => onChoose(value)} className={`focus-ring w-full truncate rounded-md px-2 py-1 text-left text-md transition-colors duration-fast ${current === value ? "bg-surface-sunken font-medium text-ink-primary" : "text-ink-secondary hover:bg-hover"}`}>
-      {label}
-    </Pressable>
-  );
-  return (
-    <nav aria-label={t("documents.folders")} className="flex min-w-0 flex-col gap-3">
-      {row(ALL_FOLDERS, t("documents.allFolders"))}
-      <Sortable label={t("documents.folders")} items={folders.map((folder) => ({ id: folder, label: folder, content: row(folder, folder) }))} onReorder={(ids) => save.mutate(ids)} />
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          const clean = name.trim();
-          if (clean && !folders.includes(clean)) save.mutate([...folders, clean]);
-          setName("");
-        }}
-      >
-        <Input aria-label={t("documents.newFolder")} placeholder={t("documents.newFolder")} value={name} onChange={(event) => setName(event.target.value)} />
-      </form>
-    </nav>
-  );
-}
-
-function ViewFilter({ view }: { view: DocumentView }) {
+/** Every file from mail, uploads and Posty, newest first or by folder. A file opens in place, and
+ *  going back finds the list as it was. */
+export function DocumentsScreen() {
   const router = useRouter();
-  const options: readonly { value: DocumentView; label: string }[] = [
-    { value: "all", label: t("documents.view.all") },
-    { value: "from-email", label: t("documents.view.email") },
-    { value: "uploaded", label: t("documents.view.uploaded") },
-    { value: "home", label: t("documents.view.home") },
-  ];
-  return <Segmented label={t("documents.view")} hideLabel value={view} options={options} onChange={(next) => router.push(`/documents/${next}`)} />;
-}
-
-export function DocumentsScreen({ view }: { view: DocumentView }) {
-  if (view === "home") {
-    return (
-      <Page wide label={t("nav.documents")}>
-        <PageHeader title={t("nav.documents")} />
-        <PageToolbar filters={<ViewFilter view={view} />} />
-        <HomeFolderView />
-      </Page>
-    );
-  }
-  return <Library view={view} />;
-}
-
-function LibraryRow({ document, list, onOpen, format }: { document: DocumentRow; list: readonly PreviewSource[]; onOpen: () => void; format: (value: string) => string }) {
-  const actions = useDocumentActions(document, [], list);
-  const status = document.risky ? <Badge tone="danger">{t("documents.riskyBadge")}</Badge> : <StatusBadge status={document.status} />;
-  return (
-    <ContextMenu items={actions}>
-      <ListRow
-        testid="document-row"
-        lead={<Icon name={fileIcon(document.name)} className="h-4 w-4 text-ink-muted" />}
-        title={document.name}
-        meta={
-          <span className="flex items-center gap-2">
-            <span>{sizeOf(document.size)}</span>
-            {document.place ? <><MetaDot /><span data-testid="document-place">{document.place}</span></> : null}
-            {document.folder ? <><MetaDot /><span>{document.folder}</span></> : null}
-            {(document.tags ?? []).map((tag) => <span key={tag} className="flex items-center gap-2"><MetaDot />{tag}</span>)}
-          </span>
-        }
-        onOpen={onOpen}
-        trailing={
-          <>
-            {status}
-            <span className="text-sm tabular-nums text-ink-muted">{format(document.date)}</span>
-          </>
-        }
-      />
-    </ContextMenu>
-  );
-}
-
-function Library({ view }: { view: Exclude<DocumentView, "home"> }) {
-  const config = VIEWS[view];
-  const [query, setQuery] = useState("");
-  const [folder, setFolder] = useState(ALL_FOLDERS);
-  const sources = useOpenSource();
-  const format = useDateTime();
-  const library = useDocuments({ query, ...(config.source ? { source: config.source } : {}), ...(folder === ALL_FOLDERS ? {} : { folder }) });
-  const documents = library.data?.documents ?? [];
+  const params = useSearchParams();
+  const open = params.get("open");
+  const only = params.get("only");
+  const view = params.get("view") === "folders" ? "folders" : "recent";
+  const agent = useLeadName();
+  const [typed, setTyped] = useState("");
+  const words = useSettled(typed.trim());
+  const [limit, setLimit] = useState(AT_ONCE);
+  const input: ListDocuments = { query: words, limit, ...(only === "none" ? { filed: false } : only && only in ONLY ? { source: only as "email" | "upload" | "home" } : {}) };
+  const library = useFiles(input);
+  // The words the lines on screen answer: a new search shows once it has its answer.
+  const [found, setFound] = useState(words);
+  if (!library.isPlaceholderData && found !== words) setFound(words);
+  const rows = useMemo(() => library.data?.documents ?? [], [library.data]);
+  const total = library.data?.total ?? rows.length;
   const folders = library.data?.folders ?? [];
-  const list = useMemo(() => documents.map((row) => documentSource(row.key)), [documents]);
   const files = useAddFiles();
-  const canAdd = view !== "from-email";
+  const byFolder = view === "folders" && !found;
+  const menus = useFileMenus(folders);
+  const { line, handlers } = useLine();
+  const now = useNow();
+  const sections = useMemo(() => sectionsOf(rows, now), [rows, now]);
+
+  // Where the page stood, and where the file was seen, so opening and going back look like one thing moving.
+  const top = useRef(0);
+  const beside = useRef<HTMLDivElement>(null);
+  const [from, setFrom] = useState<Spot | null>(null);
+  const [back, setBack] = useState<Spot | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const last = useRef<string | null>(null);
+
+  const go = useCallback((changes: Record<string, string | null>, how: "push" | "replace" = "push") => {
+    const next = new URLSearchParams(window.location.search);
+    for (const [name, value] of Object.entries(changes)) {
+      if (value === null) next.delete(name);
+      else next.set(name, value);
+    }
+    router[how](`/documents/all${next.size ? `?${next}` : ""}`, { scroll: false });
+  }, [router]);
+
+  const openFile = useCallback((row: DocumentRow) => {
+    const page = beside.current?.getBoundingClientRect();
+    setFrom(page?.width ? { left: page.left, top: page.top, width: page.width } : null);
+    top.current = document.getElementById("main")?.scrollTop ?? 0;
+    go({ open: row.key });
+  }, [go]);
+  const close = useCallback(() => go({ open: null }), [go]);
+  // The lines as they stand on the page, which is the order the arrow keys follow.
+  const step = useCallback((by: 1 | -1) => {
+    const keys = [...(list.current?.querySelectorAll<HTMLElement>("[data-file]") ?? [])].map((row) => row.dataset.file ?? "");
+    const next = keys[keys.indexOf(last.current ?? "") + by];
+    if (!next || !keys.includes(last.current ?? "")) return;
+    setFrom(null);
+    go({ open: next }, "replace");
+  }, [go]);
+  useLayoutEffect(() => {
+    if (open) last.current = open;
+    else if (last.current) {
+      list.current?.querySelector<HTMLElement>(`[data-file="${CSS.escape(last.current)}"] button`)?.focus({ preventScroll: true });
+      last.current = null;
+    }
+  }, [open]);
+  const settled = useCallback(() => setBack(null), []);
+
+  // The rows only draw again when what they show changes, not with every move of the pointer.
+  const itemsNow = useRef(menus.file);
+  useLayoutEffect(() => { itemsNow.current = menus.file; });
+  const known = folders.join("\n");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the menus change with the folders, and only then
+  const items = useCallback((row: DocumentRow): MenuItem[] => itemsNow.current(row), [known, agent]);
+  const when = useRecentDate();
+  const fileRow = (row: DocumentRow) => <FileRow key={row.key} row={row} when={when(row.date)} words={found} items={items} onOpen={openFile} />;
+
+  const more = rows.length < total && limit < MOST;
+  const month = (date: Date) => new Intl.DateTimeFormat(undefined, { month: "long", ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }) }).format(date);
   const body = (
-    <Page wide label={t(config.title)}>
-      <PageHeader title={t("nav.documents")} action={canAdd ? <AddFiles onAdd={files.add} /> : undefined} />
-      <PageToolbar
-        search={<SearchField label={t("documents.search")} value={query} onChange={setQuery} />}
-        extra={
+    <section data-page aria-label={t("nav.documents")}>
+      <PageHeader
+        title={t("nav.documents")}
+        action={
           <>
-            <Select quiet label={t("documents.folders")} value={folder} options={[{ value: ALL_FOLDERS, label: t("documents.allFolders") }, ...folders.map((name) => ({ value: name, label: name }))]} onChange={setFolder} />
-            <Dialog title={t("documents.manageFolders")} trigger={<IconButton icon="settings" label={t("documents.manageFolders")} />}>
-              <Folders folders={folders} current={folder} onChoose={setFolder} />
-            </Dialog>
+            <Segmented label={t("files.show")} hideLabel value={view} options={[{ value: "recent", label: t("files.recent") }, { value: "folders", label: t("files.folders") }]} onChange={(next) => { setTyped(""); go({ view: next === "folders" ? next : null, only: null }); }} />
+            <AddFiles onAdd={files.add} />
           </>
         }
-        filters={<ViewFilter view={view} />}
       />
-      <AddingList adding={files.adding} onDismiss={files.finish} />
-      {query.trim() ? <MeaningNotice /> : null}
-      {library.isPending ? <Skeleton className="h-6 w-full" /> : null}
-      {library.isError ? <ErrorState title={t("documents.error")} onRetry={() => void library.refetch()} /> : null}
-      {library.isSuccess && documents.length === 0 ? <EmptyState icon="documents" title={t(query ? "documents.none" : "documents.empty")} /> : null}
-      {documents.length ? (
-        <ListGroup title={folder === ALL_FOLDERS ? t("documents.allFiles") : folder} detail={tn("documents.fileCount", documents.length)}>
-          {documents.map((document) => <LibraryRow key={document.key} document={document} list={list} onOpen={() => sources.open(documentSource(document.key), list)} format={format} />)}
-        </ListGroup>
-      ) : null}
-    </Page>
+      <div className="files px-5 pb-7 pt-5">
+        <div className="mx-auto flex w-full max-w-reading flex-col gap-5">
+          <SearchField wide label={t("documents.search")} placeholder={t("files.find")} value={typed} onChange={(value) => { setTyped(value); setLimit(AT_ONCE); }} />
+          {only && only in ONLY && !byFolder ? (
+            <Pressable title={t("files.only.clear")} aria-label={`${t(ONLY[only] as StringKey, { agent })}. ${t("files.only.clear")}`} onClick={() => go({ only: null })} className="flex h-control items-center gap-2 self-start rounded-md bg-selected px-3 text-md text-ink-primary">
+              {t(ONLY[only] as StringKey, { agent })}
+              <Icon name="close" className="h-3 w-3" />
+            </Pressable>
+          ) : null}
+          <AddingList adding={files.adding} onDismiss={files.finish} />
+          {found ? <MeaningNotice /> : null}
+          {/* The page of the line being looked at stands beside this, in the margin. */}
+          <div ref={list} data-testid="file-list" className="relative flex flex-col gap-5" {...handlers}>
+            {byFolder ? <FolderSections items={menus.folder} row={fileRow} onNew={menus.newFolder} onUnfiled={() => go({ view: null, only: "none" })} /> : (
+              <>
+                {library.isPending ? <><Skeleton className="h-6 w-full" /><Skeleton className="h-6 w-full" /><Skeleton className="h-6 w-full" /></> : null}
+                {library.isError ? <ErrorState title={t("documents.error")} onRetry={() => void library.refetch()} /> : null}
+                {library.isSuccess && !rows.length ? (found || only ? <EmptyState icon="search" title={t("documents.none")} /> : <EmptyState icon="documents" title={t("files.empty")} description={t("files.empty.text")} />) : null}
+                {found && rows.length ? <FileSectionBox title={tn("files.found", total)} rows={rows} first={rows.length}>{fileRow}</FileSectionBox> : null}
+                {found ? null : sections.map((section, index) => (
+                  <FileSectionBox
+                    key={section.id}
+                    title={section.month ? month(section.month) : t(section.id === "today" ? "files.section.today" : "files.section.week")}
+                    rows={section.rows}
+                    // The last month may go on past what's loaded, so it has no honest count to fold behind.
+                    first={section.id === "today" || section.id === "week" || limit > AT_ONCE || (more && index === sections.length - 1) ? section.rows.length : FIRST}
+                  >
+                    {fileRow}
+                  </FileSectionBox>
+                ))}
+                {more ? <div className="px-3"><Button variant="quiet" loading={library.isPlaceholderData} onClick={() => setLimit(Math.min(limit + AT_ONCE, MOST))}>{t("files.more")}</Button></div> : null}
+              </>
+            )}
+            {open ? null : <PageBeside ref={beside} line={line} words={found} from={back} onShown={settled} />}
+          </div>
+        </div>
+      </div>
+      {menus.dialogs}
+    </section>
   );
-  return canAdd ? <DropAnywhere onDrop={files.add}>{body}</DropAnywhere> : body;
+  return (
+    <>
+      <ScrollTo open={Boolean(open)} top={top} />
+      {/* The list stays as it was behind an open file: its search, its place and what was unfolded. */}
+      <div hidden={Boolean(open)}><DropAnywhere onDrop={files.add}>{body}</DropAnywhere></div>
+      {open ? <FileView key={open} fileKey={open} known={rows.find((row) => row.key === open)} words={found} from={from} folders={folders} onBack={close} onClosed={setBack} onStep={step} /> : null}
+    </>
+  );
 }

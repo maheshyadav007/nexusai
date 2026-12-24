@@ -1,4 +1,4 @@
-import { PushPin, PushPinSlash,
+import { DownloadSimple, PushPin, PushPinSlash,
   Checks,
   Funnel,
   BellSimpleSlash,
@@ -38,6 +38,7 @@ export const PHOSPHOR = {
   more: DotsThree,
   thinking: Lightbulb,
   copy: Copy,
+  download: DownloadSimple,
   skipped: Minus,
   connectors: PuzzlePiece,
   computer: Desktop,

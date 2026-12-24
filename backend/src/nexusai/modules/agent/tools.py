@@ -77,7 +77,8 @@ from nexusai.modules.agent.prompt_data import untrusted
 from nexusai.modules.connectors import module as connectors
 from nexusai.modules.documents.module import get_document as _get_document
 from nexusai.modules.documents.module import list_documents as _list_documents
-from nexusai.modules.mail import accounts, outgoing, store
+from nexusai.modules.mail import accounts, outgoing, readers, store
+from nexusai.modules.mail.extract import extract_safely, looks_like_text
 from nexusai.modules.mail.module import run_search
 from nexusai.modules.planner import module as planner
 
@@ -1369,6 +1370,11 @@ class _AppCommand(BaseModel):
 class _ReadDocument(BaseModel):
     key: str = Field(description="The document's marker, as shown, such as [doc:m:123:2].")
     offset: int = paging.offset_field()
+    pages: list[int] | None = Field(
+        default=None,
+        description="Page numbers of a PDF to see as pictures, at most 5: for a chart, a stamp, "
+        "handwriting or the layout. Pages with no words are shown without asking.",
+    )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
@@ -1601,7 +1607,7 @@ ALWAYS_SHOWN = frozenset(
 # What session.md has it reach for first is shown, so a smaller model needn't search for its steps:
 # matters, documents, and every list it checks before making something.
 LEAD_SHOWN = ALWAYS_SHOWN | {
-    "read_item", "search_matters", "search_mail", "search_documents", "read_thread",
+    "read_item", "search_matters", "search_mail", "search_documents", "read_thread", "read_document",
     "list_mail", "update_mail", "draft_reply", "draft_forward", "list_drafts",
     "list_tasks", "list_reminders", "create_tasks", "create_reminders", "list_mail_folders",
     "list_rules", "list_routines", "list_panels", "wake_me",
@@ -1920,6 +1926,45 @@ SCREENSHOT = (
 )
 
 
+def _may_look(ctx: Context, session: str, key: str, judging: bool) -> bool:
+    """Judging mail as it arrives stays with words: it runs on every email, with nobody asking. A
+    picture in mail a folder keeps from the AI is only looked at when the person asks."""
+    if judging or signals.asked_by_person(ctx, session) or not key.startswith("m:"):
+        return not judging
+    thread = get_document(GetDocument(key=key), ctx).document.thread_id
+    return thread is None or not signals.hidden_threads(ctx, [thread])
+
+
+def document_said(
+    ctx: Context, key: str, offset: int = 0, pages: list[int] | None = None, *, looks: bool = True
+) -> tuple[str, list[str]]:
+    """A document as the model is told it, with what it's shown as pictures. Whatever couldn't be
+    read is always said, with why."""
+    preview = get_document(GetDocument(key=key), ctx)
+    document, text = preview.document, preview.text
+    note = ""
+    shown: list[str] = []
+    if looks and (offset == 0 or pages):
+        note, shown = pictures.beside(ctx, key, document.name, pages)
+    said = [note] if note else []
+    if document.status == "pending":
+        said.append(f"[{document.name} is still being read. Try again in a moment.]")
+    elif not text and not shown:
+        why = document.status_reason or "No text was found in it."
+        said.append(f"[{document.name} couldn't be read: {why} Tell the person.]")
+    elif document.status_reason and not shown:
+        said.append(f"[{document.status_reason}]")
+    if readers.PICTURE_MARK in text:
+        said.append(
+            f"[{readers.PICTURE_MARK} marks a picture inside this file, which you can't see. Say so"
+            " if the answer may be in it.]"
+        )
+    # Looking at pages again doesn't need the words again.
+    if text and not pages:
+        said.append(paging.part(text, offset, "read_document", f'key="{key}"'))
+    return "\n".join(said), shown
+
+
 def _connector_tool(ctx: Context, session: str, tool: connectors.AgentTool) -> StructuredTool:
     def use(tool_call_id: str, **arguments: Any) -> str:
         def work() -> str:
@@ -2088,8 +2133,21 @@ def build_tools(
                     "bad_input",
                     next_move="List it with list_files, then read the files in it.",
                 )
-            text = target.read_text("utf-8", errors="replace")
-            return paging.part(text, offset, "read_file", f'path="{path}"')
+            data = target.read_bytes()
+            if looks_like_text(data) and not data.startswith(b"%PDF"):
+                text = data.decode("utf-8", "replace")
+                return paging.part(text, offset, "read_file", f'path="{path}"')
+            # A PDF, Word or other file that isn't plain text, which came out as raw bytes.
+            found = extract_safely(target.name, data)
+            why = f"[{found.reason}]\n" if found.reason else ""
+            if not found.text:
+                return results.not_done(
+                    f"{target.name} has no text to read here. {found.reason or ''}".strip(),
+                    "bad_input",
+                    next_move="Tell the person. Attached to the chat, a picture or a scan can be"
+                    " looked at.",
+                )
+            return why + paging.part(found.text, offset, "read_file", f'path="{path}"')
 
         return _guarded(
             ctx,
@@ -2419,10 +2477,10 @@ def build_tools(
                 f"- {a.filename}: {citations.mark(citations.DOCUMENT, f'm:{m.id}:{a.index}')}"
                 for m in recent
                 for a in m.attachments
-                if a.kind in {"attachment", "calendar"}
+                if a.kind in {"attachment", "calendar", "inline"}
             ]
             manifest = (
-                "Attachments (read_document reads them; draft_reply and draft_forward attach them by marker):\n"
+                "Attachments and pictures (read_document reads them and shows you pictures; draft_reply and draft_forward attach them by marker):\n"
                 + "\n".join(attachments)
                 + "\n\n"
                 if attachments
@@ -3933,23 +3991,25 @@ def build_tools(
             False, work,
         )  # fmt: skip
 
-    def read_document(key: str, tool_call_id: str, offset: int = 0) -> str:
+    def read_document(
+        key: str, tool_call_id: str, offset: int = 0, pages: list[int] | None = None
+    ) -> tuple[str, dict[str, list[str]] | None]:
         key = kinds.key_of(key)
+        shown: list[str] = []
+        judging = allowed is not None and "record_triage" in allowed
 
         def work() -> str:
             try:
-                preview = get_document(GetDocument(key=key), ctx)
-                text = preview.text or (
-                    f"No extracted text is available for {preview.document.name}. "
-                    f"Status: {preview.document.status}. "
-                    f"{preview.document.status_reason or 'Image-only documents may need OCR; encrypted files need an unlocked copy.'}"
+                said, found = document_said(
+                    ctx, key, offset, pages, looks=_may_look(ctx, session, key, judging)
                 )
             except CommandError as error:
                 return error.message
+            shown.extend(found)
             citations.note(ctx.bus.db, session, citations.DOCUMENT, key, opened=True)
-            return _untrusted(paging.part(text, offset, "read_document", f'key="{key}"'))
+            return _untrusted(said)
 
-        return _guarded(
+        answer = _guarded(
             ctx,
             session,
             tool_call_id,
@@ -3962,6 +4022,7 @@ def build_tools(
             work,
             marks_untrusted=True,
         )
+        return answer, {"pictures": shown} if shown else None
 
     catalog: list[StructuredTool] = []
 
@@ -4010,7 +4071,7 @@ def build_tools(
             ),
         ]
     )
-    specs: list[tuple[Callable[..., str], type[BaseModel], str]] = [
+    specs: list[tuple[Callable[..., Any], type[BaseModel], str]] = [
         (
             find_tools,
             _FindTools,
@@ -4309,7 +4370,8 @@ def build_tools(
         (
             read_document,
             _ReadDocument,
-            "Read the full text of a document, by its key from a search or list.",
+            "Read a document or an email's attachment or picture, by its key. Scanned pages and "
+            "pictures are shown to you.",
         ),
         (list_files, _Folder, "See what's in a folder you're allowed to reach."),
         (
@@ -4413,6 +4475,10 @@ def build_tools(
             description=description,
             args_schema=schema,
             return_direct=func.__name__ in ENDS_THE_RUN,
+            # Beside its words it hands over which pictures go with them.
+            response_format="content_and_artifact"
+            if func.__name__ == "read_document"
+            else "content",
         )
         for func, schema, description in specs
         # A job another agent owns (jobs.py) is withheld. Judging mail and the brief are never in

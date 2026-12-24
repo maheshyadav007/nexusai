@@ -20,6 +20,7 @@ How NexusAI's agents are checked on the real model, what each run costs, and wha
 | `make eval-skills` | Whether agents load the right skill, or none. 12 cases | Code | About 4,000 tokens, 1 call |
 | `make eval-mail` | The original mail-judging cases, personal-mail style | Code | About 3,000 tokens, 1 call |
 | `uv run python evals/tool_eval.py --runs "6 Luna:light,6.1 Terra:medium"` | Whether the lead picks the right tool for 18 plain requests, from its real prompt and starting tools, following `find_tools` as a run would. Cases name old and new tool names, so it grades before and after a rename | Code: the first tool that isn't `find_tools` | About 9,000 tokens, 1 to 3 calls |
+| `uv run python evals/files_eval.py --run "6 Luna:medium"` | Eight questions about made-up files in the real app: a crooked scan, a clause in a PDF, a signature on its scanned page, a seven-page scan, a locked PDF, a scan and a pasted screenshot in mail, and something the file doesn't say | Code: the facts in the answer, and the page or words it points to | About 25,000 tokens, 1 to 5 calls |
 | `uv run python evals/regrade.py evals/results/<file>.json` | Grades saved mail-matrix answers again with today's expectations | Code | Free |
 
 Each run saves its results, and the team eval its full transcript, to `evals/results/`. Every runner is proven with a scripted model in `tests/` before it spends anything.

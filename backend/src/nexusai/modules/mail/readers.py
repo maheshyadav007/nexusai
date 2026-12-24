@@ -20,6 +20,9 @@ import olefile
 PAGE_MARK = "[Page {}]"
 SLIDE_MARK = "[Slide {}]"
 SHEET_MARK = "[Sheet: {}]"
+# A picture inside an Office file isn't shown to the model, so its place is marked.
+PICTURE_MARK = "[Picture]"
+NOTES_MARK = "Notes: {}"
 CELL_MARK = "[Cell {}]"
 LISTING_LIMIT = 2000
 # Old Word and PowerPoint keep text as UTF-16 or as single bytes in this code page.
@@ -76,19 +79,30 @@ def read_pdf(data: bytes) -> str:
     return _joined(f"{PAGE_MARK.format(n)}\n{text}" for n, text in pages if text.strip())
 
 
-def read_docx(data: bytes) -> str:
-    from docx import Document
+def _docx_blocks(part: Any) -> list[str]:
     from docx.table import Table
 
-    document = Document(io.BytesIO(data))
     blocks = []
-    for item in document.iter_inner_content():
+    for item in part.iter_inner_content():
         if isinstance(item, Table):
             blocks.append(_table([cell.text for cell in row.cells] for row in item.rows))
             continue
         heading = HEADING_STYLE.match(item.style.name or "") if item.style else None
         blocks.append(f"{'#' * int(heading.group(1))} {item.text}" if heading else item.text)
-    return _joined(blocks)
+        blocks += [PICTURE_MARK] * len(item._p.xpath(".//pic:pic"))
+    return blocks
+
+
+def read_docx(data: bytes) -> str:
+    from docx import Document
+
+    document = Document(io.BytesIO(data))
+    heads, feet = [], []
+    for section in document.sections:
+        heads += _docx_blocks(section.header)
+        feet += _docx_blocks(section.footer)
+    # The same header is on every section, and is said once.
+    return _joined([*dict.fromkeys(heads), *_docx_blocks(document), *dict.fromkeys(feet)])
 
 
 def read_docm(data: bytes) -> str:
@@ -104,13 +118,38 @@ def read_docm(data: bytes) -> str:
     return _joined(blocks)
 
 
+# A formula whose result was never saved, as files made by scripts have.
+NO_RESULT = re.compile(rb"<f[^>]*>[^<]*</f>\s*(?:<v\s*/>|<v></v>)?\s*</c>")
+
+
+def _lacks_results(data: bytes) -> bool:
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return any(
+            NO_RESULT.search(archive.read(name))
+            for name in archive.namelist()
+            if name.startswith("xl/worksheets/") and name.endswith(".xml")
+        )
+
+
 def read_xlsx(data: bytes) -> str:
     from openpyxl import load_workbook
 
-    book = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-    return _joined(
-        _sheet(sheet.title, sheet.iter_rows(values_only=True)) for sheet in book.worksheets
-    )
+    def rows_of(*, values: bool) -> dict[str, Iterable[Iterable[Any]]]:
+        book = load_workbook(io.BytesIO(data), read_only=True, data_only=values)
+        return {sheet.title: sheet.iter_rows(values_only=True) for sheet in book.worksheets}
+
+    sheets = rows_of(values=True)
+    if _lacks_results(data):
+        # The formula itself says more than an empty cell.
+        written = rows_of(values=False)
+        sheets = {
+            name: [
+                [formula if value is None else value for value, formula in zip(*pair, strict=True)]
+                for pair in zip(rows, written[name], strict=True)
+            ]
+            for name, rows in sheets.items()
+        }
+    return _joined(_sheet(name, rows) for name, rows in sheets.items())
 
 
 def read_xls(data: bytes) -> str:
@@ -123,13 +162,30 @@ def read_xls(data: bytes) -> str:
     )
 
 
+def _pptx_words(shapes: Iterable[Any]) -> Iterator[str]:
+    from pptx.enum.shapes import MSO_SHAPE_TYPE
+
+    for shape in shapes:
+        if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+            yield from _pptx_words(shape.shapes)
+        elif getattr(shape, "has_table", False):
+            yield _table([cell.text for cell in row.cells] for row in shape.table.rows)
+        elif shape.has_text_frame:
+            yield shape.text_frame.text
+        elif hasattr(shape, "image") or getattr(shape, "has_chart", False):
+            yield PICTURE_MARK
+
+
 def read_pptx(data: bytes) -> str:
     from pptx import Presentation
 
     deck = Presentation(io.BytesIO(data))
     slides = []
     for number, slide in enumerate(deck.slides, 1):
-        words = [s.text_frame.text for s in slide.shapes if s.has_text_frame and s.text_frame.text]
+        words = [text for text in _pptx_words(slide.shapes) if text]
+        notes = slide.notes_slide.notes_text_frame if slide.has_notes_slide else None
+        if notes is not None and notes.text.strip():
+            words.append(NOTES_MARK.format(notes.text))
         if words:
             slides.append("\n".join([SLIDE_MARK.format(number), *words]))
     return _joined(slides)

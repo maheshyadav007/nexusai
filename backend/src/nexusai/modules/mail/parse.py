@@ -10,6 +10,9 @@ from email import message_from_bytes, policy
 from email.message import EmailMessage
 from email.utils import getaddresses, parsedate_to_datetime
 from html.parser import HTMLParser
+from io import BytesIO
+
+from PIL import Image
 
 SUBJECT_PREFIX = re.compile(
     r"^\s*((re|fw|fwd|aw|sv|vs|antw|tr|rv|ref|رد|答复|回复|转发)\s*(\[\d+\])?\s*[:：]\s*)+", re.I
@@ -137,6 +140,8 @@ class Part:
     content_id: str | None
     disposition: str | None
     sha256: str
+    # A picture's width and height in pixels.
+    sides: tuple[int, int] = (0, 0)
 
 
 @dataclass
@@ -203,6 +208,15 @@ def walk_parts(message: EmailMessage) -> list[EmailMessage]:
     return [part for part in message.walk() if not part.is_multipart()]
 
 
+def _sides(body: bytes) -> tuple[int, int]:
+    """Read from the picture's first bytes, without opening the rest."""
+    try:
+        with Image.open(BytesIO(body)) as picture:
+            return picture.size
+    except OSError, ValueError, SyntaxError, Image.DecompressionBombError:
+        return (0, 0)
+
+
 def parse_message(raw: bytes) -> ParsedMessage:
     message = message_from_bytes(raw, policy=policy.default)
     assert isinstance(message, EmailMessage)
@@ -258,6 +272,7 @@ def parse_message(raw: bytes) -> ParsedMessage:
                 content_id=content_id,
                 disposition=disposition,
                 sha256=hashlib.sha256(body).hexdigest(),
+                sides=_sides(body) if kind.startswith("image/") else (0, 0),
             )
         )
 

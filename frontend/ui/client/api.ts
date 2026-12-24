@@ -5,6 +5,7 @@ import type { ExportData, ExportStarted, GetResources, Resources } from "./contr
 import type { ChatEntries, ChatThings, FindChatThings, ListChatEntries } from "./contracts.generated";
 import type { EditQueued, GetSessionQueue, ListUnreadAnswers, QueueMessage, RemoveQueued, SessionQueue, UnreadAnswers } from "./contracts.generated";
 import type { GetRoutineDay, ListWakeUps, RoutineDay, SaveRoutine, SaveWakeUp, SkipRoutine, WakeUp, WakeUpId, WakeUpList } from "./contracts.generated";
+import type { DocumentLook, GetPageText, LookAtDocument, PageText, RemoveFolder, RenameFolder } from "./contracts.generated";
 import type { GetSubjectTags, SubjectTags } from "./contracts.generated";
 import type { HiddenFromAi, HideByRule, HideFromAi, HideFromAiPreview, HidePreview, UndoHide } from "./contracts.generated";
 import type { ConnectMcpConnection, ListMcpCalls, ListMcpConnections, McpCalls, McpConnection, McpConnectionAdded, McpConnections, PrepareMcpConnection, RemoveMcpConnection, UpdateMcpConnection } from "./contracts.generated";
@@ -349,6 +350,8 @@ interface Commands {
   "mail.send": [SendDraft, MailDone];
   "documents.update": [UpdateDocument, DocumentDone];
   "documents.saveFolders": [SaveFolders, DocumentDone];
+  "documents.renameFolder": [RenameFolder, DocumentDone];
+  "documents.removeFolder": [RemoveFolder, DocumentDone];
   "documents.remove": [RemoveDocument, DocumentDone];
   "documents.readAgain": [ReadDocumentAgain, DocumentDone];
   "semantic.download": [DownloadModel, SemanticStatus];
@@ -554,6 +557,8 @@ interface Queries {
   "semantic.status": [GetSemanticStatus, SemanticStatus];
   "documents.list": [ListDocuments, DocumentLibrary];
   "documents.get": [GetDocument, DocumentPreview];
+  "documents.look": [LookAtDocument, DocumentLook];
+  "documents.pageText": [GetPageText, PageText];
   "pst.imports": [GetPstImports, PstImports];
   "panels.board": [GetPanelBoard, PanelBoard];
   "panels.results": [GetPanelResults, PanelResults];
