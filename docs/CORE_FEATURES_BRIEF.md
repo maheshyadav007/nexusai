@@ -9,7 +9,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - FR-2 🟡 Plain error on wrong login, stays on step
 - FR-3 🟡 Resumes where you left off
 - FR-4 🟡 Inbox opens while mail downloads
-- FR-5 🟡 Checklist of what's left, then gone
+- FR-5 🟡 What's left of setup, first in the letter, then gone
 - FR-6 🟡 Empty pages explain themselves
 
 ## 2. Shell
@@ -23,6 +23,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - SH-8 🟡 One offline banner, self-recovers
 - SH-9 ☑️ Tab reaches everything, visible focus, Esc closes
 - SH-10 ☑️ `?` shows shortcuts
+- SH-11 ☑️ Left bar: one-ink icons, rows in line
 
 ## 3. Mail sync
 - MA-1 ☑️ Add POP3/IMAP, Test connection

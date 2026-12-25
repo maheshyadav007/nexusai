@@ -5,7 +5,7 @@ Designed, chosen and built 2026-12-24. Pictures, video and script: `output/todo-
 ## The page
 
 - **One page, "To do".** A reminder is a to-do with a time. Two pages made the person look twice to know what today holds. Routines stays apart: that is Posty's work, this is the person's.
-- **Two weeks on top**, one mark per to-do: done is grey, late is an amber outline, the next timed one is red. Drop a to-do on a day to move it. Same marks as the Routines ruler.
+- **Two weeks on top**, one mark per to-do: done is grey, late is an amber outline, the next timed one is red. Drop a to-do on a day to move it. Same marks as the Routines ruler. A day says only its name, and its date on hover (2026-12-25: both together were cluttered, and cut off beside Posty).
 - **Add** is one line: the words stay as typed, and the day, time, person and note are set by clicking.
 - **Day:** Today (late first), Suggested, Later, No date. Later has no month headings; long sections fold.
 - **Pinned groups:** a room or person the person pins becomes a group. Nothing else is grouped. See below.

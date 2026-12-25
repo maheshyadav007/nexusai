@@ -149,7 +149,7 @@ export function SearchBox() {
           <Icon name="search" />
         </Pressable>
       ) : (
-        <Pressable data-testid="search-open" onClick={() => setOpen(true)} className="focus-ring flex h-control w-full items-center gap-2 rounded-md border border-line-subtle bg-surface-page px-3 text-left text-md text-ink-muted transition-colors duration-fast hover:bg-hover">
+        <Pressable data-testid="search-open" onClick={() => setOpen(true)} className="focus-ring flex h-control w-full items-center gap-3 rounded-sm border border-line-subtle bg-surface-page px-2 text-left text-xs text-ink-muted transition-colors duration-fast hover:bg-hover">
           <Icon name="search" className="h-4 w-4 shrink-0" />
           <span className="min-w-0 flex-1 truncate">{t("search.box")}</span>
           <Kbd>{t(onMac ? "search.shortcut.mac" : "search.shortcut")}</Kbd>

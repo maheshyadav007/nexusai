@@ -2,10 +2,13 @@
 
 import { useState, type DragEvent } from "react";
 import { RulerSquare, type RulerMark } from "./DayRuler";
+import { Tooltip } from "./Tooltip";
 
 export interface RulerDay {
   id: string;
   name: string;
+  /** The day with its date, on hover. */
+  date: string;
   /** Its full name and what's on it, for a screen reader. */
   label: string;
   marks: readonly RulerMark[];
@@ -43,7 +46,9 @@ export function DaysRuler({ label, days, carried, onDrop }: { label: string; day
               {rest ? <span className="text-xs tabular-nums text-ink-muted">+{rest}</span> : null}
             </span>
             <span aria-hidden className={`border-l ${day.first ? "h-3" : "mb-1 h-2"} ${day.today ? "border-t-2 border-l-line-strong border-t-time-now" : "border-line-strong"}`} />
-            <span aria-hidden className={`mt-1 truncate text-center text-sm tabular-nums ${day.today ? "font-medium text-time-now" : day.weekend ? "text-ink-faint" : "text-ink-muted"}`}>{day.name}</span>
+            <Tooltip content={day.date}>
+              <span aria-hidden className={`mt-1 truncate text-center text-sm tabular-nums ${day.today ? "font-medium text-time-now" : day.weekend ? "text-ink-faint" : "text-ink-muted"}`}>{day.name}</span>
+            </Tooltip>
           </li>
         );
       })}

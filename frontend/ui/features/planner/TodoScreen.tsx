@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import appConfig from "@/app.config.json";
 import { useNow } from "@/ui/client/clock";
+import { useDateOnly } from "@/ui/client/format";
 import { groupsOf, localNow, NO_DATE, pinOf, todosOf, todoView, twoWeeks, type Todo, type When } from "@/ui/client/todos";
 import type { Task } from "@/ui/client/contracts.generated";
 import { useReminders, useTasks, useTodoPins } from "@/ui/client/work";
@@ -52,13 +53,15 @@ function useView(): [View, (view: View) => void] {
 function Weeks({ todos, now, next, adding, onOpen, onDrop }: { todos: readonly Todo[]; now: string; next: Todo | undefined; adding: When; onOpen: (todo: Todo) => void; onDrop: (key: string, day: string) => void }) {
   const today = now.slice(0, 10);
   const dayWord = useDayWord(today);
+  const dateOnly = useDateOnly();
   const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
   const days = twoWeeks(todos, now, next).map(({ day, todos: on }, index) => {
     const date = new Date(`${day}T12:00`);
     const marks = on.map(({ todo, tone }) => ({ id: todo.key, tone, label: todo.title, onOpen: () => onOpen(todo) }));
     return {
       id: day,
-      name: day === today ? t("todo.day.today") : `${weekday.format(date)} ${date.getDate()}`,
+      name: day === today ? t("todo.day.today") : weekday.format(date),
+      date: `${weekday.format(date)} ${dateOnly(day)}`,
       label: tn("todo.weeks.day", on.length, { day: dayWord(day, true) }),
       marks: adding.due === day ? [{ id: "new", tone: "new" as const, label: t("todo.weeks.new") }, ...marks] : marks,
       today: day === today,

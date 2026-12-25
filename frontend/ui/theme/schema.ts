@@ -8,7 +8,7 @@ const pixels = z.string().regex(/^\d+px$/, "Whole pixels only, like 13px");
 const typeSizes = z.strictObject({ xs: pixels, sm: pixels, md: pixels, lg: pixels, xl: pixels, title: pixels, display: pixels, hero: pixels });
 // One step of type: each size with its own line, and the line long text is read on.
 const typeStep = z.strictObject({ size: typeSizes, line: typeSizes, reading: pixels });
-const spaceStep = z.record(z.string(), pixels).refine((space) => "heading" in space && "closing" in space && "control" in space && "header" in space, "A theme needs the heading, closing, control and header spaces");
+const spaceStep = z.record(z.string(), pixels).refine((space) => "heading" in space && "closing" in space && "control" in space && "row" in space && "header" in space, "A theme needs the heading, closing, control, row and header spaces");
 const layer = z.string().regex(/^\d+$/);
 // default: accent as text and marks. fill: buttons and other things you press, with fillOn on them.
 const accent = z.strictObject({ default: hex, hover: hex, bright: hex, on: hex, fill: hex, fillHover: hex, fillOn: hex });
@@ -66,7 +66,7 @@ export const themeSchema = z
     // The scale (1–7), and named spaces reused wherever the same gap is meant (2026-12-05):
     // heading, the extra room under a page's heading before its content; closing, the room above
     // a closing note such as the brief's P.S.; control, the one height of every control (buttons,
-    // fields, tabs, menus' triggers) so things on one row line up; header, a page's header row:
+    // fields, tabs, menus' triggers) so things on one row line up; row, a left bar row (2026-12-25); header, a page's header row:
     // a control with space-2 above and below, centred on the sidebar's Search box (2026-12-14).
     space: spaceStep,
     // Corners nest: a card's radius minus its padding is the radius of a control inside it.

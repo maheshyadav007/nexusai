@@ -255,7 +255,12 @@ def test_brief_runs_without_history_and_feedback_targets_immutable_artifact(
             client.post("/api/queries/today.view").json()
         )
     )
-    wait(lambda: agent.current().active_turn(first["prep_session"]) is None)
+    # The run is marked done a moment after its turn ends, and until then a second one is refused.
+    wait(
+        lambda: (
+            not db.fetch_all("SELECT 1 FROM trigger_runs WHERE status IN ('pending', 'running')")
+        )
+    )
     script.replies = brief_replies("Second brief.")
     post(client, "schedules.runNow", {"id": identifier})
     second = wait(
