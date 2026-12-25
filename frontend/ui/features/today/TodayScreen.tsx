@@ -1,6 +1,5 @@
 "use client";
 
-import { SortMailCard } from "./SortMailCard";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -574,8 +573,6 @@ export function TodayScreen() {
           {lead ? <div className="absolute right-0 top-0"><WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(dayNow)} time={sealedAt ? time(sealedAt) : ""} note={sealedAt ? t("today.brief.seal.updated") : ""} /></div> : null}
         </header>
         <ProblemLine />
-        {/* Until it's sorted the AI reads nothing, so this comes before everything else. */}
-        <SortMailCard />
         <SetupWelcome />
         {/* Week is kept for developer options while its use is judged (2026-11-29). */}
         {developer ? (

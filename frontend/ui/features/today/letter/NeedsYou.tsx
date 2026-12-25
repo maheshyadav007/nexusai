@@ -20,7 +20,7 @@ import { Reveal, Tick } from "@/ui/primitives/Motion";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { t, type StringKey } from "@/ui/strings";
-import { SetupRing, useSetup, type SetupStep } from "../FinishSetup";
+import { SetupRing, SORTING, useSetup, type SetupStep } from "../FinishSetup";
 import { useMatterActions } from "../matters/matterActions";
 import { matterHref, useMatterDoneWithUndo } from "../matters/parts";
 import { More } from "./More";
@@ -115,8 +115,8 @@ function SetupLine({ step }: { step: SetupStep }) {
   return (
     <Line
       testid="setup-line" title={t(step.title)} lead={<SetupRing done={done} total={total} />} onOpen={action?.loading ? undefined : press}
-      items={canWait ? [{ id: "later", label: t("finish.later"), onSelect: () => later.mutate(false) }] : []}
-      meta={t("nav.setup.count", { done, total })}
+      items={canWait && step.id !== SORTING ? [{ id: "later", label: t("finish.later"), onSelect: () => later.mutate(false) }] : []}
+      hint={t("nav.setup.count", { done, total })}
       action={action ? action.href ? <ButtonLink variant="primary" href={action.href}>{t(action.label)}</ButtonLink> : <Button variant="primary" loading={action.loading ?? false} onClick={action.run}>{t(action.label)}</Button> : null}
     >
       <p role={step.tone === "failed" ? "alert" : undefined} className="break-words text-xl text-ink-primary"><strong className="font-medium">{t(step.title)}.</strong> {step.detail}</p>

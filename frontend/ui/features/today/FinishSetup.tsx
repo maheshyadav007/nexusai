@@ -126,21 +126,36 @@ function StepList({ steps }: { steps: SetupStep[] }) {
 // Without these nothing else can happen, so they keep setup on Today: no Later.
 const NEEDED = new Set(["mail", "model"]);
 const SORT = "/mail/sort";
+export const SORTING = "sorting";
+
+/** Shown while a new mailbox waits to be sorted, since the AI reads nothing until it is. It stays
+ *  whatever setup's Later says. */
+function useSortStep(): SetupStep | null {
+  const ready = useHomeReady();
+  // Kept current by events (mail.sortChanged), so nothing here asks again on a timer.
+  const data = useQuery({ queryKey: ["mail-sort"], queryFn: () => query("mail.sort.get", {}), enabled: ready }).data;
+  if (data?.state !== "ready" && data?.state !== "preparing") return null;
+  // The same figure the sorting page starts with: what it would keep from the AI.
+  const automated = (data.senders ?? []).filter((sender) => sender.side === "ignores").reduce((n, sender) => n + sender.count, 0) + (data.calendar ?? 0);
+  const detail = data.state === "preparing" ? t("mail.sort.card.preparing") : automated ? t("mail.sort.card.ready", { count: automated.toLocaleString() }) : t("mail.sort.card.none");
+  return { id: SORTING, title: "mail.sort.card.title", detail, tone: "waiting", action: { label: "mail.sort.card.open", href: SORT } };
+}
 
 /** Where setup stands, for Today's letter and the sidebar's row: how far along, the lines the letter
  *  shows, and whether it's on Today or waiting in the sidebar after Later. */
 export function useSetup() {
   const onboarding = useOnboarding();
   const { steps, loaded, failed } = useSteps();
+  const sort = useSortStep();
   const left = steps.filter((step) => step.tone !== "done");
   const needed = left.some((step) => NEEDED.has(step.id));
   const unfinished = Boolean(loaded && onboarding.data?.completed && left.length);
   // Later moves it to the sidebar, except when reading failed or something needed is missing.
   const onToday = unfinished && (failed || needed || !onboarding.data?.checklist_dismissed);
-  // Sorting has its own card above the letter, so its step isn't said twice.
-  const sorting = left.some((step) => step.action?.href === SORT);
+  // Until it's sorted the AI reads nothing, so that line is first, and reading's own step isn't said too.
   const now = left.filter((step) => (needed ? NEEDED.has(step.id) || step.tone === "failed" : step.action || step.tone === "running") && step.action?.href !== SORT);
-  const lines = !onToday ? [] : now.length || sorting ? now : left.slice(0, 1);
+  const going = !onToday ? [] : now.length || sort ? now : left.slice(0, 1);
+  const lines = sort ? [sort, ...going] : going;
   return { steps, lines, done: steps.length - left.length, total: steps.length, canWait: !failed && !needed, inSidebar: unfinished && !onToday };
 }
 

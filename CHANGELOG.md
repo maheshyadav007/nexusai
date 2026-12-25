@@ -5,7 +5,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-25
 
 **Changed**
-- What's left of setup is now the first line of Today's letter, with a filled button, instead of a box above it. Right-click it for Later.
+- What's left of setup, and "Sort my mail" for a new mailbox, are now the first lines of Today's letter, each with a filled button, instead of boxes above it. Right-click a setup line for Later.
 
 ## 2026-12-24
 
