@@ -1659,8 +1659,16 @@ class SetBuiltInRoutine(BaseModel):
 NightPart = Literal["corrections", "habits", "drafts", "tidy"]
 
 
-# How many nights from one to the next.
-NightEvery = Literal[1, 3, 7]
+class NightNote(BaseModel):
+    """One thing a night noted or reworded, as it wrote it."""
+
+    # The memory row.
+    id: int
+    text: str
+    # The version to go back to when it reworded a note it had, or none when the note is new.
+    before: int | None = None
+    # False once something newer stands in its place, or the person has answered it.
+    can_undo: bool = True
 
 
 class NightRun(BaseModel):
@@ -1669,8 +1677,8 @@ class NightRun(BaseModel):
     id: int
     time: str
     state: Literal["running", "paused", "done", "skipped", "failed"]
-    # What was learned that night, in its own words, newest first. Not the ones they declined.
-    notes: list[str] = Field(default_factory=list)
+    # What was learned that night, newest first. Not what they declined, undid or wrote over.
+    notes: list[NightNote] = Field(default_factory=list)
     error: str | None = None
 
 
@@ -1688,7 +1696,9 @@ class ScheduleList(BaseModel):
     # Its agent's name, and HH:MM in this computer's time.
     night_shift_name: str = ""
     night_shift_time: str | None = None
-    night_shift_every: NightEvery = 1
+    # How many days from one run to the next, and when that is.
+    night_shift_every: int = 1
+    night_shift_next: str | None = None
     # The latest nights, newest first.
     nights: list[NightRun] = Field(default_factory=list)
     night_parts: dict[NightPart, bool] = Field(default_factory=dict)
@@ -1713,7 +1723,8 @@ class SetDefaults(BaseModel):
     live_mail_enabled: bool | None = None
     morning_brief_enabled: bool | None = None
     night_shift_enabled: bool | None = None
-    night_shift_every: NightEvery | None = None
+    night_shift_every: int | None = Field(default=None, ge=1, le=7)
+    night_shift_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     night_parts: dict[NightPart, bool] | None = None
 
 

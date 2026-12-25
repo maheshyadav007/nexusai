@@ -319,7 +319,8 @@ Each ships alone on its own branch, passes `make check` with the fake model, and
 - **A found fact must be backed** by what the tools showed. An order, a secret, a private topic or a guess about the person isn't kept as a fact.
 - **Order of a night:** corrections, tidying, chats, habits, drafts.
 - **Tidying runs each night.** Pairs already compared are in `night_checked` and are compared again only when one of them changes. Found notes don't expire.
-- **How often** is `night_every`: 1, 3 or 7 nights.
+- **How often** is `night_every`, 1 to 7 days, at the time in its own schedule row. A new time is kept even on a day it already ran (`night_moved`).
+- **What it learned** is on its own sheet on Routines, with Undo per note. Not on Today (the person, 2026-12-26).
 
 **Order:** 1, then 2. After that 3, 4, 5 and 6 are independent, but all touch `night_shift.py`, so one at a time.
 

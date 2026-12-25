@@ -1,9 +1,12 @@
 import type { MemoryRow, SaveMemory } from "../../client/contracts.generated";
 
 /** The memory a `write_memory` call saved, read from what the tool told the agent:
- * "Saved as memory 12 …", "Changed memory 12 …" or "Kept as a suggestion (memory 12)". */
-export function savedPreference(output: unknown): { id: number; suggested: boolean } | null {
+ * "Saved as memory 12 …", "Changed memory 12 …" or "Kept as a suggestion (memory 12)". What the
+ * agent found out itself is "Noted as memory 12 …" or "Changed memory 12, …", and is `found`. */
+export function savedPreference(output: unknown): { id: number; suggested: boolean; found?: true } | null {
   if (typeof output !== "string") return null;
+  const found = /^(?:Noted as memory (\d+)\b|Changed memory (\d+),)/.exec(output);
+  if (found) return { id: Number(found[1] ?? found[2]), suggested: false, found: true };
   const saved = /^(?:Saved as|Changed) memory (\d+)\b/.exec(output);
   if (saved) return { id: Number(saved[1]), suggested: false };
   const suggested = /^Kept as a suggestion \(memory (\d+)\)/.exec(output);

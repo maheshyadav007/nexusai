@@ -9,6 +9,9 @@ describe("instructions", () => {
     expect(savedPreference("Saved as memory 12 in the brief; it applies from the next run.")).toEqual({ id: 12, suggested: false });
     expect(savedPreference("Changed memory 5 in Mail agent. Tell them in a few words.")).toEqual({ id: 5, suggested: false });
     expect(savedPreference("Kept as a suggestion (memory 3); it isn't used until they confirm it.")).toEqual({ id: 3, suggested: true });
+    expect(savedPreference("Noted as memory 7, used from the next chat. No need to mention it.")).toEqual({ id: 7, suggested: false, found: true });
+    expect(savedPreference("Changed memory 7, used from the next chat. No need to mention it.")).toEqual({ id: 7, suggested: false, found: true });
+    expect(savedPreference("Already known as memory 7. Carry on.")).toBeNull();
     expect(savedPreference("Not done: there's no memory 4.")).toBeNull();
     expect(savedPreference(undefined)).toBeNull();
   });

@@ -294,6 +294,17 @@ def set_built_in(ctx: Context, kind: str, enabled: bool) -> None:
             )
 
 
+def set_built_in_time(ctx: Context, kind: str, time: str) -> None:
+    """At this time on this computer's clock from now on, on or off."""
+    with ctx.bus.db.transaction() as tx:
+        tx.execute(
+            "UPDATE schedules SET time = ?, timezone = ? WHERE kind = ?",
+            (time, system_timezone(), kind),
+        )
+    if built_in_on(ctx, kind):
+        set_built_in(ctx, kind, True)
+
+
 def set_hourly(ctx: Context, enabled: bool) -> None:
     """The Mail agent's hourly run, which the person turns on through its setting."""
     rows = ctx.bus.db.fetch_all("SELECT * FROM schedules WHERE kind = 'mail-hourly'")

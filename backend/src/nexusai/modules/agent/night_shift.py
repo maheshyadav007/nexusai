@@ -14,9 +14,9 @@ import threading
 from collections import Counter
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 import structlog
 from pydantic import BaseModel, Field, ValidationError
@@ -25,7 +25,7 @@ from nexusai.contracts.agent import (
     GuardRules,
     MemoryRow,
     MemoryTopic,
-    NightEvery,
+    NightNote,
     NightPart,
     NightRun,
 )
@@ -1153,51 +1153,97 @@ def _unfinished(db: Database) -> int | None:
 
 def nights(db: Database) -> list[NightRun]:
     """The latest nights, with what each one noted: the notes it wrote or reworded while it ran,
-    without the ones they declined."""
-    found = []
-    for row in db.fetch_all(
-        "SELECT * FROM night_runs WHERE kind = 'nightly' ORDER BY id DESC LIMIT ?", (NIGHTS_SHOWN,)
-    ):
-        notes = db.fetch_all(
-            "SELECT m.text FROM memory m JOIN memory_versions v ON v.memory = m.id"
-            " WHERE v.author = ? AND m.status != 'declined' AND v.time >= ? AND v.time <= ?"
-            " AND (v.version = 1 OR json_extract(v.snapshot, '$.text') != (SELECT"
-            " json_extract(p.snapshot, '$.text') FROM memory_versions p"
-            " WHERE p.memory = v.memory AND p.version = v.version - 1))"
-            " GROUP BY m.id ORDER BY m.id DESC",
-            (AGENT, row["started"], row["finished"] or memory_rows.now()),
+    without the ones they declined, undid or wrote over."""
+    return [
+        NightRun(
+            id=row["id"],
+            time=row["started"],
+            state=row["state"],
+            notes=_noted(db, row["started"], row["finished"] or memory_rows.now()),
+            error=row["error"],
         )
-        found.append(
-            NightRun(
-                id=row["id"],
-                time=row["started"],
-                state=row["state"],
-                notes=[note["text"] for note in notes],
-                error=row["error"],
-            )
+        for row in db.fetch_all(
+            "SELECT * FROM night_runs WHERE kind = 'nightly' ORDER BY id DESC LIMIT ?",
+            (NIGHTS_SHOWN,),
         )
-    return found
+    ]
+
+
+def _noted(db: Database, started: str, finished: str) -> list[NightNote]:
+    rows = db.fetch_all(
+        "WITH said AS (SELECT memory, version, time, author,"
+        " json_extract(snapshot, '$.text') AS text FROM memory_versions),"
+        " wrote AS (SELECT v.memory, MIN(v.version) AS first, MAX(v.version) AS last FROM said v"
+        " LEFT JOIN said p ON p.memory = v.memory AND p.version = v.version - 1"
+        " WHERE v.author = ? AND v.time >= ? AND v.time <= ?"
+        " AND (v.version = 1 OR v.text != p.text) GROUP BY v.memory)"
+        " SELECT m.id, w.first, v.text, m.text AS now,"
+        " EXISTS (SELECT 1 FROM said l WHERE l.memory = m.id AND l.version > w.last"
+        " AND l.author != v.author) AS answered,"
+        " EXISTS (SELECT 1 FROM said l WHERE l.memory = m.id AND l.version > w.last"
+        " AND l.author != v.author AND l.text != v.text) AS rewritten"
+        " FROM wrote w JOIN memory m ON m.id = w.memory"
+        " JOIN said v ON v.memory = w.memory AND v.version = w.last"
+        " WHERE m.status != 'declined' ORDER BY m.id DESC",
+        (AGENT, started, finished),
+    )
+    return [
+        NightNote(
+            id=row["id"],
+            text=row["text"],
+            before=row["first"] - 1 or None,
+            can_undo=not row["answered"] and row["now"] == row["text"],
+        )
+        for row in rows
+        if not row["rewritten"]
+    ]
 
 
 EVERY_KEY = "night_every"
+# When the person last set its time, so that time is kept even on a day it already ran.
+MOVED_KEY = "night_moved"
 
 
-def every(db: Database) -> NightEvery:
-    """How many nights from one to the next: each one, until the person changes it."""
-    rows = db.fetch_all("SELECT value FROM agent_defaults WHERE key = ?", (EVERY_KEY,))
-    return cast(NightEvery, int(rows[0]["value"])) if rows else 1
+def _default(db: Database, key: str) -> str | None:
+    rows = db.fetch_all("SELECT value FROM agent_defaults WHERE key = ?", (key,))
+    return str(rows[0]["value"]) if rows else None
+
+
+def every(db: Database) -> int:
+    """How many days from one run to the next: each one, until the person changes it."""
+    return int(_default(db, EVERY_KEY) or 1)
+
+
+def _earliest(db: Database) -> date | None:
+    """The first day it may run again, or none when nothing holds it back. The clock still comes
+    round every day, so a longer gap needs no schedule of its own."""
+    rows = db.fetch_all(
+        "SELECT MAX(started) AS last FROM night_runs WHERE state = 'done' AND kind = 'nightly'"
+    )
+    last = rows[0]["last"]
+    if not last or last < (_default(db, MOVED_KEY) or ""):
+        return None
+    return datetime.fromisoformat(last).astimezone().date() + timedelta(days=every(db))
 
 
 def _too_soon(db: Database) -> bool:
-    """Whether the last one that finished is nearer than the person asked for. The clock still
-    comes round every night, so a longer gap needs no schedule of its own."""
+    earliest = _earliest(db)
+    return earliest is not None and datetime.now().astimezone().date() < earliest
+
+
+def next_run(db: Database) -> str | None:
+    """When it runs next, or none while it's off."""
     rows = db.fetch_all(
-        "SELECT MAX(finished) AS last FROM night_runs WHERE state = 'done' AND kind = 'nightly'"
+        "SELECT next_run FROM schedules WHERE kind = ? AND enabled = 1", (scheduler.NIGHT_KIND,)
     )
-    if not rows[0]["last"]:
-        return False
-    last = datetime.fromisoformat(rows[0]["last"]).astimezone().date()
-    return (datetime.now().astimezone().date() - last).days < every(db)
+    if not rows or not rows[0]["next_run"]:
+        return None
+    due = datetime.fromisoformat(rows[0]["next_run"]).astimezone()
+    earliest = _earliest(db)
+    if earliest is not None and due.date() < earliest:
+        # The same time on the clock, whatever the clocks do in between.
+        due = datetime.combine(earliest, due.time()).astimezone()
+    return due.astimezone(UTC).isoformat()
 
 
 def in_a_chat(db: Database) -> bool:

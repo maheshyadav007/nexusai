@@ -228,3 +228,19 @@ test("PC-25 pointing at a source number shows the exact lines, and a click opens
   await signed.click();
   await expect(page.getByTestId("pdf-frame")).toHaveAttribute("src", /#page=3$/);
 });
+
+test("IL-53 what Posty finds is Noted in the chat, with Undo", async ({ page, request }) => {
+  const fact = "The Apollo files are in the team drive, under Final";
+  const { id } = (await post(request, "/api/commands/session.create", { title: "Apollo files" })) as { id: string };
+  await page.goto(`/agent/sessions/${id}?view=full`);
+  await settle(page);
+  await say(page, tool("write_memory", { text: fact, kind: "fact", topic: "found" }));
+  const line = page.getByRole("note").filter({ hasText: "Noted:" });
+  await expect(line).toContainText(fact);
+  await shot(page, "IL-53");
+  const active = async () => ((await post(request, "/api/queries/memory.list", { status: "active" })).rows as { text: string }[]).some((row) => row.text === fact);
+  expect(await active()).toBe(true);
+  await line.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("note").filter({ hasText: "Undone:" })).toContainText(fact);
+  expect(await active()).toBe(false);
+});
