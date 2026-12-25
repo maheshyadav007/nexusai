@@ -82,8 +82,8 @@ export function ThreadRowView({ thread, excerpt, href, active = false, highlight
   const onHover = pick?.selecting ? "visible" : "invisible group-hover:visible group-focus-within:visible";
   return (
     <ContextMenu items={actions}>
-    <div className="group relative">
-    <Link href={href ?? `/mail/all/${thread.id}`} draggable onDragStart={(event) => startDrag(event, (picked?.has(thread.id) ? [...picked.values()] : [thread]).map((row) => ({ id: row.id, subject: row.subject, category: row.category ?? null, category_source: row.category_source ?? null, why: row.why ?? null })))} aria-current={active ? "page" : undefined} className={`focus-ring flex items-start gap-2 border-b border-line-subtle px-3 py-2 transition-colors duration-fast ${active || pick?.checked ? "bg-selected" : "group-hover:bg-hover"}`}>
+    <div className="group relative mx-2">
+    <Link href={href ?? `/mail/all/${thread.id}`} draggable onDragStart={(event) => startDrag(event, (picked?.has(thread.id) ? [...picked.values()] : [thread]).map((row) => ({ id: row.id, subject: row.subject, category: row.category ?? null, category_source: row.category_source ?? null, why: row.why ?? null })))} aria-current={active ? "page" : undefined} className={`focus-ring flex items-start gap-2 rounded-md p-2 transition-colors duration-fast ${active || pick?.checked ? "bg-selected" : "group-hover:bg-hover"}`}>
       <span aria-hidden className={`mt-1 h-2 w-2 shrink-0 rounded-full ${unread ? "bg-accent-default" : ""} ${pick ? (pick.selecting ? "invisible" : "group-hover:invisible group-focus-within:invisible") : ""}`} />
       <span className="flex min-w-0 flex-1 flex-col gap-px">
         {/* Two lines (2026-12-14): what it's about, then who, as a reader scans; the body's first
@@ -132,11 +132,11 @@ export function ThreadRowView({ thread, excerpt, href, active = false, highlight
     </Link>
     {pick ? (
       // Beside the link, not in it: a control inside a link is two things to click at once.
-      <span className={`absolute left-2 top-3 ${onHover}`} onPointerDownCapture={(event) => { shift.current = event.shiftKey; }}>
+      <span className={`absolute left-1 top-3 ${onHover}`} onPointerDownCapture={(event) => { shift.current = event.shiftKey; }}>
         <Checkbox label={t("mail.selectRow", { subject })} hideLabel checked={pick.checked} onChange={(checked) => pick.onChange(checked, shift.current)} />
       </span>
     ) : null}
-    <span className="invisible absolute right-2 top-2 flex items-center rounded-md bg-surface-raised shadow-raised group-hover:visible group-focus-within:visible">
+    <span className="invisible absolute right-1 top-2 flex items-center rounded-md bg-surface-raised shadow-raised group-hover:visible group-focus-within:visible">
       <IconButton icon="archive" label={t("mail.archive")} onClick={() => moveWithUndo([thread], "archive", from)} />
       <IconButton icon="trash" label={t("mail.delete")} onClick={() => moveWithUndo([thread], "trash", from)} />
       <IconButton icon="markUnread" label={t(unread ? "mail.markRead" : "mail.markUnread")} onClick={() => setRead.mutate({ id: thread.id, read: unread })} />

@@ -7,6 +7,7 @@ import { Button } from "@/ui/primitives/Button";
 import { Field } from "@/ui/primitives/Field";
 import { Input, Textarea } from "@/ui/primitives/Input";
 import { Select } from "@/ui/primitives/Select";
+import { DateField, TimeField } from "@/ui/shell/WhenFields";
 import { t, type StringKey } from "@/ui/strings";
 import { MoreOptions, runOptions, savedRunOptions } from "./RunOptions";
 import { RoutineFrame, type InPlace } from "./routines/RoutineFrame";
@@ -93,8 +94,8 @@ export function ScheduleForm({ initial, template, inPlace, onSaved }: { initial?
           {every === "year" ? <Select label={t("schedules.month")} value={month} options={MONTHS.map((value) => ({ value: String(value), label: monthName(value) }))} onChange={setMonth} /> : null}
           {every === "month" || every === "year" ? <Select label={t("schedules.monthDay")} value={monthDay} options={Array.from({ length: LAST_DAY }, (_, index) => ({ value: String(index + 1), label: index + 1 === LAST_DAY && every === "month" ? t("schedules.lastDay") : String(index + 1) }))} onChange={setMonthDay} /> : null}
           {every === "week" ? <Select label={t("schedules.weekday")} value={weekday} options={WEEKDAYS.map((key, index) => ({ value: String(index), label: t(key) }))} onChange={setWeekday} /> : null}
-          {every === "once" ? <Input type="date" aria-label={t("schedules.date")} value={date} onChange={(event) => setDate(event.target.value)} /> : null}
-          <Input type="time" required aria-label={t("schedules.time")} value={time} onChange={(event) => setTime(event.target.value)} />
+          {every === "once" ? <DateField label={t("schedules.date")} value={date} onChange={setDate} /> : null}
+          <TimeField label={t("schedules.time")} value={time} onChange={setTime} />
         </div>
       )}
     </Field>

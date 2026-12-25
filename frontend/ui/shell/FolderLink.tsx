@@ -58,8 +58,10 @@ export function FolderLink({ href, icon, tone, label, unread, active, depth = 0,
           <span aria-hidden className={`relative flex shrink-0 ${TONE_ICON[tone]}`}>{opens ? <BarIcon name={icon} filled={active} /> : <Icon name={icon} filled={active} />}</span>
         </Tooltip>
         <span className="relative min-w-0 flex-1 truncate">{label}</span>
-        {unread ? <span aria-hidden className="relative"><CountPop value={unread} className={`text-xs text-ink-muted ${opens ? "transition-opacity duration-fast group-hover/nav:opacity-0" : ""}`} /></span> : null}
+        {unread ? <span aria-hidden className={`relative ${opens ? "transition-opacity duration-fast group-hover/nav:opacity-0 group-focus-visible/nav:opacity-0" : ""}`}><CountPop value={unread} className="text-xs text-ink-muted" /></span> : null}
         {fold ? <Icon name="chevronDown" aria-hidden className={`relative h-3 w-3 shrink-0 text-ink-muted transition-transform duration-fast ${fold.open ? "" : "-rotate-90"}`} /> : null}
+        {/* The arrow takes the count's place. The count's own fade is a style of its own, so what hides
+            it is the box around it: hidden on itself, it stayed and the two lay over each other. */}
         {opens ? <Icon name="chevronRight" className="absolute right-2 h-3 w-3 text-ink-muted opacity-0 transition-opacity duration-fast group-hover/nav:opacity-100 group-focus-visible/nav:opacity-100" /> : null}
       </Link>)}
     </div>

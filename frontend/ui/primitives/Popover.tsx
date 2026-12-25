@@ -12,6 +12,8 @@ const SIZES = {
   panel: "w-dialog max-h-popover-fit overflow-y-auto p-3",
   // A short list to tick from, such as a filter's tags: a menu's width, scrolling inside.
   pick: "w-menu-min max-h-popover-fit overflow-y-auto p-1",
+  // The same for longer names with a count at the end, as a home's folders.
+  folders: "w-popover max-h-popover-fit overflow-y-auto p-1",
 } as const;
 
 /** tone "island": the black of the island it opens from, for the island's own panel. */

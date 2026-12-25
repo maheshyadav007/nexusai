@@ -15,7 +15,7 @@ import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { GrowFrom, type Spot } from "@/ui/primitives/Motion";
-import { PageBar } from "@/ui/primitives/Page";
+import { PageBar, PageBody } from "@/ui/primitives/Page";
 import { PaperPage } from "@/ui/primitives/PaperPage";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Select } from "@/ui/primitives/Select";
@@ -36,7 +36,7 @@ function Arrive({ number, mark }: { number: number; mark: number | null }) {
   const here = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const page = here.current?.parentElement?.querySelector(`[data-page-number="${number}"]`);
-    const box = here.current?.closest("main");
+    const box = here.current?.closest("[data-page-body]");
     if (!page || !box || (number === 0 && mark === null)) return;
     const { top, height } = page.getBoundingClientRect();
     const wanted = top + height * (mark ?? 0);
@@ -55,7 +55,7 @@ function OnePage({ fileKey, look, number, name, words, text }: { fileKey: string
   useEffect(() => {
     const node = box.current;
     if (!node || near) return;
-    const watch = new IntersectionObserver((seen) => { if (seen.some((entry) => entry.isIntersecting)) setNear(true); }, { root: node.closest("main"), rootMargin: "100% 0px" });
+    const watch = new IntersectionObserver((seen) => { if (seen.some((entry) => entry.isIntersecting)) setNear(true); }, { root: node.closest("[data-page-body]"), rootMargin: "100% 0px" });
     watch.observe(node);
     return () => watch.disconnect();
   }, [near]);
@@ -160,7 +160,7 @@ export function FileView({ fileKey, known, path = null, words = "", from = null,
   const failed = [document, reader].find((one) => one.isError)?.error;
   const url = fileKey ? documentUrl(fileKey) : reader.data?.url;
   return (
-    <section data-page aria-label={name || t("documents.preview")} data-testid="file-view">
+    <section data-page aria-label={name || t("documents.preview")} data-testid="file-view" className="page-frame">
       <PageBar
         title={<Pressable onClick={onBack} className="flex items-center gap-2 rounded-sm text-md text-ink-secondary transition-colors duration-fast hover:text-ink-primary"><Icon name="chevronLeft" className="h-4 w-4" />{t("files.back")}</Pressable>}
         end={full && !row?.risky ? (
@@ -170,7 +170,7 @@ export function FileView({ fileKey, known, path = null, words = "", from = null,
           </>
         ) : null}
       />
-      <div className="px-5 pb-7 pt-6">
+      <PageBody><div className="px-5 pb-7 pt-6">
         <div className="mx-auto flex w-full max-w-reading flex-col gap-5">
           <ContextMenu items={row ? menus.file(row) : []}>
             <h1 className="-mx-3 rounded-md font-serif text-title text-ink-primary transition-colors duration-fast hover:bg-hover data-[state=open]:bg-hover">
@@ -189,7 +189,7 @@ export function FileView({ fileKey, known, path = null, words = "", from = null,
             </div>
           )}
         </div>
-      </div>
+      </div></PageBody>
       {menus.dialogs}
     </section>
   );

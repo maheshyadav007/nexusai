@@ -44,17 +44,19 @@ export function Section({ title, count, end, heading, fold, folded = false, mark
   const name = (
     <h2 className="font-serif text-xl text-ink-primary">
       {fold ? (
-        <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="group/fold flex h-control items-center gap-2 rounded-sm">
+        <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="group/fold relative flex h-control items-center gap-2 rounded-sm">
+          {/* In the margin before the name, so every arrow on a page is in one place, whatever the
+              name's length, and always there to see (2026-12-26). */}
+          <span className="absolute -left-4 text-ink-muted transition-colors duration-fast group-hover/fold:text-ink-primary"><Turn open={open}><Icon name="chevronRight" className="h-3 w-3" /></Turn></span>
           {title}
           {number}
           {open ? null : mark}
-          <span className={`text-ink-muted transition-opacity duration-fast group-hover/section:opacity-100 group-focus-visible/fold:opacity-100 ${open ? "opacity-0" : ""}`}><Turn open={open}><Icon name="chevronRight" className="h-3 w-3" /></Turn></span>
         </Pressable>
       ) : <span className="flex items-baseline gap-2">{title}{number}</span>}
     </h2>
   );
   return (
-    <section aria-label={title} className="group/section flex flex-col gap-1">
+    <section aria-label={title} className="flex flex-col gap-1">
       <div className="flex min-h-control items-center justify-between gap-3 px-3">
         {heading ? heading(name) : name}
         {end}

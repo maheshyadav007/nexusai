@@ -73,7 +73,7 @@ export function DropAnywhere({ onDrop, children }: { onDrop: (files: FileList) =
   const files = (event: DragEvent) => event.dataTransfer.types.includes("Files");
   return (
     <div
-      className="relative"
+      className="relative h-full"
       onDragEnter={(event) => {
         if (!files(event)) return;
         depth.current += 1;

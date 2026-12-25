@@ -34,13 +34,19 @@ export function Page({ children, wide = false, fill = false, workspace = false, 
   const [first, ...rest] = Children.toArray(children);
   if (isValidElement(first) && first.type === PageHeader) {
     return (
-      <Box data-page aria-label={label} className={`flex w-full flex-col ${fill ? "h-full min-h-0 overflow-hidden" : ""}`}>
+      <Box data-page aria-label={label} className="page-frame">
         {first}
-        <div className={`${column} pt-6`}>{rest}</div>
+        {fill ? <div className={`${column} pt-6`}>{rest}</div> : <PageBody><div className={`${column} pt-6`}>{rest}</div></PageBody>}
       </Box>
     );
   }
   return <Box data-page aria-label={label} className={`${column} pt-7 ${fill ? "h-full" : ""}`}>{children}</Box>;
+}
+
+/** What scrolls on a page: everything under its header, so the scrollbar starts there too and not
+ *  beside the page's name (2026-12-26). Its page is a `page-frame`. */
+export function PageBody({ children }: { children: ReactNode }) {
+  return <div data-page-body className="min-h-0 flex-1 overflow-y-auto">{children}</div>;
 }
 
 /** A page's name, its views right after it, a few words on what's here (a count), and its actions, in
@@ -86,10 +92,10 @@ function Renamed({ title, label, save }: { title: string; label: string; save: (
 
 /** The one header row (2026-12-25), the same on every page: its name, what goes beside it, actions at
  *  the end, a rule under. It lines up with the sidebar's search and the chat's header, so one line
- *  runs across the window, and it stays while the page scrolls. */
+ *  runs across the window, and it stays while what's under it scrolls. */
 export function PageBar({ title, children, end }: { title?: ReactNode; children?: ReactNode; end?: ReactNode }) {
   return (
-    <header data-testid="page-bar" className="sticky top-0 z-raised flex h-header shrink-0 items-center gap-4 border-b border-line-subtle bg-surface-page px-4">
+    <header data-testid="page-bar" className="flex h-header shrink-0 items-center gap-4 border-b border-line-subtle bg-surface-page px-4">
       {typeof title === "string" ? <h1 className="shrink-0 font-serif text-xl text-ink-primary">{title}</h1> : title}
       {children}
       {end ? <div className="-mr-2 ml-auto flex shrink-0 items-center gap-1">{end}</div> : null}

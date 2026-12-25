@@ -40,10 +40,10 @@ describe("the To do page", () => {
     expect(groups.map((group) => names(group.todos))).toEqual([["mail"], ["both"], []]);
   });
 
-  it("draws two weeks from Monday, the done on the day they were finished", () => {
+  it("draws two weeks from Monday, with only what's left to do", () => {
     const days = twoWeeks(todosOf([task({ due: "2026-12-22" }), task({ due: "2027-01-03" }), task({ due: "2026-12-30", status: "done", completed: new Date(2026, 11, 21, 9).toISOString() })], [], TODAY), NOW);
     expect([days[0]!.day, days[13]!.day]).toEqual(["2026-12-21", "2027-01-03"]);
-    expect(days.flatMap((day) => day.todos.map((one) => [day.day, one.tone]))).toEqual([["2026-12-21", "past"], ["2026-12-22", "problem"], ["2027-01-03", "ahead"]]);
+    expect(days.flatMap((day) => day.todos.map((one) => [day.day, one.tone]))).toEqual([["2026-12-22", "problem"], ["2027-01-03", "ahead"]]);
   });
 
   it("makes the same suggestion from several mails one line, and keeps past dates apart", () => {

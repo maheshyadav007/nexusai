@@ -11,7 +11,7 @@ const moved = (day: string, count: number) => { const date = at(day); date.setDa
 const STEPS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -WEEK, ArrowDown: WEEK };
 
 /** A month to pick a day from. One day is a Tab stop; the arrow keys go to the others. */
-export function Month({ value, today, previous, next, onPick }: { value: string | null; today: string; previous: string; next: string; onPick: (day: string) => void }) {
+export function Month({ value, today, previous, next, min, onPick }: { /** The first day that can be picked. */ min?: string; value: string | null; today: string; previous: string; next: string; onPick: (day: string) => void }) {
   const [on, setOn] = useState(value ?? today);
   const grid = useRef<HTMLDivElement>(null);
   const byKey = useRef(false);
@@ -45,7 +45,7 @@ export function Month({ value, today, previous, next, onPick }: { value: string 
       <div ref={grid} role="group" aria-label={name} onKeyDown={onKey} className="grid grid-cols-7 text-center text-md tabular-nums">
         {days.slice(0, WEEK).map((day) => <span key={day} aria-hidden className="py-1 text-sm text-ink-muted">{letters.format(at(day))}</span>)}
         {days.map((day) => (
-          <button key={day} type="button" data-day={day} tabIndex={day === on ? 0 : -1} aria-label={full.format(at(day))} aria-pressed={day === value} onClick={() => { setOn(day); onPick(day); }} className={`focus-ring h-control rounded-md transition-colors duration-fast ${day === value ? "bg-accent-fill font-medium text-accent-fillOn" : `hover:bg-hover ${day === today ? "font-medium text-time-now" : day < today || !day.startsWith(month) ? "text-ink-muted" : "text-ink-primary"}`}`}>
+          <button key={day} type="button" disabled={Boolean(min && day < min)} data-day={day} tabIndex={day === on ? 0 : -1} aria-label={full.format(at(day))} aria-pressed={day === value} onClick={() => { setOn(day); onPick(day); }} className={`focus-ring h-control rounded-md transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-60 ${day === value ? "bg-accent-fill font-medium text-accent-fillOn" : `hover:bg-hover ${day === today ? "font-medium text-time-now" : day < today || !day.startsWith(month) ? "text-ink-muted" : "text-ink-primary"}`}`}>
             {Number(day.slice(8))}
           </button>
         ))}

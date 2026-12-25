@@ -86,7 +86,7 @@ test("ST-5 notifications: kinds on or off, quiet hours, sound", async ({ page })
   await page.goto("/settings?section=notifications");
   // A link to the part lands on it, even while the parts above it are still loading.
   await expect(page.getByRole("switch", { name: "Quiet hours" })).toBeInViewport();
-  await expect(page.getByRole("textbox", { name: "From" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "From" })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Play sounds" })).toBeVisible();
   for (const kind of ["Important mail", "Something needs you", "A chat finished", "Reminders"]) await expect(page.getByRole("switch", { name: kind })).toBeVisible();
   // A kind turned off stays off (it's neither heard nor popped up: tests/alerts.test.ts).

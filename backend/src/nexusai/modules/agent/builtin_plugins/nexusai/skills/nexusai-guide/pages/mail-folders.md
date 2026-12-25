@@ -13,10 +13,10 @@ description: Priority, Read by {{agent.session.name}} and Kept private, folders,
 - Pointing at either half says what it means and lists its folders.
 - **Starred, Sent, Drafts, Archive**, and under More: All mail, Spam, Trash, and the labels from the mail account.
 
-## Folders as tabs
+## A page's folders
 
-- Opening Read by {{agent.session.name}} or Kept private shows all its mail, with its folders as tabs above the list (All first, then each folder with its unread count). As many as fit are shown; the rest are under "N more", which also has Manage folders….
-- Picking a folder that has folders inside it adds a second, smaller row of tabs for them. The folder being viewed always stays in view.
+- The name at the top of Read by {{agent.session.name}} or Kept private opens a list of all its folders with their unread counts, folders inside folders a step in, with All first and Manage folders last. The same list opens from the name of any of those folders.
+- Dragging emails over the name opens the list too, so they can be dropped on a folder.
 - "Filter this folder" waits behind the search icon in the list's header, with Unread, Starred and Attachments beside it (these work without words too); Esc closes it.
 
 ## The mail list

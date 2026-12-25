@@ -38,13 +38,12 @@ export interface RulerDay {
   date: string;
   /** Its full name and what's on it, for a screen reader. */
   label: string;
-  /** What's still open first: it's what the few squares show. */
   marks: readonly RulerMark[];
   today?: boolean;
   past?: boolean;
 }
 
-// Three small squares fit under a day; more is a count.
+// Three small squares fit under a day; more is their number alone.
 const MOST_ON_A_DAY = 3;
 const WEEK = 7;
 
@@ -56,7 +55,7 @@ export function DaysRuler({ label, days, carried, onDrop }: { label: string; day
   return (
     <ul aria-label={label} data-testid="days-ruler" className="flex">
       {days.map((day, index) => {
-        const rest = day.marks.length > MOST_ON_A_DAY ? day.marks.length - MOST_ON_A_DAY + 1 : 0;
+        const many = day.marks.length > MOST_ON_A_DAY;
         return (
           <li
             key={day.id}
@@ -73,8 +72,7 @@ export function DaysRuler({ label, days, carried, onDrop }: { label: string; day
             </Tooltip>
             {day.marks.length ? (
               <span className="flex h-3 items-center gap-1">
-                {day.marks.slice(0, rest ? MOST_ON_A_DAY - 1 : undefined).map((mark) => <RulerSquare key={mark.id} mark={mark} />)}
-                {rest ? <span className="text-xs tabular-nums text-ink-muted">+{rest}</span> : null}
+                {many ? <span aria-hidden className="text-sm tabular-nums text-ink-secondary">{day.marks.length}</span> : day.marks.map((mark) => <RulerSquare key={mark.id} mark={mark} />)}
               </span>
             ) : null}
           </li>

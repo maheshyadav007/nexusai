@@ -81,11 +81,11 @@ function EditRoutine({ detail, onDone, below }: { detail: RoutineDetail; onDone:
 }
 
 export function Loading() {
-  return <><PageBar title={<BackToRoutines />} /><RoutineColumn><Skeleton className="h-7 w-full" /></RoutineColumn></>;
+  return <div className="page-frame"><PageBar title={<BackToRoutines />} /><RoutineColumn><Skeleton className="h-7 w-full" /></RoutineColumn></div>;
 }
 
 export function Gone() {
-  return <><PageBar title={<BackToRoutines />} /><RoutineColumn><EmptyState icon="schedules" title={t("routine.gone")} /></RoutineColumn></>;
+  return <div className="page-frame"><PageBar title={<BackToRoutines />} /><RoutineColumn><EmptyState icon="schedules" title={t("routine.gone")} /></RoutineColumn></div>;
 }
 
 /** One routine: when it runs, what it does and how its runs went. Its facts turn into fields where
@@ -125,7 +125,7 @@ export function RoutinePage({ id }: { id: number }) {
     </div>
   );
   return (
-    <section data-page aria-label={routine.name} className="flex w-full flex-col">
+    <section data-page aria-label={routine.name} className="page-frame">
       {editing ? (
         <EditRoutine key={routine.version} detail={detail.data} onDone={() => router.replace(here)} below={recent} />
       ) : (

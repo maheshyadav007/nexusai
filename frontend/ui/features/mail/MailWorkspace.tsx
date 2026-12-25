@@ -21,7 +21,7 @@ import { PageBar } from "@/ui/primitives/Page";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { t, type StringKey } from "@/ui/strings";
 import { Composer } from "./Composer";
-import { FolderTabs, InnerFolderTabs } from "./FolderTabs";
+import { FolderMenu } from "./FolderMenu";
 import { NoAccount, SyncNotice, SyncProblem } from "./MailList";
 import { ListOrderContext, PickedContext, usePublishOrder } from "./listOrder";
 import { useMoveWithUndo } from "./threadActions";
@@ -122,7 +122,7 @@ function BulkBar({ picked, scope, from, onSet, onClear, children }: { picked: Pi
         <Checkbox label={t("mail.selectAll")} hideLabel checked={total > 0 && picked.size >= total} onChange={(checked) => (checked ? void all().then(onSet, (error: Error) => failed({ title: error.message, tone: "danger" })) : onClear())} />
         <span className="tabular-nums">{t("mail.selected", { count: threads.length })}</span>
       </span>
-      {/* The folders stay, so ticked rows can be dropped on one. */}
+      {/* The page's name stays, so ticked rows can be dropped on one of its folders. */}
       {children}
       <span className="flex shrink-0 items-center">
         <IconButton icon="archive" label={t("mail.archive")} onClick={done(() => moveWithUndo(threads, "archive", from))} />
@@ -219,7 +219,7 @@ function FilteredList({ text, words, role, category, location, base, title, sele
       {search.isSuccess && !hits.length ? <div className="p-3"><EmptyState icon="search" title={t("search.none")} /></div> : null}
       <ul ref={list} aria-label={title}>
         {hits.map((hit, index) => (
-          <li key={hit.thread.id} data-index={index} data-testid="thread-row" className="border-b border-line-subtle">
+          <li key={hit.thread.id} data-index={index} data-testid="thread-row">
             <ThreadRowView thread={hit.thread} excerpt={hit.excerpt} {...(words ? { highlight: words } : {})} href={`${base}/${hit.thread.id}`} active={pathname === `${base}/${hit.thread.id}`} pick={rowPick(selection, rows, index, hit.thread)} from={from} />
           </li>
         ))}
@@ -241,11 +241,11 @@ function dayName(iso: string): DayName {
   return at >= start.getTime() ? "yesterday" : "earlier";
 }
 
-/** The theme's control height in pixels, as the density setting makes it. */
-function useControlHeight(): number {
+/** The theme's header height in pixels, as the density setting makes it. */
+function useHeadingHeight(): number {
   const [height, setHeight] = useState(0);
   useEffect(() => {
-    const read = () => setHeight(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--space-control")) || 0);
+    const read = () => setHeight(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--space-header")) || 0);
     read();
     const watch = new MutationObserver(read);
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-density"] });
@@ -276,9 +276,9 @@ function ThreadList({ title, role, category, location, base, icon, empty, select
   const count = first?.data?.total ?? 0;
   // Rows are all one height and never measured one by one. Measuring moves the list under a
   // scrollbar being dragged, so the thumb would stop following the mouse.
-  // A day's heading (Today, Yesterday, Earlier) sits on the first row of its day, one control
+  // A day's heading (Today, Yesterday, Earlier) sits on the first row of its day, one header
   // tall, so a row with one is that much taller and every other row stays one height (2026-12-14).
-  const dayHeight = useControlHeight();
+  const dayHeight = useHeadingHeight();
   const pagesRef = useRef<ReturnType<typeof useThreadPages>>([]);
   const wantedRef = useRef<number[]>([]);
   const loadedAt = (index: number) => pagesRef.current[wantedRef.current.indexOf(Math.floor(index / PAGE_SIZE))]?.data?.threads[index % PAGE_SIZE];
@@ -358,7 +358,7 @@ function ThreadList({ title, role, category, location, base, icon, empty, select
             }
             if (!thread) {
               return (
-                <li key={`waiting-${item.index}`} {...{ style: { ...place, height: item.size } }} className="absolute left-0 top-0 flex w-full flex-col justify-center gap-2 border-b border-line-subtle p-3">
+                <li key={`waiting-${item.index}`} {...{ style: { ...place, height: item.size } }} className="absolute left-0 top-0 flex w-full flex-col justify-center gap-2 p-3">
                   <Skeleton className="h-4 w-full" />
                   <Skeleton className="h-4 w-full" />
                 </li>
@@ -368,7 +368,7 @@ function ThreadList({ title, role, category, location, base, icon, empty, select
             const day = opensDay(item.index);
             return (
               <li key={thread.id} data-index={item.index} ref={item.index === items[0]?.index ? measureOne : null} {...{ style: place }} data-testid="thread-row" className="absolute left-0 top-0 w-full">
-                {day ? <h2 data-testid="mail-day" className="flex h-control items-end border-b border-line-subtle px-4 pb-1 text-sm text-ink-muted">{t(`mail.day.${day}`)}</h2> : null}
+                {day ? <h2 data-testid="mail-day" className="flex h-header items-end px-4 pb-2 font-serif text-lg text-ink-primary">{t(`mail.day.${day}`)}</h2> : null}
                 <div data-row><ThreadRowView thread={thread} href={href} active={pathname === href} pick={rowPick(selection, rows, item.index, thread)} from={from} {...(role === "priority" ? { reason: priorityReason(thread, inPriority) } : {})} /></div>
               </li>
             );
@@ -429,9 +429,9 @@ export function MailWorkspace({ folder, category = null, location = null, childr
     <ListOrderContext.Provider value={order}>
     <PickedContext.Provider value={selection.picked}>
     <div className="mail-page flex h-full flex-col">
-      {selection.picked.size ? <BulkBar picked={selection.picked} scope={scope} from={from} onSet={selection.set} onClear={selection.clear}><FolderTabs folder={folder} category={category} /></BulkBar> : (
+      {selection.picked.size ? <BulkBar picked={selection.picked} scope={scope} from={from} onSet={selection.set} onClear={selection.clear}><FolderMenu title={title} folder={folder} category={category} /></BulkBar> : (
         <PageBar
-          title={title}
+          title={<FolderMenu title={title} folder={folder} category={category} />}
           end={
             <>
               <SyncNotice />
@@ -439,14 +439,11 @@ export function MailWorkspace({ folder, category = null, location = null, childr
               <NewMessage />
             </>
           }
-        >
-          <FolderTabs folder={folder} category={category} />
-        </PageBar>
+        />
       )}
     {/* With room, the list and what's open side by side; beside the chat or on a small window, one at a time. */}
     <div className="flex min-h-0 flex-1">
       <section aria-label={title} data-reading-now={reading || undefined} className="mail-list min-h-0 shrink-0 flex-col border-line-subtle">
-        <InnerFolderTabs folder={folder} category={category} />
         {location ? <FolderProgress name={location} /> : null}
         {filtering ? (
           // The field on its own line, the chips under it: a list is too narrow for both on one, and

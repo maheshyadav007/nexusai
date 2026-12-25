@@ -6,7 +6,7 @@ import { Icon } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
 import { Field, FieldRows } from "@/ui/primitives/Field";
 import { Input } from "@/ui/primitives/Input";
-import { PageBar } from "@/ui/primitives/Page";
+import { PageBar, PageBody } from "@/ui/primitives/Page";
 import { BareTextarea } from "@/ui/primitives/Pressable";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { t } from "@/ui/strings";
@@ -29,7 +29,7 @@ export function BackToRoutines() {
 }
 
 export function RoutineColumn({ children }: { children: ReactNode }) {
-  return <div className="mx-auto flex w-full max-w-reading flex-col gap-6 px-5 pb-7 pt-6">{children}</div>;
+  return <PageBody><div className="mx-auto flex w-full max-w-reading flex-col gap-6 px-5 pb-7 pt-6">{children}</div></PageBody>;
 }
 
 /** The name, the fields and the buttons of a routine's form: a stack in the New panel, or in place
@@ -42,7 +42,7 @@ export function RoutineFrame({ inPlace, name, nameLabel, onName, ready, pending,
   const problem = error ? <p role="alert" className="text-md text-status-danger">{error.message}</p> : null;
   if (inPlace) {
     return (
-      <form data-testid="routine-edit" onSubmit={submitted}>
+      <form data-testid="routine-edit" className="page-frame" onSubmit={submitted}>
         <PageBar
           title={<BackToRoutines />}
           end={

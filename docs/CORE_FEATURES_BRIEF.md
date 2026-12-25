@@ -26,6 +26,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - SH-11 ☑️ Left bar: one-ink icons, big Today, rows in line
 - SH-12 ☑️ One window frame, same page header
 - SH-13 ☑️ Problems in the top bar, not the letter
+- SH-14 ☑️ Sidebar by touch and on a small window
 
 ## 3. Mail sync
 - MA-1 ☑️ Add POP3/IMAP, Test connection
@@ -86,7 +87,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - FO-5 ☑️ "Filed by rule X" + "This was wrong"
 - FO-6 🟡 Posty suggests rules, you approve
 - FO-7 ☑️ Two groups; hover lists folders, actions on top
-- FO-8 ☑️ Folders as tabs above the list
+- FO-8 ☑️ Folders in one list, from the page's name
 - FO-9 ☑️ Move a folder between the two groups, with Undo
 - FO-10 ☑️ New folder as steps Mail › Inside › Name, opened where asked
 
@@ -166,7 +167,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PM-8 ❌ Automated mail skips the model
 - PM-9 ☑️ Hide from AI / Let the AI read: sliding steps Mail › Folder › Name
 
-## 12. Messages (Matrix)
+## 12. Messenger (Matrix)
 - MG-1 ☑️ Rooms: unread, mentions, newest first
 - MG-2 ☑️ Filter and search rooms
 - MG-3 ☑️ Room view: names, times, sides
