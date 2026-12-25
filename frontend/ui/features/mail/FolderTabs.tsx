@@ -19,56 +19,59 @@ export function homeOf(folder: string, category: string | null, categories: read
   return folder === "inbox" ? "reads" : folder === "kept" ? "kept" : null;
 }
 
-/** The split inbox (approved 2026-12-10): a home's folders as tabs above its list, and a picked
- *  folder's own folders as a second, smaller row. All shows the whole home. */
-export function FolderTabs({ folder, category }: { folder: string; category: string | null }) {
+/** A home's folders and the picked folder's own, as the two rows of tabs show them. */
+function useFolderTabs(folder: string, category: string | null) {
   const router = useRouter();
   const lead = useLeadName();
   const categories = useCategories().data?.categories ?? [];
   const file = useFileWithUndo();
+  const side = homeOf(folder, category, categories);
+  if (!side) return null;
   // A conversation dropped on a folder's tab goes into that folder; All isn't a folder.
   const folderAt = (href: string) => categories.find((item) => categoryHref(item.name) === href)?.name;
   const drop: TabDrop = { accepts: (href, event) => carriesThreads(event) && Boolean(folderAt(href)), drop: (href, event) => { const name = folderAt(href); if (name) file(draggedThreads(event), name); } };
-  const side = homeOf(folder, category, categories);
-  if (!side) return null;
   const kept = side === "kept";
-  const home = t(kept ? "nav.home.kept" : "nav.home.inbox", { agent: lead });
   const top = category ? (ancestors(categories, category).at(-1) ?? category) : null;
   const tree = folderTree(categories, kept, top ? new Set([top]) : new Set()).filter((row) => row.item.name !== CALENDAR);
-  const firsts = tree.filter((row) => row.depth === 0);
+  const parentOf = category ? ancestors(categories, category)[0] : undefined;
+  const common = { drop, more: (count: number) => t("mail.tabs.more", { count }), onPick: (href: string) => router.push(href) };
+  return { side, home: t(kept ? "nav.home.kept" : "nav.home.inbox", { agent: lead }), top, tree, parentOf, common, manage: () => router.push(FOLDERS_HREF) };
+}
+
+/** The split inbox (approved 2026-12-10): a home's folders as tabs beside the page's name. All shows
+ *  the whole home. */
+export function FolderTabs({ folder, category }: { folder: string; category: string | null }) {
+  const found = useFolderTabs(folder, category);
+  if (!found) return null;
+  const { side, home, top, tree, common, manage } = found;
   const tabs: LinkTab[] = [
     { href: HOME_HREF[side], label: t("mail.tabs.all"), count: 0, active: !category },
-    ...firsts.map((row) => ({ href: categoryHref(row.item.name), label: row.item.name, count: row.unread, active: row.item.name === top })),
+    ...tree.filter((row) => row.depth === 0).map((row) => ({ href: categoryHref(row.item.name), label: row.item.name, count: row.unread, active: row.item.name === top })),
   ];
-  const inside = tree.filter((row) => row.depth === 1);
-  const parentOf = category ? ancestors(categories, category)[0] : undefined;
   return (
-    <div className="shrink-0 border-b border-line-subtle">
-      <div className="px-3 pb-2">
-        <LinkTabs
-          drop={drop}
-          label={t("mail.tabs.label", { name: home })}
-          tabs={tabs}
-          more={(count) => t("mail.tabs.more", { count })}
-          extra={[{ id: "manage", label: t("nav.folders.manage"), onSelect: () => router.push(FOLDERS_HREF) }]}
-          onPick={(href) => router.push(href)}
-        />
-      </div>
-      {top && inside.length ? (
-        <div className="border-t border-line-subtle bg-surface-page px-3 py-2">
-          <LinkTabs
-            drop={drop}
-            size="sm"
-            label={t("mail.tabs.label", { name: top })}
-            tabs={[
-              { href: categoryHref(top), label: t("mail.tabs.allIn", { name: top }), count: 0, active: category === top },
-              ...inside.map((row) => ({ href: categoryHref(row.item.name), label: row.item.name, count: row.unread, active: row.item.name === category || row.item.name === parentOf })),
-            ]}
-            more={(count) => t("mail.tabs.more", { count })}
-            onPick={(href) => router.push(href)}
-          />
-        </div>
-      ) : null}
+    <div className="min-w-0 flex-1">
+      <LinkTabs {...common} label={t("mail.tabs.label", { name: home })} tabs={tabs} extra={[{ id: "manage", label: t("nav.folders.manage"), onSelect: manage }]} />
+    </div>
+  );
+}
+
+/** A picked folder's own folders, as a second, smaller row above its list. */
+export function InnerFolderTabs({ folder, category }: { folder: string; category: string | null }) {
+  const found = useFolderTabs(folder, category);
+  const inside = found?.tree.filter((row) => row.depth === 1) ?? [];
+  if (!found?.top || !inside.length) return null;
+  const { top, parentOf, common } = found;
+  return (
+    <div className="shrink-0 border-b border-line-subtle px-3 py-2">
+      <LinkTabs
+        {...common}
+        size="sm"
+        label={t("mail.tabs.label", { name: top })}
+        tabs={[
+          { href: categoryHref(top), label: t("mail.tabs.allIn", { name: top }), count: 0, active: category === top },
+          ...inside.map((row) => ({ href: categoryHref(row.item.name), label: row.item.name, count: row.unread, active: row.item.name === category || row.item.name === parentOf })),
+        ]}
+      />
     </div>
   );
 }

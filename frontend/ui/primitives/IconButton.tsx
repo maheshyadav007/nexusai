@@ -9,10 +9,12 @@ export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
   tooltip?: boolean;
   /** control: a square of the theme's control height; inline: small, inside a chip or a line. */
   size?: "control" | "inline";
+  /** Drawn solid: what it turns on is on, such as a star. */
+  filled?: boolean;
   ref?: Ref<HTMLButtonElement>;
 }
 
-export function IconButton({ icon, label, tooltip = true, size = "control", className = "", ...props }: IconButtonProps) {
+export function IconButton({ icon, label, tooltip = true, size = "control", filled = false, className = "", ...props }: IconButtonProps) {
   const button = (
     <button
       type="button"
@@ -20,7 +22,7 @@ export function IconButton({ icon, label, tooltip = true, size = "control", clas
       className={`focus-ring press inline-flex items-center justify-center rounded-md ${size === "control" ? "size-control shrink-0" : "p-px"} text-ink-secondary hover:bg-hover hover:text-ink-primary disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
       {...props}
     >
-      <Icon name={icon} />
+      <Icon name={icon} filled={filled} />
     </button>
   );
   return tooltip ? <Tooltip content={label}>{button}</Tooltip> : button;

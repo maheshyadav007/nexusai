@@ -20,7 +20,9 @@ const SHAPES = {
 } as const;
 
 /** A centered dialog, or a drawer from the right edge. Focus, Escape and scroll lock come from Radix. */
-export function Dialog({ title, description, trigger, shape = "dialog", open, onOpenChange, children }: { title: string; description?: string; trigger?: ReactNode; shape?: keyof typeof SHAPES; open?: boolean; onOpenChange?: (open: boolean) => void; children: ReactNode }) {
+/** `heading` stands where the title would, when it's more than words: a name to change in place. The
+ *  title is still what the dialog is called. */
+export function Dialog({ title, heading, description, trigger, shape = "dialog", open, onOpenChange, children }: { title: string; heading?: ReactNode; description?: string; trigger?: ReactNode; shape?: keyof typeof SHAPES; open?: boolean; onOpenChange?: (open: boolean) => void; children: ReactNode }) {
   return (
     <RadixDialog.Root {...(open === undefined ? {} : { open })} {...(onOpenChange ? { onOpenChange } : {})}>
       {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
@@ -28,8 +30,9 @@ export function Dialog({ title, description, trigger, shape = "dialog", open, on
         <RadixDialog.Overlay className={`dialog-overlay fixed inset-0 z-dialog animate-fade data-[state=closed]:animate-fade-out ${shape === "glass" || shape === "palette" ? "" : "bg-surface-scrim/40"} ${SHAPES[shape].overlay}`}>
           <RadixDialog.Content {...(description ? {} : { "aria-describedby": undefined })} className={`border-line-subtle p-5 text-ink-primary shadow-overlay ${shape === "glass" || shape === "palette" ? "" : "bg-surface-raised"} ${SHAPES[shape].panel}`}>
             <header className="mb-4 flex items-start justify-between gap-4">
-              <div>
-                <RadixDialog.Title className="text-lg font-medium">{title}</RadixDialog.Title>
+              <div className="min-w-0 flex-1">
+                <RadixDialog.Title className={heading ? "sr-only" : "text-lg font-medium"}>{title}</RadixDialog.Title>
+                {heading}
                 {description ? <RadixDialog.Description className="mt-1 text-md text-ink-muted">{description}</RadixDialog.Description> : null}
               </div>
               <RadixDialog.Close asChild>

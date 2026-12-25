@@ -95,17 +95,24 @@ test("SH-5 ⌘K opens search from any page", async ({ page }) => {
   await shot(page, "SH-5");
 });
 
-test("SH-6 the chat covers the reader, never squeezes it", async ({ page, request }) => {
+test("SH-6 beside the chat an opened mail takes the list's place, with a way back; nothing lies over it", async ({ page, request }) => {
   const id = await threadId(request, answers.vendor.subject);
   await page.goto(`/mail/all/${id}`);
   const reader = page.getByRole("heading", { name: answers.vendor.subject }).locator("xpath=ancestor::main[1]");
   await expect(reader).toBeVisible();
-  const closed = (await reader.boundingBox())!.width;
+  const list = page.getByTestId("thread-row").first();
+  await expect(list).toBeVisible();
   await page.getByRole("button", { name: /Ask Posty/ }).click();
-  await expect(page.getByRole("region", { name: "Chat" })).toBeVisible();
+  const chat = page.getByRole("region", { name: "Chat" });
+  await expect(chat).toBeVisible();
+  await expect(list).toBeHidden();
+  await settle(page);
   await shot(page, "SH-6");
-  const open = (await reader.boundingBox())!.width;
-  expect(open, "reader width with the chat open").toBeGreaterThanOrEqual(closed - 1);
+  const mail = (await reader.boundingBox())!;
+  expect(mail.x + mail.width, "the mail ends where the chat starts").toBeLessThanOrEqual((await chat.boundingBox())!.x + 1);
+  await page.getByRole("button", { name: "Back to the list", exact: true }).click();
+  await expect(list).toBeVisible();
+  await expect(chat).toBeVisible();
 });
 
 test("SH-7 a failed load shows an error with Try again, and an empty folder says so", async ({ page }) => {
@@ -151,7 +158,7 @@ test("SH-10 ? shows the keyboard shortcuts", async ({ page }) => {
   await shot(page, "SH-10");
 });
 
-test("SH-11 left bar: one row height, icons and words in line, only the page you're on is marked", async ({ page }) => {
+test("SH-11 left bar: one row height with Today two rows tall, icons and words in line, only the page you're on is marked", async ({ page }) => {
   await page.goto("/today");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await expect(nav.getByRole("link", { name: "Kept private", exact: true })).toBeVisible();
@@ -159,9 +166,47 @@ test("SH-11 left bar: one row height, icons and words in line, only the page you
     const icon = link.querySelector("svg")!.getBoundingClientRect();
     return { name: link.textContent, height: link.getBoundingClientRect().height, icon: icon.left, solid: Boolean(link.querySelector("svg mask")), current: link.getAttribute("aria-current") === "page" };
   }));
-  expect(new Set(rows.map((row) => row.height)).size, "one height").toBe(1);
-  expect(new Set(rows.map((row) => row.icon)).size, "icons in one column").toBe(1);
-  expect(rows.filter((row) => row.solid).map((row) => row.name)).toEqual(["Today"]);
-  expect(rows.filter((row) => row.current).map((row) => row.name)).toEqual(["Today"]);
+  const [today, ...others] = rows;
+  expect(new Set(others.map((row) => row.height)).size, "one height").toBe(1);
+  expect(today!.height, "Today is about two rows").toBeGreaterThan(others[0]!.height * 1.6);
+  expect(new Set(others.map((row) => row.icon)).size, "icons in one column").toBe(1);
+  expect(rows.filter((row) => row.solid).map((row) => row.name)).toHaveLength(1);
+  expect(rows.filter((row) => row.current).map((row) => row.name?.startsWith("Today"))).toEqual([true]);
   await shot(page, "SH-11");
+});
+
+test("SH-12 one frame: every page starts with the same header row, and the sidebar's button and Back never move", async ({ page }) => {
+  const pages = ["/today", "/matters", "/documents", "/messages", "/mail/all", "/mail/drafts", "/agent/sessions", "/agent/memory", "/agents", "/planner", "/agent/schedules", "/addons", "/search"];
+  const rows: { path: string; top: number; height: number; name: number; size: string }[] = [];
+  for (const path of pages) {
+    await page.goto(path);
+    const bar = page.getByTestId("page-bar").first();
+    await expect(bar, path).toBeVisible();
+    rows.push({ path, ...(await bar.evaluate((node) => { const box = node.getBoundingClientRect(); const name = node.querySelector("h1")!; return { top: box.top, height: box.height, name: name.getBoundingClientRect().left, size: getComputedStyle(name).fontSize }; })) });
+  }
+  for (const part of ["top", "height", "name", "size"] as const) expect(new Set(rows.map((row) => row[part])).size, `${part}: ${JSON.stringify(rows)}`).toBe(1);
+  const place = async () => [(await page.getByRole("button", { name: /^(Collapse|Expand) sidebar$/ }).boundingBox())!.x, (await page.getByRole("banner").getByRole("button", { name: "Back" }).boundingBox())!.x];
+  await page.goto("/planner");
+  await settle(page);
+  const before = await place();
+  await shot(page, "SH-12");
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await settle(page);
+  expect(await place()).toEqual(before);
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
+});
+
+test("SH-13 a problem is behind the top bar's icon with Fix it, never in the letter, and the icon goes with it", async ({ page }) => {
+  let health: unknown[] = [{ id: "mail", label: "Mail", state: "problem", detail: "Stopped coming in at 9:12 AM", link: "/settings?section=mail" }];
+  await page.route("**/api/queries/cockpit.view", async (route) => route.fulfill({ json: { ...(await (await route.fetch()).json()), health } }));
+  await page.goto("/today");
+  await page.getByRole("button", { name: "1 problem" }).click();
+  await expect(page.getByTestId("problem")).toContainText("Stopped coming in at 9:12 AM");
+  await expect(page.getByTestId("problem").getByRole("link", { name: "Fix it" })).toHaveAttribute("href", "/settings?section=mail");
+  await expect(page.getByRole("main")).not.toContainText("Stopped coming in");
+  await shot(page, "SH-13");
+  health = [];
+  await page.reload();
+  await expect(page.getByTestId("today-count").or(page.getByRole("heading", { name: /^Good / })).first()).toBeVisible();
+  await expect(page.getByTestId("problems")).toHaveCount(0);
 });

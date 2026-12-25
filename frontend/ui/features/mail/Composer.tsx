@@ -52,6 +52,9 @@ const splitSignature = (text: string): [string, string] => {
   return at < 0 ? [text, ""] : [text.slice(0, at), text.slice(at)];
 };
 
+/** Whether a saved draft says something yet, besides the signature and the quoted message. */
+export const hasWords = (draft: Draft) => draft.id != null && Boolean(splitSignature(splitQuote(draft.body ?? "")[0])[0].trim());
+
 /** Their signature under what they write, once. In a forward it sits above the forwarded mail. */
 export function signed(body: string, signature: string): string {
   if (!signature || body.includes(signature)) return body;

@@ -5,7 +5,6 @@ import { ApiRequestError } from "@/ui/client/api";
 import type { DocumentLook, DocumentRow } from "@/ui/client/contracts.generated";
 import { documentUrl, pageUrl, useDocument, useDocumentReader, useLook, usePageText, useReadAgain } from "@/ui/client/documents";
 import { useDateTime } from "@/ui/client/format";
-import { useLeadName } from "@/ui/client/home";
 import { AskAgent } from "@/ui/features/agent/AskAgent";
 import { Fact } from "@/ui/features/agent/routines/RoutineView";
 import { useOpenSource } from "@/ui/features/sources/context";
@@ -130,7 +129,6 @@ function Facts({ row, move, folders }: { row: DocumentRow; move: (folder: string
  *  its name's right-click menu. It grows from the line it was opened from (`from`), and says where
  *  it was when it closes, so the list can take it back. */
 export function FileView({ fileKey, known, path = null, words = "", from = null, folders, onBack, onClosed, onStep }: { fileKey: string | null; known?: DocumentRow | undefined; path?: string | null; words?: string; from?: Spot | null; folders: readonly string[]; onBack: () => void; onClosed?: (spot: Spot | null) => void; onStep?: (by: 1 | -1) => void }) {
-  const agent = useLeadName();
   const document = useDocument(fileKey);
   const look = useLook(fileKey, words);
   const drawn = look.data && (look.data.kind === "pdf" || (look.data.kind === "image" && (look.data.pages[0]?.width ?? 0) >= DRAWN_ACROSS)) && look.data.pages.length ? look.data : null;
@@ -163,15 +161,15 @@ export function FileView({ fileKey, known, path = null, words = "", from = null,
   const url = fileKey ? documentUrl(fileKey) : reader.data?.url;
   return (
     <section data-page aria-label={name || t("documents.preview")} data-testid="file-view">
-      <div className="sticky top-0 z-dock bg-surface-page"><PageBar
+      <PageBar
         title={<Pressable onClick={onBack} className="flex items-center gap-2 rounded-sm text-md text-ink-secondary transition-colors duration-fast hover:text-ink-primary"><Icon name="chevronLeft" className="h-4 w-4" />{t("files.back")}</Pressable>}
         end={full && !row?.risky ? (
           <>
-            {fileKey ? <AskAgent label={t("files.menu.ask", { agent })} context={[`document:${fileKey}`]} title={full} /> : null}
+            {fileKey ? <AskAgent label={t("files.askThis")} context={[`document:${fileKey}`]} title={full} /> : null}
             {url ? <IconButton icon="download" label={t("documents.download")} onClick={() => window.location.assign(url)} /> : null}
           </>
         ) : null}
-      /></div>
+      />
       <div className="px-5 pb-7 pt-6">
         <div className="mx-auto flex w-full max-w-reading flex-col gap-5">
           <ContextMenu items={row ? menus.file(row) : []}>

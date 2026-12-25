@@ -96,6 +96,39 @@ export function todoView(todos: readonly Todo[], now: string): TodoView {
   };
 }
 
+/** Today with what was finished in it, each where it was: late, then any time, then by the clock. */
+export function withDone({ today, done, doneToday }: TodoView, now: string): Todo[] {
+  const rank = (todo: Todo) => (isLate(todo, now) ? 0 : todo.time === null ? 1 : 2);
+  return [...today, ...done.slice(0, doneToday)].sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? (a.time as string).localeCompare(b.time as string) : 0));
+}
+
+/** One suggestion, and the same one found in other mail. */
+export interface Suggestion {
+  todo: Todo;
+  twins: Todo[];
+}
+
+/** What's suggested, by day like the to-dos themselves; the same words for the same day are one.
+ *  What was for a day that has passed is apart. */
+export function suggestionsOf(suggested: readonly Todo[], today: string) {
+  const found = new Map<string, Suggestion>();
+  for (const todo of suggested) {
+    const key = `${todo.day ?? ""} ${personKey(todo.title)}`;
+    const held = found.get(key);
+    if (held) held.twins.push(todo);
+    else found.set(key, { todo, twins: [] });
+  }
+  const all = [...found.values()];
+  const past = all.filter(({ todo }) => todo.day !== null && todo.day < today);
+  return {
+    today: all.filter(({ todo }) => todo.day === today),
+    later: all.filter(({ todo }) => todo.day !== null && todo.day > today),
+    undated: all.filter(({ todo }) => todo.day === null),
+    past,
+    count: all.length - past.length,
+  };
+}
+
 /** Within today, what has no time comes before what does, as it can be done now. */
 const untimedFirst = (a: Todo, b: Todo) => (a.day === b.day ? Number(a.time !== null) - Number(b.time !== null) : 0);
 
@@ -110,27 +143,28 @@ export function pinOf(todo: Todo, pins: readonly TodoPin[]): TodoPin | undefined
   return pins.find((pin) => pin.room !== null && pin.room === (todo.row.room ?? undefined)) ?? pins.find((pin) => pin.room === null && who !== "" && personKey(pin.name) === who);
 }
 
-export function groupsOf(todos: readonly Todo[], pins: readonly TodoPin[]): TodoGroup[] {
+export function groupsOf(todos: readonly Todo[], pins: readonly TodoPin[], done = false): TodoGroup[] {
   const groups = pins.map((pin): TodoGroup => ({ pin, todos: [] }));
-  for (const todo of [...todos].sort(byTime)) {
-    if (todo.completed || todo.proposed) continue;
+  for (const todo of [...todos].sort((a, b) => Number(Boolean(a.completed)) - Number(Boolean(b.completed)) || byTime(a, b))) {
+    if ((todo.completed && !done) || todo.proposed) continue;
     const pin = pinOf(todo, pins);
     groups.find((group) => group.pin === pin)?.todos.push(todo);
   }
   return groups;
 }
 
-export type TodoTone = "past" | "problem" | "next" | "ahead";
+export type TodoTone = "past" | "problem" | "next" | "ahead" | "suggested";
 
-/** Two weeks from this week's Monday, with what's on each day: done, late, next, ahead. */
-export function twoWeeks(todos: readonly Todo[], now: string, next?: Todo): { day: string; todos: { todo: Todo; tone: TodoTone }[] }[] {
+/** Two weeks from this week's Monday, with what's on each day: late, next or ahead, then done. Or,
+ *  `proposed`, what's suggested for each. */
+export function twoWeeks(todos: readonly Todo[], now: string, next?: Todo, proposed = false): { day: string; todos: { todo: Todo; tone: TodoTone }[] }[] {
   const today = now.slice(0, 10);
   const monday = addDays(today, -((new Date(`${today}T12:00`).getDay() + 6) % 7));
   const days = Array.from({ length: 14 }, (_, index) => ({ day: addDays(monday, index), todos: [] as { todo: Todo; tone: TodoTone }[] }));
-  for (const todo of [...todos].sort((a, b) => Number(!a.completed) - Number(!b.completed) || byTime(a, b))) {
-    if (todo.proposed) continue;
+  for (const todo of [...todos].sort((a, b) => Number(Boolean(a.completed)) - Number(Boolean(b.completed)) || byTime(a, b))) {
+    if (todo.proposed !== proposed || (proposed && todo.completed)) continue;
     const day = todo.completed ? dayOf(todo.completed) : todo.day;
-    const tone = todo.completed ? "past" : isLate(todo, now) ? "problem" : todo === next ? "next" : "ahead";
+    const tone = proposed ? "suggested" : todo.completed ? "past" : isLate(todo, now) ? "problem" : todo === next ? "next" : "ahead";
     days.find((one) => one.day === day)?.todos.push({ todo, tone });
   }
   return days;

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { IMAP_PORT, MAIL_CONTROL, SMTP_PORT } from "./ports";
+import { findIn } from "./find";
 
 const CONTROL = MAIL_CONTROL;
 const USER = "tester@example.com";
@@ -91,17 +92,16 @@ test("a mail account can be tested, and a wrong password says so", async ({ page
 });
 
 test("mail sync shows on the Schedules page and the Cockpit, and can be paused from each", async ({ page }) => {
-  await page.goto("/agent/schedules?view=all");
-  // What comes with the app is folded away on Routines until asked for.
-  await page.getByRole("button", { name: /^Built in/ }).click();
+  await page.goto("/agent/schedules");
   const row = page.getByTestId("pipeline").filter({ hasText: "Mail sync" });
   await expect(row).toContainText("Every minute");
-  await expect(row).toContainText("Last checked");
+  await expect(row).toContainText(/Done, \d+:\d+/);
   await noViolations(page);
 
   const subject = unique("Held while paused");
-  await row.getByRole("button", { name: "Pause" }).click();
-  await expect(row).toContainText("Paused.");
+  await row.hover();
+  await row.getByRole("switch", { name: "Mail sync" }).click();
+  await expect(row.getByRole("switch", { name: "Mail sync" })).not.toBeChecked();
   await deliver(page, { subject });
 
   await page.goto("/cockpit");
@@ -205,7 +205,7 @@ test("the sidebar runs from the day to mail to planner, and every folder shows w
   expect(first("Archive")).toBeLessThan(first("Trash"));
   expect(first("Trash")).toBeLessThan(first("All mail"));
   expect(first("All mail")).toBeLessThan(first("Sessions"));
-  expect(first("To do")).toBeLessThan(first("Routines"));
+  expect(first("Tasks")).toBeLessThan(first("Routines"));
   await expect(nav.getByTestId("account-menu-trigger")).toBeVisible();
   await expect(nav.getByRole("heading", { name: "Mail" })).toHaveCount(0);
   await noViolations(page);
@@ -549,7 +549,7 @@ test("a document uploads, is read by itself, and opens with its text", async ({ 
 
   // The text is read in the background, and the row catches up by itself.
   await expect(row.getByTestId("document-status")).toHaveCount(0);
-  await page.getByRole("searchbox", { name: "Search documents" }).fill("walrus");
+  await findIn(page, "Search documents", "walrus");
   await expect(row).toBeVisible();
   await noViolations(page);
   await row.click();

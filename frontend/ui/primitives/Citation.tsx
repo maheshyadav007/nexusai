@@ -32,7 +32,7 @@ export function CitationMark({ number, title, proof, label, href, onOpen, onOpen
   const mark = href && onOpen ? (
     <a href={href} aria-label={label} data-testid="citation" {...quickLook(onOpen, onOpenFull)} className={MARK}>{number}</a>
   ) : (
-    <Pressable aria-label={label} onClick={onOpen} className={MARK}>{number}</Pressable>
+    <Pressable aria-label={label} data-testid="citation" onClick={onOpen} className={MARK}>{number}</Pressable>
   );
   if (title && proof) return <Tooltip look="card" content={<Proof proof={proof} title={title} />}>{mark}</Tooltip>;
   return title ? <Tooltip content={title}>{mark}</Tooltip> : mark;

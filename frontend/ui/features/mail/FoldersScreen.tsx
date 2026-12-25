@@ -6,10 +6,9 @@ import { useState } from "react";
 import type { MailCategory, MailRule } from "@/ui/client/contracts.generated";
 import { useLeadName } from "@/ui/client/home";
 import { useCategories, useRules } from "@/ui/client/mail";
-import { Icon } from "@/ui/icons";
-import { Button } from "@/ui/primitives/Button";
 import { ErrorState } from "@/ui/primitives/ErrorState";
-import { Page, PageToolbar, SearchField } from "@/ui/primitives/Page";
+import { IconButton } from "@/ui/primitives/IconButton";
+import { HeaderSearch, Page } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Segmented } from "@/ui/primitives/Segmented";
@@ -134,14 +133,11 @@ export function FoldersScreen() {
       <PageHeader
         title={t("folders.title")}
         summary={view === "folders" ? summary : t("folders.senders.about")}
-        action={<Segmented label={t("folders.view")} hideLabel value={view} options={[{ value: "folders", label: t("folders.view.folders") }, { value: "senders", label: t("folders.view.senders") }]} onChange={show} />}
+        views={<Segmented label={t("folders.view")} hideLabel value={view} options={[{ value: "folders", label: t("folders.view.folders") }, { value: "senders", label: t("folders.view.senders") }]} onChange={show} />}
+        {...(view === "folders" ? { action: <><HeaderSearch label={t("folders.find")} value={search} onChange={setSearch} /><IconButton icon="add" label={t("folders.new")} onClick={() => setMaking(true)} /></> } : {})}
       />
       {view === "senders" ? <SortScreen embedded onSaved={() => show("folders")} /> : (
         <>
-          <PageToolbar
-            search={<SearchField label={t("folders.find")} value={search} onChange={setSearch} />}
-            extra={<Button variant="primary" onClick={() => setMaking(true)}><Icon name="add" />{t("folders.new")}</Button>}
-          />
           {categories.isError ? <ErrorState title={t("categories.error")} onRetry={() => void categories.refetch()} /> : null}
           {categories.isPending ? <div className="grid gap-5 lg:grid-cols-2"><Skeleton className="h-thumb-wide" /><Skeleton className="h-thumb-wide" /></div> : null}
           {categories.isSuccess ? (

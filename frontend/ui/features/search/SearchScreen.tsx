@@ -18,6 +18,7 @@ import { Button } from "@/ui/primitives/Button";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Input } from "@/ui/primitives/Input";
+import { Page, PageBar, PageHeader } from "@/ui/primitives/Page";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Skeleton } from "@/ui/primitives/Skeleton";
@@ -173,11 +174,14 @@ export function SearchThread({ id }: { id: number }) {
   const place = placeQuery(typed, "mail", chosen);
   const results = `/search?${place}`;
   return (
-    <div className="flex h-full">
-      <section aria-label={t("search.results")} className="hidden min-h-0 w-full shrink-0 flex-col border-r border-line-subtle md:flex md:w-mail-list">
+    <div className="mail-page flex h-full flex-col">
+      <PageBar title={t("search.title")}>
+        <TextLink href={results} className="min-w-0 truncate text-md">{t("search.back")}</TextLink>
+      </PageBar>
+    <div className="flex min-h-0 flex-1">
+      <section aria-label={t("search.results")} data-reading-now className="mail-list min-h-0 shrink-0 flex-col border-line-subtle">
         <header className="flex shrink-0 flex-col gap-2 border-b border-line-subtle p-3">
-          <TextLink href={results} className="text-sm">{t("search.back")}</TextLink>
-          <h1 className="truncate text-lg font-medium text-ink-primary">{t("search.resultsFor", { words: typed })}</h1>
+          <h2 className="sr-only">{t("search.resultsFor", { words: typed })}</h2>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -200,9 +204,10 @@ export function SearchThread({ id }: { id: number }) {
           </ul>
         </div>
       </section>
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+      <div data-reading-now className="mail-reader min-h-0 min-w-0 flex-1 overflow-y-auto">
         <ThreadScreen key={id} id={id} folder={results} />
       </div>
+    </div>
     </div>
   );
 }
@@ -259,13 +264,12 @@ export function SearchScreen() {
   const place = (next: Tab) => router.replace(`/search?${placeQuery(text, next, chosen)}`);
   const setChosen = (next: Chosen) => router.replace(`/search?${placeQuery(text, tab, next)}`);
   return (
-    <div className="mx-auto flex max-w-content flex-col gap-4 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-serif text-display text-ink-primary">{t("search.title")}</h1>
-        <Segmented label={t("search.where")} hideLabel value={tab} options={[{ value: "mail", label: t("search.in.mail") }, { value: "documents", label: t("search.in.documents") }]} onChange={place} />
-      </div>
+    <Page label={t("search.title")}>
+      <PageHeader title={t("search.title")} views={<Segmented label={t("search.where")} hideLabel value={tab} options={[{ value: "mail", label: t("search.in.mail") }, { value: "documents", label: t("search.in.documents") }]} onChange={place} />} />
+      <div className="mx-auto flex w-full max-w-reading flex-col gap-4">
       <Input autoFocus type="search" aria-label={t("search.words")} placeholder={t("search.words.hint")} value={text} onChange={(event) => setText(event.target.value)} />
       {tab === "mail" ? <MailResults text={text} chosen={chosen} onChange={setChosen} /> : <DocumentResults text={text} chosen={chosen} onChange={setChosen} />}
-    </div>
+      </div>
+    </Page>
   );
 }

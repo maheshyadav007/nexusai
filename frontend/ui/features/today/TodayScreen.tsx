@@ -1,65 +1,50 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useCategories, useDecideCategory } from "@/ui/client/mail";
 import { useDeveloperOptions } from "@/ui/client/settings";
 import type { ChannelMessage, TodayView as TodayData, ToolApproval } from "@/ui/client/contracts.generated";
 import { useDateOnly, useDateTime, useShortDate, useTimeOnly } from "@/ui/client/format";
-import { useMailStatus, useSetImportance, useSetStatus } from "@/ui/client/mail";
+import { useMailStatus } from "@/ui/client/mail";
 import { groupApprovals, useApprovals, useDecideApprovals, useSessions } from "@/ui/client/sessions";
 import { useLeadName } from "@/ui/client/home";
 import { useProfile } from "@/ui/client/onboarding";
-import { useChannel, useCockpit, useMatterWork, useMattersBrief, useMatterList, useTodoPins, useDismissChannel, useMarkTodaySeen, useReactToBrief, useReminders, useRemoveReminder, useRemoveTask, useRespondChannel, useFinishTodo, useSaveTask, useSaveTodo, useTasks, useToday, useWaitingCount, useAgentName } from "@/ui/client/work";
-import { AskAgent } from "@/ui/features/agent/AskAgent";
+import { useChannel, useMatterWork, useMattersBrief, useMatterList, useTodoPins, useDismissChannel, useMarkTodaySeen, useReactToBrief, useReminders, useRemoveReminder, useRemoveTask, useRespondChannel, useFinishTodo, useSaveTask, useSaveTodo, useTasks, useWaitingCount } from "@/ui/client/work";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { ApprovalGroupCard, QuestionCard } from "@/ui/features/assistant/Cards";
 import { Markdown } from "@/ui/features/assistant/Markdown";
 import { MessageSources } from "@/ui/features/assistant/MessageSources";
-import { useOpenSource } from "@/ui/features/sources/context";
-import { fullHref, mailSource, type PreviewSource } from "@/ui/features/sources/kinds";
+import type { PreviewSource } from "@/ui/features/sources/kinds";
 import { SourceChip } from "@/ui/features/sources/SourceChip";
 import { Icon, type IconName } from "@/ui/icons";
-import { AttentionCount } from "@/ui/primitives/AttentionCount";
-import { Badge } from "@/ui/primitives/Badge";
 import { DoneRow } from "@/ui/primitives/DoneGroup";
 import { Button } from "@/ui/primitives/Button";
 import { Checkbox } from "@/ui/primitives/Checkbox";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
-import { IconButton } from "@/ui/primitives/IconButton";
-import { Menu, type MenuItem } from "@/ui/primitives/Menu";
 import { Textarea } from "@/ui/primitives/Input";
 import { Presence, Reveal, Rise } from "@/ui/primitives/Motion";
-import { Popover } from "@/ui/primitives/Popover";
 import { WaxSeal } from "@/ui/primitives/WaxSeal";
-import { Page } from "@/ui/primitives/Page";
+import { Page, PageHeader } from "@/ui/primitives/Page";
 import { Panel } from "@/ui/primitives/Panel";
 import { Pressable } from "@/ui/primitives/Pressable";
-import { quickLook } from "@/ui/primitives/SourceRef";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { useToast } from "@/ui/primitives/Toast";
 import { t, tn, type StringKey } from "@/ui/strings";
-import { isoDay, useNow } from "@/ui/client/clock";
-import { isLate, localNow, todosOf, todoView } from "@/ui/client/todos";
-import { useOpenItem } from "@/ui/features/agent/routines/DaySections";
+import { useOpenItem } from "@/ui/features/agent/routines/useOpenItem";
 import type { DayItem } from "@/ui/features/agent/routines/dayView";
-import { useDay } from "@/ui/features/agent/routines/useDay";
 import { useRoutineActions } from "@/ui/features/agent/routines/useRoutineActions";
-import { useTodoActions } from "@/ui/features/planner/useTodoActions";
-import { SetupWelcome, useSetup } from "./FinishSetup";
+import { useTodoDialog } from "@/ui/features/planner/TodoDialog";
+import { useNeeds } from "./useNeeds";
+import { SetupWelcome } from "./FinishSetup";
 import { NeedsYou } from "./letter/NeedsYou";
-import { countOf, needsOf } from "./letter/needs";
 import { ThroughTheDay } from "./letter/ThroughTheDay";
 import { TwoDays } from "./letter/TwoDays";
-import { useChangedMatters } from "./matters/BriefTab";
 import { APPROVALS_HREF, matterHref, useTodayView, type TodayView } from "./matters/parts";
 import { WeekTab } from "./matters/WeekTab";
 import { Tabs } from "@/ui/primitives/Tabs";
-
-const MAIL_AGENT = "mail-agent";
 
 function AskRow({ message }: { message: ChannelMessage }) {
   const respond = useRespondChannel();
@@ -406,10 +391,7 @@ export function WaitingOnYou({ inPopover = false, bare = false }: { inPopover?: 
   );
 }
 
-/** The calendar day a moment falls on, here: YYYY-MM-DD. */
-const localDay = (moment: number) => isoDay(new Date(moment));
-
-/** The letter's end: what got done since yesterday, who signed it, and, on hover, what it was
+/** The letter's end: what got done since yesterday and, on hover, what it was
  *  written from and how the next one gets better. */
 function LetterEnd({ data }: { data: TodayData }) {
   const react = useReactToBrief();
@@ -430,15 +412,12 @@ function LetterEnd({ data }: { data: TodayData }) {
   };
   return (
     <footer className="group/end flex flex-col gap-2">
-      <div className="font-letter flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-        {done.length ? (
-          <p data-testid="brief-done" className="text-lg">
-            {tn("today.brief.ps", done.length)}{" "}
-            <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="rounded-sm underline decoration-line-strong underline-offset-4 hover:decoration-ink-primary">{open ? t("today.brief.ps.hide") : t("today.brief.ps.see")}</Pressable>
-          </p>
-        ) : null}
-        {lead ? <p className="letter-flourish ml-auto text-title">{t("today.brief.sign", { agent: lead })}</p> : null}
-      </div>
+      {done.length ? (
+        <p data-testid="brief-done" className="font-letter text-lg">
+          {tn("today.brief.ps", done.length)}{" "}
+          <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="rounded-sm underline decoration-line-strong underline-offset-4 hover:decoration-ink-primary">{open ? t("today.brief.ps.hide") : t("today.brief.ps.see")}</Pressable>
+        </p>
+      ) : null}
       <Reveal open={open}>
         <ul aria-label={t("today.brief.done")} data-testid="brief-done-list" className="flex flex-col">
           {done.map((item, index) => <DoneRow key={`${item.title}-${index}`} title={item.title} meta={[item.when ? day(item.when) : null, item.why || null].filter(Boolean).join(" · ")} />)}
@@ -459,25 +438,6 @@ function LetterEnd({ data }: { data: TodayData }) {
         </div>
       ) : null}
     </footer>
-  );
-}
-
-/** Today stays about the person's day: the app speaks here only when something of its own
- *  stopped working and needs them, with the way to fix it. Everything else is in the Cockpit. */
-function ProblemLine() {
-  const cockpit = useCockpit();
-  const problems = (cockpit.data?.health ?? []).filter((item) => item.state === "problem");
-  if (!problems.length) return null;
-  return (
-    <div className="flex flex-col gap-2">
-      {problems.map((item) => (
-        <p key={item.id} role="alert" data-testid="today-problem" className="flex flex-wrap items-center gap-3 rounded-lg border border-status-danger/30 bg-status-danger/10 px-4 py-3 text-md text-status-danger">
-          <Icon name="error" className="h-4 w-4 shrink-0" />
-          <span className="min-w-0 flex-1">{t("today.problem", { what: item.label, detail: item.detail })}</span>
-          <Link href={item.link ?? "/backoffice?section=overview"} className="focus-ring rounded-sm font-medium text-status-danger underline underline-offset-2">{t("today.problem.fix")}</Link>
-        </p>
-      ))}
-    </div>
   );
 }
 
@@ -502,7 +462,7 @@ function countWords(count: number, any: boolean): string {
 /** Today, as a letter the person can finish (2026-12-24): what needs them, their day beside the
  *  agent's, the small repeats, and the P.S. Nothing on it moves until they do something. */
 export function TodayScreen() {
-  const today = useToday();
+  const { now, dayNow, today, day, setup, all, todos, sections, needs, count, ready } = useNeeds();
   const mail = useMailStatus();
   const greeting = useGreeting();
   const lead = useLeadName();
@@ -525,54 +485,40 @@ export function TodayScreen() {
     if (shown === "matters") router.replace(matterHref(linked));
   }, [shown, linked, router]);
 
-  const moment = useNow();
-  const now = localNow(moment);
-  const dayNow = localDay(moment);
-  const list = useMatterList(false);
-  const tasks = useTasks(true);
-  const reminders = useReminders(true);
   const pins = useTodoPins();
-  const day = useDay(moment);
   const openPrep = () => router.push("/agent/schedules");
   const openRoutine = useOpenItem(openPrep);
   const { items: workItems, dialogs } = useRoutineActions();
   const routineItems = (item: DayItem) => workItems(item.of);
-  const todoActions = useTodoActions({ now, pins: pins.data?.pins ?? NO_ROWS, onOpen: () => router.push("/planner") });
-  const todos = useMemo(() => todoView(todosOf(tasks.data?.tasks ?? [], reminders.data?.reminders ?? [], dayNow), now), [tasks.data, reminders.data, dayNow, now]);
+  const { actions: todoActions, dialog: todoDialog, open: openTodo } = useTodoDialog({ todos: all, now, pins: pins.data?.pins ?? NO_ROWS });
 
   const data = today.data;
-  const matters = list.data?.matters ?? NO_ROWS;
-  const sections = data?.prep_session ? data.prep_sections : null;
-  const setup = useSetup();
-  const needs = needsOf({ setup: setup.lines, sections, matters, stopped: day.view.needs, todos: todos.today, now });
-  const count = countOf(needs, matters);
-  const ready = Boolean(data && list.data && tasks.data && reminders.data);
   const noMail = mail.data?.state === "off" && !data?.needs_you.length && !data?.waiting.length;
   const sealedAt = data?.prep_updated ?? data?.prep_at;
   const letter = (
-    <div data-testid="today-prep" className="flex flex-col gap-6">
+    <div data-testid="today-prep" className="flex flex-col gap-7">
       {data?.prep_freshness && data.prep_freshness !== "fresh" && data.prep_freshness !== "none" ? <p role="status" className="text-center text-sm text-ink-secondary">{t(`today.brief.freshness.${data.prep_freshness}`)}</p> : null}
       {today.isError ? <ErrorState title={t("today.error")} onRetry={() => void today.refetch()} /> : null}
       {today.isPending ? <Skeleton className="h-6 w-full" /> : null}
       {data && noMail && !setup.lines.length ? <EmptyState icon="today" title={t("today.empty.title")} description={t("today.empty.description")} action={<TextLink href="/connectors?connector=email">{t("mail.noAccount.action")}</TextLink>} /> : null}
       {/* A brief from before briefs had lines is shown as it was written. */}
       {data?.prep_text && data.prep_session && !sections ? <div className="font-letter"><Markdown text={data.prep_text} sources={data.prep_sources ?? []} size="lead" /></div> : null}
-      {ready ? <NeedsYou needs={needs} sources={data?.prep_sources ?? []} routineItems={routineItems} onOpenRoutine={openRoutine} todos={todoActions} /> : null}
-      {ready ? <TwoDays agent={lead ?? ""} today={dayNow} coming={todos.today.filter((todo) => todo.time !== null && !isLate(todo, now))} finished={todos.done} next={todos.next} todos={todoActions} view={day.view} nextRoutine={day.nextToday} routineItems={routineItems} onOpenRoutine={openRoutine} /> : null}
+      {ready ? <NeedsYou needs={needs} sources={data?.prep_sources ?? []} routineItems={routineItems} onOpenRoutine={openRoutine} /> : null}
+      {ready ? <TwoDays agent={lead ?? ""} now={now} due={todos.today} finished={todos.done} next={todos.next} todos={todoActions} onOpenTodo={openTodo} view={day.view} nextRoutine={day.nextToday} routineItems={routineItems} onOpenRoutine={openRoutine} /> : null}
       <ThroughTheDay today={dayNow} />
       {data ? <LetterEnd data={data} /> : null}
     </div>
   );
   return (
     <Page label={t("nav.today")}>
-      <div className="mx-auto flex w-full max-w-reading flex-col gap-6">
+      <PageHeader title={t("nav.today")} />
+      <div className="mx-auto flex w-full max-w-reading flex-col gap-7">
         {/* The seal keeps its corner; the greeting is centred between two of its widths, so they never touch. */}
         <header className="relative flex min-h-seal flex-col items-center justify-center gap-1 px-seal text-center max-sm:px-header">
-          <h1 className="font-serif text-display text-ink-primary">{greeting}</h1>
+          <h2 className="font-serif text-display text-ink-primary">{greeting}</h2>
           {ready && (!noMail || count) ? <p data-testid="today-count" className="font-letter text-lg text-ink-secondary">{countWords(count, needs.length > 0)}</p> : null}
           {lead ? <div className="absolute right-0 top-0"><WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(dayNow)} time={sealedAt ? time(sealedAt) : ""} note={sealedAt ? t("today.brief.seal.updated") : ""} /></div> : null}
         </header>
-        <ProblemLine />
         <SetupWelcome />
         {/* Week is kept for developer options while its use is judged (2026-11-29). */}
         {developer ? (
@@ -584,6 +530,7 @@ export function TodayScreen() {
           />
         ) : letter}
         {dialogs}
+        {todoDialog}
       </div>
     </Page>
   );

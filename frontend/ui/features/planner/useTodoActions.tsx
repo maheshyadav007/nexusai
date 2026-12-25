@@ -57,8 +57,11 @@ export function useTodoActions({ now, pins, onOpen }: { now: string; pins: reado
     const before = whenOf(todo);
     snooze.mutate({ id: todo.id, minutes: 60 }, said(t("todo.said.hour"), () => save.mutate({ ...of(todo), ...before }, failed)));
   };
-  const keep = (todo: Todo) => save.mutate({ ...of(todo), proposed: false }, said(t("todo.said.kept"), () => save.mutate({ ...of(todo), proposed: true }, failed)));
-  const remove = (todo: Todo) => (todo.kind === "task" ? removeTask : removeReminder).mutate(todo.id, said(t("todo.said.removed"), () => save.mutate(whole(todo), failed)));
+  const take = (todo: Todo) => (todo.kind === "task" ? removeTask : removeReminder).mutateAsync(todo.id);
+  const together = (work: Promise<unknown>[], { onSuccess, onError }: ReturnType<typeof said>) => void Promise.all(work).then(onSuccess, onError);
+  // The same suggestion from several mails is one row: kept once, dismissed together.
+  const keep = (todo: Todo, twins: readonly Todo[] = []) => together([save.mutateAsync({ ...of(todo), proposed: false }), ...twins.map(take)], said(t("todo.said.kept"), () => { save.mutate({ ...of(todo), proposed: true }, failed); twins.forEach((twin) => save.mutate(whole(twin), failed)); }));
+  const remove = (todo: Todo, twins: readonly Todo[] = []) => together([todo, ...twins].map(take), said(t("todo.said.removed"), () => [todo, ...twins].forEach((one) => save.mutate(whole(one), failed))));
   const setPin = (target: PinTarget, pin: TodoPin | undefined) => {
     const who = "room" in target ? { room: target.room } : { person: target.person };
     // Pinning shows by itself, and a message would cover the Day and Pinned switch it brings.
@@ -82,12 +85,12 @@ export function useTodoActions({ now, pins, onOpen }: { now: string; pins: reado
     ...(row.asked_by ? [pinItem({ person: row.asked_by, name: row.asked_by })] : []),
   ];
 
-  const items = (todo: Todo): MenuItem[] => {
+  const items = (todo: Todo, twins: readonly Todo[] = []): MenuItem[] => {
     const { row } = todo;
     const inRoom = Boolean(row.room && row.room_name);
     const show: MenuItem[] = inRoom || row.source_ref ? [{ id: "show", label: t(inRoom ? "todo.menu.showRoom" : "todo.menu.showMail"), icon: inRoom ? "roomGroup" : "fromEmail", onSelect: () => openSource(todo) }] : [];
-    const gone = (label: string): MenuItem => ({ id: "remove", label, icon: "trash", danger: true, divider: true, onSelect: () => remove(todo) });
-    if (todo.proposed) return [{ id: "keep", label: t("todo.menu.keep"), icon: "check", onSelect: () => keep(todo) }, ...show, gone(t("todo.menu.dismiss"))];
+    const gone = (label: string): MenuItem => ({ id: "remove", label, icon: "trash", danger: true, divider: true, onSelect: () => remove(todo, twins) });
+    if (todo.proposed) return [{ id: "keep", label: t("todo.menu.keep"), icon: "check", onSelect: () => keep(todo, twins) }, ...show, gone(t("todo.menu.dismiss"))];
     if (todo.completed) return [{ id: "undone", label: t("todo.menu.undone"), icon: "retry", onSelect: () => done(todo, false) }, ...show, gone(t("todo.menu.remove"))];
     const status = todo.kind === "task" ? (row as Task).status : null;
     const days = ([["today", today], ["tomorrow", addDays(today, 1)], ["week", addDays(today, 7 - ((new Date(`${today}T12:00`).getDay() + 6) % 7))], ["none", null]] as const).filter(([, day]) => day !== todo.day && !(day === null && todo.repeats));

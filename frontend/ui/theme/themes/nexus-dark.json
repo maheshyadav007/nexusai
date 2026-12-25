@@ -4,7 +4,7 @@
   "mode": "dark",
   "color": {
     "surface": {
-      "desk": "#0F0E0D",
+      "desk": "#141312",
       "page": "#141312",
       "lit": "#141312",
       "shade": "#141312",
@@ -182,7 +182,7 @@
     "rail": "56px",
     "guide": "72px",
     "onboarding": "520px",
-    "topbar": "56px",
+    "topbar": "44px",
     "popover": "320px",
     "menu": "392px",
     "drawer": "420px",
@@ -215,8 +215,7 @@
     "menuMin": "224px",
     "countColumn": "48px",
     "stepPane": "320px",
-    "chart": "520px",
-    "ruler": "80px"
+    "chart": "520px"
   },
   "scale": {
     "text": {

@@ -79,7 +79,7 @@ export function AddTodo({ now, onWhen, onAdded }: { now: string; onWhen: (when: 
       }}
       className={`flex flex-col rounded-lg border transition-colors duration-fast ${open ? "border-line-subtle bg-surface-raised shadow-overlay" : "border-transparent bg-surface-sunken"}`}
     >
-      <div className="flex items-center gap-3 py-2 pl-4 pr-2">
+      <div className="flex items-center gap-3 px-3 py-2">
         <Icon name="add" className="h-4 w-4 shrink-0 text-ink-muted" />
         <BareInput
           ref={line}
@@ -95,7 +95,7 @@ export function AddTodo({ now, onWhen, onAdded }: { now: string; onWhen: (when: 
       </div>
       <Reveal open={open}>
         {note === null ? null : (
-          <div className="flex pb-2 pl-7 pr-4">
+          <div className="flex pb-2 pl-6 pr-4">
             <BareTextarea ref={words} rows={2} aria-label={t("todo.note")} placeholder={t("todo.note.placeholder")} value={note} maxLength={20000} onChange={(event) => setNote(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); add(); } }} className="min-w-0 flex-1 text-md text-ink-secondary outline-none" />
           </div>
         )}

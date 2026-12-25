@@ -22,19 +22,12 @@ body {
     left: var(--nx-at, 0%);
     transform: translate(-50%, -50%);
   }
-  /* On a day's ruler: across at its time, from whichever edge its own classes say. */
-  .nx-ruler-at {
-    position: absolute;
-    left: var(--nx-at, 0%);
-    transform: translateX(-50%);
-    white-space: nowrap;
-  }
-  .nx-ruler-first {
-    transform: none;
-  }
-  .nx-ruler-last {
-    transform: translateX(-100%);
-  }
+  /* On a day line: a word or the line for now centred on its time, a square with its words after
+     it, or before it late in the day. */
+  .nx-day-word, .nx-day-now, .nx-day-early, .nx-day-late { left: var(--nx-at, 0%); }
+  .nx-day-word, .nx-day-now { transform: translateX(-50%); }
+  .nx-day-early { transform: translateX(-6px); }
+  .nx-day-late { transform: translateX(calc(-100% + 6px)); }
   .nx-track-span {
     position: absolute;
     top: 50%;
@@ -433,14 +426,14 @@ body[data-scroll-locked] [data-hover-menu] {
 h1, .font-serif { font-family: var(--type-family-serif); font-variation-settings: "SOFT" var(--type-serif-soft, 0); }
 
 /* Posty's brief, written like a letter (2026-12-05): the font picked in Appearance, straight on the
-   page like everything else (no sheet of its own). The numerals and the signature are Cormorant italic. */
+   page like everything else (no sheet of its own). The numerals are Cormorant italic. */
 .font-letter { font-weight: 300; font-family: var(--type-family-letter); font-style: var(--type-letter-style, normal); font-variation-settings: "SOFT" var(--type-letter-soft, 0); }
-.letter-flourish { font-family: var(--font-cormorant); font-style: italic; }
 /* The sidebar's room beside the page opens and closes smoothly; put away, the sidebar itself waits
-   off the left edge and slides in over the page, under the desktop caption where there is one. */
+   off the left edge and slides in over the page, under the top bar (on Windows, the caption, as tall). */
+/* Today's row is two rows tall, and its icon goes with it. */
+.today-glyph svg { width: var(--space-5); height: var(--space-5); }
 .sidebar-room[data-ready], .width-eases { transition: width var(--motion-normal) var(--motion-easing); }
-.sidebar-peek, .sidebar-edge { top: 0; }
-html[data-desktop] .sidebar-peek, html[data-desktop] .sidebar-edge { top: 44px; }
+.sidebar-peek, .sidebar-edge { top: var(--layout-topbar); }
 @media (prefers-reduced-motion: reduce) { .sidebar-room[data-ready], .width-eases { transition: none; } }
 /* A column that takes the room left in its parent column and lets a part inside scroll. */
 .fill-column { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
@@ -456,12 +449,12 @@ html[data-desktop] .sidebar-peek, html[data-desktop] .sidebar-edge { top: 44px; 
 .pen p { display: inline; background: linear-gradient(currentColor, currentColor) 0 56% / 0 1.2px no-repeat; transition: background-size var(--motion-slow) var(--motion-easing), color var(--motion-slow) var(--motion-easing); }
 .pen[data-done="true"] p { color: theme(colors.ink.muted); background-size: 100% 1.2px; }
 @media (prefers-reduced-motion: reduce) { .pen p { transition: none; } }
-/* A brief line's sources show where the person is looking. */
-.pen [data-testid="citation"] { opacity: 0; transition: opacity var(--motion-fast) var(--motion-easing); }
+/* A brief line's sources show where the person is looking, and take no room, so a full stop stays by its word. */
+.pen [data-testid="citation"] { position: absolute; opacity: 0; transition: opacity var(--motion-fast) var(--motion-easing); }
 li:hover > .pen [data-testid="citation"], li:focus-within > .pen [data-testid="citation"] { opacity: 1; }
 
 /* Native Windows caption buttons occupy the right side of this single app header. */
-.desktop-caption { @apply fixed inset-x-0 top-0 z-float flex items-center gap-2 bg-surface-desk text-sm text-ink-primary; height: 44px; padding: 0 150px 0 12px; app-region: drag; }
+.desktop-caption { @apply fixed inset-x-0 top-0 z-float flex items-center gap-2 border-b border-line-subtle bg-surface-desk text-sm text-ink-primary; height: 44px; padding: 0 150px 0 12px; app-region: drag; }
 html[data-desktop] body { padding-top: 44px; }
 /* The caption is over dialogs (it holds the window buttons), so a dialog opens below it, not under it. */
 html[data-desktop] .dialog-overlay { top: 44px; }
@@ -517,50 +510,9 @@ html[data-desktop] .min-h-screen { min-height: calc(100dvh - 44px); }
 html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
 .app-shell main, .category-scroll { overscroll-behavior: contain; }
 
-/* Depth: one sheet lying on the desk. Paper grain on both, light falling across the sheet,
-   words on the desk pressed in, and large headings in ink that deepens down each line. */
-.desk,
-.sheet {
-  position: relative;
-  isolation: isolate;
-}
-.desk { background-color: theme(colors.surface.desk); }
-.sheet {
-  background-color: theme(colors.surface.page);
-  /* The sheet scrolls, so its grain is a background layer that scrolls with the page ("local"):
-     as a ::before it covered only the first screen, and the page below showed without it
-     (2026-11-29). The light across the sheet stays where it is. */
-  background-image: var(--texture-grain-image), linear-gradient(180deg, theme(colors.surface.lit), theme(colors.surface.page) 45%, theme(colors.surface.shade));
-  background-attachment: local, scroll;
-  background-size: 240px 240px, auto;
-  background-blend-mode: var(--texture-blend), normal;
-  border-radius: var(--radius-sheet);
-  box-shadow: var(--shadow-sheet);
-}
-/* The pinned chat joins the page into one sheet (2026-11-30): the page loses its right corners and
-   gap, the chat its left corners, and a straight line divides them. The chat's own shadow is cut
-   on the side it shares, so it doesn't fall across the page. */
-:root:has([data-sheet-joined="true"]) #main {
-  margin-right: 0;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-/* The page runs to the window's right and bottom edges (2026-12-01): no desk showing past it, and
-   only the corner that meets the sidebar and the top bar stays rounded. */
-.sheet-edge {
-  border-radius: var(--radius-sheet) 0 0 0;
-}
-/* Hairlines where the page meets the desk (2026-12-06): with the page flat on the desk, a shade
-   apart alone left the sidebar, page and chat running together. Inset, so they stay put while the
-   page scrolls and take no room: top and left on the page, left on the pinned chat. The flat look
-   has no sheet shadow, so these replace it. */
-#main.sheet { box-shadow: inset 1px 1px 0 theme(colors.line.subtle); }
-.assistant-panel.sheet { box-shadow: inset 1px 0 0 theme(colors.line.subtle); }
-.sheet-joined {
-  border-top-left-radius: 0 !important;
-  border-bottom-left-radius: 0 !important;
-  clip-path: inset(-100vh -100vw -100vh 0);
-}
+/* The window is one flat surface (2026-12-25): a bar on top, then the sidebar, the page and the chat
+   as equal columns split by thin lines. Paper grain lies on all of it. */
+.desk { position: relative; isolation: isolate; background-color: theme(colors.surface.desk); }
 .desk::before {
   content: "";
   position: absolute;
@@ -603,12 +555,6 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
   }
 }
 
-/* The chat panel steps back from the page: a tint of its own. */
-.assistant-panel.sheet {
-  background-image: none;
-  background-color: theme(colors.surface.shade);
-}
-
 /* A drawn page. Its words lie over the picture unseen, so they can be selected; the mark multiplies
    with the paper, so the words under it stay as dark as they were. */
 .paper-text { fill: transparent; white-space: pre; cursor: text; user-select: text; }
@@ -628,3 +574,16 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
 @container files (min-width: 1090px) { .file-beside { width: var(--layout-besideWide); } }
 @container files (max-width: 620px) { .file-type { display: none; } }
 @container files (max-width: 480px) { .file-from { width: auto; } .file-from-name { display: none; } }
+
+/* Mail's list and what's open in it: side by side where the page has room for both, one at a time
+   beside the chat or on a small window (SH-6). */
+.mail-page { container: mail / inline-size; }
+.mail-list { display: flex; width: 100%; }
+.mail-reader { display: none; }
+.mail-list[data-reading-now] { display: none; }
+.mail-reader[data-reading-now] { display: block; }
+@container mail (min-width: 860px) {
+  .mail-list, .mail-list[data-reading-now] { display: flex; width: var(--layout-mailList); border-right-width: 1px; }
+  .mail-reader { display: block; }
+  .mail-back { display: none; }
+}

@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { answers, findRow, openCoreHome, post, settle, shot } from "./mailbox";
+import { findIn } from "../find";
 
 // Section 17 of docs/CORE_FEATURES.md: the intelligence layer. The core mailbox runs without a
 // model, so rows that need a brief or a judged email are proven by the backend tests
@@ -44,7 +45,7 @@ test("IL-19 the Memory page: one table, filtered; an edit is a new version and t
   const text = `Answer with the date first ${Date.now()}`;
   await post(request, "/api/commands/memory.save", { kind: "instruction", text, agent: "all" });
   await page.goto("/agent/memory");
-  await page.getByRole("textbox", { name: "Search memory" }).fill(text);
+  await findIn(page, "Search memory", text);
   const row = page.getByRole("table", { name: "Memory" }).getByTestId("memory-row");
   await expect(row).toHaveCount(1);
   // The other filters are behind one Filter button beside the search (2026-12-14).

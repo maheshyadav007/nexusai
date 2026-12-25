@@ -19,8 +19,8 @@ import type { MenuItem } from "@/ui/primitives/menuItems";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { IconButton } from "@/ui/primitives/IconButton";
-import { Input } from "@/ui/primitives/Input";
 import { readSpace } from "@/ui/primitives/Motion";
+import { HeaderSearch, PageHeader } from "@/ui/primitives/Page";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Skeleton } from "@/ui/primitives/Skeleton";
@@ -120,6 +120,10 @@ export function MessagesScreen() {
   const turn = Number(params.get("turn")) || 0;
   const at = message ? { message } : turn ? { turn } : undefined;
   const [box, fit] = useFit();
+  const mentionFilter = useSearchParams().get("mentions");
+  const [show, setShow] = useState<Show>(mentionFilter === "1" ? "mentions" : "all");
+  useEffect(() => { if (mentionFilter === "1") setShow("mentions"); }, [mentionFilter]);
+  const [words, setWords] = useState("");
   const rooms = useRooms(ALL_ROOMS);
   const openRoom = useOpenRoomSession();
   const { mutate } = openRoom;
@@ -152,11 +156,17 @@ export function MessagesScreen() {
   ) : fit === "rail" ? (
     <Faces rows={rows} room={room} onChoose={choose} menu={menu} />
   ) : (
-    <RoomList rows={rows} room={room} onChoose={choose} menu={menu} />
+    <RoomList rows={rows} show={show} words={words} room={room} onChoose={choose} menu={menu} />
   );
 
   return (
-    <div ref={box} data-testid="messages" data-fit={fit} className="flex h-full min-h-0">
+    <div className="flex h-full min-h-0 flex-col">
+      <PageHeader
+        title={t("nav.messages")}
+        views={<Segmented label={t("messages.show")} hideLabel value={show} onChange={setShow} options={(["all", "unread", "mentions"] as const).map((value) => ({ value, label: t(`messages.show.${value}`) }))} />}
+        action={<HeaderSearch label={t("messages.search")} value={words} onChange={setWords} />}
+      />
+    <div ref={box} data-testid="messages" data-fit={fit} className="flex min-h-0 flex-1">
       {fit === "one" && room ? null : (
         <section aria-label={t("nav.messages")} className={`flex min-h-0 shrink-0 flex-col overflow-hidden width-eases border-r border-line-subtle ${fit === "two" ? "w-mail-list" : fit === "rail" ? "w-rail" : "w-full"}`}>
           {list}
@@ -169,32 +179,19 @@ export function MessagesScreen() {
         </div>
       )}
     </div>
+    </div>
   );
 }
 
-function RoomList({ rows, room, onChoose, menu }: { rows: readonly RoomRow[]; room: number; onChoose: (id: number) => void; menu: MenuFor }) {
-  const mentionFilter = useSearchParams().get("mentions");
-  const [show, setShow] = useState<Show>(mentionFilter === "1" ? "mentions" : "all");
-  useEffect(() => { if (mentionFilter === "1") setShow("mentions"); }, [mentionFilter]);
-  const [words, setWords] = useState("");
+function RoomList({ rows, show, words, room, onChoose, menu }: { rows: readonly RoomRow[]; show: Show; words: string; room: number; onChoose: (id: number) => void; menu: MenuFor }) {
   const agent = useLeadName();
   const when = useShortDate();
   const sessions = useRoomSessions();
   const running = new Map((sessions.data?.items ?? []).filter((item) => item.running).map((item) => [item.room, item.status]));
-  const unread = rows.reduce((sum, row) => sum + row.unread, 0);
   const found = rows.filter((row) => shown(row, show, words.trim().toLowerCase()));
   // A one-pane phone layout can be narrower than the desktop room list.
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {/* The same height and line as the room's header beside it, so the two panes line up. */}
-      <header className="flex h-topbar shrink-0 items-center gap-2 border-b border-line-subtle bg-surface-page px-4">
-        <h1 className="text-lg font-medium text-ink-primary">{t("nav.messages")}</h1>
-        {unread ? <span className="text-sm text-ink-muted">{t("rooms.unread", { count: unread })}</span> : null}
-      </header>
-      <div className="flex shrink-0 flex-col gap-3 p-4 pb-2">
-        <Segmented label={t("messages.show")} hideLabel fill value={show} onChange={setShow} options={(["all", "unread", "mentions"] as const).map((value) => ({ value, label: t(`messages.show.${value}`) }))} />
-        <Input type="search" aria-label={t("messages.search")} placeholder={t("messages.search")} value={words} onChange={(event) => setWords(event.target.value)} />
-      </div>
       <ul aria-label={t("messages.roomList")} className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto p-2">
         {!found.length ? <li className="p-4"><EmptyState icon="search" title={t("messages.noResults")} description={t("messages.noResultsHelp")} /></li> : null}
         {found.map((row) => (

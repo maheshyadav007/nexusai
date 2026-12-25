@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { plainText } from "../ui/client/plainText";
+import { plainText, tightCitations } from "../ui/client/plainText";
 
 describe("plainText", () => {
   it("drops citation numbers and source markers, and nothing else", () => {
@@ -10,4 +10,10 @@ describe("plainText", () => {
     expect(plainText("See [the guide](https://example.org) for more.")).toBe("See [the guide](https://example.org) for more.");
     expect(plainText("Nothing to change")).toBe("Nothing to change");
   });
+});
+
+it("a source number before a full stop leaves no gap", () => {
+  expect(tightCitations("the Physical AI role [1](#cite-1).")).toBe("the Physical AI role[1](#cite-1).");
+  expect(tightCitations("two of them [1](#cite-1) [2](#cite-2-1), then more")).toBe("two of them[1](#cite-1) [2](#cite-2-1), then more");
+  expect(tightCitations("from Sara [1](#cite-1) today")).toBe("from Sara [1](#cite-1) today");
 });
