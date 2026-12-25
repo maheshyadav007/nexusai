@@ -2848,6 +2848,7 @@ export type MorningBriefNext = string | null;
 export type NightShiftEnabled = boolean;
 export type NightShiftName = string;
 export type NightShiftTime = string | null;
+export type NightShiftEvery = 1 | 3 | 7;
 export type Nights = NightRun[];
 export type Id78 = number;
 export type Id79 = number;
@@ -2855,6 +2856,7 @@ export type TimeCheckEnabled1 = boolean | null;
 export type LiveMailEnabled1 = boolean | null;
 export type MorningBriefEnabled1 = boolean | null;
 export type NightShiftEnabled1 = boolean | null;
+export type NightShiftEvery1 = (1 | 3 | 7) | null;
 export type NightParts1 = {
   [k: string]: boolean;
 } | null;
@@ -8971,6 +8973,7 @@ export interface ScheduleList {
   night_shift_enabled?: NightShiftEnabled;
   night_shift_name?: NightShiftName;
   night_shift_time?: NightShiftTime;
+  night_shift_every?: NightShiftEvery;
   nights?: Nights;
   night_parts?: NightParts;
   [k: string]: unknown;
@@ -9001,6 +9004,7 @@ export interface SetDefaults {
   live_mail_enabled?: LiveMailEnabled1;
   morning_brief_enabled?: MorningBriefEnabled1;
   night_shift_enabled?: NightShiftEnabled1;
+  night_shift_every?: NightShiftEvery1;
   night_parts?: NightParts1;
 }
 /**

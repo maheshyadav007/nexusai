@@ -5,6 +5,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-25
 
 **New**
+- Posty remembers what it finds. Where a file is, a fact about a project or a way that worked is kept and used from your next chat, without asking. It's all on the Memory page, where you can change or remove it.
+- Before it starts on what you typed, Posty looks in its memory and your documents at the same time, so it needs fewer searches.
+- Night shift now learns from what Posty found in your chats too, not only from what you said, and tidies its notes every night.
 - Messages is now called Messenger. Its rooms and links stay as they were.
 - To do is now called Tasks. Everything in it, and its links, stay as they were, and you can still say "to-do" to Posty.
 - Suggested tasks have a page of their own on Tasks, beside Day and Pinned, so they no longer bury your list. The ones with a past date are folded away, and the same ask from two mails is one line.

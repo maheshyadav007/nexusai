@@ -154,7 +154,7 @@ export const useSaveCheck = () => useCommand(["checks"], (input: SaveCheck) => c
 export const useRemoveCheck = () => useCommand(["checks"], (id: number) => command("checks.remove", { id }));
 export const useRunCheck = () => useCommand(["checks"], (id: number) => command("checks.run", { id }));
 export const useSetBuiltIn = () => useCommand(["schedules"], (input: { name: string; enabled: boolean }) => command("schedules.setBuiltIn", input));
-export const useSetDefaults = () => useCommand(["schedules"], (input: { time_check_enabled?: boolean; live_mail_enabled?: boolean; morning_brief_enabled?: boolean; night_shift_enabled?: boolean; night_parts?: Record<string, boolean> }) => command("schedules.setDefaults", input));
+export const useSetDefaults = () => useCommand(["schedules"], (input: { time_check_enabled?: boolean; live_mail_enabled?: boolean; morning_brief_enabled?: boolean; night_shift_enabled?: boolean; night_shift_every?: 1 | 3 | 7; night_parts?: Record<string, boolean> }) => command("schedules.setDefaults", input));
 
 export const useMailAgent = () => useReady(["mail-agent"], () => query("mailAgent.get", {}));
 export const useSaveMailAgent = () => useCommand(["mail-agent"], (input: MailAgentSettings) => command("mailAgent.save", input));

@@ -255,7 +255,7 @@ test("IL-49 each part of learning overnight has its own switch, off when the mai
   expect(await parts()).toEqual(all);
   await page.goto("/settings?section=privacy");
   const learn = page.getByRole("switch", { name: "Learn about you overnight" });
-  const labels = ["Changes you make to mail", "Work you ask for again and again", "Changes you make to drafts", "Tidy its notes once a week"];
+  const labels = ["Changes you make to mail", "Work you ask for again and again", "Changes you make to drafts", "Tidy its notes"];
   for (const name of labels) await expect(page.getByRole("switch", { name })).toBeChecked();
   await shot(page, "IL-49-switches");
   const drafts = page.getByRole("switch", { name: "Changes you make to drafts" });

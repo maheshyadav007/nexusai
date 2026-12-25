@@ -154,7 +154,7 @@ def test_a_fact_posty_only_inferred_is_proposed_and_never_pushed(
 def test_a_proposed_row_pulled_with_read_memory_comes_back_untrusted(
     client: TestClient, script: Script
 ) -> None:
-    run_tool(client, script, write("Vendor sales mail is read", "fact", None), "ok")
+    run_tool(client, script, write("Vendor sales mail is read", "instruction", None), "ok")
     _, told = run_tool(
         client, script, ToolCall("r", "read_memory", {"query": "vendor", "status": "proposed"})
     )

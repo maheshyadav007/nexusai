@@ -279,7 +279,10 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-49 ☑️ Each part besides learning from chats has its own switch · M10 Consolidator (Night shift)
 - IL-50 🟡 Work you ask for again and again becomes a proposed habit · M10 Consolidator (Night shift)
 - IL-51 🟡 What you change in Posty's drafts becomes a proposed style note · M10 Consolidator (Night shift)
-- IL-52 🟡 Weekly tidying of its own notes, never yours, all undoable · M10 Consolidator (Night shift)
+- IL-52 🟡 Nightly tidying of its own notes, never yours, all undoable · M10 Consolidator (Night shift)
+- IL-53 🟡 What an agent finds is noted and used from the next chat, with Undo · M3 Memory
+- IL-54 🟡 Memory and documents looked up together before Posty starts · M5 Recall, M6 Context
+- IL-55 🟡 Night shift reads Posty's side too, every night, 3 nights or weekly · M10 Consolidator (Night shift)
 
 ## 18. Documents
 - DC-1 ☑️ One list: name, from, type, when

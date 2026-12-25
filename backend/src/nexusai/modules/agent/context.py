@@ -383,7 +383,9 @@ class KeepFindings(AgentMiddleware):
             if isinstance(message, ToolMessage):
                 if message.name in SAVES_MEMORY:
                     return None
-                steps += message.name not in NOT_STEPS
+                # Handing work out finds nothing itself.
+                handed = str(message.name or "").startswith("team_")
+                steps += message.name not in NOT_STEPS and not handed
             if _starts_run(message):
                 break
         if steps < MANY_STEPS:

@@ -149,7 +149,6 @@ def test_it_names_the_mail_it_is_from_only_when_it_was_shown(
         [TextChunk("ok")],
     ]
     session = client.post("/api/commands/session.create", json={}).json()["id"]
-    client.post("/api/commands/tasks.save", json={"title": "x"})
     with client.stream("POST", "/api/sessions/chat", json={"id": session, "text": "go"}) as r:
         list(r.iter_lines())
     [row] = rows(client)
