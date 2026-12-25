@@ -499,10 +499,6 @@ html[data-desktop] .min-h-screen { min-height: calc(100dvh - 44px); }
 }
 
 .desktop-tools { app-region: drag; }
-/* Its row spans the whole caption and comes after Back. Children take on "drag", so the row laid a drag
-   area over Back and Windows took the click. "initial", as Chromium reads "none" as "no-drag",
-   which would stop the caption moving the window. */
-.desktop-tools .island-anchor { app-region: initial; }
 /* The island sits on the window's centre line, in the middle of whichever bar holds it. */
 .island-anchor { height: var(--layout-topbar); }
 .desktop-caption .island-anchor { height: 44px; }
