@@ -272,4 +272,6 @@ test("SH-13 a problem is behind the top bar's icon with Fix it, never in the let
   await page.reload();
   await expect(page.getByTestId("today-count").or(page.getByRole("heading", { name: /^Good / })).first()).toBeVisible();
   await expect(page.getByTestId("problems")).toHaveCount(0);
+  // A question still on its way when the page closes isn't a failure.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });

@@ -48,7 +48,7 @@ async function checkBackButton(window, screen, origin) {
     const at = await page(`(() => { const box = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()`);
     await mouse(onScreen(at.x, at.y));
   };
-  const back = '.desktop-caption .window-nav button:last-child';
+  const back = '.desktop-caption .window-nav > span:last-child button';
   window.setPosition(0, 0);
   window.setAlwaysOnTop(true);
   try {

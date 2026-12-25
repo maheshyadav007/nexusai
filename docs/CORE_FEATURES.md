@@ -44,7 +44,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | SH-11 | The left bar: its own hand-drawn icons in one ink, one row height with Today two rows tall and saying how many need you, icons and words in line, and a quiet grey mark on the page you're on, whose icon turns solid | ☑️ |
 | SH-12 | One frame: a bar across the window (the app's mark and name, the sidebar's button on the sidebar's edge, and Back over the page; put away, the sidebar takes its button with it and the name opens it; what's running in its middle, problems, mentions, approvals and notices at the right), then flat columns. Every page starts with the same header row on one line across the window: its name, its views right after it, then search, options and adding last, as icons. What scrolls, and its scrollbar, starts under that row | ☑️ |
 | SH-13 | A problem shows in the top bar's middle and behind an icon at its right, which is there only while something is wrong and lists each with Fix it; never in Today's letter | ☑️ |
-| SH-14 | The sidebar opens and closes by touch and on a phone-sized window, with nothing in the bar over anything else | ❌ |
+| SH-14 | The sidebar opens and closes by touch and on a phone-sized window, with nothing in the bar over anything else | ☑️ |
 
 ## 3. Mail accounts and sync
 

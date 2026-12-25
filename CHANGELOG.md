@@ -23,7 +23,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The scrollbar starts under a page's header, and every section's arrow on Tasks and Routines stands in the same place before its name.
 - The week on Tasks counts only what's left to do: up to three dots under a day, and a number when there are more.
 - Times are picked from the app's own list, in the calendar's style, or typed any way you like: 11:20, 1120 or 3pm. Every date outside a task uses the same calendar as the task's.
-- The letter's text on Today is one size smaller, and the numbers of its sources are always there to see.
+- The letter's text on Today is a little smaller, and the numbers of its sources are always there to see.
 - Today is a bigger row in the left bar and says how many need you.
 - Today's letter has more room. Reply, Do and Decide stand in a column of their own, the signature is gone, and problems are no longer in it. Your day lists every to-do set for today, late ones first, and you can tick them there.
 - A task opens in a window over the page, on Tasks and on Today. Close it with its button, Esc or a click beside it.

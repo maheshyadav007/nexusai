@@ -44,7 +44,7 @@ test("NY-20 Today counts what needs you, each line says what it asks for, and a 
   for (const [subject, next_action] of [["Chamber booking", "reply"], ["Sample labels", "do"], ["Spring venue", "decide"], ["Safety note", "read"]] as const) mail.push(await judged(request, { subject }, { status: "waiting_on_you", importance: "high", next_action }));
   await runAgent(page, "brief", `use tool update_brief ${JSON.stringify({ lead: `**Ana wants the chamber slot confirmed** so Jin can book it [mail:${mail[0]!.id}]`, new: [`**The sample labels** have to be printed before noon [mail:${mail[1]!.id}]`, `**Pick the spring venue** from Omar's two offers [mail:${mail[2]!.id}]`, `**The new safety note** applies from Monday [mail:${mail[3]!.id}]`] })}`);
   await post(request, "/api/commands/tasks.save", { title: "Send the signed lease", due: "2020-01-02" });
-  for (let index = 1; index <= 9; index += 1) await post(request, "/api/commands/tasks.save", { title: `Small errand ${index}`, due: day() });
+  for (let index = 1; index <= 12; index += 1) await post(request, "/api/commands/tasks.save", { title: `Small errand ${index}`, due: day() });
   await open(page);
   for (const [text, action] of [["chamber slot", "Reply"], ["sample labels", "Do"], ["spring venue", "Decide"], ["safety note", "Read"]] as const) await expect(need(page, text).getByTestId("line-action")).toHaveText(action);
   const count = page.getByTestId("today-count");

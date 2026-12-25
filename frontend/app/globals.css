@@ -452,6 +452,8 @@ h1, .font-serif { font-family: var(--type-family-serif); font-variation-settings
 .seal-lit { stop-color: theme(colors.seal.light); }
 .seal-wax { stop-color: theme(colors.seal.wax); }
 .seal-shade { stop-color: theme(colors.seal.shade); }
+/* What stands beside a line of the letter is as tall as one line of it, so both share a middle. */
+.letter-line { min-height: var(--type-line-letter); }
 /* A pen drawn through a finished line, over every row it takes. */
 .pen p { display: inline; background: linear-gradient(currentColor, currentColor) 0 56% / 0 1.2px no-repeat; transition: background-size var(--motion-slow) var(--motion-easing), color var(--motion-slow) var(--motion-easing); }
 .pen[data-done="true"] p { color: theme(colors.ink.muted); background-size: 100% 1.2px; }

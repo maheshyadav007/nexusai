@@ -53,13 +53,13 @@ function Line({ title, done = false, testid, mark, items = [], onTick, onOpen, a
         className={`group -mx-3 flex items-start gap-4 rounded-md px-3 py-3 transition-colors duration-fast hover:bg-hover data-[state=open]:bg-hover ${onOpen ? "cursor-pointer" : ""}`}
       >
         {/* As tall as one line of the sentence, so the circle and what it asks for sit on its first. */}
-        <span className="flex h-row w-4 shrink-0 items-center">{onTick ? (
+        <span className="letter-line flex w-4 shrink-0 items-center">{onTick ? (
           <Pressable role="checkbox" aria-checked={done} aria-label={t("today.needs.tick", { title })} onClick={onTick} className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors duration-fast ${done ? "border-ink-primary bg-ink-primary text-ink-inverse" : "border-line-strong hover:border-ink-primary"}`}>
             {done ? <Tick><Icon name="check" className="h-3 w-3" /></Tick> : null}
           </Pressable>
         ) : <span aria-hidden className="w-4">{lead}</span>}</span>
         <div data-done={done} className="pen font-letter min-w-0 flex-1">{children}</div>
-        <span className="flex min-h-row min-w-seal shrink-0 items-center text-md text-ink-muted">
+        <span className="letter-line flex min-w-seal shrink-0 items-center text-md text-ink-muted">
           {meta ? <span data-testid="line-meta" className="opacity-0 transition-opacity duration-fast group-focus-within:opacity-100 group-hover:opacity-100">{meta}</span> : null}
           {done ? null : action}
         </span>

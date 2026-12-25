@@ -26,7 +26,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - SH-11 ☑️ Left bar: one-ink icons, big Today, rows in line
 - SH-12 ☑️ One window frame, same page header
 - SH-13 ☑️ Problems in the top bar, not the letter
-- SH-14 ❌ Sidebar by touch and on a small window
+- SH-14 ☑️ Sidebar by touch and on a small window
 
 ## 3. Mail sync
 - MA-1 ☑️ Add POP3/IMAP, Test connection
