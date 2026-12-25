@@ -53,7 +53,8 @@ async function checkBackButton(window, screen, origin) {
   window.setAlwaysOnTop(true);
   try {
     await window.loadURL(`${origin}/today`);
-    await until(`document.querySelector('nav a[href="/documents"]') && document.querySelector(${JSON.stringify(back)})`, 'The left bar and Back did not appear.');
+    // A yes or no: an element can't be sent back from the page.
+    await until(`Boolean(document.querySelector('nav a[href="/documents"]') && document.querySelector(${JSON.stringify(back)}))`, 'The left bar and Back did not appear.');
     await delay(2000);
     // This one is outside the top bar, so it also shows that real clicks reach the app here.
     await click('nav a[href="/documents"]');
