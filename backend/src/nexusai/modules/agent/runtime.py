@@ -1095,6 +1095,7 @@ class SessionRuntime:
                 if engine == "session" and wakeups.allowed(self.db, session)
                 else wakeups.TOOLS
             ),
+            setting_up=keeps,
         )
         built[:] = [tool for tool in built if policy.mode_allows_tool(mode, tool.name, keeps)]
         shown = tools.shown_for(engine, has_email)

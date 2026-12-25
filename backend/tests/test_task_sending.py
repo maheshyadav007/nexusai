@@ -61,6 +61,8 @@ def test_one_mail_in_a_chat(
         return
     # Waiting for the person, everywhere it's listed, and never in the way of the chat.
     assert len(ask(client, "tasks.prepared")["messages"]) == 1
+    # Known by its call, so the chat shows it where it was written.
+    assert kept[0]["call"]
     number = kept[0]["message"]["id"]
     do(client, "tasks.message", id=number, text="Lunch at one?")
     do(client, "tasks.send", ids=[number])

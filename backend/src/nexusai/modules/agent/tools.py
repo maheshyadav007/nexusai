@@ -2099,7 +2099,9 @@ def build_tools(
     control: RunControl,
     allowed: frozenset[str] | None = None,
     withheld: frozenset[str] = frozenset(),
+    setting_up: bool = False,
 ) -> list[StructuredTool]:
+    """With `setting_up`, propose_task sets up a whole task with the person (Posty's own chats)."""
     RUN_CONTROLS[session] = control
     # A new run counts its repeats from nothing; turn ids alone can repeat after a restart.
     _SEEN.pop(session, None)
@@ -4205,7 +4207,7 @@ def build_tools(
     def report_run_result(result: str, summary: str, tool_call_id: str) -> str:
         return routines.report(ctx, session, result, summary)
 
-    from nexusai.modules.agent import delete_chat, rooms, task_setup
+    from nexusai.modules.agent import rooms, task_setup
 
     def propose_whole_task(tool_call_id: str, **given: Any) -> str:
         asked = task_setup.TaskSetup(tool_call_id=tool_call_id, **given)
@@ -4216,10 +4218,10 @@ def build_tools(
     suggesting: list[tuple[Callable[..., str], type[BaseModel], str]] = (
         _suggesting_from_room()
         if rooms.mentioned(ctx.bus.db, session)
-        else [(propose_whole_task, task_setup.TaskSetup, task_setup.DESCRIPTION)]
-        if delete_chat.is_own(ctx.bus.db, session)
         else [
-            (
+            (propose_whole_task, task_setup.TaskSetup, task_setup.DESCRIPTION)
+            if setting_up
+            else (
                 propose_task,
                 _TaskProposal,
                 "Suggest a task the person didn't ask for. It waits for them to accept it. If they "

@@ -34,7 +34,7 @@ from task_worlds import (
     task,
     waking,
 )
-from test_agent_sessions import new_session
+from test_agent_sessions import new_session, start_turn
 from test_agent_work import app_config, client, connect, fake, wait  # noqa: F401 - fixtures
 from test_delete_chat import ask, do
 
@@ -183,6 +183,37 @@ def remind_now(number: int) -> None:
         "the reminder run",
     )
     wait(idle, "it to rest")
+
+
+def test_ticking_off_the_last_step_doesnt_pass_off_old_words_as_the_result(
+    client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
+) -> None:
+    number = budget["id"]
+    start(client, number)
+    send_ready(client, number)
+    for step in task(client, number)["steps"]:
+        do(client, "tasks.step", task=number, id=step["id"], result="100")
+    wait(lambda: task(client, number)["status"] == "done", "it to finish")
+    assert not task(client, number)["result"]
+
+
+def test_what_posty_says_as_the_person_writes_the_last_answer_is_the_result(
+    client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
+) -> None:
+    number = budget["id"]
+    start(client, number)
+    send_ready(client, number)
+    wait(idle, "it to rest")
+    now = task(client, number)
+    steps = [{"text": s["text"], "state": "done", "note": "100"} for s in now["steps"]]
+    script.plays[BUDGET["title"]] = lambda run: (
+        [TextChunk("The total is 300.")]
+        if "update_plan" in run.called
+        else [script.call("update_plan", steps=steps)]
+    )
+    start_turn(client, now["chat"], "They all told me 100")
+    wait(lambda: task(client, number)["status"] == "done", "it to finish")
+    assert task(client, number)["result"] == "The total is 300."
 
 
 def test_two_people_with_one_name_are_asked_about_and_the_answer_settles_it(
