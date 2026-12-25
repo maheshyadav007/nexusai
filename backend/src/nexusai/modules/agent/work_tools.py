@@ -959,6 +959,15 @@ def specs(
         summary = f"Remove {brief(titles) or 'tasks'}"
         return guard(tool_call_id, "remove_tasks", "data", summary, _lines(titles), work)
 
+    def _doing(row: Any) -> str:
+        """How far one with steps is, and whether Posty is the one doing it."""
+        steps = db.fetch_all("SELECT state FROM task_steps WHERE task = ?", (row["id"],))
+        if not steps:
+            return ""
+        done = sum(step["state"] == "done" for step in steps)
+        who = ", you're doing it" if row["done_by"] == "posty" else ""
+        return f"{who}, {done} of {len(steps)} steps done"
+
     def list_tasks(
         tool_call_id: str, include_done: bool = False, page: int = 1, of: str | None = None
     ) -> str:
@@ -1001,7 +1010,7 @@ def specs(
                             if r["status"] == "done"
                             else f"{r['status']}{', suggested, not kept yet' if r['proposed'] else ''}"
                         )
-                        + f", due {r['due']}, added {r['created'][:10]})"
+                        + f", due {r['due']}, added {r['created'][:10]}{_doing(r)})"
                         f"{' from ' + citations.mark(citations.MAIL, r['thread']) if r['thread'] else ''}"
                         f"{planner.asked_text(db, r)}"
                         for r in shown

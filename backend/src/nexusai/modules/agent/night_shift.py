@@ -13,6 +13,7 @@ import re
 import threading
 from collections import Counter
 from collections.abc import Callable, Collection
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
@@ -32,7 +33,7 @@ from nexusai.contracts.agent import (
 from nexusai.kernel import textmatch
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.logging import SECRET_VALUES
-from nexusai.kernel.module import Context
+from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import (
     cards,
     citations,
@@ -1351,9 +1352,12 @@ class NightShift:
     def _batches(self, run: int, manual: bool) -> tuple[Outcome, str | None]:
         """Always in this order: what they corrected, its own notes that are wrong, old or double,
         what their chats said and found, then what they do again and again."""
-        from nexusai.modules.agent import night_tidy
+        from nexusai.modules.agent import module, night_tidy, task_runs
 
         ctx = self.ctx
+        # A task that got stuck goes on, or asks for the person.
+        with suppress(CommandError):
+            task_runs.sync(ctx, module.current())
         if stop := self._parts(run, manual, ("corrections",)):
             return stop
         if stop := self._stops(manual):

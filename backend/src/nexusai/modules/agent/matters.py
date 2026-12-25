@@ -1513,6 +1513,13 @@ def open_text(ctx: Context, kind: str, identifier: int) -> str:
                 "SELECT id, due_at FROM reminders WHERE task = ? AND fired = 0", (identifier,)
             )
         ]
+        if db.fetch_all("SELECT 1 FROM task_steps WHERE task = ? LIMIT 1", (identifier,)):
+            from nexusai.modules.agent import task_runs
+            from nexusai.modules.planner import work
+
+            whole = work.get(ctx, identifier)
+            lines.append("Done by you:" if whole.done_by == "posty" else "Done by the person:")
+            lines.append(task_runs.brief(ctx, whole))
     return "\n".join(lines)
 
 

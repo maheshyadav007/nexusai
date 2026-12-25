@@ -520,3 +520,54 @@ def test_a_deleted_chat_leaves_the_task_and_it_goes_on_in_a_new_one(
     answered(client, number, 1)
     now = task(client, number)
     assert now["chat"] not in {None, old} and now["steps"][0]["state"] == "done"
+
+
+def test_every_task_from_before_reads_the_same_after_the_update(
+    app_config: Config, script: Posty
+) -> None:
+    """A Home from before tasks held steps: the same lists, line by line, all the person's own."""
+    lists = ("tasks.list", "reminders.list", "todos.pins", "wakeups.list")
+
+    def read(client: TestClient) -> dict[str, Any]:
+        return {name: ask(client, name) for name in lists}
+
+    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
+        for title, given in {
+            "Plain": {},
+            "Dated": {"due": "2031-01-02", "notes": "With notes"},
+            "Suggested": {"proposed": True},
+            "Rings": {"due": "2031-01-02", "time": "09:30", "repeat": "week", "early_minutes": 15},
+            "Finished": {},
+            "Going on": {},
+        }.items():
+            made = do(client, "todos.save", title=title, **given)
+            if title == "Finished":
+                do(client, "todos.done", kind="task", id=made["id"])
+            if title == "Going on":
+                do(client, "tasks.save", id=made["id"], title=title, status="in_progress")
+        do(client, "todos.pin", person="Ravi Kumar")
+        before = read(client)
+        with db().transaction() as tx:
+            # Back to how the database was.
+            for migration in ("task_parts_001", "agent_task_wakeups_001"):
+                assert tx.execute("DELETE FROM migrations WHERE id = ?", (migration,)).rowcount == 1
+            for table in (
+                "task_people", "task_steps", "task_files", "task_messages", "task_answers",
+                "removed_tasks",
+            ):  # fmt: skip
+                tx.execute(f"DROP TABLE {table}")
+            for index in ("tasks_chat", "tasks_set_up_in", "routines_task"):
+                tx.execute(f"DROP INDEX {index}")
+            for column in (
+                "done_by", "done_when", "sending", "chat", "set_up_in", "started", "nudge_at",
+                "result", "needs",
+            ):  # fmt: skip
+                tx.execute(f"ALTER TABLE tasks DROP COLUMN {column}")
+            tx.execute("ALTER TABLE routines DROP COLUMN task")
+    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
+        assert read(client) == before
+        found = ask(client, "tasks.list")["tasks"]
+        assert {t["done_by"] for t in found} == {"me"} and not any(t["steps"] for t in found)
+        # And one of them can be handed over from here.
+        plain = next(t for t in found if t["title"] == "Plain")
+        do(client, "tasks.hand", code=409, id=plain["id"], to="posty")
