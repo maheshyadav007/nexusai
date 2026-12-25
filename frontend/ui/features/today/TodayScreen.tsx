@@ -50,7 +50,7 @@ import type { DayItem } from "@/ui/features/agent/routines/dayView";
 import { useDay } from "@/ui/features/agent/routines/useDay";
 import { useRoutineActions } from "@/ui/features/agent/routines/useRoutineActions";
 import { useTodoActions } from "@/ui/features/planner/useTodoActions";
-import { FinishSetup } from "./FinishSetup";
+import { SetupWelcome, useSetup } from "./FinishSetup";
 import { NeedsYou } from "./letter/NeedsYou";
 import { countOf, needsOf } from "./letter/needs";
 import { ThroughTheDay } from "./letter/ThroughTheDay";
@@ -544,7 +544,8 @@ export function TodayScreen() {
   const data = today.data;
   const matters = list.data?.matters ?? NO_ROWS;
   const sections = data?.prep_session ? data.prep_sections : null;
-  const needs = needsOf({ sections, matters, stopped: day.view.needs, todos: todos.today, now });
+  const setup = useSetup();
+  const needs = needsOf({ setup: setup.lines, sections, matters, stopped: day.view.needs, todos: todos.today, now });
   const count = countOf(needs, matters);
   const ready = Boolean(data && list.data && tasks.data && reminders.data);
   const noMail = mail.data?.state === "off" && !data?.needs_you.length && !data?.waiting.length;
@@ -554,7 +555,7 @@ export function TodayScreen() {
       {data?.prep_freshness && data.prep_freshness !== "fresh" && data.prep_freshness !== "none" ? <p role="status" className="text-center text-sm text-ink-secondary">{t(`today.brief.freshness.${data.prep_freshness}`)}</p> : null}
       {today.isError ? <ErrorState title={t("today.error")} onRetry={() => void today.refetch()} /> : null}
       {today.isPending ? <Skeleton className="h-6 w-full" /> : null}
-      {data && noMail ? <EmptyState icon="today" title={t("today.empty.title")} description={t("today.empty.description")} action={<TextLink href="/connectors?connector=email">{t("mail.noAccount.action")}</TextLink>} /> : null}
+      {data && noMail && !setup.lines.length ? <EmptyState icon="today" title={t("today.empty.title")} description={t("today.empty.description")} action={<TextLink href="/connectors?connector=email">{t("mail.noAccount.action")}</TextLink>} /> : null}
       {/* A brief from before briefs had lines is shown as it was written. */}
       {data?.prep_text && data.prep_session && !sections ? <div className="font-letter"><Markdown text={data.prep_text} sources={data.prep_sources ?? []} size="lead" /></div> : null}
       {ready ? <NeedsYou needs={needs} sources={data?.prep_sources ?? []} routineItems={routineItems} onOpenRoutine={openRoutine} todos={todoActions} /> : null}
@@ -569,14 +570,13 @@ export function TodayScreen() {
         {/* The seal keeps its corner; the greeting is centred between two of its widths, so they never touch. */}
         <header className="relative flex min-h-seal flex-col items-center justify-center gap-1 px-seal text-center max-sm:px-header">
           <h1 className="font-serif text-display text-ink-primary">{greeting}</h1>
-          {ready && !noMail ? <p data-testid="today-count" className="font-letter text-lg text-ink-secondary">{countWords(count, needs.length > 0)}</p> : null}
+          {ready && (!noMail || count) ? <p data-testid="today-count" className="font-letter text-lg text-ink-secondary">{countWords(count, needs.length > 0)}</p> : null}
           {lead ? <div className="absolute right-0 top-0"><WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(dayNow)} time={sealedAt ? time(sealedAt) : ""} note={sealedAt ? t("today.brief.seal.updated") : ""} /></div> : null}
         </header>
         <ProblemLine />
         {/* Until it's sorted the AI reads nothing, so this comes before everything else. */}
         <SortMailCard />
-        {/* Setup comes right after the greeting, never scrolled away under the brief (2026-12-06). */}
-        <FinishSetup />
+        <SetupWelcome />
         {/* Week is kept for developer options while its use is judged (2026-11-29). */}
         {developer ? (
           <Tabs

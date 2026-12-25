@@ -9,7 +9,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - FR-2 🟡 Plain error on wrong login, stays on step
 - FR-3 🟡 Resumes where you left off
 - FR-4 🟡 Inbox opens while mail downloads
-- FR-5 🟡 Checklist of what's left, then gone
+- FR-5 🟡 What's left of setup, first in the letter, then gone
 - FR-6 🟡 Empty pages explain themselves
 
 ## 2. Shell

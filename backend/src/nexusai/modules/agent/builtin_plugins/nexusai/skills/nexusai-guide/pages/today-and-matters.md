@@ -6,7 +6,7 @@ description: The brief, matters, Done and Dismiss, and the Approvals tab.
 
 ## Today
 
-- Today is a letter: the greeting, how many things need the person, then one list of them: the brief's lines, routines that stopped, and to-dos that are late or for any time today. The first four or five show; "more" opens the rest in place.
+- Today is a letter: the greeting, how many things need the person, then one list of them: the brief's lines, routines that stopped, and to-dos that are late or for any time today. The first four or five show; "more" opens the rest in place. While setup isn't finished, its next step is the first line, with a button; right-click has Later, which moves it to Setup in the sidebar.
 - On the right of a line is what its mail asks for: Reply (opens the mail with a draft started), Do, Decide or Read. The circle finishes it, with Undo. A to-do and the matter it belongs to close and open together, whichever is ticked; with other to-dos still open, the matter stays.
 - Under the list are the person's day and {{agent.session.name}}'s day side by side (to-dos with a time, and routines and wake-ups), what's to come first and what's done last, in grey.
 - **Through the day** holds small repeats, such as Drink water: a click on the round mark fills a step ("3 of 9"). + adds one; right-click has Done once, Take one back, Edit and Remove. A time that passed isn't late. {{agent.session.name}} changes them with `run_app_command`: `habits.save`, `habits.step`, `habits.remove`.
