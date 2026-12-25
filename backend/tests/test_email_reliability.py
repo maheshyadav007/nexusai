@@ -334,8 +334,12 @@ def test_digest_cursor_catches_up_in_bounded_batches_only_after_success(
     assert following and following[1] == 151
     script.default = [TextChunk("Digest outcome.")]
     script.gate = threading.Event()
-    post(client, "mailAgent.runNow", {})
-    wait(lambda: any("bounded catch-up" in m.text for r in script.requests for m in r.messages))
+
+    def digest_asked() -> bool:
+        return any("bounded catch-up" in m.text for r in script.requests for m in r.messages)
+
+    # Run now does nothing while the agent is on another email, so ask until it takes the digest.
+    wait(lambda: digest_asked() or (post(client, "mailAgent.runNow", {}) and digest_asked()))
     assert not ctx.bus.db.fetch_all(
         "SELECT value FROM agent_defaults WHERE key LIKE 'last_digest_id:%'"
     )
