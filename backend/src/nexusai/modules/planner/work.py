@@ -193,12 +193,23 @@ def _set_steps(tx: Any, task: int, wanted: list[WorkStepInput]) -> None:
 
 
 def _drop_step(tx: Any, step: int) -> None:
+    """Out, with its unsent message. Whoever only that step was for goes too, or Posty would still
+    write to them; someone already written to stays."""
+    held = tx.execute("SELECT person FROM task_steps WHERE id = ?", (step,)).fetchone()
     tx.execute("DELETE FROM task_steps WHERE id = ?", (step,))
     tx.execute(
         "UPDATE task_messages SET state = 'dropped' WHERE step = ?"
         " AND state IN ('ready', 'held', 'failed')",
         (step,),
     )
+    if held is not None and held["person"] is not None:
+        tx.execute(
+            "DELETE FROM task_people WHERE id = ?"
+            " AND NOT EXISTS (SELECT 1 FROM task_steps WHERE person = task_people.id)"
+            " AND NOT EXISTS (SELECT 1 FROM task_messages m, json_each(m.people) p"
+            " WHERE p.value = task_people.id AND m.sent IS NOT NULL)",
+            (held["person"],),
+        )
 
 
 @work_module.command("tasks.plan")
@@ -373,6 +384,19 @@ def save_steps(ctx: Context, task: int, steps: list[dict[str, Any]]) -> None:
                 continue
             set_step(
                 work.tx, step, item["state"], item.get("result"), item.get("source", ""), "posty"
+            )
+        _changed(ctx, work, task)
+
+
+def reopen(ctx: Context, task: int, steps: list[int]) -> None:
+    """Steps that wait for someone once more. What came of them so far stays, and so does a step
+    the person ticked themselves."""
+    with ctx.bus.unit_of_work() as work:
+        for step in steps:
+            work.tx.execute(
+                "UPDATE task_steps SET state = 'in_progress', at = NULL, by = NULL"
+                " WHERE id = ? AND by = 'posty'",
+                (step,),
             )
         _changed(ctx, work, task)
 

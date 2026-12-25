@@ -82,7 +82,7 @@ def _question(ctx: Context, session: str, turn: int, text: str) -> str:
     )
     if before:
         lines.append(f"Before, the person: {before[0]['text'][:READ_CHARS]}")
-        lines.append(f"Before, Posty: {_said(ctx, before[0]['id'])[-READ_CHARS:]}")
+        lines.append(f"Before, the assistant: {_said(ctx, before[0]['id'])[-READ_CHARS:]}")
     for row in db.fetch_all(
         "SELECT title FROM tasks WHERE set_up_in = ? ORDER BY id DESC LIMIT 5", (session,)
     ):

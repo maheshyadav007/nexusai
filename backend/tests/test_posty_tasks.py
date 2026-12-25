@@ -316,6 +316,69 @@ def test_after_start_nobody_is_asked_twice_or_for_more_than_the_task_needs(
     assert len(fake.sent) == 3 and task(client, found["id"])["waiting"] == 2
 
 
+def test_it_never_finishes_while_a_question_of_its_own_is_unanswered(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    know(client, fake, RAVI, ANA)
+    mode(client, "auto")
+    title = "Costs from Ravi and Ana"
+    names = ["Ravi's cost", "Ana's cost", "One table"]
+    told: list[str] = []
+
+    def plan(*done: str) -> Any:
+        steps = [{"text": t, "state": "done" if t in done else "pending"} for t in names]
+        return script.call("update_plan", steps=steps)
+
+    def ask_ana() -> Any:
+        return script.call(
+            "send_mail", to=["ana@example.com"], subject="Cost", body="Is that in euros?"
+        )
+
+    def hasty(run: Run) -> list[Any]:
+        told.extend(run.answers[-1:])
+        here = len(run.called)
+        if "EUROS" in run.asked:
+            turn: list[Any] = [plan(*names), script.call("save_checkpoint", summary="| 30 |")]
+        elif "NUMBER Ana" not in run.asked:
+            turn = [plan(names[0])] if "NUMBER Ravi" in run.asked else []
+        else:
+            # Everything is in. It asks one more thing, and says it's done in the same run.
+            turn = [
+                plan(*names[:2]), ask_ana(), plan(*names),
+                script.call("save_checkpoint", summary="| 30, maybe |"),
+            ]  # fmt: skip
+        return [turn[here]] if here < len(turn) else [TextChunk("That's all for now.")]
+
+    script.plays[title] = hasty
+    first = [
+        {"person": n, "subject": "Cost", "text": "Your cost, please?"} for n in ("Ravi", "Ana")
+    ]
+    found = set_up(
+        client, script,
+        {
+            "title": title, "done_when": "One table has both", "messages": first,
+            "people": [{"name": "Ravi"}, {"name": "Ana"}],
+            "steps": [{"text": names[0], "person": "Ravi"}, {"text": names[1], "person": "Ana"}, {"text": names[2]}],
+        },
+    )  # fmt: skip
+    number = found["id"]
+    start(client, number)
+    answer(fake, RAVI, "NUMBER Ravi 10")
+    wait(lambda: states(client, number)[0] == "done" and idle(), "Ravi's cost")
+    answer(fake, ANA, "NUMBER Ana 20")
+    wait(lambda: len(fake.sent) == 3 and idle(), "its question to go out")
+
+    assert any("Ana Silva hasn't answered" in said for said in told)
+    now = task(client, number)
+    assert now["status"] != "done" and now["waiting"] == 1 and now["stage"] == "waiting_others"
+    assert states(client, number)[1] != "done" and sent_to(fake).count("ana@example.com") == 2
+
+    answer(fake, ANA, "EUROS, yes")
+    wait(lambda: task(client, number)["status"] == "done" and idle(), "it to finish")
+    assert "30" in task(client, number)["result"] and len(fake.sent) == 3
+
+
 def test_a_todo_becomes_the_goal_and_keeps_its_name_and_reminder(
     client: TestClient, script: Posty, fake: FakeMail
 ) -> None:
@@ -513,6 +576,7 @@ def test_steps_the_person_does_arent_done_again_and_changes_are_taken_in(
         "Ravi's number", "Ana's number", "Check the total",
     ]  # fmt: skip
     assert task(client, number)["ready"] == 1
+    assert [p["name"] for p in task(client, number)["people"]] == ["Ravi Kumar", "Ana Silva"]
 
 
 def test_adding_someone_while_it_runs_keeps_the_rest(

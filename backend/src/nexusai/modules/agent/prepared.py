@@ -160,6 +160,7 @@ def write(
         refused, at_once, reminder = in_task(ctx, task, letter)
         if refused is not None:
             return said(refused, "refused")
+        task = asks_again(ctx, task, letter)
     else:
         at_once = task_runs.sending_for(db, policy.mode_for_context(db, context)) == "auto"
     at_once = at_once and may_send
@@ -186,6 +187,21 @@ def write(
     return said("Sent.", "done")
 
 
+def asks_again(ctx: Context, task: Task, letter: Letter) -> Task:
+    """One more question to someone who has answered opens their step again, so the task waits for
+    it, reminds them of it, and can't finish before it's answered."""
+    if "?" not in letter.text:
+        return task
+    people = {p.id for p in meant(task, letter)}
+    # Theirs that are still open come first.
+    people -= {s.person for s in task.steps if s.state != "done" and s.person is not None}
+    last = {s.person: s.id for s in task.steps if s.person in people}
+    if not last:
+        return task
+    work.reopen(ctx, task.id, list(last.values()))
+    return work.get(ctx, task.id)
+
+
 def in_task(ctx: Context, task: Task, letter: Letter) -> tuple[str | None, bool, bool]:
     """For a message written on a task: why it can't be written, whether it goes at once, and
     whether it's a reminder."""
@@ -208,8 +224,8 @@ def in_task(ctx: Context, task: Task, letter: Letter) -> tuple[str | None, bool,
         # Once every answer is in, a message can still be a step of its own, such as the result.
         if given and any(s.person is not None and s.state != "done" for s in task.steps):
             return (
-                f"Not done: {' and '.join(given)} already gave their answer. Take it as it came. If it"
-                " doesn't give what the step asks, set that step back to pending with update_plan first.",
+                f"Not done: {' and '.join(given)} already gave their answer. Take it as it came, and"
+                " ask again only once everyone's is in.",
                 False,
                 False,
             )
