@@ -47,6 +47,10 @@ function ListItem({ matter, selected, onlySuggested, changed, onPick }: { matter
   const lead = useLeadName();
   const actions = useMatterActions(matter);
   const when = matter.due ? due(matter.due) : null;
+  // The lead's undecided suggestions mark the matter where it is; they never move it.
+  const suggests = matter.state !== "done" && (onlySuggested || (matter.work?.some((item) => item.proposed) ?? false));
+  // The row has room for its state and what's worth a look; how much mail it is only when nothing is.
+  const marked = changed || suggests || chasing(matter);
   return (
     <ContextMenu items={actions}>
     <div data-testid="matter-list-item">
@@ -55,10 +59,10 @@ function ListItem({ matter, selected, onlySuggested, changed, onPick }: { matter
           <span className={`truncate text-md ${selected ? "font-medium text-ink-primary" : "text-ink-primary"}`}>{matter.title}</span>
           {when ? <span className={`shrink-0 text-sm tabular-nums ${when.overdue ? "text-status-danger" : "text-status-warning"}`}>{when.text}</span> : null}
         </span>
-        <span className="flex items-center gap-2 text-sm text-ink-muted">
+        <span className="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap text-sm text-ink-muted">
           <StateText state={matter.state} />
-          <span aria-hidden>·</span>
-          <span className="truncate">{matter.state === "done" && matter.last_date ? `${day(matter.last_date)} · ${countsOf(matter)}` : countsOf(matter)}</span>
+          {marked ? null : <span aria-hidden>·</span>}
+          <span className={marked ? "sr-only" : "min-w-0 truncate"}>{matter.state === "done" && matter.last_date ? `${day(matter.last_date)} · ${countsOf(matter)}` : countsOf(matter)}</span>
           {changed ? (
             <>
               <span aria-hidden>·</span>
@@ -71,11 +75,10 @@ function ListItem({ matter, selected, onlySuggested, changed, onPick }: { matter
               <span data-testid="matter-chase" className="shrink-0 text-status-warning">{t("matters.mark.followUp")}</span>
             </>
           ) : null}
-          {/* The lead's undecided suggestions mark the matter where it is; they never move it. */}
-          {matter.state !== "done" && (onlySuggested || matter.work?.some((item) => item.proposed)) ? (
+          {suggests ? (
             <>
               <span aria-hidden>·</span>
-              <span data-testid="matter-suggests" className="shrink-0 text-accent-default">{t(onlySuggested ? "matters.mark.onlySuggested" : "matters.mark.suggests", { name: lead })}</span>
+              <span data-testid="matter-suggests" className="min-w-0 truncate text-accent-default">{t(onlySuggested ? "matters.mark.onlySuggested" : "matters.mark.suggests", { name: lead })}</span>
             </>
           ) : null}
         </span>
@@ -449,7 +452,6 @@ const SHOWS: Record<Exclude<MattersShow, "open" | "done">, MatterRow["state"]> =
  * suggestions that aren't in a matter. Today's counts open either one. */
 export function MattersScreen() {
   const { tab, setTab } = useMattersView();
-  const open = useMatterList(false).data?.matters.length ?? 0;
   const waiting = useWaitingCount();
   // A workspace: the one header row, then the list and the matter side by side to the bottom.
   return (
@@ -461,8 +463,8 @@ export function MattersScreen() {
         onValueChange={(next) => setTab(next as MattersTabName)}
         bar={{ lead: t("nav.matters") }}
         tabs={[
-          { value: "matters", label: t("matters.tab.list", { count: open }), content: <MattersList /> },
-          { value: "approvals", label: t("matters.tab.approvals", { count: waiting }), content: <ApprovalsList count={waiting} /> },
+          { value: "matters", label: t("matters.tab.list"), content: <MattersList /> },
+          { value: "approvals", label: waiting ? t("matters.tab.approvals.count", { count: waiting }) : t("matters.tab.approvals"), content: <ApprovalsList count={waiting} /> },
         ]}
       />
     </Page>
@@ -548,8 +550,8 @@ function MattersList() {
             {rows.map((row) => <li key={row.id}><ListItem matter={row} selected={row.id === id} onlySuggested={onlySuggested.has(row.id)} changed={changed.has(row.id)} onPick={() => openMatter(row.id)} /></li>)}
           </ul>
         </aside>
-        <div className="flex min-h-0 min-w-0 flex-col">
-          {id === null ? <EmptyState icon="tasks" title={t("matters.pick")} /> : null}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {id === null ? <div className="m-auto px-6"><EmptyState icon="tasks" title={t("matters.pick")} /></div> : null}
           {!shown && detail.isPending && id !== null ? <Skeleton className="h-7 w-full" /> : null}
           {detail.isError ? <ErrorState title={t("matters.notFound")} onRetry={() => void detail.refetch()} /> : null}
           {shown && id !== null ? <Detail detail={shown} position={t("matters.position", { at: Math.max(at, 0) + 1, count: rows.length })} onNext={onward} /> : null}

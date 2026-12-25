@@ -11,6 +11,7 @@ import { IconButton } from "@/ui/primitives/IconButton";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Popover } from "@/ui/primitives/Popover";
+import { TOP_ITEM } from "@/ui/primitives/topItem";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { useToast } from "@/ui/primitives/Toast";
@@ -68,7 +69,7 @@ export function NotificationCenter() {
       onOpenChange={setOpen}
       label={t("notifications.title")}
       trigger={
-        <Pressable aria-label={label} className="relative inline-flex items-center rounded-md p-2 text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary">
+        <Pressable aria-label={label} className={TOP_ITEM}>
           <Icon name="notifications" />
           {/* The dot is only for what needs the person; news waits in the list (NT-2). */}
           {needs ? <span aria-hidden data-testid="notifications-dot" className="absolute right-2 top-2 h-1 w-1 rounded-full bg-status-danger" /> : null}

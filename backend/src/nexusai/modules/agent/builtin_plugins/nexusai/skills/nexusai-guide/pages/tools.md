@@ -30,7 +30,7 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 - `search_matters`, `read_item` (opens a matter, task, reminder or conversation by its address), `list_open_work`.
 - `run_app_command`: the app's own commands for changes no tool makes (closing or merging matters, snoozing a reminder, clearing notifications, a conversation's importance or extra folders, more older mail, PST pause and resume). Its description lists each command and what it takes. Settings, permissions, sign-ins and sending are never among them.
 
-## To-dos and routines
+## Tasks and routines
 
 - `list_tasks`, `create_tasks`, `update_tasks`, `remove_tasks`, `propose_task`. In Plan mode {{agent.session.name}} can only suggest: `propose_task` and `propose_reminder` work there, nothing else that changes something does.
 - `list_reminders`, `create_reminders`, `update_reminders`, `remove_reminders`, `propose_reminder`; `pin_todos`.

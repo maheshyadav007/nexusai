@@ -14,7 +14,7 @@ import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import type { MenuItem } from "@/ui/primitives/menuItems";
 import type { Spot } from "@/ui/primitives/Motion";
-import { PageBar, SearchField } from "@/ui/primitives/Page";
+import { HeaderSearch, PageBar } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Segmented } from "@/ui/primitives/Segmented";
@@ -154,16 +154,16 @@ export function DocumentsScreen() {
     <section data-page aria-label={t("nav.documents")}>
       <PageHeader
         title={t("nav.documents")}
+        views={<Segmented label={t("files.show")} hideLabel value={view} options={[{ value: "recent", label: t("files.recent") }, { value: "folders", label: t("files.folders") }]} onChange={(next) => { setTyped(""); go({ view: next === "folders" ? next : null, only: null }); }} />}
         action={
           <>
-            <Segmented label={t("files.show")} hideLabel value={view} options={[{ value: "recent", label: t("files.recent") }, { value: "folders", label: t("files.folders") }]} onChange={(next) => { setTyped(""); go({ view: next === "folders" ? next : null, only: null }); }} />
+            <HeaderSearch label={t("documents.search")} placeholder={t("files.find")} value={typed} onChange={(value) => { setTyped(value); setLimit(AT_ONCE); }} />
             <AddFiles onAdd={files.add} />
           </>
         }
       />
       <div className="files px-5 pb-7 pt-5">
         <div className="mx-auto flex w-full max-w-reading flex-col gap-5">
-          <SearchField wide label={t("documents.search")} placeholder={t("files.find")} value={typed} onChange={(value) => { setTyped(value); setLimit(AT_ONCE); }} />
           {only && only in ONLY && !byFolder ? (
             <Pressable title={t("files.only.clear")} aria-label={`${t(ONLY[only] as StringKey, { agent })}. ${t("files.only.clear")}`} onClick={() => go({ only: null })} className="flex h-control items-center gap-2 self-start rounded-md bg-selected px-3 text-md text-ink-primary">
               {t(ONLY[only] as StringKey, { agent })}

@@ -8,6 +8,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Icon } from "@/ui/icons";
 import { t } from "@/ui/strings";
+import { tightCitations } from "@/ui/client/plainText";
 import { CitationMark } from "@/ui/primitives/Citation";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { useOpenSource } from "@/ui/features/sources/context";
@@ -120,7 +121,7 @@ export function Markdown({ text, sources = [], size = "body" }: { text: string; 
     <CitedSources value={sources}>
       <div className={`break-words text-ink-primary ${SIZES[size]}`}>
         <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS} urlTransform={chatUrl}>
-          {text}
+          {tightCitations(text)}
         </ReactMarkdown>
       </div>
     </CitedSources>

@@ -22,7 +22,7 @@ export const VIEWS: readonly TodayView[] = ["brief", "week", "matters"];
 /** The state as quiet text, with a dot only when it's the person's move. */
 export function StateText({ state }: { state: MatterState }) {
   return (
-    <span className={`flex items-center gap-2 text-sm ${state === "waiting_on_you" ? "text-ink-secondary" : "text-ink-muted"}`}>
+    <span className={`flex shrink-0 items-center gap-2 whitespace-nowrap text-sm ${state === "waiting_on_you" ? "text-ink-secondary" : "text-ink-muted"}`}>
       {state === "waiting_on_you" ? <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-accent-default" /> : null}
       {t(`matters.state.${state}` as StringKey)}
     </span>

@@ -155,3 +155,28 @@ test("MW-10 the composer looks like an email, not a form", async ({ page }) => {
   await expect(to(page)).toBeVisible();
   await review(page, "MW-10", "Fields as lines, like an email; not boxed form fields with labels above");
 });
+
+test("MW-11 Reply opens the draft that's there, and Drafts has one line for each conversation", async ({ page, request }) => {
+  const id = await threadId(request, answers.search.subject);
+  const mine = async () => ((await post(request, "/api/queries/drafts.list")).drafts as { id: number; thread_id: number | null; body: string }[]).filter((draft) => draft.thread_id === id);
+  for (const draft of await mine()) await post(request, "/api/commands/drafts.remove", { id: draft.id });
+  await page.goto(`/mail/all/${id}`);
+  await page.getByRole("button", { name: "Reply", exact: true }).click();
+  await body(page).fill("Half an answer");
+  await expect.poll(async () => (await mine()).map((draft) => draft.body.includes("Half an answer"))).toEqual([true]);
+  await page.reload();
+  await page.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(body(page)).toContainText("Half an answer");
+  await page.waitForTimeout(1500);
+  expect(await mine(), "still one").toHaveLength(1);
+
+  // Several from before this was fixed are one line, the others under it.
+  const [first] = await mine();
+  await page.route("**/api/queries/drafts.list", async (route) => { const real = await (await route.fetch()).json(); await route.fulfill({ json: { ...real, drafts: [...real.drafts, { ...first, id: 9001 }, { ...first, id: 9002 }] } }); });
+  await page.goto("/mail/drafts");
+  const rows = page.getByTestId("draft-row").filter({ hasText: answers.search.subject });
+  await expect(rows).toHaveCount(1);
+  await rows.getByRole("button", { name: "2 older drafts" }).click();
+  await expect(rows).toHaveCount(3);
+  await shot(page, "MW-11");
+});

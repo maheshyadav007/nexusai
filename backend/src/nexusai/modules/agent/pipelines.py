@@ -56,7 +56,7 @@ def _mail_view(ctx: Context) -> Pipeline:
     return Pipeline(
         id="mail-sync",
         title="Mail sync",
-        cadence=f"{_every(status.check_every_seconds)}, and when the server announces new mail",
+        cadence=f"{_every(status.check_every_seconds)}, sooner when mail comes",
         state=MAIL_STATES.get(status.state, "running"),
         message=status.message or MAIL_MESSAGES.get(status.state),
         facts=facts if status.account else [],

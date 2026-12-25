@@ -48,6 +48,9 @@ const config: Config = {
         lane: "var(--layout-sidebar) minmax(0, 1fr)",
         week: "repeat(7, minmax(0, 1fr))",
         matters: "var(--layout-mailList) minmax(0, 1fr)",
+        // Routines on one day: names, the day, the last run. A row starts a step in, so its name gives that up.
+        dayline: "minmax(0, var(--layout-fieldWide)) minmax(0, 1fr) var(--layout-fieldNarrow)",
+        "dayline-in": "minmax(0, calc(var(--layout-fieldWide) - var(--space-5))) minmax(0, 1fr) var(--layout-fieldNarrow)",
         // What a chat waits for: when (as wide as the longest), what for, and its cross.
         waiting: "minmax(var(--layout-guide), max-content) minmax(0, 1fr) auto",
         // One profile line: what it is, its value, and room for Edit.

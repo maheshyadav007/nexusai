@@ -7,25 +7,23 @@ import { NavSidebar } from "./NavSidebar";
 import { SidebarProvider } from "./sidebarState";
 import { TopBar } from "./TopBar";
 
-export function AppShell({ jobs, counts, room, search, waiting, notifications, setup, children }: { room?: ReactNode; search?: ReactNode; waiting?: ReactNode; notifications?: ReactNode; setup?: ReactNode; jobs?: readonly Job[]; counts?: Readonly<Record<string, number>>; children: ReactNode }) {
+export function AppShell({ jobs, counts, room, search, waiting, notifications, problems, setup, today, children }: { problems?: ReactNode; today?: ReactNode; room?: ReactNode; search?: ReactNode; waiting?: ReactNode; notifications?: ReactNode; setup?: ReactNode; jobs?: readonly Job[]; counts?: Readonly<Record<string, number>>; children: ReactNode }) {
   return (
     <SidebarProvider>
-    <div className="app-shell desk flex overflow-hidden">
+    <div className="app-shell desk flex flex-col overflow-hidden">
       <a href="#main" className="focus-ring sr-only rounded-md bg-surface-raised p-2 text-md text-ink-primary focus:not-sr-only focus:absolute focus:z-float">
         {t("nav.skip")}
       </a>
       <BrowserAlerts />
-      <NavSidebar {...(counts ? { counts } : {})} {...(setup ? { setup } : {})} {...(search ? { search } : {})} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar waiting={waiting} notifications={notifications} {...(jobs ? { jobs } : {})} />
-        {/* The chat panel's room is beside the page, not beside the top bar, so the top bar keeps
-            the full width and its notices stay at the top right. */}
-        <div className="flex min-h-0 flex-1">
-          <main id="main" tabIndex={-1} className="sheet sheet-edge min-h-0 min-w-0 flex-1 overflow-y-auto outline-none">
-            <ErrorBoundary>{children}</ErrorBoundary>
-          </main>
-          {room}
-        </div>
+      {/* One bar across the whole window, then three equal columns under it, split by thin lines:
+          the sidebar, the page and the chat (2026-12-25). */}
+      <TopBar waiting={waiting} notifications={notifications} {...(problems ? { problems } : {})} {...(jobs ? { jobs } : {})} />
+      <div className="flex min-h-0 flex-1">
+        <NavSidebar {...(counts ? { counts } : {})} {...(setup ? { setup } : {})} {...(search ? { search } : {})} {...(today ? { today } : {})} />
+        <main id="main" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none">
+          <ErrorBoundary>{children}</ErrorBoundary>
+        </main>
+        {room}
       </div>
     </div>
     </SidebarProvider>

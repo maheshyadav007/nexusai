@@ -106,7 +106,7 @@ test("ML-9 keyboard: j/k move, Enter opens, e archives", async ({ page }) => {
   await page.goto("/mail/all");
   await expect(rows(page).first()).toBeVisible();
   await settle(page);
-  await page.locator("body").click({ position: { x: 700, y: 10 } });
+  await page.locator("body").click({ position: { x: 400, y: 10 } });
   await page.keyboard.press("j");
   await page.keyboard.press("j");
   await page.keyboard.press("k");

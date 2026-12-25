@@ -18,12 +18,14 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - SH-3 ☑️ Sidebar collapses, remembers
 - SH-4 ☑️ Back/forward keep your place
 - SH-5 ☑️ ⌘K search anywhere
-- SH-6 ☑️ Max 3 columns; chat covers reader
+- SH-6 ☑️ Max 3 columns; chat covers nothing
 - SH-7 ☑️ Same loading/empty/error/Retry everywhere
 - SH-8 🟡 One offline banner, self-recovers
 - SH-9 ☑️ Tab reaches everything, visible focus, Esc closes
 - SH-10 ☑️ `?` shows shortcuts
-- SH-11 ☑️ Left bar: one-ink icons, rows in line
+- SH-11 ☑️ Left bar: one-ink icons, big Today, rows in line
+- SH-12 ☑️ One window frame, same page header
+- SH-13 ☑️ Problems in the top bar, not the letter
 
 ## 3. Mail sync
 - MA-1 ☑️ Add POP3/IMAP, Test connection
@@ -74,6 +76,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MW-8 ☑️ Posty drafts; you send
 - MW-9 ☑️ Posty improve/shorten/tone in place
 - MW-10 🟡 Looks like email, not a form
+- MW-11 ☑️ One line per conversation in Drafts; Reply opens it
 
 ## 7. Folders and rules
 - FO-1 ☑️ Make, rename, delete, nest folders
@@ -111,18 +114,21 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - NY-12 ☑️ Pin a room or person as a group
 - NY-13 ☑️ A to-do opens the message that asked
 - NY-14 ☑️ To-dos with a time say who asked too
-- NY-15 ☑️ One To do page, by day
+- NY-15 ☑️ One Tasks page, by day
 - NY-16 ☑️ Set day, time, repeat, early reminder
 - NY-17 ☑️ Right-click a to-do, with Undo
 - NY-18 ☑️ Reminders stay until ticked
 - NY-19 ☑️ Posty sets and pins to-dos
 - NY-20 ☑️ One Needs you list on Today
-- NY-21 ☑️ Your day beside Posty's
+- NY-21 ☑️ Your whole day beside Posty's
 - NY-22 ☑️ Small repeats through the day
 - NY-23 ☑️ To-do and brief line close together
+- NY-24 ☑️ Suggested to-dos on their own page
+- NY-25 ☑️ Show completed, folding sections
+- NY-26 ☑️ A to-do opens over the page
 
 ## 10. Posty chat
-- PC-1 🟡 Opens anywhere, covers reader
+- PC-1 🟡 Opens anywhere, covers nothing
 - PC-2 ❌ Answers cite sources
 - PC-3 ☑️ States: working, waiting, done, failed
 - PC-4 ☑️ Click-to-answer questions
@@ -138,14 +144,16 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-15 🟡 Posty sees attached pictures (ChatGPT, Claude, Gemini)
 - PC-16 🟡 Browser screenshots when the text isn't enough
 - PC-17 ☑️ Wait once for a mail or a room message, then carry on in the same chat
-- PC-18 ☑️ Routines by day: ruler, Needs you, Today, Later, Waiting; empty, quiet and busy days
-- PC-19 ☑️ All routines by name, with how each last went, and a search
+- PC-18 ☑️ Routines: one page, one day line, folding groups
+- PC-19 ☑️ Each routine: when, how it went, find by typing
 - PC-20 ☑️ Right-click a routine: Edit, Run now, Skip next time, Pause, Remove
 - PC-21 ☑️ A routine's page: when, what, its runs; edited in place; older versions
 - PC-22 🟡 Missed, overlapping, moved clocks, changes during a run, updates: nothing lost or run twice
 - PC-23 🟡 Says what it couldn't read, and why
 - PC-24 🟡 Posty looks at scans and mail pictures
 - PC-25 ☑️ A source number shows the exact lines
+- PC-26 ☑️ Finished wake-ups with Show completed
+- PC-27 ☑️ Night shift among the built-in ones
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email

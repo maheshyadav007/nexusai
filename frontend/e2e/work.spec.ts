@@ -220,18 +220,19 @@ test("Today is the brief; matters have their own page, with a week for developer
 
 test("a suggested to-do is kept, finished, brought back, and handed to Posty", async ({ page }) => {
   await page.goto("/planner");
-  const suggested = page.getByRole("region", { name: "Suggested" });
-  await expect(suggested.getByTestId("todo").filter({ hasText: "Reply to this mail" }).first()).toBeVisible();
+  await page.getByRole("radio", { name: /^Suggested/ }).click();
+  await expect(page.getByTestId("todo").filter({ hasText: "Reply to this mail" }).first()).toBeVisible();
   await noViolations(page);
   // Others from earlier tests are kept too, so the tests after this start with none waiting.
-  const more = suggested.getByRole("button", { name: /more$/ });
-  if (await more.count()) await more.click();
+  for (const more of await page.getByRole("main").getByRole("button", { name: /^(Past dates \d+|\d+ more)$/ }).all()) await more.click();
   const keep = page.getByRole("button", { name: /^Keep / });
   while ((await keep.count()) > 0) {
     const left = await keep.count();
     await keep.first().click();
     await expect(keep).toHaveCount(left - 1);
   }
+
+  await page.getByRole("radio", { name: "Day" }).click();
 
   const title = unique("Send the report");
   const add = page.getByTestId("add-todo");
@@ -246,8 +247,12 @@ test("a suggested to-do is kept, finished, brought back, and handed to Posty", a
   // The add bar is still open here: the first click after adding used to be lost as it closed.
   await mine.getByRole("checkbox").click();
   await expect(page.getByRole("region", { name: /Notifications/ }).getByText("Done", { exact: true }).first()).toBeVisible();
-  await page.getByRole("button", { name: /\d+ done/ }).click();
+  await page.getByRole("button", { name: "Options" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Show completed" }).click();
+  await page.keyboard.press("Escape");
   await expect(mine.getByRole("checkbox")).toBeChecked();
+  // The options button has the focus back, and its tooltip with it.
+  await page.getByRole("heading", { level: 1 }).click();
   await noViolations(page);
   await mine.getByRole("checkbox").click();
   await expect(mine.getByRole("checkbox")).not.toBeChecked();
@@ -256,25 +261,23 @@ test("a suggested to-do is kept, finished, brought back, and handed to Posty", a
   await noViolations(page);
   await page.getByRole("button", { name: "Do it for me" }).click();
   await expect(page.getByTestId("assistant-dock")).toBeVisible();
-  await expect(page.getByTestId("user-message")).toContainText("Please do this to-do for me.");
+  await expect(page.getByTestId("user-message")).toContainText("Please do this task for me.");
 });
 
-test("Today lists late to-dos with what needs you, and leaves a far reminder to To do", async ({ page }) => {
+test("Today lists late to-dos in your day, and leaves a far reminder to To do", async ({ page }) => {
   // The Due panel went in the 2026-12 look and nothing on Today said a task was late (2026-12-05).
   const task = unique("Send the signed lease");
   const reminder = unique("Call the landlord");
   expect((await page.request.post("/api/commands/tasks.save", { data: { title: task, due: "2020-01-02" } })).ok()).toBe(true);
   expect((await page.request.post("/api/commands/reminders.save", { data: { title: reminder, when: "2031-05-01T09:00" } })).ok()).toBe(true);
   await page.goto("/today");
-  const needs = page.getByRole("region", { name: "Needs you" });
+  const mine = page.getByRole("region", { name: "Your day" });
   await expect(page.getByTestId("today-count")).toContainText(/needs? you today/);
-  const more = needs.getByRole("button", { name: /^\d+ more$/ });
-  if (await more.count()) await more.click();
-  await expect(needs.getByText(task)).toBeVisible();
+  await expect(mine.getByRole("listitem").filter({ hasText: task })).toContainText("Late");
   await expect(page.getByRole("main")).not.toContainText(reminder);
   await noViolations(page);
-  await needs.getByText(task).click();
-  await expect(page).toHaveURL(/\/planner$/);
+  await mine.getByText(task).click();
+  await expect(page.getByRole("dialog", { name: task })).toBeVisible();
   const tasks = (await (await page.request.post("/api/queries/tasks.list", { data: {} })).json()) as { tasks: { id: number; title: string }[] };
   const reminders = (await (await page.request.post("/api/queries/reminders.list", { data: { include_done: false } })).json()) as { reminders: { id: number; title: string }[] };
   await page.request.post("/api/commands/tasks.remove", { data: { id: tasks.tasks.find((row) => row.title === task)?.id } });
@@ -282,7 +285,7 @@ test("Today lists late to-dos with what needs you, and leaves a far reminder to 
 });
 
 test("a schedule is created and runs on demand", async ({ page }) => {
-  await page.goto("/agent/schedules?view=all");
+  await page.goto("/agent/schedules");
   const drawer = page.getByRole("dialog");
   // A template fills the form, and nothing is saved until the person says so.
   await page.getByRole("button", { name: "New schedule" }).click();
@@ -303,7 +306,7 @@ test("a schedule is created and runs on demand", async ({ page }) => {
   await drawer.getByRole("button", { name: "Create schedule" }).click();
   // A routine is one row, saying when it runs in words; it opens a page of its own.
   const row = page.getByTestId("routine").filter({ hasText: title });
-  await expect(row).toContainText("Monthly on the last day at");
+  await expect(row).toHaveAttribute("title", /Monthly on the last day at/);
   await expect(row).toContainText("Not run yet");
   await noViolations(page);
   await row.getByRole("button").first().click();
@@ -314,7 +317,7 @@ test("a schedule is created and runs on demand", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Run now" }).click();
   // The run is judged when it ends; the fake model never reports, so the app says so.
   await expect(page.getByTestId("routine-run").first()).toContainText(/Failed|Running|Waiting/, { timeout: 20_000 });
-  await page.goto("/agent/schedules?view=all");
+  await page.goto("/agent/schedules");
 
   // Daily prep's time and its nightly limit are the person's to set.
   const prep = page.getByTestId("schedule").filter({ hasText: "Daily prep" });
@@ -330,14 +333,14 @@ test("a schedule is created and runs on demand", async ({ page }) => {
   await expect(drawer.getByRole("spinbutton", { name: "Token limit for each run" })).toHaveValue("20000");
   await page.keyboard.press("Escape");
 
-  // What comes with the app is folded away until asked for.
-  await expect(page.getByRole("switch", { name: "Time check for reminders and deadlines" })).toHaveCount(0);
-  await page.getByRole("button", { name: /^Built in/ }).click();
-  await page.getByRole("switch", { name: "Time check for reminders and deadlines" }).click();
+  // A switch shows where the pointer or the keyboard is.
+  const checks = page.getByTestId("time-check");
+  await checks.hover();
+  await page.getByRole("switch", { name: "Reminders and deadlines" }).click();
   await page.reload();
-  await page.getByRole("button", { name: /^Built in/ }).click();
-  await expect(page.getByRole("switch", { name: "Time check for reminders and deadlines" })).not.toBeChecked();
-  await page.getByRole("switch", { name: "Time check for reminders and deadlines" }).click();
+  await checks.hover();
+  await expect(page.getByRole("switch", { name: "Reminders and deadlines" })).not.toBeChecked();
+  await page.getByRole("switch", { name: "Reminders and deadlines" }).click();
 });
 
 test("what the Mail agent is told is on its page, and how far it learned is in its Settings", async ({ page }) => {
@@ -683,7 +686,7 @@ test("an agent's Settings tab says who it is, what starts it and what it can't d
 });
 
 test("a check and a trigger for some mail are set up from Routines, and runs are listed", async ({ page }) => {
-  await page.goto("/agent/schedules?view=all");
+  await page.goto("/agent/schedules");
   const drawer = page.getByRole("dialog");
   const name = unique("Health page");
   await page.getByRole("button", { name: "New schedule" }).click();

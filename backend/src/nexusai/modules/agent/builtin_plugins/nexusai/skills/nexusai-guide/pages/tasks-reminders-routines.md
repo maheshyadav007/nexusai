@@ -1,19 +1,19 @@
 ---
-title: To-dos and routines
-description: The To do page, wake-ups in a chat, and routines that run by themselves on a time, on mail, or on a check.
+title: Tasks and routines
+description: The Tasks page, wake-ups in a chat, and routines that run by themselves on a time, on mail, or on a check.
 ---
-# To-dos and routines
+# Tasks and routines
 
-## To do
+## Tasks
 
-- **To do** (Planner › To do) is one list of everything the person has to do. For the tools, one with no time is a **task**, and one with a time is a **reminder**: it notifies at that time, or earlier if asked, and stays in the list until it's ticked. A reminder does no work itself.
+- **Tasks** (Planner › Tasks) is one list of everything the person has to do; they may call one a to-do or a reminder too. For the tools, one with no time is a **task**, and one with a time is a **reminder**: it notifies at that time, or earlier if asked, and stays in the list until it's ticked. A reminder does no work itself.
 - {{agent.session.name}} adds, changes and clears them: `create_tasks`, `update_tasks` (title, due date, notes, done), `remove_tasks`; `create_reminders`, `update_reminders` (change, reschedule, snooze, done), `remove_reminders`. List first with `list_tasks` and `list_reminders`, so nothing is added twice.
 - A reminder can repeat every few minutes (5 at the least) or hours, on chosen days, between two times, until a date: "every hour, 10:00 to 20:00, weekdays" is one reminder.
 - What the person didn't ask for is suggested instead (`propose_task`, `propose_reminder`) and waits for them to keep it. One from a message in a room also keeps who asked, the room, the message and the run that prepared the work; `list_tasks` and `list_reminders` say who asked and where.
-- **The page**: two weeks of days with a square for each to-do, then Today (late ones first), Suggested, Later and No date. What's done is behind "2 done". A click on a to-do opens it: when, who asked, notes, and Do it for me. Drag one onto a day to move it. Right-click has Done, Move to, Do it for me, Show the mail or room, and Remove.
+- **The page**: two weeks of days with a square for each task, then Today (late ones first), Later and No date; a click on a section's name folds it. Suggested is a tab of its own beside Day, with past dates folded. The options button has Show completed, which shows what's done crossed out in the same list, and Show week. A click on a task opens it over the page: when, who asked, notes, and Do it for me. Drag one onto a day to move it. Right-click has Done, Move to, Do it for me, Show the mail or room, and Remove.
 - **Adding**: + at the top, or N on the page. The words stay as typed; the app doesn't read dates from them. When sets a day, a time, a repeat and an earlier reminder; Person or room says whose it is; Note adds detail. Enter adds it.
-- **Pinned groups**: right-click the person or room beside a to-do, then Pin. A Pinned tab then shows everything from each pinned room or person together, in the order they were pinned. Nothing is grouped unless it's pinned. A to-do from a pinned person in a pinned room shows once, under the room. {{agent.session.name}} pins with `pin_todos` when asked, and `list_tasks` with `of` lists one room's or person's to-dos.
-- To-dos also show on Today when they're due, and on their matter. A small thing to repeat within the day with a count, such as drinking water, is a repeat on Today (Through the day), not a reminder.
+- **Pinned groups**: right-click the person or room beside a task, then Pin. A Pinned tab then shows everything from each pinned room or person together, in the order they were pinned. Nothing is grouped unless it's pinned. A task from a pinned person in a pinned room shows once, under the room. {{agent.session.name}} pins with `pin_todos` when asked, and `list_tasks` with `of` lists one room's or person's tasks.
+- Tasks also show on Today when they're due, and on their matter. A small thing to repeat within the day with a count, such as drinking water, is a repeat on Today (Through the day), not a reminder.
 
 ## Wake-ups
 
@@ -27,7 +27,7 @@ A **wake-up** is a routine that runs once, in the chat it was set in, with every
 - One missed while the app was closed runs at the next start if it's less than a day late, and knows it's late. An older one says Missed and runs only with Run now, and so does one that failed.
 - It runs in the chat's mode, and never with more permission than when it was set. Plan mode can't set one, and neither can a run started by someone else's mention.
 - At most 10 wait in one chat, and at most 10 can follow one another without the person writing.
-- Every chat's are on the Routines page too, at their time or under Waiting. A click there opens the chat; right-click has Edit (its time, or what it waits for), Run now and Cancel.
+- Every chat's are on the Routines page too, at their time or with what they wait for. A click there opens the chat; right-click has Edit (its time, or what it waits for), Run now and Cancel.
 
 ## Routines
 
@@ -43,7 +43,7 @@ A routine is something that runs by itself: something starts it, an agent does t
 - Tools: `create_routine` (proposes and tries), `update_routine`, `remove_routines`, `list_routines`, `run_routine`. They take a routine's id, the same for every kind: on a time, on mail, or a check.
 - Each run starts a fresh chat with the skill in full, a note of the last run, and only the tools the job needs. Everything it does is pre-approved, and it never deletes anything. It may hand part of the job to another agent, such as {{agent.computer.name}}, and waits for its report.
 - A run ends with a result the app checks: Done, Nothing new, Needs you or Failed. Needs you and Failed send one notification per problem and show on Today, and on top of the Routines page, until the routine is opened.
-- **The Routines page** (Planner › Routines) has two views. **Day**: a ruler of today with a mark for each run and one for now, then Needs you, Today (what already ran is behind "2 done"), Later and Waiting. **All**: everything by name, with what starts it and how it last went, and a box to find one; the built-in ones are at the end.
+- **The Routines page** (Planner › Routines) is one list on one line for the day, with now drawn through it: Needs you, Yours (wake-ups too), Paused and Built in, where the night shift opens on what it learned each night. A click on a group's name folds it. A row says when it runs or what starts it and how it last went, with its switch where the pointer is. The options button has Show completed, for one-time wake-ups that have finished, and the magnifier finds one by name.
 - Right-click a routine for Edit, Run now, Skip next time (leaves out one run, Undo puts it back), Pause and Remove. The + makes a new one.
 - Each routine has its own page: when it runs, what it does, and how its runs went; a click on a run opens its chat. The pencil, or a click on its name, turns those rows into fields. Older versions, to put one back, are in the right-click menu on its name.
 - Times are by the clock of the place the routine was made in, summer time too. Missed while the app was closed or the computer slept: it runs once at the next start, not once for each time missed. Two due together run one after the other. Turned off, it drops what was waiting to start; a change while it runs counts from the next run. A skill's page shows its inputs and which routines use it.

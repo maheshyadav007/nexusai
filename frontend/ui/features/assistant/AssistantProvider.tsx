@@ -17,14 +17,13 @@ interface Start {
   agent?: "session" | "interview";
 }
 
-// Every page that makes the chat step aside, in one place: opening an email, from any list or
-// from search. Each fires once, when the page changes to it, so it never fights the person
-// opening the chat again. Leaving restores their open/closed preference. Everything else,
-// previews included, opens over the chat instead.
-// Integrations is a wide list with its own pages, so the chat steps aside there too (2026-12-02),
+// Every page that makes the chat step aside, in one place. Each fires once, when the page changes to
+// it, so it never fights the person opening the chat again. Leaving restores their open/closed
+// preference. Everything else, an open email included (2026-12-25), has its room beside the chat.
+// Integrations is a wide list with its own pages, so the chat steps aside there (2026-12-02),
 // and Messages, whose rooms are chats of their own (2026-12-08). Agents and Back office are wide
 // charts and prompts to read (2026-12-13).
-const NEEDS_ROOM: readonly RegExp[] = [/^\/(mail\/.+|search)\/\d+$/, /^\/addons(\/|$)/, /^\/messages(\/|$)/, /^\/agents(\/|$)/, /^\/backoffice(\/|$)/];
+const NEEDS_ROOM: readonly RegExp[] = [/^\/addons(\/|$)/, /^\/messages(\/|$)/, /^\/agents(\/|$)/, /^\/backoffice(\/|$)/];
 const needsRoom = (path: string) => NEEDS_ROOM.some((rule) => rule.test(path));
 
 interface Assistant {

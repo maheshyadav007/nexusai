@@ -17,7 +17,7 @@ import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { ListGroup, ListRow, MetaDot } from "@/ui/primitives/List";
 import { LiveDot } from "@/ui/primitives/LiveDot";
-import { Page, SearchField } from "@/ui/primitives/Page";
+import { Page, HeaderSearch } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { Pressable } from "@/ui/primitives/Pressable";
@@ -132,7 +132,7 @@ export function SessionsScreen() {
         title={t("nav.sessions")}
         action={
           <>
-            <SearchField label={t("sessions.search")} value={search} onChange={setSearch} />
+            <HeaderSearch label={t("sessions.search")} value={search} onChange={setSearch} />
             <IconButton icon="newChat" label={t("sessions.new")} onClick={() => assistant.newChat()} />
           </>
         }

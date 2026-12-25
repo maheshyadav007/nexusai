@@ -952,7 +952,7 @@ def conversation_task(event: AppEvent, ctx: Context) -> None:
     removed = event.payload.get("removed")
     if removed and removed.get("proposed") and event.payload.get("by") == "person":
         matters.note(
-            ctx, removed.get("thread"), "declined", f'To-do: "{removed["title"]}"', by="person"
+            ctx, removed.get("thread"), "declined", f'Task: "{removed["title"]}"', by="person"
         )
     if not event.payload.get("id"):
         return
@@ -972,7 +972,7 @@ def conversation_task(event: AppEvent, ctx: Context) -> None:
                 ctx,
                 event.payload.get("thread"),
                 "accepted",
-                f'To-do: "{accepted[0]["title"]}"',
+                f'Task: "{accepted[0]["title"]}"',
                 by="person",
             )
     if now.get("status") == "done" and before.get("status") != "done":
@@ -1129,6 +1129,8 @@ def wakeups_changed(event: AppEvent, ctx: Context) -> None:
 @agent_module.query("wakeups.list")
 def list_wakeups(query: ListWakeUps, ctx: Context) -> WakeUpList:
     if query.session is None:
+        if query.finished:
+            return wakeups.finished(ctx.bus.db)
         return wakeups.everywhere(ctx.bus.db)
     return wakeups.listing(ctx.bus.db, query.session)
 
@@ -1741,6 +1743,9 @@ def _schedule_list(ctx: Context) -> ScheduleList:
     brief = ctx.bus.db.fetch_all(
         "SELECT enabled, time, next_run FROM schedules WHERE kind = ?", (scheduler.BRIEF_KIND,)
     )
+    night = ctx.bus.db.fetch_all(
+        "SELECT time FROM schedules WHERE kind = ?", (scheduler.NIGHT_KIND,)
+    )
     return ScheduleList(
         schedules=[scheduler.row_to_schedule(row) for row in rows],
         built_in=_built_in_routines(ctx),
@@ -1750,6 +1755,9 @@ def _schedule_list(ctx: Context) -> ScheduleList:
         morning_brief_time=brief[0]["time"] if brief else None,
         morning_brief_next=brief[0]["next_run"] if brief and brief[0]["enabled"] else None,
         night_shift_enabled=scheduler.built_in_on(ctx, scheduler.NIGHT_KIND),
+        night_shift_name=cards.name(ctx.bus.db, night_shift.AGENT),
+        night_shift_time=night[0]["time"] if night else None,
+        nights=night_shift.nights(ctx.bus.db),
         night_parts={part: night_shift.part_on(ctx, part) for part in get_args(NightPart)},
     )
 
@@ -1763,6 +1771,7 @@ def _built_in_routines(ctx: Context) -> list[BuiltInRoutine]:
         if file.table == "agent_triggers":
             rows = db.fetch_all("SELECT enabled FROM agent_triggers WHERE id = ?", (file.key,))
             time = next_run = routine = None
+            last = routines.last_run(db, trigger=str(file.key))
         else:
             rows = db.fetch_all(
                 "SELECT id, enabled, time, next_run FROM schedules WHERE kind = ?", (file.key,)
@@ -1770,6 +1779,7 @@ def _built_in_routines(ctx: Context) -> list[BuiltInRoutine]:
             routine = rows[0]["id"] if rows else None
             time = rows[0]["time"] if rows else None
             next_run = rows[0]["next_run"] if rows and rows[0]["enabled"] else None
+            last = routines.last_run(db, schedule=routine) if routine else None
         if not rows:
             continue
         plugin = next((p for p in plugins.built_in() if p.name == file.plugin), None)
@@ -1784,6 +1794,7 @@ def _built_in_routines(ctx: Context) -> list[BuiltInRoutine]:
                 time=time,
                 next_run=next_run,
                 routine=routine,
+                last_run=last,
             )
         )
     return found

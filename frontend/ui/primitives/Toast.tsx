@@ -40,7 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         ))}
         {/* Top right, under the top bar, so a notice never covers a page's bottom bar or the Ask
             button (2026-11-29). */}
-        <RadixToast.Viewport className="fixed right-0 top-topbar z-float flex w-popover max-w-full flex-col gap-2 p-4 outline-none" />
+        <RadixToast.Viewport className="fixed right-0 top-topbar z-float mt-header flex w-popover max-w-full flex-col gap-2 p-4 outline-none" />
       </RadixToast.Provider>
     </ToastContext.Provider>
   );

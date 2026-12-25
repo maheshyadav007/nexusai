@@ -108,6 +108,10 @@ def test_it_runs_once_in_the_same_chat_with_what_was_said_there(
     assert "It was due at" not in sent.instructions
     after = listed(client, session)[0]
     assert (after["turn"], after["late"]) == (run[1]["id"], False)
+    # Finished, it leaves the list of what waits, and Routines' Show completed finds it.
+    assert ask(client, "wakeups.list")["wakeups"] == []
+    [over] = ask(client, "wakeups.list", finished=True)["wakeups"]
+    assert (over["id"], over["status"]) == (found["id"], "done") and over["ran"]
 
     # The same news again starts nothing.
     ref = db().fetch_all("SELECT id FROM schedules WHERE kind = 'wakeup'")[0]["id"]

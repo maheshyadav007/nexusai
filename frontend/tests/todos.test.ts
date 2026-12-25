@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Reminder, Task, TodoPin } from "@/ui/client/contracts.generated";
-import { groupsOf, movedTo, NO_DATE, repeatChoice, todosOf, todoView, twoWeeks, waitedDays, withDay, withRepeat, withTime } from "@/ui/client/todos";
+import { groupsOf, movedTo, NO_DATE, repeatChoice, suggestionsOf, todosOf, todoView, twoWeeks, waitedDays, withDay, withDone, withRepeat, withTime } from "@/ui/client/todos";
 
 const NOW = "2026-12-24T12:00";
 const TODAY = "2026-12-24";
@@ -44,6 +44,20 @@ describe("the To do page", () => {
     const days = twoWeeks(todosOf([task({ due: "2026-12-22" }), task({ due: "2027-01-03" }), task({ due: "2026-12-30", status: "done", completed: new Date(2026, 11, 21, 9).toISOString() })], [], TODAY), NOW);
     expect([days[0]!.day, days[13]!.day]).toEqual(["2026-12-21", "2027-01-03"]);
     expect(days.flatMap((day) => day.todos.map((one) => [day.day, one.tone]))).toEqual([["2026-12-21", "past"], ["2026-12-22", "problem"], ["2027-01-03", "ahead"]]);
+  });
+
+  it("makes the same suggestion from several mails one line, and keeps past dates apart", () => {
+    const offer = (title: string, due: string | null) => task({ title, due, proposed: true });
+    const found = suggestionsOf(todosOf([offer("Give the driver the code", null), offer(" give the  driver the code", null), offer("Pack the return", "2026-12-13"), offer("Sofa slot", TODAY), offer("Keep Apple", "2026-12-27")], [], TODAY), TODAY);
+    expect(found.undated.map((one) => [one.todo.title, one.twins.length])).toEqual([["Give the driver the code", 1]]);
+    expect([found.past, found.today, found.later].map((rows) => names(rows.map((one) => one.todo)))).toEqual([["Pack the return"], ["Sofa slot"], ["Keep Apple"]]);
+    expect(found.count).toBe(3);
+  });
+
+  it("puts what was finished today in its place in the same list, and nothing older", () => {
+    const done = (title: string, day: number, more: Partial<Task> = {}) => task({ title, status: "done", completed: new Date(2026, 11, day, 9).toISOString(), ...more });
+    const view = todoView(todosOf([task({ title: "late", due: "2026-12-22" }), done("yesterday", 23), done("finished", 24)], [reminder({ title: "at three" })], TODAY), NOW);
+    expect(names(withDone(view, NOW))).toEqual(["late", "finished", "at three"]);
   });
 
   it("keeps a time when moved, and gives an hour when that time has passed today", () => {

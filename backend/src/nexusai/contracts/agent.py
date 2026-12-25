@@ -1168,6 +1168,8 @@ class WakeUp(BaseModel):
     error: str | None
     # Its own run, once it started.
     turn: int | None
+    # When that run started, in UTC.
+    ran: str | None = None
     # Its chat's title, for a list across chats.
     chat: str = ""
 
@@ -1179,6 +1181,8 @@ class WakeUpList(BaseModel):
 class ListWakeUps(BaseModel):
     # One chat's, or, left out, every chat's that still wait, run or need the person.
     session: str | None = None
+    # Every chat's that are finished, newest first.
+    finished: bool = False
 
 
 class WakeUpId(BaseModel):
@@ -1640,6 +1644,7 @@ class BuiltInRoutine(BaseModel):
     next_run: str | None = None
     # The row that runs it, so its last result can show as new until it's opened.
     routine: int | None = None
+    last_run: RoutineRunRow | None = None
 
 
 class SetBuiltInRoutine(BaseModel):
@@ -1653,6 +1658,17 @@ class SetBuiltInRoutine(BaseModel):
 NightPart = Literal["corrections", "habits", "drafts", "tidy"]
 
 
+class NightRun(BaseModel):
+    """One night of learning about the person: when, how it ended and what it noted."""
+
+    id: int
+    time: str
+    state: Literal["running", "paused", "done", "skipped", "failed"]
+    # What was learned that night, in its own words, newest first. Not the ones they declined.
+    notes: list[str] = Field(default_factory=list)
+    error: str | None = None
+
+
 class ScheduleList(BaseModel):
     schedules: list[ScheduleRow]
     built_in: list[BuiltInRoutine] = Field(default_factory=list)
@@ -1664,6 +1680,11 @@ class ScheduleList(BaseModel):
     morning_brief_next: str | None = None
     # Learning about the person from their chats overnight.
     night_shift_enabled: bool = False
+    # Its agent's name, and HH:MM in this computer's time.
+    night_shift_name: str = ""
+    night_shift_time: str | None = None
+    # The latest nights, newest first.
+    nights: list[NightRun] = Field(default_factory=list)
     night_parts: dict[NightPart, bool] = Field(default_factory=dict)
 
 

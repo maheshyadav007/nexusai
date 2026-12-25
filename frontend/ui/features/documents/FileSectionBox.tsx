@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { DocumentRow } from "@/ui/client/contracts.generated";
-import { Folded } from "@/ui/features/agent/routines/DaySections";
+import { Folded } from "@/ui/primitives/Section";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import type { MenuItem } from "@/ui/primitives/menuItems";
 import { Pressable } from "@/ui/primitives/Pressable";

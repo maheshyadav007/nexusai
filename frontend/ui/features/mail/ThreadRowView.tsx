@@ -97,7 +97,7 @@ export function ThreadRowView({ thread, excerpt, href, active = false, highlight
           <span className="flex shrink-0 items-center gap-2 text-sm tabular-nums text-ink-muted">
             {thread.flagged ? (
               <span role="img" aria-label={t("mail.flagged")} className="text-accent-default">
-                <Icon name="starred" className="h-3 w-3" />
+                <Icon name="starred" filled className="h-3 w-3" />
               </span>
             ) : null}
             {thread.has_attachments ? (

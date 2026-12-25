@@ -10,7 +10,7 @@ import { Button } from "@/ui/primitives/Button";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { IconButton } from "@/ui/primitives/IconButton";
-import { Input } from "@/ui/primitives/Input";
+import { HeaderSearch } from "@/ui/primitives/Page";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Popover } from "@/ui/primitives/Popover";
 import { Segmented } from "@/ui/primitives/Segmented";
@@ -73,7 +73,7 @@ export function MemoryTable({ initial = {}, title }: { initial?: MemoryFilters; 
   // one row (2026-12-14). The button looks pressed while any filter is on.
   const tools = (
     <>
-      <div className="w-field"><Input aria-label={t("memory.search")} placeholder={t("memory.search")} value={words} onChange={(event) => setWords(event.target.value)} /></div>
+      <HeaderSearch label={t("memory.search")} value={words} onChange={setWords} />
       <Popover label={t("memory.filter")} trigger={<IconButton icon="filter" label={t("memory.filter")} className={filtered ? "bg-selected text-ink-primary" : ""} />}>
         <div className="flex flex-col gap-3 p-3">
           <Segmented hideLabel label={t("memory.filter.kind")} value={kind} onChange={setKind} options={[{ value: "all", label: t("memory.filter.kind.all") }, { value: "instruction", label: t("memory.kind.instructions") }, { value: "fact", label: t("memory.kind.facts") }]} />

@@ -24,7 +24,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | FR-2 | A wrong mail server, user or password says what's wrong in plain words, and setup stays on that step | 🟡 |
 | FR-3 | Closing the app mid-setup resumes at the same step next time | 🟡 |
 | FR-4 | The inbox opens while mail is still downloading, with progress shown | 🟡 |
-| FR-5 | What's left of setup is the first line of Today's letter, with a filled button, and goes when done | 🟡 |
+| FR-5 | What's left of setup is the first line of Today's letter, with a filled button, and goes when done | 🟡 partly checked |
 | FR-6 | Every empty page says what will appear there and how | 🟡 |
 
 ## 2. Shell and navigation
@@ -36,12 +36,14 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | SH-3 | Sidebar collapses and expands, and remembers which | ☑️ |
 | SH-4 | Back and forward (button, ⌘[ ⌘] in the desktop app) return to the previous page and its scroll position | ☑️ |
 | SH-5 | ⌘K opens search from any page | ☑️ |
-| SH-6 | Never more than three columns; the chat covers the reader instead of adding a fourth | ☑️ |
+| SH-6 | Never more than three columns, each with a room of its own: beside the chat an opened mail takes the list's place, with a way back, and nothing lies over a page | ☑️ |
 | SH-7 | Every page has the same header, loading state, empty state and error state with Retry | ☑️ |
 | SH-8 | Losing the backend shows one banner, and the page recovers by itself when it's back | 🟡 no check yet |
 | SH-9 | Keyboard: every action reachable by Tab, visible focus, Esc closes the top layer | ☑️ |
 | SH-10 | `?` shows the keyboard shortcuts | ☑️ |
-| SH-11 | The left bar: its own hand-drawn icons in one ink, one row height, icons and words in line, and a quiet grey mark on the page you're on, whose icon turns solid | ☑️ |
+| SH-11 | The left bar: its own hand-drawn icons in one ink, one row height with Today two rows tall and saying how many need you, icons and words in line, and a quiet grey mark on the page you're on, whose icon turns solid | ☑️ |
+| SH-12 | One frame: a bar across the window (the sidebar's button and Back always at the left, what's running in its middle, problems, mentions, approvals and notices at the right), then flat columns. Every page starts with the same header row on one line across the window: its name, its views right after it, then search, options and adding last, as icons | ☑️ |
+| SH-13 | A problem shows in the top bar's middle and behind an icon at its right, which is there only while something is wrong and lists each with Fix it; never in Today's letter | ☑️ |
 
 ## 3. Mail accounts and sync
 
@@ -104,6 +106,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MW-8 | Posty drafts a reply in the person's style; nothing is sent until they press Send | ☑️ |
 | MW-9 | Improve, shorten or change tone of the text with Posty, in place | ☑️ |
 | MW-10 | Looks like an email (fields as lines), not a form | 🟡 judge the look |
+| MW-11 | Drafts is a list like the other mail pages, one line for each conversation with how many it has, and the older ones open under it. Reply and Draft reply open the draft that's already there instead of starting another, and Posty replaces only a draft of its own that the person hasn't touched | ☑️ |
 
 ## 7. Folders and rules
 
@@ -150,21 +153,24 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NY-12 | Pin a room or a person by right-click: Pinned shows only the pinned ones, each as a group, and Day shows everything; nothing is grouped by itself | ☑️ |
 | NY-13 | A to-do from a room opens the room at the message that asked, however far back within its 1,000 newest, and "Posty's notes" opens it at what Posty prepared | ☑️ |
 | NY-14 | A to-do with a time says who asked and where too, and both can be corrected | ☑️ |
-| NY-15 | Tasks and reminders are one page, To do: late and today, Suggested, Later and No date, under two weeks with a mark for each (a day says its name, its date on hover); dropping one on a day moves it, and the old links open it | ☑️ |
+| NY-15 | Tasks and reminders are one page, Tasks: today with what's late, Later and No date, under two weeks with a mark for each (a day says its name, its date on hover); dropping one on a day moves it, and the old links open it | ☑️ |
 | NY-16 | When sets a day, a time, a repeat and an earlier reminder by clicking, or with only the keyboard | ☑️ |
 | NY-17 | Right-click a to-do for everything it can do, and Done, Move to, Remove and Unpin can be undone | ☑️ |
 | NY-18 | A reminder that has gone off stays until it's ticked; ticking a repeating one moves it to its next time | ☑️ |
 | NY-19 | Posty sets every part of a to-do in one call, and pins a room or person when asked | ☑️ |
-| NY-20 | Today counts what needs the person and lists it in one place: the brief's lines, routines that stopped, and to-dos late or for today. Each mail's line says what it asks for, a tick finishes it with Undo, and the rest opens in place, ending at ten lines | ☑️ |
-| NY-21 | Under it, the person's day beside Posty's: three lines each, what's to come first and what's done last, and one "more" opens both | ☑️ |
+| NY-20 | Today counts what needs the person, the same number as in the left bar, and lists the brief's lines and routines that stopped. Each mail's line says what it asks for, all in one column, a tick finishes it with Undo, and the rest opens in place | ☑️ |
+| NY-21 | Under it, the person's day beside Posty's: everything set for today with what's late first, five lines each, what's done last, and one "more" opens both. A to-do is ticked there and opens over the letter | ☑️ |
 | NY-22 | Through the day: small repeats fill a step per tap; two to start with, and any can be added, changed, removed with Undo, and stays removed | ☑️ |
 | NY-23 | A to-do and its matter's line in the brief close and reopen together, whichever is ticked | ☑️ |
+| NY-24 | Suggested to-dos have a page of their own beside Day and Pinned, by day like the others. Past dates fold away, the same ask from several mails is one line with how many, and keeping or dismissing it clears them all | ☑️ |
+| NY-25 | Finished to-dos show crossed out in the same list when Show completed is on; the week can be hidden, and each section folds and stays as it was left | ☑️ |
+| NY-26 | A to-do opens over the page, so the list doesn't move, and closes with its button, Escape or a click beside it; at most one row is lit | ☑️ |
 
 ## 10. Posty (chat)
 
 | ID | Feature | Status |
 |---|---|---|
-| PC-1 | Open the chat from anywhere (button, double-tap Ctrl/Option); it covers the reader, never squeezes it | 🟡 partly checked |
+| PC-1 | Open the chat from anywhere (button, double-tap Ctrl/Option); it stands beside what's open and covers nothing | 🟡 partly checked |
 | PC-2 | Ask about mail, messages and files; the answer cites its sources, and a source opens the item | ❌ |
 | PC-3 | Shows clearly: working, waiting for you, done, failed (with why) | ☑️ |
 | PC-4 | Questions from Posty appear as choices to click, with "something else" | ☑️ |
@@ -180,14 +186,16 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-15 | A picture attached in a chat is seen by Posty on a model that can see (ChatGPT, Claude, Gemini): sent the right way up, at most 2,048 pixels and without its hidden data, and again on Try again; the three newest stay in view. A model that can't see is told so in words | 🟡 partly checked |
 | PC-16 | In the browser, Posty and the Computer agent can look at a screenshot when the page's text isn't enough, on a model that can see. Only the newest goes, unmasked, and none is kept on disk unless asked to save one | 🟡 checked in `test_pictures.py` with a made-up browser server; not yet on a real page |
 | PC-17 | "When Ravi mails the quote, compare it" or "when someone answers in the PLM room, tell me" has Posty wait for that one mail or message and carry on in the same chat, once. It waits until it comes or is cancelled, never on what the person sent themselves or on old mail, and says so when Posty is off in the room | ☑️ the arrival itself is checked in `test_wakeup_waits.py` |
-| PC-18 | The Routines page opens on the day: a ruler of today with a mark for each run and one for now, then Needs you, Today, Later and Waiting. Long lists and what already ran are folded, a quiet day says so, and an empty page offers routines to start from | ☑️ |
-| PC-19 | All, beside Day, lists every routine by name with what starts it and how it last went, those that run once, the paused and the built-in ones, and finds one by typing | ☑️ |
+| PC-18 | Routines is one page on one day line with now drawn through it: what needs the person, theirs and wake-ups, the paused, and the built-in ones. Each group folds and stays as it was left, and an empty page offers routines to start from | ☑️ |
+| PC-19 | Each routine's row says when it runs or what starts it and how it last went, with its switch where the pointer is, and typing finds one | ☑️ |
 | PC-20 | Right-click a routine for Edit, Run now, Skip next time, Pause and Remove. A skip leaves out one run; skip, pause and their opposites can be undone, and Remove asks first. Posty can do the same when asked | ☑️ |
 | PC-21 | A routine's page says when it runs, what it does and how its runs went, and a run opens its chat. Its rows turn into fields in place, what's written is what the next run is told, and an older version can be put back | ☑️ |
 | PC-22 | Routines and wake-ups can be relied on: one missed while the app was closed or the computer slept runs once afterwards, two never overlap, times follow the clock of their place in summer and winter, a change or pause during a run counts from the next one, and an update keeps them all | 🟡 no Playwright check; backend tests in `test_routines_reliable.py`. Sleep on a real Windows PC not tried |
 | PC-23 | A file Posty can't read says why, on its chip before you send it and to Posty: a password, damage, a type it can't open, or a photo in HEIC. Pages that are pictures, pages left out of a long file, and pictures inside Word and PowerPoint files are named to Posty, never skipped silently | 🟡 partly checked |
 | PC-24 | On a model that can see (ChatGPT, Claude, Gemini), Posty looks at scans, scanned pages inside a PDF, and pictures attached to or pasted in a mail, when it opens them for your question: 5 pages at a time, the 10 newest in view. It can also look at any PDF page for a chart or a stamp. Judging new mail never sends pictures. A model that can't see is told so | 🟡 partly checked |
 | PC-25 | Pointing at a source number shows the document's exact lines with the words marked, found by code and never guessed; a scan names only its page. A click opens the PDF at that page | ☑️ |
+| PC-26 | One-time wake-ups that have finished show crossed out at the time they ran, the 50 latest, when Show completed is on | ☑️ |
+| PC-27 | The night shift is among the built-in routines, with its switch, and opens on what it learned each night | ☑️ |
 
 ## 11. Posty on mail
 

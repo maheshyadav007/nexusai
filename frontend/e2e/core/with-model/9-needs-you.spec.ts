@@ -21,7 +21,7 @@ test("NY-1 Today shows a greeting, the morning brief and the Needs you list", as
   const mail = await judged(request, { subject: "Badge renewal" }, { status: "waiting_on_you", importance: "high" });
   await brief(page, { lead: `Renew your badge today, Sara is waiting [mail:${mail.id}]` });
   await page.goto("/today");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(/^Good (morning|afternoon|evening)/);
+  await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
   await expect(page.getByTestId("today-prep")).toContainText("Renew your badge today");
   await shot(page, "NY-1");
   await expect(page.getByRole("region", { name: "Needs you" })).toContainText("Renew your badge today");
@@ -74,7 +74,7 @@ test("NY-6 Posty's suggestions are in the list with Accept and Decline", async (
     if (!(await row("Order the cake").isVisible())) await list.getByRole("button", { name: "Review" }).last().click({ timeout: 1000 });
     await expect(row("Order the cake")).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15_000 });
-  await expect(row("Order the cake")).toContainText("Suggested to-do, ");
+  await expect(row("Order the cake")).toContainText("Suggested task, ");
   await shot(page, "NY-6");
   await row("Order the cake").getByRole("button", { name: "Accept" }).click();
   await expect(row("Order the cake")).toHaveCount(0);
@@ -96,6 +96,19 @@ test("NY-6 Posty's suggestions are in the list with Accept and Decline", async (
 
 const todo = (page: Page, title: string) => page.getByTestId("todo").filter({ hasText: title });
 const line = (page: Page) => page.getByTestId("add-todo").getByRole("textbox", { name: "What needs doing?" });
+const view = (page: Page, name: string | RegExp) => page.getByRole("radio", { name }).click();
+const option = async (page: Page, name: string) => {
+  await page.getByRole("button", { name: "Options" }).click();
+  await page.getByRole("menuitemcheckbox", { name }).click();
+  // The menu stays for another choice.
+  await page.keyboard.press("Escape");
+};
+/** Checks before this one finish to-dos too, so today's can be past the first few. */
+const allOfToday = async (page: Page) => {
+  const more = page.getByRole("region", { name: "Today" }).getByRole("button", { name: /^\d+ more$/ });
+  await settle(page);
+  if (await more.count()) await more.click();
+};
 const listed = async (request: APIRequestContext, title: string) => {
   const [tasks, reminders] = [await post(request, "/api/queries/tasks.list"), await post(request, "/api/queries/reminders.list")];
   return ([...tasks.tasks, ...reminders.reminders] as Record<string, unknown>[]).find((row) => row.title === title);
@@ -113,7 +126,7 @@ test("NY-7 add a to-do by typing one line, kept as typed, with an optional day i
   await page.getByTestId("add-todo").getByRole("button", { name: "When" }).click();
   await page.getByRole("dialog", { name: "When" }).getByRole("button", { name: "Tomorrow" }).click();
   // The day it will land on shows it before it's added.
-  await expect(page.getByRole("list", { name: "Two weeks" }).getByRole("button", { name: "New to-do" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Two weeks" }).getByRole("button", { name: "New task" })).toBeVisible();
   await page.keyboard.press("Escape");
   await shot(page, "NY-7");
   await page.getByTestId("add-todo").getByRole("button", { name: "Add", exact: true }).click();
@@ -183,22 +196,28 @@ test("NY-11 a to-do says who asked, where and by when, and who asked can be corr
   await askInRoom(request);
   await judged(request, { subject: "Badge photos", sender: "Sara Kim/Principal Engineer/Modem Protocol Group/Partner Research Bangalore <skim@partner.example>" }, { status: "waiting_on_you", tasks: [{ title: "Send a badge photo", due: day(4) }] });
   await page.goto("/planner");
-  const suggested = page.getByRole("region", { name: "Suggested" });
-  await expect(suggested).toContainText("Share the bench report");
+  // What's suggested has a page of its own, so it never buries the person's list.
+  await expect(todo(page, "Share the bench report")).toHaveCount(0);
+  await view(page, /^Suggested \d+$/);
+  await expect(page.getByRole("region", { name: "Later" })).toContainText("Share the bench report");
   const weekday = (ahead: number) => new Date(`${day(ahead)}T12:00`).toLocaleDateString("en-US", { weekday: "short" });
   for (const words of ["Ana Kim in Test bench", weekday(3)]) await expect(todo(page, "Share the bench report")).toContainText(words);
   for (const words of ["Sara Kim", weekday(4)]) await expect(todo(page, "Send a badge photo")).toContainText(words);
   // Keeping it takes it out of Suggested.
   await todo(page, "Share the bench report").getByRole("button", { name: /^Keep/ }).click();
-  await expect(suggested).not.toContainText("Share the bench report");
+  await expect(todo(page, "Share the bench report")).toHaveCount(0);
+  await view(page, "Day");
   // Opened, it shows what was asked, in Ana's own words.
   await todo(page, "Share the bench report").getByText("Share the bench report").click();
-  const open = page.locator('[data-testid="todo"][data-state="open"]');
+  const open = page.getByRole("dialog", { name: "Share the bench report" });
   await expect(open).toContainText("Mahesh, the bench report please.");
   await open.getByRole("button", { name: /^Asked by/ }).click();
   await page.getByRole("dialog", { name: "Person or room" }).getByRole("textbox").fill("Jin Park");
   await page.keyboard.press("Enter");
   await expect(open).toContainText("Jin Park in Test bench");
+  await page.keyboard.press("Escape");
+  await expect(open).toHaveCount(0);
+  await expect(todo(page, "Share the bench report")).toContainText("Jin Park in Test bench");
   await expect.poll(async () => (await listed(request, "Share the bench report"))?.asked_by).toBe("Jin Park");
   await shot(page, "NY-11");
 });
@@ -260,10 +279,11 @@ test("NY-13 a to-do opens its room at the message that asked, and at what Posty 
 test("NY-14 a to-do with a time says who asked and where too, and its room can be changed", async ({ page, request }) => {
   await askInRoom(request);
   await page.goto("/planner");
+  await view(page, /^Suggested \d+$/);
   await expect(todo(page, "Call the lab")).toContainText("Ana Kim in Lab desk");
   await expect(todo(page, "Call the lab")).toContainText(/9:00\sAM/);
   await todo(page, "Call the lab").getByText("Call the lab").click();
-  const open = page.locator('[data-testid="todo"][data-state="open"]');
+  const open = page.getByRole("dialog", { name: "Call the lab" });
   await open.getByRole("button", { name: /^Asked by/ }).click();
   const picker = page.getByRole("dialog", { name: "Person or room" });
   await picker.getByRole("textbox").fill("bench");
@@ -273,7 +293,7 @@ test("NY-14 a to-do with a time says who asked and where too, and its room can b
   await shot(page, "NY-14");
 });
 
-test("NY-15 one page has late, today, suggested, later and undated to-dos, and dropping one on a day moves it", async ({ page, request }) => {
+test("NY-15 one page has late, today, later and undated to-dos, and dropping one on a day moves it", async ({ page, request }) => {
   const make = (title: string, more: Record<string, unknown>) => post(request, "/api/commands/todos.save", { title, ...more });
   await make("Renew the parking pass", { due: day(-2) });
   await make("Print the badges", { due: day(0) });
@@ -369,8 +389,11 @@ test("NY-17 right-click has everything a to-do can do, and each can be undone", 
   expect(await listed(request, "Return the library book")).toMatchObject({ due: day(0), notes: "Second floor" });
   await menu("Done");
   await expect(book).toHaveCount(0);
-  await page.getByRole("button", { name: /\d+ done/ }).click();
-  await page.getByTestId("todo-done").getByRole("checkbox", { name: /Return the library book/ }).click();
+  // Finished ones show in the same list, crossed out, once asked for.
+  await option(page, "Show completed");
+  await allOfToday(page);
+  await expect(book.getByRole("checkbox")).toBeChecked();
+  await book.getByRole("checkbox").click();
   await expect(page.getByRole("region", { name: "Today" }).getByTestId("todo").filter({ hasText: "Return the library book" }).getByRole("checkbox")).not.toBeChecked();
 });
 
@@ -400,4 +423,80 @@ test("NY-19 Posty sets every part of a to-do, and pins a room or a person when a
   await page.getByRole("radio", { name: "Pinned" }).click();
   await expect(page.getByRole("region", { name: "Jin Park" })).toContainText("Call the printer shop");
   await shot(page, "NY-19");
+});
+
+test("NY-24 Suggested is a page of its own: past dates fold away, the same ask is one line, and Keep or Dismiss clears it", async ({ page, request }) => {
+  const offer = (title: string, due: string | null, asked_by = "Pepperfry") => post(request, "/api/commands/tasks.save", { title, due, proposed: true, asked_by });
+  await offer("Confirm the sofa slot", day(2));
+  await offer("Give the driver the code", null);
+  await offer("Give the driver the code", null);
+  await offer("Pack the old return", day(-9));
+  await page.goto("/planner");
+  await view(page, "Day");
+  await expect(todo(page, "Confirm the sofa slot")).toHaveCount(0);
+  await view(page, /^Suggested \d+$/);
+  await expect(page.getByRole("region", { name: "Later" })).toContainText("Confirm the sofa slot");
+  await expect(todo(page, "Give the driver the code")).toHaveCount(1);
+  const past = page.getByRole("region", { name: "Past dates" });
+  await expect(past).not.toContainText("Pack the old return");
+  await past.getByRole("button", { name: /^Past dates/ }).click();
+  await expect(past).toContainText("Pack the old return");
+  await shot(page, "NY-24");
+  await todo(page, "Give the driver the code").getByRole("button", { name: /^Keep/ }).click();
+  await expect(todo(page, "Give the driver the code")).toHaveCount(0);
+  const { tasks } = await post(request, "/api/queries/tasks.list", { include_done: true });
+  expect((tasks as { title: string; proposed: boolean }[]).filter((task) => task.title === "Give the driver the code" && task.proposed)).toHaveLength(0);
+  await view(page, "Day");
+  await expect(todo(page, "Give the driver the code")).toHaveCount(1);
+});
+
+test("NY-25 finished to-dos show crossed out when asked for, and sections and the week fold and stay as left", async ({ page, request }) => {
+  await post(request, "/api/commands/todos.save", { title: "Water the ficus", due: day(0) });
+  await post(request, "/api/commands/todos.save", { title: "Clean the attic" });
+  await page.goto("/planner");
+  await todo(page, "Water the ficus").getByRole("checkbox").click();
+  await expect(todo(page, "Water the ficus")).toHaveCount(0);
+  await option(page, "Show completed");
+  await allOfToday(page);
+  await expect(page.getByRole("region", { name: "Today" })).toContainText("Water the ficus");
+  await expect(todo(page, "Water the ficus").getByRole("checkbox")).toBeChecked();
+  await shot(page, "NY-25");
+  const undated = page.getByRole("region", { name: "No date" });
+  await undated.getByRole("button", { name: /^No date/ }).click();
+  await expect(undated).not.toContainText("Clean the attic");
+  await option(page, "Show week");
+  await expect(page.getByRole("list", { name: "Two weeks" })).toHaveCount(0);
+  await page.reload();
+  await allOfToday(page);
+  await expect(todo(page, "Water the ficus")).toBeVisible();
+  await expect(undated.getByRole("button", { name: /^No date \d+/ })).toBeVisible();
+  await expect(undated).not.toContainText("Clean the attic");
+  await expect(page.getByRole("list", { name: "Two weeks" })).toHaveCount(0);
+});
+
+test("NY-26 a to-do opens over the page, closes with its button, Escape or a click beside it, and one row at most is lit", async ({ page, request }) => {
+  await post(request, "/api/commands/todos.save", { title: "Oil the hinge", due: day(0) });
+  await post(request, "/api/commands/todos.save", { title: "Sharpen the shears", due: day(0) });
+  await page.goto("/planner");
+  const dialog = page.getByRole("dialog", { name: "Oil the hinge" });
+  const top = async () => (await todo(page, "Sharpen the shears").boundingBox())?.y;
+  await expect(todo(page, "Sharpen the shears")).toBeVisible();
+  await settle(page);
+  const before = await top();
+  for (const close of [() => page.getByRole("button", { name: "Close" }).click(), () => page.keyboard.press("Escape"), () => page.mouse.click(20, 880)]) {
+    await todo(page, "Oil the hinge").getByText("Oil the hinge").click();
+    await expect(dialog).toBeVisible();
+    expect(await top(), "the list stays where it was").toBe(before);
+    await close();
+    await expect(dialog).toHaveCount(0);
+  }
+  await todo(page, "Sharpen the shears").hover();
+  await page.waitForTimeout(300);
+  const lit = await page.getByTestId("todo").evaluateAll((rows) => rows.filter((row) => !["rgba(0, 0, 0, 0)", "transparent"].includes(getComputedStyle(row).backgroundColor)).length);
+  expect(lit, "rows lit").toBeLessThanOrEqual(1);
+  await todo(page, "Oil the hinge").getByText("Oil the hinge").click();
+  await dialog.getByRole("textbox", { name: "Title" }).fill("Oil the gate hinge");
+  await page.keyboard.press("Enter");
+  await expect(todo(page, "Oil the gate hinge")).toBeVisible();
+  await shot(page, "NY-26");
 });

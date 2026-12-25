@@ -578,6 +578,18 @@ def _run_row(row: Any) -> RoutineRunRow:
     )
 
 
+def last_run(
+    db: Database, *, schedule: int | None = None, trigger: str | None = None
+) -> RoutineRunRow | None:
+    """The latest run of a schedule or a trigger, for the ones that come with the app."""
+    column, value = ("schedule", schedule) if schedule is not None else ("trigger", trigger)
+    rows = db.fetch_all(
+        f"SELECT * FROM trigger_runs WHERE {column} = ? ORDER BY id DESC LIMIT 1",  # noqa: S608
+        (value,),
+    )
+    return _run_row(rows[0]) if rows else None
+
+
 def row_of(db: Database, routine: Routine) -> RoutineRow | None:
     under = underlying(db, routine)
     if under is None:
