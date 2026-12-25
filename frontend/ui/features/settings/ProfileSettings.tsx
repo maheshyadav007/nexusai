@@ -94,7 +94,7 @@ function TextRow({ label, value, shown, multiline = false, placeholder, onSave, 
     <Row
       testId={testId}
       label={label}
-      value={value ? (shown ?? value) : <span className="text-ink-faint">{t("profile.notSet")}</span>}
+      value={value ? (shown ?? value) : <span className="text-ink-muted">{t("profile.notSet")}</span>}
       onClose={() => { if (draft.trim() !== value.trim()) onSave(draft.trim()); }}
       editor={multiline ? <Textarea rows={4} {...control} onChange={(event) => setDraft(event.target.value)} /> : <Input {...control} onChange={(event) => setDraft(event.target.value)} />}
     />
@@ -198,15 +198,15 @@ export function ProfileSettings() {
       </Group>
 
       <Group title={t("profile.group.means")}>
-        <Row testId="profile-names" label={t("profile.alsoCalled")} value={otherNames.length ? otherNames.join(", ") : <span className="text-ink-faint">{t("profile.notSet")}</span>} editor={<ListEditor autoFocus testId="me-names" items={otherNames} placeholder={t("me.addPlaceholder.names")} onChange={(next) => saveMe("names", [...fullName, ...next])} />} />
-        <Row testId="profile-not-you" label={t("me.notYou")} value={me.not_you?.length ? me.not_you.join(", ") : <span className="text-ink-faint">{t("profile.notSet")}</span>} editor={<ListEditor autoFocus testId="me-not_you" items={me.not_you ?? []} placeholder={t("me.addPlaceholder.not_you")} hint={t("me.notYou.hint")} onChange={(next) => saveMe("not_you", next)} />} />
+        <Row testId="profile-names" label={t("profile.alsoCalled")} value={otherNames.length ? otherNames.join(", ") : <span className="text-ink-muted">{t("profile.notSet")}</span>} editor={<ListEditor autoFocus testId="me-names" items={otherNames} placeholder={t("me.addPlaceholder.names")} onChange={(next) => saveMe("names", [...fullName, ...next])} />} />
+        <Row testId="profile-not-you" label={t("me.notYou")} value={me.not_you?.length ? me.not_you.join(", ") : <span className="text-ink-muted">{t("profile.notSet")}</span>} editor={<ListEditor autoFocus testId="me-not_you" items={me.not_you ?? []} placeholder={t("me.addPlaceholder.not_you")} hint={t("me.notYou.hint")} onChange={(next) => saveMe("not_you", next)} />} />
       </Group>
 
       <Group title={t("profile.group.matters")}>
         <Row
           testId="profile-vips"
           label={t("profile.vips")}
-          value={people.length ? <span className="flex flex-wrap gap-x-5 gap-y-2">{people.map((person) => <span key={person} className="inline-flex items-center gap-2"><Avatar name={person} size="md" />{person}</span>)}</span> : <span className="text-ink-faint">{t("profile.notSet")}</span>}
+          value={people.length ? <span className="flex flex-wrap gap-x-5 gap-y-2">{people.map((person) => <span key={person} className="inline-flex items-center gap-2"><Avatar name={person} size="md" />{person}</span>)}</span> : <span className="text-ink-muted">{t("profile.notSet")}</span>}
           editor={<ListEditor autoFocus testId="profile-vips-list" items={people} placeholder={t("profile.vips.add")} hint={t("profile.vips.hint")} onChange={(next) => saveProfile({ vips: next.join("\n") })} />}
         />
         <TextRow key={`about-${profile.about}`} testId="profile-about" label={t("profile.about")} value={profile.about ?? ""} multiline placeholder={t("profile.about.hint")} onSave={(about) => saveProfile({ about })} />

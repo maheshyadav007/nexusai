@@ -460,7 +460,7 @@ test("new mail appears live in the Mail agent's chat, as a message and a judgeme
 
 test("Today leads with the day; the app speaks there only when something of its own needs fixing", async ({ page }) => {
   await page.goto("/today");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Good (morning|afternoon|evening)/);
+  await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
   // No counts beside the title (2026-12 look): they're in the sidebar, the shield and the bell.
   await expect(page.getByTestId("today-stat")).toHaveCount(0);
   await expect(page.getByTestId("today-brief")).toHaveCount(0);
@@ -513,7 +513,7 @@ test("a trigger can be added from the Schedules page, and runs in its own chat",
   const row = page.getByTestId("routine").filter({ hasText: title });
   await expect(row).toBeVisible();
   // What reads new mail comes with the app, and is there once: one switch, one row.
-  await expect(page.getByRole("region", { name: "Built in" }).getByRole("listitem").filter({ hasText: "When mail comes" })).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Built in" }).getByRole("listitem").filter({ hasText: /When mail comes/ })).toHaveCount(1);
   await noViolations(page);
   await row.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Pause" }).click();

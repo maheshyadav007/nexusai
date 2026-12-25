@@ -285,12 +285,13 @@ test("the chat makes room temporarily and restores the person's panel state", as
 
   await row.getByRole("link").click();
   await expect(page.getByRole("heading", { name: subject })).toBeVisible();
-  await expect(dock).toHaveCount(0);
-  // Tucked away, it waits as the usual button rather than covering the mail.
-  await expect(page.getByTestId("assistant-pill")).toBeVisible();
+  // The mail takes the list's place, so the chat stays and covers nothing (2026-12-25).
+  await expect(dock).toBeVisible();
+  await expect(row).toBeHidden();
+  const [mail, chat] = [await page.getByRole("main").boundingBox(), await dock.boundingBox()];
+  expect(mail!.x + mail!.width).toBeLessThanOrEqual(chat!.x + 1);
   await noViolations(page);
 
-  // Leaving restores the panel: making room did not change the person's preference.
   await page.goBack();
   await expect(page).toHaveURL(/\/mail\/all$/);
   await expect(dock).toBeVisible();

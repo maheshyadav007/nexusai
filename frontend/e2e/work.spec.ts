@@ -251,6 +251,8 @@ test("a suggested to-do is kept, finished, brought back, and handed to Posty", a
   await page.getByRole("menuitemcheckbox", { name: "Show completed" }).click();
   await page.keyboard.press("Escape");
   await expect(mine.getByRole("checkbox")).toBeChecked();
+  // The options button has the focus back, and its tooltip with it.
+  await page.getByRole("heading", { level: 1 }).click();
   await noViolations(page);
   await mine.getByRole("checkbox").click();
   await expect(mine.getByRole("checkbox")).not.toBeChecked();

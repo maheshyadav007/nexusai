@@ -61,7 +61,7 @@ test("each home is one row, and its folders open in a menu beside it", async ({ 
     await expect(nav.getByRole("link", { name: "Sessions", exact: true })).toBeInViewport();
     await expect(today).toBeInViewport();
   }
-  await nav.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+  await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   await expect(today).toBeVisible();
   expect(errors).toEqual([]);
 });
