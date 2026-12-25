@@ -89,13 +89,13 @@ test("a new person goes from landing through setup into the app, and setup resum
   await expect(page).toHaveTitle(/\S/);
   await noViolations(page);
   await welcome.getByRole("button", { name: "Got it" }).click();
-  // Mail isn't connected, so setup stays on Today with just that first, and no Later.
-  const checklist = page.getByTestId("finish-setup");
-  await expect(checklist).toContainText("Finish setting up NexusAI");
-  await expect(checklist.getByText("Connect your mail")).toBeVisible();
-  await expect(checklist).toContainText("more after this");
-  await expect(checklist.getByRole("button", { name: "Later" })).toHaveCount(0);
-  await expect(checklist.getByText("Bring in old mail")).toHaveCount(0);
+  // Mail isn't connected, so setup is the letter's first line, and there's no Later.
+  const steps = page.getByRole("region", { name: "Needs you" }).getByTestId("setup-line");
+  await expect(steps.first()).toContainText("Connect your mail");
+  await expect(steps.first().getByRole("link", { name: "Connect" })).toBeVisible();
+  await expect(steps.filter({ hasText: "Your first brief" })).toHaveCount(0);
+  await steps.first().click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Later" })).toHaveCount(0);
   await noViolations(page);
   await page.reload();
   await expect(page.getByRole("dialog")).toHaveCount(0);
