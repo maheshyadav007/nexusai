@@ -166,9 +166,9 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NY-24 | Suggested to-dos have a page of their own beside Day and Pinned, by day like the others. Past dates fold away, the same ask from several mails is one line with how many, and keeping or dismissing it clears them all | ☑️ |
 | NY-25 | Finished to-dos show crossed out in the same list when Show completed is on; the week can be hidden, and each section folds by an arrow that is in one place on every row, and stays as it was left | ☑️ |
 | NY-26 | A to-do opens over the page, so the list doesn't move, and closes with its button, Escape or a click beside it; at most one row is lit | ☑️ |
-| NY-27 | An opened task with steps says when it's done, who and what it needs, and its steps with how many are done. The messages Posty wrote stand under their step and can be changed, dropped or sent; one Send sends them all; what comes next is beside it; once it's done, what came of it is first | 🟡 |
-| NY-28 | An answer by mail finds its task and step by itself, the app closed or open, also when several people are asked at once | 🟡 |
-| NY-29 | Any task can change hands midway: Do it for me gives it to Posty, I'll do it takes it back, and no step, answer or message is lost. The row says "3 ready" or "Waiting for 2" only while Posty does it, and Undo brings a removed task back whole | 🟡 |
+| NY-27 | An opened task with steps says when it's done, who and what it needs, and its steps with how many are done. The messages Posty wrote stand under their step and can be changed, dropped or sent; one Send sends them all; what comes next is beside it; once it's done, what came of it is first | ☑️ |
+| NY-28 | An answer by mail finds its task and step by itself, the app closed or open, also when several people are asked at once | ☑️ |
+| NY-29 | Any task can change hands midway: Do it for me gives it to Posty, I'll do it takes it back, and no step, answer or message is lost. The row says "3 ready" or "Waiting for 2" only while Posty does it, and Undo brings a removed task back whole | ☑️ |
 
 ## 10. Posty (chat)
 
@@ -200,8 +200,8 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-25 | Pointing at a source number shows the document's exact lines with the words marked, found by code and never guessed; a scan names only its page. A click opens the PDF at that page | ☑️ |
 | PC-26 | One-time wake-ups that have finished show crossed out at the time they ran, the 50 latest, when Show completed is on | ☑️ |
 | PC-27 | The night shift is among the built-in routines, with its switch. It opens on how often it runs (Off, Daily, every 2 to 7 days), at what time, when it's next, and what it learned each night | ☑️ |
-| PC-28 | A task for Posty is set up in the chat as one card: when it's done, people, files, matter, day, wake-ups, sending and steps. Nothing starts or goes out before Start | 🟡 |
-| PC-29 | A message asked for in a chat waits there with Send, and can be changed or not sent, without holding up the chat. Everything waiting for a Send is counted in the top bar and opens where it belongs | 🟡 |
+| PC-28 | A task for Posty is set up in the chat as one card: when it's done, people, files, matter, day, wake-ups, sending and steps. Nothing starts or goes out before Start | ☑️ |
+| PC-29 | A message asked for in a chat waits there with Send, and can be changed or not sent, without holding up the chat. Everything waiting for a Send is counted in the top bar and opens where it belongs | ☑️ |
 
 ## 11. Posty on mail
 
