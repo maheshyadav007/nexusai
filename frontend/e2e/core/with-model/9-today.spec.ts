@@ -62,6 +62,16 @@ test("NY-20 Today counts what needs you, each line says what it asks for, and a 
   await expect(mine.getByRole("listitem").filter({ hasText: "Send the signed lease" })).toContainText("Late");
   await expect(mine.getByText("Small errand 9")).toBeHidden();
   await looks(page, "NY-20");
+  // A sentence's source number is there to see, and stays with its words as the page scrolls.
+  const cited = need(page, "chamber slot").getByTestId("citation");
+  await expect(cited).toHaveCSS("opacity", "1");
+  const offset = async () => (await cited.boundingBox())!.y - (await need(page, "chamber slot").boundingBox())!.y;
+  const was = await offset();
+  await page.setViewportSize({ width: 1440, height: 480 });
+  await page.locator("[data-page-body]").evaluate((body) => body.scrollBy(0, 160));
+  expect(await page.locator("[data-page-body]").evaluate((body) => body.scrollTop)).toBeGreaterThan(0);
+  expect(Math.abs((await offset()) - was)).toBeLessThan(1);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await mine.getByRole("button", { name: /^\d+ more$/ }).click();
   await settle(page);
   await looks(page, "NY-20-open");
@@ -93,7 +103,7 @@ test("NY-20 Today counts what needs you, each line says what it asks for, and a 
   // Reply is one click from the mail with its draft started.
   await need(page, "chamber slot").getByTestId("line-action").click();
   await expect(page).toHaveURL(new RegExp(`/mail/.*${mail[0]!.id}`));
-  await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
 });
 
 test("NY-21 your day sits beside Posty's: five lines each, one more opens both, done ones last", async ({ page, request }) => {

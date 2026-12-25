@@ -135,7 +135,11 @@ test("PC-14 Wake-ups and waits from every chat are on the page: a click opens th
   await menu(page, "Prepare notes for the design review", "Edit");
   await expect(page.getByTestId("routine-edit")).toBeVisible();
   const moved = from(2 * 1440);
-  await page.getByLabel("Date").fill(day(moved));
+  await page.getByRole("button", { name: /^Date/ }).click();
+  const month = page.getByRole("dialog", { name: "Date" });
+  const wanted = month.locator(`[data-day="${day(moved)}"]`);
+  if (!(await wanted.count())) await month.getByRole("button", { name: "Next month" }).click();
+  await wanted.click();
   await page.getByLabel("Time").fill("07:15");
   await both(page, "PC-14-edit");
   await page.getByRole("button", { name: "Save" }).click();

@@ -331,7 +331,30 @@ test("NY-16 a time, a repeat and an earlier reminder are set by clicking, or wit
   await add.getByRole("button", { name: "When" }).click();
   const when = page.getByRole("dialog", { name: "When" });
   await when.getByRole("button", { name: "Next week" }).click();
-  await when.getByLabel("Time").fill("17:00");
+  // The app's own list of times, kept inside the window, by mouse and by keys, or typed any way.
+  const time = when.getByRole("combobox", { name: "Time" });
+  const hours = page.getByRole("listbox", { name: "Hours of the day" });
+  await time.click();
+  await expect(hours.getByRole("option", { name: "9:00 AM", exact: true }), "opens around the working day").toBeInViewport();
+  await shot(page, "NY-16-time");
+  const [box, height] = [(await hours.boundingBox())!, page.viewportSize()!.height];
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(height);
+  await hours.getByRole("option", { name: "9:30 AM", exact: true }).click();
+  await expect(time).toHaveValue(/^9:30\sAM$/);
+  await time.press("ArrowDown");
+  await time.press("ArrowDown");
+  await time.press("Enter");
+  await expect(time).toHaveValue(/^10:00\sAM$/);
+  await time.fill("3pm");
+  await time.press("Escape");
+  await expect(when, "Escape closes the list, not the picker").toBeVisible();
+  await expect(time).toHaveValue(/^10:00\sAM$/);
+  await time.fill("1120");
+  await time.press("Enter");
+  await expect(time).toHaveValue(/^11:20\sAM$/);
+  await time.fill("17:00");
+  await time.press("Enter");
   const pick = async (field: string, option: string) => {
     await when.getByRole("combobox", { name: field }).click();
     await page.getByRole("option", { name: option, exact: true }).click();
@@ -461,6 +484,10 @@ test("NY-25 finished to-dos show crossed out when asked for, and sections and th
   await expect(page.getByRole("region", { name: "Today" })).toContainText("Water the ficus");
   await expect(todo(page, "Water the ficus").getByRole("checkbox")).toBeChecked();
   await shot(page, "NY-25");
+  // Every section's arrow is in one place and always there, whatever the name's length.
+  const arrows = await page.getByRole("region").getByRole("button", { expanded: true }).locator("svg").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().left));
+  expect(arrows.length).toBeGreaterThan(1);
+  expect(new Set(arrows).size, `arrows at ${arrows}`).toBe(1);
   const undated = page.getByRole("region", { name: "No date" });
   await undated.getByRole("button", { name: /^No date/ }).click();
   await expect(undated).not.toContainText("Clean the attic");

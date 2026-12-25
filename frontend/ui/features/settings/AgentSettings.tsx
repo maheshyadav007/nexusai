@@ -25,6 +25,7 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { Switch } from "@/ui/primitives/Switch";
 import { useToast } from "@/ui/primitives/Toast";
 import { ChoiceCards } from "@/ui/primitives/TileGroup";
+import { TimeField } from "@/ui/shell/WhenFields";
 import { t, tn, type StringKey } from "@/ui/strings";
 
 type Level = NonNullable<Permissions["command"]>;
@@ -416,10 +417,10 @@ export function NotificationSettings() {
         <div className="flex justify-end"><Switch label={t("quiet.enabled")} hideLabel checked={value.enabled ?? false} onChange={(enabled) => update({ enabled })} /></div>
       </SettingRow>
       <SettingRow label={t("quiet.start")}>
-        <Input className="py-1" aria-label={t("quiet.start")} type="time" value={value.start ?? "22:00"} onChange={(event) => update({ start: event.target.value })} />
+        <TimeField label={t("quiet.start")} value={value.start ?? "22:00"} onChange={(start) => update({ start })} />
       </SettingRow>
       <SettingRow label={t("quiet.end")}>
-        <Input className="py-1" aria-label={t("quiet.end")} type="time" value={value.end ?? "07:00"} onChange={(event) => update({ end: event.target.value })} />
+        <TimeField label={t("quiet.end")} value={value.end ?? "07:00"} onChange={(end) => update({ end })} />
       </SettingRow>
       <SettingRow label={t("quiet.limit")}>
         <Input className="py-1" aria-label={t("quiet.limit")} type="number" min={0} value={value.channel_daily_limit ?? 20} onChange={(event) => update({ channel_daily_limit: Number(event.target.value) })} />

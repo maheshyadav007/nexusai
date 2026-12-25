@@ -296,14 +296,14 @@ test("the chat makes room temporarily and restores the person's panel state", as
   await expect(page).toHaveURL(/\/mail\/all$/);
   await expect(dock).toBeVisible();
 
-  await page.getByRole("link", { name: /^Messages(?:\s|$)/ }).click();
+  await page.getByRole("link", { name: /^Messenger(?:\s|$)/ }).click();
   await expect(dock).toHaveCount(0);
   await page.getByRole("link", { name: "Today", exact: true }).click();
   await expect(dock).toBeVisible();
 
   // An explicit minimize is remembered, unlike an automatic layout adjustment.
   await dock.getByRole("button", { name: "Minimize", exact: true }).click();
-  await page.getByRole("link", { name: /^Messages(?:\s|$)/ }).click();
+  await page.getByRole("link", { name: /^Messenger(?:\s|$)/ }).click();
   await page.getByRole("link", { name: "Today", exact: true }).click();
   await expect(dock).toHaveCount(0);
 });

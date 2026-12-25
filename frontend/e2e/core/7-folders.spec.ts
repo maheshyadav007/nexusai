@@ -40,22 +40,31 @@ test("FO-1 make, nest, rename and delete a folder", async ({ page }) => {
   await expect(page.getByText("Acme Corp", { exact: true })).toHaveCount(0);
 });
 
-test("FO-2 move a conversation by menu, by drag onto a folder tab or Archive, and in bulk", async ({ page, request }) => {
+test("FO-2 move a conversation by menu, by drag onto a folder or Archive, and in bulk", async ({ page, request }) => {
   const subjects = [`${answers.filler.subjectPrefix} 20`, `${answers.filler.subjectPrefix} 21`, `${answers.filler.subjectPrefix} 22`];
   const ids = await Promise.all(subjects.map((subject) => threadId(request, subject)));
   const folderOf = async (id: number) => (await post(request, "/api/queries/thread.get", { id })).thread.category ?? null;
   await post(request, "/api/commands/categories.save", { name: "Moved here", mode: "smart", in_priority: false, description: "Moved by hand" });
-  // Read by Posty, where its folders are tabs above the list.
   await page.goto("/mail/inbox");
   const row = await findRow(page, subjects[0]!);
   await row.click({ button: "right" });
   await expect(page.getByRole("menuitem", { name: /Move|Add to folder/ }), "move from the menu").toBeVisible();
   await page.keyboard.press("Escape");
-  const tab = page.getByRole("navigation", { name: /folders/i }).getByRole("link", { name: /^Moved here/ });
-  await expect(tab, "the folder's tab to drop on").toBeVisible();
+  // Held over the page's name, its folders open, and the mail is dropped on one.
+  const middle = async (locator: import("@playwright/test").Locator) => { const b = (await locator.boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };
+  const onto = async (from: import("@playwright/test").Locator) => {
+    await page.mouse.move(...(await middle(from)));
+    await page.mouse.down();
+    await page.mouse.move(...(await middle(page.getByRole("heading", { level: 1 }).getByRole("button"))), { steps: 8 });
+    const folder = page.getByRole("navigation", { name: "Folders in Read by Posty" }).getByRole("link", { name: /^Moved here/ });
+    await expect(folder, "the folder to drop on").toBeVisible();
+    await folder.scrollIntoViewIfNeeded();
+    await page.mouse.move(...(await middle(folder)), { steps: 8 });
+    await page.mouse.up();
+  };
   const before = await folderOf(ids[0]!);
-  await row.getByRole("link").first().dragTo(tab);
-  await expect.poll(() => folderOf(ids[0]!), { message: "dropped on the tab" }).toBe("Moved here");
+  await onto(row.getByRole("link").first());
+  await expect.poll(() => folderOf(ids[0]!), { message: "dropped on the folder" }).toBe("Moved here");
   await shot(page, "FO-2");
   await page.getByRole("button", { name: "Undo" }).first().click();
   await expect.poll(() => folderOf(ids[0]!), { message: "Undo puts it back" }).toBe(before);
@@ -65,7 +74,7 @@ test("FO-2 move a conversation by menu, by drag onto a folder tab or Archive, an
     await ticked.hover();
     await ticked.getByRole("checkbox").click();
   }
-  await (await findRow(page, subjects[1]!)).getByRole("link").first().dragTo(tab);
+  await onto((await findRow(page, subjects[1]!)).getByRole("link").first());
   await expect.poll(async () => [await folderOf(ids[1]!), await folderOf(ids[2]!)], { message: "both ticked rows moved" }).toEqual(["Moved here", "Moved here"]);
   // Onto Archive in the sidebar: dragging over the folded More opens it on the way.
   const nav = page.getByRole("navigation", { name: "Main navigation" });
@@ -138,26 +147,44 @@ test("FO-7 two groups in the sidebar; pointing at one lists its folders, actions
   await page.keyboard.press("Escape");
 });
 
-test("FO-8 split inbox: a home's folders as tabs, a folder's own folders as a second row", async ({ page, request }) => {
+test("FO-8 a mail page's name opens every folder of its group with its count, a folder's own a step in", async ({ page, request }) => {
   await post(request, "/api/commands/categories.save", { name: "Suppliers", mode: "smart", description: "Mail from suppliers" });
   await post(request, "/api/commands/categories.save", { name: "Initech", mode: "smart", parent: "Suppliers", description: "Mail from Initech" });
   await post(request, "/api/commands/thread.setCategory", { id: await threadId(request, answers.vendor.subject), category: "Initech" });
   await page.goto("/mail/inbox");
-  const tabs = page.getByRole("navigation", { name: "Folders in Read by Posty" });
-  await expect(tabs.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
-  const suppliers = tabs.getByRole("link", { name: /^Suppliers/ });
-  // The folders arrive after the page: wait for them before choosing between the row and the menu.
-  await expect(suppliers.or(tabs.getByRole("button", { name: /more/ })).first()).toBeVisible();
-  if (!(await suppliers.isVisible())) {
-    await tabs.getByRole("button", { name: /more/ }).click();
-    await page.getByRole("menuitem", { name: /^Suppliers/ }).click();
-  } else await suppliers.click();
-  await expect(page).toHaveURL(/\/mail\/category\/Suppliers$/);
-  const inner = page.getByRole("navigation", { name: "Folders in Suppliers" });
-  await inner.getByRole("link", { name: /^Initech/ }).click();
+  const name = page.getByRole("heading", { level: 1 }).getByRole("button");
+  const list = page.getByRole("navigation", { name: "Folders in Read by Posty" });
+  await expect(name).toHaveText("Read by Posty");
+  await name.click();
+  await expect(list.getByRole("link", { name: "All", exact: true })).toHaveAttribute("aria-current", "page");
+  // A second click on the name closes it.
+  await name.click();
+  await expect(list).toHaveCount(0);
+  await name.click();
+  const [outer, inner] = [list.getByRole("link", { name: /^Suppliers/ }), list.getByRole("link", { name: /^Initech/ })];
+  await expect(outer).toBeVisible();
+  const left = (link: typeof outer) => link.locator("span").first().evaluate((el) => el.getBoundingClientRect().left);
+  expect(await left(inner), "a folder inside another starts a step in").toBeGreaterThan(await left(outer));
+  await inner.click();
   await expect(page).toHaveURL(/\/mail\/category\/Initech$/);
+  await expect(list).toHaveCount(0);
+  await expect(name).toHaveText("Initech");
   await expect(page.getByTestId("thread-row")).toHaveCount(1);
-  await expect(tabs.getByRole("link", { name: /^Suppliers/ }), "the picked folder stays in view").toHaveAttribute("aria-current", "page");
+  // Long names and big counts, on a narrow window: nothing lies over anything else.
+  await page.route("**/api/queries/categories.list", async (route) => {
+    const real = await (await route.fetch()).json();
+    const more = Array.from({ length: 30 }, (_, n) => ({ ...real.categories.find((one: { name: string }) => one.name === "Suppliers"), id: 9000 + n, name: `A folder with quite a long name for a header ${n}`, unread: 11_700 + n, count: 11_700 + n }));
+    await route.fulfill({ json: { categories: [...real.categories, ...more] } });
+  });
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.goto(`/mail/category/${encodeURIComponent("A folder with quite a long name for a header 3")}`);
+  const bar = page.getByTestId("page-bar");
+  await expect(name).toContainText("quite a long name");
+  const [title, end] = [(await name.boundingBox())!, (await bar.getByRole("button", { name: "Filter this folder" }).boundingBox())!];
+  expect(title.x + title.width).toBeLessThanOrEqual(end.x);
+  await name.click();
+  await expect(list.getByRole("link", { name: /header 29/ })).toContainText("11,729");
+  await expect(list.getByRole("listitem")).toHaveCount(await list.getByRole("link").count() - 1);
   await shot(page, "FO-8");
 });
 

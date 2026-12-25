@@ -7,6 +7,7 @@ import { Input } from "@/ui/primitives/Input";
 import { Menu } from "@/ui/primitives/Menu";
 import { Popover } from "@/ui/primitives/Popover";
 import { Pressable } from "@/ui/primitives/Pressable";
+import { DateField } from "@/ui/shell/WhenFields";
 import { t, type StringKey } from "@/ui/strings";
 
 export interface Chosen {
@@ -120,8 +121,8 @@ export function SearchFilters({ chosen, onChange, folders, categories, fileTypes
               ))}
             </div>
             <div className="flex items-center gap-2">
-              <Input type="date" aria-label={t("search.from")} value={chosen.from ?? ""} onChange={(event) => set({ days: undefined, from: event.target.value || undefined })} />
-              <Input type="date" aria-label={t("search.until")} value={chosen.to ?? ""} onChange={(event) => set({ days: undefined, to: event.target.value || undefined })} />
+              <DateField label={t("search.from")} clearable value={chosen.from ?? ""} onChange={(from) => set({ days: undefined, from: from || undefined })} />
+              <DateField label={t("search.until")} clearable value={chosen.to ?? ""} onChange={(to) => set({ days: undefined, to: to || undefined })} />
             </div>
           </div>
         </Popover>

@@ -145,7 +145,7 @@ export function pinOf(todo: Todo, pins: readonly TodoPin[]): TodoPin | undefined
 
 export function groupsOf(todos: readonly Todo[], pins: readonly TodoPin[], done = false): TodoGroup[] {
   const groups = pins.map((pin): TodoGroup => ({ pin, todos: [] }));
-  for (const todo of [...todos].sort((a, b) => Number(Boolean(a.completed)) - Number(Boolean(b.completed)) || byTime(a, b))) {
+  for (const todo of [...todos].sort(byTime)) {
     if ((todo.completed && !done) || todo.proposed) continue;
     const pin = pinOf(todo, pins);
     groups.find((group) => group.pin === pin)?.todos.push(todo);
@@ -161,11 +161,11 @@ export function twoWeeks(todos: readonly Todo[], now: string, next?: Todo, propo
   const today = now.slice(0, 10);
   const monday = addDays(today, -((new Date(`${today}T12:00`).getDay() + 6) % 7));
   const days = Array.from({ length: 14 }, (_, index) => ({ day: addDays(monday, index), todos: [] as { todo: Todo; tone: TodoTone }[] }));
-  for (const todo of [...todos].sort((a, b) => Number(Boolean(a.completed)) - Number(Boolean(b.completed)) || byTime(a, b))) {
-    if (todo.proposed !== proposed || (proposed && todo.completed)) continue;
-    const day = todo.completed ? dayOf(todo.completed) : todo.day;
-    const tone = proposed ? "suggested" : todo.completed ? "past" : isLate(todo, now) ? "problem" : todo === next ? "next" : "ahead";
-    days.find((one) => one.day === day)?.todos.push({ todo, tone });
+  for (const todo of [...todos].sort(byTime)) {
+    // Only what's left to do, so the week reads the same with finished ones shown or not.
+    if (todo.proposed !== proposed || todo.completed) continue;
+    const tone = proposed ? "suggested" : isLate(todo, now) ? "problem" : todo === next ? "next" : "ahead";
+    days.find((one) => one.day === todo.day)?.todos.push({ todo, tone });
   }
   return days;
 }

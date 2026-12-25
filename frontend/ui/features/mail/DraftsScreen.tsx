@@ -8,7 +8,7 @@ import { Badge } from "@/ui/primitives/Badge";
 import { Dialog } from "@/ui/primitives/Dialog";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
-import { HeaderSearch, PageBar } from "@/ui/primitives/Page";
+import { HeaderSearch, PageBar, PageBody } from "@/ui/primitives/Page";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { t } from "@/ui/strings";
@@ -33,7 +33,7 @@ function DraftRow({ draft, older = 0, open = false, onOlder, onOpen }: { draft: 
   const when = useShortDate();
   const first = splitQuote(draft.body ?? "")[0].trim().replace(/\s+/g, " ");
   return (
-    <li data-testid="draft-row" className="flex items-center gap-4 border-b border-line-subtle px-4 transition-colors duration-fast hover:bg-hover">
+    <li data-testid="draft-row" className="mx-2 flex items-center gap-4 rounded-md px-2 transition-colors duration-fast hover:bg-hover">
       <Pressable onClick={onOpen} className="flex min-w-0 flex-1 items-baseline gap-4 rounded-sm py-3 text-left">
         <span className={`w-folder-list shrink-0 truncate text-md ${toWhom(draft) ? "text-ink-primary" : "text-ink-muted"}`}>{toWhom(draft) || t("mail.draft.noOne")}</span>
         <span className="min-w-0 flex-1 truncate text-md text-ink-muted">
@@ -58,8 +58,9 @@ export function DraftsScreen() {
   const wanted = words.trim().toLocaleLowerCase();
   const items = (drafts.data?.drafts ?? []).filter((draft) => !wanted || `${toWhom(draft)} ${draft.subject} ${draft.body}`.toLocaleLowerCase().includes(wanted));
   return (
-    <section data-page aria-label={t("nav.drafts")} className="flex w-full flex-col">
+    <section data-page aria-label={t("nav.drafts")} className="page-frame">
       <PageBar title={t("nav.drafts")} end={<><SyncNotice /><HeaderSearch label={t("mail.drafts.find")} value={words} onChange={setWords} /><NewMessage /></>} />
+      <PageBody>
       <SyncProblem />
       {accounts.data && !accounts.data.active ? <NoAccount /> : null}
       {drafts.isPending ? <div className="p-4"><Skeleton className="h-6 w-full" /></div> : null}
@@ -75,6 +76,7 @@ export function DraftsScreen() {
           ];
         })}
       </ul>
+      </PageBody>
       <Dialog title={t("mail.compose")} shape="drawer" open={Boolean(editing)} onOpenChange={(open) => (open ? null : setEditing(null))}>
         {editing ? <Composer initial={editing} onDone={() => setEditing(null)} /> : null}
       </Dialog>

@@ -118,7 +118,7 @@ function SetupLine({ step }: { step: SetupStep }) {
       hint={t("nav.setup.count", { done, total })}
       action={action ? action.href ? <ButtonLink variant="primary" href={action.href}>{t(action.label)}</ButtonLink> : <Button variant="primary" loading={action.loading ?? false} onClick={action.run}>{t(action.label)}</Button> : null}
     >
-      <p role={step.tone === "failed" ? "alert" : undefined} className="break-words text-xl text-ink-primary"><strong className="font-medium">{t(step.title)}.</strong> {step.detail}</p>
+      <p role={step.tone === "failed" ? "alert" : undefined} className="break-words text-letter text-ink-primary"><strong className="font-medium">{t(step.title)}.</strong> {step.detail}</p>
       {step.extra}
     </Line>
   );
@@ -135,7 +135,7 @@ function RoutineLine({ item, items, onOpen }: { item: DayItem; items: MenuItem[]
   const words = t(STOPPED[item.state] ?? "routine.today.needs", { name: item.name });
   return (
     <Line testid="routine-attention" title={words} items={items} onTick={see} onOpen={onOpen} hint={item.reason || undefined} action={<Pressable onClick={onOpen} className={ACTION}>{t("today.ask.open")}</Pressable>}>
-      <p className="break-words text-xl text-ink-primary">{words}</p>
+      <p className="break-words text-letter text-ink-primary">{words}</p>
     </Line>
   );
 }

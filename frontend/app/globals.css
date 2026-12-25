@@ -432,9 +432,16 @@ h1, .font-serif { font-family: var(--type-family-serif); font-variation-settings
    off the left edge and slides in over the page, under the top bar (on Windows, the caption, as tall). */
 /* Today's row is two rows tall, and its icon goes with it. */
 .today-glyph svg { width: var(--space-5); height: var(--space-5); }
-.sidebar-room[data-ready], .width-eases { transition: width var(--motion-normal) var(--motion-easing); }
+.sidebar-room[data-ready], .window-brand[data-ready], .width-eases { transition: width var(--motion-normal) var(--motion-easing); }
 .sidebar-peek, .sidebar-edge { top: var(--layout-topbar); }
-@media (prefers-reduced-motion: reduce) { .sidebar-room[data-ready], .width-eases { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sidebar-room[data-ready], .window-brand[data-ready], .width-eases { transition: none; } }
+/* The sidebar's button, on the sidebar's edge whether it's open or only slid in for a look. A phone
+   has no room for that beside the page's icons, so it follows the name there. */
+.window-sidebar-button { position: absolute; left: calc(var(--layout-sidebar) - var(--space-control) - theme(spacing.2)); }
+@media (max-width: 639px) {
+  .window-brand { width: auto; }
+  .window-sidebar-button[data-pinned] { position: static; }
+}
 /* A column that takes the room left in its parent column and lets a part inside scroll. */
 .fill-column { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 /* A scroll that keeps out of the way: no bar until the pointer is on it, then a thin, light one. */
@@ -449,9 +456,14 @@ h1, .font-serif { font-family: var(--type-family-serif); font-variation-settings
 .pen p { display: inline; background: linear-gradient(currentColor, currentColor) 0 56% / 0 1.2px no-repeat; transition: background-size var(--motion-slow) var(--motion-easing), color var(--motion-slow) var(--motion-easing); }
 .pen[data-done="true"] p { color: theme(colors.ink.muted); background-size: 100% 1.2px; }
 @media (prefers-reduced-motion: reduce) { .pen p { transition: none; } }
-/* A brief line's sources show where the person is looking, and take no room, so a full stop stays by its word. */
-.pen [data-testid="citation"] { position: absolute; opacity: 0; transition: opacity var(--motion-fast) var(--motion-easing); }
-li:hover > .pen [data-testid="citation"], li:focus-within > .pen [data-testid="citation"] { opacity: 1; }
+/* A brief line's sources are small raised numbers, always there and part of the sentence, so they keep
+   their place as the page scrolls. They take the accent where the person is looking. */
+.pen [data-testid="citation"] { padding: 1px 4px; border-radius: var(--radius-sm); background: var(--selected-bg); color: theme(colors.ink.secondary); font-family: var(--type-family-sans); font-style: normal; font-weight: 500; line-height: 0; transition: color var(--motion-fast) var(--motion-easing); }
+li:hover > .pen [data-testid="citation"], li:focus-within > .pen [data-testid="citation"] { color: theme(colors.accent.default); }
+
+/* A time field's list: as wide as the field, a few rows tall, and never past the window's edge. */
+.time-list { width: var(--radix-popper-anchor-width); }
+.time-rows { max-height: min(var(--radix-popper-available-height, 100vh), calc(var(--space-control) * 7)); }
 
 /* Native Windows caption buttons occupy the right side of this single app header. */
 .desktop-caption { @apply fixed inset-x-0 top-0 z-float flex items-center gap-2 border-b border-line-subtle bg-surface-desk text-sm text-ink-primary; height: 44px; padding: 0 150px 0 12px; app-region: drag; }
@@ -502,8 +514,8 @@ html[data-desktop] .min-h-screen { min-height: calc(100dvh - 44px); }
 .desktop-tools button, .desktop-tools input, .desktop-tools a, .desktop-tools [role="button"] { app-region: no-drag; }
 /* Back and the sidebar button, as one block: on Windows a button alone in a drag bar wasn't clickable. */
 .desktop-tools .window-nav { app-region: no-drag; }
-/* In the caption, Back lines up with the sidebar's icons below it. */
-.desktop-caption .window-nav { margin-left: 0; }
+/* In the caption, the name and Back stand over the sidebar and the page, as in the page's own bar. */
+.desktop-caption .window-nav { margin-left: -12px; }
 
 /* The workspace stays still; only its individual content regions scroll. */
 .app-shell { height: 100dvh; }
@@ -577,6 +589,9 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
 
 /* Mail's list and what's open in it: side by side where the page has room for both, one at a time
    beside the chat or on a small window (SH-6). */
+/* A page with the header row: the header stays, what's under it (PageBody) scrolls. */
+.page-frame { @apply flex h-full min-h-0 w-full flex-col overflow-hidden; }
+
 .mail-page { container: mail / inline-size; }
 .mail-list { display: flex; width: 100%; }
 .mail-reader { display: none; }

@@ -7,11 +7,11 @@ test.beforeAll(async ({ request }) => {
   await openCoreHome(request);
 });
 
-test("SH-1 sidebar: Today, Matters, Documents, Messages; Mail: Priority, the two groups, Starred, Sent, More (All mail last); Integrations; Settings in the account menu", async ({ page }) => {
+test("SH-1 sidebar: Today, Matters, Documents, Messenger; Mail: Priority, the two groups, Starred, Sent, More (All mail last); Integrations; Settings in the account menu", async ({ page }) => {
   await page.goto("/today");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await shot(page, "SH-1");
-  for (const name of ["Today", "Matters", "Documents", "Messages", "Priority", "Read by Posty", "Kept private", "Starred", "Sent", "Integrations"]) {
+  for (const name of ["Today", "Matters", "Documents", "Messenger", "Priority", "Read by Posty", "Kept private", "Starred", "Sent", "Integrations"]) {
     await expect(nav.getByRole("link", { name, exact: true }), `${name} in the sidebar`).toBeVisible();
   }
   const more = nav.getByRole("button", { name: "More" });
@@ -20,6 +20,12 @@ test("SH-1 sidebar: Today, Matters, Documents, Messages; Mail: Priority, the two
   const last = ["Important", "Archive", "Trash", "All mail"].map((name) => places.findIndex((text) => text.startsWith(name)));
   expect(last.every((at) => at >= 0), "Important, Archive, Trash and All mail under More").toBe(true);
   expect(Math.max(...last), "All mail last").toBe(last[3]);
+  // A second click closes More, even with the page you're on inside it.
+  await nav.getByRole("link", { name: /^All mail/ }).click();
+  await expect(page).toHaveURL(/\/mail\/all$/);
+  await more.click();
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(nav.getByRole("link", { name: /^All mail/ })).toHaveCount(0);
   await page.getByTestId("account-menu-trigger").click();
   await expect(page.getByRole("menuitem", { name: /Settings/ }).first()).toBeVisible();
 });
@@ -175,7 +181,7 @@ test("SH-11 left bar: one row height with Today two rows tall, icons and words i
   await shot(page, "SH-11");
 });
 
-test("SH-12 one frame: every page starts with the same header row, and the sidebar's button and Back never move", async ({ page }) => {
+test("SH-12 one frame: every page starts with the same header row, under the app's name, the sidebar's button and Back", async ({ page }) => {
   const pages = ["/today", "/matters", "/documents", "/messages", "/mail/all", "/mail/drafts", "/agent/sessions", "/agent/memory", "/agents", "/planner", "/agent/schedules", "/addons", "/search"];
   const rows: { path: string; top: number; height: number; name: number; size: string }[] = [];
   for (const path of pages) {
@@ -185,15 +191,72 @@ test("SH-12 one frame: every page starts with the same header row, and the sideb
     rows.push({ path, ...(await bar.evaluate((node) => { const box = node.getBoundingClientRect(); const name = node.querySelector("h1")!; return { top: box.top, height: box.height, name: name.getBoundingClientRect().left, size: getComputedStyle(name).fontSize }; })) });
   }
   for (const part of ["top", "height", "name", "size"] as const) expect(new Set(rows.map((row) => row[part])).size, `${part}: ${JSON.stringify(rows)}`).toBe(1);
-  const place = async () => [(await page.getByRole("button", { name: /^(Collapse|Expand) sidebar$/ }).boundingBox())!.x, (await page.getByRole("banner").getByRole("button", { name: "Back" }).boundingBox())!.x];
+  // What scrolls starts under the header, so its scrollbar does too, and the header stays.
+  await page.setViewportSize({ width: 1280, height: 420 });
+  for (const path of ["/planner", "/agent/schedules", "/documents", "/today"]) {
+    await page.goto(path);
+    const body = page.locator("[data-page-body]").first();
+    await expect(body, path).toBeVisible();
+    const bar = (await page.getByTestId("page-bar").first().boundingBox())!;
+    expect((await body.boundingBox())!.y, path).toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(await page.locator("#main").evaluate((main) => main.scrollHeight - main.clientHeight), `${path}: only the part under the header scrolls`).toBe(0);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // The app's name at the left, the sidebar's button on the sidebar's edge, and Back over the page.
+  const x = async (name: string) => (await page.getByRole("banner").getByRole("button", { name }).boundingBox())!.x;
+  const loom = async () => (await page.getByRole("banner").getByText("Loom", { exact: true }).boundingBox())!.x;
+  const edge = page.getByTestId("sidebar-edge");
+  const button = page.getByRole("button", { name: /^(Collapse sidebar|Keep sidebar open)$/ });
   await page.goto("/planner");
   await settle(page);
-  const before = await place();
   await shot(page, "SH-12");
+  const named = await loom();
+  const place = await x("Collapse sidebar");
+  expect(place).toBeLessThan(260);
+  expect(await x("Back")).toBeGreaterThanOrEqual(260);
+  // Put away, its button goes with it and the name opens it again.
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await page.mouse.move(800, 600);
   await settle(page);
-  expect(await place()).toEqual(before);
-  await page.getByRole("button", { name: "Expand sidebar" }).click();
+  await expect(button).toHaveCount(0);
+  expect(await loom()).toBe(named);
+  const back = await x("Back");
+  expect(back).toBeLessThan(260);
+  await shot(page, "SH-12-closed");
+  // Slid in for a look, the button is back on its edge, and the name and Back stay put.
+  await edge.hover();
+  await expect(button).toBeVisible();
+  await settle(page);
+  expect([await loom(), await x("Back"), await x("Keep sidebar open")]).toEqual([named, back, place]);
+  await shot(page, "SH-12-peek");
+  await button.click();
+  await page.getByRole("button", { name: "Collapse sidebar" }).focus();
+  // By keyboard alone: Enter puts it away, and Enter again, on the name, keeps it open.
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Collapse sidebar" })).toBeFocused();
+  await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeInViewport();
+});
+
+test.describe("by touch", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test("SH-14 on a phone-sized touch screen the sidebar goes away and comes back with a tap, and the bar's parts never lie over each other", async ({ page }) => {
+    await page.goto("/planner");
+    const bar = page.getByRole("banner");
+    const apart = async (names: RegExp[]) => {
+      const boxes = await Promise.all(names.map(async (name) => (await bar.getByRole("button", { name }).first().boundingBox())!));
+      for (let n = 1; n < boxes.length; n++) expect(boxes[n]!.x, String(names[n])).toBeGreaterThanOrEqual(boxes[n - 1]!.x + boxes[n - 1]!.width);
+    };
+    await apart([/^Collapse sidebar$/, /^Back$/, /mention/i, /^Notifications/]);
+    await page.getByRole("button", { name: "Collapse sidebar" }).tap();
+    await expect(page.getByRole("navigation", { name: "Main navigation" })).not.toBeInViewport();
+    await apart([/^Expand sidebar$/, /^Back$/, /mention/i, /^Notifications/]);
+    await page.getByRole("button", { name: "Expand sidebar" }).tap();
+    await expect(page.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+    await page.waitForTimeout(600);
+    await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeInViewport();
+  });
 });
 
 test("SH-13 a problem is behind the top bar's icon with Fix it, never in the letter, and the icon goes with it", async ({ page }) => {

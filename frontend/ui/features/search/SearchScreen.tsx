@@ -197,7 +197,7 @@ export function SearchThread({ id }: { id: number }) {
           {search.isError ? <div className="p-3"><ErrorState title={t("search.error")} onRetry={() => void search.refetch()} /></div> : null}
           <ul aria-label={t("search.resultsFor", { words: typed })}>
             {hits.map((hit) => (
-              <li key={hit.thread.id} data-testid="thread-row" className="border-b border-line-subtle">
+              <li key={hit.thread.id} data-testid="thread-row">
                 <ThreadRowView thread={hit.thread} excerpt={hit.excerpt} highlight={words} href={`/search/${hit.thread.id}?${place}`} active={pathname === `/search/${hit.thread.id}`} />
               </li>
             ))}
