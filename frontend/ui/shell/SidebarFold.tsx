@@ -68,9 +68,9 @@ export function SidebarFold({ id, label, actions, open: startOpen = false, remem
     // Not a landmark of its own: the list inside is named, and the heading's button says what it folds.
     <div className="flex shrink-0 flex-col gap-1">
       <div className="flex items-center gap-1 pr-1">
-        <Pressable aria-expanded={shown} aria-controls={panel} onClick={toggle} onDragEnter={(event) => { if (carriesThreads(event) && !shown) setOpen(true); }} className="group flex min-w-0 flex-1 items-center gap-1 rounded-sm px-2 py-px text-left text-xs text-ink-muted transition-colors duration-fast hover:text-ink-primary">
+        <Pressable aria-expanded={shown} aria-controls={panel} onClick={toggle} onDragEnter={(event) => { if (carriesThreads(event) && !shown) setOpen(true); }} className="group flex h-row min-w-0 flex-1 items-center gap-3 rounded-sm px-2 text-left text-xs text-ink-muted transition-colors duration-fast hover:text-ink-primary">
+          <span className="flex w-4 shrink-0 justify-center"><Icon name="chevronDown" className={`h-3 w-3 opacity-0 transition duration-fast group-hover:opacity-100 group-focus-visible:opacity-100 ${shown ? "" : "-rotate-90 opacity-100"}`} /></span>
           <span className="min-w-0 truncate">{label}</span>
-          <Icon name="chevronDown" className={`h-3 w-3 shrink-0 opacity-0 transition duration-fast group-hover:opacity-100 group-focus-visible:opacity-100 ${shown ? "" : "-rotate-90 opacity-100"}`} />
         </Pressable>
         {actions}
       </div>

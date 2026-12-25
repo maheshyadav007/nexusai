@@ -14,6 +14,7 @@ import { useAgentName, useToday } from "@/ui/client/work";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { SearchProgress } from "@/ui/features/settings/LocalModelSettings";
 import { Button } from "@/ui/primitives/Button";
+import { NAV_ROW, navRowState } from "@/ui/primitives/navRow";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { useSidebarCollapsed } from "@/ui/shell/NavSidebar";
@@ -209,11 +210,11 @@ export function SetupRow() {
   const count = t("nav.setup.count", { done: setup.done, total: setup.total });
   const open = () => back.mutate(true, { onSuccess: () => router.push("/today") });
   return (
-    <li data-testid="nav-setup" className="mt-1">
+    <li data-testid="nav-setup">
       <Tooltip content={t("nav.setup.about")} side="right">
-        <Pressable onClick={open} aria-label={`${t("nav.setup")} ${count}`} className={`focus-ring press flex w-full items-center gap-2 rounded-md px-2 py-1 text-md text-ink-secondary hover:bg-hover hover:text-ink-primary ${collapsed ? "justify-center" : ""}`}>
+        <Pressable onClick={open} aria-label={`${t("nav.setup")} ${count}`} className={`${NAV_ROW} ${navRowState(false)} w-full ${collapsed ? "justify-center" : ""}`}>
           <SetupRing done={setup.done} total={setup.total} />
-          {collapsed ? null : <><span className="flex-1 text-left">{t("nav.setup")}</span><span className="text-sm tabular-nums text-ink-muted">{count}</span></>}
+          {collapsed ? null : <><span className="flex-1 text-left">{t("nav.setup")}</span><span className="text-xs tabular-nums text-ink-muted">{count}</span></>}
         </Pressable>
       </Tooltip>
     </li>

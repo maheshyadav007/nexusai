@@ -16,7 +16,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useId, useState, type DragEvent, type ReactNode } from "react";
 import { carriesThreads, draggedThreads, useMoveWithUndo } from "./mailMoves";
 import { useCategories, useDrafts, useMailFolders } from "@/ui/client/mail";
-import { Icon } from "@/ui/icons";
+import { BarIcon, Icon } from "@/ui/icons";
 import { AttentionCount } from "@/ui/primitives/AttentionCount";
 import { Button } from "@/ui/primitives/Button";
 import { IconButton } from "@/ui/primitives/IconButton";
@@ -60,7 +60,7 @@ function NavRow({ item, active, collapsed, count, attention, fresh, live = false
     >
       {active ? <ActiveMark group={ACTIVE_ROW} className={NAV_ACTIVE} /> : null}
       <span className="relative flex min-w-0 flex-1 items-center gap-3">
-        <Icon name={item.icon} filled={active} />
+        <span className={`flex shrink-0 ${active ? "" : "text-ink-secondary"}`}><BarIcon name={item.icon} filled={active} /></span>
         {collapsed ? null : <span className="min-w-0 flex-1 truncate">{label}</span>}
         {counted && count ? (
           <>
@@ -142,10 +142,10 @@ function MoreNav({ items, row }: { items: NavItem[]; row: (item: NavItem) => Rea
 
 /** Mail's rows with the two homes right after Priority: one tree of folders under each. */
 function withHomes(items: readonly NavItem[], row: (item: NavItem) => React.ReactNode, collapsed: boolean) {
-  const homes = (["reads", "kept"] as const).map((side) => <li key={`home-${side}`} className={collapsed ? "" : "mt-1"}><HomeNav side={side} collapsed={collapsed} /></li>);
+  const homes = (["reads", "kept"] as const).map((side) => <li key={`home-${side}`}><HomeNav side={side} collapsed={collapsed} /></li>);
   const at = items.findIndex((item) => item.id === PRIORITY);
   if (at < 0) return [...homes, ...items.map(row)];
-  return [...items.slice(0, at + 1).map(row), ...homes, <li key="homes-end" aria-hidden className="h-1" />, ...items.slice(at + 1).map(row)];
+  return [...items.slice(0, at + 1).map(row), ...homes, ...items.slice(at + 1).map(row)];
 }
 
 // Whether the sidebar is the narrow rail, for what's put into it from outside the shell.
@@ -204,9 +204,9 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
         <IconButton icon="sidebar" label={t(pinned ? "nav.collapse" : "nav.pin")} aria-expanded={pinned} onClick={toggle} />
       </div>
       {search ? <div className="shrink-0 px-2 pt-2"><Collapsed.Provider value={collapsed}>{search}</Collapsed.Provider></div> : null}
-      <ul className="flex shrink-0 flex-col gap-px px-2 pb-4 pt-2">{NAV_TOP.map(row)}<Collapsed.Provider value={collapsed}>{setup}</Collapsed.Provider></ul>
+      <ul className="flex shrink-0 flex-col gap-px px-2 pb-4 pt-3">{NAV_TOP.map(row)}<Collapsed.Provider value={collapsed}>{setup}</Collapsed.Provider></ul>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain category-scroll">
-        <div className="flex min-h-full flex-col gap-2 px-2 pb-2">
+        <div className="flex min-h-full flex-col gap-4 px-2 pb-2">
           {sections.map((section) => {
             const items = section.items;
             const mail = section.id === MAIL_SECTION;
@@ -214,11 +214,11 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
             // the rarely needed ones wait under More, except in the narrow rail.
             const daily = mail ? items.filter((item) => (collapsed || !item.more) && (item.id !== "drafts" || draftCount > 0 || isCurrentMail(pathname, item.href))) : items;
             return (
-              <section key={section.id} aria-label={t(section.label, { agent: lead })} className={mail ? "flex shrink-0 flex-col gap-1" : "shrink-0 pt-3"}>
+              <section key={section.id} aria-label={t(section.label, { agent: lead })} className={mail ? "flex shrink-0 flex-col gap-px" : "shrink-0"}>
                 {/* A heading sits closer to its own rows than to the group above. */}
-                {collapsed || !section.heading ? null : <h2 className="press-text mb-1 mt-2 px-2 font-sans text-xs text-ink-muted">{t(section.label, { agent: lead })}</h2>}
+                {collapsed || !section.heading ? null : <h2 className="press-text flex h-5 items-center px-2 font-sans text-xs text-ink-muted">{t(section.label, { agent: lead })}</h2>}
                 <ul className="flex flex-col gap-px">{mail ? withHomes(daily, row, collapsed) : daily.map(row)}</ul>
-                {mail && !collapsed ? <div className="mt-2 flex flex-col gap-3"><MoreNav items={items.filter((item) => item.more)} row={row} /></div> : null}
+                {mail && !collapsed ? <div className="flex flex-col"><MoreNav items={items.filter((item) => item.more)} row={row} /></div> : null}
               </section>
             );
           })}

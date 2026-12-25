@@ -142,7 +142,7 @@
     "6": "32px",
     "7": "48px",
     "heading": "16px",
-    "closing": "32px", "control": "32px", "header": "48px"
+    "closing": "32px", "control": "32px", "row": "28px", "header": "48px"
   },
   "radius": {
     "xs": "4px",
@@ -277,7 +277,7 @@
         "6": "24px",
         "7": "40px",
         "heading": "12px",
-        "closing": "24px", "control": "28px", "header": "40px"
+        "closing": "24px", "control": "28px", "row": "24px", "header": "40px"
       },
       "spacious": {
         "1": "4px",
@@ -288,7 +288,7 @@
         "6": "40px",
         "7": "56px",
         "heading": "20px",
-        "closing": "40px", "control": "36px", "header": "56px"
+        "closing": "40px", "control": "36px", "row": "32px", "header": "56px"
       }
     }
   },
