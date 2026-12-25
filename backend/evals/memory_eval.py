@@ -170,7 +170,7 @@ def run(cases: list[Case], provider: Any = None, *, model: str = "", effort: str
                         rows.append(row)
                         print(f"{'right' if row['right'] else 'WRONG'} {case.name} #{row['time']}: {row['looks']} looks, {row['repeated']} repeated, note given: {row['given_note']}, {row['tokens']}\n  {row['reply'][:300]!r}\n  {[(t['tool'], str(t['input'])[:100], t['status']) for t in row['tools']]}", flush=True)  # fmt: skip
                 return {"model": name, "effort": effort, "summary": summary(rows), "tokens": scratch.tokens_since(ctx, first),
-                        "plan_used": scratch.used_percent(before, scratch.plan_usage()), "results": rows}  # fmt: skip
+                        "plan_used": scratch.used_percent(before, scratch.plan_usage()), "notes": [row.text for row in reversed(memory_rows.listing(ctx)) if row.status == "active"], "results": rows}  # fmt: skip
     finally:
         fake.stop()
 

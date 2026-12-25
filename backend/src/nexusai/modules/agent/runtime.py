@@ -47,6 +47,7 @@ from nexusai.modules.agent import (
     context,
     delete_chat,
     first_look,
+    found_answer,
     gateway,
     guard,
     knowledge,
@@ -1122,12 +1123,8 @@ class SessionRuntime:
         # What they typed is looked up in their documents while memory is searched, so the model
         # starts from both and needn't ask for either.
         looking = (
-            first_look.start(self.ctx, turn["text"], mode)
-            if turn is not None
-            and origin == PERSON
-            and engine != "mail"
-            and not subagent
-            and any(tool.name == "search_documents" for tool in built)
+            first_look.start(self.ctx, turn["text"], mode, {tool.name for tool in built})
+            if turn is not None and origin == PERSON and engine != "mail" and not subagent
             else None
         )
         # The prompt speaks only of tools this run has, so a small model isn't sent looking.
@@ -1216,15 +1213,16 @@ class SessionRuntime:
         )
         their_task = task_runs.layer(self.ctx, session) if engine == "session" else None
         stable = list(layers)
-        seen = looking.found() if looking is not None else []
-        if seen and turn is not None:
-            text = first_look.layer(seen)
-            layers.append(Layer(first_look.LAYER, text))
-            if layers[0].record is not None:
-                layers[0].record["documents"] = [document.key for document in seen]
-            # Like what a tool showed, each can be cited.
-            with self.db.transaction() as tx:
-                citations.shown(tx, turn["id"], text)
+        if looking is not None and turn is not None:
+            seen = looking.found()
+            looked = first_look.layers(seen)
+            layers += looked
+            if seen.documents:
+                if layers[0].record is not None:
+                    layers[0].record["documents"] = [document.key for document in seen.documents]
+                # Like what a tool showed, each can be cited.
+                with self.db.transaction() as tx:
+                    citations.shown(tx, turn["id"], looked[0].text)
         if engine == "session":
             from nexusai.modules.agent import mail_agent
 
@@ -1562,6 +1560,8 @@ class SessionRuntime:
         parts += translator.close_open_blocks()
         if translator.citations is not None:
             parts += translator.citations.part()
+        if ending not in {"error", "abort"} and status == "done":
+            parts += found_answer.parts(self.ctx, session, turn, parts)
         if ending == "error":
             parts.append({"type": "error", "errorText": error or "Something went wrong."})
         elif ending == "abort":

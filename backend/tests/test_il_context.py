@@ -54,7 +54,7 @@ def test_a_part_left_out_of_the_file_is_off(
     assert "About the person" in layers(client) or "Who you are" in layers(client)
     order = list(layers(client))
     monkeypatch.setattr(recall, "context_of", lambda agent: ["role", "system"])
-    assert list(layers(client)) == ["Agent prompt", "System prompt"] != order
+    assert list(layers(client, text="hello")) == ["Agent prompt", "System prompt"] != order
 
 
 def test_pushed_rows_come_with_a_header_saying_what_and_why(

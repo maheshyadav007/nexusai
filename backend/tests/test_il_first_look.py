@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from fake_mail import FakeMail, make_mail
 from nexusai.modules.agent import first_look
 from nexusai.modules.agent.module import current
-from nexusai.modules.agent.providers import TextChunk
+from nexusai.modules.agent.providers import TextChunk, ToolCall
 from nexusai.modules.documents import module as documents
 from test_agent_work import (  # noqa: F401  (fixtures)
     Script,
@@ -22,6 +22,7 @@ from test_agent_work import (  # noqa: F401  (fixtures)
     run_tool,
     script,
     thread_named,
+    triaged,
     wait,
 )
 from test_il_findings import LINK, found
@@ -73,7 +74,8 @@ def test_nothing_is_added_when_nothing_matches(
     client: TestClient, script: Script, text: str
 ) -> None:
     upload("Falcon release plan.txt", "The Falcon build ships on 12 March, check it please.")
-    assert "The app searched their documents" not in ask(client, script, text)
+    told = ask(client, script, text)
+    assert "These may be about it" not in told and "call search_mail before" not in told
 
 
 def test_a_word_in_passing_is_not_a_match() -> None:
@@ -108,8 +110,8 @@ def test_a_slow_search_does_not_hold_up_the_reply(
     ctx = current().ctx
     mode = first_look.policy.mode_for_context(ctx.bus.db, {})
     started = time.monotonic()
-    looking = first_look.start(ctx, "the Falcon build", mode)
-    assert looking is not None and looking.found() == []
+    looking = first_look.start(ctx, "Where is the Falcon build?", mode, {"search_documents"})
+    assert looking is not None and looking.found() == first_look.Seen()
     assert time.monotonic() - started < 0.6
 
 
@@ -152,3 +154,37 @@ def test_an_attachment_is_named_without_its_words_and_never_from_mail_kept_from_
     [only] = documents.look(ctx, ["falcon"], "the Falcon file", 5)
     # Anyone can send one, so what it says isn't put before the agent unasked.
     assert only.name == "Falcon Open.txt" and only.line is None
+
+
+def test_a_question_is_told_where_to_look_and_a_job_is_not(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    fake.state.deliver(make_mail("PLM access", body="For the PLM export, raise an IT ticket."))
+    triaged(client, "PLM access")
+    asked = "Someone new needs to read the PLM export. What should they do?"
+    told = ask(client, script, asked)
+    assert "nothing fits" in told and "plm (1), export (1)" in told
+    assert "call search_mail before you reply" in told and "raise an IT ticket" not in told
+    assert "call search_mail before" not in ask(client, script, "Draft a note on the PLM export")
+    assert "call search_mail before" not in ask(client, script, "Where is the zeppelin?")
+
+
+def test_searching_on_for_what_is_not_there_is_told_to_stop(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    fake.state.deliver(make_mail("Nova catch-up", body="Good chat about Nova."))
+    triaged(client, "Nova catch-up")
+    words = ["Nova", "Nova launch zebra", "Nova quagga", "Nova quagga"]
+    script.replies = [
+        *([ToolCall(f"s{n}", "search_mail", {"query": q})] for n, q in enumerate(words)),
+        [TextChunk("It isn't there.")],
+    ]
+    script.requests.clear()
+    session = client.post("/api/commands/session.create", json={}).json()["id"]
+    body = {"id": session, "text": "What launch date did we agree for Nova?"}
+    with client.stream("POST", "/api/sessions/chat", json=body) as r:
+        list(r.iter_lines())
+    results = [m.text for m in script.requests[-1].messages if m.role == "tool"]
+    assert ["found nothing new" in text for text in results] == [False, False, True, True]

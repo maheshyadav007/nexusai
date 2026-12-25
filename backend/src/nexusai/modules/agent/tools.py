@@ -567,6 +567,33 @@ def _after_call(ctx: Context, session: str, tool: str, tool_input: str, result: 
     team.pause_for_repeat(ctx, session, f"{tool}: {tool_input[:120]}")
 
 
+# The searches of mail in each session's current run: its turn, what they brought, how many in a row
+# brought nothing new, and the last one asked.
+_SEARCHED: dict[str, tuple[int | None, set[str], int, str]] = {}
+# After this many, more wording is unlikely to help. A model asked for a date nobody wrote down
+# searched six times (2026-12-26).
+BARREN = 2
+
+
+def _nothing_new(ctx: Context, session: str, asked: str, result: str) -> str:
+    """The result, and after a few searches that brought nothing new, word to stop there. The very
+    same search again reads the same as before, or the catch for a run stuck on one call misses it."""
+    with ctx.bus.db.transaction() as tx:
+        turn = gateway.open_turn(tx, session)
+    held = _SEARCHED.get(session)
+    before, barren, last = held[1:] if held is not None and held[0] == turn else (set(), 0, "")
+    brought = {m.group(2) for m in citations.MARKER.finditer(result) if m.group(1) == "mail"}
+    if asked != last:
+        barren = 0 if brought - before else barren + 1
+    _SEARCHED[session] = (turn, before | brought, barren, asked)
+    if barren < BARREN:
+        return result
+    return (
+        f"{result}\n{barren} searches in a row found nothing new. If what you have doesn't answer it,"
+        " say it isn't in their mail instead of searching again. Search on only for something else."
+    )
+
+
 def _resolve(ctx: Context, session: str, requested: str) -> Path:
     """Relative paths start in the session's work folder: its task tree's shared folder, else its
     own scratch folder. The policy checks the real location."""
@@ -2390,7 +2417,8 @@ def build_tools(
         by: str = "words",
     ) -> str:
         if by == "meaning" and "search" in by_meaning:
-            return by_meaning["search"](query, tool_call_id, scope="mail", page=page)
+            found = by_meaning["search"](query, tool_call_id, scope="mail", page=page)
+            return _nothing_new(ctx, session, f"{query} {page}", found)
 
         def work() -> str:
             wanted = SearchMail(
@@ -2433,7 +2461,7 @@ def build_tools(
                 or "Nothing has these words. Try fewer words, or search_mail by meaning for the topic."
             )
 
-        return _guarded(
+        result = _guarded(
             ctx,
             session,
             tool_call_id,
@@ -2446,6 +2474,10 @@ def build_tools(
             work,
             marks_untrusted=True,
         )
+        if "<untrusted>" not in result:
+            return result  # refused or failed, so it wasn't searched
+        asked = f"{query} {sender} {after} {before} {has_attachment} {folder} {page}"
+        return _nothing_new(ctx, session, asked, result)
 
     def read_recipients(
         thread_id: int, tool_call_id: str, contains: str | None = None, offset: int = 0
