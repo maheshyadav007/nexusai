@@ -336,15 +336,15 @@ def line(row: MemoryRow) -> str:
     return f"- [memory:{row.id}]{about} {row.text}"
 
 
-def sources(row: MemoryRow) -> list[str]:
-    """The mail or documents it was read in, as they're cited."""
-    named = (m for item in row.evidence for m in citations.MARKER.finditer(item))
+def sources_in(evidence: Iterable[str]) -> list[str]:
+    """The mail or documents a note was read in, as they're cited."""
+    named = (m for item in evidence for m in citations.MARKER.finditer(item))
     return list(dict.fromkeys(citations.mark(m.group(1), m.group(2)) for m in named))[:2]
 
 
 def found_line(row: MemoryRow) -> str:
     """With its source, or an agent that must cite what it says goes looking for one again."""
-    came_from = sources(row)
+    came_from = sources_in(row.evidence)
     return line(row) + (f" (read in {', '.join(came_from)})" if came_from else "")
 
 

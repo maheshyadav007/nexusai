@@ -372,3 +372,47 @@ def test_a_note_comes_with_its_source_and_one_place_says_to_answer_from_it(
     script.requests.clear()
     chat(client, "Draft a thank you to Priya about Apollo")
     assert "reply from it straight away" not in script.requests[0].instructions
+
+
+@pytest.mark.parametrize(
+    "chunks",
+    [
+        ["Priya Nair [memory:{note}]."],
+        ["Priya Nair [mem", "ory:{note}", "]."],
+        ["Priya Nair [[memory:{note}]", "]."],
+        ["Priya Nair <memory:{note}>."],
+        ["Priya Nair mem", "ory:{note}."],
+        # Beside its source, it's the same one.
+        ["Priya Nair [mail:{mail}] [memory:{note}]."],
+    ],
+)
+def test_a_note_cited_by_its_address_shows_where_it_was_read(
+    client: TestClient, script: Script, fake: FakeMail, chunks: list[str]
+) -> None:
+    """An answer ended with a raw [memory:3] (GPT-6 Luna, 2026-12-26)."""
+    connect(client, fake)
+    fake.state.deliver(make_mail("Apollo budget", body="Priya Nair signs off the Apollo budget."))
+    mail = triaged(client, "Apollo budget")["id"]
+    ctx = current().ctx
+    kept = findings.keep(
+        ctx,
+        "Priya Nair signs off the Apollo budget.",
+        source="Posty",
+        evidence=[f"[mail:{mail}]"],
+    )
+    assert kept.row is not None
+    script.replies = [[TextChunk(c.format(note=kept.row.id, mail=mail)) for c in chunks]]
+    shown = chat(client, "Who signs off the Apollo budget?")
+    text = "".join(p["text"] for p in shown if p["type"] == "text")
+    assert text.endswith("Priya Nair [1](#cite-1).")
+    [sources] = [p for p in shown if p["type"] == "data-sources"]
+    assert [str(s["ref"]) for s in sources["data"]["sources"]] == [str(mail)]
+
+
+def test_a_note_with_no_source_leaves_no_address_behind(client: TestClient, script: Script) -> None:
+    kept = findings.keep(current().ctx, "The Apollo wiki is at https://wiki.example", source="P")
+    assert kept.row is not None
+    script.replies = [[TextChunk(f"It's https://wiki.example [memory:{kept.row.id}]")]]
+    shown = chat(client, "Where is the Apollo wiki?")
+    text = "".join(p["text"] for p in shown if p["type"] == "text")
+    assert "https://wiki.example" in text and "memory" not in text
