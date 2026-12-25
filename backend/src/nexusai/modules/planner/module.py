@@ -38,6 +38,7 @@ from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context, Module
 from nexusai.modules.mail.source import asker, own_addresses, thread_source
 from nexusai.modules.messages.source import room_name
+from nexusai.modules.planner import parts
 
 planner_module = Module(
     name="planner",
@@ -265,7 +266,8 @@ STATUS_WORDS = {
     "to do": "todo", "open": "todo", "pending": "todo", "not started": "todo", "new": "todo",
     "in progress": "in_progress", "in-progress": "in_progress", "doing": "in_progress",
     "started": "in_progress", "done": "done", "complete": "done", "completed": "done",
-    "finished": "done", "closed": "done",
+    "finished": "done", "closed": "done", "cancelled": "stopped", "canceled": "stopped",
+    "dropped": "stopped",
 }  # fmt: skip
 KNOWN_STATUSES: tuple[str, ...] = get_args(TaskStatus)
 
@@ -517,8 +519,12 @@ def _asked_words(db: Database, data: dict[str, Any]) -> dict[str, str]:
     return {}
 
 
-def _task(db: Database, row: object, own: set[str]) -> Task:
+def _task(
+    db: Database, row: object, own: set[str], held: dict[int, dict[str, Any]] | None = None
+) -> Task:
     data = dict(row)  # type: ignore[call-overload]
+    if held is None:
+        held = parts.details(db, [data])
     # One bad row mustn't stop the whole list from loading.
     if data["status"] not in KNOWN_STATUSES:
         data["status"] = "todo"
@@ -531,6 +537,7 @@ def _task(db: Database, row: object, own: set[str]) -> Task:
             "room_name": room_name(db, data["room"]),
             "asked_by": _asked_by(db, data, data["source_message"], own),
             **_asked_words(db, data),
+            **held[data["id"]],
         }
     )
 
@@ -624,7 +631,7 @@ def _change(ctx: Context, table: str, identifier: int, values: dict[str, Any], k
         named["room_message"] = None
     named["updated"] = _now()
     if table == "tasks" and "status" in named:
-        named["completed"] = _now() if named["status"] == "done" else None
+        named["completed"] = None if parts.is_open(named["status"]) else _now()
     with ctx.bus.unit_of_work() as work:
         before = work.tx.execute(f"SELECT * FROM {table} WHERE id=?", (identifier,)).fetchone()  # noqa: S608
         if table == "reminders" and before and ({"repeat", "due_at"} & named.keys()):
@@ -678,12 +685,12 @@ def _children_follow(work: Any, task: int, before: dict[str, Any], after: dict[s
     """A task's reminders go with it: finished with it, back with it, and moved by as many days
     as its due date moved. Nobody is asked, since they were only ever about this task."""
     status = after.get("status")
-    if status == "done" and before["status"] != "done":
+    if status is not None and not parts.is_open(status) and parts.is_open(before["status"]):
         moved = work.tx.execute(
             "UPDATE reminders SET fired = 1, completed = ?, updated = ? WHERE task = ? AND fired = 0",
             (_now(), _now(), task),
         ).rowcount
-    elif status not in {None, "done"} and before["status"] == "done":
+    elif status is not None and parts.is_open(status) and not parts.is_open(before["status"]):
         # Only the ones still ahead: one that's passed would only ring at once.
         moved = work.tx.execute(
             "UPDATE reminders SET fired = 0, completed = NULL, updated = ?"
@@ -729,6 +736,8 @@ def _remove(ctx: Context, table: str, identifiers: list[int]) -> None:
                 f"SELECT title, thread, matter, proposed FROM {table} WHERE id = ?",  # noqa: S608
                 (identifier,),
             ).fetchone()
+            if table == "tasks":
+                parts.set_aside(work, identifier)
             work.tx.execute(f"DELETE FROM {table} WHERE id = ?", (identifier,))  # noqa: S608
             if table == "tasks":
                 # They were only ever about this task.
@@ -788,7 +797,8 @@ def in_room(db: Database, title: str, room: int) -> int | None:
     """The open task from this room that says the same, in any wording. A finished one doesn't
     count: a room goes on for years, and the same thing is asked again."""
     rows = db.fetch_all(
-        "SELECT id, title FROM tasks WHERE room = ? AND status != 'done' ORDER BY id", (room,)
+        f"SELECT id, title FROM tasks WHERE room = ? AND {parts.OPEN} ORDER BY id",  # noqa: S608
+        (room,),
     )
     return next((int(r["id"]) for r in rows if textmatch.same(r["title"], title)), None)
 
@@ -912,12 +922,13 @@ def _first_time(when: str, repeat: str, rule: Rule) -> str:
 
 @planner_module.query("tasks.list")
 def list_tasks(query: ListTasks, ctx: Context) -> TaskList:
-    where = "" if query.include_done else "WHERE status != 'done'"
+    where = "" if query.include_done else f"WHERE {parts.OPEN}"
     rows = ctx.bus.db.fetch_all(
         f"SELECT * FROM tasks {where} ORDER BY proposed DESC, due IS NULL, due, id DESC"
     )  # noqa: S608
     own = own_addresses(ctx.config)
-    return TaskList(tasks=[_task(ctx.bus.db, row, own) for row in rows])
+    held = parts.details(ctx.bus.db, rows)
+    return TaskList(tasks=[_task(ctx.bus.db, row, own, held) for row in rows])
 
 
 @planner_module.command("tasks.save")
@@ -940,7 +951,7 @@ def save_task(command: SaveTask, ctx: Context) -> PlannerDone:
         work.tx.execute(
             # Saved by the person, so a "looks done" mark has had its answer either way.
             "UPDATE tasks SET title = ?, notes = ?, status = ?, due = ?, thread = ?, proposed = ?,"
-            " updated = ?, completed = CASE WHEN ? = 'done' THEN COALESCE(completed, ?) END,"
+            " updated = ?, completed = CASE WHEN ? IN ('done', 'stopped') THEN COALESCE(completed, ?) END,"
             f" looks_done = NULL,{ASKED_BY_SET} WHERE id = ?",  # noqa: S608
             (
                 command.title,
@@ -1095,6 +1106,10 @@ def save_todo(command: SaveTodo, ctx: Context) -> TodoDone:
         change_task(ctx, identifier, {**values, "looks_done": None})
         return TodoDone(kind="task", id=identifier)
     when = f"{day}T{clock}"
+    if before is not None and not timed:
+        with ctx.bus.db.serialized():
+            if parts.holds_work(ctx.bus.db, before["id"]):
+                return _time_beside(ctx, before, str(day), when, sent, values)
     if before is None or not timed or (RULE_FIELDS | {"repeat"}) & sent.keys():
         kept = {f: before[f] if before and timed else None for f in RULE_COLUMNS}
         repeat = sent.get("repeat", before["repeat"] if before and timed else "none")
@@ -1117,6 +1132,33 @@ def save_todo(command: SaveTodo, ctx: Context) -> TodoDone:
         values["due_at"] = when
     change_reminder(ctx, identifier, {**values, "looks_done": None})
     return TodoDone(kind="reminder", id=identifier)
+
+
+def _time_beside(
+    ctx: Context,
+    before: dict[str, Any],
+    day: str,
+    when: str,
+    sent: dict[str, Any],
+    values: dict[str, Any],
+) -> TodoDone:
+    """A time for a task with steps or Posty at work: a reminder that goes with it, since moving
+    the task itself among the reminders would leave all of that behind."""
+    if sent.get("repeat", "none") != "none":
+        raise CommandError("todo.repeat", "A task with steps can't repeat.", 422)
+    task = int(before["id"])
+    kept = {name: value for name, value in values.items() if name in TASK_FIELDS}
+    change_task(ctx, task, {**kept, "due": day, "looks_done": None})
+    beside = ctx.bus.db.fetch_all(
+        "SELECT id FROM reminders WHERE task = ? AND fired = 0 ORDER BY due_at LIMIT 1", (task,)
+    )
+    early = int(sent.get("early_minutes", 0))
+    if beside:
+        change_reminder(ctx, int(beside[0]["id"]), {"due_at": when, "early_minutes": early})
+    else:
+        title = str(sent.get("title") or before["title"])
+        add_reminder(ctx, title, when, "none", None, task, "user", False, early_minutes=early)
+    return TodoDone(kind="task", id=task)
 
 
 def _set(ctx: Context, table: str, identifier: int, values: dict[str, Any]) -> None:
@@ -1148,6 +1190,8 @@ def _switch(
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(f"DELETE FROM {table} WHERE id = ?", (row["id"],))  # noqa: S608
         if table == "tasks":
+            for part in parts.PARTS:
+                work.tx.execute(f"DELETE FROM {part} WHERE task = ?", (row["id"],))  # noqa: S608
             work.tx.execute("DELETE FROM reminders WHERE task = ?", (row["id"],))
         made = work.tx.execute(
             f"INSERT INTO {other} ({names}) VALUES ({', '.join('?' * len(values))})",  # noqa: S608

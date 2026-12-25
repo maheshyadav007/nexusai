@@ -153,7 +153,7 @@ def find(ctx: Context, text: str) -> ChatThings:
     ):
         items.append(_thing("matter", f"matter:{row['id']}", row["title"], ""))
     for row in db.fetch_all(
-        "SELECT id, title, due FROM tasks WHERE title LIKE ? AND status != 'done'"
+        "SELECT id, title, due FROM tasks WHERE title LIKE ? AND status NOT IN ('done', 'stopped')"
         " ORDER BY id DESC LIMIT ?",
         (like, EACH),
     ):

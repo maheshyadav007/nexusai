@@ -2,9 +2,79 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from nexusai.contracts.agent import SourceRef
+from nexusai.contracts.agent import SourceRef, WaitFor
 
-TaskStatus = Literal["todo", "in_progress", "done"]
+# Stopped is closed without being done: called off.
+TaskStatus = Literal["todo", "in_progress", "done", "stopped"]
+# Every task is the person's own. This only says who is doing it, and it can change midway.
+DoneBy = Literal["me", "posty"]
+# What happens to a message written for a task: kept ready, kept ready while the rest goes on, or
+# sent to the task's own people.
+Sending = Literal["prepare", "ask", "auto"]
+StepState = Literal["pending", "in_progress", "done"]
+# Where a task Posty is doing stands. Worked out from its steps and messages, never stored.
+TaskStage = Literal["working", "waiting_you", "waiting_others"]
+MessageState = Literal["ready", "sending", "sent", "failed", "held", "dropped"]
+
+
+class TaskPerson(BaseModel):
+    """Someone a task needs, with where to reach them: a mail address or a room."""
+
+    id: int
+    name: str
+    address: str = ""
+    room: int | None = None
+    room_name: str | None = None
+    # They have answered since they were last written to.
+    answered: bool = False
+
+
+class TaskFile(BaseModel):
+    id: int
+    # As the documents list has it, such as "u:12".
+    key: str
+    name: str
+
+
+class TaskMessage(BaseModel):
+    """A mail or a room message Posty wrote, for a step or for the chat it was asked in."""
+
+    id: int
+    task: int | None = None
+    step: int | None = None
+    # Whom of the task's people it's for.
+    people: list[int] = Field(default_factory=list)
+    kind: Literal["mail", "room"]
+    # Who it goes to, as shown: a name, else the address, or the room.
+    to_name: str
+    to: list[str] = Field(default_factory=list)
+    cc: list[str] = Field(default_factory=list)
+    room: int | None = None
+    subject: str = ""
+    text: str
+    state: MessageState
+    # Why it wasn't sent, or is held back.
+    note: str = ""
+    # A repeat to someone who hasn't answered.
+    reminder: bool = False
+    created: str
+    sent: str | None = None
+
+
+class TaskStep(BaseModel):
+    id: int
+    text: str
+    state: StepState = "pending"
+    # Whose answer it needs, by their id in the task.
+    person: int | None = None
+    result: str = ""
+    # Where the result came from, by address: "mail:12", "message:40", "doc:u:3".
+    source: str = ""
+    # When it was done.
+    at: str | None = None
+    # What has to come first, when that isn't an answer from its person.
+    waits_for: WaitFor | None = None
+    waits_text: str = ""
 
 
 class Task(BaseModel):
@@ -38,6 +108,29 @@ class Task(BaseModel):
     asked_at: str | None = None
     # The run that prepared the work.
     prepared_in: int | None = None
+    done_by: DoneBy = "me"
+    # What has to be true for it to be done.
+    done_when: str = ""
+    sending: Sending = "ask"
+    # The chat Posty works on it in, and the one it was set up in.
+    chat: str | None = None
+    set_up_in: str | None = None
+    # When Posty first started on it.
+    started: str | None = None
+    # When anyone quiet is reminded, in local time.
+    nudge_at: str | None = None
+    # What came of it, in Markdown.
+    result: str = ""
+    # Why Posty needs the person, when it can't go on alone.
+    needs: str = ""
+    stage: TaskStage | None = None
+    # Messages waiting for the person's Send, and people who haven't answered.
+    ready: int = 0
+    waiting: int = 0
+    steps: list[TaskStep] = Field(default_factory=list)
+    people: list[TaskPerson] = Field(default_factory=list)
+    files: list[TaskFile] = Field(default_factory=list)
+    messages: list[TaskMessage] = Field(default_factory=list)
 
 
 class ListTasks(BaseModel):
@@ -158,6 +251,145 @@ class ReminderAction(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: int
+
+
+class TaskPersonInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=200)
+    address: str = Field(default="", max_length=320)
+    room: int | None = None
+
+
+class TaskFileInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    key: str = Field(min_length=1, max_length=300)
+    name: str = Field(min_length=1, max_length=500)
+
+
+class TaskStepInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # An existing step, to keep it.
+    id: int | None = None
+    text: str = Field(min_length=1, max_length=300)
+    # By name, one of the task's people.
+    person: str = Field(default="", max_length=200)
+    waits_for: WaitFor | None = None
+    # That in words, for the screen.
+    waits_text: str = Field(default="", max_length=500)
+
+
+class PlanTask(BaseModel):
+    """Sets a task up, or changes what it holds. Only what's sent changes. Steps that are done, and
+    messages that went out, stay whatever is sent."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=500)
+    notes: str | None = Field(default=None, max_length=20000)
+    due: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    done_when: str | None = Field(default=None, max_length=1000)
+    sending: Sending | None = None
+    nudge_at: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
+    steps: list[TaskStepInput] | None = Field(default=None, max_length=20)
+    people: list[TaskPersonInput] | None = Field(default=None, max_length=20)
+    files: list[TaskFileInput] | None = Field(default=None, max_length=20)
+    thread: int | None = None
+    matter: int | None = None
+    # The chat it's set up in, which shows its card.
+    set_up_in: str | None = Field(default=None, max_length=80)
+    # A new one waits under Suggested until it's started or kept.
+    proposed: bool = True
+
+
+class ChangeStep(BaseModel):
+    """One step, by the person: ticked, answered, reworded, added or removed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    task: int
+    # Left out, it's a new step.
+    id: int | None = None
+    text: str | None = Field(default=None, min_length=1, max_length=300)
+    done: bool | None = None
+    result: str | None = Field(default=None, max_length=2000)
+    remove: bool = False
+
+
+class HandTask(BaseModel):
+    """Who does it from now on. The first time it's Posty, that starts it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    to: DoneBy
+
+
+class StartTask(BaseModel):
+    """Posty starts on it, and what's ready for it goes out."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+
+
+class SendMessages(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ids: list[int] = Field(min_length=1, max_length=100)
+
+
+class ChangeMessage(BaseModel):
+    """A message that hasn't gone out, in the person's words."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    subject: str | None = Field(default=None, max_length=1000)
+    text: str | None = Field(default=None, min_length=1, max_length=100_000)
+
+
+class MessageAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+
+
+class ListPrepared(BaseModel):
+    """Every message waiting for a Send, or all those written in one chat outside a task."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session: str | None = None
+
+
+class PreparedMessage(BaseModel):
+    message: TaskMessage
+    # The task's name, for a list across tasks.
+    title: str = ""
+    # The chat it was written in.
+    session: str | None = None
+
+
+class PreparedMessages(BaseModel):
+    messages: list[PreparedMessage]
+
+
+class GetTask(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+
+
+class ListSetUp(BaseModel):
+    """The tasks a chat shows as cards: set up in it, or worked on in it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session: str
 
 
 TodoKind = Literal["task", "reminder"]

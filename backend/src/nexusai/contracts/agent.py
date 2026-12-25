@@ -1130,7 +1130,8 @@ class WaitFor(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    on: Literal["mail", "message"]
+    # A file only for a step of a task.
+    on: Literal["mail", "message", "file"]
     # An address, a domain or a name; in a room, who wrote it.
     sender: str = Field(default="", max_length=200)
     # Any of these words, anywhere in it.
@@ -1142,6 +1143,8 @@ class WaitFor(BaseModel):
     # Messages only: the room, and the message (its id) that has to be answered.
     room: int | None = None
     answer_to: int | None = None
+    # Files only: the folder it lands in, by name or path; empty is anywhere in Documents.
+    folder: str = Field(default="", max_length=500)
 
 
 class WakeUp(BaseModel):
@@ -1173,6 +1176,8 @@ class WakeUp(BaseModel):
     ran: str | None = None
     # Its chat's title, for a list across chats.
     chat: str = ""
+    # The task it's part of.
+    task: int | None = None
 
 
 class WakeUpList(BaseModel):

@@ -292,6 +292,28 @@ def person_asked_for(ctx: Context, session: str, pieces: list[str]) -> bool:
     return bool(said) and all(piece in said for piece in wanted)
 
 
+def run_context_of(ctx: Context, session: str) -> tuple[dict[str, Any], str | None]:
+    """What the chat's run started with, and why it can't go on when its mailbox changed.
+    Context is pinned when a background run starts; a settings switch must not make its
+    read/search/write tools operate on a different mailbox halfway through."""
+    source = ctx.bus.db.fetch_all(
+        "SELECT target,context FROM agent_turns WHERE session=? AND closed=0 ORDER BY id DESC LIMIT 1",
+        (session,),
+    )
+    if not source:
+        return {}, None
+    target = json.loads(source[0]["target"] or "{}")
+    context: dict[str, Any] = json.loads(source[0]["context"] or "{}")
+    account = target.get("account") or context.get("account")
+    if account and account != accounts.current_account(ctx.config):
+        return context, results.not_done(
+            "this agent's mail account changed",
+            "conflict",
+            next_move="Switch back to its account, then try again.",
+        )
+    return context, None
+
+
 def _guarded(
     ctx: Context,
     session: str,
@@ -308,23 +330,9 @@ def _guarded(
     asked_by_person: bool = False,
 ) -> str:
     db = ctx.bus.db
-    # Context is pinned when a background run starts; a settings switch must not
-    # make its read/search/write tools operate on a different mailbox halfway through.
-    source = db.fetch_all(
-        "SELECT target,context FROM agent_turns WHERE session=? AND closed=0 ORDER BY id DESC LIMIT 1",
-        (session,),
-    )
-    run_context: dict[str, Any] = {}
-    if source:
-        target = json.loads(source[0]["target"] or "{}")
-        run_context = json.loads(source[0]["context"] or "{}")
-        account = target.get("account") or run_context.get("account")
-        if account and account != accounts.current_account(ctx.config):
-            return results.not_done(
-                "this agent's mail account changed",
-                "conflict",
-                next_move="Switch back to its account, then try again.",
-            )
+    run_context, moved = run_context_of(ctx, session)
+    if moved is not None:
+        return moved
     mode = policy.mode_for_context(db, run_context)
     if mode.read_only and action != "read":
         reason = "Plan mode only reads and proposes; this action was not performed."
@@ -939,6 +947,9 @@ class _PlanStep(BaseModel):
     state: Literal["pending", "in_progress", "done"] = "pending"
     note: str | None = Field(
         default=None, max_length=300, description="For a done step: what came of it, briefly."
+    )
+    source: str | None = Field(
+        default=None, max_length=300, description="Where that came from, such as mail:12."
     )
 
 
@@ -1625,6 +1636,8 @@ MAIL_SHOWN = ALWAYS_SHOWN | {
     "propose_reminder",
     "team_inbox", "team_message", "team_close", "tell",
 }  # fmt: skip
+# Setting up a task with the person, in a chat of their own (task_setup.py).
+SETTING_UP = frozenset({"propose_task"})
 FOUND_SHOWN = 5
 CONNECTOR_PREFIX = connectors.PREFIX
 
@@ -3198,11 +3211,13 @@ def build_tools(
         return team.await_result(ctx, given, ctx.config.team.assign_wait_seconds, control.stopped)
 
     def update_plan(steps: list[Any], tool_call_id: str) -> str:
-        return team.update_plan(
-            ctx,
-            session,
-            [step.model_dump() if isinstance(step, BaseModel) else dict(step) for step in steps],
-        )
+        from nexusai.modules.agent import task_runs
+
+        plan = [step.model_dump() if isinstance(step, BaseModel) else dict(step) for step in steps]
+        theirs = task_runs.task_of(ctx, session)
+        if theirs is not None:
+            return task_runs.update_steps(ctx, theirs, plan)
+        return team.update_plan(ctx, session, plan)
 
     def save_checkpoint(
         summary: str,
@@ -3210,6 +3225,11 @@ def build_tools(
         next_steps: list[str] | None = None,
         artifacts: list[str] | None = None,
     ) -> str:
+        from nexusai.modules.agent import task_runs
+
+        theirs = task_runs.task_of(ctx, session)
+        if theirs is not None:
+            return task_runs.checkpoint(ctx, theirs, summary)
         return team.save_checkpoint(ctx, session, summary, next_steps or [], artifacts or [])
 
     def messages_rooms(tool_call_id: str) -> str:
@@ -3282,7 +3302,7 @@ def build_tools(
         )
 
     def messages_reply(room: int, text: str, tool_call_id: str, reply_to: str | None = None) -> str:
-        from nexusai.modules.agent import rooms
+        from nexusai.modules.agent import prepared, rooms
         from nexusai.modules.messages import store as messages_store
 
         refused = rooms.readable(ctx.bus.db, room, rooms.by_hand(ctx.bus.db, session, room))
@@ -3309,15 +3329,19 @@ def build_tools(
                 " Give your answer in this chat."
             )
 
-        if found["kind"] != "bot" and manifest.settings.get("posty_tag", True):
-            # Tagged before approval: the person approves exactly what goes out. Not in a chat
-            # with the person's own bot: there every message is already Posty's.
-            agent = cards.name(ctx.bus.db, "session")
-            # Others in the room may have a Posty too: say whose this is.
-            first = messages_store.owner_name(ctx.bus.db, found["source"])[1].split(" ")[0]
-            if first and not first.startswith("@"):
-                agent = f"{first}'s {agent}"
-            text = messages_store.posty_tagged(text, agent)
+        # Tagged before approval: the person approves exactly what goes out.
+        text = prepared.tagged(ctx, room, text)
+        if prepared.keeps(ctx, session):
+            return prepared.write(
+                ctx,
+                session,
+                tool_call_id,
+                "messages_reply",
+                prepared.Letter(
+                    kind="room", text=text, to_name=found["name"], room=room, reply_to=reply_to
+                ),
+                text,
+            )
 
         def work() -> str:
             sent = messages_store.queue_send(ctx, room, text, reply_to)
@@ -4149,11 +4173,19 @@ def build_tools(
     def report_run_result(result: str, summary: str, tool_call_id: str) -> str:
         return routines.report(ctx, session, result, summary)
 
-    from nexusai.modules.agent import rooms
+    from nexusai.modules.agent import delete_chat, rooms, task_setup
+
+    def propose_whole_task(tool_call_id: str, **given: Any) -> str:
+        asked = task_setup.TaskSetup(tool_call_id=tool_call_id, **given)
+        return task_setup.set_up(ctx, session, asked, _person_words(), tool_call_id)
+
+    propose_whole_task.__name__ = "propose_task"
 
     suggesting: list[tuple[Callable[..., str], type[BaseModel], str]] = (
         _suggesting_from_room()
         if rooms.mentioned(ctx.bus.db, session)
+        else [(propose_whole_task, task_setup.TaskSetup, task_setup.DESCRIPTION)]
+        if delete_chat.is_own(ctx.bus.db, session)
         else [
             (
                 propose_task,

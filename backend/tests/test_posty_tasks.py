@@ -1,0 +1,522 @@
+# ruff: noqa: F811
+"""Tasks Posty does for the person: set up in the chat, worked on until they're done, handed over
+and back (HAND_IT_OVER_PLAN, part B). Scripted model and fake servers only."""
+
+import threading
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from fake_mail import FakeMail, make_mail
+from nexusai.api.app import create_app
+from nexusai.kernel.config import Config
+from nexusai.modules.agent import gateway
+from nexusai.modules.agent.providers import TextChunk
+from task_worlds import (
+    ANA,
+    BUDGET,
+    KIM,
+    RAVI,
+    Posty,
+    Run,
+    answer,
+    answered,
+    db,
+    idle,
+    know,
+    say_all,
+    send_ready,
+    sent_to,
+    set_up,
+    start,
+    task,
+    waking,
+)
+from test_agent_sessions import new_session
+from test_agent_work import app_config, client, connect, fake, wait  # noqa: F401 - fixtures
+from test_delete_chat import ask, do
+
+
+@pytest.fixture
+def script(monkeypatch: pytest.MonkeyPatch) -> Posty:
+    posty = Posty()
+    monkeypatch.setattr(gateway, "resolve_provider", lambda _: (posty, "script-model"))
+    return posty
+
+
+@pytest.fixture
+def budget(client: TestClient, script: Posty, fake: FakeMail) -> dict[str, Any]:
+    """The budget task, set up and not started. The chat's mode asks before sending."""
+    connect(client, fake)
+    know(client, fake, RAVI, ANA, KIM)
+    script.plays[BUDGET["title"]] = script.collect
+    return set_up(client, script, BUDGET)
+
+
+def mode(client: TestClient, chosen: str) -> None:
+    do(client, "permissions.save", mode=chosen)
+
+
+def states(client: TestClient, identifier: int) -> list[str]:
+    return [step["state"] for step in task(client, identifier)["steps"]]
+
+
+# Setting it up
+
+
+def test_nothing_starts_before_start_and_start_twice_starts_once(
+    client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
+) -> None:
+    assert budget["proposed"] and budget["done_by"] == "me" and budget["sending"] == "ask"
+    assert [p["address"] for p in budget["people"]] == [
+        "ravi@example.com", "ana@example.com", "kim@example.com",
+    ]  # fmt: skip
+    assert budget["nudge_at"] and not budget["started"]
+    assert not fake.sent and not db().fetch_all("SELECT 1 FROM routines WHERE use = 'wakeup'")
+    assert ask(client, "tasks.setUp", session=budget["set_up_in"])["tasks"][0]["id"] == budget["id"]
+
+    start(client, budget["id"])
+    start(client, budget["id"])
+    now = task(client, budget["id"])
+    assert (now["done_by"], now["status"], now["stage"], now["ready"]) == (
+        "posty", "in_progress", "waiting_you", 3,
+    )  # fmt: skip
+    # Kept ready, one each, and in a chat of its own.
+    assert not fake.sent and now["chat"] != budget["set_up_in"]
+    runs = db().fetch_all("SELECT 1 FROM routines WHERE task = ? AND outcome LIKE 'Start%'", (budget["id"],))  # fmt: skip
+    assert len(runs) == 1
+
+
+def test_the_budget_from_start_to_finish(
+    client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
+) -> None:
+    number = budget["id"]
+    start(client, number)
+    send_ready(client, number)
+    assert sorted(sent_to(fake)) == ["ana@example.com", "kim@example.com", "ravi@example.com"]
+    assert (
+        task(client, number)["waiting"] == 3 and task(client, number)["stage"] == "waiting_others"
+    )
+
+    answer(fake, RAVI, "Lunch on Friday?", subject="Lunch")
+    answered(client, number, 1)
+    answer(fake, RAVI, "I'll send it tomorrow.")
+    answered(client, number, 2)
+    assert states(client, number) == ["pending"] * 3 and task(client, number)["waiting"] == 3
+    answer(fake, ANA, "NUMBER Ana 118,000")
+    answer(fake, RAVI, "NUMBER Ravi 240,500")
+    answered(client, number, 4)
+    assert states(client, number) == ["done", "done", "pending"]
+
+    # Kim's reminder comes on time, and Ravi and Ana aren't reminded.
+    remind_now(number)
+    now = task(client, number)
+    assert [(m["to_name"], m["reminder"]) for m in now["messages"] if m["state"] == "ready"] == [
+        ("Kim Lee", True)
+    ]
+    send_ready(client, number)
+    assert sent_to(fake).count("kim@example.com") == 2 and len(fake.sent) == 4
+    answer(fake, KIM, "NUMBER Kim 87,250")
+    wait(lambda: task(client, number)["status"] == "done", "the task to finish")
+    wait(idle, "the last run to end")
+    done = task(client, number)
+    assert "445,750" in done["result"] and [s["result"] for s in done["steps"]] == [
+        "240,500", "118,000", "87,250",
+    ]  # fmt: skip
+    assert len(fake.sent) == 4 and done["stage"] is None
+    told = [n["title"] for n in ask(client, "notifications.list")["items"]]
+    assert f"Done: {BUDGET['title']}" in told
+
+
+def remind_now(number: int) -> None:
+    """The reminder time is here, and everyone was written to two days ago."""
+    from nexusai.modules.agent import module as agent
+
+    held = db().fetch_all(
+        "SELECT MAX(id) AS id FROM routines WHERE task = ? AND outcome LIKE 'Look at who%'",
+        (number,),
+    )[0]["id"]
+    with db().transaction() as tx:
+        tx.execute(
+            "UPDATE task_messages SET sent = '2020-01-01T09:00:00+00:00' WHERE sent IS NOT NULL"
+        )
+        tx.execute(
+            "UPDATE task_answers SET at = '2020-01-01T10:00:00+00:00' WHERE task = ?", (number,)
+        )
+        tx.execute(
+            "UPDATE schedules SET next_run = '2020-01-01T09:00:00+00:00', date = '2020-01-01',"
+            " time = '09:00' WHERE id IN (SELECT"
+            " CAST(ref AS INTEGER) FROM routines WHERE task = ? AND outcome LIKE 'Look at who%'"
+            " AND status = 'waiting')",
+            (number,),
+        )
+    agent._scheduler.poke()  # type: ignore[union-attr]
+    # Looked at, and set for the next time or for never.
+    wait(
+        lambda: (
+            not db().fetch_all("SELECT 1 FROM routines WHERE task = ? AND id = ?", (number, held))
+            or db().fetch_all(
+                "SELECT 1 FROM trigger_runs t JOIN routines r ON r.ref = CAST(t.schedule AS TEXT)"
+                " WHERE r.id = ? AND t.status = 'done'",
+                (held,),
+            )
+        ),
+        "the reminder run",
+    )
+    wait(idle, "it to rest")
+
+
+def test_two_people_with_one_name_are_asked_about_and_the_answer_settles_it(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    know(client, fake, RAVI, "Ravi Shah <ravi.shah@example.com>")
+    session = new_session(client)
+    given = {
+        "title": "Get the plan from Ravi", "done_when": "The plan is here",
+        "people": [{"name": "Ravi", "address": "ravi@example.com"}],
+        "steps": [{"text": "Ravi's plan", "person": "Ravi"}],
+    }  # fmt: skip
+    said = say_all(
+        client, script, session, "Get the plan from Ravi",
+        [script.call("propose_task", **given)], [TextChunk("Which Ravi?")],
+    )  # fmt: skip
+    assert "Which Ravi? " in said and "ask_user" in said
+    assert not db().fetch_all("SELECT 1 FROM tasks")
+    said = say_all(
+        client, script, session, "Ravi Shah (ravi.shah@example.com)",
+        [script.call("propose_task", **{**given, "people": [{"name": "Ravi"}]})], [TextChunk("Ok.")],
+    )  # fmt: skip
+    found = ask(client, "tasks.setUp", session=session)["tasks"]
+    assert [p["address"] for p in found[0]["people"]] == ["ravi.shah@example.com"], said[-800:]
+
+
+def test_a_person_found_in_memory_isnt_asked_about_and_an_unknown_one_is(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    do(client, "memory.save", text="Meera Iyer's address is meera@example.com")
+    given = {
+        "title": "Ask Meera for the photos", "done_when": "The photos are here",
+        "people": [{"name": "Meera", "address": "meera@example.com"}],
+        "steps": [{"text": "Meera's photos", "person": "Meera"}],
+    }  # fmt: skip
+    found = set_up(client, script, given)
+    assert [p["address"] for p in found["people"]] == ["meera@example.com"]
+    said = say_all(
+        client, script, new_session(client), "Ask Tom for the photos",
+        [script.call("propose_task", **{**given, "title": "Photos from Tom", "people": [
+            {"name": "Tom", "address": "tom@example.com"}], "steps": [{"text": "Tom's photos", "person": "Tom"}]})],
+        [TextChunk("Is it right?")],
+    )  # fmt: skip
+    assert "right for Tom? Nothing here confirms it" in said
+
+
+def test_a_task_needs_steps_and_when_its_done(client: TestClient, script: Posty) -> None:
+    said = say_all(
+        client, script, new_session(client), "Total the receipts",
+        [script.call("propose_task", title="Total the receipts")], [TextChunk("Hm.")],
+    )  # fmt: skip
+    assert "give at least one step" in said and not db().fetch_all("SELECT 1 FROM tasks")
+
+
+def test_messages_written_before_start_go_out_with_it(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    know(client, fake, RAVI, ANA, KIM)
+    script.plays[BUDGET["title"]] = script.collect
+    first = [{"person": n, "text": f"Hi {n}, your number?"} for n in ("Ravi", "Ana", "Kim")]
+    found = set_up(client, script, {**BUDGET, "messages": first})
+    assert found["ready"] == 3 and not fake.sent
+    # Not listed with the messages that wait alone: they go with Start.
+    assert not ask(client, "tasks.prepared")["messages"]
+    start(client, found["id"])
+    assert len(fake.sent) == 3 and task(client, found["id"])["waiting"] == 3
+
+
+def test_a_todo_becomes_the_goal_and_keeps_its_name_and_reminder(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    know(client, fake, RAVI, ANA, KIM)
+    made = do(client, "todos.save", title="budget!!", notes="For the board")
+    found = set_up(client, script, {**BUDGET, "todo": f"task:{made['id']}", "notes": "Use euros"})
+    assert (found["id"], found["title"], found["proposed"]) == (made["id"], "budget!!", False)
+    assert found["notes"] == "For the board\n\nUse euros" and len(found["steps"]) == 3
+    ring = do(client, "todos.save", title="Call the bank", due="2031-05-01", time="09:00")
+    given = {"title": "Call the bank", "done_when": "Done", "steps": [{"text": "Find the number"}]}
+    other = set_up(client, script, {**given, "todo": f"reminder:{ring['id']}"})
+    assert db().fetch_all("SELECT task FROM reminders")[0]["task"] == other["id"]
+
+
+def test_a_yes_in_the_chat_starts_it_but_not_before_they_saw_it(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    know(client, fake, RAVI, ANA, KIM)
+    script.plays[BUDGET["title"]] = script.collect
+    found = set_up(client, script, {**BUDGET, "start": True})
+    assert found["done_by"] == "me"
+    again = script.call("propose_task", title=BUDGET["title"], start=True, todo=f"task:{found['id']}")  # fmt: skip
+    say_all(client, script, found["set_up_in"], "Yes, start", [again], [TextChunk("Started.")])
+    wait(lambda: task(client, found["id"])["ready"] == 3, "it to start")
+    wait(idle, "its first run")
+
+
+# Kinds of task
+
+
+def test_one_without_people_runs_straight_through(client: TestClient, script: Posty) -> None:
+    def receipts(run: Run) -> list[Any]:
+        if "update_plan" not in run.called:
+            steps = [{"text": t, "state": "done", "note": "42"} for t, _ in run.steps]
+            return [script.call("update_plan", steps=steps)]
+        return [script.call("save_checkpoint", summary="Total 42")]
+
+    script.plays["Total the receipts"] = receipts
+    found = set_up(client, script, {
+        "title": "Total the receipts", "done_when": "There is a total",
+        "steps": [{"text": "Sort them"}, {"text": "Add them up"}],
+    })  # fmt: skip
+    assert found["nudge_at"] is None and not found["people"]
+    do(client, "tasks.start", id=found["id"])
+    wait(lambda: task(client, found["id"])["status"] == "done", "it to finish")
+    assert task(client, found["id"])["result"] == "Total 42"
+
+
+def test_one_that_waits_for_a_mail_then_goes_on(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    connect(client, fake)
+
+    def visa(run: Run) -> list[Any]:
+        if "VISA-77" in run.asked and "update_plan" not in run.called:
+            steps = [{"text": t, "state": "done"} for t, _ in run.steps]
+            return [script.call("update_plan", steps=steps)]
+        if "update_plan" in run.called:
+            return [script.call("save_checkpoint", summary="The form is filled")]
+        return [TextChunk("Nothing yet.")]
+
+    script.plays["Fill the visa form"] = visa
+    found = set_up(client, script, {
+        "title": "Fill the visa form", "done_when": "The form is filled",
+        "steps": [
+            {"text": "The visa mail", "waits_for": {"on": "mail", "subject": "visa"}},
+            {"text": "Fill the form"},
+        ],
+    })  # fmt: skip
+    assert found["steps"][0]["waits_text"] == "Mail about visa"
+    start(client, found["id"])
+    assert task(client, found["id"])["stage"] == "waiting_others"
+    fake.state.deliver(
+        make_mail(subject="Your visa", sender="Office <o@example.com>", body="VISA-77")
+    )
+    wait(lambda: task(client, found["id"])["status"] == "done", "it to finish")
+
+
+def test_three_at_once_and_each_answer_reaches_its_own(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    know(client, fake, RAVI, ANA, KIM)
+    mode(client, "auto")
+    made = []
+    for name in ("Ravi", "Ana", "Kim"):
+        title = f"Get the {name} number"
+        script.plays[title] = script.collect
+        made.append(set_up(client, script, {
+            "title": title, "done_when": "It's here", "people": [{"name": name}],
+            "steps": [{"text": f"{name}'s number", "person": name}],
+        }))  # fmt: skip
+    for found in made:
+        do(client, "tasks.start", id=found["id"])
+    wait(lambda: len(fake.sent) == 3 and idle(), "all three to be asked")
+    assert len({task(client, f["id"])["chat"] for f in made}) == 3
+    answer(fake, ANA, "NUMBER Ana 7")
+    wait(lambda: task(client, made[1]["id"])["status"] == "done", "Ana's to finish")
+    wait(idle, "nothing more")
+    assert [task(client, f["id"])["status"] for f in made] == ["in_progress", "done", "in_progress"]
+    assert not db().fetch_all("SELECT 1 FROM task_answers WHERE task != ?", (made[1]["id"],))
+
+
+# Who does it
+
+
+def test_handing_over_and_back_keeps_everything_and_sends_nothing_twice(
+    client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
+) -> None:
+    number = budget["id"]
+    start(client, number)
+    send_ready(client, number)
+    do(client, "tasks.hand", id=number, to="me")
+    wait(lambda: not waking(number), "its wake-ups to stop")
+    runs = len(script.runs)
+    # What comes meanwhile is noted, and Posty isn't woken.
+    answer(fake, RAVI, "NUMBER Ravi 240,500")
+    answered(client, number, 1)
+    assert len(script.runs) == runs and task(client, number)["stage"] is None
+    ana = task(client, number)["steps"][1]["id"]
+    do(client, "tasks.step", task=number, id=ana, result="118,000")
+    before = task(client, number)
+
+    do(client, "tasks.hand", id=number, to="posty")
+    wait(lambda: states(client, number) == ["done", "done", "pending"], "Ravi's to be taken in")
+    wait(idle, "it to rest")
+    now = task(client, number)
+    assert now["steps"][1]["result"] == "118,000" and now["chat"] == before["chat"]
+    assert [m["id"] for m in now["messages"]] == [m["id"] for m in before["messages"]]
+    assert len(fake.sent) == 3 and now["nudge_at"] == before["nudge_at"]
+    do(client, "tasks.hand", id=number, to="me")
+    do(client, "tasks.hand", id=number, to="posty")
+    wait(idle, "it to rest again")
+    assert len(fake.sent) == 3 and task(client, number)["waiting"] == 1
+
+
+def test_taking_it_over_in_the_middle_stops_the_run_and_ticking_the_task_too(
+    client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
+) -> None:
+    number = budget["id"]
+    script.gate = threading.Event()
+    do(client, "tasks.start", id=number)
+    wait(lambda: script.runs, "the run to begin")
+    do(client, "tasks.hand", id=number, to="me")
+    script.gate.set()
+    wait(idle, "it to stop")
+    # The step it was writing is finished; the next model call never comes.
+    assert len(script.runs) == 1 and task(client, number)["done_by"] == "me"
+    script.gate = None
+    do(client, "tasks.hand", id=number, to="posty")
+    wait(idle, "it to go on")
+    do(client, "todos.done", kind="task", id=number)
+    wait(idle, "it to end")
+    wait(lambda: not waking(number), "its wake-ups to go")
+    do(client, "todos.done", kind="task", id=number, done=False)
+    wait(lambda: waking(number), "them to come back")
+
+
+def test_removing_it_stops_it_and_undo_brings_all_of_it_back(
+    client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
+) -> None:
+    number = budget["id"]
+    start(client, number)
+    before = task(client, number)
+    do(client, "tasks.remove", id=number)
+    wait(idle, "it to stop")
+    wait(lambda: not waking(number), "its wake-ups to go")
+    do(client, "tasks.restore", id=number)
+    wait(idle, "it to be back")
+    after = task(client, number)
+    assert {k: v for k, v in after.items() if k != "updated"} == {
+        k: v for k, v in before.items() if k != "updated"
+    }
+    do(client, "tasks.restore", code=404, id=number)
+
+
+def test_steps_the_person_does_arent_done_again_and_changes_are_taken_in(
+    client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
+) -> None:
+    number = budget["id"]
+    start(client, number)
+    steps = task(client, number)["steps"]
+    do(client, "tasks.step", task=number, id=steps[0]["id"], done=True, result="240,500")
+    wait(lambda: "[x] Ravi's number" in script.runs[-1].brief and idle(), "it to look")
+    now = task(client, number)
+    # Ravi's message isn't needed any more.
+    ready = {m["to_name"] for m in now["messages"] if m["state"] == "ready"}
+    assert ready == {"Ana Silva", "Kim Lee"}
+    do(client, "tasks.step", task=number, id=steps[2]["id"], remove=True)
+    do(client, "tasks.step", task=number, text="Check the total")
+    wait(idle, "it to look again")
+    assert [s["text"] for s in task(client, number)["steps"]] == [
+        "Ravi's number", "Ana's number", "Check the total",
+    ]  # fmt: skip
+    assert task(client, number)["ready"] == 1
+
+
+def test_adding_someone_while_it_runs_keeps_the_rest(
+    client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
+) -> None:
+    number = budget["id"]
+    start(client, number)
+    know(client, fake, "Neha Rao <neha@example.com>")
+    say_all(
+        client, script, budget["set_up_in"], "Add Neha too, and make it Friday the 6th",
+        [script.call("propose_task", title=BUDGET["title"], todo=f"task:{number}", due="2031-06-06",
+                     people=[{"name": "Neha"}], steps=[{"text": "Neha's number", "person": "Neha"}])],
+        [TextChunk("Neha is in.")],
+    )  # fmt: skip
+    wait(lambda: task(client, number)["ready"] == 4 and idle(), "Neha to be written to")
+    now = task(client, number)
+    assert [p["name"] for p in now["people"]] == ["Ravi Kumar", "Ana Silva", "Kim Lee", "Neha Rao"]
+    assert len(now["steps"]) == 4 and now["due"] == "2031-06-06"
+
+
+def test_one_that_stops_with_a_step_open_asks_for_the_person_once(
+    client: TestClient, script: Posty
+) -> None:
+    script.plays["Sort the desk"] = lambda _: [TextChunk("Hm.")]
+    found = set_up(client, script, {
+        "title": "Sort the desk", "done_when": "It's sorted", "steps": [{"text": "Sort it"}],
+    })  # fmt: skip
+    do(client, "tasks.start", id=found["id"])
+    wait(lambda: task(client, found["id"])["needs"] and idle(), "it to give up")
+    runs = len(script.runs)
+    assert runs == 3 and task(client, found["id"])["stage"] == "waiting_you"
+    told = [n["title"] for n in ask(client, "notifications.list")["items"]]
+    assert told.count("Sort the desk: needs you") == 1
+    # Told to go on, it does.
+    do(client, "tasks.hand", id=found["id"], to="posty")
+    wait(lambda: len(script.runs) > runs, "it to go on")
+
+
+def test_a_model_error_keeps_the_answer_for_the_next_run(
+    client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
+) -> None:
+    number = budget["id"]
+    start(client, number)
+    send_ready(client, number)
+    script.plays[BUDGET["title"]] = lambda _: [ValueError("broken")]
+    answer(fake, RAVI, "NUMBER Ravi 240,500")
+    wait(lambda: task(client, number)["needs"] and idle(), "it to fail")
+    script.plays[BUDGET["title"]] = script.collect
+    do(client, "tasks.hand", id=number, to="posty")
+    wait(lambda: states(client, number)[0] == "done", "Ravi's number")
+    wait(idle, "it to rest")
+
+
+# Restarts and updates
+
+
+def test_it_goes_on_after_a_restart(app_config: Config, script: Posty, fake: FakeMail) -> None:
+    script.plays[BUDGET["title"]] = script.collect
+    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
+        connect(client, fake)
+        know(client, fake, RAVI, ANA, KIM)
+        number = set_up(client, script, BUDGET)["id"]
+        start(client, number)
+    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
+        wait(lambda: ask(client, "mail.status")["state"] == "live", "mail to connect")
+        # What was ready still is, and going on doesn't write it again.
+        assert task(client, number)["ready"] == 3 and not fake.sent
+        send_ready(client, number)
+        assert len(fake.sent) == 3
+    answer(fake, RAVI, "NUMBER Ravi 240,500")
+    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
+        answered(client, number, 1)
+        assert states(client, number) == ["done", "pending", "pending"] and len(fake.sent) == 3
+
+
+def test_a_deleted_chat_leaves_the_task_and_it_goes_on_in_a_new_one(
+    client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
+) -> None:
+    number = budget["id"]
+    start(client, number)
+    old = task(client, number)["chat"]
+    send_ready(client, number)
+    do(client, "session.delete", id=old)
+    answer(fake, RAVI, "NUMBER Ravi 240,500")
+    answered(client, number, 1)
+    now = task(client, number)
+    assert now["chat"] not in {None, old} and now["steps"][0]["state"] == "done"

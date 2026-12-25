@@ -971,9 +971,11 @@ def specs(
         def work() -> str:
             # What finished lately stays listed, marked done, so it isn't taken as still open.
             since = (datetime.now(UTC) - timedelta(days=RECENTLY_DONE_DAYS)).isoformat()
-            where = "" if include_done else "WHERE status != 'done' OR completed > ?"
+            where = (
+                "" if include_done else "WHERE status NOT IN ('done', 'stopped') OR completed > ?"
+            )
             rows = db.fetch_all(
-                f"SELECT * FROM tasks {where} ORDER BY status = 'done', id DESC",  # noqa: S608
+                f"SELECT * FROM tasks {where} ORDER BY status IN ('done', 'stopped'), id DESC",  # noqa: S608
                 () if include_done else (since,),
             )
             timed: list[str] = []
@@ -1563,6 +1565,8 @@ def specs(
         thread_id: int | None = None,
         draft_id: int | None = None,
     ) -> str:
+        from nexusai.modules.agent import prepared
+
         draft = Draft(
             id=draft_id,
             to=[Recipient(name="", address=item) for item in to],
@@ -1584,19 +1588,6 @@ def specs(
                 )
             return "Sent."
 
-        limit = ctx.config.team.sends_per_hour
-        since = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
-        sent = ctx.bus.db.fetch_all(
-            "SELECT COUNT(*) AS n FROM tool_calls WHERE tool = 'send_mail' AND status = 'done'"
-            " AND started > ?",
-            (since,),
-        )[0]["n"]
-        if sent >= limit:
-            return results.not_done(
-                f"agents have sent {limit} emails in the last hour, the most allowed",
-                "limit",
-                next_move="Save it as a draft for the person instead, and tell them.",
-            )
         # The approval shows who each person is, and every link, so a recipient or link that came
         # from mail someone else wrote stands out before it's sent.
         who = signals.recipient_notes(ctx, [*to, *(cc or [])], thread_id)
@@ -1612,6 +1603,35 @@ def specs(
                 body,
             ]
         )
+        limit = ctx.config.team.sends_per_hour
+        since = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+        sent = ctx.bus.db.fetch_all(
+            "SELECT COUNT(*) AS n FROM tool_calls WHERE tool = 'send_mail' AND status = 'done'"
+            " AND started > ?",
+            (since,),
+        )[0]["n"]
+        if prepared.keeps(ctx, session):
+            letter = prepared.Letter(
+                kind="mail",
+                text=body,
+                to_name=prepared.named(ctx, to),
+                to=tuple(to),
+                cc=tuple(cc or []),
+                subject=subject,
+                thread=thread_id,
+                draft=draft_id,
+                note=f"New to you: {', '.join(n.partition(':')[0] for n in new)}" if new else "",
+            )
+            # Over the limit, it waits for their Send instead.
+            return prepared.write(
+                ctx, session, tool_call_id, "send_mail", letter, detail, sent < limit
+            )
+        if sent >= limit:
+            return results.not_done(
+                f"agents have sent {limit} emails in the last hour, the most allowed",
+                "limit",
+                next_move="Save it as a draft for the person instead, and tell them.",
+            )
         summary = f"Send mail to {', '.join(to)}: {subject}"
         if new:
             summary = f"Send mail to someone new ({len(new)}): {subject}"

@@ -406,6 +406,8 @@ class SetThreadCategory(BaseModel):
 
 class MailDone(BaseModel):
     ok: bool = True
+    # A mail that was just sent, by its Message-ID, so an answer to it is known.
+    message_id: str | None = None
 
 
 class ThreadToInbox(BaseModel):

@@ -47,7 +47,7 @@ LOOKED_BACK = 50
 TITLE_LENGTH = 60
 _ROWS = """
 SELECT r.id, r.session, r.outcome AS purpose, r.set_by, r.set_in_turn, r.created, r.status AS state,
-  r.updated, r.waits_for, r.arrived, s.id AS schedule,
+  r.updated, r.waits_for, r.arrived, r.task, s.id AS schedule,
   CASE WHEN r.waits_for IS NULL THEN s.date || 'T' || s.time || ':00+00:00' END AS due, t.status AS run, t.started,
   t.time AS came_due, t.manual, t.error, t.turn, t.id AS run_id, t.seen, c.title AS chat
 FROM routines r JOIN schedules s ON CAST(s.id AS TEXT) = r.ref
@@ -79,6 +79,7 @@ def _view(db: Database, row: Any) -> WakeUp:
         turn=row["turn"],
         ran=row["started"],
         chat=row["chat"] or "",
+        task=row["task"],
     )
 
 
@@ -267,6 +268,11 @@ def add(
         # Only a run the person started can be carrying out what they asked.
         asked = person_asked and turn is not None and turn["origin"] in rooms.BY_HAND
         now = datetime.now(UTC).isoformat()
+        # One set in a task's chat is part of that task.
+        found = db.fetch_all(
+            "SELECT id FROM tasks WHERE chat = ? AND started IS NOT NULL", (session,)
+        )
+        task = found[0]["id"] if found else None
         with ctx.bus.unit_of_work() as work:
             schedule = work.tx.execute(
                 "INSERT INTO schedules (title, prompt, kind, every, time, date, enabled, next_run,"
@@ -281,8 +287,8 @@ def add(
             ).lastrowid
             identifier = work.tx.execute(
                 "INSERT INTO routines (kind, ref, use, outcome, status, set_by, session,"
-                " set_in_turn, created, updated, waits_for)"
-                " VALUES ('time', ?, 'wakeup', ?, 'waiting', ?, ?, ?, ?, ?, ?)",
+                " set_in_turn, created, updated, waits_for, task)"
+                " VALUES ('time', ?, 'wakeup', ?, 'waiting', ?, ?, ?, ?, ?, ?, ?)",
                 (
                     str(schedule),
                     purpose,
@@ -292,10 +298,43 @@ def add(
                     now,
                     now,
                     _saved(wait),
+                    task,
                 ),
             ).lastrowid
             _changed(ctx, work, int(identifier or 0), session)
         return get(db, int(identifier or 0))
+
+
+def add_for_task(ctx: Context, session: str, task: int, purpose: str, due: datetime | None) -> None:
+    """One the app sets for a task (task_runs.py): at a time, or, without one, straight away."""
+    now = datetime.now(UTC)
+    with ctx.bus.unit_of_work() as work:
+        schedule = work.tx.execute(
+            "INSERT INTO schedules (title, prompt, kind, every, time, date, enabled, next_run,"
+            " timezone, created, updated) VALUES (?, '', ?, 'once', ?, ?, ?, ?, 'UTC', ?, ?)",
+            (purpose, scheduler.WAKEUP_KIND, *_clock(due or now), now.isoformat(), now.isoformat()),
+        ).lastrowid
+        identifier = work.tx.execute(
+            "INSERT INTO routines (kind, ref, use, outcome, status, set_by, session, created,"
+            " updated, task) VALUES ('time', ?, 'wakeup', ?, 'waiting', 'app', ?, ?, ?, ?)",
+            (str(schedule), purpose, session, now.isoformat(), now.isoformat(), task),
+        ).lastrowid
+        if due is None:
+            _stop_clock(work.tx, int(schedule or 0))
+            _queue(work.tx, uuid.uuid4().hex, int(schedule or 0), manual=False)
+        _changed(ctx, work, int(identifier or 0), session)
+
+
+def drop(ctx: Context, identifier: int) -> None:
+    """One of a task's that's no longer needed goes without a trace, unless it already runs."""
+    with ctx.bus.unit_of_work() as work:
+        row = _row(ctx.bus.db, identifier)
+        if row is None or row["run"] not in {None, "pending"}:
+            return
+        work.tx.execute("DELETE FROM trigger_runs WHERE schedule = ?", (row["schedule"],))
+        work.tx.execute("DELETE FROM schedules WHERE id = ?", (row["schedule"],))
+        work.tx.execute("DELETE FROM routines WHERE id = ?", (identifier,))
+        _changed(ctx, work, identifier, row["session"])
 
 
 def cancel(ctx: Context, identifier: int) -> None:
@@ -539,6 +578,9 @@ def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:
 
 def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) -> bool:
     """Starts a wake-up that came due, in its chat, unless it was missed or the chat is busy."""
+    from nexusai.modules.agent import task_runs
+    from nexusai.modules.planner import work as tasks
+
     db = ctx.bus.db
     able = ready()
     with waking.starting:
@@ -550,7 +592,10 @@ def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) 
             row = rows[0]
             identifier, session = row["id"], row["session"]
             late = _after(datetime.now(UTC).isoformat(), row["due"])
-            if not row["manual"] and late >= timedelta(hours=ctx.config.wakeups.missed_after_hours):
+            on_task = tasks.find(ctx, row["task"]) if row["task"] is not None else None
+            # A task catches up on what it missed, however long the app was closed.
+            most = timedelta(hours=ctx.config.wakeups.missed_after_hours)
+            if not row["manual"] and row["task"] is None and late >= most:
                 with ctx.bus.unit_of_work() as work:
                     _set_state(work.tx, identifier, "missed")
                     _settle_waiting(work.tx, schedule, "skipped", "Missed: the time had passed.")
@@ -558,7 +603,16 @@ def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) 
                 return False
             if runtime.active_turn(session) is not None or not able:
                 return False
-            mode = _mode(db, row)
+            if row["task"] is not None and (on_task is None or not task_runs.going(on_task)):
+                drop(ctx, identifier)
+                return False
+            remind: list[str] = []
+            if on_task is not None and row["set_by"] == "app" and row["purpose"] == task_runs.NUDGE:
+                remind = [person.name for person in task_runs.nudge_waits(ctx, on_task)]
+                if not remind:
+                    drop(ctx, identifier)
+                    return False
+            mode = task_runs.mode_of(db, on_task) if on_task is not None else _mode(db, row)
             session, moved = waking.chat(runtime, session, row["purpose"][:TITLE_LENGTH], "session")
             if moved:
                 with db.transaction() as tx:
@@ -571,6 +625,8 @@ def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) 
                     tx.execute(
                         "UPDATE routines SET session = ? WHERE id = ?", (session, identifier)
                     )
+                if on_task is not None:
+                    tasks.note(ctx, on_task.id, chat=session)
         text = row["purpose"]
         if moved:
             text += "\n\nThe chat this was set in was archived, so it carries on here."
@@ -582,6 +638,17 @@ def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) 
             task.append(waits.arrived_text(ctx, arrived))
             with db.transaction() as tx:
                 tx.execute("UPDATE agent_sessions SET untrusted = 1 WHERE id = ?", (session,))
+        read: list[int] = []
+        threads: list[int] = [arrived["thread"]] if arrived and "thread" in arrived else []
+        if on_task is not None:
+            came_in, read, more = task_runs.arrivals(ctx, on_task.id)
+            threads += more
+            if came_in:
+                task.append(came_in)
+                with db.transaction() as tx:
+                    tx.execute("UPDATE agent_sessions SET untrusted = 1 WHERE id = ?", (session,))
+            if remind:
+                task.append(f"Not answered yet, and due a reminder now: {', '.join(remind)}.")
 
         def claim(tx: Any, turn: int) -> None:
             claimed = tx.execute(
@@ -593,6 +660,8 @@ def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) 
                 raise CommandError("wakeup.changed", "It was cancelled before it started.", 409)
             # Asked for again after it was missed or cancelled (Retry in the agents' queue).
             _set_state(tx, identifier, "waiting")
+            for answer in read:
+                tx.execute("UPDATE task_answers SET seen = ? WHERE id = ?", (turn, answer))
 
         started, why = waking.begin(
             runtime,
@@ -608,7 +677,7 @@ def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) 
                     "set_in_turn": row["set_in_turn"],
                     "permission_preset": mode.model_dump(),
                     **({"room": room} if room is not None else {}),
-                    **({"threads": [arrived["thread"]]} if arrived and "thread" in arrived else {}),
+                    **({"threads": threads} if threads else {}),
                 },
             ),
             claim,
@@ -659,6 +728,8 @@ def note(db: Database, identifier: int, template: str) -> str:
     row = _row(db, identifier)
     if row is None:
         return "A wake-up set in this chat came due. The person may not be here."
+    if row["task"] is not None and row["set_by"] == "app":
+        return f"The app woke you for the task: {row['purpose'][0].lower()}{row['purpose'][1:]}. Go on with it."
     said = template.format(
         when=clock.local(row["created"]),
         who="the person" if row["set_by"] == "person" else "you",

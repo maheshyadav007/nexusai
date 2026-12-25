@@ -3408,7 +3408,7 @@ def send_mail(command: SendDraft, ctx: Context) -> MailDone:
         # above for POP3, from syncing Sent otherwise.
         work.emit("drafts.changed", {"id": draft.id}, source="mail", trace_id=ctx.trace_id)
     _wake()
-    return MailDone()
+    return MailDone(message_id=str(message["Message-ID"]).strip())
 
 
 # PST archives

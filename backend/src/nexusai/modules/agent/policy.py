@@ -52,8 +52,8 @@ PERMISSION_MODES = (
     PermissionMode(
         id="plan",
         name="Plan",
-        description="Read, research, propose findings, and suggest tasks and reminders. No changes, commands, sends or action delegation.",
-        instructions="Read, research, propose findings, and suggest tasks and reminders only. Do not change data, run commands, send messages or delegate actions.",
+        description="Read, research, propose findings, and suggest tasks and reminders. Messages are kept ready for you to send. No changes, commands or action delegation.",
+        instructions="Read, research, propose findings, and suggest tasks and reminders only. Do not change data, run commands or delegate actions.",
         read_only=True,
         levels={"write": "off", "command": "off", "data": "off", "send": "off"},
     ),
@@ -61,7 +61,7 @@ PERMISSION_MODES = (
         id="confirm",
         name="Confirm actions",
         description="Read and research freely. Ask before each change, command or send.",
-        instructions="Read and research; request confirmation before making changes, running commands or sending.",
+        instructions="Read and research; request confirmation before making changes or running commands.",
         confirm_actions=True,
         levels={"write": "ask", "command": "ask", "data": "ask", "send": "ask"},
     ),
@@ -111,10 +111,18 @@ def bind_mode(
 # What they add waits for the person to keep it, so a read-only mode allows them too.
 SUGGESTING = frozenset({"propose_task", "propose_reminder"})
 
+# In the person's own chats, a message is kept ready for their Send (prepared.py), and a task's own
+# steps are its record: neither changes anything of theirs.
+PREPARING = frozenset({"send_mail", "messages_reply", "update_plan", "save_checkpoint"})
 
-def mode_allows_tool(mode: PermissionMode, name: str) -> bool:
+
+def mode_allows_tool(mode: PermissionMode, name: str, own_chat: bool = False) -> bool:
     return (
-        not mode.read_only or action_of(name) == "read" or name == "ask_user" or name in SUGGESTING
+        not mode.read_only
+        or action_of(name) == "read"
+        or name == "ask_user"
+        or name in SUGGESTING
+        or (own_chat and name in PREPARING)
     )
 
 

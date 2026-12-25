@@ -70,8 +70,16 @@ def mail_matches(db: Any, trigger: Any, payload: dict[str, Any], me: MailMe | No
 def check(db: Database, wait: WaitFor) -> WaitFor:
     """What can't be waited for is refused in words, before anything is saved."""
     wait = wait.model_copy(
-        update={key: getattr(wait, key).strip() for key in ("sender", "words", "subject")}
+        update={key: getattr(wait, key).strip() for key in ("sender", "words", "subject", "folder")}
     )
+    if wait.on == "file":
+        if wait.model_dump(exclude_defaults=True).keys() - {"on", "words", "folder"}:
+            raise CommandError(
+                "wakeup.wait", "A file is matched by its folder and words in its name.", 422
+            )
+        if not (wait.folder or wait.words):
+            raise CommandError("wakeup.wait", "Say which folder the file comes in.", 422)
+        return wait
     if wait.on == "mail":
         if wait.room is not None or wait.answer_to is not None:
             raise CommandError("wakeup.wait", "A room goes with a message, not with a mail.", 422)
@@ -119,6 +127,8 @@ def describe(db: Database, wait: WaitFor) -> str:
         said += f" from {wait.sender}" if wait.sender else ""
         said += " that mentions you" if wait.mentions_me else ""
         said += f" about {wait.subject}" if wait.subject else ""
+    elif wait.on == "file":
+        said = "A file" + (f" in {wait.folder}" if wait.folder else "")
     else:
         rows = db.fetch_all("SELECT name FROM chat_rooms WHERE id = ?", (wait.room,))
         said = "An answer" if wait.answer_to is not None else "A message"

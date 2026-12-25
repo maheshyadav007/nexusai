@@ -55,12 +55,14 @@ from nexusai.modules.agent import (
     pictures,
     plugins,
     policy,
+    prepared,
     prompts_builder,
     providers,
     recall,
     routines,
     skills,
     sources,
+    task_runs,
     team,
     tools,
     ui_stream,
@@ -1073,6 +1075,7 @@ class SessionRuntime:
         mode = policy.mode_for_context(self.db, own_context)
         # Posty adds tasks itself when asked. Where it can't, or nobody asked it, it suggests.
         suggests = not subagent and (mode.read_only or origin == rooms.MENTION)
+        keeps = engine == "session" and not subagent and prepared.keeps(self.ctx, session)
         built = tools.build_tools(
             self.ctx,
             session,
@@ -1081,17 +1084,23 @@ class SessionRuntime:
             tools.GROUP_TOOLS
             if target.get("bulk_batch") is not None
             else tools.allowed_for(engine, origin, has_email),
-            tools.withheld_for(engine, suggests)
+            (
+                tools.withheld_for(engine, suggests)
+                # Setting up a task with the person is Posty's own.
+                - (tools.SETTING_UP if keeps else frozenset())
+            )
             | (
                 frozenset()
                 if engine == "session" and wakeups.allowed(self.db, session)
                 else wakeups.TOOLS
             ),
         )
-        built[:] = [tool for tool in built if policy.mode_allows_tool(mode, tool.name)]
+        built[:] = [tool for tool in built if policy.mode_allows_tool(mode, tool.name, keeps)]
         shown = tools.shown_for(engine, has_email)
         if shown is not None and suggests:
             shown = shown | policy.SUGGESTING
+        if shown is not None and keeps:
+            shown = shown | tools.SETTING_UP
         if subagent:
             # Nobody answers a subagent's questions: it reports what's missing instead. Nor does it
             # steer work: pausing, resuming or stopping tasks is its giver's and the person's.
@@ -1100,6 +1109,8 @@ class SessionRuntime:
         if shown is not None and working_on is not None and working_on["state"] not in team.CLOSED:
             # A task's run keeps its plan and checkpoint at hand.
             shown = shown | tools.TASK_TOOLS
+        if shown is not None and task_runs.task_of(self.ctx, session) is not None:
+            shown = shown | tools.TASK_TOOLS | {"send_mail", "messages_reply", "messages_recent"}
         # A routine's run: only the tools its job needs, never one that deletes, all of them sent
         # from the start, and its skills in full (SKILLS_AND_ROUTINES_PLAN §4.5).
         routine_run = routines.run_of(self.db, session)
@@ -1197,8 +1208,13 @@ class SessionRuntime:
             layers.append(Layer("Your other tools", others))
         layers += rules_layers
         layers.append(
-            Layer("Permission mode", f"PERMISSION MODE: {mode.name}. {mode.instructions}")
+            Layer(
+                "Permission mode",
+                f"PERMISSION MODE: {mode.name}. {mode.instructions}"
+                f" {prepared.how_it_sends(self.ctx, session, mode, keeps)}".rstrip(),
+            )
         )
+        their_task = task_runs.layer(self.ctx, session) if engine == "session" else None
         stable = list(layers)
         seen = looking.found() if looking is not None else []
         if seen and turn is not None:
@@ -1233,6 +1249,11 @@ class SessionRuntime:
                 for layer in stable
                 if layer.name not in SUBAGENT_DROPS or SUBAGENT_DROPS[layer.name] in kept
             ]
+        if their_task is not None:
+            # The task as it stands now, after the cached layers.
+            layers.append(Layer("Task", their_task))
+        elif engine == "session" and (letters := prepared.layer(self.ctx, session)):
+            layers.append(Layer("Messages", letters))
         # Last, because it changes: open tasks, then the time.
         live = team.live_block(self.db, agent)
         layers.append(
@@ -1273,7 +1294,9 @@ class SessionRuntime:
                 task,
                 on_compacted=lambda before, after: self._auto_compacted(session, before, after),
                 notes=lambda: team.take_notes(self.ctx, session),
-                task_over=lambda: team.run_should_end(self.ctx, session),
+                task_over=lambda: (
+                    team.run_should_end(self.ctx, session) or task_runs.should_end(self.db, session)
+                ),
                 log_tool=lambda call, tool, args, result, ms: tools.record_call(
                     self.ctx, session, call, tool, args, result, ms
                 ),
@@ -1373,6 +1396,7 @@ class SessionRuntime:
                 self._record_usage(session)
                 self._announce_approvals(turn, pending)
                 self._set(session, status="waiting", step="Waiting for you")
+                task_runs.paused(self.ctx, session, True)
                 # A Stop that came after the stream ended found this run still live and only set
                 # its flag, which nothing reads any more: the run stayed waiting (2026-12-03, seen
                 # on the Windows build). The handle is let go under the lock Stop takes, so a Stop
@@ -1699,6 +1723,7 @@ class SessionRuntime:
         if not answers or any(answer is None for answer in answers.values()):
             return
         self._set(session, status="queued", step=None)
+        task_runs.paused(self.ctx, session, False)
         self._submit(session, turn, Command(resume=answers))
 
     def _pending_interrupts(self, session: str) -> list[tuple[str, dict[str, Any]]]:

@@ -145,10 +145,15 @@ def test_the_lead_proposes_from_text_and_asks_before_fetching(
     assert card["summary"] == "Add skill release-notes"
     call(client, "approvals.decide", {"id": card["id"], "choice": "once"})
     on = wait(
-        lambda: [s for s in call(client, "skills.list")["skills"] if s["name"] == "release-notes"],
+        # Added, then on: the list can be read in between.
+        lambda: [
+            s
+            for s in call(client, "skills.list")["skills"]
+            if s["name"] == "release-notes" and s["active"]
+        ],
         "the skill on",
     )
-    assert on[0]["active"] and on[0]["origin"] == "yours"
+    assert on[0]["origin"] == "yours"
     assert call(client, "skills.list")["proposals"] == []  # decided, so no longer waiting
     wait(lambda: not call(client, "approvals.list")["approvals"], "the first card settled")
     # The first run has to finish before the next message, or it's refused as busy.

@@ -337,7 +337,7 @@ def _closed_matter(thread: str) -> str:
         " (SELECT 1 FROM matter_threads o JOIN threads x ON x.id = o.thread WHERE o.matter = mt.matter"
         " AND (x.status IN ('waiting_on_you', 'waiting_on_others')"
         " OR (x.importance = 'high' AND x.status IN ('none', 'fyi'))))"
-        " AND NOT EXISTS (SELECT 1 FROM tasks k WHERE k.status != 'done' AND k.proposed = 0"
+        " AND NOT EXISTS (SELECT 1 FROM tasks k WHERE k.status NOT IN ('done', 'stopped') AND k.proposed = 0"
         " AND (k.matter = mt.matter OR k.thread IN"
         " (SELECT thread FROM matter_threads WHERE matter = mt.matter))))"
     )
@@ -355,7 +355,7 @@ def priority_filter(thread: str) -> str:
     )
     judged = (
         f"(({_shows('waiting_on_you')} AND ({t}.status = 'waiting_on_you'"
-        " OR {t}.id IN (SELECT thread FROM tasks WHERE status != 'done' AND proposed = 0 AND thread IS NOT NULL)))"
+        " OR {t}.id IN (SELECT thread FROM tasks WHERE status NOT IN ('done', 'stopped') AND proposed = 0 AND thread IS NOT NULL)))"
         f" OR ({_shows('waiting_on_others')} AND {t}.status = 'waiting_on_others')"
         f" OR ({_shows('important')} AND {t}.importance = 'high'))"
     ).replace("{t}", t)

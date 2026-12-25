@@ -25,7 +25,7 @@ class Kind:
 
 
 KINDS: dict[str, Kind] = {
-    "task": Kind("tasks", "title", "due", "status != 'done'",
+    "task": Kind("tasks", "title", "due", "status NOT IN ('done', 'stopped')",
                  "status = 'done', completed = ?2", "status = 'todo', completed = NULL", "tasks.changed"),
     "reminder": Kind("reminders", "title", "due_at", "completed IS NULL",
                      "fired = 1, completed = ?2, rang_at = NULL",

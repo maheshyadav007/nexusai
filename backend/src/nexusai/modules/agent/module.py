@@ -272,6 +272,7 @@ from nexusai.contracts.messages import (
     RoomSession,
     RoomSessionList,
 )
+from nexusai.contracts.planner import PlannerDone, SendMessages, StartTask
 from nexusai.contracts.semantic import IndexInfo
 from nexusai.kernel import backups
 from nexusai.kernel.database import Database, Migration
@@ -308,6 +309,7 @@ from nexusai.modules.agent import (
     pipelines,
     plugins,
     policy,
+    prepared,
     prompts_builder,
     providers,
     registry,
@@ -319,6 +321,8 @@ from nexusai.modules.agent import (
     skills,
     suggestions,
     summaries,
+    task_runs,
+    task_setup,
     team,
     tools,
     trace,
@@ -331,6 +335,7 @@ from nexusai.modules.mail import accounts, pst_search, pst_upload
 from nexusai.modules.mail import export as mail_export
 from nexusai.modules.mail import module as mail
 from nexusai.modules.mail.source import thread_source
+from nexusai.modules.planner import outgoing
 from nexusai.modules.semantic import module as semantic
 
 STARTER_PROMPTS = ("importance", "categories")
@@ -485,6 +490,7 @@ agent_module = Module(
         wakeups.MIGRATION,
         routines.OUTCOME_MIGRATION,
         wakeups.WAITS_MIGRATION,
+        task_runs.MIGRATION,
         drafts.MIGRATION,
         Migration(
             "agent_sessions_effort_001",
@@ -537,6 +543,8 @@ def _startup(ctx: Context) -> None:
     with _runtime_lock:
         _runtime = runtime.SessionRuntime(ctx)
         _triggers = triggers.Triggers(ctx, _runtime)
+        # What was being sent when the app closed waits for the person, before anything runs.
+        outgoing.interrupted(ctx)
         _triggers.start()
         # Completion/hold listeners must exist before recovered workers can finish.
         _runtime.resume_after_restart()
@@ -556,6 +564,8 @@ def _startup(ctx: Context) -> None:
         # Mail may have finished coming down while this wasn't running, or before it existed.
         synced = cast(MailStatus, mail.get_status(GetMailStatus(), ctx))
         _triggers.consider_learning(history_finished=synced.history_finished)
+        # Each task goes on from where its steps say it stands.
+        task_runs.sync(ctx, _runtime)
 
 
 def _shutdown() -> None:
@@ -1100,6 +1110,8 @@ def custom_triggers(event: AppEvent, ctx: Context) -> None:
     if event.type in triggers.EVENT_CHOICES:
         # Kept even while the app is starting or stopping: what it waited for comes once.
         came = wakeups.came(ctx, event)
+        if _runtime:
+            came = task_runs.came(ctx, _runtime, event) or came
         if _triggers:
             _triggers.on_event(event)
             if came:
@@ -1108,8 +1120,30 @@ def custom_triggers(event: AppEvent, ctx: Context) -> None:
 
 @agent_module.on("message.received", "agent.message_waits")
 def message_waits(event: AppEvent, ctx: Context) -> None:
-    if wakeups.came(ctx, event) and _triggers:
+    came = wakeups.came(ctx, event)
+    if _runtime:
+        came = task_runs.came(ctx, _runtime, event) or came
+    if came and _triggers:
         _triggers.wake.set()
+
+
+@agent_module.on("documents.changed", "agent.file_waits")
+def file_waits(event: AppEvent, ctx: Context) -> None:
+    """A file added or changed goes to the tasks that wait for one."""
+    if _runtime and task_runs.came(ctx, _runtime, event) and _triggers:
+        _triggers.wake.set()
+
+
+@agent_module.on("task.*", "agent.task_work")
+def task_work(event: AppEvent, ctx: Context) -> None:
+    """Handed over, handed back, or changed by hand: Posty starts, stops or looks again."""
+    if not _runtime:
+        return
+    task = int(event.payload["id"])
+    if event.type == "task.handed":
+        task_runs.handed(ctx, _runtime, task, str(event.payload["to"]))
+    elif event.type == "task.edited":
+        task_runs.edited(ctx, _runtime, task, str(event.payload["by"]))
 
 
 @agent_module.on("schedule.due", "agent.schedule_due")
@@ -2916,7 +2950,7 @@ def _waiting_for_person(ctx: Context) -> int:
         ctx.bus.db.fetch_all(
             "SELECT (SELECT COUNT(*) FROM tool_approvals WHERE status = 'pending')"
             " + (SELECT COUNT(*) FROM channel_messages WHERE kind = 'ask' AND status = 'open')"
-            " + (SELECT COUNT(*) FROM tasks WHERE proposed = 1 AND status != 'done')"
+            " + (SELECT COUNT(*) FROM tasks WHERE proposed = 1 AND status NOT IN ('done', 'stopped'))"
             " + (SELECT COUNT(*) FROM reminders WHERE proposed = 1 AND completed IS NULL)"
             " + (SELECT COUNT(*) FROM mail_categories WHERE proposed = 1)"
             " + (SELECT COUNT(*) FROM mail_suggestions WHERE status = 'open') AS n"
@@ -2970,7 +3004,7 @@ def _due_items(ctx: Context) -> list[DueItem]:
     today = now.strftime("%Y-%m-%d")
     items: list[DueItem] = []
     for row in db.fetch_all(
-        "SELECT id, title, due, thread FROM tasks WHERE proposed = 0 AND status != 'done' AND due IS NOT NULL AND due <= ? ORDER BY due",
+        "SELECT id, title, due, thread FROM tasks WHERE proposed = 0 AND status NOT IN ('done', 'stopped') AND due IS NOT NULL AND due <= ? ORDER BY due",
         (today,),
     ):
         items.append(
@@ -3121,6 +3155,20 @@ def mark_today_seen(command: MarkTodaySeen, ctx: Context) -> AgentDone:
     return AgentDone()
 
 
+@agent_module.command("tasks.start")
+def start_task(command: StartTask, ctx: Context) -> PlannerDone:
+    """What's ready goes out, and Posty begins."""
+    task_setup.start(ctx, command.id)
+    return PlannerDone(id=command.id)
+
+
+@agent_module.command("tasks.send")
+def send_messages(command: SendMessages, ctx: Context) -> PlannerDone:
+    """The person's own Send on messages kept ready."""
+    prepared.send_many(ctx, current(), command.ids)
+    return PlannerDone()
+
+
 @agent_module.command("session.answer")
 def answer_session(command: AnswerSession, ctx: Context) -> AgentDone:
     current().answer(command.id, command.answer)
@@ -3222,6 +3270,9 @@ def act_agent_queue(command: QueueAction, ctx: Context) -> AgentDone:
 @agent_module.on("tasks.changed", "agent.observe_task_outcomes")
 def observe_task_outcomes(event: AppEvent, ctx: Context) -> None:
     conversation_task(event, ctx)
+    if _runtime:
+        # Ticked, removed, opened again or put back, by anyone.
+        task_runs.sync(ctx, _runtime)
     _brief_follows_work(ctx, "task", event.payload)
     if event.payload.get("by") != "person" or not event.payload.get("id"):
         return
