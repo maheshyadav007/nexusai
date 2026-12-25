@@ -54,11 +54,11 @@ async function checkBackButton(window, screen, origin) {
   try {
     await window.loadURL(`${origin}/today`);
     // A yes or no: an element can't be sent back from the page.
-    await until(`Boolean(document.querySelector('nav a[href="/documents"]') && document.querySelector(${JSON.stringify(back)}))`, 'The left bar and Back did not appear.');
+    await until(`Boolean(document.querySelector('nav a[href="/matters"]') && document.querySelector(${JSON.stringify(back)}))`, 'The left bar and Back did not appear.');
     await delay(2000);
     // This one is outside the top bar, so it also shows that real clicks reach the app here.
-    await click('nav a[href="/documents"]');
-    await until(`location.pathname === '/documents' && !document.querySelector(${JSON.stringify(back)}).disabled`, 'A real click on Documents in the left bar did not open it.');
+    await click('nav a[href="/matters"]');
+    await until(`location.pathname === '/matters' && !document.querySelector(${JSON.stringify(back)}).disabled`, 'A real click on Matters in the left bar did not open it.');
     await delay(1000);
     await click(back);
     await until(`location.pathname === '/today'`, 'A real click on Back did not go back.');
