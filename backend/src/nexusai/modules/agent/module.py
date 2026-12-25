@@ -1793,6 +1793,7 @@ def _schedule_list(ctx: Context) -> ScheduleList:
         night_shift_name=cards.name(ctx.bus.db, night_shift.AGENT),
         night_shift_time=night[0]["time"] if night else None,
         night_shift_every=night_shift.every(ctx.bus.db),
+        night_shift_next=night_shift.next_run(ctx.bus.db),
         nights=night_shift.nights(ctx.bus.db),
         night_parts={part: night_shift.part_on(ctx, part) for part in get_args(NightPart)},
     )
@@ -2510,6 +2511,11 @@ def set_defaults(command: SetDefaults, ctx: Context) -> ScheduleList:
     if command.morning_brief_enabled is not None:
         # The same switch as the Mail agent's settings: one place decides whether it runs.
         scheduler.set_built_in(ctx, scheduler.BRIEF_KIND, command.morning_brief_enabled)
+        if _scheduler:
+            _scheduler.poke()
+    if command.night_shift_time is not None:
+        scheduler.set_built_in_time(ctx, scheduler.NIGHT_KIND, command.night_shift_time)
+        scheduler.set_default(ctx, night_shift.MOVED_KEY, memory_rows.now())
         if _scheduler:
             _scheduler.poke()
     if command.night_shift_enabled is not None:

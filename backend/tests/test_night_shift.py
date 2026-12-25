@@ -289,7 +289,7 @@ def test_a_fortnight_of_chats_teaches_what_was_said(client: TestClient, script: 
     assert (shown["night_shift_enabled"], shown["night_shift_time"]) == (True, "02:00")
     [one] = shown["nights"]
     assert one["state"] == "done"
-    assert set(one["notes"]) == texts("active") | texts("proposed")
+    assert {n["text"] for n in one["notes"]} == texts("active") | texts("proposed")
 
     # Nothing new since, so the next night makes no call and starts no doubles.
     calls, before = len(script.requests), rows()
@@ -695,7 +695,7 @@ def test_a_link_a_tool_found_is_saved_as_a_fact_and_read_once(
     assert (row.text, row.kind, row.status, row.topic) == (PLAN, "fact", "active", "found")
     assert row.evidence == [f"chat:{session}#{turn} The PLM release plan is at"]
     [shown] = client.post("/api/queries/schedules.list").json()["nights"][:1]
-    assert shown["notes"] == [PLAN]
+    assert [n["text"] for n in shown["notes"]] == [PLAN]
     # The second night has nothing to read, so no model is asked.
     asked = len(script.requests)
     assert night() == "skipped" and len(script.requests) == asked
@@ -745,7 +745,14 @@ def test_a_wrong_finding_is_corrected_but_never_the_persons_note(
     night()
     now = {row.id: row for row in memory_rows.listing(ctx())}
     assert now[old.id].text == PLAN and now[mine.id] == mine and len(now) == 2
-    assert client.post("/api/queries/schedules.list").json()["nights"][0]["notes"] == [PLAN]
+    [one] = client.post("/api/queries/schedules.list").json()["nights"][0]["notes"]
+    assert one == {"id": old.id, "text": PLAN, "before": 1, "can_undo": True}
+    # Undone, it reads as before and that night no longer lists it.
+    row = now[old.id]
+    undo = {"id": row.id, "version": row.version, "to_version": one["before"]}
+    assert client.post("/api/commands/memory.restore", json=undo).status_code == 200
+    assert memory_rows.get(ctx(), old.id).text == "The PLM release plan is on the old share"
+    assert client.post("/api/queries/schedules.list").json()["nights"][0]["notes"] == []
 
 
 def test_an_answer_without_work_costs_no_call(client: TestClient, script: Reader) -> None:
@@ -771,6 +778,13 @@ def test_a_crash_between_reading_and_saving_doubles_nothing(
     assert night() == "done" and [row.text for row in rows()] == [PLAN]
 
 
+def set_night(client: TestClient, **changes: Any) -> dict[str, Any]:
+    answer = client.post("/api/commands/schedules.setDefaults", json=changes)
+    assert answer.status_code == 200
+    shown: dict[str, Any] = client.post("/api/queries/schedules.list").json()
+    return shown
+
+
 def test_every_few_nights(client: TestClient, script: Reader) -> None:
     saved = client.post("/api/commands/schedules.setDefaults", json={"night_shift_every": 3})
     assert saved.status_code == 200
@@ -780,8 +794,35 @@ def test_every_few_nights(client: TestClient, script: Reader) -> None:
     for days, outcome in ((1, "skipped"), (2, "skipped"), (3, "done")):
         chat("I run the Atlas project")
         with ctx().bus.db.transaction() as tx:
-            tx.execute("UPDATE night_runs SET finished = ?", (ago(days),))
+            tx.execute("UPDATE night_runs SET started = ?", (ago(days),))
         assert night(manual=False) == outcome
+    due = datetime.fromisoformat(set_night(client, night_shift_every=3)["night_shift_next"])
+    assert (due.astimezone().date() - datetime.now().astimezone().date()).days == 3
+
+
+def test_it_runs_at_the_time_the_person_chose(client: TestClient, script: Reader) -> None:
+    chat("I lead the PLM team")
+    assert night(manual=False) == "done"
+    shown = set_night(client, night_shift_time="09:00")
+    due = datetime.fromisoformat(shown["night_shift_next"]).astimezone()
+    assert (shown["night_shift_time"], due.hour, due.minute) == ("09:00", 9, 0)
+    assert due - datetime.now().astimezone() <= timedelta(days=1)
+    # It ran today already, and still runs at the time they just chose.
+    chat("I run the Atlas project")
+    assert night(manual=False) == "done"
+    assert set_night(client, night_shift_enabled=False)["night_shift_next"] is None
+    # A time chosen while it's off waits for it to be on.
+    off = set_night(client, night_shift_time="21:30")
+    assert (off["night_shift_time"], off["night_shift_next"]) == ("21:30", None)
+    on = set_night(client, night_shift_enabled=True, night_shift_every=2)
+    assert datetime.fromisoformat(on["night_shift_next"]).astimezone().hour == 21
+
+
+@pytest.mark.parametrize(
+    "wrong", [{"night_shift_every": 0}, {"night_shift_every": 8}, {"night_shift_time": "24:00"}]
+)
+def test_a_time_or_gap_that_cannot_be_is_refused(client: TestClient, wrong: dict[str, Any]) -> None:
+    assert client.post("/api/commands/schedules.setDefaults", json=wrong).status_code == 422
 
 
 def test_once_a_day(client: TestClient, script: Reader) -> None:
@@ -791,7 +832,7 @@ def test_once_a_day(client: TestClient, script: Reader) -> None:
     assert night(manual=False) == "skipped"
     assert len(script.requests) == 1 and len(runs()) == 1
     with ctx().bus.db.transaction() as tx:
-        tx.execute("UPDATE night_runs SET finished = ?", (ago(1),))
+        tx.execute("UPDATE night_runs SET started = ?", (ago(1),))
     assert night(manual=False) == "done"
 
 

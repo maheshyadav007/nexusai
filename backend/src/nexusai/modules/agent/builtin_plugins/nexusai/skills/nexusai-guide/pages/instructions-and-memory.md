@@ -24,7 +24,7 @@ Both are kept the same way: one memory, a row each, with who it's for (an agent 
 
 ## Learned overnight
 
-Once a day, at 02:00 or when the app is next opened, the person's own messages in chats with the agents are gone over for what's worth remembering, and what the agents found while working on them. Nothing is read twice, and the first time looks back 30 days. How often is on Routines: open {{agent.night-shift.name}} under Built in and pick every night, every 3 nights or once a week.
+Once a day, at 02:00 unless they chose another time, or when the app is next opened, the person's own messages in chats with the agents are gone over for what's worth remembering, and what the agents found while working on them. Nothing is read twice, and the first time looks back 30 days. How often and at what time is on Routines: open {{agent.night-shift.name}} under Built in and pick Off, Daily or every 2 to 7 days, and the time. What each run learned is listed there, each with Undo.
 
 - What they said outright about themselves, their people or their projects is used from the next run. Its source on the Memory page is "{{agent.night-shift.name}}", with their words, which open the chat they're from. Stop using turns one off.
 - A guess, how they like things done, a habit, and anything from a room is only a suggestion.

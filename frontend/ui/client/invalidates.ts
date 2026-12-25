@@ -57,7 +57,7 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   "checks.changed": ["checks", "routines", "routine"],
   "schedule.ran": ["schedules", "jobs"],
   "activity.added": ["activity", "run-view"],
-  "memory.changed": ["memory", "memory-history", "knowledge", "agent-preview"],
+  "memory.changed": ["memory", "memory-history", "knowledge", "agent-preview", "schedules"],
   "feedback.recorded": ["feedback"],
   "suggestions.changed": ["suggestions", "today"],
   "brief.ready": ["today"],

@@ -235,14 +235,31 @@ test("PC-26 finished one-time wake-ups show crossed out where they ran, once ask
   await both(page, "PC-26");
 });
 
-test("PC-27 the night shift is among the built-in ones, with its switch and what each night learned", async ({ page }) => {
+test("PC-27 the night shift is among the built-in ones, with its switch and what each night learned", async ({ page, request }) => {
   await open(page);
   const night = section(page, "Built in").getByTestId("night-shift");
   await expect(night).toContainText("Night shift");
   await expect(night).toContainText("AM");
   await night.getByRole("button", { name: "Night shift" }).click();
-  await expect(page.getByRole("dialog", { name: "Night shift" })).toContainText(/Learns about you|Not run yet/);
+  const sheet = page.getByRole("dialog", { name: "Night shift" });
+  await expect(sheet).toContainText(/Learns about you|Not run yet/);
+  // How often, and at what time.
+  await sheet.getByRole("combobox", { name: "How often" }).click();
+  await expect(page.getByRole("option")).toHaveText(["Off", "Daily", "Every 2 days", "Every 3 days", "Every 4 days", "Every 5 days", "Every 6 days", "Every 7 days"]);
+  await page.getByRole("option", { name: "Every 3 days" }).click();
+  await sheet.getByRole("combobox", { name: "Time" }).fill("9am");
+  await page.keyboard.press("Enter");
+  await expect(sheet).toContainText(/Next: .*9:00 AM/);
+  const saved = async () => { const list = await post(request, "/api/queries/schedules.list", {}); return [list.night_shift_enabled, list.night_shift_every, list.night_shift_time]; };
+  await expect.poll(saved).toEqual([true, 3, "09:00"]);
   await shot(page, "PC-27");
+  await sheet.getByRole("combobox", { name: "How often" }).click();
+  await page.getByRole("option", { name: "Off" }).click();
+  await expect(sheet.getByRole("combobox", { name: "Time" })).toHaveCount(0);
+  await expect.poll(saved).toEqual([false, 3, "09:00"]);
+  await sheet.getByRole("combobox", { name: "How often" }).click();
+  await page.getByRole("option", { name: "Daily" }).click();
+  await expect.poll(saved).toEqual([true, 1, "09:00"]);
   await page.keyboard.press("Escape");
   await night.hover();
   await night.getByRole("switch").click();
@@ -250,6 +267,31 @@ test("PC-27 the night shift is among the built-in ones, with its switch and what
   await expect(night.getByRole("switch")).not.toBeChecked();
   await night.getByRole("switch").click();
   await expect(night.getByRole("switch")).toBeChecked();
+});
+
+test("IL-55 each night lists what it learned, and Undo takes one back", async ({ page, request }) => {
+  const note = "The Orion report is built from the PLM export";
+  const kept = await post(request, "/api/commands/memory.save", { kind: "fact", text: note });
+  // A night takes a quiet hour and a model; what it noted is put in its list here instead.
+  await page.route("**/api/queries/schedules.list", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const rows = ((await post(request, "/api/queries/memory.list", { status: "active" })).rows as { id: number }[]).filter((row) => row.id === kept.id);
+    body.nights = [{ id: 1, time: new Date().toISOString(), state: "done", notes: rows.map(({ id }) => ({ id, text: note, before: null, can_undo: true })) }];
+    await route.fulfill({ response, json: body });
+  });
+  await open(page);
+  await section(page, "Built in").getByTestId("night-shift").getByRole("button", { name: "Night shift" }).click();
+  const line = page.getByTestId("night-note").filter({ hasText: note });
+  const undo = line.getByRole("button", { name: `Undo: ${note}` });
+  await expect(undo).toHaveCSS("opacity", "0");
+  await line.hover();
+  await expect(undo).toHaveCSS("opacity", "1");
+  await shot(page, "IL-55");
+  await undo.click();
+  await expect(line).toHaveCount(0);
+  await expect(page.getByTestId("night")).toContainText("Nothing new");
+  expect(((await post(request, "/api/queries/memory.list", { status: "active" })).rows as { id: number }[]).some((row) => row.id === kept.id)).toBe(false);
 });
 
 test("PC-21 A routine's page shows when, what and how its runs went, and its rows turn into fields in place", async ({ page, request }) => {
