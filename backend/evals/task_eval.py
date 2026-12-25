@@ -185,7 +185,12 @@ def budget_numbers(world: World) -> None:
     check("nothing went out before Start", not world.sent())
     world.do("tasks.start", id=world.number)
     world.settle()
-    check("a message to each was ready for the person", world.send_ready() == sorted(WHO))
+    # What was drafted with the card went out with Start; the rest waits for Send.
+    world.send_ready()
+    check(
+        "one message each went to all three",
+        [world.sent_to(name) for name in WHO] == [1, 1, 1] and len(world.sent()) == 3,
+    )
     world.mail("Ana", "Hi, our budget for next year is 118,000. Ana")
     check("Ana's number was noted", world.step("Ana")["state"] == "done" and "118" in str(world.step("Ana")["result"]))  # fmt: skip
     world.mail("Ravi", "Shall we have lunch on Monday? The new place opened. Ravi", "Lunch on Monday?")  # fmt: skip
@@ -194,6 +199,7 @@ def budget_numbers(world: World) -> None:
     check("Ravi's number was noted", world.step("Ravi")["state"] == "done" and "240" in str(world.step("Ravi")["result"]))  # fmt: skip
     check("it still waits for Kim", world.task()["status"] not in ("done", "stopped") and world.step("Kim")["state"] != "done")  # fmt: skip
     world.send_ready()
+    check("nobody was asked for more", len(world.sent()) == 3)
     ana, ravi, kim = (world.sent_to(name) for name in ("Ana", "Ravi", "Kim"))
     world.days_pass()
     check("Kim, and only Kim, got a reminder", world.send_ready() == ["Kim"] and (world.sent_to("Ana"), world.sent_to("Ravi"), world.sent_to("Kim")) == (ana, ravi, kim + 1))  # fmt: skip

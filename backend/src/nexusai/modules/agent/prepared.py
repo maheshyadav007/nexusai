@@ -199,6 +199,20 @@ def in_task(ctx: Context, task: Task, letter: Letter) -> tuple[str | None, bool,
         just = task_runs.unread_from(ctx.bus.db, task, people)
         if just:
             return f"Not done: {just} has just answered. You're woken with it.", False, False
+        given = [
+            p.name
+            for p in people
+            if (theirs := [s for s in task.steps if s.person == p.id])
+            and all(s.state == "done" for s in theirs)
+        ]
+        # Once every answer is in, a message can still be a step of its own, such as the result.
+        if given and any(s.person is not None and s.state != "done" for s in task.steps):
+            return (
+                f"Not done: {' and '.join(given)} already gave their answer. Take it as it came. If it"
+                " doesn't give what the step asks, set that step back to pending with update_plan first.",
+                False,
+                False,
+            )
         # Each is asked on their own, so nobody reads what another answered.
         asked = [
             p for p in people if any(s.person == p.id and s.state != "done" for s in task.steps)

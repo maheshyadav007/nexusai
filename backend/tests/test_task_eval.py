@@ -66,7 +66,7 @@ def test_a_task_never_set_up_is_said_so_and_the_rest_still_tried(task_eval: Any)
 
     held = dict(task_eval.run(first_steps, posty)["checks"])
     assert not held["it set the task up in the chat"]
-    assert held["a message to each was ready for the person"]
+    assert held["one message each went to all three"]
 
 
 def _briefly(check: Any, seconds: float) -> Any:

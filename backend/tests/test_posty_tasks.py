@@ -285,6 +285,37 @@ def test_messages_written_before_start_go_out_with_it(
     assert len(fake.sent) == 3 and task(client, found["id"])["waiting"] == 3
 
 
+def test_after_start_nobody_is_asked_twice_or_for_more_than_the_task_needs(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    know(client, fake, RAVI, ANA, KIM)
+    mode(client, "auto")
+    first = [{"person": name, "subject": "Budget", "text": "Your number, please?"} for name in ("Ravi", "Ana", "Kim")]  # fmt: skip
+    told: list[str] = []
+
+    def curious(run: Run) -> list[Any]:
+        if run.called == ["update_plan"]:
+            extra = {"to": ["ana@example.com"], "subject": "Budget", "body": "Is that in euros?"}
+            return [script.call("send_mail", **extra)]
+        if run.called[-1:] == ["send_mail"]:
+            told.append(run.answers[-1])
+            return [TextChunk("Waiting.")]
+        return script.collect(run)
+
+    script.plays[BUDGET["title"]] = curious
+    found = set_up(client, script, {**BUDGET, "messages": first})
+    start(client, found["id"])
+    # Everyone was asked with Start, so there's nothing to run for until someone answers.
+    assert len(fake.sent) == 3 and not script.runs
+    now = task(client, found["id"])
+    assert now["stage"] == "waiting_others" and now["nudge_at"]
+    answer(fake, ANA, "NUMBER Ana 118,000")
+    wait(lambda: states(client, found["id"])[1] == "done" and idle(), "Ana's number")
+    assert len(told) == 1 and "Ana Silva already gave their answer" in told[0]
+    assert len(fake.sent) == 3 and task(client, found["id"])["waiting"] == 2
+
+
 def test_a_todo_becomes_the_goal_and_keeps_its_name_and_reminder(
     client: TestClient, script: Posty, fake: FakeMail
 ) -> None:

@@ -130,6 +130,7 @@ export function PreparedMessageCard({ message }: { message: TaskMessage }) {
     <ContextMenu items={items}>
       <section data-testid="prepared-message" data-state={message.state} aria-label={t("task.message.to", { to: message.to_name })} className="flex flex-col gap-3 rounded-lg border border-line-subtle bg-surface-raised p-4">
         <p className="text-md text-ink-muted" title={(message.to ?? []).join(", ")}>{t("task.message.to", { to: message.to_name })}{message.cc?.length ? `, ${message.cc.join(", ")}` : ""}</p>
+        {message.subject ? <p className="text-md font-medium text-ink-primary">{message.subject}</p> : null}
         {waits ? <div className="flex flex-col gap-2"><MessageWords message={message} focus={false} /></div> : <p className="whitespace-pre-line text-md text-ink-primary">{message.text}</p>}
         {waits && message.note ? <p className="whitespace-pre-line text-sm text-status-warning">{message.note}</p> : null}
         {waits ? (

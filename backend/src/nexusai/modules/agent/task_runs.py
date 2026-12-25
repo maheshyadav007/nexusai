@@ -288,12 +288,27 @@ def _current(task: Task) -> int:
     return next((i for i, step in enumerate(task.steps) if step.state != "done"), len(task.steps))
 
 
+def _asked_all(task: Task) -> bool:
+    """What went out with Start asked everyone the next step needs, so a run would only find
+    nothing to do, or write to them again."""
+    now = _current(task)
+    asked = {p for m in task.messages if m.sent for p in m.people}
+    owed = {s.person for s in task.steps if s.person is not None and s.state != "done"}
+    return (
+        now < len(task.steps)
+        and task.steps[now].person is not None
+        and not task.ready
+        and owed <= asked
+    )
+
+
 def handed(ctx: Context, runtime: Any, identifier: int, to: str) -> None:
     """Started, handed back to Posty, or told to go on. Handed to the person, `sync` stops it."""
     task = work.find(ctx, identifier)
     if task is not None and to == "posty" and going(task):
         ran = ctx.bus.db.fetch_all("SELECT 1 FROM routines WHERE task = ? LIMIT 1", (task.id,))
-        pulse(ctx, runtime, task, BACK if ran else START)
+        if ran or not _asked_all(task):
+            pulse(ctx, runtime, task, BACK if ran else START)
     sync(ctx, runtime)
 
 

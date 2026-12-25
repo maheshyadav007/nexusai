@@ -68,7 +68,9 @@ class _Step(BaseModel):
 class _Message(BaseModel):
     person: str = Field(description="One of people.")
     subject: str = Field(default="", description="For mail.")
-    text: str = Field(description="The whole message, ready to go.")
+    text: str = Field(
+        description="The whole message, ready to go. It asks only for what the step needs."
+    )
 
 
 class TaskSetup(BaseModel):
