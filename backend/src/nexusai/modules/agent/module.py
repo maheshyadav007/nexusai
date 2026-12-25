@@ -412,6 +412,7 @@ agent_module = Module(
         team.MIGRATION,
         runtime.LINEAGE_MIGRATION,
         runtime.PICTURES_MIGRATION,
+        runtime.HANDED_MIGRATION,
         cli_runs.MIGRATION,
         Migration(
             "agent_friendly_names_001",
@@ -1239,7 +1240,12 @@ def current() -> runtime.SessionRuntime:
 @agent_module.command("session.create")
 def create_session(command: CreateSession, ctx: Context) -> SessionRow:
     row = current().create(
-        command.title, command.context, command.agent, command.model, effort=command.effort
+        command.title,
+        command.context,
+        command.agent,
+        command.model,
+        effort=command.effort,
+        hand_over=command.hand_over,
     )
     if command.agent == "interview":
         request = mail_agent.interview_turn(ctx, row.id)

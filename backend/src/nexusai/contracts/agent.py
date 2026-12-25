@@ -175,6 +175,8 @@ class CreateSession(BaseModel):
     model: str | None = Field(default=None, max_length=128)
     # How much the model thinks, in its provider's words. Empty: the agent's, else the default.
     effort: str | None = Field(default=None, max_length=16)
+    # The to-do it's opened for with "Do it for me", so this chat ends with that task set up.
+    hand_over: str | None = Field(default=None, pattern=r"^(task|reminder):\d+$")
 
 
 class SessionRow(BaseModel):

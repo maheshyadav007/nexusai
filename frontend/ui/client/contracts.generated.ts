@@ -2099,6 +2099,7 @@ export type Context =
 export type Agent2 = "session" | "interview";
 export type Model2 = string | null;
 export type Effort = string | null;
+export type HandOver = string | null;
 export type Id23 = string;
 export type Title3 = string;
 export type Agent3 = string;
@@ -7952,6 +7953,7 @@ export interface CreateSession {
   agent?: Agent2;
   model?: Model2;
   effort?: Effort;
+  hand_over?: HandOver;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema

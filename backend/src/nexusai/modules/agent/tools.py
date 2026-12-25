@@ -4207,9 +4207,11 @@ def build_tools(
     def report_run_result(result: str, summary: str, tool_call_id: str) -> str:
         return routines.report(ctx, session, result, summary)
 
-    from nexusai.modules.agent import rooms, task_setup
+    from nexusai.modules.agent import rooms, task_hold, task_setup
 
     def propose_whole_task(tool_call_id: str, **given: Any) -> str:
+        # "Do it for me" on a to-do: it's that one, whether or not the model says so.
+        given["todo"] = given.get("todo") or task_hold.handed_over(ctx, session)
         asked = task_setup.TaskSetup(tool_call_id=tool_call_id, **given)
         return task_setup.set_up(ctx, session, asked, _person_words(), tool_call_id)
 

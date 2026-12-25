@@ -49,6 +49,7 @@ KEEP_RESULTS_OF = ("record_triage", "find_tools")
 TASK_NOTE = "task-note-"
 MEMORY_NUDGE = "memory-nudge-"
 FINDINGS_NOTE = "findings-note-"
+TASK_HOLD = "task-hold-"
 # A run that took this many steps found its way to something: worth keeping for next time.
 MANY_STEPS = 4
 # Older chats still hold a citation nudge, which the app no longer sends.
@@ -68,7 +69,7 @@ def _starts_run(message: Any) -> bool:
         isinstance(message, HumanMessage)
         and not is_summary(message)
         and not str(message.id or "").startswith(
-            (TASK_NOTE, MEMORY_NUDGE, FINDINGS_NOTE, CITE_NUDGE)
+            (TASK_NOTE, MEMORY_NUDGE, FINDINGS_NOTE, TASK_HOLD, CITE_NUDGE)
         )
     )
 
@@ -509,6 +510,7 @@ def middleware(
     owners: dict[str, str] | None = None,
     task_over: Callable[[], bool] | None = None,
     keeps_findings: bool = False,
+    hold: AgentMiddleware | None = None,
 ) -> list[Any]:
     chain: list[Any] = [ToolSearch(shown_tools, always_shown_prefix)]
     if log_tool is not None:
@@ -516,6 +518,8 @@ def middleware(
     # Inside the log, so what the agent was told is what's recorded.
     if tool_names is not None:
         chain.append(ToolFeedback(tool_names, owners))
+    if hold is not None:
+        chain.append(hold)
     chain.append(ToolChecks())
     chain.append(Placeholders())
     if profile.mode == "auto_compact":

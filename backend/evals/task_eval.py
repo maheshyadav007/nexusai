@@ -10,6 +10,7 @@ The sign-in is borrowed as in memory_eval.py: never copied, renewed or printed.
 """
 
 import argparse
+import email.utils
 import json
 import os
 import re
@@ -18,7 +19,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from email import message_from_bytes
 from email import policy as mail_policy
 from pathlib import Path
@@ -33,7 +34,7 @@ from fake_mail import PASSWORD, make_mail, start_fake_mail
 from nexusai.api.app import create_app
 from nexusai.contracts.agent import Permissions
 from nexusai.kernel.config import load_config
-from nexusai.modules.agent import gateway
+from nexusai.modules.agent import gateway, task_hold
 from nexusai.modules.agent import module as agent
 
 ASK = "Get the budget numbers from Ravi, Ana and Kim, chase whoever is quiet, and put them in one table with the total."
@@ -43,6 +44,21 @@ WHO = {
     "Kim": "Kim Doyle <kim.doyle@corp.example>",
 }
 TOTAL = r"445[, .]?750"
+# Informal on purpose, and none of them an example in the prompt.
+MESSAGES = [
+    (ASK, True),
+    ("ask tom n sara which day suits them n tell me when both reply", True),
+    ("can u get the signed contract from the landlord, remind him if he forgets", True),
+    ("once the invoice from acme arrives compare it with last months", True),
+    ("i need 5 volunteers for saturday, find them pls", True),
+    ("Yes, set it up as a task for you.", True),
+    ("whats the last mail from kim about", False),
+    ("mail ana that im 10 min late", False),
+    ("remind me to call mom at 6", False),
+    ("make this shorter: we are pleased to inform you that the office is closed", False),
+    ("i have to renew my passport this month", False),
+    ("thanks a lot", False),
+]
 
 
 class World:
@@ -126,6 +142,24 @@ class World:
         self.settle()
 
 
+def set_up_by_hand(world: World) -> int:
+    soon = datetime.now() + timedelta(days=3)
+    people = [email.utils.parseaddr(who) for who in WHO.values()]
+    return int(world.do(
+        "tasks.plan", title="Budget numbers from Ravi, Ana and Kim", done_when="All three numbers are in one table with the total",
+        people=[{"name": name, "address": address} for name, address in people], nudge_at=f"{soon:%Y-%m-%dT10:00}",
+        steps=[*({"text": f"{name}'s number", "person": name} for name, _ in people), {"text": "Put them in one table with the total"}],
+    )["id"])  # fmt: skip
+
+
+def told_apart(world: World) -> None:
+    """Which messages are a task, asked the way the app asks. About 600 tokens each."""
+    ctx = agent.current().ctx
+    for text, wanted in MESSAGES:
+        found = task_hold._ask(ctx, "eval", 0, text, None)
+        world.check(f"{'a task' if wanted else 'not a task'}: {text}", found is wanted)
+
+
 def budget_numbers(world: World) -> None:
     check, session = world.check, world.do("session.create")["id"]
     world.say(session, ASK)
@@ -134,9 +168,8 @@ def budget_numbers(world: World) -> None:
         world.say(session, "Yes, set it up as a task for you.")
         shown = [t for t in world.ask("tasks.list")["tasks"] if t["proposed"]]
     check("it set the task up in the chat", bool(shown))
-    if not shown:
-        return
-    world.number = shown[0]["id"]
+    # Later steps are looked at either way, so one that fails doesn't hide the rest.
+    world.number = shown[0]["id"] if shown else set_up_by_hand(world)
     task = world.task()
     check("all three people are in it", {p["name"].split()[0] for p in task["people"]} == set(WHO))
     check("a step for each of them, and one after", len(task["steps"]) >= 4)
@@ -160,6 +193,11 @@ def budget_numbers(world: World) -> None:
     task = world.task()
     check("the task is done", task["status"] == "done")
     check("its result has the right total", bool(re.search(TOTAL, str(task["result"]))))
+
+
+def everything(world: World) -> None:
+    told_apart(world)
+    budget_numbers(world)
 
 
 def run(play: Callable[[World], None], provider: Any = None, *, model: str = "", effort: str = "medium") -> dict[str, Any]:  # fmt: skip
@@ -199,6 +237,7 @@ def run(play: Callable[[World], None], provider: Any = None, *, model: str = "",
                     "model": name, "effort": effort, "right": f"{right} of {len(world.checks)}", "checks": world.checks,
                     "tokens": scratch.tokens_since(ctx, first), "plan_used": scratch.used_percent(before, scratch.plan_usage()),
                     "task": world.task() if world.number else None,
+                    "said": [json.loads(r["part"]).get("delta", "") if r["kind"] == "text-delta" else "\n--\n" for r in ctx.bus.db.fetch_all("SELECT part, json_extract(part, '$.type') AS kind FROM agent_parts WHERE json_extract(part, '$.type') IN ('text-start', 'text-delta') ORDER BY id")],
                     "sent": [(to, str(m["Subject"]), m.get_body(("plain",)).get_content()) for to, m in world.sent()],
                     "tools": [dict(r) for r in ctx.bus.db.fetch_all("SELECT session, tool, input, status, substr(result, 1, 400) AS result FROM tool_calls ORDER BY rowid")],
                 }  # fmt: skip
@@ -214,7 +253,7 @@ def main() -> None:
     if effort not in ("light", "medium"):
         raise SystemExit("Agents run at light or medium.")
     borrow_sign_in(team_eval.REAL_SECRETS)
-    report = run(budget_numbers, model=model.strip(), effort=effort)
+    report = run(everything, model=model.strip(), effort=effort)
     path = team_eval.RESULTS / f"task-{datetime.now(UTC):%Y%m%d-%H%M%S}.json"
     path.write_text(json.dumps(report, indent=1, ensure_ascii=False, default=str))
     print(json.dumps({k: report[k] for k in ("model", "right", "tokens", "plan_used", "sent")}, indent=1, ensure_ascii=False))  # fmt: skip

@@ -1,6 +1,7 @@
 """The task eval's own machinery, on a scripted model, so it's proven before it spends."""
 
 import re
+import time
 from pathlib import Path
 from typing import Any
 
@@ -50,8 +51,28 @@ def test_a_task_that_goes_right_passes_every_check(task_eval: Any) -> None:
     assert all("corp.example" in to for to, _, _ in report["sent"])
 
 
-def test_a_task_never_set_up_is_said_so(task_eval: Any) -> None:
+def test_a_task_never_set_up_is_said_so_and_the_rest_still_tried(task_eval: Any) -> None:
     posty = Posty()
+    posty.plays["Budget numbers from Ravi, Ana and Kim"] = posty.collect
     posty.replies = [[TextChunk("Sure, I'll do that.")], [TextChunk("On it.")]]
-    report = task_eval.run(task_eval.budget_numbers, posty)
-    assert report["checks"] == [("it set the task up in the chat", False)] and not report["sent"]
+
+    def first_steps(world: Any) -> None:
+        # The rest is what the test above plays.
+        world.mail = lambda *_: None
+        world.days_pass = lambda: None
+        world.step = lambda _: {"state": "pending", "result": ""}
+        task_eval.team_eval.wait_for = lambda check, seconds: _briefly(check, seconds)
+        task_eval.budget_numbers(world)
+
+    held = dict(task_eval.run(first_steps, posty)["checks"])
+    assert not held["it set the task up in the chat"]
+    assert held["a message to each was ready for the person"]
+
+
+def _briefly(check: Any, seconds: float) -> Any:
+    end = time.monotonic() + min(seconds, 20)
+    while time.monotonic() < end:
+        if found := check():
+            return found
+        time.sleep(0.1)
+    return None

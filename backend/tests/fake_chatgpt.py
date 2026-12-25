@@ -98,7 +98,10 @@ def create_fake() -> FastAPI:
         if failure := refused(request):
             return failure
         body = await request.json()
-        state["bodies"].append(body)
+        # Whether a message is a task (prompts/is-it-a-task.md). What it says is for the chat.
+        checks = "Reply with one word" in str(body.get("instructions"))
+        if not checks:
+            state["bodies"].append(body)
 
         last = body["input"][-1]
         said = "".join(p.get("text", "") for p in last.get("content", []) if isinstance(p, dict))
@@ -112,7 +115,9 @@ def create_fake() -> FastAPI:
             def event(kind: str, **fields: Any) -> str:
                 return f"data: {json.dumps({'type': kind, **fields})}\n\n"
 
-            if "call record_triage" in said:
+            if checks:
+                yield event("response.output_text.delta", delta="NOW")
+            elif "call record_triage" in said:
                 urgent = "urgent" in said.lower()
                 reply = {
                     "importance": "high" if urgent else "normal",

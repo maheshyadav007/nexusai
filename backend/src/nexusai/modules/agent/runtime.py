@@ -63,6 +63,7 @@ from nexusai.modules.agent import (
     routines,
     skills,
     sources,
+    task_hold,
     task_runs,
     team,
     tools,
@@ -103,6 +104,10 @@ CREATE INDEX agent_turns_session ON agent_turns (session, id);
 CREATE TABLE agent_parts (id INTEGER PRIMARY KEY AUTOINCREMENT, turn INTEGER NOT NULL, part TEXT NOT NULL);
 CREATE INDEX agent_parts_turn ON agent_parts (turn, id);
 """,
+)
+# The to-do a chat was opened for with "Do it for me", such as task:12.
+HANDED_MIGRATION = Migration(
+    "agent_sessions_hand_over_001", "ALTER TABLE agent_sessions ADD COLUMN hand_over TEXT;"
 )
 # Which attached documents are pictures, so trying again or a restart still shows them.
 PICTURES_MIGRATION = Migration(
@@ -356,6 +361,7 @@ class SessionRuntime:
         model: str | None = None,
         parent_session: str | None = None,
         effort: str | None = None,
+        hand_over: str | None = None,
     ) -> SessionRow:
         session = uuid.uuid4().hex
         scratch_folder(self.ctx.config.home, session)
@@ -363,8 +369,8 @@ class SessionRuntime:
         with self.ctx.bus.unit_of_work() as work:
             work.tx.execute(
                 "INSERT INTO agent_sessions (id, title, agent, status, created, updated, context,"
-                " model, untrusted, parent_session, effort)"
-                " VALUES (?, ?, ?, 'done', ?, ?, ?, ?, ?, ?, ?)",
+                " model, untrusted, parent_session, effort, hand_over)"
+                " VALUES (?, ?, ?, 'done', ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     session,
                     title or "New session",
@@ -376,6 +382,7 @@ class SessionRuntime:
                     int(agent == "interview"),
                     parent_session,
                     effort,
+                    hand_over,
                 ),
             )
             work.emit(
@@ -1272,6 +1279,21 @@ class SessionRuntime:
             or settings_effort(self.ctx, chosen)
             or ""
         )
+        # A message that asks for a task ends with the task set up, whatever the model remembers.
+        hold = None
+        if (
+            keeps
+            and origin == PERSON
+            and turn is not None
+            and their_task is None
+            and any(tool.name == task_hold.SET_UP for tool in built)
+        ):
+            if task_hold.handed_over(self.ctx, session):
+                hold = task_hold.HoldTask(task_hold.always())
+            elif task_hold.CHECKS:
+                hold = task_hold.HoldTask(
+                    task_hold.ask(self.ctx, session, turn["id"], turn["text"], chosen)
+                )
         model = GatewayChatModel(
             ctx=self.ctx,
             agent=agent,
@@ -1304,6 +1326,7 @@ class SessionRuntime:
                 tool_names=[tool.name for tool in built],
                 owners=tools.owners_of_withheld(self.db, engine),
                 keeps_findings=engine == "session",
+                hold=hold,
             ),
             checkpointer=self.saver,
         )

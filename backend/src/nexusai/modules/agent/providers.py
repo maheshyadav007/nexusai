@@ -4,7 +4,7 @@ import json
 import re
 import uuid
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
 import httpx
@@ -147,6 +147,8 @@ class ModelRequest:
     tools: list[ToolSpec] = field(default_factory=list)
     # "low", "medium" or "high". None leaves it to the model's own default.
     effort: str | None = None
+    # The one tool it has to call. A server that can't be told still has only that tool.
+    must: str | None = None
     # Which chat and agent this is, so a CLI keeps one session for it (cli_runs). None is a one-off.
     thread: str | None = None
 
@@ -249,10 +251,14 @@ class ChatGptProvider:
                 }
                 for t in request.tools
             ]
+        if request.must:
+            body["tool_choice"] = {"type": "function", "name": request.must}
 
+        started = False
         try:
             for event in models.chatgpt_events(self.ctx, body):
                 kind = event.get("type")
+                started = started or str(kind).startswith("response.output")
                 if kind == "response.output_text.delta":
                     yield TextChunk(event.get("delta", ""))
                 elif kind == "response.output_item.done":
@@ -275,6 +281,10 @@ class ChatGptProvider:
                 raise ModelContextExceeded(CONTEXT_HELP) from error
             if FLAGGED.search(str(error)):
                 raise ModelFlagged(str(error)) from error
+            if request.must and not started:
+                # A model that can't be told which tool to use is only given that one.
+                yield from self.stream(replace(request, must=None))
+                return
             raise ModelUnavailable(str(error)) from error
 
 

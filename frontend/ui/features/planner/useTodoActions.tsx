@@ -84,7 +84,7 @@ export function useTodoActions({ now, pins, onOpen }: { now: string; pins: reado
   const doIt = (todo: Todo) => {
     const { row } = todo;
     if (isSetUp(row) && row.done_when) hand.mutate({ id: todo.id, to: "posty" }, said(t("todo.said.handed", { name: lead }), () => hand.mutate({ id: todo.id, to: "me" }, failed)));
-    else assistant.start({ context: [`${todo.kind}:${todo.id}`], title: todo.title, text: t("tasks.doIt.prompt") });
+    else assistant.start({ context: [`${todo.kind}:${todo.id}`], handOver: `${todo.kind}:${todo.id}`, title: todo.title, text: t("tasks.doIt.prompt") });
   };
   const mine = (todo: Todo) => hand.mutate({ id: todo.id, to: "me" }, said(t("todo.said.mine"), () => hand.mutate({ id: todo.id, to: "posty" }, failed)));
 
