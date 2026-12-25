@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import appConfig from "@/app.config.json";
 import { useNow } from "@/ui/client/clock";
@@ -100,6 +101,16 @@ export function TodoScreen() {
   const suggested = useMemo(() => suggestionsOf(view.suggested, today), [view.suggested, today]);
   const shown: View = chosen === "pinned" && !pins.length ? "day" : chosen;
   const { actions, dialog, open } = useTodoDialog({ todos, now, pins });
+  // A link to one task opens it, once: closing it doesn't bring it back.
+  const router = useRouter();
+  const linked = useSearchParams().get("task");
+  useEffect(() => {
+    if (!linked || !ready) return;
+    const todo = todos.find((one) => one.key === `task-${linked}`);
+    if (todo) open(todo);
+    router.replace("/planner");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linked, ready]);
 
   const row = (under: Under) => (todo: Todo) => <TodoRow key={todo.key} todo={todo} under={under} moment={moment} now={now} next={todo === view.next} onOpen={open} actions={actions} />;
   const offer = ({ todo, twins }: Suggestion) => <TodoRow key={todo.key} todo={todo} twins={twins} under="day" moment={moment} now={now} onOpen={open} actions={actions} />;

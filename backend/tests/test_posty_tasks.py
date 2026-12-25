@@ -3,6 +3,7 @@
 and back (HAND_IT_OVER_PLAN, part B). Scripted model and fake servers only."""
 
 import threading
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -133,6 +134,20 @@ def remind_now(number: int) -> None:
     """The reminder time is here, and everyone was written to two days ago."""
     from nexusai.modules.agent import module as agent
 
+    def settled() -> bool:
+        """The one waiting is for the task's own time, so nothing is about to replace it."""
+        rows = db().fetch_all(
+            "SELECT s.next_run, t.nudge_at FROM routines r JOIN tasks t ON t.id = r.task"
+            " JOIN schedules s ON s.id = CAST(r.ref AS INTEGER) WHERE r.task = ?"
+            " AND r.status = 'waiting' AND r.outcome LIKE 'Look at who%' ORDER BY r.id DESC LIMIT 1",
+            (number,),
+        )
+        if not rows or not rows[0]["next_run"] or not rows[0]["nudge_at"]:
+            return False
+        due = datetime.fromisoformat(rows[0]["nudge_at"]).astimezone()
+        return idle() and datetime.fromisoformat(rows[0]["next_run"]) == due
+
+    wait(settled, "its reminder to be set")
     held = db().fetch_all(
         "SELECT MAX(id) AS id FROM routines WHERE task = ? AND outcome LIKE 'Look at who%'",
         (number,),
@@ -144,12 +159,15 @@ def remind_now(number: int) -> None:
         tx.execute(
             "UPDATE task_answers SET at = '2020-01-01T10:00:00+00:00' WHERE task = ?", (number,)
         )
+        # The task and its reminder move together, so a look at the task in between keeps it.
+        past = datetime(2020, 1, 1, 10)
+        tx.execute("UPDATE tasks SET nudge_at = ? WHERE id = ?", (f"{past:%Y-%m-%dT%H:%M}", number))
         tx.execute(
-            "UPDATE schedules SET next_run = '2020-01-01T09:00:00+00:00', date = '2020-01-01',"
-            " time = '09:00' WHERE id IN (SELECT"
+            "UPDATE schedules SET next_run = ?, date = '2020-01-01',"
+            " time = '10:00' WHERE id IN (SELECT"
             " CAST(ref AS INTEGER) FROM routines WHERE task = ? AND outcome LIKE 'Look at who%'"
             " AND status = 'waiting')",
-            (number,),
+            (past.astimezone(UTC).isoformat(), number),
         )
     agent._scheduler.poke()  # type: ignore[union-attr]
     # Looked at, and set for the next time or for never.

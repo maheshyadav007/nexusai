@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 from nexusai.contracts.agent import PermissionMode, WaitFor
 from nexusai.contracts.events import AppEvent
-from nexusai.contracts.planner import Sending, Task, TaskPerson, TaskStep
+from nexusai.contracts.planner import Sending, Task, TaskPerson, WorkStep
 from nexusai.kernel import textmatch
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import Context
@@ -339,18 +339,26 @@ def ended(ctx: Context, runtime: Any, turn: int, error: str | None) -> None:
 def finish(ctx: Context, task: Task, result: str = "") -> None:
     """Every step is done, so it is."""
     if not (result or task.result) and task.chat is not None:
-        result = _last_words(ctx.bus.db, task.chat)
+        result = _last_words(ctx.bus.db, task.id, task.chat)
     if result:
         work.note(_actor(ctx), task.id, result=result)
     planner.change_task(_actor(ctx), task.id, {"status": "done"})
     _tell(ctx, task, f"Done: {task.title}", "")
 
 
-def _last_words(db: Database, session: str) -> str:
+def _last_words(db: Database, task: int, session: str) -> str:
+    """What Posty said as it finished the last step, also when the person was the one to write. When
+    the person ticked it off themselves, what it said before isn't what came of it."""
+    last = db.fetch_all(
+        "SELECT by FROM task_steps WHERE task = ? ORDER BY at DESC, position DESC LIMIT 1", (task,)
+    )
+    if not last or last[0]["by"] != "posty":
+        return ""
     rows = db.fetch_all(
-        "SELECT part FROM agent_parts WHERE turn = (SELECT MAX(id) FROM agent_turns WHERE session = ?"
-        " AND origin = ?) ORDER BY id",
-        (session, WAKEUP),
+        "SELECT part FROM agent_parts WHERE turn = (SELECT MAX(p.turn) FROM agent_parts p"
+        " JOIN agent_turns t ON t.id = p.turn WHERE t.session = ?"
+        " AND json_extract(p.part, '$.toolName') = 'update_plan') ORDER BY id",
+        (session,),
     )
     text = ""
     for row in rows:
@@ -459,9 +467,9 @@ def _set_nudge(ctx: Context, runtime: Any, task: Task) -> None:
         or same
     ):
         return
-    wakeups.add_for_task(
-        ctx, _chat(ctx, runtime, task), task.id, NUDGE, max(due, datetime.now(UTC))
-    )
+    # A time that passed while the app was closed stays as it was, so it's due at once and every
+    # look finds the same one.
+    wakeups.add_for_task(ctx, _chat(ctx, runtime, task), task.id, NUDGE, due)
 
 
 # What comes for a task
@@ -533,7 +541,7 @@ def _step_of(task: Task, person: int | None) -> int | None:
     )
 
 
-def _waiting_steps(task: Task, on: str) -> list[tuple[TaskStep, WaitFor]]:
+def _waiting_steps(task: Task, on: str) -> list[tuple[WorkStep, WaitFor]]:
     return [
         (step, step.waits_for)
         for step in task.steps
@@ -748,7 +756,7 @@ def layer(ctx: Context, session: str) -> str | None:
     return f"{packaged('task.md').format(sending=SENDS[task.sending])}\n\n## The task\n\n{brief(ctx, task)}"
 
 
-def _match(task: Task, position: int, text: str, count: int, taken: set[int]) -> TaskStep | None:
+def _match(task: Task, position: int, text: str, count: int, taken: set[int]) -> WorkStep | None:
     left = [step for step in task.steps if step.id not in taken]
     wanted = work.key_of(text.lstrip("0123456789.) "))
     named = next((step for step in left if work.key_of(step.text) == wanted), None)

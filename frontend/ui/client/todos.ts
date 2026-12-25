@@ -52,7 +52,7 @@ export function todosOf(tasks: readonly Task[], reminders: readonly Reminder[], 
     const timer = beside.get(task.id) ?? null;
     // Its day is the task's own. The reminder's time counts only on that day.
     const time = timer && (!task.due || timer.when.startsWith(task.due)) ? timer.when.slice(11, 16) : null;
-    return { key: `task-${task.id}`, kind: "task", id: task.id, title: task.title, notes: task.notes, day: task.due ?? (timer ? timer.when.slice(0, 10) : null), time, completed: task.status === "done" ? (task.completed ?? task.created) : null, proposed: task.proposed, repeats: false, row: task, timer };
+    return { key: `task-${task.id}`, kind: "task", id: task.id, title: task.title, notes: task.notes, day: task.due ?? (timer ? timer.when.slice(0, 10) : null), time, completed: task.status === "done" || task.status === "stopped" ? (task.completed ?? task.updated ?? task.created) : null, proposed: task.proposed, repeats: false, row: task, timer };
   };
   const ofReminder = (reminder: Reminder): Todo => {
     const at = shownTime(reminder, today);

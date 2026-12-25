@@ -20,7 +20,7 @@ from nexusai.contracts.planner import (
     TaskAction,
     TaskList,
     TaskPersonInput,
-    TaskStepInput,
+    WorkStepInput,
 )
 from nexusai.kernel.database import Database
 from nexusai.kernel.module import CommandError, Context, Module
@@ -147,7 +147,7 @@ def _set_people(tx: Any, task: int, wanted: list[TaskPersonInput]) -> None:
             )
 
 
-def _set_steps(tx: Any, task: int, wanted: list[TaskStepInput]) -> None:
+def _set_steps(tx: Any, task: int, wanted: list[WorkStepInput]) -> None:
     held = tx.execute(
         "SELECT * FROM task_steps WHERE task = ? ORDER BY position, id", (task,)
     ).fetchall()

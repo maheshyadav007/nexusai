@@ -13,12 +13,12 @@ import { localNow, todosOf, todoView } from "./todos";
 import { useCategories } from "./mail";
 import { useApprovals } from "./sessions";
 
-function useReady<T>(key: readonly unknown[], fn: () => Promise<T>) {
+export function useReady<T>(key: readonly unknown[], fn: () => Promise<T>) {
   const ready = useHomeReady();
   return useQuery({ queryKey: key, queryFn: fn, enabled: ready });
 }
 
-function useCommand<I, R>(keys: readonly string[], run: (input: I) => Promise<R>) {
+export function useCommand<I, R>(keys: readonly string[], run: (input: I) => Promise<R>) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: run,
@@ -91,12 +91,14 @@ export function useSaveTask() {
   });
 }
 export const useRemoveTask = () => useCommand(["tasks"], (id: number) => command("tasks.remove", { id }));
+/** Messages waiting for a Send: every one, or all those a chat wrote outside a task. */
+export const usePrepared = (session?: string) => useReady(["prepared", session ?? null], () => query("tasks.prepared", { session: session ?? null }));
 export const useReminders = (includeDone = false) => useReady(["reminders", includeDone], () => query("reminders.list", { include_done: includeDone }));
 export const useSaveReminder = () => useCommand(["reminders"], (input: SaveReminder) => command("reminders.save", input));
 export const useSnooze = () => useCommand(["reminders"], (input: { id: number; minutes: number }) => command("reminders.snooze", input));
 export const useRemoveReminder = () => useCommand(["reminders"], (id: number) => command("reminders.remove", { id }));
 
-const TODO_KEYS = ["tasks", "reminders", "today", "matters"];
+export const TODO_KEYS = ["tasks", "reminders", "today", "matters"];
 export const useSaveTodo = () => useCommand(TODO_KEYS, (input: SaveTodo) => command("todos.save", input));
 export function useFinishTodo() {
   const client = useQueryClient();
@@ -351,10 +353,12 @@ export function useWaitingCount(): number {
   const reminders = useReminders();
   const categories = useCategories();
   const inMatter = useMatterWork();
+  const prepared = usePrepared();
   // Suggested work, and work a later email shows done: both wait on the person's word.
   return (
     (channel.data?.messages ?? []).filter((message) => message.kind === "ask").length +
     (approvals.data?.approvals.length ?? 0) +
+    (prepared.data?.messages.length ?? 0) +
     (tasks.data?.tasks ?? []).filter((task) => (task.proposed || task.looks_done) && !inMatter.has(`task:${task.id}`)).length +
     (reminders.data?.reminders ?? []).filter((reminder) => (reminder.proposed || reminder.looks_done) && !inMatter.has(`reminder:${reminder.id}`)).length +
     (categories.data?.categories ?? []).filter((category) => category.proposed).length

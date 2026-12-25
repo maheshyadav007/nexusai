@@ -142,7 +142,10 @@ def list_prepared(query: ListPrepared, ctx: Context) -> PreparedMessages:
     return PreparedMessages(
         messages=[
             PreparedMessage(
-                message=parts.message(found), title=found["title"] or "", session=found["session"]
+                message=parts.message(found),
+                title=found["title"] or "",
+                session=found["session"],
+                call=found["tool_call"],
             )
             for found in ctx.bus.db.fetch_all(
                 "SELECT m.*, t.title FROM task_messages m LEFT JOIN tasks t ON t.id = m.task"

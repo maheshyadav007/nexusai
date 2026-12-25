@@ -4,6 +4,8 @@ import { inlineMentions } from "@/ui/client/messageIdentity";
 import { useRouter } from "next/navigation";
 import { useAssistantIfAny } from "@/ui/features/assistant/AssistantProvider";
 import { RoomPostyReply } from "./RoomPostyReply";
+import { TaskCards } from "@/ui/features/planner/TaskCards";
+import { PreparedMessageCard } from "@/ui/features/planner/TaskParts";
 import { RoutineProposals } from "@/ui/features/agent/RoutineProposals";
 import { copyText } from "@/ui/client/browser";
 import { useChat } from "@ai-sdk/react";
@@ -15,7 +17,7 @@ import { useEvents } from "@/ui/client/events";
 import { useTimeOnly } from "@/ui/client/format";
 import { useAgentName } from "@/ui/client/work";
 import { getChatDraft, isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useMarkSeen, useQueueMessage, useWakeUps } from "@/ui/client/sessions";
-import { useChannel, useCompactSession, useDismissChannel, useSessionContext, useSetContext, useTeamTasks } from "@/ui/client/work";
+import { useChannel, useCompactSession, useDismissChannel, useSessionContext, usePrepared, useSetContext, useTeamTasks } from "@/ui/client/work";
 import { Icon } from "@/ui/icons";
 import { useDateTime } from "@/ui/client/format";
 import { MessageSources } from "./MessageSources";
@@ -54,6 +56,8 @@ import { PastWakeUp, WaitingWakeUps, WakeUpMarker } from "./WakeUps";
 import { isWaiting, placeWakeUps } from "./placeWakeUps";
 import type { ShownMessage, WakeUp } from "@/ui/client/contracts.generated";
 
+// What propose_task answers in a chat that shows the task as a card (backend agent/task_setup.py).
+const SET_UP_HERE = /^(Saved \[task:|Started\.|Not set up yet\.)/;
 const COPIED_MS = 1500;
 // Near enough to the end that the "to the latest" arrow isn't needed.
 const FOLLOW_WITHIN_PX = 96;
@@ -302,7 +306,10 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
   const approvals = useApprovals();
   const developer = useDeveloperOptions();
   const pending = useMemo(() => new Map((approvals.data?.approvals ?? []).filter((item) => item.session === session).map((item) => [approvalCall(item.tool_call_id), item])), [approvals.data, session]);
-  const blocks = toBlocks(message, new Set(pending.keys()));
+  // Messages kept ready for the person's Send, each shown where it was written.
+  const prepared = usePrepared(session).data?.messages;
+  const ready = useMemo(() => new Map((prepared ?? []).map((one) => [approvalCall(one.call ?? ""), one.message])), [prepared]);
+  const blocks = toBlocks(message, new Set([...pending.keys(), ...ready.keys()]));
   const merged = mergeResults(blocks, pending);
   const groups = groupApprovals([...pending.values()]);
   const text = textOf(message);
@@ -322,9 +329,15 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
       {merged.map((block) => {
         if (block.kind === "text") return <Markdown key={block.key} text={block.text} sources={sources} />;
         if (block.kind === "trace") return <ThinkingTrace key={block.key} steps={block.steps} running={running && isLast && block.key === blocks[blocks.length - 1]?.key} />;
-        if (block.kind === "results") return <ResultCard key={block.key} parts={block.parts} />;
+        if (block.kind === "results") {
+          // A task set up here has its own card under the messages.
+          const shown = block.parts.filter((part) => toolName(part) !== "propose_task" || (isFinished(part) && !SET_UP_HERE.test(String(part.output))));
+          return shown.length ? <ResultCard key={block.key} parts={shown} /> : null;
+        }
         const { part } = block;
         const name = toolName(part);
+        const written = ready.get(approvalCall(part.toolCallId));
+        if (written) return <PreparedMessageCard key={block.key} message={written} />;
         if (name === "ask_user") return <QuestionPart key={block.key} part={part} session={session} />;
         if (name === "send_mail") return <MailCard key={block.key} part={part} approval={pending.get(part.toolCallId)} />;
         if (name === "record_triage") return <TriageCard key={block.key} part={part} thread={thread} />;
@@ -738,6 +751,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
               {room ? roomBubbles(placed.after) : null}
               {thinking}
               <RoutineProposals session={id} />
+              <TaskCards session={id} />
             </div>
           ) : (
             <>
@@ -745,6 +759,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
               {room ? roomBubbles(placed.after) : null}
               {thinking}
               <RoutineProposals session={id} />
+              <TaskCards session={id} />
             </>
           )}
         </div>

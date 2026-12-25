@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from nexusai.contracts.agent import WaitFor
-from nexusai.contracts.planner import TaskFile, TaskMessage, TaskPerson, TaskStage, TaskStep
+from nexusai.contracts.planner import TaskFile, TaskMessage, TaskPerson, TaskStage, WorkStep
 from nexusai.kernel.database import Database, Migration
 from nexusai.modules.messages.source import room_name
 
@@ -111,8 +111,8 @@ def message(row: Any) -> TaskMessage:
     )  # fmt: skip
 
 
-def step(row: Any) -> TaskStep:
-    return TaskStep(
+def step(row: Any) -> WorkStep:
+    return WorkStep(
         **{
             name: row[name]
             for name in ("id", "text", "state", "person", "result", "source", "at", "waits_text")

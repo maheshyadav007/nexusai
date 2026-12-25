@@ -61,7 +61,7 @@ class TaskMessage(BaseModel):
     sent: str | None = None
 
 
-class TaskStep(BaseModel):
+class WorkStep(BaseModel):
     id: int
     text: str
     state: StepState = "pending"
@@ -127,7 +127,7 @@ class Task(BaseModel):
     # Messages waiting for the person's Send, and people who haven't answered.
     ready: int = 0
     waiting: int = 0
-    steps: list[TaskStep] = Field(default_factory=list)
+    steps: list[WorkStep] = Field(default_factory=list)
     people: list[TaskPerson] = Field(default_factory=list)
     files: list[TaskFile] = Field(default_factory=list)
     messages: list[TaskMessage] = Field(default_factory=list)
@@ -268,7 +268,7 @@ class TaskFileInput(BaseModel):
     name: str = Field(min_length=1, max_length=500)
 
 
-class TaskStepInput(BaseModel):
+class WorkStepInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # An existing step, to keep it.
@@ -294,7 +294,7 @@ class PlanTask(BaseModel):
     done_when: str | None = Field(default=None, max_length=1000)
     sending: Sending | None = None
     nudge_at: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
-    steps: list[TaskStepInput] | None = Field(default=None, max_length=20)
+    steps: list[WorkStepInput] | None = Field(default=None, max_length=20)
     people: list[TaskPersonInput] | None = Field(default=None, max_length=20)
     files: list[TaskFileInput] | None = Field(default=None, max_length=20)
     thread: int | None = None
@@ -370,8 +370,9 @@ class PreparedMessage(BaseModel):
     message: TaskMessage
     # The task's name, for a list across tasks.
     title: str = ""
-    # The chat it was written in.
+    # The chat it was written in, and the tool call that wrote it.
     session: str | None = None
+    call: str | None = None
 
 
 class PreparedMessages(BaseModel):

@@ -159,6 +159,18 @@ import type {
   SnoozeReminder,
   SummarizeThread,
   TaskAction,
+  PlanTask,
+  ChangeStep,
+  HandTask,
+  StartTask,
+  SendMessages,
+  ChangeMessage,
+  MessageAction,
+  GetTask,
+  Task,
+  ListSetUp,
+  ListPrepared,
+  PreparedMessages,
   SaveTodo,
   HabitList,
   ListHabits,
@@ -438,6 +450,14 @@ interface Commands {
   "monitor.seen": [SeeAlerts, AgentDone];
   "tasks.save": [SaveTask, PlannerDone];
   "tasks.remove": [TaskAction, PlannerDone];
+  "tasks.plan": [PlanTask, PlannerDone];
+  "tasks.step": [ChangeStep, PlannerDone];
+  "tasks.hand": [HandTask, PlannerDone];
+  "tasks.restore": [TaskAction, PlannerDone];
+  "tasks.start": [StartTask, PlannerDone];
+  "tasks.send": [SendMessages, PlannerDone];
+  "tasks.message": [ChangeMessage, PlannerDone];
+  "tasks.dontSend": [MessageAction, PlannerDone];
   "todos.save": [SaveTodo, TodoDone];
   "habits.save": [SaveHabit, PlannerDone];
   "habits.step": [StepHabit, PlannerDone];
@@ -640,6 +660,9 @@ interface Queries {
   "run.view": [GetRunView, RunView];
   "run.tree": [GetRunTree, RunSpan];
   "tasks.list": [ListTasks, TaskList];
+  "tasks.get": [GetTask, Task];
+  "tasks.setUp": [ListSetUp, TaskList];
+  "tasks.prepared": [ListPrepared, PreparedMessages];
   "reminders.list": [ListReminders, ReminderList];
   "todos.pins": [ListTodoPins, TodoPins];
   "habits.list": [ListHabits, HabitList];

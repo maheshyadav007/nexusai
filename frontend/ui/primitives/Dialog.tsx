@@ -3,6 +3,7 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
 import type { ReactNode } from "react";
 import { t } from "@/ui/strings";
+import { InDialog } from "./inDialog";
 import { IconButton } from "./IconButton";
 
 const SHAPES = {
@@ -39,7 +40,7 @@ export function Dialog({ title, heading, description, trigger, shape = "dialog",
                 <IconButton icon="close" label={t("common.close")} tooltip={false} />
               </RadixDialog.Close>
             </header>
-            {children}
+            <InDialog value>{children}</InDialog>
           </RadixDialog.Content>
         </RadixDialog.Overlay>
       </RadixDialog.Portal>

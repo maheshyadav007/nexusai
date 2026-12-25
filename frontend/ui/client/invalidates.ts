@@ -49,7 +49,7 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   "schedule.due": ["routine-day", "schedules", "agent-queue"],
   "queue.changed": ["routine-day", "agent-queue", "cockpit", "wakeups"],
   "channel.posted": ["channel", "today"],
-  "tasks.changed": ["tasks", "today", "matters"],
+  "tasks.changed": ["tasks", "prepared", "today", "matters"],
   "reminders.changed": ["reminders", "today", "matters"],
   "todoPins.changed": ["todo-pins"],
   "habits.changed": ["habits"],

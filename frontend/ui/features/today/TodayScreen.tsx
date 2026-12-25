@@ -36,6 +36,7 @@ import { t, tn, type StringKey } from "@/ui/strings";
 import { useOpenItem } from "@/ui/features/agent/routines/useOpenItem";
 import type { DayItem } from "@/ui/features/agent/routines/dayView";
 import { useRoutineActions } from "@/ui/features/agent/routines/useRoutineActions";
+import { ReadyToSend } from "@/ui/features/planner/ReadyToSend";
 import { useTodoDialog } from "@/ui/features/planner/TodoDialog";
 import { useNeeds } from "./useNeeds";
 import { SetupWelcome } from "./FinishSetup";
@@ -320,6 +321,7 @@ export function WaitingOnYou({ inPopover = false, bare = false }: { inPopover?: 
           {allItems.filter((item) => picked.has(item.key)).some((item) => !item.doIt) ? <p className="text-sm text-ink-muted">{t("today.select.review")}</p> : null}
         </>
       ) : null}
+      {selecting ? null : <ReadyToSend />}
       <Presence>
         {groups.map((group) => {
           const item = approvalItem(group);

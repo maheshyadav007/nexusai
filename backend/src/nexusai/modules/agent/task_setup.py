@@ -17,7 +17,7 @@ from nexusai.contracts.planner import (
     Task,
     TaskFileInput,
     TaskPersonInput,
-    TaskStepInput,
+    WorkStepInput,
 )
 from nexusai.kernel import textmatch
 from nexusai.kernel.module import CommandError, Context
@@ -25,6 +25,7 @@ from nexusai.modules.agent import policy, prepared, results, task_runs, tools, w
 from nexusai.modules.documents import module as documents
 from nexusai.modules.mail import module as mail
 from nexusai.modules.messages import store as messages_store
+from nexusai.modules.planner import module as planner
 from nexusai.modules.planner import work
 
 DESCRIPTION = (
@@ -254,6 +255,7 @@ def _seen_before(ctx: Context, session: str, task: Task | None) -> bool:
 def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) -> str:
     """The propose_task tool in a chat with the person."""
     try:
+        planner.due_of(asked.due)
         target, reminder = _target(ctx, session, asked)
     except CommandError as error:
         return results.refused(error)
@@ -378,7 +380,7 @@ def _save(
                 ctx.bus.db, WaitFor.model_validate(step.waits_for.model_dump(exclude_defaults=True))
             )
         steps.append(
-            TaskStepInput(
+            WorkStepInput(
                 text=step.text,
                 person=renamed.get(work.key_of(step.person), step.person),
                 waits_for=wait,
@@ -427,11 +429,11 @@ def _save(
     return int(cast(PlannerDone, done).id or 0)
 
 
-def _with_kept(before: Task, given: list[TaskStepInput], out: list[str]) -> list[TaskStepInput]:
+def _with_kept(before: Task, given: list[WorkStepInput], out: list[str]) -> list[WorkStepInput]:
     """The steps of a task that's going on, with those given changed or added, and none lost."""
     names = {p.id: p.name for p in before.people}
     left = list(given)
-    kept: list[TaskStepInput] = []
+    kept: list[WorkStepInput] = []
     for step in before.steps:
         same = next(
             (g for g in left if work.key_of(g.text) == work.key_of(step.text)
@@ -448,7 +450,7 @@ def _with_kept(before: Task, given: list[TaskStepInput], out: list[str]) -> list
             for name in out
         ):
             kept.append(
-                TaskStepInput(id=step.id, text=step.text, person=names.get(step.person or 0, ""))
+                WorkStepInput(id=step.id, text=step.text, person=names.get(step.person or 0, ""))
             )
     return [*kept, *left]
 
