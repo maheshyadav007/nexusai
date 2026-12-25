@@ -1196,17 +1196,20 @@ class SessionRuntime:
         layers.append(
             Layer("Permission mode", f"PERMISSION MODE: {mode.name}. {mode.instructions}")
         )
-        stable = list(layers)
+        stable, where = list(layers), ""
         if looking is not None and turn is not None:
             seen = looking.found()
-            looked = first_look.layers(seen)
-            layers += looked
+            pushed = [row["id"] for row in (layers[0].record or {}).get("pushed", [])]
+            where = first_look.where(seen, first_look.notes_for(self.ctx, turn["text"], pushed))
             if seen.documents:
                 if layers[0].record is not None:
                     layers[0].record["documents"] = [document.key for document in seen.documents]
-                # Like what a tool showed, each can be cited.
-                with self.db.transaction() as tx:
-                    citations.shown(tx, turn["id"], looked[0].text)
+                layers.append(Layer(first_look.LAYER, first_look.layer(seen.documents)))
+            # Like what a tool showed, each document and each note's source can be cited.
+            with self.db.transaction() as tx:
+                for layer in layers:
+                    if layer.name in ("Memory", first_look.LAYER):
+                        citations.shown(tx, turn["id"], layer.text)
         if engine == "session":
             from nexusai.modules.agent import mail_agent
 
@@ -1217,6 +1220,9 @@ class SessionRuntime:
             if turn is not None:
                 with self.db.transaction() as tx:
                     citations.shown(tx, turn["id"], day)
+        if where:
+            # Close to the question, after everything that could answer it.
+            layers.append(Layer(first_look.WHERE_LAYER, where))
         if subagent:
             card = cards.card(self.db, agent)
             kept = set(card.subagent_context) if card is not None else set()
