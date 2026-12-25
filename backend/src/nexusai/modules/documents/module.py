@@ -49,7 +49,7 @@ from nexusai.kernel.module import CommandError, Context, Module
 from nexusai.modules.documents import pages
 from nexusai.modules.mail import store
 from nexusai.modules.mail.attachments import RISKY_EXTENSIONS
-from nexusai.modules.mail.extract import Extraction, extract_safely
+from nexusai.modules.mail.extract import EXTRACTOR_VERSION, Extraction, extract_safely
 from nexusai.modules.mail.parse import part_bytes
 from nexusai.modules.mail.pst import PST_PART_OFFSET
 from nexusai.modules.mail.pst_worker import read_attachment
@@ -88,6 +88,15 @@ ALTER TABLE message_parts ADD COLUMN extraction_reason TEXT;
 CREATE TABLE home_files (
   id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT NOT NULL UNIQUE, name TEXT NOT NULL, size INTEGER NOT NULL, modified REAL NOT NULL,
   added TEXT NOT NULL, status TEXT NOT NULL, status_reason TEXT, text TEXT NOT NULL DEFAULT '');
+""",
+        ),
+        Migration(
+            # Which version of the file reader each text came from. 0: before this was kept.
+            "documents_reader_version_001",
+            """
+ALTER TABLE documents ADD COLUMN reader_version INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE home_files ADD COLUMN reader_version INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE message_parts ADD COLUMN reader_version INTEGER NOT NULL DEFAULT 0;
 """,
         ),
     ],
@@ -415,21 +424,22 @@ def part_text(ctx: Context, message: int, index: int) -> str:
         return str(rows[0]["text"])
     data = _part_data(ctx, message, index)
     found = extract_safely(rows[0]["filename"], data) if data else Extraction("", "empty")
-    text = found.text
     with ctx.bus.db.transaction() as tx:
-        tx.execute(
-            "UPDATE message_parts SET text = ?, extraction = ?, extraction_reason = ?"
-            " WHERE message = ? AND part_index = ?",
-            (text, found.status, found.reason, message, index),
-        )
-        combined = tx.execute(
-            "SELECT group_concat(text, ' ') FROM message_parts WHERE message = ? AND text != ''",
-            (message,),
-        ).fetchone()[0]
-        tx.execute(
-            "UPDATE mail_search SET attachments = ? WHERE rowid = ?", (combined or "", message)
-        )
-    return text
+        _save_part(tx, message, index, found)
+    return found.text
+
+
+def _save_part(tx: Transaction, message: int, index: int, found: Extraction) -> None:
+    tx.execute(
+        "UPDATE message_parts SET text = ?, extraction = ?, extraction_reason = ?, reader_version = ?"
+        " WHERE message = ? AND part_index = ?",
+        (found.text, found.status, found.reason, EXTRACTOR_VERSION, message, index),
+    )
+    combined = tx.execute(
+        "SELECT group_concat(text, ' ') FROM message_parts WHERE message = ? AND text != ''",
+        (message,),
+    ).fetchone()[0]
+    tx.execute("UPDATE mail_search SET attachments = ? WHERE rowid = ?", (combined or "", message))
 
 
 def extract_message(ctx: Context, message: int) -> None:
@@ -659,6 +669,25 @@ _reader_stop = threading.Event()
 _reader_thread: threading.Thread | None = None
 
 
+def _save_upload_text(tx: Transaction, identifier: int, name: str, found: Extraction) -> None:
+    tx.execute(
+        "UPDATE documents SET text = ?, status = ?, status_reason = ?, reader_version = ? WHERE id = ?",
+        (found.text, found.status, found.reason, EXTRACTOR_VERSION, identifier),
+    )
+    tx.execute("DELETE FROM document_search WHERE rowid = ?", (identifier,))
+    tx.execute(
+        "INSERT INTO document_search (rowid, name, text) VALUES (?, ?, ?)",
+        (identifier, name, found.text),
+    )
+
+
+def _save_home_file(tx: Transaction, identifier: int, found: Extraction) -> None:
+    tx.execute(
+        "UPDATE home_files SET text = ?, status = ?, status_reason = ?, reader_version = ? WHERE id = ?",
+        (found.text, found.status, found.reason, EXTRACTOR_VERSION, identifier),
+    )
+
+
 def _read_pending(ctx: Context) -> bool:
     """Reads one waiting upload. False when there aren't any."""
     rows = ctx.bus.db.fetch_all(
@@ -673,15 +702,7 @@ def _read_pending(ctx: Context) -> bool:
     except OSError:
         found = Extraction("", "failed", "This file is missing from your Home folder.")
     with ctx.bus.unit_of_work() as work:
-        work.tx.execute(
-            "UPDATE documents SET text = ?, status = ?, status_reason = ? WHERE id = ?",
-            (found.text, found.status, found.reason, row["id"]),
-        )
-        work.tx.execute("DELETE FROM document_search WHERE rowid = ?", (row["id"],))
-        work.tx.execute(
-            "INSERT INTO document_search (rowid, name, text) VALUES (?, ?, ?)",
-            (row["id"], row["name"], found.text),
-        )
+        _save_upload_text(work.tx, row["id"], row["name"], found)
         key = f"u:{row['id']}"
         work.emit("documents.changed", {"key": key}, source="documents", trace_id=ctx.trace_id)
         work.emit("document.indexed", {"key": key}, source="documents", trace_id=ctx.trace_id)
@@ -752,10 +773,7 @@ def _read_home_file(ctx: Context) -> bool:
         found = Extraction("", "failed", "This file is missing from your Home folder.")
     key = f"h:{row['id']}"
     with ctx.bus.unit_of_work() as work:
-        work.tx.execute(
-            "UPDATE home_files SET text = ?, status = ?, status_reason = ? WHERE id = ?",
-            (found.text, found.status, found.reason, row["id"]),
-        )
+        _save_home_file(work.tx, row["id"], found)
         work.emit("documents.changed", {"key": key}, source="documents", trace_id=ctx.trace_id)
         work.emit("document.indexed", {"key": key}, source="documents", trace_id=ctx.trace_id)
     return True
@@ -774,7 +792,58 @@ def _read_old_attachment(ctx: Context) -> bool:
     return True
 
 
+def _read_older(ctx: Context) -> bool:
+    """Reads again one file an older reader read. What's there stays findable until it's replaced."""
+    rows = ctx.bus.db.fetch_all(
+        "SELECT 'u' AS kind, id, 0 AS part, name, stored_name AS path, text FROM documents"
+        " WHERE status != 'pending' AND reader_version < :now"
+        " UNION ALL SELECT 'h', id, 0, name, path, text FROM home_files"
+        " WHERE status != 'pending' AND reader_version < :now"
+        " UNION ALL SELECT 'm', p.message, p.part_index, p.filename, '', p.text"
+        " FROM message_parts p JOIN messages m ON m.id = p.message"
+        " WHERE p.kind = 'attachment' AND p.text IS NOT NULL AND p.reader_version < :now"
+        " AND m.folder_role NOT IN ('junk', 'trash') LIMIT 1",
+        {"now": EXTRACTOR_VERSION},
+    )
+    if not rows:
+        return False
+    kind, identifier, part, name, path, old = tuple(rows[0])
+    try:
+        if kind == "m":
+            data = _part_data(ctx, identifier, part)
+        elif kind == "u":
+            data = (_file_folder(ctx) / path).read_bytes()
+        else:
+            data = (ctx.config.home / path).read_bytes()
+    except OSError:
+        data = None
+    found = extract_safely(name, data) if data else Extraction("", "failed")
+    if found.text or (data and not old):
+        engine = semantic.engine()
+        if engine is not None and found.text != old:
+            # Before the new text is saved, so stopping between the two can't lose it.
+            engine.outdate("document", f"m:{identifier}:{part}" if kind == "m" else f"{kind}:{identifier}")
+        with ctx.bus.db.transaction() as tx:
+            if kind == "m":
+                _save_part(tx, identifier, part, found)
+            elif kind == "u":
+                _save_upload_text(tx, identifier, name, found)
+            else:
+                _save_home_file(tx, identifier, found)
+        return True
+    # The file has gone or can't be read now. The older reading is better than none.
+    table, where = ("message_parts", "message = ? AND part_index = ?") if kind == "m" else (
+        "documents" if kind == "u" else "home_files", "id = ? AND 0 = ?")
+    with ctx.bus.db.transaction() as tx:
+        tx.execute(
+            f"UPDATE {table} SET reader_version = ? WHERE {where}",  # noqa: S608
+            (EXTRACTOR_VERSION, identifier, part),
+        )
+    return True
+
+
 def _reader_loop(ctx: Context) -> None:
+    caught_up = True
     while not _reader_stop.is_set():
         try:
             if _home_changed.is_set():
@@ -786,6 +855,15 @@ def _reader_loop(ctx: Context) -> None:
                 # Gently, since people are using the app while this catches up.
                 _reader_stop.wait(BETWEEN_OLD_ATTACHMENTS)
                 continue
+            if _read_older(ctx):
+                caught_up = False
+                _reader_stop.wait(BETWEEN_OLD_ATTACHMENTS)
+                continue
+            if not caught_up:
+                # Said once, not for each file: hundreds can be read again after an update.
+                caught_up = True
+                with ctx.bus.unit_of_work() as work:
+                    work.emit("documents.changed", {}, source="documents", trace_id=ctx.trace_id)
         except Exception:
             log.exception("document_reader_failed")
         _reader_wake.wait(READER_IDLE_SECONDS)

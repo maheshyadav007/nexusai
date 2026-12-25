@@ -2488,7 +2488,7 @@ DUE_LIMIT = 10
 
 
 def _index_health(info: IndexInfo) -> tuple[Any, str]:
-    counts = f"{info.indexed} of {info.total} ready"
+    counts = f"{info.indexed - info.stale} of {info.total} ready"
     if info.state == "off":
         return "off", "Search by meaning is off"
     if info.state == "out_of_date":
@@ -2518,7 +2518,7 @@ def _health(ctx: Context, status: MailStatus) -> list[HealthItem]:
             f"index-{info.kind}",
             f"{INDEX_NAMES[info.kind]} index",
             _index_health(info),
-            "/backoffice?section=local-models",
+            "/settings?section=local-models",
         )
         for info in (meaning.indexes if meaning else [])
     ]
@@ -2720,7 +2720,7 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
                 status="downloading",
                 progress=model.downloaded_bytes,
                 total=model.size_bytes,
-                link="/backoffice?section=local-models",
+                link="/settings?section=local-models",
             )
             for model in semantic_status.models
             if model.state == "downloading"
@@ -2734,7 +2734,7 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
                     status="running",
                     progress=semantic_status.indexed,
                     total=semantic_status.total,
-                    link="/backoffice?section=local-models",
+                    link="/settings?section=local-models",
                 )
             )
     # Reading past mail is one job, shown above with its progress, not again as the queue.
