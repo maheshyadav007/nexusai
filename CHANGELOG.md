@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-25
+
+**Changed**
+- On To do, the days above the list say only their names (Mon, Tue, Wed), so none is cut off beside Posty. Point at one for its date.
+
 ## 2026-12-24
 
 **New**
