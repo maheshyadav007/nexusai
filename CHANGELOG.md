@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-25
+
+**Fixed**
+- Windows: the Back button at the top left can be clicked again in the installed app.
+
 ## 2026-12-24
 
 **New**
