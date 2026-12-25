@@ -18,13 +18,12 @@ import { Pressable } from "@/ui/primitives/Pressable";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { useSidebarCollapsed } from "@/ui/shell/NavSidebar";
 import { Dialog } from "@/ui/primitives/Dialog";
-import { Presence, Rise } from "@/ui/primitives/Motion";
 import { StatusDot } from "@/ui/primitives/StatusDot";
-import { t, tn, type StringKey } from "@/ui/strings";
+import { t, type StringKey } from "@/ui/strings";
 
 type Tone = "done" | "running" | "waiting" | "failed" | "idle";
 
-interface Step {
+export interface SetupStep {
   id: string;
   title: StringKey;
   detail: string;
@@ -40,7 +39,7 @@ export const WELCOME_PARAM = "welcome";
 /** Everything that happens after setup, in one place and in the lead's voice: what it's doing,
  * the one thing it needs from the person, and when the first brief comes. Only what's required:
  * optional extras live in Settings. Gone once all of it is done. */
-function useSteps(): { steps: Step[]; loaded: boolean; failed: boolean } {
+function useSteps(): { steps: SetupStep[]; loaded: boolean; failed: boolean } {
   const ready = useHomeReady();
   const lead = useLeadName();
   const agentName = useAgentName();
@@ -66,22 +65,22 @@ function useSteps(): { steps: Step[]; loaded: boolean; failed: boolean } {
   const briefed = Boolean(today.data?.prep_at);
   const downloading = (mail.data?.total ?? 0) > (mail.data?.done ?? 0);
 
-  const steps: Step[] = [];
+  const steps: SetupStep[] = [];
   if (!hasMail) steps.push({ id: "mail", title: "start.mail.title", detail: t("start.mail.detail", { name: lead }), tone: "waiting", action: { label: "start.connect", href: "/connectors?connector=email" } });
   if (!hasModel) steps.push({ id: "model", title: "start.model.title", detail: t("start.model.detail", { name: lead }), tone: "waiting", action: { label: "start.connect", href: "/settings?section=models" } });
 
-  const reading: Step = { id: "reading", title: "start.reading.title", detail: t("start.reading.waiting"), tone: "idle", extra: <SearchProgress /> };
+  const reading: SetupStep = { id: "reading", title: "start.reading.title", detail: t("start.reading.waiting"), tone: "idle", extra: <SearchProgress /> };
   if (!hasMail) reading.detail = t("start.reading.needsMail");
   else if (state === "failed") Object.assign(reading, { detail: t("start.reading.failed"), tone: "failed", action: { label: "start.retry", run: () => retry.mutate(), loading: retry.isPending }, extra: retry.error ? <p role="alert" className="text-sm text-status-danger">{retry.error.message}</p> : null });
   else if (state === "asking") Object.assign(reading, { detail: t("start.reading.asking", { name: lead }), tone: "waiting", action: { label: "start.reading.keep", run: () => keep.mutate(), loading: keep.isPending } });
   else if (learned) Object.assign(reading, { detail: t("start.reading.done"), tone: "done" });
   else if (downloading) Object.assign(reading, { detail: t("start.reading.downloading", { done: (mail.data?.done ?? 0).toLocaleString(), total: (mail.data?.total ?? 0).toLocaleString() }), tone: "running" });
   // Reading waits until the person has sorted, so the AI never reads what they keep from it.
-  else if (sorting.data?.state === "ready" || sorting.data?.state === "preparing") Object.assign(reading, { detail: t("start.reading.sorting", { name: lead }), tone: "waiting", action: { label: "mail.sort.card.open", href: "/mail/sort" } });
+  else if (sorting.data?.state === "ready" || sorting.data?.state === "preparing") Object.assign(reading, { detail: t("start.reading.sorting", { name: lead }), tone: "waiting", action: { label: "mail.sort.card.open", href: SORT } });
   else if (state === "learning") Object.assign(reading, { detail: t("start.reading.progress", { done: organization.data?.done ?? 0, total: organization.data?.total ?? 0 }), tone: "running" });
   steps.push(reading);
 
-  const questions: Step = { id: "questions", title: "start.questions.title", detail: t("start.questions.later"), tone: "idle" };
+  const questions: SetupStep = { id: "questions", title: "start.questions.title", detail: t("start.questions.later"), tone: "idle" };
   if (met) Object.assign(questions, { detail: t("start.questions.done"), tone: "done" });
   else if (meeting) Object.assign(questions, { detail: t("start.questions.open", { name: lead }), tone: "waiting", action: { label: "start.open", href: `/agent/sessions/${meeting.id}` } });
   // Once the mail is read it starts by itself, with questions about that mail. A button before
@@ -94,7 +93,7 @@ function useSteps(): { steps: Step[]; loaded: boolean; failed: boolean } {
   return { steps, loaded: Boolean(mail.data && model.data && organization.data && sessions.data && today.data), failed: hasMail && state === "failed" };
 }
 
-function StepList({ steps }: { steps: Step[] }) {
+function StepList({ steps }: { steps: SetupStep[] }) {
   return (
     <ol className="flex flex-col">
       {steps.map((step) => (
@@ -126,29 +125,47 @@ function StepList({ steps }: { steps: Step[] }) {
 
 // Without these nothing else can happen, so they keep setup on Today: no Later.
 const NEEDED = new Set(["mail", "model"]);
+const SORT = "/mail/sort";
+export const SORTING = "sorting";
 
-/** Where setup stands, for Today's strip and the sidebar's row: how far along, what's left, and
- *  whether it's on Today or waiting in the sidebar after Later. */
+/** Shown while a new mailbox waits to be sorted, since the AI reads nothing until it is. It stays
+ *  whatever setup's Later says. */
+function useSortStep(): SetupStep | null {
+  const ready = useHomeReady();
+  // Kept current by events (mail.sortChanged), so nothing here asks again on a timer.
+  const data = useQuery({ queryKey: ["mail-sort"], queryFn: () => query("mail.sort.get", {}), enabled: ready }).data;
+  if (data?.state !== "ready" && data?.state !== "preparing") return null;
+  // The same figure the sorting page starts with: what it would keep from the AI.
+  const automated = (data.senders ?? []).filter((sender) => sender.side === "ignores").reduce((n, sender) => n + sender.count, 0) + (data.calendar ?? 0);
+  const detail = data.state === "preparing" ? t("mail.sort.card.preparing") : automated ? t("mail.sort.card.ready", { count: automated.toLocaleString() }) : t("mail.sort.card.none");
+  return { id: SORTING, title: "mail.sort.card.title", detail, tone: "waiting", action: { label: "mail.sort.card.open", href: SORT } };
+}
+
+/** Where setup stands, for Today's letter and the sidebar's row: how far along, the lines the letter
+ *  shows, and whether it's on Today or waiting in the sidebar after Later. */
 export function useSetup() {
   const onboarding = useOnboarding();
   const { steps, loaded, failed } = useSteps();
-  const done = steps.filter((step) => step.tone === "done").length;
-  const needed = steps.some((step) => NEEDED.has(step.id) && step.tone !== "done");
-  const unfinished = Boolean(loaded && onboarding.data?.completed && done < steps.length);
+  const sort = useSortStep();
+  const left = steps.filter((step) => step.tone !== "done");
+  const needed = left.some((step) => NEEDED.has(step.id));
+  const unfinished = Boolean(loaded && onboarding.data?.completed && left.length);
   // Later moves it to the sidebar, except when reading failed or something needed is missing.
   const onToday = unfinished && (failed || needed || !onboarding.data?.checklist_dismissed);
-  return { steps, done, total: steps.length, failed, needed, onToday, inSidebar: unfinished && !onToday };
+  // Until it's sorted the AI reads nothing, so that line is first, and reading's own step isn't said too.
+  const now = left.filter((step) => (needed ? NEEDED.has(step.id) || step.tone === "failed" : step.action || step.tone === "running") && step.action?.href !== SORT);
+  const going = !onToday ? [] : now.length || sort ? now : left.slice(0, 1);
+  const lines = sort ? [sort, ...going] : going;
+  return { steps, lines, done: steps.length - left.length, total: steps.length, canWait: !failed && !needed, inSidebar: unfinished && !onToday };
 }
 
-export function FinishSetup() {
-  const dismiss = useDismissChecklist();
+/** Posty's hello, once, right after setup: what happens next. The letter then carries what's left. */
+export function SetupWelcome() {
   const lead = useLeadName();
-  const { steps, done, total, failed, needed, onToday: showing } = useSetup();
+  const { steps, lines } = useSetup();
+  const showing = lines.length > 0;
   const [open, setOpen] = useState(false);
   const [welcome, setWelcome] = useState(false);
-  // Only what's left, one action each; with something needed missing, just that first.
-  const left = steps.filter((step) => step.tone !== "done");
-  const first = needed ? left.filter((step) => NEEDED.has(step.id) || step.tone === "failed") : left;
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (!params.has(WELCOME_PARAM)) return;
@@ -162,31 +179,23 @@ export function FinishSetup() {
       setWelcome(false);
     }
   }, [welcome, showing]);
-  const close = (next: boolean) => setOpen(next);
   return (
-    <>
-      <Dialog title={t("start.welcome.title", { name: lead })} description={t("start.welcome.description")} open={open} onOpenChange={close}>
-        <StepList steps={steps} />
-        <footer className="mt-4 flex justify-end">
-          <Button variant="primary" onClick={() => close(false)}>{t("start.welcome.close")}</Button>
-        </footer>
-      </Dialog>
-      <Presence>
-        {showing ? (
-          <Rise as="section" key="finish-setup" aria-label={t("finish.strip", { done, total })} data-testid="finish-setup" className={`flex flex-col gap-3 rounded-lg border bg-surface-raised p-4 ${needed || failed ? "border-accent-default/40" : "border-line-subtle"}`}>
-            <header className="flex items-center justify-between gap-3">
-              <h2 className="text-md font-medium tabular-nums text-ink-primary">{t("finish.strip", { done, total })}</h2>
-              {needed || failed ? null : <Button onClick={() => dismiss.mutate(false)}>{t("finish.later")}</Button>}
-            </header>
-            <ol aria-hidden className="grid grid-flow-col gap-1">
-              {steps.map((step, index) => <li key={step.id} className={`h-1 rounded-full ${index < done ? "bg-status-success" : "bg-line-subtle"}`} />)}
-            </ol>
-            <StepList steps={first} />
-            {first.length < left.length ? <p className="text-sm text-ink-muted">{tn("finish.more", left.length - first.length)}</p> : null}
-          </Rise>
-        ) : null}
-      </Presence>
-    </>
+    <Dialog title={t("start.welcome.title", { name: lead })} description={t("start.welcome.description")} open={open} onOpenChange={setOpen}>
+      <StepList steps={steps} />
+      <footer className="mt-4 flex justify-end">
+        <Button variant="primary" onClick={() => setOpen(false)}>{t("start.welcome.close")}</Button>
+      </footer>
+    </Dialog>
+  );
+}
+
+/** How far setup is, as a ring that fills. */
+export function SetupRing({ done, total }: { done: number; total: number }) {
+  return (
+    <svg aria-hidden viewBox="0 0 36 36" className="h-4 w-4 shrink-0 -rotate-90">
+      <circle cx="18" cy="18" r="14" fill="none" strokeWidth="5" className="stroke-line-strong" />
+      <circle cx="18" cy="18" r="14" fill="none" strokeWidth="5" className="stroke-status-success" strokeDasharray={`${(88 * done) / Math.max(1, total)} 88`} />
+    </svg>
   );
 }
 
@@ -198,18 +207,12 @@ export function SetupRow() {
   const router = useRouter();
   if (!setup.inSidebar) return null;
   const count = t("nav.setup.count", { done: setup.done, total: setup.total });
-  const ring = (
-    <svg aria-hidden viewBox="0 0 36 36" className="h-4 w-4 shrink-0 -rotate-90">
-      <circle cx="18" cy="18" r="14" fill="none" strokeWidth="5" className="stroke-line-subtle" />
-      <circle cx="18" cy="18" r="14" fill="none" strokeWidth="5" className="stroke-status-success" strokeDasharray={`${(88 * setup.done) / Math.max(1, setup.total)} 88`} />
-    </svg>
-  );
   const open = () => back.mutate(true, { onSuccess: () => router.push("/today") });
   return (
     <li data-testid="nav-setup" className="mt-1">
       <Tooltip content={t("nav.setup.about")} side="right">
         <Pressable onClick={open} aria-label={`${t("nav.setup")} ${count}`} className={`focus-ring press flex w-full items-center gap-2 rounded-md px-2 py-1 text-md text-ink-secondary hover:bg-hover hover:text-ink-primary ${collapsed ? "justify-center" : ""}`}>
-          {ring}
+          <SetupRing done={setup.done} total={setup.total} />
           {collapsed ? null : <><span className="flex-1 text-left">{t("nav.setup")}</span><span className="text-sm tabular-nums text-ink-muted">{count}</span></>}
         </Pressable>
       </Tooltip>

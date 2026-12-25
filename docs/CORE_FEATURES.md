@@ -24,7 +24,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | FR-2 | A wrong mail server, user or password says what's wrong in plain words, and setup stays on that step | 🟡 |
 | FR-3 | Closing the app mid-setup resumes at the same step next time | 🟡 |
 | FR-4 | The inbox opens while mail is still downloading, with progress shown | 🟡 |
-| FR-5 | A finish-setup checklist shows what's left and disappears when done | 🟡 |
+| FR-5 | What's left of setup is the first line of Today's letter, with a filled button, and goes when done | 🟡 |
 | FR-6 | Every empty page says what will appear there and how | 🟡 |
 
 ## 2. Shell and navigation
