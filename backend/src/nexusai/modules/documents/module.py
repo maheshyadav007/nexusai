@@ -378,6 +378,117 @@ def list_documents(query: ListDocuments, ctx: Context) -> DocumentLibrary:
     )
 
 
+def _own_text(ctx: Context, key: str) -> str:
+    """What an uploaded file, or one made in Home, says."""
+    kind, identifier = key.split(":")
+    table = {"u": "documents", "h": "home_files"}[kind]
+    rows = ctx.bus.db.fetch_all(f"SELECT text FROM {table} WHERE id = ?", (int(identifier),))  # noqa: S608
+    return str(rows[0]["text"] or "") if rows else ""
+
+
+# How many files with the most of the words are read to check them.
+LOOKED_INTO = 20
+LOOK_LINE = 200
+
+
+def look(ctx: Context, words: list[str], text: str, limit: int) -> list[DocumentRow]:
+    """The few documents that stand out for what the person wrote, best first, for the look an
+    agent is given before it starts. Unlike the search, not every word has to be there, and
+    nothing is given rather than a weak match: a name holding one of the words, a text holding at
+    least two and half of them, or one that stands out by meaning. Mail's attachments are found by
+    name and meaning only, and never when the mail is kept from the AI.
+    shortcut: home files' text is scanned, not indexed; move it to FTS5 if a Home holds thousands."""
+    if not words:
+        return []
+    db = ctx.bus.db
+    uploads = db.fetch_all("SELECT id, name FROM documents")
+    homes = db.fetch_all("SELECT id, name FROM home_files")
+    any_name = " OR ".join(["p.filename LIKE ?"] * len(words))
+    visible = f"m.folder_role NOT IN ('junk', 'trash') AND NOT {store.hidden_from_ai('t.category')}"
+    mail = (
+        "message_parts p JOIN messages m ON m.id = p.message JOIN threads t ON t.id = m.thread_id"
+    )
+    parts = db.fetch_all(
+        f"SELECT p.message, p.part_index, p.filename AS name FROM {mail}"  # noqa: S608
+        f" WHERE p.kind IN ('attachment', 'risky') AND {visible} AND ({any_name})"
+        " ORDER BY m.date DESC LIMIT 200",
+        [f"%{word}%" for word in words],
+    )
+    names = {
+        **{f"u:{row['id']}": row["name"] for row in uploads},
+        **{f"h:{row['id']}": row["name"] for row in homes},
+        **{f"m:{row['message']}:{row['part_index']}": row["name"] for row in parts},
+    }
+
+    def held(content: str) -> set[str]:
+        """Which of the words start a word in it."""
+        found = set(re.findall(r"[^\W_]+", content.casefold()))
+        return {word for word in words if any(piece.startswith(word) for piece in found)}
+
+    in_name = {key: held(name) for key, name in names.items()}
+    # A word in the name of many files ("report", "plan") says nothing about which one, alone.
+    common = {
+        word
+        for word in words
+        if sum(word in found for found in in_name.values()) > max(limit, len(names) // 5)
+    }
+    ranks: dict[str, tuple[int, int]] = {
+        key: (IN_NAME, len(found))
+        for key, found in in_name.items()
+        if found - common or len(found) > 1
+    }
+    # In the text, one word is chance unless it's all there is to go on.
+    enough = max(min(2, len(words)), (len(words) + 1) // 2)
+    some = {
+        f"u:{row['rowid']}"
+        for row in db.fetch_all(
+            "SELECT rowid FROM document_search WHERE document_search MATCH ? ORDER BY rank LIMIT ?",
+            (" OR ".join(f'"{word}"*' for word in words), LOOKED_INTO),
+        )
+    }
+    many = " + ".join(["(text LIKE ?)"] * len(words))
+    some |= {
+        f"h:{row['id']}"
+        for row in db.fetch_all(
+            f"SELECT id, {many} AS held FROM home_files WHERE held >= ?"  # noqa: S608
+            " ORDER BY held DESC, modified DESC LIMIT ?",
+            (*(f"%{word}%" for word in words), enough, LOOKED_INTO),
+        )
+    }
+    for key in some - ranks.keys():
+        count = len(held(_own_text(ctx, key)))
+        if count >= enough:
+            ranks[key] = (IN_TEXT, count)
+    meant: dict[str, str] = {}
+    engine = semantic.engine()
+    if engine is not None and engine.is_ready():
+        meant = {hit.ref: hit.excerpt for hit in engine.search(text, {"document"}, limit)}
+    order = list(meant)
+    for key in order:
+        # Both by its words and by its meaning is better than either.
+        kind_of, count = ranks.get(key, (BY_MEANING, 0))
+        ranks[key] = (kind_of, count + 1)
+    best = sorted(
+        ranks,
+        key=lambda key: (*ranks[key], -order.index(key) if key in meant else -len(order)),
+        reverse=True,
+    )[:limit]
+    found = []
+    for key in best:
+        try:
+            document = _find(ctx, key)
+        except CommandError:
+            continue
+        line = None
+        if document.source != "email":
+            # The line with the most of the words, or the part that means the same.
+            lines = _own_text(ctx, key).splitlines()
+            fits = max(lines, key=lambda one: len(held(one)), default="")
+            line = " ".join((fits if held(fits) else meant.get(key, "")).split())[:LOOK_LINE]
+        found.append(document.model_copy(update={"line": line or None}))
+    return found
+
+
 def _file_type(name: str) -> str:
     extension = name.rsplit(".", 1)[-1].lower() if "." in name else ""
     return next((kind for kind, known in FILE_TYPES.items() if extension in known), "other")

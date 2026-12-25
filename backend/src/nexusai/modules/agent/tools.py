@@ -52,6 +52,7 @@ from nexusai.modules.agent import (
     clock,
     drafts,
     file_search,
+    findings,
     gateway,
     installs,
     jobs,
@@ -1202,15 +1203,16 @@ class _WriteMemory(BaseModel):
         description="What it's about. me: who they are. person: someone they work with. project:"
         " what it is, who's in it. style: how they like things done. found: what you worked out"
         " with tools, not what they said: a link or path, a fact about a project, the way that"
-        " finally worked. It's used from the next chat, with no quote needed. Empty if none fits.",
+        " worked. It's used from the next chat, with no quote needed. Empty if none fits.",
     )
     scope: _MemoryScope = Field(default_factory=_MemoryScope)
     evidence: list[str] = Field(
         default_factory=list,
         max_length=20,
         description="Their exact words from this chat, quoted, when it is what they said; or ids"
-        " from read_feedback. Leave it empty for something you only noticed about them: it is then"
-        " kept as a suggestion they confirm later. Topic found needs none.",
+        " from read_feedback. With topic found, the marker of the mail or document it's from, if"
+        " any. Leave it empty for something you only noticed about them: it is then kept as a"
+        " suggestion they confirm later.",
     )
     replaces: int | None = Field(
         None, description="The id of a memory this changes, from read_memory, so it isn't doubled."
@@ -1315,24 +1317,13 @@ MIN_QUOTED_WORDS = 3
 MEMORY_AGENT = {"everyone": "all", "lead": "session", "posty": "session", "brief": "daily-prep"}
 
 
-def is_finding(agent: str, kind: str, topic: str, quoted: bool) -> bool:
-    """A link, a project fact or a way that worked, found by the agent itself: used at once (the
-    person, 2026-12-25). Only ever a fact. A guess about the person still waits for them, and so
-    does anything from the Mail agent, which reads what anyone sends."""
-    return (
-        agent != "mail"
-        and kind == "fact"
-        and (topic == "found" or topic == "project" and not quoted)
-    )
-
-
-def write_status(agent: str, quoted: bool, read_mail: bool) -> str:
-    """Who is behind a write decides its status (decision 3): the person's words quoted in a
-    chat that read no mail make it active; in one that did, the person sees it first; anything
-    else, and anything the Mail agent writes, is proposed."""
+def write_status(agent: str, quoted: bool, read_mail: bool, kind: str = "instruction") -> str:
+    """Who is behind a write decides its status (decision 3): the person's words quoted make it
+    active, except that an instruction from a chat that read mail is shown to the person first;
+    anything else, and anything the Mail agent writes, is proposed."""
     if agent == "mail" or not quoted:
         return "proposed"
-    return "ask" if read_mail else "active"
+    return "ask" if read_mail and kind != "fact" else "active"
 
 
 class _SearchDocuments(BaseModel):
@@ -3508,10 +3499,13 @@ def build_tools(
 
     def _past_limit(name: str) -> str | None:
         used[name] += 1
-        if used[name] <= LIMITS[name]:
+        # A chat may teach more than one mail does.
+        chats = name == "write_memory" and cards.engine(ctx.bus.db, _speaker()) == "session"
+        most = memory_rows.LIMITS["write_memory_chat"] if chats else LIMITS[name]
+        if used[name] <= most:
             return None
         return results.not_done(
-            f"{name} was already called {LIMITS[name]} times in this run, the most it may",
+            f"{name} was already called {most} times in this run, the most it may",
             "limit",
             changed="",
             next_move="Don't call it again; carry on with the task or answer the person.",
@@ -3525,65 +3519,72 @@ def build_tools(
         row = memory_rows.resolve(ctx, id, answer, text, actor="person", origin="chat")  # type: ignore[arg-type]  # schema limits answer
         return f"Memory {id} is now {row.status}. Thank them in a few words; don't repeat it."
 
-    def _keep_finding(speaker: str, text: str, replaces: int | None, forget: bool) -> str:
-        """Kept for the agent that found it (Posty reads every agent's), with the chat it's from."""
-        from nexusai.modules.agent import memory_rows, night_shift
-
-        if night_shift.personal(text):
-            return results.not_done(
-                "that's too personal or secret to keep",
-                "bad_input",
-                next_move="Carry on without saving it.",
-            )
-        name = cards.name(ctx.bus.db, speaker)
+    def _keep_finding(
+        speaker: str, text: str, evidence: list[str], replaces: int | None, forget: bool
+    ) -> str:
+        """Kept for the agent that found it (Posty reads every agent's), with the chat it's from
+        and the mail or documents it names, when this run was shown them."""
         turns = ctx.bus.db.fetch_all(
             "SELECT id, text FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1",
             (session,),
         )
-        evidence = [f"chat:{session}#{t['id']} {' '.join(t['text'].split())[:80]}" for t in turns]
-        if replaces is not None:
-            old = next((r for r in memory_rows.listing(ctx) if r.id == replaces), None)
-            if (
-                old is None
-                or old.topic != memory_rows.FOUND
-                or old.status != "active"
-                or memory_rows.PERSON in night_shift.authors(ctx.bus.db, old)
-            ):
+        came_from = [
+            f"chat:{session}#{turn['id']} {' '.join(turn['text'].split())[:80]}" for turn in turns
+        ]
+        if turns:
+            shown = {
+                (row["kind"], row["ref"])
+                for row in ctx.bus.db.fetch_all(
+                    "SELECT kind, ref FROM agent_turn_sources WHERE turn = ?", (turns[0]["id"],)
+                )
+            }
+            named = citations.MARKER.finditer(" ".join([text, *evidence]))
+            came_from += [
+                citations.mark(m.group(1), m.group(2))
+                for m in named
+                if (m.group(1), m.group(2)) in shown
+            ]
+        kept = findings.keep(
+            ctx,
+            citations.MARKER.sub("", text),
+            source=cards.name(ctx.bus.db, speaker),
+            agent=cards.engine(ctx.bus.db, speaker),
+            evidence=came_from,
+            replaces=replaces,
+            forget=forget,
+        )
+        number = kept.row.id if kept.row else replaces
+        match kept.outcome:
+            case "kept":
+                return f"Noted as memory {number}, used from the next chat. No need to mention it."
+            case "changed":
+                return f"Changed memory {number}, used from the next chat. No need to mention it."
+            case "stopped":
+                return f"Stopped using memory {number}. Carry on."
+            case "known":
+                return f"Already known as memory {number}. Carry on."
+            case "declined":
+                return "They already said no to this. Nothing more to do."
+            case "personal":
                 return results.not_done(
-                    f"memory {replaces} isn't something an agent found, so it isn't yours to change",
+                    "that's too personal or secret to keep",
+                    "bad_input",
+                    next_move="Carry on without saving it.",
+                )
+            case "order":
+                return results.not_done(
+                    "that says what to do, and only the person can set a rule",
+                    "bad_input",
+                    next_move="If it's a fact, write it as one, like 'The report is at…'. If they"
+                    " asked for it, use kind instruction and quote their words.",
+                )
+            case "not_yours":
+                return results.not_done(
+                    f"memory {replaces} isn't something an agent found, so changing it needs their"
+                    " own words, quoted",
                     "bad_input",
                     next_move="Leave replaces out to keep this beside it.",
                 )
-            changes: dict[str, Any] = (
-                {"expires_at": memory_rows.now()}
-                if forget
-                else {"text": text, "evidence": [*old.evidence, *evidence], "expires_at": None}
-            )
-            memory_rows.edit(
-                ctx, old.id, old.version, author=name, status="active", source=name, **changes
-            )
-            return f"{'Stopped using' if forget else 'Changed'} memory {old.id}. Carry on."
-        same = [
-            r
-            for r in memory_rows.listing(ctx, kind="fact")
-            if not r.expired and night_shift.says_same(r.text, text)
-        ]
-        if any(r.status == "declined" for r in same):
-            return "They already said no to this. Nothing more to do."
-        if any(r.status == "active" for r in same):
-            return "It's already known. Carry on."
-        row, _ = memory_rows.write(
-            ctx,
-            text=text,
-            kind="fact",
-            source=name,
-            status="active",
-            agent=cards.engine(ctx.bus.db, speaker),
-            evidence=evidence,
-            topic=memory_rows.FOUND,
-            merge=False,
-        )
-        return f"Kept as memory {row.id}, used from the next chat. No need to mention it."
 
     def write_memory(
         text: str,
@@ -3620,9 +3621,10 @@ def build_tools(
             len(_plain_words(q).split()) >= MIN_QUOTED_WORDS and _plain_words(q) in said
             for q in quotes
         )
-        if is_finding(speaker, kind, topic, quoted):
-            return _keep_finding(speaker, text, replaces, forget)
-        status = write_status(speaker, quoted, _is_untrusted(ctx, session))
+        engine = cards.engine(ctx.bus.db, speaker)
+        if findings.is_finding(engine, kind, topic, text, quoted):
+            return _keep_finding(speaker, text, evidence or [], replaces, forget)
+        status = write_status(engine, quoted, _is_untrusted(ctx, session), kind)
         who = "every agent" if target == "all" else cards.name(ctx.bus.db, target)
         where = f"{who} › Your {'instructions' if kind == 'instruction' else 'memory'}"
         old = None
@@ -4407,13 +4409,14 @@ def build_tools(
             _WriteMemory,
             'Keep a lasting instruction ("always", "never", "from now on") or fact the person'
             " gives, for the agent it's for. Their words quoted in evidence save it at once;"
-            " anything you only noticed is kept as a suggestion for them to confirm.",
+            " what you found out yourself (topic found) is saved at once too. Anything else you"
+            " only noticed is kept as a suggestion for them to confirm.",
         ),
         (
             read_memory,
             _ReadMemory,
             "Look up what's remembered about the person and their world: by words, id, kind or"
-            " status. What you were given came from a simple search, so more may exist.",
+            " status. The app already searched it with their message, so use other words.",
         ),
         *suggesting,
         (

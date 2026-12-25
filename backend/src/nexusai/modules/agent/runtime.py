@@ -46,6 +46,7 @@ from nexusai.modules.agent import (
     citations,
     context,
     delete_chat,
+    first_look,
     gateway,
     guard,
     knowledge,
@@ -1107,6 +1108,17 @@ class SessionRuntime:
             keep = routines.allowed_tools(self.ctx, routine, [tool.name for tool in built])
             built = [tool for tool in built if tool.name in keep]
             shown = None
+        # What they typed is looked up in their documents while memory is searched, so the model
+        # starts from both and needn't ask for either.
+        looking = (
+            first_look.start(self.ctx, turn["text"], mode)
+            if turn is not None
+            and origin == PERSON
+            and engine != "mail"
+            and not subagent
+            and any(tool.name == "search_documents" for tool in built)
+            else None
+        )
         # The prompt speaks only of tools this run has, so a small model isn't sent looking.
         layers = knowledge.layers_for(
             self.ctx,
@@ -1188,6 +1200,15 @@ class SessionRuntime:
             Layer("Permission mode", f"PERMISSION MODE: {mode.name}. {mode.instructions}")
         )
         stable = list(layers)
+        seen = looking.found() if looking is not None else []
+        if seen and turn is not None:
+            text = first_look.layer(seen)
+            layers.append(Layer(first_look.LAYER, text))
+            if layers[0].record is not None:
+                layers[0].record["documents"] = [document.key for document in seen]
+            # Like what a tool showed, each can be cited.
+            with self.db.transaction() as tx:
+                citations.shown(tx, turn["id"], text)
         if engine == "session":
             from nexusai.modules.agent import mail_agent
 

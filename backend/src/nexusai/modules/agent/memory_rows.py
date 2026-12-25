@@ -1,8 +1,8 @@
 """M3 Memory: what's believed or asked, one row each, with every edit kept as a version.
 
-A row is active only when the person is behind it (the caller says which); anything else is
-proposed and never pushed. Every way of deciding a proposal goes through resolve, so a decided
-row isn't asked about again (docs/INTELLIGENCE_LAYER.md §8)."""
+A row is active only when the person is behind it, or an agent found it out itself as a plain fact
+(findings.py); the caller says which. Anything else is proposed and never pushed. Every way of
+deciding a proposal goes through resolve, so a decided row isn't asked about again (docs/INTELLIGENCE_LAYER.md §8)."""
 
 import json
 from collections.abc import Collection, Iterable
@@ -49,9 +49,10 @@ FOUND: MemoryTopic = "found"
 
 
 # Every limit on memory work, counted in code in one table (IL-34). Past one, the tool says so and
-# does nothing. read_memory's is for a run judging mail (a chat reads as it needs); the last is
-# how many times a day Posty asks about guesses in passing (asks.py).
-LIMITS = {"write_memory": 3, "read_memory": 2, "asks_per_day": 1}
+# does nothing. write_memory's is raised for a chat with Posty. read_memory's is for a run judging mail (a
+# chat reads as it needs); the last is how many times a day Posty asks about guesses in passing
+# (asks.py).
+LIMITS = {"write_memory": 3, "write_memory_chat": 10, "read_memory": 2, "asks_per_day": 1}
 
 
 def now() -> str:

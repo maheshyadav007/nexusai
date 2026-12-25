@@ -63,7 +63,7 @@ def test_pushed_rows_come_with_a_header_saying_what_and_why(
     """IL-28."""
     save_fact(client, script)
     memory = layers(client, text="Who owns the modem bugs?")["Memory"]
-    assert memory.startswith("Pushed: 0 instructions, 1 facts (matched on")
+    assert memory.startswith("Searched for this run: 0 instructions, 1 facts (matched on")
     assert "read_memory" in memory and "Arun owns the modem bugs" in memory
 
 

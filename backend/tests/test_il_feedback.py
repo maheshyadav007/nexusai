@@ -113,7 +113,9 @@ def test_an_answer_in_chat_resolving_a_suggestion_is_one_answered_row(
     run_tool(
         client,
         script,
-        ToolCall("w", "write_memory", {"text": "Arun owns modem bugs", "kind": "fact"}),
+        ToolCall(
+            "w", "write_memory", {"text": "Arun owns modem bugs", "kind": "fact", "topic": "habit"}
+        ),
         "ok",
     )
     [row] = client.post("/api/queries/memory.list", json={}).json()["rows"]

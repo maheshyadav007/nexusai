@@ -12,8 +12,10 @@ from nexusai.modules.agent import (
     briefs,
     cards,
     feedback,
+    first_look,
     mail_agent,
     memory_rows,
+    policy,
     prompts_builder,
     recall,
     signals,
@@ -36,6 +38,7 @@ TRUST = {
     "What you corrected": "yours",
     "The brief on Today now": "mixed",
     "Your day": "mixed",
+    "Documents that may help": "mixed",
     "What the mailbox shows": "counted",
     "Memory": "yours",
 }
@@ -249,6 +252,14 @@ def agent_preview(ctx: Context, agent: str, text: str, thread: int | None = None
         tools=sorted(starting) if starting is not None else None,
         scratch="your scratch folder",
     )
+    # As a message typed to it would be looked up (runtime.py).
+    looking = (
+        first_look.start(ctx, text, policy.mode_for_context(ctx.bus.db, {}))
+        if text and engine != "daily-prep"
+        else None
+    )
+    if seen := looking.found() if looking is not None else []:
+        layers.append(Layer(first_look.LAYER, first_look.layer(seen)))
     masking = DataGuard(ctx.bus.db, guards.load_rules(ctx.config.home))
     masked = [Layer(layer.name, masking.mask(layer.text)) for layer in layers]
     return MailPreview(

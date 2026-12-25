@@ -2,9 +2,10 @@
 themselves, so agents know them from the next run on (docs/NIGHT_SHIFT_PLAN.md). What they did,
 rather than said, is grouped by code in night_groups.py and saved here.
 
-Code collects, checks and saves. The model does one thing: say what a batch of messages shows.
-What it answers is never trusted: a note is active only when code finds it said outright, in the
-person's own words, in a chat that read nobody else's."""
+Code collects, checks and saves. The model does one thing at a time: say what a batch of messages
+shows, then what the work done for them found out. What it answers is never trusted: a note about
+the person is active only when code finds it said outright, in their own words, and what the work
+found is only ever a fact (findings.py), so nothing read in a mail can become an instruction."""
 
 import calendar
 import json
@@ -15,12 +16,19 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import partial
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import structlog
 from pydantic import BaseModel, Field, ValidationError
 
-from nexusai.contracts.agent import GuardRules, MemoryRow, MemoryTopic, NightPart, NightRun
+from nexusai.contracts.agent import (
+    GuardRules,
+    MemoryRow,
+    MemoryTopic,
+    NightEvery,
+    NightPart,
+    NightRun,
+)
 from nexusai.kernel import textmatch
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.logging import SECRET_VALUES
@@ -59,6 +67,11 @@ INSERT INTO schedules (title, prompt, kind, every, time, enabled)
 READ_AGAIN_MIGRATION = Migration(
     "agent_night_shift_002", "DELETE FROM night_cursors WHERE source LIKE 'chat:%';"
 )
+# The version of each of its own notes that tidying has compared with the rest (night_tidy.py).
+CHECKED_MIGRATION = Migration(
+    "agent_night_shift_003",
+    "CREATE TABLE night_checked (memory INTEGER PRIMARY KEY, version INTEGER NOT NULL);",
+)
 AGENT = "night-shift"
 SINCE = "since"
 LOOK_BACK = timedelta(days=30)
@@ -68,6 +81,11 @@ MOST_NEW = 10
 BACK: dict[str, Any] = {"expires_at": None, "replaced_by": None}
 BATCH_MESSAGES = 20
 BATCH_CHARS = 8000
+# Of the work done for one message: its last tools, and how much of each is read.
+MOST_CALLS = 6
+ASKED_CHARS = 200
+RETURNED_CHARS = 500
+ANSWER_CHARS = 1000
 MOST_KNOWN = 24
 MOST_EVIDENCE = 20
 MOST_NOTE_CHARS = 200
@@ -83,32 +101,6 @@ def part_on(ctx: Context, part: NightPart) -> bool:
         "SELECT value FROM agent_defaults WHERE key = ?", (f"night_{part}",)
     )
     return not rows or rows[0]["value"] == "1"
-
-
-# Tools that show the model nobody else's words. A chat that used any other only proposes, so a
-# new tool is unsafe until it's listed here.
-OWN_WORDS_TOOLS = frozenset(
-    {
-        "answer_suggestions",
-        "ask_user",
-        "create_reminders",
-        "create_routine",
-        "create_tasks",
-        "find_tools",
-        "list_routines",
-        "list_skills",
-        "load_skill",
-        "notify_person",
-        "read_memory",
-        "read_skill_file",
-        "save_checkpoint",
-        "suggest",
-        "team_roster",
-        "tell",
-        "update_plan",
-        "write_memory",
-    }
-)
 
 
 # The person's own words
@@ -320,11 +312,21 @@ class Said:
     mixed: bool
 
 
+@dataclass(frozen=True)
+class Work:
+    """What the assistant did for one message: the tools it used, what they returned and its
+    answer, each cut short."""
+
+    turn: int
+    text: str
+
+
 @dataclass
 class Batch:
     session: str
     through: int
     messages: list[Said] = field(default_factory=list)
+    work: list[Work] = field(default_factory=list)
 
 
 def _set_cursor(tx: Any, source: str, last: object) -> None:
@@ -371,7 +373,7 @@ def next_batch(ctx: Context) -> Batch | None:
         session = str(first[0]["session"])
         batch = Batch(session, 0)
         kept_out = read_hidden_mail(db, session)
-        size = 0
+        size = worked = 0
         for row in db.fetch_all(
             f"SELECT t.id, t.text {_UNREAD} AND t.session = ? ORDER BY t.id LIMIT 200",  # noqa: S608
             (since, session),
@@ -380,18 +382,58 @@ def next_batch(ctx: Context) -> Batch | None:
             useful = (
                 not kept_out and len(tokens(words)) >= FEWEST_WORDS and not in_hidden(db, words)
             )
-            if useful and batch.messages and size + len(words) > BATCH_CHARS:
+            done = "" if kept_out else work_of(db, int(row["id"]))
+            if (useful and batch.messages and size + len(words) > BATCH_CHARS) or (
+                done and batch.work and worked + len(done) > BATCH_CHARS
+            ):
                 break
             batch.through = int(row["id"])
+            if done:
+                worked += len(done)
+                batch.work.append(Work(int(row["id"]), done))
             if useful:
                 size += len(words)
                 batch.messages.append(Said(int(row["id"]), words, mixed))
                 if len(batch.messages) == BATCH_MESSAGES:
                     break
-        if batch.messages:
+        if batch.messages or batch.work:
             return batch
         with db.transaction() as tx:
             _set_cursor(tx, f"chat:{session}", batch.through)
+
+
+def work_of(db: Database, turn: int) -> str:
+    """What the assistant did for this message, or nothing when it only talked."""
+    from nexusai.modules.agent import ui_stream
+    from nexusai.modules.agent.chat_steps import NOT_STEPS
+
+    stream = [
+        json.loads(row["part"])
+        for row in db.fetch_all("SELECT part FROM agent_parts WHERE turn = ? ORDER BY id", (turn,))
+    ]
+    if not any("toolName" in part for part in stream):
+        return ""
+    try:
+        shown = ui_stream.assemble_messages([{"id": turn, "text": "", "parts": stream}])
+    except KeyError, ValueError:
+        # One damaged answer mustn't stop every night from here on.
+        log.warning("night_shift_answer_unreadable", turn=turn)
+        return ""
+    parts = shown[-1]["parts"]
+    calls, answer = [], ""
+    for part in parts:
+        kind = str(part.get("type", ""))
+        if kind == "text":
+            answer = str(part.get("text", "")).strip() or answer
+        elif kind.startswith("tool-") and part.get("state") == "output-available":
+            name = kind.removeprefix("tool-")
+            if name not in NOT_STEPS:
+                asked = json.dumps(part.get("input") or {}, ensure_ascii=False)[:ASKED_CHARS]
+                output = " ".join(str(part.get("output") or "").split())[:RETURNED_CHARS]
+                calls.append(f"Used {name} {asked}\nIt returned: {output}")
+    if not calls:
+        return ""
+    return "\n".join([*calls[-MOST_CALLS:], f"Answered: {answer[:ANSWER_CHARS]}"])
 
 
 def read_hidden_mail(db: Database, session: str) -> bool:
@@ -446,23 +488,9 @@ def in_hidden(db: Database, words: str) -> bool:
     )
 
 
-def clean(db: Database, session: str) -> bool:
-    """Whether the chat read nobody else's words: no mail, files or rooms, and only tools that
-    show none."""
-    found = db.fetch_all("SELECT untrusted FROM agent_sessions WHERE id = ?", (session,))
-    if not found or found[0]["untrusted"]:
-        return False
-    if db.fetch_all("SELECT 1 FROM agent_room_sessions WHERE session = ?", (session,)):
-        return False
-    used = {
-        json.loads(row["part"]).get("toolName")
-        for row in db.fetch_all(
-            "SELECT part FROM agent_parts WHERE turn IN (SELECT id FROM agent_turns"
-            " WHERE session = ?) AND part LIKE '%\"toolName\"%'",
-            (session,),
-        )
-    }
-    return used - {None} <= OWN_WORDS_TOOLS
+def others_speak(db: Database, session: str) -> bool:
+    """Whether it's a room's chat, where what's typed may be anyone's."""
+    return bool(db.fetch_all("SELECT 1 FROM agent_room_sessions WHERE session = ?", (session,)))
 
 
 # Read
@@ -527,7 +555,79 @@ def read(ctx: Context, batch: Batch, shown: list[MemoryRow]) -> list[_Note]:
     return found
 
 
+class _Found(BaseModel):
+    text: str = Field(min_length=3, max_length=MOST_NOTE_CHARS * 2)
+    quote: str = Field(min_length=3, max_length=1000)
+    id: int | None = Field(None, description="The known note this corrects, if any.")
+
+
+class _SaveFound(BaseModel):
+    notes: list[_Found] = Field(description="Empty when nothing is worth keeping.")
+
+
+def read_work(ctx: Context, batch: Batch) -> list[_Found]:
+    """The same for what the assistant did: a call of its own, so a small model sees one subject."""
+    if not batch.work:
+        return []
+    material = "\n\n".join(work.text for work in batch.work)
+    rows = [
+        r
+        for r in memory_rows.listing(ctx, status="active", kind="fact")
+        if r.topic == memory_rows.FOUND and not r.expired
+    ]
+    near = recall.rank(
+        rows, material, None, recall.Memory(["*"], 0, 0), recall.meaning(material, MOST_KNOWN)
+    ).ranked[:MOST_KNOWN]
+    shown = "\n".join(f"#{r.id} {r.text}" for r in near) or "None yet."
+    result = gateway.call_model(
+        ctx,
+        agent=AGENT,
+        session=None,
+        layers=[gateway.Layer("Agent prompt", prompts_builder.packaged("night-found.md"))],
+        messages=[
+            providers.Message(
+                "user",
+                f"Already known:\n{untrusted(shown)}\n\nWhat the assistant did:\n"
+                f"{untrusted(material)}",
+            )
+        ],
+        tools=[
+            providers.ToolSpec(
+                "save_found", "What's worth keeping, if anything.", _SaveFound.model_json_schema()
+            )
+        ],
+        model_override=cards.model_of(ctx.bus.db, AGENT),
+    )
+    ids = {r.id for r in near}
+    found = []
+    for call in result.tool_calls:
+        listed = call.arguments.get("notes") if call.name == "save_found" else None
+        for item in listed if isinstance(listed, list) else []:
+            try:
+                note = _Found.model_validate(item)
+            except ValidationError:
+                log.info("night_shift_note_malformed")
+                continue
+            if note.id is None or note.id in ids:
+                found.append(note)
+    return found
+
+
 # Check
+
+
+LINK = re.compile(r"\S*[/\\]\S*")
+
+
+def _backs(work: Work, note: _Found) -> bool:
+    """Whether the work holds the note: its quote word for word, its links letter for letter, and
+    every name and number in it."""
+    if not said(note.quote, work.text):
+        return False
+    links = [link.strip(".,;:()[]<>\"'") for link in LINK.findall(note.text)]
+    names = {w for name in NAMES.findall(LINK.sub(" ", note.text)) for w in tokens(name)}
+    held = {*tokens(work.text), *CONNECTING, *tokens(note.text)[:1]}
+    return all(link in work.text for link in links) and names <= held
 
 
 MONTHS = frozenset(name.casefold() for name in calendar.month_name if name)
@@ -656,8 +756,15 @@ def _current(rows: list[MemoryRow], row: MemoryRow | None) -> MemoryRow | None:
 # Save
 
 
-def save(ctx: Context, run: int, batch: Batch, shown: list[MemoryRow], notes: list[_Note]) -> bool:
-    """Checks and saves a batch's notes with its cursor and the run's counts, all or nothing.
+def save(
+    ctx: Context,
+    run: int,
+    batch: Batch,
+    shown: list[MemoryRow],
+    notes: list[_Note],
+    found: list[_Found] | None = None,
+) -> bool:
+    """Checks and saves a batch's notes, and what its work found, with its cursor and the run's counts, all or nothing.
     False when the run has made as many notes as it may: the batch is read again next time, and
     what it already gave only adds evidence it has."""
     db = ctx.bus.db
@@ -671,8 +778,13 @@ def save(ctx: Context, run: int, batch: Batch, shown: list[MemoryRow], notes: li
             continue
         if not private(f"{note.text}\n{note.quote}", rules):
             good.append((note, source))
-    declined = _declined(ctx, [note.text for note, _ in good])
-    counts: Counter[str] = Counter(dropped=len(notes) - len(good))
+    backed: list[tuple[_Found, Work]] = []
+    for finding in found or []:
+        done = next((one for one in batch.work if _backs(one, finding)), None)
+        if done is not None and not in_hidden(db, f"{finding.text} {finding.quote}"):
+            backed.append((finding, done))
+    declined = _declined(ctx, [note.text for note, _ in good] + [f.text for f, _ in backed])
+    counts: Counter[str] = Counter(dropped=len(notes) - len(good) + len(found or []) - len(backed))
     room = True
     with ctx.bus.unit_of_work() as work:
         if not db.fetch_all("SELECT 1 FROM agent_sessions WHERE id = ?", (batch.session,)):
@@ -680,8 +792,19 @@ def save(ctx: Context, run: int, batch: Batch, shown: list[MemoryRow], notes: li
         saved = int(
             work.tx.execute("SELECT saved FROM night_runs WHERE id = ?", (run,)).fetchone()["saved"]
         )
-        trusted = clean(db, batch.session)
-        for note, source in good:
+        trusted = not others_speak(db, batch.session)
+        for finding, done in backed:
+            if saved >= MOST_NEW:
+                room = False
+                break
+            what = (
+                "dropped"
+                if finding.text in declined
+                else _save_found(ctx, work, batch, finding, done)
+            )
+            counts[what] += 1
+            saved += what == "found"
+        for note, source in good if room else ():
             if note.text in declined:
                 counts["dropped"] += 1
                 continue
@@ -694,8 +817,25 @@ def save(ctx: Context, run: int, batch: Batch, shown: list[MemoryRow], notes: li
         if room:
             _set_cursor(work.tx, f"chat:{batch.session}", batch.through)
             counts["batches"] += 1
-        _count(work.tx, run, len(batch.messages) if room else 0, saved, counts)
+        turns = {m.turn for m in batch.messages} | {done.turn for done in batch.work}
+        _count(work.tx, run, len(turns) if room else 0, saved, counts)
     return room
+
+
+def _save_found(ctx: Context, work: Any, batch: Batch, note: _Found, done: Work) -> str:
+    """Kept as Posty would have kept it in the chat, by the same rules."""
+    from nexusai.modules.agent import findings
+
+    kept = findings.keep(
+        ctx,
+        note.text,
+        source=cards.name(ctx.bus.db, AGENT),
+        author=AGENT,
+        evidence=[f"chat:{batch.session}#{done.turn} {' '.join(note.quote.split())}"],
+        replaces=note.id,
+        work=work,
+    )
+    return {"kept": "found", "changed": "changed", "known": "same"}.get(kept.outcome, "dropped")
 
 
 def _count(tx: Any, run: int, read: int, saved: int, counts: Counter[str]) -> None:
@@ -1012,16 +1152,19 @@ def _unfinished(db: Database) -> int | None:
 
 
 def nights(db: Database) -> list[NightRun]:
-    """The latest nights, with what each one noted: the notes it wrote first while it ran, without
-    the ones they declined."""
+    """The latest nights, with what each one noted: the notes it wrote or reworded while it ran,
+    without the ones they declined."""
     found = []
     for row in db.fetch_all(
         "SELECT * FROM night_runs WHERE kind = 'nightly' ORDER BY id DESC LIMIT ?", (NIGHTS_SHOWN,)
     ):
         notes = db.fetch_all(
             "SELECT m.text FROM memory m JOIN memory_versions v ON v.memory = m.id"
-            " WHERE v.author = ? AND v.version = 1 AND m.status != 'declined'"
-            " AND v.time >= ? AND v.time <= ? ORDER BY m.id DESC",
+            " WHERE v.author = ? AND m.status != 'declined' AND v.time >= ? AND v.time <= ?"
+            " AND (v.version = 1 OR json_extract(v.snapshot, '$.text') != (SELECT"
+            " json_extract(p.snapshot, '$.text') FROM memory_versions p"
+            " WHERE p.memory = v.memory AND p.version = v.version - 1))"
+            " GROUP BY m.id ORDER BY m.id DESC",
             (AGENT, row["started"], row["finished"] or memory_rows.now()),
         )
         found.append(
@@ -1036,15 +1179,25 @@ def nights(db: Database) -> list[NightRun]:
     return found
 
 
-def _ran_today(db: Database) -> bool:
+EVERY_KEY = "night_every"
+
+
+def every(db: Database) -> NightEvery:
+    """How many nights from one to the next: each one, until the person changes it."""
+    rows = db.fetch_all("SELECT value FROM agent_defaults WHERE key = ?", (EVERY_KEY,))
+    return cast(NightEvery, int(rows[0]["value"])) if rows else 1
+
+
+def _too_soon(db: Database) -> bool:
+    """Whether the last one that finished is nearer than the person asked for. The clock still
+    comes round every night, so a longer gap needs no schedule of its own."""
     rows = db.fetch_all(
         "SELECT MAX(finished) AS last FROM night_runs WHERE state = 'done' AND kind = 'nightly'"
     )
-    last = rows[0]["last"]
-    return bool(
-        last
-        and datetime.fromisoformat(last).astimezone().date() == datetime.now().astimezone().date()
-    )
+    if not rows[0]["last"]:
+        return False
+    last = datetime.fromisoformat(rows[0]["last"]).astimezone().date()
+    return (datetime.now().astimezone().date() - last).days < every(db)
 
 
 def in_a_chat(db: Database) -> bool:
@@ -1090,7 +1243,7 @@ class NightShift:
         db = self.ctx.bus.db
         if self.stopping.is_set() or (self.thread is not None and self.thread.is_alive()):
             return
-        if not manual and _unfinished(db) is None and _ran_today(db):
+        if not manual and _unfinished(db) is None and _too_soon(db):
             self.settle(queued, "skipped", None)
             return
         if in_a_chat(db):
@@ -1107,14 +1260,10 @@ class NightShift:
             self.thread.start()
 
     def _work(self, queued: int, manual: bool) -> None:
-        from nexusai.modules.agent import night_tidy
-
         try:
             run = self._open()
             try:
                 outcome, error = self._batches(run, manual)
-                if outcome in {"done", "skipped"} and error is None:
-                    night_tidy.run(self.ctx)
             except Exception as problem:
                 if self.stopping.is_set():
                     return
@@ -1154,9 +1303,16 @@ class NightShift:
             )
 
     def _batches(self, run: int, manual: bool) -> tuple[Outcome, str | None]:
-        from nexusai.modules.agent import night_groups
+        """Always in this order: what they corrected, its own notes that are wrong, old or double,
+        what their chats said and found, then what they do again and again."""
+        from nexusai.modules.agent import night_tidy
 
         ctx = self.ctx
+        if stop := self._parts(run, manual, ("corrections",)):
+            return stop
+        if stop := self._stops(manual):
+            return stop
+        night_tidy.run(ctx)
         while True:
             if stop := self._stops(manual):
                 return stop
@@ -1165,15 +1321,31 @@ class NightShift:
                 break
             shown = known(ctx, batch)
             nothing: list[_Note] = []
-            notes = self._ask(partial(read, ctx, batch, shown), nothing)
+            notes = self._ask(partial(read, ctx, batch, shown), nothing) if batch.messages else []
             if notes is None:
                 return "paused", None
-            if not save(ctx, run, batch, shown, notes):
+            none: list[_Found] = []
+            found = self._ask(partial(read_work, ctx, batch), none) if batch.work else []
+            if found is None:
+                return "paused", None
+            if not save(ctx, run, batch, shown, notes, found):
                 return "done", None
-        for part, collect in night_groups.COLLECT.items():
+        if stop := self._parts(run, manual, ("habits", "drafts")):
+            return stop
+        row = ctx.bus.db.fetch_all("SELECT read FROM night_runs WHERE id = ?", (run,))[0]
+        return ("done" if row["read"] else "skipped"), None
+
+    def _parts(
+        self, run: int, manual: bool, parts: tuple[NightPart, ...]
+    ) -> tuple[Outcome, str | None] | None:
+        """What they did rather than said, grouped by code. None to carry on with the rest."""
+        from nexusai.modules.agent import night_groups
+
+        ctx = self.ctx
+        for part in parts:
             if not part_on(ctx, part):
                 continue
-            groups, through = collect(ctx)
+            groups, through = night_groups.COLLECT[part](ctx)
             for group in groups:
                 if stop := self._stops(manual):
                     return stop
@@ -1191,8 +1363,7 @@ class NightShift:
                 if through:
                     with ctx.bus.db.transaction() as tx:
                         _set_cursor(tx, part, through)
-        row = ctx.bus.db.fetch_all("SELECT read FROM night_runs WHERE id = ?", (run,))[0]
-        return ("done" if row["read"] else "skipped"), None
+        return None
 
     def _stops(self, manual: bool) -> tuple[Outcome, str | None] | None:
         """Whether to stop here, between two batches."""

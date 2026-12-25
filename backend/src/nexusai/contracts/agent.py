@@ -1659,6 +1659,10 @@ class SetBuiltInRoutine(BaseModel):
 NightPart = Literal["corrections", "habits", "drafts", "tidy"]
 
 
+# How many nights from one to the next.
+NightEvery = Literal[1, 3, 7]
+
+
 class NightRun(BaseModel):
     """One night of learning about the person: when, how it ended and what it noted."""
 
@@ -1684,6 +1688,7 @@ class ScheduleList(BaseModel):
     # Its agent's name, and HH:MM in this computer's time.
     night_shift_name: str = ""
     night_shift_time: str | None = None
+    night_shift_every: NightEvery = 1
     # The latest nights, newest first.
     nights: list[NightRun] = Field(default_factory=list)
     night_parts: dict[NightPart, bool] = Field(default_factory=dict)
@@ -1708,6 +1713,7 @@ class SetDefaults(BaseModel):
     live_mail_enabled: bool | None = None
     morning_brief_enabled: bool | None = None
     night_shift_enabled: bool | None = None
+    night_shift_every: NightEvery | None = None
     night_parts: dict[NightPart, bool] | None = None
 
 
