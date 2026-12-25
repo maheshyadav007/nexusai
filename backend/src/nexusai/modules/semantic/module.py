@@ -290,9 +290,10 @@ class Engine:
             "off"
             if not self.is_ready()
             else "out_of_date"
-            if stale
+            if stale and kind == MAIL
             else "partial"
-            if indexed < total
+            # Documents are renewed without being asked, so older ones are only work still to do.
+            if stale or indexed < total
             else "current"
         )
         version = store.version(fingerprint)
@@ -418,7 +419,10 @@ class Engine:
         )
 
     def _refill(self, model: str) -> None:
-        """What has no vectors yet: mail, then uploads, then attachments. Nothing is read twice."""
+        """What has no vectors yet: mail, then uploads, then attachments. Documents built with older
+        settings too, once the current reader has read them. Mail waits to be asked (`rebuild`)."""
+        # First, so a change that arrives while this looks is looked for again.
+        self.stale_queue = False
         # Memory first: a handful of short rows, and a run is waiting to recall them. A row's ref
         # carries its version, so an edit is embedded again and the old text never matches.
         done = self.stores[MEMORY].done_refs(model)
@@ -437,19 +441,24 @@ class Engine:
         )
         done = self.stores[MAIL].done_refs(model)
         items = [(MAIL, str(r["id"])) for r in rows if str(r["id"]) not in done]
-        done = self.stores[DOCUMENT].done_refs(model)
+        done = self.stores[DOCUMENT].done_refs(model, self._fingerprint(DOCUMENT, BY_ID[model]))
         rows = self.db.fetch_all(
-            "SELECT id FROM documents WHERE status != 'pending' ORDER BY id DESC"
+            "SELECT id FROM documents WHERE status != 'pending' AND reader_version >= ?"
+            " ORDER BY id DESC",
+            (EXTRACTOR_VERSION,),
         )
         items += [(DOCUMENT, f"u:{r['id']}") for r in rows if f"u:{r['id']}" not in done]
         rows = self.db.fetch_all(
-            "SELECT id FROM home_files WHERE status != 'pending' ORDER BY id DESC"
+            "SELECT id FROM home_files WHERE status != 'pending' AND reader_version >= ?"
+            " ORDER BY id DESC",
+            (EXTRACTOR_VERSION,),
         )
         items += [(DOCUMENT, f"h:{r['id']}") for r in rows if f"h:{r['id']}" not in done]
         rows = self.db.fetch_all(
             "SELECT p.message, p.part_index FROM message_parts p JOIN messages m ON m.id = p.message"
             " WHERE p.kind = 'attachment' AND p.text IS NOT NULL AND p.text != ''"
-            f" AND {KEPT_MAIL_M} ORDER BY p.message DESC"
+            f" AND p.reader_version >= ? AND {KEPT_MAIL_M} ORDER BY p.message DESC",
+            (EXTRACTOR_VERSION,),
         )
         for row in rows if sorted_ else []:
             ref = f"m:{row['message']}:{row['part_index']}"
@@ -457,7 +466,6 @@ class Engine:
                 items.append((DOCUMENT, ref))
         self.queue = deque(memory + items)
         self.queue_for = model
-        self.stale_queue = False
         self.last_refill = time.monotonic()
 
     def _text_of(self, kind: str, ref: str) -> str | None:
@@ -577,19 +585,31 @@ class Engine:
             )
 
     def _tidy(self) -> None:
-        """Mail moved or removed since leaves vectors behind, which only take up space."""
-        store = self.stores[MAIL]
+        """Mail moved or removed since leaves vectors behind, and so do its attachments."""
         model = self.active().id
+        store = self.stores[DOCUMENT]
+        kept = self.db.fetch_all(
+            "SELECT 'u:' || id AS ref FROM documents UNION ALL SELECT 'h:' || id FROM home_files"
+            " UNION ALL SELECT 'm:' || p.message || ':' || p.part_index"  # noqa: S608
+            " FROM message_parts p JOIN messages m ON m.id = p.message"
+            f" WHERE p.kind = 'attachment' AND p.text != '' AND {KEPT_MAIL_M}"
+        )
+        store.forget_many(store.done_refs(model) - {str(r["ref"]) for r in kept})
+        store = self.stores[MAIL]
         here = {
             str(r["id"]) for r in self.db.fetch_all(f"SELECT id FROM messages WHERE {KEPT_MAIL}")
         }  # noqa: S608
         store.forget_many(store.done_refs(model) - here)
 
     def rebuild(self, kind: str) -> None:
-        """Only when asked: a large mailbox can take a long time, and the old vectors still work."""
+        """Only when asked: a large mailbox can take a long time, and the old vectors still work.
+        Documents stay searchable while they're built again."""
         model = self.active()
         store = self.stores[kind]
-        store.forget_many(store.done_refs(model.id))
+        if kind == DOCUMENT:
+            store.outdate()
+        else:
+            store.forget_many(store.done_refs(model.id))
         self.stale_queue = True
         self.queue_for = None
         self.wake.set()
@@ -690,6 +710,9 @@ class Engine:
         pieces = chunks_of(text, MOST_CHUNKS[kind])
         piece = pieces[chunk] if chunk < len(pieces) else text
         return piece[:EXCERPT_CHARS], place_of(text, chunk, MOST_CHUNKS[kind])
+
+    def outdate(self, kind: str, ref: str) -> None:
+        self.stores[kind].outdate(ref)
 
     def forget(self, kind: str, ref: str) -> None:
         self.stores[kind].forget(ref)
