@@ -15,6 +15,8 @@ from fastapi.testclient import TestClient
 from fake_mail import FakeMail, make_mail
 from nexusai.kernel.config import Config
 from nexusai.modules.agent.providers import TextChunk, ToolCall
+from nexusai.modules.documents import module as documents
+from nexusai.modules.mail import extract
 from nexusai.modules.mail.extract import extract_detail, extract_safely
 from nexusai.modules.semantic import downloader
 from nexusai.modules.semantic import module as semantic
@@ -319,12 +321,128 @@ def test_changed_settings_show_as_out_of_date_and_only_rebuild_when_asked(
     assert (mail["state"], mail["stale"]) == ("out_of_date", 1)
     # What's there keeps working until then.
     assert search(client, "budget")[0]["thread"]["subject"] == "Finance review"
-    document_before = index(client, "document")
+    # Documents renew themselves, so only mail waits to be asked.
+    assert index(client, "document")["state"] != "out_of_date"
     client.post("/api/commands/semantic.rebuild", json={"kind": "mail"})
     wait(lambda: index(client, "mail")["state"] == "current", "the rebuild")
-    # Rebuilding one leaves the other as it was.
-    assert index(client, "document")["indexed"] == document_before["indexed"]
-    assert index(client, "document")["stale"] == document_before["stale"]
+    assert index(client, "document")["indexed"] == 1
+
+
+def older(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The file reader gets better, as an update to the app would bring."""
+    monkeypatch.setattr(documents, "EXTRACTOR_VERSION", extract.EXTRACTOR_VERSION + 1)
+    monkeypatch.setattr(semantic, "EXTRACTOR_VERSION", extract.EXTRACTOR_VERSION + 1)
+
+
+def reader_versions(client: TestClient) -> set[int]:
+    bus = client.app.state.bus  # type: ignore[attr-defined]
+    return {
+        row[0]
+        for row in bus.db.fetch_all(
+            "SELECT reader_version FROM documents UNION ALL SELECT reader_version FROM home_files"
+            " UNION ALL SELECT reader_version FROM message_parts WHERE text IS NOT NULL"
+        )
+    }
+
+
+def find_documents(client: TestClient, text: str) -> list[str]:
+    found = client.post("/api/queries/documents.list", json={"query": text}).json()
+    return [row["name"] for row in found["documents"]]
+
+
+def test_a_better_file_reader_reads_older_documents_again_and_search_never_stops(
+    client: TestClient,
+    fake: FakeMail,
+    model_here: None,
+    app_config: Config,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    connect(client, fake)
+    fake.state.deliver(
+        make_mail(
+            subject="Figures",
+            body="see file",
+            attachments=[("sums.txt", "text/plain", b"the budget")],
+        )
+    )
+    triaged(client, "Figures")
+    artifact = app_config.home / documents.INDEXED_FOLDER / "note.txt"
+    artifact.parent.mkdir(parents=True, exist_ok=True)
+    artifact.write_bytes(b"the budget")
+    upload(client, "plan.txt", b"the budget")
+    names = {"sums.txt", "note.txt", "plan.txt"}
+    wait(lambda: index(client, "document")["indexed"] == 3, "indexing")
+    assert set(find_documents(client, "spending")) == names
+
+    # Held before anything new is embedded, to look at the time in between.
+    go_on = threading.Event()
+    embed = FakeEmbedder.embed
+
+    def held(self: FakeEmbedder, texts: Sequence[str], *, query: bool) -> list[Any]:
+        assert query or go_on.wait(20)
+        return embed(self, texts, query=query)
+
+    monkeypatch.setattr(FakeEmbedder, "embed", held)
+    monkeypatch.setattr(
+        documents, "extract_safely", lambda *_: extract.Extraction("the holiday", "ready")
+    )
+    older(client, monkeypatch)
+    documents._reader_wake.set()
+    wait(lambda: reader_versions(client) == {extract.EXTRACTOR_VERSION + 1}, "reading again")
+    now = index(client, "document")
+    assert (now["state"], now["indexed"], now["stale"]) == ("partial", 3, 3)
+    assert set(find_documents(client, "spending")) == names
+    health = client.post("/api/queries/cockpit.view").json()["health"]
+    item = next(row for row in health if row["id"] == "index-document")
+    assert (item["state"], item["detail"]) == ("working", "0 of 3 ready")
+    assert item["link"] == "/settings?section=local-models"
+
+    go_on.set()
+    wait(lambda: index(client, "document")["state"] == "current", "the renewal")
+    assert set(find_documents(client, "vacation")) == names
+    assert find_documents(client, "spending") == []
+
+
+def test_a_document_that_cant_be_read_again_keeps_its_older_text(
+    client: TestClient, model_here: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("first.txt", "second.txt"):
+        read(client, upload(client, name, f"the budget {name}".encode())["key"])
+    wait(lambda: index(client, "document")["indexed"] == 2, "indexing")
+
+    def broken(name: str, data: bytes) -> extract.Extraction:
+        if name == "first.txt":
+            raise RuntimeError("bad file")
+        return extract.Extraction("", "failed", "No")
+
+    monkeypatch.setattr(documents, "extract_safely", broken)
+    older(client, monkeypatch)
+    documents._reader_wake.set()
+    wait(lambda: index(client, "document")["state"] == "current", "the renewal")
+    assert set(find_documents(client, "budget")) == {"first.txt", "second.txt"}
+
+
+def test_rebuilding_documents_keeps_them_searchable_meanwhile(
+    client: TestClient, model_here: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read(client, upload(client, "plan.txt", b"the budget")["key"])
+    wait(lambda: index(client, "document")["indexed"] == 1, "indexing")
+    go_on = threading.Event()
+    embed = FakeEmbedder.embed
+
+    def held(self: FakeEmbedder, texts: Sequence[str], *, query: bool) -> list[Any]:
+        assert query or go_on.wait(20)
+        return embed(self, texts, query=query)
+
+    monkeypatch.setattr(FakeEmbedder, "embed", held)
+    client.post("/api/commands/semantic.rebuild", json={"kind": "document"})
+    assert index(client, "document")["stale"] == 1
+    assert find_documents(client, "spending") == ["plan.txt"]
+    go_on.set()
+    wait(lambda: index(client, "document")["state"] == "current", "the rebuild")
+    current = semantic.engine()
+    assert current is not None
+    assert len(current.stores["document"].db.fetch_all("SELECT 1 FROM chunks")) == 1
 
 
 def test_a_document_match_says_which_page_it_was_on(

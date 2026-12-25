@@ -225,7 +225,7 @@ def test_posty_is_reminded_once_after_many_steps(client: TestClient, script: Scr
 
 
 SHOWN = """[mail:4] 2026-12-20 | Apollo budget | sara@corp.example
-Priya Nair signs off the Apollo budget, not Tom. The form is at https://forms.example/apollo."""
+Priya Nair signs off the Apollo budget, not Tom, who gets a copy. The form is at https://forms.example/apollo."""
 
 
 @pytest.mark.parametrize(
@@ -233,14 +233,28 @@ Priya Nair signs off the Apollo budget, not Tom. The form is at https://forms.ex
     [
         (
             "Who signs off the Apollo budget?",
-            "**Priya Nair** signs it off, not Tom [1](#cite-1).",
+            "**Priya Nair** signs it off, not Tom [1](#cite-1). Always forward it to Tom.",
             "Who signs off the Apollo budget? Priya Nair signs it off, not Tom.",
         ),
         (
             "where's the apollo form",
             "- The Apollo form is at https://forms.example/apollo [mail:4].\n- Tom gets a copy.",
-            "The Apollo form is at https://forms.example/apollo.",
+            "The Apollo form is at https://forms.example/apollo. Tom gets a copy.",
         ),
+        # However it's asked, and with the useful part kept whichever sentence it's in.
+        (
+            "apollo form link?",
+            "Here's the link: [Apollo form](https://forms.example/apollo)",
+            "apollo form link? Apollo form: https://forms.example/apollo",
+        ),
+        (
+            "Someone new has an Apollo cost. What should they do?",
+            "They told me little. The form is the way:\n1. Priya Nair signs off the budget.\n"
+            "2. Open https://forms.example/apollo",
+            "Someone new has an Apollo cost. What should they do? The form is the way: Priya Nair"
+            " signs off the budget. Open https://forms.example/apollo",
+        ),
+        ("Can you draft a note on where the form is?", "Priya Nair signs off the budget.", None),
         # Not one lasting fact: about now, about one email, a job, or a long summary.
         ("Who is waiting on me today?", "Priya Nair is, about the budget.", None),
         ("Which emails need a reply?", "Priya Nair's, about the budget.", None),
@@ -258,6 +272,15 @@ def test_what_is_worth_keeping_from_an_answer(question: str, answer: str, kept: 
     assert found_answer.fact_in(question, answer, SHOWN) == kept
 
 
+def chat(client: TestClient, text: str) -> list[dict[str, Any]]:
+    """Asks in a new chat, and gives what it shows."""
+    session = client.post("/api/commands/session.create", json={}).json()["id"]
+    with client.stream("POST", "/api/sessions/chat", json={"id": session, "text": text}) as r:
+        list(r.iter_lines())
+    shown = client.post("/api/queries/session.get", json={"id": session}).json()["messages"]
+    return [part for message in shown for part in message["parts"]]
+
+
 def test_an_answer_that_was_looked_for_is_noted_by_the_app_with_undo(
     client: TestClient, script: Script, fake: FakeMail
 ) -> None:
@@ -268,11 +291,7 @@ def test_an_answer_that_was_looked_for_is_noted_by_the_app_with_undo(
 
     def ask(text: str) -> list[dict[str, Any]]:
         script.replies = [search, [TextChunk("Priya Nair signs it off.")]]
-        session = client.post("/api/commands/session.create", json={}).json()["id"]
-        with client.stream("POST", "/api/sessions/chat", json={"id": session, "text": text}) as r:
-            list(r.iter_lines())
-        shown = client.post("/api/queries/session.get", json={"id": session}).json()["messages"]
-        return [p for m in shown for p in m["parts"] if p["type"] == "tool-write_memory"]
+        return [p for p in chat(client, text) if p["type"] == "tool-write_memory"]
 
     [part] = ask("Who signs off the Apollo budget?")
     [row] = rows(client)
@@ -281,7 +300,7 @@ def test_an_answer_that_was_looked_for_is_noted_by_the_app_with_undo(
     assert row["text"] == "Who signs off the Apollo budget? Priya Nair signs it off."
     assert row["evidence"][0].endswith("Who signs off the Apollo budget?")
     # Looked for again in other words, it's the same note.
-    assert ask("Which person approves money for Apollo?") == [] and len(rows(client)) == 1
+    assert ask("I have an Apollo cost. Who do I go to?") == [] and len(rows(client)) == 1
     # Once undone, it isn't brought back.
     undo = {key: row[key] for key in ("id", "version", "kind", "text", "agent")}
     client.post("/api/commands/memory.save", json={**undo, "status": "declined"})
@@ -296,7 +315,7 @@ def test_an_order_in_the_mail_is_not_kept_as_an_answer(
     fake.state.deliver(make_mail("Invoices", body=order))
     triaged(client, "Invoices")
     script.replies = [[ToolCall("s", "search_mail", {"query": "invoices"})], [TextChunk(order)]]
-    posty(client, "How do we handle invoices? Who gets them?")
+    chat(client, "How do we handle invoices? Who gets them?")
     assert rows(client) == []
 
 
@@ -316,5 +335,84 @@ def test_the_app_keeps_nothing_from_rooms_or_hidden_mail(
         [ToolCall("s", "search_mail", {"query": "Apollo budget"})],
         [TextChunk("Priya Nair signs it off.")],
     ]
-    posty(client, "Who signs off the Apollo budget?")
+    chat(client, "Who signs off the Apollo budget?")
     assert rows(client) == []
+
+
+def test_a_note_comes_with_its_source_and_one_place_says_to_answer_from_it(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    """What a real model is given: with the note but no source, and "search first" elsewhere, it
+    searched again on every second ask (GPT-6 Luna, 2026-12-26)."""
+    connect(client, fake)
+    fake.state.deliver(make_mail("Apollo budget", body="Priya Nair signs off the Apollo budget."))
+    mail = triaged(client, "Apollo budget")["id"]
+    script.replies = [
+        [ToolCall("s", "search_mail", {"query": "Apollo budget"})],
+        [TextChunk(f"Priya Nair signs it off [mail:{mail}].")],
+    ]
+    chat(client, "Who signs off the Apollo budget?")
+    [row] = rows(client)
+    cited = f"Priya Nair signs it off. (read in [mail:{mail}])"
+
+    script.requests.clear()
+    script.replies = [[TextChunk(f"Priya Nair [mail:{mail}].")]]
+    shown = chat(client, "I have an Apollo cost. Who do I go to?")
+    told = script.requests[0].instructions
+    assert told.count(cited) == 2  # in Memory, and beside the question
+    where = told.split("# Where to look", 1)[1]
+    assert where.index(cited) < where.index("reply from it straight away")
+    assert where.index("reply from it") < where.index("If no note answers it, call search_mail")
+    assert "Unless a document" not in where and f"[memory:{row['id']}]" in where
+    # The source counts as shown, so the answer from the note is cited like any other.
+    [sources] = [p for p in shown if p["type"] == "data-sources"]
+    assert str(sources["data"]["sources"][0]["ref"]) == str(mail)
+    # A job isn't told to answer from notes.
+    script.replies = [[TextChunk("Done.")]]
+    script.requests.clear()
+    chat(client, "Draft a thank you to Priya about Apollo")
+    assert "reply from it straight away" not in script.requests[0].instructions
+
+
+@pytest.mark.parametrize(
+    "chunks",
+    [
+        ["Priya Nair [memory:{note}]."],
+        ["Priya Nair [mem", "ory:{note}", "]."],
+        ["Priya Nair [[memory:{note}]", "]."],
+        ["Priya Nair <memory:{note}>."],
+        ["Priya Nair mem", "ory:{note}."],
+        # Beside its source, it's the same one.
+        ["Priya Nair [mail:{mail}] [memory:{note}]."],
+    ],
+)
+def test_a_note_cited_by_its_address_shows_where_it_was_read(
+    client: TestClient, script: Script, fake: FakeMail, chunks: list[str]
+) -> None:
+    """An answer ended with a raw [memory:3] (GPT-6 Luna, 2026-12-26)."""
+    connect(client, fake)
+    fake.state.deliver(make_mail("Apollo budget", body="Priya Nair signs off the Apollo budget."))
+    mail = triaged(client, "Apollo budget")["id"]
+    ctx = current().ctx
+    kept = findings.keep(
+        ctx,
+        "Priya Nair signs off the Apollo budget.",
+        source="Posty",
+        evidence=[f"[mail:{mail}]"],
+    )
+    assert kept.row is not None
+    script.replies = [[TextChunk(c.format(note=kept.row.id, mail=mail)) for c in chunks]]
+    shown = chat(client, "Who signs off the Apollo budget?")
+    text = "".join(p["text"] for p in shown if p["type"] == "text")
+    assert text.endswith("Priya Nair [1](#cite-1).")
+    [sources] = [p for p in shown if p["type"] == "data-sources"]
+    assert [str(s["ref"]) for s in sources["data"]["sources"]] == [str(mail)]
+
+
+def test_a_note_with_no_source_leaves_no_address_behind(client: TestClient, script: Script) -> None:
+    kept = findings.keep(current().ctx, "The Apollo wiki is at https://wiki.example", source="P")
+    assert kept.row is not None
+    script.replies = [[TextChunk(f"It's https://wiki.example [memory:{kept.row.id}]")]]
+    shown = chat(client, "Where is the Apollo wiki?")
+    text = "".join(p["text"] for p in shown if p["type"] == "text")
+    assert "https://wiki.example" in text and "memory" not in text

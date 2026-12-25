@@ -265,7 +265,15 @@ def agent_preview(ctx: Context, agent: str, text: str, thread: int | None = None
         else None
     )
     if looking is not None:
-        layers += first_look.layers(looking.found())
+        seen = looking.found()
+        pushed = [row["id"] for row in (layers[0].record or {}).get("pushed", [])]
+        where = first_look.where(seen, first_look.notes_for(ctx, text, pushed))
+        found = first_look.layer(seen.documents) if seen.documents else ""
+        layers += [
+            Layer(name, said)
+            for name, said in ((first_look.LAYER, found), (first_look.WHERE_LAYER, where))
+            if said
+        ]
     masking = DataGuard(ctx.bus.db, guards.load_rules(ctx.config.home))
     masked = [Layer(layer.name, masking.mask(layer.text)) for layer in layers]
     return MailPreview(

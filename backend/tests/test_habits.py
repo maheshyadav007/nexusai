@@ -113,6 +113,7 @@ def test_when_it_reminds_next(now: str, weekdays: int, expected: str) -> None:
 
 
 def test_it_reminds_once_at_its_time_and_not_of_one_missed_or_finished(client: TestClient) -> None:
+    # Far ahead, or the app's own clock would find the time passed and remind first.
     ctx = agent.current().ctx
     made = run(client, "save", name="Walk", icon="walk", every_minutes=60)["id"]
 
@@ -121,15 +122,15 @@ def test_it_reminds_once_at_its_time_and_not_of_one_missed_or_finished(client: T
             tx.execute("UPDATE habits SET next_at = ? WHERE id = ?", (at, made))
         return habits.fire_due(ctx, datetime.fromisoformat(now))
 
-    assert due("2030-12-25T10:00", "2030-12-25T10:00") == 1
-    assert habits.fire_due(ctx, datetime.fromisoformat("2030-12-25T10:00")) == 0
-    assert habits.next_due(ctx) == "2030-12-25T11:00"
+    assert due("2099-12-25T10:00", "2099-12-25T10:00") == 1
+    assert habits.fire_due(ctx, datetime.fromisoformat("2099-12-25T10:00")) == 0
+    assert habits.next_due(ctx) == "2099-12-25T11:00"
     # The computer slept through it.
-    assert due("2030-12-25T10:00", "2030-12-25T15:30") == 0
-    assert habits.next_due(ctx) == "2030-12-25T16:00"
+    assert due("2099-12-25T10:00", "2099-12-25T15:30") == 0
+    assert habits.next_due(ctx) == "2099-12-25T16:00"
     with ctx.bus.db.transaction() as tx:
-        tx.execute("UPDATE habits SET day = '2030-12-25', done = 9 WHERE id = ?", (made,))
-    assert due("2030-12-25T10:00", "2030-12-25T10:00") == 0
+        tx.execute("UPDATE habits SET day = '2099-12-25', done = 9 WHERE id = ?", (made,))
+    assert due("2099-12-25T10:00", "2099-12-25T10:00") == 0
     # Removed, it's quiet.
     run(client, "remove", id=made)
     assert habits.next_due(ctx) is None

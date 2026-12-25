@@ -15,6 +15,7 @@ from nexusai.kernel import textmatch
 from nexusai.kernel.database import Migration
 from nexusai.kernel.event_bus import UnitOfWork
 from nexusai.kernel.module import CommandError, Context
+from nexusai.modules.agent import citations
 from nexusai.modules.agent.prompt_data import untrusted
 
 MIGRATION = Migration(
@@ -335,6 +336,18 @@ def line(row: MemoryRow) -> str:
     return f"- [memory:{row.id}]{about} {row.text}"
 
 
+def sources_in(evidence: Iterable[str]) -> list[str]:
+    """The mail or documents a note was read in, as they're cited."""
+    named = (m for item in evidence for m in citations.MARKER.finditer(item))
+    return list(dict.fromkeys(citations.mark(m.group(1), m.group(2)) for m in named))[:2]
+
+
+def found_line(row: MemoryRow) -> str:
+    """With its source, or an agent that must cite what it says goes looking for one again."""
+    came_from = sources_in(row.evidence)
+    return line(row) + (f" (read in {', '.join(came_from)})" if came_from else "")
+
+
 def parts(instructions: list[MemoryRow], facts: list[MemoryRow], head: str) -> tuple[str, str]:
     """The pushed rows as the agent reads them, in recall's order: the instructions with which
     wins said once, then the header and the facts."""
@@ -345,11 +358,11 @@ def parts(instructions: list[MemoryRow], facts: list[MemoryRow], head: str) -> t
         else ""
     )
     known = "\n".join([head, *(line(r) for r in facts if r.topic != FOUND)])
-    if found := [line(r) for r in facts if r.topic == FOUND]:
+    if found := [found_line(r) for r in facts if r.topic == FOUND]:
         # It may retell mail or a page, so it never carries the person's authority.
         known += (
-            "\nFound by an agent in an earlier chat. Start from these instead of searching again;"
-            " one that turns out wrong is corrected with write_memory and replaces.\n"
+            "\nFound by an agent in an earlier chat. Answer from these, citing where each was read,"
+            " instead of searching again; one that turns out wrong is corrected with write_memory and replaces.\n"
             + untrusted("\n".join(found))
         )
     return told, known

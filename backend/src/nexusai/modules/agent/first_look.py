@@ -4,17 +4,16 @@ steps finding it. No model, a second at most, and nothing given when nothing sta
 
 import re
 import time
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import structlog
 
-from nexusai.contracts.agent import PermissionMode
+from nexusai.contracts.agent import MemoryRow, PermissionMode
 from nexusai.contracts.documents import DocumentRow
 from nexusai.kernel.module import Context
-from nexusai.modules.agent import citations, policy, recall
-from nexusai.modules.agent.gateway import Layer
+from nexusai.modules.agent import citations, memory_rows, policy, recall
 from nexusai.modules.agent.prompt_data import untrusted
 
 log = structlog.get_logger()
@@ -28,11 +27,21 @@ MOST_WORDS = 12
 SHORTEST_WORD = 3
 # A word in more emails than this says little about where the answer is.
 MOST_MAIL = 50
-# A question, however it's put. Anything else is a job, which finds its own way.
+# A question, however it's put, "falcon link" too. Anything else is a job, which finds its own way.
 QUESTION = re.compile(
-    r"\?|\b(?:where|who|whom|whose|which|how (?:do|does|can|to|should)|what(?:'s|’s| is| are))\b",
+    r"\?|\b(?:where|who|whom|whose|which|when|how (?:do|does|can|to|should)|how$"
+    r"|what(?:'s|’s|s| is| are)|link|url|address|folder|path|location|contact|owner)\b",
     re.I,
 )
+# A job that has such a word in it is still a job.
+JOB = re.compile(
+    r"^\W*(?:(?:can|could|would|will) you |please |pls |posty\W+)*"
+    r"(?:add|archive|change|compare|create|delete|draft|forward|make|mark|move|open|remind|remove"
+    r"|rename|reply|rewrite|save|schedule|send|set|summari[sz]e|translate|update|write)\b",
+    re.I,
+)
+# Notes shown beside the question: the best few, so the one that answers stands out.
+MOST_NOTES = 3
 # How they ask rather than what about, so these find nothing worth finding.
 ASKING = frozenset(
     "add all also and any anything ask attach attached back been before but can check chat could"  # noqa: SIM905
@@ -48,6 +57,10 @@ ASKING = frozenset(
 )
 # One at a time: while a slow one is still going, the next is skipped rather than piled on.
 _pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="first-look")
+
+
+def asks(text: str) -> bool:
+    return bool(QUESTION.search(text)) and not JOB.search(text)
 
 
 def words_of(text: str) -> list[str]:
@@ -92,22 +105,24 @@ def start(ctx: Context, text: str, mode: PermissionMode, can: Collection[str]) -
     """`can` is the tools this run has. None when there's nothing to go on, or nowhere to look."""
     words = words_of(text)
     in_documents = "search_documents" in can and _allowed(ctx, mode)
-    asks = bool(QUESTION.search(text[:READ_CHARS]))
-    in_mail = "search_mail" in can and asks
+    question = asks(text[:READ_CHARS])
+    in_mail = "search_mail" in can and question
     if not words or not (in_documents or in_mail):
         return None
-    return Looking(_pool.submit(_look, ctx, words, text[:READ_CHARS], in_documents, in_mail, asks))
+    return Looking(
+        _pool.submit(_look, ctx, words, text[:READ_CHARS], in_documents, in_mail, question)
+    )
 
 
 def _look(
-    ctx: Context, words: list[str], text: str, in_documents: bool, in_mail: bool, asks: bool
+    ctx: Context, words: list[str], text: str, in_documents: bool, in_mail: bool, question: bool
 ) -> Seen:
     from nexusai.modules.documents import module as documents
     from nexusai.modules.mail import store
 
     mail = store.emails_with(ctx.bus.db, words, MOST_MAIL) if in_mail else {}
     found = documents.look(ctx, words, text, MOST) if in_documents else []
-    return Seen(found, in_documents and asks, mail)
+    return Seen(found, in_documents and question, mail)
 
 
 def _allowed(ctx: Context, mode: PermissionMode) -> bool:
@@ -147,28 +162,41 @@ def layer(found: list[DocumentRow]) -> str:
     )
 
 
-def where(seen: Seen) -> str:
-    """What's settled and what isn't, so a small model neither searches what was searched nor
-    answers a question about their work without looking. Counts only: no words of the mail."""
+def where(seen: Seen, notes: Sequence[MemoryRow] = ()) -> str:
+    """What's settled and what isn't, so a small model neither searches again for what a note
+    says nor answers a question about their work without looking. One place decides it: told
+    apart, "search first" won over the note every time (2026-12-26)."""
     said = []
     if seen.searched and not seen.documents:
         said.append("The app searched their documents for this message and nothing fits.")
     if seen.mail:
         words = ", ".join(f"{word} ({count})" for word, count in seen.mail.items())
         said.append(
-            f"Their mail has emails with these words: {words}. Unless Memory or a document above"
-            " answers it, call search_mail before you reply, and answer from what you read, not"
-            " from general knowledge."
+            f"Their mail has emails with these words: {words}. "
+            + (
+                "If no note answers it, call"
+                if notes
+                else "Unless a document above answers it, call"
+            )
+            + " search_mail before you reply, and answer from what you read, not from general"
+            " knowledge."
         )
-    return " ".join(said)
+    if notes:
+        told = untrusted("\n".join(memory_rows.found_line(row) for row in notes))
+        said.insert(
+            0,
+            f"Found for them in an earlier chat:\n{told}\nIf one of these answers what they ask"
+            " now, reply from it straight away, with where it was read as the marker. It was read"
+            " there then, so don't search or open the source to check it, unless they ask for"
+            " the latest.",
+        )
+    return "\n".join(said)
 
 
-def layers(seen: Seen) -> list[Layer]:
-    return [
-        Layer(name, text)
-        for name, text in (
-            (LAYER, layer(seen.documents) if seen.documents else ""),
-            (WHERE_LAYER, where(seen)),
-        )
-        if text
-    ]
+def notes_for(ctx: Context, text: str, pushed: Sequence[int]) -> list[MemoryRow]:
+    """What agents found, of the notes this run is given, best first. Only for a question."""
+    if not asks(text[:READ_CHARS]):
+        return []
+    rows = {row.id: row for row in memory_rows.listing(ctx, status="active")}
+    found = [rows[one] for one in pushed if one in rows and rows[one].topic == memory_rows.FOUND]
+    return found[:MOST_NOTES]
