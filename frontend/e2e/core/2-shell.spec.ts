@@ -150,3 +150,18 @@ test("SH-10 ? shows the keyboard shortcuts", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Shortcuts" })).toBeVisible();
   await shot(page, "SH-10");
 });
+
+test("SH-11 left bar: one row height, icons and words in line, only the page you're on is marked", async ({ page }) => {
+  await page.goto("/today");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(nav.getByRole("link", { name: "Kept private", exact: true })).toBeVisible();
+  const rows = await nav.getByRole("link").evaluateAll((links) => links.map((link) => {
+    const icon = link.querySelector("svg")!.getBoundingClientRect();
+    return { name: link.textContent, height: link.getBoundingClientRect().height, icon: icon.left, solid: Boolean(link.querySelector("svg mask")), current: link.getAttribute("aria-current") === "page" };
+  }));
+  expect(new Set(rows.map((row) => row.height)).size, "one height").toBe(1);
+  expect(new Set(rows.map((row) => row.icon)).size, "icons in one column").toBe(1);
+  expect(rows.filter((row) => row.solid).map((row) => row.name)).toEqual(["Today"]);
+  expect(rows.filter((row) => row.current).map((row) => row.name)).toEqual(["Today"]);
+  await shot(page, "SH-11");
+});

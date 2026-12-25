@@ -41,6 +41,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | SH-8 | Losing the backend shows one banner, and the page recovers by itself when it's back | 🟡 no check yet |
 | SH-9 | Keyboard: every action reachable by Tab, visible focus, Esc closes the top layer | ☑️ |
 | SH-10 | `?` shows the keyboard shortcuts | ☑️ |
+| SH-11 | The left bar: its own hand-drawn icons in one ink, one row height, icons and words in line, and a quiet grey mark on the page you're on, whose icon turns solid | ☑️ |
 
 ## 3. Mail accounts and sync
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useId, type ReactNode } from "react";
-import { Icon, type IconName } from "@/ui/icons";
+import { BarIcon, Icon, type IconName } from "@/ui/icons";
 import { ActiveMark, CountPop } from "@/ui/primitives/Motion";
 import { clickTogglesFold, NAV_ACTIVE, NAV_ROW, navRowState } from "@/ui/primitives/navRow";
 import { Tooltip } from "@/ui/primitives/Tooltip";
@@ -51,16 +51,16 @@ export function FolderLink({ href, icon, tone, label, unread, active, depth = 0,
         aria-current={active ? "page" : undefined}
         aria-describedby={[`${id}-about`, ...(unread ? [`${id}-new`] : [])].join(" ")}
         {...(fold ? { "aria-expanded": fold.open, onClick } : {})}
-        className={`${NAV_ROW} ${navRowState(active)} min-w-0 flex-1 ${INDENT[Math.min(depth, INDENT.length - 1)]}`}
+        className={`group/nav ${NAV_ROW} ${navRowState(active)} min-w-0 flex-1 ${INDENT[Math.min(depth, INDENT.length - 1)]}`}
       >
         {active ? <ActiveMark group="nav-active" className={NAV_ACTIVE} /> : null}
         <Tooltip content={about} side="right">
-          <span aria-hidden className={`relative flex shrink-0 ${TONE_ICON[tone]}`}><Icon name={icon} filled={active} /></span>
+          <span aria-hidden className={`relative flex shrink-0 ${TONE_ICON[tone]}`}>{opens ? <BarIcon name={icon} filled={active} /> : <Icon name={icon} filled={active} />}</span>
         </Tooltip>
         <span className="relative min-w-0 flex-1 truncate">{label}</span>
-        {unread ? <span aria-hidden className="relative"><CountPop value={unread} className="text-xs text-ink-muted" /></span> : null}
+        {unread ? <span aria-hidden className="relative"><CountPop value={unread} className={`text-xs text-ink-muted ${opens ? "transition-opacity duration-fast group-hover/nav:opacity-0" : ""}`} /></span> : null}
         {fold ? <Icon name="chevronDown" aria-hidden className={`relative h-3 w-3 shrink-0 text-ink-muted transition-transform duration-fast ${fold.open ? "" : "-rotate-90"}`} /> : null}
-        {opens ? <Icon name="chevronRight" className="relative h-3 w-3 shrink-0 text-ink-muted" /> : null}
+        {opens ? <Icon name="chevronRight" className="absolute right-2 h-3 w-3 text-ink-muted opacity-0 transition-opacity duration-fast group-hover/nav:opacity-100 group-focus-visible/nav:opacity-100" /> : null}
       </Link>)}
     </div>
   );

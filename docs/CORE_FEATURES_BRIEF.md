@@ -23,6 +23,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - SH-8 🟡 One offline banner, self-recovers
 - SH-9 ☑️ Tab reaches everything, visible focus, Esc closes
 - SH-10 ☑️ `?` shows shortcuts
+- SH-11 ☑️ Left bar: one-ink icons, rows in line
 
 ## 3. Mail sync
 - MA-1 ☑️ Add POP3/IMAP, Test connection
