@@ -26,7 +26,7 @@ test("each home is one row, and its folders open in a menu beside it", async ({ 
   await page.goto("/today");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   const inbox = nav.getByTestId("nav-home-reads");
-  const today = nav.getByRole("link", { name: "Today", exact: true });
+  const today = nav.getByRole("link", { name: /^Today/ });
   const priority = nav.getByRole("link", { name: "Priority", exact: true });
   const home = inbox.getByRole("link", { name: "Read by Posty", exact: true });
   await expect(home).toBeVisible();
@@ -61,7 +61,7 @@ test("each home is one row, and its folders open in a menu beside it", async ({ 
     await expect(nav.getByRole("link", { name: "Sessions", exact: true })).toBeInViewport();
     await expect(today).toBeInViewport();
   }
-  await nav.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+  await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   await expect(today).toBeVisible();
   expect(errors).toEqual([]);
 });

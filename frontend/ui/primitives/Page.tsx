@@ -1,7 +1,8 @@
 "use client";
 
-import { Children, createContext, isValidElement, useContext, useState, type ReactNode } from "react";
+import { Children, createContext, isValidElement, useContext, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/ui/icons";
+import { IconButton } from "./IconButton";
 import { Input } from "./Input";
 
 // A page shown inside another (a Back office section) drops its own frame and title: the outer
@@ -33,21 +34,28 @@ export function Page({ children, wide = false, fill = false, workspace = false, 
   const [first, ...rest] = Children.toArray(children);
   if (isValidElement(first) && first.type === PageHeader) {
     return (
-      <Box data-page aria-label={label} className={`flex w-full flex-col ${fill ? "h-full min-h-0 overflow-hidden" : ""}`}>
+      <Box data-page aria-label={label} className="page-frame">
         {first}
-        <div className={`${column} pt-6`}>{rest}</div>
+        {fill ? <div className={`${column} pt-6`}>{rest}</div> : <PageBody><div className={`${column} pt-6`}>{rest}</div></PageBody>}
       </Box>
     );
   }
   return <Box data-page aria-label={label} className={`${column} pt-7 ${fill ? "h-full" : ""}`}>{children}</Box>;
 }
 
-/** A page's name, a few words on what's here (a count), and its actions, in the one header row.
- *  Inside another page only the actions stay. `rename`: the name is the person's to change, by
- *  clicking it. */
-export function PageHeader({ title, summary, action, rename }: { title: string; summary?: ReactNode; action?: ReactNode; rename?: { label: string; save: (name: string) => void } }) {
+/** What scrolls on a page: everything under its header, so the scrollbar starts there too and not
+ *  beside the page's name (2026-12-26). Its page is a `page-frame`. */
+export function PageBody({ children }: { children: ReactNode }) {
+  return <div data-page-body className="min-h-0 flex-1 overflow-y-auto">{children}</div>;
+}
+
+/** A page's name, its views right after it, a few words on what's here (a count), and its actions, in
+ *  the one header row. The actions keep one order: search, filter or options, and adding last.
+ *  Inside another page only the views and actions stay. `rename`: the name is the person's to
+ *  change, by clicking it. */
+export function PageHeader({ title, views, summary, action, rename }: { title: string; views?: ReactNode; summary?: ReactNode; action?: ReactNode; rename?: { label: string; save: (name: string) => void } }) {
   const embedded = useEmbedded();
-  if (embedded) return action ? <div className="flex justify-end">{action}</div> : null;
+  if (embedded) return views || action ? <div className="flex items-center gap-4">{views}<div className="ml-auto flex items-center gap-1">{action}</div></div> : null;
   return (
     <PageBar
       title={
@@ -57,7 +65,9 @@ export function PageHeader({ title, summary, action, rename }: { title: string; 
         </div>
       }
       {...(action ? { end: action } : {})}
-    />
+    >
+      {views}
+    </PageBar>
   );
 }
 
@@ -80,13 +90,15 @@ function Renamed({ title, label, save }: { title: string; label: string; save: (
   );
 }
 
-/** A workspace's one header row: its name small, what goes beside it, actions at the end, a rule under. */
+/** The one header row (2026-12-25), the same on every page: its name, what goes beside it, actions at
+ *  the end, a rule under. It lines up with the sidebar's search and the chat's header, so one line
+ *  runs across the window, and it stays while what's under it scrolls. */
 export function PageBar({ title, children, end }: { title?: ReactNode; children?: ReactNode; end?: ReactNode }) {
   return (
-    <header className="flex min-h-header shrink-0 items-center gap-4 border-b border-line-subtle px-6">
-      {typeof title === "string" ? <h1 className="font-serif text-xl text-ink-primary">{title}</h1> : title}
+    <header data-testid="page-bar" className="flex h-header shrink-0 items-center gap-4 border-b border-line-subtle bg-surface-page px-4">
+      {typeof title === "string" ? <h1 className="shrink-0 font-serif text-xl text-ink-primary">{title}</h1> : title}
       {children}
-      {end ? <div className="ml-auto flex shrink-0 items-center gap-2">{end}</div> : null}
+      {end ? <div className="-mr-2 ml-auto flex shrink-0 items-center gap-1">{end}</div> : null}
     </header>
   );
 }
@@ -104,13 +116,34 @@ export function PageToolbar({ search, filters, extra }: { search?: ReactNode; fi
   );
 }
 
+/** Search in the header row: an icon until it's needed, then a field in its place, open while it
+ *  holds words. Escape clears it and puts it away. */
+export function HeaderSearch({ value, onChange, label, placeholder }: { value: string; onChange: (value: string) => void; label: string; placeholder?: string }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  if (!open && !value) return <IconButton ref={button} icon="search" label={label} onClick={() => setOpen(true)} />;
+  const close = () => {
+    onChange("");
+    setOpen(false);
+    requestAnimationFrame(() => button.current?.focus());
+  };
+  return (
+    <span
+      onBlur={() => setOpen(false)}
+      onKeyDown={(event) => { if (event.key !== "Escape") return; event.preventDefault(); event.stopPropagation(); close(); }}
+    >
+      <SearchField autoFocus={open} label={label} value={value} onChange={onChange} {...(placeholder ? { placeholder } : {})} />
+    </span>
+  );
+}
+
 /** The toolbar's search box: a field with its icon, as every page has it. */
-export function SearchField({ value, onChange, label, placeholder, wide = false }: { wide?: boolean; value: string; onChange: (value: string) => void; label: string; placeholder?: string }) {
+export function SearchField({ value, onChange, label, placeholder, wide = false, autoFocus = false }: { wide?: boolean; autoFocus?: boolean; value: string; onChange: (value: string) => void; label: string; placeholder?: string }) {
   return (
     <label className={`flex h-control ${wide ? "w-full" : "w-field"} max-w-full items-center gap-2 rounded-md border border-line-subtle focus-within:border-line-strong bg-surface-raised px-3 text-md text-ink-muted focus-within:text-ink-primary`}>
       <Icon name="search" />
       <span className="sr-only">{label}</span>
-      <input type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder ?? label} className="min-w-0 flex-1 bg-transparent text-ink-primary outline-none placeholder:text-ink-muted" />
+      <input autoFocus={autoFocus} type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder ?? label} className="min-w-0 flex-1 bg-transparent text-ink-primary outline-none placeholder:text-ink-muted" />
     </label>
   );
 }

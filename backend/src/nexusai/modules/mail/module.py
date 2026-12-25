@@ -3091,8 +3091,14 @@ def decide_priority(command: DecidePriority, ctx: Context) -> CategoryList:
 
 
 def _load_drafts(ctx: Context) -> list[Draft]:
-    rows = ctx.bus.db.fetch_all("SELECT id, body FROM mail_drafts ORDER BY updated DESC")
-    return [Draft.model_validate({**json.loads(row["body"]), "id": row["id"]}) for row in rows]
+    rows = ctx.bus.db.fetch_all("SELECT id, body, updated FROM mail_drafts ORDER BY updated DESC")
+    return [_draft_of(row) for row in rows]
+
+
+def _draft_of(row: Any) -> Draft:
+    return Draft.model_validate(
+        {**json.loads(row["body"]), "id": row["id"], "updated": row["updated"]}
+    )
 
 
 def _sender_name(ctx: Context) -> str:
@@ -3123,7 +3129,7 @@ def list_drafts(query: ListDrafts, ctx: Context) -> DraftList:
 def save_draft(command: Draft, ctx: Context) -> Draft:
     active, profile, _ = _active_profile(ctx)
     now = datetime.now(UTC).isoformat()
-    body = command.model_dump_json(exclude={"id"})
+    body = command.model_dump_json(exclude={"id", "updated"})
     with ctx.bus.unit_of_work() as work:
         if command.id is None:
             cursor = work.tx.execute(
@@ -3199,21 +3205,41 @@ def reply_draft(query: ReplyContext, ctx: Context) -> ReplyDraft:
     thread = ctx.bus.db.fetch_all(
         "SELECT participants FROM threads WHERE id = ?", (message["thread_id"],)
     )
-    included = {*primary, *cc, me}
+    draft = _reply_begun(ctx, message, [*primary, *cc] if query.reply_all else []) or Draft(
+        thread_id=message["thread_id"],
+        reply_to_message_id=message["id"],
+        to=[Recipient(address=parseaddr(a)[1] or a) for a in primary],
+        cc=[Recipient(address=a) for a in cc],
+        subject=prefixed,
+        body=outgoing.quoted(message),
+    )
+    included = {me, *(person.address.lower() for person in (*draft.to, *draft.cc, *draft.bcc))}
     dropped = (
         [p for p in json.loads(thread[0]["participants"]) if p not in included] if thread else []
     )
-    return ReplyDraft(
-        draft=Draft(
-            thread_id=message["thread_id"],
-            reply_to_message_id=message["id"],
-            to=[Recipient(address=parseaddr(a)[1] or a) for a in primary],
-            cc=[Recipient(address=a) for a in cc],
-            subject=prefixed,
-            body=outgoing.quoted(message),
-        ),
-        dropped=dropped,
+    return ReplyDraft(draft=draft, dropped=dropped)
+
+
+def _reply_begun(ctx: Context, message: Any, everyone: list[str]) -> Draft | None:
+    """The reply this conversation already has, so answering twice never makes a second one. For
+    a reply to `everyone`, whoever it leaves out is added."""
+    rows = ctx.bus.db.fetch_all(
+        "SELECT id, body, updated FROM mail_drafts WHERE json_extract(body, '$.thread_id') = ?"
+        " ORDER BY updated DESC LIMIT 1",
+        (message["thread_id"],),
     )
+    if not rows:
+        return None
+    draft = _draft_of(rows[0])
+    written = {person.address.lower() for person in (*draft.to, *draft.cc, *draft.bcc)}
+    missing = [
+        Recipient(address=parseaddr(a)[1] or a) for a in everyone if a.lower() not in written
+    ]
+    body = draft.body
+    if draft.source == "agent" and "\n> " not in body:
+        # Posty's holds only its words; the signature and the quoted mail come as in any reply.
+        body = f"{outgoing.with_signature(ctx, body)}{outgoing.quoted(message)}"
+    return draft.model_copy(update={"cc": [*draft.cc, *missing], "body": body})
 
 
 @mail_module.query("mail.forwardDraft")

@@ -44,24 +44,38 @@ test("NY-20 Today counts what needs you, each line says what it asks for, and a 
   for (const [subject, next_action] of [["Chamber booking", "reply"], ["Sample labels", "do"], ["Spring venue", "decide"], ["Safety note", "read"]] as const) mail.push(await judged(request, { subject }, { status: "waiting_on_you", importance: "high", next_action }));
   await runAgent(page, "brief", `use tool update_brief ${JSON.stringify({ lead: `**Ana wants the chamber slot confirmed** so Jin can book it [mail:${mail[0]!.id}]`, new: [`**The sample labels** have to be printed before noon [mail:${mail[1]!.id}]`, `**Pick the spring venue** from Omar's two offers [mail:${mail[2]!.id}]`, `**The new safety note** applies from Monday [mail:${mail[3]!.id}]`] })}`);
   await post(request, "/api/commands/tasks.save", { title: "Send the signed lease", due: "2020-01-02" });
-  for (let index = 1; index <= 9; index += 1) await post(request, "/api/commands/tasks.save", { title: `Small errand ${index}`, due: day() });
+  for (let index = 1; index <= 12; index += 1) await post(request, "/api/commands/tasks.save", { title: `Small errand ${index}`, due: day() });
   await open(page);
   for (const [text, action] of [["chamber slot", "Reply"], ["sample labels", "Do"], ["spring venue", "Decide"], ["safety note", "Read"]] as const) await expect(need(page, text).getByTestId("line-action")).toHaveText(action);
   const count = page.getByTestId("today-count");
   const before = Number((await count.innerText()).match(/\d+/)?.[0]);
   expect(before).toBeGreaterThanOrEqual(14);
 
-  // The rest opens in place, ends at ten lines, and then says where the others are.
-  await expect(need(page, "Small errand 9")).toBeHidden();
-  const top = await need(page, "chamber slot").boundingBox();
+  // The left bar says the same number, and what each line asks for stands in one column.
+  await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: /^Today/ })).toContainText(String(before));
+  const asks = await needs(page).getByTestId("line-action").evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().left)));
+  expect(new Set(asks).size, "Do, Decide and Reply start on one line").toBe(1);
+
+  // To-dos are in Your day, late ones first, and not in the letter as well.
+  await expect(need(page, "Small errand")).toHaveCount(0);
+  const mine = page.getByRole("region", { name: "Your day" });
+  await expect(mine.getByRole("listitem").filter({ hasText: "Send the signed lease" })).toContainText("Late");
+  await expect(mine.getByText("Small errand 9")).toBeHidden();
   await looks(page, "NY-20");
-  await needs(page).getByRole("button", { name: /^\d+ more$/ }).click();
-  await expect(need(page, "Send the signed lease")).toBeVisible();
-  expect(await needs(page).getByRole("listitem").count()).toBe(10);
-  expect((await need(page, "chamber slot").boundingBox())?.y).toBe(top?.y);
+  // A sentence's source number is there to see, and stays with its words as the page scrolls.
+  const cited = need(page, "chamber slot").getByTestId("citation");
+  await expect(cited).toHaveCSS("opacity", "1");
+  const offset = async () => (await cited.boundingBox())!.y - (await need(page, "chamber slot").boundingBox())!.y;
+  const was = await offset();
+  await page.setViewportSize({ width: 1440, height: 480 });
+  await page.locator("[data-page-body]").evaluate((body) => body.scrollBy(0, 160));
+  expect(await page.locator("[data-page-body]").evaluate((body) => body.scrollTop)).toBeGreaterThan(0);
+  expect(Math.abs((await offset()) - was)).toBeLessThan(1);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mine.getByRole("button", { name: /^\d+ more$/ }).click();
   await settle(page);
   await looks(page, "NY-20-open");
-  await expect(needs(page).getByRole("link", { name: /^\d+ more in To do$/ })).toHaveAttribute("href", "/planner");
+  await expect(mine.getByRole("link", { name: /^\d+ more in Tasks$/ })).toHaveAttribute("href", "/planner");
   // Beside an open chat on a small laptop, the page has about half the window.
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.getByRole("button", { name: /^Ask Posty/ }).click();
@@ -73,9 +87,6 @@ test("NY-20 Today counts what needs you, each line says what it asks for, and a 
   await page.reload();
   await settle(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await needs(page).getByRole("button", { name: /^\d+ more$/ }).click();
-  await needs(page).getByRole("button", { name: "Show less" }).click();
-  await expect(need(page, "Small errand 4")).toBeHidden();
 
   // A tick crosses it out and closes its matter; Undo brings both back.
   const labels = need(page, "sample labels");
@@ -92,28 +103,27 @@ test("NY-20 Today counts what needs you, each line says what it asks for, and a 
   // Reply is one click from the mail with its draft started.
   await need(page, "chamber slot").getByTestId("line-action").click();
   await expect(page).toHaveURL(new RegExp(`/mail/.*${mail[0]!.id}`));
-  await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
 });
 
-test("NY-21 your day sits beside Posty's: three lines each, one more opens both, done ones last", async ({ page, request }) => {
+test("NY-21 your day sits beside Posty's: five lines each, one more opens both, done ones last", async ({ page, request }) => {
   // The checks before this one leave to-dos and routines of their own for later today.
+  for (const row of (await post(request, "/api/queries/tasks.list", { include_done: true })).tasks as { id: number; due: string | null; status: string }[]) if (row.due || row.status === "done") await post(request, "/api/commands/tasks.remove", { id: row.id });
   for (const row of (await post(request, "/api/queries/reminders.list", {})).reminders as { id: number }[]) await post(request, "/api/commands/reminders.remove", { id: row.id });
   for (const row of (await post(request, "/api/queries/routines.list", {})).routines as { id: number }[]) await post(request, "/api/commands/routines.remove", { id: row.id });
   for (const row of (await post(request, "/api/queries/wakeups.list", {})).wakeups as { id: number; status: string }[]) await post(request, `/api/commands/wakeups.${row.status === "failed" ? "seen" : "cancel"}`, { id: row.id });
-  for (let minute = 50; minute < 55; minute += 1) await post(request, "/api/commands/reminders.save", { title: `Call number ${minute}`, when: `${day()}T23:${minute}` });
-  for (let minute = 50; minute < 55; minute += 1) await post(request, "/api/commands/schedules.save", { title: `Check number ${minute}`, prompt: "Say hello", every: "day", time: `23:${minute}` });
+  for (let minute = 48; minute < 55; minute += 1) await post(request, "/api/commands/reminders.save", { title: `Call number ${minute}`, when: `${day()}T23:${minute}` });
+  for (let minute = 48; minute < 55; minute += 1) await post(request, "/api/commands/schedules.save", { title: `Check number ${minute}`, prompt: "Say hello", every: "day", time: `23:${minute}` });
   await post(request, "/api/commands/tasks.save", { title: "Book the train", due: day() });
   await open(page);
-  await needs(page).getByRole("button", { name: /^\d+ more$/ }).click();
-  const booked = need(page, "Book the train");
-  if (await booked.count()) await booked.getByRole("checkbox").click();
-  else await pickTask(request, "Book the train");
+  const booked = page.getByRole("region", { name: "Your day" }).getByRole("listitem").filter({ hasText: "Book the train" });
+  await expect(booked).toBeVisible();
+  await booked.getByRole("checkbox").click();
   const mine = page.getByRole("region", { name: "Your day" });
   const posty = page.getByRole("region", { name: "Posty's day" });
-  await needs(page).getByRole("button", { name: "Show less" }).click();
   for (const [column, name] of [[mine, "Call number"], [posty, "Check number"]] as const) {
-    await expect(column.getByText(new RegExp(name)).filter({ visible: true })).toHaveCount(3);
-    await expect(column.locator("[data-tone=next]")).toContainText(`${name} 50`);
+    await expect(column.getByText(new RegExp(name)).filter({ visible: true })).toHaveCount(5);
+    await expect(column.locator("[data-tone=next]")).toContainText(`${name} 48`);
   }
   // Side by side, and level.
   const [left, right] = [await mine.boundingBox(), await posty.boundingBox()];
@@ -122,19 +132,16 @@ test("NY-21 your day sits beside Posty's: three lines each, one more opens both,
   await mine.getByRole("button", { name: /more$/ }).click();
   await expect(posty.getByText("Check number 54")).toBeVisible();
   await expect(mine.getByRole("listitem").last()).toHaveAttribute("data-tone", "past");
-  await expect(mine.getByRole("listitem").filter({ hasText: "Book the train" })).toContainText("Done");
+  await expect(mine.getByRole("listitem").filter({ hasText: "Book the train" }).getByRole("checkbox")).toBeChecked();
   await settle(page);
   await looks(page, "NY-21");
   await posty.getByRole("button", { name: "Show less" }).click();
   await expect(mine.getByText("Call number 54")).toBeHidden();
+  // A to-do opens over the letter.
   await mine.getByText("Call number 50").click();
-  await expect(page).toHaveURL(/\/planner$/);
+  await expect(page.getByRole("dialog", { name: "Call number 50" })).toBeVisible();
+  await expect(page).toHaveURL(/\/today$/);
 });
-
-const pickTask = async (request: APIRequestContext, title: string) => {
-  const { tasks } = await post(request, "/api/queries/tasks.list", {});
-  await post(request, "/api/commands/todos.done", { kind: "task", id: (tasks as { id: number; title: string }[]).find((row) => row.title === title)!.id, done: true });
-};
 
 test("NY-22 small repeats fill a step per tap; two to start with, and any can be added, changed, removed and brought back", async ({ page, request }) => {
   await post(request, "/api/commands/habits.save", { id: 1, name: "Drink water", icon: "water", every_minutes: 60, window_start: "09:00", window_end: "17:00", weekdays: false, remind: false });

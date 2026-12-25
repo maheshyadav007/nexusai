@@ -31,7 +31,7 @@ export function RoomConversation({ room, session, at }: { room: number; session:
   const active = status === "running" || status === "queued" || status === "waiting" || status === "failed";
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex h-topbar shrink-0 items-center gap-3 border-b border-line-subtle bg-surface-page px-4">
+      <header className="flex h-header shrink-0 items-center gap-3 border-b border-line-subtle bg-surface-page px-4">
         {row && other ? (
           <PersonCard person={other} profile={profileOf(other.source_person_id)} room={room} trigger={<Pressable aria-label={other.display_name || row.name} className="shrink-0 rounded-full"><Avatar name={row.name} size="sm" /></Pressable>} />
         ) : row ? <Pressable aria-label={t("rooms.details")} onClick={() => setDetails(true)} className="shrink-0 rounded-full"><Avatar name={row.name} icon={roomIcon(row.kind)} size="sm" /></Pressable> : null}

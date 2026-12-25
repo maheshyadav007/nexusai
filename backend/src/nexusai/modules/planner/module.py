@@ -1070,7 +1070,7 @@ def save_todo(command: SaveTodo, ctx: Context) -> TodoDone:
             (command.id,),
         )
         if not rows:
-            raise CommandError("todo.not_found", "That to-do no longer exists.", 404)
+            raise CommandError("todo.not_found", "That task no longer exists.", 404)
         before = dict(rows[0])
     elif not sent.get("title"):
         raise CommandError("todo.title", "Write what needs doing.", 422)

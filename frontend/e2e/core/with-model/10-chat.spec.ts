@@ -20,7 +20,7 @@ test.afterAll(async ({ request }) => {
   await setPreset(request, "auto");
 });
 
-test("PC-1 the chat opens from anywhere, and covers the reader instead of squeezing it", async ({ page, request }) => {
+test("PC-1 the chat opens from anywhere, and stands beside what's open without covering it", async ({ page, request }) => {
   const dock = page.getByTestId("assistant-dock");
   for (const path of ["/today", "/matters", "/documents", "/planner", "/mail/all"]) {
     await page.goto(path);
@@ -33,13 +33,13 @@ test("PC-1 the chat opens from anywhere, and covers the reader instead of squeez
   await page.goto(`/mail/all/${await threadId(request, answers.vendor.subject)}`);
   const reader = page.getByRole("heading", { name: answers.vendor.subject }).locator("xpath=ancestor::main[1]");
   await expect(reader).toBeVisible();
-  const width = (await reader.boundingBox())!.width;
   await page.getByTestId("assistant-pill").click();
   await expect(dock).toBeVisible();
   await page.waitForTimeout(600);
-  expect((await reader.boundingBox())!.width).toBe(width);
+  const mail = (await reader.boundingBox())!;
+  expect(mail.x + mail.width).toBeLessThanOrEqual((await dock.boundingBox())!.x + 1);
   await shot(page, "PC-1");
-  test.info().annotations.push({ type: "partial", description: "the button and covering the reader pass; double-tap Ctrl is the desktop app's, checked on the company PC (TODO §B)" });
+  test.info().annotations.push({ type: "partial", description: "the button and standing beside the reader pass; double-tap Ctrl is the desktop app's, checked on the company PC (TODO §B)" });
 });
 
 test("PC-2 an answer about mail, files and messages cites its sources, and a source opens the item", async ({ page, request }) => {

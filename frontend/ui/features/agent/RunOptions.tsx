@@ -7,7 +7,7 @@ import { Field, useFieldRows } from "@/ui/primitives/Field";
 import { Input } from "@/ui/primitives/Input";
 import { Select } from "@/ui/primitives/Select";
 import { t } from "@/ui/strings";
-import { Fold } from "./routines/DaySections";
+import { Fold } from "@/ui/primitives/Section";
 
 export const MEMORY_DEFAULT = "default";
 

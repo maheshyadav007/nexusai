@@ -51,6 +51,7 @@ export const useRemoveQueued = () => useSessionCommand((id: number) => command("
 export const useWakeUps = (session: string) => useQuery({ queryKey: ["wakeups", session], queryFn: () => query("wakeups.list", { session }) });
 /** Every chat's that wait, run or need the person, for the Routines page. */
 export const useAllWakeUps = () => useQuery({ queryKey: ["wakeups", "all"], queryFn: () => query("wakeups.list", {}) });
+export const useFinishedWakeUps = (wanted: boolean) => useQuery({ queryKey: ["wakeups", "finished"], queryFn: () => query("wakeups.list", { finished: true }), enabled: wanted });
 export const useWakeUp = (id: number) => useQuery({ queryKey: ["wakeups", "one", id], queryFn: () => query("wakeups.get", { id }), retry: false });
 export const useSaveWakeUp = () => useMutation({ mutationFn: (input: SaveWakeUp) => command("wakeups.save", input) });
 export const useWakeUpAction = () => useMutation({ mutationFn: ({ action, id }: { action: "cancel" | "undo" | "runNow" | "seen"; id: number }) => command(`wakeups.${action}`, { id }) });

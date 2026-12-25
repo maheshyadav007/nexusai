@@ -19,11 +19,12 @@ import { Badge } from "@/ui/primitives/Badge";
 import { Button } from "@/ui/primitives/Button";
 import { Dialog } from "@/ui/primitives/Dialog";
 import { EmptyState } from "@/ui/primitives/EmptyState";
-import { Input, Textarea } from "@/ui/primitives/Input";
+import { Textarea } from "@/ui/primitives/Input";
 import { Menu } from "@/ui/primitives/Menu";
 import type { MenuItem } from "@/ui/primitives/menuItems";
-import { Page, PageToolbar, SearchField } from "@/ui/primitives/Page";
+import { HeaderSearch, Page } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
+import { IconButton } from "@/ui/primitives/IconButton";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Skeleton } from "@/ui/primitives/Skeleton";
@@ -393,12 +394,16 @@ export function AddOnsScreen() {
   ];
   return (
     <Page label={t("nav.addons")}>
-      <PageHeader title={t("nav.addons")} summary={t("addons.summary")} action={<Menu label={t("addons.add")} trigger={<Button variant="primary"><Icon name="add" className="h-4 w-4" />{t("addons.add")}</Button>} items={addItems} />} />
-      {uploaded ? <div role="status" className="flex flex-col gap-1 text-md text-ink-secondary">{installSummary(uploaded, lead).map((line) => <p key={line}>{line}</p>)}</div> : null}
-      <PageToolbar
-        search={<SearchField label={t("addons.search")} value={search} onChange={setSearch} />}
-        filters={<Segmented label={t("addons.filter")} hideLabel value={filter} options={[{ value: "all", label: t("addons.filter.all") }, { value: "connectors", label: t("addons.filter.connectors") }, { value: "skills", label: t("addons.filter.skills") }]} onChange={setFilter} />}
+      <PageHeader title={t("nav.addons")} 
+        views={<Segmented label={t("addons.filter")} hideLabel value={filter} options={[{ value: "all", label: t("addons.filter.all") }, { value: "connectors", label: t("addons.filter.connectors") }, { value: "skills", label: t("addons.filter.skills") }]} onChange={setFilter} />}
+        action={
+          <>
+            <HeaderSearch label={t("addons.search")} value={search} onChange={setSearch} />
+            <Menu label={t("addons.add")} trigger={<IconButton icon="add" label={t("addons.add")} />} items={addItems} />
+          </>
+        }
       />
+      {uploaded ? <div role="status" className="flex flex-col gap-1 text-md text-ink-secondary">{installSummary(uploaded, lead).map((line) => <p key={line}>{line}</p>)}</div> : null}
       {proposals.length ? (
         <section aria-label={t("skills.waiting")} className="flex flex-col gap-3">
           <h2 className="text-md font-medium text-ink-primary">{t("skills.waiting")}</h2>

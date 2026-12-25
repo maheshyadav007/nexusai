@@ -267,7 +267,7 @@ test("a reminder asked for is set, and shows as a card that links to it", async 
   await say(page, "remind me to call");
   const card = page.getByTestId("result-card");
   await expect(card).toContainText("Call the vendor");
-  await card.getByRole("link", { name: "Open To do" }).click();
+  await card.getByRole("link", { name: "Open Tasks" }).click();
   await expect(page.getByTestId("todo").filter({ hasText: "Call the vendor" })).toBeVisible();
   await expect(page.getByTestId("todo").filter({ hasText: "Call the vendor" }).getByRole("button", { name: /^Keep/ })).toHaveCount(0);
 });
@@ -460,7 +460,7 @@ test("new mail appears live in the Mail agent's chat, as a message and a judgeme
 
 test("Today leads with the day; the app speaks there only when something of its own needs fixing", async ({ page }) => {
   await page.goto("/today");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Good (morning|afternoon|evening)/);
+  await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
   // No counts beside the title (2026-12 look): they're in the sidebar, the shield and the bell.
   await expect(page.getByTestId("today-stat")).toHaveCount(0);
   await expect(page.getByTestId("today-brief")).toHaveCount(0);
@@ -474,8 +474,11 @@ test("Today leads with the day; the app speaks there only when something of its 
     await route.fulfill({ json: { ...real, health: [...real.health, { id: "mail", label: "Mail", state: "problem", detail: "Stopped coming in at 9:12 AM", link: "/connectors?connector=email" }] } });
   });
   await page.reload();
-  const problem = page.getByTestId("today-problem").filter({ hasText: "Stopped coming in at 9:12 AM" });
-  await expect(problem).toContainText("Mail: Stopped coming in at 9:12 AM");
+  // It's behind the top bar's problem icon, never in the letter (2026-12-25).
+  await expect(page.getByRole("main")).not.toContainText("Stopped coming in at 9:12 AM");
+  await page.getByTestId("problems").click();
+  const problem = page.getByTestId("problem").filter({ hasText: "Stopped coming in at 9:12 AM" });
+  await expect(problem).toContainText("Mail");
   await problem.getByRole("link", { name: "Fix it" }).click();
   // Connectors moved into Settings › Mail; the old link still opens the email account there.
   await expect(page).toHaveURL(/\/connectors\?connector=email$/);
@@ -498,7 +501,7 @@ test("the Cockpit shows health, what's running and what happened", async ({ page
 });
 
 test("a trigger can be added from the Schedules page, and runs in its own chat", async ({ page }) => {
-  await page.goto("/agent/schedules?view=all");
+  await page.goto("/agent/schedules");
   const title = unique("Watch");
   const drawer = page.getByRole("dialog");
   await page.getByRole("button", { name: "New schedule" }).click();
@@ -509,10 +512,8 @@ test("a trigger can be added from the Schedules page, and runs in its own chat",
   // The person's own trigger is a routine like any other (2026-12-02).
   const row = page.getByTestId("routine").filter({ hasText: title });
   await expect(row).toBeVisible();
-  // The Mail agent's own trigger comes with the app, so it's folded under Built in.
-  await expect(page.getByTestId("trigger").filter({ hasText: "Mail agent, on new mail" })).toHaveCount(0);
-  await page.getByRole("button", { name: /^Built in/ }).click();
-  await expect(page.getByTestId("trigger").filter({ hasText: "Mail agent, on new mail" })).toBeVisible();
+  // What reads new mail comes with the app, and is there once: one switch, one row.
+  await expect(page.getByRole("region", { name: "Built in" }).getByRole("listitem").filter({ hasText: /When mail comes/ })).toHaveCount(1);
   await noViolations(page);
   await row.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Pause" }).click();

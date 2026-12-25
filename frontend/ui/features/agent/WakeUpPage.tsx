@@ -12,6 +12,7 @@ import { Checkbox } from "@/ui/primitives/Checkbox";
 import { Field } from "@/ui/primitives/Field";
 import { Input } from "@/ui/primitives/Input";
 import { Select } from "@/ui/primitives/Select";
+import { DateField, TimeField } from "@/ui/shell/WhenFields";
 import { t, type StringKey } from "@/ui/strings";
 import { Gone, Loading } from "./RoutinePage";
 import { RoutineFrame } from "./routines/RoutineFrame";
@@ -56,8 +57,8 @@ function EditWakeUp({ wakeup, onDone }: { wakeup: WakeUp; onDone: () => void }) 
         {({ invalid, id }) => (
           <div className="grid grid-cols-3 gap-2">
             <Select id={id} label={t("routine.starts")} invalid={invalid} value={on} options={KINDS.map((kind) => ({ value: kind.value, label: t(kind.label) }))} onChange={(value) => setOn(value as On)} />
-            {on === "time" ? <Input type="date" aria-label={t("schedules.date")} value={date} onChange={(event) => setDate(event.target.value)} /> : null}
-            {on === "time" ? <Input type="time" aria-label={t("schedules.time")} value={time} onChange={(event) => setTime(event.target.value)} /> : null}
+            {on === "time" ? <DateField label={t("schedules.date")} value={date} onChange={setDate} /> : null}
+            {on === "time" ? <TimeField label={t("schedules.time")} value={time} onChange={setTime} /> : null}
           </div>
         )}
       </Field>
@@ -85,7 +86,7 @@ export function WakeUpPage({ id }: { id: number }) {
   const open = wakeup.status === "waiting" || wakeup.status === "queued" || wakeup.status === "missed";
   const state = wakeup.status === "waiting" ? (wakeup.due ? relative(wakeup.due) : "") : t(`routines.state.${wakeup.status}` as StringKey);
   return (
-    <section data-page aria-label={wakeup.purpose} className="flex w-full flex-col">
+    <section data-page aria-label={wakeup.purpose} className="page-frame">
       {editing && open ? <EditWakeUp key={id} wakeup={wakeup} onDone={() => router.replace(here)} /> : (
         <RoutineView
           name={wakeup.purpose}

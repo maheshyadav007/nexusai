@@ -8,6 +8,7 @@ import { Button } from "@/ui/primitives/Button";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { Popover } from "@/ui/primitives/Popover";
 import { AttentionCount } from "@/ui/primitives/AttentionCount";
+import { TOP_ITEM } from "@/ui/primitives/topItem";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { ApprovalPreviewView } from "./ApprovalPreviewView";
 import { t, tn } from "@/ui/strings";
@@ -69,7 +70,7 @@ export function ApprovalQueue() {
     <Popover
       label={t("approvals.title")}
       trigger={
-        <Pressable aria-label={label} className="inline-flex items-center gap-1 rounded-md p-2 text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary">
+        <Pressable aria-label={label} className={TOP_ITEM}>
           <Icon name="approvals" />
           {items.length ? <AttentionCount value={items.length} /> : null}
         </Pressable>

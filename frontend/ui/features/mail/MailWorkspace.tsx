@@ -2,7 +2,7 @@
 
 import { useLeadName } from "@/ui/client/home";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useParams, usePathname, useRouter } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { ThreadRow } from "@/ui/client/contracts.generated";
 import { allThreads, useCategories, useGetMoreFromFolder, useMailAccounts, useMailFolders, useSearch, useSetCategory, useSetFlag, useSetRead, useThreadPages, PAGE_SIZE, type FolderRole } from "@/ui/client/mail";
@@ -17,10 +17,11 @@ import { EmptyState } from "@/ui/primitives/EmptyState";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Input } from "@/ui/primitives/Input";
+import { PageBar } from "@/ui/primitives/Page";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { t, type StringKey } from "@/ui/strings";
 import { Composer } from "./Composer";
-import { FolderTabs } from "./FolderTabs";
+import { FolderMenu } from "./FolderMenu";
 import { NoAccount, SyncNotice, SyncProblem } from "./MailList";
 import { ListOrderContext, PickedContext, usePublishOrder } from "./listOrder";
 import { useMoveWithUndo } from "./threadActions";
@@ -46,7 +47,7 @@ const FOLDERS: Readonly<Record<string, { title: StringKey; icon: IconName; empty
 export function NewMessage() {
   const [open, setOpen] = useState(false);
   return (
-    <Dialog title={t("mail.compose")} shape="drawer" open={open} onOpenChange={setOpen} trigger={<Button variant="primary">{t("mail.new")}</Button>}>
+    <Dialog title={t("mail.compose")} shape="drawer" open={open} onOpenChange={setOpen} trigger={<IconButton icon="edit" label={t("mail.new")} />}>
       <Composer initial={{}} onDone={() => setOpen(false)} />
     </Dialog>
   );
@@ -101,7 +102,7 @@ const rowPick = (selection: Selection, rows: readonly ThreadRow[], index: number
 });
 
 /** In place of the list's title while rows are ticked: what can be done to all of them at once. */
-function BulkBar({ picked, scope, from, onSet, onClear }: { picked: Picked; scope: RefObject<Scope>; from: "inbox" | "archive"; onSet: (rows: readonly ThreadRow[]) => void; onClear: () => void }) {
+function BulkBar({ picked, scope, from, onSet, onClear, children }: { picked: Picked; scope: RefObject<Scope>; from: "inbox" | "archive"; onSet: (rows: readonly ThreadRow[]) => void; onClear: () => void; children?: ReactNode }) {
   const threads = [...picked.values()];
   const moveWithUndo = useMoveWithUndo();
   const setRead = useSetRead();
@@ -115,17 +116,19 @@ function BulkBar({ picked, scope, from, onSet, onClear }: { picked: Picked; scop
   const done = (run: () => void) => () => { run(); onClear(); };
   const folders = (categories.data?.categories ?? []).map((item) => ({ id: item.name, label: item.name, onSelect: done(() => threads.forEach((thread) => setCategory.mutate({ id: thread.id, category: item.name }))) }));
   return (
-    <div role="toolbar" aria-label={t("mail.bulk.label")} className="flex h-topbar shrink-0 items-center justify-between gap-2 px-3">
+    <div role="toolbar" aria-label={t("mail.bulk.label")} className="flex h-header shrink-0 items-center justify-between gap-2 border-b border-line-subtle pl-3 pr-2">
       <span className="flex min-w-0 items-center gap-2 text-md font-medium text-ink-primary">
         {/* The whole folder, not only the rows loaded so far. */}
         <Checkbox label={t("mail.selectAll")} hideLabel checked={total > 0 && picked.size >= total} onChange={(checked) => (checked ? void all().then(onSet, (error: Error) => failed({ title: error.message, tone: "danger" })) : onClear())} />
         <span className="tabular-nums">{t("mail.selected", { count: threads.length })}</span>
       </span>
+      {/* The page's name stays, so ticked rows can be dropped on one of its folders. */}
+      {children}
       <span className="flex shrink-0 items-center">
         <IconButton icon="archive" label={t("mail.archive")} onClick={done(() => moveWithUndo(threads, "archive", from))} />
         <IconButton icon="trash" label={t("mail.delete")} onClick={done(() => moveWithUndo(threads, "trash", from))} />
         <IconButton icon="markUnread" label={t(anyUnread ? "mail.markRead" : "mail.markUnread")} onClick={done(() => threads.forEach((thread) => setRead.mutate({ id: thread.id, read: anyUnread })))} />
-        <IconButton icon="starred" label={t(allStarred ? "mail.unflag" : "mail.flag")} onClick={done(() => threads.forEach((thread) => setFlag.mutate({ id: thread.id, flagged: !allStarred })))} />
+        <IconButton icon="starred" filled={allStarred} label={t(allStarred ? "mail.unflag" : "mail.flag")} onClick={done(() => threads.forEach((thread) => setFlag.mutate({ id: thread.id, flagged: !allStarred })))} />
         <Menu label={t("mail.moveTo")} items={folders} trigger={<IconButton icon="folder" label={t("mail.moveTo")} />} />
         <IconButton icon="close" label={t("mail.clearSelection")} onClick={onClear} />
       </span>
@@ -216,7 +219,7 @@ function FilteredList({ text, words, role, category, location, base, title, sele
       {search.isSuccess && !hits.length ? <div className="p-3"><EmptyState icon="search" title={t("search.none")} /></div> : null}
       <ul ref={list} aria-label={title}>
         {hits.map((hit, index) => (
-          <li key={hit.thread.id} data-index={index} data-testid="thread-row" className="border-b border-line-subtle">
+          <li key={hit.thread.id} data-index={index} data-testid="thread-row">
             <ThreadRowView thread={hit.thread} excerpt={hit.excerpt} {...(words ? { highlight: words } : {})} href={`${base}/${hit.thread.id}`} active={pathname === `${base}/${hit.thread.id}`} pick={rowPick(selection, rows, index, hit.thread)} from={from} />
           </li>
         ))}
@@ -238,11 +241,11 @@ function dayName(iso: string): DayName {
   return at >= start.getTime() ? "yesterday" : "earlier";
 }
 
-/** The theme's control height in pixels, as the density setting makes it. */
-function useControlHeight(): number {
+/** The theme's header height in pixels, as the density setting makes it. */
+function useHeadingHeight(): number {
   const [height, setHeight] = useState(0);
   useEffect(() => {
-    const read = () => setHeight(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--space-control")) || 0);
+    const read = () => setHeight(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--space-header")) || 0);
     read();
     const watch = new MutationObserver(read);
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-density"] });
@@ -273,9 +276,9 @@ function ThreadList({ title, role, category, location, base, icon, empty, select
   const count = first?.data?.total ?? 0;
   // Rows are all one height and never measured one by one. Measuring moves the list under a
   // scrollbar being dragged, so the thumb would stop following the mouse.
-  // A day's heading (Today, Yesterday, Earlier) sits on the first row of its day, one control
+  // A day's heading (Today, Yesterday, Earlier) sits on the first row of its day, one header
   // tall, so a row with one is that much taller and every other row stays one height (2026-12-14).
-  const dayHeight = useControlHeight();
+  const dayHeight = useHeadingHeight();
   const pagesRef = useRef<ReturnType<typeof useThreadPages>>([]);
   const wantedRef = useRef<number[]>([]);
   const loadedAt = (index: number) => pagesRef.current[wantedRef.current.indexOf(Math.floor(index / PAGE_SIZE))]?.data?.threads[index % PAGE_SIZE];
@@ -355,7 +358,7 @@ function ThreadList({ title, role, category, location, base, icon, empty, select
             }
             if (!thread) {
               return (
-                <li key={`waiting-${item.index}`} {...{ style: { ...place, height: item.size } }} className="absolute left-0 top-0 flex w-full flex-col justify-center gap-2 border-b border-line-subtle p-3">
+                <li key={`waiting-${item.index}`} {...{ style: { ...place, height: item.size } }} className="absolute left-0 top-0 flex w-full flex-col justify-center gap-2 p-3">
                   <Skeleton className="h-4 w-full" />
                   <Skeleton className="h-4 w-full" />
                 </li>
@@ -365,7 +368,7 @@ function ThreadList({ title, role, category, location, base, icon, empty, select
             const day = opensDay(item.index);
             return (
               <li key={thread.id} data-index={item.index} ref={item.index === items[0]?.index ? measureOne : null} {...{ style: place }} data-testid="thread-row" className="absolute left-0 top-0 w-full">
-                {day ? <h2 data-testid="mail-day" className="flex h-control items-end border-b border-line-subtle px-4 pb-1 text-sm text-ink-muted">{t(`mail.day.${day}`)}</h2> : null}
+                {day ? <h2 data-testid="mail-day" className="flex h-header items-end px-4 pb-2 font-serif text-lg text-ink-primary">{t(`mail.day.${day}`)}</h2> : null}
                 <div data-row><ThreadRowView thread={thread} href={href} active={pathname === href} pick={rowPick(selection, rows, item.index, thread)} from={from} {...(role === "priority" ? { reason: priorityReason(thread, inPriority) } : {})} /></div>
               </li>
             );
@@ -425,22 +428,22 @@ export function MailWorkspace({ folder, category = null, location = null, childr
   return (
     <ListOrderContext.Provider value={order}>
     <PickedContext.Provider value={selection.picked}>
-    <div className="flex h-full">
-      <section aria-label={title} className={`min-h-0 w-full shrink-0 flex-col border-r border-line-subtle md:flex md:w-mail-list ${reading ? "hidden" : "flex"}`}>
-        {selection.picked.size ? <BulkBar picked={selection.picked} scope={scope} from={from} onSet={selection.set} onClear={selection.clear} /> : (
-        <header className={`flex h-header shrink-0 items-center justify-between gap-3 px-4 ${folder === "inbox" || folder === "kept" || category ? "" : "border-b border-line-subtle"}`}>
-          <div className="flex min-w-0 items-center gap-1">
-            {/* The one header row's title, as on every page (2026-12-14). */}
-            <h1 className="truncate font-serif text-xl text-ink-primary">{title}</h1>
-            <SyncNotice />
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <IconButton icon="filter" label={t("mail.filter")} aria-expanded={filtering} className={filtering ? "bg-selected text-ink-primary" : ""} onClick={() => (filtering ? closeFilter() : setFiltering(true))} />
-            <NewMessage />
-          </div>
-        </header>
-        )}
-        <FolderTabs folder={folder} category={category} />
+    <div className="mail-page flex h-full flex-col">
+      {selection.picked.size ? <BulkBar picked={selection.picked} scope={scope} from={from} onSet={selection.set} onClear={selection.clear}><FolderMenu title={title} folder={folder} category={category} /></BulkBar> : (
+        <PageBar
+          title={<FolderMenu title={title} folder={folder} category={category} />}
+          end={
+            <>
+              <SyncNotice />
+              <IconButton icon="search" label={t("mail.filter")} aria-expanded={filtering} className={filtering ? "bg-selected text-ink-primary" : ""} onClick={() => (filtering ? closeFilter() : setFiltering(true))} />
+              <NewMessage />
+            </>
+          }
+        />
+      )}
+    {/* With room, the list and what's open side by side; beside the chat or on a small window, one at a time. */}
+    <div className="flex min-h-0 flex-1">
+      <section aria-label={title} data-reading-now={reading || undefined} className="mail-list min-h-0 shrink-0 flex-col border-line-subtle">
         {location ? <FolderProgress name={location} /> : null}
         {filtering ? (
           // The field on its own line, the chips under it: a list is too narrow for both on one, and
@@ -464,13 +467,14 @@ export function MailWorkspace({ folder, category = null, location = null, childr
         )}
         <SyncProblem />
       </section>
-      <div className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${reading ? "" : "hidden md:block"}`}>
+      <div data-reading-now={reading || undefined} className="mail-reader min-h-0 min-w-0 flex-1 overflow-y-auto">
         {selection.picked.size ? (
           <div className="flex h-full items-center justify-center p-6">
             <p role="status" className="text-md tabular-nums text-ink-muted">{selection.picked.size === 1 ? t("mail.selectedCount.one") : t("mail.selectedCount", { count: selection.picked.size })}</p>
           </div>
         ) : children}
       </div>
+    </div>
     </div>
     </PickedContext.Provider>
     </ListOrderContext.Provider>

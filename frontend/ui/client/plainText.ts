@@ -8,3 +8,8 @@ const MARKER = /\s?\[(?:mail|doc|matter|task|reminder):[^\]\s]{1,200}(?:\s+["“
 
 export const plainText = (text: string): string =>
   text.replace(CITATION, "").replace(MARKER, "").replace(/ +([.,;:!?])/g, "$1").trim();
+
+const BEFORE_STOP = /[ \t]+((?:\[\d+\]\(#cite-\d+(?:-\d+)?\)[ \t]*)+)(?=[.,;:!?])/g;
+
+/** Source numbers right before a full stop or a comma sit against the word, so no gap is left there. */
+export const tightCitations = (text: string) => text.replace(BEFORE_STOP, (_, marks: string) => marks.trimEnd());

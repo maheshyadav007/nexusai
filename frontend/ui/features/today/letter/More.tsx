@@ -1,4 +1,4 @@
-import { Fold } from "@/ui/features/agent/routines/DaySections";
+import { Fold } from "@/ui/primitives/Section";
 import { t } from "@/ui/strings";
 
 /** "5 more" under a list, in line with its words. */

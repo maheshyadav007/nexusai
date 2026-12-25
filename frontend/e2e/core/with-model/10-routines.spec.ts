@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { findIn } from "../../find";
 import { openCoreHome, post, settle, shot } from "../mailbox";
 
 // Section 10 of docs/CORE_FEATURES.md: the Routines page, on the fake model. Routines, wake-ups and
@@ -12,7 +13,6 @@ const python = (script: string, ...args: (string | number)[]) => {
 };
 const pad = (value: number) => String(value).padStart(2, "0");
 const from = (minutes: number) => new Date(Date.now() + minutes * 60_000);
-const isToday = (when: Date) => when.toDateString() === new Date().toDateString();
 const clock = (when: Date) => `${pad(when.getHours())}:${pad(when.getMinutes())}`;
 const day = (when: Date) => `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}`;
 
@@ -65,9 +65,9 @@ test.beforeAll(async ({ request }) => {
   for (const one of (await post(request, "/api/queries/wakeups.list", {})).wakeups as { id: number; status: string }[]) await post(request, `/api/commands/wakeups.${one.status === "failed" ? "seen" : "cancel"}`, { id: one.id });
 });
 
-test("PC-18 An empty page starts from ready-made routines, a quiet day says so, and a busy one folds", async ({ page, request }) => {
+test("PC-18 Every routine and wake-up is on one page and one day line, in groups that fold and stay as left; an empty page starts from ready-made ones", async ({ page, request }) => {
   await open(page);
-  await expect(page.getByTestId("day-ruler")).toContainText("Now");
+  await expect(page.getByTestId("day-line-page")).toContainText("Now");
   await expect(page.getByTestId("routine-starter")).toHaveCount(4);
   await both(page, "PC-18-empty");
   await page.getByTestId("routine-starter").filter({ hasText: "Weekly team status" }).click();
@@ -77,9 +77,8 @@ test("PC-18 An empty page starts from ready-made routines, a quiet day says so, 
   // Quiet: one thing, tomorrow. The page follows by itself.
   const tomorrow = from(1440);
   await schedule(request, "Look at the pilot results", { every: "once", date: day(tomorrow), time: "09:30" });
-  await expect(section(page, "Today")).toContainText("Nothing today");
-  await expect(section(page, "Later")).toContainText("Look at the pilot results");
-  for (const absent of ["Needs you", "Waiting"]) await expect(section(page, absent)).toHaveCount(0);
+  await expect(section(page, "Yours")).toContainText("Look at the pilot results");
+  await expect(section(page, "Needs you")).toHaveCount(0);
   await both(page, "PC-18-quiet");
 
   // Busy: some done, one failed, several to come at once, and what waits.
@@ -101,41 +100,29 @@ test("PC-18 An empty page starts from ready-made routines, a quiet day says so, 
   await expect(needs).toContainText("Vendor portal check");
   await expect(needs).toContainText("The portal sign-in expired");
   await expect(needs).toContainText("Failed");
-  const later = section(page, isToday(from(45)) ? "Today" : "Later");
-  await expect(later.getByRole("listitem").first()).toContainText("Prepare notes for the design review");
-  await expect(later.getByRole("listitem").first()).toContainText("Design review");
-  if (isToday(from(250))) {
-    await expect(later.getByRole("listitem")).toHaveCount(5);
-    // Just after midnight, the two that ran late yesterday run again tonight.
-    const tonight = [-180, -240].filter((minutes) => !isToday(from(minutes))).length;
-    await later.getByRole("button", { name: `${3 + tonight} more` }).click();
-    await expect(later.getByRole("listitem")).toHaveCount(8 + tonight);
-    await later.getByRole("button", { name: "Fewer" }).click();
-  }
-  const waiting = section(page, "Waiting");
-  await expect(waiting).toContainText("Mail from ravi@example.com");
-  await expect(waiting).toContainText("Mail from alder.example");
-  await expect(waiting).toContainText("Every 30 minutes");
+  // Said once: what needs the person isn't listed with theirs too.
+  const yours = section(page, "Yours");
+  await expect(yours).not.toContainText("Vendor portal check");
+  for (const words of ["Prepare notes for the design review", "Mail from ravi@example.com", "Mail from alder.example", "Every 30 minutes"]) await expect(yours).toContainText(words);
+  await expect(yours.getByTestId("routine").filter({ hasText: "Technology and AI news" })).toContainText(/Done, /);
   await both(page, "PC-18-busy");
-  if (isToday(from(-180))) {
-    await expect(page.getByTestId("day-ruler").locator("[data-tone=problem]")).toHaveCount(1);
-    await expect(page.getByTestId("day-ruler").locator("[data-tone=past]")).toHaveCount(1);
-    await section(page, "Today").getByRole("button", { name: "1 done" }).click();
-    await expect(page.getByTestId("done-row")).toContainText("6 stories, 2 about storage");
-    await both(page, "PC-18-done");
-  }
+  await yours.getByRole("button", { name: "Yours", exact: true }).click();
+  await expect(yours.getByRole("listitem")).toHaveCount(0);
+  await page.reload();
+  await yours.getByRole("button", { name: /^Yours \d+$/ }).click();
+  await expect(yours).toContainText("Prepare notes for the design review");
 
   // Looking at it is enough: it stops asking, and its run stays on its own page.
   await needs.getByRole("listitem").filter({ hasText: "Vendor portal check" }).click();
   await expect(page.getByTestId("routine-run")).toContainText("The portal sign-in expired");
   await page.getByRole("link", { name: "Routines" }).last().click();
-  await expect(page.getByTestId("day-ruler")).toBeVisible();
+  await expect(page.getByTestId("day-line-page")).toBeVisible();
   await expect(section(page, "Needs you").filter({ hasText: "Vendor portal check" })).toHaveCount(0);
 });
 
 test("PC-14 Wake-ups and waits from every chat are on the page: a click opens the chat, and Cancel, Run now and Edit are on right-click", async ({ page, request }) => {
   await open(page);
-  const notes = page.getByTestId("wakeup-row").filter({ hasText: "Prepare notes for the design review" });
+  const notes = page.getByTestId("wakeup").filter({ hasText: "Prepare notes for the design review" });
   await notes.click();
   await expect(page.getByTestId("assistant-dock").getByTestId("wakeup-marker")).toContainText("Prepare notes");
   await open(page);
@@ -148,18 +135,17 @@ test("PC-14 Wake-ups and waits from every chat are on the page: a click opens th
   await menu(page, "Prepare notes for the design review", "Edit");
   await expect(page.getByTestId("routine-edit")).toBeVisible();
   const moved = from(2 * 1440);
-  await page.getByLabel("Date").fill(day(moved));
+  await page.getByRole("button", { name: /^Date/ }).click();
+  const month = page.getByRole("dialog", { name: "Date" });
+  const wanted = month.locator(`[data-day="${day(moved)}"]`);
+  if (!(await wanted.count())) await month.getByRole("button", { name: "Next month" }).click();
+  await wanted.click();
   await page.getByLabel("Time").fill("07:15");
   await both(page, "PC-14-edit");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByTestId("routine-edit")).toHaveCount(0);
   await page.getByRole("link", { name: "Routines" }).last().click();
-  // Late in the evening the rest of the list is tomorrow too, so this one is behind "N more".
-  await expect(async () => {
-    const more = section(page, "Later").getByRole("button", { name: /more$/ });
-    if (await more.count()) await more.click();
-    await expect(section(page, "Later")).toContainText("Prepare notes for the design review", { timeout: 1000 });
-  }).toPass({ timeout: 10_000 });
+  await expect(notes).toContainText(moved.toLocaleDateString("en-US", { weekday: "short" }));
 
   // A time can become a wait, and nothing it can't wait for is saved.
   await menu(page, "Prepare notes for the design review", "Edit");
@@ -172,8 +158,10 @@ test("PC-14 Wake-ups and waits from every chat are on the page: a click opens th
   await expect(page.getByRole("main")).toContainText("Mail from maya");
 
   await open(page);
+  // What waits is last, behind "N more" on a long list.
+  await page.getByRole("button", { name: /^\d+ more$/ }).first().click();
   await menu(page, "Prepare notes for the design review", "Run now");
-  await expect(section(page, "Waiting").filter({ hasText: "Prepare notes" })).toHaveCount(0);
+  await expect(notes).toHaveCount(0);
 });
 
 test("PC-17 A chat waits for one mail, says what for, and carries on there when it comes", async ({ page, request }) => {
@@ -190,7 +178,7 @@ test("PC-17 A chat waits for one mail, says what for, and carries on there when 
 test("PC-20 A routine's right-click menu skips once, pauses, resumes and removes it, each taken back where it can be", async ({ page, request }) => {
   await open(page);
   const before = await routine(request, "Technology and AI news");
-  // By the hour, it can be among the last rows of Today or Later, behind "N more".
+  // It can be behind "N more".
   for (const more of await page.getByRole("main").getByRole("button", { name: /^\d+ more$/ }).all()) await more.click();
   await named(page, before.name).click({ button: "right" });
   await expect(page.getByRole("menuitem")).toHaveText(["Edit", "Run now", "Skip next time", "Pause", "Remove"]);
@@ -202,8 +190,6 @@ test("PC-20 A routine's right-click menu skips once, pauses, resumes and removes
   await expect.poll(async () => (await routine(request, before.name)).next_run).toBe(before.next_run);
 
   await menu(page, before.name, "Pause");
-  await expect(page.getByRole("button", { name: "1 paused" })).toBeVisible();
-  await page.getByRole("button", { name: "1 paused" }).click();
   await expect(section(page, "Paused")).toContainText(before.name);
   await menu(page, before.name, "Resume");
   await expect(section(page, "Paused")).toHaveCount(0);
@@ -218,23 +204,52 @@ test("PC-20 A routine's right-click menu skips once, pauses, resumes and removes
   expect(await routine(request, "Expense claims")).toBeUndefined();
 });
 
-test("PC-19 All lists everything by name with what starts it and how it last went, and finds one by typing", async ({ page }) => {
+test("PC-19 each row says what starts it and how it last went, and typing finds one", async ({ page }) => {
   await open(page);
-  await page.getByRole("radio", { name: "All" }).click();
-  await expect(page).toHaveURL(/view=all/);
   const yours = section(page, "Yours");
-  await expect(yours.getByTestId("routine").filter({ hasText: "Technology and AI news" })).toContainText(/Every day at .*Done, /);
-  await expect(section(page, "Once")).toContainText("Mail from ravi@example.com");
-  await expect(section(page, "Once")).toContainText("Look at the pilot results");
-  await expect(yours).not.toContainText("Look at the pilot results");
+  const news = yours.getByTestId("routine").filter({ hasText: "Technology and AI news" });
+  await expect(news).toContainText(/Done, /);
+  await expect(news).toHaveAttribute("title", /Every day at/);
+  await expect(yours).toContainText("Mail from ravi@example.com");
   await both(page, "PC-19");
-  await page.getByRole("searchbox", { name: "Find a routine" }).fill("portal");
+  await findIn(page, "Find a routine", "portal");
   await expect(yours.getByTestId("routine")).toHaveCount(1);
-  await page.getByRole("searchbox", { name: "Find a routine" }).fill("nothing like it");
+  await findIn(page, "Find a routine", "nothing like it");
   await expect(page.getByText("Nothing called nothing like it")).toBeVisible();
-  await page.getByRole("searchbox", { name: "Find a routine" }).fill("");
-  await page.getByRole("button", { name: /^Built in/ }).click();
+  await findIn(page, "Find a routine", "");
   await expect(page.getByTestId("built-in-routine").first()).toBeVisible();
+});
+
+test("PC-26 finished one-time wake-ups show crossed out where they ran, once asked for", async ({ page, request }) => {
+  const session = await chat(request, "Parcel");
+  await say(page, session, "In 45 minutes: Look for the parcel");
+  await open(page);
+  await menu(page, "Look for the parcel", "Run now");
+  const parcel = page.getByTestId("wakeup").filter({ hasText: "Look for the parcel" });
+  await expect(parcel).toHaveCount(0, { timeout: 20_000 });
+  await page.getByRole("button", { name: "Options" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Show completed" }).click();
+  await page.keyboard.press("Escape");
+  await expect(section(page, "Yours")).toContainText("Look for the parcel");
+  await expect(parcel).toContainText("Done");
+  await both(page, "PC-26");
+});
+
+test("PC-27 the night shift is among the built-in ones, with its switch and what each night learned", async ({ page }) => {
+  await open(page);
+  const night = section(page, "Built in").getByTestId("night-shift");
+  await expect(night).toContainText("Night shift");
+  await expect(night).toContainText("AM");
+  await night.getByRole("button", { name: "Night shift" }).click();
+  await expect(page.getByRole("dialog", { name: "Night shift" })).toContainText(/Learns about you|Not run yet/);
+  await shot(page, "PC-27");
+  await page.keyboard.press("Escape");
+  await night.hover();
+  await night.getByRole("switch").click();
+  await expect(section(page, "Paused").or(night)).toContainText("Night shift");
+  await expect(night.getByRole("switch")).not.toBeChecked();
+  await night.getByRole("switch").click();
+  await expect(night.getByRole("switch")).toBeChecked();
 });
 
 test("PC-21 A routine's page shows when, what and how its runs went, and its rows turn into fields in place", async ({ page, request }) => {

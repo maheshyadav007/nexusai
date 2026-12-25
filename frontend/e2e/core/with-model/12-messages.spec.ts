@@ -2,6 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { ASKED_BEFORE, MATRIX, connectMatrix, matrixSay, matrixUser, openCoreHome, post, sentToModel, shot, signIn } from "../mailbox";
+import { findIn } from "../../find";
 
 // Section 12 of docs/CORE_FEATURES.md: messages, on a made-up Matrix server (tests/matrix_demo.py).
 // Files in with-model/ run after the others: they sign in the fake model, which judges new mail.
@@ -100,7 +101,7 @@ test("MG-2 filter rooms by unread and mentions, and search them by name", async 
   await expect(row(page, NAME)).toHaveCount(1);
   await expect(row(page, "Quiet corner")).toHaveCount(0);
   await page.getByRole("radio", { name: "All" }).click();
-  await page.getByRole("searchbox", { name: "Search rooms" }).fill("quiet cor");
+  await findIn(page, "Search rooms", "quiet cor");
   await expect(page.getByTestId("messages-room")).toHaveCount(1);
   await expect(page.getByTestId("messages-room")).toContainText("Quiet corner");
 });
@@ -461,8 +462,8 @@ test("MG-22 someone naming you makes one suggestion that says who and where; a t
   await expect.poll(() => answersIn(request, thanks.id), { timeout: 20_000 }).toBe(1);
   expect((await tasks(request)).length).toBe(before);
   await page.goto("/planner");
-  const suggested = page.getByRole("region", { name: "Suggested" });
-  await expect(suggested).toBeVisible();
+  await page.getByRole("radio", { name: /^Suggested/ }).click();
+  const suggested = page.getByRole("main");
   // Past the first few, the rest are a click away.
   const more = suggested.getByRole("button", { name: /more$/ });
   if (await more.count()) await more.click();

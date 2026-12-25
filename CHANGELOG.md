@@ -5,13 +5,39 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-25
 
 **New**
+- Messages is now called Messenger. Its rooms and links stay as they were.
+- To do is now called Tasks. Everything in it, and its links, stay as they were, and you can still say "to-do" to Posty.
+- Suggested tasks have a page of their own on Tasks, beside Day and Pinned, so they no longer bury your list. The ones with a past date are folded away, and the same ask from two mails is one line.
+- The options button on Tasks and on Routines has Show completed: what's finished shows crossed out in the same list, wake-ups included. Every section on both pages folds when you click its name, and stays that way.
+- Night shift is on Routines, under Built in. Open it to see what it learned each night.
+- When something is wrong, an icon at the top right says how many problems there are, and lists them with Fix it.
 - The left bar has icons of its own, drawn as if with a fountain pen, all in one ink. Rows are evenly spaced with icons and words in line, and the page you're on has a quiet grey mark and a solid icon. Point at Read by Posty or Kept private to see the arrow for their folders.
 
 **Changed**
+- One frame for the whole window: Loom's mark and name at the top left, the sidebar's button on the sidebar's edge and Back over the page. With the sidebar put away its button goes too: point at the left edge or at the name to slide it in, and click the name to keep it open. The pages are flat, and every page starts with the same header: its name, its views, then search, options and add as icons.
+- On Read by Posty and Kept private, the page's name opens the full list of folders with their counts, in place of the row of tabs and its "more". Drag mail over the name to drop it on a folder.
+- Mail lists have no lines between rows, and Today, Yesterday and Earlier are plain headings with space around them.
+- The scrollbar starts under a page's header, and every section's arrow on Tasks and Routines stands in the same place before its name.
+- The week on Tasks counts only what's left to do: up to three dots under a day, and a number when there are more.
+- Times are picked from the app's own list, in the calendar's style, or typed any way you like: 11:20, 1120 or 3pm. Every date outside a task uses the same calendar as the task's.
+- The letter's text on Today is a little smaller, and the numbers of its sources are always there to see.
+- Today is a bigger row in the left bar and says how many need you.
+- Today's letter has more room. Reply, Do and Decide stand in a column of their own, the signature is gone, and problems are no longer in it. Your day lists every to-do set for today, late ones first, and you can tick them there.
+- A task opens in a window over the page, on Tasks and on Today. Close it with its button, Esc or a click beside it.
+- Routines is one page instead of Day and All: every row shows when it runs on one line for the day, and how it last went.
+- With Posty open, a mail you open takes the list's place, with a way back, so nothing is covered.
+- Drafts is a list like your other mail, one line for each conversation.
 - On To do, the days above the list say only their names (Mon, Tue, Wed), so none is cut off beside Posty. Point at one for its date.
 - What's left of setup, and "Sort my mail" for a new mailbox, are now the first lines of Today's letter, each with a filled button, instead of boxes above it. Right-click a setup line for Later.
 
 **Fixed**
+- Reply and Draft reply open the draft you already have for that mail instead of starting another one, and Posty no longer piles up drafts for the same mail.
+- No more gap before the full stop at the end of a line in the letter.
+- A starred mail's star is filled in.
+- A source's number in the letter stays with its sentence when you scroll.
+- "More" in the left bar closes on a second click, and the arrow on Read by Posty and Kept private no longer lies over the count.
+- The "Done, Undo" note sits under the header, so it no longer covers its buttons.
+- On Tasks, two rows no longer stay lit after you close one.
 - Windows: the Back button at the top left can be clicked again in the installed app.
 
 ## 2026-12-24

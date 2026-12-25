@@ -19,7 +19,6 @@ import { useCategories, useDrafts, useMailFolders } from "@/ui/client/mail";
 import { BarIcon, Icon } from "@/ui/icons";
 import { AttentionCount } from "@/ui/primitives/AttentionCount";
 import { Button } from "@/ui/primitives/Button";
-import { IconButton } from "@/ui/primitives/IconButton";
 import { ActiveMark, CountPop } from "@/ui/primitives/Motion";
 import { NewMark } from "@/ui/primitives/NewMark";
 import { Tooltip } from "@/ui/primitives/Tooltip";
@@ -152,7 +151,7 @@ function withHomes(items: readonly NavItem[], row: (item: NavItem) => React.Reac
 const Collapsed = createContext(false);
 export const useSidebarCollapsed = () => useContext(Collapsed);
 
-export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record<string, number>>; setup?: ReactNode; search?: ReactNode }) {
+export function NavSidebar({ counts, setup, search, today }: { today?: ReactNode; counts?: Readonly<Record<string, number>>; setup?: ReactNode; search?: ReactNode }) {
   const pathname = usePathname();
   // A section can be named for the lead agent, as Posty's is.
   const lead = useLeadName();
@@ -165,7 +164,7 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
   const sections = NAV_SECTIONS;
   // No icon strip any more: pinned beside the page, or put away and peeked at (2026-12-05).
   const collapsed = false;
-  const { pinned, ready, peek, setPeek, toggle, startPeek, cancelPeek, stayOpen, endPeek } = useSidebarState();
+  const { pinned, ready, peek, setPeek, startPeek, cancelPeek, stayOpen, endPeek } = useSidebarState();
   useEffect(() => {
     if (!peek) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setPeek(false); };
@@ -194,17 +193,11 @@ export function NavSidebar({ counts, setup, search }: { counts?: Readonly<Record
       inert={away}
       onPointerEnter={pinned ? undefined : stayOpen}
       onPointerLeave={pinned ? undefined : endPeek}
-      className={`flex h-full w-sidebar shrink-0 flex-col ${pinned ? "" : `sidebar-peek fixed bottom-0 left-0 z-dialog bg-surface-desk ${ready ? "transition-transform duration-normal" : ""} ${peek ? "shadow-overlay" : "-translate-x-full"}`}`}
+      className={`flex h-full w-sidebar shrink-0 flex-col border-r border-line-subtle ${pinned ? "" : `sidebar-peek fixed bottom-0 left-0 z-dialog bg-surface-desk ${ready ? "transition-transform duration-normal" : ""} ${peek ? "shadow-overlay" : "-translate-x-full"}`}`}
     >
-      {/* The name, then the button at the sidebar's right edge (asked 2026-12-14). Put away, the
-          sidebar's button waits in the top bar; pointing there slides it in, a click pins it. */}
-      <div className="flex h-topbar shrink-0 items-center justify-between gap-2 pl-4 pr-3">
-        <span className="press-text font-sans text-lg font-semibold text-ink-primary">{t("app.name")}</span>
-        {/* Pinned: put it away. Peeking: pin it, so it stays. */}
-        <IconButton icon="sidebar" label={t(pinned ? "nav.collapse" : "nav.pin")} aria-expanded={pinned} onClick={toggle} />
-      </div>
-      {search ? <div className="shrink-0 px-2 pt-2"><Collapsed.Provider value={collapsed}>{search}</Collapsed.Provider></div> : null}
-      <ul className="flex shrink-0 flex-col gap-px px-2 pb-4 pt-3">{NAV_TOP.map(row)}<Collapsed.Provider value={collapsed}>{setup}</Collapsed.Provider></ul>
+      {/* Its first row is as tall as every page's header, so one line runs across the window. */}
+      {search ? <div className="flex h-header shrink-0 items-center border-b border-line-subtle px-2"><Collapsed.Provider value={collapsed}>{search}</Collapsed.Provider></div> : null}
+      <ul className="flex shrink-0 flex-col gap-px px-2 pb-4 pt-3">{today ? <li className="pb-2">{today}</li> : null}{NAV_TOP.filter((item) => !today || item.id !== "today").map(row)}<Collapsed.Provider value={collapsed}>{setup}</Collapsed.Provider></ul>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain category-scroll">
         <div className="flex min-h-full flex-col gap-4 px-2 pb-2">
           {sections.map((section) => {

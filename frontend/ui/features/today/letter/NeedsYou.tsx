@@ -6,11 +6,9 @@ import type { BriefLine, MatterRow, SourceRef } from "@/ui/client/contracts.gene
 import { useTimeOnly } from "@/ui/client/format";
 import { useDismissChecklist } from "@/ui/client/onboarding";
 import { useWakeUpAction } from "@/ui/client/sessions";
-import type { Todo } from "@/ui/client/todos";
 import { useMatterList, useMatterReopen, useMatterUndismiss, useRoutineSeen } from "@/ui/client/work";
 import type { DayItem } from "@/ui/features/agent/routines/dayView";
 import { Markdown } from "@/ui/features/assistant/Markdown";
-import type { TodoActions } from "@/ui/features/planner/useTodoActions";
 import { fullHref, mailSource } from "@/ui/features/sources/kinds";
 import { Icon } from "@/ui/icons";
 import { Button, ButtonLink } from "@/ui/primitives/Button";
@@ -52,15 +50,16 @@ function Line({ title, done = false, testid, mark, items = [], onTick, onOpen, a
         data-mark={mark}
         title={hint}
         onClick={onOpen ? (event) => { if (!(event.target as HTMLElement).closest("a, button, [role=menu]")) onOpen(); } : undefined}
-        className={`group -mx-3 flex min-h-header items-center gap-4 rounded-md px-3 py-1 transition-colors duration-fast hover:bg-hover data-[state=open]:bg-hover ${onOpen ? "cursor-pointer" : ""}`}
+        className={`group -mx-3 flex items-start gap-4 rounded-md px-3 py-3 transition-colors duration-fast hover:bg-hover data-[state=open]:bg-hover ${onOpen ? "cursor-pointer" : ""}`}
       >
-        {onTick ? (
+        {/* As tall as one line of the sentence, so the circle and what it asks for sit on its first. */}
+        <span className="letter-line flex w-4 shrink-0 items-center">{onTick ? (
           <Pressable role="checkbox" aria-checked={done} aria-label={t("today.needs.tick", { title })} onClick={onTick} className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors duration-fast ${done ? "border-ink-primary bg-ink-primary text-ink-inverse" : "border-line-strong hover:border-ink-primary"}`}>
             {done ? <Tick><Icon name="check" className="h-3 w-3" /></Tick> : null}
           </Pressable>
-        ) : <span aria-hidden className="w-4 shrink-0">{lead}</span>}
+        ) : <span aria-hidden className="w-4">{lead}</span>}</span>
         <div data-done={done} className="pen font-letter min-w-0 flex-1">{children}</div>
-        <span className="flex shrink-0 items-center gap-3 text-sm text-ink-muted">
+        <span className="letter-line flex min-w-seal shrink-0 items-center text-md text-ink-muted">
           {meta ? <span data-testid="line-meta" className="opacity-0 transition-opacity duration-fast group-focus-within:opacity-100 group-hover:opacity-100">{meta}</span> : null}
           {done ? null : action}
         </span>
@@ -119,7 +118,7 @@ function SetupLine({ step }: { step: SetupStep }) {
       hint={t("nav.setup.count", { done, total })}
       action={action ? action.href ? <ButtonLink variant="primary" href={action.href}>{t(action.label)}</ButtonLink> : <Button variant="primary" loading={action.loading ?? false} onClick={action.run}>{t(action.label)}</Button> : null}
     >
-      <p role={step.tone === "failed" ? "alert" : undefined} className="break-words text-xl text-ink-primary"><strong className="font-medium">{t(step.title)}.</strong> {step.detail}</p>
+      <p role={step.tone === "failed" ? "alert" : undefined} className="break-words text-letter text-ink-primary"><strong className="font-medium">{t(step.title)}.</strong> {step.detail}</p>
       {step.extra}
     </Line>
   );
@@ -136,30 +135,20 @@ function RoutineLine({ item, items, onOpen }: { item: DayItem; items: MenuItem[]
   const words = t(STOPPED[item.state] ?? "routine.today.needs", { name: item.name });
   return (
     <Line testid="routine-attention" title={words} items={items} onTick={see} onOpen={onOpen} hint={item.reason || undefined} action={<Pressable onClick={onOpen} className={ACTION}>{t("today.ask.open")}</Pressable>}>
-      <p className="break-words text-xl text-ink-primary">{words}</p>
+      <p className="break-words text-letter text-ink-primary">{words}</p>
     </Line>
   );
 }
 
-function TodoLine({ todo, actions }: { todo: Todo; actions: TodoActions }) {
-  const router = useRouter();
-  const late = todo.day !== null && todo.day < actions.today;
-  return (
-    <Line testid="today-todo" title={todo.title} items={actions.items(todo)} onTick={() => actions.done(todo)} onOpen={() => router.push("/planner")} meta={late || todo.time ? t("today.needs.late") : null}>
-      <p className="break-words text-xl text-ink-primary">{todo.title}</p>
-    </Line>
-  );
-}
-
-/** What needs the person, one list with no heading: what's left of setup, the brief's lines, routines that stopped, and
- *  to-dos that are late or for any time today. The first few, and the rest in place under "more". */
-export function NeedsYou({ needs, sources, routineItems, onOpenRoutine, todos }: { needs: readonly Need[]; sources: SourceRef[]; routineItems: (item: DayItem) => MenuItem[]; onOpenRoutine: (item: DayItem) => void; todos: TodoActions }) {
+/** What needs the person, one list with no heading: what's left of setup, the brief's lines and
+ *  routines that stopped. To-dos are in Your day. The first few, and the rest in place under "more". */
+export function NeedsYou({ needs, sources, routineItems, onOpenRoutine }: { needs: readonly Need[]; sources: SourceRef[]; routineItems: (item: DayItem) => MenuItem[]; onOpenRoutine: (item: DayItem) => void }) {
   const matters = useMatterList(false).data?.matters ?? [];
   const [open, setOpen] = useState(false);
   const shown = useShown();
   // A line done or dismissed stays while it can be taken back, then leaves.
   const [now, setNow] = useState(() => Date.now());
-  const live = needs.filter((need) => need.kind !== "line" || !settled(need.line, now));
+  const live = needs.filter((need) => need.kind !== "todo" && (need.kind !== "line" || !settled(need.line, now)));
   const pending = live.filter((need) => need.kind === "line" && CLOSED.has(need.line.mark ?? "")).length;
   useEffect(() => {
     if (!pending) return;
@@ -171,10 +160,8 @@ export function NeedsYou({ needs, sources, routineItems, onOpenRoutine, todos }:
     need.kind === "setup" ? <SetupLine key={need.key} step={need.step} />
     : need.kind === "line" ? <BriefRow key={need.key} line={need.line} row={matters.find((matter) => matter.id === need.line.matter)} sources={sources} />
     : need.kind === "routine" ? <RoutineLine key={need.key} item={need.item} items={routineItems(need.item)} onOpen={() => onOpenRoutine(need.item)} />
-    : <TodoLine key={need.key} todo={need.todo} actions={todos} />;
+    : null;
   if (!live.length) return null;
-  // The rest is mostly one kind or the other; its link goes where the last of it is.
-  const left = beyond.at(-1);
   return (
     <section aria-label={t("today.needs")} data-testid="needs-you" className="flex flex-col">
       <ul data-testid="brief-lines">{first.map(row)}</ul>
@@ -182,7 +169,7 @@ export function NeedsYou({ needs, sources, routineItems, onOpenRoutine, todos }:
         <Reveal open={open}>
           <div className="px-3">
             <ul>{rest.map(row)}</ul>
-            {left ? <TextLink href={left.kind === "todo" ? "/planner" : matterHref()} className="ml-6 inline-flex h-control items-center text-md">{t("today.more.elsewhere", { count: beyond.length, place: t(left.kind === "todo" ? "nav.todo" : "nav.matters") })}</TextLink> : null}
+            {beyond.length ? <TextLink href={matterHref()} className="ml-6 inline-flex h-control items-center text-md">{t("today.more.elsewhere", { count: beyond.length, place: t("nav.matters") })}</TextLink> : null}
           </div>
         </Reveal>
       </div>

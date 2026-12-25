@@ -863,6 +863,8 @@ class Draft(BaseModel):
     body: str = Field(default="", max_length=2_000_000)
     source: Literal["user", "agent"] = "user"
     attachments: list[DraftAttachment] = Field(default_factory=list, max_length=50)
+    # When it was last saved. Only told: saving one sets it.
+    updated: str | None = None
 
 
 class SendDraft(BaseModel):

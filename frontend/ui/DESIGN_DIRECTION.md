@@ -87,6 +87,7 @@ Approved on the components canvas (https://claude.ai/artifact/KpPadJtAKnPN258E1g
 | One of 2–4 short options | `Segmented` | `preview` above the label when the options are visual |
 | One you must see to judge | `TileGroup` | `shape="swatch"` for colours: a dot, no tile |
 | One of 5 or more, or long names | `Select` | |
+| A time or a day | `TimeField`, `DateField` (`ui/shell/WhenFields.tsx`) | Never the browser's own picker |
 | Several | `Checkbox` | Checked is ink |
 | Sections of a page | `Tabs` | The same pill as `Segmented` |
 | A setting | `SettingRow` inside `Card` | Name on the left, control on the right |
@@ -98,3 +99,18 @@ Approved on the components canvas (https://claude.ai/artifact/KpPadJtAKnPN258E1g
 ## Steps, not long forms (2026-12-11)
 
 Agreed over the Hide from AI mockups v8–v12 and the New folder mockup v13 (`output/hide-tags-mockup/`). A dialog with several choices is one fixed-size sheet: step names on top (a line slides under the current one; a finished one goes back), the steps slide sideways, the footer stays put with the count and the action, no dividing lines, nothing picked repeated in the header. It opens on what it came from: the right-clicked conversation's tags and senders, or the group or folder New folder was opened from, already selected. Built once as `ui/primitives/StepSheet.tsx`.
+
+## One frame, one header, one edge (2026-12-25)
+
+Agreed with the person on pictures 1 to 13 of the Today and To do round. It replaces "One sheet on a desk" above where the two differ: there is no sheet, corner or shadow around the page any more.
+
+- **The frame.** One bar across the window, `layout.topbar` tall: the app's mark and name at the far left, the sidebar's button on the sidebar's edge, and Back over the page (2026-12-26). With the sidebar put away there is no button for it: pointing at the edge or the name slides it in, its button with it, and clicking the name keeps it open. The name and Back don't move while it slides; the island centred on the window; problems, mentions, approvals and notices at the right. Under it flat columns (sidebar, page, chat) on one background with thin lines between them.
+- **The header.** Every page starts with `PageHeader` (or `PageBar`): its name, its views right after it (`Segmented`), then search (`HeaderSearch`, an icon until needed), options or filter, and adding last. The sidebar's search, the page's header and the chat's header share one height, so one line runs across the window.
+- **Edges.** A page you read is a centred column of `max-w-reading`. A group's title stands on its left edge and its rows start a step in (`Section`); the hover fill sticks out and the words don't move.
+- **Sections fold** by clicking their name, with an arrow before it that is always there and at one place down the page, say how many they hold when folded, and stay as they were left. Options that only hide things aren't needed then; the options button keeps what folding can't do, such as Show completed.
+- **What scrolls starts under the header** (`PageBody` in a `page-frame`), so the scrollbar never runs beside the page's name.
+- **A mail page's name is its folder list.** It opens every folder of its group with its count (`FolderMenu`); no tabs, nothing behind "more".
+- **Lists have no lines.** Mail rows are rounded fills on hover and when chosen, with space between days under a serif heading.
+- **What isn't accepted yet has its own view**, drawn like the accepted one with dashed circles.
+- **A small thing opens over the page** (a to-do); a thing you read or edit at length opens in the page (a document, a routine).
+- **Problems are the frame's**, in the island and behind the icon at the right, never in the page.

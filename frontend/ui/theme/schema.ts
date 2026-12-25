@@ -5,7 +5,7 @@ const hex = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
 const size = z.string().regex(/^\d+(\.\d+)?(px|rem)$/);
 // A size in whole pixels: a fraction lands text and lines between pixels, and they blur or jitter.
 const pixels = z.string().regex(/^\d+px$/, "Whole pixels only, like 13px");
-const typeSizes = z.strictObject({ xs: pixels, sm: pixels, md: pixels, lg: pixels, xl: pixels, title: pixels, display: pixels, hero: pixels });
+const typeSizes = z.strictObject({ xs: pixels, sm: pixels, md: pixels, lg: pixels, letter: pixels, xl: pixels, title: pixels, display: pixels, hero: pixels });
 // One step of type: each size with its own line, and the line long text is read on.
 const typeStep = z.strictObject({ size: typeSizes, line: typeSizes, reading: pixels });
 const spaceStep = z.record(z.string(), pixels).refine((space) => "heading" in space && "closing" in space && "control" in space && "row" in space && "header" in space, "A theme needs the heading, closing, control, row and header spaces");
@@ -73,7 +73,7 @@ export const themeSchema = z
     radius: z.strictObject({ xs: size, sm: size, md: size, lg: size, sheet: size, full: size }),
     shadow: z.strictObject({ raised: z.string(), overlay: z.string(), sheet: z.string() }),
     motion: z.strictObject({ fast: z.string(), normal: z.string(), slow: z.string(), generation: z.string(), press: z.string(), easing: z.string() }),
-    layout: z.strictObject({ content: size, page: size, sidebar: size, folderList: size, rail: size, guide: size, onboarding: size, railWide: size, dock: size, dockHeight: size, reading: size, mailList: size, mattersList: size, topbar: size, popover: size, menu: size, drawer: size, dialog: size, modal: size, modalHeight: size, aura: size, quick: size, quickHeight: size, wheel: size, thumb: size, beside: size, besideWide: size, thumbWide: size, day: size, timeline: size, stamp: size, seal: size, island: size, islandWidth: size, field: size, fieldNarrow: size, fieldWide: size, menuMin: size, countColumn: size, stepPane: size, chart: size, ruler: size }),
+    layout: z.strictObject({ content: size, page: size, sidebar: size, brand: size, folderList: size, rail: size, guide: size, onboarding: size, railWide: size, dock: size, dockHeight: size, reading: size, mailList: size, mattersList: size, topbar: size, popover: size, menu: size, drawer: size, dialog: size, modal: size, modalHeight: size, aura: size, quick: size, quickHeight: size, wheel: size, thumb: size, beside: size, besideWide: size, thumbWide: size, day: size, timeline: size, stamp: size, seal: size, island: size, islandWidth: size, field: size, fieldNarrow: size, fieldWide: size, menuMin: size, countColumn: size, stepPane: size, chart: size}),
     // What sits over what: content raised in its page, the chat dock, dialogs and previews over
     // the dock, then menus, tooltips and toasts over everything.
     layer: z.strictObject({ raised: layer, dock: layer, dialog: layer, float: layer }),

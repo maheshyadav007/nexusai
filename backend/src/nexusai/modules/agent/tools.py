@@ -3765,7 +3765,11 @@ def build_tools(
         ]
 
     def _keep_draft(draft: Draft) -> None:
+        # Worded again, it takes the place of its own last try, unless the person has changed that.
+        before = drafts.untouched(ctx, draft.thread_id)
         with ctx.bus.unit_of_work() as work:
+            if before is not None:
+                work.tx.execute("DELETE FROM mail_drafts WHERE id = ?", (before,))
             work.tx.execute(
                 "INSERT INTO mail_drafts (body, updated) VALUES (?, ?)",
                 (draft.model_dump_json(exclude={"id"}), datetime.now(UTC).isoformat()),

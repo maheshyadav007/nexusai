@@ -21,7 +21,7 @@ import { CheckForm } from "./CheckForm";
 import { runWord } from "./RoutineParts";
 import { ScheduleForm } from "./ScheduleForm";
 import { TriggerForm } from "./TriggerForm";
-import { Folded, Section } from "./routines/DaySections";
+import { Folded, Section } from "@/ui/primitives/Section";
 import { BackToRoutines, RoutineColumn, type InPlace } from "./routines/RoutineFrame";
 import { Fact, RoutineView } from "./routines/RoutineView";
 import { useStarts } from "./routines/useCadence";
@@ -81,11 +81,11 @@ function EditRoutine({ detail, onDone, below }: { detail: RoutineDetail; onDone:
 }
 
 export function Loading() {
-  return <><PageBar title={<BackToRoutines />} /><RoutineColumn><Skeleton className="h-7 w-full" /></RoutineColumn></>;
+  return <div className="page-frame"><PageBar title={<BackToRoutines />} /><RoutineColumn><Skeleton className="h-7 w-full" /></RoutineColumn></div>;
 }
 
 export function Gone() {
-  return <><PageBar title={<BackToRoutines />} /><RoutineColumn><EmptyState icon="schedules" title={t("routine.gone")} /></RoutineColumn></>;
+  return <div className="page-frame"><PageBar title={<BackToRoutines />} /><RoutineColumn><EmptyState icon="schedules" title={t("routine.gone")} /></RoutineColumn></div>;
 }
 
 /** One routine: when it runs, what it does and how its runs went. Its facts turn into fields where
@@ -120,12 +120,12 @@ export function RoutinePage({ id }: { id: number }) {
   const recent = (
     <div className="-mx-3">
       <Section title={t("routines.recent")}>
-        {runs.length ? <Folded rows={runs} first={RUNS_FIRST} indent>{(run) => <RunRow key={run.id} run={run} />}</Folded> : <p className="px-3 text-md text-ink-muted">{t("routine.runs.none")}</p>}
+        {runs.length ? <Folded rows={runs} first={RUNS_FIRST}>{(run) => <RunRow key={run.id} run={run} />}</Folded> : <p className="px-3 text-md text-ink-muted">{t("routine.runs.none")}</p>}
       </Section>
     </div>
   );
   return (
-    <section data-page aria-label={routine.name} className="flex w-full flex-col">
+    <section data-page aria-label={routine.name} className="page-frame">
       {editing ? (
         <EditRoutine key={routine.version} detail={detail.data} onDone={() => router.replace(here)} below={recent} />
       ) : (

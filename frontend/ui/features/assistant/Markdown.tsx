@@ -8,6 +8,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Icon } from "@/ui/icons";
 import { t } from "@/ui/strings";
+import { tightCitations } from "@/ui/client/plainText";
 import { CitationMark } from "@/ui/primitives/Citation";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { useOpenSource } from "@/ui/features/sources/context";
@@ -114,13 +115,13 @@ const COMPONENTS: Components = {
 
 /** The model's words. Raw HTML in them is shown as text, never run. */
 /** `size` "lead" sets it as an opening line: larger, for one sentence that matters most. */
-const SIZES = { body: "text-md", lead: "text-xl" } as const;
+const SIZES = { body: "text-md", lead: "text-letter" } as const;
 export function Markdown({ text, sources = [], size = "body" }: { text: string; sources?: readonly MessageSource[]; size?: keyof typeof SIZES }) {
   return (
     <CitedSources value={sources}>
       <div className={`break-words text-ink-primary ${SIZES[size]}`}>
         <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS} urlTransform={chatUrl}>
-          {text}
+          {tightCitations(text)}
         </ReactMarkdown>
       </div>
     </CitedSources>

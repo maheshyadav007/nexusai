@@ -18,8 +18,8 @@ const ROUTINES_AT = 3;
 const linesOf = (sections: BriefSections | null | undefined, matters: readonly MatterRow[]): BriefLine[] =>
   sections ? [...(sections.lead ?? []), ...(sections.new ?? []), ...(sections.open ?? [])] : matters.filter((row) => row.state === "waiting_on_you").map((row) => ({ text: row.title, matter: row.id }));
 
-/** The one list, with what setup still needs first. A to-do shows once: with its matter's line, in the day at its time, or here when
- *  it's late or for any time today. */
+/** The one list, with what setup still needs first. A to-do counts once: with its matter's line, or by itself
+ *  when it's late or for any time today. Every one of them is in Your day. */
 export function needsOf({ setup = [], sections, matters, stopped, todos, now }: { setup?: readonly SetupStep[]; sections: BriefSections | null | undefined; matters: readonly MatterRow[]; stopped: readonly DayItem[]; todos: readonly Todo[]; now: string }): Need[] {
   const lines = linesOf(sections, matters);
   const told = new Set(lines.map((line) => line.matter));

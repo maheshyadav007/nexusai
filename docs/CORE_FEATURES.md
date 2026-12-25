@@ -24,24 +24,27 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | FR-2 | A wrong mail server, user or password says what's wrong in plain words, and setup stays on that step | 🟡 |
 | FR-3 | Closing the app mid-setup resumes at the same step next time | 🟡 |
 | FR-4 | The inbox opens while mail is still downloading, with progress shown | 🟡 |
-| FR-5 | What's left of setup is the first line of Today's letter, with a filled button, and goes when done | 🟡 |
+| FR-5 | What's left of setup is the first line of Today's letter, with a filled button, and goes when done | 🟡 partly checked |
 | FR-6 | Every empty page says what will appear there and how | 🟡 |
 
 ## 2. Shell and navigation
 
 | ID | Feature | Status |
 |---|---|---|
-| SH-1 | Sidebar: Today, Matters, Documents, Messages; Mail: Priority, Read by Posty, Kept private, Starred, Sent, Drafts (when there are some), More (Important, Archive, Trash, All mail last); Posty; Integrations; Settings in the account menu | ☑️ |
-| SH-2 | Unread counts beside Read by Posty, Kept private, each folder and Messages | ☑️ |
+| SH-1 | Sidebar: Today, Matters, Documents, Messenger; Mail: Priority, Read by Posty, Kept private, Starred, Sent, Drafts (when there are some), More (Important, Archive, Trash, All mail last; a second click closes it, whatever page is open); Posty; Integrations; Settings in the account menu | ☑️ |
+| SH-2 | Unread counts beside Read by Posty, Kept private, each folder and Messenger | ☑️ |
 | SH-3 | Sidebar collapses and expands, and remembers which | ☑️ |
 | SH-4 | Back and forward (button, ⌘[ ⌘] in the desktop app) return to the previous page and its scroll position | ☑️ |
 | SH-5 | ⌘K opens search from any page | ☑️ |
-| SH-6 | Never more than three columns; the chat covers the reader instead of adding a fourth | ☑️ |
+| SH-6 | Never more than three columns, each with a room of its own: beside the chat an opened mail takes the list's place, with a way back, and nothing lies over a page | ☑️ |
 | SH-7 | Every page has the same header, loading state, empty state and error state with Retry | ☑️ |
 | SH-8 | Losing the backend shows one banner, and the page recovers by itself when it's back | 🟡 no check yet |
 | SH-9 | Keyboard: every action reachable by Tab, visible focus, Esc closes the top layer | ☑️ |
 | SH-10 | `?` shows the keyboard shortcuts | ☑️ |
-| SH-11 | The left bar: its own hand-drawn icons in one ink, one row height, icons and words in line, and a quiet grey mark on the page you're on, whose icon turns solid | ☑️ |
+| SH-11 | The left bar: its own hand-drawn icons in one ink, one row height with Today two rows tall and saying how many need you, icons and words in line, and a quiet grey mark on the page you're on, whose icon turns solid | ☑️ |
+| SH-12 | One frame: a bar across the window (the app's mark and name, the sidebar's button on the sidebar's edge, and Back over the page; put away, the sidebar takes its button with it and the name opens it; what's running in its middle, problems, mentions, approvals and notices at the right), then flat columns. Every page starts with the same header row on one line across the window: its name, its views right after it, then search, options and adding last, as icons. What scrolls, and its scrollbar, starts under that row | ☑️ |
+| SH-13 | A problem shows in the top bar's middle and behind an icon at its right, which is there only while something is wrong and lists each with Fix it; never in Today's letter | ☑️ |
+| SH-14 | The sidebar opens and closes by touch and on a phone-sized window, with nothing in the bar over anything else | ☑️ |
 
 ## 3. Mail accounts and sync
 
@@ -104,19 +107,20 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MW-8 | Posty drafts a reply in the person's style; nothing is sent until they press Send | ☑️ |
 | MW-9 | Improve, shorten or change tone of the text with Posty, in place | ☑️ |
 | MW-10 | Looks like an email (fields as lines), not a form | 🟡 judge the look |
+| MW-11 | Drafts is a list like the other mail pages, one line for each conversation with how many it has, and the older ones open under it. Reply and Draft reply open the draft that's already there instead of starting another, and Posty replaces only a draft of its own that the person hasn't touched | ☑️ |
 
 ## 7. Folders and rules
 
 | ID | Feature | Status |
 |---|---|---|
 | FO-1 | Make, rename and delete a folder; folders can be nested | ☑️ |
-| FO-2 | Move a conversation to a folder (menu, drag onto a folder tab or Archive/Trash, bulk), with Undo | ☑️ |
+| FO-2 | Move a conversation to a folder (menu, drag onto a folder in the page name's list or Archive/Trash, bulk), with Undo | ☑️ |
 | FO-3 | "Always put mail from this sender here" from a conversation, in two clicks | ☑️ |
 | FO-4 | Rules by sender or subject (starts with, contains); first match wins, shown in order | ☑️ |
 | FO-5 | New mail matching a rule lands in its folder, with "filed by rule X" and "This was wrong" | ☑️ |
 | FO-6 | Posty suggests a rule after the person files the same kind of mail a few times; nothing applies until they accept | 🟡 |
 | FO-7 | Two groups in the sidebar, Read by Posty and Kept private; pointing at one lists its folders under New folder and Manage folders, with no heading, and never while its right-click menu is open | ☑️ |
-| FO-8 | Split inbox: a group's folders as tabs above its list (as many as fit, the rest under "N more"); a folder's own folders as a second row | ☑️ |
+| FO-8 | A mail page's name opens the full list of its group's folders, each with its count, folders inside folders a step in; nothing is cut off or behind "more" | ☑️ |
 | FO-9 | Move a folder between Read by Posty and Kept private from its menu in one step, with Undo; its own folders, senders and mail go with it | ☑️ |
 | FO-10 | New folder is one fixed-size sheet of steps Mail › Inside › Name, like Hide from AI: Mail is a rule (+ And / + Unless) or Posty's description; Inside lists both groups and their folders and starts on the one it was opened from; Name has the name and Show in Priority; the footer says Move N now. Editing a folder stays one form | ☑️ |
 
@@ -150,21 +154,24 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NY-12 | Pin a room or a person by right-click: Pinned shows only the pinned ones, each as a group, and Day shows everything; nothing is grouped by itself | ☑️ |
 | NY-13 | A to-do from a room opens the room at the message that asked, however far back within its 1,000 newest, and "Posty's notes" opens it at what Posty prepared | ☑️ |
 | NY-14 | A to-do with a time says who asked and where too, and both can be corrected | ☑️ |
-| NY-15 | Tasks and reminders are one page, To do: late and today, Suggested, Later and No date, under two weeks with a mark for each (a day says its name, its date on hover); dropping one on a day moves it, and the old links open it | ☑️ |
-| NY-16 | When sets a day, a time, a repeat and an earlier reminder by clicking, or with only the keyboard | ☑️ |
+| NY-15 | Tasks and reminders are one page, Tasks: today with what's late, Later and No date, under two weeks with a mark for each (a day says its name, its date on hover); dropping one on a day moves it, and the old links open it | ☑️ |
+| NY-16 | When sets a day, a time, a repeat and an earlier reminder by clicking, or with only the keyboard. A time is picked from the app's own list or typed any way (11:20, 3pm) | ☑️ |
 | NY-17 | Right-click a to-do for everything it can do, and Done, Move to, Remove and Unpin can be undone | ☑️ |
 | NY-18 | A reminder that has gone off stays until it's ticked; ticking a repeating one moves it to its next time | ☑️ |
 | NY-19 | Posty sets every part of a to-do in one call, and pins a room or person when asked | ☑️ |
-| NY-20 | Today counts what needs the person and lists it in one place: the brief's lines, routines that stopped, and to-dos late or for today. Each mail's line says what it asks for, a tick finishes it with Undo, and the rest opens in place, ending at ten lines | ☑️ |
-| NY-21 | Under it, the person's day beside Posty's: three lines each, what's to come first and what's done last, and one "more" opens both | ☑️ |
+| NY-20 | Today counts what needs the person, the same number as in the left bar, and lists the brief's lines and routines that stopped. Each mail's line says what it asks for, all in one column, a tick finishes it with Undo, the numbers of its sources stay with its words, and the rest opens in place | ☑️ |
+| NY-21 | Under it, the person's day beside Posty's: everything set for today with what's late first, five lines each, what's done last, and one "more" opens both. A to-do is ticked there and opens over the letter | ☑️ |
 | NY-22 | Through the day: small repeats fill a step per tap; two to start with, and any can be added, changed, removed with Undo, and stays removed | ☑️ |
 | NY-23 | A to-do and its matter's line in the brief close and reopen together, whichever is ticked | ☑️ |
+| NY-24 | Suggested to-dos have a page of their own beside Day and Pinned, by day like the others. Past dates fold away, the same ask from several mails is one line with how many, and keeping or dismissing it clears them all | ☑️ |
+| NY-25 | Finished to-dos show crossed out in the same list when Show completed is on; the week can be hidden, and each section folds by an arrow that is in one place on every row, and stays as it was left | ☑️ |
+| NY-26 | A to-do opens over the page, so the list doesn't move, and closes with its button, Escape or a click beside it; at most one row is lit | ☑️ |
 
 ## 10. Posty (chat)
 
 | ID | Feature | Status |
 |---|---|---|
-| PC-1 | Open the chat from anywhere (button, double-tap Ctrl/Option); it covers the reader, never squeezes it | 🟡 partly checked |
+| PC-1 | Open the chat from anywhere (button, double-tap Ctrl/Option); it stands beside what's open and covers nothing | 🟡 partly checked |
 | PC-2 | Ask about mail, messages and files; the answer cites its sources, and a source opens the item | ❌ |
 | PC-3 | Shows clearly: working, waiting for you, done, failed (with why) | ☑️ |
 | PC-4 | Questions from Posty appear as choices to click, with "something else" | ☑️ |
@@ -180,14 +187,16 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-15 | A picture attached in a chat is seen by Posty on a model that can see (ChatGPT, Claude, Gemini): sent the right way up, at most 2,048 pixels and without its hidden data, and again on Try again; the three newest stay in view. A model that can't see is told so in words | 🟡 partly checked |
 | PC-16 | In the browser, Posty and the Computer agent can look at a screenshot when the page's text isn't enough, on a model that can see. Only the newest goes, unmasked, and none is kept on disk unless asked to save one | 🟡 checked in `test_pictures.py` with a made-up browser server; not yet on a real page |
 | PC-17 | "When Ravi mails the quote, compare it" or "when someone answers in the PLM room, tell me" has Posty wait for that one mail or message and carry on in the same chat, once. It waits until it comes or is cancelled, never on what the person sent themselves or on old mail, and says so when Posty is off in the room | ☑️ the arrival itself is checked in `test_wakeup_waits.py` |
-| PC-18 | The Routines page opens on the day: a ruler of today with a mark for each run and one for now, then Needs you, Today, Later and Waiting. Long lists and what already ran are folded, a quiet day says so, and an empty page offers routines to start from | ☑️ |
-| PC-19 | All, beside Day, lists every routine by name with what starts it and how it last went, those that run once, the paused and the built-in ones, and finds one by typing | ☑️ |
+| PC-18 | Routines is one page on one day line with now drawn through it: what needs the person, theirs and wake-ups, the paused, and the built-in ones. Each group folds and stays as it was left, and an empty page offers routines to start from | ☑️ |
+| PC-19 | Each routine's row says when it runs or what starts it and how it last went, with its switch where the pointer is, and typing finds one | ☑️ |
 | PC-20 | Right-click a routine for Edit, Run now, Skip next time, Pause and Remove. A skip leaves out one run; skip, pause and their opposites can be undone, and Remove asks first. Posty can do the same when asked | ☑️ |
 | PC-21 | A routine's page says when it runs, what it does and how its runs went, and a run opens its chat. Its rows turn into fields in place, what's written is what the next run is told, and an older version can be put back | ☑️ |
 | PC-22 | Routines and wake-ups can be relied on: one missed while the app was closed or the computer slept runs once afterwards, two never overlap, times follow the clock of their place in summer and winter, a change or pause during a run counts from the next one, and an update keeps them all | 🟡 no Playwright check; backend tests in `test_routines_reliable.py`. Sleep on a real Windows PC not tried |
 | PC-23 | A file Posty can't read says why, on its chip before you send it and to Posty: a password, damage, a type it can't open, or a photo in HEIC. Pages that are pictures, pages left out of a long file, and pictures inside Word and PowerPoint files are named to Posty, never skipped silently | 🟡 partly checked |
 | PC-24 | On a model that can see (ChatGPT, Claude, Gemini), Posty looks at scans, scanned pages inside a PDF, and pictures attached to or pasted in a mail, when it opens them for your question: 5 pages at a time, the 10 newest in view. It can also look at any PDF page for a chart or a stamp. Judging new mail never sends pictures. A model that can't see is told so | 🟡 partly checked |
 | PC-25 | Pointing at a source number shows the document's exact lines with the words marked, found by code and never guessed; a scan names only its page. A click opens the PDF at that page | ☑️ |
+| PC-26 | One-time wake-ups that have finished show crossed out at the time they ran, the 50 latest, when Show completed is on | ☑️ |
+| PC-27 | The night shift is among the built-in routines, with its switch, and opens on what it learned each night | ☑️ |
 
 ## 11. Posty on mail
 
@@ -203,7 +212,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PM-8 | Automated mail (newsletters, notifications) never reaches the model unless it could cost the person something | ❌ |
 | PM-9 | Right-click Hide from AI (or Let the AI read on hidden mail) opens a dialog of one fixed size whose steps slide sideways under the step names Mail › Folder › Name (a finished one goes back to it). Mail: every [tag] in the subject and every sender in the conversation, ticked with counts (first tag ticked); ticked tags must all be in the subject (AND), ticked senders are any of them (OR), and the two groups combine with AND; a long list scrolls inside. Folder: the group itself (no folder) or one of its folders, then Hide; or New folder… slides to Name (prefilled from the tag, Show in Priority), then Create and hide. The group (Kept private / Read by Posty) is a line under the title; the footer has a ticked \"Move 539 now\" box for the mail already there, beside Back and Hide; Only this conversation stays on the first step | ☑️ |
 
-## 12. Messages (Matrix)
+## 12. Messenger (Matrix)
 
 | ID | Feature | Status |
 |---|---|---|
@@ -240,14 +249,14 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NT-3 | Notification list: newest first, grouped by source, act from the list | ☑️ |
 | NT-4 | Mark all read and Clear all, on one line | ☑️ |
 | NT-5 | Quiet hours: no sounds or pop-ups in them, except urgent | ☑️ |
-| NT-6 | Mute notifications from one room or sender, older ones too (their sender is the conversation's) | ☑️ senders; rooms wait for Messages |
+| NT-6 | Mute notifications from one room or sender, older ones too (their sender is the conversation's) | ☑️ senders; rooms wait for Messenger |
 
 ## 14. Settings
 
 | ID | Feature | Status |
 |---|---|---|
 | ST-1 | Opens on You: name, role, signature, what matters to you (Posty's personal prompt) | ☑️ |
-| ST-2 | Accounts: mail account, Knox connection status, model sign-in; each with status and Test | ☑️ Knox waits for Messages |
+| ST-2 | Accounts: mail account, Knox connection status, model sign-in; each with status and Test | ☑️ Knox waits for Messenger |
 | ST-3 | Posty: model, what it may do without asking (send, move, delete: Allow / Ask / Off) | ☑️ |
 | ST-4 | What Posty knows about you: see, edit and remove each item (replaced by IL-19 when it passes) | ☑️ |
 | ST-5 | Notifications: types on/off, quiet hours, sound | ☑️ |
@@ -323,11 +332,11 @@ The plan: `docs/INTELLIGENCE_LAYER.md` (decisions, every place that changes, the
 | IL-38 | Between morning briefs, code only updates or removes a line when its matter changes or is done; whether new mail earns a line is the Brief agent's call, in a batched run (at most once an hour), and no run when nothing is new (was NY-10) | M8 Brief agent | A matter closes → its line goes with no model call; new judged mail → one batched Brief run; nothing new → no run | ❌ |
 | IL-39 | Back office › Feedback lists the one feedback log, newest first: what you did, from what to what, where, Undo for a re-mark (the AI's choice comes back, nothing learned), and the memory row it led to (linked to the Memory page); a search, and filters shown only when there is a choice: kind (corrections, brief, replies, answers; only kinds with rows), agent, sender, account; with no feedback, only the empty state; silence and opening mail never appear | M4 Feedback (page) | Re-mark an email → one row with old and new; no kind shows a zero; search filters it; Undo puts the AI's choice back and marks it Undone; a row that became memory links to it | ☑️ mockup approved 2026-12-13 (`output/feedback-page-mockup/`, filters slimmed in `output/backoffice-clean-mockup/`); the run it corrected opens from it with the run view (IL-7); moves have no Undo yet; grouping by sender, subject or matter is IL-29 |
 | IL-40 | Posty › Agents (in the sidebar after Sessions and Memory; old Back office links land there) is a full-window workspace (one header row: its name and tabs) with a chart read left to right; routines fold into the Routines agent's box ("2 routines") and open beside it when it's opened; an open agent takes half the width beside the chart, its prompt as a token bar, the parts' names and sizes, then the text: you, Posty as chief of staff, the agents Posty hands work to (solid lines from `mayAssignTo`) and the ones they hand to beside them, with full names; what starts each shows on hover, only what needs you shows at rest (needs attention, an open task on its line); while an agent works, every link from you to it flows in the running colour and the sidebar shows a dot; the chat steps aside on this page; clicking an agent shows a dotted line (you can call it) and its page beside the chart, whose Prompt tab is the whole prompt top to bottom with each part's size in tokens; tabs Team · Tasks (each task with its messages, Channel folded in) · How they think (conversation memory, budgets); Skills stays in Integrations | M6 Context (page) | The chart's lines equal the agent files' `mayAssignTo`; a working agent's path flows and the sidebar dot shows; an open task shows on its line and opens with its messages | ☑️ mockup approved 2026-12-13 (`output/backoffice-clean-mockup/v3.html`) |
-| IL-41 | Each team Posty makes has a room in Messages: a group chat with the lead as admin and its members; every hand-over, question, answer and report shows there as an @ message, each linked to its task (the room is a view; tasks stay the contract) | Team rooms | A team made by Posty → its room lists the lead first and the members; a team_assign shows as "@stark → @jarvis: …" opening its task | ❌ planned, later: docs/TEAM_ROOMS_PLAN.md |
+| IL-41 | Each team Posty makes has a room in Messenger: a group chat with the lead as admin and its members; every hand-over, question, answer and report shows there as an @ message, each linked to its task (the room is a view; tasks stay the contract) | Team rooms | A team made by Posty → its room lists the lead first and the members; a team_assign shows as "@stark → @jarvis: …" opening its task | ❌ planned, later: docs/TEAM_ROOMS_PLAN.md |
 | IL-42 | What you write in a team room goes to its lead; @handle reaches that member; each @ hand-over makes a task underneath and its report closes it | Team rooms | A room message starts the lead's run; "@jarvis …" makes a task for JARVIS that its report closes | ❌ planned, later: docs/TEAM_ROOMS_PLAN.md |
 | IL-43 | Members of one team can @ each other in their room (an ask with an answer, a task underneath); each agent reads only what's addressed to it, its tasks and the room's summary; outside team rooms mentions stay people-only | Team rooms | JARVIS @ Ultron in Stark's room → Ultron answers, the ask is a task; Ultron's prompt holds no message not meant for it | ❌ planned, later: docs/TEAM_ROOMS_PLAN.md |
 | IL-44 | Posty can change a team (its lead, add or remove members), and so can you by hand; the Agents chart draws a lead under a lead | Team rooms | "Put Ultron under JARVIS" → JARVIS may assign to Ultron, the chart shows the nested team | ❌ planned, later: docs/TEAM_ROOMS_PLAN.md |
-| IL-45 | People join the same rooms as agents (Knox/Matrix through Messages): one timeline, mentions and admin; agents are woken, people reached through the plugin's outbox | Team rooms | A Matrix person in Stark's room sees the @ messages and can @stark | ❌ planned, later: docs/TEAM_ROOMS_PLAN.md |
+| IL-45 | People join the same rooms as agents (Knox/Matrix through Messenger): one timeline, mentions and admin; agents are woken, people reached through the plugin's outbox | Team rooms | A Matrix person in Stark's room sees the @ messages and can @stark | ❌ planned, later: docs/TEAM_ROOMS_PLAN.md |
 | IL-46 | A memory row has a topic: me, person, project, style, habit or none (`write_memory` sets it too). Facts about you and your style go first in every run, up to 600 of the 2,000 characters; a person or project only when the request names it or is clearly about it; a habit is never pushed (`docs/NIGHT_SHIFT_PLAN.md` §6) | M3 Memory, M5 Recall | With 200 facts, "who I am" is in every chat's prompt; a project's notes come when it's named and not otherwise; the retrieval score doesn't fall | 🟡 no screen; `test_il_recall.py` passes, retrieval score 0.80 before and after |
 | IL-47 | Night shift goes over your chats once a day, at 02:00 or at the next start: what you said outright about yourself, your people and your projects is used from the next run, with the words it came from, a link to the chat and earlier versions; a guess, an instruction, or anything from a chat that read mail, files or a room is only suggested. Rows you wrote or edited, and suggestions you declined, are left alone; mail kept from the AI, pasted text, secrets and private topics are never noted. A chat pauses it, nothing new means no model call, at most 10 new notes a run, and the brief waits 10 minutes at most (`docs/NIGHT_SHIFT_PLAN.md` §4) | M10 Consolidator (Night shift) | A made-up fortnight of chats with known answers gives exactly those notes; a second run makes no call; a crash midway loses and doubles nothing | 🟡 no screen of its own; `test_night_shift.py` passes with the fake model, not measured on a real one |
 | IL-48 | One switch in Settings › Privacy › Learning turns learning overnight on or off, on to start with; what it learned stays | M10 Consolidator (Night shift) | Off → stays off after a reload and no run starts; on again → the next one is set | ☑️ |

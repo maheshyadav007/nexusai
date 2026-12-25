@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { findIn } from "./find";
 
 const at = "2026-12-15T09:00:00Z";
 const rooms = [
@@ -80,9 +81,9 @@ test("rooms, private replies, filters and persisted room controls", async ({ pag
   await page.getByRole("menuitem", { name: "Unpin room", exact: true }).click();
   expect((await saved).postDataJSON()).toEqual({ id: 1, pinned: false });
   await expect(page.getByRole("button", { name: "Pin room", exact: true })).toHaveCount(0);
-  await page.getByRole("searchbox", { name: "Search rooms" }).fill("missing");
+  await findIn(page, "Search rooms", "missing");
   await expect(page.getByText("No rooms match", { exact: true })).toBeVisible();
-  await page.getByRole("searchbox", { name: "Search rooms" }).clear();
+  await findIn(page, "Search rooms", "");
   await page.screenshot({ timeout: 5000, animations: "disabled", path: testInfo.outputPath("messenger-desktop.png") });
   const sent = page.waitForRequest((request) => request.url().endsWith("/api/sessions/chat"));
   await page.getByRole("textbox", { name: "Message the agent" }).fill("Research the launch risks");
@@ -110,7 +111,7 @@ test("narrow screens keep the composer and room navigation reachable", async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ timeout: 5000, animations: "disabled", path: testInfo.outputPath("messenger-mobile.png") });
   await page.getByRole("button", { name: "Back to rooms" }).click();
-  await expect(page.getByRole("searchbox", { name: "Search rooms" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Search rooms" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

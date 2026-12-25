@@ -5,11 +5,11 @@ import { useTimeOnly } from "@/ui/client/format";
 import { addDays, NO_DATE, repeatChoice, ringsAt, withDay, withRepeat, withTime, type RepeatChoice, type When } from "@/ui/client/todos";
 import { Icon } from "@/ui/icons";
 import { IconButton } from "@/ui/primitives/IconButton";
-import { Input } from "@/ui/primitives/Input";
 import { Month } from "@/ui/primitives/Month";
 import { Popover } from "@/ui/primitives/Popover";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Select } from "@/ui/primitives/Select";
+import { DateField, TimeField } from "@/ui/shell/WhenFields";
 import { t, tn, type StringKey } from "@/ui/strings";
 import { repeatText } from "./repeatText";
 import { useDayWord } from "./words";
@@ -83,7 +83,7 @@ export function WhenPicker({ value, now, trigger, open, onOpenChange, onChange }
         <div className="flex flex-col gap-1 px-2">
           <Line label={t("todo.time")}>{(id) => (
             <span className="flex items-center gap-1">
-              <Input id={id} type="time" value={value.time ?? ""} onChange={(event) => (event.target.value || !value.time ? onChange(withTime(value, event.target.value || null, now)) : undefined)} />
+              <TimeField id={id} value={value.time ?? ""} onChange={(time) => onChange(withTime(value, time, now))} />
               {value.time ? <IconButton icon="close" label={t("todo.time.clear")} tooltip={false} onClick={() => onChange(withTime(value, null, now))} /> : null}
             </span>
           )}</Line>
@@ -94,7 +94,7 @@ export function WhenPicker({ value, now, trigger, open, onOpenChange, onChange }
               {WEEK.map((day) => <Pressable key={day} aria-pressed={days.includes(day)} onClick={() => flip(day)} className={`h-control truncate rounded-md text-center text-sm transition-colors duration-fast hover:bg-hover ${days.includes(day) ? "bg-selected font-medium text-ink-primary" : "text-ink-muted"}`}>{t(`reminders.day.${day}`)}</Pressable>)}
             </div>
           ) : null}
-          {choice === "none" ? null : <Line label={t("todo.repeat.until")}>{(id) => <Input id={id} type="date" min={value.due ?? today} value={value.until ?? ""} onChange={(event) => onChange({ ...value, until: event.target.value || null })} />}</Line>}
+          {choice === "none" ? null : <Line label={t("todo.repeat.until")}>{(id) => <DateField id={id} label={t("todo.repeat.until")} min={value.due ?? today} clearable value={value.until ?? ""} onChange={(until) => onChange({ ...value, until: until || null })} />}</Line>}
           {value.time ? <Line label={t("todo.remind")}>{(id) => <Select id={id} value={String(value.early_minutes)} options={withOwn(EARLY, value.early_minutes).map((one) => ({ value: String(one), label: earlyWord(one) }))} onChange={(next) => onChange({ ...value, early_minutes: Number(next) })} />}</Line> : null}
         </div>
       </div>

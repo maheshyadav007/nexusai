@@ -5,6 +5,7 @@ import { Icon } from "@/ui/icons";
 import { AttentionCount } from "@/ui/primitives/AttentionCount";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { Popover } from "@/ui/primitives/Popover";
+import { TOP_ITEM } from "@/ui/primitives/topItem";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { t } from "@/ui/strings";
 import { WaitingOnYou } from "./TodayScreen";
@@ -21,11 +22,10 @@ export function WaitingInbox() {
       size="panel"
       trigger={
         // Named by what it shows, the word and its count, so speech and sight agree.
-        <Pressable data-testid="waiting-inbox" className="inline-flex items-center gap-2 rounded-md px-2 py-1 text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary">
+        <Pressable data-testid="waiting-inbox" className={TOP_ITEM}>
           <Icon name="approvals" />
-          {/* The word, then its count in red: what's waiting is named, not just a badge (2026-12 look). */}
-          {/* On a narrow window the word is read out but not shown, so the bar's middle stays free. */}
-          <span className="sr-only text-md text-ink-primary lg:not-sr-only">{t("waiting.title")}</span>
+          {/* An icon and its count in red, like the others beside it (2026-12-25); the word is read out. */}
+          <span className="sr-only">{t("waiting.title")}</span>
           {count ? <AttentionCount value={count} /> : null}
         </Pressable>
       }

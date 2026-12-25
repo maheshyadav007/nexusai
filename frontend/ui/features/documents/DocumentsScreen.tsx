@@ -14,7 +14,7 @@ import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import type { MenuItem } from "@/ui/primitives/menuItems";
 import type { Spot } from "@/ui/primitives/Motion";
-import { PageBar, SearchField } from "@/ui/primitives/Page";
+import { HeaderSearch, PageBar, PageBody } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Segmented } from "@/ui/primitives/Segmented";
@@ -53,8 +53,9 @@ function ScrollTo({ open, top }: { open: boolean; top: { current: number } }) {
   useLayoutEffect(() => {
     if (open === before.current) return;
     before.current = open;
-    const page = document.getElementById("main");
-    if (page) page.scrollTop = open ? 0 : top.current;
+    // The list's own: an opened file has another, which starts at its top.
+    const page = document.querySelector("[data-page-body]");
+    if (page && !open) page.scrollTop = top.current;
   }, [open, top]);
   return null;
 }
@@ -62,11 +63,11 @@ function ScrollTo({ open, top }: { open: boolean; top: { current: number } }) {
 /** The Home folder as it is on disk, one link away from Folders. */
 export function HomeScreen() {
   return (
-    <div data-page>
+    <div data-page className="page-frame">
       <PageBar title={<TextLink href="/documents/all?view=folders" className="inline-flex items-center gap-2 text-md text-ink-secondary no-underline hover:text-ink-primary"><Icon name="chevronLeft" className="h-4 w-4" />{t("files.back")}</TextLink>}>
         <h1 className="font-serif text-xl text-ink-primary">{t("documents.view.home")}</h1>
       </PageBar>
-      <div className="px-5 pb-7 pt-5"><div className="mx-auto w-full max-w-reading"><HomeFolderView /></div></div>
+      <PageBody><div className="px-5 pb-7 pt-5"><div className="mx-auto w-full max-w-reading"><HomeFolderView /></div></div></PageBody>
     </div>
   );
 }
@@ -118,7 +119,7 @@ export function DocumentsScreen() {
   const openFile = useCallback((row: DocumentRow) => {
     const page = beside.current?.getBoundingClientRect();
     setFrom(page?.width ? { left: page.left, top: page.top, width: page.width } : null);
-    top.current = document.getElementById("main")?.scrollTop ?? 0;
+    top.current = document.querySelector("[data-page-body]")?.scrollTop ?? 0;
     go({ open: row.key });
   }, [go]);
   const close = useCallback(() => go({ open: null }), [go]);
@@ -151,19 +152,19 @@ export function DocumentsScreen() {
   const more = rows.length < total && limit < MOST;
   const month = (date: Date) => new Intl.DateTimeFormat(undefined, { month: "long", ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }) }).format(date);
   const body = (
-    <section data-page aria-label={t("nav.documents")}>
+    <section data-page aria-label={t("nav.documents")} className="page-frame">
       <PageHeader
         title={t("nav.documents")}
+        views={<Segmented label={t("files.show")} hideLabel value={view} options={[{ value: "recent", label: t("files.recent") }, { value: "folders", label: t("files.folders") }]} onChange={(next) => { setTyped(""); go({ view: next === "folders" ? next : null, only: null }); }} />}
         action={
           <>
-            <Segmented label={t("files.show")} hideLabel value={view} options={[{ value: "recent", label: t("files.recent") }, { value: "folders", label: t("files.folders") }]} onChange={(next) => { setTyped(""); go({ view: next === "folders" ? next : null, only: null }); }} />
+            <HeaderSearch label={t("documents.search")} placeholder={t("files.find")} value={typed} onChange={(value) => { setTyped(value); setLimit(AT_ONCE); }} />
             <AddFiles onAdd={files.add} />
           </>
         }
       />
-      <div className="files px-5 pb-7 pt-5">
+      <PageBody><div className="files px-5 pb-7 pt-5">
         <div className="mx-auto flex w-full max-w-reading flex-col gap-5">
-          <SearchField wide label={t("documents.search")} placeholder={t("files.find")} value={typed} onChange={(value) => { setTyped(value); setLimit(AT_ONCE); }} />
           {only && only in ONLY && !byFolder ? (
             <Pressable title={t("files.only.clear")} aria-label={`${t(ONLY[only] as StringKey, { agent })}. ${t("files.only.clear")}`} onClick={() => go({ only: null })} className="flex h-control items-center gap-2 self-start rounded-md bg-selected px-3 text-md text-ink-primary">
               {t(ONLY[only] as StringKey, { agent })}
@@ -197,7 +198,7 @@ export function DocumentsScreen() {
             {open ? null : <PageBeside ref={beside} line={line} words={found} from={back} onShown={settled} />}
           </div>
         </div>
-      </div>
+      </div></PageBody>
       {menus.dialogs}
     </section>
   );
@@ -205,7 +206,7 @@ export function DocumentsScreen() {
     <>
       <ScrollTo open={Boolean(open)} top={top} />
       {/* The list stays as it was behind an open file: its search, its place and what was unfolded. */}
-      <div hidden={Boolean(open)}><DropAnywhere onDrop={files.add}>{body}</DropAnywhere></div>
+      <div hidden={Boolean(open)} className="h-full"><DropAnywhere onDrop={files.add}>{body}</DropAnywhere></div>
       {open ? <FileView key={open} fileKey={open} known={rows.find((row) => row.key === open)} words={found} from={from} folders={folders} onBack={close} onClosed={setBack} onStep={step} /> : null}
     </>
   );

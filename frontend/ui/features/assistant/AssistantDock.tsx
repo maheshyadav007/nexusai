@@ -12,7 +12,6 @@ import { AttentionCount } from "@/ui/primitives/AttentionCount";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Presence, readSpace, RiseButton, Room, SlidePanel, Swap } from "@/ui/primitives/Motion";
 import { NewMark } from "@/ui/primitives/NewMark";
-import { Pressable } from "@/ui/primitives/Pressable";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { t, tn } from "@/ui/strings";
 import { useAssistant } from "./AssistantProvider";
@@ -62,14 +61,8 @@ export function NewChat() {
 
 const TITLE_LENGTH = 60;
 
-// Mail and search already have three columns (sidebar, list, reader): there the chat covers the
-// reader instead of squeezing in a fourth (SH-6). Elsewhere it sits beside the page.
-const coversPage = (pathname: string) => /^\/(mail|search)(\/|$)/.test(pathname);
-
 const GAP = readSpace(light.space["4"]);
-// The pinned chat, like the page, runs to the window's right and bottom edges (2026-12-01); only its
-// top left corner is rounded. The top bar's height places it.
-const SHEET_RADIUS = readSpace(light.radius.sheet);
+// The pinned chat runs to the window's right and bottom edges (2026-12-01). The top bar's height places it.
 const TOP_BAR = readSpace(light.layout.topbar);
 // Retained for a future floating presentation; no control enables it today.
 const FLOATING_VIEW_ENABLED = false;
@@ -107,12 +100,10 @@ function Panel() {
   // Only one panel ever exists, so pinning moves it instead of restarting the conversation.
   // Out from the edge it sits against that edge, so the pointer that called it is already on it.
   const attached = !FLOATING_VIEW_ENABLED || (assistant.pinned && width >= SMALL_SCREEN);
-  // With room beside the page, the chat and the page are one sheet split by a line; on a small
-  // screen it lies over the page as a sheet of its own.
-  const covers = coversPage(usePathname());
-  const joined = attached && width >= SMALL_SCREEN && !covers;
+  // With room beside the page it's a column like the others; on a small screen it lies over the page.
+  const joined = attached && width >= SMALL_SCREEN;
   // Attached, it starts where the page starts, under the top bar.
-  const place = attached ? { top: pageTop, right: 0, bottom: 0, borderRadius: `${SHEET_RADIUS}px 0 0 0` } : { top: Math.max(GAP, height - GAP - FLOATING_HEIGHT), right: GAP, bottom: GAP, borderRadius: GAP - 2 };
+  const place = attached ? { top: pageTop, right: 0, bottom: 0, borderRadius: 0 } : { top: Math.max(GAP, height - GAP - FLOATING_HEIGHT), right: GAP, bottom: GAP, borderRadius: GAP - 2 };
   return (
     <SlidePanel
       attached={attached}
@@ -121,11 +112,11 @@ function Panel() {
       data-testid="assistant-dock"
       data-pinned={assistant.pinned && attached}
       data-sheet-joined={joined}
-      className={`assistant-panel !fixed z-dock flex w-dock max-w-full flex-col overflow-hidden ${attached ? `sheet${joined ? " sheet-joined" : covers ? " shadow-overlay" : ""}` : "border border-line-subtle bg-surface-page shadow-overlay"}`}
+      className={`assistant-panel !fixed z-dock flex w-dock max-w-full flex-col overflow-hidden ${attached ? `border-l border-line-subtle bg-surface-page ${joined ? "" : "shadow-overlay"}` : "border border-line-subtle bg-surface-page shadow-overlay"}`}
       // Esc puts the chat away, unless something inside used it first (the / list, a menu).
       onKeyDown={(event: React.KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) assistant.setOpen(false); }}
     >
-      <header className="flex h-topbar shrink-0 items-center gap-1 px-2">
+      <header className="flex h-header shrink-0 items-center gap-1 border-b border-line-subtle px-2">
         <div className="min-w-0 flex-1">
           <ConversationSwitcher />
         </div>
@@ -147,9 +138,7 @@ export function AssistantRoom() {
   const assistant = useAssistant();
   const pathname = usePathname();
   const { width } = useWindowSize();
-  const threeColumns = coversPage(pathname);
-  const showing = assistant.open && width >= SMALL_SCREEN && !pathname.startsWith("/agent/sessions/") && !threeColumns;
-  // The panel's width and the gap after it, so the page and the panel sit a sheet's gap apart.
+  const showing = assistant.open && width >= SMALL_SCREEN && !pathname.startsWith("/agent/sessions/");
   return <Room width={showing ? `${readSpace(light.layout.dock)}px` : null} />;
 }
 

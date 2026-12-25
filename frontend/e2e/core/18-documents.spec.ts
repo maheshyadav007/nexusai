@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { answers, openCoreHome, people, post, settle, shot } from "./mailbox";
+import { findIn } from "../find";
 
 // Section 18 of docs/CORE_FEATURES.md: the Documents page.
 
@@ -53,17 +54,17 @@ test("DC-1 recent files, one line each: name, who it's from, type and when", asy
 
 test("DC-2 search by name, by person and by words inside, with the line they're on", async ({ page }) => {
   await open(page);
-  await find(page).fill(answers.search.attachmentWord);
+  await findIn(page, "Search documents", answers.search.attachmentWord);
   await expect(page.getByTestId("document-row")).toHaveCount(1);
   await expect(row(page, "pantry").getByTestId("document-line")).toContainText("one kumquat");
   await expect(row(page, "pantry").locator("mark")).toHaveText(answers.search.attachmentWord);
   await shot(page, "DC-2");
-  await find(page).fill("sara");
+  await findIn(page, "Search documents", "sara");
   await expect(page.getByTestId("document-row")).toHaveCount(1);
   await expect(row(page, "pantry").locator("mark")).toHaveText("Sara");
-  await find(page).fill("chart");
+  await findIn(page, "Search documents", "chart");
   await expect(row(page, "chart", "PNG")).toBeVisible();
-  await find(page).fill("giraffe-nothing");
+  await findIn(page, "Search documents", "giraffe-nothing");
   await expect(page.getByTestId("document-row")).toHaveCount(0);
 });
 
@@ -78,7 +79,7 @@ test("DC-3 the page of the line being looked at stands in the margin", async ({ 
   const [paper, line] = [await beside.boundingBox(), await target.boundingBox()];
   expect(paper && line && paper.x + paper.width <= line.x, "it covers nothing").toBe(true);
   await shot(page, "DC-3");
-  await find(page).hover();
+  await page.getByRole("heading", { level: 1 }).hover();
   await expect(beside).toHaveCount(0);
   await page.setViewportSize({ width: 1000, height: 800 });
   await target.hover();
@@ -120,7 +121,7 @@ test("DC-4 a file opens in place, growing from its line, and going back finds th
   await expect(view).toHaveCount(0);
   await expect(target.getByRole("button").first()).toBeFocused();
 
-  await find(page).fill("review");
+  await findIn(page, "Search documents", "review");
   await expect(row(page, "pantry")).toHaveCount(0);
   await target.click();
   await expect(view).toBeVisible();

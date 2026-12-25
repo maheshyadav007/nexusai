@@ -30,7 +30,7 @@ import { Menu } from "@/ui/primitives/Menu";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import type { ThreadRow } from "@/ui/client/contracts.generated";
 import { AttachmentViewer, type OpenFile } from "./AttachmentViewer";
-import { Composer } from "./Composer";
+import { Composer, hasWords } from "./Composer";
 import { useNeighbours, useStep } from "./listOrder";
 import { useThreadActions } from "./threadActions";
 import { SafeMailFrame } from "./SafeMailFrame";
@@ -333,6 +333,8 @@ export function ThreadScreen({ id, onLeave, folder: backTo, cited }: { id: numbe
     replyDraft.mutate({ message_id: latest.id, reply_all: false }, {
       onSuccess: (result) => {
         setComposing({ draft: result.draft, dropped: result.dropped });
+        // One already begun is what they asked for: it opens as it is, never written over.
+        if (hasWords(result.draft)) return;
         writeReply.mutate(id, {
           onSuccess: ({ body, draft_id }) => setGenerated({ body: result.draft.body ? `${body}\n\n${result.draft.body}` : body, id: draft_id ?? null }),
         });
@@ -375,16 +377,16 @@ export function ThreadScreen({ id, onLeave, folder: backTo, cited }: { id: numbe
   } });
   const canRestore = messages.some((message) => message.folder === "archive" || message.folder === "trash") && !messages.some((message) => message.folder === "inbox");
   return (
-    <div data-reading className="mx-auto flex max-w-reading animate-fade flex-col gap-4 p-6">
+    <div data-reading className="mx-auto flex max-w-reading animate-fade flex-col gap-4 px-5 pb-6 pt-2">
       <header className="group/meta flex flex-col gap-3">
         <div className="flex items-center gap-1">
-          <TextLink href={folder} className="text-sm md:hidden">{t("mail.backToInbox")}</TextLink>
+          <span className="mail-back -ml-2"><IconButton icon="chevronLeft" label={t("mail.backToList")} onClick={() => router.push(folder)} /></span>
           <Neighbours id={id} />
           <AskAgent context={[`thread:${id}`]} title={row.subject || t("mail.noSubject")} />
           <SummaryAction id={id} pending={summarize.isPending} run={() => summarize.mutate(id)} />
           <Button variant="ai" thinking data-testid="draft-reply" loading={drafting} disabled={composing !== null} onClick={draftReply}>{t(drafting ? "mail.draftReply.working" : "mail.draftReply")}</Button>
           <span className="flex-1" />
-          <IconButton icon="starred" label={t(row.flagged ? "mail.unflag" : "mail.flag")} onClick={() => setFlag.mutate({ id, flagged: !row.flagged })} />
+          <IconButton icon="starred" filled={Boolean(row.flagged)} label={t(row.flagged ? "mail.unflag" : "mail.flag")} onClick={() => setFlag.mutate({ id, flagged: !row.flagged })} />
           <IconButton icon="markUnread" label={t("mail.markUnread")} onClick={() => setRead.mutate({ id, read: false })} />
           <MoveMenu row={row} />
           {canRestore ? <Button disabled={move.isPending} onClick={() => move.mutate({ id, to: "inbox" })}>{t("mail.restore")}</Button> : null}

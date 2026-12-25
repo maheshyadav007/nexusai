@@ -273,6 +273,12 @@ def test_a_fortnight_of_chats_teaches_what_was_said(client: TestClient, script: 
     assert "Phoenix" not in sent and "Orion" not in sent
     [run] = runs()
     assert (run["state"], run["saved"]) == ("done", 9)
+    # Routines shows the night with what it noted (NY-35).
+    shown = client.post("/api/queries/schedules.list", json={}).json()
+    assert (shown["night_shift_enabled"], shown["night_shift_time"]) == (True, "02:00")
+    [one] = shown["nights"]
+    assert one["state"] == "done"
+    assert set(one["notes"]) == texts("active") | texts("proposed")
 
     # Nothing new since, so the next night makes no call and starts no doubles.
     calls, before = len(script.requests), rows()
