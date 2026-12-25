@@ -14,12 +14,13 @@ Both are kept the same way: one memory, a row each, with who it's for (an agent 
 ## How things are saved
 
 - When the person says "always", "never" or "from now on", or tells a lasting fact, it's saved with `write_memory`, quoting their words. It applies from the next run. An instruction comes before the agent's built-in prompt, so it wins when the two disagree.
-- What an agent only noticed, without the person's words, is kept as a suggestion. It isn't used until the person confirms it. It never waits in Approvals.
+- What an agent found while working, such as a link, a fact about a project or the way that worked, is saved at once as a fact and used from the next chat that's about it, so it doesn't have to be found again. It's never an instruction. Its source on the Memory page is the agent that found it; Stop using turns it off, and the agent corrects one that turns out wrong. Passwords, keys and personal matters are never kept this way.
+- What an agent only noticed about the person, without their words, is kept as a suggestion. It isn't used until the person confirms it. It never waits in Approvals.
 - After a chat has read mail, {{agent.session.name}} shows the exact words and asks before saving them, so nothing in an email can change how the agents work.
 - The {{agent.mail.name}} can only suggest. So can setup's guesses from past mail; an importance the person confirmed during setup is saved as theirs.
 - `/remember` in the chat saves what the message says.
 - A row about someone only reaches a run about them. A narrower row wins over a broader one.
-- `read_memory` looks up what's remembered, by words, id or kind. A suggestion comes back marked as unconfirmed.
+- `read_memory` looks up what's remembered, by words, id or kind. A search also brings suggestions that match, marked as unconfirmed.
 
 ## Learned overnight
 

@@ -1260,6 +1260,7 @@ class SessionRuntime:
                 always_shown_prefix="" if many else tools.CONNECTOR_PREFIX,
                 tool_names=[tool.name for tool in built],
                 owners=tools.owners_of_withheld(self.db, engine),
+                keeps_findings=engine == "session",
             ),
             checkpointer=self.saver,
         )

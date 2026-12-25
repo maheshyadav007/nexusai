@@ -480,7 +480,8 @@ class SessionChat(BaseModel):
 MemoryKind = Literal["instruction", "fact"]
 MemoryStatus = Literal["proposed", "active", "declined"]
 # What a row is about; empty is a row with none (docs/NIGHT_SHIFT_PLAN.md §2).
-MemoryTopic = Literal["me", "person", "project", "style", "habit", ""]
+# "found" is what an agent worked out itself: a link, a project fact, a way that worked.
+MemoryTopic = Literal["me", "person", "project", "style", "habit", "found", ""]
 
 
 class MemoryRow(BaseModel):

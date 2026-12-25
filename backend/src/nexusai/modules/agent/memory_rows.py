@@ -15,6 +15,7 @@ from nexusai.kernel import textmatch
 from nexusai.kernel.database import Migration
 from nexusai.kernel.event_bus import UnitOfWork
 from nexusai.kernel.module import CommandError, Context
+from nexusai.modules.agent.prompt_data import untrusted
 
 MIGRATION = Migration(
     "agent_memory_rows_001",
@@ -44,6 +45,7 @@ Kind = Literal["instruction", "fact"]
 Status = Literal["proposed", "active", "declined"]
 Answer = Literal["yes", "rule", "edit", "no"]
 PERSON = "person"
+FOUND: MemoryTopic = "found"
 
 
 # Every limit on memory work, counted in code in one table (IL-34). Past one, the tool says so and
@@ -341,7 +343,14 @@ def parts(instructions: list[MemoryRow], facts: list[MemoryRow], head: str) -> t
         if instructions
         else ""
     )
-    known = "\n".join([head, *(line(r) for r in facts)])
+    known = "\n".join([head, *(line(r) for r in facts if r.topic != FOUND)])
+    if found := [line(r) for r in facts if r.topic == FOUND]:
+        # It may retell mail or a page, so it never carries the person's authority.
+        known += (
+            "\nFound by an agent in an earlier chat. Start from these instead of searching again;"
+            " one that turns out wrong is corrected with write_memory and replaces.\n"
+            + untrusted("\n".join(found))
+        )
     return told, known
 
 

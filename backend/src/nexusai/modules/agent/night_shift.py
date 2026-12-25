@@ -226,6 +226,20 @@ def private(text: str, rules: GuardRules) -> bool:
     )
 
 
+ADDRESS = re.compile(r"\S*[/\\]\S*")
+
+
+def personal(text: str) -> bool:
+    """What no agent may keep of its own accord. Unlike `private`, a link or a path is fine, though
+    its long ids look like keys, and so is a work address."""
+    words = ADDRESS.sub(" ", text)
+    return bool(
+        NEVER.search(words)
+        or KEY_LIKE.search(words)
+        or any(pattern.search(text) for pattern in SECRET_VALUES)
+    )
+
+
 # Whether what was said is enough for a note to be used without asking
 
 # Said about now, about a maybe, or for somebody else to say.
