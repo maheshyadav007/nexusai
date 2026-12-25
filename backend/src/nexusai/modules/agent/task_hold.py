@@ -36,7 +36,7 @@ READ_CHARS = 1500
 # Asked for again once, when the first card came back incomplete.
 MOST_ASKED = 2
 # What a model does piece by piece in place of a task. Each is held back once.
-INSTEAD = frozenset({"send_mail", "messages_reply", "wake_me", "create_tasks"})
+INSTEAD = frozenset({"send_mail", "messages_reply", "wake_me", "create_tasks", "ask_user"})
 TOLD = (
     "This is a task you'll do for them over time, not something to finish in this answer. Look up"
     " only what you still need, such as who the people are, then call propose_task."
@@ -52,6 +52,10 @@ INSTEAD_OF = (
 )
 # Off in tests that script every reply; those of this file turn it on.
 CHECKS = True
+ASK_LATER = (
+    "Not asked yet: call propose_task first, with what they said and what you found. The app looks"
+    " people up and tells you what's really missing, and you ask them that."
+)
 _pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="task-check")
 # One answer for each turn, also when the turn goes on after an approval or a question.
 _asked: OrderedDict[tuple[int, int], Future[bool]] = OrderedDict()
@@ -200,7 +204,11 @@ class HoldTask(AgentMiddleware):
         if (self.held and self.held != step) or not self._is_task(SECONDS):
             return handler(request)
         self.held = step
-        return ToolMessage(content=INSTEAD_OF, name=call["name"], tool_call_id=call["id"])
+        return ToolMessage(
+            content=ASK_LATER if call["name"] == "ask_user" else INSTEAD_OF,
+            name=call["name"],
+            tool_call_id=call["id"],
+        )
 
 
 def _tried(run: list[Any]) -> list[str]:

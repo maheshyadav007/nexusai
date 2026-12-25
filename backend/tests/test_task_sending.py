@@ -168,6 +168,32 @@ def test_by_itself_someone_new_comes_back_to_the_person(
     assert [(m["title"], m["message"]["id"]) for m in listed] == [(ONE["title"], held[0]["id"])]
 
 
+@pytest.mark.parametrize("together", [False, True])
+def test_each_is_asked_in_a_mail_of_their_own_unless_the_person_wants_one_for_all(
+    client: TestClient, script: Posty, fake: FakeMail, together: bool
+) -> None:
+    connect(client, fake)
+    know(client, fake, RAVI, ANA)
+    everyone = ["ravi@example.com", "ana@example.com"]
+
+    def play(run: Run) -> list[Any]:
+        refused = "one by one" in str(run.answers)
+        if run.called and not (refused and run.called == ["send_mail"]):
+            return [TextChunk("Waiting.")]
+        to = [[address] for address in everyone] if refused else [everyone]
+        return [script.call("send_mail", to=one, subject="Hi", body="Your number?") for one in to]
+
+    script.plays["Get two numbers"] = play
+    found = set_up(client, script, {
+        "title": "Get two numbers", "done_when": "Both are here", "together": together,
+        "people": [{"name": "Ravi"}, {"name": "Ana"}],
+        "steps": [{"text": "Ravi's", "person": "Ravi"}, {"text": "Ana's", "person": "Ana"}],
+    })  # fmt: skip
+    start(client, found["id"])
+    names = sorted(m["to_name"] for m in task(client, found["id"])["messages"])
+    assert names == (["Ravi Kumar and Ana Silva"] if together else ["Ana Silva", "Ravi Kumar"])
+
+
 def test_only_preparing_changes_nothing_else(
     client: TestClient, script: Posty, fake: FakeMail
 ) -> None:

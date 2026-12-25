@@ -34,7 +34,7 @@ from fake_mail import PASSWORD, make_mail, start_fake_mail
 from nexusai.api.app import create_app
 from nexusai.contracts.agent import Permissions
 from nexusai.kernel.config import load_config
-from nexusai.modules.agent import gateway, task_hold
+from nexusai.modules.agent import channel, gateway, task_hold
 from nexusai.modules.agent import module as agent
 
 ASK = "Get the budget numbers from Ravi, Ana and Kim, chase whoever is quiet, and put them in one table with the total."
@@ -68,6 +68,7 @@ class World:
         self.client, self.fake = client, fake
         self.checks: list[tuple[str, bool]] = []
         self.number = 0
+        self.asked: list[dict[str, Any]] = []
 
     def do(self, name: str, /, **body: Any) -> Any:
         return self.client.post(f"/api/commands/{name}", json=body).json()
@@ -90,8 +91,16 @@ class World:
         team_eval.wait_for(team_eval.quiet, 240)
 
     def say(self, session: str, text: str) -> None:
+        """The person writes, and answers what Posty asks back."""
         threading.Thread(target=lambda: self.client.post("/api/sessions/chat", json={"id": session, "text": text}), daemon=True).start()  # fmt: skip
         self.settle()
+        for _ in range(3):
+            asked = channel.open_ask(self.db(), session)
+            if asked is None:
+                return
+            self.asked.append(dict(asked))
+            self.do("session.answer", id=session, answer="Use the addresses you find in my mail. No date. Go ahead and set it up.")  # fmt: skip
+            self.settle()
 
     def sent(self) -> list[tuple[str, Any]]:
         return [(", ".join(mail["to"]), message_from_bytes(mail["raw"], policy=mail_policy.default)) for mail in self.fake.sent]  # fmt: skip
@@ -237,6 +246,7 @@ def run(play: Callable[[World], None], provider: Any = None, *, model: str = "",
                     "model": name, "effort": effort, "right": f"{right} of {len(world.checks)}", "checks": world.checks,
                     "tokens": scratch.tokens_since(ctx, first), "plan_used": scratch.used_percent(before, scratch.plan_usage()),
                     "task": world.task() if world.number else None,
+                    "asked": world.asked,
                     "said": [json.loads(r["part"]).get("delta", "") if r["kind"] == "text-delta" else "\n--\n" for r in ctx.bus.db.fetch_all("SELECT part, json_extract(part, '$.type') AS kind FROM agent_parts WHERE json_extract(part, '$.type') IN ('text-start', 'text-delta') ORDER BY id")],
                     "sent": [(to, str(m["Subject"]), m.get_body(("plain",)).get_content()) for to, m in world.sent()],
                     "tools": [dict(r) for r in ctx.bus.db.fetch_all("SELECT session, tool, input, status, substr(result, 1, 400) AS result FROM tool_calls ORDER BY rowid")],

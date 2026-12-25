@@ -56,10 +56,10 @@ test("PV-2 Posty sends, moves and deletes nothing the setting doesn't allow", as
   expect(await mailSent(page)).toBe(before);
   await setPreset(request, "custom", { send_mail: "ask", update_mail: "ask" });
   await ask(page, "send an email");
-  await expect(page.getByTestId("mail-card")).toBeVisible();
+  await expect(page.getByTestId("prepared-message")).toHaveAttribute("data-state", "ready");
   await shot(page, "PV-2");
-  await page.getByTestId("mail-card").getByRole("button", { name: "Don't send" }).click();
-  await done(page);
+  await page.getByTestId("prepared-message").getByRole("button", { name: "Don't send" }).click();
+  await expect(page.getByTestId("prepared-message")).toHaveAttribute("data-state", "dropped");
   await ask(page, archive);
   await expect(page.getByTestId("approval")).toBeVisible();
   await page.getByTestId("approval").getByRole("button", { name: "Deny" }).click();

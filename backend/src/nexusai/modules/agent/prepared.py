@@ -92,6 +92,10 @@ def tagged(ctx: Context, room: int, text: str) -> str:
     return messages_store.posty_tagged(text, agent)
 
 
+# In a task's notes, when the person asked for one mail to everyone.
+TOGETHER = "One message to all of them, as they asked."
+
+
 def meant(task: Task, letter: Letter) -> list[TaskPerson]:
     """The task's people a message is for."""
     if letter.kind == "mail":
@@ -195,6 +199,17 @@ def in_task(ctx: Context, task: Task, letter: Letter) -> tuple[str | None, bool,
         just = task_runs.unread_from(ctx.bus.db, task, people)
         if just:
             return f"Not done: {just} has just answered. You're woken with it.", False, False
+        # Each is asked on their own, so nobody reads what another answered.
+        asked = [
+            p for p in people if any(s.person == p.id and s.state != "done" for s in task.steps)
+        ]
+        if letter.kind == "mail" and len(asked) > 1 and TOGETHER not in task.notes:
+            names = " and ".join(p.name for p in asked)
+            return (
+                f"Not done: write to {names} one by one, a mail for each, with only what you need from them.",
+                False,
+                False,
+            )
     if reminded and not by_hand:
         why = next((said for p in reminded if (said := task_runs.may_remind(task, p))), None)
         if why is not None:

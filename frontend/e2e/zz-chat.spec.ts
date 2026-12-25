@@ -295,12 +295,12 @@ test("a hand-over is one quiet line that opens to what it's doing", async ({ pag
 test("sending mail shows the mail itself, and nothing goes without a yes", async ({ page }) => {
   await openFresh(page);
   await say(page, "send an email");
-  const card = page.getByTestId("mail-card");
+  const card = page.getByTestId("prepared-message");
   await expect(card).toContainText("sam@example.com");
-  await expect(card).toContainText("Here they are.");
+  await expect(card.getByRole("textbox", { name: /^Message to/ })).toHaveValue("Here they are.");
   await noViolations(page);
   await card.getByRole("button", { name: "Don't send" }).click();
-  await expect(card).toContainText("Not sent");
+  await expect(card).toHaveAttribute("data-state", "dropped");
   const sent = (await (await page.request.get(CONTROL)).json()) as { raw: string }[];
   expect(sent.filter((item) => item.raw.includes("Here they are."))).toEqual([]);
 });

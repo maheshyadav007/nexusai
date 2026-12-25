@@ -2418,6 +2418,12 @@ def build_tools(
         page: int = 1,
         by: str = "words",
     ) -> str:
+        if not query.strip() and not (sender or after or before or has_attachment or folder):
+            return results.not_done(
+                "nothing to search for was given",
+                "bad_input",
+                next_move="Give query the words to look for, or a sender. list_mail shows the newest.",
+            )
         if by == "meaning" and "search" in by_meaning:
             found = by_meaning["search"](query, tool_call_id, scope="mail", page=page)
             return _nothing_new(ctx, session, f"{query} {page}", found)

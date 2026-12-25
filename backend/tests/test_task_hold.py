@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fake_mail import FakeMail
-from nexusai.modules.agent import gateway, providers, task_hold
+from nexusai.modules.agent import channel, gateway, providers, task_hold
 from nexusai.modules.agent.providers import ModelRequest, TextChunk
 from nexusai.modules.models.chatgpt import ChatGptError
 from task_worlds import RAVI, Posty, db, idle, know
@@ -102,6 +102,33 @@ def test_writing_to_people_one_by_one_is_held_back_for_the_task(
     say(client, session, "get the number from ravi")
     assert len(tasks(client)) == 1 and not fake.sent
     assert not ask(client, "tasks.prepared", session=session)["messages"]
+
+
+def test_a_question_before_looking_waits_for_the_card(
+    client: TestClient, script: Forgets, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    know(client, fake, RAVI)
+    script.replies = [[script.call("ask_user", question="What is Ravi's address?")]]
+    say(client, new_session(client), "get the number from ravi")
+    assert len(tasks(client)) == 1
+    assert not db().fetch_all("SELECT 1 FROM channel_messages WHERE kind = 'ask'")
+
+
+def test_the_card_follows_the_answer_to_a_question(
+    client: TestClient, script: Forgets, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    know(client, fake, RAVI)
+    asking = [script.call("ask_user", question="By when?") for _ in range(2)]
+    script.replies = [[asking[0]], [asking[1]]]
+    session = new_session(client)
+    start_turn(client, session, "get the number from ravi")
+    wait(lambda: channel.open_ask(db(), session), "the question")
+    assert not tasks(client)
+    do(client, "session.answer", id=session, answer="No date")
+    wait(lambda: tasks(client) and idle(), "the card")
+    assert len(tasks(client)) == 1 and len(script.checked) == 1
 
 
 def test_do_it_for_me_sets_up_that_to_do_without_asking_the_model(

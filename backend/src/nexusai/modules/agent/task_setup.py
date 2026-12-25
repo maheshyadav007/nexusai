@@ -96,6 +96,11 @@ class TaskSetup(BaseModel):
     messages: list[_Message] = Field(
         default_factory=list, description="First messages. They go out with Start."
     )
+    together: bool = Field(
+        default=False,
+        description="true only when the person asked for one message to everyone. Usually each"
+        " gets their own.",
+    )
     todo: str | None = Field(
         default=None,
         description="An existing to-do to make it from, or a task to change: task:12 or reminder:5.",
@@ -401,9 +406,10 @@ def _save(
     # Left out of a change, what it had stays.
     if asked.due is not None or before is None:
         given["due"] = asked.due
-    if asked.notes or before is None:
+    notes = "\n".join([asked.notes, *([prepared.TOGETHER] if asked.together else [])]).strip()
+    if notes or before is None:
         mine = f"{before.notes}\n\n" if before and theirs and before.notes else ""
-        given["notes"] = mine + asked.notes
+        given["notes"] = mine + notes
     if asked.matter is not None:
         given["matter"] = asked.matter
     due = given.get("due", before.due if before else None)
