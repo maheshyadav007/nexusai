@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-25
+
+**Changed**
+- What's left of setup, and "Sort my mail" for a new mailbox, are now the first lines of Today's letter, each with a filled button, instead of boxes above it. Right-click a setup line for Later.
+
 ## 2026-12-24
 
 **New**

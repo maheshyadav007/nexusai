@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MatterRow } from "@/ui/client/contracts.generated";
 import type { Todo } from "@/ui/client/todos";
 import type { DayItem } from "@/ui/features/agent/routines/dayView";
+import type { SetupStep } from "@/ui/features/today/FinishSetup";
 import { countOf, needsOf, plainOf, planOf } from "@/ui/features/today/letter/needs";
 
 const matter = (id: number, state: string, work: { kind: string; id: number }[] = []) => ({ id, title: `Matter ${id}`, state, work }) as unknown as MatterRow;
@@ -24,6 +25,13 @@ describe("what needs you on Today", () => {
     expect(needsOf({ sections: null, matters, stopped: [], todos: [], now }).map((need) => need.key)).toEqual(["line-1-0", "line-3-1"]);
     const done = needsOf({ sections: { lead: [{ text: "One", matter: 1, mark: "done" }], new: [], open: [] }, matters: [], stopped: [], todos: [], now });
     expect(countOf(done, [])).toBe(0);
+  });
+
+  it("puts what setup still needs first, and counts only the steps the person can take", () => {
+    const step = (id: string, action?: SetupStep["action"]) => ({ id, title: "start.model.title", detail: "", tone: "waiting", ...(action ? { action } : {}) }) as SetupStep;
+    const needs = needsOf({ setup: [step("model", { label: "start.connect", href: "/settings" }), step("reading")], sections: null, matters, stopped: [stopped], todos: [], now });
+    expect(needs.map((need) => need.key)).toEqual(["setup-model", "setup-reading", "line-1-0", "line-3-1", "needs-1"]);
+    expect(countOf(needs, matters)).toBe(4);
   });
 
   it("never hides just one line, and ends an opened list", () => {
