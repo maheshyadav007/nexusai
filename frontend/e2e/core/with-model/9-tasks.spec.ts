@@ -9,6 +9,13 @@ interface Row { id: number; title: string; status: string; done_by: string; chat
 const taskOf = async (request: APIRequestContext, title: string) => ((await post(request, "/api/queries/tasks.list", { include_done: true })).tasks as Row[]).find((row) => row.title === title)!;
 const card = (page: Page, title: string) => page.getByTestId("task-card").filter({ hasText: title });
 const row = (page: Page, title: string) => page.getByTestId("todo").filter({ hasText: title });
+/** The Tasks page, with the rows a long list folds away. */
+const openTasks = async (page: Page, title: string) => {
+  await page.goto("/planner");
+  const more = page.getByRole("region", { name: "Later" }).getByRole("button", { name: /^\d+ more$/ });
+  await expect(row(page, title).or(more).first()).toBeVisible();
+  if (!(await row(page, title).count())) await more.click();
+};
 const step = (page: Page, text: string) => page.getByRole("dialog").getByTestId("task-step").filter({ hasText: text });
 const { priya, arjun } = people;
 const both = async (page: Page, name: string) => {
@@ -25,9 +32,10 @@ const budget = (title: string) => ({
   steps: [{ text: "Get Priya's number", person: priya.name }, { text: "Get Arjun's number", person: arjun.name }, { text: "Put them in one table" }],
   messages: [{ person: priya.name, subject: title, text: "Hi Priya, could you send me your 2027 budget number by Friday? One total is enough. Thanks" }, { person: arjun.name, subject: title, text: "Hi Arjun, could you send me your 2027 budget number by Friday? Thanks" }],
 });
-/** Set up in a chat of its own, and its card there. */
+/** Set up in a chat of its own, and its card there. Another Priya Nair writes too (beforeAll), so
+ *  the addresses are said, or Posty asks which one. */
 const setUp = async (page: Page, title: string) => {
-  await ask(page, `Get the budget from ${priya.name} and ${arjun.name}. use tool propose_task ${JSON.stringify(budget(title))} then say This is how it goes.`);
+  await ask(page, `Get the budget from ${priya.name} (${priya.address}) and ${arjun.name} (${arjun.address}). use tool propose_task ${JSON.stringify(budget(title))} then say This is how it goes.`);
   await finished(page);
   await expect(card(page, title)).toBeVisible();
 };
@@ -40,6 +48,7 @@ test.beforeAll(async ({ request }) => {
   await post(request, "/api/commands/mail.sort.skip");
   await post(request, "/api/commands/onboarding.dismissChecklist");
   await setPreset(request, "confirm");
+  await post(request, CONTROL, { subject: "The other Priya", sender: `${priya.name} <priya@example.com>`, body: "Hello from the other office." });
 });
 
 test("PC-28 A task for Posty is set up in the chat as one card, and nothing starts before Start", async ({ page, request }) => {
@@ -73,7 +82,7 @@ test("PC-28 A task for Posty is set up in the chat as one card, and nothing star
 test("NY-28 An answer by mail finds its task and step by itself", async ({ page, request }) => {
   const title = "Get the 2027 budget numbers";
   const number = (who: string, amount: string) => `use tool update_plan ${JSON.stringify({ steps: [{ text: `Get ${who}'s number`, state: "done", note: amount }] })}`;
-  await page.goto("/planner");
+  await openTasks(page, title);
   await expect(row(page, title)).toContainText("Waiting for 2");
   // Someone else's mail with the same words changes nothing.
   await post(request, CONTROL, { subject: "Lunch on Friday", sender: `${people.sara.name} <${people.sara.address}>`, body: "Lunch?" });
@@ -151,7 +160,7 @@ test("NY-29 A task changes hands midway with nothing lost, and Undo brings a rem
   await setUp(page, title);
   await card(page, title).getByRole("button", { name: "Start and send 2" }).click();
   await expect(card(page, title)).toHaveAttribute("data-state", "started");
-  await page.goto("/planner");
+  await openTasks(page, title);
   const pick = async (item: string) => { await row(page, title).click({ button: "right" }); await page.getByRole("menuitem", { name: item, exact: true }).click(); };
   await expect(row(page, title)).toContainText("Waiting for 2");
   await pick("I'll do it");
