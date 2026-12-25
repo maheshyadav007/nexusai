@@ -6,6 +6,7 @@ import pytest
 
 from nexusai.contracts.agent import Permissions
 from nexusai.kernel.config import Config, load_config
+from nexusai.modules.agent import task_hold
 from nexusai.modules.semantic import downloader
 
 
@@ -27,6 +28,13 @@ def no_model_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
         raise downloader.DownloadFailed("Downloads are off in tests.")
 
     monkeypatch.setattr(downloader, "download", blocked)
+
+
+@pytest.fixture(autouse=True)
+def no_task_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whether a message is a task is one more question to the model for each message, which a
+    script of replies doesn't expect. test_task_hold.py turns it on."""
+    monkeypatch.setattr(task_hold, "CHECKS", False)
 
 
 @pytest.fixture(autouse=True)

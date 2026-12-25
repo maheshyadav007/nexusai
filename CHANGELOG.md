@@ -5,6 +5,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-25
 
 **New**
+- Hand a task to Posty. Say what you want in a chat ("get the budget numbers from Ravi, Ana and Kim by Thursday") and it shows the whole task as one card: when it's done, who and what it needs, and its steps. Nothing starts or goes out before you press Start.
+- Posty stays on a task until it's done. Answers by mail or in Messenger find their step by themselves, people who stay quiet get two reminders at most, and you're told when it needs you. What came due while the app was closed is done when you open it.
+- Every task is yours, done by you or by Posty, and it can change hands midway: Do it for me, or I'll do it. Your tasks and reminders from before are as you left them.
+- Messages Posty writes no longer hold up the chat. They wait where they were written and at the top right, to send, change or drop. Each task can prepare only, ask you, or send by itself; anyone new always comes back to you.
 - Posty remembers what it finds. Where a file is, a fact about a project or a way that worked is kept and used from your next chat, without asking. The chat says what was noted, with Undo, and it's all on the Memory page.
 - Before it starts on what you typed, Posty looks in its memory and your documents at the same time, so it needs fewer searches. It looks before it answers a question your mail can answer, and says so sooner when something isn't there.
 - Night shift now learns from what Posty found in your chats too, not only from what you said, and tidies its notes every night.

@@ -382,6 +382,7 @@ def stream_model(
     tools: list[ToolSpec] | None = None,
     model_override: str | None = None,
     effort: str | None = None,
+    must: str | None = None,
 ) -> Iterator[Chunk]:
     """Every prompt layer, message and tool description is masked before it leaves.
 
@@ -426,6 +427,7 @@ def stream_model(
         messages=masked_messages,
         tools=masked_tools,
         effort=effort,
+        must=must,
         thread=f"{session}/{agent}" if session else None,
     )
     views = [

@@ -66,6 +66,7 @@ from nexusai.modules.onboarding.module import onboarding_module
 from nexusai.modules.panels.module import panels_module
 from nexusai.modules.planner.habits import habits_module
 from nexusai.modules.planner.module import planner_module
+from nexusai.modules.planner.work import work_module
 from nexusai.modules.semantic.module import semantic_module
 from nexusai.modules.settings.module import settings_module
 from nexusai.modules.system.module import system_module
@@ -80,6 +81,7 @@ MODULES: list[Module] = [
     documents_module,
     panels_module,
     planner_module,
+    work_module,
     habits_module,
     semantic_module,
     connectors_module,

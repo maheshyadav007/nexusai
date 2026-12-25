@@ -423,7 +423,7 @@ class Scheduler:
             return
         today = now.strftime("%Y-%m-%d")
         rows = self.ctx.bus.db.fetch_all(
-            "SELECT id, title, due, matter FROM tasks WHERE status != 'done' AND proposed = 0"
+            "SELECT id, title, due, matter FROM tasks WHERE status NOT IN ('done', 'stopped') AND proposed = 0"
             " AND due IS NOT NULL AND due < ? AND overdue_notified_for IS NOT due",
             (today,),
         )

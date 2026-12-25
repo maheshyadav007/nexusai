@@ -508,7 +508,7 @@ def open_work_lines(db: Database, thread: int) -> str:
     """The conversation's open tasks and reminders, one line each."""
     rows = [
         *db.fetch_all(
-            "SELECT 'task' AS kind, id, title, due FROM tasks WHERE thread = ? AND status != 'done' ORDER BY id",
+            "SELECT 'task' AS kind, id, title, due FROM tasks WHERE thread = ? AND status NOT IN ('done', 'stopped') ORDER BY id",
             (thread,),
         ),
         *db.fetch_all(
@@ -700,7 +700,7 @@ def decisions(ctx: Context) -> str:
         (
             "Suggested tasks",
             "task",
-            "SELECT id, title AS text FROM tasks WHERE proposed = 1 AND status != 'done'",
+            "SELECT id, title AS text FROM tasks WHERE proposed = 1 AND status NOT IN ('done', 'stopped')",
         ),
         (
             "Suggested reminders",
@@ -711,7 +711,7 @@ def decisions(ctx: Context) -> str:
             "Work that looks done",
             "task",
             "SELECT id, title || ': ' || looks_done AS text FROM tasks"
-            " WHERE looks_done IS NOT NULL AND status != 'done'",
+            " WHERE looks_done IS NOT NULL AND status NOT IN ('done', 'stopped')",
         ),
     ):
         rows = ctx.bus.db.fetch_all(query)
@@ -1395,7 +1395,8 @@ class Triage:
             None,
         )
         if deadline and db.fetch_all(
-            "SELECT 1 FROM tasks WHERE thread = ? AND status != 'done' LIMIT 1", (thread,)
+            "SELECT 1 FROM tasks WHERE thread = ? AND status NOT IN ('done', 'stopped') LIMIT 1",
+            (thread,),
         ):
             deadline = None
         for item in parsed.get("tasks") or []:
@@ -1451,7 +1452,7 @@ class Triage:
             due = _valid_date(item.get("due"))
             # With a task, the deadline is its due date. As a second line it showed twice.
             task = db.fetch_all(
-                "SELECT id, due, source FROM tasks WHERE thread = ? AND status != 'done' ORDER BY id LIMIT 1",
+                "SELECT id, due, source FROM tasks WHERE thread = ? AND status NOT IN ('done', 'stopped') ORDER BY id LIMIT 1",
                 (thread,),
             )
             if task:
@@ -1482,7 +1483,9 @@ class Triage:
             return
         # Only work it was shown: this conversation's, or its matter's.
         table, still_open = (
-            ("tasks", "status != 'done'") if kind == "task" else ("reminders", "completed IS NULL")
+            ("tasks", "status NOT IN ('done', 'stopped')")
+            if kind == "task"
+            else ("reminders", "completed IS NULL")
         )
         rows = ctx.bus.db.fetch_all(
             f"SELECT id, title, proposed FROM {table} WHERE id = ? AND {still_open}"  # noqa: S608
@@ -1545,7 +1548,7 @@ def _same_task(db: Database, named: Any, thread: int, matter: int | None, title:
     """The open task an email is about, if there is one: the one the AI named from its matter,
     the conversation's own, or one in the matter worded alike."""
     rows = db.fetch_all(
-        "SELECT id, due, source, title, thread FROM tasks WHERE status != 'done' AND (thread = ? OR matter = ?)"
+        "SELECT id, due, source, title, thread FROM tasks WHERE status NOT IN ('done', 'stopped') AND (thread = ? OR matter = ?)"
         " ORDER BY id",
         (thread, matter if matter is not None else -1),
     )

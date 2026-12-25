@@ -12,16 +12,17 @@ export interface SelectOption {
   letterFont?: string;
 }
 
-/** bare: no border of its own, for a Select set inside a bordered row (a rule line). */
-export function Select({ id, label, value, options, placeholder, invalid = false, disabled, describedBy, onChange, quiet = false, bare = false }: { quiet?: boolean; bare?: boolean; id?: string; label?: string; value?: string; options: readonly SelectOption[]; placeholder?: string; invalid?: boolean; disabled?: boolean; describedBy?: string; onChange: (value: string) => void }) {
+/** bare: no border of its own, for a Select set inside a bordered row (a rule line). line: a fact in a
+ *  row of facts, as wide as its words, which start where the other facts do. */
+export function Select({ id, label, value, options, placeholder, invalid = false, disabled, describedBy, onChange, quiet = false, bare = false, line = false }: { quiet?: boolean; bare?: boolean; line?: boolean; id?: string; label?: string; value?: string; options: readonly SelectOption[]; placeholder?: string; invalid?: boolean; disabled?: boolean; describedBy?: string; onChange: (value: string) => void }) {
   return (
     <RadixSelect.Root {...(value === undefined ? {} : { value })} onValueChange={onChange} {...(disabled === undefined ? {} : { disabled })}>
-      <RadixSelect.Trigger id={id} aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || undefined} className={quiet ? "focus-ring inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-sm text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary" : bare ? "focus-ring flex h-full min-h-control w-full whitespace-nowrap items-center justify-between gap-2 rounded-md px-3 text-left text-md text-ink-primary transition-colors duration-fast hover:bg-hover" : `${controlClass(invalid)} flex items-center justify-between gap-2 text-left`}>
+      <RadixSelect.Trigger id={id} aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || undefined} className={line ? "focus-ring -ml-3 inline-flex h-control w-fit max-w-full items-center gap-2 rounded-md px-3 text-md text-ink-primary transition-colors duration-fast hover:bg-hover" : quiet ? "focus-ring inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-sm text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary" : bare ? "focus-ring flex h-full min-h-control w-full whitespace-nowrap items-center justify-between gap-2 rounded-md px-3 text-left text-md text-ink-primary transition-colors duration-fast hover:bg-hover" : `${controlClass(invalid)} flex items-center justify-between gap-2 text-left`}>
         <span className="min-w-0 truncate">
           <RadixSelect.Value {...(placeholder ? { placeholder } : {})} />
         </span>
         <RadixSelect.Icon>
-          <Icon name="chevronDown" className={quiet ? "h-3 w-3 shrink-0" : "h-4 w-4 shrink-0"} />
+          <Icon name="chevronDown" className={quiet || line ? "h-3 w-3 shrink-0" : "h-4 w-4 shrink-0"} />
         </RadixSelect.Icon>
       </RadixSelect.Trigger>
       <RadixSelect.Portal>

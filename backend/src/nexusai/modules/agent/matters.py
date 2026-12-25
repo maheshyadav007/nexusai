@@ -87,9 +87,7 @@ ID = re.compile(r"\b(?:[A-Z][A-Z0-9_]*[-_#]?\d{3,}|\d{4,})\b")
 YEAR = re.compile(r"^(19|20)\d{2}$")
 NEEDS = "status IN ('waiting_on_you', 'waiting_on_others') OR importance = 'high'"
 # A task the person kept makes its conversation something to do, whatever the AI judged.
-KEPT_TASKS = (
-    "SELECT thread FROM tasks WHERE status != 'done' AND proposed = 0 AND thread IS NOT NULL"
-)
+KEPT_TASKS = "SELECT thread FROM tasks WHERE status NOT IN ('done', 'stopped') AND proposed = 0 AND thread IS NOT NULL"
 
 
 def _now() -> str:
@@ -209,7 +207,8 @@ def _retire(tx: Any, item: Any) -> None:
         )
         task = (
             tx.execute(
-                f"SELECT id, due FROM tasks WHERE status != 'done' AND {same}", (thread,) * 3
+                f"SELECT id, due FROM tasks WHERE status NOT IN ('done', 'stopped') AND {same}",
+                (thread,) * 3,
             ).fetchone()  # noqa: S608
             if thread
             else None
@@ -466,7 +465,7 @@ def backfill(ctx: Context) -> int:
     account = accounts.current_account(ctx.config)
     rows = db.fetch_all(
         f"SELECT id FROM threads WHERE account = ? AND in_trash = 0 AND ({NEEDS}"  # noqa: S608
-        " OR id IN (SELECT thread FROM tasks WHERE status != 'done' AND thread IS NOT NULL))"
+        " OR id IN (SELECT thread FROM tasks WHERE status NOT IN ('done', 'stopped') AND thread IS NOT NULL))"
         " AND id NOT IN (SELECT thread FROM matter_threads) ORDER BY last_date",
         (account,),
     )
@@ -496,7 +495,7 @@ def _work(db: Database, matter: int, threads: list[int]) -> list[MatterWork]:
     """What's open in the matter: its own work, and anything still filed only by conversation."""
     marks = ",".join("?" * len(threads)) or "NULL"
     tasks = db.fetch_all(
-        f"SELECT * FROM tasks WHERE status != 'done' AND (matter = ? OR thread IN ({marks}))"  # noqa: S608
+        f"SELECT * FROM tasks WHERE status NOT IN ('done', 'stopped') AND (matter = ? OR thread IN ({marks}))"  # noqa: S608
         " ORDER BY due IS NULL, due",
         (matter, *threads),
     )
@@ -1121,7 +1120,9 @@ def related_open(ctx: Context, trigger: str) -> MatterRelated:
 
     proposed = {
         ref("task", r["id"])
-        for r in db.fetch_all("SELECT id FROM tasks WHERE proposed = 1 AND status != 'done'")
+        for r in db.fetch_all(
+            "SELECT id FROM tasks WHERE proposed = 1 AND status NOT IN ('done', 'stopped')"
+        )
     } | {
         ref("reminder", r["id"])
         for r in db.fetch_all("SELECT id FROM reminders WHERE proposed = 1 AND completed IS NULL")
@@ -1512,6 +1513,13 @@ def open_text(ctx: Context, kind: str, identifier: int) -> str:
                 "SELECT id, due_at FROM reminders WHERE task = ? AND fired = 0", (identifier,)
             )
         ]
+        if db.fetch_all("SELECT 1 FROM task_steps WHERE task = ? LIMIT 1", (identifier,)):
+            from nexusai.modules.agent import task_runs
+            from nexusai.modules.planner import work
+
+            whole = work.get(ctx, identifier)
+            lines.append("Done by you:" if whole.done_by == "posty" else "Done by the person:")
+            lines.append(task_runs.brief(ctx, whole))
     return "\n".join(lines)
 
 
@@ -1681,7 +1689,7 @@ def plate(ctx: Context) -> str:
         )
     account = accounts.current_account(ctx.config)
     loose = db.fetch_all(
-        "SELECT * FROM tasks WHERE status != 'done' AND matter IS NULL"
+        "SELECT * FROM tasks WHERE status NOT IN ('done', 'stopped') AND matter IS NULL"
         " AND (thread IS NULL OR thread NOT IN (SELECT thread FROM matter_threads)) ORDER BY due IS NULL, due, id"
     )
     for heading, shown_tasks in (

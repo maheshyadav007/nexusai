@@ -102,12 +102,16 @@ class GatewayChatModel(BaseChatModel):
     model_override: str | None = None
     # The agent file's effort (Anthropic's field), for a model that takes one.
     effort: str | None = None
+    # The one tool this call has to use.
+    must: str | None = None
 
     @property
     def _llm_type(self) -> str:
         return "nexusai-gateway"
 
-    def bind_tools(self, tools: Sequence[Any], **_: Any) -> GatewayChatModel:
+    def bind_tools(
+        self, tools: Sequence[Any], *, tool_choice: Any = None, **_: Any
+    ) -> GatewayChatModel:
         specs = []
         for tool in tools:
             function = convert_to_openai_tool(tool)["function"]
@@ -120,7 +124,9 @@ class GatewayChatModel(BaseChatModel):
                     or function.get("parameters", {}),
                 )
             )
-        return self.model_copy(update={"specs": specs})
+        return self.model_copy(
+            update={"specs": specs, "must": tool_choice if isinstance(tool_choice, str) else None}
+        )
 
     def _chunks(self, messages: list[BaseMessage]) -> Iterator[AIMessageChunk]:
         converted, extra = to_messages(messages)
@@ -134,6 +140,7 @@ class GatewayChatModel(BaseChatModel):
             tools=self.specs,
             model_override=self.model_override,
             effort=self.effort,
+            must=self.must,
         ):
             if isinstance(chunk, TextChunk):
                 yield AIMessageChunk(content=chunk.text)

@@ -431,7 +431,7 @@ def test_one_tool_can_ask_while_its_group_allows(client: TestClient, script: Scr
     wait(lambda: done, "finish")
 
 
-def test_sending_mail_asks_by_default(
+def test_sending_mail_waits_for_the_persons_send_by_default(
     client: TestClient,
     script: Script,
     fake: FakeMail,
@@ -441,10 +441,12 @@ def test_sending_mail_asks_by_default(
     arguments = {"to": ["sam@example.com"], "subject": "Numbers", "body": "Here they are."}
     script.replies = [[ToolCall("c1", "send_mail", arguments)], [TextChunk("Sent it.")]]
     done = chat_in_background(client, session, "Send it")
-    approval = approve_when_asked(client)
-    assert "Here they are." in approval["detail"]
+    # Nothing pauses: the message is kept ready with its Send button.
     wait(lambda: done, "finish")
-    assert last_tool_result(script) == "Sent."
+    assert last_tool_result(script).startswith("Ready.") and not fake.sent
+    kept = client.post("/api/queries/tasks.prepared", json={}).json()["messages"][0]["message"]
+    assert kept["text"] == "Here they are."
+    client.post("/api/commands/tasks.send", json={"ids": [kept["id"]]}).raise_for_status()
     assert any("Here they are." in str(envelope) for envelope in fake.sent)
 
 

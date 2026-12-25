@@ -379,6 +379,11 @@ def test_reminders_repeat_monthly_and_yearly_and_an_unknown_repeat_is_refused_ou
     assert said.startswith("Not done")
 
 
+def test_a_search_for_nothing_says_what_to_give(client: TestClient, script: Script) -> None:
+    said = use_tool(client, script, ToolCall("a", "search_mail", {"query": " "}))
+    assert said.startswith("Not done: nothing to search for") and "a sender" in said
+
+
 def test_a_proposal_with_a_day_that_doesnt_exist_is_refused_out_loud(
     client: TestClient, script: Script
 ) -> None:

@@ -127,6 +127,9 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - NY-24 ☑️ Suggested to-dos on their own page
 - NY-25 ☑️ Show completed, folding sections
 - NY-26 ☑️ A to-do opens over the page
+- NY-27 ☑️ A task opened: steps, messages, Send all, what's next, the result
+- NY-28 ☑️ An answer by mail finds its task and step
+- NY-29 ☑️ Do it for me / I'll do it, midway, nothing lost
 
 ## 10. Posty chat
 - PC-1 🟡 Opens anywhere, covers nothing
@@ -155,6 +158,8 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-25 ☑️ A source number shows the exact lines
 - PC-26 ☑️ Finished wake-ups with Show completed
 - PC-27 ☑️ Night shift among the built-in ones: how often, what time, what it learned
+- PC-28 ☑️ A task for Posty set up in the chat, as one card with Start
+- PC-29 ☑️ Messages wait with Send, and never hold up the chat
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email

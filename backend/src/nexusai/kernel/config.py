@@ -61,6 +61,8 @@ class WakeupsConfig:
     max_in_a_row: int
     # Later than this it's missed, and runs only when the person says so.
     missed_after_hours: float
+    # Runs of one task in a day, before the person is asked whether to go on.
+    max_per_task_a_day: int
 
 
 @dataclass(frozen=True)

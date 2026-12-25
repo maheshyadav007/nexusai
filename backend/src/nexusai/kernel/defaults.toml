@@ -96,6 +96,7 @@ wake_within_hours = 24
 max_waiting = 10
 max_in_a_row = 10
 missed_after_hours = 24
+max_per_task_a_day = 50
 
 # Used when NEXUSAI_MAIL_HOST sets the company's server. See .env.example.
 [system_mail]

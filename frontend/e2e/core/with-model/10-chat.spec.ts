@@ -104,11 +104,12 @@ test("PC-5 an approval in the chat says exactly what will happen, with Approve a
   await card.getByRole("button", { name: "Approve once" }).click();
   await expect(last(page)).toContainText("Tool said: from-the-agent");
   await say(page, "send an email");
-  const mail = page.getByTestId("mail-card");
-  for (const words of ["sam@example.com", "Numbers", "Here they are."]) await expect(mail).toContainText(words);
+  // A mail waits where it was written, without holding up the chat (PC-29).
+  const mail = page.getByTestId("prepared-message");
+  for (const words of ["sam@example.com", "Numbers"]) await expect(mail).toContainText(words);
+  await expect(mail.getByRole("textbox", { name: /^Message to/ })).toHaveValue("Here they are.");
   await mail.getByRole("button", { name: "Don't send" }).click();
-  await expect(mail).toContainText("Not sent");
-  await expect(last(page)).toContainText("The person declined this");
+  await expect(mail).toHaveAttribute("data-state", "dropped");
   await setPreset(request, "auto");
 });
 

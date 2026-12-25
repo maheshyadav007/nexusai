@@ -959,6 +959,15 @@ def specs(
         summary = f"Remove {brief(titles) or 'tasks'}"
         return guard(tool_call_id, "remove_tasks", "data", summary, _lines(titles), work)
 
+    def _doing(row: Any) -> str:
+        """How far one with steps is, and whether Posty is the one doing it."""
+        steps = db.fetch_all("SELECT state FROM task_steps WHERE task = ?", (row["id"],))
+        if not steps:
+            return ""
+        done = sum(step["state"] == "done" for step in steps)
+        who = ", you're doing it" if row["done_by"] == "posty" else ""
+        return f"{who}, {done} of {len(steps)} steps done"
+
     def list_tasks(
         tool_call_id: str, include_done: bool = False, page: int = 1, of: str | None = None
     ) -> str:
@@ -971,9 +980,11 @@ def specs(
         def work() -> str:
             # What finished lately stays listed, marked done, so it isn't taken as still open.
             since = (datetime.now(UTC) - timedelta(days=RECENTLY_DONE_DAYS)).isoformat()
-            where = "" if include_done else "WHERE status != 'done' OR completed > ?"
+            where = (
+                "" if include_done else "WHERE status NOT IN ('done', 'stopped') OR completed > ?"
+            )
             rows = db.fetch_all(
-                f"SELECT * FROM tasks {where} ORDER BY status = 'done', id DESC",  # noqa: S608
+                f"SELECT * FROM tasks {where} ORDER BY status IN ('done', 'stopped'), id DESC",  # noqa: S608
                 () if include_done else (since,),
             )
             timed: list[str] = []
@@ -999,7 +1010,7 @@ def specs(
                             if r["status"] == "done"
                             else f"{r['status']}{', suggested, not kept yet' if r['proposed'] else ''}"
                         )
-                        + f", due {r['due']}, added {r['created'][:10]})"
+                        + f", due {r['due']}, added {r['created'][:10]}{_doing(r)})"
                         f"{' from ' + citations.mark(citations.MAIL, r['thread']) if r['thread'] else ''}"
                         f"{planner.asked_text(db, r)}"
                         for r in shown
@@ -1563,6 +1574,8 @@ def specs(
         thread_id: int | None = None,
         draft_id: int | None = None,
     ) -> str:
+        from nexusai.modules.agent import prepared
+
         draft = Draft(
             id=draft_id,
             to=[Recipient(name="", address=item) for item in to],
@@ -1584,19 +1597,6 @@ def specs(
                 )
             return "Sent."
 
-        limit = ctx.config.team.sends_per_hour
-        since = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
-        sent = ctx.bus.db.fetch_all(
-            "SELECT COUNT(*) AS n FROM tool_calls WHERE tool = 'send_mail' AND status = 'done'"
-            " AND started > ?",
-            (since,),
-        )[0]["n"]
-        if sent >= limit:
-            return results.not_done(
-                f"agents have sent {limit} emails in the last hour, the most allowed",
-                "limit",
-                next_move="Save it as a draft for the person instead, and tell them.",
-            )
         # The approval shows who each person is, and every link, so a recipient or link that came
         # from mail someone else wrote stands out before it's sent.
         who = signals.recipient_notes(ctx, [*to, *(cc or [])], thread_id)
@@ -1612,6 +1612,35 @@ def specs(
                 body,
             ]
         )
+        limit = ctx.config.team.sends_per_hour
+        since = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+        sent = ctx.bus.db.fetch_all(
+            "SELECT COUNT(*) AS n FROM tool_calls WHERE tool = 'send_mail' AND status = 'done'"
+            " AND started > ?",
+            (since,),
+        )[0]["n"]
+        if prepared.keeps(ctx, session):
+            letter = prepared.Letter(
+                kind="mail",
+                text=body,
+                to_name=prepared.named(ctx, to),
+                to=tuple(to),
+                cc=tuple(cc or []),
+                subject=subject,
+                thread=thread_id,
+                draft=draft_id,
+                note=f"New to you: {', '.join(n.partition(':')[0] for n in new)}" if new else "",
+            )
+            # Over the limit, it waits for their Send instead.
+            return prepared.write(
+                ctx, session, tool_call_id, "send_mail", letter, detail, sent < limit
+            )
+        if sent >= limit:
+            return results.not_done(
+                f"agents have sent {limit} emails in the last hour, the most allowed",
+                "limit",
+                next_move="Save it as a draft for the person instead, and tell them.",
+            )
         summary = f"Send mail to {', '.join(to)}: {subject}"
         if new:
             summary = f"Send mail to someone new ({len(new)}): {subject}"

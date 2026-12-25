@@ -26,6 +26,7 @@ from nexusai.modules.agent import (
     providers,
     routines,
     scheduler,
+    task_runs,
     team,
     wakeups,
 )
@@ -1378,6 +1379,7 @@ class Triggers:
         ]
         mail_agent.settle(self.ctx, others, "failed" if error else "done", error)
         wakeups.ended(self.ctx, turn)
+        task_runs.ended(self.ctx, self.runtime, turn, error)
         if not error and any(run["completed_through"] for run in runs):
             self._start_digest()
         self.wake.set()

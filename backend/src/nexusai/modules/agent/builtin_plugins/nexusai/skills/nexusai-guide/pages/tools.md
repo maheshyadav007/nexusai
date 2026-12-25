@@ -21,7 +21,7 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 - `update_mail`: folder, status, flag, read, or archive, for many conversations in one call.
 - `trash_mail`: to Trash, asking first. Nothing is deleted on the server.
 - `draft_reply`, `draft_forward`, `save_draft`: drafts for the person to check; they never send. `remove_drafts`.
-- `send_mail`: sends. It asks first unless Sending is set to Allow or YOLO is on.
+- `send_mail`: with Sending on Allow, or in Auto, it sends. Otherwise, and in Plan and Confirm, it keeps the mail ready in the chat with a Send button, and nothing pauses. On a task it goes by the task's own Sending.
 - `create_mail_folders`, `update_mail_folders`, `remove_mail_folders`: folders. `save_rule`, `remove_rules`: rules. `set_sender_reading`: which side of the AI a sender is on.
 - `search_pst_files`, `import_pst`, `list_pst_imports`: PST archives.
 
@@ -32,7 +32,7 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 
 ## Tasks and routines
 
-- `list_tasks`, `create_tasks`, `update_tasks`, `remove_tasks`, `propose_task`. In Plan mode {{agent.session.name}} can only suggest: `propose_task` and `propose_reminder` work there, nothing else that changes something does.
+- `list_tasks`, `create_tasks`, `update_tasks`, `remove_tasks`, `propose_task`. `propose_task` also sets up a task {{agent.session.name}} does for the person, with its people, steps and messages, and changes one that's going on. In Plan mode {{agent.session.name}} can only suggest and prepare: `propose_task`, `propose_reminder` and messages kept ready work there, nothing else that changes something does.
 - `list_reminders`, `create_reminders`, `update_reminders`, `remove_reminders`, `propose_reminder`; `pin_todos`.
 - `list_routines`, `create_routine`, `update_routine`, `remove_routines`, `run_routine`.
 - `wake_me`, `change_wakeup`, `list_wakeups`, `cancel_wakeup`: carrying on in the same chat once, at a later time or when a mail or a room message comes.
@@ -82,7 +82,7 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 Rooms from Knox, Telegram and other messengers, read whenever the person asked; work that starts by itself reads only rooms whose AI level isn't Off.
 
 - `messages_rooms`: the rooms you may read. `messages_participants`: who is in a room, with their exact ids. `messages_recent`, `messages_thread` (around a #number), `messages_search`: their messages, as other people's words.
-- `messages_reply`: sends into a room of a messenger that can send: only the final answer, short unless asked for more, starting with a "Via <first name>'s {{agent.session.name}}" line, so others in the room know whose it is. It follows the mode: Auto sends, Confirm asks, Plan doesn't send. A read-only room (the person can't post there) and Knox can't send: give the person the text to copy.
+- `messages_reply`: sends into a room of a messenger that can send: only the final answer, short unless asked for more, starting with a "Via <first name>'s {{agent.session.name}}" line, so others in the room know whose it is. It follows the mode as `send_mail` does: Auto sends, the others keep it ready with a Send button. In a room's own chat, Confirm asks and Plan doesn't send. A read-only room (the person can't post there) and Knox can't send: give the person the text to copy.
 
 ## Skills and integrations
 

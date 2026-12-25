@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import type { SaveTodo, Task, TodoPin } from "@/ui/client/contracts.generated";
 import { addDays, dayOf, movedTo, pinOf, whenOf, type Todo } from "@/ui/client/todos";
 import { useFinishTodo, usePinTodos, useRemoveReminder, useRemoveTask, useSaveTask, useSaveTodo, useSnooze } from "@/ui/client/work";
+import { isSetUp, useHandTask, useRestoreTask } from "@/ui/client/tasks";
+import { useLeadName } from "@/ui/client/home";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { useOpenSource } from "@/ui/features/sources/context";
 import type { MenuItem } from "@/ui/primitives/menuItems";
@@ -35,6 +37,9 @@ export function useTodoActions({ now, pins, onOpen }: { now: string; pins: reado
   const removeTask = useRemoveTask();
   const removeReminder = useRemoveReminder();
   const pinTodos = usePinTodos();
+  const hand = useHandTask();
+  const restore = useRestoreTask();
+  const lead = useLeadName();
 
   const failed = { onError: (error: Error) => toast({ title: error.message, tone: "danger" as const }) };
   const said = (title: string, undo: () => void) => ({ ...failed, onSuccess: () => toast({ title, action: { label: t("todo.undo"), run: undo } }) });
@@ -59,9 +64,11 @@ export function useTodoActions({ now, pins, onOpen }: { now: string; pins: reado
   };
   const take = (todo: Todo) => (todo.kind === "task" ? removeTask : removeReminder).mutateAsync(todo.id);
   const together = (work: Promise<unknown>[], { onSuccess, onError }: ReturnType<typeof said>) => void Promise.all(work).then(onSuccess, onError);
+  // A task comes back with its steps, people and messages; a reminder is made again.
+  const putBack = (todo: Todo) => (todo.kind === "task" ? restore.mutate(todo.id, failed) : save.mutate(whole(todo), failed));
   // The same suggestion from several mails is one row: kept once, dismissed together.
-  const keep = (todo: Todo, twins: readonly Todo[] = []) => together([save.mutateAsync({ ...of(todo), proposed: false }), ...twins.map(take)], said(t("todo.said.kept"), () => { save.mutate({ ...of(todo), proposed: true }, failed); twins.forEach((twin) => save.mutate(whole(twin), failed)); }));
-  const remove = (todo: Todo, twins: readonly Todo[] = []) => together([todo, ...twins].map(take), said(t("todo.said.removed"), () => [todo, ...twins].forEach((one) => save.mutate(whole(one), failed))));
+  const keep = (todo: Todo, twins: readonly Todo[] = []) => together([save.mutateAsync({ ...of(todo), proposed: false }), ...twins.map(take)], said(t("todo.said.kept"), () => { save.mutate({ ...of(todo), proposed: true }, failed); twins.forEach(putBack); }));
+  const remove = (todo: Todo, twins: readonly Todo[] = []) => together([todo, ...twins].map(take), said(t("todo.said.removed"), () => [todo, ...twins].forEach(putBack)));
   const setPin = (target: PinTarget, pin: TodoPin | undefined) => {
     const who = "room" in target ? { room: target.room } : { person: target.person };
     // Pinning shows by itself, and a message would cover the Day and Pinned switch it brings.
@@ -73,7 +80,13 @@ export function useTodoActions({ now, pins, onOpen }: { now: string; pins: reado
     else if (row.source_ref) preview.open(row.source_ref);
   };
   const openNotes = ({ row }: Todo) => router.push(`/messages?room=${row.room}&turn=${row.prepared_in}`);
-  const doIt = (todo: Todo) => assistant.start({ context: [`${todo.kind}:${todo.id}`], title: todo.title, text: t("tasks.doIt.prompt") });
+  // With its steps set, it only changes hands. Without, Posty works out in a chat what it needs.
+  const doIt = (todo: Todo) => {
+    const { row } = todo;
+    if (isSetUp(row) && row.done_when) hand.mutate({ id: todo.id, to: "posty" }, said(t("todo.said.handed", { name: lead }), () => hand.mutate({ id: todo.id, to: "me" }, failed)));
+    else assistant.start({ context: [`${todo.kind}:${todo.id}`], handOver: `${todo.kind}:${todo.id}`, title: todo.title, text: t("tasks.doIt.prompt") });
+  };
+  const mine = (todo: Todo) => hand.mutate({ id: todo.id, to: "me" }, said(t("todo.said.mine"), () => hand.mutate({ id: todo.id, to: "posty" }, failed)));
 
   /** Pinning a room or a person, for the right-click on their name. */
   const pinItem = (target: PinTarget): MenuItem => {
@@ -92,13 +105,15 @@ export function useTodoActions({ now, pins, onOpen }: { now: string; pins: reado
     const gone = (label: string): MenuItem => ({ id: "remove", label, icon: "trash", danger: true, divider: true, onSelect: () => remove(todo, twins) });
     if (todo.proposed) return [{ id: "keep", label: t("todo.menu.keep"), icon: "check", onSelect: () => keep(todo, twins) }, ...show, gone(t("todo.menu.dismiss"))];
     if (todo.completed) return [{ id: "undone", label: t("todo.menu.undone"), icon: "retry", onSelect: () => done(todo, false) }, ...show, gone(t("todo.menu.remove"))];
-    const status = todo.kind === "task" ? (row as Task).status : null;
+    // Posty's progress is on its steps, so only one the person does is marked as in progress.
+    const byPosty = todo.kind === "task" && (row as Task).done_by === "posty";
+    const status = todo.kind === "task" && !byPosty ? (row as Task).status : null;
     const days = ([["today", today], ["tomorrow", addDays(today, 1)], ["week", addDays(today, 7 - ((new Date(`${today}T12:00`).getDay() + 6) % 7))], ["none", null]] as const).filter(([, day]) => day !== todo.day && !(day === null && todo.repeats));
     return [
       { id: "done", label: t("todo.menu.done"), icon: "check", onSelect: () => done(todo) },
       { id: "move", label: t("todo.menu.move"), icon: "date", items: [...(todo.kind === "reminder" ? [{ id: "hour", label: t("todo.day.hour"), onSelect: () => later(todo) }] : []), ...days.map(([key, day]) => ({ id: key, label: t(`todo.day.${key}`), onSelect: () => move(todo, day) })), { id: "other", label: t("todo.day.other"), divider: true, onSelect: () => onOpen(todo) }] },
       ...(status ? [{ id: "progress", label: t("todo.menu.progress"), icon: "play" as const, checked: status === "in_progress", onSelect: () => { const task = row as Task; saveTask.mutate({ id: task.id, title: task.title, notes: task.notes, due: task.due, thread: task.thread, proposed: false, status: status === "in_progress" ? "todo" : "in_progress" }, failed); } }] : []),
-      { id: "doIt", label: t("todo.menu.doIt"), icon: "agent", onSelect: () => doIt(todo) },
+      byPosty ? { id: "mine", label: t("todo.menu.mine"), icon: "person", onSelect: () => mine(todo) } : { id: "doIt", label: t("todo.menu.doIt"), icon: "agent", onSelect: () => doIt(todo) },
       ...show,
       ...pinItems(todo).map((item, index) => (index ? item : { ...item, divider: true })),
       gone(t("todo.menu.remove")),

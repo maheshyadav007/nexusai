@@ -656,9 +656,28 @@ def update_document(command: UpdateDocument, ctx: Context) -> DocumentDone:
             (command.key, command.folder, json.dumps(command.tags)),
         )
         work.emit(
-            "documents.changed", {"key": command.key}, source="documents", trace_id=ctx.trace_id
+            "documents.changed",
+            # Filed in a folder: for whatever waits for one there, it just came.
+            {"key": command.key, **_came(ctx, command.key, command.folder, datetime.now(UTC))},
+            source="documents",
+            trace_id=ctx.trace_id,
         )
     return DocumentDone()
+
+
+def _folder_of(ctx: Context, key: str) -> str | None:
+    rows = ctx.bus.db.fetch_all("SELECT folder FROM document_meta WHERE key = ?", (key,))
+    return rows[0]["folder"] if rows else None
+
+
+def _came(ctx: Context, key: str, folder: str | None, when: datetime) -> dict[str, Any]:
+    """Which file changed, in words: its name, the folders it's in and when it got there."""
+    row = _find(ctx, key)
+    folders = [folder] if folder else []
+    if key.startswith("h:"):
+        path = ctx.bus.db.fetch_all("SELECT path FROM home_files WHERE id = ?", (int(key[2:]),))
+        folders.append(str(Path(path[0]["path"]).parent.as_posix()))
+    return {"name": row.name, "folders": folders, "changed": when.astimezone(UTC).isoformat()}
 
 
 @documents_module.command("documents.saveFolders")
@@ -807,7 +826,8 @@ def _save_home_file(tx: sqlite3.Connection, identifier: int, found: Extraction) 
 def _read_pending(ctx: Context) -> bool:
     """Reads one waiting upload. False when there aren't any."""
     rows = ctx.bus.db.fetch_all(
-        "SELECT id, name, stored_name FROM documents WHERE status = 'pending' ORDER BY id LIMIT 1"
+        "SELECT id, name, stored_name, added FROM documents WHERE status = 'pending'"
+        " ORDER BY id LIMIT 1"
     )
     if not rows:
         return False
@@ -817,10 +837,13 @@ def _read_pending(ctx: Context) -> bool:
         found = extract_safely(row["name"], data)
     except OSError:
         found = Extraction("", "failed", "This file is missing from your Home folder.")
+    key = f"u:{row['id']}"
+    came = _came(ctx, key, _folder_of(ctx, key), datetime.fromisoformat(row["added"]))
     with ctx.bus.unit_of_work() as work:
         _save_upload_text(work.tx, row["id"], row["name"], found)
-        key = f"u:{row['id']}"
-        work.emit("documents.changed", {"key": key}, source="documents", trace_id=ctx.trace_id)
+        work.emit(
+            "documents.changed", {"key": key, **came}, source="documents", trace_id=ctx.trace_id
+        )
         work.emit("document.indexed", {"key": key}, source="documents", trace_id=ctx.trace_id)
     log.info("document_read", status=found.status)
     return True
@@ -878,7 +901,8 @@ def _has_bad_text(name: str) -> bool:
 
 def _read_home_file(ctx: Context) -> bool:
     rows = ctx.bus.db.fetch_all(
-        "SELECT id, path, name FROM home_files WHERE status = 'pending' ORDER BY id LIMIT 1"
+        "SELECT id, path, name, added, modified FROM home_files WHERE status = 'pending'"
+        " ORDER BY id LIMIT 1"
     )
     if not rows:
         return False
@@ -888,9 +912,16 @@ def _read_home_file(ctx: Context) -> bool:
     except OSError:
         found = Extraction("", "failed", "This file is missing from your Home folder.")
     key = f"h:{row['id']}"
+    # A copied file keeps its old date, and one changed again is news again.
+    when = max(
+        datetime.fromisoformat(row["added"]), datetime.fromtimestamp(row["modified"], tz=UTC)
+    )
+    came = _came(ctx, key, _folder_of(ctx, key), when)
     with ctx.bus.unit_of_work() as work:
         _save_home_file(work.tx, row["id"], found)
-        work.emit("documents.changed", {"key": key}, source="documents", trace_id=ctx.trace_id)
+        work.emit(
+            "documents.changed", {"key": key, **came}, source="documents", trace_id=ctx.trace_id
+        )
         work.emit("document.indexed", {"key": key}, source="documents", trace_id=ctx.trace_id)
     return True
 

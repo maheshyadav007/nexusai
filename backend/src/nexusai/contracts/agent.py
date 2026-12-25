@@ -175,6 +175,8 @@ class CreateSession(BaseModel):
     model: str | None = Field(default=None, max_length=128)
     # How much the model thinks, in its provider's words. Empty: the agent's, else the default.
     effort: str | None = Field(default=None, max_length=16)
+    # The to-do it's opened for with "Do it for me", so this chat ends with that task set up.
+    hand_over: str | None = Field(default=None, pattern=r"^(task|reminder):\d+$")
 
 
 class SessionRow(BaseModel):
@@ -1130,7 +1132,8 @@ class WaitFor(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    on: Literal["mail", "message"]
+    # A file only for a step of a task.
+    on: Literal["mail", "message", "file"]
     # An address, a domain or a name; in a room, who wrote it.
     sender: str = Field(default="", max_length=200)
     # Any of these words, anywhere in it.
@@ -1142,6 +1145,8 @@ class WaitFor(BaseModel):
     # Messages only: the room, and the message (its id) that has to be answered.
     room: int | None = None
     answer_to: int | None = None
+    # Files only: the folder it lands in, by name or path; empty is anywhere in Documents.
+    folder: str = Field(default="", max_length=500)
 
 
 class WakeUp(BaseModel):
@@ -1173,6 +1178,8 @@ class WakeUp(BaseModel):
     ran: str | None = None
     # Its chat's title, for a list across chats.
     chat: str = ""
+    # The task it's part of.
+    task: int | None = None
 
 
 class WakeUpList(BaseModel):

@@ -17,6 +17,8 @@ export interface MenuItem {
   heading?: boolean;
   /** Quiet words at the end of the line: its shortcut, or a version. */
   hint?: string;
+  /** It puts the cursor somewhere, so it runs once a right-click menu is gone and gave focus back. */
+  takesFocus?: boolean;
   onSelect?: () => void;
 }
 

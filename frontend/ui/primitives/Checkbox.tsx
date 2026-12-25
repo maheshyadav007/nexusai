@@ -57,3 +57,13 @@ export function SuggestedCheck({ label, round = false, onAccept }: { label: stri
   if (onAccept) return <button type="button" aria-label={label} onClick={onAccept} className="focus-ring press group/keep flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-dashed border-ink-faint text-ink-secondary hover:border-solid hover:border-ink-muted"><Icon name="check" className="h-3 w-3 opacity-0 group-hover/keep:opacity-100 group-focus-visible/keep:opacity-100" /></button>;
   return <span role="img" aria-label={label} className={`flex h-4 w-4 shrink-0 border border-dashed border-ink-faint ${round ? "rounded-full" : "rounded-sm"}`} />;
 }
+
+/** The round mark beside a step: open, being worked on (a dot), or done. Pressed, it ticks the step
+ *  or takes that back; without `onChange` it only shows. */
+export function StepMark({ label, state, onChange }: { label: string; state: "open" | "current" | "done"; onChange?: (done: boolean) => void }) {
+  const done = state === "done";
+  const look = `flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${done ? "border-ink-primary bg-ink-primary text-surface-raised" : state === "current" ? "border-ink-primary" : "border-line-strong"}`;
+  const mark = done ? <Tick><Icon name="check" className="h-3 w-3" /></Tick> : state === "current" ? <span className="h-2 w-2 rounded-full bg-ink-primary" /> : null;
+  if (!onChange) return <span aria-hidden="true" className={look}>{mark}</span>;
+  return <button type="button" role="checkbox" aria-checked={done} aria-label={label} onClick={() => onChange(!done)} className={`focus-ring press ${look} ${done ? "" : "hover:border-ink-muted"}`}>{mark}</button>;
+}

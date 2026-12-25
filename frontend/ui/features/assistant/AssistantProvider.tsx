@@ -15,6 +15,8 @@ interface Start {
   model?: string | null;
   effort?: string | null;
   agent?: "session" | "interview";
+  /** The to-do Posty is asked to do, so the chat ends with it set up as a task. */
+  handOver?: string;
 }
 
 // Every page that makes the chat step aside, in one place. Each fires once, when the page changes to
@@ -137,7 +139,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   }, [wanted, pinned, session, restored]);
 
   const start = useCallback(
-    ({ text, context, title, model, effort, agent }: Start) => {
+    ({ text, context, title, model, effort, agent, handOver }: Start) => {
       if (startLock.current) return;
       startLock.current = true;
       setStarting(true);
@@ -146,7 +148,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       setStartError(null);
       setSession(null);
       setOpen(true);
-      const input = { ...(agent ? { agent } : {}), ...(context ? { context: context as CreateSession["context"] } : {}), ...(title ? { title } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}) };
+      const input = { ...(agent ? { agent } : {}), ...(context ? { context: context as CreateSession["context"] } : {}), ...(title ? { title } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(handOver ? { hand_over: handOver } : {}) };
       mutate(input, {
         // The shell is already visible; fill it once the session and its context are ready.
         onSuccess: (row) => {

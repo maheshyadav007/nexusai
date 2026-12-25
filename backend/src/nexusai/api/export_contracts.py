@@ -224,6 +224,11 @@ def main() -> None:
         schema["$defs"].update(model_schema.pop("$defs", {}))
         schema["$defs"][model.__name__] = model_schema
         schema["properties"][model.__name__] = {"$ref": f"#/$defs/{model.__name__}"}
+    # A field's title names its type too. One called like a contract would take the contract's name.
+    for definition in schema["$defs"].values():
+        for field in definition.get("properties", {}).values():
+            if field.get("title") in schema["$defs"]:
+                del field["title"]
     Path(sys.argv[1]).write_text(json.dumps(schema, indent=2) + "\n", encoding="utf-8")
 
 

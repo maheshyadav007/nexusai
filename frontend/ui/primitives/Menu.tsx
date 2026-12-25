@@ -3,9 +3,10 @@
 import * as RadixContextMenu from "@radix-ui/react-context-menu";
 import { ROW_SIZE } from "./rowSize";
 import * as RadixMenu from "@radix-ui/react-dropdown-menu";
-import { Fragment, useCallback, useState, type ReactNode } from "react";
+import { Fragment, use, useCallback, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/ui/icons";
 import { ChoiceMark } from "./Checkbox";
+import { InDialog } from "./inDialog";
 import { menuHasIcons, type MenuItem } from "./menuItems";
 
 export { menuHasIcons, type MenuItem } from "./menuItems";
@@ -52,7 +53,7 @@ function SubMenu({ parts: P, item, icons }: { parts: Parts; item: MenuItem & { i
   );
 }
 
-function Items({ parts: P, items }: { parts: Parts; items: readonly MenuItem[] }) {
+function Items({ parts: P, items, afterClose }: { parts: Parts; items: readonly MenuItem[]; afterClose?: (run: () => void) => void }) {
   const icons = menuHasIcons(items);
   const disabled = (item: MenuItem) => (item.disabled === undefined ? {} : { disabled: item.disabled });
   return (
@@ -73,7 +74,7 @@ function Items({ parts: P, items }: { parts: Parts; items: readonly MenuItem[] }
           ) : item.items ? (
             <SubMenu parts={P} item={{ ...item, items: item.items }} icons={icons} />
           ) : (
-            <P.Item {...disabled(item)} onSelect={() => item.onSelect?.()} className={`${ROW} ${item.danger ? "text-status-danger" : "text-ink-primary"}`}>
+            <P.Item {...disabled(item)} onSelect={() => { if (item.takesFocus && item.onSelect && afterClose) afterClose(item.onSelect); else item.onSelect?.(); }} className={`${ROW} ${item.danger ? "text-status-danger" : "text-ink-primary"}`}>
               {icons && item.icon ? <Icon name={item.icon} /> : null}
               <span className="flex-1">{item.label}</span>
               {/* Shown, not read: the line is named by its words alone. */}
@@ -103,13 +104,21 @@ export function Menu({ trigger, items, side = "bottom", variant = "default", lab
 /** The same items as a Menu, on right-click, the keyboard's menu key or a long press. One list
  *  feeds both. An item can open a list of its own beside it. */
 export function ContextMenu({ items, children }: { items: readonly MenuItem[]; children: ReactNode }) {
+  const inDialog = use(InDialog);
+  const next = useRef<(() => void) | null>(null);
   if (!items.length) return <>{children}</>;
   return (
-    <RadixContextMenu.Root modal={false}>
+    <RadixContextMenu.Root modal={inDialog}>
       <RadixContextMenu.Trigger asChild>{children}</RadixContextMenu.Trigger>
       <RadixContextMenu.Portal>
-        <RadixContextMenu.Content collisionPadding={16} className={MENU_PANEL}>
-          <Items parts={RadixContextMenu} items={items} />
+        <RadixContextMenu.Content collisionPadding={16} className={MENU_PANEL} onCloseAutoFocus={(event) => {
+          const run = next.current;
+          next.current = null;
+          if (!run) return;
+          event.preventDefault();
+          run();
+        }}>
+          <Items parts={RadixContextMenu} items={items} afterClose={(run) => { next.current = run; }} />
         </RadixContextMenu.Content>
       </RadixContextMenu.Portal>
     </RadixContextMenu.Root>
