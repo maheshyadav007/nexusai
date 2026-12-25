@@ -75,10 +75,11 @@ class IndexStore:
         )
         return {row["ref"] for row in rows}
 
-    def outdate(self, ref: str) -> None:
-        """Its text changed. Its vectors stay searchable until new ones replace them."""
+    def outdate(self, ref: str | None = None) -> None:
+        """One thing's text changed, or all are wanted again. Vectors stay searchable until new
+        ones replace them."""
         with self.db.transaction() as tx:
-            tx.execute("UPDATE done SET fingerprint = '' WHERE ref = ?", (ref,))
+            tx.execute("UPDATE done SET fingerprint = '' WHERE ref = COALESCE(?, ref)", (ref,))
 
     def record_version(self, fingerprint: str, model: str, details: dict[str, Any]) -> None:
         """What was used to build these vectors, kept for as long as any of them are here."""

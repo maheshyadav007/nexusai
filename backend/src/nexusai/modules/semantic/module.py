@@ -602,10 +602,14 @@ class Engine:
         store.forget_many(store.done_refs(model) - here)
 
     def rebuild(self, kind: str) -> None:
-        """Only when asked: a large mailbox can take a long time, and the old vectors still work."""
+        """Only when asked: a large mailbox can take a long time, and the old vectors still work.
+        Documents stay searchable while they're built again."""
         model = self.active()
         store = self.stores[kind]
-        store.forget_many(store.done_refs(model.id))
+        if kind == DOCUMENT:
+            store.outdate()
+        else:
+            store.forget_many(store.done_refs(model.id))
         self.stale_queue = True
         self.queue_for = None
         self.wake.set()

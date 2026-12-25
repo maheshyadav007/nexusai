@@ -2732,7 +2732,11 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
                     kind="index",
                     title="Preparing search by meaning",
                     status="running",
-                    progress=semantic_status.indexed,
+                    # Documents being renewed are still to do, though search finds them meanwhile.
+                    progress=semantic_status.indexed
+                    - sum(
+                        info.stale for info in semantic_status.indexes if info.kind == "document"
+                    ),
                     total=semantic_status.total,
                     link="/settings?section=local-models",
                 )

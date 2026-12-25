@@ -6,6 +6,7 @@ import mimetypes
 import os
 import re
 import shutil
+import sqlite3
 import threading
 import uuid
 from datetime import UTC, datetime
@@ -429,7 +430,7 @@ def part_text(ctx: Context, message: int, index: int) -> str:
     return found.text
 
 
-def _save_part(tx: Transaction, message: int, index: int, found: Extraction) -> None:
+def _save_part(tx: sqlite3.Connection, message: int, index: int, found: Extraction) -> None:
     tx.execute(
         "UPDATE message_parts SET text = ?, extraction = ?, extraction_reason = ?, reader_version = ?"
         " WHERE message = ? AND part_index = ?",
@@ -669,11 +670,15 @@ _reader_stop = threading.Event()
 _reader_thread: threading.Thread | None = None
 
 
-def _save_upload_text(tx: Transaction, identifier: int, name: str, found: Extraction) -> None:
-    tx.execute(
+def _save_upload_text(
+    tx: sqlite3.Connection, identifier: int, name: str, found: Extraction
+) -> None:
+    saved = tx.execute(
         "UPDATE documents SET text = ?, status = ?, status_reason = ?, reader_version = ? WHERE id = ?",
         (found.text, found.status, found.reason, EXTRACTOR_VERSION, identifier),
     )
+    if not saved.rowcount:
+        return  # Removed while it was being read.
     tx.execute("DELETE FROM document_search WHERE rowid = ?", (identifier,))
     tx.execute(
         "INSERT INTO document_search (rowid, name, text) VALUES (?, ?, ?)",
@@ -681,7 +686,7 @@ def _save_upload_text(tx: Transaction, identifier: int, name: str, found: Extrac
     )
 
 
-def _save_home_file(tx: Transaction, identifier: int, found: Extraction) -> None:
+def _save_home_file(tx: sqlite3.Connection, identifier: int, found: Extraction) -> None:
     tx.execute(
         "UPDATE home_files SET text = ?, status = ?, status_reason = ?, reader_version = ? WHERE id = ?",
         (found.text, found.status, found.reason, EXTRACTOR_VERSION, identifier),
@@ -794,51 +799,55 @@ def _read_old_attachment(ctx: Context) -> bool:
 
 def _read_older(ctx: Context) -> bool:
     """Reads again one file an older reader read. What's there stays findable until it's replaced."""
+    engine = semantic.engine()
+    if engine is None:
+        return False
     rows = ctx.bus.db.fetch_all(
-        "SELECT 'u' AS kind, id, 0 AS part, name, stored_name AS path, text FROM documents"
-        " WHERE status != 'pending' AND reader_version < :now"
-        " UNION ALL SELECT 'h', id, 0, name, path, text FROM home_files"
-        " WHERE status != 'pending' AND reader_version < :now"
-        " UNION ALL SELECT 'm', p.message, p.part_index, p.filename, '', p.text"
+        "SELECT 'u:' || id AS key, name, text FROM documents"
+        " WHERE status != 'pending' AND reader_version < ?"
+        " UNION ALL SELECT 'h:' || id, name, text FROM home_files"
+        " WHERE status != 'pending' AND reader_version < ?"
+        " UNION ALL SELECT 'm:' || p.message || ':' || p.part_index, p.filename, p.text"
         " FROM message_parts p JOIN messages m ON m.id = p.message"
-        " WHERE p.kind = 'attachment' AND p.text IS NOT NULL AND p.reader_version < :now"
+        " WHERE p.kind = 'attachment' AND p.text IS NOT NULL AND p.reader_version < ?"
         " AND m.folder_role NOT IN ('junk', 'trash') LIMIT 1",
-        {"now": EXTRACTOR_VERSION},
+        (EXTRACTOR_VERSION,) * 3,
     )
     if not rows:
         return False
-    kind, identifier, part, name, path, old = tuple(rows[0])
+    key, name, old = rows[0]["key"], rows[0]["name"], rows[0]["text"]
     try:
-        if kind == "m":
-            data = _part_data(ctx, identifier, part)
-        elif kind == "u":
-            data = (_file_folder(ctx) / path).read_bytes()
-        else:
-            data = (ctx.config.home / path).read_bytes()
-    except OSError:
-        data = None
-    found = extract_safely(name, data) if data else Extraction("", "failed")
-    if found.text or (data and not old):
-        engine = semantic.engine()
-        if engine is not None and found.text != old:
-            # Before the new text is saved, so stopping between the two can't lose it.
-            engine.outdate("document", f"m:{identifier}:{part}" if kind == "m" else f"{kind}:{identifier}")
+        file = document_file(ctx, key)
+        found = extract_safely(name, file[1]) if file else None
+    except Exception:
+        # One file that can't be opened mustn't hold up the ones after it.
+        log.exception("document_read_again_failed")
+        found = None
+    kind, _, rest = key.partition(":")
+    identifier, _, part = rest.partition(":")
+    if found is None or (old and not found.text):
+        # The file has gone or can't be read now. The older reading is better than none.
+        table, where = {
+            "u": ("documents", "id = ?"),
+            "h": ("home_files", "id = ?"),
+            "m": ("message_parts", "message = ? AND part_index = ?"),
+        }[kind]
         with ctx.bus.db.transaction() as tx:
-            if kind == "m":
-                _save_part(tx, identifier, part, found)
-            elif kind == "u":
-                _save_upload_text(tx, identifier, name, found)
-            else:
-                _save_home_file(tx, identifier, found)
+            tx.execute(
+                f"UPDATE {table} SET reader_version = ? WHERE {where}",  # noqa: S608
+                (EXTRACTOR_VERSION, *(int(n) for n in rest.split(":"))),
+            )
         return True
-    # The file has gone or can't be read now. The older reading is better than none.
-    table, where = ("message_parts", "message = ? AND part_index = ?") if kind == "m" else (
-        "documents" if kind == "u" else "home_files", "id = ? AND 0 = ?")
+    if found.text != old:
+        # Before the new text is saved, so stopping between the two can't lose it.
+        engine.outdate("document", key)
     with ctx.bus.db.transaction() as tx:
-        tx.execute(
-            f"UPDATE {table} SET reader_version = ? WHERE {where}",  # noqa: S608
-            (EXTRACTOR_VERSION, identifier, part),
-        )
+        if kind == "m":
+            _save_part(tx, int(identifier), int(part), found)
+        elif kind == "u":
+            _save_upload_text(tx, int(identifier), name, found)
+        else:
+            _save_home_file(tx, int(identifier), found)
     return True
 
 
