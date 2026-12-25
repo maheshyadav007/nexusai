@@ -4,6 +4,7 @@ they like their mail written (docs/NIGHT_SHIFT_PLAN.md step 5).
 Posty's wording is kept until the reply is sent, since the draft itself is overwritten as they
 type. What was sent is then compared with it here, and Night shift reads the changes."""
 
+import json
 import re
 from collections import Counter
 from datetime import UTC, datetime, timedelta
@@ -69,6 +70,24 @@ def remember(ctx: Context, thread: int | None, body: str, draft: int | None = No
             "INSERT OR REPLACE INTO agent_drafts (thread, body, time) VALUES (?, ?, ?)",
             (thread, body, now.isoformat()),
         )
+
+
+def untouched(ctx: Context, thread: int | None) -> int | None:
+    """Posty's draft of this reply, still worded as Posty left it."""
+    if thread is None:
+        return None
+    db = ctx.bus.db
+    kept = db.fetch_all("SELECT body FROM agent_drafts WHERE thread = ?", (thread,))
+    if not kept:
+        return None
+    for row in db.fetch_all(
+        "SELECT id, body FROM mail_drafts WHERE json_extract(body, '$.thread_id') = ?"
+        " AND json_extract(body, '$.source') = 'agent' ORDER BY updated DESC",
+        (thread,),
+    ):
+        if _own(json.loads(row["body"])["body"]) == _own(kept[0]["body"]):
+            return int(row["id"])
+    return None
 
 
 def sent(ctx: Context, message: int, thread: int) -> None:

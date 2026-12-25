@@ -897,7 +897,7 @@ def specs(
 
         def work() -> str:
             planner.pin(ctx, room, None if room is not None else called, pinned)
-            return f"{'Pinned' if pinned else 'Unpinned'} {called} in To do."
+            return f"{'Pinned' if pinned else 'Unpinned'} {called} in Tasks."
 
         summary = f"{'Pin' if pinned else 'Unpin'} {called}"
         return guard(tool_call_id, "pin_todos", "data", summary, "", work)
@@ -2820,7 +2820,7 @@ def specs(
         (
             pin_todos,
             _PinTodos,
-            "Pin a messenger room or a person, so their to-dos show as a group in To do, or take"
+            "Pin a messenger room or a person, so their tasks show as a group in Tasks, or take"
             " the pin off. Only when the person asks.",
         ),
         (

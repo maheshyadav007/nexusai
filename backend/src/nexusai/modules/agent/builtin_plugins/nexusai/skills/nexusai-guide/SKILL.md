@@ -24,7 +24,7 @@ Short pages on how the app works, written for you to answer the person and to so
 - `pages/mail-accounts.md`: connecting mail, how sync works, getting older mail, PST archives.
 - `pages/search.md`: searching mail, documents, files and the web, and the search words that work.
 - `pages/today-and-matters.md`: the brief, matters, Done and Dismiss, Approvals.
-- `pages/tasks-reminders-routines.md`: the To do page, and routines that run by themselves.
+- `pages/tasks-reminders-routines.md`: the Tasks page, and routines that run by themselves.
 - `pages/agents.md`: who's on the team, what each agent does, hand-overs, subagents and long-running tasks, and rooms from messengers.
 - `pages/instructions-and-memory.md`: "from now on" instructions, what the agents remember, and how to change either.
 - `pages/integrations.md`: plugins, skills, connectors (MCP servers) and the built-in integrations.

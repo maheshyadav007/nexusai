@@ -42,6 +42,8 @@ ALTER TABLE routines ADD COLUMN arrived TEXT;
 TOOLS = frozenset({"wake_me", "list_wakeups", "change_wakeup", "cancel_wakeup"})
 # Under this it's on time: the clock wakes to the minute, and a chat may be finishing something.
 LATE = timedelta(minutes=10)
+# How many finished ones a list shows.
+LOOKED_BACK = 50
 TITLE_LENGTH = 60
 _ROWS = """
 SELECT r.id, r.session, r.outcome AS purpose, r.set_by, r.set_in_turn, r.created, r.status AS state,
@@ -75,6 +77,7 @@ def _view(db: Database, row: Any) -> WakeUp:
         late=_after(row["started"], row["due"]) >= LATE,
         error=row["error"] if status == "failed" else None,
         turn=row["turn"],
+        ran=row["started"],
         chat=row["chat"] or "",
     )
 
@@ -123,6 +126,16 @@ def everywhere(db: Database) -> WakeUpList:
             or (view.status == "failed" and not row["seen"])
         ]
     )
+
+
+def finished(db: Database) -> WakeUpList:
+    """Every chat's that ran, newest first, for looking back."""
+    rows = db.fetch_all(
+        f"{_ROWS} AND r.status != 'cancelled'"
+        " AND (t.status = 'done' OR (t.status = 'failed' AND t.seen = 1)) ORDER BY t.id DESC LIMIT ?",
+        (LOOKED_BACK,),
+    )
+    return WakeUpList(wakeups=[_view(db, row) for row in rows])
 
 
 def between(db: Database, start: str, end: str) -> list[tuple[WakeUp, str]]:

@@ -1420,7 +1420,7 @@ class Triage:
             planner.add_task(
                 ctx, title, due, thread, "agent", True, matter=matter, source_message=source
             )
-            matters.note(ctx, thread, "suggested", f'To-do: "{title}"', why, time=sent_at)
+            matters.note(ctx, thread, "suggested", f'Task: "{title}"', why, time=sent_at)
         for item in parsed.get("reminders") or []:
             if (
                 not isinstance(item, dict)
@@ -1465,7 +1465,7 @@ class Triage:
                 planner.add_task(
                     ctx, what, due, thread, "agent", True, matter=matter, source_message=source
                 )
-                matters.note(ctx, thread, "suggested", f'To-do: "{what}"', why, time=sent_at)
+                matters.note(ctx, thread, "suggested", f'Task: "{what}"', why, time=sent_at)
         for ref in parsed.get("finished") or []:
             self._finished(thread, matter, str(ref), why, sent_at)
         if parsed.get("draft"):

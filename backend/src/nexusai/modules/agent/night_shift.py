@@ -20,7 +20,7 @@ from typing import Any, Literal
 import structlog
 from pydantic import BaseModel, Field, ValidationError
 
-from nexusai.contracts.agent import GuardRules, MemoryRow, MemoryTopic, NightPart
+from nexusai.contracts.agent import GuardRules, MemoryRow, MemoryTopic, NightPart, NightRun
 from nexusai.kernel import textmatch
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.logging import SECRET_VALUES
@@ -62,6 +62,7 @@ READ_AGAIN_MIGRATION = Migration(
 AGENT = "night-shift"
 SINCE = "since"
 LOOK_BACK = timedelta(days=30)
+NIGHTS_SHOWN = 14
 MOST_NEW = 10
 # In use again, or waiting again: it was said or shown once more.
 BACK: dict[str, Any] = {"expires_at": None, "replaced_by": None}
@@ -996,6 +997,31 @@ def _unfinished(db: Database) -> int | None:
     return int(rows[0]["id"]) if rows else None
 
 
+def nights(db: Database) -> list[NightRun]:
+    """The latest nights, with what each one noted: the notes it wrote first while it ran, without
+    the ones they declined."""
+    found = []
+    for row in db.fetch_all(
+        "SELECT * FROM night_runs WHERE kind = 'nightly' ORDER BY id DESC LIMIT ?", (NIGHTS_SHOWN,)
+    ):
+        notes = db.fetch_all(
+            "SELECT m.text FROM memory m JOIN memory_versions v ON v.memory = m.id"
+            " WHERE v.author = ? AND v.version = 1 AND m.status != 'declined'"
+            " AND v.time >= ? AND v.time <= ? ORDER BY m.id DESC",
+            (AGENT, row["started"], row["finished"] or memory_rows.now()),
+        )
+        found.append(
+            NightRun(
+                id=row["id"],
+                time=row["started"],
+                state=row["state"],
+                notes=[note["text"] for note in notes],
+                error=row["error"],
+            )
+        )
+    return found
+
+
 def _ran_today(db: Database) -> bool:
     rows = db.fetch_all(
         "SELECT MAX(finished) AS last FROM night_runs WHERE state = 'done' AND kind = 'nightly'"
@@ -1105,8 +1131,9 @@ class NightShift:
 
     def _close(self, run: int, outcome: Outcome, error: str | None) -> None:
         finished = None if outcome == "paused" else memory_rows.now()
-        with self.ctx.bus.db.transaction() as tx:
-            tx.execute(
+        with self.ctx.bus.unit_of_work() as work:
+            work.emit("schedule.changed", {}, source="agent", trace_id=self.ctx.trace_id)
+            work.tx.execute(
                 "UPDATE night_runs SET state = ?, finished = ?, error = ? WHERE id = ?"
                 " AND state = 'running'",
                 (outcome, finished, error, run),

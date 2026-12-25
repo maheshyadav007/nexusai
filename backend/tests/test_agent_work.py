@@ -980,6 +980,31 @@ def test_draft_tool_saves_and_never_sends(
     assert fake.sent == []
 
 
+def test_a_reply_worded_again_takes_the_place_of_its_own_last_try(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    """Asked twice, Posty left five near-identical drafts in one conversation (2026-12-25)."""
+    connect(client, fake)
+    client.post("/api/commands/schedules.setDefaults", json={"live_mail_enabled": False})
+    fake.state.deliver(make_mail(subject="Answer me"))
+    thread = thread_named(client, "Answer me")
+
+    def word(call: str, body: str) -> list[dict[str, Any]]:
+        run_tool(
+            client, script, ToolCall(call, "draft_reply", {"thread_id": thread["id"], "body": body})
+        )
+        drafts: list[dict[str, Any]] = client.post("/api/queries/drafts.list").json()["drafts"]
+        return drafts
+
+    word("c1", "Sure.")
+    [draft] = word("c2", "Sure, on Friday.")
+    assert draft["body"].startswith("Sure, on Friday.") and draft["updated"]
+    # Once the person has changed it, it's theirs and stays.
+    client.post("/api/commands/drafts.save", json={**draft, "body": "Sure, but on Monday."})
+    bodies = [found["body"] for found in word("c3", "Sure, any day.")]
+    assert len(bodies) == 2 and "Sure, but on Monday." in bodies
+
+
 def test_a_reply_is_drafted_when_asked_and_nothing_is_saved_or_sent(
     client: TestClient, script: Script, fake: FakeMail
 ) -> None:

@@ -11,7 +11,7 @@ NexusAI is a work app for mail, documents and notes that runs on the person's ow
 - Everything lives in one folder, the **Home folder** (by default `NexusAI` in the person's user folder). It holds the mail, documents, what the agents remember, the agents' working folders and the app's database.
 - The database is encrypted. Passwords, sign-ins and the encryption key are kept in the computer's secure store, not in plain files.
 - A backup is made every day and before each upgrade. Each kind keeps one copy, replaced once the next one is complete.
-- Settings › This computer › Home folder has Export everything: every email as an `.eml` file by folder, documents as they are, to-dos, instructions and memory. Nothing leaves the computer.
+- Settings › This computer › Home folder has Export everything: every email as an `.eml` file by folder, documents as they are, tasks, instructions and memory. Nothing leaves the computer.
 
 ## What leaves the computer
 

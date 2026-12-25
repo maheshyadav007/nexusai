@@ -248,8 +248,8 @@ def test_every_step_on_a_task_shows_on_the_week_in_order(
         return said if len(said) == 5 else None
 
     assert wait(steps, "steps") == [
-        'Suggested: To-do: "Send the RCA"',
-        'Accepted: To-do: "Send the RCA"',
+        'Suggested: Task: "Send the RCA"',
+        'Accepted: Task: "Send the RCA"',
         'Task done: "Send the RCA"',
         'Task opened again: "Send the RCA"',
         'Task done: "Send the RCA"',

@@ -686,6 +686,26 @@ def test_reply_draft_keeps_the_conversation_and_warns_about_dropped_people(
     assert " wrote:\n> " in only["draft"]["body"]
 
 
+def test_reply_opens_the_reply_already_begun(client: TestClient, fake: FakeMail) -> None:
+    """Every Reply made another draft of the same conversation (2026-12-25)."""
+    connect(client, fake)
+    fake.state.deliver(make_mail(subject="Q", message_id="<q@x>", to=f"{USER}, sam@x.com"))
+    thread = thread_with(client, "Q")
+    [message] = client.post("/api/queries/thread.get", json={"id": thread["id"]}).json()["messages"]
+    ask = {"message_id": message["id"], "reply_all": False}
+    begun = client.post("/api/queries/mail.replyDraft", json=ask).json()["draft"]
+    saved = client.post(
+        "/api/commands/drafts.save", json={**begun, "body": f"Half a thought{begun['body']}"}
+    ).json()
+    again = client.post("/api/queries/mail.replyDraft", json=ask).json()
+    assert (again["draft"]["id"], again["dropped"]) == (saved["id"], ["sam@x.com"])
+    assert again["draft"]["body"].startswith("Half a thought\n\nOn ")
+    # A reply to everyone is the same draft, with whoever it left out.
+    everyone = client.post("/api/queries/mail.replyDraft", json={**ask, "reply_all": True}).json()
+    assert everyone["draft"]["id"] == saved["id"] and everyone["dropped"] == []
+    assert [one["address"] for one in everyone["draft"]["cc"]] == ["sam@x.com"]
+
+
 def test_sending_reaches_smtp_threads_correctly_and_files_in_sent(
     client: TestClient, fake: FakeMail
 ) -> None:
