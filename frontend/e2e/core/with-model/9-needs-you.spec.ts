@@ -286,7 +286,12 @@ test("NY-15 one page has late, today, suggested, later and undated to-dos, and d
   await expect(page.getByRole("region", { name: "Later" })).toContainText("Order new chairs");
   await expect(page.getByRole("region", { name: "No date" })).toContainText("Think about the offsite");
   await shot(page, "NY-15");
-  const tomorrow = page.getByRole("list", { name: "Two weeks" }).getByRole("listitem").filter({ hasText: new RegExp(` ${new Date(`${day(1)}T12:00`).getDate()}$`) });
+  // A day says only its name; pointing at it says the date too.
+  const tomorrow = page.getByRole("list", { name: "Two weeks" }).locator(`[data-day="${day(1)}"]`);
+  const date = new Date(`${day(1)}T12:00`);
+  const name = tomorrow.getByText(new RegExp(`^${date.toLocaleDateString("en-US", { weekday: "short" })}$`));
+  await name.hover();
+  await expect(page.getByRole("tooltip")).toContainText(String(date.getDate()));
   await todo(page, "Print the badges").dragTo(tomorrow, { sourcePosition: { x: 120, y: 12 } });
   await expect(page.getByRole("region", { name: "Later" })).toContainText("Print the badges");
   await expect.poll(async () => (await listed(request, "Print the badges"))?.due).toBe(day(1));

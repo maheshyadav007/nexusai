@@ -8,6 +8,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The left bar has icons of its own, drawn as if with a fountain pen, all in one ink. Rows are evenly spaced with icons and words in line, and the page you're on has a quiet grey mark and a solid icon. Point at Read by Posty or Kept private to see the arrow for their folders.
 
 **Changed**
+- On To do, the days above the list say only their names (Mon, Tue, Wed), so none is cut off beside Posty. Point at one for its date.
 - What's left of setup, and "Sort my mail" for a new mailbox, are now the first lines of Today's letter, each with a filled button, instead of boxes above it. Right-click a setup line for Later.
 
 ## 2026-12-24

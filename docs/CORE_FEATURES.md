@@ -150,7 +150,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NY-12 | Pin a room or a person by right-click: Pinned shows only the pinned ones, each as a group, and Day shows everything; nothing is grouped by itself | ☑️ |
 | NY-13 | A to-do from a room opens the room at the message that asked, however far back within its 1,000 newest, and "Posty's notes" opens it at what Posty prepared | ☑️ |
 | NY-14 | A to-do with a time says who asked and where too, and both can be corrected | ☑️ |
-| NY-15 | Tasks and reminders are one page, To do: late and today, Suggested, Later and No date, under two weeks with a mark for each; dropping one on a day moves it, and the old links open it | ☑️ |
+| NY-15 | Tasks and reminders are one page, To do: late and today, Suggested, Later and No date, under two weeks with a mark for each (a day says its name, its date on hover); dropping one on a day moves it, and the old links open it | ☑️ |
 | NY-16 | When sets a day, a time, a repeat and an earlier reminder by clicking, or with only the keyboard | ☑️ |
 | NY-17 | Right-click a to-do for everything it can do, and Done, Move to, Remove and Unpin can be undone | ☑️ |
 | NY-18 | A reminder that has gone off stays until it's ticked; ticking a repeating one moves it to its next time | ☑️ |
