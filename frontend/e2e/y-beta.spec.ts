@@ -36,6 +36,8 @@ test("desktop header integrates actions and exposes staged update controls", asy
   // The app's name is the sidebar's; the caption holds Back, the island and the window's buttons.
   await expect(page.locator(".desktop-caption")).not.toContainText("NexusAI");
   await expect(page.locator(".desktop-caption .window-nav")).toHaveCSS("app-region", "no-drag");
+  // The island's row covers Back, so it must be no drag area, nor a hole in the caption's.
+  await expect(page.locator(".desktop-caption .island-anchor")).toHaveCSS("app-region", "none");
   // A dialog opens below the caption, not under it.
   await page.keyboard.press("ControlOrMeta+k");
   await expect(page.locator(".dialog-overlay")).toHaveCSS("top", "44px");

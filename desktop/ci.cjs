@@ -124,6 +124,8 @@ module.exports = async function ci({ work, configFile, build, test, run, betaVer
     });
     results.automatic = await probe({ ...plan('automatic'), oldLocked: true }, async () => { startFrom(from); });
     if (results.automatic.oldVersion !== 'kept' || !fs.existsSync(versionExe(to))) throw new Error('A locked old file must not block the update and must keep its folder.');
+    if (!fs.existsSync(path.join(ciRoot, 'automatic', 'back-button-ok'))) throw new Error('The Back button was not tried with the real mouse.');
+    console.log('::notice title=Back button::In the installed app, a real mouse click on Back went back, and the top bar still moves the window.');
     lock.kill(); await waitExit(lock, 10000).catch(() => {}); lock = null;
 
     // 2. An older installer must not take over.

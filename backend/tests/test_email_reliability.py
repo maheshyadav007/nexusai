@@ -255,7 +255,12 @@ def test_brief_runs_without_history_and_feedback_targets_immutable_artifact(
             client.post("/api/queries/today.view").json()
         )
     )
-    wait(lambda: agent.current().active_turn(first["prep_session"]) is None)
+    # The run is marked done a moment after its turn ends, and until then a second one is refused.
+    wait(
+        lambda: (
+            not db.fetch_all("SELECT 1 FROM trigger_runs WHERE status IN ('pending', 'running')")
+        )
+    )
     script.replies = brief_replies("Second brief.")
     post(client, "schedules.runNow", {"id": identifier})
     second = wait(
@@ -329,8 +334,12 @@ def test_digest_cursor_catches_up_in_bounded_batches_only_after_success(
     assert following and following[1] == 151
     script.default = [TextChunk("Digest outcome.")]
     script.gate = threading.Event()
-    post(client, "mailAgent.runNow", {})
-    wait(lambda: any("bounded catch-up" in m.text for r in script.requests for m in r.messages))
+
+    def digest_asked() -> bool:
+        return any("bounded catch-up" in m.text for r in script.requests for m in r.messages)
+
+    # Run now does nothing while the agent is on another email, so ask until it takes the digest.
+    wait(lambda: digest_asked() or (post(client, "mailAgent.runNow", {}) and digest_asked()))
     assert not ctx.bus.db.fetch_all(
         "SELECT value FROM agent_defaults WHERE key LIKE 'last_digest_id:%'"
     )

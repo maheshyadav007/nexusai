@@ -90,7 +90,9 @@ test("ST-5 notifications: kinds on or off, quiet hours, sound", async ({ page })
   await expect(page.getByRole("switch", { name: "Play sounds" })).toBeVisible();
   for (const kind of ["Important mail", "Something needs you", "A chat finished", "Reminders"]) await expect(page.getByRole("switch", { name: kind })).toBeVisible();
   // A kind turned off stays off (it's neither heard nor popped up: tests/alerts.test.ts).
+  const saved = page.waitForResponse((response) => response.url().includes("/api/commands/settings"));
   await page.getByRole("switch", { name: "A chat finished" }).click();
+  await saved;
   await page.reload();
   await expect(page.getByRole("switch", { name: "A chat finished" })).not.toBeChecked();
   await shot(page, "ST-5");

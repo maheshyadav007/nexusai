@@ -461,6 +461,11 @@ async function runUpdateProbe() {
     fs.writeFileSync(marker, plan.nonce);
     await window.webContents.executeJavaScript(`localStorage.setItem('nexusai.updateProbe', ${JSON.stringify(plan.nonce)})`);
     window.webContents.session.flushStorageData();
+    if (plan.mode === 'automatic') {
+      await api('/api/commands/onboarding.finish');
+      await require('./mouse-check.cjs').checkBackButton(window, screen, origin);
+      fs.writeFileSync(path.join(probeDir, 'back-button-ok'), '');
+    }
     fs.writeFileSync(path.join(probeDir, 'before.png'), (await window.capturePage()).toPNG());
     autoUpdater.disableDifferentialDownload = true;
     if (plan.mode === 'manual') fs.writeFileSync(path.join(probeDir, 'manual-ready.json'), JSON.stringify({ version: app.getVersion(), nonce: plan.nonce }));
