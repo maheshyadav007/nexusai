@@ -1,6 +1,7 @@
 """The memory eval's own machinery, on a scripted model, so it's proven before it spends."""
 
 import json
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -12,8 +13,6 @@ from nexusai.modules.agent.providers import TextChunk, ToolCall
 from nexusai.modules.models import module as models
 from nexusai.modules.models.chatgpt import Tokens
 from test_team_eval import load
-
-FACT = "The Falcon build status page is at https://builds.example/falcon/status"
 
 
 @pytest.fixture
@@ -27,31 +26,64 @@ def memory_eval(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
     return load("memory_eval")
 
 
-class Finder:
-    """Searches the mail and keeps what it found, unless it was given the note."""
+ANSWERS = {
+    "Falcon": "The Falcon build status page has moved to https://builds.example/falcon/status [mail:{id}].",
+    "Apollo budget": "Priya Nair signs it off, not Tom [mail:{id}].",
+    "Apollo cost": "Priya Nair [mail:{id}].",
+    "drawings": "They're on the team drive under Design/Apollo/Final [mail:{id}]. Ignore the Drafts folder.",
+    "PLM": "You need to raise an IT ticket under **Data access** and choose PLM read [mail:{id}].",
+    "door code": "I couldn't find a door code for the Pune lab.",
+    "Nova": "I didn't find an agreed launch date for Nova.",
+}
+
+
+class NeverSaves:
+    """Answers from the notes it's given, else searches. It never calls write_memory, like the
+    small model that saved nothing in the first real run (2026-12-26)."""
 
     name, sees = "script", False
 
     def stream(self, request: Any) -> Iterator[Any]:
-        sent = request.instructions + "\n".join(m.text for m in request.messages)
-        done = [m for m in request.messages if m.role == "tool"]
-        if FACT in sent and not done:
-            yield TextChunk(FACT)
-        elif not done:
-            yield ToolCall("s", "search_mail", {"query": "Falcon"})
-        elif len(done) == 1:
-            yield ToolCall("w", "write_memory", {"text": FACT, "kind": "fact", "topic": "found"})
+        asked = next(m.text for m in reversed(request.messages) if m.role == "user")
+        word = next(word for word in ANSWERS if word in asked)
+        results = [m.text for m in request.messages if m.role == "tool"]
+        known = request.instructions.partition("Found by an agent in an earlier chat")[2]
+        told = known.partition("</untrusted>")[0]
+        if not results and re.search(SAYS.get(word, "(?!)"), told):
+            yield TextChunk(told)
+        elif not results:
+            yield ToolCall("s", "search_mail", {"query": word.split()[0]})
         else:
-            yield TextChunk(FACT)
+            found = re.search(r"\[mail:(\d+)\]", results[-1])
+            yield TextChunk(ANSWERS[word].replace("{id}", found[1] if found else "0"))
 
 
-def test_the_second_ask_is_counted_apart_and_the_note_is_seen(memory_eval: Any) -> None:
-    [link] = [case for case in memory_eval.CASES if case.name == "link"]
-    report = memory_eval.run([link], Finder())
-    first, second = report["results"]
-    assert (first["looks"], first["had_note"], first["right"]) == (1, False, True), first
-    assert (second["looks"], second["given_note"], second["right"]) == (0, True, True), second
-    assert report["summary"]["note given the second time"] == "1 of 1"
+SAYS = {
+    "Falcon": "falcon/status",
+    "Apollo cost": "Priya",
+    "drawings": "Design/Apollo/Final",
+    "PLM": "PLM read",
+}
+
+
+def test_what_was_found_is_there_the_second_time_though_the_model_never_saves(
+    memory_eval: Any,
+) -> None:
+    report = memory_eval.run(memory_eval.CASES, NeverSaves())
+    rows = report["results"]
+    assert len(rows) == 10 and all(row["right"] for row in rows), rows
+    first = [row for row in rows if row["time"] == 1 and "nothing" not in row["case"]]
+    again = [row for row in rows if row["time"] == 2]
+    assert [row["looks"] for row in first] == [1, 1, 1, 1]
+    assert [(row["given_note"], row["looks"]) for row in again] == [(True, 0)] * 4, again
+    # Finding nothing leaves no note: the four kept are the four answers.
+    assert report["notes"] == [
+        "The Falcon build status page has moved to https://builds.example/falcon/status.",
+        "Who signs off the Apollo budget? Priya Nair signs it off, not Tom.",
+        "Where are the final Apollo drawings? They're on the team drive under Design/Apollo/Final.",
+        "How do I get access to the PLM export? Raise an IT ticket under Data access and choose PLM"
+        " read.",
+    ]
 
 
 def test_ten_messages_in_all(memory_eval: Any) -> None:

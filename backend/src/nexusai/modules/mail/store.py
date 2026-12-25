@@ -1220,6 +1220,18 @@ def _corrected_word(db: Database, word: str) -> str | None:
     return max(close, key=lambda term: terms[term]) if close else None
 
 
+def emails_with(db: Database, words: list[str], most: int) -> dict[str, int]:
+    """How many emails have each word, leaving out words in none and in more than `most`. Read
+    from the index's own counts, so it's quick in any mailbox."""
+    marks = ",".join("?" * len(words))
+    rows = db.fetch_all(
+        f"SELECT term, doc FROM mail_search_vocab WHERE term IN ({marks}) AND doc <= ?",  # noqa: S608
+        (*words, most),
+    )
+    found = {row["term"]: int(row["doc"]) for row in rows}
+    return {word: found[word] for word in words if word in found}
+
+
 def _weights(db: Database, threads: list[int]) -> dict[int, float]:
     """People look for what they took part in and what mattered, more than for promotions."""
     if not threads:

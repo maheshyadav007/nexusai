@@ -258,7 +258,7 @@ CONNECTING = frozenset(
 NAMES = re.compile(r"(?<![\w'’])[A-Z][\w-]*|\w*\d[\w.:-]*")
 
 
-def _content(text: str) -> set[str]:
+def content(text: str) -> set[str]:
     return {w for w in textmatch.words(text) if w not in CONNECTING and len(w) > 1}
 
 
@@ -270,7 +270,7 @@ def _sentence(quote: str, words: str) -> str:
     return words
 
 
-def _backed(word: str, said_words: Collection[str]) -> bool:
+def backed(word: str, said_words: Collection[str]) -> bool:
     """The same word, or another form of it: runs and run, managed and manager."""
     return any(
         w.removesuffix("s") == word.removesuffix("s")
@@ -291,15 +291,15 @@ def outright(text: str, quote: str, words: str) -> bool:
     names = {name for found in NAMES.findall(text) for name in tokens(found)}
     if not all(name in said_words for name in names - {*CONNECTING, *_first(text, said_words)}):
         return False
-    content = _content(text)
-    return bool(content) and 2 * sum(_backed(w, said_words) for w in content) > len(content)
+    kept = content(text)
+    return bool(kept) and 2 * sum(backed(w, said_words) for w in kept) > len(kept)
 
 
 def _first(text: str, said_words: Collection[str]) -> set[str]:
     """The note's first word is written with a capital whatever it is, so it's a name only when
     no form of it was said."""
     first = tokens(text)[:1]
-    return set(first) if first and _backed(first[0], said_words) else set()
+    return set(first) if first and backed(first[0], said_words) else set()
 
 
 # Collect
@@ -624,16 +624,21 @@ def _backs(work: Work, note: _Found) -> bool:
     every name and number in it."""
     if not said(note.quote, work.text):
         return False
-    links = [link.strip(".,;:()[]<>\"'") for link in LINK.findall(note.text)]
-    names = {w for name in NAMES.findall(LINK.sub(" ", note.text)) for w in tokens(name)}
-    held = {*tokens(work.text), *CONNECTING, *tokens(note.text)[:1]}
-    return all(link in work.text for link in links) and names <= held
+    return held(note.text, work.text)
+
+
+def held(text: str, source: str) -> bool:
+    """Whether every link, name and number in the text is in what it came from."""
+    links = [link.strip(".,;:()[]<>\"'") for link in LINK.findall(text)]
+    names = {w for name in NAMES.findall(LINK.sub(" ", text)) for w in tokens(name)}
+    there = {*tokens(source), *CONNECTING, *tokens(text)[:1]}
+    return all(link in source for link in links) and names <= there
 
 
 MONTHS = frozenset(name.casefold() for name in calendar.month_name if name)
 
 
-def _names(text: str) -> set[str]:
+def names_in(text: str) -> set[str]:
     """What makes two alike sentences different facts: names, numbers and months."""
     return {w for name in NAMES.findall(text) for w in tokens(name)} | (
         set(tokens(text)) & recall.DATES
@@ -652,7 +657,7 @@ WISHES = frozenset({"asks", "wants", "prefers", "likes", "needs", "requests", "e
 def same_facts(first: str, second: str) -> bool:
     """The same names, numbers and months in the same order, and neither says the opposite: Ravi
     reporting to Ana isn't Ana reporting to Ravi."""
-    shared = _names(first) & _names(second)
+    shared = names_in(first) & names_in(second)
     if [w for w in tokens(first) if w in shared] != [w for w in tokens(second) if w in shared]:
         return False
     if bool(NEGATIVE.search(first)) != bool(NEGATIVE.search(second)):
@@ -662,7 +667,7 @@ def same_facts(first: str, second: str) -> bool:
         or name in set(tokens(other))
         or name in _first(text, tokens(other))
         for text, other in ((first, second), (second, first))
-        for name in _names(text)
+        for name in names_in(text)
     )
 
 
@@ -683,7 +688,7 @@ def disagree(first: str, second: str) -> bool:
     if bool(NEGATIVE.search(first)) == bool(NEGATIVE.search(second)):
         return False
     said_of = [
-        {word.removesuffix("s") for word in _content(NEGATIVE.sub(" ", text))}
+        {word.removesuffix("s") for word in content(NEGATIVE.sub(" ", text))}
         for text in (first, second)
     ]
     return bool(said_of[0]) and said_of[0] == said_of[1]

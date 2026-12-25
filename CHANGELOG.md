@@ -6,7 +6,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 **New**
 - Posty remembers what it finds. Where a file is, a fact about a project or a way that worked is kept and used from your next chat, without asking. The chat says what was noted, with Undo, and it's all on the Memory page.
-- Before it starts on what you typed, Posty looks in its memory and your documents at the same time, so it needs fewer searches.
+- Before it starts on what you typed, Posty looks in its memory and your documents at the same time, so it needs fewer searches. It looks before it answers a question your mail can answer, and says so sooner when something isn't there.
 - Night shift now learns from what Posty found in your chats too, not only from what you said, and tidies its notes every night.
 - Messages is now called Messenger. Its rooms and links stay as they were.
 - To do is now called Tasks. Everything in it, and its links, stay as they were, and you can still say "to-do" to Posty.
