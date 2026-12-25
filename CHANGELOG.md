@@ -42,6 +42,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The "Done, Undo" note sits under the header, so it no longer covers its buttons.
 - On Tasks, two rows no longer stay lit after you close one.
 - Windows: the Back button at the top left can be clicked again in the installed app.
+- When an update reads files better, your older documents are read again by themselves in the background. Search keeps finding them meanwhile, and Today no longer shows a red "built with older settings" notice for documents.
+- The search index line on Today opens Settings › Models, where the index is, instead of the Back office's first page.
+- Rebuild on the Documents index no longer empties it first, so search by meaning keeps working while it's built again.
 
 ## 2026-12-24
 

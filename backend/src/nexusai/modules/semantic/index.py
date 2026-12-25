@@ -67,9 +67,19 @@ class IndexStore:
                 self.vectors[model] = found
             return found
 
-    def done_refs(self, model: str) -> set[str]:
-        rows = self.db.fetch_all("SELECT ref FROM done WHERE model = ?", (model,))
+    def done_refs(self, model: str, fingerprint: str | None = None) -> set[str]:
+        """What has vectors, or only those built with these settings."""
+        rows = self.db.fetch_all(
+            "SELECT ref FROM done WHERE model = ? AND fingerprint = COALESCE(?, fingerprint)",
+            (model, fingerprint),
+        )
         return {row["ref"] for row in rows}
+
+    def outdate(self, ref: str | None = None) -> None:
+        """One thing's text changed, or all are wanted again. Vectors stay searchable until new
+        ones replace them."""
+        with self.db.transaction() as tx:
+            tx.execute("UPDATE done SET fingerprint = '' WHERE ref = COALESCE(?, ref)", (ref,))
 
     def record_version(self, fingerprint: str, model: str, details: dict[str, Any]) -> None:
         """What was used to build these vectors, kept for as long as any of them are here."""
@@ -86,7 +96,13 @@ class IndexStore:
         refs: Iterable[str],
         chunks: list[tuple[str, int, bytes]],
     ) -> None:
+        refs = list(refs)
+        replaced = 0
         with self.db.transaction() as tx:
+            for ref in refs:
+                replaced += tx.execute(
+                    "DELETE FROM chunks WHERE model = ? AND ref = ?", (model, ref)
+                ).rowcount
             for ref, chunk, vector in chunks:
                 tx.execute(
                     "INSERT INTO chunks (model, ref, chunk, vector) VALUES (?, ?, ?, ?)",
@@ -98,6 +114,9 @@ class IndexStore:
                     (model, ref, fingerprint),
                 )
         index = self.vector_index(model)
+        if replaced:
+            index.forget()
+            return
         for ref, chunk, vector in chunks:
             index.added(ref, chunk, vector)
 
