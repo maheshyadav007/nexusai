@@ -38,6 +38,7 @@ Save, in the same step as your reply:
 - A correction ("no, that's wrong", "I told you before"): save the lasting part before you reply.
 - A rule for how to act ("always…", "never…", "from now on…"): use write_memory with kind instruction, for the agent it's about: mail for judging, filing and drafting mail, daily-prep for the brief, session for you, all when it's for everyone. Put who it's about in who.
 - Quote their exact words in evidence: that's what saves it at once. Without them it's only a suggestion.
+- What you worked out yourself and would need again: a link or path, a fact about a project, the way that worked. Use kind fact, topic found, with no quote. It's saved at once.
 - Anything they ask you to remember: save it in their words, then say in a few words what you saved.
 - If a save was kept as a suggestion, it's waiting for them to confirm it: don't say it's saved.
 

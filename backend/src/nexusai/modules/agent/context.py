@@ -48,6 +48,9 @@ KEEP_RESULTS_OF = ("record_triage", "find_tools")
 # An id rather than a name, because a name would be sent on to the model.
 TASK_NOTE = "task-note-"
 MEMORY_NUDGE = "memory-nudge-"
+FINDINGS_NOTE = "findings-note-"
+# A run that took this many steps found its way to something: worth keeping for next time.
+MANY_STEPS = 4
 # Older chats still hold a citation nudge, which the app no longer sends.
 CITE_NUDGE = "cite-nudge-"
 # Longer than a sentence or two. "Done, it's filed." needs no citation.
@@ -64,7 +67,9 @@ def _starts_run(message: Any) -> bool:
     return (
         isinstance(message, HumanMessage)
         and not is_summary(message)
-        and not str(message.id or "").startswith((TASK_NOTE, MEMORY_NUDGE, CITE_NUDGE))
+        and not str(message.id or "").startswith(
+            (TASK_NOTE, MEMORY_NUDGE, FINDINGS_NOTE, CITE_NUDGE)
+        )
     )
 
 
@@ -364,6 +369,35 @@ class PromisedMemory(AgentMiddleware):
         return {"messages": [nudge], "jump_to": "model"}
 
 
+class KeepFindings(AgentMiddleware):
+    """Reminds a run that took many steps, once, to keep what would have saved them. It comes with
+    the last tool's result, so it costs no call of its own."""
+
+    def before_model(self, state: Any, runtime: Any) -> dict[str, Any] | None:
+        from nexusai.modules.agent.chat_steps import NOT_STEPS
+
+        steps = 0
+        for message in reversed(state["messages"]):
+            if str(message.id or "").startswith(FINDINGS_NOTE):
+                return None
+            if isinstance(message, ToolMessage):
+                if message.name in SAVES_MEMORY:
+                    return None
+                steps += message.name not in NOT_STEPS
+            if _starts_run(message):
+                break
+        if steps < MANY_STEPS:
+            return None
+        note = (
+            "A note from the app, not the person: this took several steps. Before you finish, if"
+            " you found a link or path, a fact about a project, or the way that worked, and it"
+            " would save these steps next time, keep it with write_memory, kind fact, topic found,"
+            " one sentence with the exact link or steps. If nothing would, just carry on. Don't"
+            " mention this note."
+        )
+        return {"messages": [HumanMessage(content=note, id=f"{FINDINGS_NOTE}{uuid.uuid4().hex}")]}
+
+
 class Placeholders(AgentMiddleware):
     """A call holding a value the model wasn't given never runs. The model is told, and tries
     again, instead of the whole run failing."""
@@ -472,6 +506,7 @@ def middleware(
     tool_names: list[str] | None = None,
     owners: dict[str, str] | None = None,
     task_over: Callable[[], bool] | None = None,
+    keeps_findings: bool = False,
 ) -> list[Any]:
     chain: list[Any] = [ToolSearch(shown_tools, always_shown_prefix)]
     if log_tool is not None:
@@ -507,6 +542,8 @@ def middleware(
         chain.append(TaskNotes(notes))
     if tool_names is not None and "write_memory" in tool_names:
         chain.append(PromisedMemory())
+        if keeps_findings:
+            chain.append(KeepFindings())
     if task:
         chain.append(TaskContent(task))
     chain.append(

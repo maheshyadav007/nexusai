@@ -52,8 +52,8 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 
 ## Memory and instructions
 
-- `write_memory`: a lasting instruction or fact, for an agent or Everyone. The person's words quoted save it at once; otherwise it's a suggestion. With `replaces` it changes or stops using one.
-- `read_memory`: what's remembered, by words, id, kind or status.
+- `write_memory`: a lasting instruction or fact, for an agent or Everyone. The person's words quoted save it at once; otherwise it's a suggestion. What an agent found itself (topic `found`: a link, a project fact, a way that worked) is saved at once too. With `replaces` it changes or stops using one.
+- `read_memory`: what's remembered, by words, id, kind or status. A search also brings suggestions that match, marked as not confirmed.
 - `answer_suggestions`: the person's answer to a question you asked in passing about a guess (yes, keep as a rule, changed, or no). Only for what was asked in that chat.
 - `read_feedback`: what the person did with what the agents made. Opens are weak evidence; no reaction means unknown.
 

@@ -70,8 +70,8 @@ MEANING_SECONDS = 1.0
 # first, within this share of the facts (600 of 2,000 characters).
 BASICS = frozenset({"me", "style"})
 BASICS_SHARE = 0.3
-# Given only when the request is about them; a habit is for offering a routine, never pushed.
-WHEN_NAMED = frozenset({"person", "project"})
+# Given only when the request is about them, what an agent found included; a habit is for offering a routine, never pushed.
+WHEN_NAMED = frozenset({"person", "project", "found"})
 NEVER_PUSHED = frozenset({"habit"})
 NAME = re.compile(r"\b[A-Z][A-Za-z0-9]*")
 DATES = frozenset(name.lower() for name in (*calendar.month_name, *calendar.day_name) if name)

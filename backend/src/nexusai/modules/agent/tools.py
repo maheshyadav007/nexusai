@@ -29,7 +29,7 @@ from langchain_core.tools import InjectedToolCallId, StructuredTool
 from langgraph.types import interrupt
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from nexusai.contracts.agent import MemoryTopic
+from nexusai.contracts.agent import MemoryRow, MemoryTopic
 from nexusai.contracts.documents import DocumentLibrary, DocumentPreview, GetDocument, ListDocuments
 from nexusai.contracts.mail import (
     Draft,
@@ -766,6 +766,8 @@ class _Search(BaseModel):
 
 
 # Per-run limits: the tools' share of memory_rows.LIMITS (IL-34).
+# How many suggestions read_memory adds to what it finds.
+MOST_GUESSES = 5
 LIMITS = {name: memory_rows.LIMITS[name] for name in ("write_memory", "read_memory")}
 # How many conversations one read_thread call takes. They share one tool output, so each gets less.
 MAX_THREADS_PER_READ = 10
@@ -1198,15 +1200,17 @@ class _WriteMemory(BaseModel):
     topic: MemoryTopic = Field(
         default="",
         description="What it's about. me: who they are. person: someone they work with. project:"
-        " what it is, who's in it. style: how they like things done. Empty if none fits.",
+        " what it is, who's in it. style: how they like things done. found: what you worked out"
+        " with tools, not what they said: a link or path, a fact about a project, the way that"
+        " finally worked. It's used from the next chat, with no quote needed. Empty if none fits.",
     )
     scope: _MemoryScope = Field(default_factory=_MemoryScope)
     evidence: list[str] = Field(
         default_factory=list,
         max_length=20,
         description="Their exact words from this chat, quoted, when it is what they said; or ids"
-        " from read_feedback. Leave it empty for something you only noticed: it is then kept as"
-        " a suggestion they confirm later.",
+        " from read_feedback. Leave it empty for something you only noticed about them: it is then"
+        " kept as a suggestion they confirm later. Topic found needs none.",
     )
     replaces: int | None = Field(
         None, description="The id of a memory this changes, from read_memory, so it isn't doubled."
@@ -1309,6 +1313,17 @@ class _DraftForward(BaseModel):
 MIN_QUOTED_WORDS = 3
 # Words a model may use for an agent a memory is for.
 MEMORY_AGENT = {"everyone": "all", "lead": "session", "posty": "session", "brief": "daily-prep"}
+
+
+def is_finding(agent: str, kind: str, topic: str, quoted: bool) -> bool:
+    """A link, a project fact or a way that worked, found by the agent itself: used at once (the
+    person, 2026-12-25). Only ever a fact. A guess about the person still waits for them, and so
+    does anything from the Mail agent, which reads what anyone sends."""
+    return (
+        agent != "mail"
+        and kind == "fact"
+        and (topic == "found" or topic == "project" and not quoted)
+    )
 
 
 def write_status(agent: str, quoted: bool, read_mail: bool) -> str:
@@ -3510,6 +3525,66 @@ def build_tools(
         row = memory_rows.resolve(ctx, id, answer, text, actor="person", origin="chat")  # type: ignore[arg-type]  # schema limits answer
         return f"Memory {id} is now {row.status}. Thank them in a few words; don't repeat it."
 
+    def _keep_finding(speaker: str, text: str, replaces: int | None, forget: bool) -> str:
+        """Kept for the agent that found it (Posty reads every agent's), with the chat it's from."""
+        from nexusai.modules.agent import memory_rows, night_shift
+
+        if night_shift.personal(text):
+            return results.not_done(
+                "that's too personal or secret to keep",
+                "bad_input",
+                next_move="Carry on without saving it.",
+            )
+        name = cards.name(ctx.bus.db, speaker)
+        turns = ctx.bus.db.fetch_all(
+            "SELECT id, text FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1",
+            (session,),
+        )
+        evidence = [f"chat:{session}#{t['id']} {' '.join(t['text'].split())[:80]}" for t in turns]
+        if replaces is not None:
+            old = next((r for r in memory_rows.listing(ctx) if r.id == replaces), None)
+            if (
+                old is None
+                or old.topic != memory_rows.FOUND
+                or old.status != "active"
+                or memory_rows.PERSON in night_shift.authors(ctx.bus.db, old)
+            ):
+                return results.not_done(
+                    f"memory {replaces} isn't something an agent found, so it isn't yours to change",
+                    "bad_input",
+                    next_move="Leave replaces out to keep this beside it.",
+                )
+            changes: dict[str, Any] = (
+                {"expires_at": memory_rows.now()}
+                if forget
+                else {"text": text, "evidence": [*old.evidence, *evidence], "expires_at": None}
+            )
+            memory_rows.edit(
+                ctx, old.id, old.version, author=name, status="active", source=name, **changes
+            )
+            return f"{'Stopped using' if forget else 'Changed'} memory {old.id}. Carry on."
+        same = [
+            r
+            for r in memory_rows.listing(ctx, kind="fact")
+            if not r.expired and night_shift.says_same(r.text, text)
+        ]
+        if any(r.status == "declined" for r in same):
+            return "They already said no to this. Nothing more to do."
+        if any(r.status == "active" for r in same):
+            return "It's already known. Carry on."
+        row, _ = memory_rows.write(
+            ctx,
+            text=text,
+            kind="fact",
+            source=name,
+            status="active",
+            agent=cards.engine(ctx.bus.db, speaker),
+            evidence=evidence,
+            topic=memory_rows.FOUND,
+            merge=False,
+        )
+        return f"Kept as memory {row.id}, used from the next chat. No need to mention it."
+
     def write_memory(
         text: str,
         kind: str,
@@ -3545,6 +3620,8 @@ def build_tools(
             len(_plain_words(q).split()) >= MIN_QUOTED_WORDS and _plain_words(q) in said
             for q in quotes
         )
+        if is_finding(speaker, kind, topic, quoted):
+            return _keep_finding(speaker, text, replaces, forget)
         status = write_status(speaker, quoted, _is_untrusted(ctx, session))
         who = "every agent" if target == "all" else cards.name(ctx.bus.db, target)
         where = f"{who} › Your {'instructions' if kind == 'instruction' else 'memory'}"
@@ -3663,13 +3740,28 @@ def build_tools(
         if query.strip():
             meaning = recall.meaning(query, 20)
             rows = recall.rank(rows, query, None, memory, meaning).ranked
-        text = "\n".join(
-            f"[memory:{r.id}] {r.kind}, for {r.agent}"
-            + (f", about {', '.join(r.who)}" if r.who else "")
-            + (", expired" if r.expired else "")
-            + f": {r.text}"
-            for r in rows
-        )
+            if status == "active":
+                # A hint nobody confirmed is better than none, said to be one. Setup's notes on
+                # senders are left out: there are hundreds, and they'd bury the rest.
+                guesses = [
+                    row
+                    for row in memory_rows.listing(ctx, status="proposed", kind=kind)
+                    if memory.reads_row(row) and not row.expired and row.source != "Setup"
+                ]
+                rows += recall.rank(guesses, query, None, memory, meaning).ranked[:MOST_GUESSES]
+
+        def shown(r: MemoryRow) -> str:
+            line = (
+                f"[memory:{r.id}] {r.kind}, for {r.agent}"
+                + (f", about {', '.join(r.who)}" if r.who else "")
+                + (", expired" if r.expired else "")
+                + (", suggested, not confirmed" if r.status != status else "")
+                + f": {r.text}"
+            )
+            ours = r.status == "active" and r.topic != memory_rows.FOUND
+            return line if ours or status != "active" else _untrusted(line)
+
+        text = "\n".join(shown(r) for r in rows)
         if not text:
             return "Nothing found."
         found = paging.part(text, offset, "read_memory", f'query="{query}"' if query else "")
