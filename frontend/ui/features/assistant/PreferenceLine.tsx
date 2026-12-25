@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { useAgentName, useMemory, useResolveMemory, useRestoreMemory, useSaveMemory } from "@/ui/client/work";
+import { useAgentName, useMemory, useResolveMemory } from "@/ui/client/work";
 import { useLeadName } from "@/ui/client/home";
 import { MarkLine } from "@/ui/primitives/Divider";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { t } from "@/ui/strings";
 import { isFinished, type ToolPart } from "./parts";
-import { asSave, savedPreference } from "./preference";
+import { savedPreference } from "./preference";
+import { useUndoMemory } from "./useUndoMemory";
 
 const LINK = "focus-ring rounded-sm text-accent-default underline underline-offset-2 transition-colors duration-fast hover:text-accent-hover disabled:opacity-60";
 
@@ -21,20 +22,20 @@ function useForWhom() {
 }
 
 /** The thin line after "from now on…": what was saved and for whom, with Undo and See all. An
- * instruction an agent only suggests waits here with Keep and No thanks. */
+ * instruction an agent only suggests waits here with Keep and No thanks. What it found out itself
+ * is Noted, with the same Undo. */
 export function PreferenceLine({ part }: { part: ToolPart }) {
   const saved = savedPreference(part.output);
   const memory = useMemory();
-  const save = useSaveMemory();
   const resolve = useResolveMemory();
-  const restore = useRestoreMemory();
+  const undoing = useUndoMemory();
   const forWhom = useForWhom();
   const [undone, setUndone] = useState(false);
   if (!isFinished(part) || !saved) return null;
   const input = part.input ?? {};
   const item = memory.data?.rows.find((row) => row.id === saved.id);
   const instruction = item?.text ?? String(input.text ?? "");
-  const busy = save.isPending || resolve.isPending || restore.isPending;
+  const busy = resolve.isPending || undoing.pending;
   const who = forWhom(item?.agent ?? (input.scope as { agent?: string } | undefined)?.agent);
   const agent = item?.agent ?? (input.scope as { agent?: string } | undefined)?.agent;
   const seeAll = <TextLink href={agent && agent !== "all" ? `/agent/memory?agent=${encodeURIComponent(agent)}` : "/agent/memory"}>{t("saved.seeAll")}</TextLink>;
@@ -42,9 +43,7 @@ export function PreferenceLine({ part }: { part: ToolPart }) {
   // An edit of an earlier instruction goes back to its last version; a new one stops applying.
   const undo = () => {
     if (!item) return;
-    const done = { onSuccess: () => setUndone(true) };
-    if (typeof input.replaces === "number" && item.version > 1) restore.mutate({ id: item.id, version: item.version, to_version: item.version - 1 }, done);
-    else save.mutate(asSave(item, "declined"), done);
+    undoing.undo(item, typeof input.replaces === "number" && item.version > 1 ? item.version - 1 : null, () => setUndone(true));
   };
   if (saved.suggested && item?.status === "proposed") {
     return (
@@ -67,12 +66,12 @@ export function PreferenceLine({ part }: { part: ToolPart }) {
     const kept = item?.status === "active";
     return <MarkLine icon={kept ? "check" : "close"} tone={kept ? "done" : "muted"} label={t(kept ? "saved.kept" : "saved.notKept", { who })} detail={`“${instruction}”`} end={<span className="flex shrink-0 items-center gap-2">{dot}{seeAll}</span>} />;
   }
-  if (undone || item?.status === "declined") return <MarkLine icon="retry" label={t("saved.undone", { who })} detail={`“${instruction}”`} end={<span className="flex shrink-0 items-center gap-2">{dot}{seeAll}</span>} />;
+  if (undone || item?.status === "declined") return <MarkLine icon="retry" label={t(saved.found ? "saved.noted.undone" : "saved.undone", { who })} detail={`“${instruction}”`} end={<span className="flex shrink-0 items-center gap-2">{dot}{seeAll}</span>} />;
   return (
     <MarkLine
       icon="check"
-      tone="done"
-      label={t("saved.saved", { who })}
+      tone={saved.found ? "muted" : "done"}
+      label={t(saved.found ? "saved.noted" : "saved.saved", { who })}
       detail={`“${instruction}”`}
       end={
         <span className="flex shrink-0 items-center gap-2">

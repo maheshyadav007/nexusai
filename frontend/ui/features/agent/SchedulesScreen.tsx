@@ -101,7 +101,7 @@ export function SchedulesScreen() {
         <div className="-mx-5 min-h-0 flex-1 overflow-y-auto px-5 pb-5">
           {editingPrep ? <PrepDetails row={editingPrep} onDone={close} /> : null}
           {editingTrigger ? <TriggerForm key={editingTrigger.id} initial={editingTrigger} onSaved={close} /> : null}
-          {open && "nights" in open ? <Nights nights={schedules.data?.nights ?? []} /> : null}
+          {open && "nights" in open && schedules.data ? <Nights schedules={schedules.data} /> : null}
           {open && "create" in open ? <NewRoutine template={open.create} onTemplate={(template) => setOpen({ create: template })} onDone={close} /> : null}
         </div>
       </Dialog>

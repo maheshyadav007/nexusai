@@ -20,6 +20,7 @@ import { runWord } from "../RoutineParts";
 import { scheduleSaved } from "../ScheduleForm";
 import { triggerSaved } from "../TriggerForm";
 import { MINUTES, partOfDay, type DayItem } from "./dayView";
+import { nightGap } from "./nightGap";
 import { useOpenItem } from "./useOpenItem";
 import { useCadence, useStarts } from "./useCadence";
 import { pageOf, type Work } from "./useRoutineActions";
@@ -154,9 +155,11 @@ export function RoutineList({ now, needs, next, routines, wakeups, finished, pre
   });
   const night = schedules.nights?.[0];
   const nightWord = !night ? "" : night.state === "failed" ? t("routines.state.failed") : night.state === "running" ? t("routines.state.running") : night.notes?.length ? t("routines.night.learned", { count: night.notes.length }) : t("routine.result.nothing_new");
+  const nightAt = schedules.night_shift_time ? clock(`2000-01-01T${schedules.night_shift_time}`) : "";
+  const nightWhen = (schedules.night_shift_every ?? 1) > 1 ? `${nightGap(schedules.night_shift_every ?? 1)}, ${nightAt}` : nightAt;
   const lines: Line[] = [
     ...(schedules.night_shift_time ? [{
-      key: "night", testid: "night-shift", name: schedules.night_shift_name ?? "", starts: t("routines.night.about"), place: at(ofClock(schedules.night_shift_time), clock(`2000-01-01T${schedules.night_shift_time}`), schedules.night_shift_enabled ? undefined : "paused"), off: !schedules.night_shift_enabled,
+      key: "night", testid: "night-shift", name: schedules.night_shift_name ?? "", starts: t("routines.night.about"), place: at(ofClock(schedules.night_shift_time), nightWhen, schedules.night_shift_enabled ? undefined : "paused"), off: !schedules.night_shift_enabled,
       end: night ? <span className={night.state === "failed" ? "font-medium text-status-warning" : "text-ink-muted"}>{t("routines.last", { result: nightWord, when: ranOn(night.time) })}</span> : <span className="text-ink-muted">{t("routine.never")}</span>,
       toggle: (on: boolean) => defaults.mutate({ night_shift_enabled: on }), onOpen: onOpenNights,
     }] : []),

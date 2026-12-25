@@ -143,8 +143,9 @@ A note is dropped unless:
 
 | Where it came from | Saved as |
 |---|---|
-| A **fact** in the person's own words, in a chat that read no mail, files or room | **active**: used from the next run, with Undo |
-| The same, in a chat that did read other people's text | proposed |
+| A **fact** in the person's own words, in their own chat, whatever it read | **active**: used from the next run, with Undo |
+| A plain **fact** an agent or its tools found, backed by what they showed | **active**, topic "found" |
+| Anything said in a room | proposed |
 | Anything guessed from behaviour or feedback | proposed |
 | Any **instruction** (it changes how agents behave) | proposed |
 | "#12 changed", where the person wrote or edited #12 | proposed beside it. Theirs stays as it is |
@@ -161,7 +162,7 @@ Proposed notes are on the Memory page and reach no agent. How they get answered 
 3. Only then is the model asked for one sentence: what the work is, and when it tends to happen.
 4. It's saved as a proposed **habit**. Turning it into a routine is `create_routine`, which already proposes, tries and waits for Keep.
 
-### 4.6 Tidying, once a week
+### 4.6 Tidying, each night
 
 No new reading. Over Night shift's own notes only:
 
@@ -250,7 +251,7 @@ Each ships alone on its own branch, passes `make check` with the fake model, and
 - **`memory_versions.author`** says who wrote each version. That's how a row the person edited is told from Night shift's own.
 - **Own words:** code, quoted lines, pasted emails and chats, letters and long blocks are cut before the model sees a message, and what's left of such a message only proposes.
 - **Active needs more than a quote:** every name and number in the note must be in the sentence, most of its words too, with no maybe, no "today", no opposite. Otherwise it's proposed.
-- **A chat is clean** only if every tool it used is on a short list that shows nobody else's words, so a new tool is unsafe until it's added.
+- **A chat is clean** unless others speak in it (a room). Until 2026-12-25 one that read mail or files wasn't; see Step 7.
 - **A suggestion of Night shift's own becomes active** when the person later says it outright in a clean chat. Seen again and again as a guess, it never does.
 - **A chat stays out when it opened, or had attached, mail kept from the AI.** Mail only listed in it doesn't count (2026-12-23): Posty is given the day in every chat, and one email of it filed away later kept them all out.
 - **At 10 new notes** the run stops without moving that chat's cursor, and the next night carries on there.
@@ -312,6 +313,15 @@ Each ships alone on its own branch, passes `make check` with the fake model, and
 - **Said again, an expired note is back**, with its evidence. Only guessed at again, one that was in use waits as a new suggestion.
 - **Expired suggestions** aren't asked about.
 
+### Step 7. Posty's side, each night (2026-12-25)
+
+- **Posty's answers and tool results are read too**, in a model call of their own (`prompts/night-found.md`), under the same cursor per chat. The person's words are never judged together with other people's text.
+- **A found fact must be backed** by what the tools showed. An order, a secret, a private topic or a guess about the person isn't kept as a fact.
+- **Order of a night:** corrections, tidying, chats, habits, drafts.
+- **Tidying runs each night.** Pairs already compared are in `night_checked` and are compared again only when one of them changes. Found notes don't expire.
+- **How often** is `night_every`, 1 to 7 days, at the time in its own schedule row. A new time is kept even on a day it already ran (`night_moved`).
+- **What it learned** is on its own sheet on Routines, with Undo per note. Not on Today (the person, 2026-12-26).
+
 **Order:** 1, then 2. After that 3, 4, 5 and 6 are independent, but all touch `night_shift.py`, so one at a time.
 
 **Parked with "how Posty asks":** a "Learned last night" list on Today, keeping or dismissing there, and asking. Known problem to fix then: the present question goes on the first reply after the brief in **any** chat, a room's included (`asks.moment`).
@@ -338,7 +348,7 @@ The real-model runs spend the ChatGPT allowance, so each is asked for first. The
 | It learns something wrong and it's used everywhere | only quoted facts are used by themselves; each shows its source and has Undo |
 | A true quote, wrongly understood ("Ravi is my manager for this one") | the quote is kept beside the note; "nothing" is the usual answer; measured in §9 |
 | A pasted email read as the person's own words | chats that read other people's text only propose. Text pasted into a clean chat isn't caught by that, so long pasted blocks are left out of what counts as their words |
-| Memory fills with trivia | 10 a night, the "still useful in a month" test, weekly tidying |
+| Memory fills with trivia | 10 a night, the "still useful in a month" test, nightly tidying |
 | It feels like being watched | topics it never notes (4.2), everything visible, one switch |
 | It costs too much | nothing new means no call; one small prompt per batch; its own line on the meter |
 | It slows the morning | the brief waits 10 minutes at most, and a chat always goes first |

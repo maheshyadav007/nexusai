@@ -29,7 +29,7 @@ from langchain_core.tools import InjectedToolCallId, StructuredTool
 from langgraph.types import interrupt
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from nexusai.contracts.agent import MemoryTopic
+from nexusai.contracts.agent import MemoryRow, MemoryTopic
 from nexusai.contracts.documents import DocumentLibrary, DocumentPreview, GetDocument, ListDocuments
 from nexusai.contracts.mail import (
     Draft,
@@ -52,6 +52,7 @@ from nexusai.modules.agent import (
     clock,
     drafts,
     file_search,
+    findings,
     gateway,
     installs,
     jobs,
@@ -558,6 +559,33 @@ def _after_call(ctx: Context, session: str, tool: str, tool_input: str, result: 
     team.pause_for_repeat(ctx, session, f"{tool}: {tool_input[:120]}")
 
 
+# The searches of mail in each session's current run: its turn, what they brought, how many in a row
+# brought nothing new, and the last one asked.
+_SEARCHED: dict[str, tuple[int | None, set[str], int, str]] = {}
+# After this many, more wording is unlikely to help. A model asked for a date nobody wrote down
+# searched six times (2026-12-26).
+BARREN = 2
+
+
+def _nothing_new(ctx: Context, session: str, asked: str, result: str) -> str:
+    """The result, and after a few searches that brought nothing new, word to stop there. The very
+    same search again reads the same as before, or the catch for a run stuck on one call misses it."""
+    with ctx.bus.db.transaction() as tx:
+        turn = gateway.open_turn(tx, session)
+    held = _SEARCHED.get(session)
+    before, barren, last = held[1:] if held is not None and held[0] == turn else (set(), 0, "")
+    brought = {m.group(2) for m in citations.MARKER.finditer(result) if m.group(1) == "mail"}
+    if asked != last:
+        barren = 0 if brought - before else barren + 1
+    _SEARCHED[session] = (turn, before | brought, barren, asked)
+    if barren < BARREN:
+        return result
+    return (
+        f"{result}\n{barren} searches in a row found nothing new. If what you have doesn't answer it,"
+        " say it isn't in their mail instead of searching again. Search on only for something else."
+    )
+
+
 def _resolve(ctx: Context, session: str, requested: str) -> Path:
     """Relative paths start in the session's work folder: its task tree's shared folder, else its
     own scratch folder. The policy checks the real location."""
@@ -766,6 +794,8 @@ class _Search(BaseModel):
 
 
 # Per-run limits: the tools' share of memory_rows.LIMITS (IL-34).
+# How many suggestions read_memory adds to what it finds.
+MOST_GUESSES = 5
 LIMITS = {name: memory_rows.LIMITS[name] for name in ("write_memory", "read_memory")}
 # How many conversations one read_thread call takes. They share one tool output, so each gets less.
 MAX_THREADS_PER_READ = 10
@@ -1198,15 +1228,18 @@ class _WriteMemory(BaseModel):
     topic: MemoryTopic = Field(
         default="",
         description="What it's about. me: who they are. person: someone they work with. project:"
-        " what it is, who's in it. style: how they like things done. Empty if none fits.",
+        " what it is, who's in it. style: how they like things done. found: what you worked out"
+        " with tools, not what they said: a link or path, a fact about a project, the way that"
+        " worked. It's used from the next chat, with no quote needed. Empty if none fits.",
     )
     scope: _MemoryScope = Field(default_factory=_MemoryScope)
     evidence: list[str] = Field(
         default_factory=list,
         max_length=20,
         description="Their exact words from this chat, quoted, when it is what they said; or ids"
-        " from read_feedback. Leave it empty for something you only noticed: it is then kept as"
-        " a suggestion they confirm later.",
+        " from read_feedback. With topic found, the marker of the mail or document it's from, if"
+        " any. Leave it empty for something you only noticed about them: it is then kept as a"
+        " suggestion they confirm later.",
     )
     replaces: int | None = Field(
         None, description="The id of a memory this changes, from read_memory, so it isn't doubled."
@@ -1311,13 +1344,13 @@ MIN_QUOTED_WORDS = 3
 MEMORY_AGENT = {"everyone": "all", "lead": "session", "posty": "session", "brief": "daily-prep"}
 
 
-def write_status(agent: str, quoted: bool, read_mail: bool) -> str:
-    """Who is behind a write decides its status (decision 3): the person's words quoted in a
-    chat that read no mail make it active; in one that did, the person sees it first; anything
-    else, and anything the Mail agent writes, is proposed."""
+def write_status(agent: str, quoted: bool, read_mail: bool, kind: str = "instruction") -> str:
+    """Who is behind a write decides its status (decision 3): the person's words quoted make it
+    active, except that an instruction from a chat that read mail is shown to the person first;
+    anything else, and anything the Mail agent writes, is proposed."""
     if agent == "mail" or not quoted:
         return "proposed"
-    return "ask" if read_mail else "active"
+    return "ask" if read_mail and kind != "fact" else "active"
 
 
 class _SearchDocuments(BaseModel):
@@ -2371,7 +2404,8 @@ def build_tools(
         by: str = "words",
     ) -> str:
         if by == "meaning" and "search" in by_meaning:
-            return by_meaning["search"](query, tool_call_id, scope="mail", page=page)
+            found = by_meaning["search"](query, tool_call_id, scope="mail", page=page)
+            return _nothing_new(ctx, session, f"{query} {page}", found)
 
         def work() -> str:
             wanted = SearchMail(
@@ -2414,7 +2448,7 @@ def build_tools(
                 or "Nothing has these words. Try fewer words, or search_mail by meaning for the topic."
             )
 
-        return _guarded(
+        result = _guarded(
             ctx,
             session,
             tool_call_id,
@@ -2427,6 +2461,10 @@ def build_tools(
             work,
             marks_untrusted=True,
         )
+        if "<untrusted>" not in result:
+            return result  # refused or failed, so it wasn't searched
+        asked = f"{query} {sender} {after} {before} {has_attachment} {folder} {page}"
+        return _nothing_new(ctx, session, asked, result)
 
     def read_recipients(
         thread_id: int, tool_call_id: str, contains: str | None = None, offset: int = 0
@@ -3493,10 +3531,13 @@ def build_tools(
 
     def _past_limit(name: str) -> str | None:
         used[name] += 1
-        if used[name] <= LIMITS[name]:
+        # A chat may teach more than one mail does.
+        chats = name == "write_memory" and cards.engine(ctx.bus.db, _speaker()) == "session"
+        most = memory_rows.LIMITS["write_memory_chat"] if chats else LIMITS[name]
+        if used[name] <= most:
             return None
         return results.not_done(
-            f"{name} was already called {LIMITS[name]} times in this run, the most it may",
+            f"{name} was already called {most} times in this run, the most it may",
             "limit",
             changed="",
             next_move="Don't call it again; carry on with the task or answer the person.",
@@ -3509,6 +3550,73 @@ def build_tools(
             return f"Memory {id} wasn't asked about in this chat, or it's already decided."
         row = memory_rows.resolve(ctx, id, answer, text, actor="person", origin="chat")  # type: ignore[arg-type]  # schema limits answer
         return f"Memory {id} is now {row.status}. Thank them in a few words; don't repeat it."
+
+    def _keep_finding(
+        speaker: str, text: str, evidence: list[str], replaces: int | None, forget: bool
+    ) -> str:
+        """Kept for the agent that found it (Posty reads every agent's), with the chat it's from
+        and the mail or documents it names, when this run was shown them."""
+        turns = ctx.bus.db.fetch_all(
+            "SELECT id, text FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1",
+            (session,),
+        )
+        came_from = [
+            f"chat:{session}#{turn['id']} {' '.join(turn['text'].split())[:80]}" for turn in turns
+        ]
+        if turns:
+            shown = {
+                (row["kind"], row["ref"])
+                for row in ctx.bus.db.fetch_all(
+                    "SELECT kind, ref FROM agent_turn_sources WHERE turn = ?", (turns[0]["id"],)
+                )
+            }
+            named = citations.MARKER.finditer(" ".join([text, *evidence]))
+            came_from += [
+                citations.mark(m.group(1), m.group(2))
+                for m in named
+                if (m.group(1), m.group(2)) in shown
+            ]
+        kept = findings.keep(
+            ctx,
+            citations.MARKER.sub("", text),
+            source=cards.name(ctx.bus.db, speaker),
+            agent=cards.engine(ctx.bus.db, speaker),
+            evidence=came_from,
+            replaces=replaces,
+            forget=forget,
+        )
+        number = kept.row.id if kept.row else replaces
+        match kept.outcome:
+            case "kept":
+                return f"Noted as memory {number}, used from the next chat. No need to mention it."
+            case "changed":
+                return f"Changed memory {number}, used from the next chat. No need to mention it."
+            case "stopped":
+                return f"Stopped using memory {number}. Carry on."
+            case "known":
+                return f"Already known as memory {number}. Carry on."
+            case "declined":
+                return "They already said no to this. Nothing more to do."
+            case "personal":
+                return results.not_done(
+                    "that's too personal or secret to keep",
+                    "bad_input",
+                    next_move="Carry on without saving it.",
+                )
+            case "order":
+                return results.not_done(
+                    "that says what to do, and only the person can set a rule",
+                    "bad_input",
+                    next_move="If it's a fact, write it as one, like 'The report is at…'. If they"
+                    " asked for it, use kind instruction and quote their words.",
+                )
+            case "not_yours":
+                return results.not_done(
+                    f"memory {replaces} isn't something an agent found, so changing it needs their"
+                    " own words, quoted",
+                    "bad_input",
+                    next_move="Leave replaces out to keep this beside it.",
+                )
 
     def write_memory(
         text: str,
@@ -3545,7 +3653,10 @@ def build_tools(
             len(_plain_words(q).split()) >= MIN_QUOTED_WORDS and _plain_words(q) in said
             for q in quotes
         )
-        status = write_status(speaker, quoted, _is_untrusted(ctx, session))
+        engine = cards.engine(ctx.bus.db, speaker)
+        if findings.is_finding(engine, kind, topic, text, quoted):
+            return _keep_finding(speaker, text, evidence or [], replaces, forget)
+        status = write_status(engine, quoted, _is_untrusted(ctx, session), kind)
         who = "every agent" if target == "all" else cards.name(ctx.bus.db, target)
         where = f"{who} › Your {'instructions' if kind == 'instruction' else 'memory'}"
         old = None
@@ -3663,13 +3774,28 @@ def build_tools(
         if query.strip():
             meaning = recall.meaning(query, 20)
             rows = recall.rank(rows, query, None, memory, meaning).ranked
-        text = "\n".join(
-            f"[memory:{r.id}] {r.kind}, for {r.agent}"
-            + (f", about {', '.join(r.who)}" if r.who else "")
-            + (", expired" if r.expired else "")
-            + f": {r.text}"
-            for r in rows
-        )
+            if status == "active":
+                # A hint nobody confirmed is better than none, said to be one. Setup's notes on
+                # senders are left out: there are hundreds, and they'd bury the rest.
+                guesses = [
+                    row
+                    for row in memory_rows.listing(ctx, status="proposed", kind=kind)
+                    if memory.reads_row(row) and not row.expired and row.source != "Setup"
+                ]
+                rows += recall.rank(guesses, query, None, memory, meaning).ranked[:MOST_GUESSES]
+
+        def shown(r: MemoryRow) -> str:
+            line = (
+                f"[memory:{r.id}] {r.kind}, for {r.agent}"
+                + (f", about {', '.join(r.who)}" if r.who else "")
+                + (", expired" if r.expired else "")
+                + (", suggested, not confirmed" if r.status != status else "")
+                + f": {r.text}"
+            )
+            ours = r.status == "active" and r.topic != memory_rows.FOUND
+            return line if ours or status != "active" else _untrusted(line)
+
+        text = "\n".join(shown(r) for r in rows)
         if not text:
             return "Nothing found."
         found = paging.part(text, offset, "read_memory", f'query="{query}"' if query else "")
@@ -4315,13 +4441,14 @@ def build_tools(
             _WriteMemory,
             'Keep a lasting instruction ("always", "never", "from now on") or fact the person'
             " gives, for the agent it's for. Their words quoted in evidence save it at once;"
-            " anything you only noticed is kept as a suggestion for them to confirm.",
+            " what you found out yourself (topic found) is saved at once too. Anything else you"
+            " only noticed is kept as a suggestion for them to confirm.",
         ),
         (
             read_memory,
             _ReadMemory,
             "Look up what's remembered about the person and their world: by words, id, kind or"
-            " status. What you were given came from a simple search, so more may exist.",
+            " status. The app already searched it with their message, so use other words.",
         ),
         *suggesting,
         (

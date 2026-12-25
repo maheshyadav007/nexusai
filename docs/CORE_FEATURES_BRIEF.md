@@ -154,7 +154,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-24 🟡 Posty looks at scans and mail pictures
 - PC-25 ☑️ A source number shows the exact lines
 - PC-26 ☑️ Finished wake-ups with Show completed
-- PC-27 ☑️ Night shift among the built-in ones
+- PC-27 ☑️ Night shift among the built-in ones: how often, what time, what it learned
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email
@@ -279,7 +279,10 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-49 ☑️ Each part besides learning from chats has its own switch · M10 Consolidator (Night shift)
 - IL-50 🟡 Work you ask for again and again becomes a proposed habit · M10 Consolidator (Night shift)
 - IL-51 🟡 What you change in Posty's drafts becomes a proposed style note · M10 Consolidator (Night shift)
-- IL-52 🟡 Weekly tidying of its own notes, never yours, all undoable · M10 Consolidator (Night shift)
+- IL-52 🟡 Nightly tidying of its own notes, never yours, all undoable · M10 Consolidator (Night shift)
+- IL-53 ☑️ What an agent finds is noted and used from the next chat, with Undo · M3 Memory
+- IL-54 🟡 Memory and documents looked up together before Posty starts · M5 Recall, M6 Context
+- IL-55 ☑️ Night shift reads Posty's side too, every 1 to 7 days at your time, Undo per note · M10 Consolidator (Night shift)
 
 ## 18. Documents
 - DC-1 ☑️ One list: name, from, type, when

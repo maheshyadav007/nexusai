@@ -54,7 +54,7 @@ def test_a_part_left_out_of_the_file_is_off(
     assert "About the person" in layers(client) or "Who you are" in layers(client)
     order = list(layers(client))
     monkeypatch.setattr(recall, "context_of", lambda agent: ["role", "system"])
-    assert list(layers(client)) == ["Agent prompt", "System prompt"] != order
+    assert list(layers(client, text="hello")) == ["Agent prompt", "System prompt"] != order
 
 
 def test_pushed_rows_come_with_a_header_saying_what_and_why(
@@ -63,7 +63,7 @@ def test_pushed_rows_come_with_a_header_saying_what_and_why(
     """IL-28."""
     save_fact(client, script)
     memory = layers(client, text="Who owns the modem bugs?")["Memory"]
-    assert memory.startswith("Pushed: 0 instructions, 1 facts (matched on")
+    assert memory.startswith("Searched for this run: 0 instructions, 1 facts (matched on")
     assert "read_memory" in memory and "Arun owns the modem bugs" in memory
 
 

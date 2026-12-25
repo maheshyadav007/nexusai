@@ -481,6 +481,7 @@ agent_module = Module(
         memory_rows.REPLACED_MIGRATION,
         night_shift.MIGRATION,
         night_shift.READ_AGAIN_MIGRATION,
+        night_shift.CHECKED_MIGRATION,
         wakeups.MIGRATION,
         routines.OUTCOME_MIGRATION,
         wakeups.WAITS_MIGRATION,
@@ -1757,6 +1758,8 @@ def _schedule_list(ctx: Context) -> ScheduleList:
         night_shift_enabled=scheduler.built_in_on(ctx, scheduler.NIGHT_KIND),
         night_shift_name=cards.name(ctx.bus.db, night_shift.AGENT),
         night_shift_time=night[0]["time"] if night else None,
+        night_shift_every=night_shift.every(ctx.bus.db),
+        night_shift_next=night_shift.next_run(ctx.bus.db),
         nights=night_shift.nights(ctx.bus.db),
         night_parts={part: night_shift.part_on(ctx, part) for part in get_args(NightPart)},
     )
@@ -2476,10 +2479,17 @@ def set_defaults(command: SetDefaults, ctx: Context) -> ScheduleList:
         scheduler.set_built_in(ctx, scheduler.BRIEF_KIND, command.morning_brief_enabled)
         if _scheduler:
             _scheduler.poke()
+    if command.night_shift_time is not None:
+        scheduler.set_built_in_time(ctx, scheduler.NIGHT_KIND, command.night_shift_time)
+        scheduler.set_default(ctx, night_shift.MOVED_KEY, memory_rows.now())
+        if _scheduler:
+            _scheduler.poke()
     if command.night_shift_enabled is not None:
         scheduler.set_built_in(ctx, scheduler.NIGHT_KIND, command.night_shift_enabled)
         if _scheduler:
             _scheduler.poke()
+    if command.night_shift_every is not None:
+        scheduler.set_default(ctx, night_shift.EVERY_KEY, str(command.night_shift_every))
     for part, on in (command.night_parts or {}).items():
         scheduler.set_default(ctx, f"night_{part}", on)
     with ctx.bus.unit_of_work() as work:

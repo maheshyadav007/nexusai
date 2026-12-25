@@ -8,6 +8,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from nexusai.kernel.config import Config
+from nexusai.modules.agent import memory_rows
 from nexusai.modules.agent.providers import TextChunk, ToolCall
 from test_agent_work import (
     Script,
@@ -105,12 +106,14 @@ def test_the_same_thing_again_adds_evidence_not_a_row(client: TestClient, script
 def test_write_memory_past_its_limit_is_refused_and_changes_nothing(
     client: TestClient, script: Script
 ) -> None:
-    calls = [[write(f"Fact number {n} about the cafeteria", [], "fact")] for n in range(4)]
+    most = memory_rows.LIMITS["write_memory_chat"]
+    floors = [chr(ord("A") + n) * 3 for n in range(most + 1)]
+    calls = [[write(f"The cafeteria on floor {f} is open", [], "fact")] for f in floors]
     script.replies = [*calls, [TextChunk("ok")]]
     session = client.post("/api/commands/session.create", json={}).json()["id"]
     with client.stream("POST", "/api/sessions/chat", json={"id": session, "text": "go"}) as r:
         list(r.iter_lines())
-    assert len(rows(client)) == 3
+    assert len(rows(client)) == most
     assert "the most it may" in script.requests[-1].messages[-1].text
 
 

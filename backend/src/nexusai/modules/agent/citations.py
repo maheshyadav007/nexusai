@@ -1,5 +1,6 @@
 """What a turn actually read, so an answer can only cite that, and titles never come from a model."""
 
+import json
 import re
 from typing import Any
 
@@ -21,7 +22,10 @@ CREATE TABLE agent_turn_sources (
 MESSAGE = re.compile(r"^m(\d+)$")
 CITED = (MAIL, DOCUMENT, MATTER, TASK, REMINDER)
 _KINDS = "|".join(CITED)
-_STARTS = "|".join(sorted({kind[:size] for kind in CITED for size in range(1, len(kind) + 1)}))
+# A note is shown to the model with its address, but it's no source: where it was read is.
+NOTE = "memory"
+_MARKED = (*CITED, NOTE)
+_STARTS = "|".join(sorted({kind[:size] for kind in _MARKED for size in range(1, len(kind) + 1)}))
 # The words that prove it, copied by the model: [doc:u:3#p2 "within 30 days"]. Only shown once found
 # in the document (`proof`).
 _OPENS = '["“]'
@@ -29,13 +33,17 @@ QUOTED = rf'(?:\s+{_OPENS}([^\]\n]{{1,300}}?)["”]\s*)?'
 MARKER = re.compile(rf"\[({_KINDS}):([^\]\s#]{{1,200}})(?:#([^\]\s]{{1,40}}))?{QUOTED}\]")
 # The start of a marker that may finish in the next chunk of a stream.
 PARTIAL = re.compile(
-    rf"\[(?:{_STARTS}|(?:{_KINDS}):[^\]\s]{{0,240}}(?:\s+(?:{_OPENS}[^\]\n]{{0,310}})?)?)?$"
+    rf"\[(?:{_STARTS}|(?:{'|'.join(_MARKED)}):[^\]\s]{{0,240}}(?:\s+(?:{_OPENS}[^\]\n]{{0,310}})?)?)?$"
 )
 # A key written bare, outside a marker: task:88, thread:12, or a document's m:12:2. It's internal,
 # so it's never shown: it becomes a citation when the turn read it, and goes otherwise.
-_NAMED = "matter|task|reminder|mail|thread|deadline"
+_NAMED = f"matter|task|reminder|mail|thread|deadline|{NOTE}"
 _OWN = r"(?<![\w\[/#:.@-])"
 RAW = re.compile(rf"{_OWN}(?:({_NAMED}):(\d+)|(?:doc:)?([muh]:\d+(?::\d+)?))(?![\w:])")
+# However it's written: [memory:3], [[memory:3]], <memory:3> or memory:3.
+NOTED = re.compile(
+    rf"\[\[?\s*{NOTE}:(\d+)\s*\]?\]|<\s*{NOTE}:(\d+)\s*>|{_OWN}{NOTE}:(\d+)(?![\w:])"
+)
 # The start of a bare key that may finish in the next chunk.
 _WORD_STARTS = "|".join(
     sorted(
@@ -54,14 +62,15 @@ DOUBLED = re.compile(rf"\[\s*({MARKER.pattern})\s*\]")
 # prompts only ever show [matter:11], but data reaches it inside <untrusted> tags and it borrows
 # their shape. It's the same marker, so it's read as one; a made-up one then goes like any other.
 _ANGLE_KINDS = f"{_KINDS}|thread"
+_ANGLE_MARKED = f"{_ANGLE_KINDS}|{NOTE}"
 ANGLED = re.compile(rf"<\s*((?:{_ANGLE_KINDS}):[^<>\s#]{{1,200}}(?:#[^<>\s]{{1,40}})?)\s*>")
 # The start of such a tag, or a marker whose outer ] or > may still come, at the end of a chunk.
 TAG_PARTIAL = re.compile(r"</?([a-zA-Z]{0,9})$")
-DOUBLED_PARTIAL = re.compile(rf"\[\s*{MARKER.pattern}\s*$")
+DOUBLED_PARTIAL = re.compile(rf"\[\s*(?:{MARKER.pattern}|\[{NOTE}:\d+\])\s*$")
 _ANGLE_STARTS = "|".join(
-    sorted({kind[:size] for kind in (*CITED, "thread") for size in range(1, len(kind) + 1)})
+    sorted({kind[:size] for kind in (*_MARKED, "thread") for size in range(1, len(kind) + 1)})
 )
-ANGLED_PARTIAL = re.compile(rf"<\s*(?:(?:{_ANGLE_KINDS}):[^<>\s]{{0,240}}|{_ANGLE_STARTS})$")
+ANGLED_PARTIAL = re.compile(rf"<\s*(?:(?:{_ANGLE_MARKED}):[^<>\s]{{0,240}}|{_ANGLE_STARTS})$")
 
 
 def held_from(text: str) -> int | None:
@@ -180,9 +189,18 @@ class Citations:
             return f"[{number}](#cite-{number}-{places.index((page, words)) + 1})"
         return f"[{number}](#cite-{number})"
 
+    def _noted(self, match: re.Match[str]) -> str:
+        """Where the note was read, or nothing: a note's own address means nothing to the person."""
+        from nexusai.modules.agent import memory_rows
+
+        rows = self.ctx.bus.db.fetch_all(
+            "SELECT evidence FROM memory WHERE id = ?", (int(next(filter(None, match.groups()))),)
+        )
+        return "".join(memory_rows.sources_in(json.loads(rows[0]["evidence"]))) if rows else ""
+
     def rewrite(self, text: str) -> str:
         # Two messages of one thread cited side by side are one source, so one number.
-        text = tidy(text)
+        text = tidy(NOTED.sub(self._noted, text))
         return REPEATED.sub(r"\1", RAW.sub(self._bare, MARKER.sub(self._replace, text)))
 
     def part(self) -> list[dict[str, Any]]:

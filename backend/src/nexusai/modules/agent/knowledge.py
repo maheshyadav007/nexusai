@@ -12,8 +12,10 @@ from nexusai.modules.agent import (
     briefs,
     cards,
     feedback,
+    first_look,
     mail_agent,
     memory_rows,
+    policy,
     prompts_builder,
     recall,
     signals,
@@ -36,7 +38,9 @@ TRUST = {
     "What you corrected": "yours",
     "The brief on Today now": "mixed",
     "Your day": "mixed",
+    "Documents that may help": "mixed",
     "What the mailbox shows": "counted",
+    "Where to look": "counted",
     "Memory": "yours",
 }
 
@@ -249,6 +253,27 @@ def agent_preview(ctx: Context, agent: str, text: str, thread: int | None = None
         tools=sorted(starting) if starting is not None else None,
         scratch="your scratch folder",
     )
+    # As a message typed to it would be looked up (runtime.py).
+    looking = (
+        first_look.start(
+            ctx,
+            text,
+            policy.mode_for_context(ctx.bus.db, {}),
+            starting if starting is not None else {"search_documents", "search_mail"},
+        )
+        if text and engine != "daily-prep"
+        else None
+    )
+    if looking is not None:
+        seen = looking.found()
+        pushed = [row["id"] for row in (layers[0].record or {}).get("pushed", [])]
+        where = first_look.where(seen, first_look.notes_for(ctx, text, pushed))
+        found = first_look.layer(seen.documents) if seen.documents else ""
+        layers += [
+            Layer(name, said)
+            for name, said in ((first_look.LAYER, found), (first_look.WHERE_LAYER, where))
+            if said
+        ]
     masking = DataGuard(ctx.bus.db, guards.load_rules(ctx.config.home))
     masked = [Layer(layer.name, masking.mask(layer.text)) for layer in layers]
     return MailPreview(

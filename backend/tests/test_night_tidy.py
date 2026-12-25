@@ -1,4 +1,4 @@
-"""Weekly tidying of Night shift's own notes (docs/NIGHT_SHIFT_PLAN.md §8, step 6)."""
+"""Nightly tidying of Night shift's own notes (docs/NIGHT_SHIFT_PLAN.md §8, step 6)."""
 
 # ruff: noqa: F811
 from typing import Any
@@ -32,24 +32,13 @@ def noted(text: str, days: float = 1, status: Any = "active", **more: Any) -> Me
     return memory_rows.get(ctx(), row.id)
 
 
-def a_week_on() -> None:
-    """The nights so far were a week ago."""
-    with ctx().bus.db.transaction() as tx:
-        if not tx.execute("SELECT 1 FROM night_runs").fetchone():
-            tx.execute(
-                "INSERT INTO night_runs (kind, state, started) VALUES ('nightly', 'done', '')"
-            )
-        tx.execute("UPDATE night_runs SET started = ?, finished = ?", (ago(8), ago(8)))
-
-
 def tidy() -> dict[int, MemoryRow]:
-    a_week_on()
     night()
     return {row.id: row for row in memory_rows.listing(ctx())}
 
 
-def weekly() -> list[Any]:
-    return sql("SELECT * FROM night_runs WHERE kind = 'weekly' ORDER BY id")
+def tidied() -> list[Any]:
+    return sql("SELECT * FROM night_runs WHERE kind = 'tidy' ORDER BY id")
 
 
 def test_duplicates_become_one_with_both_sets_of_evidence(
@@ -68,7 +57,7 @@ def test_duplicates_become_one_with_both_sets_of_evidence(
         assert now[gone.id].text == gone.text and now[gone.id].evidence == gone.evidence
     assert [r.id for r in memory_rows.in_scope(ctx(), "session", None, None)] == [used.id]
     assert not script.requests
-    [run] = weekly()
+    [run] = tidied()
     assert (run["state"], run["read"], run["counts"]) == ("done", 3, '{"merged": 2}')
 
 
@@ -240,21 +229,52 @@ def test_the_person_brings_an_expired_note_back(
     assert row.status == "active" and not row.expired and row.replaced_by is None
 
 
-def test_once_a_week_and_only_when_its_switch_is_on(client: TestClient, script: Wording) -> None:
+def test_only_when_its_switch_is_on(client: TestClient, script: Wording) -> None:
     noted("Nimbus is the new intranet", 91)
-    night()
-    assert not weekly()  # The first night has nothing a week old to go over.
     assert switch(client, tidy=False)["tidy"] is False
     tidy()
-    assert not weekly() and not rows()[0].expired
+    assert not tidied() and not rows()[0].expired
     switch(client, tidy=True)
-    night()
-    assert len(weekly()) == 1 and rows()[0].expired
-    noted("Atlas is the old intranet", 91)
-    night()
-    assert len(weekly()) == 1
     tidy()
-    assert len(weekly()) == 2
+    assert len(tidied()) == 1 and rows()[0].expired
+    tidy()
+    assert len(tidied()) == 1
+
+
+def test_two_notes_are_compared_once_and_again_when_one_changes(
+    client: TestClient, script: Wording, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second = noted("PLM releases in March"), noted("Orion releases in March")
+    compared: list[tuple[str, str]] = []
+    real = night_tidy.same_facts
+
+    def same(one: str, two: str) -> bool:
+        compared.append((one, two))
+        return real(one, two)
+
+    monkeypatch.setattr(night_tidy, "same_facts", same)
+    tidy()
+    assert len(compared) == 1
+    tidy()
+    assert len(compared) == 1
+    memory_rows.edit(
+        ctx(), second.id, second.version, author=night_shift.AGENT, status="active",
+        text="Releases PLM in March",
+    )  # fmt: skip
+    assert tidy()[second.id].replaced_by == first.id
+
+
+def test_what_agents_found_is_tidied_too_and_never_grows_old(
+    client: TestClient, script: Wording
+) -> None:
+    more: dict[str, Any] = {"source": "Posty", "author": "Posty", "topic": "found"}
+    link = noted("The PLM plan is at https://wiki.example/plm", 400, **more)
+    again = noted("The PLM plan is at https://wiki.example/plm", 1, **more)
+    theirs = noted("The PLM plan is at https://wiki.example/plm", 1, **more)
+    memory_rows.edit(ctx(), theirs.id, theirs.version, text=theirs.text)
+    now = tidy()
+    assert not now[link.id].expired and now[again.id].replaced_by == link.id
+    assert not now[theirs.id].expired
 
 
 def test_a_note_changed_meanwhile_is_left_for_the_next_night(
@@ -263,11 +283,11 @@ def test_a_note_changed_meanwhile_is_left_for_the_next_night(
     old = noted("Nimbus is the new intranet", 91)
     real = night_tidy.plan
 
-    def plan(own: list[MemoryRow]) -> Any:
-        found = real(own)
+    def plan(own: list[MemoryRow], checked: dict[int, int]) -> Any:
+        found = real(own, checked)
         memory_rows.edit(ctx(), old.id, old.version, text="Nimbus is the wiki")
         return found
 
     monkeypatch.setattr(night_tidy, "plan", plan)
     now = tidy()[old.id]
-    assert now.text == "Nimbus is the wiki" and not now.expired and not weekly()
+    assert now.text == "Nimbus is the wiki" and not now.expired and not tidied()

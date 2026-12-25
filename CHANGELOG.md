@@ -5,11 +5,14 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-25
 
 **New**
+- Posty remembers what it finds. Where a file is, a fact about a project or a way that worked is kept and used from your next chat, without asking. The chat says what was noted, with Undo, and it's all on the Memory page.
+- Before it starts on what you typed, Posty looks in its memory and your documents at the same time, so it needs fewer searches. It looks before it answers a question your mail can answer, and says so sooner when something isn't there.
+- Night shift now learns from what Posty found in your chats too, not only from what you said, and tidies its notes every night.
 - Messages is now called Messenger. Its rooms and links stay as they were.
 - To do is now called Tasks. Everything in it, and its links, stay as they were, and you can still say "to-do" to Posty.
 - Suggested tasks have a page of their own on Tasks, beside Day and Pinned, so they no longer bury your list. The ones with a past date are folded away, and the same ask from two mails is one line.
 - The options button on Tasks and on Routines has Show completed: what's finished shows crossed out in the same list, wake-ups included. Every section on both pages folds when you click its name, and stays that way.
-- Night shift is on Routines, under Built in. Open it to see what it learned each night.
+- Night shift is on Routines, under Built in. Open it to see what it learned each night, with Undo for each, and to choose how often it runs (Off, Daily, or every 2 to 7 days) and at what time.
 - When something is wrong, an icon at the top right says how many problems there are, and lists them with Fix it.
 - The left bar has icons of its own, drawn as if with a fountain pen, all in one ink. Rows are evenly spaced with icons and words in line, and the page you're on has a quiet grey mark and a solid icon. Point at Read by Posty or Kept private to see the arrow for their folders.
 

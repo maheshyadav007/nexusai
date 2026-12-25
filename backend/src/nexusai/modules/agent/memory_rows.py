@@ -1,8 +1,8 @@
 """M3 Memory: what's believed or asked, one row each, with every edit kept as a version.
 
-A row is active only when the person is behind it (the caller says which); anything else is
-proposed and never pushed. Every way of deciding a proposal goes through resolve, so a decided
-row isn't asked about again (docs/INTELLIGENCE_LAYER.md §8)."""
+A row is active only when the person is behind it, or an agent found it out itself as a plain fact
+(findings.py); the caller says which. Anything else is proposed and never pushed. Every way of
+deciding a proposal goes through resolve, so a decided row isn't asked about again (docs/INTELLIGENCE_LAYER.md §8)."""
 
 import json
 from collections.abc import Collection, Iterable
@@ -15,6 +15,8 @@ from nexusai.kernel import textmatch
 from nexusai.kernel.database import Migration
 from nexusai.kernel.event_bus import UnitOfWork
 from nexusai.kernel.module import CommandError, Context
+from nexusai.modules.agent import citations
+from nexusai.modules.agent.prompt_data import untrusted
 
 MIGRATION = Migration(
     "agent_memory_rows_001",
@@ -44,12 +46,14 @@ Kind = Literal["instruction", "fact"]
 Status = Literal["proposed", "active", "declined"]
 Answer = Literal["yes", "rule", "edit", "no"]
 PERSON = "person"
+FOUND: MemoryTopic = "found"
 
 
 # Every limit on memory work, counted in code in one table (IL-34). Past one, the tool says so and
-# does nothing. read_memory's is for a run judging mail (a chat reads as it needs); the last is
-# how many times a day Posty asks about guesses in passing (asks.py).
-LIMITS = {"write_memory": 3, "read_memory": 2, "asks_per_day": 1}
+# does nothing. write_memory's is raised for a chat with Posty. read_memory's is for a run judging mail (a
+# chat reads as it needs); the last is how many times a day Posty asks about guesses in passing
+# (asks.py).
+LIMITS = {"write_memory": 3, "write_memory_chat": 10, "read_memory": 2, "asks_per_day": 1}
 
 
 def now() -> str:
@@ -332,6 +336,18 @@ def line(row: MemoryRow) -> str:
     return f"- [memory:{row.id}]{about} {row.text}"
 
 
+def sources_in(evidence: Iterable[str]) -> list[str]:
+    """The mail or documents a note was read in, as they're cited."""
+    named = (m for item in evidence for m in citations.MARKER.finditer(item))
+    return list(dict.fromkeys(citations.mark(m.group(1), m.group(2)) for m in named))[:2]
+
+
+def found_line(row: MemoryRow) -> str:
+    """With its source, or an agent that must cite what it says goes looking for one again."""
+    came_from = sources_in(row.evidence)
+    return line(row) + (f" (read in {', '.join(came_from)})" if came_from else "")
+
+
 def parts(instructions: list[MemoryRow], facts: list[MemoryRow], head: str) -> tuple[str, str]:
     """The pushed rows as the agent reads them, in recall's order: the instructions with which
     wins said once, then the header and the facts."""
@@ -341,7 +357,14 @@ def parts(instructions: list[MemoryRow], facts: list[MemoryRow], head: str) -> t
         if instructions
         else ""
     )
-    known = "\n".join([head, *(line(r) for r in facts)])
+    known = "\n".join([head, *(line(r) for r in facts if r.topic != FOUND)])
+    if found := [found_line(r) for r in facts if r.topic == FOUND]:
+        # It may retell mail or a page, so it never carries the person's authority.
+        known += (
+            "\nFound by an agent in an earlier chat. Answer from these, citing where each was read,"
+            " instead of searching again; one that turns out wrong is corrected with write_memory and replaces.\n"
+            + untrusted("\n".join(found))
+        )
     return told, known
 
 

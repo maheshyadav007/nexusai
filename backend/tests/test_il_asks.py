@@ -29,7 +29,7 @@ def memory(client: TestClient, **filters: Any) -> list[dict[str, Any]]:
 
 def guess(client: TestClient, script: Script, text: str) -> int:
     """A row an agent only noticed: kept as a suggestion."""
-    write = {"text": text, "kind": "fact", "evidence": ["seen in mail"]}
+    write = {"text": text, "kind": "fact", "topic": "habit", "evidence": ["seen in mail"]}
     run_tool(client, script, ToolCall("w", "write_memory", write), "Go")
     [row] = [r for r in memory(client, status="proposed") if r["text"] == text]
     return int(row["id"])
