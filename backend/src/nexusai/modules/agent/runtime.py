@@ -1152,12 +1152,12 @@ class SessionRuntime:
         if origin == PERSON and not subagent and "ask-in-passing" in recall.context_of(engine):
             waiting = asks.open_in(self.ctx, session)
             if waiting:
-                layers.append(Layer("Ask in passing", asks.waiting_layer(waiting)))
+                layers.append(Layer("Ask in passing", asks.waiting_layer(waiting), fresh=True))
                 shown = None if shown is None else shown | {"answer_suggestions"}
             else:
                 question, _ = asks.ask(self.ctx, session, turn["id"] if turn else None)
                 if question:
-                    layers.append(Layer("Ask in passing", question))
+                    layers.append(Layer("Ask in passing", question, fresh=True))
         # The person's connectors are sent in full while they're few; past that, by name, found
         # with find_tools like any other tool (TODO item 42).
         names = [tool.name for tool in built]
@@ -1228,7 +1228,7 @@ class SessionRuntime:
             if seen.documents:
                 if layers[0].record is not None:
                     layers[0].record["documents"] = [document.key for document in seen.documents]
-                layers.append(Layer(first_look.LAYER, first_look.layer(seen.documents)))
+                layers.append(Layer(first_look.LAYER, first_look.layer(seen.documents), fresh=True))
             # Like what a tool showed, each document and each note's source can be cited.
             with self.db.transaction() as tx:
                 for layer in layers:
@@ -1240,13 +1240,13 @@ class SessionRuntime:
             # What Today shows, fresh for every run, after the cached layers. What it names can
             # be cited, like what a tool showed.
             day = mail_agent.your_day(self.ctx)
-            layers.append(Layer("Your day", day))
+            layers.append(Layer("Your day", day, fresh=True))
             if turn is not None:
                 with self.db.transaction() as tx:
                     citations.shown(tx, turn["id"], day)
         if where:
             # Close to the question, after everything that could answer it.
-            layers.append(Layer(first_look.WHERE_LAYER, where))
+            layers.append(Layer(first_look.WHERE_LAYER, where, fresh=True))
         if subagent:
             card = cards.card(self.db, agent)
             kept = set(card.subagent_context) if card is not None else set()
@@ -1263,15 +1263,16 @@ class SessionRuntime:
             ]
         if their_task is not None:
             # The task as it stands now, after the cached layers.
-            layers.append(Layer("Task", their_task))
+            layers.append(Layer("Task", their_task, fresh=True))
         elif engine == "session" and (letters := prepared.layer(self.ctx, session)):
-            layers.append(Layer("Messages", letters))
+            layers.append(Layer("Messages", letters, fresh=True))
         # Last, because it changes: open tasks, then the time.
         live = team.live_block(self.db, agent)
         layers.append(
             Layer(
                 "This run",
                 f"{note}\n{live + chr(10) if live else ''}Now: {now.strftime('%A %d %B %Y %H:%M')} ({zone or now.tzname()}); {now.isoformat(timespec='minutes')}",
+                fresh=True,
             )
         )
         # The chat's own choice, then the agent's definition, then the one chosen in Settings.

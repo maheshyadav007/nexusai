@@ -61,6 +61,19 @@ def memory(on: bool) -> Iterator[None]:
         memory_rows.listing, found_answer.parts, tools.withheld_for = kept
 
 
+def calls_since(ctx: Context, first_call: int) -> list[list[Any]]:
+    """Each call: its run, agent, input and cached tokens. A run's first call shows whether the
+    start of the prompt is reused from the run before."""
+    return [
+        [row["turn"], row["agent"], row["input_tokens"], row["cached_tokens"]]
+        for row in ctx.bus.db.fetch_all(
+            "SELECT turn, agent, input_tokens, cached_tokens FROM model_calls"
+            " WHERE id > ? ORDER BY id",
+            (first_call,),
+        )
+    ]
+
+
 @contextmanager
 def scratch_home() -> Iterator[tuple[Context, Path]]:
     with tempfile.TemporaryDirectory(prefix="nexusai-eval-") as folder:

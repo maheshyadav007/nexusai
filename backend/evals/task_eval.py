@@ -290,7 +290,7 @@ def run(play: Callable[[World], None], provider: Any = None, *, model: str = "",
                 right = sum(held for _, held in world.checks)
                 return {
                     "model": name, "effort": effort, "right": f"{right} of {len(world.checks)}", "checks": world.checks,
-                    "tokens": scratch.tokens_since(ctx, first), "plan_used": scratch.used_percent(before, scratch.plan_usage()),
+                    "tokens": scratch.tokens_since(ctx, first), "calls": scratch.calls_since(ctx, first), "plan_used": scratch.used_percent(before, scratch.plan_usage()),
                     "task": world.task() if world.number else None,
                     "asked": world.asked, "still_asking": world.open_asks(), "extra": world.extra,
                     "said": [json.loads(r["part"]).get("delta", "") if r["kind"] == "text-delta" else "\n--\n" for r in ctx.bus.db.fetch_all("SELECT part, json_extract(part, '$.type') AS kind FROM agent_parts WHERE json_extract(part, '$.type') IN ('text-start', 'text-delta') ORDER BY id")],

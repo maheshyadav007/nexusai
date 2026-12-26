@@ -262,7 +262,10 @@ def _look(ctx: Context, runtime: Any, task: Task) -> None:
         finish(ctx, task)
         return
     if _unseen(db, task.id):
-        pulse(ctx, runtime, task, ANSWER)
+        # After a run that failed it waits for the person or for news. Starting by itself, it would
+        # fail again at once, until the day's runs are used up.
+        if not (task.needs and _failed(db, task)):
+            pulse(ctx, runtime, task, ANSWER)
         return
     if task.ready or task.needs or task.waiting:
         return
@@ -282,6 +285,13 @@ def _look(ctx: Context, runtime: Any, task: Task) -> None:
         need(ctx, task, STUCK)
     else:
         pulse(ctx, runtime, task, CARRY_ON)
+
+
+def _failed(db: Database, task: Task) -> bool:
+    last = db.fetch_all(
+        "SELECT failure FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1", (task.chat,)
+    )
+    return bool(last and last[0]["failure"])
 
 
 def _current(task: Task) -> int:
