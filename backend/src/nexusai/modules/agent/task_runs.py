@@ -1015,7 +1015,7 @@ def update_steps(ctx: Context, task: Task, steps: list[dict[str, Any]]) -> str:
         said += " " + ". ".join(refused) + ". End with what you have. You're woken when it comes."
     if done == len(after.steps):
         said += "\n" + "\n".join(f"- {s.text}: {s.result or 'done'}" for s in after.steps) + "\n"
-        said += f'Check it against "Done when: {after.done_when}". If that holds, call save_checkpoint with the outcome as summary, any table first. That finishes the task.'
+        said += f'Check it against "Done when: {after.done_when}". If that holds, call save_checkpoint with the whole answer as summary, any table first. That is all the person reads, so write it in markdown, a short heading and a list for each part, with links. That finishes the task.'
     return said
 
 
