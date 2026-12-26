@@ -91,6 +91,16 @@ INTERVIEW_STARTED = "interview_started"
 INTERVIEW_AGENT = "interview"
 
 
+def line_up_schedule(ctx: Context, event: str, schedule: int, manual: bool = False) -> None:
+    """Puts a due routine in line. It's saved, so it starts after a restart too."""
+    with ctx.bus.db.transaction() as tx:
+        tx.execute(
+            "INSERT OR IGNORE INTO trigger_runs (trigger, event, time, status, schedule, manual)"
+            " VALUES (?, ?, ?, 'pending', ?, ?)",
+            (SCHEDULE_TRIGGER, event, mail_agent._now(), schedule, int(manual)),
+        )
+
+
 class Triggers:
     """One thread hands out the waiting work. It never waits on a run: a finished run wakes it."""
 
@@ -194,12 +204,7 @@ class Triggers:
     # What sets work going
 
     def fire_schedule(self, event: str, schedule: int, manual: bool = False) -> None:
-        with self.ctx.bus.db.transaction() as tx:
-            tx.execute(
-                "INSERT OR IGNORE INTO trigger_runs (trigger, event, time, status, schedule, manual)"
-                " VALUES (?, ?, ?, 'pending', ?, ?)",
-                (SCHEDULE_TRIGGER, event, mail_agent._now(), schedule, int(manual)),
-            )
+        line_up_schedule(self.ctx, event, schedule, manual)
         self.wake.set()
 
     def on_event(self, event: AppEvent) -> None:

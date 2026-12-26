@@ -1,13 +1,64 @@
+import os
+import shutil
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
+from nexusai.api import app
 from nexusai.contracts.agent import Permissions
 from nexusai.kernel.config import Config, load_config
+from nexusai.kernel.database import Database, connect_raw, key_pragma
 from nexusai.modules.agent import task_hold
 from nexusai.modules.semantic import downloader
+
+TEMPLATE_KEY = "0" * 64
+
+
+def pytest_xdist_auto_num_workers() -> int:
+    """For `pytest -n auto`: tests mostly wait for the app, so two fit on each processor."""
+    return 2 * (os.cpu_count() or 1)
+
+
+@pytest.fixture(scope="session")
+def ready_databases(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
+    """Where this run keeps its ready-made databases, one for each set of migrations."""
+    folder = tmp_path_factory.mktemp("ready-databases")
+    yield folder
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+@pytest.fixture(autouse=True)
+def start_from_a_ready_database(ready_databases: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An app's new database is a copy of one with every migration done, because running them all
+    took a quarter of a second in each test. A database that's already there opens as it is, so
+    tests of upgrades and backups still run the app's own steps."""
+
+    def opened(path: Path, key: str) -> Database:
+        if not path.exists():
+            migrations = [
+                *app.BUS_MIGRATIONS,
+                *(m for module in app.MODULES for m in module.migrations),
+            ]
+            # A test can swap the modules, and then gets a database made for those.
+            name = f"{abs(hash(tuple((m.id, m.sql) for m in migrations)))}.db"
+            ready = ready_databases / name
+            if not ready.exists():
+                making = Database(ready_databases / f"making-{name}", TEMPLATE_KEY)
+                making.migrate(migrations)
+                making.close()
+                (ready_databases / f"making-{name}").rename(ready)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ready, path)
+            copy = connect_raw(path, TEMPLATE_KEY, isolation_level=None)
+            # The rekey rewrites the pages, so it's kept out of the log the app opens with.
+            copy.execute("PRAGMA journal_mode=DELETE")
+            copy.execute(f"PRAGMA rekey = {key_pragma(key)}")
+            copy.close()
+        return Database(path, key)
+
+    monkeypatch.setattr(app, "Database", opened)
 
 
 @pytest.fixture(autouse=True)
