@@ -114,7 +114,7 @@ test("PC-5 an approval in the chat says exactly what will happen, with Approve a
   await setPreset(request, "auto");
 });
 
-test("PC-30 every card in a chat has one look: a tone darker than the page, no border, the main button first at the left", async ({ page, request }) => {
+test("PC-32 every card in a chat has one look: a tone darker than the page, no border, the main button first at the left", async ({ page, request }) => {
   await setPreset(request, "auto");
   await ask(page, tool("create_tasks", { tasks: [{ title: "Compare the two quotes" }] }));
   await expect(page.getByTestId("result-card")).toBeVisible();
@@ -140,7 +140,7 @@ test("PC-30 every card in a chat has one look: a tone darker than the page, no b
     expect([...seen]).toHaveLength(1);
     expect([...seen][0]).toContain("| 0px | none |");
     expect([...seen][0]).not.toContain(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
-    await shot(page, `PC-30-${theme}`);
+    await shot(page, `PC-32-${theme}`);
   }
   for (const [card, first] of [["prepared-message", "Send"], ["approval", "Approve once"]] as const) {
     const box = (await page.getByTestId(card).boundingBox())!;

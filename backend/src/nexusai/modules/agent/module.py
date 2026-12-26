@@ -193,7 +193,6 @@ from nexusai.contracts.agent import (
     RoutineDetail,
     RoutineId,
     RoutineList,
-    RoutineRun,
     RoutineRuns,
     RoutineUsage,
     RunAgain,
@@ -488,6 +487,7 @@ agent_module = Module(
         night_shift.MIGRATION,
         night_shift.READ_AGAIN_MIGRATION,
         night_shift.CHECKED_MIGRATION,
+        night_shift.CHATS_MIGRATION,
         wakeups.MIGRATION,
         routines.OUTCOME_MIGRATION,
         wakeups.WAITS_MIGRATION,
@@ -1785,7 +1785,7 @@ def _schedule_list(ctx: Context) -> ScheduleList:
         "SELECT enabled, time, next_run FROM schedules WHERE kind = ?", (scheduler.BRIEF_KIND,)
     )
     night = ctx.bus.db.fetch_all(
-        "SELECT time FROM schedules WHERE kind = ?", (scheduler.NIGHT_KIND,)
+        "SELECT id, time FROM schedules WHERE kind = ?", (scheduler.NIGHT_KIND,)
     )
     return ScheduleList(
         schedules=[scheduler.row_to_schedule(row) for row in rows],
@@ -1797,6 +1797,8 @@ def _schedule_list(ctx: Context) -> ScheduleList:
         morning_brief_next=brief[0]["next_run"] if brief and brief[0]["enabled"] else None,
         night_shift_enabled=scheduler.built_in_on(ctx, scheduler.NIGHT_KIND),
         night_shift_name=cards.name(ctx.bus.db, night_shift.AGENT),
+        night_shift_id=night[0]["id"] if night else None,
+        night_shift_waiting=night_shift.waiting(ctx.bus.db),
         night_shift_time=night[0]["time"] if night else None,
         night_shift_every=night_shift.every(ctx.bus.db),
         night_shift_next=night_shift.next_run(ctx.bus.db),
@@ -1876,30 +1878,11 @@ RUNS_SHOWN = 10
 
 @agent_module.query("routines.runs")
 def routine_runs(query: ListRoutineRuns, ctx: Context) -> RoutineRuns:
-    """A routine's latest runs, newest first."""
-    if query.schedule is not None:
-        where, value = "schedule = ?", str(query.schedule)
-    elif query.trigger:
-        where, value = "trigger = ?", query.trigger
-    else:
-        return RoutineRuns(runs=[])
-    rows = ctx.bus.db.fetch_all(
-        f"SELECT id, time, status, error, session, manual FROM trigger_runs WHERE {where}"  # noqa: S608
-        " ORDER BY id DESC LIMIT ?",
-        (value, RUNS_SHOWN),
-    )
+    """A routine's latest runs, newest first: the same rows as on its own page."""
     return RoutineRuns(
-        runs=[
-            RoutineRun(
-                id=row["id"],
-                time=row["time"],
-                status=row["status"],
-                error=row["error"],
-                session=row["session"],
-                manual=bool(row["manual"]),
-            )
-            for row in rows
-        ]
+        runs=routines.latest_runs(
+            ctx.bus.db, RUNS_SHOWN, schedule=query.schedule, trigger=query.trigger
+        )
     )
 
 
@@ -2517,6 +2500,10 @@ def set_defaults(command: SetDefaults, ctx: Context) -> ScheduleList:
     if command.morning_brief_enabled is not None:
         # The same switch as the Mail agent's settings: one place decides whether it runs.
         scheduler.set_built_in(ctx, scheduler.BRIEF_KIND, command.morning_brief_enabled)
+        if _scheduler:
+            _scheduler.poke()
+    if command.morning_brief_time is not None:
+        scheduler.set_built_in_time(ctx, scheduler.BRIEF_KIND, command.morning_brief_time)
         if _scheduler:
             _scheduler.poke()
     if command.night_shift_time is not None:

@@ -158,7 +158,7 @@ def test_a_routines_runs_are_listed_and_a_failed_one_can_be_tried_again(client: 
         )
     runs = client.post("/api/queries/routines.runs", json={"trigger": trigger}).json()["runs"]
     assert [r["status"] for r in runs] == ["done", "failed"] and runs[1][
-        "error"
+        "summary"
     ] == "The model was busy"
     done = client.post("/api/commands/routines.runAgain", json={"run": runs[0]["id"]})
     assert done.status_code == 409
@@ -172,6 +172,38 @@ def test_a_routines_runs_are_listed_and_a_failed_one_can_be_tried_again(client: 
         status["status"] in {"pending", "running", "done", "failed"}
         and status["error"] != "The model was busy"
     )
+
+
+def test_the_runs_of_what_reads_new_mail_are_known_by_their_mail(client: TestClient) -> None:
+    from nexusai.modules.agent import module as agent
+
+    db = agent.current().db
+    with db.transaction() as tx:
+        columns = {row["name"]: row for row in tx.execute("PRAGMA table_info(messages)")}
+        given: dict[str, object] = {"id": 901, "subject": "Quote from Kite"}
+        for name, row in columns.items():
+            if name not in given and row["notnull"] and row["dflt_value"] is None:
+                given[name] = 0 if "INT" in row["type"] else ""
+        tx.execute(
+            f"INSERT INTO messages ({', '.join(given)}) VALUES ({', '.join('?' * len(given))})",
+            tuple(given.values()),
+        )
+        for event, error in (("e1", "The model was busy"), ("e2", None)):
+            tx.execute(
+                "INSERT INTO trigger_runs (trigger, event, time, status, message, error)"
+                " VALUES ('mail-received', ?, '2031-06-02T10:00:00+00:00', ?, 901, ?)",
+                (event, "failed" if error else "done", error),
+            )
+    runs = client.post("/api/queries/routines.runs", json={"trigger": "mail-received"}).json()
+    assert [run["summary"] for run in runs["runs"]] == ["Quote from Kite", "The model was busy"]
+
+
+def test_the_morning_brief_can_be_moved_to_another_time(client: TestClient) -> None:
+    body = {"morning_brief_time": "07:15"}
+    saved = client.post("/api/commands/schedules.setDefaults", json=body).json()
+    assert saved["morning_brief_time"] == "07:15"
+    [row] = [row for row in saved["built_in"] if row["name"] == "every-morning"]
+    assert row["time"] == "07:15"
 
 
 def test_a_routine_on_mail_that_mentions_me_uses_my_names_without_a_model() -> None:

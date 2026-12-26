@@ -1252,26 +1252,11 @@ class CheckId(BaseModel):
     id: int
 
 
-class RoutineRun(BaseModel):
-    """One run of a routine: when, how it ended, and the chat it ran in."""
-
-    id: int
-    time: str
-    status: str
-    error: str | None = None
-    session: str | None = None
-    manual: bool = False
-
-
 class ListRoutineRuns(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     schedule: int | None = None
     trigger: str | None = Field(default=None, max_length=64)
-
-
-class RoutineRuns(BaseModel):
-    runs: list[RoutineRun]
 
 
 class RunAgain(BaseModel):
@@ -1297,6 +1282,10 @@ class RoutineRunRow(BaseModel):
     # A try, before the person kept it: it changed nothing.
     trial: bool = False
     seen: bool = False
+
+
+class RoutineRuns(BaseModel):
+    runs: list[RoutineRunRow]
 
 
 class RoutineRow(BaseModel):
@@ -1676,6 +1665,15 @@ class NightNote(BaseModel):
     before: int | None = None
     # False once something newer stands in its place, or the person has answered it.
     can_undo: bool = True
+    # Only suggested: it isn't used until the person says so.
+    suggested: bool = False
+
+
+class NightChat(BaseModel):
+    """A chat a night read."""
+
+    session: str
+    title: str
 
 
 class NightRun(BaseModel):
@@ -1687,6 +1685,14 @@ class NightRun(BaseModel):
     # What was learned that night, newest first. Not what they declined, undid or wrote over.
     notes: list[NightNote] = Field(default_factory=list)
     error: str | None = None
+    finished: str | None = None
+    # How much it went through: messages, changes to mail and edited drafts.
+    read: int = 0
+    # The chats among them that are still there. Nights before 2026-12-26 know only those a note
+    # came from.
+    chats: list[NightChat] = Field(default_factory=list)
+    # Its own notes it joined, replaced or let go.
+    tidied: int = 0
 
 
 class ScheduleList(BaseModel):
@@ -1702,6 +1708,9 @@ class ScheduleList(BaseModel):
     night_shift_enabled: bool = False
     # Its agent's name, and HH:MM in this computer's time.
     night_shift_name: str = ""
+    # Its schedule, to run it now; whether a run waits to start, for a quiet moment or the model.
+    night_shift_id: int | None = None
+    night_shift_waiting: bool = False
     night_shift_time: str | None = None
     # How many days from one run to the next, and when that is.
     night_shift_every: int = 1
@@ -1729,6 +1738,7 @@ class SetDefaults(BaseModel):
     time_check_enabled: bool | None = None
     live_mail_enabled: bool | None = None
     morning_brief_enabled: bool | None = None
+    morning_brief_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     night_shift_enabled: bool | None = None
     night_shift_every: int | None = Field(default=None, ge=1, le=7)
     night_shift_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")

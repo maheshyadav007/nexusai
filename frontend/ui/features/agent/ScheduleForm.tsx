@@ -118,7 +118,7 @@ export function ScheduleForm({ initial, template, inPlace, onSaved }: { initial?
       onSubmit={submit}
       remove={initial?.id != null ? <Button variant="quiet" loading={remove.isPending} onClick={() => remove.mutate(initial.id as number, { onSuccess: onSaved })}>{t("schedules.remove")}</Button> : null}
     >
-      {detail ? <>{when}{what}{extras.fields}</> : <>{what}{when}</>}
+      {inPlace ? <>{when}{what}{extras.fields}</> : <>{what}{when}</>}
       <MoreOptions values={options} onChange={setOptions}>
         {every === "once" ? null : <Field label={t("schedules.until")} hint={t("schedules.until.hint")}>{({ invalid, ...control }) => <Input type="date" invalid={invalid} value={until} onChange={(event) => setUntil(event.target.value)} {...control} />}</Field>}
         <Field label={t("schedules.timezone")} hint={t("schedules.timezone.hint")}>{({ invalid, ...control }) => <Input {...control} invalid={invalid} value={timezone} onChange={(event) => setTimezone(event.target.value)} />}</Field>
