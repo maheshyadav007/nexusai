@@ -125,11 +125,15 @@ def waiting_for(
     people: list[Any], steps: list[Any], messages: list[Any], answers: list[Any]
 ) -> set[int]:
     """The people who were written to and still owe the task something: a step that needs them is
-    open, or, with no step of their own, they haven't answered."""
+    open, or, with no step of their own, they haven't answered. Someone whose step was taken out is
+    let off: what they were asked isn't needed any more."""
     found = set()
+    held = {None, *(s["id"] for s in steps)}
     for person in people:
         sent = [
-            m["sent"] for m in messages if m["sent"] and person["id"] in json.loads(m["people"])
+            m["sent"]
+            for m in messages
+            if m["sent"] and m["step"] in held and person["id"] in json.loads(m["people"])
         ]
         theirs = [s for s in steps if s["person"] == person["id"]]
         answered = sent and any(

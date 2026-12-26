@@ -580,6 +580,89 @@ def test_steps_the_person_does_arent_done_again_and_changes_are_taken_in(
     assert [p["name"] for p in task(client, number)["people"]] == ["Ravi Kumar", "Ana Silva"]
 
 
+def test_a_question_that_was_answered_before_it_went_out_doesnt_hold_the_task(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    """All three numbers were in, but a message nobody needed any more still waited for Send, so
+    the task never ended (benchmark, 2026-12-26)."""
+    connect(client, fake)
+    know(client, fake, RAVI, ANA)
+
+    def again(run: Run) -> list[Any]:
+        if "NUMBER" not in run.asked and not run.called:
+            body = "Can you share your number?"
+            return [script.call("send_mail", to=["ana@example.com"], subject="Re: Lunch", body=body)]  # fmt: skip
+        return script.collect(run)
+
+    title = "Numbers from Ravi and Ana"
+    script.plays[title] = again
+    first = [{"person": n, "subject": "Number", "text": "Your number, please?"} for n in ("Ravi", "Ana")]  # fmt: skip
+    found = set_up(client, script, {
+        "title": title, "done_when": "One table has both", "messages": first,
+        "people": [{"name": "Ravi"}, {"name": "Ana"}],
+        "steps": [{"text": "Ravi's number", "person": "Ravi"}, {"text": "Ana's number", "person": "Ana"}],
+    })  # fmt: skip
+    number = found["id"]
+    start(client, number)
+    answer(fake, ANA, "Lunch at one?")
+    wait(lambda: task(client, number)["ready"] == 1 and idle(), "its question to be ready")
+    answer(fake, RAVI, "NUMBER Ravi 10")
+    wait(lambda: states(client, number)[0] == "done" and idle(), "Ravi's number")
+    # Ravi's answer says nothing about Ana's question, so that one still waits.
+    assert task(client, number)["ready"] == 1
+    answer(fake, ANA, "NUMBER Ana 20")
+    wait(lambda: task(client, number)["status"] == "done" and idle(), "it to finish")
+    assert task(client, number)["ready"] == 0 and len(fake.sent) == 2
+
+
+def test_swapping_someone_changes_the_task_not_only_the_plan(
+    client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
+) -> None:
+    """Posty wrote the new name over the old one's step in its plan. The task went on waiting for
+    the one who was let off (benchmark, 2026-12-26)."""
+    number = budget["id"]
+    start(client, number)
+    send_ready(client, number)
+    assert task(client, number)["waiting"] == 3
+    know(client, fake, "Neha Rao <neha@example.com>")
+    told: list[str] = []
+
+    def swap(run: Run) -> list[Any]:
+        if "instead" not in run.asked:
+            return script.collect(run)
+        assert "propose_task" in {tool.name for tool in run.request.tools}
+        if not run.called:
+            texts = [text.replace("Kim", "Neha") for text, _ in run.steps]
+            return [script.call("update_plan", steps=[{"text": t, "state": "pending"} for t in texts])]  # fmt: skip
+        if run.called == ["update_plan"]:
+            told.append(run.answers[-1])
+            return [script.call(
+                "propose_task", title=BUDGET["title"], todo=f"task:{number}", remove=["Kim Lee"],
+                # Named again with a room beside the address, Ravi is still who the task has.
+                people=[{"name": "Ravi Kumar", "address": "ravi@example.com", "room": 7}, {"name": "Neha"}],
+                steps=[{"text": "Neha's number", "person": "Neha"}],
+            )]  # fmt: skip
+        return [TextChunk("Neha is asked instead.")]
+
+    script.plays[BUDGET["title"]] = swap
+    start_turn(client, task(client, number)["chat"], "Skip Kim. Ask Neha instead.")
+    wait(lambda: bool(told) and idle(), "the change")
+    assert "Not saved" in told[0] and 'remove ["Kim Lee"]' in told[0]
+    now = task(client, number)
+    # Kim was written to, so stays in the record, but owes nothing and is never reminded.
+    assert {p["name"] for p in now["people"]} == {"Ravi Kumar", "Ana Silva", "Kim Lee", "Neha Rao"}
+    assert now["waiting"] == 2
+    from nexusai.modules.agent import module, task_runs
+    from nexusai.modules.planner import work
+
+    ctx = module.current().ctx
+    quiet = task_runs.quiet(ctx.bus.db, work.get(ctx, number))
+    assert [person.name for person in quiet] == ["Ravi Kumar", "Ana Silva"]
+    assert "taken out of the task" in task_runs.brief(ctx, work.get(ctx, number))
+    assert [step["text"] for step in now["steps"]][-1] == "Neha's number"
+    assert not any("Kim" in step["text"] for step in now["steps"])
+
+
 def test_adding_someone_while_it_runs_keeps_the_rest(
     client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
 ) -> None:

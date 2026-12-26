@@ -425,6 +425,17 @@ def reminded(task: Task, person: int) -> int:
     return sum(m.reminder and m.sent is not None for m in task.messages if person in m.people)
 
 
+def let_off(task: Task, person: TaskPerson) -> bool:
+    """Whether they were only written to for steps that have been taken out since."""
+    held = {step.id for step in task.steps}
+    sent = [m for m in task.messages if m.sent and person.id in m.people]
+    return (
+        bool(sent)
+        and all(m.step is not None and m.step not in held for m in sent)
+        and not any(step.person == person.id for step in task.steps)
+    )
+
+
 def quiet(db: Database, task: Task) -> list[TaskPerson]:
     """Who still owes an answer, and hasn't sent one that nobody has read yet."""
     unread = {row["person"] for row in _unseen(db, task.id)}
@@ -433,7 +444,7 @@ def quiet(db: Database, task: Task) -> list[TaskPerson]:
         sent = [m for m in task.messages if m.sent and person.id in m.people]
         theirs = [step for step in task.steps if step.person == person.id]
         owes = any(s.state != "done" for s in theirs) if theirs else not person.answered
-        if sent and owes and person.id not in unread:
+        if sent and owes and person.id not in unread and not let_off(task, person):
             found.append(person)
     return found
 
@@ -732,6 +743,8 @@ def brief(ctx: Context, task: Task) -> str:
             theirs = [step for step in task.steps if step.person == person.id]
             if theirs and all(step.state == "done" for step in theirs):
                 told = "nothing more is needed from them"
+            if let_off(task, person):
+                told = "taken out of the task, so don't write to them"
             lines.append(f"- {person.name}, {where}: {told}")
     done = sum(step.state == "done" for step in task.steps)
     lines.append(f"Steps, {done} of {len(task.steps)} done:")
@@ -794,6 +807,15 @@ def _match(task: Task, position: int, text: str, count: int, taken: set[int]) ->
     return None
 
 
+def _someone_else(task: Task, step: WorkStep, text: str) -> TaskPerson | None:
+    """Whose step this was, when its new words no longer name them."""
+    person = next((p for p in task.people if p.id == step.person), None)
+    if person is None:
+        return None
+    name, now = set(work.key_of(person.name).split()), textmatch.words(text)
+    return person if name & textmatch.words(step.text) and not name & now else None
+
+
 def update_steps(ctx: Context, task: Task, steps: list[dict[str, Any]]) -> str:
     """Posty's plan, written on the task. A step isn't done while what it needs is still out."""
     owing = {person.id: person for person in quiet(ctx.bus.db, task)}
@@ -801,16 +823,28 @@ def update_steps(ctx: Context, task: Task, steps: list[dict[str, Any]]) -> str:
     values: list[dict[str, Any]] = []
     refused: list[str] = []
     taken: set[int] = set()
+    unneeded: list[int] = []
     for position, item in enumerate(steps):
         text = " ".join(str(item["text"]).split())
         step = _match(task, position, text, len(steps), taken)
         if step is not None:
             taken.add(step.id)
+            other = _someone_else(task, step, text)
+            if other is not None and step.state != "done":
+                return (
+                    f'Not saved: the task still has "{step.text}", which needs {other.name}. If the'
+                    " person asked for someone else, change the task first: propose_task with todo"
+                    f" task:{task.id}, the new person in people and steps, their first message in"
+                    f' messages, and remove ["{other.name}"]. Otherwise keep the step\'s own words.'
+                )
         state = item["state"]
         if step is not None and state == "done" and step.state != "done" and not asked:
             waiting = [m for m in task.messages if m.step == step.id and m.state in WAITING]
             person = owing.get(step.person or 0)
-            if waiting:
+            if waiting and all(answered_since(ctx.bus.db, task.id, m.people, m.created) for m in waiting):  # fmt: skip
+                # It asks for what has come since, so it isn't sent any more.
+                unneeded += [m.id for m in waiting]
+            elif waiting:
                 refused.append(f'"{step.text}" isn\'t done: its message still waits for Send')
                 state = "in_progress"
             elif person is not None and not person.answered:
@@ -825,6 +859,8 @@ def update_steps(ctx: Context, task: Task, steps: list[dict[str, Any]]) -> str:
                 "source": str(item.get("source") or "").strip("[] "),
             }
         )
+    if unneeded:
+        outgoing.not_needed(_actor(ctx), task.id, unneeded)
     work.save_steps(_actor(ctx), task.id, values)
     after = work.get(ctx, task.id)
     done = sum(step.state == "done" for step in after.steps)
