@@ -84,7 +84,7 @@ def test_a_yes_is_read_with_what_posty_offered(client: TestClient, script: Forge
     assert "Shall I ask Ravi" in asked and asked.endswith("Now, the person: yes")
 
 
-@pytest.mark.parametrize("verdict", ["NOW", "MINE", "CHAT", "", "It could be a TASK"])
+@pytest.mark.parametrize("verdict", ["NOW", "REPEATS", "MINE", "CHAT", "", "It could be a TASK"])
 def test_anything_else_is_only_answered(client: TestClient, script: Forgets, verdict: str) -> None:
     script.verdict = verdict
     say(client, new_session(client), "what's the total?")

@@ -5,6 +5,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-27
 
 **Fixed**
+- "Whenever this kind of mail comes, tell me…" is set up as a routine. Before, Posty often made a one-time task of it, or the Routines agent stopped because it had no skill for it.
 - When you ask Posty for longer work, it writes the steps and starts at once. It still waits for Start when someone else would get a message, or when Posty is set to ask first.
 - A task is only done when it has something to show. If its last try failed, it says so instead of ending without an answer.
 - When the model sends a broken instruction, Posty asks it to send it again, instead of the whole answer failing.

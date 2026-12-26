@@ -57,6 +57,8 @@ MESSAGES = [
     ("remind me to call mom at 6", False),
     ("make this shorter: we are pleased to inform you that the office is closed", False),
     ("i have to renew my passport this month", False),
+    ("every monday morning tell me whos on leave that week", False),
+    ("whenever sara sends a new price list, say what went up", False),
     ("thanks a lot", False),
 ]
 
