@@ -150,3 +150,54 @@ def test_room_modes_reference_only_the_shared_catalog(settings: Config, script: 
                 client, "messages.room.set", {"id": room, "posty": {"direct_mode": preset.id}}
             )
             assert result["room"]["posty"]["direct_mode"] == preset.id
+
+
+def ask_with(client: object, script: Script, text: str, *calls: ToolCall) -> ModelRequest:
+    """What the last model call got, after Posty made these calls."""
+
+    def reply(request: ModelRequest) -> list[object]:
+        done = sum(message.role == "tool" for message in request.messages)
+        return [calls[done]] if done < len(calls) else [TextChunk("Done.")]
+
+    script.reply = reply
+    session = post(client, "session.create", {})["id"]
+    with client.stream("POST", "/api/sessions/chat", json={"id": session, "text": text}) as r:
+        list(r.iter_lines())
+    return script.requests[-1]
+
+
+def test_posty_knows_the_rooms_and_starts_with_the_tools_to_read_them(
+    settings: Config, script: Script
+) -> None:
+    """It answered from mail alone when the answer was in a room (benchmark, 2026-12-26)."""
+    ask = "What is my tools budget after the cut Kavita announced?"
+    with app(settings) as client:
+        install(client)
+        before = ask_with(client, script, ask)
+        assert "# Chat rooms" not in before.instructions
+        assert "messages_search" not in {tool.name for tool in before.tools}
+        create_room(client)
+        after = ask_with(client, script, ask)
+        assert "Team (" in after.instructions.split("# Chat rooms", 1)[1]
+        assert {"messages_search", "messages_recent"} <= {tool.name for tool in after.tools}
+        # It's in the part that stays the same, so it doesn't cost ChatGPT a new read each time.
+        assert "# Chat rooms" in after.lasting
+
+
+def test_a_room_search_with_too_many_words_still_finds_the_message(
+    settings: Config, script: Script
+) -> None:
+    with app(settings) as client:
+        install(client)
+        said = [
+            fake.message("1", "room", fake.ANA, "Lunch at one?"),
+            fake.message("2", "room", fake.ANA, "All tools budgets go down by 10 percent"),
+            fake.message("3", "room", fake.ANA, "The budget form is on the wiki"),
+        ]
+        post(client, "messages.ingest", fake.batch(KNOX, [fake.room("room", "Team")], said))
+        many = ToolCall("s", "messages_search", {"query": "tools budgets cut announced"})
+        found = ask_with(client, script, "Look it up", many).messages[-1].text
+        assert "No message has all these words" in found
+        assert "10 percent" in found and "Lunch" not in found
+        none = ToolCall("s", "messages_search", {"query": "zeppelin is"})
+        assert "Nothing in the rooms" in ask_with(client, script, "Look", none).messages[-1].text

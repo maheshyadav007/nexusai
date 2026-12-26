@@ -42,6 +42,9 @@ MENTION = "mention"
 MENTION_TRIGGER = "room-mention"
 # What a run in a room reads of it to start with; it reads more with its tools.
 RECENT = 30
+# How many rooms a run is told of by name, the latest used. messages_rooms lists the rest.
+MOST_NAMED = 30
+READING = frozenset({"messages_search", "messages_recent"})
 
 
 def _now() -> str:
@@ -569,6 +572,25 @@ def rooms_text(db: Database, by_person: bool = False) -> str:
         f"- room {row.id}: {row.name} ({row.source_name}, {row.kind}), {row.messages} messages,"
         f" {row.unread} unread" + (", can send" if row.can_send else "")
         for row in rows
+    )
+
+
+def layer(db: Database, by_person: bool) -> str:
+    """The rooms this run can read, by name. No counts, so it stays the same from run to run."""
+    rows = [row for row in store.rooms(db, MOST_NAMED) if by_person or row.ai_level != "off"]
+    if not rows:
+        return ""
+    named = "\n".join(
+        f"- room {row.id}: {row.name} ({row.kind})" for row in sorted(rows, key=lambda row: row.id)
+    )
+    return (
+        "Their work is in these chat rooms as much as in their mail:\n"
+        + untrusted(named)
+        + "\nBefore you answer or write about their work, and before you say something can't be"
+        " found, look in both: messages_search for the rooms, search_mail for mail. One often has"
+        " what the other lacks, so when you have only part of the answer, search the other for"
+        " what's missing, in two or three words. messages_recent reads a room whose name fits."
+        " Say which room it came from."
     )
 
 

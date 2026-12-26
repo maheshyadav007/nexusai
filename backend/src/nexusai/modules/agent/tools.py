@@ -3343,10 +3343,16 @@ def build_tools(
         if room is not None and (refused := rooms.readable(ctx.bus.db, room, by_person)):
             return refused
         found = messages_store.search(ctx.bus.db, query, room, 30, agents_only=not by_person)
+        said = ""
+        if not found:
+            found = messages_store.search(
+                ctx.bus.db, query, room, 15, agents_only=not by_person, any_word=True
+            )
+            said = "No message has all these words. These have some of them, the most first:\n"
         if not found:
             return f"Nothing in the rooms you can read says {query!r}."
         _mark_untrusted(ctx, session)
-        return _untrusted(
+        return said + _untrusted(
             "\n".join(
                 f"room {item.room} ({item.room_name}) {messages_store.line(item.message)}"
                 for item in found
