@@ -16,7 +16,6 @@ import os
 import re
 import tempfile
 import threading
-import time
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -100,8 +99,16 @@ class World:
             print(f"{'ok   ' if held else 'WRONG'} {what}", flush=True)
 
     def settle(self) -> None:
-        time.sleep(2)
-        team_eval.wait_for(team_eval.quiet, 240)
+        """Quiet for three seconds: between a run's end and the mail that starts the next, it's
+        quiet for a moment too."""
+        looks = 0
+
+        def calm() -> bool:
+            nonlocal looks
+            looks = looks + 1 if team_eval.quiet() else 0
+            return looks > 6  # half a second apart
+
+        team_eval.wait_for(calm, 240)
 
     def say(self, session: str, text: str) -> None:
         """The person writes, and answers what Posty asks back."""
