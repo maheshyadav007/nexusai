@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import light from "@/ui/theme/themes/nexus-light.json";
 import { useChatChoice, useChatDraft, useSaveChatChoice, useSessions, useUnreadAnswers } from "@/ui/client/sessions";
 import { useWaitingCount } from "@/ui/client/work";
+import { TaskHeader, useOwnTask } from "@/ui/features/planner/TaskCards";
 import { useLeadName } from "@/ui/client/home";
 import { Icon } from "@/ui/icons";
 import { Skeleton } from "@/ui/primitives/Skeleton";
@@ -105,6 +106,7 @@ function Panel() {
   const { width, height, pageTop } = useWindowSize();
   // An agent at work on something: its chat says whose it is, with the way back.
   const work = useChatTask(assistant.session)?.task;
+  const task = useOwnTask(assistant.session);
   // Only one panel ever exists, so pinning moves it instead of restarting the conversation.
   // Out from the edge it sits against that edge, so the pointer that called it is already on it.
   const attached = !FLOATING_VIEW_ENABLED || (assistant.pinned && width >= SMALL_SCREEN);
@@ -126,7 +128,7 @@ function Panel() {
     >
       <header className="flex h-header shrink-0 items-center gap-1 border-b border-line-subtle px-2">
         <div className="min-w-0 flex-1">
-          {work ? <WorkHeader task={work} /> : <ConversationSwitcher />}
+          {work ? <WorkHeader task={work} /> : task ? <TaskHeader task={task} /> : <ConversationSwitcher />}
         </div>
         <ChatViewActions session={assistant.session} />
       </header>

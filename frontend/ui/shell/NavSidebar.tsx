@@ -25,6 +25,7 @@ import { Tooltip } from "@/ui/primitives/Tooltip";
 import { t, tn } from "@/ui/strings";
 import { NAV_INTEGRATIONS, NAV_SECTIONS, NAV_TOP, type NavItem } from "./nav";
 import { NAV_ACTIVE, NAV_ROW, navRowState } from "@/ui/primitives/navRow";
+import { useWorkRows } from "@/ui/client/workRows";
 import { AppMenu } from "./AppMenu";
 import { SidebarButtons } from "./WindowNav";
 
@@ -100,7 +101,8 @@ function useWaitingCounts(): Readonly<Record<string, number>> {
   const sessions = useSessions("");
   const planner = usePlannerCounts();
   const waiting = (sessions.data?.sessions ?? []).filter((row) => row.status === "waiting").length;
-  return { ...planner, ...(waiting ? { sessions: waiting } : {}) };
+  const asks = useWorkRows().rows.filter((row) => row.state === "asks").length;
+  return { ...planner, ...(waiting ? { sessions: waiting } : {}), ...(asks ? { agents: asks } : {}) };
 }
 
 /** Chats with an answer the person hasn't seen, and which of them are routines' runs. */

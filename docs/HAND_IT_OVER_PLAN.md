@@ -21,6 +21,15 @@ Decided 2026-12-25. Built 2026-12-26 (part B). Every task is the person's own. T
 - `propose_task` in the person's own chat takes the whole task. Code checks each person: an address counts only when the person gave it, a note in memory has it, or just one person fits. Everything missing comes back in one answer, for one `ask_user` call.
 - Nothing starts before Start. Start also sends the messages that are ready on it.
 
+## Starting at a time, and the person's yes (2026-12-26)
+
+- A wake-up is the small unit: one run at a time. Posty picks a wake-up alone for something short, or a task when it's long, and the task wakes itself.
+- `tasks.start_at` (local time) is set while the start hasn't come: stage `planned`. `task_runs._look` keeps one START wake-up at that time; `task_runs.begin` clears it as the run starts and sends what Start approved. Nothing else starts a run before then (`pulse`).
+- `task_setup._starts_itself`: no Start to press when the person's own words have a time, nobody gets a message, and the mode doesn't ask first.
+- A step with `waits_for.on = "you"` is the person's yes. Posty can't tick it. The app keeps Posty's last words as `result` and asks; Confirm ticks the step, and the task goes on or ends.
+- A task is one row wherever wake-ups are listed (`wakeups.one_each`), and one line in the chat it was asked for in (`placeTasks`). Its chat has the way back (`TaskHeader`).
+- `client/workRows.ts` is the one list of everything in hand, for Agents › Work and the count beside Agents.
+
 ## Sending (`agent/prepared.py`)
 
 | Sending | Mode of the chat it's set up in | What happens |

@@ -1,13 +1,16 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { copyText } from "@/ui/client/browser";
 import type { Task, TaskMessage, WorkStep } from "@/ui/client/contracts.generated";
 import { useRunTime, useWhen } from "@/ui/client/format";
 import { useLeadName } from "@/ui/client/home";
-import { currentStep, goalWords, messagesOf, names, nextIs, owing, quietOnes, useChangeMessage, useChangeStep, useDontSend, useHandTask, usePlanTask, useSendMessages, useStartTask, waitsForSend } from "@/ui/client/tasks";
+import { currentStep, goalWords, messagesOf, names, nextIs, owing, quietOnes, useChangeMessage, useChangeStep, useDontSend, useHandTask, usePlanTask, useSendMessages, useStartTask, waitsForSend, yesStep } from "@/ui/client/tasks";
 import { useMatter } from "@/ui/client/work";
+import { useAssistantIfAny } from "@/ui/features/assistant/AssistantProvider";
 import { Markdown } from "@/ui/features/assistant/Markdown";
+import { useWaitingChats } from "@/ui/features/assistant/Work";
 import { useOpenSource } from "@/ui/features/sources/context";
 import { documentSource } from "@/ui/features/sources/kinds";
 import { Button } from "@/ui/primitives/Button";
@@ -18,7 +21,7 @@ import { Field } from "@/ui/primitives/Field";
 import type { MenuItem } from "@/ui/primitives/menuItems";
 import { BareInput, BareTextarea, Pressable } from "@/ui/primitives/Pressable";
 import { Select } from "@/ui/primitives/Select";
-import { TextLink } from "@/ui/primitives/TextLink";
+import { LiveDot } from "@/ui/primitives/LiveDot";
 import { useToast } from "@/ui/primitives/Toast";
 import { t, tn } from "@/ui/strings";
 
@@ -73,6 +76,7 @@ export function TaskFacts({ task, due }: { task: Task; due: ReactNode }) {
         </Fact>
       ) : null}
       {matter ? <Fact label={t("task.matter")}><p className="truncate">{matter.title}</p></Fact> : null}
+      {task.start_at ? <Fact label={t("task.starts")}><p data-testid="task-starts">{when(task.start_at)}</p></Fact> : null}
       {due}
       {wakes.length ? <Fact label={t("task.wakes")}>{wakes.map((line) => <p key={line}>{line}</p>)}</Fact> : null}
       {posty && people.length ? (
@@ -250,53 +254,72 @@ export function TaskResult({ task }: { task: Task }) {
   return task.result ? <div data-testid="task-result"><Markdown text={task.result} /></div> : null;
 }
 
-/** Why Posty can't go on alone, and the way to its chat, where it can be answered. */
-function Needs({ task }: { task: Task }) {
+/** What the person is asked: their yes to what's above it, an answer, or to let it go on. */
+function Needs({ task, here, onOpen }: { task: Task; here: boolean; onOpen: (() => void) | undefined }) {
   const hand = useHandTask();
+  const step = useChangeStep();
   const failed = useFailed();
+  const router = useRouter();
+  const assistant = useAssistantIfAny();
+  const waits = useWaitingChats()(task.chat);
+  const { chat } = task;
+  const yes = yesStep(task);
+  const open = onOpen ?? (chat && !here ? () => router.push(`/agent/sessions/${chat}`) : null);
+  // What to change is said in its own chat, with its box ready.
+  const change = chat && assistant ? () => { open?.(); assistant.fill(chat, ""); } : null;
   return (
-    <div role="status" data-testid="task-needs" className="flex flex-col gap-2">
-      <p className="text-md text-status-danger">{task.needs}</p>
-      <div className="flex items-center gap-3">
-        <Button loading={hand.isPending} onClick={() => hand.mutate({ id: task.id, to: "posty" }, failed)}>{t("task.goOn")}</Button>
-        {task.chat ? <TextLink href={`/agent/sessions/${task.chat}`}>{t("task.openChat")}</TextLink> : null}
+    <div role="status" data-testid="task-needs" className="flex flex-col gap-3">
+      {/* A yes is asked for by its own step, right above. */}
+      {yes ? null : <p className="flex items-center gap-2 text-md font-medium text-agent-waiting"><LiveDot tone="waiting" />{task.needs}</p>}
+      <div className="flex items-center gap-2">
+        {yes ? <Button variant="primary" loading={step.isPending} onClick={() => step.mutate({ task: task.id, id: yes.id, done: true }, failed)}>{t("task.confirm")}</Button>
+          : waits ? (open ? <Button variant="primary" onClick={open}>{t("task.answer")}</Button> : null)
+          : <Button loading={hand.isPending} onClick={() => hand.mutate({ id: task.id, to: "posty" }, failed)}>{t("task.goOn")}</Button>}
+        {yes && change ? <Button onClick={change}>{t("task.change")}</Button> : null}
+        {open && !waits && !(yes && change) ? <Button variant="quiet" onClick={open}>{t("task.openChat")}</Button> : null}
       </div>
     </div>
   );
 }
 
-/** What it waits for next, in a few words. */
+/** Where it is and what comes next, in a few words. */
 export function useNext(task: Task): string {
-  const lead = useLeadName();
   const when = useWhen();
   if (!task.started || task.done_by !== "posty" || task.status === "done" || task.needs) return "";
+  if (task.start_at) return t("task.starts.when", { when: when(task.start_at) });
   const next = nextIs(task);
   const quiet = quietOnes(task);
   if (next && task.nudge_at) return t(next === "remind" ? "task.next.remind" : "task.next.tell", { when: when(task.nudge_at) });
-  if (task.stage === "working") return t("task.next.working", { name: lead });
-  return quiet.length ? t("task.next.waiting", { who: names(quiet) }) : "";
+  const step = currentStep(task);
+  if (task.stage === "working") return step?.text ?? "";
+  if (quiet.length) return t("task.next.waiting", { who: names(quiet) });
+  return step?.waits_text ? t("task.next.until", { what: step.waits_text }) : "";
 }
 
-/** Start, or Send and how many, with what comes next beside it. */
-export function TaskFoot({ task, children }: { task: Task; children?: ReactNode }) {
+/** Start, or Send and how many, with what comes next beside it. `here` is its own chat. */
+export function TaskFoot({ task, here = false, onOpen, children }: { task: Task; here?: boolean; onOpen?: () => void; children?: ReactNode }) {
   const start = useStartTask();
   const send = useSendMessages();
   const failed = useFailed();
+  const when = useWhen();
   const next = useNext(task);
   const waiting = (task.messages ?? []).filter(waitsForSend);
   const closed = task.status === "done" || task.status === "stopped";
   const starts = !task.started && !closed;
-  const sends = !starts && !closed && waiting.length > 0;
+  // Before its time comes, they go out with its start.
+  const sends = !starts && !closed && !task.start_at && waiting.length > 0;
   if (!starts && !sends && !next && !children && !task.needs) return null;
   return (
     <footer className="flex flex-col gap-4 border-t border-line-subtle pt-4">
-      {task.needs && !closed && task.done_by === "posty" ? <Needs task={task} /> : null}
-      <div className="flex flex-wrap items-center gap-3">
-        {starts ? <Button variant="primary" loading={start.isPending} onClick={() => start.mutate(task.id, failed)}>{waiting.length ? tn("task.startSend", waiting.length) : t("task.start")}</Button> : null}
-        {sends ? <Button variant="primary" loading={send.isPending} onClick={() => send.mutate(waiting.map((message) => message.id), failed)}>{t("task.send", { count: waiting.length })}</Button> : null}
-        {children}
-        {next ? <span data-testid="task-next" className="ml-auto text-md text-ink-muted">{next}</span> : null}
-      </div>
+      {task.needs && !closed && task.done_by === "posty" ? <Needs task={task} here={here} onOpen={onOpen} /> : null}
+      {starts || sends || children || next ? (
+        <div className="flex flex-wrap items-center gap-3">
+          {starts ? <Button variant="primary" loading={start.isPending} onClick={() => start.mutate(task.id, failed)}>{task.start_at ? t("task.start.when", { when: when(task.start_at) }) : waiting.length ? tn("task.startSend", waiting.length) : t("task.start")}</Button> : null}
+          {sends ? <Button variant="primary" loading={send.isPending} onClick={() => send.mutate(waiting.map((message) => message.id), failed)}>{t("task.send", { count: waiting.length })}</Button> : null}
+          {children}
+          {next ? <span data-testid="task-next" className={`${starts || sends || children ? "ml-auto" : ""} text-md text-ink-muted`}>{next}</span> : null}
+        </div>
+      ) : null}
     </footer>
   );
 }

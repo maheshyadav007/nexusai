@@ -145,9 +145,9 @@ def not_needed(ctx: Context, task: int, messages: list[int]) -> None:
 
 @work_module.query("tasks.prepared")
 def list_prepared(query: ListPrepared, ctx: Context) -> PreparedMessages:
-    """Those of a task that hasn't started go out with its Start, so they aren't listed alone."""
+    """Those of a task that hasn't begun go out as it begins, so they aren't listed alone."""
     where, values = (
-        (f"m.{WAITING} AND (m.task IS NULL OR t.started IS NOT NULL)", ())
+        (f"m.{WAITING} AND (m.task IS NULL OR (t.started IS NOT NULL AND t.start_at IS NULL))", ())
         if query.session is None
         else ("m.session = ? AND m.task IS NULL", (query.session,))
     )

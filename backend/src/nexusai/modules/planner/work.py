@@ -29,7 +29,7 @@ from nexusai.modules.messages.source import room_name
 from nexusai.modules.planner import module as planner
 from nexusai.modules.planner import parts
 
-work_module = Module(name="tasks", migrations=[parts.MIGRATION])
+work_module = Module(name="tasks", migrations=[parts.MIGRATION, parts.START_MIGRATION])
 MOST_STEPS = 20
 
 
@@ -236,8 +236,8 @@ def plan_task(command: PlanTask, ctx: Context) -> PlannerDone:
                 planner.change_task(ctx, task, values)
         own = {
             name: sent[name]
-            for name in ("done_when", "sending", "nudge_at", "set_up_in", "matter")
-            if name in sent and (sent[name] is not None or name == "nudge_at")
+            for name in ("done_when", "sending", "nudge_at", "start_at", "set_up_in", "matter")
+            if name in sent and (sent[name] is not None or name in {"nudge_at", "start_at"})
         }
         with ctx.bus.unit_of_work() as work:
             if own:
@@ -270,8 +270,9 @@ def _check(ctx: Context, command: PlanTask) -> None:
         "SELECT 1 FROM tasks WHERE id = ?", (command.id,)
     ):
         raise CommandError("todo.not_found", "That task no longer exists.", 404)
-    if command.nudge_at is not None:
-        planner.when_of(command.nudge_at)
+    for when in (command.nudge_at, command.start_at):
+        if when is not None:
+            planner.when_of(when)
     planner.due_of(command.due)
     for person in command.people or []:
         if person.room is not None and room_name(db, person.room) is None:
@@ -463,8 +464,9 @@ def restore_task(command: TaskAction, ctx: Context) -> PlannerDone:
 
 
 def note(ctx: Context, task: int, **values: Any) -> None:
-    """Its chat, what came of it, why it needs the person, or the next reminder time."""
-    assert values.keys() <= {"chat", "result", "needs", "nudge_at"}  # noqa: S101
+    """Its chat, what came of it, why it needs the person, the next reminder time, or that its
+    start has come."""
+    assert values.keys() <= {"chat", "result", "needs", "nudge_at", "start_at"}  # noqa: S101
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
             f"UPDATE tasks SET {', '.join(f'{name} = ?' for name in values)} WHERE id = ?",  # noqa: S608

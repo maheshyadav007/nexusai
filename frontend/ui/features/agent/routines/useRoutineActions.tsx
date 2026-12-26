@@ -8,6 +8,7 @@ import { useRemoveRoutine, useRemoveSchedule, useRunPipeline, useRunRoutine, use
 import { Button } from "@/ui/primitives/Button";
 import { Dialog } from "@/ui/primitives/Dialog";
 import type { MenuItem } from "@/ui/primitives/menuItems";
+import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { useToast } from "@/ui/primitives/Toast";
 import { t } from "@/ui/strings";
 import { scheduleSaved } from "../ScheduleForm";
@@ -21,6 +22,13 @@ export function pageOf(of: Work): string {
   if ("wakeup" in of) return `${HOME}/wakeup/${of.wakeup.id}`;
   if ("prep" in of) return `${HOME}/prep/${of.prep.id}`;
   return "builtIn" in of ? `${HOME}/built-in/${of.builtIn.key}` : `${HOME}/${of.routine.id}`;
+}
+
+/** Opens it: its page, or for a task's wake-up the chat it's worked on in, where its steps are. */
+export function useOpenWork(): (of: Work) => void {
+  const router = useRouter();
+  const assistant = useAssistant();
+  return (of) => ("wakeup" in of && of.wakeup.task != null ? assistant.openSession(of.wakeup.session) : router.push(pageOf(of)));
 }
 
 /** What can be done with a routine, a wake-up, the daily prep or one that comes with the app, as its right-click menu, the same
@@ -68,6 +76,8 @@ export function useRoutineActions({ onRemoved }: { onRemoved?: () => void } = {}
     const { id, status } = wakeup;
     const waits = status === "waiting" || status === "queued" || status === "missed";
     if (!waits && status !== "failed") return [];
+    // Its time is the task's, which is changed there.
+    if (wakeup.task != null) return [now(() => wake.mutate({ action: "runNow", id }, failed))];
     return [
       ...(waits ? [edit({ wakeup })] : []),
       now(() => wake.mutate({ action: "runNow", id }, failed)),

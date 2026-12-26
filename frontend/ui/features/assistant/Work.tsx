@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import type { TeamMessage, TeamTask } from "@/ui/client/contracts.generated";
 import { useTimeOnly } from "@/ui/client/format";
 import { useSession, useSessions } from "@/ui/client/sessions";
+import { workState, type WorkState } from "@/ui/client/workRows";
 import { useAgentCards, useCancelTask, usePauseTask, useResumeTask, useRetryTask, useTeamTask, useTeamTasks } from "@/ui/client/work";
 import { TaskDetail } from "@/ui/features/agent/TaskDetail";
 import { Icon } from "@/ui/icons";
@@ -27,24 +28,6 @@ import { stepNow } from "./ThinkingTrace";
 // team_assign names the task it gave, whether it says it was given or brings back the report.
 const TASK = /\btask (\d+)\b/i;
 const HERE = "person";
-
-export type WorkState = "asks" | "working" | "done" | "paused" | "stopped" | "notAccepted" | "canceled";
-const STATES: Readonly<Record<string, WorkState>> = {
-  queued: "working",
-  working: "working",
-  waiting_event: "working",
-  input_required: "asks",
-  reported: "done",
-  verified: "done",
-  blocked: "stopped",
-  failed: "stopped",
-  rejected: "notAccepted",
-  canceled: "canceled",
-  paused: "paused",
-  waiting_budget: "paused",
-};
-/** Where a piece of work is. Its agent waiting for a click in its own chat asks too. */
-export const workState = (task: Pick<TeamTask, "state">, waiting = false): WorkState => (waiting ? "asks" : (STATES[task.state] ?? "working"));
 
 export function useAgentCard() {
   const cards = useAgentCards().data?.cards ?? [];
@@ -120,7 +103,7 @@ export function useWorkMenu(task: TeamTask | undefined): { items: MenuItem[]; di
   };
 }
 
-const SAID: Readonly<Record<Exclude<WorkState, "asks" | "working" | "done">, "work.state.paused" | "work.state.stopped" | "work.state.notAccepted" | "work.state.canceled">> = {
+const SAID: Readonly<Record<Exclude<WorkState, "asks" | "working" | "next" | "done">, "work.state.paused" | "work.state.stopped" | "work.state.notAccepted" | "work.state.canceled">> = {
   paused: "work.state.paused",
   stopped: "work.state.stopped",
   notAccepted: "work.state.notAccepted",
@@ -130,7 +113,7 @@ const SAID: Readonly<Record<Exclude<WorkState, "asks" | "working" | "done">, "wo
 /** Whose it is and where it is now, in a few grey words after its title. */
 function Whose({ name, state, step }: { name: string; state: WorkState; step?: string | undefined }) {
   if (state === "asks") return <span className="shrink-0 text-sm text-agent-waiting">{t("work.asks", { agent: name })}</span>;
-  const now = state === "working" ? step : state === "done" ? undefined : t(SAID[state]);
+  const now = state === "working" ? step : state === "done" || state === "next" ? undefined : t(SAID[state]);
   return (
     <span className="flex shrink-0 items-center gap-1 text-sm text-ink-muted">
       {now ? t("work.now", { agent: name, now }) : name}

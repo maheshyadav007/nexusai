@@ -165,13 +165,16 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-32 ☑️ One look for every card in a chat
 - PC-33 ☑️ Agents' work in a chat: a soft curve and one line each, in and back, every result once
 - PC-34 ☑️ An agent's chat is its own: what you write there goes to it, and the giver is told
-- PC-35 ☑️ Agents › Work: Waiting on you, Working, Done
+- PC-35 ☑️ Agents › Work: everything in hand; Waiting on you, Working, Up next, Done
 - PC-36 ☑️ Drag mails, files or rooms onto Posty together
 - PC-37 ☑️ Right-click › Ask Posty adds to the open chat
 - PC-38 ☑️ Paste a screenshot or a link
 - PC-39 ☑️ Tiles in the box, then with the question
 - PC-40 ☑️ + picks several from Mail, Documents, Messenger
 - PC-41 ☑️ Drop computer files; corner button takes drops
+- PC-42 ☑️ A task starts at the time you gave; one line, in and back; one row everywhere
+- PC-43 ☑️ A step that needs your OK: what it found, Confirm, Change
+- PC-44 ☑️ Short work for later is only a wake-up
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email

@@ -4,6 +4,7 @@ TASK: the assistant should get something done that it can't finish in this one a
 - "get the budget numbers from Ravi, Ana and Kim": they have to answer
 - "ask neha if friday works n book the room", "find out from hr when my leave gets approved"
 - "chase the vendors till all quotes are in", "when the visa mail comes, fill in the form"
+- "at 11 tonight add up what i spent in december n confirm it with me": later, in steps
 - the assistant had offered to do such a thing, or asked something about it, and they agree or answer: "yes", "ok do it"
 - "set this up as a task for you"
 

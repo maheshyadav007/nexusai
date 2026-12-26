@@ -74,6 +74,10 @@ test("PC-28 A task for Posty is set up in the chat as one card, and nothing star
   await made.getByRole("button", { name: "Start and send 2" }).click();
   await expect(made).toHaveAttribute("data-state", "started");
   await expect(made).toContainText("Next: nudge anyone quiet");
+  // Under way it's one line, which opens the chat it's worked on in, and the arrow comes back.
+  await made.getByRole("button").click();
+  await expect(card(page, title).getByTestId("step-count")).toHaveText("0 of 3");
+  await page.getByTestId("work-back").click();
   expect(await taskOf(request, title)).toMatchObject({ done_by: "posty", ready: 0, waiting: 2 });
   await expect.poll(async () => (await sent(request, title)).length, { timeout: 20_000 }).toBe(2);
   await shot(page, "PC-28-started");
@@ -172,6 +176,8 @@ test("NY-29 A task changes hands midway with nothing lost, and Undo brings a rem
   await page.getByRole("dialog").getByRole("combobox", { name: "Done by" }).click();
   await page.getByRole("option", { name: "Posty" }).click();
   await expect.poll(async () => (await taskOf(request, title)).done_by).toBe("posty");
+  // The list of names is still fading out, and it would take the Escape.
+  await expect(page.getByRole("listbox")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(row(page, title)).toContainText("Waiting for 1");
   await shot(page, "NY-29");
@@ -222,4 +228,93 @@ test("PC-29 A message asked for in a chat waits there with Send, and is counted 
   await page.getByTestId("prepared-message").getByRole("button", { name: "Don't send" }).click();
   await expect(page.getByTestId("prepared-message")).toHaveAttribute("data-state", "dropped");
   expect(await sent(request, "Old chairs")).toHaveLength(0);
+});
+
+const SPEND = "What I spent in December";
+const dock = (page: Page) => page.getByTestId("assistant-dock");
+const inWork = (page: Page, title: string) => page.getByTestId("work-list").getByTestId("work-row").filter({ hasText: title });
+
+test("PC-42 A time you give starts the task by itself, as one line you can step into and back out of", async ({ page, request }) => {
+  await setPreset(request, "auto");
+  // An hour from now, so it can't come while the check looks.
+  const at = new Date(Date.now() + 3_600_000);
+  const local = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}T${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+  await ask(page, `In an hour add up what I spent in December and confirm it with me. use tool propose_task ${JSON.stringify({ title: SPEND, done_when: "You said the total is right", start_at: local, steps: [{ text: "Add up the receipts" }, { text: "Confirm the total with you" }] })}`);
+  await finished(page);
+  const line = card(page, SPEND);
+  await expect(line).toHaveAttribute("data-state", "started");
+  await expect(line.getByTestId("task-next")).toContainText(/^Starts /);
+  await expect(line.getByRole("button", { name: /^Start/ })).toHaveCount(0);
+  await both(page, "PC-42");
+  // In, with its steps, and back.
+  await line.getByRole("button").click();
+  await expect(page.getByTestId("chat-title")).toHaveText(SPEND);
+  await expect(card(page, SPEND).getByTestId("task-step")).toHaveCount(2);
+  await both(page, "PC-42-in");
+  await page.getByTestId("work-back").click();
+  await expect(page.getByTestId("user-message").first()).toContainText("In an hour");
+
+  // Waiting for its time, it's one row in each place, by its name.
+  await page.goto("/agents");
+  await expect(inWork(page, SPEND)).toHaveAttribute("data-state", "next");
+  await expect(inWork(page, SPEND)).toHaveCount(1);
+  await shot(page, "PC-42-work");
+  await page.goto("/agent/schedules");
+  await expect(page.getByTestId("wakeup").filter({ hasText: SPEND })).toHaveCount(1);
+  await shot(page, "PC-42-routines");
+  await openTasks(page, SPEND);
+  await expect(row(page, SPEND)).toContainText("Starts ");
+  await shot(page, "PC-42-todo");
+});
+
+test("PC-43 A step that needs your OK waits for you with what it found, everywhere it's listed, and Confirm finishes it", async ({ page, request }) => {
+  const { id } = await taskOf(request, SPEND);
+  const { set_up_in: asked } = ((await post(request, "/api/queries/tasks.get", { id })) as { set_up_in: string });
+  await page.goto("/agents");
+  await inWork(page, SPEND).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Start now" }).click();
+  await expect(inWork(page, SPEND)).toHaveAttribute("data-state", "asks", { timeout: 20_000 });
+  await expect(inWork(page, SPEND)).toContainText("Confirm the total with you");
+  await expect(page.getByRole("link", { name: "Agents", exact: true })).toContainText(/[1-9]/);
+  await inWork(page, SPEND).getByRole("button").click();
+  await expect(dock(page).getByTestId("chat-title")).toHaveText(SPEND);
+  await both(page, "PC-43-work");
+  // Where it was asked for, the card has what it found and the two answers.
+  await page.goto(`/agent/sessions/${asked}?view=full`);
+  await settle(page);
+  const waits = card(page, SPEND);
+  await expect(waits.getByTestId("task-result")).toContainText("6,050");
+  await waits.scrollIntoViewIfNeeded();
+  await both(page, "PC-43");
+  // Change is said in its own chat; nothing is ticked by it.
+  await waits.getByRole("button", { name: "Change" }).click();
+  await expect(page.getByTestId("chat-title")).toHaveText(SPEND);
+  await page.getByTestId("work-back").click();
+  await waits.getByRole("button", { name: "Confirm" }).click();
+  await expect(waits).toHaveAttribute("data-state", "done", { timeout: 20_000 });
+  await expect(waits.getByTestId("task-result")).toContainText("6,050");
+  await both(page, "PC-43-done");
+  expect((await taskOf(request, SPEND)).status).toBe("done");
+  // It ran once.
+  await page.goto("/agents");
+  await expect(inWork(page, SPEND)).toHaveAttribute("data-state", "done");
+  await expect(inWork(page, SPEND)).toHaveCount(1);
+});
+
+test("PC-44 A wake-up on its own is enough for something short, and waits under Up next", async ({ page, request }) => {
+  await setPreset(request, "auto");
+  await ask(page, "In 45 minutes: Say hi to me");
+  await expect(page.getByTestId("wakeup-marker")).toContainText("Say hi to me");
+  await expect(page.getByTestId("task-card")).toHaveCount(0);
+  await page.goto("/agents");
+  const list = page.getByTestId("work-list");
+  await expect(inWork(page, "Say hi to me")).toHaveAttribute("data-state", "next");
+  // A folded group stays folded, with how many it has.
+  await list.getByRole("button", { name: /^Up next/ }).click();
+  await expect(inWork(page, "Say hi to me")).toHaveCount(0);
+  await page.reload();
+  await expect(list.getByRole("button", { name: /^Up next/ })).toBeVisible();
+  await expect(inWork(page, "Say hi to me")).toHaveCount(0);
+  await list.getByRole("button", { name: /^Up next/ }).click();
+  await expect(inWork(page, "Say hi to me")).toHaveCount(1);
 });

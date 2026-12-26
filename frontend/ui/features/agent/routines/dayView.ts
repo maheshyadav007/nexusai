@@ -61,7 +61,7 @@ export function dayView({ routines, wakeups, schedules, checks, marks, now }: { 
     else if (routine.next_run) plan({ ...row, key: `routine-${routine.id}`, at: routine.next_run, state: "upcoming" });
   }
   for (const wakeup of wakeups) {
-    const row = { ...plain, of: { wakeup }, key: `wakeup-${wakeup.id}`, name: wakeup.purpose, session: wakeup.session };
+    const row = { ...plain, of: { wakeup }, key: `wakeup-${wakeup.id}`, name: wakeup.task_title || wakeup.purpose, session: wakeup.session };
     if (wakeup.status === "missed" || wakeup.status === "failed") view.needs.push({ ...row, at: wakeup.due, state: wakeup.status, reason: wakeup.error ?? "" });
     else if (wakeup.status === "running" || wakeup.status === "queued") view.today.push({ ...row, at: wakeup.due ?? new Date(now).toISOString(), state: wakeup.status });
     else if (wakeup.waits_for) view.waiting.push({ ...row, state: "waiting", waits: wakeup.waits_text ?? "", icon: wakeup.waits_for.on === "mail" ? "fromEmail" : "chat" });

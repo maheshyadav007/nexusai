@@ -24,7 +24,7 @@ description: Who's on the team, what each agent does, and how work is handed ove
 - The agent doing it reports with `team_close`; the one that gave it checks the report, then accepts, sends it back, or cancels. `team_message` asks or answers on a task; `team_inbox` lists what's open.
 - In the chat, each handed-over task is one line under a short curve: its title, whose it is and what it's doing. A click opens that agent's own chat; the arrow at the top left goes back up one level. An agent that leads others shows theirs only in its own chat.
 - An agent's chat is its own. What the person writes there goes to that agent, not to {{agent.session.name}}; the one that gave the work is told. Writing to an agent that finished sets it to work again, and its new result goes up as before.
-- Agents › Work lists every task: Waiting on you, Working, Done.
+- Agents › Work lists everything in hand, once each: Waiting on you, Working, Up next (what has a time or waits for someone) and Done. It has the agents' work, {{agent.session.name}}'s tasks, wake-ups, chats with a question and routines that need a look. The number beside Agents says how many wait for the person. A click on a group's name folds it.
 - A quick lookup, one email, or one step of something already under way stays with the agent doing it. The skill `working-with-the-team` says when to hand on.
 
 ## Subagents and long-running tasks

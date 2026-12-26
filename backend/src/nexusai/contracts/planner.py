@@ -13,7 +13,8 @@ DoneBy = Literal["me", "posty"]
 Sending = Literal["prepare", "ask", "auto"]
 StepState = Literal["pending", "in_progress", "done"]
 # Where a task Posty is doing stands. Worked out from its steps and messages, never stored.
-TaskStage = Literal["working", "waiting_you", "waiting_others"]
+# Planned: it starts at a time of its own that hasn't come.
+TaskStage = Literal["planned", "working", "waiting_you", "waiting_others"]
 MessageState = Literal["ready", "sending", "sent", "failed", "held", "dropped"]
 
 
@@ -117,6 +118,8 @@ class Task(BaseModel):
     set_up_in: str | None = None
     # When Posty first started on it.
     started: str | None = None
+    # When Posty begins, in local time. Empty once it has begun, or when nobody gave a time.
+    start_at: str | None = None
     # When anyone quiet is reminded, in local time.
     nudge_at: str | None = None
     # What came of it, in Markdown.
@@ -294,6 +297,8 @@ class PlanTask(BaseModel):
     done_when: str | None = Field(default=None, max_length=1000)
     sending: Sending | None = None
     nudge_at: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
+    # Null on one that waits for its time starts it now.
+    start_at: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
     steps: list[WorkStepInput] | None = Field(default=None, max_length=20)
     people: list[TaskPersonInput] | None = Field(default=None, max_length=20)
     files: list[TaskFileInput] | None = Field(default=None, max_length=20)

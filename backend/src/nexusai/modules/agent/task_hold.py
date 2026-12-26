@@ -37,13 +37,15 @@ READ_CHARS = 1500
 MOST_ASKED = 2
 # What a model does piece by piece in place of a task. Each is held back once.
 INSTEAD = frozenset({"send_mail", "messages_reply", "wake_me", "create_tasks", "ask_user"})
+LATER = "wake_me"
 TOLD = (
     "This is a task you'll do for them over time, not something to finish in this answer. Look up"
-    " only what you still need, such as who the people are, then call propose_task."
+    " only what you still need, such as who the people are, then call propose_task, with start_at"
+    " when they gave a time. One short thing at a time needs only wake_me."
 )
 NOW = (
     "Set it up now: call propose_task with a title, done_when, the people, a step for each answer or"
-    " piece of work, and the first messages. Leave an address out if you don't know it; the app"
+    " piece of work, the first messages, and start_at when they gave a time. Leave an address out if you don't know it; the app"
     " looks it up. Don't answer in words before that."
 )
 INSTEAD_OF = (
@@ -196,7 +198,9 @@ class HoldTask(AgentMiddleware):
 
     def wrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
         call = request.tool_call
-        if call["name"] not in INSTEAD or _tried(_this_run(request.state["messages"])):
+        # A time to wake at is a way to do it later, and Posty's to choose.
+        timed = call["name"] == LATER and (call["args"].get("when") or call["args"].get("minutes"))
+        if call["name"] not in INSTEAD or timed or _tried(_this_run(request.state["messages"])):
             return handler(request)
         # Those of one step are one try: the next step's go through.
         last = request.state["messages"][-1]
@@ -212,4 +216,10 @@ class HoldTask(AgentMiddleware):
 
 
 def _tried(run: list[Any]) -> list[str]:
-    return [str(m.content) for m in run if isinstance(m, ToolMessage) and m.name == SET_UP]
+    """What came of setting it up: as a task, or with a wake-up that was set."""
+    return [
+        str(m.content)
+        for m in run
+        if isinstance(m, ToolMessage)
+        and (m.name == SET_UP or (m.name == LATER and str(m.content).startswith("Wake-up ")))
+    ]

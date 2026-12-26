@@ -200,20 +200,23 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-25 | Pointing at a source number shows the document's exact lines with the words marked, found by code and never guessed; a scan names only its page. A click opens the PDF at that page | ☑️ |
 | PC-26 | One-time wake-ups that have finished show crossed out at the time they ran, the 50 latest, when Show completed is on | ☑️ |
 | PC-27 | The night shift is among the built-in routines, with its switch. Its page says how often it runs, at what time, when it's next and what it learned each night; Edit sets Off, Daily or every 2 to 7 days, and the time | ☑️ |
-| PC-28 | A task for Posty is set up in the chat as one card: when it's done, people, files, matter, day, wake-ups, sending and steps. Nothing starts or goes out before Start | ☑️ |
+| PC-28 | A task for Posty is set up in the chat as one card: when it's done, people, files, matter, day, wake-ups, sending and steps. Nothing starts or goes out before Start, or before the time it starts at | ☑️ |
 | PC-29 | A message asked for in a chat waits there with Send, and can be changed or not sent, without holding up the chat. Everything waiting for a Send is counted in the top bar and opens where it belongs | ☑️ |
 | PC-30 | The night shift's runs open like any routine's: how much it read, the chats, what it learned or suggested, what it tidied and how long it took. Run now is on its right-click menu and its page; while you're in a chat it says it's waiting | ☑️ |
 | PC-31 | Every routine opens the same way: yours, the daily prep, wake-ups, each built-in one and the paused ones. A click opens its page with when it runs, what it does and its recent runs, and its name there has the same right-click menu as its row. Paused ones are together in Paused, whoever made them | ☑️ |
 | PC-32 | Every card in a chat has one look: a tone darker than the page, no border, its buttons at the left with the main one first. Once there's little to say it's one line in the same look | ☑️ |
 | PC-33 | Each piece of work Posty hands over is one line under a short soft curve: its title, whose it is, the step it's on, and a tick when done. A click goes into that agent's chat, where its own agents show the same way, and the arrow goes back up one level. With 2, 3 or 4 agents at once, thinking shows as in any chat, and each result comes back complete and once | ☑️ |
 | PC-34 | An agent's chat belongs to the agent given the work, whoever gave it. What you write there goes to that agent, also after it finished; the one who gave the work is told, and the new result goes up again. A question it asks can be answered there, and mail, files, rooms and links go beside a message there as in any chat | ☑️ |
-| PC-35 | Agents › Work lists every piece by what it needs: Waiting on you, Working, Done, with a lead's agents and how many are done. A click opens that agent's chat beside the list | ☑️ |
+| PC-35 | Agents › Work lists everything in hand once, by what it needs: Waiting on you, Working, Up next, Done, each folding with its count. Agents' work, with a lead's agents and how many are done, Posty's tasks, wake-ups, chats with a question and routines that need a look. A click opens its chat beside the list, and the left bar counts what waits | ☑️ |
 | PC-36 | Several mails, files or rooms are dragged onto Posty at once: the label says how many ("3 mails"), the box shows Drop to ask, and Posty reads them all | ☑️ |
 | PC-37 | Right-click › Ask Posty, first in the menu on mail, a document or a room, adds it (or every ticked one) to the box of the chat that's open, so things from different pages gather in one question | ☑️ |
 | PC-38 | A screenshot or a link pasted in the box becomes a tile; a page that can't be opened says so before it's sent | ☑️ |
 | PC-39 | What's attached is a tile inside the box, two across, with its name and who or where it's from, and x on hover. Sent, the tiles stand with the question, the box is empty, and Posty still knows them in that chat | ☑️ |
 | PC-40 | + lists Upload a file, Mail, Documents and Messenger; several are ticked and attached at once | ☑️ |
 | PC-41 | Files from the computer are dropped on Posty too; closed, the corner button opens it when something is dragged there | ☑️ |
+| PC-42 | A task starts by itself at the time you gave, with no Start to press when nobody else gets a message. In the chat it's one line with its time; a click goes into its own chat with its steps, and the arrow comes back. On Agents, Routines, Tasks and Today it's one row, by its name | ☑️ |
+| PC-43 | A step that needs your OK waits for you: the card shows what Posty found with Confirm and Change, in the chat you asked in and in its own. Posty can't tick it. Confirm finishes the task, and what came of it stays in the chat | ☑️ |
+| PC-44 | Something short for later is only a wake-up, with no task, and waits under Up next | ☑️ |
 
 ## 11. Posty on mail
 

@@ -750,14 +750,19 @@ def day(ctx: Context) -> RoutineDay:
             )
         )
     words = {"waiting": "upcoming", "missed": "problem", "failed": "problem"}
-    for found, when in wakeups.between(db, start.isoformat(), end.isoformat()):
+    held = {
+        one.id: (one, when) for one, when in wakeups.between(db, start.isoformat(), end.isoformat())
+    }
+    for one in wakeups.one_each([one for one, _ in held.values()]):
+        found, when = held[one.id]
         marks.append(
             DayMark.model_validate(
                 {
                     "time": when,
                     "state": words.get(found.status, found.status),
-                    "name": found.purpose,
+                    "name": found.task_title or found.purpose,
                     "wakeup": found.id,
+                    "task": found.task,
                     "session": found.session,
                     "summary": found.error,
                 }

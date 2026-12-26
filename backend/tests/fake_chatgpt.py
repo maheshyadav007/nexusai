@@ -198,8 +198,29 @@ def create_fake() -> FastAPI:
                 ("wake-", "wait-")
             ):
                 yield event("response.output_text.delta", delta="Will do. I'll be back here then.")
+            elif (
+                last.get("type") == "function_call_output" and "Start on the task" in asked_now
+            ) and "What I spent in December" in str(body):
+                yield event(
+                    "response.output_text.delta",
+                    delta="| Shop | Spent |\n| --- | --- |\n| Groceries | 4,200 |\n| Travel | 1,850 |\n\nYou spent **6,050** in December.",
+                )
             elif last.get("type") == "function_call_output":
                 yield event("response.output_text.delta", delta=f"Tool said: {last['output'][:60]}")
+            elif (
+                "What I spent in December" in str(body)
+                and "Start on the task" in asked_now
+                and last.get("type") != "function_call_output"
+            ):
+                # A task's own run (e2e/core/with-model/9-tasks.spec.ts): it does what it can and
+                # stops at the step that's the person's.
+                yield event(
+                    "response.output_item.done",
+                    item=call(
+                        "update_plan",
+                        {"steps": [{"text": "Add up the receipts", "state": "done"}]},
+                    ),
+                )
             elif asked := re.search(r"use tool (\w+) (\{.*\})", said):
                 # A check says which tool the model should call, and with what.
                 yield event(

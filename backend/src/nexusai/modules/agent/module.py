@@ -1173,9 +1173,8 @@ def wakeups_changed(event: AppEvent, ctx: Context) -> None:
 @agent_module.query("wakeups.list")
 def list_wakeups(query: ListWakeUps, ctx: Context) -> WakeUpList:
     if query.session is None:
-        if query.finished:
-            return wakeups.finished(ctx.bus.db)
-        return wakeups.everywhere(ctx.bus.db)
+        found = wakeups.finished(ctx.bus.db) if query.finished else wakeups.everywhere(ctx.bus.db)
+        return WakeUpList(wakeups=wakeups.one_each(found.wakeups))
     return wakeups.listing(ctx.bus.db, query.session)
 
 

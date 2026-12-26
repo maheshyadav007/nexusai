@@ -80,6 +80,8 @@ def check(db: Database, wait: WaitFor) -> WaitFor:
         if not (wait.folder or wait.words):
             raise CommandError("wakeup.wait", "Say which folder the file comes in.", 422)
         return wait
+    if wait.on == "you":
+        return WaitFor(on="you")
     if wait.on == "mail":
         if wait.room is not None or wait.answer_to is not None:
             raise CommandError("wakeup.wait", "A room goes with a message, not with a mail.", 422)
@@ -127,6 +129,8 @@ def describe(db: Database, wait: WaitFor) -> str:
         said += f" from {wait.sender}" if wait.sender else ""
         said += " that mentions you" if wait.mentions_me else ""
         said += f" about {wait.subject}" if wait.subject else ""
+    elif wait.on == "you":
+        said = "Your OK"
     elif wait.on == "file":
         said = "A file" + (f" in {wait.folder}" if wait.folder else "")
     else:

@@ -5,6 +5,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-26
 
 **New**
+- Give Posty a time and it starts by itself: "at 11 tonight, add up what I spent in December and confirm it with me". There's no Start to press when nobody else gets a message. For something short it only sets a wake-up; for longer work it makes a list of steps so nothing is missed.
+- Ask Posty to confirm something with you and it waits for your OK. The card shows what it found, with Confirm and Change.
+- Agents › Work is now one place for everything in hand: Waiting on you, Working, Up next and Done. It has Posty's tasks, wake-ups, questions and routines that need a look as well as the agents' work, and the number beside Agents says how many wait for you.
+- Step into a task and back. In the chat where you asked, a task is one line that says when it starts, what it's doing or who it waits for. Click it to see its steps, and use the arrow at the top to come back. When it needs you it's a card there, and once it's done the result is there too.
 - Ask Posty about several things at once: mails, documents, Messenger rooms, files from your computer, screenshots and links, in any mix, up to 20 with one message.
   - Drag them onto Posty, one or all the ticked ones. The button in the corner opens Posty when you drag something there.
   - Right-click mail, a document or a room and pick Ask Posty, first in the menu. It goes into the chat you have open instead of starting a new one.
@@ -34,6 +38,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - An empty time box says "Type any time" when you click it, so it's clear you aren't held to the half hours in its list: 12:35, 1235 or 12:35pm all work.
 
 **Fixed**
+- A task is one row on Routines, Today and Tasks, by its name. Before, each time Posty went back to it was a row of its own.
+- When a task stops to ask you something, it says what. Before, it only said that it needed you.
+- A task that was finished except for your OK no longer runs again and says it stopped with a step still open.
 - When ChatGPT's limit is used up, a routine that's due waits in one chat and tries again less and less often, up to 15 minutes apart. Before, it tried every minute and left an empty chat each time, which filled the Agents page.
 - Attach to right panel on Messenger opens the room beside the page. Before, it opened an empty space.
 - A question sent while a file is still being read goes by itself as soon as it's done. Before, pressing Enter did nothing.

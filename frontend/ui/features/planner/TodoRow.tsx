@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Task } from "@/ui/client/contracts.generated";
+import { useWhen } from "@/ui/client/format";
 import { useLeadName } from "@/ui/client/home";
 import { isLate, waitedDays, type Todo } from "@/ui/client/todos";
 import { Icon } from "@/ui/icons";
@@ -19,11 +20,12 @@ export const TODO_DRAG = "application/x-nexusai-todo";
 /** One quiet phrase, the first that applies. */
 function usePhrase(todo: Todo, now: number): string {
   const lead = useLeadName();
+  const when = useWhen();
   const { row } = todo;
   if (todo.completed || todo.proposed) return "";
   if (todo.kind === "task") {
-    const { done_by, ready, needs, waiting } = row as Task;
-    if (done_by === "posty") return ready ? t("todo.ready", { count: ready }) : needs ? t("todo.needsYou") : waiting ? t("todo.waitingFor", { count: waiting }) : t("todo.on", { name: lead });
+    const { done_by, ready, needs, waiting, start_at } = row as Task;
+    if (done_by === "posty") return start_at && (row as Task).started ? t("task.starts.when", { when: when(start_at) }) : ready ? t("todo.ready", { count: ready }) : needs ? t("todo.needsYou") : waiting ? t("todo.waitingFor", { count: waiting }) : t("todo.on", { name: lead });
   }
   if (row.looks_done) return t("todo.looksDone");
   if (row.prepared_in && row.room_name) return t("todo.notesReady", { name: lead });
@@ -65,7 +67,7 @@ export function TodoRow({ todo, twins = [], under, moment, now, next = false, on
         onDragStart={(event) => { event.dataTransfer.setData(TODO_DRAG, todo.key); event.dataTransfer.effectAllowed = "move"; }}
         lead={todo.proposed ? <SuggestedCheck label={t("todo.keep.name", { title: todo.title })} onAccept={() => actions.keep(todo, twins)} /> : <RoundCheck label={t("todo.check", { title: todo.title })} checked={ticked ?? done} onChange={(on) => { setTicked(on); actions.done(todo, on, () => setTicked(null)); }} />}
         onOpen={() => onOpen(todo)}
-        title={<><span className={done ? "text-ink-muted line-through" : ""}>{todo.title}</span>{phrase ? <span className={`ml-3 ${asks ? "font-medium text-status-danger" : "text-ink-muted"}`}>{phrase}</span> : null}</>}
+        title={<span className="flex"><span className={`truncate ${done ? "text-ink-muted line-through" : ""}`}>{todo.title}</span>{phrase ? <span className={`ml-3 shrink-0 ${asks ? "font-medium text-status-danger" : "text-ink-muted"}`}>{phrase}</span> : null}</span>}
         trailing={
           <span className="flex items-center gap-3">
             <span className="hidden w-field md:flex">{source && pins.length ? <ContextMenu items={pins}>{source}</ContextMenu> : source}</span>
