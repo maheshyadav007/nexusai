@@ -63,12 +63,15 @@ function Line({ row, words, items = [], onOpen }: { row: Row; words: string; ite
   );
 }
 
+/** Whose it is, unless the title says so already or that agent is gone. */
+const whose = (who: string | undefined, title: string, what: string) => (who && who !== title ? t("work.line", { who, what }) : what);
+
 function TeamLine({ row }: { row: Extract<Row, { kind: "team" }> }) {
   const cardOf = useAgentCard();
   const menu = useWorkMenu(row.task);
   // Its latest step matters only while it works.
   const step = useTeamTask(row.state === "working" ? row.task.id : null).data?.steps?.at(-1)?.tool;
-  return <>{menu.dialog}<Line row={row} items={menu.items} words={t("work.line", { who: cardOf(row.task.owner)?.name ?? "", what: step ? stepNow(step) : t(LABEL[row.state]) })} /></>;
+  return <>{menu.dialog}<Line row={row} items={menu.items} words={whose(cardOf(row.task.owner)?.name, row.title, step ? stepNow(step) : t(LABEL[row.state]))} /></>;
 }
 
 /** What came of it, as one line: its first words that aren't a table or a heading. */
@@ -84,7 +87,7 @@ function TaskLine({ row }: { row: Extract<Row, { kind: "task" }> }) {
 
 function ChatLine({ row }: { row: Extract<Row, { kind: "chat" }> }) {
   const cardOf = useAgentCard();
-  return <Line row={row} words={t("work.line", { who: cardOf(row.agent)?.name ?? "", what: t(LABEL[row.state]) })} />;
+  return <Line row={row} words={whose(cardOf(row.agent)?.name, row.title, t(LABEL[row.state]))} />;
 }
 
 function OwnLine({ row, items }: { row: Extract<Row, { kind: "wakeup" | "routine" }>; items: MenuItem[] }) {
