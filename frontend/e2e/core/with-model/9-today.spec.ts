@@ -113,10 +113,7 @@ test("NY-21 your day sits beside Posty's: five lines each, one more opens both, 
   for (const row of (await post(request, "/api/queries/reminders.list", {})).reminders as { id: number }[]) await post(request, "/api/commands/reminders.remove", { id: row.id });
   for (const row of (await post(request, "/api/queries/routines.list", {})).routines as { id: number }[]) await post(request, "/api/commands/routines.remove", { id: row.id });
   for (const row of (await post(request, "/api/queries/wakeups.list", {})).wakeups as { id: number; status: string }[]) await post(request, `/api/commands/wakeups.${row.status === "failed" ? "seen" : "cancel"}`, { id: row.id });
-  // A built-in one, such as Morning prep, is still ahead when this runs before it.
-  const own = (await post(request, "/api/queries/schedules.list", {})).built_in as { name: string; enabled: boolean; time: string | null }[];
-  const timed = own.filter((one) => one.enabled && one.time);
-  for (const row of timed) await post(request, "/api/commands/schedules.setBuiltIn", { name: row.name, enabled: false });
+  for (const row of (await post(request, "/api/queries/schedules.list", {})).schedules as { id: number }[]) await post(request, "/api/commands/schedules.remove", { id: row.id });
   for (let minute = 48; minute < 55; minute += 1) await post(request, "/api/commands/reminders.save", { title: `Call number ${minute}`, when: `${day()}T23:${minute}` });
   for (let minute = 48; minute < 55; minute += 1) await post(request, "/api/commands/schedules.save", { title: `Check number ${minute}`, prompt: "Say hello", every: "day", time: `23:${minute}` });
   await post(request, "/api/commands/tasks.save", { title: "Book the train", due: day() });
@@ -146,7 +143,6 @@ test("NY-21 your day sits beside Posty's: five lines each, one more opens both, 
   await mine.getByText("Call number 50").click();
   await expect(page.getByRole("dialog", { name: "Call number 50" })).toBeVisible();
   await expect(page).toHaveURL(/\/today$/);
-  for (const row of timed) await post(request, "/api/commands/schedules.setBuiltIn", { name: row.name, enabled: true });
 });
 
 test("NY-22 small repeats fill a step per tap; two to start with, and any can be added, changed, removed and brought back", async ({ page, request }) => {
