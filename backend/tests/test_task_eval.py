@@ -76,3 +76,14 @@ def _briefly(check: Any, seconds: float) -> Any:
             return found
         time.sleep(0.1)
     return None
+
+
+def test_a_moment_between_two_runs_is_not_the_end(
+    task_eval: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run ends, an email starts the next one half a second later: the check waits for both."""
+    seen = iter([False, True, False, False, *[True] * 7])
+    monkeypatch.setattr(task_eval.team_eval, "quiet", lambda: next(seen))
+    monkeypatch.setattr(task_eval.team_eval.time, "sleep", lambda _: None)
+    task_eval.World.settle(object.__new__(task_eval.World))
+    assert next(seen, "all looked at") == "all looked at"

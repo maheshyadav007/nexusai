@@ -326,7 +326,14 @@ def create_fake() -> FastAPI:
                 for piece in ("Hello ", "from ", body["model"]):
                     yield event("response.output_text.delta", delta=piece)
             yield event(
-                "response.completed", response={"usage": {"input_tokens": 11, "output_tokens": 3}}
+                "response.completed",
+                response={
+                    "usage": {
+                        "input_tokens": 11,
+                        "output_tokens": 3,
+                        "input_tokens_details": {"cached_tokens": 8},
+                    }
+                },
             )
 
         return StreamingResponse(stream(), media_type="text/event-stream")

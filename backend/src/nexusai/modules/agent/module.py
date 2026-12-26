@@ -469,6 +469,7 @@ agent_module = Module(
         ),
         gateway.RAW_REPLIES_MIGRATION,
         gateway.RUN_RECORD_MIGRATION,
+        gateway.CACHED_MIGRATION,
         tools.TURN_MIGRATION,
         agent_page.AUTHOR_MIGRATION,
         agent_page.ACTIVITY_TURN_MIGRATION,

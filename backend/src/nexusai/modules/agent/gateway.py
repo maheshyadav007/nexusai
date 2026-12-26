@@ -173,6 +173,12 @@ ALTER TABLE model_calls ADD COLUMN memory TEXT;
 )
 
 
+# How much of a call's input the server had cached; empty when it doesn't say.
+CACHED_MIGRATION = Migration(
+    "agent_cached_tokens_001", "ALTER TABLE model_calls ADD COLUMN cached_tokens INTEGER;"
+)
+
+
 def open_turn(tx: Any, session: str | None) -> int | None:
     """The turn a session is working on now, which a call or a tool call belongs to."""
     if not session:
@@ -472,8 +478,16 @@ def stream_model(
     def finish(status: str, error: str | None) -> None:
         with db.transaction() as tx:
             tx.execute(
-                "UPDATE model_calls SET status = ?, error = ?, input_tokens = ?, output_tokens = ? WHERE id = ?",
-                (status, error, usage.input_tokens, usage.output_tokens, call_id),
+                "UPDATE model_calls SET status = ?, error = ?, input_tokens = ?, output_tokens = ?,"
+                " cached_tokens = ? WHERE id = ?",
+                (
+                    status,
+                    error,
+                    usage.input_tokens,
+                    usage.output_tokens,
+                    usage.cached_tokens,
+                    call_id,
+                ),
             )
         calls = "".join(
             f"\n[tool call] {call.name} {json.dumps(call.arguments, ensure_ascii=False)}"
@@ -615,6 +629,7 @@ def call_view(db: Database, query_id: int | None, session: str | None) -> ModelC
         model=row["model"],
         input_tokens=row["input_tokens"],
         output_tokens=row["output_tokens"],
+        cached_tokens=row["cached_tokens"],
         layers=layers,
         status=row["status"],
         error=row["error"],
@@ -638,7 +653,8 @@ def usage_view(ctx: Context, period: str = "today") -> UsageView:
     start = (now - timedelta(days=days - 1)).strftime("%Y-%m-%d")
     before = (now - timedelta(days=2 * days - 1)).strftime("%Y-%m-%d")
     rows = db.fetch_all(
-        "SELECT agent, SUM(input_tokens) AS i, SUM(output_tokens) AS o, COUNT(*) AS c FROM model_calls"
+        "SELECT agent, SUM(input_tokens) AS i, SUM(output_tokens) AS o, COUNT(*) AS c,"
+        " SUM(cached_tokens) AS cached FROM model_calls"
         " WHERE day >= ? GROUP BY agent ORDER BY SUM(input_tokens + output_tokens) DESC",
         (start,),
     )
@@ -650,7 +666,13 @@ def usage_view(ctx: Context, period: str = "today") -> UsageView:
     used = used_today(db)
     cap = daily_cap(db, ctx.config.agent.daily_token_cap)
     agents = [
-        UsageRow(agent=r["agent"], input_tokens=r["i"], output_tokens=r["o"], calls=r["c"])
+        UsageRow(
+            agent=r["agent"],
+            input_tokens=r["i"],
+            output_tokens=r["o"],
+            calls=r["c"],
+            cached_tokens=r["cached"],
+        )
         for r in rows
     ]
     return UsageView(

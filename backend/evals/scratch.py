@@ -6,6 +6,7 @@ meant to measure the real model: only run them when the person has agreed to the
 """
 
 import re
+import sys
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -20,13 +21,44 @@ from nexusai.kernel.event_bus import MIGRATIONS as BUS_MIGRATIONS
 from nexusai.kernel.event_bus import EventBus
 from nexusai.kernel.home import create_home
 from nexusai.kernel.module import Context
-from nexusai.modules.agent import gateway
+from nexusai.modules.agent import found_answer, gateway, memory_rows, tools
 from nexusai.modules.agent.providers import ChatGptProvider
 from nexusai.modules.models import chatgpt
 from nexusai.modules.models import module as models
 
 # The efforts evals may use. Never above high, and high only for the judge.
 EFFORTS = {"light": "low", "medium": "medium", "high": "high"}
+
+
+MAIL_PORTS = {25, 110, 143, 465, 587, 993, 995}
+
+
+def no_real_mail() -> None:
+    """No mail server but one on this computer can be reached from here on, whatever a run tries."""
+
+    def check(event: str, args: tuple[Any, ...]) -> None:
+        if event == "socket.connect" and isinstance(args[1], tuple):
+            host, port = args[1][:2]
+            if port in MAIL_PORTS and host not in ("127.0.0.1", "::1", "localhost"):
+                raise PermissionError(f"An eval tried to reach the mail server {host}:{port}")
+
+    sys.addaudithook(check)
+
+
+@contextmanager
+def memory(on: bool) -> Iterator[None]:
+    """Off: nothing is recalled, found answers aren't kept, and the memory tools are gone."""
+    if on:
+        yield
+        return
+    kept = memory_rows.listing, found_answer.parts, tools.withheld_for
+    memory_rows.listing = lambda *_, **__: []
+    found_answer.parts = lambda *_: []
+    tools.withheld_for = lambda *given: kept[2](*given) | {"write_memory", "read_memory"}
+    try:
+        yield
+    finally:
+        memory_rows.listing, found_answer.parts, tools.withheld_for = kept
 
 
 @contextmanager
@@ -81,6 +113,11 @@ def plan_usage() -> dict[str, float]:
     return found
 
 
+def plan_used() -> float:
+    """How full the fullest of the plan's windows is (five hours, a week), in percent."""
+    return max((v for k, v in plan_usage().items() if k.endswith("used-percent")), default=0.0)
+
+
 def used_percent(before: dict[str, float], after: dict[str, float]) -> dict[str, float]:
     """How many points of each window a run used, from the headers that report a percent."""
     return {
@@ -93,10 +130,11 @@ def used_percent(before: dict[str, float], after: dict[str, float]) -> dict[str,
 def tokens_since(ctx: Context, first_call: int) -> dict[str, int]:
     row = ctx.bus.db.fetch_all(
         "SELECT COUNT(*) AS calls, COALESCE(SUM(input_tokens), 0) AS input,"
-        " COALESCE(SUM(output_tokens), 0) AS output FROM model_calls WHERE id > ?",
+        " COALESCE(SUM(output_tokens), 0) AS output, COALESCE(SUM(cached_tokens), 0) AS cached"
+        " FROM model_calls WHERE id > ?",
         (first_call,),
     )[0]
-    return {"calls": int(row["calls"]), "input": int(row["input"]), "output": int(row["output"])}
+    return {name: int(row[name]) for name in ("calls", "input", "output", "cached")}
 
 
 def last_call(ctx: Context) -> int:

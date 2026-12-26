@@ -637,7 +637,7 @@ def _usage(model: str, usage: dict[str, Any]) -> Usage:
         context_percent=percent,
     )
     # Thinking is billed as output, and counts toward the allowance like it.
-    return Usage(prompt + tools, answer + thoughts)
+    return Usage(prompt + tools, answer + thoughts, usage.get("cachedContentTokenCount"))
 
 
 def _b64(raw: bytes) -> str:

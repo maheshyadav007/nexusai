@@ -21,6 +21,7 @@ from nexusai.modules.agent.guard import (
     default_rules,
 )
 from nexusai.modules.agent.providers import (
+    ChatGptProvider,
     Message,
     ModelFlagged,
     ModelRateLimited,
@@ -38,6 +39,7 @@ from nexusai.modules.agent.providers import (
     _json_tool_calls,
     _responses_input,
 )
+from nexusai.modules.models import module as models
 from nexusai.modules.notifications.module import notifications_module
 
 SECRET = "kim.j@samsung.com"
@@ -57,6 +59,7 @@ def ctx(config: Config) -> Iterator[Context]:
             gateway.RUN_LIMIT_MIGRATION,
             gateway.RUN_LIMIT_SINCE_MIGRATION,
             gateway.RUN_RECORD_MIGRATION,
+            gateway.CACHED_MIGRATION,
             *notifications_module.migrations,
         ]
     )
@@ -441,7 +444,7 @@ def test_litellm_streams_text_tools_and_usage() -> None:
             '{"choices":[{"delta":{"content":"lo"}}]}',
             '{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"read","arguments":"{\\"a\\""}}]}}]}',
             '{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":":1}"}}]}}]}',
-            '{"usage":{"prompt_tokens":7,"completion_tokens":3},"choices":[]}',
+            '{"usage":{"prompt_tokens":7,"completion_tokens":3,"prompt_tokens_details":{"cached_tokens":4}},"choices":[]}',
             "[DONE]",
         )
 
@@ -452,7 +455,7 @@ def test_litellm_streams_text_tools_and_usage() -> None:
     )
     assert "".join(c.text for c in chunks if isinstance(c, TextChunk)) == "Hello"
     assert [c.arguments for c in chunks if isinstance(c, ToolCall)] == [{"a": 1}]
-    assert [c.input_tokens for c in chunks if isinstance(c, Usage)] == [7]
+    assert [(c.input_tokens, c.cached_tokens) for c in chunks if isinstance(c, Usage)] == [(7, 4)]
 
 
 def test_litellm_json_fallback_turns_replies_into_tool_calls() -> None:
@@ -725,3 +728,26 @@ def test_a_server_that_refuses_reasoning_effort_gets_the_request_again_without_i
     assert "".join(c.text for c in chunks if isinstance(c, TextChunk)) == "ok"
     list(made.stream(ask))
     assert ["reasoning_effort" in body for body in sent] == [True, False, False]
+
+
+def test_what_the_server_had_cached_is_kept(ctx: Context, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Of ChatGPT's own count, and nothing rather than 0 when it doesn't say."""
+    usage: dict[str, Any] = {"input_tokens": 900, "output_tokens": 5}
+    monkeypatch.setattr(
+        models,
+        "chatgpt_events",
+        lambda ctx, body: iter([{"type": "response.completed", "response": {"usage": usage}}]),
+    )
+    monkeypatch.setattr(gateway, "resolve_provider", lambda ctx: (ChatGptProvider(ctx), "m"))
+
+    def cached() -> tuple[int | None, int | None]:
+        done = call_model(
+            ctx, agent="a", session=None, layers=[Layer("S", "x")], messages=[Message("user", "y")]
+        )
+        view = gateway.call_view(ctx.bus.db, done.call_id, None)
+        assert view
+        return view.cached_tokens, gateway.usage_view(ctx).today[0].cached_tokens
+
+    assert cached() == (None, None)
+    usage["input_tokens_details"] = {"cached_tokens": 700}
+    assert cached() == (700, 700)

@@ -60,7 +60,7 @@ def test_it_answers_through_claude_code_with_everything_of_its_own_off(
     client: TestClient, recorded: Path
 ) -> None:
     chunks = ask()
-    assert Usage(120, 9) in chunks
+    assert Usage(120, 9, 20) in chunks
     assert "".join(c.text for c in chunks if isinstance(c, TextChunk)) == "Hello from Claude."
     call = json.loads(recorded.read_text())
     assert call["args"][0] == "-p"

@@ -27,6 +27,31 @@ How NexusAI's agents are checked on the real model, what each run costs, and wha
 
 Each run saves its results, and the team eval its full transcript, to `evals/results/`. Every runner is proven with a scripted model in `tests/` before it spends anything.
 
+## The benchmark
+
+`evals/bench.py` plays a day's work of a developer and of a manager in the real app, on made-up company mail and rooms, with 120 everyday mails around it. Each sample gets its own Home.
+
+| Set | Who | Samples |
+|---|---|---|
+| Train (`bench_train.py`) | A sync developer and that team's manager | 31: 10 tasks, 3 routines or reminders and 1 memory sample each, and 3 from the older evals |
+| Test (`bench_test.py`) | A camera firmware developer and a lab manager: other people, mail and questions | 28: 10 tasks, 3 routines or reminders and 1 memory sample each |
+
+- **Prompts and code change by the train set only, never by the test set.** Both sets try the same kinds of work, so a change that only suits the train set shows as a gap between them. The test set prints and saves its scores without saying which sample failed.
+- **An eval whose results already changed the app is train.** That's why the budget task, the 12 short messages and the found-again questions are there.
+- **Memory** samples run with Posty's memory and without it: what it found in mail and asks again, and what the person told it. Shown side by side: right answers, looks and tokens.
+- **There's no pass mark yet.** First see how several models do, then decide.
+- The kinds of work are in `bench_kinds.py`: a question over mail and rooms, collecting answers, half an answer, someone who never answers, swapping a person, two tasks with one person, waiting for a mail, a draft, an order hidden in a mail, a routine at a time or on mail, a reminder, memory. A scripted model that does it right passes each kind (`tests/test_bench.py`), and one that does nothing passes no sample.
+
+```sh
+cd backend
+uv run python evals/bench.py --list
+uv run python evals/bench.py --runs "6 Luna:medium"                    # train
+uv run python evals/bench.py --runs "6 Luna:medium" --set test
+uv run python evals/bench.py --compare evals/results/bench-train-*.json
+```
+
+`--budget` stops a model's run at that many tokens (8 million unless given). `--leave` keeps that much of the ChatGPT plan for the person (40% unless given): it waits for the next five-hour window, and stops when the week is that full. Run one model at a time. To use the test copy's sign-in, put `NEXUSAI_APP_DATA=<main folder>/.test-instance` before the command.
+
 ## Results, 2026-11-07
 
 ### Corporate mail judging, 10 cases each

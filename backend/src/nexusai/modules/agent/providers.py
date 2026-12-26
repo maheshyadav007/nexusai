@@ -169,6 +169,8 @@ class ReasoningChunk:
 class Usage:
     input_tokens: int = 0
     output_tokens: int = 0
+    # How much of the input the server had read before and charges less for. None: it didn't say.
+    cached_tokens: int | None = None
 
 
 @dataclass
@@ -270,7 +272,9 @@ class ChatGptProvider:
                 elif kind == "response.completed":
                     usage = (event.get("response") or {}).get("usage") or {}
                     yield Usage(
-                        int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0))
+                        int(usage.get("input_tokens", 0)),
+                        int(usage.get("output_tokens", 0)),
+                        (usage.get("input_tokens_details") or {}).get("cached_tokens"),
                     )
         except SignInRequired as error:
             raise ModelNotConfigured(str(error)) from error
@@ -579,6 +583,7 @@ class OpenAiCompatibleProvider:
                         yield Usage(
                             int(usage.get("prompt_tokens", 0)),
                             int(usage.get("completion_tokens", 0)),
+                            (usage.get("prompt_tokens_details") or {}).get("cached_tokens"),
                         )
                     for choice in event.get("choices", []):
                         if choice.get("finish_reason") == "content_filter":

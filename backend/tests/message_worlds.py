@@ -22,8 +22,10 @@ import sys
 import urllib.error
 import urllib.request
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -1360,12 +1362,13 @@ def batch(world: World, rooms: list[Any], messages: list[Any], people: bool) -> 
     }
 
 
-def load(world: World, port: int) -> None:
+def fill(world: World, send: Callable[..., Any]) -> tuple[int, int, int]:
+    """Puts the world in an app. `send` is called with a command's name and body, and query=True
+    for a query. Returns how many rooms, messages, and messages new today."""
     now = datetime.now(UTC)
     for source in SOURCES:
-        call(port, "messages.sources.forget", {"source": source})
-    call(
-        port,
+        send("messages.sources.forget", {"source": source})
+    send(
         "me.save",
         {key: world.me.get(key, []) for key in ("names", "addresses", "ids", "not_you")},
     )
@@ -1378,31 +1381,31 @@ def load(world: World, port: int) -> None:
             "email": world.people["me"].get("email", ""),
         },
     }
-    call(port, "messages.sources.save", {"source": source})
+    send("messages.sources.save", {"source": source})
     rooms, messages, later = build(world, now)
     cutoff = (now - timedelta(hours=20)).isoformat()
     older = [m for m in messages if m["sent_at"] < cutoff]
     recent = [m for m in messages if m["sent_at"] >= cutoff]
     # What came before today is read; today's is new, as after a night's sleep.
-    call(port, "messages.ingest", batch(world, rooms, older, True))
-    listed = call(port, "messages.rooms", {"active": 200}, query=True)["rooms"]
+    send("messages.ingest", batch(world, rooms, older, True))
+    listed = send("messages.rooms", {"active": 200}, query=True)["rooms"]
     ours = {r["source_room_id"]: r for r in listed if r["source"] == world.source["id"]}
     for room in ours.values():
-        call(port, "messages.read", {"id": room["id"]})
-    call(port, "messages.ingest", batch(world, [], recent, False))
+        send("messages.read", {"id": room["id"]})
+    send("messages.ingest", batch(world, [], recent, False))
     if later:
-        call(port, "messages.ingest", batch(world, [], later, False))
+        send("messages.ingest", batch(world, [], later, False))
     for room in world.rooms:
         found = ours[room.id]
-        call(
-            port,
-            "messages.room.set",
-            {"id": found["id"], "ai_level": room.ai, "pinned": room.pinned},
-        )
+        send("messages.room.set", {"id": found["id"], "ai_level": room.ai, "pinned": room.pinned})
+    return len(rooms), len(messages), len(recent)
+
+
+def load(world: World, port: int) -> None:
+    rooms, total, new = fill(world, partial(call, port))
     STATE.write_text(json.dumps({"world": world.name}), encoding="utf-8")
     sheet = write_sheet(world)
-    total = len(messages)
-    print(f"Loaded {world.title}: {len(rooms)} rooms, {total} messages ({len(recent)} new today).")
+    print(f"Loaded {world.title}: {rooms} rooms, {total} messages ({new} new today).")
     print(f"Answer sheet: {sheet}")
 
 

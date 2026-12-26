@@ -287,7 +287,7 @@ def test_it_answers_with_thinking_and_usage(client: TestClient, google: FakeGoog
     chunks = ask(effort="high")
     assert "".join(c.text for c in chunks if isinstance(c, TextChunk)) == "Hello from Gemini."
     assert [c.text for c in chunks if isinstance(c, ReasoningChunk)] == ["Weighing it."]
-    assert chunks[-1] == Usage(120, 38)  # thinking counts as output
+    assert chunks[-1] == Usage(120, 38, 100)  # thinking counts as output
     sent = google.calls("streamGenerateContent")[0]
     assert sent["model"] == "gemini-2.5-pro" and sent["project"] == "company-project"
     inner = sent["request"]

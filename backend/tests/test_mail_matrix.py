@@ -64,7 +64,7 @@ def test_the_matrix_runs_on_a_throwaway_home_and_records_cost(
     with scratch.scratch_home() as (ctx, home):
         row = matrix.run_one(ctx, home, data, cases, "6 Luna", "light")
     assert row["model_id"] == "gpt-6-luna" and row["effort"] == "light"
-    assert row["tokens"] == {"calls": 3, "input": 9000, "output": 600}
+    assert row["tokens"] == {"calls": 3, "input": 9000, "output": 600, "cached": 0}
     # The celebration broadcast is low and needs nothing, so a judge that always says so passes it.
     passed = {r["case"]: r["passed"] for r in row["results"]}
     assert passed == {
