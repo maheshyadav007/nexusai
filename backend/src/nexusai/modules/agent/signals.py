@@ -38,40 +38,11 @@ ALL_LABELS = frozenset({"addressed-alone", "names-you", "starred", "marked-impor
 
 
 def asked_by_person(ctx: Context, session: str) -> bool:
-    """The person is asking now, in this conversation or in the one this work was given from,
-    rather than an agent running by itself."""
-    db = ctx.bus.db
-    turns = db.fetch_all(
-        "SELECT id, origin, cause FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1",
-        (session,),
+    """The person is asking now, in this conversation, rather than an agent running by itself."""
+    turns = ctx.bus.db.fetch_all(
+        "SELECT origin FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1", (session,)
     )
-    seen = set[int]()
-    while turns and turns[0]["id"] not in seen:
-        turn = turns[0]
-        seen.add(turn["id"])
-        if turn["origin"] == "person":
-            return True
-        kind, _, number = str(turn["cause"] or "").partition(":")
-        if kind == "task" and number.isdigit():
-            given = db.fetch_all(
-                "SELECT assigner, assigner_turn FROM team_tasks WHERE id = ?", (int(number),)
-            )
-            if given and given[0]["assigner"] == "person":
-                return True
-            turns = db.fetch_all(
-                "SELECT id, origin, cause FROM agent_turns WHERE id = ?",
-                (given[0]["assigner_turn"] if given else None,),
-            )
-            continue
-        # A task of theirs works in its own chat, once they started it.
-        return bool(
-            db.fetch_all(
-                "SELECT 1 FROM agent_turns a JOIN tasks t ON t.chat = a.session"
-                " WHERE a.id = ? AND t.started IS NOT NULL",
-                (turn["id"],),
-            )
-        )
-    return False
+    return bool(turns) and turns[0]["origin"] == "person"
 
 
 def hidden_threads(ctx: Context, threads: list[int]) -> set[int]:

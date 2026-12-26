@@ -2490,6 +2490,11 @@ def build_tools(
                 )
             if note := paging.page_note("search_mail", page, len(hits), more):
                 lines.append(note)
+            if not lines and hidden and not asked:
+                return (
+                    "Nothing you can read has this. Mail in folders hidden from the AI does, and"
+                    " only the chat the person asks in can read it. Say so in what you report."
+                )
             return _untrusted(
                 "\n".join(lines)
                 or "Nothing has these words. Try fewer words, or search_mail by meaning for the topic."

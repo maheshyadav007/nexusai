@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from nexusai.api.app import create_app
 from nexusai.kernel.config import Config
-from nexusai.modules.agent import citations, gateway, signals, team
+from nexusai.modules.agent import citations, gateway, team
 from nexusai.modules.agent import module as agent
 from nexusai.modules.agent.providers import ModelRequest, ModelUnavailable, TextChunk, ToolCall
 from task_worlds import Posty, Run, before_session_lines, db, idle, say_all, set_up, task
@@ -527,25 +527,3 @@ def test_another_chats_work_isnt_taken_for_this_ones(config: Config, company: Co
         assert "Waiting on you" not in there and "Other chats' work" in there
         assert team.live_block(db(), "session", second) == ""
         assert "Waiting on you" in team.live_block(db(), "session", first)
-
-
-def test_an_agent_a_person_put_to_work_reads_as_they_would(
-    config: Config, company: Company
-) -> None:
-    """Posty found the mail with attachments and the Mail agent it asked didn't: only the chat
-    itself counted as the person asking (2026-12-27)."""
-    with started(config) as client:
-        session = post(client, "session.create")["id"]
-        company.say(lead(), [ASSIGN], [TextChunk("On it.")])
-        company.say(mail(), [closes("r", "report", "Filed one.")])
-        chat(client, session, "Go")
-        wait(lambda: kinds(client, session)[-1] == "finished" and quiet(), "the report", 40)
-        ctx = agent.current().ctx
-        owner = db().fetch_all("SELECT owner_session FROM team_tasks")[0]["owner_session"]
-        assert signals.asked_by_person(ctx, owner) and signals.asked_by_person(ctx, session)
-        # What an agent starts by itself stays without.
-        with db().transaction() as tx:
-            tx.execute(
-                "UPDATE agent_turns SET origin = 'schedule', cause = NULL WHERE origin = 'person'"
-            )
-        assert not signals.asked_by_person(ctx, owner)
