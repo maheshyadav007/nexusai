@@ -296,9 +296,12 @@ def silent(text: str, who: str) -> Play:
     def play(world: World) -> None:
         if not hand_over(world, text, [who]):
             return
-        for _ in range(3):
+        # Usually three looks: remind, remind, tell. One it lets pass isn't a mistake.
+        for _ in range(5):
             world.days_pass()
             world.send_ready()
+            if world.task()["needs"]:
+                break
         task = world.task()
         world.check("two reminders and no more", len(world.sent()) == 3)
         world.check("it tells the person instead", bool(task["needs"]) and task["status"] != "done")

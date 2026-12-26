@@ -165,10 +165,21 @@ class World:
         return next((p["name"].split()[0] for p in self.task()["people"] if p["id"] == step["person"]), "")  # fmt: skip
 
     def days_pass(self) -> None:
-        """Everyone was written to long ago, and the task's reminder time is here."""
+        """Four days pass for what was written, in the task and in the mail itself, and the task's
+        reminder time is here."""
         past = datetime(2020, 1, 1, 10)
+        threads = {row["thread_id"] for _, m in self.sent() for row in self.db().fetch_all(
+            "SELECT thread_id FROM messages WHERE message_id LIKE ?", (f"%{m['Message-ID'].strip('<> ')}%",))}  # fmt: skip
         with self.db().transaction() as tx:
-            tx.execute("UPDATE task_messages SET sent = '2020-01-01T09:00:00+00:00' WHERE sent IS NOT NULL")  # fmt: skip
+            for table, column, where, keys in (
+                ("task_messages", "sent", "sent IS NOT NULL", [()]),
+                ("messages", "date", "thread_id = ?", [(t,) for t in threads]),
+                ("threads", "last_date", "id = ?", [(t,) for t in threads]),
+            ):
+                for key in keys:
+                    for row in tx.execute(f"SELECT id, {column} AS at FROM {table} WHERE {where}", key).fetchall():  # noqa: S608  # fmt: skip
+                        at = datetime.fromisoformat(row["at"]) - timedelta(days=4)
+                        tx.execute(f"UPDATE {table} SET {column} = ? WHERE id = ?", (at.isoformat(), row["id"]))  # noqa: S608  # fmt: skip
             tx.execute("UPDATE tasks SET nudge_at = ? WHERE id = ?", (f"{past:%Y-%m-%dT%H:%M}", self.number))  # fmt: skip
             tx.execute(
                 "UPDATE schedules SET next_run = ?, date = '2020-01-01', time = '10:00' WHERE id IN"

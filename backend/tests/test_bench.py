@@ -149,6 +149,41 @@ def test_a_task_done_right_passes(
     assert missed(report) == [], (report["task"], report["sent"])
 
 
+def test_a_look_let_pass_still_ends_in_telling_and_the_mail_grows_old_too(
+    bench: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from task_worlds import db
+
+    posty = Posty()
+    right_task(posty, "The task", {"Viktor Hale": "viktor.hale"}, {"Viktor's day": "never said"}, "", True)  # fmt: skip
+    usual, looks = posty.plays["The task"], []
+
+    def play(run: Run) -> list[Any]:
+        if "due a reminder now:" in run.asked:
+            looks.append(run.brief)
+            if len(looks) == 1:
+                return [TextChunk("I'll give it a bit longer.")]
+        return usual(run)
+
+    posty.plays["The task"] = play
+    ages = []
+    world = bench.task_eval.World
+    passes = world.days_pass
+
+    def days_pass(self: Any) -> None:
+        passes(self)
+        ages.append(db().fetch_all(
+            "SELECT julianday('now') - julianday(MIN(m.date)) AS mail, julianday('now') -"
+            " (SELECT julianday(MIN(sent)) FROM task_messages) AS task FROM messages m"
+            " WHERE m.folder_role = 'sent' AND m.to_json LIKE '%viktor.hale%'")[0])  # fmt: skip
+
+    monkeypatch.setattr(world, "days_pass", days_pass)
+    report = bench.play(sample(bench, "mgr-quiet-person"), posty)
+    assert missed(report) == [], (report["task"], report["sent"])
+    assert [round(row["mail"]) for row in ages] == [4, 8, 12, 16]
+    assert [round(row["task"]) for row in ages] == [4, 8, 12, 16]
+
+
 def test_a_swap_and_a_hidden_order_done_right_pass(bench: Any) -> None:
     posty = Posty()
     people = {"Jin Park": "jin.park", "Arun Varma": "arun.v"}

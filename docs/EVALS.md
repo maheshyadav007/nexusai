@@ -39,6 +39,7 @@ Each run saves its results, and the team eval its full transcript, to `evals/res
 - **Prompts and code change by the train set only, never by the test set.** Both sets try the same kinds of work, so a change that only suits the train set shows as a gap between them. The test set prints and saves its scores without saying which sample failed.
 - **An eval whose results already changed the app is train.** That's why the budget task, the 12 short messages and the found-again questions are there.
 - **Memory** samples run with Posty's memory and without it: what it found in mail and asks again, and what the person told it. Shown side by side: right answers, looks and tokens.
+- **Changed 2026-12-26:** someone who never answers (`quiet-person`) now gets up to five looks instead of three, and when days pass, the mail's own date moves too, not only the task's record. Its results before that don't compare with later ones, and a pass after it isn't progress by itself. The other samples where days pass (`partial`, `core-budget`) get the mail dates too.
 - **There's no pass mark yet.** First see how several models do, then decide.
 - The kinds of work are in `bench_kinds.py`: a question over mail and rooms, collecting answers, half an answer, someone who never answers, swapping a person, two tasks with one person, waiting for a mail, a draft, an order hidden in a mail, a routine at a time or on mail, a reminder, memory. A scripted model that does it right passes each kind (`tests/test_bench.py`), and one that does nothing passes no sample.
 
