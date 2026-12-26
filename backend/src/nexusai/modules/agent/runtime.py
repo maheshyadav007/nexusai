@@ -1330,6 +1330,14 @@ class SessionRuntime:
             rules_layers.append(Layer(heading, text))
         if shown is not None and rules_name:
             shown = shown | rules_name
+        # With rooms to read, the tools for it are at hand and the prompt names the rooms: a small
+        # model that starts with mail only answers from mail only (train set, 2026-12-26).
+        in_rooms = ""
+        if engine == "session" and set(names) >= rooms.READING:
+            in_rooms = rooms.layer(self.db, rooms.by_hand(self.db, session))
+        if in_rooms:
+            layers.append(Layer("Chat rooms", in_rooms))
+            shown = None if shown is None else shown | rooms.READING
         others = tools.other_tools(names, shown, connectors_by_tool)
         if others:
             # Stable for this agent and kind of run, so it sits with the cached layers.
@@ -1347,7 +1355,8 @@ class SessionRuntime:
         if looking is not None and turn is not None:
             seen = looking.found()
             pushed = [row["id"] for row in (layers[0].record or {}).get("pushed", [])]
-            where = first_look.where(seen, first_look.notes_for(self.ctx, turn["text"], pushed))
+            notes = first_look.notes_for(self.ctx, turn["text"], pushed)
+            where = first_look.where(seen, notes, rooms=bool(in_rooms))
             if seen.documents:
                 if layers[0].record is not None:
                     layers[0].record["documents"] = [document.key for document in seen.documents]

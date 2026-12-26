@@ -944,24 +944,37 @@ def set_room(
 
 
 def search(
-    db: Database, query: str, room: int | None, limit: int, agents_only: bool = False
+    db: Database,
+    query: str,
+    room: int | None,
+    limit: int,
+    agents_only: bool = False,
+    any_word: bool = False,
 ) -> list[FoundMessage]:
-    """Plain text search (no index in beta). For an agent, rooms with AI off aren't searched."""
+    """Plain text search (no index in beta). For an agent, rooms with AI off aren't searched.
+    `any_word` finds messages with some of the words, those with the most of them first."""
     words = [word for word in query.split() if word][:8]
     if not words:
         return []
-    clauses = " AND ".join("m.text LIKE ? ESCAPE '\\'" for _ in words)
-    params: list[Any] = [f"%{_escape(word)}%" for word in words]
-    where = f"{clauses} AND m.deleted_at IS NULL"
+    if any_word:
+        # Short words, such as "is", are in nearly every message.
+        words = [word for word in words if len(word) > 2]
+        if not words:
+            return []
+    likes = [f"%{_escape(word)}%" for word in words]
+    clauses = (" OR " if any_word else " AND ").join("m.text LIKE ? ESCAPE '\\'" for _ in words)
+    params: list[Any] = [*likes]
+    where = f"({clauses}) AND m.deleted_at IS NULL"
     if room is not None:
         where += " AND m.room = ?"
         params.append(room)
     if agents_only:
         where += " AND r.ai_level != 'off'"
+    most = " + ".join("(m.text LIKE ? ESCAPE '\\')" for _ in words) + " DESC, " if any_word else ""
     rows = db.fetch_all(
         "SELECT m.id, m.room, r.name FROM chat_messages m JOIN chat_rooms r ON r.id = m.room"
-        f" WHERE {where} ORDER BY m.sent_at DESC LIMIT ?",  # noqa: S608
-        (*params, limit),
+        f" WHERE {where} ORDER BY {most}m.sent_at DESC LIMIT ?",  # noqa: S608
+        (*params, *(likes if any_word else ()), limit),
     )
     found = []
     for row in rows:

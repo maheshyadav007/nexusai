@@ -162,7 +162,7 @@ def layer(found: list[DocumentRow]) -> str:
     )
 
 
-def where(seen: Seen, notes: Sequence[MemoryRow] = ()) -> str:
+def where(seen: Seen, notes: Sequence[MemoryRow] = (), rooms: bool = False) -> str:
     """What's settled and what isn't, so a small model neither searches again for what a note
     says nor answers a question about their work without looking. One place decides it: told
     apart, "search first" won over the note every time (2026-12-26)."""
@@ -178,7 +178,7 @@ def where(seen: Seen, notes: Sequence[MemoryRow] = ()) -> str:
                 if notes
                 else "Unless a document above answers it, call"
             )
-            + " search_mail before you reply, and answer from what you read, not from general"
+            + f" search_mail{' and messages_search' if rooms else ''} before you reply, and answer from what you read, not from general"
             " knowledge."
         )
     if notes:
