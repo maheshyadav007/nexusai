@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import type { SessionLine, Task } from "@/ui/client/contracts.generated";
 import { waitsForSend, yesStep } from "@/ui/client/tasks";
-import { useTeamTask, useTeamTasks } from "@/ui/client/work";
+import { useSessionLines, useTeamTask, useTeamTasks } from "@/ui/client/work";
 import { taskState, workState, type WorkState } from "@/ui/client/workRows";
 import { useChatTasks } from "@/ui/features/planner/TaskCards";
 import { PreparedMessageCard, TaskFoot, useNext } from "@/ui/features/planner/TaskParts";
@@ -18,6 +18,7 @@ import { t } from "@/ui/strings";
 import { Markdown } from "./Markdown";
 import { saidNotDone, type ToolPart } from "./parts";
 import { groupLines } from "./placeLines";
+import { QuestionBack } from "./Question";
 import { stepNow } from "./ThinkingTrace";
 import { Curve, Dots, MARK, STATE_WORDS, useAgentCard, useOpenChat, useWorkMenu } from "./Work";
 
@@ -62,17 +63,19 @@ function useLineMenu(line: SessionLine, task: Task | undefined) {
 
 interface LineProps { line: SessionLine; task: Task | undefined; onOpen: (() => void) | undefined }
 
+const asksNow = (line: SessionLine) => line.kind === "asked" && !line.answered;
+
 function WhereTaskIs({ task }: { task: Task }) {
   const next = useNext(task);
   return next && task.stage !== "working" ? <span data-testid="task-next">{next}</span> : null;
 }
 
 /** It started, and where it is now. */
-function Started({ line, task, onOpen }: LineProps) {
+function Started({ line, task, onOpen, asked }: LineProps & { asked: boolean }) {
   const who = useWho();
   const { items, dialog } = useLineMenu(line, task);
   const agent = line.work === "agent" ? who(line) : "";
-  const state: WorkState | null = task ? taskState(task) : line.state ? workState({ state: line.state as Parameters<typeof workState>[0]["state"] }, line.waiting) : null;
+  const state: WorkState | null = task && line.waiting ? "asks" : task ? taskState(task) : line.state ? workState({ state: line.state as Parameters<typeof workState>[0]["state"] }, line.waiting) : null;
   const latest = useTeamTask(line.work === "agent" && state === "working" ? line.ref : null).data?.steps?.at(-1)?.tool;
   const step = latest ? stepNow(latest) : "";
   const working = state === "working";
@@ -83,7 +86,8 @@ function Started({ line, task, onOpen }: LineProps) {
     <div data-testid="work" data-state={state ?? undefined} className="-mt-1 flex flex-col gap-2">
       {dialog}
       <Arc title={line.title} strong={working || state === "asks" || state === "next"} items={items} onOpen={onOpen}>
-        {line.waiting ? <Side asks>{t("work.asks", { agent: who(line) })}</Side> : (
+        {/* What it asks stands where it came back, if it did. */}
+        {line.waiting && !asked ? <Side asks>{t("work.asks", { agent: who(line) })}</Side> : (
           <Side>
             <span>{[working ? agent || t("work.working") : agent, working ? agent && step : word].filter(Boolean).join(" · ")}</span>
             {working ? <Dots /> : null}
@@ -107,11 +111,11 @@ function Back({ line, task, onOpen, words }: LineProps & { words: boolean }) {
   const asks = kind === "asked";
   const told = kind === "told";
   // Only the last thing a task needs is still open, and it's settled where it's shown.
-  const open = line.work === "task" && !answered && (asks || kind === "failed") && task?.needs && task.done_by === "posty" ? task : null;
+  const open = line.work === "task" && !line.question && !answered && (asks || kind === "failed") && task?.needs && task.done_by === "posty" ? task : null;
   const name = line.work === "agent" || asks ? who(line) : "";
   const end = kind === "failed" && line.work === "agent" ? t("work.state.stopped") : kind === "stopped" ? t("work.state.canceled") : "";
   // The buttons say what's needed, unless they only take a yes to what was found.
-  const shown = open && !yesStep(open) ? false : asks || told || kind === "said" || line.work === "task" || words;
+  const shown = line.question ? false : open && !yesStep(open) ? false : asks || told || kind === "said" || line.work === "task" || words;
   return (
     <div data-testid={told ? "work-told" : "work-returned"} data-kind={kind} className={`flex flex-col gap-2 ${told ? "" : "pt-5"}`}>
       {dialog}
@@ -122,6 +126,7 @@ function Back({ line, task, onOpen, words }: LineProps & { words: boolean }) {
         </Side>
       </Arc>
       {shown && line.text ? <div data-testid="work-words" className={told ? "pl-6 text-ink-secondary" : ""}><Markdown text={line.text} /></div> : null}
+      {line.question ? <QuestionBack id={line.question} session={line.waiting ? line.session ?? null : null} text={line.text ?? ""} answered={line.answered ?? false} answer={line.answer ?? null} /> : null}
       {open ? <TaskFoot task={open} bare {...(onOpen ? { onOpen } : {})} /> : null}
     </div>
   );
@@ -152,11 +157,12 @@ function Together({ lines, onOpen }: { lines: readonly SessionLine[]; onOpen: (l
 export function SessionLines({ lines, chat, full, words = false }: { lines: readonly SessionLine[] | undefined; chat: string; full: boolean; words?: boolean }) {
   const tasks = useChatTasks(chat);
   const go = useOpenChat(full);
+  const all = useSessionLines(chat).data?.lines;
   if (!lines?.length) return null;
   const onOpen = ({ session }: SessionLine) => (session && go ? () => go(session) : undefined);
   const draw = (line: SessionLine) => {
     const task = line.work === "task" ? tasks.find((one) => one.id === line.ref) : undefined;
-    return line.kind === "started" ? <Started key={line.id} line={line} task={task} onOpen={onOpen(line)} /> : <Back key={line.id} line={line} task={task} onOpen={onOpen(line)} words={words} />;
+    return line.kind === "started" ? <Started key={line.id} line={line} task={task} onOpen={onOpen(line)} asked={(all ?? []).some((one) => asksNow(one) && one.work === line.work && one.ref === line.ref)} /> : <Back key={line.id} line={line} task={task} onOpen={onOpen(line)} words={words} />;
   };
   // With nothing said about them, each says its own.
   return <>{groupLines(lines).map((group) => (group.length > 1 && !words ? <Together key={group[0]!.id} lines={group} onOpen={onOpen} /> : group.map(draw)))}</>;

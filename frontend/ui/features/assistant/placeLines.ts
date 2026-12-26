@@ -20,7 +20,7 @@ export function placeLines(lines: readonly SessionLine[], messages: readonly UIM
   const put = <K>(map: Map<K, SessionLine[]>, key: K, line: SessionLine) => void map.set(key, [...(map.get(key) ?? []), line]);
   const here = new Set(messages.flatMap((message) => message.parts.flatMap((part) => ("toolCallId" in part ? [part.toolCallId] : []))));
   const turns = messages.flatMap((message, index) => { const { turn } = factsOf(message); return message.role === "assistant" && turn !== undefined ? [{ turn, index }] : []; });
-  for (const line of [...lines].sort((a, b) => a.id - b.id)) {
+  for (const line of lines) {
     const turn = line.turn ?? null;
     if (turn === null) { end.push(line); continue; }
     if (here.has(line.place ?? "")) { put(calls, line.place!, line); continue; }

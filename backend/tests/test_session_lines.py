@@ -372,3 +372,33 @@ def test_stopped_work_lets_go_of_the_chat_that_waits_for_it(
         )
         go_on.set()
         assert kinds(client, session)[0] == "started"
+
+
+def test_a_question_with_choices_comes_back_with_them(client: TestClient, script: Posty) -> None:
+    """GPT-6 Luna left the question itself empty and filled in only the list: the task went on
+    saying it was working, and nothing came back (2026-12-27)."""
+    which = {"question": "Which Dots do you mean?", "options": ["The app", "The game"]}
+
+    def play(run: Run) -> list[Any]:
+        if "ask_user" not in run.called:
+            return [script.call("ask_user", question="", questions=[which])]
+        return [script.call("save_checkpoint", summary=run.answers[-1])]
+
+    script.plays["December spend"] = play
+    session = new_session(client)
+    script.replies = [[script.call("propose_task", **SPEND)], [TextChunk("On it.")]]
+    start_turn(client, session, "Add up December")
+    asked = wait(
+        lambda: next((x for x in shown(client, session) if x["kind"] == "asked"), None), "it to ask"
+    )
+    number = asked["ref"]
+    assert task(client, number)["needs"]
+    assert (asked["kind"], asked["text"]) == ("asked", which["question"])
+    assert asked["question"] and asked["waiting"] and not asked["answered"]
+    message = ask(client, "channel.list")["messages"][0]
+    assert message["id"] == asked["question"]
+    assert message["questions"][0]["options"] == which["options"]
+    do(client, "session.answer", id=asked["session"], answer="The app")
+    wait(lambda: not task(client, number)["needs"] or None, "it to go on")
+    answered = next(line for line in shown(client, session) if line["question"])
+    assert (answered["answered"], answered["answer"]) == (True, "The app")

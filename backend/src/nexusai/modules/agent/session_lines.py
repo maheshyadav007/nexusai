@@ -169,6 +169,24 @@ END;
 """,
 )
 
+# A question with choices keeps which it was, so it's answered where it came back too, and says what
+# was answered.
+_QUESTION = (
+    "(SELECT q.id FROM channel_messages q WHERE q.session = {row}.{chat} AND q.kind = 'ask'"
+    " AND substr(q.text, 1, 300) = {row}.{text} ORDER BY q.id DESC LIMIT 1)"
+)
+QUESTIONS_MIGRATION = Migration(
+    "agent_session_lines_002",
+    f"""
+ALTER TABLE session_lines ADD COLUMN question INTEGER;
+UPDATE session_lines SET question = {_QUESTION.format(row="session_lines", chat="session", text="text")}
+  WHERE work = 'task' AND kind = 'asked';
+CREATE TRIGGER session_line_question AFTER INSERT ON session_lines WHEN NEW.work = 'task' AND NEW.kind = 'asked' BEGIN
+  UPDATE session_lines SET question = {_QUESTION.format(row="NEW", chat="session", text="text")} WHERE id = NEW.id;
+END;
+""",
+)
+
 
 def lines(db: Database, chat: str) -> SessionLines:
     """What this chat shows, in the order it happened, each at a turn that's on the screen."""
@@ -176,10 +194,11 @@ def lines(db: Database, chat: str) -> SessionLines:
 
     rows = db.fetch_all(
         "SELECT l.*, COALESCE(w.owner_session, t.chat, l.session) AS now_in, w.state,"
-        " COALESCE(t.title, l.title) AS called, c.status AS doing"
+        " COALESCE(t.title, l.title) AS called, c.status AS doing, q.answer"
         " FROM session_lines l LEFT JOIN team_tasks w ON l.work = 'agent' AND w.id = l.ref"
         " LEFT JOIN tasks t ON l.work = 'task' AND t.id = l.ref"
         " LEFT JOIN agent_sessions c ON c.id = COALESCE(w.owner_session, t.chat, l.session)"
+        " LEFT JOIN channel_messages q ON q.id = l.question"
         " WHERE l.chat = ? ORDER BY l.id",
         (chat,),
     )
@@ -220,6 +239,8 @@ def lines(db: Database, chat: str) -> SessionLines:
                 answered=bool(row["answered"]),
                 state=row["state"],
                 waiting=row["doing"] == "waiting",
+                question=row["question"],
+                answer=row["answer"],
             )
         )
     return SessionLines(lines=found)

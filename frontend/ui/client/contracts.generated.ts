@@ -2165,6 +2165,8 @@ export type Place2 = string;
 export type Answered = boolean;
 export type State5 = string | null;
 export type Waiting = boolean;
+export type Question = number | null;
+export type Answer = string | null;
 export type Lines1 = SessionLine[];
 export type Session6 = string;
 export type Name32 = string;
@@ -2238,7 +2240,7 @@ export type Note1 = string;
 export type Tools1 = ToolInfo[];
 export type Sections = ToolSection[];
 export type Id33 = string;
-export type Answer = string;
+export type Answer1 = string;
 export type Id34 = number;
 export type Time5 = string;
 export type Session8 = string | null;
@@ -2282,7 +2284,7 @@ export type Who1 = string[];
 export type ExpiresAt1 = string | null;
 export type Status12 = "active" | "declined";
 export type Id39 = number;
-export type Answer1 = "yes" | "rule" | "edit" | "no";
+export type Answer2 = "yes" | "rule" | "edit" | "no";
 export type Text11 = string | null;
 export type Id40 = number;
 export type Versions = MemoryRow[];
@@ -2303,7 +2305,7 @@ export type Date4 = string | null;
 export type N = number | null;
 export type Matter = number | null;
 export type Places = SourcePlace[];
-export type Question = string;
+export type Question1 = string;
 export type Header1 = string;
 export type Options = string[];
 export type Details = string[];
@@ -2318,13 +2320,13 @@ export type Options1 = string[];
 export type Multiple1 = boolean;
 export type Questions = ChannelQuestion[];
 export type Status13 = "open" | "answered" | "dismissed";
-export type Answer2 = string | null;
+export type Answer3 = string | null;
 export type Time6 = string;
 export type Urgent = boolean;
 export type Count6 = number;
 export type Messages4 = ChannelMessage[];
 export type Id43 = number;
-export type Answer3 = string;
+export type Answer4 = string;
 export type Id44 = number;
 export type Id45 = number;
 export type Message4 = number;
@@ -4761,7 +4763,7 @@ export type Duration = number | null;
 export type Emoji = string;
 export type Url11 = string;
 export type Title44 = string;
-export type Question1 = string;
+export type Question2 = string;
 /**
  * @maxItems 50
  */
@@ -8298,6 +8300,8 @@ export interface SessionLine {
   answered?: Answered;
   state?: State5;
   waiting?: Waiting;
+  question?: Question;
+  answer?: Answer;
   [k: string]: unknown;
 }
 /**
@@ -8519,7 +8523,7 @@ export interface ToolCatalog {
  */
 export interface AnswerSession {
   id: Id33;
-  answer: Answer;
+  answer: Answer1;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -8635,7 +8639,7 @@ export interface SaveMemory {
  */
 export interface ResolveMemory {
   id: Id39;
-  answer: Answer1;
+  answer: Answer2;
   text?: Text11;
 }
 /**
@@ -8703,7 +8707,7 @@ export interface SourceRef {
  * via the `definition` "ChannelQuestion".
  */
 export interface ChannelQuestion {
-  question: Question;
+  question: Question1;
   header?: Header1;
   options?: Options;
   details?: Details;
@@ -8725,7 +8729,7 @@ export interface ChannelMessage {
   multiple?: Multiple1;
   questions?: Questions;
   status: Status13;
-  answer: Answer2;
+  answer: Answer3;
   time: Time6;
   urgent: Urgent;
   count: Count6;
@@ -8753,7 +8757,7 @@ export interface ChannelList {
  */
 export interface RespondChannel {
   id: Id43;
-  answer: Answer3;
+  answer: Answer4;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -12621,7 +12625,7 @@ export interface LinkPreview {
  * via the `definition` "Poll".
  */
 export interface Poll {
-  question: Question1;
+  question: Question2;
   options?: Options2;
   votes?: Votes;
 }

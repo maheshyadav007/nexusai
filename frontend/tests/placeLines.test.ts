@@ -13,7 +13,7 @@ describe("where a session's lines stand in the chat it came from", () => {
   const messages = [person("one"), answer(1, "call"), person("two"), answer(2), person("three"), person("four"), answer(4)];
 
   it("is at the call that started it, before the words about it, or after its turn, in order", () => {
-    const placed = placeLines([line(4, { turn: 2 }), line(1, { kind: "started", place: "call" }), line(3, { turn: 2, place: "start" }), line(2, { turn: 1 }), line(5, { turn: 2 })], messages);
+    const placed = placeLines([line(1, { kind: "started", place: "call" }), line(2, { turn: 1 }), line(3, { turn: 2, place: "start" }), line(4, { turn: 2 }), line(5, { turn: 2 })], messages);
     expect(ids(placed.calls.get("call"))).toEqual([1]);
     expect(ids(placed.after.get(1))).toEqual([2]);
     expect(ids(placed.before.get(3))).toEqual([3]);

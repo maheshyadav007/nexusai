@@ -526,6 +526,7 @@ agent_module = Module(
             "ALTER TABLE agent_sessions ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;",
         ),
         session_lines.MIGRATION,
+        session_lines.QUESTIONS_MIGRATION,
     ],
 )
 _runtime: runtime.SessionRuntime | None = None

@@ -2620,6 +2620,9 @@ def build_tools(
             (item if isinstance(item, _Question) else _Question.model_validate(item)).model_dump()
             for item in questions or []
         ]
+        # A small model fills in only the list. Without words the task it asks for wouldn't know
+        # that it waits, and the notice would be empty.
+        question = question.strip() or " ".join(str(item["question"]) for item in asked)
         # By call, because the same question can fairly be asked twice.
         row = ctx.bus.db.fetch_all(
             "SELECT id, status, answer FROM channel_messages WHERE session = ? AND tool_call = ?",

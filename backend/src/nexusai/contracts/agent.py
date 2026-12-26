@@ -321,6 +321,9 @@ class SessionLine(BaseModel):
     # Where given work is now, and whether its chat waits for the person.
     state: str | None = None
     waiting: bool = False
+    # A question with choices: its message to the person (channel.list), and what was answered.
+    question: int | None = None
+    answer: str | None = None
 
 
 class SessionLines(BaseModel):

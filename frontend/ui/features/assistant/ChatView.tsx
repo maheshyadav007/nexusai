@@ -19,7 +19,7 @@ import { useEvents } from "@/ui/client/events";
 import { useTimeOnly } from "@/ui/client/format";
 import { useAgentName } from "@/ui/client/work";
 import { getChatDraft, useAttach, isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useMarkSeen, useQueueMessage, useWakeUps } from "@/ui/client/sessions";
-import { useChannel, useCompactSession, useDismissChannel, useSessionContext, usePrepared, useSessionLines, useSetContext } from "@/ui/client/work";
+import { useCompactSession, useSessionContext, usePrepared, useSessionLines, useSetContext } from "@/ui/client/work";
 import { Icon } from "@/ui/icons";
 import { useDateTime } from "@/ui/client/format";
 import { MessageSources } from "./MessageSources";
@@ -36,8 +36,8 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { useToast } from "@/ui/primitives/Toast";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { t, type StringKey } from "@/ui/strings";
-import { AnsweredQuestion, ApprovalGroupCard, MailCard, QuestionCard, ResultCard, TriageCard } from "./Cards";
-import type { AskedQuestion } from "./questions";
+import { ApprovalGroupCard, MailCard, ResultCard, TriageCard } from "./Cards";
+import { QuestionPart } from "./Question";
 import { PreferenceLine } from "./PreferenceLine";
 import { savedPreference } from "./preference";
 import { InstallCard } from "./InstallCard";
@@ -70,7 +70,6 @@ const COPIED_MS = 1500;
 const FOLLOW_WITHIN_PX = 96;
 // How long after opening the chat keeps to its bottom while late parts draw (sources, steps).
 const SETTLE_MS = 1500;
-const ANSWER_PREFIX = "They answered: ";
 // Written the way the person would say it, with a small line saying what really sent it.
 const tokensOf = (count: number) => (count >= 1000 ? `${Math.round(count / 1000)}K` : String(count));
 
@@ -232,49 +231,6 @@ function VersionSwitcher({ versions, disabled, onChoose }: { versions: Versions;
         <Icon name="chevronRight" className="h-3 w-3" />
       </ActionButton>
     </span>
-  );
-}
-
-/** What ask_user asked: its list of questions, or the one question with its options. */
-function askedQuestions(input: Record<string, unknown>, question: string, options: string[]): AskedQuestion[] {
-  const listed = Array.isArray(input.questions) ? (input.questions as Record<string, unknown>[]) : [];
-  if (listed.length) {
-    return listed.map((item) => ({
-      question: String(item.question ?? ""),
-      header: String(item.header ?? ""),
-      options: Array.isArray(item.options) ? item.options.map(String) : [],
-      details: Array.isArray(item.details) ? item.details.map(String) : [],
-      multiple: item.multiple === true,
-    }));
-  }
-  return [{ question, options, multiple: input.multiple === true }];
-}
-
-function QuestionPart({ part, session }: { part: ToolPart; session: string }) {
-  const answer = useAnswerSession();
-  const channel = useChannel();
-  const dismiss = useDismissChannel();
-  const [said, setSaid] = useState<string | null>(null);
-  const input = part.input ?? {};
-  const question = String(input.question ?? "");
-  const options = Array.isArray(input.options) ? input.options.map(String) : [];
-  const questions = askedQuestions(input, question, options);
-  if (isFinished(part)) {
-    const output = typeof part.output === "string" ? part.output : "";
-    return <AnsweredQuestion question={question} answer={output.startsWith(ANSWER_PREFIX) ? output.slice(ANSWER_PREFIX.length) : null} />;
-  }
-  if (said) return <AnsweredQuestion question={question} answer={said} />;
-  const open = channel.data?.messages.find((message) => message.session === session && message.kind === "ask");
-  const refused = answer.error instanceof ApiRequestError ? answer.error.detail.message : answer.error ? t("chat.question.failed") : null;
-  return (
-    <QuestionCard
-      questions={questions}
-      about={question}
-      pending={answer.isPending}
-      error={refused}
-      onAnswer={(text) => answer.mutate({ id: session, answer: text }, { onSuccess: () => setSaid(text) })}
-      {...(open ? { onSkip: () => dismiss.mutate(open.id) } : {})}
-    />
   );
 }
 

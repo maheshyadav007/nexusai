@@ -8,7 +8,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from fake_mail import FakeMail, make_mail
-from nexusai.modules.agent import module, session_lines
+from nexusai.modules.agent import module
 from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
 from test_agent_sessions import new_session, start_turn
 from test_agent_work import Script, thread_named, triage_reply, wait
@@ -249,4 +249,4 @@ def before_session_lines() -> None:
             tx.execute(f"DROP TRIGGER {row['name']}")
         tx.execute("DROP TABLE session_lines")
         tx.execute("DROP TABLE session_files")
-        tx.execute("DELETE FROM migrations WHERE id = ?", (session_lines.MIGRATION.id,))
+        tx.execute("DELETE FROM migrations WHERE id LIKE 'agent_session_lines_%'")
