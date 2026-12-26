@@ -163,9 +163,9 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-30 ☑️ Night shift's runs open on what they did, and Run now
 - PC-31 ☑️ Every routine opens the same page, built-in and paused ones too
 - PC-32 ☑️ One look for every card in a chat
-- PC-33 ❌ Agents' work in a chat: a soft curve and one line each, in and back, every result once
-- PC-34 ❌ An agent's chat is its own: what you write there goes to it, and the giver is told
-- PC-35 ❌ Agents › Work: Waiting on you, Working, Done
+- PC-33 ☑️ Agents' work in a chat: a soft curve and one line each, in and back, every result once
+- PC-34 ☑️ An agent's chat is its own: what you write there goes to it, and the giver is told
+- PC-35 ☑️ Agents › Work: Waiting on you, Working, Done
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email

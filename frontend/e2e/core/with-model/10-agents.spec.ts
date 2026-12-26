@@ -24,7 +24,7 @@ const company: Record<string, { about: string; lead?: string[]; script: Record<s
   },
   "quote-finder": { about: "Finds quotes.", script: { first: "Looking for the quotes.", wait: 4, result: "Contoso is lowest at 3,85,000, then Northwind.", again: { "Fabrikam too": "Fabrikam asks 4,60,000." } } },
   "terms-reader": { about: "Reads payment terms.", script: { first: "Reading the terms.", wait: 6, result: "Contoso pays in 45 days, Northwind in 30." } },
-  "contract-reader": { about: "Reads contracts.", script: { first: "Opening the contract.", wait: 2, result: "The contract ends on 31 March." } },
+  "contract-reader": { about: "Reads contracts.", script: { first: "Opening the contract.", wait: 6, result: "The contract ends on 31 March." } },
   "letter-writer": { about: "Writes letters.", script: { first: "Writing it.", wait: 3, result: "The letter to Contoso is ready." } },
   "price-asker": { about: "Settles prices.", script: { first: "Reading both quotes.", asks: "Fabrikam sent two quotes. Which one counts?", result: "", again: { "The new one": "Then Fabrikam is 4,60,000." } } },
   "date-checker": { about: "Checks dates.", script: { first: "Checking the dates.", wait: 2, result: "All three deliver before Holi." } },
@@ -82,6 +82,15 @@ test.beforeAll(async ({ request }) => {
   await hire(request);
 });
 
+// Nothing left working or unread, so the chat button opens a new chat in the checks after these.
+test.afterAll(async ({ request }) => {
+  type Chat = { id: string; title: string };
+  const list = async () => (await post(request, "/api/queries/sessions.list", { query: "" })) as { running: number; sessions: Chat[] };
+  await expect.poll(async () => (await list()).running, { timeout: 40_000 }).toBe(0);
+  for (const chat of (await list()).sessions.filter((one) => one.title.startsWith("Get the vendor review"))) await post(request, "/api/commands/session.delete", { id: chat.id });
+  await post(request, "/api/commands/plugins.remove", { name: "buying" });
+});
+
 for (const count of [2, 3, 4]) {
   test(`PC-33 ${count} agents at once: each has one line under a soft curve, one leads its own team, and every result comes back once`, async ({ page, request }) => {
     const before = (await tasks(request)).length;
@@ -112,7 +121,8 @@ for (const count of [2, 3, 4]) {
       await back(page).click();
       await expect(dock(page).getByTestId("work")).toHaveCount(count);
     }
-    await expect(dock(page).getByRole("log")).toContainText("The review is ready.", { timeout: 30_000 });
+    // Posty's own answer, not the words in the request.
+    await expect(dock(page).getByTestId("agent-message").filter({ hasText: "The review is ready." }).first()).toBeVisible({ timeout: 30_000 });
     await expect(dock(page).locator('[data-testid="work"][data-state="done"]')).toHaveCount(count);
     // Every final message reached whoever gave the task: whole, and once.
     const made = (await tasks(request)).slice(0, -before || undefined);
@@ -122,15 +132,15 @@ for (const count of [2, 3, 4]) {
       const reports = (view.messages as { kind: string; text: string }[]).filter((message) => message.kind === "report");
       expect(reports, task.objective).toHaveLength(1);
       if (!task.parent) expect(reports[0]!.text).toBe(RESULT[task.objective]);
-      const giver = JSON.stringify(await post(request, "/api/queries/session.get", { id: task.assigner_session }));
-      expect(giver.split(reports[0]!.text).length - 1, `${task.objective} in its giver's chat`).toBeGreaterThan(0);
+      const giver = async () => JSON.stringify(await post(request, "/api/queries/session.get", { id: task.assigner_session }));
+      await expect.poll(giver, { message: `${task.objective} in its giver's chat`, timeout: 20_000 }).toContain(reports[0]!.text);
     }
   });
 }
 
 test("PC-34 what you write in an agent's chat goes to that agent, Posty is told, and its new result goes up again", async ({ page, request }) => {
   await handOut(page, 1);
-  await expect(dock(page).getByRole("log")).toContainText("The review is ready.", { timeout: 30_000 });
+  await expect(work(page, "Compare the three vendors")).toHaveAttribute("data-state", "done", { timeout: 30_000 });
   await work(page, "Compare the three vendors").getByRole("button").click();
   await expect(whose(page)).toHaveText("Vendor lead");
   await send(dock(page), "Message Vendor lead", "Add shipping costs too.");

@@ -149,7 +149,7 @@ test("IL-40 Posty › Agents is a chart: you, Posty, its agents left to right; a
   // Old links to Back office › Agents still land on it; the sidebar has it under Posty.
   await page.goto("/backoffice?section=agents");
   await expect(page).toHaveURL(/\/agents$/);
-  await page.getByRole("tab", { name: "Team" }).click();
+  await page.goto("/agents?tab=agents");
   await expect(page.getByRole("navigation").getByRole("link", { name: "Agents" })).toHaveAttribute("aria-current", "page");
   const chart = page.getByTestId("agents-chart");
   await expect(chart).toBeVisible();

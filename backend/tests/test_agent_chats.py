@@ -179,6 +179,9 @@ def test_every_final_message_goes_up_complete_and_once(
             assert found[part]["assigner_session"] == top["owner_session"]
         told = "\n".join(script.told(lead()))
         assert RESULTS["Vendor lead"] in told
+        # What's new for the person is the chat they asked in, not each agent's own.
+        unread = client.post("/api/queries/sessions.unread", json={}).json()["items"]
+        assert [item["session"] for item in unread] == [session]
 
 
 def test_final_messages_come_back_inside_a_waiting_turn(config: Config, script: Company) -> None:

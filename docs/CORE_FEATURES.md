@@ -205,9 +205,9 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-30 | The night shift's runs open like any routine's: how much it read, the chats, what it learned or suggested, what it tidied and how long it took. Run now is on its right-click menu and its page; while you're in a chat it says it's waiting | ☑️ |
 | PC-31 | Every routine opens the same way: yours, the daily prep, wake-ups, each built-in one and the paused ones. A click opens its page with when it runs, what it does and its recent runs, and its name there has the same right-click menu as its row. Paused ones are together in Paused, whoever made them | ☑️ |
 | PC-32 | Every card in a chat has one look: a tone darker than the page, no border, its buttons at the left with the main one first. Once there's little to say it's one line in the same look | ☑️ |
-| PC-33 | Each piece of work Posty hands over is one line under a short soft curve: its title, whose it is, the step it's on, and a tick when done. A click goes into that agent's chat, where its own agents show the same way, and the arrow goes back up one level. With 2, 3 or 4 agents at once, thinking shows as in any chat, and each result comes back complete and once | ❌ |
-| PC-34 | An agent's chat belongs to the agent given the work, whoever gave it. What you write there goes to that agent, also after it finished; the one who gave the work is told, and the new result goes up again. A question it asks can be answered there | ❌ |
-| PC-35 | Agents › Work lists every piece by what it needs: Waiting on you, Working, Done, with a lead's agents and how many are done. A click opens that agent's chat beside the list | ❌ |
+| PC-33 | Each piece of work Posty hands over is one line under a short soft curve: its title, whose it is, the step it's on, and a tick when done. A click goes into that agent's chat, where its own agents show the same way, and the arrow goes back up one level. With 2, 3 or 4 agents at once, thinking shows as in any chat, and each result comes back complete and once | ☑️ |
+| PC-34 | An agent's chat belongs to the agent given the work, whoever gave it. What you write there goes to that agent, also after it finished; the one who gave the work is told, and the new result goes up again. A question it asks can be answered there | ☑️ |
+| PC-35 | Agents › Work lists every piece by what it needs: Waiting on you, Working, Done, with a lead's agents and how many are done. A click opens that agent's chat beside the list | ☑️ |
 
 ## 11. Posty on mail
 
