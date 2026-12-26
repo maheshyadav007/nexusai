@@ -33,7 +33,6 @@ from nexusai.contracts.agent import (
     UnreadAnswer,
     UnreadAnswers,
 )
-from nexusai.contracts.documents import GetDocument
 from nexusai.kernel.database import Migration, StandardErrorsConnection, connect_raw
 from nexusai.kernel.home import scratch_folder
 from nexusai.kernel.module import CommandError, Context
@@ -51,9 +50,7 @@ from nexusai.modules.agent import (
     gateway,
     guard,
     knowledge,
-    matters,
     personalization,
-    pictures,
     plugins,
     policy,
     prepared,
@@ -69,12 +66,12 @@ from nexusai.modules.agent import (
     tools,
     ui_stream,
 )
+from nexusai.modules.agent import attached as attached_items
 from nexusai.modules.agent.context import PERSON, WAKEUP, TurnRequest
 from nexusai.modules.agent.gateway import Layer
 from nexusai.modules.agent.model import GatewayChatModel
 from nexusai.modules.agent.prompt_data import untrusted
-from nexusai.modules.mail import accounts, store
-from nexusai.modules.mail.store import hidden_from_ai
+from nexusai.modules.mail import accounts
 from nexusai.modules.semantic import module as semantic
 
 log = structlog.get_logger()
@@ -113,6 +110,14 @@ HANDED_MIGRATION = Migration(
 PICTURES_MIGRATION = Migration(
     "agent_turns_pictures_001",
     "ALTER TABLE agent_turns ADD COLUMN pictures TEXT NOT NULL DEFAULT '[]';",
+)
+# What went with a message, so it still stands beside it, and what waits with a queued one.
+WITH_MIGRATION = Migration(
+    "agent_turns_with_001",
+    """
+ALTER TABLE agent_turns ADD COLUMN items TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE session_queue ADD COLUMN items TEXT NOT NULL DEFAULT '[]';
+""",
 )
 EDIT_MIGRATION = Migration(
     "agent_turns_edit_001",
@@ -412,6 +417,7 @@ class SessionRuntime:
                         "text": turn["text"],
                         "created": turn["created"],
                         "origin": turn["origin"],
+                        "attached": json.loads(turn["items"]),
                         "wakeup": _wakeup_of(turn),
                         "parts": [],
                     }
@@ -428,6 +434,7 @@ class SessionRuntime:
                     "parts": [json.loads(self._shown_part(session, p["part"])) for p in parts],
                     "feedback": turn["feedback"],
                     "origin": turn["origin"],
+                    "attached": json.loads(turn["items"]),
                     "wakeup": _wakeup_of(turn),
                     "thread": _thread_of(turn["target"]),
                     "built": self._built(turn["id"]),
@@ -458,34 +465,35 @@ class SessionRuntime:
 
     # Running
 
-    def _attached_pictures(self, session: str) -> str:
-        """What goes as pictures among what's attached, as a turn saves it: pictures, and the
-        pages of a scan."""
+    def refs(self, session: str) -> list[str]:
+        """What's in the chat's box, waiting for the next message."""
         rows = self.db.fetch_all("SELECT context FROM agent_sessions WHERE id = ?", (session,))
-        refs = [ref.partition(":") for ref in json.loads(rows[0]["context"])] if rows else []
-        return json.dumps(
-            [
-                shown
-                for kind, _, key in refs
-                if kind == "document"
-                for shown in pictures.beside(
-                    self.ctx, key, context_label(self.ctx, f"document:{key}")
-                )[1]
-            ]
-        )
+        found: list[str] = json.loads(rows[0]["context"]) if rows else []
+        return found
 
-    def context_text(self, session: str) -> str:
+    def attach(self, session: str, refs: list[str]) -> None:
+        """Adds to what's in the box, in one step, so two additions at once both stay."""
+        self.require_box(session)
+        with self.db.serialized():
+            now = self.refs(session)
+            both = list(dict.fromkeys([*now, *refs]))
+            if len(both) > attached_items.MOST:
+                raise CommandError(
+                    "session.attached_full",
+                    f"A message takes {attached_items.MOST} things at most.",
+                    422,
+                )
+            if both != now:
+                self._set(session, context=json.dumps(both))
+
+    def _took(self, session: str, refs: list[str]) -> str:
         """What the person attached, as data for the model. Reading it counts as reading mail."""
-        rows = self.db.fetch_all("SELECT context FROM agent_sessions WHERE id = ?", (session,))
-        refs = json.loads(rows[0]["context"]) if rows else []
-        blocks = [resolve_context(self.ctx, ref) for ref in refs]
-        if not blocks:
+        text = attached_items.text(self.ctx, refs)
+        if not text:
             return ""
         with self.db.transaction() as tx:
-            tx.execute(
-                "UPDATE agent_sessions SET untrusted = 1, context = '[]' WHERE id = ?", (session,)
-            )
-        return untrusted("\n\n".join(blocks)) + "\n\n"
+            tx.execute("UPDATE agent_sessions SET untrusted = 1 WHERE id = ?", (session,))
+        return untrusted(text) + "\n\n"
 
     def _latest_checkpoint(self, session: str) -> str | None:
         found = self.saver.get_tuple({"configurable": {"thread_id": session}})
@@ -536,12 +544,23 @@ class SessionRuntime:
             )
         return row
 
+    def require_box(self, session: str) -> None:
+        """Things go beside a message in the person's own chats and in those of agents at work on
+        a task, not in one an agent keeps for itself, such as the Mail agent's."""
+        if team.session_task(self.db, session) is None:
+            self.require_personal(session)
+
     def send(
-        self, session: str, text: str, retry: bool = False, acknowledge_managed: bool = False
+        self,
+        session: str,
+        text: str,
+        retry: bool = False,
+        acknowledge_managed: bool = False,
+        items: list[str] | None = None,
     ) -> int:
         doing = None if retry else team.session_task(self.db, session)
         if doing is not None:
-            return self._write_to_owner(doing, session, text)
+            return self._write_to_owner(doing, session, text, items)
         # Acknowledging the composer warning allows a new message, never rewriting a run.
         if retry or not acknowledge_managed:
             self.require_personal(session)
@@ -568,18 +587,28 @@ class SessionRuntime:
                 context={"room": room, "permission_mode": rooms.mode_for(self.db, room)}
                 if room is not None
                 else None,
+                items=items,
             ),
             retry,
         )
 
-    def _write_to_owner(self, task: Any, session: str, text: str) -> int:
+    def _write_to_owner(
+        self, task: Any, session: str, text: str, items: list[str] | None = None
+    ) -> int:
         """A chat belongs to the agent doing the task, so what's typed there goes to it, as part
         of that task. Another agent answers only when it's named, for that one message."""
         found, _, _ = cards.addressed(self.db, text)
         if found is not None and found.id != task["owner"]:
             agent, cleaned = self.route(session, text)
             return self.dispatch(
-                TurnRequest(session, text, model_text=cleaned, agent=agent, cause="gateway:app")
+                TurnRequest(
+                    session,
+                    text,
+                    model_text=cleaned,
+                    agent=agent,
+                    cause="gateway:app",
+                    items=items,
+                )
             )
         if self.active_turn(session) is not None:
             raise CommandError(
@@ -608,7 +637,12 @@ class SessionRuntime:
 
         turn = self.dispatch(
             TurnRequest(
-                session, text, task=told, cause="gateway:app", fresh=bool(task["long_running"])
+                session,
+                text,
+                task=told,
+                cause="gateway:app",
+                fresh=bool(task["long_running"]),
+                items=items,
             ),
             prepare=prepare,
         )
@@ -687,9 +721,20 @@ class SessionRuntime:
 
     def queued(self, session: str) -> SessionQueue:
         rows = self.db.fetch_all(
-            "SELECT id, text, created FROM session_queue WHERE session = ? ORDER BY id", (session,)
+            "SELECT id, text, created, items FROM session_queue WHERE session = ? ORDER BY id",
+            (session,),
         )
-        return SessionQueue(items=[QueuedMessage(**dict(row)) for row in rows])
+        return SessionQueue(
+            items=[
+                QueuedMessage(
+                    id=row["id"],
+                    text=row["text"],
+                    created=row["created"],
+                    attached=attached_items.items(self.ctx, json.loads(row["items"])),
+                )
+                for row in rows
+            ]
+        )
 
     def _queue_changed(self, work: Any, session: str) -> None:
         work.emit(
@@ -699,10 +744,12 @@ class SessionRuntime:
     def queue(self, session: str, text: str) -> SessionQueue:
         """Waits if the agent is working; goes at once if it isn't, so nothing is left behind."""
         with self.ctx.bus.unit_of_work() as work:
+            # What's in the box goes with this message, so the next one starts with an empty box.
             work.tx.execute(
-                "INSERT INTO session_queue (session, text, created) VALUES (?, ?, ?)",
-                (session, text, _now()),
+                "INSERT INTO session_queue (session, text, created, items) VALUES (?, ?, ?, ?)",
+                (session, text, _now(), json.dumps(self.refs(session))),
             )
+            work.tx.execute("UPDATE agent_sessions SET context = '[]' WHERE id = ?", (session,))
             self._queue_changed(work, session)
         if self.active_turn(session) is None:
             self._send_queued(session)
@@ -742,7 +789,7 @@ class SessionRuntime:
         if self.active_turn(session) is not None:
             return
         rows = self.db.fetch_all(
-            "SELECT id, text FROM session_queue WHERE session = ? ORDER BY id", (session,)
+            "SELECT id, text, items FROM session_queue WHERE session = ? ORDER BY id", (session,)
         )
         if not rows:
             return
@@ -750,18 +797,23 @@ class SessionRuntime:
         # runs, or the second ask would go to the first one's agent. The rest goes next.
         first = None
         taken: list[Any] = []
+        items: list[str] = []
         for row in rows:
             found = cards.addressed(self.db, row["text"])[0]
             target = found.id if found is not None else None
             if taken and target is not None and target != first:
                 break
+            both = list(dict.fromkeys([*items, *json.loads(row["items"])]))
+            if taken and len(both) > attached_items.MOST:
+                break
+            items = both
             if first is None:
                 first = target
             taken.append(row)
         rows = taken
         text = "\n\n".join(row["text"] for row in rows)
         try:
-            self.send(session, text, acknowledge_managed=True)
+            self.send(session, text, acknowledge_managed=True, items=items)
         except CommandError:
             return
         with self.ctx.bus.unit_of_work() as work:
@@ -875,15 +927,23 @@ class SessionRuntime:
                         )
                 attached = last["attached"]
                 shown = last["pictures"]
+                items = last["items"]
                 start_from = last["checkpoint"]
                 checkpoint = start_from
                 # It was the first message, so there's nothing earlier to go back to.
                 if start_from is None:
                     messages.append(RemoveMessage(id=REMOVE_ALL_MESSAGES))
             else:
-                # Before the text, which takes the attachments off the chat.
-                shown = self._attached_pictures(session)
-                attached = self.context_text(session)
+                # Only the person's own message takes what's in the box: a wake-up or a report in
+                # the same chat leaves it for them.
+                refs = request.items
+                if refs is None:
+                    refs = self.refs(session) if request.origin == PERSON else []
+                shown = attached_items.pictures_in(self.ctx, refs)
+                attached = self._took(session, refs)
+                items = json.dumps(
+                    [item.model_dump() for item in attached_items.items(self.ctx, refs)]
+                )
                 if request.origin == PERSON:
                     attached += chat_entries.asked_for(self.ctx, request.text)
                 # Always from the end of the answer on screen. That may not be the newest thing
@@ -907,8 +967,8 @@ class SessionRuntime:
                     )
                 cursor = tx.execute(
                     "INSERT INTO agent_turns (session, text, created, checkpoint, retry_of, attached,"
-                    " origin, model_text, task, target, context, agent, cause, parent_turn, pictures)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    " origin, model_text, task, target, context, agent, cause, parent_turn, pictures,"
+                    " items) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         session,
                         request.text,
@@ -925,9 +985,13 @@ class SessionRuntime:
                         request.cause or request.origin,
                         request.parent_turn,
                         shown,
+                        items,
                     ),
                 )
                 turn = int(cursor.lastrowid or 0)
+                if not retry and request.items is None and request.origin == PERSON:
+                    # With the message, so the box empties only once it's really sent.
+                    tx.execute("UPDATE agent_sessions SET context = '[]' WHERE id = ?", (session,))
                 citations.shown(
                     tx, turn, f"{request.task or ''}\n{request.model_text or ''}\n{attached}"
                 )
@@ -2072,88 +2136,6 @@ def _said(text: str, shown: str) -> HumanMessage:
     """The person's message, naming the pictures that go with it. The gateway reads them."""
     keys = json.loads(shown)
     return HumanMessage(content=text, additional_kwargs={"pictures": keys} if keys else {})
-
-
-def resolve_context(ctx: Context, ref: str) -> str:
-    """The text behind an attached item, such as thread:12, document:u:3, task:4 or text:..."""
-    kind, _, value = ref.partition(":")
-    if kind == "text":
-        return f"Selected text:\n{value}"
-    if kind == "thread":
-        view = store.thread_view(ctx.bus.db, int(value))
-        if view is None:
-            return ""
-        body = "\n\n".join(
-            f"From {m.from_name} <{m.from_addr}>\n{m.own_text}"
-            for m in view.messages[-ctx.config.agent.max_recent_thread_messages :]
-        )
-        return f"Mail conversation {value}: {view.thread.subject}\n{body}"[
-            : ctx.config.agent.max_thread_chars
-        ]
-    if kind == "document" and pictures.is_picture(name := context_label(ctx, ref)):
-        return (
-            f"Picture {citations.mark(citations.DOCUMENT, value)}, attached to this message: {name}"
-        )
-    if kind == "document":
-        try:
-            return f"Document {citations.mark(citations.DOCUMENT, value)}: {name}\n{tools.document_said(ctx, value)[0]}"
-        except CommandError as error:
-            return f"Document {value} couldn't be opened: {error.message} Tell the person."
-    if kind == "task":
-        rows = ctx.bus.db.fetch_all(
-            "SELECT title, notes, due, thread FROM tasks WHERE id = ?", (int(value),)
-        )
-        if not rows:
-            return ""
-        return f"Task {value}: {rows[0]['title']}\nDue: {rows[0]['due']}\nNotes: {rows[0]['notes']}\nConversation: {rows[0]['thread']}"
-    if kind == "matter":
-        found = ctx.bus.db.fetch_all("SELECT * FROM matters WHERE id = ?", (int(value),))
-        if not found:
-            return ""
-        shown = matters.row(ctx, found[0])
-        # What a folder keeps from the AI stays out, as everywhere else.
-        talks = ctx.bus.db.fetch_all(
-            "SELECT t.id, t.subject, t.status FROM matter_threads mt JOIN threads t ON t.id = mt.thread"  # noqa: S608
-            f" WHERE mt.matter = ? AND NOT {hidden_from_ai('t.category')} ORDER BY t.last_date DESC LIMIT ?",
-            (int(value), ctx.config.agent.max_recent_thread_messages),
-        )
-        lines = [f"[mail:{t['id']}] {t['subject']} ({t['status']})" for t in talks]
-        return (
-            f"Matter {value}: {shown.title} · {shown.state} · due {shown.due or 'none'}"
-            f" · next: {shown.next or 'nothing set'}\nConversations:\n" + "\n".join(lines)
-        )
-    if kind == "person":
-        # About them, never to them: their latest conversations the AI may read.
-        talks = ctx.bus.db.fetch_all(
-            "SELECT DISTINCT t.id, t.subject, t.last_date, t.snippet FROM messages m JOIN threads t ON t.id = m.thread_id"  # noqa: S608
-            f" WHERE m.from_addr = ? COLLATE NOCASE AND NOT {hidden_from_ai('t.category')}"
-            " ORDER BY t.last_date DESC LIMIT ?",
-            (value, ctx.config.agent.max_recent_thread_messages),
-        )
-        lines = [
-            f"[mail:{t['id']}] {t['last_date'][:10]} {t['subject']}: {t['snippet']}" for t in talks
-        ]
-        return f"About {value}, their latest mail:\n" + "\n".join(lines)
-    return ""
-
-
-def context_label(ctx: Context, ref: str) -> str:
-    kind, _, value = ref.partition(":")
-    if kind == "thread":
-        rows = ctx.bus.db.fetch_all("SELECT subject FROM threads WHERE id = ?", (int(value),))
-        return rows[0]["subject"] if rows else value
-    if kind == "document":
-        try:
-            return tools.get_document(GetDocument(key=value), ctx).document.name
-        except CommandError:
-            return value
-    if kind == "task":
-        rows = ctx.bus.db.fetch_all("SELECT title FROM tasks WHERE id = ?", (int(value),))
-        return rows[0]["title"] if rows else value
-    if kind == "matter":
-        rows = ctx.bus.db.fetch_all("SELECT title FROM matters WHERE id = ?", (int(value),))
-        return rows[0]["title"] if rows else value
-    return value[:60]
 
 
 def shown_part(text: str) -> str:

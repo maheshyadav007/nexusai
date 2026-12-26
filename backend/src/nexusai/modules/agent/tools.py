@@ -284,11 +284,17 @@ def person_asked_for(ctx: Context, session: str, pieces: list[str]) -> bool:
     if not wanted:
         return False
     rows = ctx.bus.db.fetch_all(
-        "SELECT text FROM agent_turns WHERE session = ? AND origin = 'person'"
+        "SELECT text, items FROM agent_turns WHERE session = ? AND origin = 'person'"
         " ORDER BY id DESC LIMIT 1",
         (session,),
     )
-    said = _words(str(rows[0]["text"])) if rows else ""
+    # A link they put beside the message is theirs too.
+    links = [
+        item["ref"].removeprefix("link:")
+        for item in (json.loads(rows[0]["items"]) if rows else [])
+        if item["ref"].startswith("link:")
+    ]
+    said = _words(" ".join([str(rows[0]["text"]), *links])) if rows else ""
     return bool(said) and all(piece in said for piece in wanted)
 
 

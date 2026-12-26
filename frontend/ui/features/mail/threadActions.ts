@@ -2,6 +2,7 @@
 
 import { useLeadName } from "@/ui/client/home";
 import { useRouter } from "next/navigation";
+import { useContext } from "react";
 import type { ThreadRow } from "@/ui/client/contracts.generated";
 import { useCategories, useNotAboutMe, useSetCategory, useSetFlag, useSetRead, useToInbox } from "@/ui/client/mail";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
@@ -15,9 +16,12 @@ import { t } from "@/ui/strings";
 export { useMoveWithUndo } from "@/ui/shell/mailMoves";
 
 import { useMoveWithUndo } from "@/ui/shell/mailMoves";
+import { mailThing } from "@/ui/shell/things";
+import { PickedContext } from "./listOrder";
 
-export function useThreadActions(thread: ThreadRow, href?: string, hidden = false, from: "inbox" | "archive" = "inbox"): MenuItem[] {
+export function useThreadActions(thread: ThreadRow, hidden = false, from: "inbox" | "archive" = "inbox"): MenuItem[] {
   const moveWithUndo = useMoveWithUndo();
+  const picked = useContext(PickedContext);
   const categories = useCategories();
   const setCategory = useSetCategory();
   const folders = (categories.data?.categories ?? []).filter((item) => item.name !== thread.category).map((item) => ({ id: `move-${item.name}`, label: item.name, onSelect: () => setCategory.mutate({ id: thread.id, category: item.name }, { onError: failed }) }));
@@ -44,10 +48,10 @@ export function useThreadActions(thread: ThreadRow, href?: string, hidden = fals
     onSuccess: () => toast({ title: t("me.notAboutMe.done"), action: { label: t("me.notAboutMe.fix"), run: () => router.push("/settings?section=me") } }),
   });
   return [
-    { id: "open", label: t("menu.open"), onSelect: () => router.push(href ?? `/mail/all/${thread.id}`) },
+    // On a ticked row it asks about every ticked one, as dragging it carries them all.
+    { id: "ask", label: t("files.menu.ask", { agent: lead }), icon: "chat", takesFocus: true, onSelect: () => assistant.add((picked?.has(thread.id) ? [...picked.values()] : [thread]).map(mailThing)) },
     { id: "read", label: t(unread ? "mail.markRead" : "mail.markUnread"), icon: "markUnread", hint: "U", onSelect: () => setRead.mutate({ id: thread.id, read: unread }) },
     { id: "flag", label: t(thread.flagged ? "mail.unflag" : "mail.flag"), icon: "starred", hint: "S", onSelect: () => setFlag.mutate({ id: thread.id, flagged: !thread.flagged }) },
-    { id: "ask", label: t("menu.askAgent"), icon: "chat", onSelect: () => assistant.start({ context: [`thread:${thread.id}`], title: thread.subject || t("mail.noSubject") }) },
     thread.named
       ? { id: "not-about-me", label: t("me.notAboutMe"), icon: "keptFromAi" as const, onSelect: wrongly }
       : hidden

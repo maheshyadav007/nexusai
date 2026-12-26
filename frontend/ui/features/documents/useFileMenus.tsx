@@ -14,16 +14,17 @@ import { Field } from "@/ui/primitives/Field";
 import { Input } from "@/ui/primitives/Input";
 import type { MenuItem } from "@/ui/primitives/menuItems";
 import { useToast } from "@/ui/primitives/Toast";
+import { documentThing } from "@/ui/shell/things";
 import { t, type StringKey } from "@/ui/strings";
 import { nameAndType } from "./fileList";
 
 export const ONLY: Readonly<Record<string, StringKey>> = { email: "files.only.email", upload: "files.only.upload", home: "files.only.home", none: "files.only.none" };
 
-type Asked = { of: "new"; file?: DocumentRow } | { of: "rename"; folder: string } | { of: "removeFolder"; folder: string } | { of: "removeFile"; file: DocumentRow };
+type Asked = { of: "new"; files?: readonly DocumentRow[] } | { of: "rename"; folder: string } | { of: "removeFolder"; folder: string } | { of: "removeFile"; file: DocumentRow };
 
 /** What can be done with a file or a folder, as their right-click menus, the same wherever they
  *  show. Whatever can be taken back says so with Undo. */
-export function useFileMenus(folders: readonly string[], onRemoved?: () => void): { file: (row: DocumentRow) => MenuItem[]; folder: (name: string) => MenuItem[]; move: (row: DocumentRow, folder: string | null) => void; newFolder: () => void; dialogs: ReactNode } {
+export function useFileMenus(folders: readonly string[], onRemoved?: () => void): { file: (row: DocumentRow) => MenuItem[]; folder: (name: string) => MenuItem[]; /** The same for several ticked ones at once. */ many: (rows: readonly DocumentRow[]) => MenuItem[]; into: (rows: readonly DocumentRow[]) => MenuItem[]; move: (row: DocumentRow, folder: string | null) => void; newFolder: () => void; dialogs: ReactNode } {
   const router = useRouter();
   const toast = useToast();
   const agent = useLeadName();
@@ -49,21 +50,29 @@ export function useFileMenus(folders: readonly string[], onRemoved?: () => void)
   const close = () => setOpen(false);
   const failed = { onError: (error: Error) => toast({ title: error.message, tone: "danger" as const }) };
 
-  const move = (row: DocumentRow, folder: string | null) => {
-    const before = row.folder ?? null;
-    if (folder === before) return;
-    const put = (to: string | null, onSuccess?: () => void) => update.mutate({ key: row.key, folder: to, tags: row.tags ?? [] }, { ...failed, ...(onSuccess ? { onSuccess } : {}) });
-    put(folder, () => toast({ title: folder ? t("files.moved", { folder }) : t("files.unfiled", { folder: before ?? "" }), action: { label: t("files.undo"), run: () => put(before) } }));
+  const move = (rows: readonly DocumentRow[], folder: string | null) => {
+    const moving = rows.filter((row) => (row.folder ?? null) !== folder);
+    const [first] = moving;
+    if (!first) return;
+    const put = (to: (row: DocumentRow) => string | null) => Promise.all(moving.map((row) => update.mutateAsync({ key: row.key, folder: to(row), tags: row.tags ?? [] })));
+    const title = moving.length > 1 ? (folder ? t("files.movedMany", { count: moving.length, folder }) : t("files.unfiledMany", { count: moving.length })) : folder ? t("files.moved", { folder }) : t("files.unfiled", { folder: first.folder ?? "" });
+    put(() => folder).then(() => toast({ title, action: { label: t("files.undo"), run: () => void put((row) => row.folder ?? null).catch(failed.onError) } }), failed.onError);
   };
+  const into = (rows: readonly DocumentRow[]): MenuItem[] => [
+    ...folders.map((folder) => ({ id: `in-${folder}`, label: folder, icon: "folder" as const, checked: rows.every((row) => row.folder === folder), onSelect: () => move(rows, folder) })),
+    ...(rows.some((row) => row.folder) ? [{ id: "out", label: t("documents.noFolder"), icon: "close" as const, onSelect: () => move(rows, null) }] : []),
+    { id: "new", label: t("files.menu.newFolder"), icon: "add", divider: folders.length > 0, onSelect: () => ask({ of: "new", files: rows }) },
+  ];
+  const asking = (rows: readonly DocumentRow[]): MenuItem[] => {
+    const safe = rows.filter((row) => !row.risky);
+    return safe.length ? [{ id: "ask", label: t("files.menu.ask", { agent }), icon: "chat", takesFocus: true, onSelect: () => assistant.add(safe.map(documentThing)) }] : [];
+  };
+  const many = (rows: readonly DocumentRow[]): MenuItem[] => [...asking(rows), { id: "move", label: t("files.menu.move"), icon: "folder", items: into(rows) }];
 
   const file = (row: DocumentRow): MenuItem[] => [
-    ...(row.risky ? [] : [{ id: "ask", label: t("files.menu.ask", { agent }), icon: "chat" as const, onSelect: () => assistant.start({ context: [`document:${row.key}`], title: row.name }) }]),
+    ...asking([row]),
     ...(row.thread_id ? [{ id: "mail", label: t("files.menu.mail"), icon: "fromEmail" as const, onSelect: () => sources.openFull(mailSource(row.thread_id as number)) }] : []),
-    { id: "move", label: t("files.menu.move"), icon: "folder", items: [
-      ...folders.map((folder) => ({ id: `in-${folder}`, label: folder, icon: "folder" as const, checked: row.folder === folder, onSelect: () => move(row, folder) })),
-      ...(row.folder ? [{ id: "out", label: t("documents.noFolder"), icon: "close" as const, onSelect: () => move(row, null) }] : []),
-      { id: "new", label: t("files.menu.newFolder"), icon: "add", divider: folders.length > 0, onSelect: () => ask({ of: "new", file: row }) },
-    ] },
+    { id: "move", label: t("files.menu.move"), icon: "folder", items: into([row]) },
     ...(row.risky ? [] : [{ id: "download", label: t("documents.download"), icon: "download" as const, onSelect: () => window.location.assign(documentUrl(row.key)) }]),
     { id: "only", label: t(ONLY[row.source] as StringKey, { agent }), icon: "filter", onSelect: () => router.push(`/documents/all?only=${row.source}`) },
     ...(row.source === "upload" ? [{ id: "remove", label: t("documents.remove"), icon: "trash" as const, danger: true, divider: true, onSelect: () => ask({ of: "removeFile", file: row }) }] : []),
@@ -94,7 +103,7 @@ export function useFileMenus(folders: readonly string[], onRemoved?: () => void)
       const same = folders.find((folder) => folder.toLowerCase() === clean.toLowerCase());
       const finish = () => {
         close();
-        if (asked.file) move(asked.file, same ?? clean);
+        if (asked.files) move(asked.files, same ?? clean);
       };
       if (same) finish();
       else save.mutate([...folders, clean], { ...done, onSuccess: finish });
@@ -131,5 +140,5 @@ export function useFileMenus(folders: readonly string[], onRemoved?: () => void)
       ) : null}
     </Dialog>
   );
-  return { file, folder, move, newFolder: () => ask({ of: "new" }), dialogs };
+  return { file, folder, many, into, move: (row, to) => move([row], to), newFolder: () => ask({ of: "new" }), dialogs };
 }

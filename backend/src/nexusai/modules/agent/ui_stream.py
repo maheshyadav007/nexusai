@@ -321,6 +321,7 @@ def assemble_messages(turns: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "metadata": {
                         "time": turn.get("created"),
                         "origin": turn.get("origin"),
+                        **({"attached": turn["attached"]} if turn.get("attached") else {}),
                         # Only on a wake-up's own run.
                         **({"wakeup": turn["wakeup"]} if turn.get("wakeup") else {}),
                     },

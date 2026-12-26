@@ -46,7 +46,7 @@ export function useMatterActions(matter: MatterRow, { open = true, toStart }: { 
     { id: "merge", label: t("matters.menu.merge"), items: others.slice(0, 12).map((other) => ({ id: `merge-${other.id}`, label: other.title, onSelect: () => into(other) })) },
     ...(toStart ? [{ id: "start", label: t("matters.menu.toStart"), icon: "moveUp" as const, onSelect: toStart }] : []),
     ...(thread ? [
-      { id: "ask", label: t("matters.menu.ask", { name: lead }), icon: "chat" as const, divider: true, onSelect: () => assistant.start({ context: [`thread:${thread}`], title: matter.title }) },
+      { id: "ask", label: t("matters.menu.ask", { name: lead }), icon: "chat" as const, divider: true, takesFocus: true, onSelect: () => assistant.add([{ ref: `thread:${thread}`, label: matter.title }]) },
       { id: "hide", label: t("menu.hideFromAi"), icon: "keptFromAi" as const, onSelect: () => hide(thread) },
     ] : []),
   ];

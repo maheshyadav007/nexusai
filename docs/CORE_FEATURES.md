@@ -206,8 +206,14 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-31 | Every routine opens the same way: yours, the daily prep, wake-ups, each built-in one and the paused ones. A click opens its page with when it runs, what it does and its recent runs, and its name there has the same right-click menu as its row. Paused ones are together in Paused, whoever made them | ☑️ |
 | PC-32 | Every card in a chat has one look: a tone darker than the page, no border, its buttons at the left with the main one first. Once there's little to say it's one line in the same look | ☑️ |
 | PC-33 | Each piece of work Posty hands over is one line under a short soft curve: its title, whose it is, the step it's on, and a tick when done. A click goes into that agent's chat, where its own agents show the same way, and the arrow goes back up one level. With 2, 3 or 4 agents at once, thinking shows as in any chat, and each result comes back complete and once | ☑️ |
-| PC-34 | An agent's chat belongs to the agent given the work, whoever gave it. What you write there goes to that agent, also after it finished; the one who gave the work is told, and the new result goes up again. A question it asks can be answered there | ☑️ |
+| PC-34 | An agent's chat belongs to the agent given the work, whoever gave it. What you write there goes to that agent, also after it finished; the one who gave the work is told, and the new result goes up again. A question it asks can be answered there, and mail, files, rooms and links go beside a message there as in any chat | ☑️ |
 | PC-35 | Agents › Work lists every piece by what it needs: Waiting on you, Working, Done, with a lead's agents and how many are done. A click opens that agent's chat beside the list | ☑️ |
+| PC-36 | Several mails, files or rooms are dragged onto Posty at once: the label says how many ("3 mails"), the box shows Drop to ask, and Posty reads them all | ☑️ |
+| PC-37 | Right-click › Ask Posty, first in the menu on mail, a document or a room, adds it (or every ticked one) to the box of the chat that's open, so things from different pages gather in one question | ☑️ |
+| PC-38 | A screenshot or a link pasted in the box becomes a tile; a page that can't be opened says so before it's sent | ☑️ |
+| PC-39 | What's attached is a tile inside the box, two across, with its name and who or where it's from, and x on hover. Sent, the tiles stand with the question, the box is empty, and Posty still knows them in that chat | ☑️ |
+| PC-40 | + lists Upload a file, Mail, Documents and Messenger; several are ticked and attached at once | ☑️ |
+| PC-41 | Files from the computer are dropped on Posty too; closed, the corner button opens it when something is dragged there | ☑️ |
 
 ## 11. Posty on mail
 
@@ -235,7 +241,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MG-6 | Files and images open in the app's reader | ❌ |
 | MG-7 | Mentions of the person, their team and @all are marked, and counted in the rooms list | ❌ |
 | MG-8 | Opening a room marks it read | ☑️ |
-| MG-9 | AI per room: Off (default), When I ask, Works for me; @posty in a room asks Posty there | ❌ |
+| MG-9 | AI per room: Off (default), When I ask, Works for me; @posty in a room asks Posty there | ☑️ |
 | MG-10 | Posty's answers in a room are seen only in NexusAI while sending is off (the default) | ☑️ |
 | MG-12 | New Knox messages appear within 5 seconds | ☑️ |
 | MG-13 | Settings › Messenger holds every room's defaults (Posty triggers and modes, sending, the "Via Posty · <subtle line>" switch) with a live preview; a room's right-click menu overrides them (Send to room › Default/On/Off, Use defaults); Posty's final answer goes to the messenger as the mode allows (Auto sends, Confirm asks, Plan sends nothing), never its thinking; failed sends show with Retry | ☑️ no Playwright check yet (no Matrix server in the core suite); backend tests in test_matrix.py cover Auto/Confirm/Plan, defaults and Retry |
@@ -374,3 +380,4 @@ The plan: `docs/DOCUMENTS_PAGE_PLAN.md`.
 | DC-7 | Folders: a file is moved with Undo; a folder is made, renamed, moved up or down and removed, and its files stay in Documents | ☑️ |
 | DC-8 | Add files with + or by dropping them on the page; one that can't be kept says why | ☑️ |
 | DC-9 | With reduced motion on, nothing slides or grows | ☑️ |
+| DC-10 | Tick several files (Shift takes a range), then drag them to Posty, ask about them, or move them to a folder together with Undo | ☑️ |

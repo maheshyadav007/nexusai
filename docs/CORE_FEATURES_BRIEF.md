@@ -166,6 +166,12 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-33 ☑️ Agents' work in a chat: a soft curve and one line each, in and back, every result once
 - PC-34 ☑️ An agent's chat is its own: what you write there goes to it, and the giver is told
 - PC-35 ☑️ Agents › Work: Waiting on you, Working, Done
+- PC-36 ☑️ Drag mails, files or rooms onto Posty together
+- PC-37 ☑️ Right-click › Ask Posty adds to the open chat
+- PC-38 ☑️ Paste a screenshot or a link
+- PC-39 ☑️ Tiles in the box, then with the question
+- PC-40 ☑️ + picks several from Mail, Documents, Messenger
+- PC-41 ☑️ Drop computer files; corner button takes drops
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email
@@ -187,7 +193,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MG-6 ❌ Files open in app
 - MG-7 ❌ Mentions (you, team, @all) marked, counted
 - MG-8 ☑️ Opening marks read
-- MG-9 ❌ AI per room, off by default
+- MG-9 ☑️ AI per room, off by default
 - MG-10 ☑️ Posty's answers stay in NexusAI while sending is off
 - MG-12 ☑️ New messages within 5 s
 - MG-13 ☑️ Settings › Messenger: defaults, sending, Via line, Retry
@@ -305,3 +311,4 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - DC-7 ☑️ Folders: make, rename, order, remove; Undo
 - DC-8 ☑️ Add with + or drop
 - DC-9 ☑️ Reduced motion respected
+- DC-10 ☑️ Tick several: ask, drag, move

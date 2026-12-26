@@ -963,9 +963,35 @@ class SetSessionContext(BaseModel):
     context: list[str] = Field(max_length=20)
 
 
+class AttachToSession(BaseModel):
+    """Adds to what waits in the chat's box, keeping what's there."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(max_length=64)
+    # thread:12, document:u:3, room:4, link:https://… and so on.
+    refs: list[str] = Field(min_length=1, max_length=20)
+
+
 class ContextItem(BaseModel):
     ref: str
     label: str
+    # Who or where it's from: the sender, or the messenger. Empty where its name says it all.
+    detail: str = ""
+
+
+class ReadLink(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(max_length=2000, pattern=r"^https?://\S+$")
+
+
+class LinkRead(BaseModel):
+    """A web page put beside a message: its title, or why it couldn't be opened."""
+
+    url: str
+    title: str
+    problem: str | None = None
 
 
 class SessionContext(BaseModel):
@@ -2859,6 +2885,7 @@ class QueuedMessage(BaseModel):
     id: int
     text: str
     created: str
+    attached: list[ContextItem] = Field(default_factory=list)
 
 
 class SessionQueue(BaseModel):

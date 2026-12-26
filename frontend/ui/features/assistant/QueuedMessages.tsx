@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useEditQueued, useRemoveQueued, useSendQueueNow, useSessionQueue } from "@/ui/client/sessions";
+import { Icon } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Input } from "@/ui/primitives/Input";
@@ -50,6 +51,7 @@ export function QueuedMessages({ session, agent }: { session: string; agent: str
             ) : (
               <span className="min-w-0 flex-1 truncate py-1 text-md text-ink-secondary">{item.text}</span>
             )}
+            {item.attached?.length ? <span title={item.attached.map((one) => one.label).join("\n")} className="flex shrink-0 items-center gap-1 text-sm tabular-nums text-ink-muted"><Icon name="attachment" className="h-3 w-3" /><span aria-hidden>{item.attached.length}</span><span className="sr-only">{t("chat.attach.count", { count: item.attached.length })}</span></span> : null}
             <IconButton icon="edit" label={t("chat.queue.edit")} onClick={() => setEditing({ id: item.id, text: item.text })} />
             <IconButton icon="close" label={t("chat.queue.remove")} onClick={() => remove.mutate(item.id)} />
           </li>

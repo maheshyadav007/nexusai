@@ -101,6 +101,8 @@ class TurnRequest:
     # What started it, and the run that led to it, so every run has a place in the tree.
     cause: str | None = None
     parent_turn: int | None = None
+    # What goes with it, when it isn't what's in the chat's box now: a message that waited.
+    items: list[str] | None = None
     # A fresh run: the model gets none of the chat's earlier messages, only this run's message
     # and task (a long task continuing from its plan and checkpoint, decision 5). The chat still
     # shows every run.

@@ -10,11 +10,15 @@ import { useLeadName } from "@/ui/client/home";
 import { MeaningNotice } from "@/ui/features/settings/LocalModelSettings";
 import { Icon } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
+import { IconButton } from "@/ui/primitives/IconButton";
+import { Menu } from "@/ui/primitives/Menu";
+import { documentThing, dragThings } from "@/ui/shell/things";
+import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import type { MenuItem } from "@/ui/primitives/menuItems";
 import type { Spot } from "@/ui/primitives/Motion";
-import { HeaderSearch, PageBar, PageBody } from "@/ui/primitives/Page";
+import { HeaderSearch, PageBar, PageBody, SelectionBar } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Segmented } from "@/ui/primitives/Segmented";
@@ -23,7 +27,7 @@ import { TextLink } from "@/ui/primitives/TextLink";
 import { t, tn, type StringKey } from "@/ui/strings";
 import { AddFiles, AddingList, DropAnywhere, useAddFiles } from "./AddFiles";
 import { sectionsOf } from "./fileList";
-import { FileRow } from "./FileRow";
+import { FileRow, type FilePick } from "./FileRow";
 import { FileSectionBox } from "./FileSectionBox";
 import { FileView } from "./FileView";
 import { FolderSections } from "./FolderSections";
@@ -70,6 +74,44 @@ export function HomeScreen() {
       <PageBody><div className="px-5 pb-7 pt-5"><div className="mx-auto w-full max-w-reading"><HomeFolderView /></div></div></PageBody>
     </div>
   );
+}
+
+const NONE: ReadonlyMap<string, DocumentRow> = new Map();
+
+/** The ticked files, and how rows are ticked and picked up. `lines` says which rows are on the page, in order. */
+function useTicks(reset: string, lines: () => string[]) {
+  const [ticked, setTicked] = useState(NONE);
+  const last = useRef<string | null>(null);
+  // Every row drawn, so a range can take the ones between without being told about them.
+  const seen = useRef(new Map<string, DocumentRow>());
+  useEffect(() => { setTicked(NONE); last.current = null; }, [reset]);
+  const now = useRef({ ticked, lines });
+  now.current = { ticked, lines };
+  const pick = useMemo<FilePick>(() => ({
+    onTick: (row, checked, shift) => {
+      const order = now.current.lines();
+      const from = shift && last.current ? order.indexOf(last.current) : -1;
+      const to = order.indexOf(row.key);
+      const keys = from < 0 || to < 0 ? [row.key] : order.slice(Math.min(from, to), Math.max(from, to) + 1);
+      setTicked((current) => {
+        const next = new Map(current);
+        for (const key of keys) {
+          const file = seen.current.get(key);
+          if (checked && file) next.set(key, file);
+          else next.delete(key);
+        }
+        return next;
+      });
+      last.current = row.key;
+    },
+    onDrag: (event, row) => {
+      const { ticked } = now.current;
+      const safe = (ticked.has(row.key) ? [...ticked.values()] : [row]).filter((file) => !file.risky);
+      if (safe.length) dragThings(event, safe.map(documentThing));
+      else event.preventDefault();
+    },
+  }), []);
+  return { ticked, pick, seen, clear: () => setTicked(NONE), all: () => setTicked(new Map(lines().flatMap((key) => { const file = seen.current.get(key); return file ? [[key, file] as const] : []; }))) };
 }
 
 /** Every file from mail, uploads and Posty, newest first or by folder. A file opens in place, and
@@ -139,21 +181,46 @@ export function DocumentsScreen() {
     }
   }, [open]);
   const settled = useCallback(() => setBack(null), []);
+  const lines = () => [...(list.current?.querySelectorAll<HTMLElement>("[data-file]") ?? [])].map((row) => row.dataset.file ?? "");
+  const ticks = useTicks(`${view} ${only ?? ""}`, lines);
+  const ticked = [...ticks.ticked.values()];
+  const assistant = useAssistant();
 
   // The rows only draw again when what they show changes, not with every move of the pointer.
-  const itemsNow = useRef(menus.file);
-  useLayoutEffect(() => { itemsNow.current = menus.file; });
+  const menuOf = (row: DocumentRow) => (ticked.length > 1 && ticks.ticked.has(row.key) ? menus.many(ticked) : menus.file(row));
+  const itemsNow = useRef(menuOf);
+  // Set while drawing: the rows ask for their menu in the same go.
+  itemsNow.current = menuOf;
   const known = folders.join("\n");
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the menus change with the folders, and only then
-  const items = useCallback((row: DocumentRow): MenuItem[] => itemsNow.current(row), [known, agent]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the menus change with the folders and the ticks, and only then
+  const items = useCallback((row: DocumentRow): MenuItem[] => itemsNow.current(row), [known, agent, ticks.ticked]);
   const when = useRecentDate();
-  const fileRow = (row: DocumentRow) => <FileRow key={row.key} row={row} when={when(row.date)} words={found} items={items} onOpen={openFile} />;
+  const fileRow = (row: DocumentRow) => {
+    ticks.seen.current.set(row.key, row);
+    return <FileRow key={row.key} pick={ticks.pick} ticked={ticks.ticked.has(row.key)} ticking={ticked.length > 0} row={row} when={when(row.date)} words={found} items={items} onOpen={openFile} />;
+  };
 
   const more = rows.length < total && limit < MOST;
   const month = (date: Date) => new Intl.DateTimeFormat(undefined, { month: "long", ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }) }).format(date);
   const body = (
     <section data-page aria-label={t("nav.documents")} className="page-frame">
-      <PageHeader
+      {ticked.length ? (
+        <SelectionBar
+          label={t("files.selection")}
+          count={t("files.selected", { count: ticked.length })}
+          all={ticked.length >= lines().length}
+          allLabel={t("files.selectAll")}
+          onAll={ticks.all}
+          clearLabel={t("files.clearSelection")}
+          onClear={ticks.clear}
+          actions={
+            <>
+              {ticked.some((row) => !row.risky) ? <Button variant="quiet" onClick={() => { assistant.add(ticked.filter((row) => !row.risky).map(documentThing)); ticks.clear(); }}>{t("files.menu.ask", { agent })}</Button> : null}
+              <Menu label={t("files.menu.move")} items={menus.into(ticked)} trigger={<IconButton icon="folder" label={t("files.menu.move")} />} />
+            </>
+          }
+        />
+      ) : <PageHeader
         title={t("nav.documents")}
         views={<Segmented label={t("files.show")} hideLabel value={view} options={[{ value: "recent", label: t("files.recent") }, { value: "folders", label: t("files.folders") }]} onChange={(next) => { setTyped(""); go({ view: next === "folders" ? next : null, only: null }); }} />}
         action={
@@ -162,7 +229,7 @@ export function DocumentsScreen() {
             <AddFiles onAdd={files.add} />
           </>
         }
-      />
+      />}
       <PageBody><div className="files px-5 pb-7 pt-5">
         <div className="mx-auto flex w-full max-w-reading flex-col gap-5">
           {only && only in ONLY && !byFolder ? (

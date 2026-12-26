@@ -206,7 +206,7 @@ test("PC-15 a picture attached in a chat goes with the message as a picture", as
   await settle(page);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
   await page.getByTestId("attach-input").setInputFiles({ name: "whiteboard.png", mimeType: "image/png", buffer: png });
-  await expect(page.getByTestId("context-chip")).toContainText("whiteboard.png");
+  await expect(page.getByTestId("context-chip")).toContainText("whiteboard");
   await say(page, "What does it show?");
   await expect(last(page)).toContainText("Hello from gpt-best");
   const call = await post(request, "/api/queries/modelCall.get", { session: id });
@@ -236,7 +236,7 @@ test("PC-24 Posty is shown the pages of a file that are pictures, and is told wh
   await page.goto(`/agent/sessions/${id}?view=full`);
   await settle(page);
   await page.getByTestId("attach-input").setInputFiles("e2e/fixtures/core/agreement.pdf");
-  await expect(page.getByTestId("context-chip")).toContainText("agreement.pdf");
+  await expect(page.getByTestId("context-chip")).toContainText("agreement");
   await expect(page.getByTestId("attached-unread")).toHaveCount(0);
   await say(page, "Who signed it?");
   await expect(last(page)).toContainText("Hello from gpt-best");

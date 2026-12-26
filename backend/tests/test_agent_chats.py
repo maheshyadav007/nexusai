@@ -273,6 +273,37 @@ def test_words_typed_while_it_works_wait_and_then_go_to_it(config: Config, scrip
         assert "Shorter" in "\n".join(script.told("Drafter"))
 
 
+@pytest.mark.parametrize("queued", [False, True])
+def test_things_put_beside_a_message_go_to_that_agent(
+    config: Config, script: Company, queued: bool
+) -> None:
+    with started(config) as client:
+        hire()
+        session = post(client, "session.create")["id"]
+        script.say(lead(), [GIVEN[1]], [TextChunk("On it.")])
+        chat(client, session, "Write the letter")
+        wait(lambda: settled(1), "the letter")
+        own = tasks()["buying:drafter"]["owner_session"]
+        for words in ("Prices in rupees", "Taken out again"):
+            assert post(client, "session.attach", {"id": own, "refs": [f"text:{words}"]})["items"]
+        post(client, "session.setContext", {"id": own, "context": ["text:Prices in rupees"]})
+        if queued:
+            post(client, "session.queue.add", {"session": own, "text": "Use this"})
+        else:
+            chat(client, own, "Use this")
+        wait(lambda: settled(1) and len(reports(1)) == 2, "the new result")
+        asked = [r for s, r in script.requests if s == "Drafter"][-1].messages[-1].text
+        assert "Use this" in asked and "Prices in rupees" in asked
+        assert "Taken out again" not in asked
+        view = client.post("/api/queries/session.context", json={"id": own}).json()
+        assert view["items"] == [], "the box is empty for the next one"
+        # An agent's own chat, with no task in it, takes none.
+        refused = client.post(
+            "/api/commands/session.attach", json={"id": "mail-agent", "refs": ["text:x"]}
+        )
+        assert refused.json()["code"] == "session.managed"
+
+
 def test_the_giver_is_told_what_the_person_said(config: Config, script: Company) -> None:
     with started(config) as client:
         session = post(client, "session.create")["id"]

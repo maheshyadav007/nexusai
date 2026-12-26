@@ -7,7 +7,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import type { ThreadRow } from "@/ui/client/contracts.generated";
 import { allThreads, useCategories, useGetMoreFromFolder, useMailAccounts, useMailFolders, useSearch, useSetCategory, useSetFlag, useSetRead, useThreadPages, PAGE_SIZE, type FolderRole } from "@/ui/client/mail";
 import { typing } from "@/ui/features/assistant/Shortcuts";
-import { Checkbox } from "@/ui/primitives/Checkbox";
 import { Menu } from "@/ui/primitives/Menu";
 import { useToast } from "@/ui/primitives/Toast";
 import type { IconName } from "@/ui/icons";
@@ -17,7 +16,9 @@ import { EmptyState } from "@/ui/primitives/EmptyState";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Input } from "@/ui/primitives/Input";
-import { PageBar } from "@/ui/primitives/Page";
+import { PageBar, SelectionBar } from "@/ui/primitives/Page";
+import { mailThing } from "@/ui/shell/things";
+import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { t, type StringKey } from "@/ui/strings";
 import { Composer } from "./Composer";
@@ -113,26 +114,34 @@ function BulkBar({ picked, scope, from, onSet, onClear, children }: { picked: Pi
   const allStarred = threads.every((thread) => thread.flagged);
   const { total, all } = scope.current ?? NO_SCOPE;
   const failed = useToast();
+  const assistant = useAssistant();
+  const lead = useLeadName();
   const done = (run: () => void) => () => { run(); onClear(); };
   const folders = (categories.data?.categories ?? []).map((item) => ({ id: item.name, label: item.name, onSelect: done(() => threads.forEach((thread) => setCategory.mutate({ id: thread.id, category: item.name }))) }));
   return (
-    <div role="toolbar" aria-label={t("mail.bulk.label")} className="beside-sidebar-buttons flex h-header shrink-0 items-center justify-between gap-2 border-b border-line-subtle pl-3 pr-2">
-      <span className="flex min-w-0 items-center gap-2 text-md font-medium text-ink-primary">
-        {/* The whole folder, not only the rows loaded so far. */}
-        <Checkbox label={t("mail.selectAll")} hideLabel checked={total > 0 && picked.size >= total} onChange={(checked) => (checked ? void all().then(onSet, (error: Error) => failed({ title: error.message, tone: "danger" })) : onClear())} />
-        <span className="tabular-nums">{t("mail.selected", { count: threads.length })}</span>
-      </span>
+    <SelectionBar
+      label={t("mail.bulk.label")}
+      count={t("mail.selected", { count: threads.length })}
+      // The whole folder, not only the rows loaded so far.
+      all={total > 0 && picked.size >= total}
+      allLabel={t("mail.selectAll")}
+      onAll={() => void all().then(onSet, (error: Error) => failed({ title: error.message, tone: "danger" }))}
+      clearLabel={t("mail.clearSelection")}
+      onClear={onClear}
+      actions={
+        <>
+          <Button variant="quiet" onClick={done(() => assistant.add(threads.map(mailThing)))}>{t("files.menu.ask", { agent: lead })}</Button>
+          <IconButton icon="archive" label={t("mail.archive")} onClick={done(() => moveWithUndo(threads, "archive", from))} />
+          <IconButton icon="trash" label={t("mail.delete")} onClick={done(() => moveWithUndo(threads, "trash", from))} />
+          <IconButton icon="markUnread" label={t(anyUnread ? "mail.markRead" : "mail.markUnread")} onClick={done(() => threads.forEach((thread) => setRead.mutate({ id: thread.id, read: anyUnread })))} />
+          <IconButton icon="starred" filled={allStarred} label={t(allStarred ? "mail.unflag" : "mail.flag")} onClick={done(() => threads.forEach((thread) => setFlag.mutate({ id: thread.id, flagged: !allStarred })))} />
+          <Menu label={t("mail.moveTo")} items={folders} trigger={<IconButton icon="folder" label={t("mail.moveTo")} />} />
+        </>
+      }
+    >
       {/* The page's name stays, so ticked rows can be dropped on one of its folders. */}
       {children}
-      <span className="flex shrink-0 items-center">
-        <IconButton icon="archive" label={t("mail.archive")} onClick={done(() => moveWithUndo(threads, "archive", from))} />
-        <IconButton icon="trash" label={t("mail.delete")} onClick={done(() => moveWithUndo(threads, "trash", from))} />
-        <IconButton icon="markUnread" label={t(anyUnread ? "mail.markRead" : "mail.markUnread")} onClick={done(() => threads.forEach((thread) => setRead.mutate({ id: thread.id, read: anyUnread })))} />
-        <IconButton icon="starred" filled={allStarred} label={t(allStarred ? "mail.unflag" : "mail.flag")} onClick={done(() => threads.forEach((thread) => setFlag.mutate({ id: thread.id, flagged: !allStarred })))} />
-        <Menu label={t("mail.moveTo")} items={folders} trigger={<IconButton icon="folder" label={t("mail.moveTo")} />} />
-        <IconButton icon="close" label={t("mail.clearSelection")} onClick={onClear} />
-      </span>
-    </div>
+    </SelectionBar>
   );
 }
 
