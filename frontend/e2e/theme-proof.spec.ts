@@ -15,7 +15,9 @@ test.beforeAll(async ({ request }) => {
 const SCREENS = ["/today", "/settings", "/settings?section=profile", "/settings?section=preferences", "/connectors", "/cockpit", "/settings?section=rules", "/settings?section=me", "/settings?section=models", "/settings?section=home", "/settings?section=network", "/settings?section=about", "/logs", "/mail/inbox", "/mail/sent", "/mail/drafts", "/mail/categories", "/mail/archive", "/search", "/documents/all", "/documents/uploaded", "/documents/from-email", "/documents/home", "/panels", "/agent/sessions", "/gallery", "/gallery/shell"];
 
 for (const path of SCREENS) {
-  test(`${path} loads with no browser errors`, async ({ page }) => {
+  // One visit for all of it, since opening the page is what takes the time. Each check is soft, so
+  // one that fails doesn't hide the others.
+  test(`${path} loads with no browser errors, has no accessibility violations in either theme, and fits 1366px and 1536px screens`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
@@ -23,29 +25,17 @@ for (const path of SCREENS) {
     });
     await page.goto(path);
     await page.waitForLoadState("networkidle");
-    expect(errors).toEqual([]);
-  });
-}
-
-for (const path of SCREENS) {
-  for (const theme of ["nexus-light", "nexus-dark"]) {
-    test(`${path} has no accessibility violations in ${theme}`, async ({ page }) => {
-      await page.goto(path);
-      await page.waitForLoadState("networkidle");
+    for (const theme of ["nexus-light", "nexus-dark"]) {
       await page.evaluate((id) => document.documentElement.setAttribute("data-theme", id), theme);
       const { violations } = await new AxeBuilder({ page }).analyze();
-      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
-    });
-  }
-  for (const width of [1366, 1536]) {
-    test(`${path} fits a ${width}px screen`, async ({ page }) => {
+      expect.soft(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), theme).toEqual([]);
+    }
+    for (const width of [1366, 1536]) {
       await page.setViewportSize({ width, height: 768 });
-      await page.goto(path);
-      await page.waitForLoadState("networkidle");
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(overflow).toBe(0);
-    });
-  }
+      await expect.soft.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: `${width}px` }).toBe(0);
+    }
+    expect(errors).toEqual([]);
+  });
 }
 
 test("the sidebar navigates, marks where you are, and remembers being collapsed", async ({ page }) => {

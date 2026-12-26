@@ -291,7 +291,8 @@ test("IL-55 each night lists what it learned, and Undo takes one back", async ({
     const response = await route.fetch();
     const body = await response.json();
     const rows = ((await post(request, "/api/queries/memory.list", { status: "active" })).rows as { id: number }[]).filter((row) => row.id === kept.id);
-    const [chat] = (await post(request, "/api/queries/sessions.list", {})).sessions;
+    // By name: a pinned chat from another file comes first in the list.
+    const chat = ((await post(request, "/api/queries/sessions.list", {})).sessions as { id: string; title: string }[]).find((one) => one.title === "Parcel")!;
     const at = Date.now();
     body.nights = [{ id: 1, time: new Date(at - 95_000).toISOString(), finished: new Date(at).toISOString(), state: "done", read: 14, tidied: 2, chats: [{ session: chat.id, title: "Orion report" }], notes: rows.map(({ id }) => ({ id, text: note, before: null, can_undo: true })) }];
     await route.fulfill({ response, json: body });

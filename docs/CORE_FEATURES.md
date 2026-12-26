@@ -4,7 +4,7 @@ Every feature NexusAI must have, section by section, and nothing more. Each line
 
 Written 2026-12-10. Mail is NexusAI's own; messages come from the local Matrix server (`docs/KNOX_MATRIX_BRIDGE.md`).
 
-**Status** (refresh with `node frontend/scripts/core-status.mjs test-results/main-suite.log` after running the checks):
+**Status** (refresh with `node frontend/scripts/core-status.mjs frontend/test-results/logs/main.log` after running the checks):
 - ✅ **Confirmed**: you looked at it in the app, or on the real account, and said it's right. Set by hand as `✅ Confirmed`, and kept.
 - ☑️ **Verified**: its automated check passes (`npx playwright test -c playwright.core.config.ts`, test named by the ID).
 - 🟡 **Unverified**: in the app, but no passing check yet: no check written, or only a screenshot to judge.
@@ -236,12 +236,12 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MG-10 | Posty's answers in a room are seen only in NexusAI while sending is off (the default) | ☑️ |
 | MG-12 | New Knox messages appear within 5 seconds | ☑️ |
 | MG-13 | Settings › Messenger holds every room's defaults (Posty triggers and modes, sending, the "Via Posty · <subtle line>" switch) with a live preview; a room's right-click menu overrides them (Send to room › Default/On/Off, Use defaults); Posty's final answer goes to the messenger as the mode allows (Auto sends, Confirm asks, Plan sends nothing), never its thinking; failed sends show with Retry | ☑️ no Playwright check yet (no Matrix server in the core suite); backend tests in test_matrix.py cover Auto/Confirm/Plan, defaults and Retry |
-| MG-14 | A message Matrix took but never echoed back within 5 minutes shows as failed, with Retry | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
-| MG-15 | Only the person's own message starting with @posty or posty (or a structured mention of their agent) calls their Posty; another member's never does, and Posty's room prompt works for its person alone; its messages say whose it is ("Via Mahesh's Posty") | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
-| MG-16 | Each Matrix room is a DM, group or channel (bridge's room_kind, m.direct, who may post, public join rule, two members); a room the person can't post in is read only and nothing is sent there | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
+| MG-14 | A message Matrix took but never echoed back within 5 minutes shows as failed, with Retry | ☑️ |
+| MG-15 | Only the person's own message starting with @posty or posty (or a structured mention of their agent) calls their Posty; another member's never does, and Posty's room prompt works for its person alone; its messages say whose it is ("Via Mahesh's Posty") | ☑️ |
+| MG-16 | Each Matrix room is a DM, group or channel (bridge's room_kind, m.direct, who may post, public join rule, two members); a room the person can't post in is read only and nothing is sent there | ☑️ |
 | MG-17 | Bridges connect by handoff files in Home/messengers/, one per bridge: adding, changing or removing one takes effect at once, without a restart | ❌ |
-| MG-18 | People's profile (email, department, dept code, role, company, location, time zone, employee ID, nickname, human or bot) comes from the bridge's member events | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
-| MG-19 | In a Matrix DM, "@" + one of the person's names or ids from the mention list (not Not you, not a team) counts as mentioning them; a plain name doesn't, and groups still need the exact id | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_matrix.py |
+| MG-18 | People's profile (email, department, dept code, role, company, location, time zone, employee ID, nickname, human or bot) comes from the bridge's member events | ☑️ |
+| MG-19 | In a Matrix DM, "@" + one of the person's names or ids from the mention list (not Not you, not a team) counts as mentioning them; a plain name doesn't, and groups still need the exact id | ☑️ |
 | MG-20 | A message Posty sent never starts Posty when the messenger hands it back, by its ids or its text, in a group or a bot room; it's marked sent once, someone else's same short words stay theirs, and the person's next ask still works | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_message_wakeups.py |
 | MG-21 | A messenger's first import starts and notifies nothing; after it, only messages sent less than a day ago do, several mentions waiting in a room are one run, and nothing runs twice after a restart or a second sync | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_message_wakeups.py |
 | MG-22 | Someone naming the person in a room with that switch on makes at most one suggested task or reminder a message, with who asked, the room and the message; a thank-you makes none, and Posty sends nothing | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_message_todos.py |

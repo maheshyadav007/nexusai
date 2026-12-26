@@ -89,7 +89,7 @@ Other checks:
 ```sh
 make speed      # search and lists against a 100,000-message mailbox
 make eval-mail  # judges made-up emails with your connected model, and uses its tokens
-cd frontend && npx playwright install chromium && npm run test:e2e   # browser tests
+cd frontend && npx playwright install chromium && npm run test:e2e:all   # browser tests
 ```
 
 On first run the app asks where to keep your Home folder, which holds your mail, documents and memory. Set `NEXUSAI_HOME` to use a fixed folder instead.

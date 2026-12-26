@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const [range = "2-8", mainLog = "test-results/main-suite.log"] = process.argv.slice(2);
+const [range = "2-8", mainLog = "test-results/logs/main.log"] = process.argv.slice(2);
 const [low, high] = range.split("-").map(Number);
 const repo = join(import.meta.dirname, "..", "..");
 const shots = join(import.meta.dirname, "..", "test-results", "core", "shots");

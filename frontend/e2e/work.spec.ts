@@ -181,7 +181,7 @@ test("Today is the brief; matters have their own page, with a week for developer
   if (shots) await page.screenshot({ path: `${shots}/rest-of-matter.png` });
   await sheet.getByRole("checkbox", { name: check }).click();
   await sheet.getByTestId("rest-close").click();
-  await expect(page.getByText("Closed 1 more.")).toBeVisible();
+  await expect(page.getByText("Closed 1 more.", { exact: true })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: check })).toHaveCount(0);
 
   await noViolations(page);
