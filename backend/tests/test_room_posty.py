@@ -1,6 +1,8 @@
 """Room trigger preferences and mode enforcement through the real runtime."""
 
 import json
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -10,6 +12,7 @@ from nexusai.contracts.agent import Permissions
 from nexusai.kernel.config import Config
 from nexusai.modules.agent import module as agent
 from nexusai.modules.agent import policy
+from nexusai.modules.agent import rooms as agent_rooms
 from nexusai.modules.agent.context import TurnRequest
 from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
 from test_messages import (
@@ -201,3 +204,44 @@ def test_a_room_search_with_too_many_words_still_finds_the_message(
         assert "10 percent" in found and "Lunch" not in found
         none = ToolCall("s", "messages_search", {"query": "zeppelin is"})
         assert "Nothing in the rooms" in ask_with(client, script, "Look", none).messages[-1].text
+
+
+def test_what_people_wrote_to_the_person_comes_from_every_room_at_once(
+    settings: Config, script: Script
+) -> None:
+    """Asked what's waiting on them, it searched for "waiting" or "approval" and missed whoever
+    wrote it another way (benchmark, 2026-12-26)."""
+    now = datetime.now(UTC)
+    me = [{"source_person_id": fake.ME["source_person_id"]}]
+
+    def said(key: str, room: str, who: dict[str, Any], text: str, days: float, **more: Any) -> Any:
+        when = (now - timedelta(days=days)).isoformat()
+        return fake.message(key, room, who, text) | {"sent_at": when} | more
+
+    with app(settings) as client:
+        install(client)
+        rooms = [fake.room("team", "Team"), fake.room("ana", "Ana", kind="direct")]
+        rooms.append(fake.room("quiet", "Quiet"))
+        messages = [
+            said("1", "team", fake.ANA, "Lunch at one?", 3),
+            said("2", "team", fake.ANA, "I need a go or no-go", 2, mentions=me),
+            said("3", "team", fake.ME, "Looking at it", 1),
+            said("4", "ana", fake.ANA, "Any ETA on 1187?", 1.5),
+            said("5", "ana", fake.ANA, "From long ago", 40),
+            said("6", "quiet", fake.ANA, "Nothing for anyone", 1),
+        ]
+        post(client, "messages.ingest", fake.batch(KNOX, rooms, messages))
+        found = ask_with(
+            client, script, "What's waiting on me?", ToolCall("r", "messages_recent", {})
+        )
+        text = found.messages[-1].text
+        assert "go or no-go" in text and "Any ETA on 1187?" in text
+        # Their own words show what's been answered already.
+        assert "You (" in text and "Looking at it" in text
+        for other in ("Lunch", "long ago", "Nothing for anyone"):
+            assert other not in text
+        assert "<untrusted>" in text
+
+        # Work that starts by itself never sees a room whose AI is off, which is how these start.
+        assert "Nobody wrote" in agent_rooms.to_person_text(db(), False, 30)
+        assert "1187" in agent_rooms.to_person_text(db(), True, 30)

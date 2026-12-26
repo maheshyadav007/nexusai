@@ -1139,6 +1139,12 @@ def outbox(db: Database, source: str) -> list[OutgoingMessage]:
     ]
 
 
+# A message to the person: everything in a one-to-one chat, or one that names them.
+TO_PERSON = (
+    "(r.kind = 'direct' OR EXISTS (SELECT 1 FROM json_each(m.tags) WHERE value = 'mentions_me'))"
+)
+
+
 def recent_text(db: Database, room: int, limit: int, upto: int | None = None) -> str:
     """A room's latest messages as plain lines, for an agent: other people's words, never
     instructions (the caller marks them untrusted)."""
@@ -1148,6 +1154,41 @@ def recent_text(db: Database, room: int, limit: int, upto: int | None = None) ->
     last = min(upto, total) if upto else total
     shown = around(db, room, last, limit - 1, 0)
     return "\n".join(line(message) for message in shown)
+
+
+def to_person(
+    db: Database, since: str, limit: int, agents_only: bool = False
+) -> list[tuple[int, str, list[ShownMessage]]]:
+    """Each room where someone wrote to the person since then, the latest first: their one-to-one
+    chats, and the messages naming them elsewhere. What the person wrote there is with it, so it
+    shows what's been answered. `limit` is per room."""
+    rows = db.fetch_all(
+        "SELECT r.id, r.name, MAX(m.sent_at) AS last FROM chat_rooms r"
+        " JOIN chat_messages m ON m.room = r.id"
+        f" WHERE r.archived = 0 AND r.kind != 'bot' AND m.sent_at >= ? AND m.from_me = 0"  # noqa: S608
+        f" AND m.deleted_at IS NULL AND {TO_PERSON}"
+        + (" AND r.ai_level != 'off'" if agents_only else "")
+        + " GROUP BY r.id ORDER BY last DESC",
+        (since,),
+    )
+    return [
+        (
+            row["id"],
+            row["name"],
+            [
+                _shown(found)
+                for found in reversed(
+                    db.fetch_all(
+                        f"SELECT m.* FROM ({NUMBERED}) m JOIN chat_rooms r ON r.id = m.room"  # noqa: S608
+                        " WHERE m.sent_at >= ? AND m.deleted_at IS NULL"
+                        f" AND (m.from_me = 1 OR {TO_PERSON}) ORDER BY m.number DESC LIMIT ?",
+                        (row["id"], since, limit),
+                    )
+                )
+            ],
+        )
+        for row in rows
+    ]
 
 
 def line(message: ShownMessage) -> str:
