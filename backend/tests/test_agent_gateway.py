@@ -770,6 +770,8 @@ def test_chatgpt_gets_what_is_new_beside_the_question(
         layers = [Layer("S", "Rules."), Layer("This run", f"Now: {time}", fresh=True)]
         call_model(ctx, agent="a", session=None, layers=layers, messages=talk)
     assert [body["instructions"] for body in sent] == ["Rules.", "Rules."]
+    # Not part of a chat, so there's nothing to keep together.
+    assert not any("prompt_cache_key" in body for body in sent)
     said = [(item["role"], item["content"][0]["text"]) for item in sent[0]["input"]]
     assert said == [
         ("user", "Hi"),
@@ -779,3 +781,24 @@ def test_chatgpt_gets_what_is_new_beside_the_question(
     ]
     # It's masked like the rest.
     assert "10:43" in str(sent[1]) and SECRET not in str(sent[1])
+
+
+def test_chatgpt_calls_of_one_chat_share_a_cache_key(
+    ctx: Context, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without it, ChatGPT may read the same start again on each call of a run."""
+    keys: list[str] = []
+
+    def events(ctx: Context, body: dict[str, Any]) -> Iterator[dict[str, Any]]:
+        keys.append(body["prompt_cache_key"])
+        return iter([])
+
+    monkeypatch.setattr(models, "chatgpt_events", events)
+    monkeypatch.setattr(gateway, "resolve_provider", lambda ctx: (ChatGptProvider(ctx), "m"))
+    for session, agent in (("one", "a"), ("one", "a"), ("two", "a"), ("one", "b" * 80)):
+        layers = [Layer("S", "Rules.")]
+        call_model(
+            ctx, agent=agent, session=session, layers=layers, messages=[Message("user", "Hi")]
+        )
+    assert keys[0] == keys[1] and len(set(keys)) == 3
+    assert all(len(key) <= 64 for key in keys)

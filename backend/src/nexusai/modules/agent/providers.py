@@ -254,6 +254,9 @@ class ChatGptProvider:
             "store": False,
             "stream": True,
         }
+        if request.thread:
+            # Sends a chat's calls to the same place, so the start it has read is reused. 64 at most.
+            body["prompt_cache_key"] = request.thread[-64:]
         body["reasoning"] = {"effort": request.effort or DEFAULT_EFFORT}
         if request.tools:
             body["tools"] = [
