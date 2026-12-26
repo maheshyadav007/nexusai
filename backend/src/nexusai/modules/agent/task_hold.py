@@ -49,8 +49,9 @@ NOW = (
     " looks it up. Don't answer in words before that."
 )
 INSTEAD_OF = (
-    "Not done: this is a task, so set it up first. Call propose_task with its people, its steps and"
-    " what you were about to write in messages. It goes out when the person presses Start."
+    "Not done: this is a task, so set it up first. Call propose_task with its people, a step for"
+    " each thing they asked for, start_at when they gave a time, and what you were about to write in"
+    " messages. What waits for Start goes out when the person presses it."
 )
 # Off in tests that script every reply; those of this file turn it on.
 CHECKS = True
@@ -198,9 +199,7 @@ class HoldTask(AgentMiddleware):
 
     def wrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
         call = request.tool_call
-        # A time to wake at is a way to do it later, and Posty's to choose.
-        timed = call["name"] == LATER and (call["args"].get("when") or call["args"].get("minutes"))
-        if call["name"] not in INSTEAD or timed or _tried(_this_run(request.state["messages"])):
+        if call["name"] not in INSTEAD or _tried(_this_run(request.state["messages"])):
             return handler(request)
         # Those of one step are one try: the next step's go through.
         last = request.state["messages"][-1]

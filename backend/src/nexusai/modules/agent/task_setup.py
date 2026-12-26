@@ -3,6 +3,7 @@ it filled in, above all who the people are: an address counts only when the pers
 just one person fits. Everything that's missing comes back in one answer, so Posty asks once."""
 
 import re
+from collections.abc import Iterable
 from dataclasses import replace
 from typing import Annotated, Any, Literal, cast
 from zoneinfo import ZoneInfo
@@ -18,6 +19,7 @@ from nexusai.contracts.planner import (
     PlanTask,
     Task,
     TaskFileInput,
+    TaskMessage,
     TaskPersonInput,
     WorkStepInput,
 )
@@ -280,6 +282,16 @@ def _seen_before(ctx: Context, session: str, task: Task | None) -> bool:
     )
 
 
+def _changes(asked: TaskSetup, before: Task) -> bool:
+    """Whether it brings anything besides the yes to start."""
+    given = asked.model_dump(exclude={"title", "todo", "start", "tool_call_id"})
+    return asked.title != before.title or any(given.values())
+
+
+def _said_in(message: TaskMessage) -> tuple[Any, ...]:
+    return (*message.to, message.room, message.subject, message.text)
+
+
 def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) -> str:
     """The propose_task tool in a chat with the person."""
     try:
@@ -314,8 +326,9 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
                 "conflict",
                 next_move=f"To do that one, call this again with todo task:{same[0]['id']}.",
             )
-    if asked.start and _seen_before(ctx, session, before):
-        assert before is not None  # noqa: S101
+    # Their yes covers what they saw. A change sent with it is saved below, before anything goes out.
+    yes = asked.start and _seen_before(ctx, session, before)
+    if yes and before is not None and not _changes(asked, before):
         start(ctx, before.id)
         return _started(ctx, before.id)
     if before is None and not asked.steps and _only_suggests(ctx, session):
@@ -330,6 +343,13 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
     ):
         return "Not done: give at least one step, and done_when as something you can check."
 
+    for step in asked.steps:
+        if step.person and step.waits_for is not None and step.waits_for.on == "you":
+            return (
+                f'Not done: "{step.text}" needs an answer from {step.person}, so it can\'t also wait'
+                " for the person's yes. Leave out waits_for, or make their yes a step of its own"
+                " before it."
+            )
     questions: list[str] = []
     people: list[TaskPersonInput] = []
     renamed: dict[str, str] = {}
@@ -385,8 +405,12 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
             change.emit("reminders.changed", {}, source="planner", trace_id=ctx.trace_id)
     task = work.get(ctx, saved)
     written = _write(ctx, session, call, task, asked.messages, renamed)
-    who = ", ".join(f"{p.name} ({p.address or p.room_name})" for p in task.people)
+    # As it's saved now, not as it was asked for.
+    theirs = [p for p in task.people if not task_runs.let_off(task, p)]
+    who = ", ".join(f"{p.name} ({p.address or p.room_name})" for p in theirs)
     said = f'Saved [task:{task.id}] "{task.title}", {len(task.steps)} steps.'
+    if before is not None:
+        said += " Steps now: " + "; ".join(step.text for step in task.steps) + "."
     if who:
         said += f" People: {who}."
     if task.nudge_at:
@@ -399,11 +423,19 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
         return (
             f"{said}{moved} It goes on with the change. Tell the person in one line what changed."
         )
+    shown = {_said_in(m) for m in before.messages} if before else set()
+    task = work.get(ctx, saved)
+    unseen = [m for m in task.messages if m.state in task_runs.WAITING and _said_in(m) not in shown]
+    if yes and (task.sending == "auto" or not unseen):
+        start(ctx, task.id)
+        return f"{said} {_started(ctx, task.id)}"
     if by_person and _starts_itself(ctx, session, task, words):
         start(ctx, task.id)
         return f"{said} {_started(ctx, task.id)}"
     if task.start_at:
         said += f" Once they press Start, it begins {clock.local(task_runs.utc(task.start_at).isoformat())}; until then nothing is set."
+    if yes:
+        said += " It hasn't started: the change wrote messages they haven't seen."
     return f"{said} {NOT_STARTED}"
 
 
@@ -447,17 +479,28 @@ def _starts_itself(ctx: Context, session: str, task: Task, words: str) -> bool:
 
 
 # A step such as "Get your confirmation", when the model didn't say whose yes it is.
-_THEM = r"(?:you|me|the person|the user|user)"
-_YES = re.compile(
-    rf"\b(?:confirm|approve|check|agree)\b.*\bwith {_THEM}\b"
-    rf"|\b(?:your|my|the person's|the user's|user) (?:confirmation|approval|ok|go-ahead|yes)\b"
-    rf"|\b(?:ask|wait for) {_THEM}\b|\b{_THEM} (?:to )?(?:confirms?|approves?|oks?)\b",
-    re.IGNORECASE,
-)
+_THEM = ("you", "me", "the person", "the user", "user")
+_THEIRS = ("your", "my", "the person's", "the user's", "user")
 
 
-def _needs_their_yes(step: _Step) -> bool:
-    return not step.person and step.waits_for is None and bool(_YES.search(step.text))
+def is_their_yes(text: str, names: Iterable[str] = ()) -> bool:
+    """Whether a step is the person's own yes, by its words. Posty may call them by name."""
+    called = [name for name in names if name.strip()]
+    them = "|".join(re.escape(word) for word in (*_THEM, *called))
+    theirs = "|".join(re.escape(word) for word in (*_THEIRS, *(f"{name}'s" for name in called)))
+    return bool(
+        re.search(
+            rf"\b(?:confirm|approve|check|agree)\b.*\bwith (?:{them})\b"
+            rf"|\b(?:{theirs}) (?:confirmation|approval|ok|go-ahead|yes)\b"
+            rf"|\b(?:ask|wait for) (?:{them})\b|\b(?:{them}) (?:to )?(?:confirms?|approves?|oks?)\b",
+            text.replace("\u2019", "'"),
+            re.IGNORECASE,
+        )
+    )
+
+
+def their_names(ctx: Context) -> list[str]:
+    return mail.who_am_i(ctx).names
 
 
 def _only_suggests(ctx: Context, session: str) -> bool:
@@ -470,8 +513,10 @@ def _save(
     people: list[TaskPersonInput], files: list[TaskFileInput], renamed: dict[str, str],
 ) -> int:  # fmt: skip
     steps = []
+    names = their_names(ctx)
     for step in asked.steps:
-        wait = WaitFor(on="you") if _needs_their_yes(step) else None
+        theirs = not step.person and step.waits_for is None and is_their_yes(step.text, names)
+        wait = WaitFor(on="you") if theirs else None
         if step.waits_for is not None:
             wait = waits.check(
                 ctx.bus.db, WaitFor.model_validate(step.waits_for.model_dump(exclude_defaults=True))
@@ -565,7 +610,8 @@ def _write(
     for number, message in enumerate(messages):
         name = renamed.get(work.key_of(message.person), message.person)
         person = next((p for p in task.people if work.key_of(p.name) == work.key_of(name)), None)
-        if person is None:
+        # Someone this task has written to isn't sent their first message again.
+        if person is None or any(m.sent and person.id in m.people for m in task.messages):
             continue
         letter = (
             prepared.Letter(kind="mail", text=message.text, to_name=person.name,

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from nexusai.contracts.agent import WaitFor
 from nexusai.contracts.events import AppEvent
 from nexusai.contracts.planner import (
     ChangeStep,
@@ -386,6 +387,17 @@ def save_steps(ctx: Context, task: int, steps: list[dict[str, Any]]) -> None:
             set_step(
                 work.tx, step, item["state"], item.get("result"), item.get("source", ""), "posty"
             )
+        _changed(ctx, work, task)
+
+
+def wait_at(ctx: Context, task: int, step: int, wait: WaitFor, words: str) -> None:
+    """What a step waits for, known only now, so what was said about it no longer holds."""
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "UPDATE task_steps SET waits_for = ?, waits_text = ? WHERE id = ? AND task = ?",
+            (wait.model_dump_json(exclude_defaults=True), words, step, task),
+        )
+        work.tx.execute("UPDATE tasks SET needs = '' WHERE id = ?", (task,))
         _changed(ctx, work, task)
 
 

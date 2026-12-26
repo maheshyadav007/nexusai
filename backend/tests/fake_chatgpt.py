@@ -232,7 +232,7 @@ def create_fake() -> FastAPI:
                         "arguments": asked.group(2),
                     },
                 )
-            elif later := re.search(r"In (\d+) minutes: (.+)", said):
+            elif later := re.search(r"In (\d+) minutes: (?:\[(.+?)\] )?(.+)", said):
                 yield event(
                     "response.output_item.done",
                     item={
@@ -241,7 +241,8 @@ def create_fake() -> FastAPI:
                         "name": "wake_me",
                         "arguments": json.dumps(
                             {
-                                "purpose": later[2],
+                                **({"title": later[2]} if later[2] else {}),
+                                "purpose": later[3],
                                 "minutes": int(later[1]),
                                 "person_asked": True,
                             }

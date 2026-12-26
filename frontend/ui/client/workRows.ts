@@ -61,7 +61,7 @@ export function workRows({ given, sessions, tasks, wakeups, routines }: { given:
     }),
     ...own.map((task): WorkRow => ({ kind: "task", key: `task-${task.id}`, time: task.completed ?? task.updated ?? task.created, state: taskState(task), title: task.title, session: (task.started ? task.chat : null) ?? task.set_up_in ?? null, task })),
     ...sessions.filter((row) => !taken.has(row.id) && (row.status === "waiting" || (isManagedSession(row) && !(row.parent_session && shown.has(row.parent_session))))).map((row): WorkRow => ({ kind: "chat", key: row.id, time: row.updated, state: chatState(row), title: row.title, session: row.id, agent: row.agent })),
-    ...wakeups.filter((one) => one.task == null).map((wakeup): WorkRow => ({ kind: "wakeup", key: `wakeup-${wakeup.id}`, time: wakeup.due ?? wakeup.set_at, state: wakeState(wakeup), title: wakeup.purpose, session: wakeup.session, wakeup })),
+    ...wakeups.filter((one) => one.task == null).map((wakeup): WorkRow => ({ kind: "wakeup", key: `wakeup-${wakeup.id}`, time: wakeup.due ?? wakeup.set_at, state: wakeState(wakeup), title: wakeup.title, session: wakeup.session, wakeup })),
     ...asked.map((routine): WorkRow => ({ kind: "routine", key: `routine-${routine.id}`, time: routine.last_run!.time, state: "asks", title: routine.name, session: routine.last_run!.session ?? null, routine })),
   ].sort((a, b) => b.time.localeCompare(a.time));
 }

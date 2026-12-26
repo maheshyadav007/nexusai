@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { WakeUp } from "../ui/client/contracts.generated";
 import { placeWakeUps } from "../ui/features/assistant/placeWakeUps";
 
-const wakeup = (id: number, set_in_turn: number | null, status: WakeUp["status"] = "waiting"): WakeUp => ({ id, session: "chat", purpose: `Part ${id}`, due: "2026-12-22T09:00:00+00:00", set_by: "person", set_at: "", set_in_turn, status, late: false, error: null, turn: null });
+const wakeup = (id: number, set_in_turn: number | null, status: WakeUp["status"] = "waiting"): WakeUp => ({ id, session: "chat", title: `Part ${id}`, purpose: `Part ${id}`, due: "2026-12-22T09:00:00+00:00", set_by: "person", set_at: "", set_in_turn, status, late: false, error: null, turn: null });
 const said = (role: "user" | "assistant", metadata: Record<string, unknown> = {}): UIMessage => ({ id: `${role}-${JSON.stringify(metadata)}`, role, parts: [], metadata });
 const ids = (list: readonly WakeUp[] | undefined) => (list ?? []).map((one) => one.id);
 

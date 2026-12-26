@@ -25,6 +25,8 @@ const set = async (page: Page, minutes: number, purpose: string) => {
   await expect(marker(page, purpose)).toHaveAttribute("data-status", "waiting");
   await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
 };
+/** Its line, opened. */
+const open = (page: Page, purpose: string) => marker(page, purpose).getByRole("button").first().click();
 /** As if the app had been closed until this long after its time; the clock then looks again. */
 const comesDue = async (request: APIRequestContext, session: string, purpose: string, minutesAgo: number) => {
   const id = (await wakeups(request, session)).find((one) => one.purpose === purpose)!.id;
@@ -81,6 +83,7 @@ test("PC-12 Posty carries on in the same chat at the time set, once; late ones s
   await comesDue(request, chat, held, 1);
   await pokeClock(request, other);
   await expect(marker(page, held)).toContainText("Waiting to start");
+  await open(page, held);
   await expect(marker(page, held).getByRole("button", { name: /^Cancel/ })).toBeVisible();
   await marker(page, held).scrollIntoViewIfNeeded();
   await both(page, "PC-12-queued");
@@ -102,14 +105,16 @@ test("PC-13 A wake-up's marker: time, purpose, Cancel with Undo, one line when s
   const [notes, build, venue] = ["Notes for the supplier review", "Check if the pilot build passed", "See if anyone answered about the venue"] as const;
   const line = page.getByTestId("wakeups-waiting");
   await set(page, 2, notes);
-  await expect(marker(page, notes)).toContainText(/Posty · .*\d{1,2}:\d{2}/);
+  await expect(marker(page, notes)).toContainText(/starts .*\d{1,2}:\d{2}/);
   await expect(line).toHaveCount(0);
   await post(request, "/api/commands/wakeups.cancel", { id: (await wakeups(request, chat))[0]!.id });
   await expect(marker(page, notes)).toContainText("Cancelled");
 
   // Cancel and Undo, from the screen.
   await set(page, 2880, build);
-  await expect(marker(page, build)).toContainText(/Posty · [A-Z][a-z]{2} \d{1,2}:\d{2}/);
+  await expect(marker(page, build)).toContainText(/starts [A-Z][a-z]{2} \d{1,2}:\d{2}/);
+  await expect(marker(page, build).getByRole("button", { name: /^Cancel/ })).toHaveCount(0);
+  await open(page, build);
   await marker(page, build).getByRole("button", { name: /^Cancel/ }).click();
   await expect(marker(page, build)).toContainText("Cancelled");
   await status(request, chat, build).toBe("cancelled");
@@ -117,6 +122,7 @@ test("PC-13 A wake-up's marker: time, purpose, Cancel with Undo, one line when s
   await marker(page, build).getByRole("button", { name: /^Undo/ }).click();
   await expect(marker(page, build)).not.toContainText("Cancelled");
   await status(request, chat, build).toBe("waiting");
+  await open(page, build);
 
   await set(page, 4320, venue);
   await set(page, 90, "Ask Alder Parts for the new price list");
@@ -166,4 +172,25 @@ test("PC-13 A wake-up's marker: time, purpose, Cancel with Undo, one line when s
   await page.getByTestId("session-row").filter({ hasText: "Supplier notes" }).click();
   await expect(page.getByTestId("assistant-dock").getByTestId("wakeup-marker").first()).toBeVisible();
   await both(page, "PC-13-panel");
+
+  // A long instruction never stands as the title: Posty's own does, or a short one made from it.
+  const report = await newChat(page, request, "Supplier report");
+  const orders = "At 11:00 PM today, create a report about Dana based on her emails; explain what the app is all about; summarize how people use AI in 2026; and share some funny trivia. Search the relevant email, then give a concise answer.";
+  await say(page, `In 3000 minutes: [Report, app summary, AI trends and trivia] ${orders}`);
+  const titled = marker(page, "Report, app summary, AI trends and trivia");
+  await expect(titled).toHaveAttribute("data-status", "waiting");
+  await expect(titled).not.toContainText("concise answer");
+  await both(page, "PC-13-title");
+  await titled.getByRole("button", { expanded: false }).click();
+  await expect(titled.getByTestId("wakeup-open")).toContainText("concise answer");
+  await both(page, "PC-13-title-open");
+  await titled.getByRole("button", { expanded: true }).click({ button: "right" });
+  await expect(page.getByRole("menuitem")).toHaveText(["Edit", "Run now", "Cancel"]);
+  await page.getByRole("menuitem", { name: "Cancel" }).click();
+  await expect(titled).toContainText("Cancelled");
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+  await say(page, `In 3000 minutes: ${orders}`);
+  await expect(marker(page, "Create a report about Dana based on her emails")).toHaveAttribute("data-status", "waiting");
+  await post(request, "/api/commands/wakeups.cancel", { id: (await wakeups(request, report)).find((one) => one.purpose === orders && one.status === "waiting")!.id });
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
 });

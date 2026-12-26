@@ -1188,6 +1188,8 @@ class WakeUp(BaseModel):
     id: int
     # The chat it wakes. A new one, once the chat it was set in was archived.
     session: str
+    # A few words for lists and its line in the chat. purpose is what Posty told itself to do.
+    title: str
     purpose: str
     # In UTC. None when it waits for something to come rather than a time.
     due: str | None
@@ -1238,6 +1240,7 @@ class SaveWakeUp(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: int
+    title: str | None = Field(default=None, min_length=1, max_length=60)
     purpose: str | None = Field(default=None, min_length=1, max_length=1000)
     # YYYY-MM-DDTHH:MM in this computer's time.
     when: str | None = Field(default=None, max_length=40)
@@ -1434,6 +1437,10 @@ class DayMark(BaseModel):
     wakeup: int | None = None
     # The task it's part of: all its wake-ups are one mark.
     task: int | None = None
+    # Where that task is while it isn't finished. A run that ended hasn't finished its task.
+    task_state: (
+        Literal["planned", "working", "waiting_you", "waiting_others", "open", "canceled"] | None
+    ) = None
     # The run itself, once there is one: its chat, checked result and what it said.
     run: int | None = None
     session: str | None = None
