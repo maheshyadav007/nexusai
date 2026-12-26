@@ -223,8 +223,8 @@ class ChatGptClient:
             ) as response:
                 if response.status_code != 200:
                     response.read()
-                _raise_for_status(response)
                 _note_plan_usage(response.headers)
+                _raise_for_status(response)
                 for line in response.iter_lines():
                     if not line.startswith("data:"):
                         continue

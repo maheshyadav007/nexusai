@@ -50,7 +50,7 @@ uv run python evals/bench.py --runs "6 Luna:medium" --set test
 uv run python evals/bench.py --compare evals/results/bench-train-*.json
 ```
 
-`--budget` stops a model's run at that many tokens (8 million unless given). To use the test copy's sign-in, put `NEXUSAI_APP_DATA=<main folder>/.test-instance` before the command.
+`--budget` stops a model's run at that many tokens (8 million unless given). `--leave` keeps that much of the ChatGPT plan for the person (40% unless given): it waits for the next five-hour window, and stops when the week is that full. Run one model at a time. To use the test copy's sign-in, put `NEXUSAI_APP_DATA=<main folder>/.test-instance` before the command.
 
 ## Results, 2026-11-07
 

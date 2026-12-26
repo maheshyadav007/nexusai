@@ -33,6 +33,8 @@ import scratch
 import task_eval
 import team_eval
 
+from nexusai.modules.models import chatgpt
+
 SETS = {"train": bench_train.TRAIN.samples, "test": bench_test.TEST.samples}
 
 
@@ -53,6 +55,21 @@ def play(sample: kinds.Sample, provider: Any = None, *, memory: bool = True, **g
         "passed": bool(report["checks"]) and all(held for _, held in report["checks"]),
         "seconds": round(time.monotonic() - started, 1),
     }  # fmt: skip
+
+
+def room(leave: int) -> bool:
+    """Whether the plan has room for another sample, with `leave` percent kept for the person. A full
+    five-hour window is waited out. A full week isn't."""
+    while scratch.plan_used() > 100 - leave:
+        usage = scratch.plan_usage()
+        full = [k for k, v in usage.items() if k.endswith("used-percent") and v > 100 - leave]
+        wait = max(usage.get(k.replace("used-percent", "reset-after-seconds"), 1e9) for k in full)
+        if wait > 6 * 3600:
+            return False
+        print(f"the plan is {scratch.plan_used():.0f}% used: waiting {wait / 60:.0f} minutes", flush=True)  # fmt: skip
+        time.sleep(wait + 60)
+        chatgpt.PLAN_USAGE.clear()
+    return True
 
 
 def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -133,6 +150,7 @@ def main() -> None:
     parser.add_argument("--memory", default="both", choices=("both", "on", "off"))
     parser.add_argument("--repeat", type=int, default=1, help="How often each sample runs.")
     parser.add_argument("--budget", type=int, default=8_000_000, help="No sample starts once a model has used this many tokens.")  # fmt: skip
+    parser.add_argument("--leave", type=int, default=40, help="Percent of the ChatGPT plan's limits kept for the person.")  # fmt: skip
     parser.add_argument("--compare", type=Path, nargs="+", help="Only shows earlier results side by side.")  # fmt: skip
     parser.add_argument("--list", action="store_true")
     options = parser.parse_args()
@@ -168,10 +186,19 @@ def main() -> None:
                 print(f"stopped at the budget of {options.budget:,} tokens: {len(todo) - number + 1} runs left out")  # fmt: skip
                 report["whole"] = False
                 break
+            if not room(options.leave):
+                print(f"stopped: the week's limit has only {options.leave}% left, {len(todo) - number + 1} runs left out")  # fmt: skip
+                report["whole"] = False
+                break
             # Read again each time: the app may have renewed it since.
             memory_eval.borrow_sign_in(team_eval.REAL_SECRETS)
             print(f"\n== {report['model']}, {number} of {len(todo)}" + ("" if test else f": {sample.name}{'' if memory else ', without memory'}"), flush=True)  # fmt: skip
-            rows.append(play(sample, memory=memory, model=model, effort=effort))
+            row = play(sample, memory=memory, model=model, effort=effort)
+            if scratch.plan_used() >= 100 and room(options.leave):
+                # The plan ran out during it, which says nothing about the model.
+                memory_eval.borrow_sign_in(team_eval.REAL_SECRETS)
+                row = play(sample, memory=memory, model=model, effort=effort)
+            rows.append(row)
             report |= {"summary": summed(rows), "results": rows}
             path.write_text(json.dumps(saved(report), indent=1, ensure_ascii=False, default=str))
         reports.append(report)

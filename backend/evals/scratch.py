@@ -113,6 +113,11 @@ def plan_usage() -> dict[str, float]:
     return found
 
 
+def plan_used() -> float:
+    """How full the fullest of the plan's windows is (five hours, a week), in percent."""
+    return max((v for k, v in plan_usage().items() if k.endswith("used-percent")), default=0.0)
+
+
 def used_percent(before: dict[str, float], after: dict[str, float]) -> dict[str, float]:
     """How many points of each window a run used, from the headers that report a percent."""
     return {

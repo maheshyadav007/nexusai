@@ -311,3 +311,16 @@ def test_both_sets_try_the_same_kinds_of_work_on_different_people(bench: Any) ->
     assert names[0] & names[1] == {"Mahesh Kumar"}
     everyone = [s.name for some in bench.SETS.values() for s in some]
     assert len(set(everyone)) == len(everyone)
+
+
+def test_part_of_the_plan_stays_the_persons(bench: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A full five-hour window is waited out, and a full week ends the run."""
+    slept: list[float] = []
+    monkeypatch.setattr(bench.time, "sleep", slept.append)
+    monkeypatch.setattr(bench.chatgpt, "PLAN_USAGE", usage := {})
+    assert bench.room(40) and slept == []
+    usage |= {"x-primary-used-percent": "61", "x-primary-reset-after-seconds": "600",
+              "x-secondary-used-percent": "23", "x-secondary-reset-after-seconds": "500000"}  # fmt: skip
+    assert bench.room(40) and slept == [660]
+    usage |= {"x-secondary-used-percent": "61", "x-secondary-reset-after-seconds": "500000"}
+    assert not bench.room(40) and slept == [660]
